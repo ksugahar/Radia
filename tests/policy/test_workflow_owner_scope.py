@@ -125,8 +125,12 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     expected = set(CONTRACT.ROOT_CONFIGS) | set(actual) | core | {
         "src/ext/HACApK/**", helper, "tests/test_native_build_provenance.py",
         "tests/matlab/fixtures/spicesim_rc.cir", "tools/sparsesolv_ci_impact.py",
-        "tools/ci_distribution_contract.py", "tools/ci_distribution_manifest.json"}
+        "tools/ci_distribution_contract.py", "tools/ci_distribution_manifest.json",
+        "packages/radia-mcp/src/radia_mcp/spicesim/**"}
     assert shared == expected
+    # Integration evidence: radia-gpu SpiceSim tests cross-check the radia-mcp SpiceSim gates.
+    gpu_spicesim_tests = list((ROOT / "packages/radia-gpu/tests/spicesim").glob("test_*.py"))
+    assert any("from radia_mcp.spicesim" in path.read_text(encoding="utf-8") for path in gpu_spicesim_tests)
     objective = ROOT / "tests/matlab/fixtures/radia_optuna_spicesim_objective.m"
     assert "spicesim_rc.cir" in objective.read_text(encoding="utf-8")
     assert "spicesim_rc.cir" in (ROOT / "tests/matlab/test_spicesim_workflow.m").read_text(encoding="utf-8")
