@@ -30,7 +30,7 @@ CATALOG: dict[str, dict[str, Any]] = {
     "radia-spicesim": {
         "subpackage": "radia_mcp.spicesim",
         "entry_point": "mcp-server-radia-spicesim",
-        "description": "SpiceSim circuit integration through the optional radia-gpu implementation",
+        "description": "SpiceSim circuit integration through the optional radia-simulink implementation",
         "primary_tools": ["netlist_to_asc", "check_circuit", "compare_topology", "circuit_knowledge"],
         "related": ["radia-matlab", "radia-ngsolve"],
         "tags": ["application"],
