@@ -31,5 +31,6 @@
     "+radia/+optuna/SpiceSimRunner.m",
     "+radia/+optuna/SheetMetalRunner.m",
     "+radia/+optuna/+internal/runSpiceSimTrial.m"
-  ]
+  ],
+  "compatibility_evidence": "evidence_manifest.json"
 }
