@@ -115,7 +115,7 @@ and documentation tools. This inventory does not relicense dependencies.
 | radia-simulink | mcp | test |
 
 Native files bearing MPL-2.0 headers retain those terms; see licenses/MPL-2.0.txt.
-SPICE/SpiceSim integration remains Copyright (c) 2026 Mitsutoshi Sugahara, MIT;
+SPICE/SpiceSim integration remains Copyright (c) 2026 Kengo Sugahara, MIT;
 see src/radia_simulink/spicesim/LICENSE.
 
 ## Native binding provenance
