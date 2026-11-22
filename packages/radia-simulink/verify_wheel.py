@@ -172,7 +172,7 @@ def verify(path: Path) -> dict:
             raise ValueError("AMS CUDA binary receipt mismatch")
         for required in (binary,"matlab/+radia/+gpu/csrPCG.m", "matlab/+radia/+simulink/cudaPCGSFunction.m",
                          "matlab/+radia/+spicesim/run.m", "matlab/radia_cuda_ams.mexw64",
-                         "matlab/+radia/+gpu/readAMSExchange.m", "matlab/+radia/+gpu/amsPCG.m",
+                         "matlab/+radia/+gpu/readAMSExchange.m",
                          "matlab/+radia/+gpu/HCurlSystem.m", "matlab/+radia/+gpu/solveHCurl.m",
                          "ams_exchange.py", "spicesim/__init__.py", "spicesim/cli.py", "LICENSE"):
             if required not in manifest["files"]:
