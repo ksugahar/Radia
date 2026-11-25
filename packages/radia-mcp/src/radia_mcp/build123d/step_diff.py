@@ -39,9 +39,32 @@ def _measure(shape, occupied):
     }
 
 
-def _compare(before, after, occupied_before, occupied_after):
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+def _symmetric_difference(a, b):
+    """Volume in only one of `a` and `b`.
 
+    The intersection of the two shapes is the costly step (minutes for nearly
+    coincident filleted parts), so both cuts reuse one intersection.
+    """
+    from OCP.BOPAlgo import BOPAlgo_PaveFiller
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.collections import List_TopoDS_Shape
+
+    arguments = List_TopoDS_Shape()
+    arguments.Append(a.wrapped)
+    arguments.Append(b.wrapped)
+    intersection = BOPAlgo_PaveFiller()
+    intersection.SetArguments(arguments)
+    intersection.SetRunParallel(True)
+    intersection.Perform()
+    if intersection.HasErrors():
+        raise ValueError("STEP comparison Boolean operation failed")
+    return sum(
+        _volume(_boolean_result(BRepAlgoAPI_Cut(x.wrapped, y.wrapped, intersection)))
+        for x, y in ((a, b), (b, a))
+    )
+
+
+def _compare(before, after, occupied_before, occupied_after, cache=None):
     old, new = _measure(before, occupied_before), _measure(after, occupied_after)
     delta = {
         "volume_mm3": new["volume_mm3"] - old["volume_mm3"],
@@ -50,10 +73,15 @@ def _compare(before, after, occupied_before, occupied_after):
     }
     for key in ("bbox_min_mm", "bbox_max_mm"):
         delta[key] = [b - a for a, b in zip(old[key], new[key], strict=True)]
-    symmetric_difference = sum(
-        _volume(_boolean_result(BRepAlgoAPI_Cut(a.wrapped, b.wrapped)))
-        for a, b in ((occupied_before, occupied_after), (occupied_after, occupied_before))
-    )
+    # A one-solid file's assembly is the same pair as its matched part: reuse it.
+    cached = [value for a, b, value in (cache or [])
+              if a.wrapped.IsSame(occupied_before.wrapped) and b.wrapped.IsSame(occupied_after.wrapped)]
+    if cached:
+        symmetric_difference = cached[0]
+    else:
+        symmetric_difference = _symmetric_difference(occupied_before, occupied_after)
+        if cache is not None:
+            cache.append((occupied_before, occupied_after, symmetric_difference))
     return {"before": old, "after": new, "delta": delta,
             "symmetric_difference_volume_mm3": symmetric_difference}
 
@@ -94,7 +122,7 @@ def _by_label(pairs):
 
 def compare_steps(before, after, before_pairs, after_pairs):
     old, new = _by_label(before_pairs), _by_label(after_pairs)
-    parts, unresolved = [], []
+    parts, unresolved, cache = [], [], []
     for key in sorted(old.keys() | new.keys()):
         left, right = old.get(key, []), new.get(key, [])
         if key and len(left) == len(right) == 1:
@@ -103,7 +131,7 @@ def compare_steps(before, after, before_pairs, after_pairs):
                 "before": {"id": old_id, "label": old_label},
                 "after": {"id": new_id, "label": new_label},
                 "match": "label",
-                "comparison": _compare(a, b, a, b),
+                "comparison": _compare(a, b, a, b, cache),
             })
             continue
         chosen = rows = None
@@ -117,7 +145,7 @@ def compare_steps(before, after, before_pairs, after_pairs):
                     "after": {"id": new_id, "label": new_label},
                     "match": "placement",
                     "centroid_distance_mm": d,
-                    "comparison": _compare(a, b, a, b),
+                    "comparison": _compare(a, b, a, b, cache),
                 })
         else:
             issues = []
@@ -143,7 +171,7 @@ def compare_steps(before, after, before_pairs, after_pairs):
                 ]
             unresolved.append(entry)
     return {
-        "assembly": _compare(before, after, _union(before), _union(after)),
+        "assembly": _compare(before, after, _union(before), _union(after), cache),
         "matched_parts": parts,
         "unresolved": unresolved,
     }
