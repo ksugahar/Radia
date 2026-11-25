@@ -4867,7 +4867,8 @@ def _read_step_solids(step: Path):
 
 
 @mcp.tool()
-async def build123d_diff_shapes(before_path: str, after_path: str) -> str:
+async def build123d_diff_shapes(before_path: str, after_path: str,
+                                timeout_s: float = _ISOLATED_TIMEOUT_S) -> str:
     """Compare two local STEP files in the same coordinate system.
 
     Report before, after and after-minus-before volume, bounding box and
@@ -4876,13 +4877,25 @@ async def build123d_diff_shapes(before_path: str, after_path: str) -> str:
     equal counts are paired by centroid when each pair is unambiguous (closer
     than half the next candidate); otherwise they stay unresolved with the
     distances. The full-model comparison also covers unresolved solids.
+
+    The Boolean intersection of two nearly coincident parts with many fillets
+    can take minutes. `timeout_s` (default 300, at most 3600) bounds the
+    isolated comparison; a timeout reports stage "timeout" and no result.
     """
     import anyio
 
+    if (isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float))
+            or not 0 < timeout_s <= _DIFF_TIMEOUT_MAX_S):
+        return _dumps({"status": "error", "stage": "input", "kind": "input",
+                       "error": f"timeout_s must be in (0, {_DIFF_TIMEOUT_MAX_S}] seconds"},
+                      indent=2)
     return await anyio.to_thread.run_sync(lambda: _run_isolated(
         "_diff_step_files", {"before_path": before_path, "after_path": after_path},
-        timeout_s=_ISOLATED_TIMEOUT_S, stage="step_diff",
+        timeout_s=timeout_s, stage="step_diff",
     ))
+
+
+_DIFF_TIMEOUT_MAX_S = 3600
 
 
 def _diff_step_files(before_path: str, after_path: str) -> str:
