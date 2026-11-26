@@ -1,5 +1,7 @@
 """Keep ambiguous NGSolve topic aliases deterministic and domain-specific."""
 
+import re
+
 from radia_mcp.radia_ngsolve.knowledge.ngsolve import get_ngsolve_documentation
 from radia_mcp.radia_ngsolve.server import ngsolve_usage
 
@@ -70,3 +72,14 @@ def test_consolidated_fem_usage_and_inline_ih_recipe():
     assert all(f"# Check {number}:" in recipe for number in (1, 2, 3, 4, 5))
     assert "Unknown topic" not in dtn_coarse_mesh("spherical_harmonics")
     assert "Unknown topic" not in ngsolve_usage("taskmanager")
+
+
+def test_pm_machine_recipes_topic_is_routed_and_public_safe():
+    doc = get_ngsolve_documentation("pm_machine")
+    assert doc == get_ngsolve_documentation("pm_recipes")
+    assert doc == get_ngsolve_documentation("pm_scalar_potential")
+    assert "phi_mm = 1e3 * phi_SI" in doc
+    assert "Frohlich-Kennelly" in doc
+    assert "(mx * grad(v)[1] - my * grad(v)[0])" in doc
+    assert "- pm_machine" in get_ngsolve_documentation("index")
+    assert re.search(r"\b[A-Za-z]:[\\/]", doc) is None
