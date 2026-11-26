@@ -4480,6 +4480,117 @@ interfaces and averages over a band of elements.
 """
 
 
+NGSOLVE_PM_MACHINE_RECIPES = """
+# Permanent-magnet machine recipes (open circuit, linkage, torque, saturation)
+
+Four NGSolve formulations for PM machines, with the self-checks to report.
+They are recipes, not validated results: show convergence for your own model.
+
+## 1. 3D open-circuit PM field: total magnetic scalar potential
+
+With no currents, H = -grad(phi) and B = -mu grad(phi) + mu0 M.
+Weak form: integral mu grad(phi).grad(psi) dx = integral mu0 M.grad(psi) dx,
+with phi = 0 on a far boundary.
+
+```python
+fes = H1(mesh, order=2, dirichlet="outer")
+phi, psi = fes.TnT()
+mu = mesh.MaterialCF({"iron": MUR_IRON * MU0}, default=MU0)
+a = BilinearForm(fes); a += mu * grad(phi) * grad(psi) * dx
+f = LinearForm(fes);   f += MU0 * Mz * grad(psi)[2] * dx     # Mz = +-Br/mu0 in magnets
+```
+
+Mesh in mm: the field needs no rescaling.
+With x_mm = 1e3 x_SI, the assembled solution is phi_mm = 1e3 * phi_SI.
+By the chain rule, grad in mm of phi_mm equals grad_SI of phi_SI.
+So H = -grad(gf) is already in A/m, and in air B = -MU0 * grad(gf) is in tesla.
+Do not multiply by 1e3 a second time.
+Measures are different: an area integrated in mm coordinates is in mm^2, so multiply
+a flux by 1e-6 to get Wb. Volumes (force and energy densities) need 1e-9.
+
+Coil flux linkage: lambda = N * (mean over the conductor cross-section of the flux of B
+through each filament's surface).
+Use filaments on a Gauss grid over the cross-section, and a surface quadrature over each.
+
+Self-checks to report:
+- the change of a phase linkage under successive mesh refinement of the sources and iron;
+- the change when the outer boundary is moved outward.
+  These are separate checks; one alone is not convergence.
+- for a balanced three-phase winding, the residual |A+B+C| relative to the peak.
+  State whether the value is at one angle or the maximum over the sweep.
+  It is a residual of the model, not a round-off check.
+
+## 2. Torque from flux linkage, and when it is enough
+
+At fixed currents in linear materials, the full torque is
+T(theta_m) = i^T d(lambda_pm)/d(theta_m) + 0.5 i^T dL/d(theta_m) i + dW_0/d(theta_m)
+(co-energy derivative). Here W_0 is the zero-current co-energy, whose angle dependence
+is the cogging torque.
+theta_m is the mechanical angle. If you differentiate in electrical radians, multiply by
+the number of pole pairs.
+
+The linkage-only expression T = i^T d(lambda_pm)/d(theta_m) is valid only when the last two
+terms vanish.
+A sufficient case is an ideal slotless, rotationally symmetric linear iron with magnets whose
+permeability matches their surroundings: no reluctance torque and no cogging.
+Differentiate lambda_pm spectrally over one period from open-circuit solves at several angles.
+
+With teeth, saliency, cogging or nonlinear iron, compute total torque with a validated
+route: Maxwell stress, or the full co-energy derivative.
+A Lorentz integral of r x (J x B) over the coils in the open-circuit field is a check of
+the linkage expression in the sufficient case only. It does not give total rotor torque
+when reluctance, cogging or saturation are present.
+
+## 3. Saturating iron in the scalar potential
+
+Frohlich-Kennelly law: mu(|H|) = mu0 + Js / (|H| + H0), with H0 = Js / (mu0 (mu_r0 - 1)).
+Here |H| = |grad(phi)| in A/m, including on a mm mesh, by recipe 1.
+Js and mu_r0 must be fitted to the real material's B-H data; this law is only a smooth
+model of saturation.
+
+```python
+h = sqrt(grad(phi) * grad(phi) + 1e-6)              # regularised |H|
+mu_nl = MU0 + JS / (h + H0)
+mu = mesh.MaterialCF({"iron": mu_nl}, default=MU0)
+a = BilinearForm(fes)
+a += mu * grad(phi) * grad(psi) * dx - MU0 * Mz * grad(psi)[2] * dx
+# start from the linear mu_r0 solution, then a damped Newton
+```
+
+Damping: if the residual norm does not fall, halve the step, with a lower limit on the step.
+Report the iteration count, the final residual, and a mesh-refinement check of the nonlinear
+result, as for the linear case.
+Thin iron sheets: prefer the saturating curve to a large constant mu_r, and report the peak |B|
+in the iron.
+A constant high mu_r in a thin sheet can give mesh-dependent results in other formulations.
+
+## 4. 2D radial-flux motor: A_z formulation
+
+B = (dA_z/dy, -dA_z/dx), H = nu B - M. Testing curl H = J with v e_z gives
+integral nu grad(A).grad(v) dx = integral (M_x dv/dy - M_y dv/dx) dx + integral J v dx,
+with A_z = 0 on the outer boundary.
+Magnets: M = Br/mu0 along the magnetisation direction, nu = 1/mu0 for mu_r = 1.
+
+```python
+f = LinearForm(fes)
+f += (mx * grad(v)[1] - my * grad(v)[0]) * dx + Jcf * v * dx
+```
+
+Flux linkage per coil side (per metre of depth): lambda = sign * N * (mean of A_z over the side).
+Phase linkage is the sum over that phase's sides with their go/return signs.
+Before comparing fields, check that each region really has the intended shape.
+An iron |B| of tens of tesla usually means overlapping regions.
+
+## Pitfalls
+
+- mm mesh: phi scales by 1e3 but grad does not (recipe 1).
+  Converting twice gives a 1000x error in B, and forgetting the 1e-6 on areas gives a 1e6x error in flux.
+- Linkage-only torque silently drops the reluctance and cogging terms (recipe 2).
+- Convergence must be shown in both mesh size and outer-boundary distance.
+- Flux linkage needs the cross-section average, not the centre-line value, when the coil is thick.
+"""
+
+
 NGSOLVE_AXISYMMETRIC = """
 # Axisymmetric Magnetostatics in NGSolve
 
@@ -7744,6 +7855,9 @@ def get_ngsolve_documentation(topic: str = "all") -> str:
         "material": NGSOLVE_MATERIAL_MODELING,
         "ironloss": NGSOLVE_IRON_LOSS,
         "practical": NGSOLVE_PRACTICAL_TECHNIQUES,
+        "pm_machine": NGSOLVE_PM_MACHINE_RECIPES,
+        "pm_recipes": NGSOLVE_PM_MACHINE_RECIPES,
+        "pm_scalar_potential": NGSOLVE_PM_MACHINE_RECIPES,
         "axisymmetric": NGSOLVE_AXISYMMETRIC,
         "accelerator": NGSOLVE_ACCELERATOR_MAGNET,
         "team7": NGSOLVE_TEAM7,
