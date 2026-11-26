@@ -759,6 +759,7 @@ def ngsolve_usage(topic: str = "index") -> str:
             "material"         - Material modeling: anisotropy, BH curves, Fixed-Point method
             "ironloss"         - Iron loss estimation: decomposition, FEM computation, steel grades
             "practical"        - Practical techniques: voltage source, force/torque, rotation, coupling
+            "pm_machine"       - PM machine recipes: scalar-potential open circuit (mm scaling), linkage torque, saturating back iron, 2D A_z
             "team7"            - TEAM Problem 7: eddy current benchmark (A-formulation, OCC geometry, BDDC/AMS solver)
             "multiphysics"     - Multiphysics couplings: induction heating EM->thermal (joule_loss_density + solve_heat_steady), the scattered-field A0 gotcha
             "cross_validation_registry"
