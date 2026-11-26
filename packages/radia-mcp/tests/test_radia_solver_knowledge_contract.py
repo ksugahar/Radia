@@ -220,3 +220,11 @@ def test_lowest_order_ams_routing_is_discoverable_and_bounded():
     for tool in (matrix_solvers_preconditioners, matrix_solvers_krylov,
                  matrix_solvers_em_specific):
         assert tool("all").count("# Lowest-order H(curl) solver routing") == 1
+
+
+def test_best_practices_cover_thin_sheet_hdiv_meshing():
+    from radia_mcp.radia_ngsolve.knowledge.radia import RADIA_BEST_PRACTICES
+
+    assert "## 12. Thin soft-iron sheets on the HDiv-VIM route" in RADIA_BEST_PRACTICES
+    assert "order=2" in RADIA_BEST_PRACTICES
+    assert "symmetry" in RADIA_BEST_PRACTICES
