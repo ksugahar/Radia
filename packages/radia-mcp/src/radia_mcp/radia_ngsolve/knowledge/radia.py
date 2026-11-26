@@ -934,6 +934,27 @@ Folder hygiene (the cleanup half of the rule):
 
 The validation schema and its focused tests, not copied numbers in MCP
 knowledge, define the required metadata.
+
+## 12. Thin soft-iron sheets on the HDiv-VIM route
+
+A thin iron sheet (a back iron or yoke a few mm thick) on a coarse unstructured
+tet mesh is the weak case for BDM1 (`rad.SoftIron(mesh, ..., order=1)`).
+- With elements as large as the sheet thickness or larger, BDM1 can be off by a few
+  percent, and refining can move the result away from the reference before it
+  settles. One refinement step that "looks stable" is not evidence.
+- In one such case BDM2 (`order=2`) on the coarse mesh was much closer to an
+  independent FEM reference than BDM1. Compare orders (BDM1 and BDM2), and refine the
+  thickness direction separately from the in-plane size. Element size equal to the
+  thickness is a starting point, not a convergence criterion.
+- Symmetry check: if the model has a symmetry, compare quantities that must be equal
+  by symmetry (for example the flux of two coils at equivalent positions). A mismatch
+  is a diagnostic, not a pass/fail test; set the tolerance for the case. Before blaming
+  the iron, check that the mesh is symmetric, the sources and the field quadrature are
+  symmetric, and the solver has converged.
+- Solve once without iron. If the source-only field agrees with the reference, the
+  remaining difference comes from what the iron adds: its discretisation, the
+  formulation, or the material treatment. That narrows the search; it does not prove
+  the mesh is the cause.
 """
 
 RADIA_PEEC = """
