@@ -257,7 +257,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         assert "from radia_simulink.simulink" in (ROOT / path).read_text(encoding="utf-8")
     adapter = (ROOT / "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py").read_text(encoding="utf-8")
     assert "radia.panels" in adapter
-    assert "cubit_mesh_export.check" in (ROOT / "tests/test_ih_operator_assembly.py").read_text(encoding="utf-8")
+    assert "radia.vol_check" in (ROOT / "tests/test_ih_operator_assembly.py").read_text(encoding="utf-8")
     # radia-simulink SpiceSim tests no longer import radia-mcp; the SpiceSim MCP lives outside this repo.
     gpu_spicesim_tests = list((ROOT / "packages/radia-simulink/tests/spicesim").glob("test_*.py"))
     assert gpu_spicesim_tests
