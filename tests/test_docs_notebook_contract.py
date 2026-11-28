@@ -201,7 +201,6 @@ def test_urn_validation_drivers_stay_out_of_docs():
     validation_only = {
         "ablation_study.py",
         "benchmark_urn_vs_skrf_vf.py",
-        "run_spicesim_verification.py",
         "urn_benchmark_improved.py",
         "urn_benchmark_suite.py",
         "urn_vs_vf_comparison.py",
