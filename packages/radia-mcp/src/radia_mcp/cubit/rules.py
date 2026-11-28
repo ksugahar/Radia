@@ -5,6 +5,7 @@ Each rule function receives (filepath, lines) and returns a list of findings.
 A finding is a dict with keys: line, severity, rule, message.
 """
 
+import ast
 import re
 import os
 from typing import List, Dict
@@ -334,6 +335,80 @@ def check_missing_mesh_command(filepath: str, lines: List[str]) -> List[Dict]:
 	return findings
 
 
+class _LiveMeshCurveVisitor(ast.NodeVisitor):
+	def __init__(self):
+		self.live = set()
+		self.line = None
+
+	def _is_live(self, value):
+		if isinstance(value, ast.Name):
+			return value.id in self.live
+		if not isinstance(value, ast.Call):
+			return False
+		func = value.func
+		name = func.id if isinstance(func, ast.Name) else getattr(func, 'attr', None)
+		if name == 'mesh_from_cubit':
+			return True
+		return (name == 'Mesh' and len(value.args) == 1 and not value.keywords
+		        and self._is_live(value.args[0]))
+
+	def visit_Call(self, node):
+		func = node.func
+		if isinstance(func, ast.Attribute) and func.attr == 'Curve' and self._is_live(func.value):
+			if self.line is None or func.lineno < self.line:
+				self.line = func.lineno
+		self.generic_visit(node)
+
+	def _bind(self, target, is_live):
+		if isinstance(target, ast.Name):
+			if is_live:
+				self.live.add(target.id)
+			else:
+				self.live.discard(target.id)
+		elif isinstance(target, (ast.Tuple, ast.List)):
+			for item in target.elts:
+				self._bind(item, False)
+		elif isinstance(target, ast.Starred):
+			self._bind(target.value, False)
+
+	def visit_Assign(self, node):
+		self.generic_visit(node)
+		is_live = self._is_live(node.value)
+		for target in node.targets:
+			self._bind(target, is_live)
+
+	def visit_AnnAssign(self, node):
+		self.generic_visit(node)
+		if node.value is not None:
+			self._bind(node.target, self._is_live(node.value))
+
+	def visit_AugAssign(self, node):
+		self.generic_visit(node)
+		self._bind(node.target, False)
+
+	def visit_Delete(self, node):
+		self.generic_visit(node)
+		for target in node.targets:
+			self._bind(target, False)
+
+	def _visit_scope(self, statements):
+		# Infer local bindings only; callers and enclosing scopes can rebind names.
+		outer_live, self.live = self.live, set()
+		for statement in statements:
+			self.visit(statement)
+		self.live = outer_live
+
+	def visit_FunctionDef(self, node):
+		self._visit_scope(node.body)
+		self.live.discard(node.name)
+
+	visit_AsyncFunctionDef = visit_FunctionDef
+	visit_ClassDef = visit_FunctionDef
+
+	def visit_Lambda(self, node):
+		self._visit_scope([node.body])
+
+
 def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 	"""HIGH/MODERATE: NGSolve ``mesh.Curve(p)`` where the Cubit route curves the mesh.
 
@@ -346,37 +421,14 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 	        if not line.strip().startswith('#')]
 	def first(pattern):
 		return next((i for i, text in code if re.search(pattern, text)), None)
-	# Walk the statements in order.  A name is live while its latest binding is
-	# the live mesh itself: mesh_from_cubit(...), Mesh(mesh_from_cubit(...)),
-	# Mesh(<live name>) or a plain alias of a live name.  Any other rebinding
-	# ends it.  Only a .Curve() on a live bare name (not an attribute such as
-	# other.mesh), or on the call itself, is the live-mesh misuse.
-	live_call = r'(?:\w+\.)*mesh_from_cubit\(.*\)'
-	direct_curve = r'mesh_from_cubit\([^#]*\)\s*\)?\.Curve\s*\('
-	def binds_live(value, live):
-		if re.fullmatch(live_call, value) or value in live:
-			return True
-		wrapped = re.fullmatch(r'(?:\w+\.)*Mesh\(\s*(.+?)\s*\)', value)
-		return bool(wrapped) and (re.fullmatch(live_call, wrapped.group(1)) is not None
-		                          or wrapped.group(1) in live)
-	def live_curve_line():
-		live = set()
-		for i, text in code:
-			if re.search(direct_curve, text):
-				return i
-			if any(m.group(1) in live
-			       for m in re.finditer(r'(?<![\w.])(\w+)\.Curve\s*\(', text)):
-				return i
-			bound = re.match(r'(\w+)\s*=(?!=)\s*(.+)$', text)
-			if bound:
-				name, value = bound.group(1), bound.group(2).strip()
-				if binds_live(value, live):
-					live.add(name)
-				else:
-					live.discard(name)
-		return None
 	if any('mesh_from_cubit' in text for _, text in code):
-		line = live_curve_line()
+		try:
+			tree = ast.parse('\n'.join(lines), filename=filepath)
+		except SyntaxError:
+			return []
+		visitor = _LiveMeshCurveVisitor()
+		visitor.visit(tree)
+		line = visitor.line
 		if line is not None:
 			return [{
 				'line': line,
