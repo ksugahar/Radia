@@ -478,12 +478,6 @@
       ]
     },
     {
-      "pattern": "tests/test_ltspice*",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
       "pattern": "tests/test_kicad*",
       "owners": [
         "radia-simulink"
@@ -491,12 +485,6 @@
     },
     {
       "pattern": "docs/simulink/**",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
-      "pattern": "docs/ltspice/**",
       "owners": [
         "radia-simulink"
       ]
@@ -677,12 +665,6 @@
     },
     {
       "pattern": "tests/test_sparsesolv_ci_contract.py",
-      "owners": [
-        "repo"
-      ]
-    },
-    {
-      "pattern": "tests/test_ltspice_ci_scope.py",
       "owners": [
         "repo"
       ]
@@ -895,12 +877,6 @@
       "pattern": ".github/workflows/build-test.yml",
       "owners": [
         "radia"
-      ]
-    },
-    {
-      "pattern": ".github/workflows/ltspice-data-safety.yml",
-      "owners": [
-        "radia-simulink"
       ]
     },
     {
@@ -2647,85 +2623,6 @@
       "content_diff_active": [],
       "required_paths": []
     },
-    "ltspice-data-safety": {
-      "workflow": ".github/workflows/ltspice-data-safety.yml",
-      "owners": [
-        "radia-simulink"
-      ],
-      "scope": "distribution",
-      "native": true,
-      "events": {
-        "push": {
-          "branches": [
-            "main"
-          ],
-          "paths": [
-            "packages/radia-simulink/matlab/+radia/+ltspice/readRaw*.m",
-            "packages/radia-simulink/matlab/+radia/+ltspice/*TransientState.m",
-            "tests/matlab/test_ltspice_data_safety.m",
-            "tests/matlab/fixtures/ltspice_numdgt7*",
-            ".github/workflows/ltspice-data-safety.yml",
-            "CMakeLists.txt",
-            "Build.ps1",
-            "pyproject.toml",
-            "MANIFEST.in",
-            "tests/test_tier_manifest.json",
-            "tools/sparsesolv_ci_impact.py",
-            "tools/ci_distribution_contract.py",
-            "tools/ci_distribution_manifest.json",
-            "!**/*.md"
-          ]
-        },
-        "pull_request": {
-          "branches": [
-            "main"
-          ],
-          "paths": [
-            "packages/radia-simulink/matlab/+radia/+ltspice/readRaw*.m",
-            "packages/radia-simulink/matlab/+radia/+ltspice/*TransientState.m",
-            "tests/matlab/test_ltspice_data_safety.m",
-            "tests/matlab/fixtures/ltspice_numdgt7*",
-            ".github/workflows/ltspice-data-safety.yml",
-            "CMakeLists.txt",
-            "Build.ps1",
-            "pyproject.toml",
-            "MANIFEST.in",
-            "tests/test_tier_manifest.json",
-            "tools/sparsesolv_ci_impact.py",
-            "tools/ci_distribution_contract.py",
-            "tools/ci_distribution_manifest.json",
-            "!**/*.md"
-          ]
-        },
-        "workflow_dispatch": {
-          "inputs": {
-            "sha": {
-              "description": "Full source commit SHA for LTspice acceptance",
-              "required": "true",
-              "type": "string"
-            }
-          }
-        }
-      },
-      "selector_refs": [
-        "tools/sparsesolv_ci_impact.py:required_for_event"
-      ],
-      "markdown_inputs": [],
-      "content_diff_active": [
-        "CMakeLists.txt",
-        "Build.ps1",
-        "pyproject.toml",
-        "MANIFEST.in",
-        "tests/test_tier_manifest.json"
-      ],
-      "required_paths": [
-        "CMakeLists.txt",
-        "Build.ps1",
-        "pyproject.toml",
-        "MANIFEST.in",
-        "tests/test_tier_manifest.json"
-      ]
-    },
     "policy-lint": {
       "workflow": ".github/workflows/policy-lint.yml",
       "owners": [
@@ -3130,7 +3027,6 @@
             "src/core/radia_mex_sparse_symmetry.h",
             "!**/*.md",
             "packages/radia-simulink/README.md",
-            "docs/ltspice/README.md",
             "validation_test/radia_simulink/**/*.ps1",
             "validation_test/radia_simulink/**/*.c",
             "validation_test/radia_simulink/**/*.cpp",
@@ -3273,7 +3169,6 @@
             "src/core/radia_mex_sparse_symmetry.h",
             "!**/*.md",
             "packages/radia-simulink/README.md",
-            "docs/ltspice/README.md",
             "validation_test/radia_simulink/**/*.ps1",
             "validation_test/radia_simulink/**/*.c",
             "validation_test/radia_simulink/**/*.cpp",
@@ -3341,8 +3236,7 @@
         "tools/sparsesolv_ci_impact.py:required_for_event"
       ],
       "markdown_inputs": [
-        "packages/radia-simulink/README.md",
-        "docs/ltspice/README.md"
+        "packages/radia-simulink/README.md"
       ],
       "content_diff_active": [
         "CMakeLists.txt",
@@ -3352,7 +3246,6 @@
         "tests/test_tier_manifest.json"
       ],
       "required_paths": [
-        "docs/ltspice/README.md",
         "src/core/rad_bem_galerkin.h",
         "src/core/rad_biot_savart_filaments.h",
         "src/core/rad_charge_quadrature.h",

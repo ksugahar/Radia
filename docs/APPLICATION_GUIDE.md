@@ -145,8 +145,7 @@ universal shielding-performance or manufacturability claim.
 - **Inputs:** conductor configuration, material properties and operating frequency range.
 - **Inspect:** the [PEEC showcase](peec_integration/peec_showcase.ipynb), with
   saved Dowell and boundary-element demonstrations.
-- **Continue:** use the [PEEC overview](peec_integration/README.md) and
-  [SPICE interoperability guide](ltspice/README.md) for the selected circuit workflow.
+- **Continue:** use the [PEEC overview](peec_integration/README.md) for the selected field workflow.
 - **Check:** frequency-band error, loss and circuit topology. A format conversion
   that preserves topology does not by itself validate a field approximation.
 
