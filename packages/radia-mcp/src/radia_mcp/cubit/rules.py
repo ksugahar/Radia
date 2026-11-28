@@ -391,6 +391,60 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 		for target in node.targets:
 			self._bind(target, False)
 
+	def visit_NamedExpr(self, node):
+		self.generic_visit(node)
+		self._bind(node.target, self._is_live(node.value))
+
+	def visit_For(self, node):
+		# The loop target is rebound before the body runs.
+		self.visit(node.iter)
+		self._bind(node.target, False)
+		for statement in node.body + node.orelse:
+			self.visit(statement)
+
+	visit_AsyncFor = visit_For
+
+	def visit_With(self, node):
+		for item in node.items:
+			self.visit(item.context_expr)
+			if item.optional_vars is not None:
+				self._bind(item.optional_vars, False)
+		for statement in node.body:
+			self.visit(statement)
+
+	visit_AsyncWith = visit_With
+
+	def visit_ExceptHandler(self, node):
+		if node.type is not None:
+			self.visit(node.type)
+		if node.name:
+			self.live.discard(node.name)
+		for statement in node.body:
+			self.visit(statement)
+
+	def visit_comprehension(self, node):
+		self.visit(node.iter)
+		self._bind(node.target, False)
+		for condition in node.ifs:
+			self.visit(condition)
+
+	def _visit_comprehension_expr(self, node, *results):
+		# Comprehension targets are local and bound before the result runs.
+		outer_live, self.live = self.live, set(self.live)
+		for generator in node.generators:
+			self.visit(generator)
+		for result in results:
+			self.visit(result)
+		self.live = outer_live
+
+	def visit_ListComp(self, node):
+		self._visit_comprehension_expr(node, node.elt)
+
+	visit_SetComp = visit_GeneratorExp = visit_ListComp
+
+	def visit_DictComp(self, node):
+		self._visit_comprehension_expr(node, node.key, node.value)
+
 	def _visit_scope(self, statements):
 		# Infer local bindings only; callers and enclosing scopes can rebind names.
 		outer_live, self.live = self.live, set()
