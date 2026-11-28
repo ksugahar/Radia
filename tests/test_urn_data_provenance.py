@@ -19,7 +19,7 @@ DATA = ROOT / "docs/universal_relaxation_network/data/real_world/nasa_battery"
 @pytest.mark.parametrize('filename', [
     'verify_timedomain_stability.py', 'validate_urn_vs_vf.py',
     'validate_real_world.py', 'validate_all_datasets.py', 'validate_real_data.py',
-    'run_ltspice_verification.py', 'benchmark_urn_vs_skrf_vf.py', 'ablation_study.py',
+    'benchmark_urn_vs_skrf_vf.py', 'ablation_study.py',
 ])
 def test_legacy_bundled_nasa_modes_have_explicit_retirement(filename):
     path = ROOT / 'validation_test/universal_relaxation_network' / filename

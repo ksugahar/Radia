@@ -26,7 +26,7 @@ python validation_test/universal_relaxation_network/urn_benchmark_improved.py
 python validation_test/universal_relaxation_network/vf_benchmark_same_data.py
 ```
 
-The remaining `validate_*`, `benchmark_*`, ablation, LTspice, and time-domain
+The remaining `validate_*`, `benchmark_*`, ablation, and time-domain
 drivers also live here. TDK input CSV files remain in
 `docs/universal_relaxation_network/data/real_world/`; NASA inputs are private.
 Generated JSON, plots,
@@ -42,7 +42,7 @@ NASA, substituting synthetic data, or generating a misleading aggregate:
 - `validate_real_world.py` full five-dataset run and NASA loader;
 - `validate_all_datasets.py` historical aggregate;
 - `validate_real_data.py --bundled-nasa`;
-- `run_ltspice_verification.py`, `benchmark_urn_vs_skrf_vf.py` and
+- `benchmark_urn_vs_skrf_vf.py` and
   `ablation_study.py` when `--dataset battery` is selected.
 
 Their numerical helpers and non-NASA modes are not removed. For private NASA

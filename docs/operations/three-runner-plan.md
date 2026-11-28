@@ -44,7 +44,6 @@ hardware identity and concrete paths remain in the private operator record.
 | `build-test.yml / build-test` | native | 16 threads, 64 GiB, propose 90 min; measure before adoption |
 | `sparsesolv.yml / ams-regression` | native | 16 threads, 64 GiB, existing 45 min |
 | `radia-gpu.yml / cuda-mex` | MATLAB/GPU | 8 threads, 32 GiB, existing 60 min |
-| `ltspice-data-safety.yml / matlab-data-contracts` | MATLAB/GPU | 8 threads, 32 GiB, existing 5 min |
 | `radia.yml / fast-contracts` | light | 2 threads, 8 GiB, existing 20 min |
 
 Optuna `build-test` actually calls mexcuda: its generic name does not make it
@@ -227,8 +226,6 @@ All 45 workflow jobs at the baseline are classified below. The table is a review
 | Workflow | Job | Proposed execution |
 | --- | --- | --- |
 | `build-test.yml` | `build-test` | native |
-| `ltspice-data-safety.yml` | `ci-impact` | GitHub-hosted (retain) |
-| `ltspice-data-safety.yml` | `matlab-data-contracts` | MATLAB/GPU |
 | `policy-lint.yml` | `policy-checks` | GitHub-hosted (retain) |
 | `policy-lint.yml` | `repository-contracts` | GitHub-hosted (retain) |
 | `radia-gpu-release.yml` | `qualify` | GitHub-hosted (retain) |

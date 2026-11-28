@@ -237,16 +237,6 @@ pip install scikit-rf
 python validation_test/universal_relaxation_network/benchmark_urn_vs_skrf_vf.py --dataset battery
 ```
 
-### Actual SPICE Verification (LTspice)
-```bash
-# Run actual LTspice simulation (requires LTspice + PyLTSpice)
-pip install PyLTSpice
-python validation_test/universal_relaxation_network/run_ltspice_verification.py --dataset battery
-
-# Specify custom LTspice path if needed
-python validation_test/universal_relaxation_network/run_ltspice_verification.py --ltspice-path "C:/Program Files/ADI/LTspice/LTspice.exe"
-```
-
 ## Related Paper
 
 This implementation accompanied the following **draft**, not a verified
@@ -274,12 +264,6 @@ matplotlib
 Optional for comparison and verification:
 ```
 scikit-rf  # Industry-standard Vector Fitting (recommended)
-PyLTSpice  # LTspice automation via Python
-```
-
-Optional system tools:
-```
-LTspice   # Analog Devices SPICE simulator (free, Windows/macOS)
 ```
 
 ## License
