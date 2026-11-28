@@ -401,14 +401,20 @@ and BL-generated thin layers may not have an independent ACIS volume.
 This is NOT a bug. The mesh itself has correct wedge geometry.
 NGSolve `Integrate(CF(1), mesh)` will return the correct volume.
 
-## Known Issue: Hex BL on Cylinder (03) Export Failure
+## Hex Boundary Layer on a Cylinder Exports at Orders 1-5
 
-Hexahedral boundary layer on a cylinder with `scheme map` may fail
-to export via `cubit_export_vol`. The combination of mapped hex meshing
-with boundary layers on curved surfaces can produce elements that
-NetgenCurver cannot process.
+A hexahedral boundary layer on a curved wall exports through
+`cubit_export_vol` at every order 1-5. The HO convergence record
+(`validation_test/cubit/ho_convergence_test`, case04_cylinder_BL: unit
+cylinder, `create boundary_layer` on the side surface, 3 layers of
+0.03 with growth 1.2, 92 hexes) gives volume errors of -6.5 % at order 1,
+-2.6e-2 % at order 2 and -4.9e-10 % at order 5, with every order passing the
+Jacobian quality gate. An older note that this case fails to export
+predates the geometric refit and no longer applies.
 
-**Workaround**: Use tet meshing with BL (creates wedge prisms instead).
+Layer interfaces from `create boundary_layer` stay straight between their
+nodes on the wall when the mesh is curved (see the skin-depth note in the
+scripting knowledge).
 
 ## Known Issue: Order-2 Swept Wedges Bend Some Vertical Edges
 
