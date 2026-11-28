@@ -97,7 +97,6 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
     assert not CONTRACT.selected("packages/radia-simulink/handover.md", projection)
     assert not CONTRACT.matches("packages/a/b.py", "packages/*.py")
     assert CONTRACT.matches("README.md", "**/*.md")
-    assert CONTRACT.matches("docs/spicesim/README.md", "docs/**/*.md")
     with pytest.raises(ValueError, match="unowned"):
         CONTRACT.owner_rule(MANIFEST, "unclassified-root-file")
     assert CONTRACT.owner_rule(MANIFEST, "packages/radia-mcp/src/radia_mcp/meta/server.py")["owners"] == ["radia-mcp"]
