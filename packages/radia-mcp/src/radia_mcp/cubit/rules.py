@@ -343,6 +343,8 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 	def _is_live(self, value):
 		if isinstance(value, ast.Name):
 			return value.id in self.live
+		if isinstance(value, ast.NamedExpr):
+			return self._is_live(value.value)
 		if not isinstance(value, ast.Call):
 			return False
 		func = value.func
@@ -396,10 +398,13 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 		self._bind(node.target, self._is_live(node.value))
 
 	def visit_For(self, node):
-		# The loop target is rebound before the body runs.
 		self.visit(node.iter)
+		zero_iterations = self.live.copy()
 		self._bind(node.target, False)
-		for statement in node.body + node.orelse:
+		for statement in node.body:
+			self.visit(statement)
+		self.live.update(zero_iterations)
+		for statement in node.orelse:
 			self.visit(statement)
 
 	visit_AsyncFor = visit_For
@@ -414,6 +419,24 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 
 	visit_AsyncWith = visit_With
 
+	def visit_Try(self, node):
+		before_try = self.live.copy()
+		for statement in node.body:
+			self.visit(statement)
+		handler_entry = before_try | self.live
+		for statement in node.orelse:
+			self.visit(statement)
+		after_try = self.live.copy()
+		for handler in node.handlers:
+			self.live = handler_entry.copy()
+			self.visit(handler)
+			after_try.update(self.live)
+		self.live = after_try
+		for statement in node.finalbody:
+			self.visit(statement)
+
+	visit_TryStar = visit_Try
+
 	def visit_ExceptHandler(self, node):
 		if node.type is not None:
 			self.visit(node.type)
@@ -421,6 +444,8 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 			self.live.discard(node.name)
 		for statement in node.body:
 			self.visit(statement)
+		if node.name:
+			self.live.discard(node.name)
 
 	def visit_comprehension(self, node):
 		self.visit(node.iter)
@@ -435,6 +460,10 @@ class _LiveMeshCurveVisitor(ast.NodeVisitor):
 			self.visit(generator)
 		for result in results:
 			self.visit(result)
+		# Only assignment expressions can add live names here. Eager comprehensions
+		# bind them in the enclosing scope, but might have zero iterations.
+		if not isinstance(node, ast.GeneratorExp):
+			outer_live.update(self.live)
 		self.live = outer_live
 
 	def visit_ListComp(self, node):
