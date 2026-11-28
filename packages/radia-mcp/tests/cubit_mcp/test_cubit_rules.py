@@ -357,6 +357,25 @@ class TestManualCurve:
         assert [(f["rule"], f["line"]) for f in findings] == [
             ("curve-on-live-cubit-mesh", 2)], findings
 
+    @pytest.mark.parametrize(
+        "code, line",
+        [
+            ("mesh = vol_mesh.mesh_from_cubit(2)\n"
+             "for mesh in ():\n    pass\nmesh.Curve(3)", 4),
+            ("mesh = vol_mesh.mesh_from_cubit(2)\n"
+             "try:\n    pass\nexcept ValueError as mesh:\n    pass\nmesh.Curve(3)", 6),
+            ("(mesh := vol_mesh.mesh_from_cubit(2)).Curve(3)", 1),
+            ("[(mesh := vol_mesh.mesh_from_cubit(2)) for _ in (0,)]\n"
+             "mesh.Curve(3)", 2),
+        ],
+        ids=["zero-iterations", "no-exception", "walrus-receiver", "comprehension-walrus"],
+    )
+    def test_preserves_live_binding_on_execution_paths(self, code, line):
+        """Guards: live mesh bindings remain visible on the paths that preserve them."""
+        findings = _run(check_manual_curve, code)
+        assert [(f["rule"], f["line"]) for f in findings] == [
+            ("curve-on-live-cubit-mesh", line)], findings
+
 
 class TestMissingBlockNames:
     def test_detects_unnamed_blocks(self):
