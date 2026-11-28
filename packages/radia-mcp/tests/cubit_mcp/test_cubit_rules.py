@@ -296,6 +296,36 @@ class TestManualCurve:
         assert [(f["rule"], f["line"]) for f in findings] == [
             ("curve-on-live-cubit-mesh", 2)], findings
 
+    def test_annotated_rebinding_ends_live_mesh_tracking(self):
+        """Guards: a typed reassignment replaces the earlier live binding."""
+        code = (
+            'mesh = vol_mesh.mesh_from_cubit(2)\n'
+            'mesh: ngsolve.Mesh = Mesh(geo.GenerateMesh(maxh=0.1))\n'
+            'mesh.Curve(3)\n'
+        )
+        assert _run(check_manual_curve, code) == []
+
+    def test_live_mesh_binding_is_local_to_the_function(self):
+        """Guards: a same-named parameter in another function is independent."""
+        code = (
+            'def first():\n'
+            '    mesh = vol_mesh.mesh_from_cubit(2)\n'
+            'def second(mesh):\n'
+            '    mesh.Curve(3)\n'
+        )
+        assert _run(check_manual_curve, code) == []
+
+    def test_trailing_comment_preserves_live_mesh_binding(self):
+        """Guards: the comment does not affect the factory call."""
+        code = (
+            'def example():\n'
+            '    mesh = vol_mesh.mesh_from_cubit(2)  # CAD mesh\n'
+            '    mesh.Curve(3)\n'
+        )
+        findings = _run(check_manual_curve, code)
+        assert [(f["rule"], f["line"]) for f in findings] == [
+            ("curve-on-live-cubit-mesh", 3)], findings
+
     def test_allows_vol_mesh_curve(self):
         code = (
             'mesh = Mesh(vol_mesh.mesh_from_cubit(2))\n'
