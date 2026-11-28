@@ -68,7 +68,7 @@ def console_executable(bin_dir: Path) -> Path | None:
     return None
 
 
-COMMAND_PLUGIN = 'cubit_to_vol_export.dll'
+COMMAND_PLUGIN = 'cubit_to_vol_export.dll' if os.name == 'nt' else 'cubit_to_vol_export.so'
 
 
 def command_plugin_path(install_dir: Path) -> Path:
