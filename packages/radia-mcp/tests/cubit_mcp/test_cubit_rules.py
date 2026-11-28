@@ -333,6 +333,30 @@ class TestManualCurve:
         )
         assert _run(check_manual_curve, code) == []
 
+    def test_loop_with_and_comprehension_targets_end_the_live_binding(self):
+        """Guards: for, with-as, except and comprehension targets rebind the name."""
+        code = (
+            'mesh = vol_mesh.mesh_from_cubit(2)\n'
+            'for mesh in occ_meshes:\n'
+            '    mesh.Curve(3)\n'
+            'mesh = vol_mesh.mesh_from_cubit(2)\n'
+            'with open_mesh() as mesh:\n'
+            '    mesh.Curve(3)\n'
+            'mesh = vol_mesh.mesh_from_cubit(2)\n'
+            'curved = [mesh.Curve(3) for mesh in occ_meshes]\n'
+        )
+        assert _run(check_manual_curve, code) == []
+
+    def test_detects_curve_after_walrus_binding(self):
+        """Guards: an assignment expression binds the live mesh too."""
+        code = (
+            'if (mesh := vol_mesh.mesh_from_cubit(2)):\n'
+            '    mesh.Curve(3)\n'
+        )
+        findings = _run(check_manual_curve, code)
+        assert [(f["rule"], f["line"]) for f in findings] == [
+            ("curve-on-live-cubit-mesh", 2)], findings
+
 
 class TestMissingBlockNames:
     def test_detects_unnamed_blocks(self):
