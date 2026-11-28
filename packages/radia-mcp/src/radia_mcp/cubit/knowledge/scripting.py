@@ -2681,6 +2681,48 @@ webcut Volume 20 offset_tool Surface 37 104 103 offset 1 loft inward merge
 This creates separate thin volumes at the boundary that can be independently
 meshed with high resolution.
 
+## Skin-depth layers on curved walls for a curved (order >= 2) .vol
+
+For skin-depth or other thin layers that must keep their thickness after
+high-order curving, build the layers as webcut volumes whose cut surfaces
+follow the wall (offset or concentric), not with `create boundary_layer`.
+
+`create boundary_layer` places its layer interfaces inside one volume. They
+have no CAD surface, so `cubit_export_vol` curves only the wall face and the
+interfaces stay straight chords between the wall nodes. Measured on a unit
+cylinder (height 1, three layers 0.03 / 0.036 / 0.0432, 10 intervals round,
+92 hexes, `cubit_export_vol` order 3, 2026-11-29): the first layer held
+2.03x its intended volume with `create boundary_layer`, against 1.0000x with
+concentric webcuts. The total volume error was the same (-7e-6 %) for both;
+only the layer thicknesses differ. Order 1 gives 0.94x for both (chords on
+the wall as well).
+
+```
+# Concentric cylinder wall: cut the layers, merge, sweep
+cylinder height 1 radius 1
+webcut volume 1 with cylinder radius 0.97 axis z center 0 0 0
+webcut volume all with cylinder radius 0.934 axis z center 0 0 0
+webcut volume all with cylinder radius 0.8908 axis z center 0 0 0
+imprint all
+merge all
+volume all size 0.5
+curve with z_coord > 0.49 interval 10
+curve with z_coord < -0.49 interval 10
+surface all with z_coord > 0.49 scheme pave
+volume all scheme sweep
+mesh volume all
+block 1 add volume with x_max > 0.999   # first layer as its own block
+```
+
+- Each layer is its own volume, so it can be its own block and its volume
+  can be checked against the CAD value after export.
+- For a general wall use `webcut volume <v> offset_tool surface <s> offset <t>
+  inward merge` (above), one cut per layer. Check that the offset succeeded on
+  every wall face (sharp concave edges and small fillets can make the offset
+  sheet self-intersect) and compare each layer volume with the CAD value.
+- `create boundary_layer` remains fine when the layer thickness need not be
+  exact at high order, or at order 1.
+
 ## Prism-only layers on every wall of a volume (Cubit 2026.8, tetmesh)
 
 - Put all wall surfaces of the volume in ONE boundary layer and set `continuity on`.
