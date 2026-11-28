@@ -16,9 +16,6 @@
 
 #include <string.h>
 #include <array>
-#ifndef RADIA_MEX_NO_PYTHON
-#include <Python.h>
-#endif
 
 #include "rad_application.h"
 #include "rad_interaction.h"
@@ -78,7 +75,6 @@ void MagnOfObj( int );
 void ObjField( int, char* );
 void SetObjMagn( int, double,double,double );
 void BackgroundFieldSource( double,double,double );
-void CoefficientFunctionFieldSource( PyObject* );
 void ScaleCurInObj( int,double );
 
 void Translation( double,double,double );
@@ -264,8 +260,6 @@ void AuxParseOptionNamesAndValues(const char** NonParsedOpts, const char** Optio
 }
 
 //-------------------------------------------------------------------------
-
-
 
 //-------------------------------------------------------------------------
 
@@ -785,16 +779,6 @@ void BackgroundFieldSource(double Bx, double By, double Bz)
 {
 	double B[] = {Bx, By, Bz};
 	rad.SetBackgroundFieldSource(B, 3);
-}
-
-void CoefficientFunctionFieldSource(PyObject* callback)
-{
-	#ifndef RADIA_MEX_NO_PYTHON
-	rad.SetCoefficientFunctionFieldSource(callback);
-	#else
-	(void)callback;
-	rad.Send.ErrorMessage("Radia::Error: Python coefficient-function callbacks are unavailable in the native MEX gateway");
-	#endif
 }
 
 //-------------------------------------------------------------------------
