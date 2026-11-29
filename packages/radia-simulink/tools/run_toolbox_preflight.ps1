@@ -41,19 +41,24 @@ $installReport = Join-Path $Scratch 'oracle-install.json'
 Invoke-OwnedChild $python @('-I', '-m', 'pip', 'install', '--no-index', '--only-binary=:all:',
     '--require-hashes', '--report', $installReport, '--find-links', $wheelhouse, '-r', $lock)
 $installed = (Get-Content -Raw -LiteralPath $installReport | ConvertFrom-Json).install
-$pins = @{
-    'radia' = '3da1e2445e2520521fe14e63f0e307ffea37fcaa8ce4a50f85966c018e2c81fd'
-    'ngsolve-radia' = '53486a2fd97dcf460d068d65cba6cfeeb88d7495102f79ba5a83c9a410a9a17f'
-    'netgen-mesher-radia' = 'cd1c6c55128307dd280246cf09768fa9c8c2a38ae9d15535fbd67d3fe4231e2e'
-}
-foreach ($name in $pins.Keys) {
-    $entry = @($installed | Where-Object { ($_.metadata.name -replace '_', '-') -eq $name })
-    if ($entry.Count -ne 1 -or $entry[0].download_info.archive_info.hashes.sha256 -cne $pins[$name]) {
-        throw "Installed wheel digest mismatch: $name."
+$logicalLock = (Get-Content -Raw -LiteralPath $lock) -replace '\\[ \t]*\r?\n', ' '
+$versions = @{}
+foreach ($name in @('radia', 'ngsolve-radia', 'netgen-mesher-radia')) {
+    $pattern = '(?im)^\s*' + ($name -replace '-', '[-_.]') + '==([^\s;]+)[ \t]+--hash=sha256:([0-9a-f]{64})[ \t]*(?:#.*)?\r?$'
+    $pins = [regex]::Matches($logicalLock, $pattern)
+    if ($pins.Count -ne 1) { throw "Expected one version and one wheel hash for $name in $lock." }
+    $version = $pins[0].Groups[1].Value
+    $hash = $pins[0].Groups[2].Value.ToLowerInvariant()
+    $entry = @($installed | Where-Object { ($_.metadata.name -replace '[-_.]+', '-') -eq $name })
+    if ($entry.Count -ne 1 -or $entry[0].metadata.version -cne $version -or
+        $entry[0].download_info.archive_info.hashes.sha256 -cne $hash) {
+        throw "Installed wheel identity mismatch: $name."
     }
+    $versions[$name] = $version
 }
 Invoke-OwnedChild $python @('-I', '-m', 'pip', 'check')
-Invoke-OwnedChild $python @('-I', '-c', 'import importlib.metadata as m, radia._radia_pybind; assert all(m.version(n) == v for n, v in (("radia","5.5.0"),("ngsolve-radia","6.2.2608.post493"),("netgen-mesher-radia","6.2.2608.post137")))')
+Invoke-OwnedChild $python @('-I', '-c', 'import importlib.metadata as m, sys, radia._radia_pybind; assert all(m.version(n) == v for n, v in zip(sys.argv[1::2], sys.argv[2::2], strict=True))',
+    'radia', $versions['radia'], 'ngsolve-radia', $versions['ngsolve-radia'], 'netgen-mesher-radia', $versions['netgen-mesher-radia'])
 $mkl = Join-Path $venv 'Library/bin'
 if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
     throw 'Expected MKL runtime in the isolated oracle environment.'
