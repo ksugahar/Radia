@@ -496,12 +496,6 @@
       ]
     },
     {
-      "pattern": "docs/api_inventory/PYSPICESIM*.md",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
       "pattern": "validation_test/ams_cuda/**",
       "owners": [
         "radia-simulink"
@@ -563,12 +557,6 @@
     },
     {
       "pattern": "validation_test/ngsolve_matlab_parity/**",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
-      "pattern": "validation_test/spicesim/**",
       "owners": [
         "radia-simulink"
       ]
@@ -1236,12 +1224,6 @@
       "pattern": "validation_test/test_native_build_dirty_source.py",
       "owners": [
         "radia"
-      ]
-    },
-    {
-      "pattern": "tests/matlab/fixtures/spicesim_rc.cir",
-      "owners": [
-        "radia-simulink"
       ]
     },
     {
