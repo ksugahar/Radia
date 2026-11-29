@@ -53,7 +53,6 @@ def test_health_reads_identity_from_addon_and_counts_from_pinned_source(optuna_a
     health = matlab_optuna_health()
     coverage = json.loads(_ledger_path("api_coverage").read_text(encoding="utf-8"))
     test_manifest = json.loads(_ledger_path("test_manifest").read_text(encoding="utf-8"))
-    declarations = json.loads((PACKAGE / PIN["source"]["declarations"]).read_text(encoding="utf-8"))
 
     assert health["source_kind"] == "installed-addon", health["source_kind"]
     assert health["addon"]["root"] == str(optuna_addon.resolve()), health["addon"]
@@ -65,9 +64,9 @@ def test_health_reads_identity_from_addon_and_counts_from_pinned_source(optuna_a
     assert health["distribution"]["matlab_file_count"] == health["distribution"]["expected_matlab_file_count"]
     assert health["native"]["path"] == str(optuna_addon.resolve() / "optuna_mex.mexw64")
     assert health["native"]["sha256"] == PIN["addon"]["mex_sha256"], health["native"]["sha256"]
-    assert health["native"]["command_count"] == declarations["native_command_count"], (
-        health["native"]["command_count"], declarations["native_command_count"])
-    assert health["simulink"]["entry_count"] == len(declarations["simulink_entry_points"])
+    assert health["native"]["command_count"] == PIN["source"]["native_command_count"], (
+        health["native"]["command_count"], PIN["source"]["native_command_count"])
+    assert health["simulink"]["entry_count"] == len(PIN["addon"]["simulink_entry_points"])
     assert health["simulink"]["missing_entries"] == []
     assert health["public_api"]["entry_count"] == len(coverage["entries"])
     assert health["public_api"]["complete"] is coverage["full_compatibility_complete"]
@@ -173,7 +172,7 @@ def test_source_bound_evidence_rejects_tamper_missing_and_unsafe_paths(tmp_path)
         shutil.copytree(PACKAGE / relative, copy / relative,
                         ignore=shutil.ignore_patterns("+radia", "*.slx", "*.py", "*.md"))
     ledger = copy / PIN["source"]["evidence_manifest"]
-    ledger.parent.mkdir(parents=True)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(PACKAGE / PIN["source"]["evidence_manifest"], ledger)
     assert set(checked_evidence(copy)) >= {"python_oracle", "evidence_manifest"}
 
