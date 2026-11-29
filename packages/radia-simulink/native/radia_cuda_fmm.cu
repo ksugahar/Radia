@@ -157,7 +157,12 @@ void dispatch(int nl,mxArray** out,int nr,const mxArray** in){if(!nr)throw std::
     double stats[]={std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count(),double(c.persistent),double(workBytes),double(outputBytes),double(c.nnode),double(c.levels.size()),double(c.p),0,double(c.farPairs),double(c.nearPairs),double(c.nonleafFarPairs)};for(int i=0;i<11;++i)mxSetField(out[2],0,names[i],mxCreateDoubleScalar(stats[i]));
 }
 }
-void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
+#ifdef RADIA_MEX_SHARED_GATEWAY
+#define RADIA_FMM_ENTRY dispatchCudaFmm
+#else
+#define RADIA_FMM_ENTRY mexFunction
+#endif
+void RADIA_FMM_ENTRY(int nl,mxArray** out,int nr,const mxArray** in){
 
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatch,nl,out,nr,in,errorMessage,sizeof(errorMessage))){

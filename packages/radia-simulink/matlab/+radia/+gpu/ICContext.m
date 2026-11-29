@@ -14,7 +14,7 @@ classdef ICContext < handle
                 operator (1,1) struct
                 options.Shift (1,1) double {mustBeFinite,mustBeInRange(options.Shift,1,100)} = 1.05
             end
-            [self.NativeHandle,self.SetupInfo]=radia_cuda_ic('create',operator,options.Shift);
+            [self.NativeHandle,self.SetupInfo]=radia_mex('cuda.ic','gpu','create',operator,options.Shift);
         end
         function [x,info]=solve(self,rhs,options)
             arguments
@@ -25,17 +25,17 @@ classdef ICContext < handle
                 options.ReturnOnGPU (1,1) logical = true
             end
             assert(self.NativeHandle~=0,'radia:cuda:released','IC context is released');
-            [x,info]=radia_cuda_ic('solve',self.NativeHandle,rhs,options.Tolerance,options.MaxIterations);
+            [x,info]=radia_mex('cuda.ic','gpu','solve',self.NativeHandle,rhs,options.Tolerance,options.MaxIterations);
             info.result_download_bytes=0;
             if ~options.ReturnOnGPU;x=gather(x);info.result_download_bytes=8*numel(x);end
         end
         function x=apply(self,rhs)
             assert(self.NativeHandle~=0,'radia:cuda:released','IC context is released');
-            x=radia_cuda_ic('apply',self.NativeHandle,rhs);
+            x=radia_mex('cuda.ic','gpu','apply',self.NativeHandle,rhs);
         end
         function delete(self)
             if self.NativeHandle~=0
-                radia_cuda_ic('release',self.NativeHandle);self.NativeHandle=uint64(0);
+                radia_mex('cuda.ic','gpu','release',self.NativeHandle);self.NativeHandle=uint64(0);
             end
         end
     end

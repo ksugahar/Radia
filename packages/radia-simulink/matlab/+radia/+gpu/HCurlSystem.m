@@ -26,12 +26,12 @@ classdef HCurlSystem < handle
             [fem,assembly]=radia.gpu.assembleHCurl(volPath,boundaryLabels, ...
                 Dirichlet=options.Dirichlet,Reluctivity=options.Reluctivity, ...
                 MassCoefficient=options.MassCoefficient,CurrentDensity=options.CurrentDensity,Gamma=0);
-            h=radia_cuda_ams('nonlinear_create',fem);
+            h=radia_mex('cuda.ams','gpu','nonlinear_create',fem);
             try
-                [~,~,~]=radia_cuda_ams('nonlinear_evaluate',h,zeros(size(fem.rhs),'like',fem.rhs));
-                setup=radia_cuda_ams('nonlinear_prepare_resident',h);
+                [~,~,~]=radia_mex('cuda.ams','gpu','nonlinear_evaluate',h,zeros(size(fem.rhs),'like',fem.rhs));
+                setup=radia_mex('cuda.ams','gpu','nonlinear_prepare_resident',h);
             catch e
-                radia_cuda_ams('nonlinear_release',h);
+                radia_mex('cuda.ams','gpu','nonlinear_release',h);
                 rethrow(e);
             end
             self.Context=h;self.RHS=fem.rhs;wait(g);
@@ -47,7 +47,7 @@ classdef HCurlSystem < handle
             end
             assert(~self.Released,'radia:cuda:released','HCurl system is released');
             g=gpuDevice;wait(g);timer=tic;
-            [x,linear]=radia_cuda_ams('nonlinear_solve_resident',self.Context, ...
+            [x,linear]=radia_mex('cuda.ams','gpu','nonlinear_solve_resident',self.Context, ...
                 options.CurrentScale*self.RHS,options.Tolerance,4000);
             if ~options.ReturnOnGPU;x=gather(x);end
             wait(g);self.Solves=self.Solves+1;
@@ -58,7 +58,7 @@ classdef HCurlSystem < handle
         function delete(self)
             if ~self.Released
                 self.Released=true;
-                if self.Context~=0;radia_cuda_ams('nonlinear_release',self.Context);end
+                if self.Context~=0;radia_mex('cuda.ams','gpu','nonlinear_release',self.Context);end
                 self.Context=uint64(0);self.RHS=[];
             end
         end

@@ -4,11 +4,9 @@ import argparse,hashlib,json,subprocess
 
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
-def check(engine,binary_dir,matlab_dir,out):
+def make_fixture():
     import numpy as np
-    from scipy.io import savemat,loadmat
-    out=Path(out);out.mkdir(parents=True,exist_ok=False);binary=Path(binary_dir)/'radia_cuda_ic.mexw64'
-    A=np.array([[4.,1.,.5],[1.,3.,.2],[.5,.2,2.]]);b=np.array([1.,2.,3.]);fixture=out/'python-reference.mat'
+    A=np.array([[4.,1.,.5],[1.,3.,.2],[.5,.2,2.]]);b=np.array([1.,2.,3.])
     # Independent square-root IC(0) oracle, distinct from CUDA weighted LDLT.
     sparse_A=5*np.eye(25)
     for i in range(25):
@@ -21,7 +19,15 @@ def check(engine,binary_dir,matlab_dir,out):
         L[i,i]=np.sqrt(1.05*sparse_A[i,i]-np.dot(L[i,:i],L[i,:i]))
     sparse_b=np.linspace(.2,1.7,25)
     sparse_pre=np.linalg.solve(L.T,np.linalg.solve(L,sparse_b))
-    savemat(fixture,dict(A=A,b=b[:,None],expected=np.linalg.solve(A,b)[:,None],expected_pre=np.linalg.solve(A+.05*np.diag(np.diag(A)),b)[:,None],sparse_A=sparse_A,sparse_b=sparse_b[:,None],sparse_expected=np.linalg.solve(sparse_A,sparse_b)[:,None],sparse_expected_pre=sparse_pre[:,None]))
+    return dict(A=A,b=b[:,None],expected=np.linalg.solve(A,b)[:,None],expected_pre=np.linalg.solve(A+.05*np.diag(np.diag(A)),b)[:,None],sparse_A=sparse_A,sparse_b=sparse_b[:,None],sparse_expected=np.linalg.solve(sparse_A,sparse_b)[:,None],sparse_expected_pre=sparse_pre[:,None])
+
+
+def check(engine,binary_dir,matlab_dir,out):
+    import numpy as np
+    from scipy.io import savemat,loadmat
+    out=Path(out);out.mkdir(parents=True,exist_ok=False);binary=Path(binary_dir)/'radia_cuda_ic.mexw64'
+    fixture=out/'python-reference.mat'
+    savemat(fixture,make_fixture())
     engine.addpath(str(Path(__file__).parent),nargout=0)
     engine.validate_ic(str(fixture),str(Path(binary_dir).resolve()),str(Path(matlab_dir).resolve()),str(out/'numerical.mat'),nargout=0)
     native=loadmat(out/'numerical.mat',simplify_cells=True)['result'];assert native['passed']
