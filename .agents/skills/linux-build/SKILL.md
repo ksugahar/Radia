@@ -26,6 +26,41 @@ exact source revision being tested.
   provider or ABI cannot be established. Follow the guide's architecture
   commands and inspect the relevant flags with python tools/build_linux.py --help.
 
+## x86_64 notes from a 5.5.0 build
+
+These held for one x86_64 site with Intel LLVM and oneMKL. Recheck them on
+yours.
+
+- Install the exact fork SDK named in `pyproject.toml`
+  (`ngsolve-radia`/`netgen-mesher-radia` from PyPI). A site rebuild of the same
+  fork source with a local version label passes the runtime SDK check, but
+  conflicts with the wheel's `Requires-Dist`, so `pip check` fails.
+- For an offline compute node, run `pip download` on a networked node with
+  every manylinux tag from `manylinux_2_17` to `manylinux_2_34`, because some
+  dependencies (for example `netgen-occt`) ship only older tags. Include the
+  runtime dependencies `intel-cmplr-lib-rt` and `mkl`. Hash every file, then
+  install with `--no-index --require-hashes --no-deps` and run `pip check`.
+- Give `icpx` a recent GNU libstdc++ through `--gcc-toolchain`. Build against
+  the site oneMKL (`MKLROOT`) and keep `MKL_THREADING_LAYER=SEQUENTIAL`,
+  `MKL_INTERFACE_LAYER=LP64` and one thread per process.
+- `build_linux.py` puts the modules into `src/radia`. Then
+  `python -m build --wheel --no-isolation` packages that prebuilt payload,
+  because `setup.py` compiles nothing. The result is a `linux_x86_64` wheel,
+  not a manylinux wheel: keep it site-internal.
+- `tests/conftest.py` puts the checkout's `src` first, so tiers test the build
+  tree. Check the installed wheel separately: fresh venv, `--no-deps` install,
+  then import with `-I` from an empty directory and confirm `radia.__file__` is
+  inside that venv.
+- Run the tiers with `tools/run_test_tier.py`, using the same profiles and the
+  same per-tier `PYTHONPATH` as `.github/workflows/build-test.yml`. Subprocess
+  tests start a fresh interpreter, which needs `src` on `PYTHONPATH`. Do not add
+  `packages/radia-simulink/src`: radia-simulink is a later, Windows-only step,
+  and a radia test that needs it is a defect. Include `OCP`, `mcp` and
+  `trimesh` in the test closure. When the scheduler's debug queue is short,
+  chain separate build and test jobs.
+- The Linux fork SDK has no UMFPACK. A route that asks for `umfpack` fails
+  there; report it rather than switching solvers yourself.
+
 ## Verify and report
 
 Run the build on the target, import the rebuilt extensions in a fresh Python
