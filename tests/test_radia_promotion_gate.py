@@ -616,7 +616,7 @@ def test_publication_requires_the_four_lane_summary_for_the_published_wheel(defe
     if defect == "missing-lane": del lanes["linux-python-gpu"]
     if defect == "role": lanes["windows-python-gpu"]["build_role"] = "cpu-build"
     if defect == "failed": lanes["cpu"]["passed"] = False
-    if defect == "missing-check": lanes["matlab"]["checks"] = ["simulink_acceptance"]
+    if defect == "missing-check": lanes["matlab"]["checks"] = []
     if defect == "ci": summary["native_ci_passed"] = False
     if defect == "bad-hash": lanes["cpu"]["artifact_sha256"] = {"cpu.whl": "x"}
 
