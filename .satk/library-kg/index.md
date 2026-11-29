@@ -23,7 +23,6 @@ The active policy mode is defined in `.satk/block-policy.json`.
 Showing 10 of 23 blocks — see category pages for the full catalog.
 
 - [[blocks/Stream_Function_Optuna]] — MATLAB Optuna outer-loop search over explicit Stream Function ACA+/QR/TSVD batch analyses. One rising trigger runs th... from radia_simulink_library
-- [[blocks/Hysteretic_LTspice_Plant]] — Hysteretic LTspice Plant from radia_simulink_library
 - [[blocks/Motor]] — Motor batch analysis. Create settings with radia.simulink.writeApplicationConfig; a rising trigger executes the valid... from radia_simulink_library
 - [[blocks/Nonlinear_HDiv-MMM_Reactor]] — Native nonlinear HDiv-MMM reactor. Input is winding current; outputs are terminal voltage, flux linkage, differential... from radia_simulink_library
 - [[blocks/Motor_Angle_Family]] — Periodic motor ROM with native MEX interpolation, state update, and torque evaluation. from radia_simulink_library

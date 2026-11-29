@@ -133,8 +133,8 @@ is explicit in the block. Simulink is optional for standalone MEX use.
 ## Removed capabilities
 
 Standalone LTspice circuit parsing, conversion, execution, measurement, and
-verification moved to the fork at commit `4c780792c89ec1a2f52b8aa4a3d29fdb46207966`.
-The [migration map](https://github.com/ksugahar/ltspice-mcp/blob/4c780792c89ec1a2f52b8aa4a3d29fdb46207966/lab/PROVENANCE.tsv)
+verification moved to the fork at commit `f6214cc42c2268042642c5b4f26cfcc9d7621089`.
+The [migration map](https://github.com/ksugahar/ltspice-mcp/blob/f6214cc42c2268042642c5b4f26cfcc9d7621089/lab/PROVENANCE.tsv)
 lists destination paths for the Python and MATLAB implementations, tests, and fixtures.
 
 | Capability | Disposition |

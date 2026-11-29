@@ -40,10 +40,9 @@ under `docs/` explain and reproduce methods; they are not production GUIs.
   explicitly to those `.vol` region names, and compiled once during model
   initialization to the fixed-width numeric `RadiaMaterialBus`. MEX
   S-Functions never perform string or dictionary lookup per simulation step.
-- The same typed winding-terminal contract feeds either the native reduced
-  field/circuit state-space MEX path or an LTspice interval block. Switching
-  circuit backends must not change the `.vol`, material dictionary, winding
-  polarity, series/parallel identity, or mechanical state convention.
+- The typed winding-terminal contract feeds the native reduced field/circuit
+  state-space MEX path and preserves the `.vol`, material dictionary, winding
+  polarity, series/parallel identity, and mechanical state convention.
 - FEMM replacement is a multiphysics contract, not a magnetics-only claim.
   `Coupling/Field Study Configuration` compiles electrostatic, DC/AC current-flow,
   steady-heat, and time-harmonic eddy-current settings to `RadiaStudyBus`.
@@ -70,8 +69,6 @@ Applications/Field Study
 Material Models/Material Dictionary
 Coupling/Winding Dictionary
 Coupling/Field Study Configuration
-LTspice/LTspice Circuit
-LTspice/Hysteretic LTspice Plant
 ```
 
 The standard batch block has one boolean rising-trigger input and three

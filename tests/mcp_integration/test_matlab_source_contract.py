@@ -113,9 +113,6 @@ def test_optuna_simulink_contract_is_table_backed():
         "RandomSampler", "TPESampler", "NSGAIISampler"
     ]
     assert "parsim" in contract["parallel_trials"]["simulink"]
-    assert "ltspice" not in contract["parallel_trials"]
-    assert "ltspice_integrated_workflow" not in contract
-    assert "LTspiceRunner" not in contract["classes"]
     assert len(contract["simulink_blocks"]) == 3
     assert contract["cpu_radia_mex_supported"] is False
     assert contract["runtime_checked"] is False

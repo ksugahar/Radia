@@ -94,11 +94,11 @@ def test_optimize_server_builds_multiobjective_objective_code():
     assert "runner.optimizeParallel(study,10)" in resume["matlab_code"]
 
 
-def test_optimize_builder_rejects_retired_circuit_runner():
+def test_optimize_builder_rejects_unknown_runner():
     import pytest
 
     with pytest.raises(ValueError, match="objective or simulink"):
-        matlab_optimize_build({"runner": {"kind": "ltspice", "score_fcn": "scoreTrial"}})
+        matlab_optimize_build({"runner": {"kind": "unsupported", "score_fcn": "scoreTrial"}})
 
 
 def test_optimize_server_builds_cae_aware_native_simulink_code():

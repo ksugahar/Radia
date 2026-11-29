@@ -43,15 +43,6 @@ out-of-band poles.
 current (impedance) or the port voltage (admittance). `inverse()` switches
 orientation exactly.
 
-- **LTspice:** `write_ltspice_subckt` writes a `.subckt` with one
-  `Laplace=` E or G source per real first- or second-order pole section. It
-  uses the orientation whose transfer function is proper. The element fixes
-  the port relation, so either drive works. The pole-residue form is
-  checked against the descriptor response (relative 1e-6). Unstable or
-  defective poles, and a model that is improper in both orientations, are
-  rejected. AC analysis reproduces the model to round-off. A transient run
-  inherits LTspice's numerical Laplace convolution: a coupled RL step
-  response was within 1e-3.
 - **Simulink:** `export_prima_lti_json` writes `radia.prima.port_model.v1`.
   `radia.simulink.loadPrimaPortModel` builds the `dss` object and refuses
   the file unless `freqresp` reproduces the stored check response.
@@ -60,7 +51,7 @@ orientation exactly.
   inductive port as an admittance.
 
 Tests: `tests/test_prima_export.py`,
-`tests/ltspice/test_prima_laplace_ltspice.py` and
+and
 `tests/matlab/test_prima_port_model.m`.
 
 ## Modal-bulk SIBC
