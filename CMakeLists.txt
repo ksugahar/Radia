@@ -112,6 +112,21 @@ endif()
 message(STATUS "NGSolve_DIR: ${NGSolve_DIR}")
 message(STATUS "Netgen_DIR: ${Netgen_DIR}")
 
+# The CUDA SDK resolves CUDAToolkit as a transitive dependency.
+if(RADIA_BUILD_MATLAB_MEX AND RADIA_MATLAB_CUDA)
+  find_package(Matlab REQUIRED)
+  set(matlab_cuda "${Matlab_ROOT_DIR}/sys/cuda/win64/cuda")
+  set(CUDAToolkit_ROOT "${matlab_cuda}")
+  find_package(CUDAToolkit REQUIRED)
+  file(REAL_PATH "${CUDAToolkit_NVCC_EXECUTABLE}" toolkit_nvcc)
+  file(REAL_PATH "${matlab_cuda}/bin/nvcc.exe" matlab_nvcc)
+  if(NOT toolkit_nvcc STREQUAL matlab_nvcc OR NOT CUDAToolkit_VERSION MATCHES "^12[.]8([.]|$)")
+    message(FATAL_ERROR "The MATLAB gateway requires MATLAB-bundled CUDA 12.8")
+  endif()
+  set(CMAKE_CUDA_COMPILER "${matlab_nvcc}")
+  enable_language(CUDA)
+endif()
+
 # Find NGSolve (required for TaskManager parallelization in all targets)
 find_package(NGSolve CONFIG REQUIRED)
 
