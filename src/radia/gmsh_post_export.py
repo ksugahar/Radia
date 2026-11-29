@@ -150,7 +150,7 @@ def _emit_v42_msh(f, payload: PayloadV42) -> None:
         if e.dim:
             parts.append(str(len(e.bounding_tags)))
             parts += [str(t) for t in e.bounding_tags]
-            parts.append('0')  # MSH 4.2: no embedded entities
+            parts.append('0')  # Required MSH 4.2 embedded-entity count.
         f.write(' '.join(parts) + '\n')
     f.write('$EndEntities\n')
 
