@@ -5,4 +5,7 @@ extern "C" void RadiaProjectionGateway(int,mxArray**,int,const mxArray**);
 #else
 #define RADIA_PROJECTION_ENTRY mexFunction
 #endif
-void RADIA_PROJECTION_ENTRY(int nl,mxArray* out[],int nr,const mxArray* in[]){RadiaProjectionGateway(nl,out,nr,in);}
+void RADIA_PROJECTION_ENTRY(int outputs, mxArray** out, int inputs, const mxArray** in)
+{
+    RadiaProjectionGateway(outputs, out, inputs, in);
+}
