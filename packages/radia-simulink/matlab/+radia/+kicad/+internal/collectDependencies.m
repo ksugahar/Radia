@@ -3,7 +3,7 @@ function manifest=collectDependencies(netlistFile)
 arguments, netlistFile (1,1) string {mustBeFile}, end
 root=canonicalPath(netlistFile);rootFolder=canonicalPath(fileparts(root));visited=strings(0,1); local=strings(0,1); external=strings(0,1); unresolved=strings(0,1);
 walk(root);
-manifest=struct("schema","radia.ltspice.dependencies.v1","root",root,"local_files",unique(local,"stable"),"absolute_external",unique(external,"stable"),"unresolved_library_names",unique(unresolved,"stable"));
+manifest=struct("schema","radia.kicad.spice-dependencies.v1","root",root,"local_files",unique(local,"stable"),"absolute_external",unique(external,"stable"),"unresolved_library_names",unique(unresolved,"stable"));
     function walk(path)
         path=canonicalPath(path); if any(strcmpi(visited,path)),return,end; visited(end+1)=path;
         if isWithin(path,rootFolder),local(end+1)=path;else,external(end+1)=path;end
@@ -16,7 +16,7 @@ manifest=struct("schema","radia.ltspice.dependencies.v1","root",root,"local_file
             if isfile(candidate)
                 walk(canonicalPath(candidate));
             elseif contains(value,["/","\"])||startsWith(value,".")
-                error("radia:ltspice:MissingDependency","Missing LTspice dependency %s referenced by %s.",value,path);
+                error("radia:kicad:MissingDependency","Missing SPICE dependency %s referenced by %s.",value,path);
             else
                 unresolved(end+1)=value;
             end

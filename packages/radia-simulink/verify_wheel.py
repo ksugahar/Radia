@@ -146,7 +146,7 @@ def verify(path: Path) -> dict:
         if metadata["Name"] != "radia-simulink" or metadata.get_all("Requires-Dist"):
             # Test extras are allowed but runtime solver dependencies are not.
             requirements = metadata.get_all("Requires-Dist",[])
-            if metadata["Name"] != "radia-simulink" or any(not any(f'extra == "{extra}"' in r for extra in ('test', 'exchange', 'ltspice', 'coupling', 'gpu')) for r in requirements):
+            if metadata["Name"] != "radia-simulink" or any(not any(f'extra == "{extra}"' in r for extra in ('test', 'exchange', 'coupling', 'gpu')) for r in requirements):
                 raise ValueError("Unexpected GPU distribution identity/dependency")
         manifest_bytes = archive.read("radia_simulink/manifest.json")
         manifest = json.loads(manifest_bytes)
@@ -171,10 +171,10 @@ def verify(path: Path) -> dict:
                 or ams_receipt["binary_sha256"] != manifest["files"]["matlab/radia_cuda_ams.mexw64"]):
             raise ValueError("AMS CUDA binary receipt mismatch")
         for required in (binary,"matlab/+radia/+gpu/csrPCG.m", "matlab/+radia/+simulink/cudaPCGSFunction.m",
-                         "matlab/+radia/+ltspice/run.m", "matlab/radia_cuda_ams.mexw64",
+                         "matlab/radia_cuda_ams.mexw64",
                          "matlab/+radia/+gpu/readAMSExchange.m",
                          "matlab/+radia/+gpu/HCurlSystem.m", "matlab/+radia/+gpu/solveHCurl.m",
-                         "ams_exchange.py", "ltspice/__init__.py", "ltspice/cli.py", "LICENSE"):
+                         "ams_exchange.py", "LICENSE"):
             if required not in manifest["files"]:
                 raise ValueError(f"Missing GPU capability payload: {required}")
         ic_files = {'ic-build.json','matlab/radia_cuda_ic.mexw64',

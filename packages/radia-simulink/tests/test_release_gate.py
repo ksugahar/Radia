@@ -18,7 +18,7 @@ def test_release_rejects_foreign_ci_and_mismatched_installed_artifact(tmp_path,m
                manifest_sha256='d'*64)
     monkeypatch.setattr(gate,'verify',lambda path:wheel)
     (tmp_path/'radia_simulink-0.1.0a1-py3-none-win_amd64.whl').write_bytes(b'checked by wheel verifier')
-    record=dict(schema='radia.gpu.installed-acceptance.v1',passed=True,ltspice_checked=True,
+    record=dict(schema='radia.gpu.installed-acceptance.v1',passed=True,
                 source_commit='a'*40,wheel_sha256='b'*64,distribution_version='0.1.0a1',
                 manifest_sha256='d'*64,
                 simulink_repeated_runs=2,simulink_failure_cleanup=True)
@@ -56,7 +56,7 @@ def test_stable_release_requires_review_and_same_wheel_windows_gpu_parity(tmp_pa
     (artifact/'radia_simulink-0.1.0-py3-none-win_amd64.whl').write_bytes(b'checked separately')
     installed = dict(schema='radia.gpu.installed-acceptance.v1', passed=True,
                      source_commit=wheel['source_commit'], wheel_sha256=wheel['wheel_sha256'],
-                     distribution_version=wheel['version'], ltspice_checked=True,
+                     distribution_version=wheel['version'],
                      manifest_sha256=wheel['manifest_sha256'],
                      simulink_repeated_runs=2, simulink_failure_cleanup=True)
     (artifact/'result.json').write_text(json.dumps(installed))
@@ -115,7 +115,6 @@ def test_stable_release_requires_review_and_same_wheel_windows_gpu_parity(tmp_pa
         ('windows_gpu_acceptance.device', 'NVIDIA A100-SXM4-40GB-fake'),
         ('windows_gpu_acceptance.device', 'A100'),
         ('windows_gpu_acceptance.execution_role', 'cuda-build-host'),
-        ('windows_gpu_acceptance.ltspice_checked', False),
         ('windows_gpu_acceptance.cpu_parity_checked', False),
         ('windows_gpu_acceptance.simulink_failure_cleanup', False),
         ('windows_gpu_acceptance.simulink_repeated_runs', float('nan')),
