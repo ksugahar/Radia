@@ -92,7 +92,6 @@ For validation scope, see the [validation guide](VALIDATION_GUIDE.md).
 | Work with NGSolve from MATLAB | [Native mesh, space, and matrix walkthrough](../packages/radia-simulink/README.md) |
 | See Radia and NGSolve working together | [Integration notebook with saved results](ngsolve_integration/integration_basics.ipynb) |
 | Design coils and current sheets | [Stream-function applications](stream_function/application.md) |
-| Connect a circuit to a field workflow | [SpiceSim integration](spicesim/README.md) |
 | Build a MATLAB/Simulink application | [Radia library and native MEX interfaces](../packages/radia-simulink/README.md) |
 | Explore magnetic materials and open boundaries | [HDiv-MMM](hdiv_vim/README.md) and [Kelvin transformation](kelvin/KELVIN_TRANSFORMATION.md) |
 
@@ -196,7 +195,6 @@ has already passed the bibliography audit.
 - [PEEC_CONDUCTOR_MODELING_GUIDE.md](peec/PEEC_CONDUCTOR_MODELING_GUIDE.md) - Conductor modeling via `coil_from_cad.py` (5-predicate classification dispatch, RMF, adaptive resampling, cap-centroid endpoint anchoring -- updated for v4.55.0)
 - [PEEC_SHIELD_CONDUCTOR.md](peec/PEEC_SHIELD_CONDUCTOR.md) - Shield conductor modeling (`peec_shield.py`)
 - [PEEC_SURFACE_IMPEDANCE.md](peec/PEEC_SURFACE_IMPEDANCE.md) - Surface impedance formulation and SPICE export
-- [spicesim/README.md](spicesim/README.md) - Built-in `radia.spicesim` conversion, topology gates, CLI, MCP, and MATLAB bridge
 - [PEEC/BEM-A convergence validation](../validation_test/peec_bema_convergence/) - Result-bearing 3turnCoil convergence evidence.
 - [PEEC solver benchmark validation](../validation_test/solver_benchmarks/README.md) - Dense Ruehli vs HACApK timing, scaling, and crossover evidence kept outside the public demo corpus.
 

@@ -668,8 +668,6 @@ verifyEqual(testCase,string(motorFamilyContract.backend), ...
 verifyEqual(testCase,string(motorFamilyContract.state_lifecycle), ...
     "outputs-read;update-advance");
 verifyFalse(testCase,motorFamilyContract.python_per_step);
-verifyEqual(testCase,string(get_param("radia_simulink_library/SpiceSim/SpiceSim Circuit","FunctionName")),"radia_spicesim_sfun");
-verifyEqual(testCase,string(get_param("radia_simulink_library/SpiceSim/Hysteretic SpiceSim Plant","FunctionName")),"radia_hysteretic_spicesim_sfun");
 optunaPath = "radia_simulink_library/Optimization/Optuna Study";
 verifyEqual(testCase,string(get_param(optunaPath,"BlockType")),"SubSystem");
 verifyEqual(testCase,string(get_param(optunaPath,"Mask")),"on");

@@ -180,22 +180,6 @@ def test_matlab_consumer_uses_the_producer_fork_and_checks_abi_before_parity():
     assert "pip install @pins" not in commands
 
 
-def test_spicesim_acceptance_checks_both_checkouts_and_uploads_the_bound_log():
-    workflow = ROOT / ".github/workflows/spicesim-data-safety.yml"
-    document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
-    assert document[True]["workflow_dispatch"]["inputs"]["sha"]["required"]
-    for job in ("ci-impact", "matlab-data-contracts"):
-        steps = document["jobs"][job]["steps"]
-        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-        assert "ACCEPTANCE_SHA" in checkout["with"]["ref"]
-        assert any("git rev-parse HEAD" in step.get("run", "") for step in steps)
-    steps = document["jobs"]["matlab-data-contracts"]["steps"]
-    commands = "\n".join(step.get("run", "") for step in steps)
-    assert '"source_commit": os.environ["ACCEPTANCE_SHA"]' in commands
-    assert '"log_sha256": hashlib.sha256(output).hexdigest()' in commands
-    assert any(step.get("with", {}).get("name") == "spicesim-acceptance" for step in steps)
-
-
 def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)

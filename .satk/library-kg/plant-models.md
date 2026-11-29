@@ -2,16 +2,6 @@
 
 Use these blocks for plant model blocks.
 
-## Recommended Blocks
-
-### Hysteretic SpiceSim Plant
-
-- Block: [[blocks/Hysteretic_SpiceSim_Plant]]
-- Library: radia_simulink_library
-- ReferenceBlock: radia_simulink_library/SpiceSim/Hysteretic SpiceSim Plant
-- Use when: user asks for hysteretic spicesim plant.
-- Metadata quality: medium
-
 ## Low-Confidence Blocks
 
 ### Induction Heating

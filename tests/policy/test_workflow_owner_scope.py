@@ -97,7 +97,6 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
     assert not CONTRACT.selected("packages/radia-simulink/handover.md", projection)
     assert not CONTRACT.matches("packages/a/b.py", "packages/*.py")
     assert CONTRACT.matches("README.md", "**/*.md")
-    assert CONTRACT.matches("docs/spicesim/README.md", "docs/**/*.md")
     with pytest.raises(ValueError, match="unowned"):
         CONTRACT.owner_rule(MANIFEST, "unclassified-root-file")
     assert CONTRACT.owner_rule(MANIFEST, "packages/radia-mcp/src/radia_mcp/meta/server.py")["owners"] == ["radia-mcp"]
@@ -260,11 +259,6 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     adapter = (ROOT / "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py").read_text(encoding="utf-8")
     assert "radia.panels" in adapter
     assert "radia.vol_check" in (ROOT / "tests/test_ih_operator_assembly.py").read_text(encoding="utf-8")
-    # radia-simulink SpiceSim tests no longer import radia-mcp; the SpiceSim MCP lives outside this repo.
-    gpu_spicesim_tests = list((ROOT / "packages/radia-simulink/tests/spicesim").glob("test_*.py"))
-    assert gpu_spicesim_tests
-    assert not any("radia_mcp" in path.read_text(encoding="utf-8") for path in gpu_spicesim_tests)
-    assert "spicesim_rc.cir" in (ROOT / "tests/matlab/test_spicesim_workflow.m").read_text(encoding="utf-8")
 
 
 def test_root_prose_and_release_events_do_not_become_native_path_gates():
