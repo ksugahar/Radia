@@ -1,0 +1,89 @@
+function checkToolboxLifecycle(archive, stage, reportPath, expectedHash, oraclePath)
+%CHECKTOOLBOXLIFECYCLE Verify the owned install and exact payload, then uninstall.
+arguments
+    archive (1,1) string
+    stage (1,1) string
+    reportPath (1,1) string
+    expectedHash (1,1) string
+    oraclePath (1,1) string
+end
+uuid = "9ac2cc0b-8310-44e0-88d8-1587c9f78391";
+before = matlab.addons.toolbox.installedToolboxes();
+assert(~any(strcmpi({before.Guid},uuid)), 'radia:toolbox:ExistingInstall', ...
+    'The qualification account already owns this toolbox UUID.');
+assert(isempty(which('radia.setup')), 'radia:toolbox:Shadowed', ...
+    'A Radia checkout or an existing installation is already on the MATLAB path.');
+assert(strcmp(hashFile(archive), expectedHash), 'radia:toolbox:ArchiveDigest', ...
+    'Archive differs from the A100 producer seal.');
+info = matlab.addons.toolbox.installToolbox(archive);
+cleanup = onCleanup(@() uninstallOwned(uuid));
+assert(strcmpi(info.Guid,uuid), 'radia:toolbox:Guid', 'Unexpected toolbox UUID.');
+expected = jsondecode(fileread(fullfile(stage,"toolbox-manifest.json")));
+assert(string(info.Version) == string(expected.version), 'radia:toolbox:Version', ...
+    'Installed toolbox version differs from the verified stage.');
+resolved = string(which('radia.setup'));
+assert(endsWith(resolved,filesep + "+radia" + filesep + "setup.m"), ...
+    'radia:toolbox:Path', 'Installed entry does not resolve.');
+root = fileparts(fileparts(resolved));
+stagedFiles = dir(fullfile(stage,"**","*"));
+stagedFiles = stagedFiles(~[stagedFiles.isdir]);
+for entry = stagedFiles'
+    staged = fullfile(entry.folder,entry.name);
+    relative = extractAfter(string(staged),strlength(stage));
+    installed = root + relative;
+    assert(isfile(installed) && strcmp(hashFile(staged),hashFile(installed)), ...
+        'radia:toolbox:Digest', 'Installed payload differs for %s.',relative);
+end
+assert(startsWith(string(which('radia.hFromSegmentsComplex')), root + filesep), ...
+    'radia:toolbox:CPUShadowed', 'CPU field wrapper did not resolve to the installed toolbox.');
+assert(startsWith(string(which('radia_mex')), root + filesep), ...
+    'radia:toolbox:MexShadowed', 'CPU MEX did not resolve to the installed toolbox.');
+fixture = jsondecode(fileread(oraclePath));
+assert(fixture.threads == 1);
+[realField, imagField] = radia.hFromSegmentsComplex( ...
+    reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
+    fixture.real,fixture.imag,fixture.threads);
+python = pyenv;
+assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
+    'CPU MEX loaded Python in a fresh MATLAB process.');
+process = System.Diagnostics.Process.GetCurrentProcess();
+modules = process.Modules;
+for index = 0:double(modules.Count)-1
+    item = modules.Item(index);
+    name = char(item.ModuleName);
+    assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
+        'radia:toolbox:PythonDll', 'CPU MEX caused a Python DLL to be loaded.');
+end
+bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
+assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
+    'CPU MEX field differs from the Radia Python oracle.');
+clear cleanup
+after = matlab.addons.toolbox.installedToolboxes();
+assert(isequaln(before,after) && isempty(which('radia.setup')), ...
+    'radia:toolbox:Uninstall', 'Toolbox registration or resolver path changed.');
+report = struct("schema","radia.simulink-toolbox-lifecycle.v1","installed",true, ...
+    "uninstalled",true,"cpu_field_bitwise",true,"matlab_python_free",true,"toolbox_sha256",hashFile(archive),"version",info.Version);
+fid = fopen(reportPath,'w','n','UTF-8');
+assert(fid >= 0, 'radia:toolbox:Report', 'Could not write lifecycle result.');
+closeReport = onCleanup(@() fclose(fid));
+fprintf(fid,'%s\n',jsonencode(report));
+end
+
+function uninstallOwned(uuid)
+entries = matlab.addons.toolbox.installedToolboxes();
+owned = entries(strcmpi({entries.Guid},uuid));
+if isscalar(owned)
+    matlab.addons.toolbox.uninstallToolbox(owned);
+end
+end
+
+function value = hashFile(file)
+fid = fopen(file,'rb');
+assert(fid >= 0, 'radia:toolbox:Read', 'Could not read %s.',file);
+cleanup = onCleanup(@() fclose(fid));
+digest = java.security.MessageDigest.getInstance('SHA-256');
+while ~feof(fid)
+    digest.update(typecast(fread(fid,1048576,'*uint8'),'int8'));
+end
+value = lower(reshape(dec2hex(typecast(digest.digest(),'uint8'),2).',1,[]));
+end

@@ -1,0 +1,69 @@
+param(
+    [Parameter(Mandatory)][string] $Receipt,
+    [Parameter(Mandatory)][string] $Scratch,
+    [Parameter(Mandatory)][string] $Matlab
+)
+$ErrorActionPreference = 'Stop'
+function Invoke-OwnedChild {
+    param([string] $Executable, [string[]] $Arguments, [string] $MatlabPath)
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $Executable
+    $info.WorkingDirectory = $Scratch
+    $info.UseShellExecute = $false
+    foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
+    $info.Environment['PYTEST_ADDOPTS'] = '--basetemp=' + (Join-Path $Scratch 'pytest')
+    if ($MatlabPath) { $info.Environment['PATH'] = "$MatlabPath;$env:PATH" }
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "Child failed ($($process.ExitCode)): $Executable" }
+    } finally {
+        $process.Dispose()
+    }
+}
+
+if ($Scratch -notmatch '^[A-Za-z]:[\\/]' -or
+    (Get-PSDrive -Name $Scratch.Substring(0,1)).DisplayRoot) {
+    throw 'The A100 pytest base and child working directory must be on local disk.'
+}
+$inputRoot = Split-Path -Parent $Receipt
+$lock = Join-Path $inputRoot 'oracle-requirements.txt'
+$manifest = Get-Content -Raw -LiteralPath $Receipt | ConvertFrom-Json
+if ($manifest.oracle_lock_sha256 -cne (Get-FileHash -LiteralPath $lock).Hash.ToLowerInvariant()) {
+    throw 'Python oracle lock hash mismatch.'
+}
+$wheelhouse = Join-Path $inputRoot 'wheelhouse'
+$bootstrap = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+$venv = Join-Path $Scratch 'oracle'
+Invoke-OwnedChild $bootstrap @('-m', 'venv', $venv)
+$python = Join-Path $venv 'Scripts/python.exe'
+$installReport = Join-Path $Scratch 'oracle-install.json'
+Invoke-OwnedChild $python @('-I', '-m', 'pip', 'install', '--no-index', '--only-binary=:all:',
+    '--require-hashes', '--report', $installReport, '--find-links', $wheelhouse, '-r', $lock)
+$installed = (Get-Content -Raw -LiteralPath $installReport | ConvertFrom-Json).install
+$pins = @{
+    'radia' = '3da1e2445e2520521fe14e63f0e307ffea37fcaa8ce4a50f85966c018e2c81fd'
+    'ngsolve-radia' = '53486a2fd97dcf460d068d65cba6cfeeb88d7495102f79ba5a83c9a410a9a17f'
+    'netgen-mesher-radia' = 'cd1c6c55128307dd280246cf09768fa9c8c2a38ae9d15535fbd67d3fe4231e2e'
+}
+foreach ($name in $pins.Keys) {
+    $entry = @($installed | Where-Object { ($_.metadata.name -replace '_', '-') -eq $name })
+    if ($entry.Count -ne 1 -or $entry[0].download_info.archive_info.hashes.sha256 -cne $pins[$name]) {
+        throw "Installed wheel digest mismatch: $name."
+    }
+}
+Invoke-OwnedChild $python @('-I', '-m', 'pip', 'check')
+Invoke-OwnedChild $python @('-I', '-c', 'import importlib.metadata as m, radia._radia_pybind; assert all(m.version(n) == v for n, v in (("radia","5.5.0"),("ngsolve-radia","6.2.2608.post493"),("netgen-mesher-radia","6.2.2608.post137")))')
+$mkl = Join-Path $venv 'Library/bin'
+if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
+    throw 'Expected MKL runtime in the isolated oracle environment.'
+}
+$env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
+Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE)
+$producer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); packageToolboxCandidate(getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_ARCHIVE'));"
+Invoke-OwnedChild $Matlab @('-batch', $producer) $mkl
+$env:RADIA_TOOLBOX_EXPECTED_HASH = (Get-FileHash -LiteralPath $env:RADIA_TOOLBOX_ARCHIVE).Hash.ToLowerInvariant()
+$seal = Join-Path $Scratch 'toolbox.sha256'
+[IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
+$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
+Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl
