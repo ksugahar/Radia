@@ -471,6 +471,32 @@ class _Wall:
         return self.pts[j0] + w * e, j0 + (w if j1 > j0 else -w)
 
 
+def _project_index(pts, p):
+    """Fractional index of the point of polyline pts closest to p."""
+    a, e = pts[:-1], np.diff(pts, axis=0)
+    ee = np.einsum("ij,ij->i", e, e)
+    w = np.clip(np.einsum("ij,ij->i", p - a, e) / np.where(ee > 0, ee, 1.0), 0.0, 1.0)
+    d = np.linalg.norm(a + w[:, None] * e - p, axis=1)
+    j = int(np.argmin(d))
+    return j + float(w[j])
+
+
+def _wall_polyline(wall, p_first, p_last, full_cycle):
+    """Dense traced wall line between its first and last mesh section points."""
+    pts = wall.pts
+    if full_cycle:
+        return np.array(pts, float)
+    s0, s1 = _project_index(pts, p_first), _project_index(pts, p_last)
+    if wall.closed and s1 < s0:
+        body = pts[:-1]
+        pts = np.vstack([body, body, body[:1]])
+        s1 += len(body)
+    if s1 <= s0:
+        return None
+    inner = pts[int(np.floor(s0)) + 1:int(np.ceil(s1))]
+    return np.vstack([np.asarray(p_first, float)[None], inner, np.asarray(p_last, float)[None]])
+
+
 # ---------------------------------------------------------------- hex checks
 def hex_corner_jacobians(nodes_m: NDArray, hexes: NDArray) -> NDArray:
     """Corner Jacobian determinants (n, 8) of Gmsh-ordered hexes (0-based node indices)."""
@@ -566,7 +592,14 @@ def face_census(hexes: NDArray, tube_of: NDArray) -> dict:
 @dataclass
 class FluxTubeMesh:
     """Conforming hex flux tubes. hexes are 0-based node indices in Gmsh order, oriented so
-    that the corner Jacobians are positive; tube_of is the seed cell of every hex."""
+    that the corner Jacobians are positive; tube_of is the seed cell of every hex.
+    wall_lines are the traced wall field lines at full tracing resolution, cut at the first
+    and last section the mesh uses on that wall (a closed wall used at every level is the whole
+    loop, first point repeated last); wall_line_tubes lists the seed cells each line bounds and
+    wall_line_corner marks lines through seed-cell corners (one per equal-flux cell, unlike the
+    chart subdivision and rim grading walls between them); wall_line_edge marks lines seeded
+    on the outer edge of the seed patch. They pass through the wall nodes of the hexes, so the
+    drawn lines and the mesh agree."""
 
     nodes_m: NDArray[np.float64]
     hexes: NDArray[np.int64]
@@ -574,6 +607,10 @@ class FluxTubeMesh:
     tubes: list
     info: dict = field(default_factory=dict)
     status: str = STATUS
+    wall_lines: list = field(default_factory=list)
+    wall_line_tubes: list = field(default_factory=list)
+    wall_line_corner: list = field(default_factory=list)
+    wall_line_edge: list = field(default_factory=list)
 
 
 def build_flux_tube_mesh(
@@ -772,6 +809,30 @@ def build_flux_tube_mesh(
                 wall_pt[(i, k)] = walls[i].radial_point(R, 1 if sk > 0 else -1,
                                                         np.asarray(radial_centre, float))[0]
 
+    wall_lines, wall_line_ids = [], []
+    for i, ks in sorted(need.items()):
+        kk = sorted({wkey(i, k)[1] for k in ks})
+        line = _wall_polyline(walls[i], wall_pt[(i, kk[0])], wall_pt[(i, kk[-1])],
+                              full_cycle=walls[i].closed and len(kk) == n_sec)
+        if line is not None:
+            wall_lines.append(line)
+            wall_line_ids.append(i)
+    corner_walls = {ids[e] for sides in cell_walls for ids in sides for e in (0, -1)}
+    tol = 1e-9 * max(float(np.ptp(cells[:, :2])), float(np.ptp(cells[:, 2:])), 1e-300)
+    x0, x1, e0, e1 = cells[:, 0].min(), cells[:, 1].max(), cells[:, 2].min(), cells[:, 3].max()
+    edge_walls = set()
+    for sc, sides in zip(side_chart, cell_walls):
+        for (xs, es), ids in zip(sc, sides):
+            for x, e, i in zip(xs, es, ids):
+                if (abs(x - x1) < tol or (not collapsed_xi0 and abs(x - x0) < tol)
+                        or (not periodic_eta and min(abs(e - e0), abs(e - e1)) < tol)):
+                    edge_walls.add(i)
+    wall_tubes = {}
+    for c, t in enumerate(tubes):
+        if t["ok"]:
+            for i in t["walls"]:
+                wall_tubes.setdefault(i, []).append(c)
+
     node_id, coords = {}, []
 
     def nid(k_, p):
@@ -872,7 +933,10 @@ def build_flux_tube_mesh(
             "target_cell_flux_Wb": float(seeds.target_cell_flux_Wb),
             "grid_nx_ny_per_cell": [[len(x) - 1, len(y) - 1] for x, y in zip(X, Y)],
             "build_s": time.perf_counter() - t_start, "trace_record": {"trace_s": record.get("trace_s")}}
-    return FluxTubeMesh(np.asarray(coords), E[order], tube_of[order], tube_stats, info)
+    return FluxTubeMesh(np.asarray(coords), E[order], tube_of[order], tube_stats, info,
+                        wall_lines=wall_lines, wall_line_tubes=[wall_tubes.get(i, []) for i in wall_line_ids],
+                        wall_line_corner=[i in corner_walls for i in wall_line_ids],
+                        wall_line_edge=[i in edge_walls for i in wall_line_ids])
 
 
 def flux_tube_report(mesh: FluxTubeMesh) -> dict:
@@ -891,6 +955,32 @@ def flux_tube_report(mesh: FluxTubeMesh) -> dict:
             "flux_ratio_min_max": [min(s["flux_ratio_min_max"][0] for s in built),
                                    max(s["flux_ratio_min_max"][1] for s in built)],
             "untraced_tubes": len(mesh.tubes) - len(built), "faces": census}
+
+
+def write_flux_tube_lines_pos(path, mesh: FluxTubeMesh, length_scale: float = 1.0,
+                              view_name: str = "flux tube wall lines", corners_only: bool = True,
+                              patch_edge: bool = False) -> int:
+    """Write mesh.wall_lines as one Gmsh list-format view of line segments (SL). The value
+    on each line is the smallest seed cell it bounds, so a colour map separates tubes.
+    corners_only keeps the lines through seed-cell corners, so line spacing follows the
+    equal-flux cells; False also writes the subdivision walls. patch_edge=False leaves out
+    the lines seeded on the outer edge of the seed patch (on a patch just inside a magnet
+    they are short loops hugging its surface). Coordinates are divided by length_scale
+    (1e-3 writes millimetres). Returns the number of lines written."""
+    n = 0
+    with open(path, "w", encoding="utf-8", newline="\n") as fo:
+        fo.write('View "%s" {\n' % view_name.replace('"', "'"))
+        for line, cells, corner, edge in zip(mesh.wall_lines, mesh.wall_line_tubes,
+                                             mesh.wall_line_corner, mesh.wall_line_edge):
+            if (corners_only and not corner) or (edge and not patch_edge):
+                continue
+            n += 1
+            v = float(min(cells)) if cells else 0.0
+            P = np.asarray(line, float) / float(length_scale)
+            for a, b in zip(P[:-1], P[1:]):
+                fo.write("SL(%.9g,%.9g,%.9g,%.9g,%.9g,%.9g){%.9g,%.9g};\n" % (*a, *b, v, v))
+        fo.write("};\n")
+    return n
 
 
 def write_flux_tube_msh(path, mesh: FluxTubeMesh, length_scale: float = 1.0) -> None:

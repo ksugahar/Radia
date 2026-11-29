@@ -6,10 +6,13 @@ spherical cap chart and its two-crossing chords, the Bernstein Jacobian bound
 case with a 2:1 rim: face conformity, the 2:1 seam (every fine face shared
 once, opposite orientation), positive Jacobian bound inside every hex,
 section flux against the analytic tube flux, and native Gmsh readback of the
-written MSH. A straight-wire case guards the planar balanced route.
+written MSH, and the drawn wall lines (end on mesh nodes, follow the analytic
+field lines, corner selection, SL view). A straight-wire case guards the
+planar balanced route.
 Assumes closed forms: a uniformly magnetized sphere (mu0 M = 1 T along z) has
 B = 2/3 T inside, so a disk or cap of radius R inside carries 2/3 pi R^2 Wb;
-a straight wire carries mu0 I h ln(r2 / r1) / (2 pi) through a radial
+outside, a dipole field line keeps r / sin^2(theta), inside it keeps its
+distance from the axis; a straight wire carries mu0 I h ln(r2 / r1) / (2 pi) through a radial
 rectangle. The flux bounds are coarse-mesh regression guards (bilinear
 section quads, 4 segments per cell side), not accuracy criteria.
 """
@@ -26,7 +29,7 @@ from radia.flux_seeding import (annular_patch, balanced_equal_flux_seeds, planar
                                 surface_crossings)
 from radia.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census, flux_tube_report,
                                   hex_corner_jacobians, hex_jacobian_lower_bound,
-                                  write_flux_tube_msh)
+                                  write_flux_tube_lines_pos, write_flux_tube_msh)
 
 MU0 = 4e-7 * np.pi
 A = 0.05
@@ -243,6 +246,38 @@ def test_sphere_section_flux_matches_analytic_tube_flux(sphere_mesh):
     assert seeds.target_cell_flux_Wb == pytest.approx(analytic, rel=1e-3)
     flux = np.concatenate([s["section_flux_Wb"] for s in mesh.tubes]) / analytic
     assert 0.95 < flux.min() and flux.max() < 1.05, (flux.min(), flux.max())
+
+
+def test_wall_lines_end_on_nodes_and_follow_the_field(sphere_mesh, tmp_path):
+    mesh, _ = sphere_mesh
+    lines = [np.asarray(l, float) for l in mesh.wall_lines]
+    assert len(lines) == len(mesh.wall_line_tubes) == len(mesh.wall_line_corner) > 0
+    ends = np.array([l[e] for l in lines for e in (0, -1)])
+    gap = np.min(np.linalg.norm(mesh.nodes_m[None, :, :] - ends[:, None, :], axis=2), axis=1)
+    assert gap.max() < 1e-12, gap.max()
+    worst_out = worst_in = 0.0
+    for l in lines:
+        r = np.linalg.norm(l, axis=1); rho = np.hypot(l[:, 0], l[:, 1])
+        off_axis = rho > 1e-3 * A                  # the axis line has no finite r / sin^2
+        out = (r > 1.02 * A) & off_axis; inn = r < 0.98 * A
+        if out.sum() > 2:
+            c = r[out] ** 3 / rho[out] ** 2
+            worst_out = max(worst_out, np.ptp(c) / c.mean())
+        if inn.sum() > 2:
+            worst_in = max(worst_in, np.ptp(rho[inn]) / A)
+    assert worst_out < 0.02 and worst_in < 0.01, (worst_out, worst_in)
+    corners = int(np.sum(mesh.wall_line_corner))
+    assert 0 < corners < len(lines)
+    edge = np.array(mesh.wall_line_edge)
+    rho0 = np.array([np.hypot(*l[np.argmin(np.abs(l[:, 2])), :2]) for l in lines])
+    assert edge.any() and np.allclose(rho0[edge], 0.999 * A, rtol=1e-6) and np.all(rho0[~edge] < 0.998 * A),         (rho0[edge].min(), rho0[~edge].max())
+    keep = np.array(mesh.wall_line_corner) & ~edge
+    path = tmp_path / "lines.pos"
+    assert write_flux_tube_lines_pos(path, mesh, length_scale=1e-3) == int(keep.sum())
+    n_sl = path.read_text(encoding="utf-8").count("SL(")
+    assert n_sl == sum(len(l) - 1 for l, k in zip(lines, keep) if k)
+    assert write_flux_tube_lines_pos(path, mesh, patch_edge=True) == corners
+    assert write_flux_tube_lines_pos(path, mesh, corners_only=False, patch_edge=True) == len(lines)
 
 
 def _readback(path, tmp_path):
