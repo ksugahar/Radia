@@ -16,7 +16,7 @@ def test_every_python_module_has_an_explicit_cpu_ownership_classification():
     assert result["classified_file_count"] == result["python_file_count"] > 0
     assert all(item["classification"] == "cpu-python-only" and not item["matlab"]
                for item in result["assignments"])
-    assert not any(item["python"].startswith(("simulink/", "spicesim/"))
+    assert not any(item["python"].startswith("simulink/")
                    for item in result["assignments"])
     assert all(item["classification"] == "cpu-python-only" for item in result["binary_extensions"])
     assert [item["id"] for item in result["gpu_features"]] == [

@@ -2,6 +2,8 @@
 
 ## 5.4.6
 
+- Move SpiceSim-specific documentation and validation tooling out of Radia.
+
 - Add the experimental PEEC fin-coil workflow for STEP inputs. Workpiece
   heating accuracy is unqualified. PRIMA is available for evaluation and
   remains outside production qualification.

@@ -47,7 +47,6 @@ def runtime_contract(python_selected):
         'matlab_gpu': ['MATLAB R2026a', 'Parallel Computing Toolbox', 'NVIDIA GPU/driver'],
         'simulink_gpu': ['MATLAB R2026a', 'Parallel Computing Toolbox', 'Simulink', 'NVIDIA GPU/driver'],
         'python_cpu': ['Compatible Python, NumPy and NGSolve'],
-        'spicesim': ['User-installed SpiceSim'],
     }
     if python_selected:
         interfaces['python_gpu'] = ['Qualified CPython/NGSolve ABI', 'NVIDIA GPU/driver',
