@@ -18,15 +18,11 @@
 #include "rad_geometry_3d_aux.h"
 #include "rad_rectangular_block.h"
 #include "rad_arc_current.h"
-#include "rad_coefficient_field.h"
 #include "rad_planar_2d.h"
 #include "rad_extruded_polygon.h"
 #include "rad_polyhedron.h"
 #include "rad_convergence.h"
 #include "rad_operation_names.h"
-#ifndef RADIA_MEX_NO_PYTHON
-#include <Python.h>
-#endif
 
 #include <math.h>
 #include <string.h>
@@ -2307,31 +2303,3 @@ int radTApplication::ProcMPI(const char* sCommand, double* arData, long* pnData,
 //-------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------
-
-int radTApplication::SetCoefficientFunctionFieldSource(PyObject* callback)
-{
-	#ifdef RADIA_MEX_NO_PYTHON
-	(void)callback;
-	Send.ErrorMessage("Radia::Error: Python coefficient-function callbacks are unavailable in the native MEX gateway");
-	return 0;
-	#else
-	if(!callback) return 0;
-	if(!PyCallable_Check(callback)) {
-		Send.ErrorMessage("Radia::Error: Callback must be callable");
-		return 0;
-	}
-
-	try
-	{
-		radThg hg(new radTCoefficientFunctionFieldSource(callback));
-		int ElemKey = AddElementToContainer(hg);
-		if(SendingIsRequired) Send.Int(ElemKey);
-		return ElemKey;
-	}
-	catch(...)
-	{
-		Initialize();
-		return 0;
-	}
-	#endif
-}

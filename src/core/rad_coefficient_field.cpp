@@ -13,37 +13,10 @@
 
 #include "rad_coefficient_field.h"
 #include "rad_exception.h"
-#include <stdexcept>
+#include "rad_application.h"
+#include "rad_io_buffer.h"
+#include "radentry.h"
 #include <iostream>
-
-#ifdef RADIA_MEX_NO_PYTHON
-
-radTCoefficientFunctionFieldSource::radTCoefficientFunctionFieldSource(PyObject*)
-	: cf_callback(nullptr)
-{
-	throw std::runtime_error(
-		"Python coefficient-function callbacks are unavailable in the native MEX gateway");
-}
-
-radTCoefficientFunctionFieldSource::radTCoefficientFunctionFieldSource(
-	const radTCoefficientFunctionFieldSource& src)
-	: radTg3d(src), cf_callback(nullptr)
-{
-	(void)src;
-}
-
-radTCoefficientFunctionFieldSource::~radTCoefficientFunctionFieldSource() = default;
-
-void radTCoefficientFunctionFieldSource::B_comp(radTField*) {}
-void radTCoefficientFunctionFieldSource::B_intComp(radTField*) {}
-
-int radTCoefficientFunctionFieldSource::DuplicateItself(
-	radThg&, radTApplication*, char)
-{
-	return 0;
-}
-
-#else
 
 #include <Python.h>
 
@@ -287,6 +260,35 @@ int radTCoefficientFunctionFieldSource::DuplicateItself(
 	return FinishDuplication(new radTCoefficientFunctionFieldSource(*this), hg);
 }
 
-#endif
+int radTApplication::SetCoefficientFunctionFieldSource(PyObject* callback)
+{
+	if(!callback) return 0;
+	if(!PyCallable_Check(callback)) {
+		Send.ErrorMessage("Radia::Error: Callback must be callable");
+		return 0;
+	}
 
-//-------------------------------------------------------------------------
+	try
+	{
+		radThg hg(new radTCoefficientFunctionFieldSource(callback));
+		int ElemKey = AddElementToContainer(hg);
+		if(SendingIsRequired) Send.Int(ElemKey);
+		return ElemKey;
+	}
+	catch(...)
+	{
+		Initialize();
+		return 0;
+	}
+}
+
+extern radTApplication rad;
+extern radTIOBuffer ioBuffer;
+
+int CALL RadObjBckgCF(int* n, PyObject* callback)
+{
+	rad.SetCoefficientFunctionFieldSource(callback);
+
+	*n = ioBuffer.OutInt();
+	return ioBuffer.OutErrorStatus();
+}
