@@ -81,7 +81,7 @@ to PyPI. Each distribution follows its own declared verification targets:
 |                   |                         | the Python GPU payload from the Windows GPU lane  |
 | radia-mcp         | `radia-mcp-v`           | MCP guidance and workflows, including mixed omega;|
 |                   |                         | Cubit MCP and the curved .vol worker              |
-| radia-simulink | `radia-simulink-v` | Independently released mexcuda, MATLAB, LTspice and Simulink support |
+| radia-simulink | `radia-simulink-v` | Independently released mexcuda, MATLAB and Simulink support |
 
 radia-optuna releases from its own repository and
 lanes. Packages are independently released. radia-mcp uses release-dual
@@ -150,11 +150,11 @@ the AI-readable summary; independent package lanes are excluded.
 ## simulink_candidate — independent GPU distribution boundary
 ## ===
 
-The `radia` CPU lane does not ship mexcuda, MATLAB, LTspice or Simulink
+The `radia` CPU lane does not ship mexcuda, MATLAB or Simulink
 artifacts. The retired `release_quad simulink-candidate` route has been deleted.
 Use the independent `packages/radia-simulink` build, installed-wheel acceptance
 and `radia-simulink-release.yml` publication workflow on the Windows GPU
-validation host; its MATLAB/Simulink and LTspice acceptance is the `matlab`
+validation host; its MATLAB/Simulink acceptance is the `matlab`
 lane receipt. Do not attach its artifacts or CI requirements to the CPU lane.
 
 The solver candidate lane never installs, uninstalls, repoints or reconnects

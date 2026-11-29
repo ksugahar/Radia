@@ -59,9 +59,9 @@ crystallized as its own package.
   `radia-mcp-ih`, `-maglev`, `-electromagnet`, `-motor`, `-pcb`, `-acoustic`,
   `-rna` (RNA/MEC with magnetic materials). Tools: `radia-mcp-meta`,
   `radia-mcp-mathematica`, `matlab-mcp-lab`, `gmsh-mcp`, `build123d-mcp`.
-  Pack members are domains without their own command. Remove the LTspice
-  server, the NDT domain, the retired panel-review server and the former
-  combined MATLAB/FEM-BEM import namespace.
+  Pack members are domains without their own command. Remove the NDT
+  domain, the retired panel-review server and the former combined
+  MATLAB/FEM-BEM import namespace.
 
 - Make Gmsh documentation, examples and solver-boundary lint post-processing
   only: use Gmsh 5 / MSH 4.2 results, native view tools and checked Netgen/Cubit
@@ -916,8 +916,8 @@ crystallized as its own package.
   and flying-beam views, with bounded inputs and public-safe artifact metadata.
   Field comparison, flux and line integrals, Maxwell force, gap harmonics, and
   Poincare reductions are now registered first-class tools.
-- Extended Cubit/Gmsh contracts for topology-optimization material fractions
-  and the integrated Radia LTspice operating surface. A closure miss now names
+- Extended Cubit/Gmsh contracts for topology-optimization material fractions.
+  A closure miss now names
   both the Sculpt lattice and the source design mesh without prescribing a
   misleading automatic refinement.
 
@@ -1253,7 +1253,7 @@ crystallized as its own package.
   conductor-cycle retention, and the shared-mesh BDM-MMM coupling API.
 - Corrected HDiv family terminology to BDM1/BDM2 throughout the live API
   knowledge and added focused family-dimension and production-contract tests.
-- Strengthened CQ contour, ACA pivot, LTspice event-window, and group-delay
+- Strengthened CQ contour, ACA pivot, and group-delay
   evidence gates, and synchronized IH guidance with the removed invalid
   incident-potential and loop-current routes.
 

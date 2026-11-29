@@ -84,7 +84,7 @@ def test_optuna_simulink_contract_is_table_backed():
     assert "ObjectiveTable" in contract["tables"]
     assert "ConstraintTable" in contract["tables"]
     assert "SamplerStateTable" in contract["tables"]
-    assert contract["schema"].endswith("/v5")
+    assert contract["schema"] == "radia-mcp.matlab-optuna-simulink/v6"
     assert contract["upstream_oracle"]["ok"] is True
     assert contract["upstream_oracle"]["oracle_versions"]["optuna"] == "5.0.0"
     assert contract["native_acceleration"]["upstream_python_gp_python_per_trial"] is True
@@ -113,8 +113,9 @@ def test_optuna_simulink_contract_is_table_backed():
         "RandomSampler", "TPESampler", "NSGAIISampler"
     ]
     assert "parsim" in contract["parallel_trials"]["simulink"]
-    assert "parfeval" in contract["parallel_trials"]["ltspice"]
-    assert "complex" in contract["ltspice_integrated_workflow"]["raw"]
+    assert "ltspice" not in contract["parallel_trials"]
+    assert "ltspice_integrated_workflow" not in contract
+    assert "LTspiceRunner" not in contract["classes"]
     assert len(contract["simulink_blocks"]) == 3
     assert contract["cpu_radia_mex_supported"] is False
     assert contract["runtime_checked"] is False

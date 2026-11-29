@@ -1,4 +1,4 @@
-"""Executable-manual helpers for MATLAB/Simulink/LTspice optimization."""
+"""Executable-manual helpers for MATLAB/Simulink optimization."""
 
 from __future__ import annotations
 
@@ -36,7 +36,6 @@ _RUNNER_KEYS = {
         "result_fcn", "failure_classifier_fcn", "stop_time", "use_fast_restart", "context",
         "continue_on_error", "batch_size",
     }),
-    "ltspice": frozenset({"kind", "netlist", "configure_fcn", "score_fcn"}),
 }
 
 
@@ -89,9 +88,9 @@ def matlab_optimize_build(spec: Mapping[str, Any] | str) -> dict[str, Any]:
     runner = dict(runner)
     kind = str(runner.get("kind", "objective")).lower()
     if kind not in _RUNNER_KEYS:
-        raise ValueError("runner.kind must be objective, simulink, or ltspice")
+        raise ValueError("runner.kind must be objective or simulink")
     _reject_unknown(runner, _RUNNER_KEYS[kind], f"runner ({kind})")
-    parallel = _strict_bool(spec.get("parallel", kind in {"simulink", "ltspice"}), "parallel")
+    parallel = _strict_bool(spec.get("parallel", kind == "simulink"), "parallel")
     storage = str(spec.get("storage", ""))
     live = _strict_bool(spec.get("live_monitor", True), "live_monitor")
     code = _matlab_code(
@@ -320,14 +319,6 @@ def _matlab_code(name, directions, sampler_code, n_trials, runner, parallel, sto
             lines.append(
                 f"runner=radia.optuna.SimulinkRunner('{model}'," +
                 ",".join(constructor) + ");"
-            )
-        else:
-            configure = _function(runner.get("configure_fcn"), "runner.configure_fcn")
-            netlist = _quote(str(runner.get("netlist", "")))
-            if not netlist:
-                raise ValueError("runner.netlist is required")
-            lines.append(
-                f"runner=radia.optuna.LTspiceRunner('{netlist}',ConfigureFcn=@{configure},ScoreFcn=@{score});"
             )
         method = "optimizeParallel" if parallel else "optimize"
         if kind == "simulink":
