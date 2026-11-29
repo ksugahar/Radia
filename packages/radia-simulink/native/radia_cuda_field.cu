@@ -362,7 +362,12 @@ void dispatch(int nlhs,mxArray** out,int nrhs,const mxArray** in) {
     throw std::invalid_argument("Unknown field command");
 }
 } // namespace
-void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
+#ifdef RADIA_MEX_SHARED_GATEWAY
+#define RADIA_FIELD_ENTRY dispatchCudaField
+#else
+#define RADIA_FIELD_ENTRY mexFunction
+#endif
+void RADIA_FIELD_ENTRY(int nl,mxArray** out,int nr,const mxArray** in){
 
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatch,nl,out,nr,in,errorMessage,sizeof(errorMessage))){

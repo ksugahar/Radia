@@ -11,7 +11,7 @@ arguments
     options.Order (1,1) double {mustBeInteger,mustBeInRange(options.Order,3,8)} = 8
     options.Separation (1,1) double {mustBeInRange(options.Separation,1.1,8)} = 2
 end
-timer=tic;maps=radia_cuda_fmm('prepare_boundary',char(volPath),cellstr(boundaryLabels));
+timer=tic;maps=radia_mex('cuda.fmm','gpu','prepare_boundary',char(volPath),cellstr(boundaryLabels));
 n=maps.dofs;ns=size(maps.points,1);
 source=gpuArray(sparse(maps.map_rows+1,maps.map_columns+1,maps.map_values,ns,n));
 if options.Kind=="single-layer";values=maps.correction_sl;else;values=maps.correction_dl;end

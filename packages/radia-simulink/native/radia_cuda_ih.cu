@@ -327,7 +327,12 @@ void dispatchIh(int nlhs,mxArray** out,int nrhs,const mxArray** in){
   throw std::invalid_argument("Unknown IH CUDA command");
 
 }
-void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
+#ifdef RADIA_MEX_SHARED_GATEWAY
+#define RADIA_IH_ENTRY dispatchCudaIh
+#else
+#define RADIA_IH_ENTRY mexFunction
+#endif
+void RADIA_IH_ENTRY(int nl,mxArray** out,int nr,const mxArray** in){
 
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatchIh,nl,out,nr,in,errorMessage,sizeof(errorMessage))){

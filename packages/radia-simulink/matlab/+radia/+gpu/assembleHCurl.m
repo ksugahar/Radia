@@ -14,6 +14,6 @@ arguments
     options.Gamma (1,1) double {mustBeFinite,mustBeNonnegative} = 0
 end
 assert(isfile(volPath),'radia:cuda:vol','Checked .vol path does not exist');
-[fem,info]=radia_cuda_ams('assemble_hcurl',char(volPath),cellstr(boundaryLabels), ...
+[fem,info]=radia_mex('cuda.ams','gpu','assemble_hcurl',char(volPath),cellstr(boundaryLabels), ...
     char(options.Dirichlet),options.Reluctivity,options.MassCoefficient,options.CurrentDensity,options.Gamma);
 end

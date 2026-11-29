@@ -23,7 +23,7 @@ classdef FieldElements < handle
             if isempty(options.ImageAngles)
                 options.ImageAngles=zeros(size(options.ImageMasks));
             end
-            [obj.Token,obj.SetupInfo]=radia_cuda_field('create_elements',source, ...
+            [obj.Token,obj.SetupInfo]=radia_mex('cuda.field','gpu','create_elements',source, ...
                 options.ImageMasks,options.ImageSigns,options.ImageAngles,options.LeafSize,options.Theta);
             obj.SetupInfo.total_seconds=toc(timer);
         end
@@ -35,13 +35,13 @@ classdef FieldElements < handle
             end
             assert(obj.Token~=0,'radia:cuda:fieldDeleted','Field evaluator has been deleted');
             timer=tic;
-            [value,info]=radia_cuda_field('field',obj.Token,observations,algorithm);
+            [value,info]=radia_mex('cuda.field','gpu','field',obj.Token,observations,algorithm);
             info.total_seconds=toc(timer);
             info.algorithm=algorithm;
         end
         function delete(obj)
             if obj.Token~=0
-                radia_cuda_field('destroy',obj.Token);
+                radia_mex('cuda.field','gpu','destroy',obj.Token);
                 obj.Token=uint64(0);
             end
         end

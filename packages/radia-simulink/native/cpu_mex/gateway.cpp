@@ -7,6 +7,12 @@
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
 #ifdef RADIA_MEX_SHARED_GATEWAY
 void dispatchCsr(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaAms(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaField(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaFmm(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaIc(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaIh(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatchCudaProjection(int outputs, mxArray** out, int inputs, const mxArray** in);
 #endif
 
 namespace {
@@ -36,6 +42,24 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
         return;
     }
 #ifdef RADIA_MEX_SHARED_GATEWAY
+    if (backend == "gpu") {
+        using Entry = void (*)(int, mxArray**, int, const mxArray**);
+        struct Route { const char* command; Entry entry; };
+        constexpr Route routes[] = {
+            {"cuda.ams", dispatchCudaAms},
+            {"cuda.field", dispatchCudaField},
+            {"cuda.fmm", dispatchCudaFmm},
+            {"cuda.ic", dispatchCudaIc},
+            {"cuda.ih", dispatchCudaIh},
+            {"cuda.projection", dispatchCudaProjection}
+        };
+        for (const auto& route : routes) {
+            if (command == route.command) {
+                route.entry(outputs, out, inputs - 2, in + 2);
+                return;
+            }
+        }
+    }
     if (command == "csr.pcg" && inputs == 9) {
         const mxArray* arguments[8] = {
             in[2], in[3], in[4], in[5], in[6], in[7], in[8], in[1],
