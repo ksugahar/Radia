@@ -483,9 +483,17 @@ def _project_index(pts, p):
 
 def _wall_polyline(wall, p_first, p_last, full_cycle):
     """Dense traced wall line between its first and last mesh section points."""
-    pts = wall.pts
+    pts = np.asarray(wall.pts, float)
+    if wall.closed:
+        # the tracer stops within its closure tolerance of the start: drop that last point, so no
+        # nanometre link (not a traced step, it may point against B) closes the loop
+        body = pts[:-1]
+        step = np.median(np.linalg.norm(np.diff(body, axis=0), axis=1))
+        if np.linalg.norm(body[-1] - body[0]) < 1e-3 * step:
+            body = body[:-1]
+        pts = np.vstack([body, body[:1]])
     if full_cycle:
-        return np.array(pts, float)
+        return pts
     s0, s1 = _project_index(pts, p_first), _project_index(pts, p_last)
     if wall.closed and s1 < s0:
         body = pts[:-1]
@@ -811,9 +819,11 @@ def build_flux_tube_mesh(
 
     wall_lines, wall_line_ids = [], []
     for i, ks in sorted(need.items()):
-        kk = sorted({wkey(i, k)[1] for k in ks})
-        line = _wall_polyline(walls[i], wall_pt[(i, kk[0])], wall_pt[(i, kk[-1])],
-                              full_cycle=walls[i].closed and len(kk) == n_sec)
+        # signed levels choose the ends (an open tube on a closed wall spans e.g. k = -3..3);
+        # wkey only maps them to the stored points
+        full = walls[i].closed and len({wkey(i, k)[1] for k in ks}) == n_sec
+        line = _wall_polyline(walls[i], wall_pt[wkey(i, min(ks))], wall_pt[wkey(i, max(ks))],
+                              full_cycle=full)
         if line is not None:
             wall_lines.append(line)
             wall_line_ids.append(i)
@@ -897,6 +907,9 @@ def build_flux_tube_mesh(
                         qd = ((a, bb), (a + 1, bb), (a + 1, bb + 1), (a, bb + 1))
                         hexes.append([i0[x] for x in qd] + [i1[x] for x in qd])
         hexes = np.array(hexes, dtype=np.int64).reshape(-1, 8)
+        if not len(hexes):
+            tube_stats.append({"cell": c, "why": "open tube with one level (no radial levels fit)"})
+            continue
         C = np.asarray(coords)
         det = hex_corner_jacobians(C, hexes)
         if np.sum(det < 0) > np.sum(det > 0):
