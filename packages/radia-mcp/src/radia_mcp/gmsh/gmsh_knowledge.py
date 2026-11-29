@@ -1939,7 +1939,7 @@ Two separate claims, never merged:
 1. Native runtime: an official Gmsh **5** build whose Python API and native
    library match a recorded wheel. Evidence: `python -m radia_mcp.gmsh.runtime
    --wheel WHEEL --record FILE`, then `RADIA_GMSH_PROVENANCE=FILE`; native tools
-   call verify_runtime_identity/qualify_runtime (major 5, default MSH 4.2, real
+   call verify_runtime_identity/qualify_runtime (5.0.0 dev or newer, default MSH 4.2, real
    NodeData write/read probe) and fail explicitly otherwise.
 2. File format: ASCII **MSH 4.2**. Pure Python structural checks
    (`gmsh_validate_msh`, `gmsh_validate_geo`, `verify_gmsh_output.py`) need no
