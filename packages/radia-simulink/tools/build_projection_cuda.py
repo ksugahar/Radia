@@ -2,7 +2,8 @@
 from pathlib import Path
 import argparse,ctypes,hashlib,json,os,socket,subprocess,sys,tempfile
 import importlib.util
-import importlib.metadata
+
+SDK_IDENTITY = Path(__file__).resolve().parents[3] / "src/radia/_fe_sdk_identity.py"
 
 def create_build_directory():
     """CI scratch belongs to the runner; local callers own their temp settings."""
@@ -18,6 +19,10 @@ def create_build_directory():
     return Path(tempfile.mkdtemp(prefix='projection-cuda-', dir=base))
 
 def projection_dependencies():
+    sdk_spec = importlib.util.spec_from_file_location("_radia_projection_sdk_identity", SDK_IDENTITY)
+    sdk = importlib.util.module_from_spec(sdk_spec)
+    sdk_spec.loader.exec_module(sdk)
+    versions = sdk.verify_fork_distributions()
     spec=importlib.util.find_spec('netgen')
     if spec is None or not spec.origin:
         raise RuntimeError('The selected interpreter requires Netgen')
@@ -30,7 +35,7 @@ def projection_dependencies():
         files.extend(p for p in directory.rglob('*') if p.is_file() and p.suffix in ('.h','.hpp','.hxx'))
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     identity=dict(interpreter=sys.executable,python_base_prefix=str(prefix),netgen_root=str(netgen),
-        versions={name:importlib.metadata.version(name) for name in ('ngsolve','netgen-mesher')},
+        versions={name: versions[name] for name in sdk.FORK_VERSIONS},
         native_dependency_sha256=hashes)
     return prefix,netgen,identity
 
@@ -53,6 +58,7 @@ def main():
     receipt['lifecycle_diagnostic']=args.lifecycle_diagnostic
     receipt['fault_injection']=False  # This builder exposes no allocation-fault mode.
     sources=[source,source.with_name('radia_projection_host.cpp'),source.with_name('radia_projection_host.cuh'),Path(__file__).with_name('matlab_cuda_toolchain.py'),Path(__file__).with_name('vs2022_toolchain.py'),Path(__file__),root/'Build.ps1']
+    sources.append(SDK_IDENTITY)
     sources.append(source.with_name('mex_error_boundary.hpp'))
     sources.append(Path(__file__).with_name('check_mex_error_boundaries.py'))
     receipt['source_dirty']=dirty
