@@ -8,7 +8,9 @@ endif()
 if(NGSOLVE_USE_PYTHON OR NOT DEFINED NGSOLVE_USE_PYTHON)
   message(FATAL_ERROR "Select the hash-verified Python-free NGSolve SDK through NGSolve_DIR")
 endif()
-find_package(Matlab REQUIRED)
+if(NOT RADIA_MATLAB_CUDA)
+  find_package(Matlab REQUIRED)
+endif()
 matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp LINK_TO radia_core version.lib R2018a)
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
@@ -28,16 +30,6 @@ foreach(root IN ITEMS "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}" "${NGSOLVE
 endforeach()
 
 if(RADIA_MATLAB_CUDA)
-  set(matlab_cuda "${Matlab_ROOT_DIR}/sys/cuda/win64/cuda")
-  set(CUDAToolkit_ROOT "${matlab_cuda}")
-  find_package(CUDAToolkit REQUIRED)
-  file(REAL_PATH "${CUDAToolkit_NVCC_EXECUTABLE}" toolkit_nvcc)
-  file(REAL_PATH "${matlab_cuda}/bin/nvcc.exe" matlab_nvcc)
-  if(NOT toolkit_nvcc STREQUAL matlab_nvcc OR NOT CUDAToolkit_VERSION MATCHES "^12[.]8([.]|$)")
-    message(FATAL_ERROR "The MATLAB gateway requires MATLAB-bundled CUDA 12.8")
-  endif()
-  set(CMAKE_CUDA_COMPILER "${matlab_nvcc}")
-  enable_language(CUDA)
   target_sources(radia_mex PRIVATE
     ../radia_cuda_csr_pcg.cu
     ../radia_cuda_ams.cu
