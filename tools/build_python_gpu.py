@@ -18,7 +18,6 @@ import subprocess
 import sys
 import sysconfig
 import time
-import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -173,17 +172,24 @@ def verify_linux_fork(lock_path):
     return lock
 
 
+def verify_sdk():
+    """Apply the runtime's platform-scoped exact SDK identity check.
+
+    Load the metadata-only helper by path: radia's native extensions do not
+    exist before this build, so importing the package is not possible.
+    """
+    path = ROOT / "src" / "radia" / "_fe_sdk_identity.py"
+    spec = importlib.util.spec_from_file_location("_radia_gpu_build_sdk_identity", path)
+    identity = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(identity)
+    return identity.verify_fork_distributions()
+
+
 def headers():
     # The installed NGSolve/Netgen ABI owns pybind headers.
     import netgen
     import ngsolve
-    requirements = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    for package in ("ngsolve-radia", "netgen-mesher-radia"):
-        expected = next(r.split("==", 1)[1].split(";", 1)[0].strip()
-                        for r in requirements if r.startswith(package + "=="))
-        actual = metadata.version(package)
-        if actual != expected:
-            raise RuntimeError(f"{package} must match project metadata: {expected}")
+    verify_sdk()
     candidates = {Path(netgen.__file__).resolve().parent / "include"}
     dist = metadata.distribution("netgen-mesher-radia")
     for item in dist.files or ():
