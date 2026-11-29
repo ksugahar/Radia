@@ -626,7 +626,7 @@ jobs:
           # All declared runtime dependencies: the coexistence check imports radia
           # from this checkout next to the exact NGSolve/Netgen pins.
           $deps = @(& $ciPython -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*d['project']['dependencies'], sep='\n')")
-          if ($LASTEXITCODE -ne 0 -or @($deps | Where-Object { $_ -match '^(ngsolve|netgen-mesher)==' }).Count -ne 2) { throw 'Expected exact ngsolve and netgen-mesher pins' }
+          if ($LASTEXITCODE -ne 0 -or @($deps | Where-Object { $_ -match '^(ngsolve-radia|netgen-mesher-radia)==' }).Count -ne 2) { throw 'Expected exact Radia fork SDK pins' }
           & $ciPython -I tools/verify_public_fe_sdk.py install
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $ciPython -m pip install @deps build wheel twine==6.2.0 "setuptools>=77"

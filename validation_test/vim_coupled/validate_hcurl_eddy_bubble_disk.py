@@ -507,7 +507,7 @@ def main() -> int:
         "tool_versions": {
             "python": platform.python_version(),
             "radia": getattr(radia, "__version__", _package_version("radia")),
-            "ngsolve": getattr(ng, "__version__", _package_version("ngsolve")),
+            "ngsolve": getattr(ng, "__version__", _package_version("ngsolve-radia")),
             "numpy": np.__version__,
             "scipy": _package_version("scipy"),
             "platform": platform.platform(),

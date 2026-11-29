@@ -178,7 +178,7 @@ def netgen_runtime():
     loaded=loaded_libraries(libraries[0].name)
     if loaded!=[libraries[0].resolve()]:
         raise ValueError(f'the loader bound {[str(p) for p in loaded]}, not the venv library {libraries[0].resolve()}')
-    return {'package':'netgen-mesher','version':importlib.metadata.version('netgen-mesher'),
+    return {'package':'netgen-mesher-radia','version':importlib.metadata.version('netgen-mesher-radia'),
             'library':libraries[0].name,'sha256':digest(libraries[0].read_bytes())}
 
 
@@ -316,12 +316,12 @@ def source_fingerprint(root, environment, numerical_plan=None):
         environment = dict(environment)
         # Do not hash the entire venv. Retain numerical/toolchain identities and
         # every declared solver dependency; Gmsh participates only for its consumers.
-        relevant = {'numpy','scipy','ngsolve','netgen-mesher','mkl','mkl-devel','mkl-include',
+        relevant = {'numpy','scipy','ngsolve-radia','netgen-mesher-radia','mkl','mkl-devel','mkl-include',
                     'tbb','tbb-devel','intel-openmp','build123d','cadquery-ocp','h5py','pybind11','pytest','pluggy',
                     'cmake','ninja'}
         if any('gmsh' in row.get('components', []) for row in heavy): relevant.add('gmsh')
         aliases = {'OCP':'cadquery-ocp','skimage':'scikit-image','sklearn':'scikit-learn',
-                   'kan':'pykan','yaml':'pyyaml','netgen':'netgen-mesher'}
+                   'kan':'pykan','yaml':'pyyaml','netgen':'netgen-mesher-radia'}
         for row in heavy:
             for component in row.get('components', []):
                 if component.startswith('package:'):

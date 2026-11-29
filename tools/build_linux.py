@@ -28,14 +28,12 @@ TARGETS = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
 def check_versions(root=ROOT):
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     versions = {}
-    for name in ("ngsolve", "netgen-mesher"):
+    for name in ("ngsolve-radia", "netgen-mesher-radia"):
         requirement = next(r for r in project["project"]["dependencies"]
                            if r.startswith(name + "=="))
-        expected = requirement.split("==", 1)[1]
+        expected = requirement.split("==", 1)[1].split(";", 1)[0].strip()
         actual = importlib.metadata.version(name)
-        # PEP 440: "==X" admits local builds "X+label" (the Radia fork wheels);
-        # the full installed version, label included, is recorded.
-        if actual.split("+", 1)[0] != expected:
+        if actual != expected:
             raise RuntimeError(f"{name}: installed {actual}, required {expected}; use a fresh job venv")
         versions[name] = actual
     return versions

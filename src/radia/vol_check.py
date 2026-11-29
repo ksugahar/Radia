@@ -74,7 +74,7 @@ def _runtime_metadata():
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "versions": {
             "radia": _distribution_version("radia"),
-            "ngsolve": _distribution_version("ngsolve"),
+            "ngsolve": _distribution_version("ngsolve-radia"),
             "python": platform.python_version(),
         },
     }

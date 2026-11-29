@@ -334,7 +334,7 @@ jobs:
           python -m venv $venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $python = Join-Path $venv 'Scripts/python.exe'
-          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('packages/radia-simulink/pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['optional-dependencies']['gpu'] if x.startswith(('ngsolve==','netgen-mesher=='))],sep='\n')")
+          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('packages/radia-simulink/pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['optional-dependencies']['gpu'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE contract pins' }
           & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py "mcp>=1.21.1,<2"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -380,7 +380,7 @@ jobs:
           python -m venv $venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $python = Join-Path $venv 'Scripts/python.exe'
-          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['dependencies'] if x.startswith(('ngsolve==','netgen-mesher=='))],sep='\n')")
+          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['dependencies'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE reference pins' }
           $matlab = Get-ChildItem "$env:ProgramFiles/MATLAB" -Directory | Sort-Object Name -Descending | Select-Object -First 1
           if (-not $matlab) { throw 'MATLAB is required for mexcuda CI' }

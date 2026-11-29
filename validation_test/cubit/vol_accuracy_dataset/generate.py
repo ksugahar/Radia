@@ -374,7 +374,7 @@ def _write_dataset(
             "platform_class": platform.system(),
             "platform": platform.platform(),
             "python": platform.python_version(),
-            "ngsolve": _package_version("ngsolve"),
+            "ngsolve": _package_version("ngsolve-radia"),
             "radia_mcp": _package_version("radia-mcp"),
             "cubit_executable": run["executable"],
             "source_sha": subprocess.run(

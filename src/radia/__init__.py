@@ -17,6 +17,11 @@ __version__ = "5.4.6"
 import os
 import sys
 
+from ._fe_sdk_identity import verify_fork_distributions as _verify_fork_distributions
+
+_verify_fork_distributions()
+del _verify_fork_distributions
+
 _package_dir = os.path.dirname(os.path.abspath(__file__))
 
 if sys.platform == 'win32':
