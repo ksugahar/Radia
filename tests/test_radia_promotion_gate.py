@@ -535,7 +535,7 @@ def test_publication_cli_binds_before_and_after_approval(tmp_path, monkeypatch):
     (native_dir / "_radia_pybind.pyd").write_bytes(b"accepted")
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     monkeypatch.setattr(gate, "verify_release_lanes",
-                        lambda api, run, commit, digest: {gate.PUBLISHED_WHEEL_LANE: {"radia.whl": digest}})
+                        lambda api, run, commit, digest, **kwargs: {gate.PUBLISHED_WHEEL_LANE: {"radia.whl": digest}})
     monkeypatch.setattr(gate, "verify_artifact", lambda *args: dict(passed=True, source_commit="a" * 40, version="5.3.1", ci_run=9, acceptance_commit="b" * 40, wheel_sha256=digest))
     args = ["gate", "--repo", api.repo, "--run-id", "9", "--acceptance-commit", "b" * 40, "--wheel-sha256", digest,
             "--wheel-dir", str(wheel_dir), "--context-dir", str(tmp_path), "--native-dir", str(native_dir), "--output", str(tmp_path / "promotion.json")]
@@ -663,3 +663,31 @@ def test_55_frozen_wedge_exclusion(version, failed, passes):
     else:
         with pytest.raises(ValueError):
             gate.verify_host(a, f, ET.tostring(tree), identity, "validation")
+
+
+@pytest.mark.parametrize("change,error", [
+    ({}, None),
+    ({"wheel_hash": "0" * 64}, "producer run and wheel hash"),
+    ({"run_id": 1}, "producer run and wheel hash"),
+    ({"tag_target": "0" * 40}, "Original v5.5.0 tag moved"),
+    ({"source": "0" * 40}, "source or version mismatch"),
+    ({"version": "5.5.1"}, "source or version mismatch"),
+])
+def test_fixed_55_promote_inputs(change, error):
+    params = dict(run_id=gate.PROMOTE_55_RUN, wheel_hash=gate.PROMOTE_55_WHEEL,
+                  source=gate.PROMOTE_55_SOURCE, version="5.5.0",
+                  tag_target=gate.PROMOTE_55_SOURCE)
+    params.update(change)
+    target = params.pop("tag_target")
+
+    class API:
+        def get(self, path):
+            assert path == "git/ref/tags/v5.5.0"
+            return {"object": {"type": "commit", "sha": target}}
+
+    env = {"GITHUB_REF": "refs/tags/v5.5.0-promote-1"}
+    if error:
+        with pytest.raises(ValueError, match=error):
+            gate.verify_promotion_55(API(), env, **params)
+    else:
+        gate.verify_promotion_55(API(), env, **params)

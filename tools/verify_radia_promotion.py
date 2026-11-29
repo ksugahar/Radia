@@ -22,7 +22,7 @@ try:
     from release_acceptance import RELEASE_ACCEPTANCE_HOSTNAMES
     from release_acceptance import CURRENT_RELEASE_ACCEPTANCE_HOSTNAMES
     from release_acceptance import PUBLISHED_WHEEL_LANE, RELEASE_LANES_SUMMARY
-    from release_acceptance import verify_lane_summary
+    from release_acceptance import verify_lane_summary, PROMOTE_55_SOURCE, WEDGE_EXCLUSION
 except ModuleNotFoundError:  # Loaded by path in unit tests rather than run as a script.
     _acceptance_spec = importlib.util.spec_from_file_location(
         "radia_release_acceptance", Path(__file__).resolve().with_name("release_acceptance.py"))
@@ -35,13 +35,15 @@ except ModuleNotFoundError:  # Loaded by path in unit tests rather than run as a
     PUBLISHED_WHEEL_LANE = _acceptance_module.PUBLISHED_WHEEL_LANE
     RELEASE_LANES_SUMMARY = _acceptance_module.RELEASE_LANES_SUMMARY
     verify_lane_summary = _acceptance_module.verify_lane_summary
+    PROMOTE_55_SOURCE = _acceptance_module.PROMOTE_55_SOURCE
+    WEDGE_EXCLUSION = _acceptance_module.WEDGE_EXCLUSION
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 HASH = re.compile(r"[0-9a-f]{64}\Z")
-WEDGE_EXCLUSION = {
-    "case": "test_frozen_wedge_jacobi_reaches_true_residual",
-    "reason": "obsolete 141-DOF frozen oracle (NGSolve prism interior 36->30 DOF); user decision 2026-11-29",
-}
+PROMOTE_55_REF = re.compile(r"refs/tags/v5\.5\.0-promote-[1-9]\d*\Z")
+PROMOTE_55_RUN = 46257056515
+PROMOTE_55_WHEEL = "3da1e2445e2520521fe14e63f0e307ffea37fcaa8ce4a50f85966c018e2c81fd"
+
 STEPS = {"pip-check", "full6", "focused", "pip-freeze"}
 CASES = {(kind, order) for kind in ("tet", "hex", "wedge") for order in (1, 2)}
 TESTS = {
@@ -384,13 +386,20 @@ def release_lanes_path(source_sha):
     return f"validation_test/esrf_three_engine/results/candidate_{source_sha[:9]}/{RELEASE_LANES_SUMMARY}"
 
 
-def verify_release_lanes(api, run, commit, expected_hash):
+def verify_release_lanes(api, run, commit, expected_hash, *, promote_55=False):
     """Require the committed release-lane summary written by ``release_quad done``.
 
     The receipts and evidence stay private; ``done`` verifies them and writes
     this summary, which is reviewed into main at the acceptance commit.
     """
     summary = strict_json(api.file(release_lanes_path(run["head_sha"]), commit))
+    if promote_55:
+        require(summary.get("outside_gate") == ["linux-python-gpu"]
+                and summary.get("excluded_cases") == [WEDGE_EXCLUSION],
+                "Missing approved 5.5.0 gate scope")
+    else:
+        require("outside_gate" not in summary and "excluded_cases" not in summary,
+                "Special gate scope requires the 5.5.0 promote tag")
     try:
         lanes = verify_lane_summary(summary, run["head_sha"])
     except (KeyError, TypeError, AttributeError) as exc:
@@ -400,22 +409,40 @@ def verify_release_lanes(api, run, commit, expected_hash):
     return lanes
 
 
+def resolve_tag(api, tag):
+    obj = api.get("git/ref/tags/" + urllib.parse.quote(tag, safe=""))["object"]
+    for _ in range(10):
+        if obj["type"] != "tag":
+            break
+        obj = api.get(f"git/tags/{obj['sha']}")["object"]
+    require(obj["type"] == "commit" and SHA.fullmatch(obj["sha"]), "Invalid remote tag target")
+    return obj["sha"]
+
+
+def verify_promotion_55(api, env, run_id, wheel_hash, source=None, version=None):
+    if not PROMOTE_55_REF.fullmatch(env["GITHUB_REF"]):
+        return
+    require(run_id == PROMOTE_55_RUN and wheel_hash == PROMOTE_55_WHEEL,
+            "5.5.0 promotion requires the approved producer run and wheel hash")
+    require(resolve_tag(api, "v5.5.0") == PROMOTE_55_SOURCE,
+            "Original v5.5.0 tag moved")
+    if source is not None or version is not None:
+        require(source == PROMOTE_55_SOURCE and version == "5.5.0",
+                "5.5.0 promotion source or version mismatch")
+
+
 def publication_identity(api, env):
     """Bind the publishing attempt, independently of the native producer run."""
     require(env.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "Tag dispatch required")
     ref = env.get("GITHUB_REF", "")
-    require(env.get("GITHUB_REF_TYPE") == "tag" and re.fullmatch(r"refs/tags/v\d+\.\d+\.\d+", ref), "Exact release tag ref required")
+    require(env.get("GITHUB_REF_TYPE") == "tag" and (re.fullmatch(r"refs/tags/v\d+\.\d+\.\d+", ref)
+                 or PROMOTE_55_REF.fullmatch(ref)), "Exact release tag ref required")
     sha = env.get("GITHUB_SHA", "")
     require(SHA.fullmatch(sha), "Invalid publishing source SHA")
     require(env.get("GITHUB_REPOSITORY") == api.repo, "Publishing repository mismatch")
     for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         require(re.fullmatch(r"[1-9]\d*", env.get(key, "")), "Missing publishing run identity")
-    obj = api.get("git/ref/tags/" + urllib.parse.quote(ref.removeprefix("refs/tags/"), safe=""))["object"]
-    for _ in range(10):
-        if obj["type"] != "tag":
-            break
-        obj = api.get(f"git/tags/{obj['sha']}")["object"]
-    require(obj["type"] == "commit" and obj["sha"] == sha, "Publishing tag moved or deleted")
+    require(resolve_tag(api, ref.removeprefix("refs/tags/")) == sha, "Publishing tag moved or deleted")
     return {key: env[key] for key in ("GITHUB_REPOSITORY", "GITHUB_REF", "GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")}
 
 
@@ -439,7 +466,12 @@ def native_bundle(wheel_dir, native_dir):
 def verify_publication(api, report, env, wheel_dir, native_dir, run_id, commit, expected_hash):
     require(report.get("passed") is True, "Promotion did not pass")
     require(report.get("publication") == publication_identity(api, env), "Publishing attempt identity changed; rerun all jobs and reapprove")
-    require(report["source_commit"] == env["GITHUB_SHA"] and env["GITHUB_REF"] == "refs/tags/v" + report["version"], "Publishing tag/source mismatch")
+    if PROMOTE_55_REF.fullmatch(env["GITHUB_REF"]):
+        verify_promotion_55(api, env, run_id, expected_hash, report["source_commit"], report["version"])
+        require(report.get("excluded_cases") == [WEDGE_EXCLUSION], "Missing approved focused-case exclusion")
+    else:
+        require(report["source_commit"] == env["GITHUB_SHA"]
+                and env["GITHUB_REF"] == "refs/tags/v" + report["version"], "Publishing tag/source mismatch")
     require(report["ci_run"] == run_id and report["acceptance_commit"] == commit and report["wheel_sha256"] == expected_hash, "Promotion inputs changed")
     wheels = list(wheel_dir.rglob("*.whl"))
     require(len(wheels) == 1 and hashlib.sha256(wheels[0].read_bytes()).hexdigest() == expected_hash, "Approved wheel changed")
@@ -462,6 +494,7 @@ def main():
     args = p.parse_args()
     api = GitHub(args.repo)
     publication = publication_identity(api, os.environ)
+    verify_promotion_55(api, os.environ, args.run_id, args.wheel_sha256)
     if args.after_approval:
         report = strict_json(args.output.read_bytes())
         verify_publication(api, report, os.environ, args.wheel_dir, args.native_dir,
@@ -472,7 +505,9 @@ def main():
     report = verify_artifact(api, run, args.acceptance_commit, args.wheel_dir,
                              args.context_dir, args.wheel_sha256)
     report["publication"] = publication
-    report["release_lanes"] = verify_release_lanes(api, run, args.acceptance_commit, args.wheel_sha256)
+    report["release_lanes"] = verify_release_lanes(
+        api, run, args.acceptance_commit, args.wheel_sha256,
+        promote_55=bool(PROMOTE_55_REF.fullmatch(os.environ["GITHUB_REF"])))
     report["native_bundle"] = native_bundle(args.wheel_dir, args.native_dir)
     verify_publication(api, report, os.environ, args.wheel_dir, args.native_dir,
                        args.run_id, args.acceptance_commit, args.wheel_sha256)

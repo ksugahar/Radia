@@ -30,6 +30,26 @@ REQUIRED_VALIDATION_CHECKS = {
 PUBLISHED_WHEEL_LANE = "windows-python-gpu"
 RELEASE_LANES_SUMMARY = "release-lanes.json"
 RELEASE_LANES_SUMMARY_SCHEMA = "radia.release-lanes.v1"
+PROMOTE_55_SOURCE = "56524b63b1b9652edf793c31ffc5b881ab6508c1"
+WEDGE_EXCLUSION = {
+    "case": "test_frozen_wedge_jacobi_reaches_true_residual",
+    "reason": "obsolete 141-DOF frozen oracle (NGSolve prism interior 36->30 DOF); user decision 2026-11-29",
+}
+PROMOTE_55_SCOPE = {
+    "excluded_cases": [WEDGE_EXCLUSION],
+    "outside_gate": ["linux-python-gpu"],
+}
+
+
+def required_lanes(record, source_sha):
+    scope = {key: record[key] for key in PROMOTE_55_SCOPE if key in record}
+    if not scope:
+        return RELEASE_LANES
+    if source_sha != PROMOTE_55_SOURCE or scope != PROMOTE_55_SCOPE:
+        raise ValueError("Invalid publication gate scope")
+    return {name: roles for name, roles in RELEASE_LANES.items()
+            if name not in scope["outside_gate"]}
+
 
 
 def verify_lane_receipts(data, source_sha, read):
@@ -59,10 +79,11 @@ def verify_lane_receipts(data, source_sha, read):
         raise ValueError("Exact-source native CI receipt must pass")
     receipt(native_ci["evidence"])
     lanes = data["lanes"]
-    if set(lanes) != set(RELEASE_LANES):
+    required = required_lanes(data, source_sha)
+    if set(lanes) != set(required):
         raise ValueError("A receipt is required for each configured release lane")
     validated = {}
-    for name, (build_role, validation_role) in RELEASE_LANES.items():
+    for name, (build_role, validation_role) in required.items():
         build, validation = lanes[name]["build"], lanes[name]["validation"]
         if build["role"] != build_role or validation["role"] != validation_role:
             raise ValueError(f"Incorrect build or validation role for {name}")
@@ -89,7 +110,7 @@ def lane_summary(data, validated):
     from pathlib import PurePosixPath
 
     lanes = {}
-    for name, (build_role, validation_role) in RELEASE_LANES.items():
+    for name, (build_role, validation_role) in required_lanes(data, data["source_sha"]).items():
         artifacts = {}
         for path, digest in validated[name].items():
             base = PurePosixPath(path).name
@@ -100,7 +121,8 @@ def lane_summary(data, validated):
                        "checks": sorted(data["lanes"][name]["validation"].get("checks", {})),
                        "artifact_sha256": artifacts}
     return {"schema": RELEASE_LANES_SUMMARY_SCHEMA, "source_sha": data["source_sha"],
-            "native_ci_passed": True, "lanes": lanes}
+            "native_ci_passed": True, "lanes": lanes,
+            **{key: data[key] for key in PROMOTE_55_SCOPE if key in data}}
 
 
 def verify_lane_summary(summary, source_sha):
@@ -112,10 +134,11 @@ def verify_lane_summary(summary, source_sha):
     if summary.get("native_ci_passed") is not True:
         raise ValueError("Exact-source native CI did not pass")
     lanes = summary.get("lanes", {})
-    if set(lanes) != set(RELEASE_LANES):
+    required = required_lanes(summary, source_sha)
+    if set(lanes) != set(required):
         raise ValueError("A summary is required for each configured release lane")
     result = {}
-    for name, (build_role, validation_role) in RELEASE_LANES.items():
+    for name, (build_role, validation_role) in required.items():
         lane = lanes[name]
         if lane.get("build_role") != build_role or lane.get("validation_role") != validation_role:
             raise ValueError(f"Incorrect build or validation role for {name}")
