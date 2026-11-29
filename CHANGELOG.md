@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.4.6
+## 5.5.0
 
 - Move circuit-simulator documentation and validation tooling out of Radia.
 
