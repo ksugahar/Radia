@@ -133,7 +133,7 @@ is explicit in the block. Simulink is optional for standalone MEX use.
 ## Removed capabilities
 
 Standalone circuit-simulator parsing, conversion, execution, measurement, and
-verification moved to a standalone repository at commit `f6214cc42c2268042642c5b4f26cfcc9d7621089`.
+verification moved to a standalone repository at commit `bc9cce259dfd96409587452b97930e7208877738`.
 Its migration map lists destination paths for the Python and MATLAB
 implementations, tests, and fixtures.
 
