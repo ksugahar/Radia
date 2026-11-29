@@ -7,12 +7,17 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- matlab: pin radia-optuna 5.1.0.6 (source 23232ec, add-on f0856bda, MEX 840101bf).
+  The pinned source no longer ships a Python package manifest, so the pin record now
+  carries the native command count and the Simulink entry points that the health check
+  verifies against the source gateway and the installed add-on.
+
 - matlab: bind the Optuna tools to the radia-optuna MATLAB add-on instead of the retired
   Python wheel. `RADIA_OPTUNA_ADDON_ROOT` names the installed add-on folder; its receipt,
   MEX SHA-256, identifier, version and upstream record are checked against the new pin
   record `radia_mcp/matlab/optuna_pin.json`, and missing, stale, tampered and
   wrong-identity add-ons raise distinct errors. Oracle evidence stays bound to the pinned
-  source checkout (`RADIA_OPTUNA_SOURCE`, now the checkout root at 73fb9b6, Optuna 5.1.0).
+  source checkout (`RADIA_OPTUNA_SOURCE`, now the checkout root of ksugahar/optuna, Optuna 5.1.0).
   Installed-wheel discovery and the release gate's wheel/doctor sections are removed.
 
 - Retire the bundled NGSolve MCP keys after moving their guidance to Radia MCP.

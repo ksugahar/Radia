@@ -150,10 +150,8 @@ def matlab_optuna_health(addon_root: str = "", source_root: str = "") -> dict[st
     root = inputs["addon_root"]
     package = inputs["package_root"]
     evidence = inputs["evidence"]
-    declarations_path = package / PIN["source"]["declarations"]
     gateway_source = package / PIN["source"]["native_gateway_source"]
 
-    declarations = _read_json(declarations_path, errors, "source package declarations")
     coverage = _read_json(evidence["api_coverage"], errors, "API coverage")
     compatibility = _read_json(evidence["compatibility"], errors, "compatibility contract")
 
@@ -230,20 +228,14 @@ def matlab_optuna_health(addon_root: str = "", source_root: str = "") -> dict[st
             f"missing {missing_notices}"
         )
 
-    simulink_entries = [
-        str(item) for item in declarations.get("simulink_entry_points", [])
-    ]
+    simulink_entries = [str(item) for item in PIN["addon"]["simulink_entry_points"]]
     missing_simulink = [
         relative for relative in simulink_entries if not (root / relative).is_file()
     ]
     if missing_simulink:
         errors.append("missing standalone Simulink entries: " + ", ".join(missing_simulink))
-    if declarations.get("simulink_standalone") is not True:
-        errors.append("pinned source does not declare standalone Simulink")
-    if declarations.get("radia_runtime_required") is not False:
-        errors.append("radia-optuna unexpectedly requires the Radia runtime")
     source_commands = _optuna_source_commands(gateway_source)
-    declared_commands = int(declarations.get("native_command_count", -1))
+    declared_commands = int(PIN["source"]["native_command_count"])
     if not source_commands:
         errors.append(f"missing standalone Optuna MEX source contract: {gateway_source}")
     elif len(source_commands) != declared_commands:
@@ -305,7 +297,6 @@ def matlab_optuna_health(addon_root: str = "", source_root: str = "") -> dict[st
             "top_level_function_count": len(functions),
             "top_level_classes": classes,
             "top_level_functions": functions,
-            "radia_runtime_required": declarations.get("radia_runtime_required"),
         },
         "public_api": public_api,
         "oracle": {
@@ -333,7 +324,6 @@ def matlab_optuna_health(addon_root: str = "", source_root: str = "") -> dict[st
             "source_sha256": _sha256_lf(gateway_source) if source_commands else None,
         },
         "simulink": {
-            "standalone": declarations.get("simulink_standalone"),
             "entry_count": len(simulink_entries),
             "entries": simulink_entries,
             "missing_entries": missing_simulink,

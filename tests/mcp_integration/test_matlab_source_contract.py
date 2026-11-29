@@ -62,9 +62,8 @@ def test_radia_mex_contract_routes_only_to_supported_gpu_owner():
     assert contract["runtime_checked"] is False
     assert contract["command_names"] == []
     assert contract["mex_entrypoint"] == "radia_cuda_csr_pcg"
-    declarations = json.loads((_PACKAGE / PIN["source"]["declarations"]).read_text(encoding="utf-8"))
-    assert contract["optuna_mex_command_count"] == declarations["native_command_count"], (
-        contract["optuna_mex_command_count"], declarations["native_command_count"])
+    assert contract["optuna_mex_command_count"] == PIN["source"]["native_command_count"], (
+        contract["optuna_mex_command_count"], PIN["source"]["native_command_count"])
     sections = contract["topic_data"]["sections"]
     assert sections["mex"]["owner"] == "radia-simulink"
     assert sections["ngsolve"]["cpu_execution"] == "Python/pybind11/NGSolve"
