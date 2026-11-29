@@ -1,4 +1,4 @@
-function checkToolboxLifecycle(archive, stage, reportPath, expectedHash, oraclePath)
+function checkToolboxLifecycle(archive, stage, reportPath, expectedHash, oraclePath, backend)
 %CHECKTOOLBOXLIFECYCLE Verify the owned install and exact payload, then uninstall.
 arguments
     archive (1,1) string
@@ -6,6 +6,7 @@ arguments
     reportPath (1,1) string
     expectedHash (1,1) string
     oraclePath (1,1) string
+    backend (1,1) string {mustBeMember(backend,["cpu","gpu"])}
 end
 uuid = "9ac2cc0b-8310-44e0-88d8-1587c9f78391";
 before = matlab.addons.toolbox.installedToolboxes();
@@ -34,41 +35,50 @@ for entry = stagedFiles'
     assert(isfile(installed) && strcmp(hashFile(staged),hashFile(installed)), ...
         'radia:toolbox:Digest', 'Installed payload differs for %s.',relative);
 end
-assert(startsWith(string(which('radia.hFromSegmentsComplex')), root + filesep), ...
-    'radia:toolbox:CPUShadowed', 'CPU field wrapper did not resolve to the installed toolbox.');
-assert(startsWith(string(which('radia_mex')), root + filesep), ...
-    'radia:toolbox:MexShadowed', 'CPU MEX did not resolve to the installed toolbox.');
-fixture = jsondecode(fileread(oraclePath));
-assert(fixture.threads == 1);
-[realField, imagField] = radia.hFromSegmentsComplex( ...
-    reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
-    fixture.real,fixture.imag,fixture.threads);
-cpu = check_installed(root,fullfile(fileparts(reportPath),'cpu-csr'),"cpu");
-python = pyenv;
-assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
-    'CPU MEX loaded Python in a fresh MATLAB process.');
-process = System.Diagnostics.Process.GetCurrentProcess();
-modules = process.Modules;
-for index = 0:double(modules.Count)-1
-    item = modules.Item(index);
-    name = char(item.ModuleName);
-    assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
-        'radia:toolbox:PythonDll', 'CPU MEX caused a Python DLL to be loaded.');
+report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
+    "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
+if backend == "cpu"
+    assert(startsWith(string(which('radia.hFromSegmentsComplex')), root + filesep), ...
+        'radia:toolbox:CPUShadowed', 'CPU field wrapper did not resolve to the installed toolbox.');
+    assert(startsWith(string(which('radia_mex')), root + filesep), ...
+        'radia:toolbox:MexShadowed', 'CPU MEX did not resolve to the installed toolbox.');
+    fixture = jsondecode(fileread(oraclePath));
+    assert(fixture.threads == 1);
+    [realField, imagField] = radia.hFromSegmentsComplex( ...
+        reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
+        fixture.real,fixture.imag,fixture.threads);
+    cpu = check_installed(root,fullfile(fileparts(reportPath),'cpu-csr'),"cpu");
+    python = pyenv;
+    assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
+        'CPU MEX loaded Python in a fresh MATLAB process.');
+    process = System.Diagnostics.Process.GetCurrentProcess();
+    modules = process.Modules;
+    for index = 0:double(modules.Count)-1
+        item = modules.Item(index);
+        name = char(item.ModuleName);
+        assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
+            'radia:toolbox:PythonDll', 'CPU MEX caused a Python DLL to be loaded.');
+    end
+    bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
+    assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
+        'CPU MEX field differs from the Radia Python oracle.');
+    report.cpu_csr = cpu;
+    report.cpu_field_bitwise = true;
+    report.matlab_python_free = true;
+else
+    csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'),"gpu");
+    icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
+    validate_ic(getenv('RADIA_TOOLBOX_IC_ORACLE'),"",root,icReport);
+    report.cuda_csr = csr;
 end
-bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
-assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
-    'CPU MEX field differs from the Radia Python oracle.');
-% Exercise GPU only after completing CPU runs.
-csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'));
-icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
-validate_ic(getenv('RADIA_TOOLBOX_IC_ORACLE'),"",root,icReport);
 clear mex
 clear cleanup
 after = matlab.addons.toolbox.installedToolboxes();
 assert(isequaln(before,after) && isempty(which('radia.setup')), ...
     'radia:toolbox:Uninstall', 'Toolbox registration or resolver path changed.');
-report = struct("schema","radia.simulink-toolbox-lifecycle.v1","installed",true, ...
-    "uninstalled",true,"cpu_csr",cpu,"cuda_csr",csr,"cpu_field_bitwise",true,"matlab_python_free",true,"toolbox_sha256",hashFile(archive),"version",info.Version);
+report.uninstalled = true;
+assert(strcmp(hashFile(archive), expectedHash), 'radia:toolbox:ArchiveDigest', ...
+    'Toolbox archive changed during validation.');
 fid = fopen(reportPath,'w','n','UTF-8');
 assert(fid >= 0, 'radia:toolbox:Report', 'Could not write lifecycle result.');
 closeReport = onCleanup(@() fclose(fid));
