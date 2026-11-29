@@ -1,0 +1,98 @@
+---
+name: flow2-build
+description: Build and test Radia from a release tag on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, Intel LLVM + oneMKL) or Type II (aarch64 Grace + GB200, GCC + NVPL + CUDA). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
+---
+
+# Build Radia on Flow2
+
+Flow2 is a shared facility. This skill records the route that worked at
+v5.5.0. Read [linux-build](../linux-build/SKILL.md) first for the general
+Linux rules. Keep accounts, job IDs, job roots and evidence private.
+
+Radia publishes no Linux wheel. The wheels built here are `linux_*` wheels for
+Flow2 users only, built from the release tag that passed the Windows release
+gate. Flow2 is not a CI or release-gate host.
+
+## Common
+
+- Start from a release tag. Stage it as a `git bundle` and check
+  `git rev-parse HEAD` equals the tag commit in the job. Keep the checkout clean,
+  so `build_linux.py --require-clean-source` writes `.so.build.json` sidecars.
+- Compute nodes are offline. Use `pip download` on a login node, hash every file,
+  and install in the job with `--no-index --require-hashes --no-deps`, then
+  `pip check`.
+- Use `/usr/bin/python3.12 -m venv` in each job, with one thread per process
+  (`OMP_NUM_THREADS=1`, `NGS_NUM_THREADS=1`, `MKL_NUM_THREADS=1` or
+  `NVPL_BLAS_NUM_THREADS=1`) and explicit `taskset` binding.
+- Each job writes `phase=` and `exit_code=` to a terminal file from an
+  `EXIT` trap. Write that file with an absolute path, because later steps `cd`.
+- Run `qstat -Q` first and prefer an idle short queue for correctness runs.
+  Do not tune performance in a crowded queue.
+
+## Type I (x86_64 CPU)
+
+- Queue `t1-debug`: a whole node (384 CPUs), 1 h, one running job per user.
+  Request `-l node=1`. Chain build and test with `-W depend=afterok:<build>`.
+- Toolchain: `module load oneapi/2026.1.0`, `CC=icx CXX=icpx`, and
+  `CFLAGS=CXXFLAGS=--gcc-toolchain=/opt/rh/gcc-toolset-14/root/usr` for a C++20
+  libstdc++. Prepend `$MKLROOT/lib` and the toolset `lib64` to
+  `LD_LIBRARY_PATH`. Set `MKL_THREADING_LAYER=SEQUENTIAL` and
+  `MKL_INTERFACE_LAYER=LP64`.
+- SDK: use the PyPI fork wheels pinned in `pyproject.toml`
+  (`ngsolve-radia`, `netgen-mesher-radia`, manylinux x86_64). A Flow2 rebuild of
+  the same fork source carries a local version label and fails `pip check`
+  against Radia's x86_64 `Requires-Dist`.
+- `pip download` needs every tag from `manylinux_2_17` to `manylinux_2_34`
+  (`netgen-occt` ships only `manylinux2014`). Add `intel-cmplr-lib-rt`, `mkl`,
+  the build tools (`setuptools`, `wheel`, `build`, `cmake`, `ninja`,
+  `pybind11`) and the test tools the tiers import.
+- Build: `python tools/build_linux.py --provider mkl --build-dir <job>/build-mkl
+  --jobs 16 --require-clean-source`, then
+  `python -m build --wheel --no-isolation --outdir <job>/wheel <checkout>`.
+
+## Type II (aarch64 Grace + GB200)
+
+- Build on `t2-dev` (`-l gpu=1`; 1 MIG slice, 4 CPUs, 31 GB, 1 h, one running
+  job per user). `select`/`ncpus` options are rejected. Run GPU acceptance on a
+  full GB200 queue (`-l gpu=1`), never on the MIG slice.
+- Toolchain: system GCC 11.5 (`/usr/bin/gcc`, `/usr/bin/g++`),
+  `CFLAGS=CXXFLAGS=-march=armv8.3-a` for the CPU build only, NVPL from the site
+  NVHPC 26.5 (`NVPL_ROOT=.../math_libs/nvpl`), and CUDA 12.8 from the site
+  (`CUDAToolkit_ROOT`, every nested CMake configure needs it). No other
+  compiler or CUDA version.
+- SDK: the aarch64 fork wheels from the fork GitHub release
+  (`netgen_mesher_radia ... manylinux_2_34_aarch64`,
+  `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
+  `CMAKE_PREFIX_PATH`/`LD_LIBRARY_PATH`, and the pinned `nvidia-*-cu12` runtime
+  wheels. Pass the same pair to `build_python_gpu.py --linux-fork-lock`.
+- Build: `build_linux.py --provider nvpl --cc /usr/bin/gcc --cxx /usr/bin/g++
+  --jobs 2`, then `build_python_gpu.py --architectures 100`, verify the GPU
+  payload with `tools/python_gpu_payload.py`, then `python -m build --wheel`.
+- Before installing the wheel anywhere else, rewrite each module's RPATH from
+  the build venv's absolute paths to `$ORIGIN/../...`, repack, and check `ldd`
+  for `not found` or build-venv paths.
+- Acceptance: `validation_test/hdiv_cuda/run_installed.py` against the
+  installed wheel, with the Flow2 SDK identity, on one GB200.
+
+## Tests and failures
+
+- `tests/conftest.py` puts the checkout `src` first, so tiers test the build
+  tree. Check the installed wheel separately: import with `-I` from an empty
+  directory and confirm `radia.__file__` is inside the test venv.
+- Run `tools/run_test_tier.py` profiles `native-smoke`, `sparsesolv`,
+  `solver-heavy` and `solver-numerics`. Subprocess tests need the checkout `src`
+  on `PYTHONPATH`. `radia-simulink` is a later, Windows-only step: do not add
+  its source to a Linux radia run. A radia test that needs it is a defect to
+  report.
+- The tiers also need `OCP` (`cadquery-ocp`, STEP CAD), `mcp` and `trimesh` in
+  the test closure. Without `OCP` the fin-PRIMA, IH-golden and STEP tests fail
+  instead of skipping.
+- Known Linux-only failures at v5.5.0 (Type I, fixed forward on `main`, not in
+  the tag): `tests/test_radia.py` imports `codecs` only on Windows; the
+  `prolate_named.vol` fixture is stored with CRLF line endings; the A-phi eddy
+  route defaults to `umfpack`, which the Linux fork SDK lacks; axisymmetric
+  eddy meshes come out curved; several exact or near-round-off contracts differ
+  from Windows. Expect these, report new ones, and never loosen a tolerance
+  to pass.
+- Record every failure (run, symptom, cause, owner) in the project's private
+  failure ledger, and fold portable lessons back into this skill.
