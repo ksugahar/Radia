@@ -13,7 +13,8 @@
     "mcp": "radia-mcp",
     "optuna": "radia-optuna"
   },
-  "cpu_mex_supported": false,
+  "cpu_mex_supported": true,
+  "cpu_mex_scope": "packages/radia-simulink/mex_command_manifest.json",
   "implicit_cpu_fallback": false,
   "rules": [
     {

@@ -25,12 +25,12 @@ def test_every_python_module_has_an_explicit_cpu_ownership_classification():
     ]
 
 
-def test_audit_rejects_reintroduced_cpu_mex_and_missing_gpu_source(tmp_path):
+def test_audit_rejects_missing_cpu_mex_scope_and_gpu_source(tmp_path):
     import json
     target = tmp_path / "packages/radia-simulink/matlab/python_api_parity_manifest.json"
     target.parent.mkdir(parents=True)
     manifest = json.loads((ROOT / target.relative_to(tmp_path)).read_text())
-    manifest["cpu_mex_supported"] = True
+    manifest.pop("cpu_mex_scope")
     manifest["gpu_features"][0]["source"] = "../outside.cu"
     target.write_text(json.dumps(manifest))
     (tmp_path / "src/radia").mkdir(parents=True)
@@ -50,6 +50,8 @@ def test_shared_radia_gpu_source_is_allowed_but_arbitrary_sources_are_rejected(t
     manifest_path = tmp_path / "packages/radia-simulink/matlab/python_api_parity_manifest.json"
     manifest_path.parent.mkdir(parents=True)
     manifest = json.loads((ROOT / manifest_path.relative_to(tmp_path)).read_text())
+    scope = Path(manifest["cpu_mex_scope"])
+    (tmp_path / scope).write_bytes((ROOT / scope).read_bytes())
     feature = dict(manifest["gpu_features"][-1])
     manifest["gpu_features"] = [feature]
     (tmp_path / "src/radia").mkdir(parents=True)

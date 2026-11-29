@@ -1,0 +1,587 @@
+{
+  "schema_version": 1,
+  "scope": "83 legacy static-gateway inventory candidates. The nested +ngsolve package belongs to W2 and is outside this inventory.",
+  "commands": [
+    {
+      "matlab_wrapper": "matlab/+radia/aFromSegmentsComplex.m",
+      "native_command": "biot_savart.a_segments_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._AFromSegmentsComplex",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/aFromTrianglesComplex.m",
+      "native_command": "biot_savart.a_triangles_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._AFromTrianglesComplex",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/apiInfo.m",
+      "native_command": "api.info",
+      "wave": "exclude",
+      "pybind11_oracle_entry": null,
+      "status": "gateway_diagnostic"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/averageBInBox.m",
+      "native_command": "radia.AverageBInBox",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._average_B_in_box",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/averageDemagTensor.m",
+      "native_command": "radia.AverageDemagTensor",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._average_demag_tensor",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/bFromTrianglesComplex.m",
+      "native_command": "biot_savart.b_triangles_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._BFromTrianglesComplex",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/BuildMatrix.m",
+      "native_command": "radia.BuildMatrix",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.BuildMatrix",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/commands.m",
+      "native_command": "api.commands",
+      "wave": "exclude",
+      "pybind11_oracle_entry": null,
+      "status": "gateway_diagnostic"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/equivalenceSourceHarmonic.m",
+      "native_command": "equivalence.harmonic",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._EquivalenceSourceHarmonic",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/equivalenceSourceStaticH.m",
+      "native_command": "equivalence.static_h",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._EquivalenceSourceStaticH",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/Fld.m",
+      "native_command": "radia.Fld",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.Fld",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldCmpCrt.m",
+      "native_command": "radia.FldCmpCrt",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldCmpCrt",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldCmpPrc.m",
+      "native_command": "radia.FldCmpPrc",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldCmpPrc",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldFrc.m",
+      "native_command": "radia.FldFrc",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldFrc",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldFrcShpRtg.m",
+      "native_command": "radia.FldFrcShpRtg",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldFrcShpRtg",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldInt.m",
+      "native_command": "radia.FldInt",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldInt",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldLenRndSw.m",
+      "native_command": "radia.FldLenRndSw",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldLenRndSw",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldLenTol.m",
+      "native_command": "radia.FldLenTol",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldLenTol",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/FldLst.m",
+      "native_command": "radia.FldLst",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.FldLst",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/getClusterStrategy.m",
+      "native_command": "radia.GetClusterStrategy",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetClusterStrategy",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/GetFaceGeom.m",
+      "native_command": "radia.GetFaceGeom",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetFaceGeom",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/GetInteractMatrix.m",
+      "native_command": "radia.GetInteractMatrix",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetInteractMatrix",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/getSolverConfig.m",
+      "native_command": "radia.GetSolverConfig",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetSolverConfig",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/hFromSegmentsComplex.m",
+      "native_command": "biot_savart.h_segments_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._HFromSegmentsComplex",
+      "status": "implemented_unverified"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatApl.m",
+      "native_command": "radia.MatApl",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatApl",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatEnergyHysteresis.m",
+      "native_command": "radia.MatEnergyHysteresis",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatEnergyHysteresis",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysCommitBatch.m",
+      "native_command": "radia.MatHysCommitBatch",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysCommitBatch",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysCommitState.m",
+      "native_command": "radia.MatHysCommitState",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysCommitState",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysForwardBatch.m",
+      "native_command": "radia.MatHysForwardBatch",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysForwardBatch",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysGetNuRev.m",
+      "native_command": "radia.MatHysGetNuRev",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysGetNuRev",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysIrreversible.m",
+      "native_command": "radia.MatHysIrreversible",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysIrreversible",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysRestoreState.m",
+      "native_command": "radia.MatHysRestoreState",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysRestoreState",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatHysSaveState.m",
+      "native_command": "radia.MatHysSaveState",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatHysSaveState",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatLin.m",
+      "native_command": "radia.MatLin",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatLin",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatMvsH.m",
+      "native_command": "radia.MatMvsH",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatMvsH",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatPlayHysteresis.m",
+      "native_command": "radia.MatPlayHysteresis",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatPlayHysteresis",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatPM.m",
+      "native_command": "radia.MatPM",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatPM",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatSatAniso.m",
+      "native_command": "radia.MatSatAniso",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatSatAniso",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatSatIsoFrm.m",
+      "native_command": "radia.MatSatIsoFrm",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatSatIsoFrm",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatSatIsoTab.m",
+      "native_command": "radia.MatSatIsoTab",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatSatIsoTab",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatSatLamFrm.m",
+      "native_command": "radia.MatSatLamFrm",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatSatLamFrm",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatSatLamTab.m",
+      "native_command": "radia.MatSatLamTab",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatSatLamTab",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjAddToCnt.m",
+      "native_command": "radia.ObjAddToCnt",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjAddToCnt",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjArcCur.m",
+      "native_command": "radia.ObjArcCur",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjArcCur",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjArcPgnMag.m",
+      "native_command": "radia.ObjArcPgnMag",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjArcPgnMag",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjBckg.m",
+      "native_command": "radia.ObjBckg",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjBckg",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjCenFld.m",
+      "native_command": "radia.ObjCenFld",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjCenFld",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjCnt.m",
+      "native_command": "radia.ObjCnt",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjCnt",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjCntSize.m",
+      "native_command": "radia.ObjCntSize",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjCntSize",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjCntStuf.m",
+      "native_command": "radia.ObjCntStuf",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjCntStuf",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjCylMag.m",
+      "native_command": "radia.ObjCylMag",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjCylMag",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjDegFre.m",
+      "native_command": "radia.ObjDegFre",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjDegFre",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjDpl.m",
+      "native_command": "radia.ObjDpl",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjDpl",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjFlmCur.m",
+      "native_command": "radia.ObjFlmCur",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjFlmCur",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjGeoVol.m",
+      "native_command": "radia.ObjGeoVol",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjGeoVol",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjHexahedron.m",
+      "native_command": "radia.ObjHexahedron",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjHexahedron",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjM.m",
+      "native_command": "radia.ObjM",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjM",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjPyramid.m",
+      "native_command": "radia.ObjPyramid",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjPyramid",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjRaceTrk.m",
+      "native_command": "radia.ObjRaceTrk",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjRaceTrk",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjRecCur.m",
+      "native_command": "radia.ObjRecCur",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjRecCur",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjScaleCur.m",
+      "native_command": "radia.ObjScaleCur",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjScaleCur",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjSetM.m",
+      "native_command": "radia.ObjSetM",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjSetM",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjTetrahedron.m",
+      "native_command": "radia.ObjTetrahedron",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjTetrahedron",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjTetrahedronCurrent.m",
+      "native_command": "radia.ObjTetrahedronCurrent",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjTetrahedronCurrent",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjThckPgn.m",
+      "native_command": "radia.ObjThckPgn",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjThckPgn",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/ObjWedge.m",
+      "native_command": "radia.ObjWedge",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.ObjWedge",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/planarChargeAz.m",
+      "native_command": "radia.PlanarChargeAz",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.PlanarChargeAz",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/planarChargeField.m",
+      "native_command": "radia.PlanarChargeField",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.PlanarChargeField",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/planarMaxwellForceCircle.m",
+      "native_command": "radia.PlanarMaxwellForceCircle",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.PlanarMaxwellForceCircle",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/planarMaxwellTorqueCircle.m",
+      "native_command": "radia.PlanarMaxwellTorqueCircle",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.PlanarMaxwellTorqueCircle",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/Solve.m",
+      "native_command": "radia.Solve",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.Solve",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/SolveNonl.m",
+      "native_command": "radia.SolveNonl",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.SolveNonl",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/solverConfig.m",
+      "native_command": "radia.SolverConfig",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.SolverConfig",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/solveStats.m",
+      "native_command": "radia.GetSolveStats",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetSolveStats",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfCmbL.m",
+      "native_command": "radia.TrfCmbL",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfCmbL",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfCmbR.m",
+      "native_command": "radia.TrfCmbR",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfCmbR",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfInv.m",
+      "native_command": "radia.TrfInv",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfInv",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfOrnt.m",
+      "native_command": "radia.TrfOrnt",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfOrnt",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfRot.m",
+      "native_command": "radia.TrfRot",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfRot",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/TrfTrsl.m",
+      "native_command": "radia.TrfTrsl",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.TrfTrsl",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/UtiDel.m",
+      "native_command": "radia.UtiDel",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.UtiDel",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/UtiDelAll.m",
+      "native_command": "radia.UtiDelAll",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.UtiDelAll",
+      "status": "planned"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/UtiVer.m",
+      "native_command": "radia.UtiVer",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind.UtiVer",
+      "status": "planned"
+    }
+  ]
+}
