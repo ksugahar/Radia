@@ -85,6 +85,21 @@ def invoke(root, base, tmp_path, event='pull_request', expected=0):
     return data
 
 
+@pytest.mark.parametrize("event,expected", [
+    ("pull_request", False), ("push", True), ("schedule", True), ("workflow_dispatch", True),
+])
+def test_validation_numerics_are_deferred_only_on_pr(repository, tmp_path, event, expected):
+    root, base = repository
+    manifest = root / "tests/test_tier_manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["profiles"]["solver-numerics"]["paths"].append("validation_test/ih.py")
+    change(root, "tests/test_tier_manifest.json", json.dumps(data))
+    plan = invoke(root, base, tmp_path, event=event)
+    row = next(row for row in plan["cases"] if row["profile"] == "solver-numerics"
+               and row["path"] == "validation_test/ih.py")
+    assert row["selected"] is expected
+
+
 def test_viewer_cli_plan_does_not_select_ams_or_heavy(repository, tmp_path):
     root, base = repository
     change(root, 'src/radia/panels/open_gmsh.py', 'def show(): return 2\n')

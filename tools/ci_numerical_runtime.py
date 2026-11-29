@@ -33,7 +33,8 @@ def verified_plan(root, path):
              for p in row['dependencies'] if p in tree.files}
     paths.update(p for p in ('tools/ci_numerical_plan.py', 'tools/ci_numerical_runtime.py',
                             'tools/ci_numerical_inputs.json', 'tools/run_test_tier.py',
-                            'tools/validation_source_gate.py') if p in tree.files)
+                            'tools/validation_source_gate.py', 'tools/solver_pr_selection.py',
+                            'tests/solver_numerics_pr_deferrals.json') if p in tree.files)
     paths = sorted(paths)
     # Hash every current input with Git's clean filters in one process. This
     # accepts a normal CRLF checkout but does not trust stat-cache/skip-worktree.

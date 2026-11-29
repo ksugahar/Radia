@@ -117,13 +117,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--numerical-plan", type=Path, help="Recompute and verify exact-source per-case selection")
     args = parser.parse_args(argv)
 
+    prune_solver_pr = False
     try:
         paths, budget = load_profile(args.profile)
         if args.numerical_plan:
             if args.since is not None:
                 raise ValueError('numerical plan cannot be mixed with legacy --since selection')
             from ci_numerical_runtime import verified_plan, selected_paths
-            paths = selected_paths(verified_plan(ROOT, args.numerical_plan), args.profile)
+            plan = verified_plan(ROOT, args.numerical_plan)
+            paths = selected_paths(plan, args.profile)
+            prune_solver_pr = args.profile == 'solver-numerics' and plan['event'] == 'pull_request'
         if args.since is not None:
             changed = None
             previous_manifest = None
@@ -159,7 +162,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Radia test tier {args.profile}: {len(paths)} files", flush=True)
     started = time.monotonic()
     environment = dict(os.environ)
-    if args.profile == "repo-contracts":
+    if prune_solver_pr:
+        command.extend(("-p", "solver_pr_selection"))
+    if prune_solver_pr or args.profile == "repo-contracts":
         environment["PYTHONPATH"] = str(ROOT / "tools") + os.pathsep + environment.get("PYTHONPATH", "")
     result = subprocess.run(command, cwd=ROOT, env=environment)
     elapsed = time.monotonic() - started
