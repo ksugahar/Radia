@@ -2,7 +2,6 @@
 import hashlib
 import importlib.util
 import json
-import subprocess
 from pathlib import Path
 
 
@@ -22,8 +21,8 @@ def test_trace_reuse_runner_and_exercised_cache_are_recorded():
             status = json.loads((folder / "source-status.json").read_text(encoding="utf-8"))
             assert status["status"] == "stale" and status["stale_reason"]
             assert status["runner"] == relative
-            historical = subprocess.check_output(
-                ["git", "show", status["historical_source_revision"] + ":" + relative], cwd=root)
+            # Shallow CI clones lack old commits: read the committed copy.
+            historical = (root / status["historical_runner_copy"]).read_bytes()
             assert hashlib.sha256(historical).hexdigest() == binding["published_text_sha256"]
             text = historical.decode("utf-8")
         assert contract.verifies_redaction(relative, record["runner_sha256"], text, binding)

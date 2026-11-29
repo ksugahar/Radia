@@ -4,5 +4,6 @@
   "runner": "validation_test/mixed_omega_trace_reuse/run.py",
   "historical_source_revision": "d431474e3690bfc7ffda92f278b0a7dc08017a33",
   "historical_result": "result_2607_20260930.json",
-  "current_execution": "not recertified by this historical record"
+  "current_execution": "not recertified by this historical record",
+  "historical_runner_copy": "validation_test/mixed_omega_trace_reuse/run_historical.txt"
 }
