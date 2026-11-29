@@ -592,7 +592,7 @@ def gate_acceptance():
 
 
 def _lane_summary(source, wheel_hash):
-    """Synthetic public four-lane summary (not machine evidence)."""
+    """Synthetic public release-lane summary (not machine evidence)."""
     shared = gate_acceptance()
     lanes = {}
     for name, (build_role, validation_role) in shared.RELEASE_LANES.items():
@@ -606,8 +606,8 @@ def _lane_summary(source, wheel_hash):
 
 @pytest.mark.parametrize("defect", [None, "missing", "other-source", "missing-lane", "role",
                                     "failed", "missing-check", "ci", "other-wheel", "bad-hash"])
-def test_publication_requires_the_four_lane_summary_for_the_published_wheel(defect):
-    """Guards: publishing needs the committed four-lane summary binding this wheel."""
+def test_publication_requires_the_release_lane_summary_for_the_published_wheel(defect):
+    """Guards: publishing needs the committed release-lane summary binding this wheel."""
     source, commit = "a" * 40, "b" * 40
     wheel_hash = hashlib.sha256(b"published wheel").hexdigest()
     summary = _lane_summary(source, wheel_hash)
@@ -616,7 +616,7 @@ def test_publication_requires_the_four_lane_summary_for_the_published_wheel(defe
     if defect == "missing-lane": del lanes["linux-python-gpu"]
     if defect == "role": lanes["windows-python-gpu"]["build_role"] = "cpu-build"
     if defect == "failed": lanes["cpu"]["passed"] = False
-    if defect == "missing-check": lanes["matlab"]["checks"] = []
+    if defect == "missing-check": lanes["linux-python-gpu"]["checks"] = []
     if defect == "ci": summary["native_ci_passed"] = False
     if defect == "bad-hash": lanes["cpu"]["artifact_sha256"] = {"cpu.whl": "x"}
 

@@ -355,7 +355,7 @@ def release_lanes_path(source_sha):
 
 
 def verify_release_lanes(api, run, commit, expected_hash):
-    """Require the committed four-lane summary written by ``release_quad done``.
+    """Require the committed release-lane summary written by ``release_quad done``.
 
     The receipts and evidence stay private; ``done`` verifies them and writes
     this summary, which is reviewed into main at the acceptance commit.
