@@ -222,13 +222,30 @@ pip install radia-mcp[radia]          # adds Radia core (radia-coupled servers)
 pip install radia-mcp[full]           # everything above
 ```
 
-Install the standalone MATLAB distribution and the official Optuna MCP server
-separately; neither is a runtime dependency of `radia-mcp`:
+Install the radia-optuna MATLAB add-on (`.mltbx`, from the radia-optuna
+GitHub Release) and the official Optuna MCP server separately; neither is a
+runtime dependency of `radia-mcp`, and radia-optuna ships no Python wheel:
 
 ```bash
-pip install --upgrade radia-optuna
 pip install --upgrade optuna optuna-mcp
 ```
+
+The Optuna tools take two explicit inputs and never discover or substitute
+either one:
+
+* `RADIA_OPTUNA_ADDON_ROOT` (or the `addon_root` argument): the installed
+  add-on folder that holds `optuna_mex.mexw64`, `radia_optuna_native_build.json`
+  and the `+radia` tree.
+* `RADIA_OPTUNA_SOURCE` (or the `source_root` argument): the root of a clean
+  `ksugahar/optuna` checkout at the pinned commit. Oracle evidence is read
+  only from here; the add-on carries no oracles.
+
+The pin record `src/radia_mcp/matlab/optuna_pin.json` is the single source of
+truth for the source SHA, the evidence-ledger path inside that source and the
+published add-on identity (version, identifier, archive and MEX SHA-256).
+Moving the pin edits that record; CI workflow checkout refs are tested against
+it. A missing, stale (wrong source SHA or version), tampered (MEX differs from
+its receipt) or wrong-identity add-on raises a distinct error.
 
 The ownership rule is strict: the official `optuna/optuna-mcp` live
 `tools/list` owns every shared Study/Trial/query/visualization/Dashboard
@@ -236,17 +253,20 @@ operation it exposes. `matlab-mcp-lab` supports only the MATLAB
 differences through `matlab_optuna_mcp_route`: table/MAT persistence,
 `OptimizationSession` lifecycle/checkpoint/selection, Simulink controls and
 telemetry, MATLAB parallel execution, the required
-21-command `optuna_mex`, and Radia CAE artifact adapters. Seeded numerical
-oracle checks execute pinned `optuna==5.0.0` directly because the verified
-upstream MCP sampler tool does not expose a seed.
+`optuna_mex` command table read from the pinned source, and Radia CAE
+artifact adapters. Seeded numerical oracle checks execute the pinned upstream
+`optuna` release directly because the verified upstream MCP sampler tool does
+not expose a seed.
 
 The MATLAB difference lane is executable rather than descriptive:
-`matlab_optuna_health` checks the distribution manifest, required-scope
-evidence mapping separately from wider assertion mapping, oracle hashes, MEX,
-Simulink entries, and notices;
+`matlab_optuna_health` checks the installed add-on identity (receipt, MEX
+hash, identifier, version), that its file tree equals the pinned source MATLAB
+tree, required-scope evidence mapping separately from wider assertion mapping,
+oracle hashes, Simulink entries, and notices;
 `matlab_optuna_oracle_plan` produces official-MATLAB-MCP-ready test code;
 `matlab_optuna_benchmark_plan` fixes the same-host seeded workloads; and
-`matlab_optuna_release_gate` accepts only a byte-matched installed wheel, all
+`matlab_optuna_release_gate` accepts only the pinned installed add-on
+(optionally also the released `.mltbx` archive SHA-256), all
 policy-classified tests, standalone Simulink/table-resume evidence, matching
 checksums, and warmed MATLAB medians no slower than upstream Python.
 
@@ -255,8 +275,9 @@ sponsored by, or endorsed by Preferred Networks, Inc. or the Optuna project.
 Optuna, the Optuna logo and any related marks are trademarks of Preferred Networks, Inc.
 Radia does not use the Optuna logo or present its MCP layer as
 official. Optuna and `optuna-mcp` are MIT-licensed upstream projects; their
-copyright/license notices are bundled in the `radia-optuna` wheel's
-`THIRD_PARTY_NOTICES.md`. Oracle regeneration starts the official MCP locally
+copyright/license notices must be present at the add-on root
+(`THIRD_PARTY_NOTICES.md`, `NOTICE`, `LICENSE`); health reports any that are
+missing. Oracle regeneration starts the official MCP locally
 over stdio with a fresh temporary SQLite database. Routine tests use the checked
 fixture, do not launch Dashboard, do not touch shared/production storage, and
 do not automatically open upstream issues or pull requests.
