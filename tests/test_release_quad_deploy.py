@@ -432,7 +432,7 @@ def test_validation_rejects_ambiguous_runtime_configuration(monkeypatch,name,val
     with pytest.raises(ValueError,match=name):release_quad._solver_target("validation")
 
 
-def test_deployment_plan_names_four_lanes_and_validation_runtime_only(monkeypatch,capsys):
+def test_deployment_plan_excludes_matlab_and_preserves_validation_runtime(monkeypatch,capsys):
     """Guards: dry planning never installs; GPU lanes never run on the CPU build role. Assumes: no host lookup."""
     import json
     monkeypatch.setattr(release_quad,'run',lambda *a,**k:pytest.fail('planning mutated a host'))
@@ -441,7 +441,7 @@ def test_deployment_plan_names_four_lanes_and_validation_runtime_only(monkeypatc
     plan=json.loads(capsys.readouterr().out)
     lanes={row['lane']:(row['build_role'],row['validation_role']) for row in plan['lanes']}
     assert lanes==release_quad.RELEASE_LANES
-    assert set(lanes)=={'cpu','linux-python-gpu','windows-python-gpu','matlab'}
+    assert set(lanes)=={'cpu','linux-python-gpu','windows-python-gpu'}
     assert all(lanes[name][0]!='cpu-build' for name in lanes if name!='cpu'),lanes
     assert plan['solver_runtime_roles']==['validation'] and plan['acceptance_roles']==['validation']
     assert plan['published_wheel_lane']=='windows-python-gpu'
