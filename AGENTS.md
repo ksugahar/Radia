@@ -82,13 +82,13 @@ Build owns CPU preflight/native builds; validation GPU/MATLAB builds. Consumers 
 NGSolve starts from checked exported .vol files; validation has no Cubit.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
-CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. main-push CI runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
+CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. the pre-push check runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
 
 normal CI optimizes for fast, high-signal feedback and does not automatically rerun a failed deterministic test. Do not keep two tests whose purpose and failure signal are the same. When CI exposes numerical uncertainty, run only the relevant validation lane and retain its result JSON.
 
 `docs/**/*.ipynb` introduces features through saved calculation records. Saved output is sufficient; an adjacent JSON and a runtime gate are not required. A docs-only contract lane parses changed notebooks. Public examples include saved parameterized WebGUI geometry/mesh and primary-field scenes.
 
-Pre-push runs a fast scoped check (seconds to minutes); CI runs after push and nobody waits on it before the next commit. Heavy and GPU lanes run nightly and on release candidates. Release workflows, never developer hooks, publish immutable artifacts.
+Checks run before push only: a fast scoped check, then push; no CI after push. Heavy and GPU lanes run only for release candidates. Release workflows, never developer hooks, publish immutable artifacts.
 No workflow selects a retired or user-desktop runner.
 
 ### Tests For AI-Authored Code
@@ -100,7 +100,7 @@ Radia is implemented only by AI agents; humans do not write code. Tests therefor
 - Assertions report actual and expected values. Prefer behavioral tests and generated single sources of truth over string-pinned text checks.
 - Never claim results that were not executed; evidence carries the source SHA and artifact hashes. Keep files small enough for an agent's context.
 
-Every AI output passes at least one independent check (about 90 % right becomes about 99 %). A check counts only if independent (a different model or agent, or independent evidence), actually executed (not a summary read) and able to fail. Scale checks by impact: routine changes take one check (post-push CI, fixed forward on failure); editable MCP maintenance uses focused checks and live-tool verification, not CI per update. Releases, deletions and acceptance-criteria changes take at least two, and acceptance-criteria changes also need user approval.
+Every AI output passes at least one independent check (about 90 % right becomes about 99 %). A check counts only if independent (a different model or agent, or independent evidence), actually executed (not a summary read) and able to fail. Scale checks by impact: routine changes take one check (the pre-push check, fixed forward on failure); editable MCP maintenance uses focused checks and live-tool verification, not CI per update. Releases, deletions and acceptance-criteria changes take at least two, and acceptance-criteria changes also need user approval.
 Reliability comes from cheap independent checks on every change, not exhaustive test enumeration. Aim for the necessary, sufficient and minimal set: two independent detectors where code changes often, one where it is mature; no just-in-case variants.
 
 ### Compute Host Routing
