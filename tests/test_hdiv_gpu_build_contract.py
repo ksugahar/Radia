@@ -22,7 +22,7 @@ def builder():
 def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, monkeypatch, archive_contents):
     b = builder()
     configs = {}
-    for package, name in [("ngsolve", "NGSolveConfig.cmake"), ("netgen-mesher", "NetgenConfig.cmake")]:
+    for package, name in [("ngsolve-radia", "NGSolveConfig.cmake"), ("netgen-mesher-radia", "NetgenConfig.cmake")]:
         p = tmp_path / package / name
         p.parent.mkdir(); p.write_text("# independent SDK fixture")
         configs[package] = p
@@ -55,8 +55,8 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
     configure, compile_host = commands
     assert "-DCMAKE_CXX_COMPILER=" + Path("/explicit/g++").as_posix() in configure
     assert "-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix() in configure
-    assert "-DNGSolve_DIR=" + configs["ngsolve"].parent.as_posix() in configure
-    assert "-DNetgen_DIR=" + configs["netgen-mesher"].parent.as_posix() in configure
+    assert "-DNGSolve_DIR=" + configs["ngsolve-radia"].parent.as_posix() in configure
+    assert "-DNetgen_DIR=" + configs["netgen-mesher-radia"].parent.as_posix() in configure
     assert all("-DRADIA_" + name.upper() + "=" + (tmp_path / "pip" / (name + ".so")).as_posix() in configure for name in ("cudart", "cublas", "cusolver"))
     assert compile_host[-2:] == ["--parallel", "2"]
     assert not any("matlab" in word.lower() or "radia-simulink" in word for command in commands for word in command)
@@ -68,12 +68,12 @@ def test_missing_or_ambiguous_sdk_is_rejected(tmp_path, monkeypatch):
     files = []
     monkeypatch.setattr(b.metadata, "distribution", lambda _: types.SimpleNamespace(files=files, locate_file=lambda x: tmp_path / x))
     with pytest.raises(RuntimeError, match="Missing or ambiguous"):
-        b.installed_config("ngsolve", "NGSolveConfig.cmake")
+        b.installed_config("ngsolve-radia", "NGSolveConfig.cmake")
     for directory in ("one", "two"):
         p = tmp_path / directory / "NGSolveConfig.cmake"; p.parent.mkdir(); p.write_text("fixture")
         files.append(p.relative_to(tmp_path))
     with pytest.raises(RuntimeError, match="Missing or ambiguous"):
-        b.installed_config("ngsolve", "NGSolveConfig.cmake")
+        b.installed_config("ngsolve-radia", "NGSolveConfig.cmake")
 
 
 def test_python_entry_is_lazy_and_not_a_simulink_dependency():
@@ -108,7 +108,7 @@ def test_headers_follow_wheel_metadata_layout(tmp_path, monkeypatch):
     header=sdk/"pybind11/pybind11.h";header.parent.mkdir(parents=True);header.write_text("fixture")
     monkeypatch.setitem(sys.modules,"netgen",types.SimpleNamespace(__file__=str(tmp_path/"netgen/__init__.py")))
     monkeypatch.setitem(sys.modules,"ngsolve",types.SimpleNamespace())
-    monkeypatch.setattr(b.metadata,"version",lambda _: "6.2.2608")
+    monkeypatch.setattr(b.metadata,"version",lambda name: {"ngsolve-radia": "6.2.2608.post493", "netgen-mesher-radia": "6.2.2608.post137"}[name])
     monkeypatch.setattr(b.metadata,"distribution",lambda _:types.SimpleNamespace(files=[header.relative_to(tmp_path)],locate_file=lambda f:tmp_path/f))
     assert b.headers()==sdk.resolve()
 

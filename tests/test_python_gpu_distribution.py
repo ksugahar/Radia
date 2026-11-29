@@ -109,7 +109,7 @@ def test_builder_compiles_sm80_with_recorded_compute80_ptx(tmp_path, monkeypatch
     sdk = tmp_path / "headers"; (sdk / "pybind11").mkdir(parents=True)
     (sdk / "pybind11/header.h").write_text("fixture")
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
-    monkeypatch.setattr(builder, "headers", lambda _: sdk)
+    monkeypatch.setattr(builder, "headers", lambda: sdk)
     commands = []
     def execute(cmd, out, label, saved):
         commands.append(list(map(str, cmd)))
@@ -167,7 +167,7 @@ def test_hdiv_host_cmake_values_do_not_reinterpret_windows_path_escapes(tmp_path
     compiler = tmp_path / "compiler with spaces" / "cl.exe"
     sdk = tmp_path / "installed SDK"
     sdk.mkdir()
-    configs = {"ngsolve": sdk / "NGSolveConfig.cmake", "netgen-mesher": sdk / "NetgenConfig.cmake"}
+    configs = {"ngsolve-radia": sdk / "NGSolveConfig.cmake", "netgen-mesher-radia": sdk / "NetgenConfig.cmake"}
     for path in configs.values():path.write_text("# fixture")
     monkeypatch.setattr(builder, "installed_config", lambda package, filename: configs[package])
     monkeypatch.setattr(builder.platform, "system", lambda: "Windows")

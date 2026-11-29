@@ -32,7 +32,7 @@ def test_missing_file_is_rejected(tmp_path):
 
 def test_wrong_netgen_version_is_not_a_fallback(tmp_path,monkeypatch):
     monkeypatch.setattr(launcher.importlib.metadata,"version",lambda _:"6.2.2607")
-    with pytest.raises(RuntimeError,match="6.2.2608 required"):
+    with pytest.raises(RuntimeError,match=r"6\.2\.2608\.post137 required"):
         launcher.runtime_identity(tmp_path/"mesh.vol")
 
 
@@ -130,15 +130,15 @@ def test_registered_mcp_adapter_is_async():
 
 def test_netgen_pin_follows_installed_radia_metadata(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.importlib.metadata, 'requires',
-                        lambda name: ['netgen-mesher==6.2.2700'])
+                        lambda name: ['netgen-mesher-radia==6.2.2700'])
     monkeypatch.setattr(launcher.importlib.metadata, 'version', lambda name: '6.2.2608.post137')
     with pytest.raises(RuntimeError, match='6.2.2700 required by radia metadata'):
         launcher.runtime_identity(tmp_path / 'mesh.vol')
 
 
-@pytest.mark.parametrize('requirements', [[], ['netgen-mesher>=6.2'],
-                                        ['netgen-mesher==6.2.1', 'netgen-mesher==6.2.2']])
+@pytest.mark.parametrize('requirements', [[], ['netgen-mesher-radia>=6.2'],
+                                        ['netgen-mesher-radia==6.2.1', 'netgen-mesher-radia==6.2.2']])
 def test_ambiguous_or_unpinned_netgen_metadata_fails(tmp_path, monkeypatch, requirements):
     monkeypatch.setattr(launcher.importlib.metadata, 'requires', lambda name: requirements)
-    with pytest.raises(RuntimeError, match='one exact netgen-mesher pin'):
+    with pytest.raises(RuntimeError, match='one exact netgen-mesher-radia pin'):
         launcher.runtime_identity(tmp_path / 'mesh.vol')
