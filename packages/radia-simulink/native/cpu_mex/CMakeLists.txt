@@ -45,7 +45,7 @@ if(RADIA_MATLAB_CUDA)
   target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>")
   target_include_directories(radia_mex PRIVATE "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
   set_target_properties(radia_mex PROPERTIES CUDA_ARCHITECTURES 80 CUDA_STANDARD 17
-                        CUDA_RUNTIME_LIBRARY None)
+                        CUDA_RUNTIME_LIBRARY Shared)
   target_compile_definitions(radia_mex PRIVATE RADIA_MEX_SHARED_GATEWAY)
   target_include_directories(radia_mex PRIVATE "${Matlab_ROOT_DIR}/toolbox/parallel/gpu/extern/include")
   target_link_libraries(radia_mex PRIVATE CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
