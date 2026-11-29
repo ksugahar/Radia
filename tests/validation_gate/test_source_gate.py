@@ -101,14 +101,14 @@ def test_source_scope_includes_physics_inputs_but_not_workflow_routing(tmp_path,
 
 
 def test_netgen_library_bytes_separate_reuse_between_runtimes(tmp_path,monkeypatch):
-    """Guards: stock, apex-only and blended Netgen libraries share netgen-mesher==6.2.2608,
+    """Guards: distinct Netgen library bytes can share a distribution version,
     so only the loaded library bytes keep one runtime from reusing another's receipt."""
     venv=tmp_path/'venv';package=venv/'Lib/site-packages/netgen';package.mkdir(parents=True)
     (package/'__init__.py').write_text('')
     monkeypatch.setattr(gate.sys,'prefix',str(venv))
     monkeypatch.setattr(gate.importlib.util,'find_spec',
                         lambda name:type('Spec',(),{'submodule_search_locations':[str(package)]})())
-    monkeypatch.setattr(gate.importlib.metadata,'version',lambda name:'6.2.2608')
+    monkeypatch.setattr(gate.importlib.metadata,'version',lambda name:'6.2.2608.post137')
     monkeypatch.setattr(gate.importlib,'import_module',lambda name:None)
     monkeypatch.setattr(gate,'loaded_libraries',lambda name:[(package/name).resolve()])
     files={'src/solver.py':'physics','tools/validation_source_gate.py':'gate'}
@@ -121,7 +121,7 @@ def test_netgen_library_bytes_separate_reuse_between_runtimes(tmp_path,monkeypat
     for runtime in ('stock','apex-only','blended'):
         (package/'nglib.dll').write_bytes(runtime.encode())
         record=gate.netgen_runtime()
-        assert record=={'package':'netgen-mesher','version':'6.2.2608','library':'nglib.dll',
+        assert record=={'package':'netgen-mesher-radia','version':'6.2.2608.post137','library':'nglib.dll',
                         'sha256':gate.digest(runtime.encode())}, record
         fingerprints[runtime]=gate.source_fingerprint(tmp_path,{'netgen_runtime':record})[0]
     assert len(set(fingerprints.values()))==3, fingerprints
@@ -296,7 +296,7 @@ def build_environment(tmp_path, monkeypatch, flags=''):
     monkeypatch.setattr(gate,'validated_native_inputs',lambda root:set())
     monkeypatch.setattr(gate,'mkl_build_copy',lambda root:{'package':'mkl','version':'test','sha256':'a'*64})
     # The source-only lane forbids importing Netgen; the real probe is guarded above and runs in the gate.
-    monkeypatch.setattr(gate,'netgen_runtime',lambda:{'package':'netgen-mesher','version':'test','library':'nglib.dll','sha256':'b'*64})
+    monkeypatch.setattr(gate,'netgen_runtime',lambda:{'package':'netgen-mesher-radia','version':'test','library':'nglib.dll','sha256':'b'*64})
     monkeypatch.setattr(gate.importlib.metadata,'distributions',lambda:[])
     for key in ('RADIA_TEST_NGSOLVE_THREADS','OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS'):
         monkeypatch.setenv(key,'1')
@@ -496,7 +496,7 @@ def test_planned_fingerprint_keeps_solver_fixture_native_and_environment_inputs(
                            dependencies=['src/solver.py', 'validation_test/case/test.py',
                                          'validation_test/case/input.vol', 'tests/conftest.py'],
                            components=['solver'], unknowns=[])]}
-    env = {'packages': [('ngsolve', '6.2.2608'), ('gmsh', '5.dev1'), ('mcp', '1')],
+    env = {'packages': [('ngsolve-radia', '6.2.2608.post493'), ('gmsh', '5.dev1'), ('mcp', '1')],
            'compiler': 'MSVC14.44', 'threads': 2}
     initial = gate.source_fingerprint(tmp_path, env, value)[0]
     (tmp_path / 'src/viewer.py').write_text('viewer changed', encoding='utf-8')
@@ -507,7 +507,7 @@ def test_planned_fingerprint_keeps_solver_fixture_native_and_environment_inputs(
         (tmp_path / name).write_text(files[name] + 'changed', encoding='utf-8')
         assert gate.source_fingerprint(tmp_path, env, value)[0] != initial
         (tmp_path / name).write_text(files[name], encoding='utf-8')
-    other['packages'][0] = ('ngsolve', '6.2.next')
+    other['packages'][0] = ('ngsolve-radia', '6.2.2608.post494')
     assert gate.source_fingerprint(tmp_path, other, value)[0] != initial
     tools = dict(env, build_tools={'cmake': {'version': '1'}, 'ninja': {'version': '1'}})
     changed_tools = copy.deepcopy(tools); changed_tools['build_tools']['ninja']['version'] = '2'
@@ -517,7 +517,7 @@ def test_planned_fingerprint_keeps_solver_fixture_native_and_environment_inputs(
         tmp_path, dict(env, packages=[('matplotlib', '2')]), third_party)[0]
     gmsh_case = copy.deepcopy(value); gmsh_case['cases'][0]['components'].append('gmsh')
     assert gate.source_fingerprint(tmp_path, env, gmsh_case)[0] != gate.source_fingerprint(
-        tmp_path, dict(env, packages=[('ngsolve', '6.2.2608'), ('gmsh', '5.dev2'), ('mcp', '1')]), gmsh_case)[0]
+        tmp_path, dict(env, packages=[('ngsolve-radia', '6.2.2608.post493'), ('gmsh', '5.dev2'), ('mcp', '1')]), gmsh_case)[0]
     with pytest.raises(ValueError, match='empty planned heavy'):
         gate.source_fingerprint(tmp_path, env, {'cases': []})
 
