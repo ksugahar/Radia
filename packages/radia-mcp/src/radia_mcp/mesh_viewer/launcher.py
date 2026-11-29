@@ -48,10 +48,10 @@ def runtime_identity(path: Path) -> dict:
                 "launcher": _file_identity(__file__), "mesh": str(path)}
     requirements = importlib.metadata.requires('radia') or []
     pins = [match.group(1) for item in requirements
-            if (match := re.fullmatch(r'netgen[-_]mesher\s*==\s*([^;\s]+)(?:\s*;.*)?', item, re.I))]
+            if (match := re.fullmatch(r'netgen[-_]mesher[-_]radia\s*==\s*([^;\s]+)(?:\s*;.*)?', item, re.I))]
     if len(pins) != 1:
-        raise RuntimeError('Installed radia metadata must declare one exact netgen-mesher pin')
-    version = importlib.metadata.version("netgen-mesher")
+        raise RuntimeError('Installed radia metadata must declare one exact netgen-mesher-radia pin')
+    version = importlib.metadata.version("netgen-mesher-radia")
     if version != pins[0]:
         raise RuntimeError(f"Netgen {pins[0]} required by radia metadata; installed {version}")
     import netgen

@@ -515,7 +515,7 @@ def _write_artifact(
         "tool_versions": {
             "python": platform.python_version(),
             "radia_mcp": _version("radia-mcp"),
-            "ngsolve": _version("ngsolve"),
+            "ngsolve": _version("ngsolve-radia"),
         },
         "timing_breakdown_s": _timing(result),
         "verification": {
@@ -574,7 +574,7 @@ def _write_physics_artifact(
         "tool_versions": {
             "python": platform.python_version(),
             "radia_mcp": _version("radia-mcp"),
-            "ngsolve": _version("ngsolve"),
+            "ngsolve": _version("ngsolve-radia"),
         },
         "timing_breakdown_s": _timing(result),
         "verification": {
@@ -669,7 +669,7 @@ def main() -> int:
         "execution_version": {
             "python": platform.python_version(),
             "radia_mcp": _version("radia-mcp"),
-            "ngsolve": _version("ngsolve"),
+            "ngsolve": _version("ngsolve-radia"),
         },
         "generator": GENERATOR,
         "generator_sha256": _sha(Path(__file__)),

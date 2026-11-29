@@ -229,7 +229,7 @@ def main() -> None:
         "field_problem": "electrostatic -Delta(phi)=3*pi^2*phi; phi=sin(pi*x)cos(pi*y)cos(pi*z); exact full-boundary Dirichlet; E=-grad(phi)",
         "environment": {"python": platform.python_version(),
                         "platform": platform.platform(),
-                        "ngsolve": importlib.metadata.version("ngsolve"),
+                        "ngsolve": importlib.metadata.version("ngsolve-radia"),
                         "radia_mcp": importlib.metadata.version("radia-mcp")},
         "cubit_exe": str(args.cubit_exe), "rows": rows,
         "multi_label_rows": label_rows,

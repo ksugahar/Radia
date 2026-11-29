@@ -121,7 +121,7 @@ def verify_windows_fork():
 def verify_linux_fork(lock_path):
     """Verify wheel bytes and the installed Linux SDK before using its headers."""
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
-    packages = {"ngsolve": "ngsolve", "netgen-mesher": "netgen"}
+    packages = {"ngsolve-radia": "ngsolve", "netgen-mesher-radia": "netgen"}
     if lock.get("schema") != 1 or set(lock["wheels"]) != packages.keys():
         raise ValueError("Expected a Linux fork lock for NGSolve and Netgen")
     prefix = Path(sys.prefix).resolve()
@@ -131,9 +131,7 @@ def verify_linux_fork(lock_path):
         record = lock["wheels"][package]
         version = record["version"]
         source = record["source_commit"]
-        version_source = re.search(r"\+radia\.([0-9a-f]{7,40})(?:\.|$)", version)
-        if (not re.fullmatch(r"[0-9a-f]{40}", source) or not version_source
-                or not source.startswith(version_source[1])):
+        if not re.fullmatch(r"[0-9a-f]{40}", source):
             raise ValueError(f"Invalid Linux fork source identity: {package}")
         wheel = lock_path.parent / record["file"]
         if (Path(record["file"]).name != record["file"] or wheel.suffix != ".whl"
@@ -175,20 +173,19 @@ def verify_linux_fork(lock_path):
     return lock
 
 
-def headers(lock=None):
+def headers():
     # The installed NGSolve/Netgen ABI owns pybind headers.
     import netgen
     import ngsolve
     requirements = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    for package in ("ngsolve", "netgen-mesher"):
-        expected = next(r.split("==", 1)[1] for r in requirements if r.startswith(package + "=="))
+    for package in ("ngsolve-radia", "netgen-mesher-radia"):
+        expected = next(r.split("==", 1)[1].split(";", 1)[0].strip()
+                        for r in requirements if r.startswith(package + "=="))
         actual = metadata.version(package)
-        if lock is not None:
-            actual = actual.split("+", 1)[0]
         if actual != expected:
             raise RuntimeError(f"{package} must match project metadata: {expected}")
     candidates = {Path(netgen.__file__).resolve().parent / "include"}
-    dist = metadata.distribution("netgen-mesher")
+    dist = metadata.distribution("netgen-mesher-radia")
     for item in dist.files or ():
         if str(item).replace("\\", "/").endswith("/pybind11/pybind11.h"):
             candidates.add(Path(dist.locate_file(item)).resolve().parents[1])
@@ -244,14 +241,14 @@ def hdiv_source_hashes():
             for p in HDIV.rglob("*") if p.is_file()}
 
 
-def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands, *, fork_sdk=False):
+def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
     """NGSolve owns host compile definitions/includes/link ABI; nvcc stays separate."""
     import shutil
     cmake = shutil.which("cmake")
     if not cmake:
         raise RuntimeError("CMake is required for NGSolve-owned HDiv host staging")
-    ng = installed_config("ngsolve", "NGSolveConfig.cmake")
-    netgen = installed_config("netgen-mesher", "NetgenConfig.cmake")
+    ng = installed_config("ngsolve-radia", "NGSolveConfig.cmake")
+    netgen = installed_config("netgen-mesher-radia", "NetgenConfig.cmake")
     libs = cuda_libraries(cuda, platform.system() == "Windows")
     build = out / "hdiv-host"
     # Imported SDK macros may evaluate these values as CMake source again.
@@ -264,7 +261,7 @@ def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands, *, 
                  "-DPython3_EXECUTABLE=" + cmake_path(sys.executable), "-DRADIA_PYBIND_INCLUDE=" + cmake_path(include),
                  "-DRADIA_CUDA_OBJECT=" + cmake_path(cuda_object), "-DRADIA_PYTHON_SUFFIX=" + sysconfig.get_config_var("EXT_SUFFIX"),
                  "-DCUDAToolkit_ROOT=" + cmake_path(cuda),
-                 "-DRADIA_PUBLIC_FE=" + ("OFF" if fork_sdk else "ON"),
+                 "-DRADIA_PUBLIC_FE=OFF",
                  "-DRADIA_OUTPUT=" + cmake_path(out)]
     configure += ["-DRADIA_" + key.upper() + "=" + cmake_path(path) for key, path in libs.items()]
     execute(configure, out, "_hdiv_cuda-host-configure", commands)
@@ -316,7 +313,7 @@ def main():
     lock = verify_windows_fork() if args.windows_dev_fork else (
         verify_linux_fork(args.linux_fork_lock) if args.linux_fork_lock else None
     )
-    include = headers(lock)
+    include = headers()
     out = args.output.resolve()
     if out == ROOT or ROOT in out.parents:
         raise RuntimeError("Build output must be outside the source checkout")
@@ -351,8 +348,7 @@ def main():
             cuda_command += ["-Xcompiler", "-fPIC"]
         execute(cuda_command, out, module + "-cuda", commands)
         if module == "_hdiv_cuda":
-            hdiv_artifacts = build_hdiv_host(args, binary, obj, include, cuda, out, commands,
-                                                  fork_sdk=lock is not None)
+            hdiv_artifacts = build_hdiv_host(args, binary, obj, include, cuda, out, commands)
         elif windows:
             command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8",
                        "/I" + str(include), "/I" + sysconfig.get_path("include"),

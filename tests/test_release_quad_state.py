@@ -29,7 +29,7 @@ def test_wheel_installer_verifies_the_locked_fork_pair_after_install(monkeypatch
     lock = json.loads((TOOL.parent / "ci_fork_wheels.json").read_text(encoding="utf-8"))
     code = module._solver_pin_check_code(lock)
     assert "def verify_installed" in code and "from radia._cuda_runtime import _pins" in code
-    assert lock["wheels"]["ngsolve"]["version"] in code
+    assert lock["wheels"]["ngsolve-radia"]["version"] in code
     monkeypatch.setattr(module, "_radia_version", lambda: "9.9.9")
     program = module._wheel_install_program(
         {"python": "C:/Runtime/python.exe", "hostname": "test", "label": "validation"},
@@ -39,8 +39,8 @@ def test_wheel_installer_verifies_the_locked_fork_pair_after_install(monkeypatch
 
 def test_solver_dependency_versions_come_from_exact_metadata_pins():
     assert module._solver_dependency_pins() == {
-        "ngsolve": "6.2.2608",
-        "netgen-mesher": "6.2.2608",
+        "ngsolve-radia": "6.2.2608.post493",
+        "netgen-mesher-radia": "6.2.2608.post137",
     }
 
 

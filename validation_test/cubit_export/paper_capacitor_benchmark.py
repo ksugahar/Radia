@@ -167,7 +167,7 @@ def main() -> None:
         "protocol": "concentric spherical capacitor a=0.3 b=1 Vinner=1 Vouter=0 eps=1; Cubit TET size=0.22; Netgen OCC maxh=0.16; fixed topology within each p-series",
         "environment": {"python": platform.python_version(),
                         "platform": platform.platform(),
-                        "ngsolve": importlib.metadata.version("ngsolve"),
+                        "ngsolve": importlib.metadata.version("ngsolve-radia"),
                         "radia_mcp": importlib.metadata.version("radia-mcp")},
         "cubit_exe": str(args.cubit_exe), "rows": rows,
     }

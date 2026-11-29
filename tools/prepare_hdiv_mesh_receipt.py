@@ -47,7 +47,7 @@ def prepare(mesh_path, label_contract, output):
     if not mesh_path.name.lower().endswith((".vol", ".vol.gz")):
         raise ValueError("Expected .vol or .vol.gz input")
     checker = distribution_identity()
-    ng_version = metadata.version("ngsolve")
+    ng_version = metadata.version("ngsolve-radia")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="radia-check-vol-") as directory:
         mesh = Path(directory) / ("mesh" + suffix)
@@ -66,7 +66,7 @@ def prepare(mesh_path, label_contract, output):
         report = json.loads(result.stdout)
         if report.get("passed") is not True:
             raise ValueError("Authoritative check-vol did not pass")
-        if checker != distribution_identity() or ng_version != metadata.version("ngsolve"):
+        if checker != distribution_identity() or ng_version != metadata.version("ngsolve-radia"):
             raise ValueError("Checker distribution changed during validation")
         if mesh.read_bytes() != mesh_bytes or contract.read_bytes() != contract_bytes:
             raise ValueError("Check-vol inputs changed during execution")

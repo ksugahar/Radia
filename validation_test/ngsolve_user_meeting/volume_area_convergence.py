@@ -34,8 +34,8 @@ def runtime_versions() -> dict:
         "python_version": sys.version.split()[0],
         "python_executable": sys.executable,
         "platform": platform.platform(),
-        "ngsolve_version": _pkg_version("ngsolve"),
-        "netgen_version": _pkg_version("netgen-mesher"),
+        "ngsolve_version": _pkg_version("ngsolve-radia"),
+        "netgen_version": _pkg_version("netgen-mesher-radia"),
         "radia_version": _pkg_version("radia"),
     }
 

@@ -155,7 +155,7 @@ def main() -> int:
         "status": "pass" if all(checks.values()) else "fail",
         "runtime": {
             "python": platform.python_version(),
-            "ngsolve": importlib.metadata.version("ngsolve"),
+            "ngsolve": importlib.metadata.version("ngsolve-radia"),
             "platform": platform.platform(),
         },
         "problem": {

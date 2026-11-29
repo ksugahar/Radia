@@ -501,7 +501,7 @@ def run() -> dict[str, object]:
             "radia_source_head_end": _git_head(),
             "radia_source_dirty": _git_dirty(),
             "python": platform.python_version(),
-            "ngsolve": _package_version("ngsolve"),
+            "ngsolve": _package_version("ngsolve-radia"),
             "numpy": _package_version("numpy"),
             "scipy": _package_version("scipy"),
         },

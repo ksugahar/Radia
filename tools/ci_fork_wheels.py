@@ -1,10 +1,11 @@
-"""Install and verify the locked Windows fork wheels in an isolated CI venv."""
+"""Install and verify the locked r18 CPU fork wheels in an isolated CI venv."""
 import argparse
 import hashlib
 import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
@@ -19,8 +20,23 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def platform_lock(lock):
+    machine = platform.machine().lower()
+    if sys.platform == "win32" and machine in {"amd64", "x86_64"}:
+        return lock
+    if sys.platform == "linux" and machine == "x86_64":
+        return {**lock, "wheels": lock["linux_x86_64_wheels"], "dlls": {}}
+    raise RuntimeError(f"No accepted r18 CPU wheel lock for {sys.platform}/{machine}")
+
+
 def verify_installed(lock):
     site = Path(sys.prefix).resolve()
+    for name in ("ngsolve", "netgen-mesher"):
+        try:
+            version = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        raise RuntimeError(f"Upstream {name} {version} conflicts with the locked Radia SDK")
     for name, wheel in lock["wheels"].items():
         if importlib.metadata.version(name) != wheel["version"]:
             raise RuntimeError(f"Incorrect installed version: {name}")
@@ -59,7 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "verify"))
     args = parser.parse_args()
-    lock = json.loads(LOCK.read_text(encoding="utf-8"))
+    lock = platform_lock(json.loads(LOCK.read_text(encoding="utf-8")))
     if args.action == "install":
         install(lock)
     print(json.dumps(verify_installed(lock)))

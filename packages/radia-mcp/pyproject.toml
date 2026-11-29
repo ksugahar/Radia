@@ -28,8 +28,8 @@ maintenance = ["tomlkit>=0.13,<1"]
 build123d = [
     "build123d>=0.6",
     "Pillow>=10.0",
-    "ngsolve==6.2.2608",
-    "netgen-mesher==6.2.2608",
+    "ngsolve-radia==6.2.2608.post493; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "netgen-mesher-radia==6.2.2608.post137; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
     "radia>5.4.6",
 ]
 # Cubit MCP. Licensed Cubit is found at run time; check-vol comes from radia
@@ -37,8 +37,8 @@ build123d = [
 # additionally needs the locally built plugin (native/cubit_to_vol_export).
 cubit = [
     "numpy>=1.24",
-    "ngsolve==6.2.2608",
-    "netgen-mesher==6.2.2608",
+    "ngsolve-radia==6.2.2608.post493; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "netgen-mesher-radia==6.2.2608.post137; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
     "radia>5.4.6",
 ]
 # CadQuery interop: `execute_cadquery` + `cadquery_to_cubit_hex` let

@@ -1,25 +1,39 @@
 {
   "sources": {
-    "ngsolve": "df1d60e429a5b6db4b8d3d2db9956d102a42e420",
-    "netgen": "354d9bccfe66da72b39eb13beb09bdb39e653216"
+    "ngsolve": "282496f4e9b4ccdac5dcbdfb7d888cb79a5a858b",
+    "netgen": "6d6b94a9046774d36b60125e8ee261968a51e1af"
   },
   "wheels": {
-    "netgen-mesher": {
-      "filename": "netgen_mesher-6.2.2608+radia.354d9bcc-cp312-cp312-win_amd64.whl",
-      "version": "6.2.2608+radia.354d9bcc",
-      "url": "https://github.com/ksugahar/netgen/releases/download/radia-win-354d9bcc/netgen_mesher-6.2.2608%2Bradia.354d9bcc-cp312-cp312-win_amd64.whl",
-      "sha256": "111942c6df5f14a8e2fa9b57fd1dbef755c7fb66be51d282e1c41abb85171e29"
+    "netgen-mesher-radia": {
+      "filename": "netgen_mesher_radia-6.2.2608.post137-cp312-cp312-win_amd64.whl",
+      "version": "6.2.2608.post137",
+      "url": "https://files.pythonhosted.org/packages/38/82/a678607b7be63f7c283db35c4afbe05d182ab794fdb38ea049681b2e5275/netgen_mesher_radia-6.2.2608.post137-cp312-cp312-win_amd64.whl",
+      "sha256": "cd1c6c55128307dd280246cf09768fa9c8c2a38ae9d15535fbd67d3fe4231e2e"
     },
-    "ngsolve": {
-      "filename": "ngsolve-6.2.2608+radia.df1d60e42.cpu-cp312-cp312-win_amd64.whl",
-      "version": "6.2.2608+radia.df1d60e42.cpu",
-      "url": "https://github.com/ksugahar/ngsolve/releases/download/radia-win-df1d60e4/ngsolve-6.2.2608%2Bradia.df1d60e42.cpu-cp312-cp312-win_amd64.whl",
-      "sha256": "2dc6e7a0eb159ea73672fdcd77f82bc10a097018243f2adfea45e0348c6c3a63"
+    "ngsolve-radia": {
+      "filename": "ngsolve_radia-6.2.2608.post493-cp312-cp312-win_amd64.whl",
+      "version": "6.2.2608.post493",
+      "url": "https://files.pythonhosted.org/packages/9e/a7/37bf115e355cdd1653f0c740b21cc04f0674913f6ec839e6553748a138fd/ngsolve_radia-6.2.2608.post493-cp312-cp312-win_amd64.whl",
+      "sha256": "53486a2fd97dcf460d068d65cba6cfeeb88d7495102f79ba5a83c9a410a9a17f"
+    }
+  },
+  "linux_x86_64_wheels": {
+    "netgen-mesher-radia": {
+      "filename": "netgen_mesher_radia-6.2.2608.post137-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "version": "6.2.2608.post137",
+      "url": "https://files.pythonhosted.org/packages/cb/15/9f5dca39ce6a1acda190861cfb608dbbdd7b1fd7058530ff38bd301235b4/netgen_mesher_radia-6.2.2608.post137-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "df4e4602aeedc7acc2fded780ab35e11f9f130e9761bdc2a81d15dcfb9ab56e2"
+    },
+    "ngsolve-radia": {
+      "filename": "ngsolve_radia-6.2.2608.post493-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "version": "6.2.2608.post493",
+      "url": "https://files.pythonhosted.org/packages/d8/ea/2728d509771a1cc9da69139e128a9b9ddad366c2314495709ec7efebb456/ngsolve_radia-6.2.2608.post493-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "dc7988d647e8f3e59629ef2738f32649440a27a636f30adff9c27eb0316c29be"
     }
   },
   "dlls": {
-    "ngcore.dll": "108c9147871eeaf05c5f99d1e559afb3b0baef8f09a8d2277c3bc429fd7a5dac",
-    "nglib.dll": "95dd19e8236d348d8686f353a296741baa30a464966b93384b10714f9cd8876e",
-    "libngsolve.dll": "7d8ffaebde268fcad0bebb13e15a0e69aa870d7936159d7c46d5e26cd7b2c8bd"
+    "ngcore.dll": "5051973adf5d8b8973c6d8c55bd4060aed2745206898fd23edb81196c70e6785",
+    "nglib.dll": "7f5d05abc20289796619f3f692999400931431b5f92504391496cca9eb81e73a",
+    "libngsolve.dll": "98edf9275b3638590690ad2adaad5e81e487fd49970d9b07990a0ad866398d67"
   }
 }
