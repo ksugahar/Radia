@@ -73,5 +73,9 @@ $seal = Join-Path $Scratch 'toolbox.sha256'
 [IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
 $env:RADIA_TOOLBOX_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/radia_simulink')).Path
 $env:RADIA_TOOLBOX_IC_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/ic_cuda')).Path
-$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION'),getenv('RADIA_TOOLBOX_IC_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
-Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl
+$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION'),getenv('RADIA_TOOLBOX_IC_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'),getenv('RADIA_TOOLBOX_BACKEND'));"
+foreach ($backend in @('cpu', 'gpu')) {
+    $env:RADIA_TOOLBOX_BACKEND = $backend
+    $env:RADIA_TOOLBOX_LIFECYCLE = Join-Path $Scratch "lifecycle-$backend.json"
+    Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl
+}
