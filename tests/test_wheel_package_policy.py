@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize('foreign', [
-    'radia/matlab/entry.py', 'radia/simulink/entry.py', 'radia/spicesim/entry.py',
-    'radia_simulink/__init__.py', 'radia/spicesim.py', 'radia/matlab_bridge.py',
+    'radia/matlab/entry.py', 'radia/simulink/entry.py',
+    'radia_simulink/__init__.py', 'radia/matlab_bridge.py',
     'radia/kernel.m', 'radia/model.slx', 'radia/kernel.mexw64',
     'radia/kernel.mexw64.build.json', 'radia/kernel.cu',
     'radia/panels/application_interface_manifest.json',
