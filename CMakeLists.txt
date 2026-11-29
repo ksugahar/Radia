@@ -129,6 +129,16 @@ endif()
 
 # Find NGSolve (required for TaskManager parallelization in all targets)
 find_package(NGSolve CONFIG REQUIRED)
+if(RADIA_BUILD_MATLAB_MEX AND RADIA_MATLAB_CUDA)
+  # SDK exports use raw MSVC switches. Keep them off nvcc device compilations.
+  foreach(sdk_target IN ITEMS ngcore ngstd ngbla)
+    get_target_property(sdk_options ${sdk_target} INTERFACE_COMPILE_OPTIONS)
+    if(sdk_options)
+      set_property(TARGET ${sdk_target} PROPERTY INTERFACE_COMPILE_OPTIONS
+        "$<$<COMPILE_LANGUAGE:CXX>:${sdk_options}>")
+    endif()
+  endforeach()
+endif()
 
 # Compute the netgen include dir explicitly.  ngsolve 2606 ships a
 # bundled pybind11 (e.g. 3.1.0a0 alpha) under
