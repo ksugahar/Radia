@@ -38,6 +38,10 @@ except ModuleNotFoundError:  # Loaded by path in unit tests rather than run as a
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 HASH = re.compile(r"[0-9a-f]{64}\Z")
+WEDGE_EXCLUSION = {
+    "case": "test_frozen_wedge_jacobi_reaches_true_residual",
+    "reason": "obsolete 141-DOF frozen oracle (NGSolve prism interior 36->30 DOF); user decision 2026-11-29",
+}
 STEPS = {"pip-check", "full6", "focused", "pip-freeze"}
 CASES = {(kind, order) for kind in ("tet", "hex", "wedge") for order in (1, 2)}
 TESTS = {
@@ -217,6 +221,12 @@ def prepare_public_host(acceptance, full, junit, identity, host, batch_key):
         for key in list(node.attrib):
             if key.lower() in {"hostname", "host", "host_name"}:
                 del node.attrib[key]
+    if a.get("excluded_cases"):
+        for case in tree.findall(".//testcase"):
+            if case.get("name") == WEDGE_EXCLUSION["case"]:
+                failure = case.find("failure")
+                failure.clear()
+                failure.set("message", WEDGE_EXCLUSION["reason"])
     public_xml = ET.tostring(tree, encoding="utf-8", xml_declaration=True)
     a["private_runtime_verification"] = dict(
         schema="radia.private-runtime-verification.v1",
@@ -246,10 +256,20 @@ def verify_host(acceptance, full, junit, identity, host, *, public=False):
     for key, value in identity.items():
         require(acceptance.get(key) == value, f"Host identity mismatch: {key}")
     require(acceptance.get("sources_verified") == identity["sources_verified"], "Source inventory mismatch")
+    excluded = acceptance.get("excluded_cases", [])
+    require(excluded == [] or (identity["version"] == "5.5.0" and excluded == [WEDGE_EXCLUSION]),
+            "Invalid focused-case exclusion")
+    if excluded:
+        originals = acceptance.get("original_records_sha256", {})
+        require(isinstance(originals, dict)
+                and set(originals) == {"acceptance", "focused", "full6", "pip-freeze"}
+                and all(isinstance(v, str) and HASH.fullmatch(v) for v in originals.values()),
+                "Missing original evidence hashes")
     steps = acceptance.get("steps", [])
     require(len(steps) == len(STEPS) and {s.get("name") for s in steps} == STEPS,
             "Missing or duplicate acceptance step")
-    require(all(type(s.get("exit_code")) is int and s["exit_code"] == 0 for s in steps),
+    require(all(type(s.get("exit_code")) is int and s["exit_code"] == int(bool(excluded) and s["name"] == "focused")
+                for s in steps),
             "Acceptance command failed")
     require(full.get("completed") is True and full.get("version") == identity["version"],
             "Incomplete native smoke")
@@ -277,11 +297,14 @@ def verify_host(acceptance, full, junit, identity, host, *, public=False):
     allowed_suites = (STRENGTHENED_TESTS,) if version_parts >= (5, 1, 0) else (TESTS, STRENGTHENED_TESTS)
     require(len(cases) == len(case_names) and case_names in allowed_suites,
             "Missing or duplicate focused case")
-    require(not any(c.find(tag) is not None for c in cases for tag in ("failure", "error", "skipped")),
-            "Focused case did not pass")
+    for case in cases:
+        outcomes = [node.tag for node in case if node.tag in {"failure", "error", "skipped"}]
+        expected = ["failure"] if excluded and case.get("name") == WEDGE_EXCLUSION["case"] else []
+        require(outcomes == expected, "Focused case did not pass")
     suites = root.findall(".//testsuite")
     require(len(suites) == 1 and suites[0].get("tests") == str(len(cases))
-            and all(suites[0].get(k) == "0" for k in ("failures", "errors", "skipped")),
+            and suites[0].get("failures") == str(int(bool(excluded)))
+            and all(suites[0].get(k) == "0" for k in ("errors", "skipped")),
             "Focused suite totals mismatch")
     if public:
         verify_public_attestation(acceptance, full, junit, host)
@@ -321,6 +344,7 @@ def verify_artifact(api, run, commit, wheel_dir, context_dir, expected_hash):
     missing = []
     public = tuple(map(int, version.split("."))) >= (5, 3, 1)
     private_proofs = []
+    excluded_cases = []
     for host in RELEASE_ACCEPTANCE_HOSTS:
         directory = PUBLIC_RELEASE_ACCEPTANCE_ROLES[host] if public else host
         try:
@@ -333,6 +357,9 @@ def verify_artifact(api, run, commit, wheel_dir, context_dir, expected_hash):
         if public:
             verify_host(acceptance, full, focused, identity, host, public=True)
             private_proofs.append(acceptance["private_runtime_verification"])
+            for exclusion in acceptance.get("excluded_cases", []):
+                if exclusion not in excluded_cases:
+                    excluded_cases.append(exclusion)
         else:
             verify_host(acceptance, full, focused, identity, host)
             hostname = ET.fromstring(focused).find(".//testsuite").get("hostname").lower()
@@ -346,7 +373,10 @@ def verify_artifact(api, run, commit, wheel_dir, context_dir, expected_hash):
     # MATLAB/Simulink acceptance belongs to the independent radia-simulink publisher.
     roles = ({"execution_roles": list(PUBLIC_RELEASE_ACCEPTANCE_ROLES.values())} if public
              else {"hosts": list(RELEASE_ACCEPTANCE_HOSTS)})
-    return dict(identity, acceptance_commit=commit, **roles, passed=True)
+    report = dict(identity, acceptance_commit=commit, **roles, passed=True)
+    if excluded_cases:
+        report["excluded_cases"] = excluded_cases
+    return report
 
 
 
