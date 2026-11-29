@@ -20,8 +20,13 @@ def audit(repo_root: Path) -> dict:
     assignments: list[dict] = []
     if manifest.get("schema") != "radia.cpu-gpu-ownership/v2":
         errors.append("expected the CPU/GPU ownership contract")
-    if manifest.get("cpu_mex_supported") is not False or manifest.get("implicit_cpu_fallback") is not False:
-        errors.append("CPU MEX and implicit CPU fallback must remain unsupported")
+    scope = "packages/radia-simulink/mex_command_manifest.json"
+    if (manifest.get("cpu_mex_supported") is not True
+            or manifest.get("cpu_mex_scope") != scope
+            or not (repo_root / scope).is_file()):
+        errors.append("CPU MEX support must identify the staged command manifest")
+    if manifest.get("implicit_cpu_fallback") is not False:
+        errors.append("Implicit CPU fallback must remain disabled")
     expected_owners = {"cpu": "radia", "matlab": "radia-simulink", "simulink": "radia-simulink",
                        "mcp": "radia-mcp", "optuna": "radia-optuna"}
     if manifest.get("owners") != expected_owners:
