@@ -318,7 +318,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "each server's live `tools/list` response are the tool-discovery source of truth" in normalized
     assert "Generated tool inventory snapshots are local diagnostics" in normalized
     assert "not committed artifacts or CI oracles" in normalized
-    assert "main-push CI runs a stable compact contract set" in normalized
+    assert "the pre-push check runs a stable compact contract set" in normalized
     assert "tests selected from the changed source/test paths" in normalized
     assert "only the affected server selftests" in normalized
     assert "complete package pytest suite, all-server selftests" in normalized
@@ -329,7 +329,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "Do not keep two tests whose purpose and failure signal are the same" in normalized
     assert "an adjacent JSON and a runtime gate are not required" in normalized
     assert "A docs-only contract lane parses changed notebooks" in normalized
-    assert "Pre-push runs a fast scoped check" in normalized
+    assert "Checks run before push only" in normalized
 
 
 def test_policy_twins_define_the_same_compute_host_routing():
