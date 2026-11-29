@@ -211,7 +211,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "bc0b0c5829694c1c2695957f1e14245c6c1ed6b10763e2d884a2180f30fc181c",
+      "audit_sha256": "095aea081936b4168258f9f5dd8b524c70684f4f6d582a43d23b1df1dfc406d4",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"
