@@ -270,7 +270,7 @@ def test_root_prose_and_release_events_do_not_become_native_path_gates():
                 assert not CONTRACT.selected("README.md", value)
                 assert not CONTRACT.selected("AGENTS.md", value)
     native = MANIFEST["lanes"]["build-test"]["events"]
-    assert "pull_request" not in native and native["push"]["tags"] == ["v*"]
+    assert "pull_request" not in native and native["push"]["tags"] == ["v*", "!v*-promote-*"]
     assert MANIFEST["root_content_diff"]["unknown"] == "all_owners"
     assert MANIFEST["root_content_diff"]["prose"] == "no_native_build"
 
