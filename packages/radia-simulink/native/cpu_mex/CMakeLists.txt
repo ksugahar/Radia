@@ -11,7 +11,12 @@ endif()
 if(NOT RADIA_MATLAB_CUDA)
   find_package(Matlab REQUIRED)
 endif()
-matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp LINK_TO radia_core version.lib R2018a)
+set(mex_libraries radia_core version.lib)
+if(RADIA_MATLAB_CUDA)
+  list(APPEND mex_libraries CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
+    "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
+endif()
+matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp LINK_TO ${mex_libraries} R2018a)
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
 target_link_options(radia_mex PRIVATE /NODEFAULTLIB:LIBCMT /STACK:16777216)
@@ -48,8 +53,6 @@ if(RADIA_MATLAB_CUDA)
                         CUDA_RUNTIME_LIBRARY Shared)
   target_compile_definitions(radia_mex PRIVATE RADIA_MEX_SHARED_GATEWAY)
   target_include_directories(radia_mex PRIVATE "${Matlab_ROOT_DIR}/toolbox/parallel/gpu/extern/include")
-  target_link_libraries(radia_mex PRIVATE CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
-    "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
 
 # Bind the receipts to the actual object paths supplied by the shared target.
