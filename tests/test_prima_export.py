@@ -1,10 +1,9 @@
-"""PRIMA port models: orientation, pole-residue form, SpiceSim text, LTI exchange."""
+"""PRIMA port models: orientation, pole-residue form, LTI exchange."""
 from __future__ import annotations
 import radia_simulink.ports as gpu_ports
 
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -16,28 +15,6 @@ from radia import prima_export as pe
 sys.path.insert(0, str(Path(__file__).resolve().parent / "matlab"))
 from prima_port_model_python_reference import (  # noqa: E402
     coupled_rl_admittance, rc_two_port_impedance)
-
-
-def _spicesim_response(text: str, s: complex) -> tuple[str, np.ndarray]:
-    """Port matrix that the controlled sources of a generated .subckt implement."""
-    orientation = re.search(r", (\w+) realization", text).group(1)
-    ports = sorted({int(n) for n in re.findall(r"\bP(\d+)_p\b", text)})
-    H = np.zeros((len(ports), len(ports)), dtype=complex)
-    pattern = re.compile(r"^[EG]\S+_P(\d+) \S+ \S+ (?:u_P(\d+) 0|P(\d+)_p P\d+_n) (.+)$")
-    for line in text.splitlines():
-        match = pattern.match(line)
-        if not match:
-            continue
-        k = int(match.group(1)) - 1
-        j = int(match.group(2) or match.group(3)) - 1
-        value = match.group(4)
-        if value.startswith("Laplace="):
-            expression = value[len("Laplace="):]
-            assert re.fullmatch(r"[0-9eE.+\-*/()s]+", expression)
-            H[k, j] += eval(expression, {"__builtins__": {}}, {"s": s})  # noqa: S307
-        else:
-            H[k, j] += float(value)
-    return orientation, H
 
 
 def test_inverse_is_the_exact_other_orientation():
@@ -85,39 +62,6 @@ def test_unstable_and_malformed_models_fail_loudly():
                                np.zeros((1, 1)), "current", ("p",))
 
 
-@pytest.mark.parametrize("model, realization", [
-    (coupled_rl_admittance(), "admittance"),
-    (coupled_rl_admittance().inverse(), "admittance"),   # improper impedance: realized as Y
-    (rc_two_port_impedance(), "impedance"),
-])
-def test_spicesim_sources_implement_the_port_relation(model, realization):
-    text = gpu_ports.spicesim_subckt(model, name="DUT")
-    assert ".subckt DUT P1_p P1_n" in text and text.rstrip().endswith(".ends DUT")
-    assert "+-" not in text
-    native = model.oriented(realization)
-    for frequency in (1.0, 160.0, 3e3, 1e6):
-        s = 2j * math.pi * frequency
-        orientation, H = _spicesim_response(text, s)
-        assert orientation == realization
-        assert np.allclose(H, native.response(s), rtol=1e-9, atol=0)
-
-
-def test_spicesim_refuses_models_improper_both_ways():
-    # Admittance diag(1/(sL), sC): an inductor port and a capacitor port, so
-    # Y grows like s at port 2 and Z = diag(sL, 1/(sC)) at port 1.
-    inductor = pe.DescriptorPortModel(np.eye(1) * 1e-3, np.zeros((1, 1)), np.eye(1), np.eye(1),
-                                      np.zeros((1, 1)), "voltage", ("L",))
-    capacitor = pe.DescriptorPortModel(np.eye(1) * 1e-6, np.zeros((1, 1)), np.eye(1), np.eye(1),
-                                       np.zeros((1, 1)), "current", ("C",)).inverse()
-    blocks = [(inductor.E, capacitor.E), (inductor.A, capacitor.A), (inductor.B, capacitor.B),
-              (inductor.C, capacitor.C), (inductor.D, capacitor.D)]
-    E, A, B, C, D = (np.block([[x, np.zeros((x.shape[0], y.shape[1]))],
-                               [np.zeros((y.shape[0], x.shape[1])), y]]) for x, y in blocks)
-    model = pe.DescriptorPortModel(E, A, B, C, D, "voltage", ("L", "C"))
-    with pytest.raises(ValueError, match="improper in both orientations"):
-        gpu_ports.spicesim_subckt(model)
-
-
 def test_lti_exchange_is_row_major_and_self_checking(tmp_path):
     model = rc_two_port_impedance()
     path = gpu_ports.export_prima_lti_json(model, tmp_path / "rc.json", metadata={"note": "x"})
@@ -158,4 +102,3 @@ def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
     z_low = prima.port_impedance(1.0)
     assert R_dc == pytest.approx(z_low.real, rel=1e-6)
     assert L_dc == pytest.approx(z_low.imag / (2.0 * math.pi), rel=1e-6)
-    assert "impedance realization" in gpu_ports.spicesim_subckt(model, name="HELIX")

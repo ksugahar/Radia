@@ -94,7 +94,7 @@ verifyEqual(testCase,get_param(block+"/Compiled Winding Bus","OutDataTypeStr"), 
     'Bus: RadiaWindingBus');
 data=get_param(block,"UserData");
 verifyEqual(testCase,data.mechanical_owner,"simulink-or-simscape");
-verifyEqual(testCase,data.circuit_backends,"native-mex,spicesim");
+verifyEqual(testCase,data.circuit_backends,"native-mex");
 end
 
 function contract = materialContract()

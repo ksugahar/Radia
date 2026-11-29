@@ -26,7 +26,7 @@ RELEASE_LANES = {
 REQUIRED_VALIDATION_CHECKS = {
     "linux-python-gpu": ("cpu_gpu_parity",),
     "windows-python-gpu": ("cpu_gpu_parity",),
-    "matlab": ("simulink_acceptance", "spicesim_acceptance"),
+    "matlab": ("simulink_acceptance",),
 }
 # The published radia wheel is the Windows Python GPU lane artifact.
 PUBLISHED_WHEEL_LANE = "windows-python-gpu"

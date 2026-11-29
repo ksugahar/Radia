@@ -108,7 +108,7 @@ Backend equivalence compares identical declared inputs against the validated
 Radia Python CPU reference, using separately user-approved numerical tolerances.
 A physical 1% target is not automatically a CPU/GPU parity tolerance. On a shared
 kernel, pybind11/MEX parity remains bitwise. Declare Simulink-only behavior
-(ports, sample time, S-Function lifecycle or SpiceSim) and GPU-only kernels without
+(ports, sample time, or S-Function lifecycle) and GPU-only kernels without
 a CPU counterpart in the parity manifest, with reasons and separate validation.
 
 Maintain the CPU reference and its qualification evidence for adoption.

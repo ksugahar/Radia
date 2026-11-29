@@ -16,7 +16,7 @@ Usage:
     python demo_spice_timedomain.py
 
 Output:
-    - SPICE netlists for SpiceSim/ngspice
+    - SPICE netlists
     - Time-domain response plots
     - Stability analysis results
 """
@@ -243,16 +243,16 @@ def simulate_step_response(freq, Z_data, model, title, output_path):
     print(f"  Saved: {output_path}")
 
 
-def generate_spicesim_netlist(model, name, output_path):
+def write_transient_netlist(model, name, output_path):
     """
-    Generate SpiceSim-compatible netlist with transient analysis directives.
+    Write a SPICE netlist with transient analysis directives.
     """
     spice = generate_spice_netlist(model, name)
 
-    # Add SpiceSim simulation directives
-    spicesim_additions = """
+    # Add transient and AC directives
+    simulation_directives = """
 * ============================================
-* SpiceSim Simulation Directives
+* Simulation Directives
 * ============================================
 
 * Step response analysis
@@ -271,12 +271,12 @@ V1 in 0 PULSE(0 1 0 1n 1n 100m 200m)
 * Output node: "out"
 .end
 """
-    full_netlist = spice + spicesim_additions
+    full_netlist = spice + simulation_directives
 
     with open(output_path, 'w') as f:
         f.write(full_netlist)
 
-    print(f"  Saved SpiceSim netlist: {output_path}")
+    print(f"  Saved SPICE netlist: {output_path}")
     return full_netlist
 
 
@@ -375,10 +375,10 @@ def main():
         output_dir / 'battery_timedomain.png'
     )
 
-    # Generate SpiceSim netlist
-    generate_spicesim_netlist(
+    # Generate SPICE netlist
+    write_transient_netlist(
         model_bat, "BATTERY",
-        output_dir / 'battery_spicesim.sp'
+        output_dir / 'battery_transient.sp'
     )
 
     # =========================================================================
@@ -406,10 +406,10 @@ def main():
         output_dir / 'ferrite_timedomain.png'
     )
 
-    # Generate SpiceSim netlist
-    generate_spicesim_netlist(
+    # Generate SPICE netlist
+    write_transient_netlist(
         model_fer, "FERRITE",
-        output_dir / 'ferrite_spicesim.sp'
+        output_dir / 'ferrite_transient.sp'
     )
 
     # =========================================================================
@@ -420,12 +420,12 @@ def main():
     print("=" * 70)
     print(f"\nGenerated files in {output_dir}:")
     print("  - battery_timedomain.png: Step/PWM response plots")
-    print("  - battery_spicesim.sp: SpiceSim netlist for simulation")
+    print("  - battery_transient.sp: SPICE netlist for simulation")
     print("  - ferrite_timedomain.png: Step/PWM response plots")
-    print("  - ferrite_spicesim.sp: SpiceSim netlist for simulation")
+    print("  - ferrite_transient.sp: SPICE netlist for simulation")
     print("\nTo run SPICE simulation:")
-    print("  1. Open .sp file in SpiceSim")
-    print("  2. Run simulation (Ctrl+R)")
+    print("  1. Open .sp file in a SPICE simulator")
+    print("  2. Run the transient analysis")
     print("  3. Plot output node voltage/current")
 
 
