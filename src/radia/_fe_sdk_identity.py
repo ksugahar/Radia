@@ -1,10 +1,14 @@
 """Distribution identities for the Radia Netgen/NGSolve SDK."""
 from importlib import metadata
+import platform
+import sys
 
 FORK_VERSIONS = {
     "netgen-mesher-radia": "6.2.2608.post137",
     "ngsolve-radia": "6.2.2608.post493",
 }
+FLOW2_NETGEN_VERSION = "6.2.2608+radia.6d6b94a9"
+FLOW2_NGSOLVE_VERSION = "6.2.2608+radia.282496f4e"
 UPSTREAM_DISTRIBUTIONS = ("netgen-mesher", "ngsolve")
 
 
@@ -17,15 +21,27 @@ def installed_version(name):
 
 def verify_fork_distributions():
     """Check metadata before either native runtime is loaded."""
-    expected = dict.fromkeys(UPSTREAM_DISTRIBUTIONS)
-    expected.update(FORK_VERSIONS)
-    observed = {name: installed_version(name) for name in expected}
-    if observed != expected:
+    architecture = platform.machine().lower()
+    x86_64 = architecture in {"amd64", "x86_64"}
+    accepted = []
+    if x86_64 and sys.platform in {"win32", "linux"}:
+        accepted.append(FORK_VERSIONS)
+    if sys.platform == "linux" and (x86_64 or architecture == "aarch64"):
+        accepted.append({
+            "netgen-mesher-radia": FLOW2_NETGEN_VERSION,
+            "ngsolve-radia": FLOW2_NGSOLVE_VERSION + (".cpu" if x86_64 else ".cuda"),
+        })
+
+    upstream_absent = dict.fromkeys(UPSTREAM_DISTRIBUTIONS)
+    observed = {name: installed_version(name) for name in (*upstream_absent, *FORK_VERSIONS)}
+    expected = [upstream_absent | pair for pair in accepted]
+    if observed not in expected:
         def versions(values):
             return ", ".join(f"{name}={version or 'absent'}" for name, version in values.items())
 
+        supported = " or ".join(map(versions, expected)) or "no qualified SDK"
         raise ImportError(
-            f"Radia requires its exact Netgen/NGSolve fork SDK. "
-            f"Expected {versions(expected)}; found {versions(observed)}."
+            f"Radia requires its exact Netgen/NGSolve fork SDK on {sys.platform}/{architecture}. "
+            f"Expected {supported}; found {versions(observed)}."
         )
     return observed

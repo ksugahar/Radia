@@ -51,10 +51,50 @@ def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
             if req.name in names}
     installed = verify_fork_distributions()
     assert set(pins) == names
+    if installed["ngsolve-radia"].startswith("6.2.2608+radia."):
+        assert ng.__version__.endswith("-g" + FORK_LOCK["sources"]["ngsolve"][:9])
+        return
     for name in names:
         assert pins[name] == "==" + installed[name]
         assert installed[name] == FORK_LOCK["wheels"][name]["version"]
     assert ng.__version__.endswith("-g" + FORK_LOCK["sources"]["ngsolve"][:9])
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "netgen", "ngsolve", "upstream", "allowed"),
+    [
+        ("win32", "AMD64", "post137", "post493", None, True),
+        ("linux", "x86_64", "post137", "post493", None, True),
+        ("linux", "x86_64", "+radia.6d6b94a9", "+radia.282496f4e.cpu", None, True),
+        ("linux", "aarch64", "+radia.6d6b94a9", "+radia.282496f4e.cuda", None, True),
+        ("linux", "aarch64", "+radia.6d6b94a9", "+radia.282496f4e.cpu", None, False),
+        ("linux", "aarch64", "post137", "post493", None, False),
+        ("linux", "x86_64", "post137", "+radia.282496f4e.cpu", None, False),
+        ("win32", "AMD64", "+radia.6d6b94a9", "+radia.282496f4e.cuda", None, False),
+        ("win32", "AMD64", "post137", "post493", "6.2.2608", False),
+    ],
+)
+def test_r18_distribution_guard_checks_platform_and_complete_pairs(
+    monkeypatch, system, machine, netgen, ngsolve, upstream, allowed
+):
+    from radia import _fe_sdk_identity as identity
+
+    def full_version(suffix):
+        return "6.2.2608" + ("." if suffix.startswith("post") else "") + suffix
+
+    installed = {
+        "netgen-mesher-radia": full_version(netgen),
+        "ngsolve-radia": full_version(ngsolve),
+        "ngsolve": upstream,
+    }
+    monkeypatch.setattr(identity, "sys", type("Runtime", (), {"platform": system}))
+    monkeypatch.setattr(identity.platform, "machine", lambda: machine)
+    monkeypatch.setattr(identity, "installed_version", installed.get)
+    if allowed:
+        assert identity.verify_fork_distributions()["ngsolve-radia"] == installed["ngsolve-radia"]
+    else:
+        with pytest.raises(ImportError, match="Expected .*; found"):
+            identity.verify_fork_distributions()
 
 
 def test_cpu_gpu_extra_and_matlab_expect_one_ngsolve_netgen_abi():
