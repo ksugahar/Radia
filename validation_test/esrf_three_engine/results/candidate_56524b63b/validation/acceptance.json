@@ -1,0 +1,61 @@
+{
+  "wheel_sha256": "3da1e2445e2520521fe14e63f0e307ffea37fcaa8ce4a50f85966c018e2c81fd",
+  "native_sha256": "3bd2230d120c4c0fd1920373b4c1ccbd7e6bf2b11f6faa904f46fb30825b01f2",
+  "source_commit": "56524b63b1b9652edf793c31ffc5b881ab6508c1",
+  "ci_run": 46257056515,
+  "sources_verified": 287,
+  "version": "5.5.0",
+  "steps": [
+    {
+      "name": "pip-check",
+      "exit_code": 0,
+      "elapsed_s": 0.7642808000091463
+    },
+    {
+      "name": "full6",
+      "exit_code": 0,
+      "elapsed_s": 22.396007400006056
+    },
+    {
+      "name": "focused",
+      "exit_code": 1,
+      "elapsed_s": 17.466354900039732
+    },
+    {
+      "exit_code": 0,
+      "elapsed_s": 0.9966131,
+      "name": "pip-freeze"
+    }
+  ],
+  "passed": true,
+  "fixture_sha256": "f4a679c782663e5bf0d3ead5ea0c2295517fea673915e4191aad03a5f7967758",
+  "excluded_cases": [
+    {
+      "case": "test_frozen_wedge_jacobi_reaches_true_residual",
+      "reason": "obsolete 141-DOF frozen oracle (NGSolve prism interior 36->30 DOF); user decision 2026-11-29"
+    }
+  ],
+  "original_records_sha256": {
+    "acceptance": "d8e25c112d9b40f4b6be962d304016b7b3b68b29cfebdfec9c2c7ede4272d1c4",
+    "full6": "d96624670884b4d3b3a19be0be8633b295d71df4e45224189f43df92f507a551",
+    "focused": "b141089537e9b67f18583ee914d495124515c7b4a9898d5d21973e66681b04c6",
+    "pip-freeze": "668cc09eb02c844c1ab00a4937213f5a3d695cce3382f0f36939df2ae11b0012"
+  },
+  "private_runtime_verification": {
+    "schema": "radia.private-runtime-verification.v1",
+    "execution_role": "validation",
+    "current_machine_verified": true,
+    "verification_batch": "ec4ca18d5336a9d9adb1e67831931349540c221938f5c345ec20e929a8fcc205",
+    "machine_token": "8aebd530be72eada98db0088aa1d299e6f2344d411e95a8c9b6258c413758e6a",
+    "raw_records_sha256": {
+      "acceptance": "a6f29db74cb218670f1fc53df4af33a12f3546411be2666c2137ff1f91d8fd0a",
+      "full6": "f4df50275ae58fbe3e82ad1961be90a792e27672c2ae59c5574e65252ac8baf8",
+      "focused": "bb8bf28dca0a1bf40e49d2f8a53a0981b071a9401def4ac6332804e5ae7c570b"
+    },
+    "public_records_sha256": {
+      "acceptance": "a6f29db74cb218670f1fc53df4af33a12f3546411be2666c2137ff1f91d8fd0a",
+      "full6": "0122d1b1ac9e04c8c92e7b129e2909908510bd7ad77037e3be96b38f59c0c77b",
+      "focused": "24ea0947185cdd65ecb023d07e457291adafb0055b621c830f2f6f1fa82b4592"
+    }
+  }
+}

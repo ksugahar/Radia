@@ -1,0 +1,36 @@
+{
+  "schema": "radia.release-lanes.v1",
+  "source_sha": "56524b63b1b9652edf793c31ffc5b881ab6508c1",
+  "native_ci_passed": true,
+  "lanes": {
+    "cpu": {
+      "build_role": "cpu-build",
+      "validation_role": "windows-validation",
+      "passed": true,
+      "checks": [],
+      "artifact_sha256": {
+        "radia-5.5.0-cp312-cp312-win_amd64.whl": "b0c94a86a0ff5ad7b900709fb03c5ca5a8cc6350c3b179203b4a105ea062c7ec"
+      }
+    },
+    "windows-python-gpu": {
+      "build_role": "windows-gpu",
+      "validation_role": "windows-gpu",
+      "passed": true,
+      "checks": [
+        "cpu_gpu_parity"
+      ],
+      "artifact_sha256": {
+        "radia-5.5.0-cp312-cp312-win_amd64.whl": "3da1e2445e2520521fe14e63f0e307ffea37fcaa8ce4a50f85966c018e2c81fd"
+      }
+    }
+  },
+  "excluded_cases": [
+    {
+      "case": "test_frozen_wedge_jacobi_reaches_true_residual",
+      "reason": "obsolete 141-DOF frozen oracle (NGSolve prism interior 36->30 DOF); user decision 2026-11-29"
+    }
+  ],
+  "outside_gate": [
+    "linux-python-gpu"
+  ]
+}
