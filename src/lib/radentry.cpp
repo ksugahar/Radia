@@ -1,12 +1,6 @@
 
 #include "rad_string_long.h"
 #include "auxparse.h"
-#ifndef RADIA_MEX_NO_PYTHON
-#include <Python.h>
-#else
-struct _object;
-using PyObject = _object;
-#endif
 
 //#ifdef WIN32
 //#define WIN32_LEAN_AND_MEAN
@@ -37,7 +31,6 @@ void RaceTrack( double,double,double, double,double, double,double, double, int,
 void FlmCurDLL( double*, int, double );
 void ScaleCurInObj( int,double );
 void BackgroundFieldSource( double,double,double );
-void CoefficientFunctionFieldSource( PyObject* );
 void Rectngl( double,double,double, double,double );
 void Group( int*, long );
 void AddToGroup( int, int*, long );
@@ -367,14 +360,6 @@ int CALL RadObjBckg(int* n, double* pB)
 }
 
 //-------------------------------------------------------------------------
-
-int CALL RadObjBckgCF(int* n, PyObject* callback)
-{
-	CoefficientFunctionFieldSource(callback);
-
-	*n = ioBuffer.OutInt();
-	return ioBuffer.OutErrorStatus();
-}
 
 //-------------------------------------------------------------------------
 
