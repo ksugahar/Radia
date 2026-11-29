@@ -7,6 +7,7 @@ subprocesses are limited to temporary Git repositories and the PowerShell
 provenance helper. No native compilation or numerical acceptance is performed.
 """
 
+from importlib import metadata
 import importlib.util
 import json
 from pathlib import Path
@@ -20,14 +21,29 @@ builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 
 
-def test_versions_use_package_metadata_and_reject_mismatch(monkeypatch):
-    pins = {"ngsolve-radia": "6.2.2608.post493", "netgen-mesher-radia": "6.2.2608.post137"}
-    monkeypatch.setattr(builder.importlib.metadata, "version", pins.__getitem__)
-    assert builder.check_versions() == pins
-    pins["netgen-mesher-radia"] = "6.2.2608.post136"
-    with pytest.raises(RuntimeError, match="netgen-mesher-radia: installed 6.2.2608.post136"):
-        builder.check_versions()
+@pytest.mark.parametrize(
+    ("machine", "netgen", "ngsolve"),
+    [
+        ("x86_64", "6.2.2608.post137", "6.2.2608.post493"),
+        ("x86_64", "6.2.2608+radia.6d6b94a9", "6.2.2608+radia.282496f4e.cpu"),
+        ("aarch64", "6.2.2608+radia.6d6b94a9", "6.2.2608+radia.282496f4e.cuda"),
+    ],
+)
+def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, machine, netgen, ngsolve):
+    pins = {"ngsolve-radia": ngsolve, "netgen-mesher-radia": netgen}
 
+    def installed_version(name):
+        if name not in pins:
+            raise metadata.PackageNotFoundError(name)
+        return pins[name]
+
+    monkeypatch.setattr(builder.sys, "platform", "linux")
+    monkeypatch.setattr(builder.platform, "machine", lambda: machine)
+    monkeypatch.setattr(metadata, "version", installed_version)
+    assert builder.check_versions() == pins
+    pins["netgen-mesher"] = "6.2.2608"
+    with pytest.raises(ImportError, match="found netgen-mesher=6.2.2608"):
+        builder.check_versions()
 
 
 @pytest.mark.parametrize("failure", ["missing-compiler", "configure", "build", "import", None])
