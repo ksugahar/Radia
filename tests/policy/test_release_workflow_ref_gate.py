@@ -43,7 +43,7 @@ def test_pypi_distributions_have_independent_ci_boundaries():
     assert "compileall -q src/radia" in fast
     assert "compileall -q src/radia packages/radia-mcp/src" not in fast
     assert "workflow_dispatch:" in native
-    assert "tags: ['v*']" in native
+    assert "tags: ['v*', '!v*-promote-*']" in native
     trigger = native[:native.index("workflow_dispatch:")]
     assert "paths-ignore:" not in trigger
     assert "radia-mcp-wheel" not in native
