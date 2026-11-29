@@ -312,7 +312,6 @@ set(RADIA_CORE_SOURCES
 	# Geometry files (descriptive names)
 	${CORE_DIR}/rad_arc_current.cpp           # Arc with azimuthal current
 	${CORE_DIR}/rad_elliptic_integral.cpp     # Elliptic integrals for coil field
-	${CORE_DIR}/rad_coefficient_field.cpp     # CoefficientFunction-based field source
 	${CORE_DIR}/rad_type_cast.cpp             # Dynamic type casting
 	${CORE_DIR}/rad_highorder_nodes.cpp       # High-order BND nodes for GMSH export
 	${CORE_DIR}/rad_extruded_polygon.cpp      # Extruded polygon (prism)
@@ -708,47 +707,51 @@ message(STATUS "peec_matrices module configured")
 # This is the sole Python binding (radpy_pyapi.cpp removed 2026-01)
 
 set(RADIA_PYBIND_SOURCES
+	${CORE_DIR}/rad_coefficient_field.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/radia_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_transfer_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_dynamics_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_ngsolve.cpp
 )
 
-pybind11_add_module(_radia_pybind
+# Reuse the same native objects across frontends. Python callbacks and bindings
+# are compiled separately so the core has no Python compile or link dependency.
+add_library(radia_core OBJECT
 	${RADIA_CORE_SOURCES}
-
-	${EXT_DIR}/auxparse/auxparse.cpp
-	${EXT_DIR}/genmath/gmfft.cpp
-	${EXT_DIR}/genmath/gmtrans.cpp
+	${RADIA_EXT_SOURCES}
 	${HACAPK_SOURCES}
 	${RADIA_LIB_SOURCES}
-	${RADIA_PYBIND_SOURCES}
 )
-
-# Add include directories
-target_include_directories(_radia_pybind PRIVATE
-	${CORE_DIR}
-	${LIB_DIR}
-	${EXT_DIR}/auxparse
-	${EXT_DIR}/genmath
-	${EXT_DIR}/HACApK
+set_target_properties(radia_core PROPERTIES
+	POSITION_INDEPENDENT_CODE ON
+	C_VISIBILITY_PRESET hidden
+	CXX_VISIBILITY_PRESET hidden
 )
+pybind11_add_module(_radia_pybind ${RADIA_PYBIND_SOURCES})
+target_link_libraries(_radia_pybind PRIVATE radia_core)
 
-# Add preprocessor definitions
-target_compile_definitions(_radia_pybind PRIVATE
-	_CRT_SECURE_NO_WARNINGS
-	_GM_WITHOUT_BASE
-	ALPHA__DLL__
-	ANSI_DECLARATORS
-	HACAPK_RADIA_LOGGING
-)
-
-# Intel MKL for _radia_pybind
+foreach(target IN ITEMS radia_core _radia_pybind)
+	target_include_directories(${target} PRIVATE
+		${CORE_DIR}
+		${LIB_DIR}
+		${EXT_DIR}/auxparse
+		${EXT_DIR}/genmath
+		${EXT_DIR}/HACApK
+	)
+	target_compile_definitions(${target} PRIVATE
+		_CRT_SECURE_NO_WARNINGS
+		_GM_WITHOUT_BASE
+		ALPHA__DLL__
+		ANSI_DECLARATORS
+		HACAPK_RADIA_LOGGING
+	)
+	if(RADIA_BLAS_FOUND)
+		target_include_directories(${target} PRIVATE ${BLAS_INCLUDE_DIR})
+		target_compile_definitions(${target} PRIVATE HAVE_LAPACK)
+	endif()
+endforeach()
 if(RADIA_BLAS_FOUND)
-	target_link_libraries(_radia_pybind PRIVATE ${BLAS_LIB})
-	target_include_directories(_radia_pybind PRIVATE ${BLAS_INCLUDE_DIR})
-	target_compile_definitions(_radia_pybind PRIVATE HAVE_LAPACK)
-	message(STATUS "Using Intel MKL for _radia_pybind: ${BLAS_LIB}")
+	target_link_libraries(radia_core PUBLIC ${BLAS_LIB})
 endif()
 
 # Link Windows system libraries
@@ -763,7 +766,7 @@ if(WIN32)
 endif()
 
 # NGSolve integration: TaskManager (ngstd) + CoefficientFunction (ngfem, ngcomp)
-target_link_libraries(_radia_pybind PRIVATE ngstd ngfem ngcomp ngbla)
+target_link_libraries(radia_core PUBLIC ngstd ngfem ngcomp ngbla)
 # Use BEFORE so the bundled pybind11 (in netgen/include/pybind11/) is
 # found ahead of the system pybind11.  ngsolve 2606 ships pybind11
 # 3.1.0a0 (not on PyPI; only 3.0.x is) and pybind11's `internals` type
@@ -780,38 +783,48 @@ target_include_directories(_radia_pybind BEFORE PRIVATE
     ${Netgen_INCLUDE_DIRS}
     ${NGSolve_INCLUDE_DIRS}
 )
+target_include_directories(radia_core BEFORE PRIVATE
+    ${NGSOLVE_BUNDLED_INC}
+    ${NGSOLVE_COMPAT_INC}
+    ${Netgen_INCLUDE_DIRS}
+    ${NGSolve_INCLUDE_DIRS}
+)
 
-# Compiler-specific flags
-if(MSVC)
-	target_compile_options(_radia_pybind PRIVATE
-		/O2
-		/fp:fast
-		/W0
-		/wd4244
-		/wd4267
-		# Python's installation can contain stale core/*.hpp files. Force the
-		# headers from the selected Netgen package before any Python include path.
-		"$<$<COMPILE_LANGUAGE:CXX>:/FI${NGSOLVE_BUNDLED_INC}/core/taskmanager.hpp>"
-		"$<$<COMPILE_LANGUAGE:CXX>:/FI${NGSOLVE_BUNDLED_INC}/core/localheap.hpp>"
-	)
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM")
-	if(WIN32)
-		target_compile_options(_radia_pybind PRIVATE /O3 /fp:fast /W0)
-	else()
-		# Linux icx/icpx spelling of /O3 /fp:fast /W0
-		target_compile_options(_radia_pybind PRIVATE -O3 -fp-model=fast -w)
+foreach(target IN ITEMS radia_core _radia_pybind)
+
+	# Compiler-specific flags
+	if(MSVC)
+		target_compile_options(${target} PRIVATE
+			/O2
+			/fp:fast
+			/W0
+			/wd4244
+			/wd4267
+			# Python's installation can contain stale core/*.hpp files. Force the
+			# headers from the selected Netgen package before any Python include path.
+			"$<$<COMPILE_LANGUAGE:CXX>:/FI${NGSOLVE_BUNDLED_INC}/core/taskmanager.hpp>"
+			"$<$<COMPILE_LANGUAGE:CXX>:/FI${NGSOLVE_BUNDLED_INC}/core/localheap.hpp>"
+		)
+	elseif(CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM")
+		if(WIN32)
+			target_compile_options(${target} PRIVATE /O3 /fp:fast /W0)
+		else()
+			# Linux icx/icpx spelling of /O3 /fp:fast /W0
+			target_compile_options(${target} PRIVATE -O3 -fp-model=fast -w)
+		endif()
+	elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+		target_compile_options(${target} PRIVATE
+			-Wno-conversion
+			-Wno-sign-conversion
+		)
+	elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		target_compile_options(${target} PRIVATE
+			-Wno-conversion
+			-Wno-sign-conversion
+		)
 	endif()
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-	target_compile_options(_radia_pybind PRIVATE
-		-Wno-conversion
-		-Wno-sign-conversion
-	)
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-	target_compile_options(_radia_pybind PRIVATE
-		-Wno-conversion
-		-Wno-sign-conversion
-	)
-endif()
+
+endforeach()
 
 # Post-build: Copy to src/radia
 add_custom_command(TARGET _radia_pybind POST_BUILD
