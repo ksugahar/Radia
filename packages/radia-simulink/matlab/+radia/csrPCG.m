@@ -1,5 +1,5 @@
 function [solution, info] = csrPCG(rowPointers, columns, values, rhs, inverseDiagonal, tolerance, maxIterations, backend)
-%CSRPCG Explicit CPU/GPU SPD CSR solve through the same mexcuda module.
+%CSRPCG Explicit CPU/GPU SPD CSR solve through the shared Radia MEX.
 % CPU: full host int32 indices and double arrays. GPU: corresponding gpuArray.
 % Zero-based CSR numbering; no array transfer or fallback is performed here.
 % CPU host implementation is serial; MATLAB computational-thread settings do
@@ -16,8 +16,9 @@ arguments
 end
 if backend == "gpu"
     radia.gpu.requireRuntime();
-elseif exist('radia_cuda_csr_pcg','file') ~= 3
-    error('radia:csr:missingNative','The mexcuda CSR module is required.');
 end
-[solution,info] = radia_cuda_csr_pcg(rowPointers,columns,values,rhs,inverseDiagonal,tolerance,maxIterations,char(backend));
+if exist('radia_mex','file') ~= 3
+    error('radia:csr:missingNative','The shared Radia MEX is required.');
+end
+[solution,info] = radia_mex('csr.pcg',char(backend),rowPointers,columns,values,rhs,inverseDiagonal,tolerance,maxIterations);
 end
