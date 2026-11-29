@@ -1,10 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 project(radia C CXX)
 
-if(RADIA_BUILD_MATLAB_MEX)
-    message(FATAL_ERROR "CPU radia_mex is retired. Use Build.ps1 -CudaMexOnly for GPU or -RadiaOnly for CPU Python.")
-endif()
-unset(RADIA_BUILD_MATLAB_MEX CACHE)
+option(RADIA_BUILD_MATLAB_MEX "Build the shared Radia MATLAB gateway" OFF)
+option(RADIA_MATLAB_CUDA "Include CUDA dispatch in the MATLAB gateway" OFF)
 
 # C++17 required for structured bindings and inline variables
 set(CMAKE_CXX_STANDARD 17)
@@ -127,24 +125,30 @@ find_package(NGSolve CONFIG REQUIRED)
 # We need to put the netgen include dir AHEAD of pybind11's system
 # include so `#include <pybind11/pybind11.h>` resolves to ngsolve's
 # bundled headers.
-execute_process(
-    COMMAND ${Python3_EXECUTABLE} -c "import netgen, os; print(os.path.dirname(netgen.__file__))"
-    OUTPUT_VARIABLE _NETGEN_PKG_DIR
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-set(NGSOLVE_BUNDLED_INC "${_NETGEN_PKG_DIR}/include")
-set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
-# Linux wheel layout: the bundled headers (and pybind11) live in
-# <site-packages>/include/netgen instead of <site-packages>/netgen/include.
-if(NOT WIN32 AND NOT EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h"
-		AND EXISTS "${PYTHON_SITE_PACKAGES}/include/netgen/pybind11/pybind11.h")
-    set(NGSOLVE_BUNDLED_INC "${PYTHON_SITE_PACKAGES}/include/netgen")
-    set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
-endif()
-if(EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h")
-    message(STATUS "ngsolve bundled pybind11: ${NGSOLVE_BUNDLED_INC}/pybind11")
+if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
+    set(NGSOLVE_BUNDLED_INC "${NETGEN_INCLUDE_DIR}")
+    set(NGSOLVE_COMPAT_INC "${NETGEN_INCLUDE_DIR}/include")
+    message(STATUS "NGSolve native headers: ${NETGEN_INCLUDE_DIR} (SDK only)")
 else()
-    message(WARNING "ngsolve bundled pybind11 NOT FOUND at ${NGSOLVE_BUNDLED_INC}/pybind11 -- ABI mismatch with system pybind11 likely")
+    execute_process(
+        COMMAND ${Python3_EXECUTABLE} -c "import netgen, os; print(os.path.dirname(netgen.__file__))"
+        OUTPUT_VARIABLE _NETGEN_PKG_DIR
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    set(NGSOLVE_BUNDLED_INC "${_NETGEN_PKG_DIR}/include")
+    set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
+    # Linux wheel layout: the bundled headers (and pybind11) live in
+    # <site-packages>/include/netgen instead of <site-packages>/netgen/include.
+    if(NOT WIN32 AND NOT EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h"
+            AND EXISTS "${PYTHON_SITE_PACKAGES}/include/netgen/pybind11/pybind11.h")
+        set(NGSOLVE_BUNDLED_INC "${PYTHON_SITE_PACKAGES}/include/netgen")
+        set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
+    endif()
+    if(EXISTS "${NGSOLVE_BUNDLED_INC}/pybind11/pybind11.h")
+        message(STATUS "ngsolve bundled pybind11: ${NGSOLVE_BUNDLED_INC}/pybind11")
+    else()
+        message(WARNING "ngsolve bundled pybind11 NOT FOUND at ${NGSOLVE_BUNDLED_INC}/pybind11 -- ABI mismatch with system pybind11 likely")
+    endif()
 endif()
 
 # Radia source directories
@@ -729,6 +733,15 @@ set_target_properties(radia_core PROPERTIES
 )
 pybind11_add_module(_radia_pybind ${RADIA_PYBIND_SOURCES})
 target_link_libraries(_radia_pybind PRIVATE radia_core)
+if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
+    set(RADIA_MATLAB_PYBIND_HEADERS "" CACHE PATH "Isolated pybind11 headers matching the oracle wheel")
+    if(NOT EXISTS "${RADIA_MATLAB_PYBIND_HEADERS}/pybind11/pybind11.h"
+       OR EXISTS "${RADIA_MATLAB_PYBIND_HEADERS}/core"
+       OR EXISTS "${RADIA_MATLAB_PYBIND_HEADERS}/comp.hpp")
+        message(FATAL_ERROR "Use a pybind11-only include directory from the matching wheel")
+    endif()
+    target_include_directories(_radia_pybind BEFORE PRIVATE "${RADIA_MATLAB_PYBIND_HEADERS}")
+endif()
 
 foreach(target IN ITEMS radia_core _radia_pybind)
 	target_include_directories(${target} PRIVATE
@@ -848,6 +861,7 @@ message(STATUS "_radia_pybind module configured (pybind11 bindings)")
 # Imported as `radia.sparsesolv_ngsolve` (the .pyd lives at
 # src/radia/sparsesolv_ngsolve.pyd alongside _radia_pybind.pyd).
 
+if(NOT RADIA_BUILD_MATLAB_MEX OR NGSOLVE_USE_PYTHON)
 set(SPARSESOLV_DIR "${EXT_DIR}/sparsesolv")
 
 add_ngsolve_python_module(sparsesolv_ngsolve
@@ -967,8 +981,14 @@ add_custom_command(TARGET axifem POST_BUILD
 
 message(STATUS "axifem module configured (Henrotte axisymmetric FE)")
 
+endif()
+
 # Equation editing and document output belong to the independent EqnEdit64 product.
 
 # Preserve finite-volume Gaussian tail and axisymmetric near-field subtraction cancellation under optimized builds.
 set_source_files_properties(${CORE_DIR}/rad_peec_volume.cpp ${CORE_DIR}/rad_peec_axisym.cpp ${CORE_DIR}/rad_peec_tet.cpp ${CORE_DIR}/rad_peec_prima.cpp PROPERTIES
     COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/fp:precise>;$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fno-fast-math>")
+
+if(RADIA_BUILD_MATLAB_MEX)
+    add_subdirectory(packages/radia-simulink/native/cpu_mex)
+endif()

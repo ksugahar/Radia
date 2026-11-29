@@ -91,9 +91,11 @@ void dispatchCsr(int nl,mxArray** out,int nr,const mxArray** in) {
     mxSetField(out[1],0,names[4],mxCreateString("Jacobi; not IC or AMS"));
     mxSetField(out[1],0,names[5],mxCreateDoubleScalar(1));
 }
+#ifndef RADIA_MEX_SHARED_GATEWAY
 void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatchCsr,nl,out,nr,in,errorMessage,sizeof(errorMessage))){
         mexErrMsgIdAndTxt("radia:cuda:solve","%s",errorMessage);
     }
 }
+#endif
