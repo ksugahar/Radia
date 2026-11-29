@@ -43,6 +43,7 @@ assert(fixture.threads == 1);
 [realField, imagField] = radia.hFromSegmentsComplex( ...
     reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
     fixture.real,fixture.imag,fixture.threads);
+cpu = check_installed(root,fullfile(fileparts(reportPath),'cpu-csr'),"cpu");
 python = pyenv;
 assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
     'CPU MEX loaded Python in a fresh MATLAB process.');
@@ -57,7 +58,7 @@ end
 bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
 assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
     'CPU MEX field differs from the Radia Python oracle.');
-% Exercise GPU and Simulink while the verified toolbox is still installed.
+% Exercise GPU only after completing CPU runs.
 csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'));
 clear mex
 clear cleanup
@@ -65,7 +66,7 @@ after = matlab.addons.toolbox.installedToolboxes();
 assert(isequaln(before,after) && isempty(which('radia.setup')), ...
     'radia:toolbox:Uninstall', 'Toolbox registration or resolver path changed.');
 report = struct("schema","radia.simulink-toolbox-lifecycle.v1","installed",true, ...
-    "uninstalled",true,"cuda_csr",csr,"cpu_field_bitwise",true,"matlab_python_free",true,"toolbox_sha256",hashFile(archive),"version",info.Version);
+    "uninstalled",true,"cpu_csr",cpu,"cuda_csr",csr,"cpu_field_bitwise",true,"matlab_python_free",true,"toolbox_sha256",hashFile(archive),"version",info.Version);
 fid = fopen(reportPath,'w','n','UTF-8');
 assert(fid >= 0, 'radia:toolbox:Report', 'Could not write lifecycle result.');
 closeReport = onCleanup(@() fclose(fid));

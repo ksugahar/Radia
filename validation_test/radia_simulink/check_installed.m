@@ -1,8 +1,9 @@
-function result = check_installed(payload, output)
+function result = check_installed(payload, output, backend)
 %CHECK_INSTALLED Verify installed GPU CSR PCG and Simulink lifecycle.
 arguments
     payload (1,1) string
     output (1,1) string
+    backend (1,1) string {mustBeMember(backend,["cpu","gpu"])} = "gpu"
 end
 assert(isfolder(payload));
 if ~isfolder(output), mkdir(output); end
@@ -13,11 +14,12 @@ assert(startsWith(resolved,payload+filesep),'Checkout shadowed installed GPU cod
 for entryPoint = ["radia.simulink.buildCudaPCGBlock","radia_simulink_pcg_sfun"]
     assert(startsWith(string(which(entryPoint)),payload+filesep),'Installed adapter resolved outside the installed toolbox.');
 end
-radia.gpu.requireRuntime();
-device = gpuDevice();
 system = struct('row_pointers',int32([0;2;5;7]), ...
     'columns',int32([0;1;0;1;2;1;2]), ...
     'values',[2;-1;-1;2;-1;-1;2],'inverse_diagonal',[.5;.5;.5]);
+if backend == "gpu"
+radia.gpu.requireRuntime();
+device = gpuDevice();
 [x,info] = radia.gpu.csrPCG(gpuArray(system.row_pointers), ...
     gpuArray(system.columns),gpuArray(system.values),gpuArray([1;0;1]), ...
     gpuArray(system.inverse_diagonal),1e-12,100);
@@ -31,14 +33,15 @@ catch failure
     rejectedTinyRHS = contains(failure.message,'RHS norm is outside supported');
 end
 assert(rejectedTinyRHS,'Extreme RHS must fail explicitly rather than report false convergence.');
-model = 'radia_simulink_installed_acceptance';
+end
+model = "radia_simulink_installed_" + backend;
 assert(~bdIsLoaded(model),'Acceptance model already belongs to another operation.');
 cleanup = onCleanup(@() closeOwned(model));
 blockOutput = fullfile(output,'simulink');
 new_system(model);
 workspace = get_param(model,'ModelWorkspace');
 workspace.assignin('cudaSystem',system);
-radia.simulink.buildCudaPCGBlock(model,OutputDirectory=blockOutput);
+radia.simulink.buildCudaPCGBlock(model,OutputDirectory=blockOutput,Backend=backend);
 add_block('simulink/Sources/Constant',model+"/RHS",'Value','[1;0;1]');
 add_block('simulink/Sinks/To Workspace',model+"/Solution", ...
     'VariableName','gpuSolution','SaveFormat','Array');
@@ -56,11 +59,11 @@ for index = 1:2
     assert(max(abs(values(:)-1))<1e-12);
     assert(radia.gpu.internal.systemStore('count','')==0,'GPU block leaked state.');
     evidence = jsondecode(fileread(fullfile(blockOutput,'result.json')));
-    assert(evidence.passed && evidence.calls>=3 && evidence.max_true_residual<1e-12);
+    assert(string(evidence.backend)==backend && evidence.passed && evidence.calls>=3 && evidence.max_true_residual<1e-12);
 end
 % A failed solve must leave failure evidence and release uploaded block state.
 set_param(model+"/CUDA PCG",'Parameters', ...
-    sprintf('cudaSystem,1e-12,1,0.001,''%s''',replace(blockOutput,"'","''")));
+    sprintf('cudaSystem,1e-12,1,0.001,''%s'',''%s''',replace(blockOutput,"'","''"),backend));
 failed = false;
 try
     sim(model);
@@ -71,6 +74,10 @@ assert(failed,'Nonconvergence unexpectedly succeeded.');
 assert(radia.gpu.internal.systemStore('count','')==0,'Failed block leaked state.');
 evidence = jsondecode(fileread(fullfile(blockOutput,'result.json')));
 assert(~evidence.passed);
+if backend == "cpu"
+    result = struct('schema','radia.cpu.simulink-csr.v1','passed',true, ...
+        'simulink_repeated_runs',2,'simulink_failure_cleanup',true);
+else
 result = struct('schema','radia.gpu.installed-acceptance.v1','passed',true, ...
     'device',device.Name,'compute_capability',device.ComputeCapability, ...
     'gpu_total_memory_bytes',device.TotalMemory, ...
@@ -79,6 +86,7 @@ result = struct('schema','radia.gpu.installed-acceptance.v1','passed',true, ...
     norm(gather(x)-ones(3,1))/norm(ones(3,1)), ...
     'true_relative_residual',info.true_relative_residual)), ...
     'simulink_repeated_runs',2,'simulink_failure_cleanup',true);
+end
 file = fopen(fullfile(output,'result.json'),'w'); assert(file>=0);
 fprintf(file,'%s\n',jsonencode(result)); fclose(file);
 clear cleanup

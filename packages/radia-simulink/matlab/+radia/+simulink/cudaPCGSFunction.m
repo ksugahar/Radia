@@ -1,7 +1,7 @@
 function cudaPCGSFunction(block)
-%CUDAPCGSFUNCTION Upload fixed CSR data at Start and solve each sampled RHS on GPU.
-block.NumDialogPrms = 5;
-block.DialogPrmsTunable = repmat({'Nontunable'},1,5);
+%CUDAPCGSFUNCTION Solve sampled CSR systems on the selected backend.
+block.NumDialogPrms = 6;
+block.DialogPrmsTunable = repmat({'Nontunable'},1,6);
 system = block.DialogPrm(1).Data;
 required = {'row_pointers','columns','values','inverse_diagonal'};
 if ~isstruct(system) || ~isscalar(system) || ~all(isfield(system,required))
@@ -30,18 +30,23 @@ end
 function start(block)
 folder = string(block.DialogPrm(5).Data);
 if ~isfolder(folder), mkdir(folder); end
-entry = struct('folder',folder,'calls',0,'max_true_residual',0,'passed',false);
+entry = struct('backend','unknown','folder',folder,'calls',0,'max_true_residual',0,'passed',false);
 created = false;
 try
-    radia.gpu.requireRuntime();
+    entry.backend = string(block.DialogPrm(6).Data);
+    mustBeMember(entry.backend,["cpu","gpu"]);
     host = block.DialogPrm(1).Data;
-    entry.system = struct('row_pointers',gpuArray(host.row_pointers), ...
-        'columns',gpuArray(host.columns),'values',gpuArray(host.values), ...
-        'inverse_diagonal',gpuArray(host.inverse_diagonal));
+    entry.system = host;
+    if entry.backend == "gpu"
+        radia.gpu.requireRuntime();
+        entry.system = struct('row_pointers',gpuArray(host.row_pointers), ...
+            'columns',gpuArray(host.columns),'values',gpuArray(host.values), ...
+            'inverse_diagonal',gpuArray(host.inverse_diagonal));
+    end
     entry.passed = true;
     radia.gpu.internal.systemStore('create',getfullname(block.BlockHandle),entry);
     created = true;
-    writeLog(folder,'CUDA MEX PCG started; matrix uploaded once; no CPU solver fallback.');
+    writeLog(folder,sprintf('Radia MEX PCG started with backend %s.',entry.backend));
 catch exception
     if created, radia.gpu.internal.systemStore('remove',getfullname(block.BlockHandle)); end
     writeResult(entry,false,exception.message);
@@ -54,10 +59,13 @@ key = getfullname(block.BlockHandle);
 entry = radia.gpu.internal.systemStore('get',key);
 try
     system = entry.system;
-    [solution,info] = radia.gpu.csrPCG(system.row_pointers,system.columns, ...
-        system.values,gpuArray(block.InputPort(1).Data),system.inverse_diagonal, ...
-        block.DialogPrm(2).Data,block.DialogPrm(3).Data);
-    block.OutputPort(1).Data = gather(solution);
+    rhs = block.InputPort(1).Data;
+    if entry.backend == "gpu", rhs = gpuArray(rhs); end
+    [solution,info] = radia.csrPCG(system.row_pointers,system.columns, ...
+        system.values,rhs,system.inverse_diagonal, ...
+        block.DialogPrm(2).Data,block.DialogPrm(3).Data,entry.backend);
+    if entry.backend == "gpu", solution = gather(solution); end
+    block.OutputPort(1).Data = solution;
     entry.calls = entry.calls+1;
     entry.max_true_residual = max(entry.max_true_residual,info.true_relative_residual);
     radia.gpu.internal.systemStore('update',key,entry);
@@ -77,7 +85,7 @@ end
 
 function writeResult(entry,passed,message)
 record = struct('schema','radia.gpu.simulink-pcg.v1','passed',passed, ...
-    'backend','MATLAB mexcuda','calls',entry.calls, ...
+    'backend',entry.backend,'calls',entry.calls, ...
     'max_true_residual',entry.max_true_residual,'error',message);
 file = fopen(fullfile(entry.folder,'result.json'),'w');
 if file < 0, error('radia:gpu:Evidence','Cannot write CUDA block result.'); end

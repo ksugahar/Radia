@@ -54,5 +54,6 @@ jobs:
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/lifecycle.json
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/toolbox.sha256
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cuda-csr/**
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cpu-csr/**
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/stage/toolbox-manifest.json
           if-no-files-found: error
