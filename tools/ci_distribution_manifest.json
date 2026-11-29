@@ -3382,7 +3382,7 @@
               "type": "string"
             },
             "acceptance_commit": {
-              "description": "Full main-reachable commit holding the validation acceptance record and the four-lane release receipts",
+              "description": "Full main-reachable commit holding the validation acceptance record and the three-lane release receipts",
               "required": "true",
               "type": "string"
             }
