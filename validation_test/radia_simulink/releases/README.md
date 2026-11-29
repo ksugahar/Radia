@@ -4,7 +4,7 @@ The release publisher uses the wheel from one successful `main` GPU CI run;
 it does not rebuild it. CPU `radia`, `radia-mcp`, and `radia-optuna` releases
 remain independent. Every release, prerelease or stable, requires one installed
 acceptance record (`radia.gpu.installed-acceptance.v1`) for the exact wheel in
-the accepted artifact: `passed: true`, `spicesim_checked: true`, the same source,
+the accepted artifact: `passed: true`, the same source,
 hash, payload manifest and version, at least two `simulink_repeated_runs` and
 `simulink_failure_cleanup: true`. A prerelease (`aN`, `bN`, `rcN`) needs only
 that record; a stable version additionally needs the qualification record below.
@@ -25,7 +25,7 @@ Resolve findings and review the final source before accepting it.
 `windows_gpu_acceptance` contains the real installed acceptance record with schema
 `radia.gpu.installed-acceptance.v1`, the same source/hash/version, `passed: true`,
 the payload `manifest_sha256` matching the verified wheel,
-`spicesim_checked: true`, `execution_role: windows-gpu`, the measured
+`execution_role: windows-gpu`, the measured
 `device: NVIDIA A100-SXM4-40GB` (whitespace-normalized exact match), at least two
 `simulink_repeated_runs`, and `simulink_failure_cleanup: true`.
 `run_installed.py` records the actual OS hostname and MATLAB GPU device,

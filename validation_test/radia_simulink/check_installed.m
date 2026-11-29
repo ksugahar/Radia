@@ -1,16 +1,15 @@
-function result = check_installed(payload, output, checkSpiceSim)
+function result = check_installed(payload, output)
 %CHECK_INSTALLED Exercise only the wheel's MATLAB payload in an owned session.
 arguments
     payload (1,1) string
     output (1,1) string
-    checkSpiceSim (1,1) logical = true
 end
 assert(isfolder(payload));
 if ~isfolder(output), mkdir(output); end
 addpath(payload);
 resolved = string(which('radia.gpu.csrPCG'));
 assert(startsWith(resolved,payload+filesep),'Checkout shadowed installed GPU code.');
-for entryPoint = ["radia.simulink.buildCudaPCGBlock","radia_simulink_pcg_sfun","radia.spicesim.run"]
+for entryPoint = ["radia.simulink.buildCudaPCGBlock","radia_simulink_pcg_sfun"]
     assert(startsWith(string(which(entryPoint)),payload+filesep),'Installed adapter resolved outside the wheel.');
 end
 radia.gpu.requireRuntime();
@@ -71,24 +70,11 @@ assert(failed,'Nonconvergence unexpectedly succeeded.');
 assert(radia.gpu.internal.systemStore('count','')==0,'Failed block leaked state.');
 evidence = jsondecode(fileread(fullfile(blockOutput,'result.json')));
 assert(~evidence.passed);
-if checkSpiceSim
-netlist = fullfile(output,'divider.cir');
-file = fopen(netlist,'w'); assert(file>=0);
-fprintf(file,'Radia independent resistor divider\nV1 in 0 2\nR1 in out 1000\nR2 out 0 1000\n.tran 0 0.001\n.end\n');
-fclose(file);
-circuit = radia.spicesim.run(netlist,OutputDirectory=fullfile(output,'spicesim'),Timeout_s=60);
-assert(isfile(circuit.raw_file));
-waveform = circuit.waveform;
-voltage = waveform.values(:,waveform.names=="V(out)");
-if isempty(voltage), voltage = waveform.values(:,strcmpi(waveform.names,"V(out)")); end
-assert(~isempty(voltage) && max(abs(voltage(:)-1))<1e-8,'SpiceSim divider differs from analytical 1 V.');
-end
 result = struct('schema','radia.gpu.installed-acceptance.v1','passed',true, ...
     'device',device.Name,'compute_capability',device.ComputeCapability, ...
     'gpu_total_memory_bytes',device.TotalMemory, ...
     'matlab_release',version('-release'),'cuda_residual',info.true_relative_residual, ...
-    'simulink_repeated_runs',2,'simulink_failure_cleanup',true, ...
-    'spicesim_checked',checkSpiceSim);
+    'simulink_repeated_runs',2,'simulink_failure_cleanup',true);
 file = fopen(fullfile(output,'result.json'),'w'); assert(file>=0);
 fprintf(file,'%s\n',jsonencode(result)); fclose(file);
 clear cleanup

@@ -237,16 +237,6 @@ pip install scikit-rf
 python validation_test/universal_relaxation_network/benchmark_urn_vs_skrf_vf.py --dataset battery
 ```
 
-### Actual SPICE Verification (SpiceSim)
-```bash
-# Run actual SpiceSim simulation (requires SpiceSim + PySpiceSim)
-pip install PySpiceSim
-python validation_test/universal_relaxation_network/run_spicesim_verification.py --dataset battery
-
-# Specify custom SpiceSim path if needed
-python validation_test/universal_relaxation_network/run_spicesim_verification.py --spicesim-path "C:/Program Files/ADI/SpiceSim/SpiceSim.exe"
-```
-
 ## Related Paper
 
 This implementation accompanied the following **draft**, not a verified
@@ -274,12 +264,6 @@ matplotlib
 Optional for comparison and verification:
 ```
 scikit-rf  # Industry-standard Vector Fitting (recommended)
-PySpiceSim  # SpiceSim automation via Python
-```
-
-Optional system tools:
-```
-SpiceSim   # Analog Devices SPICE simulator (free, Windows/macOS)
 ```
 
 ## License

@@ -202,9 +202,6 @@
     ".github/workflows/sparsesolv.yml": [
       "tests/test_sparsesolv_ci_contract.py"
     ],
-    ".github/workflows/spicesim-data-safety.yml": [
-      "tests/test_spicesim_ci_scope.py"
-    ],
     "tools/ci_preflight_remote.py": [
       "tests/test_ci_preflight_remote.py"
     ],
@@ -701,7 +698,6 @@
         "tests/test_mdx_runner_pool.py",
         "tests/test_ci_preflight_remote.py",
         "tests/test_ci_preflight_scope.py",
-        "tests/test_spicesim_ci_scope.py",
         "tests/test_simulink_release_package.py",
         "tests/test_sparsesolv_matlab_contract.py",
         "tests/test_beam_transfer_mex_pybind_validation.py",

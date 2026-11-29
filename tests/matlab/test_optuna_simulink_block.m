@@ -30,14 +30,6 @@ verifyEqual(testCase,status(end),1); verifyLessThan(testCase,best(end),0.1);
 verifyGreaterThan(testCase,sum(updates),0);
 clear cleanup; closeModel(m);
 end
-function testTriggeredBlockRunsSpiceSimStudy(testCase)
-m="radia_optuna_spicesim_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-radia.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_spicesim_objective",NumTrials=2,SampleTime_s=0.1,Save=false);
-add_block('simulink/Sources/Constant',m+"/Trigger",'Value','1'); add_block('simulink/Sinks/To Workspace',m+"/Status",'VariableName','status_value','SaveFormat','Array');
-add_line(m,'Trigger/1','Optuna Optimization/1'); add_line(m,'Optuna Optimization/3','Status/1');
-out=sim(m,'StopTime','0.2','ReturnWorkspaceOutputs','on'); status=out.get('status_value'); verifyEqual(testCase,status(end),1);
-clear cleanup; closeModel(m);
-end
 function testSimulinkOutputsLiveParetoEvolution(testCase)
 m="radia_optuna_pareto_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
 radia.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_biobjective",NumTrials=12, ...

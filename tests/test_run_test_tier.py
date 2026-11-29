@@ -325,14 +325,6 @@ def test_rules_do_not_select_similarly_named_siblings(changed):
     assert runner_module().select_impact_tests([], [changed]) == []
 
 
-@pytest.mark.parametrize('changed', [
-    '.github/workflows/spicesim-data-safety.yml',
-    'tests/test_spicesim_ci_scope.py',
-])
-def test_spicesim_scope_regression_is_reachable_from_ci(changed):
-    assert 'tests/test_spicesim_ci_scope.py' in runner_module().select_impact_tests([], [changed])
-
-
 def test_adding_numerical_profile_does_not_expand_fast_lane(monkeypatch, tmp_path):
     runner = runner_module()
     current = json.loads(runner.MANIFEST.read_text(encoding='utf-8'))

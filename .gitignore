@@ -421,7 +421,7 @@ aqtinstall.log
 step_export.log
 
 # URN documentation embeds its public results in notebooks. Reproduction and
-# SpiceSim runtime artifacts belong under validation_test/ or an explicit output
+# Runtime artifacts belong under validation_test/ or an explicit output
 # directory, never back in docs/.
 docs/universal_relaxation_network/results/
 docs/universal_relaxation_network/validation_output/

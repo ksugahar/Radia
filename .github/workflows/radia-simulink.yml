@@ -80,7 +80,6 @@ on:
       - 'src/core/radia_mex_sparse_symmetry.h'
       - '!**/*.md'
       - 'packages/radia-simulink/README.md'
-      - 'docs/spicesim/README.md'
       - 'validation_test/radia_simulink/**/*.ps1'
       - 'validation_test/radia_simulink/**/*.c'
       - 'validation_test/radia_simulink/**/*.cpp'
@@ -219,7 +218,6 @@ on:
       - 'src/core/radia_mex_sparse_symmetry.h'
       - '!**/*.md'
       - 'packages/radia-simulink/README.md'
-      - 'docs/spicesim/README.md'
       - 'validation_test/radia_simulink/**/*.ps1'
       - 'validation_test/radia_simulink/**/*.c'
       - 'validation_test/radia_simulink/**/*.cpp'
@@ -338,7 +336,7 @@ jobs:
           $python = Join-Path $venv 'Scripts/python.exe'
           $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('packages/radia-simulink/pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['optional-dependencies']['gpu'] if x.startswith(('ngsolve==','netgen-mesher=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE contract pins' }
-          & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py schemdraw "mcp>=1.21.1,<2"
+          & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py "mcp>=1.21.1,<2"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Run Python contracts and wheel metadata checks without GPU
@@ -386,7 +384,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE reference pins' }
           $matlab = Get-ChildItem "$env:ProgramFiles/MATLAB" -Directory | Sort-Object Name -Descending | Select-Object -First 1
           if (-not $matlab) { throw 'MATLAB is required for mexcuda CI' }
-          & $python -m pip install @pins numpy scipy h5py psutil build wheel pytest schemdraw mkl-devel pybind11==3.0.2 "mcp>=1.21.1,<2" (Join-Path $matlab.FullName 'extern/engines/python')
+          & $python -m pip install @pins numpy scipy h5py psutil build wheel pytest mkl-devel pybind11==3.0.2 "mcp>=1.21.1,<2" (Join-Path $matlab.FullName 'extern/engines/python')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Keep the producer on the same public SDK as the acceptance environment.
           & $python -I tools/verify_public_fe_sdk.py install
