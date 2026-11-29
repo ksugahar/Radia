@@ -394,11 +394,10 @@ effects, shield coupling, circuit assembly, and SPICE-compatible extraction.
 PRIMA, block Lanczos, Foster modal models, and universal relaxation networks provide reusable
 reduced models for circuit and transient studies.
 
-LTspice and MATLAB/Simulink integration belong to the separate
+MATLAB and Simulink integration belong to the separate
 [radia-simulink distribution](packages/radia-simulink/README.md).
 
 - [PEEC integration](docs/peec_integration/README.md)
-- [SPICE and LTspice integration](docs/ltspice/README.md)
 - [Universal relaxation networks](docs/universal_relaxation_network/model_inventory.md)
 
 ### Optimization and geometry regeneration
@@ -455,8 +454,7 @@ CPU execution belongs to `radia` through Python/pybind11 and NGSolve.
 GPU kernels belong to `radia-simulink`, are compiled with MATLAB mexcuda, and
 may be called from MATLAB or Python within each validated route.
 
-[`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB, Simulink, LTspice
-integration, and MATLAB mexcuda development. GPU support is under development;
+[`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink integration. GPU support is under development;
 consult that package for validated capabilities. It does not yet provide a GPU
 equivalent of the full Python CPU feature set.
 An explicitly selected CPU route compiled with mexcuda is permitted after API
@@ -531,13 +529,12 @@ explicit configuration.
 ### Python packages
 
 This monorepo contains five independently versioned distributions. MATLAB,
-Simulink and LTspice integration belongs to `radia-simulink`, including its
-Python circuit-conversion and parser modules.
+and Simulink integration belongs to `radia-simulink`.
 
 | Package or extra | Install | Purpose |
 | :--- | :--- | :--- |
 | `radia` | `python -m pip install radia` | C++ core, Python APIs, NGSolve integration, physical methods, and application logic |
-| `radia-simulink` (source version 0.1.5rc1) | `python -m pip install radia-simulink` | MATLAB mexcuda solvers, Simulink and LTspice integrations; external products installed separately |
+| `radia-simulink` (source version 0.1.5rc1) | `python -m pip install radia-simulink` | MATLAB mexcuda solvers, Simulink integration; external products installed separately |
 | `radia-mcp` | `python -m pip install radia-mcp` | AI-facing MCP servers and executable domain knowledge, including the Cubit MCP, `export vol` plugin and Export Vol menu (`radia_mcp.cubit`) |
 | `radia-optuna` | `python -m pip install radia-optuna` | Standalone MATLAB Optuna namespace and 21-command native gateway; no Radia solver, NGSolve, or MKL runtime |
 | `eqnedit64` (3.1.7) | `python -m pip install eqnedit64` | Windows equation editor, structural Python API, native TeX/MathML/SVG/clipboard backend, and Web assets |
@@ -566,7 +563,7 @@ See [BUILD.md](BUILD.md) for compiler, NGSolve, MKL, and packaging details.
 ```text
 src/core/                       C++ Radia and native electromagnetic kernels
 src/radia/                      CPU Python package and NGSolve integration
-packages/radia-simulink/             CUDA MEX, MATLAB, Simulink and LTspice integration
+packages/radia-simulink/             CUDA MEX, MATLAB and Simulink integration
 packages/radia-mcp/             MCP servers and executable domain knowledge
 tests/                          Small executable samples and fast regressions
 validation_test/                Physics/application samples and validation gates

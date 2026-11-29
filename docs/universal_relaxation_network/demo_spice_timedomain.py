@@ -16,7 +16,7 @@ Usage:
     python demo_spice_timedomain.py
 
 Output:
-    - SPICE netlists for LTspice/ngspice
+    - SPICE netlists
     - Time-domain response plots
     - Stability analysis results
 """
@@ -243,41 +243,11 @@ def simulate_step_response(freq, Z_data, model, title, output_path):
     print(f"  Saved: {output_path}")
 
 
-def generate_ltspice_netlist(model, name, output_path):
-    """
-    Generate LTspice-compatible netlist with transient analysis directives.
-    """
-    spice = generate_spice_netlist(model, name)
-
-    # Add LTspice simulation directives
-    ltspice_additions = """
-* ============================================
-* LTspice Simulation Directives
-* ============================================
-
-* Step response analysis
-.tran 0 100m 0 1u
-
-* AC analysis (Bode plot)
-.ac dec 100 0.01 100k
-
-* Input source (choose one):
-* For step response:
-V1 in 0 PULSE(0 1 0 1n 1n 100m 200m)
-
-* For AC analysis:
-* V1 in 0 AC 1
-
-* Output node: "out"
-.end
-"""
-    full_netlist = spice + ltspice_additions
-
-    with open(output_path, 'w') as f:
-        f.write(full_netlist)
-
-    print(f"  Saved LTspice netlist: {output_path}")
-    return full_netlist
+def write_model_netlist(model, name, output_path):
+    """Write the fitted port model with the shared SPICE exporter."""
+    netlist = generate_spice_netlist(model, name)
+    output_path.write_text(netlist, encoding="utf-8", newline="\n")
+    print(f"  Saved SPICE netlist: {output_path}")
 
 
 def load_battery_data(data_path=None):
@@ -375,10 +345,10 @@ def main():
         output_dir / 'battery_timedomain.png'
     )
 
-    # Generate LTspice netlist
-    generate_ltspice_netlist(
+    # Generate SPICE netlist
+    write_model_netlist(
         model_bat, "BATTERY",
-        output_dir / 'battery_ltspice.sp'
+        output_dir / 'battery_model.sp'
     )
 
     # =========================================================================
@@ -406,10 +376,10 @@ def main():
         output_dir / 'ferrite_timedomain.png'
     )
 
-    # Generate LTspice netlist
-    generate_ltspice_netlist(
+    # Generate SPICE netlist
+    write_model_netlist(
         model_fer, "FERRITE",
-        output_dir / 'ferrite_ltspice.sp'
+        output_dir / 'ferrite_model.sp'
     )
 
     # =========================================================================
@@ -420,13 +390,10 @@ def main():
     print("=" * 70)
     print(f"\nGenerated files in {output_dir}:")
     print("  - battery_timedomain.png: Step/PWM response plots")
-    print("  - battery_ltspice.sp: LTspice netlist for simulation")
+    print("  - battery_model.sp: SPICE port-model netlist")
     print("  - ferrite_timedomain.png: Step/PWM response plots")
-    print("  - ferrite_ltspice.sp: LTspice netlist for simulation")
-    print("\nTo run SPICE simulation:")
-    print("  1. Open .sp file in LTspice")
-    print("  2. Run simulation (Ctrl+R)")
-    print("  3. Plot output node voltage/current")
+    print("  - ferrite_model.sp: SPICE port-model netlist")
+    print("\nFor external simulation, connect a stimulus across the exported model terminals.")
 
 
 if __name__ == '__main__':

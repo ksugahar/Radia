@@ -11,8 +11,6 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--installed-python', required=True, type=Path)
 parser.add_argument('--out', required=True, type=Path)
 parser.add_argument('--wheel', type=Path, help='Record verified exact wheel provenance for release')
-parser.add_argument('--gpu-simulink-only', action='store_true',
-                    help='Explicitly exclude external LTspice acceptance; record it as unchecked')
 args = parser.parse_args()
 report = json.loads(subprocess.check_output(
     [str(args.installed_python), '-I', '-c',
@@ -34,8 +32,7 @@ try:
     # This session is owned by acceptance: exclude startup-added checkout paths.
     engine.restoredefaultpath(nargout=0)
     engine.addpath(str(Path(__file__).resolve().parent), nargout=0)
-    engine.check_installed(report['matlab_path'], str(args.out.resolve()),
-                           not args.gpu_simulink_only, nargout=0)
+    engine.check_installed(report['matlab_path'], str(args.out.resolve()), nargout=0)
     payload = Path(report['matlab_path'])
     if (payload/'radia_cuda_ic.mexw64').is_file():
         ic_script = Path(__file__).resolve().parents[1]/'ic_cuda/run.py'

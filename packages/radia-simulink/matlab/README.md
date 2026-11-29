@@ -4,7 +4,7 @@
 > measurements, with a serial snapshot reference currently provided.
 
 > Historical source documentation. CPU Radia MEX is retired; this tree is owned
-> by radia-simulink, but only the selected CUDA PCG and LTspice payload is currently
+> by radia-simulink, but only the selected CUDA PCG payload is currently
 > distributed. See [supported GPU installation and API](../README.md).
 
 # Radia MATLAB and Simulink
@@ -1149,8 +1149,7 @@ cardinalities. Parent ordering, crossover/mutation draw order, and
 NumPy-compatible MT19937 state are checked against the upstream 5.0.0 seeded
 sequence.
 Use
-`SimulinkRunner.optimizeParallel` (`parsim`) or
-`LTspiceRunner.optimizeParallel` (`parfeval`) for parallel engineering trials.
+`SimulinkRunner.optimizeParallel` (`parsim`) for parallel engineering trials.
 
 `radia.optuna.nativeStatus()` reports the optional optimizer MEX backend. The
 native commands accelerate non-dominated rank/crowding and numerical or
@@ -1164,9 +1163,6 @@ input plus failed, attempted, and failure-code outputs. Failed mesh or solver
 trials are recorded and the requested trial budget continues; no Python or
 MATLAB Engine round trip occurs per trial.
 
-LTspice coupling does not require Simscape. `radia.ltspice.run` accepts both
-netlists and `.asc` schematics; `SchematicEditor` edits component values, and
-the conversion path stages recursive local include/model/hierarchical files.
 Frequency-domain geometry tuning can keep the capacitor fixed while deriving
 the series coil parameters from geometry. `radia.peec.circularTurnStack`
 creates readable circular filament turns, `radia.peec.seriesCoilProperties`
@@ -1176,24 +1172,11 @@ equivalent-round Bessel internal impedance without changing the DC limit, and
 `radia.peec.solveSeriesResonance` iterates until
 `Im(Z_coil(f) + 1/(j*2*pi*f*C)) = 0`. The TPE geometry demo performs that inner
 frequency solve for every radius trial and passes the converged `R_eff`,
-`X_eff`, and frequency to a static Simulink AC model. LTspice then checks the
-local `R_eff`/`L_eff` equivalent around the converged root; it is not used to
-pretend that one constant inductor is a broadband PEEC model. The saved
+`X_eff`, and frequency to a static Simulink AC model. The saved
 validation also checks segment refinement and a Wheeler-formula scale
 reference. Time-domain ringdown is not used as the geometry objective.
-For KiCad-owned designs, `radia.kicad.exportSpiceNetlist` calls the current
-`kicad-cli` SPICE exporter, `radia.kicad.prepareLTspice` generates the editable
-`.asc`, and `radia.kicad.buildLTspiceBlock` adds the exported circuit to a
-Simulink model. The `.kicad_sch` file remains the design/PCB source of truth;
-generated `.cir` and `.asc` files are analysis artifacts and ASC edits are not
-written back to KiCad.
-`radia.ltspice.netlistToSchematic("circuit.cir")` is the thin MATLAB wrapper
-over the canonical `radia.ltspice` Python converter. By default it converts
-back with hidden LTspice and rejects the result unless the node-rename-invariant
-Python topology check proves connectivity equivalence.
-Use `runNoise`, `analyzeFFT`, and `runIntervals` for noise spectra, transient
-FFT, and explicit capacitor-voltage/inductor-current handoff between long
-windows. Run `radia.simulink.buildLibrary` once after installation and
+For KiCad-owned designs, `radia.kicad.exportSpiceNetlist` exports a SPICE netlist and reports its dependencies.
+Run `radia.simulink.buildLibrary` once after installation and
 `sl_refresh_customizations` to expose the single **Radia** entry in Simulink
 Library Browser. Its `Applications` subsystem contains Electromagnet, PCB PEEC,
 Motor, Stream Function, Induction Heating, and Magnetic Levitation blocks. The first four
@@ -1295,7 +1278,7 @@ dictionary. `Regions` selects exact `.vol` coil-side regions and
 `RegionPolarity` records the signed current direction of every side. Turns,
 parallel paths, resistance, and positive/negative circuit terminals compile to
 `RadiaWindingBus`. The same terminal identity is consumed by the native
-field/circuit MEX route and the LTspice interval route.
+field/circuit MEX route.
 
 `RadiaMachineCommandBus` carries voltage/current excitation, rotor angle and
 speed, translational position/velocity, load torque, and load force.
@@ -1303,28 +1286,6 @@ speed, translational position/velocity, load torque, and load force.
 electromagnetic torque/force, and losses. Consequently Simulink or Simscape
 Multibody owns the mechanical equations and controller; the electromagnetic
 solver does not hide motion in a private application loop.
-
-The `LTspice Circuit` block accepts vector `InputNames` and `OutputTraces`.
-Its production runtime is `radia_ltspice_sfun`, a readable Level-2 MATLAB
-S-Function. It owns Simulink ports, sample time, transactional persistent state,
-termination, and error propagation while delegating circuit execution and RAW
-processing to the checked `radia.ltspice` APIs. `Outputs` computes and caches a
-candidate interval; `Update` commits it exactly once per accepted sample.
-Each sample advances one reset-time LTspice interval and hands saved node
-voltages and inductor currents to the next interval. Block state is isolated
-per instance and cleared by the Simulink `Terminate` callback, including model
-restart and parallel-process use.
-For magnetic power-electronic plants, use
-`radia.simulink.buildHystereticLTspiceBlock`. It performs waveform relaxation
-inside every sample interval: LTspice supplies coil current, the Radia
-Play/Energy material advances flux, and differentiated flux linkage returns as
-a PWL back-EMF source. Circuit and hysteresis states are committed only after
-the coupled residual converges.
-The native reduced field/circuit MEX path and LTspice are alternate circuit
-backends behind the same winding terminal identity. This allows a controller,
-power converter, rotating mechanical plant, and magnetic model to be composed
-as ordinary Simulink subsystems while LTspice remains available for detailed
-switching-circuit cross-checks.
 
 ## Field Study: completing the FEMM physics surface
 
@@ -1360,14 +1321,6 @@ launch companions. The production gate freezes all six supported element
 families together with separate steady-heat, DC-current-flow, and AC-current-
 flow solver artifacts. Full solver retirement remains conditional on the
 independent motor and native Simulink execution gates.
-On Windows, the launcher uses `pwsh Start-Process -WindowStyle Hidden` rather
-than the `CREATE_NO_WINDOW` process flag: LTspice 26 can fail with
-`0xC0000409` under an SSH session when that flag is used. This hidden-window
-route is verified on validation host and development host and remains compatible with batch `-Run
--b` execution.
-The executable details and limitations are reported by the
-`matlab_optuna_simulink_contract` MCP tool.
-
 CAD material topology optimization uses Cubit element IDs and volumes,
 `radia.topopt.linearizeVIM` for analytic VIM response linearization, and
 `radia.topopt.optimizeVIMLP` for volume/move-limit constrained LP updates.

@@ -15,7 +15,7 @@ The script:
 
 Requirements:
     pip install numpy scipy torch matplotlib
-    Optional: ngspice or LTspice for actual SPICE verification
+    Optional: ngspice for actual SPICE verification
 
 Usage:
     python validation_test/universal_relaxation_network/verify_timedomain_stability.py

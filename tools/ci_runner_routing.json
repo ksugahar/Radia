@@ -12,16 +12,6 @@
       "target": "ci-native",
       "legacy_100": true
     },
-    "ltspice-data-safety.yml:ci-impact": {
-      "owner": "radia-simulink",
-      "target": "github-hosted",
-      "legacy_100": false
-    },
-    "ltspice-data-safety.yml:matlab-data-contracts": {
-      "owner": "radia-simulink",
-      "target": "ci-native",
-      "legacy_100": true
-    },
     "policy-lint.yml:policy-checks": {
       "owner": "shared",
       "target": "github-hosted",
@@ -220,7 +210,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "8e1add7d7715d0f750e80352f769a721766cc3856ccc0564068e2de4cc6e37ae",
+      "audit_sha256": "134b9d06dccedeb2c810c3b5e3fcfdf118a2ecf59cbc6c63af29a5abbba2880b",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"

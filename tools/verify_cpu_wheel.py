@@ -29,8 +29,8 @@ def verify(path: Path, *, require_python_gpu=False) -> dict:
                         and member.name.startswith('_equation')
                         and member.suffix in {'.pyd', '.so', '.dylib'})):
                 retired_equation.append(name)
-            if (set(member.parts) & {'matlab', 'simulink', 'ltspice', 'radia_simulink'}
-                    or member.stem in {'matlab', 'simulink', 'ltspice', 'radia_simulink'}
+            if (set(member.parts) & {'matlab', 'simulink', 'radia_simulink'}
+                    or member.stem in {'matlab', 'simulink', 'radia_simulink'}
                     or member.suffix in {'.m', '.mlx', '.slx', '.mdl', '.mexw64',
                                          '.mexa64', '.mexmaci64', '.mexmaca64', '.cu', '.cuh'}
                     or any(suffix.startswith('.mex') for suffix in member.suffixes)

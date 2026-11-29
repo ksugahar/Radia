@@ -17,6 +17,6 @@ command=join([quote(executable),"sch","export","netlist","--format",format,"--ou
 if status~=0||~isfile(outputFile),error("radia:kicad:ExportFailed","KiCad SPICE export failed (status %d).\n%s",status,commandOutput);end
 result=struct("schema","radia.kicad.spice_netlist.v1","source_schematic",string(schematicFile), ...
  "netlist_file",string(outputFile),"format",format,"kicad_cli",executable,"command",command, ...
- "command_output",string(commandOutput),"dependencies",radia.ltspice.collectDependencies(outputFile));
+ "command_output",string(commandOutput),"dependencies",radia.kicad.internal.collectDependencies(outputFile));
 end
 function value=quote(value),value='"'+replace(string(value),'"','\"')+'"';end

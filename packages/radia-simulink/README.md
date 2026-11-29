@@ -9,7 +9,7 @@ component tests; this does not certify a release wheel or the other solvers.
 No old-name package, import or CLI compatibility is provided.
 
 Independent GPU distribution from the Radia monorepo: MATLAB CUDA MEX
-kernels, readable Simulink blocks, and LTspice integration code.
+kernels and readable Simulink blocks.
 Python CPU electromagnetic execution remains in `radia` (pybind11/NGSolve).
 Explicit CPU/GPU routes and optional direct Python GPU bindings now have
 bounded component validation. Each distributed native payload still requires
@@ -26,7 +26,7 @@ down; build-host measurements are numerical diagnostics, not formal timing.
 See `validation_test/ic_cuda` for accuracy, lifecycle and scaling evidence.
 
 Version 0.1.4 contains FP64 CUDA CSR Jacobi-PCG, a Simulink block for the same
-kernel, and the selected standalone LTspice workflow. It also contains experimental FP64 assembled-operator AMS and its versioned
+kernel and experimental FP64 assembled-operator AMS and its versioned
 HDF5 exchange, bounded HDiv-MMM and Laplace FMM operators. This does not certify
 arbitrary production AMS, ICCG, general HDiv-MMM, or migration of the older CPU
 MEX application models.
@@ -130,12 +130,21 @@ inputs, unsupported state, breakdown or nonconvergence.
 block. Matrix upload occurs at Start; each RHS upload and solution download
 is explicit in the block. Simulink is optional for standalone MEX use.
 
-LTspice integration includes MATLAB `radia.ltspice`, Python
-`radia_simulink.ltspice`, and the selected sampled-data
-Simulink workflow. LTspice executes in its own installed runtime; it is not
-a GPU circuit solver. LTspice, MATLAB, Simulink, CUDA Toolkit and NVIDIA
-drivers are not redistributed. Install external products separately under
-their own licenses. This distribution includes Radia integration code only.
+## Removed capabilities
+
+Standalone LTspice circuit parsing, conversion, execution, measurement, and
+verification moved to the fork at commit `f6214cc42c2268042642c5b4f26cfcc9d7621089`.
+The [migration map](https://github.com/ksugahar/ltspice-mcp/blob/f6214cc42c2268042642c5b4f26cfcc9d7621089/lab/PROVENANCE.tsv)
+lists destination paths for the Python and MATLAB implementations, tests, and fixtures.
+
+| Capability | Disposition |
+| --- | --- |
+| Simulink–LTspice co-simulation block and interval and closed-loop runners | Intentionally dropped. The runners require Radia's Simulink coupling. |
+| Hysteretic LTspice coupling | Intentionally dropped. Its block and state updates require the Radia coupling implementation. |
+| PID and Optuna example | Intentionally dropped. The model requires the removed co-simulation block and Radia Optuna integration. |
+| RLC resonance and coil-shape optimization demo | Intentionally dropped. Its objective uses the removed circuit coupling and Radia optimization. |
+| KiCad-to-LTspice block | Intentionally dropped. It targets the retired co-simulation interface. Generic KiCad SPICE netlist export remains available. |
+| MATLAB circuit conversion and gate adapters | Intentionally dropped. They launched the former package-local Python circuit integration. |
 
 ## Build and release
 
@@ -208,11 +217,6 @@ transfer-inclusive timing and current limitations. Small-case A100 numerical
 and timing evidence is recorded in that validation; it does not certify
 A100 scaling or the exact artifact of a future release.
 
-Python circuit converters use `radia-ltspice`; install `radia-simulink[ltspice]`
-for the optional schemdraw route. The LTspice MCP server is maintained outside
-this repository; radia-mcp ships none. No circuit import alias is left in the
-CPU Radia distribution.
-
 The optional `coupling` extra requires Radia 5.3.1 or later with the CPU thermal-operator API.
 
 # 0.1.3 common scope
@@ -238,7 +242,7 @@ The main CI artifact from `88049e809` has SHA-256
 The same wheel passed isolated installed acceptance on the build GPU and an
 A100, including independent CPU comparisons, original-equation residuals,
 actual loaded MEX identity, repeated Simulink runs and failure cleanup.
-The build-machine check also passed LTspice and the official Toolkit model check.
+The build-machine check also passed the official Toolkit model check.
 
 Fresh idle same-machine measurements used two ABBA cycles. GPU whole time
 includes construction, all transfers, solve/application, result recovery and
