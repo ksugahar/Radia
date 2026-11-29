@@ -32,6 +32,7 @@ GMSH_TESTS = (
 NATIVE_PREFIXES = ('src/core/', 'src/lib/', 'src/ext/', 'cmake/')
 GLOBAL_INPUTS = {'CMakeLists.txt', 'Build.ps1', 'MANIFEST.in', TIER,
                  'tools/ci_numerical_plan.py', 'tools/ci_numerical_runtime.py', DECLARATIONS, 'tools/run_test_tier.py',
+                 'tools/solver_pr_selection.py', 'tests/solver_numerics_pr_deferrals.json',
                  'tools/ci_ams_inputs.py', 'tools/sparsesolv_ci_impact.py',
                  'tools/ci_distribution_manifest.json', 'tools/ci_distribution_contract.py',
                  'tools/native_build_provenance.ps1', 'tools/validation_source_gate.py',
@@ -422,6 +423,11 @@ def plan(root, base, head, event):
         for row in rows:
             row['selected'] = True; row['reasons'].append('unclassified input; full fallback')
             native_required.update(row['native_modules'])
+    if event == 'pull_request':
+        for row in rows:
+            if row['profile'] == 'solver-numerics' and row['path'].startswith('validation_test/'):
+                row['selected'] = False
+                row['reasons'].append('validation evidence runs on main/manual lanes')
     if native_required:
         for row in rows:
             if row['profile'] == 'native-build-contracts':

@@ -15,6 +15,24 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "tools" / "run_test_tier.py"
 
 
+def test_solver_pr_deferrals_only_remove_exact_nodeids():
+    spec = importlib.util.spec_from_file_location(
+        "solver_pr_selection", ROOT / "tools/solver_pr_selection.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    manifest = json.loads((ROOT / "tests/solver_numerics_pr_deferrals.json").read_text(
+        encoding="utf-8"))
+    nodeid = manifest["deferred_nodeids"][0]
+    removed = SimpleNamespace(nodeid=nodeid)
+    survivor = SimpleNamespace(nodeid=nodeid + "_other")
+    calls = []
+    config = SimpleNamespace(hook=SimpleNamespace(pytest_deselected=lambda *, items: calls.extend(items)))
+    items = [removed, survivor]
+    module.pytest_collection_modifyitems(config, items)
+    assert items == [survivor]
+    assert calls == [removed]
+
+
 def runner_module():
     spec = importlib.util.spec_from_file_location("run_test_tier", SOURCE)
     assert spec and spec.loader
