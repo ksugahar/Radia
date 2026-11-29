@@ -77,27 +77,28 @@ def test_optuna_mcp_route_keeps_shared_tools_upstream_and_matlab_differences_loc
     assert {item["license"] for item in stewardship["upstream_licenses"]} == {"MIT"}
 
 
-def test_optimize_server_builds_multiobjective_spicesim_code():
+def test_optimize_server_builds_multiobjective_objective_code():
     payload = matlab_optimize_build({
         "name": "loss-ripple",
         "directions": ["minimize", "minimize"],
         "sampler": "tpe",
         "n_trials": 24,
-        "parallel": True,
-        "runner": {
-            "kind": "spicesim",
-            "netlist": r"C:\temp\drive.cir",
-            "configure_fcn": "configureDriveTrial",
-            "score_fcn": "scoreDriveTrial",
-        },
+        "runner": {"kind": "objective", "objective_fcn": "lossRipple"},
     })
     assert payload["runtime_owner"] == "MathWorks MATLAB MCP Server"
     assert "radia.optuna.TPESampler" in payload["matlab_code"]
-    assert "runner.optimizeParallel(study,24)" in payload["matlab_code"]
+    assert "results=study.optimize(@lossRipple,24)" in payload["matlab_code"]
     assert "pareto=study.paretoFront()" in payload["matlab_code"]
 
     resume = matlab_optimize_resume(r"C:\temp\loss-ripple.mat", 10, parallel=True)
     assert "runner.optimizeParallel(study,10)" in resume["matlab_code"]
+
+
+def test_optimize_builder_rejects_retired_circuit_runner():
+    import pytest
+
+    with pytest.raises(ValueError, match="objective or simulink"):
+        matlab_optimize_build({"runner": {"kind": "spicesim", "score_fcn": "scoreTrial"}})
 
 
 def test_optimize_server_builds_cae_aware_native_simulink_code():
@@ -225,10 +226,7 @@ def test_optimize_builder_classifies_parallel_and_rejects_invalid_sampler_contra
     parallel = matlab_optimize_build({
         "sampler": {"name": "tpe", "seed": 17, "multivariate": True},
         "parallel": True,
-        "runner": {
-            "kind": "spicesim", "netlist": r"C:\temp\a.cir",
-            "configure_fcn": "configureTrial", "score_fcn": "scoreTrial",
-        },
+        "runner": {"kind": "simulink", "model": "plant", "score_fcn": "scoreTrial"},
     })
     assert parallel["oracle"]["classification"] == "matlab-integration"
     assert "Multivariate=true" in parallel["matlab_code"]

@@ -40,7 +40,7 @@ def matlab_official_server_config(profile="existing",*,include_generic_extension
     candidates = _official_server_candidates()
     cmd=os.getenv("RADIA_MATLAB_MCP_SERVER") or next((str(x) for x in candidates if x.is_file()),"matlab-mcp-server")
     return {"schema":"radia-mcp.matlab-server-config/v1","status":"ok","runtime_owner":"MathWorks MATLAB MCP Server","integration_owner":"radia-mcp.matlab","command_id":"matlab-mcp-server","command":cmd,"profile":profile,"args":args,"extension_files":files,"matlab_setup_code":setup}
-def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs","SpiceSim orchestration and result import","MATLAB Optuna 5.0.0 differential subset"]}
+def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs","MATLAB Optuna 5.0.0 differential subset"]}
 
 
 def _agentic_toolkit_status():
@@ -560,7 +560,7 @@ def matlab_radia_mex_contract(topic="all"):
                      "legacy_models": "Source-only until ported and validated; no CPU MEX support"},
         "limitations": {"items": ["No CPU Radia MEX support or implicit CPU/Python solver fallback.",
                                    "Poisson acceptance does not certify GPU AMS, ICCG or HDiv-MMM.",
-                                   "External MATLAB, Simulink, SpiceSim and NVIDIA products are not bundled.",
+                                   "External MATLAB, Simulink and NVIDIA products are not bundled.",
                                    "Deploy radia-simulink to 100 and A100, never 102; unavailable A100 remains pending."]},
     }
     return {"schema": "radia-mcp.matlab-radia-mex/v2", "topic": topic,
@@ -581,7 +581,7 @@ def matlab_optuna_simulink_contract():
 
     upstream = matlab_optuna_compatibility_contract()
     result = {
-        "schema": "radia-mcp.matlab-optuna-simulink/v5",
+        "schema": "radia-mcp.matlab-optuna-simulink/v6",
         "status": "ready",
         "package": "radia.optuna",
         "distribution": "radia-optuna",
@@ -617,7 +617,6 @@ def matlab_optuna_simulink_contract():
             "Termination": "MaxTrialsCallback, BestValueStagnationEvaluator, Terminator, and TerminatorCallback provide upstream-oracled stopping behavior",
             "LiveMonitor": "trial progress, objective history, duration, parameter history, and live two-objective Pareto display",
             "SimulinkRunner": "CAE-aware SimulationInput configuration, adaptive-batch sim/parsim, c <= 0 constraints, validation, typed failures, artifact manifests, model SHA-256, and four-part timing",
-            "SpiceSimRunner": "serial or parfeval SpiceSim trials with isolated output directories, complex RAW, and client-owned Study updates",
             "SheetMetalRunner": "Optuna outer trials over the native HEX-sheet or HCurl sheet-metal two-level drivers, with isolated NGSolve/Cubit work directories and result.json provenance",
         },
         "simulink_blocks": [
@@ -718,14 +717,8 @@ def matlab_optuna_simulink_contract():
         },
         "parallel_trials": {
             "simulink": "SimulinkRunner.optimizeParallel asks adaptive client-side batches and evaluates each SimulationInput batch with parsim so completed trials influence later proposals",
-            "spicesim": "SpiceSimRunner.optimizeParallel suggests parameters on the client and runs isolated SpiceSim jobs with parfeval",
             "state_safety": "Study, sampler, and table mutations stay on the client; workers return numerical results only",
             "requirement": "Parallel Computing Toolbox; absence is an explicit error, never a silent serial fallback",
-        },
-        "spicesim_integrated_workflow": {
-            "raw": "readRaw/RawRead normalize ASCII or binary, real or complex results under radia.spicesim.raw.v2 while preserving source schema",
-            "parallel": "SpiceSimRunner.optimizeParallel uses isolated parfeval runs and returns numerical results to the client-owned Study",
-            "pareto": "vector ScoreFcn -> ObjectiveTable -> TPE/NSGA-II -> LiveMonitor Pareto scatter",
         },
         "cad_topology_optimization": {
             "cad_owner": "Cubit design cells, element IDs, material blocks, and final CAD reconstruction",
@@ -880,7 +873,7 @@ def matlab_optuna_simulink_contract():
 def matlab_simulink_library_contract():
     """Return the installation and compatibility contract for Radia blocks."""
     result = {
-        "schema": "radia-mcp.matlab-simulink-library/v4",
+        "schema": "radia-mcp.matlab-simulink-library/v5",
         "status": "ready",
         "library": "radia_simulink_library",
         "browser_name": "Radia",
@@ -900,8 +893,6 @@ def matlab_simulink_library_contract():
             "Material Models/Material Dictionary",
             "Coupling/Winding Dictionary",
             "Coupling/Field Study Configuration",
-            "SpiceSim/SpiceSim Circuit",
-            "SpiceSim/Hysteretic SpiceSim Plant",
             "Optimization/Optuna Study",
             "Optimization/Sheet Metal Optimization",
             "Optimization/Optuna Monitor",
@@ -1003,7 +994,6 @@ def matlab_simulink_library_contract():
         },
         "circuit_field_coupling": {
             "native_backend": "exact-ZOH reduced field/circuit MEX S-Function",
-            "detailed_circuit_backend": "SpiceSim interval coupling",
             "shared_identity": [
                 "winding terminal names",
                 "turn count and polarity",
@@ -1032,29 +1022,6 @@ def matlab_simulink_library_contract():
                 "copper, iron, and eddy-current losses",
             ],
         },
-        "spicesim": {
-            "supported_distribution": "Current Analog Devices SpiceSim only",
-            "executable": "SpiceSim.exe",
-            "simulink_runtime": "Level-2 MATLAB S-Function: radia_spicesim_sfun",
-            "native_boundary": "Standalone MEX function ABI only when a measured hot path requires it",
-            "automatic_locations": [
-                r"C:\Program Files\ADI\SpiceSim\SpiceSim.exe",
-                r"%LOCALAPPDATA%\Programs\ADI\SpiceSim\SpiceSim.exe",
-            ],
-            "explicit_override": "Pass Executable=... or set the block executable parameter.",
-            "legacy_ltc_versions": "not supported",
-            "browser_dependency": "Registration does not require SpiceSim; circuit execution does.",
-        },
-        "kicad_spicesim": {
-            "source_of_truth": "KiCad .kicad_sch remains the editable PCB-design source; generated CIR/ASC files are analysis artifacts.",
-            "workflow": [
-                "radia.kicad.exportSpiceNetlist",
-                "radia.kicad.prepareSpiceSim",
-                "radia.kicad.buildSpiceSimBlock",
-            ],
-            "pipeline": ".kicad_sch -> kicad-cli SPICE CIR -> editable SpiceSim ASC and/or Simulink SpiceSim Circuit block",
-            "reverse_sync": "SpiceSim ASC edits are not written back to KiCad schematic or PCB metadata.",
-        },
         "optimization": {
             "execution": "one complete Optuna trial per Simulink sample after a rising start trigger",
             "monitor": "standard Simulink Scope and XY Graph; no web browser",
@@ -1076,9 +1043,9 @@ def matlab_simulink_library_contract():
         "blocks": result.pop("blocks"),
         "status": "source-only; not shipped as an accepted GPU application library",
     }
-    result["blocks"] = ["CUDA CSR PCG", "SpiceSim Circuit"]
+    result["blocks"] = ["CUDA CSR PCG"]
     result["registration_code"] = []
-    result["builders"] = ["radia.simulink.buildCudaPCGBlock", "radia.simulink.buildSpiceSimBlock"]
+    result["builders"] = ["radia.simulink.buildCudaPCGBlock"]
     result["applications"]["support_status"] = "historical source; migration/acceptance pending"
     result["applications"]["mex_policy"] = "CPU Radia MEX unsupported; require explicit validated CUDA kernels"
     result["circuit_field_coupling"]["support_status"] = "historical source; CPU MEX unsupported"
