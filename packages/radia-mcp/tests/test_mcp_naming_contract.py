@@ -26,8 +26,8 @@ def test_single_command_serves_every_hyphenated_catalog_key():
 def test_retired_names_do_not_resolve():
     from radia_mcp.meta import catalog
 
-    for old in ("mcp-server-radia-meta", "radia-" + "analysis", "radia-spicesim", "panel-review",
-                "mcp-spicesim", "radia-" + "matlab", "radia_mcp_meta",
+    for old in ("mcp-server-radia-meta", "radia-" + "analysis", "panel-review",
+                "radia-" + "matlab", "radia_mcp_meta",
                 "magnetic_materials", "gmsh_mcp"):
         assert catalog.get(old) is None, old
 

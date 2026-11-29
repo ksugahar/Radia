@@ -2726,7 +2726,7 @@ radia-mcp: Cubit export plugin (cubit_to_vol_export.dll), built locally
 ```
 
 CPU `radia` contains Python/pybind11 artifacts only. CPU MEX is unsupported;
-MATLAB/Simulink/SpiceSim artifacts belong to `radia-gpu`, while the Optuna
+MATLAB/Simulink artifacts belong to `radia-gpu`, while the Optuna
 gateway belongs to `radia-optuna`. Selecting a package target does not make
 its artifacts part of another distribution or satisfy another release gate.
 

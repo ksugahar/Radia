@@ -96,7 +96,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "Simulink block, Scope/XY monitor, progress, and failure telemetry",
             "MATLAB-only parallel trial execution with client-owned Study tables",
             "required standalone optuna_mex lifecycle and numerical kernels",
-            "Radia CAE, SpiceSim, and sheet-metal trial artifact adapters",
+            "Radia CAE and sheet-metal trial artifact adapters",
         ],
         "does_not_own": [
             "generic Python Optuna Study/Trial operation",
