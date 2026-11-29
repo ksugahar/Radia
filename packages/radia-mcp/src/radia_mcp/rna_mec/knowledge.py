@@ -461,10 +461,10 @@ Each branch (R, F_src) is a SPICE-compatible element:
   - flux Phi flowing through a branch maps to "current" in the SPICE
     representation; voltage in SPICE maps to MMF.
 
-This gives an immediate Spice-friendly "magnetic-circuit" subnetlist
-that can be embedded in a power-electronics simulator (LTspice,
-ngspice) to study transformer + drive interaction at low cost.  This
-is the classic application of RNA in power electronics design.
+This gives an immediate "magnetic-circuit" subnetlist that can be
+embedded in a power-electronics circuit simulator to study transformer +
+drive interaction at low cost.  This is the classic application of RNA in
+power electronics design.
 
 ## Validating an RNA: comparison to a one-shot FEM
 

@@ -110,7 +110,6 @@ the JSON); values are unchanged.
 | radia-simulink | numpy | exchange |
 | radia-simulink | h5py | exchange |
 | radia-simulink | radia | coupling |
-| radia-simulink | schemdraw | ltspice |
 | radia-simulink | pytest | test |
 | radia-simulink | build | test |
 | radia-simulink | numpy | test |

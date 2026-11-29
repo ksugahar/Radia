@@ -91,11 +91,11 @@ def matlab_optuna_oracle_audit(repo_root:str="")->str:
     return json.dumps(_optuna_audit(repo_root or None),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_simulink_library_contract()->str:
-    """Describe Radia application blocks, Library Browser registration, and LTspice compatibility."""
+    """Describe Radia application blocks and Library Browser registration."""
     return json.dumps(_simulink_library_contract(),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_optimize_build(spec_json:str)->str:
-    """Build validated MATLAB code for objective, Simulink, or LTspice optimization."""
+    """Build validated MATLAB code for objective or Simulink optimization."""
     return json.dumps(_optimize_build(spec_json),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_optimize_resume(storage_path:str,n_trials:int,parallel:bool=False)->str:

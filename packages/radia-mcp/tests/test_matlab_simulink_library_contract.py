@@ -1,21 +1,23 @@
+import json
+
 from radia_mcp.matlab import matlab_simulink_library_contract
 
 
-def test_simulink_library_registration_and_ltspice_scope():
+def test_simulink_library_registration_scope():
     contract = matlab_simulink_library_contract()
     assert contract["status"] == "source-only"
     assert contract["distribution"] == "radia-simulink"
     assert contract["cpu_radia_mex_supported"] is False
     assert contract["runtime_checked"] is False
-    assert contract["blocks"] == ["CUDA CSR PCG", "LTspice Circuit"]
+    assert contract["blocks"] == ["CUDA CSR PCG"]
     assert contract["registration_code"] == []
     historical = contract["historical_library"]
-    assert contract["schema"] == "radia-mcp.matlab-simulink-library/v4"
+    assert contract["schema"] == "radia-mcp.matlab-simulink-library/v5"
     assert historical["registration_code"] == [
         "radia.simulink.buildLibrary",
         "sl_refresh_customizations",
     ]
-    assert "LTspice/LTspice Circuit" in historical["blocks"]
+    assert not any("ltspice" in block.lower() for block in historical["blocks"])
     assert historical["blocks"][:5] == [
         "Applications/Electromagnet",
         "Applications/PCB PEEC",
@@ -31,16 +33,8 @@ def test_simulink_library_registration_and_ltspice_scope():
     assert preflight["checker"] == "check-vol"
     assert preflight["label_contract_schema"] == "radia.vol-label-contract.v1"
     assert preflight["report_schema"] == "radia.vol-check.v1"
-    assert contract["ltspice"]["executable"] == "LTspice.exe"
-    assert contract["ltspice"]["simulink_runtime"].startswith("Level-2 MATLAB")
-    assert "Standalone MEX function ABI" in contract["ltspice"]["native_boundary"]
-    assert contract["ltspice"]["legacy_ltc_versions"] == "not supported"
-    assert contract["kicad_ltspice"]["workflow"] == [
-        "radia.kicad.exportSpiceNetlist",
-        "radia.kicad.prepareLTspice",
-        "radia.kicad.buildLTspiceBlock",
-    ]
-    assert "not written back" in contract["kicad_ltspice"]["reverse_sync"]
+    assert "ltspice" not in contract and "kicad_ltspice" not in contract
+    assert "ltspice" not in json.dumps(contract).lower()
     assert "Material Models/Material Dictionary" in historical["blocks"]
     assert "Coupling/Winding Dictionary" in historical["blocks"]
     assert "Applications/Field Study" in historical["blocks"]
@@ -53,7 +47,7 @@ def test_simulink_library_registration_and_ltspice_scope():
     assert materials["per_step_strings"] is False
     coupling = contract["circuit_field_coupling"]
     assert coupling["native_backend"].startswith("exact-ZOH")
-    assert coupling["detailed_circuit_backend"] == "LTspice interval coupling"
+    assert "detailed_circuit_backend" not in coupling
     assert coupling["winding_bus"] == "RadiaWindingBus"
     assert coupling["command_bus"] == "RadiaMachineCommandBus"
     assert coupling["response_bus"] == "RadiaMachineResponseBus"

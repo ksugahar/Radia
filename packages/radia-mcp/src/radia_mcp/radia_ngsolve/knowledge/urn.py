@@ -208,9 +208,7 @@ Because the realisation is passive, the resulting time-stepping is STABLE
 complex (eps, mu) or a non-passive rational fit into the time domain, which is
 generally non-causal/unstable.
 
-Time-domain verification in the repo: demo_spice_timedomain.py,
-validation_test/universal_relaxation_network/run_ltspice_verification.py
-(actual LTspice) and
+Time-domain verification in the repo:
 validation_test/universal_relaxation_network/verify_timedomain_stability.py
 (URN vs VF stability).
 """
