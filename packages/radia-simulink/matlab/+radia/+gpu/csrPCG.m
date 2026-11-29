@@ -7,5 +7,5 @@ if isempty(configured)
     radia.gpu.requireRuntime();
     configured = true;
 end
-[solution, info] = radia_cuda_csr_pcg(rowPointers, columns, values, rhs, inverseDiagonal, tolerance, maxIterations, 'gpu');
+[solution, info] = radia_mex('csr.pcg','gpu',rowPointers, columns, values, rhs, inverseDiagonal, tolerance, maxIterations);
 end

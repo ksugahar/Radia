@@ -1,16 +1,17 @@
 function result = check_installed(payload, output)
-%CHECK_INSTALLED Exercise only the wheel's MATLAB payload in an owned session.
+%CHECK_INSTALLED Verify installed GPU CSR PCG and Simulink lifecycle.
 arguments
     payload (1,1) string
     output (1,1) string
 end
 assert(isfolder(payload));
 if ~isfolder(output), mkdir(output); end
-addpath(payload);
+assert(startsWith(string(which('radia_mex')),payload+filesep), ...
+    'Shared MEX resolved outside the installed toolbox.');
 resolved = string(which('radia.gpu.csrPCG'));
 assert(startsWith(resolved,payload+filesep),'Checkout shadowed installed GPU code.');
 for entryPoint = ["radia.simulink.buildCudaPCGBlock","radia_simulink_pcg_sfun"]
-    assert(startsWith(string(which(entryPoint)),payload+filesep),'Installed adapter resolved outside the wheel.');
+    assert(startsWith(string(which(entryPoint)),payload+filesep),'Installed adapter resolved outside the installed toolbox.');
 end
 radia.gpu.requireRuntime();
 device = gpuDevice();
@@ -74,6 +75,9 @@ result = struct('schema','radia.gpu.installed-acceptance.v1','passed',true, ...
     'device',device.Name,'compute_capability',device.ComputeCapability, ...
     'gpu_total_memory_bytes',device.TotalMemory, ...
     'matlab_release',version('-release'),'cuda_residual',info.true_relative_residual, ...
+    'cpu_parity',struct('csr_pcg',struct('relative_l2', ...
+    norm(gather(x)-ones(3,1))/norm(ones(3,1)), ...
+    'true_relative_residual',info.true_relative_residual)), ...
     'simulink_repeated_runs',2,'simulink_failure_cleanup',true);
 file = fopen(fullfile(output,'result.json'),'w'); assert(file>=0);
 fprintf(file,'%s\n',jsonencode(result)); fclose(file);
