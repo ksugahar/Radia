@@ -6,7 +6,7 @@ description: Route Radia deployment to its owning release workflow and verify th
 # Deploy
 
 For Radia, use `release-quad`: a release waits for the `cpu`,
-`linux-python-gpu`, `windows-python-gpu` and `matlab` lane receipts of one SHA,
+`linux-python-gpu` and `windows-python-gpu` lane receipts of one SHA,
 and the solver runtime is maintained on the validation role only. The CPU-only
 build host prepares CPU candidates and receives no GPU runtime. Follow
 [validation-role verified-wheel deployment](../../../docs/operations/validation-wheel-deployment.md).
