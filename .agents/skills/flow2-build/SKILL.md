@@ -49,6 +49,10 @@ gate. Flow2 is not a CI or release-gate host.
 - Build: `python tools/build_linux.py --provider mkl --build-dir <job>/build-mkl
   --jobs 16 --require-clean-source`, then
   `python -m build --wheel --no-isolation --outdir <job>/wheel <checkout>`.
+- The modules keep the build venv's absolute RUNPATH. Before distribution, rewrite
+  each `radia/*.so` to `$ORIGIN/../netgen_mesher.libs:$ORIGIN/../../..` (the second
+  entry finds the `mkl` and Intel runtime wheels in the venv `lib`), with `patchelf`
+  from its PyPI wheel, rebuild `RECORD`, and record old and new hashes.
 
 ## Type II (aarch64 Grace + GB200)
 
@@ -78,7 +82,9 @@ gate. Flow2 is not a CI or release-gate host.
 
 - `tests/conftest.py` puts the checkout `src` first, so tiers test the build
   tree. Check the installed wheel separately: import with `-I` from an empty
-  directory and confirm `radia.__file__` is inside the test venv.
+  directory and confirm `radia.__file__` is inside the test venv. Rename every
+  build venv first: while it exists, a stale absolute RUNPATH still resolves and
+  the check passes falsely. Also import `netgen.occ` and mesh a small OCC box.
 - Run `tools/run_test_tier.py` profiles `native-smoke`, `sparsesolv`,
   `solver-heavy` and `solver-numerics`. Subprocess tests need the checkout `src`
   on `PYTHONPATH`. `radia-simulink` is a later, Windows-only step: do not add
