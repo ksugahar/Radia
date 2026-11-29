@@ -259,11 +259,6 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     adapter = (ROOT / "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py").read_text(encoding="utf-8")
     assert "radia.panels" in adapter
     assert "radia.vol_check" in (ROOT / "tests/test_ih_operator_assembly.py").read_text(encoding="utf-8")
-    # radia-simulink LTspice tests no longer import radia-mcp; the LTspice MCP lives outside this repo.
-    gpu_ltspice_tests = list((ROOT / "packages/radia-simulink/tests/ltspice").glob("test_*.py"))
-    assert gpu_ltspice_tests
-    assert not any("radia_mcp" in path.read_text(encoding="utf-8") for path in gpu_ltspice_tests)
-    assert "ltspice_rc.cir" in (ROOT / "tests/matlab/test_ltspice_workflow.m").read_text(encoding="utf-8")
 
 
 def test_root_prose_and_release_events_do_not_become_native_path_gates():

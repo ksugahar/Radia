@@ -1,4 +1,3 @@
-import json
 
 from radia_mcp.matlab import matlab_simulink_library_contract
 
@@ -17,7 +16,6 @@ def test_simulink_library_registration_scope():
         "radia.simulink.buildLibrary",
         "sl_refresh_customizations",
     ]
-    assert not any("ltspice" in block.lower() for block in historical["blocks"])
     assert historical["blocks"][:5] == [
         "Applications/Electromagnet",
         "Applications/PCB PEEC",
@@ -33,8 +31,6 @@ def test_simulink_library_registration_scope():
     assert preflight["checker"] == "check-vol"
     assert preflight["label_contract_schema"] == "radia.vol-label-contract.v1"
     assert preflight["report_schema"] == "radia.vol-check.v1"
-    assert "ltspice" not in contract and "kicad_ltspice" not in contract
-    assert "ltspice" not in json.dumps(contract).lower()
     assert "Material Models/Material Dictionary" in historical["blocks"]
     assert "Coupling/Winding Dictionary" in historical["blocks"]
     assert "Applications/Field Study" in historical["blocks"]

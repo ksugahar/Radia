@@ -23,7 +23,7 @@ def audit(repo_root: Path) -> dict:
     if manifest.get("cpu_mex_supported") is not False or manifest.get("implicit_cpu_fallback") is not False:
         errors.append("CPU MEX and implicit CPU fallback must remain unsupported")
     expected_owners = {"cpu": "radia", "matlab": "radia-simulink", "simulink": "radia-simulink",
-                       "ltspice": "radia-simulink", "mcp": "radia-mcp", "optuna": "radia-optuna"}
+                       "mcp": "radia-mcp", "optuna": "radia-optuna"}
     if manifest.get("owners") != expected_owners:
         errors.append("integration distribution owners differ from policy")
     rule_ids = [rule["id"] for rule in rules]
