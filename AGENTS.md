@@ -100,8 +100,8 @@ Radia is implemented only by AI agents; humans do not write code. Tests therefor
 - Assertions report actual and expected values. Prefer behavioral tests and generated single sources of truth over string-pinned text checks.
 - Never claim results that were not executed; evidence carries the source SHA and artifact hashes. Keep files small enough for an agent's context.
 
-Every AI output passes at least one independent check (about 90 % right becomes about 99 %). A check counts only if independent (a different model or agent, or independent evidence), actually executed (not a summary read) and able to fail. Scale checks by impact: routine changes take one check (the pre-push check, fixed forward on failure); editable MCP maintenance uses focused checks and live-tool verification, not CI per update. Releases, deletions and acceptance-criteria changes take at least two, and acceptance-criteria changes also need user approval.
-Reliability comes from cheap independent checks on every change, not exhaustive test enumeration. Aim for the necessary, sufficient and minimal set: two independent detectors where code changes often, one where it is mature; no just-in-case variants.
+Every AI output passes at least one independent check: a different agent or independent evidence, actually executed and able to fail. Routine changes take one (the pre-push check, fixed forward on failure); editable MCP maintenance uses focused checks and live-tool verification. Releases, deletions and acceptance-criteria changes take at least two; criteria changes also need user approval.
+Prefer cheap independent checks over exhaustive enumeration: the necessary, sufficient and minimal set, two detectors where code changes often, one where it is mature.
 
 ### Compute Host Routing
 
@@ -142,10 +142,9 @@ radia-mcp owns MATLAB, Simulink, MEX, differential-oracle, performance-gate and 
 ## Git And Agents
 
 - Never reset, clean, stash, delete, or overwrite another session's WIP.
-- AI-driven flow (2026-11-29): no pull requests, no per-task branches, worktrees or WIP stacks. Agents work on `main` in one persistent checkout each, commit small and often, `git pull --rebase`, run a fast check of what they touched and push themselves.
-- A regression is fixed forward: read `git log` and diffs to find the cause (a subagent may do this), fix and push. No revert-and-wait. Repository history is not rewritten.
-- Commit only files the task owns.
-- Releases keep their gates: a release candidate runs the full lanes and `tools/ci_precheck.py`, and tag/publication need the user's approval. Design, criterion, tolerance and baseline changes keep their approval.
+- AI-driven flow (2026-11-29): no pull requests, no per-task branches, worktrees or WIP stacks; one persistent checkout per agent on `main`; small frequent commits, `git pull --rebase`, a fast check of what you touched, push yourself.
+- One executor per change and job: the implementer runs its change-scoped pre-push check, pushes and fixes forward from `git log` (a subagent may help). No review wait, no revert-and-wait, no history rewrite. Commit only files the task owns.
+- Release by SHA: a candidate is one `main` SHA in the release status file. Every lane receipt records it with artifact hashes; an agent other than the implementer verifies them and the published files, then tags that SHA, not `main` HEAD, once the user approves. A failed lane means a new fixed SHA and all lanes again; later commits never change a fixed candidate. Full lanes, `tools/ci_precheck.py` and criterion/tolerance/baseline approvals stay.
 
 Domain knowledge lives in repo knowledge/skills, not session memory. Session roles, review transport and host maps are private local configuration, not repository policy. User assignments prevail.
 
