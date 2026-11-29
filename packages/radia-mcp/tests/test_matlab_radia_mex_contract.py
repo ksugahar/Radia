@@ -1,3 +1,10 @@
+"""MATLAB MCP Radia MEX, Optuna route and optimization-build contracts.
+
+Guards: tool registration, upstream-versus-Radia Optuna ownership (the
+behavioral oracle follows the pinned upstream Optuna) and generated MATLAB
+optimization code.
+Assumes: source contracts only; no MATLAB, add-on or native execution.
+"""
 import asyncio
 import json
 
@@ -64,7 +71,9 @@ def test_optuna_mcp_route_keeps_shared_tools_upstream_and_matlab_differences_loc
     assert "a second Optuna MCP server or optuna-mcp proxy" in (
         matlab["does_not_own"]
     )
-    assert differential["behavioral_oracle"] == "optuna==5.0.0"
+    from radia_mcp.matlab.optuna_evidence import PIN
+    assert differential["behavioral_oracle"] == f"optuna=={PIN['upstream']['optuna']}", (
+        differential["behavioral_oracle"])
     assert "does not expose a seed" in differential["seeded_numeric_route"]
     assert stewardship["upstream_runtime_bundled"] is False
     assert stewardship["validation_operation"]["shared_or_production_storage"] is False

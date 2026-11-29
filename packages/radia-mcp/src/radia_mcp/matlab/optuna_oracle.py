@@ -1,8 +1,10 @@
-"""Checked Optuna 5.0.0 compatibility evidence for the MATLAB domain layer.
+"""Checked upstream-Optuna compatibility evidence for the MATLAB domain layer.
 
 This module deliberately does not import Optuna.  Upstream Optuna and the
 official optuna-mcp server remain external oracle owners; radia-mcp reads and
-audits the checked evidence produced by those runtimes.
+audits the checked evidence they produced, bound to the pinned radia-optuna
+source checkout (``RADIA_OPTUNA_SOURCE``, see ``optuna_evidence``).  The
+installed MATLAB add-on carries no oracles and is never read here.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .optuna_evidence import checked_evidence, installed_package_root
+from .optuna_evidence import PIN, UPSTREAM_OPTUNA, checked_evidence, checked_source
 
 
 # Any local function declaration, including bracketed output lists.  The name
@@ -48,17 +50,6 @@ def _json(path: Path) -> dict[str, Any]:
     return value
 
 
-def _repo_root(repo_root: str | os.PathLike[str] | None = None) -> Path:
-    """Resolve the standalone Optuna checkout for source audits."""
-    configured = str(repo_root or "").strip() or os.environ.get("RADIA_OPTUNA_SOURCE", "").strip()
-    if not configured:
-        raise FileNotFoundError("Set RADIA_OPTUNA_SOURCE to a standalone radia-optuna checkout.")
-    root = Path(configured).expanduser().resolve()
-    if not (root / "src/radia_optuna/manifest.json").is_file():
-        raise FileNotFoundError(f"Not a standalone radia-optuna checkout: {root}")
-    return root
-
-
 # The checked evidence the compatibility claim rests on, named explicitly.
 # A key-suffix filter used to select these and silently dropped api_coverage
 # and public_api_inventory -- precisely the artifacts that back the reported
@@ -73,49 +64,34 @@ _EVIDENCE_KEYS = (
 )
 
 
+# Producers stay in the radia-optuna source repository; radia-mcp only checks
+# that they exist next to the evidence they produced.
+_GENERATORS = {
+    "python_generator": "oracles/generate_optuna_oracle.py",
+    "api_inventory_generator": "oracles/generate_optuna_api_inventory.py",
+    "api_coverage_generator": "tools/generate_optuna_api_coverage.py",
+    "mcp_generator": "oracles/generate_optuna_mcp_oracle.py",
+    "manifest_generator": "tools/generate_optuna_test_manifest.py",
+}
+
+
 def _evidence_paths(root: Path) -> dict[str, Path]:
-    return {
-        "compatibility": root / "matlab" / "optuna_upstream_compatibility.json",
-        "api_coverage": root / "matlab" / "optuna50_api_coverage.json",
-        "python_oracle": root / "oracles/optuna50_oracle.json",
-        "public_api_inventory": root / "oracles/optuna50_public_api.json",
-        "mcp_oracle": root / "oracles/optuna50_mcp_oracle.json",
-        "test_manifest": root / "oracles/optuna_test_manifest.json",
-        "python_generator": root / "oracles/generate_optuna50_oracle.py",
-        "api_inventory_generator": root / "oracles/generate_optuna50_api_inventory.py",
-        "api_coverage_generator": root / "tools/generate_optuna50_api_coverage.py",
-        "mcp_generator": root / "oracles/generate_optuna50_mcp_oracle.py",
-        "manifest_generator": root / "tools/generate_optuna_test_manifest.py",
-    }
-
-
-def _contract_location(location=None):
-    """Use an explicit source/package root or installed evidence bundle."""
-    configured = str(location or "").strip() or os.environ.get("RADIA_OPTUNA_SOURCE", "").strip()
-    if configured:
-        root = Path(configured).expanduser().resolve()
-        if (root / "manifest.json").is_file():
-            return root, root, "installed-distribution"
-        if (root / "src/radia_optuna/manifest.json").is_file():
-            return root, root, "package-source"
-        raise FileNotFoundError(f"No Optuna evidence at the requested location: {root}")
-    installed = installed_package_root()
-    if installed is not None:
-        return installed, installed, "installed-distribution"
-    root = _repo_root()
-    return root, root, "package-source"
+    evidence = checked_evidence(root)
+    paths = {name: evidence[name] for name in _EVIDENCE_KEYS}
+    paths.update({name: root / relative for name, relative in _GENERATORS.items()})
+    return paths
 
 
 def matlab_optuna_compatibility_contract(
-    repo_root: str | os.PathLike[str] | None = None,
+    source_root: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
-    """Read stored evidence from source or an installed package.
+    """Read stored evidence from the pinned radia-optuna source checkout.
 
-    An explicit location is authoritative; damaged installed evidence never
-    falls back to a different checkout. This does not execute numerical tests.
+    The checkout must be clean and at the pinned SHA; damaged evidence raises.
+    This does not execute numerical tests.
     """
-    root, package_root, source_kind = _contract_location(repo_root)
-    paths = checked_evidence(package_root)
+    root = checked_source(source_root)
+    paths = checked_evidence(root)
     compatibility = _json(paths["compatibility"])
     api_coverage = _json(paths["api_coverage"])
     python_oracle = _json(paths["python_oracle"])
@@ -129,27 +105,36 @@ def matlab_optuna_compatibility_contract(
     if compatibility.get("schema") != "radia.optuna-upstream-compatibility.v2":
         errors.append("unexpected compatibility schema")
     claim = str(compatibility.get("claim", ""))
-    if not any(
-        boundary in claim
-        for boundary in ("not a drop-in replacement", "not a Python binary drop-in")
+    # The drop-in boundary may sit in the claim or in the explicit not-claimed
+    # list; either way the contract must reject binary drop-in parity.
+    not_claimed = " ".join(str(item) for item in compatibility.get("unsupported_or_not_claimed", []))
+    if not (
+        any(boundary in claim
+            for boundary in ("not a drop-in replacement", "not a Python binary drop-in"))
+        or "binary drop-in replacement" in not_claimed
     ):
         errors.append("compatibility contract must reject binary drop-in parity")
-    if python_oracle.get("optuna_version") != "5.0.0":
-        errors.append("direct Python oracle is not optuna==5.0.0")
-    if mcp_oracle.get("optuna_version") != "5.0.0":
-        errors.append("official MCP oracle is not backed by optuna==5.0.0")
+    pinned = UPSTREAM_OPTUNA
+    versions = {
+        "direct Python oracle": python_oracle.get("optuna_version"),
+        "official MCP oracle": mcp_oracle.get("optuna_version"),
+        "test manifest": manifest.get("upstream_version"),
+        "public API inventory": public_api.get("optuna_version"),
+        "MATLAB API coverage": api_coverage.get("upstream_version"),
+    }
+    for label, actual in versions.items():
+        if actual != pinned:
+            errors.append(f"{label} is not pinned to optuna=={pinned}: actual={actual!r}")
+    if mcp_oracle.get("optuna_mcp_version") != PIN["upstream"]["optuna_mcp"]:
+        errors.append(
+            f"official MCP oracle is not optuna-mcp {PIN['upstream']['optuna_mcp']}: "
+            f"actual={mcp_oracle.get('optuna_mcp_version')!r}")
     if mcp_oracle.get("transport") != "stdio":
         errors.append("official MCP oracle was not captured over stdio")
-    if manifest.get("upstream_version") != "5.0.0":
-        errors.append("test manifest does not pin Optuna 5.0.0")
     if public_api.get("schema") != "radia.test.optuna50-public-api.v1":
         errors.append("unexpected Optuna public API inventory schema")
-    if public_api.get("optuna_version") != "5.0.0":
-        errors.append("public API inventory is not pinned to Optuna 5.0.0")
     if api_coverage.get("schema") != "radia.optuna50-api-coverage.v1":
         errors.append("unexpected MATLAB Optuna API coverage schema")
-    if api_coverage.get("upstream_version") != "5.0.0":
-        errors.append("MATLAB API coverage is not pinned to Optuna 5.0.0")
     if api_coverage.get("upstream_inventory_sha256") != _sha256(
         paths["public_api_inventory"]
     ):
@@ -174,11 +159,11 @@ def matlab_optuna_compatibility_contract(
         "status": "ready" if not errors else "error",
         "ok": not errors,
         "runtime_owner": "MathWorks MATLAB MCP Server",
-        "oracle_owner": "optuna==5.0.0 and official optuna/optuna-mcp",
+        "oracle_owner": f"optuna=={UPSTREAM_OPTUNA} and official optuna/optuna-mcp",
         "claim": claim,
-        "repo_root": str(root) if source_kind == "repository" else None,
         "root": str(root),
-        "source_kind": source_kind,
+        "source_kind": "pinned-source",
+        "source_sha": PIN["source"]["sha"],
         "evidence_manifest_sha256": _sha256(paths["evidence_manifest"]),
         "oracle_versions": {
             "optuna": python_oracle.get("optuna_version"),
@@ -238,11 +223,11 @@ def matlab_optuna_compatibility_contract(
 
 
 def matlab_optuna_oracle_audit(
-    repo_root: str | os.PathLike[str] | None = None,
+    source_root: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     """Audit fixture provenance, policy sync, and test-manifest completeness."""
-    root = _repo_root(repo_root)
-    contract = matlab_optuna_compatibility_contract(root)
+    root = checked_source(source_root)
+    contract = matlab_optuna_compatibility_contract(source_root)
     paths = _evidence_paths(root)
     manifest = _json(paths["test_manifest"])
     expected = {
@@ -273,8 +258,9 @@ def matlab_optuna_oracle_audit(
         "schema": "radia-mcp.matlab-optuna-oracle-audit/v1",
         "status": "pass" if not errors else "fail",
         "ok": not errors,
-        "repo_root": str(root),
-        "upstream_version": "5.0.0",
+        "root": str(root),
+        "upstream_version": UPSTREAM_OPTUNA,
+        "source_sha": PIN["source"]["sha"],
         "test_function_count": len(discovered),
         "manifest_entry_count": len(expected),
         "missing_manifest_entries": [list(item) for item in missing],
@@ -288,11 +274,12 @@ def matlab_optuna_oracle_audit(
         "evidence_sha256": {
             name: _sha256(path) for name, path in paths.items() if path.is_file()
         },
+        "regeneration_owner": "radia-optuna source repository; never generated by radia-mcp",
         "regeneration_commands": [
-            "python oracles/generate_optuna50_oracle.py",
-            "python oracles/generate_optuna50_api_inventory.py",
-            "python tools/generate_optuna50_api_coverage.py",
-            "python oracles/generate_optuna50_mcp_oracle.py",
+            "python oracles/generate_optuna_oracle.py",
+            "python oracles/generate_optuna_api_inventory.py",
+            "python tools/generate_optuna_api_coverage.py",
+            "python oracles/generate_optuna_mcp_oracle.py",
             "python tools/generate_optuna_test_manifest.py --test-directory tests/matlab --output oracles/optuna_test_manifest.json",
         ],
         "matlab_verification": {

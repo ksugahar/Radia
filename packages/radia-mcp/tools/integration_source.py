@@ -1,45 +1,51 @@
-"""Bind repository integration checks to one checkout, never an installed wheel.
+"""Bind repository integration checks to one checkout and the pinned Optuna source.
 
-This test-runner helper does not change normal MCP runtime package selection.
+radia-optuna ships only a MATLAB add-on, so no ``radia_optuna`` Python package
+may be importable here. The pinned source checkout (``RADIA_OPTUNA_SOURCE``,
+the git root of ksugahar/optuna at the SHA in ``optuna_pin.json``) supplies
+the oracle evidence. This test-runner helper does not change normal MCP
+runtime package selection.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 
+_EVIDENCE_PATH = Path(__file__).resolve().parents[1] / "src/radia_mcp/matlab/optuna_evidence.py"
+_spec = importlib.util.spec_from_file_location("radia_mcp_optuna_pin_evidence", _EVIDENCE_PATH)
+optuna_evidence = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(optuna_evidence)
 
-OPTUNA_SOURCE_SHA = "274e312cf084e1975f32e4d9dbf35b63d3f4fcd7"
+PIN = optuna_evidence.PIN
+OPTUNA_SOURCE_SHA = PIN["source"]["sha"]
+SOURCE_ENV = optuna_evidence.SOURCE_ENV
 
 
 def optuna_source(environment: dict[str, str]) -> Path:
-    configured = environment.get("RADIA_OPTUNA_SOURCE", "").strip()
+    """Return the checked checkout root named by ``environment``; raise otherwise."""
+    configured = environment.get(SOURCE_ENV, "").strip()
     if not configured:
-        raise ValueError("Set RADIA_OPTUNA_SOURCE to the pinned standalone radia-optuna checkout")
-    source = Path(configured).resolve()
-    sha = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"],
-                                  text=True).strip()
-    if sha != OPTUNA_SOURCE_SHA:
-        raise ValueError(f"Wrong standalone Optuna source: actual={sha}, expected={OPTUNA_SOURCE_SHA}")
-    dirty = subprocess.check_output(["git", "-C", str(source), "status",
-                                    "--porcelain", "--untracked-files=all"], text=True)
-    if dirty:
-        raise ValueError("Pinned standalone Optuna checkout is not clean")
-    return source
+        raise ValueError(f"Set {SOURCE_ENV} to the root of the pinned ksugahar/optuna checkout "
+                         f"({OPTUNA_SOURCE_SHA})")
+    optuna_evidence.checked_source(configured)
+    return Path(configured).resolve()
 
 
 def source_environment(root: Path, inherited: dict[str, str]) -> dict[str, str]:
     root = root.resolve()
     env = dict(inherited)
     env.pop("RADIA_MCP_CI_SELECTION_JSON", None)
-    source = optuna_source(env)
-    env["RADIA_OPTUNA_SOURCE"] = str(source)
-    env["PYTHONPATH"] = os.pathsep.join((str(root / "packages/radia-mcp/src"), str(source / "src")))
+    # Integration tests build their own temporary add-on; never inherit an installed one.
+    env.pop(optuna_evidence.ADDON_ENV, None)
+    env[SOURCE_ENV] = str(optuna_source(env))
+    env["PYTHONPATH"] = str(root / "packages/radia-mcp/src")
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
@@ -54,30 +60,29 @@ def identity_command(root: Path, report: Path) -> list[str]:
 
 def checked_identity(root: Path) -> dict:
     root = root.resolve()
-    imports = {}
-    package = optuna_source(os.environ)
-    for module_name, expected in (
-        ("radia_mcp", root / "packages/radia-mcp/src/radia_mcp/__init__.py"),
-        ("radia_optuna", package / "src/radia_optuna/__init__.py"),
-    ):
-        module = importlib.import_module(module_name)
-        actual = Path(module.__file__).resolve()
-        if actual != expected.resolve():
-            raise ValueError(f"Wrong integration source for {module_name}: actual={actual}, expected={expected}")
-        imports[module_name] = str(actual)
+    module = importlib.import_module("radia_mcp")
+    actual = Path(module.__file__).resolve()
+    expected = (root / "packages/radia-mcp/src/radia_mcp/__init__.py").resolve()
+    if actual != expected:
+        raise ValueError(f"Wrong integration source for radia_mcp: actual={actual}, expected={expected}")
+    wheel = importlib.util.find_spec("radia_optuna")
+    if wheel is not None:
+        raise ValueError(f"A radia_optuna Python package is importable ({wheel.origin}); radia-optuna "
+                         "ships only a MATLAB add-on, so integration checks refuse to run beside it")
 
-    # Use the existing evidence verifier: no producer execution or source rescue.
-    from radia_mcp.matlab.optuna_evidence import checked_evidence
+    # Use the package's own evidence verifier: no producer execution or source rescue.
+    from radia_mcp.matlab.optuna_evidence import checked_evidence, checked_source
+    package = checked_source(os.environ.get(SOURCE_ENV, ""))
     evidence = checked_evidence(package)
-    evidence["distribution_manifest"] = package / "src/radia_optuna/manifest.json"
     records = {key: {"path": str(path), "sha256": hashlib.sha256(
         path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()}
         for key, path in evidence.items()}
     sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"],
                                   text=True).strip()
-    return {"schema": "radia.integration-source.v1", "source_sha": sha, "optuna_source_sha": OPTUNA_SOURCE_SHA,
-            "interpreter": sys.executable, "imports": imports,
-            "hash_basis": "utf8-lf-bytes", "evidence": records}
+    return {"schema": "radia.integration-source.v2", "source_sha": sha,
+            "optuna_source_sha": OPTUNA_SOURCE_SHA, "optuna_pin": PIN,
+            "interpreter": sys.executable, "imports": {"radia_mcp": str(actual)},
+            "radia_optuna_importable": False, "hash_basis": "utf8-lf-bytes", "evidence": records}
 
 
 def main():
