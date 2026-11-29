@@ -1,11 +1,11 @@
 ---
 name: release-quad
-description: Prepare, verify, and hand off CPU, Python GPU, and MATLAB release artifacts from one fixed source.
+description: Prepare, verify, and hand off CPU and Python GPU release artifacts from one fixed source.
 ---
 
 # Radia release
 
-Start with CPU development. Advance the fixed source through the GPU and MATLAB
+Start with CPU development. Advance the fixed source through the Python GPU
 builds, verify the exact artifacts on the assigned machines, and hand them to
 the release owner for publication.
 
@@ -13,7 +13,7 @@ the release owner for publication.
 | --- | --- | --- |
 | 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Freeze the source and build the CPU release candidate. Record its artifact hashes. |
 | 2 | Linux GPU host | Build Linux Python GPU artifacts from the frozen source. Verify the artifacts on the intended device architecture. |
-| 2 | Windows GPU host | Build Windows Python GPU artifacts and the MATLAB/Simulink package's CUDA MEX artifacts from the frozen source. Use the reviewed Windows CUDA, compiler, and MATLAB ABI. |
+| 2 | Windows GPU host | Build Windows Python GPU artifacts from the frozen source. Use the reviewed Windows CUDA and compiler configuration. |
 | 3 | Designated validation roles | Verify the exact hashes before execution. Run the applicable native, numerical, and package acceptance checks on the verified-wheel runtimes. |
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
@@ -23,7 +23,7 @@ on the assigned GPU hosts. The validation host runs verified wheels only:
 `phase8 --source-sha SHA --manifest FILE` installs the hash-verified published
 lane wheel into its runtime, never an editable source. After freezing the CPU candidate source and dependency identities, the Linux and
 Windows GPU builds may proceed in parallel. The coordinated handoff requires all
-four lane receipts for the same source SHA.
+three lane receipts for the same source SHA.
 
 ## Acceptance and handoff
 
@@ -57,14 +57,12 @@ The manifest uses `schema: 1`, the full `source_sha`, an exact-source
 | cpu | cpu-build | windows-validation |
 | linux-python-gpu | linux-gpu | linux-gpu |
 | windows-python-gpu | windows-gpu | windows-gpu |
-| matlab | windows-gpu | windows-gpu |
 
 Each lane has a `build` and `validation` record with `role`, `source_sha`,
 and `evidence`. The build lists `artifacts`. Validation declares `passed: true`
 and an `artifact_sha256` mapping from artifact paths to hashes for exactly
 the files it accepted. GPU Python lanes require a `checks.cpu_gpu_parity`
-entry. The MATLAB lane requires `checks.simulink_acceptance`. Every evidence or
-artifact entry has a manifest-relative
+entry. Every evidence or artifact entry has a manifest-relative
 `path` and lowercase SHA-256 `sha256`. Keep the manifest and evidence private.
 Pass `--public-summary FILE` to write `release-lanes.json`: the lane roles,
 pass status, check names and artifact hashes, with no evidence or paths.

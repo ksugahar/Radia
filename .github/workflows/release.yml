@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       acceptance_commit:
-        description: Full main-reachable commit holding the validation acceptance record and the four-lane release receipts
+        description: Full main-reachable commit holding the validation acceptance record and the three-lane release receipts
         required: true
         type: string
 
@@ -105,7 +105,7 @@ jobs:
           path: pyd-files
           run-id: ${{ inputs.ci_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Verify exact artifact, acceptance data and four-lane receipts
+      - name: Verify exact artifact, acceptance data and three-lane receipts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CI_RUN_ID: ${{ inputs.ci_run_id }}

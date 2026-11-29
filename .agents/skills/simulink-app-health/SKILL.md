@@ -46,7 +46,7 @@ Use the official MATLAB MCP Server for MATLAB checks:
    temperature feedback, and no Python fallback.
 5. For an IH preview release, follow the independent `radia-simulink` release
    workflow: the CUDA MEX is built, checked and qualified on the Windows GPU
-   validation host (`gpu-a100`) and recorded as the `matlab` lane receipt. The
+   validation host (`gpu-a100`) and recorded in the radia-simulink release acceptance. The
    CPU-only build host runs no MATLAB GPU work; the retired
    `release_quad simulink-candidate` route no longer exists.
 
