@@ -14,6 +14,19 @@ target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
 target_link_options(radia_mex PRIVATE /NODEFAULTLIB:LIBCMT /STACK:16777216)
 
+# Trim compiler-originated source names. The scan target checks actual bytes.
+foreach(root IN ITEMS "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}" "${NGSOLVE_BUNDLED_INC}")
+  if(root)
+    cmake_path(NATIVE_PATH root native_root)
+    foreach(prefix IN ITEMS "${root}/" "${native_root}\\")
+      target_compile_options(radia_core PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:/d1trimfile:${prefix}>")
+      target_compile_options(radia_mex PRIVATE
+        "$<$<COMPILE_LANGUAGE:C,CXX>:/d1trimfile:${prefix}>"
+        "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/d1trimfile:${prefix}>")
+    endforeach()
+  endif()
+endforeach()
+
 if(RADIA_MATLAB_CUDA)
   set(matlab_cuda "${Matlab_ROOT_DIR}/sys/cuda/win64/cuda")
   set(CUDAToolkit_ROOT "${matlab_cuda}")
@@ -58,4 +71,11 @@ add_custom_target(radia_mex_shared_core_receipt
     "-DOUT=$<TARGET_FILE_DIR:radia_mex>/shared-core-$<CONFIG>.sha256"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/write_core_receipt.cmake"
   DEPENDS radia_mex _radia_pybind
+  VERBATIM)
+
+add_custom_target(radia_mex_release_path_scan
+  COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/scan_private_paths.py"
+    --object-list "${CMAKE_CURRENT_BINARY_DIR}/shared-core-$<CONFIG>.txt" "$<TARGET_FILE:radia_mex>"
+  DEPENDS radia_mex_shared_core_receipt
   VERBATIM)
