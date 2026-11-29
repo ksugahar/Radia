@@ -2,23 +2,23 @@
   "schema": "radia-mcp.optuna-pin.v1",
   "source": {
     "repository": "ksugahar/optuna",
-    "sha": "73fb9b6f6ec2421727726a47c8579c7dd1747eff",
+    "sha": "23232ec28aa96f34d54d3019e265f10b735bc1f8",
     "package_dir": "radia-optuna",
-    "evidence_manifest": "src/radia_optuna/evidence_manifest.json",
-    "declarations": "src/radia_optuna/manifest.json",
+    "evidence_manifest": "oracles/evidence_manifest.json",
     "native_gateway_source": "native/optuna_mex.cpp",
-    "matlab_tree": "matlab"
+    "matlab_tree": "matlab",
+    "native_command_count": 21
   },
   "upstream": {
     "optuna": "5.1.0",
     "optuna_mcp": "0.2.0"
   },
   "addon": {
-    "version": "5.1.0.5",
+    "version": "5.1.0.6",
     "identifier": "c6366610-cdc9-4f5d-a20e-601eec77283b",
-    "archive_sha256": "f04fb4711d9cef55c6cd4e6e263c2df0570514a72e6a6de552948110051a55be",
+    "archive_sha256": "f0856bdaadcefa66d5648ec606824a1a9b7f41c492424c53e2e5d4fdff4413cf",
     "mex": "optuna_mex.mexw64",
-    "mex_sha256": "59a333d38437f3902477bf55ae0221668fcf8440da8efe16f721c611eaf238d4",
+    "mex_sha256": "840101bf4e9f469acbf34d27a465ecb0dc970cde1c289d5fefdf3653721dd3ed",
     "receipt": "radia_optuna_native_build.json",
     "receipt_schema": "radia.optuna.native-build.v2",
     "build_route": "host-cxx-shared-library",
@@ -36,6 +36,23 @@
       "resources/addons_core.xml",
       "resources/matlab_path_entries.xml",
       "resources/screenshot.png"
+    ],
+    "simulink_entry_points": [
+      "+radia/+optuna/SimulinkRunner.m",
+      "+radia/+optuna/+internal/runSimulinkInput.m",
+      "+radia/+optuna/+internal/setupSimulinkWorker.m",
+      "+radia/+simulink/buildOptunaBlock.m",
+      "+radia/+simulink/buildOptunaStudyBlock.m",
+      "+radia/+simulink/makeMonitorHeaderBusObject.m",
+      "+radia/+simulink/makeOptunaMonitorBusObject.m",
+      "+radia/+simulink/buildOptunaTeachingModel.m",
+      "+radia/+simulink/reviewOptunaStudy.m",
+      "+radia/+simulink/applyOptunaTrial.m",
+      "+radia/+simulink/optunaSFunction.m",
+      "+radia/+simulink/optunaRuntimeStore.m",
+      "+radia/+simulink/addOptunaMonitor.m",
+      "radia_optuna_sfun.m",
+      "radia_optuna_teaching.slx"
     ]
   }
 }

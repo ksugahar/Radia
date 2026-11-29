@@ -46,7 +46,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ksugahar/optuna
-          ref: 73fb9b6f6ec2421727726a47c8579c7dd1747eff
+          ref: 23232ec28aa96f34d54d3019e265f10b735bc1f8
           path: .ci-deps/radia-optuna
           persist-credentials: false
       - uses: actions/setup-python@v5
