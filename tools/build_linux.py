@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Build CPU Python extensions on Linux with an explicit architecture-matched BLAS/toolchain.
 
-Run with the isolated job environment's Python. Dependency pins come from
-pyproject.toml; this entry point neither installs packages nor loads modules.
+Run with the isolated job environment's Python. SDK identity is shared with the runtime; this entry point neither installs packages nor loads modules.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.metadata
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,24 +18,20 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
 
 
 def check_versions(root=ROOT):
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    versions = {}
-    for name in ("ngsolve-radia", "netgen-mesher-radia"):
-        requirement = next(r for r in project["project"]["dependencies"]
-                           if r.startswith(name + "=="))
-        expected = requirement.split("==", 1)[1].split(";", 1)[0].strip()
-        actual = importlib.metadata.version(name)
-        if actual != expected:
-            raise RuntimeError(f"{name}: installed {actual}, required {expected}; use a fresh job venv")
-        versions[name] = actual
-    return versions
+    # Load the metadata-only helper without importing radia, whose native
+    # extensions do not exist before this build.
+    path = root / "src" / "radia" / "_fe_sdk_identity.py"
+    spec = importlib.util.spec_from_file_location("_radia_build_sdk_identity", path)
+    identity = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(identity)
+    return {name: version for name, version in identity.verify_fork_distributions().items()
+            if version is not None}
 
 
 def tool(name):
@@ -181,7 +176,7 @@ def main(argv=None):
         if start["source_dirty"]:
             print("Dirty source checkout: native acceptance manifests were not issued")
         report["passed"] = True
-    except (OSError, RuntimeError, subprocess.CalledProcessError, importlib.metadata.PackageNotFoundError) as error:
+    except (OSError, RuntimeError, subprocess.CalledProcessError, ImportError) as error:
         report["error"] = str(error)
         print(f"Build failed: {error}", file=sys.stderr)
     finally:
