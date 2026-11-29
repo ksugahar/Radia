@@ -9,7 +9,7 @@
     "cpu": "radia",
     "matlab": "radia-simulink",
     "simulink": "radia-simulink",
-    "spicesim": "radia-simulink",
+
     "mcp": "radia-mcp",
     "optuna": "radia-optuna"
   },
