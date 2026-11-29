@@ -984,7 +984,7 @@ class FastHenryParser:
         except ImportError:
             raise ImportError(
                 "ngsbem backend requires NGSolve and ngsbem. "
-                "Install with: pip install ngsolve ngsbem")
+                "Use an ngsbem installation built for the Radia fork SDK.")
 
         from radia.peec_topology import PEECCircuitSolver
 

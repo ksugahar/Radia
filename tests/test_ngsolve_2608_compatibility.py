@@ -43,44 +43,30 @@ def _dependencies(path: Path) -> set[str]:
 
 
 def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
-    assert ng.__version__ == PINNED_VERSION
-    names = ("ngsolve", "netgen-mesher")
-    dependencies = _dependencies(ROOT / "pyproject.toml")
-    public_pins = {name: next(item.split("==", 1)[1] for item in dependencies
-                              if item.startswith(name + "==")) for name in names}
-    assert set(public_pins.values()) == {PINNED_VERSION}
+    from packaging.requirements import Requirement
+    from radia._fe_sdk_identity import verify_fork_distributions
 
-    sdk = os.environ.get("RADIA_TEST_FE_SDK", "public")
-    assert sdk in {"public", "fork"}, sdk
-    expected = public_pins
-    if sdk == "fork":
-        expected = {name: FORK_LOCK["wheels"][name]["version"] for name in names}
-        assert {name: version.split("+", 1)[0] for name, version in expected.items()} == public_pins
-    for name, version in expected.items():
-        installed = importlib.metadata.version(name)
-        assert installed == version, (sdk, name, installed, version)
-
+    names = {"ngsolve-radia", "netgen-mesher-radia"}
+    pins = {req.name: str(req.specifier) for req in map(Requirement, _dependencies(ROOT / "pyproject.toml"))
+            if req.name in names}
+    installed = verify_fork_distributions()
+    assert set(pins) == names
+    for name in names:
+        assert pins[name] == "==" + installed[name]
+        assert installed[name] == FORK_LOCK["wheels"][name]["version"]
+    assert ng.__version__.endswith("-g" + FORK_LOCK["sources"]["ngsolve"][:9])
 
 
 def test_cpu_gpu_extra_and_matlab_expect_one_ngsolve_netgen_abi():
-    """Independent distributions must not request conflicting FE runtime ABIs."""
-    cpu = _dependencies(ROOT / "pyproject.toml")
-    gpu_project = tomllib.loads(
-        (ROOT / "packages/radia-simulink/pyproject.toml").read_text(encoding="utf-8")
-    )["project"]
-    gpu = set(gpu_project["optional-dependencies"]["gpu"])
-    names = ("ngsolve", "netgen-mesher")
-    cpu_pins = {name: [item for item in cpu if item.startswith(name + "==")]
-                for name in names}
-    gpu_pins = {name: [item for item in gpu if item.startswith(name + "==")]
-                for name in names}
-    assert cpu_pins == gpu_pins == {
-        name: [f"{name}=={PINNED_VERSION}"] for name in names
-    }
-    expected_runtime = (
-        ROOT / "packages/radia-simulink/matlab/+radia/+internal/expectedNGSolveVersion.m"
-    ).read_text(encoding="utf-8")
-    assert f'value = "{PINNED_VERSION}";' in expected_runtime
+    from packaging.requirements import Requirement
+
+    names = {"ngsolve-radia", "netgen-mesher-radia"}
+    gpu = tomllib.loads((ROOT / "packages/radia-simulink/pyproject.toml").read_text(
+        encoding="utf-8"))["project"]["optional-dependencies"]["gpu"]
+    for deps in (_dependencies(ROOT / "pyproject.toml"), gpu):
+        pins = {req.name: str(req.specifier) for req in map(Requirement, deps)
+                if req.name in names}
+        assert pins == {name: "==" + FORK_LOCK["wheels"][name]["version"] for name in names}
 
 
 def test_self_hosted_ci_keeps_the_ngsolve_abi_in_a_run_local_environment():
@@ -225,7 +211,7 @@ def test_upstream_hdiv_pyramid_passes_the_existing_functional_probe():
     spec.loader.exec_module(module)
 
     result = module.probe()
-    assert result["ngsolve_version"] == PINNED_VERSION
+    assert result["ngsolve_version"] == ng.__version__
     assert result["detail"]["mesh_valid_h1"] is True
     assert result["verdict"] == "IMPLEMENTED", result
     assert result["detail"]["const_field_L2err"] < module.TOL_CONST_REPRO

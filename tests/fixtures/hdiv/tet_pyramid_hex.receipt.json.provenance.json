@@ -2,18 +2,18 @@
   "checker": {
     "distribution": "radia",
     "version": "5.4.6",
-    "record_sha256": "e39dd879eed2f0308483e547c55e072c126a70955366bf2e61f1dc5be58d254d"
+    "record_sha256": "afcb737ac9d9de350add4753fde086b70a4c02d114d48d17bfc35628062e6ff8"
   },
   "argv": [
-    "C:\\checker-rv1-fork\\venv\\Scripts\\python.exe",
+    "C:\\checker-r18\\venv\\Scripts\\python.exe",
     "-m",
     "radia.vol_check",
-    "C:\\checker-rv1-fork\\tmp\\radia-check-vol-vohpb_8e\\mesh.vol",
+    "C:/checker-r18/tmp/radia-check-vol-mgwlbsox/mesh.vol",
     "--strict-labels",
     "--contract",
-    "C:\\checker-rv1-fork\\tmp\\radia-check-vol-vohpb_8e\\labels.json",
+    "C:/checker-r18/tmp/radia-check-vol-mgwlbsox/labels.json",
     "--format",
     "json"
   ],
-  "ngsolve_version": "6.2.2608+radia.df1d60e42.cpu"
+  "ngsolve_version": "6.2.2608.post493"
 }

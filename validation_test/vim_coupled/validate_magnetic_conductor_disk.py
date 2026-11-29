@@ -834,7 +834,7 @@ def run(
             "radia_source_head_end": source_end["head"],
             "radia_source_dirty": source_start["dirty"],
             "python": platform.python_version(),
-            "ngsolve": _package_version("ngsolve"),
+            "ngsolve": _package_version("ngsolve-radia"),
             "numpy": _package_version("numpy"),
             "scipy": _package_version("scipy"),
         },

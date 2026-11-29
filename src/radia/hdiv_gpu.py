@@ -529,7 +529,7 @@ def _verify_mesh_receipt(mesh_bytes, contract_bytes, receipt_bytes, expected_sha
     ownership = report.get("boundary_domain_ownership")
     if not isinstance(ownership, dict) or ownership.get("issues") != []:
         raise ValueError("Checked-mesh boundary/domain ownership did not pass")
-    runtime_ngsolve = metadata.version("ngsolve")  # Metadata only, no FE/native import.
+    runtime_ngsolve = metadata.version("ngsolve-radia")  # Metadata only, no FE/native import.
     if (value["ngsolve_version"] != runtime_ngsolve
             or report.get("versions", {}).get("ngsolve") != runtime_ngsolve
             or report.get("versions", {}).get("radia") != checker["version"]):

@@ -302,11 +302,11 @@ def _solver_dependency_pins() -> dict[str, str]:
         dependencies = tomllib.load(stream)["project"]["dependencies"]
     pins = {}
     for dependency in dependencies:
-        for package in ("ngsolve", "netgen-mesher"):
+        for package in ("ngsolve-radia", "netgen-mesher-radia"):
             prefix = f"{package}=="
             if dependency.startswith(prefix):
-                pins[package] = dependency.removeprefix(prefix)
-    if set(pins) != {"ngsolve", "netgen-mesher"}:
+                pins[package] = dependency.removeprefix(prefix).split(";", 1)[0].strip()
+    if set(pins) != {"ngsolve-radia", "netgen-mesher-radia"}:
         raise ValueError("pyproject.toml must exactly pin ngsolve and netgen-mesher")
     return pins
 
@@ -469,10 +469,10 @@ def _fork_wheel_lock(source_sha):
         raise ValueError("The release source has no tools/ci_fork_wheels.json fork wheel lock")
     lock = json.loads(result.stdout)
     pins = _solver_dependency_pins()
-    if set(lock.get("wheels", {})) != {"ngsolve", "netgen-mesher"} or not lock.get("dlls"):
+    if set(lock.get("wheels", {})) != {"ngsolve-radia", "netgen-mesher-radia"} or not lock.get("dlls"):
         raise ValueError("The fork wheel lock must name ngsolve, netgen-mesher and their DLL hashes")
     for name, wheel in lock["wheels"].items():
-        if wheel["version"].split("+", 1)[0] != pins[name] or "+radia." not in wheel["version"]:
+        if wheel["version"] != pins[name]:
             raise ValueError(f"Fork wheel {name} {wheel['version']} is not a radia build of the {pins[name]} pin")
         if not re.fullmatch(r"[0-9a-f]{64}", wheel["sha256"]) or "/" in wheel["filename"]:
             raise ValueError(f"Invalid fork wheel lock entry: {name}")
@@ -655,8 +655,8 @@ def hsh_text(p):
 import radia
 rad = os.path.dirname(radia.__file__)
 print(f"VER radia              = {radia.__version__}")
-print(f"ABI ngsolve            = {md.version('ngsolve')}")
-print(f"ABI netgen-mesher      = {md.version('netgen-mesher')}")
+print(f"ABI ngsolve            = {md.version('ngsolve-radia')}")
+print(f"ABI netgen-mesher      = {md.version('netgen-mesher-radia')}")
 native = sorted(p for pattern in ("*.pyd", "*.dll") for p in __import__('pathlib').Path(rad).glob(pattern))
 h = hashlib.sha256()
 for p in native:

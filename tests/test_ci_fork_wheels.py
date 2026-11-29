@@ -30,19 +30,21 @@ def test_modified_wheel_cannot_reach_pip(tmp_path, monkeypatch):
 
 
 def test_lock_identifies_both_cpu_wheels_and_native_dlls():
-    from packaging.specifiers import SpecifierSet
+    from packaging.requirements import Requirement
     import tomllib
 
     lock = json.loads(fork.LOCK.read_text(encoding="utf-8"))
     deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    assert set(lock["wheels"]) == {"netgen-mesher", "ngsolve"}
+    packages = {"netgen-mesher-radia", "ngsolve-radia"}
+    pins = {req.name: str(req.specifier) for req in map(Requirement, deps)
+            if req.name in packages}
     assert set(lock["dlls"]) == {"nglib.dll", "ngcore.dll", "libngsolve.dll"}
-    for package, wheel in lock["wheels"].items():
-        pin, = [dep[len(package):] for dep in deps if dep.startswith(package + "==")]
-        assert SpecifierSet(pin).contains(wheel["version"])
-        expected = lock["sources"]["netgen" if package == "netgen-mesher" else "ngsolve"]
-        assert "+radia." + expected[:8] in wheel["filename"]
-    assert lock["wheels"]["ngsolve"]["version"].endswith(".cpu")
+    for key, platform in (("wheels", "win_amd64"), ("linux_x86_64_wheels", "x86_64")):
+        assert set(lock[key]) == packages
+        for package, wheel in lock[key].items():
+            assert pins[package] == "==" + wheel["version"]
+            assert platform in wheel["filename"]
+            assert len(wheel["sha256"]) == 64
 
 
 @pytest.mark.parametrize("outside", ["netgen", "ngsolve"])
@@ -55,6 +57,10 @@ def test_verify_rejects_packages_outside_the_venv(tmp_path, monkeypatch, outside
                         lambda name: SimpleNamespace(submodule_search_locations=[
                             str((tmp_path if name == outside else prefix) / name)
                         ]))
+    def absent(name):
+        raise fork.importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(fork.importlib.metadata, "version", absent)
     with pytest.raises(RuntimeError, match=outside + " is outside the CI environment"):
         fork.verify_installed({"wheels": {}, "dlls": {}, "sources": {}})
 
@@ -68,30 +74,35 @@ def _installed(tmp_path, monkeypatch, versions, dll=b"good"):
         (prefix / name).mkdir(parents=True)
     (prefix / "netgen" / "nglib.dll").write_bytes(dll)
     monkeypatch.setattr(sys, "prefix", str(prefix))
-    monkeypatch.setattr(fork.importlib.metadata, "version", versions.__getitem__)
+    def installed_version(name):
+        if name not in versions:
+            raise fork.importlib.metadata.PackageNotFoundError(name)
+        return versions[name]
+
+    monkeypatch.setattr(fork.importlib.metadata, "version", installed_version)
     monkeypatch.setattr(fork.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(submodule_search_locations=[str(prefix / name)]))
-    return {"wheels": {"ngsolve": {"version": "6.2.2608+radia.f2223d8b1.cpu"}},
+    return {"wheels": {"ngsolve-radia": {"version": "6.2.2608.post493"}},
             "dlls": {"nglib.dll": hashlib.sha256(b"good").hexdigest()}, "sources": {"ok": True}}
 
 
 def test_verify_rejects_a_stock_or_other_variant_version(tmp_path, monkeypatch):
     """Guards: a dependency install that swaps in stock or CUDA NGSolve fails the lane."""
     for wrong in ("6.2.2608", "6.2.2608+radia.f2223d8b1.cuda"):
-        lock = _installed(tmp_path / wrong, monkeypatch, {"ngsolve": wrong})
+        lock = _installed(tmp_path / wrong, monkeypatch, {"ngsolve-radia": wrong})
         with pytest.raises(RuntimeError, match="Incorrect installed version: ngsolve"):
             fork.verify_installed(lock)
 
 
 def test_verify_rejects_a_replaced_native_library(tmp_path, monkeypatch):
     """Guards: the installed Netgen DLL bytes are bound to the locked fork build."""
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve": "6.2.2608+radia.f2223d8b1.cpu"}, dll=b"stock")
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post493"}, dll=b"stock")
     with pytest.raises(RuntimeError, match="Incorrect installed DLL: nglib.dll"):
         fork.verify_installed(lock)
 
 
 def test_verify_accepts_the_locked_installation(tmp_path, monkeypatch):
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve": "6.2.2608+radia.f2223d8b1.cpu"})
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post493"})
     assert fork.verify_installed(lock) == {"ok": True}
 
 
@@ -115,14 +126,16 @@ def test_install_refuses_the_base_interpreter(monkeypatch):
         fork.install({"wheels": {}})
 
 
-def test_lock_urls_name_the_locked_release_and_file():
-    import urllib.parse
+def test_lock_urls_name_the_published_wheel_files():
+    from urllib.parse import unquote, urlsplit
 
     lock = json.loads(fork.LOCK.read_text(encoding="utf-8"))
-    for package, wheel in lock["wheels"].items():
-        source = lock["sources"]["netgen" if package == "netgen-mesher" else "ngsolve"]
-        assert wheel["url"].endswith("/" + urllib.parse.quote(wheel["filename"], safe="")), wheel["url"]
-        assert f"/releases/download/radia-win-{source[:8]}" in wheel["url"], wheel["url"]
+    for group in ("wheels", "linux_x86_64_wheels"):
+        for wheel in lock[group].values():
+            url = urlsplit(wheel["url"])
+            assert url.scheme == "https" and url.netloc == "files.pythonhosted.org"
+            assert unquote(url.path.rsplit("/", 1)[1]) == wheel["filename"]
+
 
 def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
@@ -132,8 +145,8 @@ def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, mo
     lock = {"schema": 1, "wheels": {}}
     origins = {}
     for package, module, source in (
-        ("netgen-mesher", "netgen", "a" * 40),
-        ("ngsolve", "ngsolve", "b" * 40),
+        ("netgen-mesher-radia", "netgen", "a" * 40),
+        ("ngsolve-radia", "ngsolve", "b" * 40),
     ):
         entries = {f"{module}/__init__.py": b"", f"{module}/native.so": module.encode()}
         wheel = tmp_path / f"{module}.whl"
@@ -264,13 +277,13 @@ def test_matlab_child_uses_locked_mkl_directory_and_restores_parent_path(tmp_pat
     assert os.environ["PATH"] == "original"
 
 
-def test_public_wheel_gate_rejects_local_fork_versions(tmp_path, monkeypatch):
+def test_fork_wheel_gate_rejects_upstream_distribution(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("public_sdk", ROOT / "tools/verify_public_fe_sdk.py")
     sdk = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sdk)
     monkeypatch.setattr(sdk.sys, "prefix", str(tmp_path))
     monkeypatch.setattr(sdk.metadata, "version", lambda name: "6.2.2608+radia.fork")
-    with pytest.raises(RuntimeError, match="required public version"):
+    with pytest.raises(RuntimeError, match="Upstream ngsolve"):
         sdk.verify()
 
 

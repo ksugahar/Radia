@@ -29,7 +29,7 @@ Key features relevant to electromagnetic simulation:
 ## Installation
 
 ```bash
-pip install ngsolve==6.2.2608 netgen-mesher==6.2.2608
+pip install ngsolve-radia==6.2.2608.post493 netgen-mesher-radia==6.2.2608.post137
 # Radia pins both packages together because its native extensions use their C++ ABI.
 # NGSolve 6.2.2608 uses ngsolve-openblas; Radia's own HACApK kernels use
 # the separately installed MKL 2026 runtime. Do not reuse Radia binaries built

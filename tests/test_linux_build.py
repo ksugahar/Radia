@@ -21,17 +21,13 @@ spec.loader.exec_module(builder)
 
 
 def test_versions_use_package_metadata_and_reject_mismatch(monkeypatch):
-    pins = {"ngsolve": "6.2.2608", "netgen-mesher": "6.2.2608"}
+    pins = {"ngsolve-radia": "6.2.2608.post493", "netgen-mesher-radia": "6.2.2608.post137"}
     monkeypatch.setattr(builder.importlib.metadata, "version", pins.__getitem__)
     assert builder.check_versions() == pins
-    pins["netgen-mesher"] = "6.2.2607"
-    with pytest.raises(RuntimeError, match="netgen-mesher: installed 6.2.2607, required 6.2.2608"):
+    pins["netgen-mesher-radia"] = "6.2.2608.post136"
+    with pytest.raises(RuntimeError, match="netgen-mesher-radia: installed 6.2.2608.post136"):
         builder.check_versions()
-    pins["netgen-mesher"] = "6.2.2608+radia.5a3ae730b.cuda"
-    assert builder.check_versions()["netgen-mesher"] == "6.2.2608+radia.5a3ae730b.cuda"
-    pins["netgen-mesher"] = "6.2.2607+radia.5a3ae730b.cuda"
-    with pytest.raises(RuntimeError, match=r"installed 6.2.2607\+radia"):
-        builder.check_versions()
+
 
 
 @pytest.mark.parametrize("failure", ["missing-compiler", "configure", "build", "import", None])

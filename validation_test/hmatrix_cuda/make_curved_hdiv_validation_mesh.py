@@ -49,7 +49,7 @@ def generate(source,destination,receipt):
         raise ValueError('Semantic labels or original source changed')
     result=dict(accepted=True,scope='Label-only input preparation; no solver acceptance',source_sha256=expected,output_sha256=sha(destination),
                 original_material=old_material,original_boundary=old_boundary,material='magnetic_body',boundary='exterior',length_unit='m',
-                unit_source='Caller declaration; original independent CSG unit sphere',netgen_version=importlib.metadata.version('netgen-mesher'),
+                unit_source='Caller declaration; original independent CSG unit sphere',netgen_version=importlib.metadata.version('netgen-mesher-radia'),
                 curve_order=2,cells=13,surface_elements=18,geometry_rule_order=8,mapped_array_count=len(before_maps),
                 topology_coordinates_unchanged=True,sampled_mapped_coordinates_and_jacobians_equal=True)
     receipt.write_text(json.dumps(result,indent=2),encoding='utf-8')

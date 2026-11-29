@@ -662,9 +662,9 @@ def test_fork_lock_comes_from_the_deployment_source_and_names_a_radia_build(monk
     """Guards: stock or mismatched NGSolve/Netgen pins cannot enter the lock. Assumes: git show is observed."""
     lock = _lock()
     if defect == "stock":
-        lock["wheels"]["ngsolve"]["version"] = "6.2.2608"
+        lock["wheels"]["ngsolve-radia"]["version"] = "6.2.2608"
     elif defect == "wrong-base":
-        lock["wheels"]["netgen-mesher"]["version"] = "6.2.2607+radia.b2894d9f"
+        lock["wheels"]["netgen-mesher-radia"]["version"] = "6.2.2607+radia.b2894d9f"
     elif defect == "missing-dlls":
         lock["dlls"] = {}
     calls = []
@@ -699,9 +699,13 @@ def test_installed_fork_check_accepts_only_the_locked_pair(tmp_path, defect):
     if defect == "stock":
         versions["ngsolve"] = "6.2.2608"
     elif defect == "wrong-build":
-        versions["netgen-mesher"] = "6.2.2608+radia.00000000"
+        versions["netgen-mesher-radia"] = "6.2.2608+radia.00000000"
     setup = (f"import sys, importlib.metadata\nsys.prefix = {str(tmp_path)!r}\nsys.path.insert(0, {str(site)!r})\n"
-             f"importlib.metadata.version = {versions!r}.__getitem__\n")
+             f"versions = {versions!r}\n"
+             "def installed_version(name):\n"
+             "    if name not in versions: raise importlib.metadata.PackageNotFoundError(name)\n"
+             "    return versions[name]\n"
+             "importlib.metadata.version = installed_version\n")
     result = subprocess.run([sys.executable, "-I", "-c", setup + release_quad._solver_pin_check_code(lock)],
                             capture_output=True, text=True, timeout=30)
     assert (result.returncode == 0) == (defect is None), (defect, result.stdout, result.stderr)

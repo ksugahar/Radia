@@ -404,7 +404,7 @@ def run(profile="smoke"):
             "platform_class": platform.system(),
             "python_version": platform.python_version(),
             "radia_version": getattr(radia, "__version__", "unknown"),
-            "ngsolve_version": _package_version("ngsolve"),
+            "ngsolve_version": _package_version("ngsolve-radia"),
             "numpy_version": _package_version("numpy"),
             "scipy_version": _package_version("scipy"),
         },

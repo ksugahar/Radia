@@ -36,7 +36,7 @@ def generate(source, destination, receipt):
     record = dict(accepted=True, scope="Semantic exterior label only; no solver acceptance",
                   source_sha256=original_hash, output_sha256=sha(destination),
                   length_unit="m", unit_source="Caller declaration; VOL has no unit tag",
-                  netgen_version=importlib.metadata.version("netgen-mesher"),
+                  netgen_version=importlib.metadata.version("netgen-mesher-radia"),
                   geometry_connectivity_material_unchanged=True)
     receipt.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return record

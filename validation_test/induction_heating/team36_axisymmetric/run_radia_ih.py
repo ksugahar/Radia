@@ -592,7 +592,7 @@ def run(
     executed_at_utc = datetime.now(timezone.utc).isoformat()
     host = socket.gethostname()
     radia_version = package_version("radia")
-    ngsolve_version = package_version("ngsolve")
+    ngsolve_version = package_version("ngsolve-radia")
     artifact = {
         "radia_version": radia_version,
         "executed_at_utc": executed_at_utc,

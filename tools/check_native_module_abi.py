@@ -49,7 +49,7 @@ def _probe_in_process(module_name: str, source_root: Path) -> dict[str, str]:
         )
 
     try:
-        ngsolve_version = importlib.metadata.version("ngsolve")
+        ngsolve_version = importlib.metadata.version("ngsolve-radia")
     except importlib.metadata.PackageNotFoundError:
         ngsolve_version = "not-installed"
     return {
