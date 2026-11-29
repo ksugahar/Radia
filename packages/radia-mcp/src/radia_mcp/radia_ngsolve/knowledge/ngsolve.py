@@ -31,8 +31,7 @@ Key features relevant to electromagnetic simulation:
 ```bash
 pip install ngsolve-radia==6.2.2608.post493 netgen-mesher-radia==6.2.2608.post137
 # Radia pins both packages together because its native extensions use their C++ ABI.
-# NGSolve 6.2.2608 uses ngsolve-openblas; Radia's own HACApK kernels use
-# the separately installed MKL 2026 runtime. Do not reuse Radia binaries built
+# The r18 x86_64 wheels use the MKL 2026 runtime. Do not reuse Radia binaries built
 # against an earlier NGSolve release.
 # The Periodic BC regression in 6.2.2406--6.2.2501 is fixed in this release.
 # See: https://forum.ngsolve.org/t/3805

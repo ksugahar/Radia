@@ -27,7 +27,7 @@ gpu = ["numpy>=1.26", "ngsolve-radia==6.2.2608.post493", "netgen-mesher-radia==6
        "nvidia-cusparse-cu12==12.5.7.53; sys_platform == 'win32'",
        "nvidia-nvjitlink-cu12==12.8.61; sys_platform == 'win32'"]
 exchange = ["numpy>=1.26", "h5py>=3.10"]
-coupling = ["radia>=5.3.1"]
+coupling = ["radia>=5.4"]
 test = ["pytest>=8", "build>=1.2", "numpy>=1.26", "h5py>=3.10", "mcp>=1.21.1,<2"]
 
 [project.urls]

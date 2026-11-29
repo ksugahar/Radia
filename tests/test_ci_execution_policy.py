@@ -457,12 +457,14 @@ def test_ngsolve_install_guidance_matches_native_dependency_pin():
         / "ngsolve.py"
     ).read_text(encoding="utf-8")
 
-    pins = re.findall(r'"ngsolve==([0-9.]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert len(pins) == 1, pins
-    pin = pins[0]
-    assert f"ngsolve=={pin} netgen-mesher=={pin}" in knowledge, f"knowledge install line does not match pyproject pin {pin}"
-    assert f"NGSolve {pin} uses ngsolve-openblas" in knowledge
-    assert "Version 6.2.2604 includes: MKL" not in knowledge
+    metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    for distribution in ("ngsolve-radia", "netgen-mesher-radia"):
+        pins = re.findall(rf'"{distribution}==([^;"\s]+)', metadata)
+        assert len(pins) == 1, (distribution, pins)
+        assert f"{distribution}=={pins[0]}" in knowledge
+    assert "r18 x86_64 wheels use the MKL 2026 runtime" in knowledge
+    assert "ngsolve-openblas" not in knowledge
+
 
 
 def test_workflow_discovers_directory_and_preserves_exact_selectors(monkeypatch, tmp_path):
