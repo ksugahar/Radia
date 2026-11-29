@@ -79,8 +79,8 @@ def test_release_all_is_read_only_candidate_verification(monkeypatch):
 
 
 @pytest.mark.parametrize("defect", [None, "source", "role", "artifact", "acceptance", "ci",
-                                    "simulink", "linux-parity", "windows-parity"])
-def test_candidate_handoff_binds_all_four_receipts_to_exact_artifacts(tmp_path, monkeypatch, defect):
+                                    "extra-matlab", "linux-parity", "windows-parity"])
+def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, monkeypatch, defect):
     from argparse import Namespace
     import hashlib
     import json
@@ -108,7 +108,9 @@ def test_candidate_handoff_binds_all_four_receipts_to_exact_artifacts(tmp_path, 
     data = {"schema": 1, "source_sha": source, "lanes": receipts,
             "native_ci": {"source_sha": source, "passed": True, "evidence": evidence("ci.json")}}
     if defect == "source":
-        receipts["matlab"]["validation"]["source_sha"] = "b" * 40
+        receipts["cpu"]["validation"]["source_sha"] = "b" * 40
+    elif defect == "extra-matlab":
+        receipts["matlab"] = receipts["cpu"]
     elif defect == "role":
         receipts["windows-python-gpu"]["build"]["role"] = "cpu-build"
     elif defect == "artifact":
@@ -119,7 +121,6 @@ def test_candidate_handoff_binds_all_four_receipts_to_exact_artifacts(tmp_path, 
         data["native_ci"]["passed"] = False
 
     required = {
-        "simulink": ("matlab", "simulink_acceptance"),
         "linux-parity": ("linux-python-gpu", "cpu_gpu_parity"),
         "windows-parity": ("windows-python-gpu", "cpu_gpu_parity"),
     }

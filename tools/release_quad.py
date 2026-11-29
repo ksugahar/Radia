@@ -13,7 +13,7 @@ Usage:
         Read-only: report current state and consistency. Use anytime.
 
     python tools/release_quad.py deployment-plan
-        Read-only: print the four release lanes (build and validation roles)
+        Read-only: print the configured release lanes (build and validation roles)
         and the solver runtime role. Never contacts a host.
 
     python tools/release_quad.py phase8 --source-sha SHA --manifest FILE [--target validation]
@@ -30,7 +30,7 @@ Usage:
 
     python tools/release_quad.py done --source-sha SHA --manifest FILE [--release-source PATH] [--public-summary FILE]
     python tools/release_quad.py all --source-sha SHA --manifest FILE [--release-source PATH]
-        Verify four candidate lanes and their exact-source, exact-artifact
+        Verify the candidate lanes and their exact-source, exact-artifact
         acceptance evidence for release-owner handoff. Does not deploy.
 
 
@@ -232,7 +232,7 @@ def _release_head():
 
 
 def cmd_deployment_plan(args):
-    """Read-only: the four release lanes and the solver runtime role; no host access."""
+    """Read-only: the configured release lanes and the solver runtime role; no host access."""
     plan = dict(
         lanes=[dict(lane=name, build_role=build, validation_role=validation)
                for name, (build, validation) in _release_acceptance.RELEASE_LANES.items()],
@@ -1161,7 +1161,7 @@ def cmd_done(args):
     except (OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
         fail(f"Release candidate evidence failed: {exc}")
         return 4
-    ok(f"All four artifact lanes verified for {source_sha}; ready for release-owner review.")
+    ok(f"All required artifact lanes verified for {source_sha}; ready for release-owner review.")
     if summary:
         info(f"Public lane summary for the acceptance commit: {summary}")
     return 0
@@ -1358,7 +1358,7 @@ def main():
     sub.add_parser("preflight",
                     help="read-only state report (always safe)")
     sub.add_parser("deployment-plan",
-                    help="print the four release lanes and the solver runtime role (read-only)")
+                    help="print the configured release lanes and the solver runtime role (read-only)")
     s8 = sub.add_parser("phase8",
                          help="install and verify the exact release wheel on the validation role")
     s8.add_argument("--target", choices=tuple(SOLVER_TARGETS), default="validation")
@@ -1385,7 +1385,7 @@ def main():
         handoff.add_argument("--manifest", required=True, help="candidate evidence manifest JSON")
         handoff.add_argument("--release-source", help="clean candidate checkout (default: controller checkout)")
         handoff.add_argument("--public-summary",
-                             help="write the public four-lane summary that the publish gate reads")
+                             help="write the public release-lane summary that the publish gate reads")
     args = p.parse_args()
     handler = {
         "preflight":        cmd_preflight,
