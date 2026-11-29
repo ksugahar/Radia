@@ -108,9 +108,10 @@ def test_headers_follow_wheel_metadata_layout(tmp_path, monkeypatch):
     header=sdk/"pybind11/pybind11.h";header.parent.mkdir(parents=True);header.write_text("fixture")
     monkeypatch.setitem(sys.modules,"netgen",types.SimpleNamespace(__file__=str(tmp_path/"netgen/__init__.py")))
     monkeypatch.setitem(sys.modules,"ngsolve",types.SimpleNamespace())
-    monkeypatch.setattr(b.metadata,"version",lambda name: {"ngsolve-radia": "6.2.2608.post493", "netgen-mesher-radia": "6.2.2608.post137"}[name])
+    checked=[];monkeypatch.setattr(b,"verify_sdk",lambda: checked.append(True))
     monkeypatch.setattr(b.metadata,"distribution",lambda _:types.SimpleNamespace(files=[header.relative_to(tmp_path)],locate_file=lambda f:tmp_path/f))
     assert b.headers()==sdk.resolve()
+    assert checked==[True], checked
 
 
 def test_nested_cmake_fragment_is_in_native_source_identity(tmp_path, monkeypatch):
