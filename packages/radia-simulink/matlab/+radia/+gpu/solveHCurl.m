@@ -18,21 +18,21 @@ device=gpuDevice();wait(device);total=tic;
 [fem,assembly]=radia.gpu.assembleHCurl(volPath,boundaryLabels, ...
     Dirichlet=options.Dirichlet,Reluctivity=options.Reluctivity,MassCoefficient=options.MassCoefficient, ...
     CurrentDensity=options.CurrentDensity,Gamma=options.Gamma);
-nonlinear=radia_cuda_ams('nonlinear_create',fem);
-nonlinearCleanup=onCleanup(@()radia_cuda_ams('nonlinear_release',nonlinear)); %#ok<NASGU>
+nonlinear=radia_mex('cuda.ams','gpu','nonlinear_create',fem);
+nonlinearCleanup=onCleanup(@()radia_mex('cuda.ams','gpu','nonlinear_release',nonlinear)); %#ok<NASGU>
 rhs=fem.rhs;x=zeros(size(rhs),'like',rhs);history=zeros(0,5);
 normRhs=gather(norm(rhs));builds=0;refreshes=0;refreshSeconds=0;
 setupSeconds=0;solveSeconds=0;assemblySeconds=0;peakOwned=assembly.gpu_peak_owned_bytes_upper_bound;
 relative=inf;lastSolve=[];
 for outer=0:30
-    wait(device);timer=tic;[residual,~,oldEnergy]=radia_cuda_ams('nonlinear_evaluate',nonlinear,x);
+    wait(device);timer=tic;[residual,~,oldEnergy]=radia_mex('cuda.ams','gpu','nonlinear_evaluate',nonlinear,x);
     wait(device);assemblySeconds=assemblySeconds+toc(timer);
     if normRhs==0;relative=gather(norm(residual));else;relative=gather(norm(residual))/normRhs;end
     assert(isfinite(relative),'radia:cuda:nonlinear','Nonfinite nonlinear true residual');
     if relative<=options.NonlinearTolerance;break;end
     assert(outer<30,'radia:cuda:nonlinear','Newton did not converge');
     wait(device);timer=tic;
-    [delta,lastSolve]=radia_cuda_ams('nonlinear_solve_resident',nonlinear,-residual,options.LinearTolerance,4000);
+    [delta,lastSolve]=radia_mex('cuda.ams','gpu','nonlinear_solve_resident',nonlinear,-residual,options.LinearTolerance,4000);
     wait(device);phaseSeconds=toc(timer);
     builds=builds+lastSolve.hierarchy_built;refreshes=refreshes+lastSolve.hierarchy_refreshed;
     setupSeconds=setupSeconds+lastSolve.hierarchy_built*lastSolve.hierarchy_seconds;
@@ -40,9 +40,9 @@ for outer=0:30
     solveSeconds=solveSeconds+max(0,phaseSeconds-lastSolve.hierarchy_seconds);
     peakOwned=max(peakOwned,lastSolve.gpu_peak_owned_bytes);
     slope=gather(residual'*delta);assert(isfinite(slope)&&slope<0,'radia:cuda:descent','Newton direction is not descent');alpha=1;
-    while radia_cuda_ams('nonlinear_energy',nonlinear,x+alpha*delta)>oldEnergy+1e-4*alpha*slope
+    while radia_mex('cuda.ams','gpu','nonlinear_energy',nonlinear,x+alpha*delta)>oldEnergy+1e-4*alpha*slope
         if abs(alpha*slope)<=64*eps*max(1,abs(oldEnergy))
-            [trialResidual,~,~]=radia_cuda_ams('nonlinear_evaluate',nonlinear,x+alpha*delta);
+            [trialResidual,~,~]=radia_mex('cuda.ams','gpu','nonlinear_evaluate',nonlinear,x+alpha*delta);
             trialRelative=gather(norm(trialResidual))/normRhs;
             if trialRelative<.9*relative||trialRelative<=options.NonlinearTolerance;break;end
         end

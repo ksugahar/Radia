@@ -21,12 +21,12 @@ classdef LaplaceFMM < handle
                 options.SelfInteraction (1,1) string {mustBeMember(options.SelfInteraction,["error","omit"])} = "error"
             end
             obj.SourceCount=size(sources,1);
-            obj.Token=radia_cuda_fmm('create',sources,targets,options.Order,options.LeafCapacity, ...
+            obj.Token=radia_mex('cuda.fmm','gpu','create',sources,targets,options.Order,options.LeafCapacity, ...
                 options.Separation,options.SelfInteraction=="omit");
         end
         function delete(obj)
             if obj.Token~=0
-                token=obj.Token;obj.Token=uint64(0);radia_cuda_fmm('destroy',token);
+                token=obj.Token;obj.Token=uint64(0);radia_mex('cuda.fmm','gpu','destroy',token);
             end
         end
         function [potential,field,info]=apply(obj,charge,dipole)
@@ -35,7 +35,7 @@ classdef LaplaceFMM < handle
                 'radia:fmm:backend','Densities must be explicit gpuArray values');
             assert(size(charge,1)==obj.SourceCount&&size(dipole,1)==obj.SourceCount, ...
                 'radia:fmm:shape','Density rows must match source count');
-            [potential,field,info]=radia_cuda_fmm('apply',obj.Token,charge,dipole);
+            [potential,field,info]=radia_mex('cuda.fmm','gpu','apply',obj.Token,charge,dipole);
         end
     end
 end

@@ -58,13 +58,15 @@ $mkl = Join-Path $venv 'Library/bin'
 if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
     throw 'Expected MKL runtime in the isolated oracle environment.'
 }
+$env:RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
 $env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
-Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE)
+Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE, $env:RADIA_TOOLBOX_IC_ORACLE)
 $producer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); packageToolboxCandidate(getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_ARCHIVE'));"
 Invoke-OwnedChild $Matlab @('-batch', $producer) $mkl
 $env:RADIA_TOOLBOX_EXPECTED_HASH = (Get-FileHash -LiteralPath $env:RADIA_TOOLBOX_ARCHIVE).Hash.ToLowerInvariant()
 $seal = Join-Path $Scratch 'toolbox.sha256'
 [IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
 $env:RADIA_TOOLBOX_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/radia_simulink')).Path
-$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
+$env:RADIA_TOOLBOX_IC_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/ic_cuda')).Path
+$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION'),getenv('RADIA_TOOLBOX_IC_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
 Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl

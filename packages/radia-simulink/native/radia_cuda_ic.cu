@@ -349,7 +349,12 @@ void dispatchIc(int nlhs,mxArray** out,int nrhs,const mxArray** args){mxInitGPU(
         throw std::runtime_error("unknown IC command");
 
 }
-void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
+#ifdef RADIA_MEX_SHARED_GATEWAY
+#define RADIA_IC_ENTRY dispatchCudaIc
+#else
+#define RADIA_IC_ENTRY mexFunction
+#endif
+void RADIA_IC_ENTRY(int nl,mxArray** out,int nr,const mxArray** in){
 
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatchIc,nl,out,nr,in,errorMessage,sizeof(errorMessage))){

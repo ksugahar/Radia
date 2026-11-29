@@ -2,7 +2,7 @@ function [cfg,assembly]=makeCompletePEECBEMConfig(geometry,coilImpedance,materia
 %MAKECOMPLETEPEECBEMCONFIG Bounded flat-P1 complete reaction block.
 % Preserve the body BIE, mass action, surface-Poisson projection and its
 % bilinear transpose without computing a CPU inverse or a frozen body field.
-assembly=radia_cuda_ih('assemble_peec_bem',geometry);
+assembly=radia_mex('cuda.ih','gpu','assemble_peec_bem',geometry);
 m=assembly.mass;p=assembly.surface_stiffness;s=assembly.single_layer;d=assembly.double_layer;
 f=assembly.field_gradient;q=assembly.incident_weak_map;area=assembly.face_area_m2;
 v=size(m,1);coils=size(q,2);faces=numel(area);

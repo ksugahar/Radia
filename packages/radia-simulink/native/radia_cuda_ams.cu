@@ -145,7 +145,12 @@ void run(int nlhs,mxArray** out,int nrhs,const mxArray** args){
 #ifdef RADIA_AMS_VALIDATION
 #include "ams_setup_gpu.cuh"
 #endif
-void mexFunction(int nl,mxArray** out,int nr,const mxArray** in){
+#ifdef RADIA_MEX_SHARED_GATEWAY
+#define RADIA_AMS_ENTRY dispatchCudaAms
+#else
+#define RADIA_AMS_ENTRY mexFunction
+#endif
+void RADIA_AMS_ENTRY(int nl,mxArray** out,int nr,const mxArray** in){
 
     char errorMessage[2048]={0};
     if(!radia_mex::checked(run,nl,out,nr,in,errorMessage,sizeof(errorMessage))){

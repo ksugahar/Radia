@@ -52,6 +52,7 @@ jobs:
           path: |
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/*.mltbx
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/lifecycle.json
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cuda-ic.json
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/toolbox.sha256
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cuda-csr/**
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cpu-csr/**

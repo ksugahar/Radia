@@ -60,6 +60,8 @@ assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]
     'CPU MEX field differs from the Radia Python oracle.');
 % Exercise GPU only after completing CPU runs.
 csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'));
+icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
+validate_ic(getenv('RADIA_TOOLBOX_IC_ORACLE'),"",root,icReport);
 clear mex
 clear cleanup
 after = matlab.addons.toolbox.installedToolboxes();

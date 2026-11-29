@@ -25,12 +25,25 @@ if(RADIA_MATLAB_CUDA)
   endif()
   set(CMAKE_CUDA_COMPILER "${matlab_nvcc}")
   enable_language(CUDA)
-  target_sources(radia_mex PRIVATE ../radia_cuda_csr_pcg.cu)
+  target_sources(radia_mex PRIVATE
+    ../radia_cuda_csr_pcg.cu
+    ../radia_cuda_ams.cu
+    ../radia_cuda_field.cu
+    ../radia_cuda_fmm.cu
+    ../radia_cuda_ic.cu
+    ../radia_cuda_ih.cu
+    ../radia_cuda_projection.cu
+    ../ams_fem_host.cpp
+    ../fmm_boundary_host.cpp
+    ../radia_projection_host.cpp
+  )
+  target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>")
+  target_include_directories(radia_mex PRIVATE "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
   set_target_properties(radia_mex PROPERTIES CUDA_ARCHITECTURES 80 CUDA_STANDARD 17
                         CUDA_RUNTIME_LIBRARY Shared)
   target_compile_definitions(radia_mex PRIVATE RADIA_MEX_SHARED_GATEWAY)
   target_include_directories(radia_mex PRIVATE "${Matlab_ROOT_DIR}/toolbox/parallel/gpu/extern/include")
-  target_link_libraries(radia_mex PRIVATE CUDA::cudart CUDA::cublas CUDA::cusparse
+  target_link_libraries(radia_mex PRIVATE CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
     "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
 

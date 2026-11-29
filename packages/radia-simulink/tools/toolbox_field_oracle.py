@@ -1,5 +1,6 @@
 """Evaluate the W1 field fixture with the installed Python CPU oracle."""
 import json
+import runpy
 from pathlib import Path
 import sys
 
@@ -31,3 +32,9 @@ def main(output):
 
 if __name__ == "__main__":
     main(sys.argv[1])
+    if len(sys.argv) == 3:
+        validation = Path(__file__).resolve().parents[3] / "validation_test/ic_cuda/run.py"
+        fixture = runpy.run_path(str(validation))["make_fixture"]()
+        with Path(sys.argv[2]).open("x", encoding="utf-8", newline="\n") as file:
+            json.dump({name: value.tolist() for name, value in fixture.items()}, file)
+            file.write("\n")
