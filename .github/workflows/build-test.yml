@@ -2,7 +2,7 @@ name: Radia Native Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-promote-*']
   workflow_dispatch:
     inputs:
       run_validation_test:
