@@ -8,7 +8,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "034e37971bce6b0401e21060bb26e7de962f2817",
     "distribution_version": "0.1.0a1",
     "wheel_sha256": "324c30020df9788b637357ec85eb8dcafc647c6382e310628635134da6dc1410"

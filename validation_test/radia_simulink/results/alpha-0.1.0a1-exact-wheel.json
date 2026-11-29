@@ -22,7 +22,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "14de7d0e58da769b03fe7744ce2f11a321b3bc86",
     "distribution_version": "0.1.0a1",
     "wheel_sha256": "997aec49dd2a0f6441d48a66c899e57a4df5175cc11ba688be3b3792c76fd90b"
@@ -555,7 +555,7 @@
       "conclusion": "success",
       "databaseId": 38147186063,
       "headSha": "14de7d0e58da769b03fe7744ce2f11a321b3bc86",
-      "name": "MATLAB LTspice data safety",
+      "name": "MATLAB SpiceSim data safety",
       "status": "completed",
       "url": "https://github.com/ksugahar/Radia/actions/runs/38147186063"
     },

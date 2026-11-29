@@ -21,7 +21,7 @@
     "Restore MATLAB periodic H1 batch entry and parity classification"
   ],
   "limitations": [
-    "Contract checks do not certify live MATLAB, Simulink, LTspice, or MEX execution",
+    "Contract checks do not certify live MATLAB, Simulink, SpiceSim, or MEX execution",
     "Remaining backup branch content still requires semantic audit"
   ]
 }

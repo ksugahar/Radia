@@ -47,9 +47,9 @@
     "simulink_entry_count": 10,
     "oracle_version": "4.9.0",
     "radia_integration_adapters": [
-      "+radia/+optuna/LTspiceRunner.m",
+      "+radia/+optuna/SpiceSimRunner.m",
       "+radia/+optuna/SheetMetalRunner.m",
-      "+radia/+optuna/+internal/runLTspiceTrial.m"
+      "+radia/+optuna/+internal/runSpiceSimTrial.m"
     ],
     "third_party_notice": "<private-path>/radia-optuna-wheel-simulink-37ea7f69ef45469c802a475bfe53c74e\\venv\\Lib\\site-packages\\radia_optuna\\matlab\\THIRD_PARTY_NOTICES.md",
     "upstream_notices_complete": true

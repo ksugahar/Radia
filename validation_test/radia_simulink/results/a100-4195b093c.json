@@ -9,7 +9,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "4195b093cfa9e8fb959e1a2b4fc565ae4186d755",
     "distribution_version": "0.1.0a1",
     "wheel_sha256": "30bc7a86d6a65c6aed29b70d4d9ec8f40020c1ef2a089965f393a8c2ae4922c5"
@@ -21,7 +21,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": false,
+    "spicesim_checked": false,
     "source_commit": "4195b093cfa9e8fb959e1a2b4fc565ae4186d755",
     "distribution_version": "0.1.0a1",
     "wheel_sha256": "30bc7a86d6a65c6aed29b70d4d9ec8f40020c1ef2a089965f393a8c2ae4922c5"

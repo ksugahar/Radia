@@ -22,7 +22,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "babc16d4a7f7d27bb8ce078c1af370c2fe5d9fb4",
     "distribution_version": "0.1.0",
     "manifest_sha256": "954b3349fc9aa07d884e9f41cfa254493bd87b0f63f93bcb0f2c58cfebac0bce",

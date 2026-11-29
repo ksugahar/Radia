@@ -8,13 +8,13 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "54a577e7ff73367da9b3869ab06e7120e0b717e7",
     "distribution_version": "0.1.0a1",
     "wheel_sha256": "4dc9b12f9acf04b31c252e15845d82543c8d3bc5bb4394de5494549295952d27"
   },
-  "ltspice_mcp_acceptance": {
-    "schema": "radia.gpu.ltspice-mcp-acceptance.v1",
+  "spicesim_mcp_acceptance": {
+    "schema": "radia.gpu.spicesim-mcp-acceptance.v1",
     "passed": true,
     "tool_count": 32,
     "protocol": "2025-11-25",

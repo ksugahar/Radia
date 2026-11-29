@@ -8,7 +8,7 @@
   "cuda_residual": 0,
   "simulink_repeated_runs": 2,
   "simulink_failure_cleanup": true,
-  "ltspice_checked": true,
+  "spicesim_checked": true,
   "ic_checked": true,
   "ic_acceptance": {
     "schema": "radia.gpu.ic-accuracy.v1",

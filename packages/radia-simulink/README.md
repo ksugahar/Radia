@@ -132,18 +132,18 @@ is explicit in the block. Simulink is optional for standalone MEX use.
 
 ## Removed capabilities
 
-Standalone LTspice circuit parsing, conversion, execution, measurement, and
-verification moved to the fork at commit `f6214cc42c2268042642c5b4f26cfcc9d7621089`.
-The [migration map](https://github.com/ksugahar/ltspice-mcp/blob/f6214cc42c2268042642c5b4f26cfcc9d7621089/lab/PROVENANCE.tsv)
-lists destination paths for the Python and MATLAB implementations, tests, and fixtures.
+Standalone circuit-simulator parsing, conversion, execution, measurement, and
+verification moved to a standalone repository at commit `f6214cc42c2268042642c5b4f26cfcc9d7621089`.
+Its migration map lists destination paths for the Python and MATLAB
+implementations, tests, and fixtures.
 
 | Capability | Disposition |
 | --- | --- |
-| Simulink–LTspice co-simulation block and interval and closed-loop runners | Intentionally dropped. The runners require Radia's Simulink coupling. |
-| Hysteretic LTspice coupling | Intentionally dropped. Its block and state updates require the Radia coupling implementation. |
+| Simulink–circuit co-simulation block and interval and closed-loop runners | Intentionally dropped. The runners require Radia's Simulink coupling. |
+| Hysteretic circuit coupling | Intentionally dropped. Its block and state updates require the Radia coupling implementation. |
 | PID and Optuna example | Intentionally dropped. The model requires the removed co-simulation block and Radia Optuna integration. |
 | RLC resonance and coil-shape optimization demo | Intentionally dropped. Its objective uses the removed circuit coupling and Radia optimization. |
-| KiCad-to-LTspice block | Intentionally dropped. It targets the retired co-simulation interface. Generic KiCad SPICE netlist export remains available. |
+| KiCad circuit block | Intentionally dropped. It targets the retired co-simulation interface. Generic KiCad SPICE netlist export remains available. |
 | MATLAB circuit conversion and gate adapters | Intentionally dropped. They launched the former package-local Python circuit integration. |
 
 ## Build and release

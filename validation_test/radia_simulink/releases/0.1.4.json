@@ -23,7 +23,7 @@
     "cuda_residual": 0,
     "simulink_repeated_runs": 2,
     "simulink_failure_cleanup": true,
-    "ltspice_checked": true,
+    "spicesim_checked": true,
     "source_commit": "91868346a9bafaf29abec6207a02780357a30137",
     "distribution_version": "0.1.4",
     "manifest_sha256": "32330627d628cef716fef9ac9e059903791dfb48f8a3daa05d2b6f53bda47380",
@@ -88,7 +88,7 @@
         "Reusable affine linear HCurl matrix and AMS hierarchy",
         "AMS HDF5 exchange",
         "Simulink CUDA PCG block",
-        "LTspice sampled-data integration",
+        "SpiceSim sampled-data integration",
         "Bounded affine/P2 HDiv orders 1/2",
         "Experimental Laplace FMM and flat P1 boundary maps"
       ],
@@ -99,7 +99,7 @@
         "Parallel Computing Toolbox",
         "NVIDIA GPU/driver",
         "Simulink for blocks",
-        "User-installed LTspice for circuit execution"
+        "User-installed SpiceSim for circuit execution"
       ]
     },
     "csr_pcg_independent_cpu_relative": 0.0,

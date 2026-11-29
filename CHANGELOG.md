@@ -2,7 +2,7 @@
 
 ## 5.4.6
 
-- Move LTspice-specific documentation and validation tooling out of Radia.
+- Move circuit-simulator documentation and validation tooling out of Radia.
 
 - Add the experimental PEEC fin-coil workflow for STEP inputs. Workpiece
   heating accuracy is unqualified. PRIMA is available for evaluation and
@@ -411,7 +411,7 @@ Release candidate; publication and four-host acceptance are not yet complete.
 - PRIMA port-model export: `radia.prima_export.DescriptorPortModel` holds a
   real descriptor port model in impedance or admittance orientation (switched
   through the exact descriptor inverse; `from_prima_hacapk` for single-port
-  PRIMA results).  `ltspice_subckt`/`write_ltspice_subckt` write an LTspice
+  PRIMA results).  `spicesim_subckt`/`write_spicesim_subckt` write an SpiceSim
   `.subckt` with one Laplace source per real pole section, in a proper
   orientation, from a pole-residue form checked against the descriptor
   response; `export_prima_lti_json` writes the `radia.prima.port_model.v1`
@@ -703,10 +703,10 @@ Released 2026-09-14.
   area by many orders of magnitude).  Results now record the input curve order,
   domain/boundary measures, and the no-post-load-Curve policy.
 
-- Fixed MATLAB LTspice binary RAW precision/layout validation and transient
+- Fixed MATLAB SpiceSim binary RAW precision/layout validation and transient
   state injection. Unsupported layouts, malformed payload sizes, missing or
   ambiguous `.end` directives, and unsupported hierarchical inductor states
-  now fail explicitly. Added LTspice-generated binary/ASCII regression fixtures.
+  now fail explicitly. Added SpiceSim-generated binary/ASCII regression fixtures.
 
 - `release_quad ci-verify` requires native release evidence on the exact SHA
   before tagging. The isolated build environment imports its dependencies
@@ -1455,7 +1455,7 @@ Released 2026-08-16.
   strengthened beam, force, MATLAB/MEX, MCP, and release-package regression
   coverage.
 
-## 4.95.51 - Native beam dynamics, nonlinear reactor, and integrated LTspice
+## 4.95.51 - Native beam dynamics, nonlinear reactor, and integrated SpiceSim
 
 Released 2026-08-14.
 
@@ -1489,12 +1489,12 @@ Released 2026-08-14.
   misses distinguish the Sculpt lattice from an under-resolved design field.
 
 - Integrated the former source-only `radia-spice-lab` package into Radia as
-  `radia.ltspice`, including its conversion APIs, CLI, MCP server, circuit
+  `radia.spicesim`, including its conversion APIs, CLI, MCP server, circuit
   gates, fixtures, and regression suite. The canonical commands are now
-  `radia-ltspice` and `mcp-server-radia-ltspice`; former imports and command
+  `radia-spicesim` and `mcp-server-radia-spicesim`; former imports and command
   names remain thin compatibility aliases with no duplicate implementation.
 - Replaced the broken external `radia-spice-lab` extras dependency with the
-  built-in `radia[ltspice]` extra for optional schemdraw execution.
+  built-in `radia[spicesim]` extra for optional schemdraw execution.
 - Added an air-volume-mesh-free FFAG topology-optimization PoC: periodic
   multi-momentum soft-edge targets, sampled Enge I1/I2 diagnostics, analytic
   transfer-map Frechet Jacobians, and fused BDM1 HDiv-MMM whole-HEX
@@ -1529,7 +1529,7 @@ Released 2026-08-08.
 Released 2026-08-07.
 
 - MATLAB Optuna layer gains native MEX kernels (pareto rank/crowding, parzen
-  log-pdf) with a benchmark lane; LTspice/Simulink RLC resonance optimization
+  log-pdf) with a benchmark lane; SpiceSim/Simulink RLC resonance optimization
   demos with PEEC coil AC/RLC plant models and golden-locked validation.
 - radia.vim gains the H1 Hodge disk operator, hardened HCurl eddy hybrid,
   SIBC frequency routing, and nonlinear-iron x ESIM coupling with
@@ -1754,7 +1754,7 @@ Released 2026-08-04.
 - Strengthened HDiv-MMM topology and shape optimization with clustered native
   candidate screening, collaborative whole-element addition/removal, exact
   affine-HEX field evaluation, and expanded isochronous design constraints.
-- Completed the MATLAB PyLTSpice compatibility surface and added an IH Geometry
+- Completed the MATLAB PySpiceSim compatibility surface and added an IH Geometry
   Update block that normalizes `.vol`/`.step` roles, fingerprints content, and
   rebuilds native Eddy/Thermal operators only when geometry changes.
 - Extended standalone MEX parity with configured ChargeGram material-element

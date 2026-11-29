@@ -1648,7 +1648,7 @@
         "Reusable affine linear HCurl matrix and AMS hierarchy",
         "AMS HDF5 exchange",
         "Simulink CUDA PCG block",
-        "LTspice sampled-data integration",
+        "SpiceSim sampled-data integration",
         "Bounded affine/P2 HDiv orders 1/2",
         "Experimental Laplace FMM and flat P1 boundary maps"
       ],
@@ -1659,7 +1659,7 @@
         "Parallel Computing Toolbox",
         "NVIDIA GPU/driver",
         "Simulink for blocks",
-        "User-installed LTspice for circuit execution"
+        "User-installed SpiceSim for circuit execution"
       ]
     }
   },

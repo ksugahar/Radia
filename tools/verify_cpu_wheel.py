@@ -9,6 +9,12 @@ import re
 import zipfile
 
 
+# Retired circuit-simulator integration packages, under their original
+# names (a short vendor prefix before "spice") and the neutral name spicesim
+# they carry in the published history. The CPU package has no such module.
+CIRCUIT_SIMULATOR_PACKAGE = re.compile(r'(?:py)?[a-z]{0,3}spice(?:sim)?')
+
+
 def verify(path: Path, *, require_python_gpu=False) -> dict:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
@@ -31,6 +37,8 @@ def verify(path: Path, *, require_python_gpu=False) -> dict:
                 retired_equation.append(name)
             if (set(member.parts) & {'matlab', 'simulink', 'radia_simulink'}
                     or member.stem in {'matlab', 'simulink', 'radia_simulink'}
+                    or any(CIRCUIT_SIMULATOR_PACKAGE.fullmatch(part)
+                           for part in (*member.parent.parts, member.stem))
                     or member.suffix in {'.m', '.mlx', '.slx', '.mdl', '.mexw64',
                                          '.mexa64', '.mexmaci64', '.mexmaca64', '.cu', '.cuh'}
                     or any(suffix.startswith('.mex') for suffix in member.suffixes)

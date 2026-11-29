@@ -10,5 +10,5 @@
   "published": false,
   "cpu_wheel_source_commit": "3f4807a83d202745b45e0f9190b27c9ccdf7c01e",
   "command": "Build_Wheel.ps1 -SkipBuild -DryRun",
-  "scope": "Packaging boundary verification only; wheel copied into isolated checkout, one forbidden LTspice file injected, rejection verified, original copy restored. No runtime install or publication."
+  "scope": "Packaging boundary verification only; wheel copied into isolated checkout, one forbidden SpiceSim file injected, rejection verified, original copy restored. No runtime install or publication."
 }
