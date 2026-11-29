@@ -44,8 +44,11 @@ def _qualify_stable(wheel, qualification_directory):
             or acceptance.get('simulink_failure_cleanup') is not True
             or acceptance.get('cpu_parity_checked') is not True):
         raise ValueError('Stable publication needs exact-wheel Windows GPU and CPU parity acceptance')
+    validate_cuda_parity(acceptance, wheel.get('cuda_solvers'))
+
+
+def validate_cuda_parity(acceptance, solvers):
     comparisons = acceptance.get('cpu_parity', {})
-    solvers = wheel.get('cuda_solvers')
     if (not solvers or not isinstance(comparisons, dict)
             or set(comparisons) != set(solvers)):
         raise ValueError('Stable CPU parity must cover every published CUDA solver')
