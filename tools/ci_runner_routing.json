@@ -194,6 +194,7 @@
         "tools/validation_source_gate.py",
         "tools/ci_ams_inputs.py",
         "tools/ci_tree_receipt.py",
+        "src/radia/_fe_sdk_identity.py",
         "tools/build_linux.py",
         "tools/ci_numerical_plan.py",
         "tools/ci_numerical_runtime.py",
@@ -210,7 +211,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "c5ee1c4478536e48816e5bbf3c1c1a4706fa17e957e5bc69341feaaa158776be",
+      "audit_sha256": "a3fea89adebf92ef284f6a68f6a8b6ae0a434049687e057ae639c25a53bc012a",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"
