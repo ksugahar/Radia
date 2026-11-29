@@ -1,4 +1,5 @@
 """Projection headers/libs follow the selected interpreter, not system Netgen."""
+from importlib import metadata
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,12 +17,24 @@ def test_projection_dependency_selection_and_identity(tmp_path,monkeypatch):
         p=net/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'isolated')
     monkeypatch.setattr(module.sys,'base_prefix',str(base))
     monkeypatch.setattr(module.importlib.util,'find_spec',lambda name:SimpleNamespace(origin=str(net/'__init__.py')))
-    monkeypatch.setattr(module.importlib.metadata,'version',lambda name:'test-version')
+    fork = {"netgen-mesher-radia": "6.2.2608.post137", "ngsolve-radia": "6.2.2608.post493"}
+
+    def version(name):
+        if name not in fork:
+            raise metadata.PackageNotFoundError(name)
+        return fork[name]
+
+    monkeypatch.setattr(metadata, "version", version)
     prefix,selected,identity=module.projection_dependencies()
     assert prefix==base and selected==net
+    assert identity['versions'] == fork
     assert str(net/'lib/libngsolve.lib') in identity['native_dependency_sha256']
     assert str(base/'include/Python.h') in identity['native_dependency_sha256']
     (net/'lib/libngsolve.lib').write_bytes(b'changed')
     assert module.projection_dependencies()[2]!=identity
     (net/'lib/nglib.lib').unlink()
     with pytest.raises(FileNotFoundError):module.projection_dependencies()
+
+    fork["ngsolve"] = "6.2.2608"
+    with pytest.raises(ImportError, match="requires its exact Netgen/NGSolve fork SDK"):
+        module.projection_dependencies()
