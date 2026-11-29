@@ -1735,6 +1735,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "tools/solver_pr_selection.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
+      "pattern": "tests/solver_numerics_pr_deferrals.json",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": "tools/ci_numerical_plan.py",
       "owners": [
         "radia"
@@ -3470,6 +3482,8 @@
             "validation_test/induction_heating/make_beak_fin_step.py",
             "validation_test/panels/fixtures/**",
             "tools/ci_numerical_plan.py",
+            "tools/solver_pr_selection.py",
+            "tests/solver_numerics_pr_deferrals.json",
             "tools/ci_numerical_runtime.py",
             "tools/ci_numerical_inputs.json",
             "tools/ci_ams_inputs.py",
@@ -3793,6 +3807,8 @@
             "validation_test/induction_heating/make_beak_fin_step.py",
             "validation_test/panels/fixtures/**",
             "tools/ci_numerical_plan.py",
+            "tools/solver_pr_selection.py",
+            "tests/solver_numerics_pr_deferrals.json",
             "tools/ci_numerical_runtime.py",
             "tools/ci_numerical_inputs.json",
             "tools/ci_ams_inputs.py",
