@@ -310,7 +310,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
     assert "The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution" in normalized
-    assert "`gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates PRs" in normalized
+    assert "`gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
     assert "validation has no Cubit." in normalized
     assert "NGSolve starts from checked exported .vol files" in normalized
@@ -318,7 +318,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "each server's live `tools/list` response are the tool-discovery source of truth" in normalized
     assert "Generated tool inventory snapshots are local diagnostics" in normalized
     assert "not committed artifacts or CI oracles" in normalized
-    assert "normal pull-request and main-push CI runs a stable compact contract set" in normalized
+    assert "main-push CI runs a stable compact contract set" in normalized
     assert "tests selected from the changed source/test paths" in normalized
     assert "only the affected server selftests" in normalized
     assert "complete package pytest suite, all-server selftests" in normalized
@@ -329,7 +329,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "Do not keep two tests whose purpose and failure signal are the same" in normalized
     assert "an adjacent JSON and a runtime gate are not required" in normalized
     assert "A docs-only contract lane parses changed notebooks" in normalized
-    assert "Pre-push runs only impact-scoped build-target preflight" in normalized
+    assert "Pre-push runs a fast scoped check" in normalized
 
 
 def test_policy_twins_define_the_same_compute_host_routing():
@@ -371,7 +371,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "BelowNormal, owned no-breakaway containment and absolute deadlines" in normalized
     assert "Memory caps need specific justification" in normalized
     assert "`owner.json` records owner/source/runtime/start/deadline/job count/resources" in normalized
-    assert "never PR gates" in normalized
+    assert "never gate a push" in normalized
     assert "Measure speed" in normalized
     assert "Historical timings retain provenance" in normalized
     assert "Keep host maps/originals/hashes/IPs/paths private; never relabel hosts" in normalized
