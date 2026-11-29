@@ -2592,7 +2592,8 @@
       "events": {
         "push": {
           "tags": [
-            "v*"
+            "v*",
+            "!v*-promote-*"
           ]
         },
         "workflow_dispatch": {
@@ -3394,7 +3395,7 @@
               "type": "string"
             },
             "acceptance_commit": {
-              "description": "Full main-reachable commit holding the validation acceptance record and the three-lane release receipts",
+              "description": "Full main-reachable commit holding the validation acceptance record and the required release-lane receipts",
               "required": "true",
               "type": "string"
             }
