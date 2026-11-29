@@ -75,32 +75,32 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 
 ### CI Execution, Validation Evidence, and Notebook Policy (2026-09-03)
 
-**POLICY** (radia, radia-optuna, NGSolve forks; 2026-11-19): CPU build and CPU CI run on the build host with the `100` runner label, isolated from user runtimes; `ci-light` fast contracts. The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer GPU debug is outside CI. `gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates PRs.
+**POLICY** (radia, radia-optuna, NGSolve forks; 2026-11-19): CPU build and CPU CI run on the build host with the `100` runner label, isolated from user runtimes; `ci-light` fast contracts. The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer GPU debug is outside CI. `gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build owns CPU preflight/native builds; validation GPU/MATLAB builds. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
 NGSolve starts from checked exported .vol files; validation has no Cubit.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
-CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. normal pull-request and main-push CI runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
+CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. main-push CI runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
 
 normal CI optimizes for fast, high-signal feedback and does not automatically rerun a failed deterministic test. Do not keep two tests whose purpose and failure signal are the same. When CI exposes numerical uncertainty, run only the relevant validation lane and retain its result JSON.
 
 `docs/**/*.ipynb` introduces features through saved calculation records. Saved output is sufficient; an adjacent JSON and a runtime gate are not required. A docs-only contract lane parses changed notebooks. Public examples include saved parameterized WebGUI geometry/mesh and primary-field scenes.
 
-Pre-push runs only impact-scoped build-target preflight. Release workflows, never developer hooks, publish immutable artifacts.
+Pre-push runs a fast scoped check (seconds to minutes); CI runs after push and nobody waits on it before the next commit. Heavy and GPU lanes run nightly and on release candidates. Release workflows, never developer hooks, publish immutable artifacts.
 No workflow selects a retired or user-desktop runner.
 
 ### Tests For AI-Authored Code
 
 Radia is implemented only by AI agents; humans do not write code. Tests therefore target AI-typical failures, not human slips:
 - Acceptance criteria (validation thresholds, reference values, tolerances) are human-owned. Changing them requires explicit user approval; agents may only propose, with evidence.
-- Lifecycle: computation time is scale. A feature is adopted when its user-approved criterion passes in `validation_test/`; the coarsest level becomes a `tests/` surrogate test calling the same production entries (<= 30 s target; runtime recorded); at creation and regeneration a temporary production mutation per guarded feature must fail it and pass once restored. Lint-like contracts: policy, packaging, API, fail-loud. Development unit tests are triaged at PR time: contract, validation or deletion. Tests are fluid, not a constitution: a new test may retire those it supersedes, a suite that only grows is a defect, overlap across paths is welcome; only full duplicates (same purpose, quantity, model and failure signal) are retired. Baselines regenerate only after validation re-certification, with review (reason, diff). Explanatory milestones go to `docs/**/*.ipynb`, validated workflows to radia-mcp.
+- Lifecycle: computation time is scale. A feature is adopted when its user-approved criterion passes in `validation_test/`; the coarsest level becomes a `tests/` surrogate test calling the same production entries (<= 30 s target; runtime recorded); at creation and regeneration a temporary production mutation per guarded feature must fail it and pass once restored. Lint-like contracts: policy, packaging, API, fail-loud. Development unit tests are triaged when committed: contract, validation or deletion. Tests are fluid, not a constitution: a new test may retire those it supersedes, a suite that only grows is a defect, overlap across paths is welcome; only full duplicates (same purpose, quantity, model and failure signal) are retired. Baselines regenerate only after validation re-certification, with review (reason, diff). Explanatory milestones go to `docs/**/*.ipynb`, validated workflows to radia-mcp.
 - Verified-reference rule: test a new implementation on identical inputs against a validated program, not its own output (MEX/GPU vs `radia` Python CPU; radia-optuna vs pinned upstream Optuna), in CI on every build. Its author never certifies expected values or baselines; reciprocal review checks oracle independence.
 - Assertions report actual and expected values. Prefer behavioral tests and generated single sources of truth over string-pinned text checks.
 - Never claim results that were not executed; evidence carries the source SHA and artifact hashes. Keep files small enough for an agent's context.
 
-Every AI output passes at least one independent check (about 90 % right becomes about 99 %). A check counts only if independent (a different model or agent, or independent evidence), actually executed (not a summary read) and able to fail. Scale checks by impact: routine changes take one check (reciprocal review plus CI); editable MCP maintenance uses focused checks and live-tool verification, not CI per update. Releases, deletions and acceptance-criteria changes take at least two, and acceptance-criteria changes also need user approval.
+Every AI output passes at least one independent check (about 90 % right becomes about 99 %). A check counts only if independent (a different model or agent, or independent evidence), actually executed (not a summary read) and able to fail. Scale checks by impact: routine changes take one check (post-push CI, fixed forward on failure); editable MCP maintenance uses focused checks and live-tool verification, not CI per update. Releases, deletions and acceptance-criteria changes take at least two, and acceptance-criteria changes also need user approval.
 Reliability comes from cheap independent checks on every change, not exhaustive test enumeration. Aim for the necessary, sufficient and minimal set: two independent detectors where code changes often, one where it is mature; no just-in-case variants.
 
 ### Compute Host Routing
@@ -108,7 +108,7 @@ Reliability comes from cheap independent checks on every change, not exhaustive 
 Develop CPU on build (pybind11), Python GPU on Flow2 (PBS, outside CI), MATLAB/MEX on validation. Validation isolates jobs from QA/runtime; no Cubit. JMAG runs no Radia. Timings are diagnostic.
 Before remote work, probe reachability, running jobs and available memory. Use an idle host and one heavy job at a time; preserve active timing jobs and never stop another session's jobs.
 CPU/GPU jobs: build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional: no admission, owner-pool, idle-core or load gates. Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL. GPU jobs run only on the validation host (<=1 at a time), never on the build host; record host CPU use, avoid oversubscription. Keep artifact/architecture/ABI/runtime/owner scope; no install/config or unverified substitution. Never stop, repin or overwrite others' jobs/runtimes. Outside-frame CPU and other remote, environment, deployment/publication actions retain authorization.
-Use an isolated venv; preserve other/shared runtimes, BelowNormal, owned no-breakaway containment and absolute deadlines. Memory caps need specific justification. `owner.json` records owner/source/runtime/start/deadline/job count/resources; result JSON records actual topology/affinity/NUMA/threads/memory. Runs over about 30 minutes are never PR gates; never repeat one-off comparisons.
+Use an isolated venv; preserve other/shared runtimes, BelowNormal, owned no-breakaway containment and absolute deadlines. Memory caps need specific justification. `owner.json` records owner/source/runtime/start/deadline/job count/resources; result JSON records actual topology/affinity/NUMA/threads/memory. Runs over about 30 minutes never gate a push; never repeat one-off comparisons.
 Compare CPU/GPU on the same host with recorded threads; 16-thread profiles are optional within resource scope, not default. Measure speed/setup/transfers/total time; save hardware/memory/versions in JSON.
 Historical timings retain provenance; neutral roles only. Keep host maps/originals/hashes/IPs/paths private; never relabel hosts.
 
@@ -142,10 +142,10 @@ radia-mcp owns MATLAB, Simulink, MEX, differential-oracle, performance-gate and 
 ## Git And Agents
 
 - Never reset, clean, stash, delete, or overwrite another session's WIP.
-- Commit only reviewed files owned by the task; use clean integration worktrees. Inspect branches, PRs and remote main before merge or rebase.
-- Do not finish while required tests, CI, build, or release commands run.
-- Every candidate is reviewed by a different agent before merge; each review runs the shared CI-equivalent precheck (`tools/ci_precheck.py`), not a diff read alone, except routine editable MCP maintenance (scoped checks and live-tool verification above).
-- Reciprocal-review defects (2026-11-01): Claude Code fixes them as a labeled child commit on the candidate; design, criterion, tolerance and baseline changes keep their approval. The original owner reviews the fix, never its author.
+- AI-driven flow (2026-11-29): no pull requests, no per-task branches, worktrees or WIP stacks. Agents work on `main` in one persistent checkout each, commit small and often, `git pull --rebase`, run a fast check of what they touched and push themselves.
+- A regression is fixed forward: read `git log` and diffs to find the cause (a subagent may do this), fix and push. No revert-and-wait. Repository history is not rewritten.
+- Commit only files the task owns.
+- Releases keep their gates: a release candidate runs the full lanes and `tools/ci_precheck.py`, and tag/publication need the user's approval. Design, criterion, tolerance and baseline changes keep their approval.
 
 Domain knowledge lives in repo knowledge/skills, not session memory. Session roles, review transport and host maps are private local configuration, not repository policy. User assignments prevail.
 
