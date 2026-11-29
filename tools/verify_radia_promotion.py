@@ -415,7 +415,7 @@ def verify_publication(api, report, env, wheel_dir, native_dir, run_id, commit, 
     require(len(wheels) == 1 and hashlib.sha256(wheels[0].read_bytes()).hexdigest() == expected_hash, "Approved wheel changed")
     require(report["native_bundle"] == native_bundle(wheel_dir, native_dir), "Approved native bundle changed")
     require(expected_hash in report.get("release_lanes", {}).get(PUBLISHED_WHEEL_LANE, {}).values(),
-            "Four-lane release receipts were not verified for this wheel")
+            "Three-lane release receipts were not verified for this wheel")
 
 
 def main():
