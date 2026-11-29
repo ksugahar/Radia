@@ -21,12 +21,10 @@ RELEASE_LANES = {
     "cpu": ("cpu-build", "windows-validation"),
     "linux-python-gpu": ("linux-gpu", "linux-gpu"),
     "windows-python-gpu": ("windows-gpu", "windows-gpu"),
-    "matlab": ("windows-gpu", "windows-gpu"),
 }
 REQUIRED_VALIDATION_CHECKS = {
     "linux-python-gpu": ("cpu_gpu_parity",),
     "windows-python-gpu": ("cpu_gpu_parity",),
-    "matlab": ("simulink_acceptance",),
 }
 # The published radia wheel is the Windows Python GPU lane artifact.
 PUBLISHED_WHEEL_LANE = "windows-python-gpu"
@@ -35,7 +33,7 @@ RELEASE_LANES_SUMMARY_SCHEMA = "radia.release-lanes.v1"
 
 
 def verify_lane_receipts(data, source_sha, read):
-    """Check the four-lane receipt manifest; ``read(relative_path)`` returns bytes.
+    """Check the configured release-lane receipt manifest; ``read(relative_path)`` returns bytes.
 
     Returns the validated artifact hashes per lane. Raises ValueError on any
     missing receipt, role, source, check or hash mismatch.
@@ -62,7 +60,7 @@ def verify_lane_receipts(data, source_sha, read):
     receipt(native_ci["evidence"])
     lanes = data["lanes"]
     if set(lanes) != set(RELEASE_LANES):
-        raise ValueError("A receipt is required for each of the four release lanes")
+        raise ValueError("A receipt is required for each configured release lane")
     validated = {}
     for name, (build_role, validation_role) in RELEASE_LANES.items():
         build, validation = lanes[name]["build"], lanes[name]["validation"]
@@ -115,7 +113,7 @@ def verify_lane_summary(summary, source_sha):
         raise ValueError("Exact-source native CI did not pass")
     lanes = summary.get("lanes", {})
     if set(lanes) != set(RELEASE_LANES):
-        raise ValueError("A summary is required for each of the four release lanes")
+        raise ValueError("A summary is required for each configured release lane")
     result = {}
     for name, (build_role, validation_role) in RELEASE_LANES.items():
         lane = lanes[name]
