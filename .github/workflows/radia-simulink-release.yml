@@ -50,6 +50,7 @@ jobs:
       - name: Verify exact accepted artifact
         id: verify
         env:
+          RADIA_PRIVATE_BUILD_ACCOUNTS: ${{ secrets.RADIA_PRIVATE_BUILD_ACCOUNTS }}
           ACCEPTANCE_ID: ${{ inputs.acceptance_run_id }}
           TOOLBOX_HASH: ${{ inputs.toolbox_sha256 }}
           VERSION: ${{ inputs.version }}

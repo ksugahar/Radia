@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -9,6 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from release_gate import QUALIFIED_WINDOWS_GPU_DEVICES, _repeated_runs_pass, validate_cuda_parity
+from scan_private_paths import require_clean, scan
 
 
 def qualify(run, repository, run_id, evidence, expected, output, approved):
@@ -70,7 +72,13 @@ def qualify(run, repository, run_id, evidence, expected, output, approved):
         "acceptance_sha256": hashlib.sha256(acceptance_file.read_bytes()).hexdigest(),
     }.items()):
         raise ValueError("Approved release record differs from the exact toolbox acceptance")
+    account_names = os.environ.get("RADIA_PRIVATE_BUILD_ACCOUNTS", "").split(",")
+    privacy_report = scan([toolbox], account_names)
+    require_clean(privacy_report)
     output.mkdir(exist_ok=False)
+    (output / "private-path-scan.json").write_text(
+        json.dumps(privacy_report, sort_keys=True) + "\n", encoding="utf-8"
+    )
     shutil.copyfile(toolbox, output / toolbox.name)
     (output / "SHA256SUMS").write_text(f"{actual}  {toolbox.name}\n", encoding="ascii")
     (output / "toolbox-acceptance.json").write_bytes(

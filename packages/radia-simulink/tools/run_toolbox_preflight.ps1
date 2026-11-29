@@ -68,6 +68,7 @@ $env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
 Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE, $env:RADIA_TOOLBOX_IC_ORACLE)
 $producer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); packageToolboxCandidate(getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_ARCHIVE'));"
 Invoke-OwnedChild $Matlab @('-batch', $producer) $mkl
+Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'scan_private_paths.py'), $env:RADIA_TOOLBOX_ARCHIVE)
 $env:RADIA_TOOLBOX_EXPECTED_HASH = (Get-FileHash -LiteralPath $env:RADIA_TOOLBOX_ARCHIVE).Hash.ToLowerInvariant()
 $seal = Join-Path $Scratch 'toolbox.sha256'
 [IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
