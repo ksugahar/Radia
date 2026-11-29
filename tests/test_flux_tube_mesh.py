@@ -266,6 +266,12 @@ def test_wall_lines_end_on_nodes_and_follow_the_field(sphere_mesh, tmp_path):
         if inn.sum() > 2:
             worst_in = max(worst_in, np.ptp(rho[inn]) / A)
     assert worst_out < 0.02 and worst_in < 0.01, (worst_out, worst_in)
+    field = _sphere_field(A, 1.0)
+    seg = np.vstack([np.diff(l, axis=0) for l in lines])
+    mid = np.vstack([(l[1:] + l[:-1]) / 2 for l in lines])
+    b = field(mid); ls_ = np.linalg.norm(seg, axis=1)
+    cos = np.einsum("ij,ij->i", seg, b) / np.maximum(ls_ * np.linalg.norm(b, axis=1), 1e-300)
+    assert cos.min() > 0.5, (cos.min(), ls_[np.argmin(cos)])   # every segment along +B: no closing link
     corners = int(np.sum(mesh.wall_line_corner))
     assert 0 < corners < len(lines)
     edge = np.array(mesh.wall_line_edge)
@@ -278,6 +284,34 @@ def test_wall_lines_end_on_nodes_and_follow_the_field(sphere_mesh, tmp_path):
     assert n_sl == sum(len(l) - 1 for l, k in zip(lines, keep) if k)
     assert write_flux_tube_lines_pos(path, mesh, patch_edge=True) == corners
     assert write_flux_tube_lines_pos(path, mesh, corners_only=False, patch_edge=True) == len(lines)
+
+
+def test_closed_walls_of_an_open_tube_keep_its_signed_level_range():
+    """B = (-y, x, 0): the inner walls close, the outer ones leave the box at x = -0.15, so the one tube is open
+    and spans signed levels -3..3; every wall line must run from -135 to +135 degrees along +B."""
+    class Patch:
+        @staticmethod
+        def chart(u, v):
+            return np.column_stack((0.1 + 0.1 * np.asarray(u), np.zeros_like(u), 0.02 * np.asarray(v)))
+
+    class Seeds:
+        cells = [[0.0, 1.0, 0.0, 1.0]]
+        target_cell_flux_Wb = 3e-4
+
+    def field(p):
+        p = np.asarray(p, float).reshape(-1, 3)
+        return np.column_stack((-p[:, 1], p[:, 0], 0 * p[:, 0]))
+
+    mesh = build_flux_tube_mesh(field, Patch, Seeds,
+                                angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),
+                                n_sections=8, step_m=0.006, max_steps=500, cells_per_side=2,
+                                extent_m={"min": [-0.15, -1, -1], "max": [1, 1, 1]})
+    assert [(t["k_range"], t["closed"]) for t in mesh.tubes] == [([-3, 3], False)]
+    assert mesh.info["closed_walls"] > 0
+    for line in mesh.wall_lines:
+        a = np.degrees(np.unwrap(np.arctan2(line[:, 1], line[:, 0])))
+        assert a[0] == pytest.approx(-135, abs=1e-6) and a[-1] == pytest.approx(135, abs=1e-6), (a[0], a[-1])
+        assert np.all(np.diff(a) > 0)
 
 
 def _readback(path, tmp_path):
