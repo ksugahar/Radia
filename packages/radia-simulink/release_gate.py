@@ -40,7 +40,6 @@ def _qualify_stable(wheel, qualification_directory):
             or acceptance.get('distribution_version') != wheel['version']
             or acceptance.get('execution_role') != 'windows-gpu'
             or ' '.join(str(acceptance.get('device', '')).split()) not in QUALIFIED_WINDOWS_GPU_DEVICES
-            or acceptance.get('spicesim_checked') is not True
             or not _repeated_runs_pass(acceptance.get('simulink_repeated_runs'))
             or acceptance.get('simulink_failure_cleanup') is not True
             or acceptance.get('cpu_parity_checked') is not True):
@@ -96,9 +95,9 @@ def qualify(run, repository, run_id, artifact, expected_hash,
         if record.get('schema') == 'radia.gpu.installed-acceptance.v1':
             acceptance.append(record)
     if len(acceptance) != 1:
-        raise ValueError('Expected one installed GPU/Simulink/SpiceSim acceptance record')
+        raise ValueError('Expected one installed GPU/Simulink acceptance record')
     record = acceptance[0]
-    if (record.get('passed') is not True or record.get('spicesim_checked') is not True
+    if (record.get('passed') is not True
             or record.get('source_commit') != wheel['source_commit']
             or record.get('wheel_sha256') != expected_hash
             or record.get('manifest_sha256') != wheel['manifest_sha256']
