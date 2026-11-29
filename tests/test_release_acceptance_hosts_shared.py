@@ -79,7 +79,7 @@ def test_release_all_is_read_only_candidate_verification(monkeypatch):
 
 
 @pytest.mark.parametrize("defect", [None, "source", "role", "artifact", "acceptance", "ci",
-                                    "simulink", "spicesim", "linux-parity", "windows-parity"])
+                                    "simulink", "linux-parity", "windows-parity"])
 def test_candidate_handoff_binds_all_four_receipts_to_exact_artifacts(tmp_path, monkeypatch, defect):
     from argparse import Namespace
     import hashlib
@@ -120,7 +120,6 @@ def test_candidate_handoff_binds_all_four_receipts_to_exact_artifacts(tmp_path, 
 
     required = {
         "simulink": ("matlab", "simulink_acceptance"),
-        "spicesim": ("matlab", "spicesim_acceptance"),
         "linux-parity": ("linux-python-gpu", "cpu_gpu_parity"),
         "windows-parity": ("windows-python-gpu", "cpu_gpu_parity"),
     }

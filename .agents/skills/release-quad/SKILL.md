@@ -63,8 +63,8 @@ Each lane has a `build` and `validation` record with `role`, `source_sha`,
 and `evidence`. The build lists `artifacts`. Validation declares `passed: true`
 and an `artifact_sha256` mapping from artifact paths to hashes for exactly
 the files it accepted. GPU Python lanes require a `checks.cpu_gpu_parity`
-entry. The MATLAB lane requires `checks.simulink_acceptance` and
-`checks.spicesim_acceptance`. Every evidence or artifact entry has a manifest-relative
+entry. The MATLAB lane requires `checks.simulink_acceptance`. Every evidence or
+artifact entry has a manifest-relative
 `path` and lowercase SHA-256 `sha256`. Keep the manifest and evidence private.
 Pass `--public-summary FILE` to write `release-lanes.json`: the lane roles,
 pass status, check names and artifact hashes, with no evidence or paths.

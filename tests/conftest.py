@@ -181,11 +181,7 @@ def _skipped_but_requested(config):
 def pytest_collection_finish(session):
     """State how many of the test files on disk this run actually collected.
 
-    On 2026-09-20 two runs of the same command differed by 529 tests because
-    one of them never walked tests/spicesim at all -- 68 files with no skip,
-    no error and a green summary.  That cause was never identified, so the
-    countermeasure is to make the size of a collection visible rather than to
-    guess at the mechanism.
+    Report silent collection gaps even when the executed tests pass.
     """
     roots = [r for r in _requested_roots(session.config) if r.is_dir()]
     if not roots:

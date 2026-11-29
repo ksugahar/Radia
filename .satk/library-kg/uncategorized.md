@@ -70,14 +70,6 @@ Use these blocks for uncategorized blocks.
 - Use when: user needs stream function batch analysis. create settings with radia.simulink.writeapplicationconfig; a rising trigg...
 - Metadata quality: medium
 
-### SpiceSim Circuit
-
-- Block: [[blocks/SpiceSim_Circuit]]
-- Library: radia_simulink_library
-- ReferenceBlock: radia_simulink_library/SpiceSim/SpiceSim Circuit
-- Use when: user asks for spicesim circuit.
-- Metadata quality: medium
-
 ### Temperature-Dependent BH
 
 - Block: [[blocks/Temperature-Dependent_BH]]

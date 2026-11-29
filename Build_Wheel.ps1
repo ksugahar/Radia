@@ -207,7 +207,7 @@ Write-Host "[5/6] Verifying wheel..." -ForegroundColor Cyan
 if ($RequirePythonGpu) { $verifyArgs += "--require-python-gpu" }
 python @verifyArgs
 if ($LASTEXITCODE -ne 0) {
-    throw "Radia wheel verification failed; MATLAB/MEX/Simulink/SpiceSim integrations belong to radia-simulink."
+    throw "Radia wheel verification failed; MATLAB/MEX/Simulink integrations belong to radia-simulink."
 }
 
 # twine check
