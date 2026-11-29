@@ -9,8 +9,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize('foreign', [
-    'radia/matlab/entry.py', 'radia/simulink/entry.py',
-    'radia_simulink/__init__.py', 'radia/matlab_bridge.py',
+    'radia/matlab/entry.py', 'radia/simulink/entry.py', 'radia/spicesim/entry.py',
+    'radia_simulink/__init__.py', 'radia/spicesim.py', 'radia/matlab_bridge.py',
+    # Original-shape names of the retired circuit-simulator package.
+    'radia/xyspice/entry.py', 'radia/xyspice.py', 'radia/pyxyspice/__init__.py',
     'radia/kernel.m', 'radia/model.slx', 'radia/kernel.mexw64',
     'radia/kernel.mexw64.build.json', 'radia/kernel.cu',
     'radia/panels/application_interface_manifest.json',
@@ -260,3 +262,19 @@ def test_raw_native_distribution_is_not_pure(tmp_path):
         warnings.filterwarnings("ignore", message="Config variable.*is unset", category=RuntimeWarning)
         python, abi, platform = command.get_tag()
     assert python != 'py3' and abi != 'none' and platform != 'any'
+
+
+@pytest.mark.parametrize('member', ['radia/lanczos_reduction.py', 'radia/spice_export.py'])
+def test_cpu_wheel_keeps_generic_spice_export_modules(tmp_path, member):
+    import importlib.util
+    import zipfile
+
+    spec = importlib.util.spec_from_file_location('cpu_wheel_guard', ROOT/'tools/verify_cpu_wheel.py')
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    wheel = tmp_path/'radia-5.3.1-py3-none-any.whl'
+    with zipfile.ZipFile(wheel, 'w') as archive:
+        archive.writestr('radia/__init__.py', '# CPU package')
+        archive.writestr('radia-5.3.1.dist-info/METADATA', 'Metadata-Version: 2.1\nName: radia\nVersion: 5.3.1\n')
+        archive.writestr(member, '# generic export')
+    assert guard.verify(wheel)['gpu_integration_absent'] is True
