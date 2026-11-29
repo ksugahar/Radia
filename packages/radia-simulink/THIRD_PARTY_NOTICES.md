@@ -100,17 +100,13 @@ and documentation tools. This inventory does not relicense dependencies.
 | radia-simulink | numpy | exchange |
 | radia-simulink | h5py | exchange |
 | radia-simulink | radia | coupling |
-| radia-simulink | schemdraw | ltspice |
 | radia-simulink | pytest | test |
 | radia-simulink | build | test |
 | radia-simulink | numpy | test |
 | radia-simulink | h5py | test |
-| radia-simulink | schemdraw | test |
 | radia-simulink | mcp | test |
 
 Native files bearing MPL-2.0 headers retain those terms; see licenses/MPL-2.0.txt.
-SPICE/LTspice integration remains Copyright (c) 2026 Kengo Sugahara, MIT;
-see src/radia_simulink/ltspice/LICENSE.
 
 ## Native binding provenance
 

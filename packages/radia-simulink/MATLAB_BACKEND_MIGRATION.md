@@ -4,7 +4,7 @@ Status: breaking source/metadata/import/CLI/CI-reference rename implemented in
 an isolated checkout. Not published or installed-wheel accepted. MATLAB CPU
 execution and direct Python GPU numerical bindings remain incomplete.
 The canonical PyPI distribution name is `radia-simulink`, and its Python
-package is `radia_simulink`. It owns standalone MATLAB, Simulink, LTspice
+package is `radia_simulink`. It owns standalone MATLAB and Simulink
 and direct Python GPU integration with explicit CPU/GPU execution. CUDA remains
 an acceleration backend rather than the definition of the entire interface.
 

@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "radia-simulink"
 version = "0.1.5"
-description = "Experimental Radia MATLAB/Simulink native backends and LTspice integration"
+description = "Experimental Radia MATLAB/Simulink native backends"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0 AND MIT AND MPL-2.0"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "src/radia_simulink/ltspice/LICENSE", "licenses/MPL-2.0.txt"]
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "licenses/MPL-2.0.txt"]
 authors = [{name = "Radia Development Team"}]
 dependencies = []
 classifiers = [
@@ -28,8 +28,7 @@ gpu = ["numpy>=1.26", "ngsolve==6.2.2608", "netgen-mesher==6.2.2608",
        "nvidia-nvjitlink-cu12==12.8.61; sys_platform == 'win32'"]
 exchange = ["numpy>=1.26", "h5py>=3.10"]
 coupling = ["radia>=5.3.1"]
-ltspice = ["schemdraw>=0.18"]
-test = ["pytest>=8", "build>=1.2", "numpy>=1.26", "h5py>=3.10", "schemdraw>=0.18", "mcp>=1.21.1,<2"]
+test = ["pytest>=8", "build>=1.2", "numpy>=1.26", "h5py>=3.10", "mcp>=1.21.1,<2"]
 
 [project.urls]
 Repository = "https://github.com/ksugahar/Radia"
@@ -40,16 +39,11 @@ radia-ih-assemble = "radia_simulink.simulink.ih_operator_assembly:main"
 radia-simulink-path = "radia_simulink.cli:path_main"
 radia-simulink-doctor = "radia_simulink.cli:doctor_main"
 
-radia-ltspice = "radia_simulink.ltspice.cli:main"
-radia-spice-lab = "radia_simulink.ltspice.cli:main"
-spice-circuit-lab = "radia_simulink.ltspice.cli:main"
-ltspice-convert = "radia_simulink.ltspice.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
 radia_simulink = ["manifest.json"]
-"radia_simulink.ltspice" = ["LICENSE", "py.typed"]
 
 "radia_simulink.simulink" = ["contracts/*.json"]
