@@ -127,7 +127,7 @@ if(RADIA_BUILD_MATLAB_MEX AND RADIA_MATLAB_CUDA)
   # MATLAB does not ship cudadevrt.lib. These kernels use no device linking.
   string(APPEND CMAKE_CUDA_FLAGS_INIT " -cudadevrt none -cudart shared")
   set(CMAKE_CUDA_ARCHITECTURES 80)
-  set(CMAKE_CUDA_RUNTIME_LIBRARY Shared)
+  set(CMAKE_CUDA_RUNTIME_LIBRARY None)
   enable_language(CUDA)
 endif()
 
