@@ -50,7 +50,8 @@ yours.
 - `tests/conftest.py` puts the checkout's `src` first, so tiers test the build
   tree. Check the installed wheel separately: fresh venv, `--no-deps` install,
   then import with `-I` from an empty directory and confirm `radia.__file__` is
-  inside that venv.
+  inside that venv. Rename the build venv first, because the modules keep its
+  absolute RUNPATH until you rewrite it to `$ORIGIN`-relative paths.
 - Run the tiers with `tools/run_test_tier.py`, using the same profiles and the
   same per-tier `PYTHONPATH` as `.github/workflows/build-test.yml`. Subprocess
   tests start a fresh interpreter, which needs `src` on `PYTHONPATH`. Do not add
