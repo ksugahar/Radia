@@ -1,7 +1,8 @@
-"""Executable quality contracts for the standalone MATLAB Optuna package.
+"""Executable quality contracts for the radia-optuna MATLAB add-on.
 
 The official MathWorks MATLAB MCP Server remains the execution owner.  These
-helpers inspect Radia's distribution evidence, construct commands for that
+helpers check the installed add-on against the pinned radia-optuna source and
+its oracle evidence (see ``optuna_evidence``), construct commands for that
 official server, and validate release evidence without proxying upstream
 Optuna MCP tools.
 """
@@ -18,7 +19,14 @@ from pathlib import Path
 from typing import Any
 
 from ..common.scratch import scratch_root
-from .optuna_evidence import checked_evidence, installed_package_root
+from .optuna_evidence import (
+    PIN,
+    UPSTREAM_OPTUNA,
+    addon_tree_differences,
+    checked_addon,
+    checked_evidence,
+    checked_source,
+)
 
 _NOTICE_TOKENS = (
     "Copyright (c) 2018 Preferred Networks, Inc.",
@@ -69,10 +77,6 @@ _ORACLE_SCOPE_FILES = {
 }
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest().upper()
-
-
 def _sha256_lf(path: Path) -> str:
     """Hash generated text with the repository's platform-neutral LF form."""
     content = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
@@ -92,90 +96,6 @@ def _read_json(path: Path, errors: list[str], label: str) -> dict[str, Any]:
         errors.append(f"invalid {label}: expected a JSON object")
         return {}
     return value
-
-
-def _repository_layout(root: Path) -> dict[str, Path | str] | None:
-    matlab_root = root / "matlab"
-    manifest = root / "src" / "radia_optuna" / "manifest.json"
-    if not (matlab_root / "optuna50_api_coverage.json").is_file():
-        return None
-    if not manifest.is_file():
-        return None
-    return {
-        "source_kind": "repository",
-        "root": root,
-        "matlab_root": matlab_root,
-        "manifest": manifest,
-        "notice": root / "THIRD_PARTY_NOTICES.md",
-        "oracle": root / "oracles" / "optuna50_oracle.json",
-        "mcp_oracle": root
-        / "oracles"
-        / "optuna50_mcp_oracle.json",
-        "inventory": root
-        / "oracles"
-        / "optuna50_public_api.json",
-        "test_manifest": root
-        / "oracles"
-        / "optuna_test_manifest.json",
-    }
-
-
-def _installed_layout(package_root: Path) -> dict[str, Path | str] | None:
-    matlab_root = package_root / "matlab"
-    manifest = package_root / "manifest.json"
-    if not manifest.is_file() or not (matlab_root / "optuna50_api_coverage.json").is_file():
-        return None
-    evidence = checked_evidence(package_root)
-    return {
-        "source_kind": "installed-distribution",
-        "root": package_root,
-        "matlab_root": matlab_root,
-        "manifest": manifest,
-        "notice": matlab_root / "THIRD_PARTY_NOTICES.md",
-        "oracle": evidence["python_oracle"],
-        "mcp_oracle": evidence["mcp_oracle"],
-        "inventory": evidence["public_api_inventory"],
-        "test_manifest": evidence["test_manifest"],
-        "evidence_manifest": evidence["evidence_manifest"],
-    }
-
-
-def _resolve_layout(location: str = "") -> dict[str, Path | str]:
-    configured = location or os.environ.get("RADIA_OPTUNA_SOURCE", "").strip()
-    if configured:
-        supplied = Path(configured).expanduser().resolve()
-        candidates = [supplied]
-        if supplied.is_file():
-            candidates.insert(0, supplied.parent)
-        for candidate in candidates:
-            layout = _repository_layout(candidate)
-            if layout is not None:
-                return layout
-            if candidate.name.lower() == "matlab":
-                layout = _repository_layout(candidate.parent)
-                if layout is not None:
-                    return layout
-            layout = _installed_layout(candidate)
-            if layout is not None:
-                return layout
-            if candidate.name.lower() == "matlab":
-                layout = _installed_layout(candidate.parent)
-                if layout is not None:
-                    return layout
-        raise FileNotFoundError(
-            f"{supplied} is neither a standalone radia-optuna checkout nor an installed package"
-        )
-
-    installed = installed_package_root()
-    if installed is not None:
-        layout = _installed_layout(installed)
-        if layout is None:
-            raise FileNotFoundError(f"Incomplete installed radia-optuna package: {installed}")
-        return layout
-
-    raise FileNotFoundError(
-        "radia-optuna was not found in a repository or installed Python environment"
-    )
 
 
 def _matlab_top_level_inventory(root: Path) -> tuple[list[str], list[str]]:
@@ -209,41 +129,42 @@ def _optuna_source_commands(source_path: Path) -> list[str]:
     return commands
 
 
-def matlab_optuna_health(distribution_path: str = "") -> dict[str, Any]:
-    """Inspect manifest, public API oracle coverage, MEX, and notices."""
+def _checked_inputs(addon_root: str = "", source_root: str = "") -> dict[str, Any]:
+    """Bind the installed add-on and the pinned source; raise when either is wrong."""
+    addon = checked_addon(addon_root or None)
+    package = checked_source(source_root or None)
+    return {"addon": addon, "addon_root": Path(addon["root"]), "package_root": package,
+            "evidence": checked_evidence(package)}
+
+
+def matlab_optuna_health(addon_root: str = "", source_root: str = "") -> dict[str, Any]:
+    """Check the installed add-on against the pinned source and its evidence.
+
+    Identity failures (add-on missing, stale, tampered or not the pinned
+    build; source checkout or evidence ledger not the pinned one) raise.
+    Defects of an identified add-on are reported in ``errors``.
+    """
     errors: list[str] = []
-    try:
-        layout = _resolve_layout(distribution_path)
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        return {
-            "schema": "radia-mcp.matlab-optuna-health/v1",
-            "ok": False,
-            "status": "error",
-            "errors": [str(error)],
-        }
+    inputs = _checked_inputs(addon_root, source_root)
+    addon = inputs["addon"]
+    root = inputs["addon_root"]
+    package = inputs["package_root"]
+    evidence = inputs["evidence"]
+    declarations_path = package / PIN["source"]["declarations"]
+    gateway_source = package / PIN["source"]["native_gateway_source"]
 
-    root = Path(layout["root"])
-    matlab_root = Path(layout["matlab_root"])
-    manifest_path = Path(layout["manifest"])
-    coverage_path = matlab_root / "optuna50_api_coverage.json"
-    compatibility_path = matlab_root / "optuna_upstream_compatibility.json"
-    notice_path = Path(layout["notice"])
-    mex_path = matlab_root / "optuna_mex.mexw64"
-    source_path = root / "native/optuna_mex.cpp"
+    declarations = _read_json(declarations_path, errors, "source package declarations")
+    coverage = _read_json(evidence["api_coverage"], errors, "API coverage")
+    compatibility = _read_json(evidence["compatibility"], errors, "compatibility contract")
 
-    manifest = _read_json(manifest_path, errors, "distribution manifest")
-    coverage = _read_json(coverage_path, errors, "API coverage")
-    compatibility = _read_json(
-        compatibility_path, errors, "compatibility contract"
-    )
-
-    matlab_files = sorted((matlab_root / "+radia" / "+optuna").rglob("*.m"))
-    classes, functions = _matlab_top_level_inventory(matlab_root)
-    expected_files = int(manifest.get("matlab_file_count", -1))
-    if len(matlab_files) != expected_files:
-        errors.append(
-            f"MATLAB file inventory mismatch: {len(matlab_files)} != {expected_files}"
-        )
+    tree = addon_tree_differences(root, package)
+    for kind, names in tree.items():
+        if names:
+            errors.append(f"add-on tree {kind} relative to the pinned source: {names[:10]}")
+    matlab_files = sorted((root / "+radia" / "+optuna").rglob("*.m"))
+    source_matlab_files = sorted(
+        (package / PIN["source"]["matlab_tree"] / "+radia" / "+optuna").rglob("*.m"))
+    classes, functions = _matlab_top_level_inventory(root)
 
     entries = coverage.get("entries", [])
     if not isinstance(entries, list):
@@ -291,67 +212,62 @@ def matlab_optuna_health(distribution_path: str = "") -> dict[str, Any]:
             "required public API scope is not completely evidence-mapped"
         )
     closure = compatibility.get("complete_api_closure", {})
-    if not isinstance(closure, dict) or not closure.get("complete", False):
-        errors.append("compatibility contract does not declare complete API closure")
+    declared_closure = isinstance(closure, dict) and closure.get("complete") is True
+    if declared_closure != public_api["complete"]:
+        errors.append(
+            "compatibility contract API closure disagrees with the coverage ledger: "
+            f"declared={declared_closure}, ledger={public_api['complete']}"
+        )
 
-    notice_text = (
-        notice_path.read_text(encoding="utf-8", errors="ignore")
-        if notice_path.is_file()
-        else ""
+    notice_files = [root / name for name in PIN["addon"]["notices"] if (root / name).is_file()]
+    notice_text = "\n".join(
+        path.read_text(encoding="utf-8", errors="ignore") for path in notice_files
     )
     missing_notices = [token for token in _NOTICE_TOKENS if token not in notice_text]
     if missing_notices:
-        errors.append("upstream license/trademark notices are incomplete")
+        errors.append(
+            "upstream license/trademark notices are incomplete in the add-on: "
+            f"missing {missing_notices}"
+        )
 
     simulink_entries = [
-        str(item) for item in manifest.get("simulink_entry_points", [])
+        str(item) for item in declarations.get("simulink_entry_points", [])
     ]
     missing_simulink = [
-        relative for relative in simulink_entries if not (matlab_root / relative).is_file()
+        relative for relative in simulink_entries if not (root / relative).is_file()
     ]
     if missing_simulink:
         errors.append("missing standalone Simulink entries: " + ", ".join(missing_simulink))
-    if manifest.get("simulink_standalone") is not True:
-        errors.append("distribution manifest does not declare standalone Simulink")
-    if manifest.get("radia_runtime_required") is not False:
+    if declarations.get("simulink_standalone") is not True:
+        errors.append("pinned source does not declare standalone Simulink")
+    if declarations.get("radia_runtime_required") is not False:
         errors.append("radia-optuna unexpectedly requires the Radia runtime")
-    source_commands = (
-        _optuna_source_commands(source_path)
-        if layout["source_kind"] == "repository"
-        else []
-    )
-    expected_commands = int(manifest.get("native_command_count", -1))
-    if layout["source_kind"] == "repository":
-        if not source_commands:
-            errors.append(f"missing standalone Optuna MEX source contract: {source_path}")
-        elif len(source_commands) != expected_commands:
-            errors.append(
-                "Optuna MEX source command inventory mismatch: "
-                f"{len(source_commands)} != {expected_commands}"
-            )
-    elif not mex_path.is_file():
-        errors.append(f"missing native gateway: {mex_path}")
+    source_commands = _optuna_source_commands(gateway_source)
+    declared_commands = int(declarations.get("native_command_count", -1))
+    if not source_commands:
+        errors.append(f"missing standalone Optuna MEX source contract: {gateway_source}")
+    elif len(source_commands) != declared_commands:
+        errors.append(
+            "Optuna MEX source command inventory mismatch: "
+            f"actual={len(source_commands)}, declared={declared_commands}"
+        )
 
-    oracle_path = Path(layout["oracle"])
+    oracle_path = evidence["python_oracle"]
     recorded_oracle_sha = str(coverage.get("upstream_oracle_sha256", "")).upper()
-    actual_oracle_sha = _sha256_lf(oracle_path) if oracle_path.is_file() else None
-    if actual_oracle_sha is not None and actual_oracle_sha != recorded_oracle_sha:
+    actual_oracle_sha = _sha256_lf(oracle_path)
+    if actual_oracle_sha != recorded_oracle_sha:
         errors.append("upstream oracle SHA256 differs from the coverage record")
 
-    inventory_path = Path(layout["inventory"])
+    inventory_path = evidence["public_api_inventory"]
     recorded_inventory_sha = str(
         coverage.get("upstream_inventory_sha256", "")
     ).upper()
-    actual_inventory_sha = (
-        _sha256_lf(inventory_path) if inventory_path.is_file() else None
-    )
-    if actual_inventory_sha is not None and actual_inventory_sha != recorded_inventory_sha:
+    actual_inventory_sha = _sha256_lf(inventory_path)
+    if actual_inventory_sha != recorded_inventory_sha:
         errors.append("public API inventory SHA256 differs from the coverage record")
 
-    test_manifest_path = Path(layout["test_manifest"])
-    test_manifest: dict[str, Any] = {}
-    if test_manifest_path.is_file():
-        test_manifest = _read_json(test_manifest_path, errors, "test policy manifest")
+    test_manifest_path = evidence["test_manifest"]
+    test_manifest = _read_json(test_manifest_path, errors, "test policy manifest")
     test_entries = test_manifest.get("entries", [])
     if not isinstance(test_entries, list):
         test_entries = []
@@ -363,75 +279,73 @@ def matlab_optuna_health(distribution_path: str = "") -> dict[str, Any]:
     )
 
     return {
-        "schema": "radia-mcp.matlab-optuna-health/v1",
+        "schema": "radia-mcp.matlab-optuna-health/v2",
         "ok": not errors,
         "status": "ready" if not errors else "error",
-        "source_kind": layout["source_kind"],
+        "source_kind": "installed-addon",
         "root": str(root),
-        "matlab_root": str(matlab_root),
+        "addon": addon,
+        "source": {
+            "repository": PIN["source"]["repository"],
+            "sha": PIN["source"]["sha"],
+            "package_root": str(package),
+            "evidence_manifest": str(evidence["evidence_manifest"]),
+            "evidence_manifest_sha256": _sha256_lf(evidence["evidence_manifest"]),
+        },
         "distribution": {
             "name": "radia-optuna",
-            "version": manifest.get("version"),
-            "upstream_version": manifest.get("oracle_version"),
-            "manifest": str(manifest_path),
+            "format": "MATLAB add-on (.mltbx)",
+            "version": addon["version"],
+            "upstream_version": addon["upstream_optuna"],
             "matlab_file_count": len(matlab_files),
-            "expected_matlab_file_count": expected_files,
+            "expected_matlab_file_count": len(source_matlab_files),
+            "tree_matches_source": not any(tree.values()),
+            "tree_differences": tree,
             "top_level_class_count": len(classes),
             "top_level_function_count": len(functions),
             "top_level_classes": classes,
             "top_level_functions": functions,
-            "radia_runtime_required": manifest.get("radia_runtime_required"),
+            "radia_runtime_required": declarations.get("radia_runtime_required"),
         },
         "public_api": public_api,
         "oracle": {
-            "coverage": str(coverage_path),
-            "coverage_sha256": _sha256(coverage_path) if coverage_path.is_file() else None,
-            "fixture": str(oracle_path) if oracle_path.is_file() else None,
+            "coverage": str(evidence["api_coverage"]),
+            "coverage_sha256": _sha256_lf(evidence["api_coverage"]),
+            "fixture": str(oracle_path),
             "recorded_fixture_sha256": recorded_oracle_sha,
             "actual_fixture_sha256": actual_oracle_sha,
-            "inventory": str(inventory_path) if inventory_path.is_file() else None,
+            "inventory": str(inventory_path),
             "recorded_inventory_sha256": recorded_inventory_sha,
             "actual_inventory_sha256": actual_inventory_sha,
         },
         "native": {
-            "gateway": manifest.get("native_gateway"),
-            "command_count": expected_commands,
-            "path": str(mex_path),
-            "present": mex_path.is_file(),
-            "runtime_ready": mex_path.is_file(),
-            "build_required": (
-                layout["source_kind"] == "repository" and not mex_path.is_file()
-            ),
-            "size_bytes": mex_path.stat().st_size if mex_path.is_file() else None,
-            "sha256": _sha256(mex_path) if mex_path.is_file() else None,
-            "source_contract": (
-                str(source_path) if layout["source_kind"] == "repository" else None
-            ),
-            "source_contract_present": bool(source_commands),
-            "source_command_count": (
-                len(source_commands)
-                if layout["source_kind"] == "repository"
-                else None
-            ),
+            "gateway": Path(PIN["addon"]["mex"]).stem,
+            "command_count": len(source_commands),
+            "declared_command_count": declared_commands,
+            "path": addon["mex"]["path"],
+            "present": True,
+            "runtime_ready": True,
+            "size_bytes": addon["mex"]["size_bytes"],
+            "sha256": addon["mex"]["sha256"],
+            "receipt": addon["receipt"],
+            "source_contract": str(gateway_source),
             "source_commands": source_commands,
-            "source_sha256": (
-                _sha256(source_path) if source_commands else None
-            ),
+            "source_sha256": _sha256_lf(gateway_source) if source_commands else None,
         },
         "simulink": {
-            "standalone": manifest.get("simulink_standalone"),
+            "standalone": declarations.get("simulink_standalone"),
             "entry_count": len(simulink_entries),
             "entries": simulink_entries,
             "missing_entries": missing_simulink,
         },
         "test_policy": {
-            "available": test_manifest_path.is_file(),
-            "manifest": str(test_manifest_path) if test_manifest_path.is_file() else None,
+            "available": True,
+            "manifest": str(test_manifest_path),
             "entry_count": len(test_entries),
             "classifications": dict(sorted(classifications.items())),
         },
         "stewardship": {
-            "notice": str(notice_path),
+            "notices": [str(path) for path in notice_files],
             "complete": not missing_notices,
             "missing_tokens": missing_notices,
             "independent_unofficial": True,
@@ -449,30 +363,34 @@ def _matlab_cellstr(values: tuple[str, ...]) -> str:
 
 
 def matlab_optuna_oracle_plan(
-    scope: str = "all", repository_path: str = "", output_path: str = ""
+    scope: str = "all", addon_root: str = "", source_root: str = "", output_path: str = ""
 ) -> dict[str, Any]:
-    """Build an official-MATLAB-MCP-ready differential test plan."""
+    """Build an official-MATLAB-MCP-ready differential test plan.
+
+    The pinned source supplies the MATLAB tests and oracles; the installed
+    add-on supplies the runtime (+radia tree and optuna_mex) on the path.
+    """
     key = str(scope or "all").strip().lower().replace("-", "_")
     if key not in _ORACLE_SCOPE_FILES:
         raise ValueError(
             f"unknown scope {scope!r}; expected {sorted(_ORACLE_SCOPE_FILES)}"
         )
-    health = matlab_optuna_health(repository_path)
-    if not health.get("ok") or health.get("source_kind") != "repository":
+    health = matlab_optuna_health(addon_root, source_root)
+    if not health.get("ok"):
         return {
-            "schema": "radia-mcp.matlab-optuna-oracle-plan/v1",
+            "schema": "radia-mcp.matlab-optuna-oracle-plan/v2",
             "ok": False,
             "status": "error",
             "scope": key,
-            "errors": health.get("errors", [])
-            or ["oracle execution requires a standalone radia-optuna checkout"],
+            "errors": health.get("errors", []),
         }
 
-    root = Path(str(health["root"]))
+    root = Path(str(health["source"]["package_root"]))
+    addon = Path(str(health["addon"]["root"]))
     prefixes = _ORACLE_SCOPE_FILES[key]
     prefix_code = _matlab_cellstr(prefixes)
     root_code = _matlab_literal(str(root))
-    optuna_matlab = _matlab_literal(str(root / "matlab"))
+    optuna_matlab = _matlab_literal(str(addon))
     output = Path(output_path or scratch_root() / f"radia-optuna-{key}-summary.json")
     output_code = _matlab_literal(str(output))
     matlab_code = (
@@ -502,25 +420,27 @@ def matlab_optuna_oracle_plan(
     if key in {"all", "shared", "samplers", "storage"}:
         fixture_commands.extend(
             [
-                "python oracles/generate_optuna50_api_inventory.py",
-                "python oracles/generate_optuna50_oracle.py",
-                "python tools/generate_optuna50_api_coverage.py",
+                "python oracles/generate_optuna_api_inventory.py",
+                "python oracles/generate_optuna_oracle.py",
+                "python tools/generate_optuna_api_coverage.py",
                 "python tools/generate_optuna_test_manifest.py --test-directory tests/matlab --output oracles/optuna_test_manifest.json",
             ]
         )
     if key in {"all", "upstream_mcp"}:
         fixture_commands.append(
-            "python oracles/generate_optuna50_mcp_oracle.py"
+            "python oracles/generate_optuna_mcp_oracle.py"
         )
 
     return {
-        "schema": "radia-mcp.matlab-optuna-oracle-plan/v1",
+        "schema": "radia-mcp.matlab-optuna-oracle-plan/v2",
         "ok": True,
         "status": "ready",
         "scope": key,
         "runtime_owner": "MathWorks official MATLAB MCP Server",
         "execute_with": "evaluate_matlab_code",
         "repository_root": str(root),
+        "addon_root": str(addon),
+        "addon_mex_sha256": health["native"]["sha256"],
         "test_prefixes": list(prefixes),
         "expected_test_count": health["test_policy"]["entry_count"]
         if key == "all"
@@ -529,6 +449,7 @@ def matlab_optuna_oracle_plan(
         "output": str(output),
         "fixture_regeneration": {
             "runtime": "pinned direct Python and official optuna-mcp stdio",
+            "owner": "radia-optuna source repository; never generated by radia-mcp",
             "working_directory": str(root),
             "commands": fixture_commands,
             "byte_stability_rule": (
@@ -538,7 +459,7 @@ def matlab_optuna_oracle_plan(
         "oracle": health["oracle"],
         "ownership": {
             "shared_study_trial_tools": "optuna/optuna-mcp",
-            "seeded_numeric_oracle": "direct optuna==5.0.0",
+            "seeded_numeric_oracle": f"direct optuna=={UPSTREAM_OPTUNA}",
             "matlab_execution": "MathWorks official MATLAB MCP Server",
             "matlab_difference_contract": "radia-mcp.matlab",
         },
@@ -553,24 +474,23 @@ def _python_constant(source: str, name: str) -> float:
 
 
 def matlab_optuna_benchmark_plan(
-    repository_path: str = "", output_directory: str = ""
+    addon_root: str = "", source_root: str = "", output_directory: str = ""
 ) -> dict[str, Any]:
     """Build a same-host cold/warm Python-versus-MATLAB benchmark plan."""
-    health = matlab_optuna_health(repository_path)
-    if not health.get("ok") or health.get("source_kind") != "repository":
+    health = matlab_optuna_health(addon_root, source_root)
+    if not health.get("ok"):
         return {
-            "schema": "radia-mcp.matlab-optuna-benchmark-plan/v1",
+            "schema": "radia-mcp.matlab-optuna-benchmark-plan/v2",
             "ok": False,
             "status": "error",
-            "errors": health.get("errors", [])
-            or ["benchmarking requires a Radia repository checkout"],
+            "errors": health.get("errors", []),
         }
-    root = Path(str(health["root"]))
+    addon = Path(str(health["addon"]["root"]))
     candidates = [Path(os.environ["RADIA_REPO_ROOT"])] if os.environ.get("RADIA_REPO_ROOT") else []
     candidates.extend(Path(__file__).resolve().parents)
     radia_root = next((path for path in candidates if (path / "src/lib/radia_pybind.cpp").is_file()), None)
     if radia_root is None:
-        return {"schema": "radia-mcp.matlab-optuna-benchmark-plan/v1",
+        return {"schema": "radia-mcp.matlab-optuna-benchmark-plan/v2",
                 "ok": False, "status": "error", "errors": ["Radia benchmark sources not found"]}
     benchmark_root = radia_root / "validation_test" / "optimization"
     python_script = benchmark_root / "benchmark_optuna50_python.py"
@@ -579,7 +499,7 @@ def matlab_optuna_benchmark_plan(
     missing = [str(path) for path in (python_script, matlab_script, cold_script) if not path.is_file()]
     if missing:
         return {
-            "schema": "radia-mcp.matlab-optuna-benchmark-plan/v1",
+            "schema": "radia-mcp.matlab-optuna-benchmark-plan/v2",
             "ok": False,
             "status": "error",
             "errors": ["missing benchmark scripts: " + ", ".join(missing)],
@@ -604,7 +524,7 @@ def matlab_optuna_benchmark_plan(
     matlab_output = output / "optuna50_matlab.json"
     cold_output = output / "optuna_mex_cold.json"
     root_literal = _matlab_literal(str(radia_root))
-    optuna_matlab = _matlab_literal(str(root / "matlab"))
+    optuna_matlab = _matlab_literal(str(addon))
     matlab_output_literal = _matlab_literal(str(matlab_output))
     expected_native_commands = int(health["native"]["command_count"])
     matlab_code = (
@@ -618,10 +538,11 @@ def matlab_optuna_benchmark_plan(
         f"{expected_native_commands});"
     )
     return {
-        "schema": "radia-mcp.matlab-optuna-benchmark-plan/v1",
+        "schema": "radia-mcp.matlab-optuna-benchmark-plan/v2",
         "ok": True,
         "status": "ready",
-        "repository_root": str(root),
+        "addon_root": str(addon),
+        "addon_mex_sha256": health["native"]["sha256"],
         "output_directory": str(output),
         "same_host_required": True,
         "idle_host_required": True,
@@ -636,12 +557,13 @@ def matlab_optuna_benchmark_plan(
         "cold_start": {
             "scope": "first optuna_mex api.info call; MATLAB startup excluded",
             "powershell_command": (
-                f"pwsh -File \"{cold_script}\" -OptunaSource \"{root}\" -Repeats 7 -Output \"{cold_output}\""
+                f"pwsh -File \"{cold_script}\" -AddonRoot \"{addon}\" "
+                f"-ExpectedCommandCount {expected_native_commands} -Repeats 7 -Output \"{cold_output}\""
             ),
             "output": str(cold_output),
         },
         "python_warmed": {
-            "runtime": "direct optuna==5.0.0",
+            "runtime": f"direct optuna=={UPSTREAM_OPTUNA}",
             "command": f'python "{python_script}" --output "{python_output}"',
             "output": str(python_output),
         },
@@ -686,10 +608,17 @@ def _integer(value: Any, default: int = -1) -> int:
 
 def matlab_optuna_release_gate(
     evidence_json: str | Mapping[str, Any],
-    repository_path: str = "",
+    addon_root: str = "",
+    source_root: str = "",
     max_warmed_time_ratio: float = 1.0,
+    archive_sha256: str = "",
 ) -> dict[str, Any]:
-    """Validate installed-wheel, MATLAB, resume, and performance evidence."""
+    """Validate installed add-on identity, MATLAB, resume, and performance evidence.
+
+    The add-on identity record (receipt, MEX hash, identifier) comes from the
+    installed add-on itself. ``archive_sha256`` is the optional SHA-256 of the
+    released .mltbx; when given it must equal the pinned archive hash.
+    """
     if max_warmed_time_ratio <= 0:
         raise ValueError("max_warmed_time_ratio must be positive")
     if isinstance(evidence_json, str):
@@ -699,16 +628,31 @@ def matlab_optuna_release_gate(
     if not isinstance(evidence, Mapping):
         raise TypeError("evidence_json must encode a JSON object")
 
-    health = matlab_optuna_health(repository_path)
+    health = matlab_optuna_health(addon_root, source_root)
     errors = list(health.get("errors", []))
-    expected_version = health.get("distribution", {}).get("version")
-    expected_files = health.get("distribution", {}).get("expected_matlab_file_count")
-    expected_commands = health.get("native", {}).get("command_count")
-    expected_simulink = health.get("simulink", {}).get("entry_count")
+    expected_version = health["distribution"]["version"]
+    expected_commands = health["native"]["command_count"]
+    addon_mex_sha = str(health["native"]["sha256"]).casefold()
+
+    archive = str(archive_sha256 or "").strip().casefold()
+    pinned_archive = PIN["addon"]["archive_sha256"]
+    if archive and archive != pinned_archive:
+        errors.append(
+            f"released add-on archive SHA-256 differs from the pin: actual={archive}, "
+            f"expected={pinned_archive}"
+        )
+    addon_identity = {
+        "version": expected_version,
+        "identifier": health["addon"]["identifier"],
+        "source_sha": health["addon"]["source_sha"],
+        "mex_sha256": addon_mex_sha,
+        "receipt": health["addon"]["receipt"],
+        "archive_sha256": archive or None,
+        "archive_sha256_pinned": pinned_archive,
+        "archive_sha256_verified": bool(archive) and archive == pinned_archive,
+    }
 
     required = {
-        "wheel_verification",
-        "doctor",
         "matlab_tests",
         "simulink_e2e",
         "table_resume",
@@ -717,48 +661,6 @@ def matlab_optuna_release_gate(
     missing_sections = sorted(required.difference(evidence))
     if missing_sections:
         errors.append("missing evidence sections: " + ", ".join(missing_sections))
-
-    wheel = _mapping(evidence.get("wheel_verification"), "wheel_verification", errors)
-    if wheel:
-        if wheel.get("schema") != "radia-optuna.wheel-verification.v1" or wheel.get("ok") is not True:
-            errors.append("wheel verifier did not pass")
-        if wheel.get("version") != expected_version:
-            errors.append("wheel version differs from the distribution manifest")
-        if wheel.get("matlab_file_count") != expected_files:
-            errors.append("wheel MATLAB file count differs from the manifest")
-        if wheel.get("native_command_count") != expected_commands:
-            errors.append("wheel native command count differs from the manifest")
-        if wheel.get("simulink_entry_count") != expected_simulink:
-            errors.append("wheel Simulink entry count differs from the manifest")
-        if wheel.get("source_fidelity_verified") is not True:
-            errors.append("wheel payload was not matched to the checked source tree")
-        if _integer(wheel.get("source_fidelity_file_count")) < _integer(
-            expected_files
-        ):
-            errors.append("wheel source-fidelity inventory is incomplete")
-
-    doctor = _mapping(evidence.get("doctor"), "doctor", errors)
-    if doctor:
-        if doctor.get("schema") != "radia-optuna.doctor.v1" or doctor.get("ok") is not True:
-            errors.append("installed-wheel doctor did not pass")
-        if doctor.get("version") != expected_version:
-            errors.append("installed-wheel version differs from the manifest")
-        if doctor.get("matlab_file_count") != expected_files:
-            errors.append("installed-wheel MATLAB file count differs from the manifest")
-        if doctor.get("native_command_count") != expected_commands:
-            errors.append("installed-wheel native command count differs from the manifest")
-        if doctor.get("simulink_standalone") is not True:
-            errors.append("installed-wheel doctor did not find standalone Simulink")
-        if doctor.get("simulink_entry_count") != expected_simulink:
-            errors.append("installed-wheel Simulink entry count differs from the manifest")
-        if doctor.get("upstream_notices_complete") is not True:
-            errors.append("installed-wheel upstream notices are incomplete")
-        doctor_sha = str(doctor.get("mex_sha256", "")).casefold()
-        if re.fullmatch(r"[0-9a-f]{64}", doctor_sha) is None:
-            errors.append("installed-wheel doctor has no valid MEX SHA256")
-        source_binary_sha = health.get("native", {}).get("sha256")
-        if source_binary_sha and doctor_sha != str(source_binary_sha).casefold():
-            errors.append("installed-wheel MEX differs from the source-build binary")
 
     tests = _mapping(evidence.get("matlab_tests"), "matlab_tests", errors)
     if tests:
@@ -780,7 +682,7 @@ def matlab_optuna_release_gate(
     simulink = _mapping(evidence.get("simulink_e2e"), "simulink_e2e", errors)
     if simulink:
         if simulink.get("schema") != "radia-optuna.standalone-simulink-test.v1" or simulink.get("ok") is not True:
-            errors.append("standalone installed-wheel Simulink E2E did not pass")
+            errors.append("standalone installed add-on Simulink E2E did not pass")
         if _integer(simulink.get("complete_trials"), default=0) < 1:
             errors.append("Simulink E2E has no completed trial")
         if _integer(simulink.get("failed_trials"), default=0) < 1:
@@ -831,7 +733,7 @@ def matlab_optuna_release_gate(
             ):
                 errors.append("Python performance evidence is not pinned to the oracle")
             if matlab_versions.get("optuna_mex_command_count") != expected_commands:
-                errors.append("MATLAB performance MEX inventory differs from the manifest")
+                errors.append("MATLAB performance MEX inventory differs from the source gateway")
             for workload in ("scalar", "grouped_conditional", "trials_dataframe"):
                 py_work = _mapping(python_result.get(workload), f"python.{workload}", errors)
                 ml_work = _mapping(matlab_result.get(workload), f"matlab.{workload}", errors)
@@ -874,15 +776,18 @@ def matlab_optuna_release_gate(
             ).casefold():
                 errors.append("cold MEX and warmed performance used different hosts")
             cold_sha = str(cold.get("binary_sha256", "")).casefold()
-            expected_sha = str(doctor.get("mex_sha256", "")).casefold()
-            if not cold_sha or cold_sha != expected_sha:
-                errors.append("cold-start MEX binary differs from the installed wheel")
+            if not cold_sha or cold_sha != addon_mex_sha:
+                errors.append(
+                    "cold-start MEX binary differs from the installed add-on: "
+                    f"actual={cold_sha or None}, expected={addon_mex_sha}"
+                )
 
     return {
-        "schema": "radia-mcp.matlab-optuna-release-gate/v1",
+        "schema": "radia-mcp.matlab-optuna-release-gate/v2",
         "ok": not errors,
         "status": "ready" if not errors else "error",
         "distribution_version": expected_version,
+        "addon_identity": addon_identity,
         "upstream_version": health.get("distribution", {}).get("upstream_version"),
         "public_api": health.get("public_api"),
         "performance": {

@@ -7,6 +7,14 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- matlab: bind the Optuna tools to the radia-optuna MATLAB add-on instead of the retired
+  Python wheel. `RADIA_OPTUNA_ADDON_ROOT` names the installed add-on folder; its receipt,
+  MEX SHA-256, identifier, version and upstream record are checked against the new pin
+  record `radia_mcp/matlab/optuna_pin.json`, and missing, stale, tampered and
+  wrong-identity add-ons raise distinct errors. Oracle evidence stays bound to the pinned
+  source checkout (`RADIA_OPTUNA_SOURCE`, now the checkout root at 73fb9b6, Optuna 5.1.0).
+  Installed-wheel discovery and the release gate's wheel/doctor sections are removed.
+
 - Retire the bundled NGSolve MCP keys after moving their guidance to Radia MCP.
   The replacements are:
   - `ngsolve-mcp.core` / `ngsolve_usage` → `radia-mcp.ngsolve` / `ngsolve_usage`.

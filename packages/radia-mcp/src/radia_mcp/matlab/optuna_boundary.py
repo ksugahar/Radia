@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .optuna_evidence import UPSTREAM_OPTUNA
+
 _TOPICS = (
     "overview",
     "shared",
@@ -23,7 +25,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
     """Return the checked owner for an Optuna/MATLAB MCP capability.
 
     The official server's live ``tools/list`` is authoritative for shared
-    Optuna behavior. This contract records the verified Optuna 5.0.0 with
+    Optuna behavior. This contract records the pinned upstream Optuna with
     optuna-mcp 0.2.0 stable snapshot, while separately noting upstream MCP
     source development without claiming an unreleased runtime.
     """
@@ -56,10 +58,10 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "sampler selection exposed by the official MCP tool contract",
         ],
         "verified_snapshot": {
-            "optuna": "5.0.0",
+            "optuna": f"{UPSTREAM_OPTUNA}",
             "optuna_mcp": "0.2.0",
             "transport": "stdio",
-            "fixture": "oracles/optuna50_mcp_oracle.json",
+            "fixture": "oracles/optuna_mcp_oracle.json",
             "sampler_seed_exposed": False,
         },
         "upstream_source_observation": {
@@ -88,8 +90,8 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "matlab_optimize_resume",
         ],
         "capabilities": [
-            "MATLAB namespace and installed radia-optuna distribution contract",
-            "manifest-driven distribution and complete public-API health checks",
+            "MATLAB namespace and installed radia-optuna add-on contract",
+            "add-on identity (receipt, MEX hash, identifier) and pinned-source public-API health checks",
             "pinned upstream differential-oracle execution planning",
             "same-host cold/warmed performance evidence and release gating",
             "table/MAT progress persistence and resume code generation",
@@ -106,7 +108,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
     }
     differential = {
         "owner": "radia-mcp test and compatibility layer",
-        "behavioral_oracle": "optuna==5.0.0",
+        "behavioral_oracle": f"optuna=={UPSTREAM_OPTUNA}",
         "public_mcp_oracle": "optuna/optuna-mcp over a real MCP transport",
         "seeded_numeric_route": (
             "Run pinned upstream Optuna directly because optuna-mcp 0.2.0 "
@@ -119,13 +121,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "MATLAB parallel execution",
             "MATLAB/Radia CAE artifact contracts",
         ],
-        "fixtures": [
-            "oracles/optuna50_oracle.json",
-            "oracles/optuna50_mcp_oracle.json",
-            "oracles/optuna50_public_api.json",
-            "matlab/optuna50_api_coverage.json",
-            "oracles/optuna_test_manifest.json",
-        ],
+        "fixtures": "listed by the pinned source's evidence ledger (optuna_pin.json source.evidence_manifest)",
         "disagreement_policy": (
             "Regenerate the pinned upstream fixture first, then fix MATLAB; "
             "never make MATLAB output the compatibility truth."
@@ -139,7 +135,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "Use radia-mcp only for MATLAB/Simulink adaptation or a recorded gap.",
             "Execute generated MATLAB through the official MathWorks MATLAB MCP Server.",
             "Use pinned upstream Optuna fixtures for differential verification.",
-            "Require matlab_optuna_release_gate to accept installed-wheel, Simulink, table-resume, and same-host performance evidence.",
+            "Require matlab_optuna_release_gate to accept the installed add-on identity, Simulink, table-resume, and same-host performance evidence.",
         ],
         "no_duplicate_tool_names": True,
         "no_optuna_runtime_dependency_in_radia_mcp": True,
@@ -175,7 +171,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "every copy or substantial portion of upstream software, and "
             "record copied or adapted source provenance."
         ),
-        "distribution_notice": "radia_optuna/matlab/THIRD_PARTY_NOTICES.md",
+        "distribution_notice": "THIRD_PARTY_NOTICES.md, NOTICE and LICENSE at the add-on root",
         "upstream_runtime_bundled": False,
         "validation_operation": {
             "transport": "local stdio",

@@ -1,7 +1,9 @@
-"""Guards: Precheck/CI coverage, checkout identity and selected failure propagation.
+"""Guards: Precheck/CI coverage, checkout identity, the single Optuna pin and
+selected failure propagation.
 
-Assumes: Source contracts only; installed evidence remains independently checked
-by its existing rejection tests, not replaced by checkout data at runtime.
+Assumes: Source contracts only; the pinned clean radia-optuna checkout is named
+by RADIA_OPTUNA_SOURCE and no radia_optuna Python package is importable (the
+installed MATLAB add-on is checked by the add-on tests, never here).
 """
 import importlib.util
 import json
@@ -234,8 +236,9 @@ def test_mcp_executes_the_actual_collection_protocol_and_propagates_boundary_fai
     assert "--scratch-root" in rows["MCP package test boundary"][0]
     assert env["PYTHONPATH"] == str(ROOT / "packages/radia-mcp/src")
     integration_env = rows["MCP selected integration tests"][1]
-    assert integration_env["PYTHONPATH"].split(os.pathsep) == [
-        str(ROOT / "packages/radia-mcp/src"), str(Path(os.environ["RADIA_OPTUNA_SOURCE"]).resolve() / "src")]
+    assert integration_env["PYTHONPATH"] == str(ROOT / "packages/radia-mcp/src"), integration_env["PYTHONPATH"]
+    assert integration_env["RADIA_OPTUNA_SOURCE"] == str(Path(os.environ["RADIA_OPTUNA_SOURCE"]).resolve())
+    assert "RADIA_OPTUNA_ADDON_ROOT" not in integration_env
     assert "MCP integration source identity" in rows
     assert rows["MCP integration source identity"][1] == integration_env
     assert rows["MCP package test boundary"][1]["PYTHONPATH"] == env["PYTHONPATH"]
@@ -268,17 +271,46 @@ def test_real_integration_child_checks_checkout_and_evidence(tmp_path, shadow):
                             capture_output=True, text=True)
     if shadow:
         assert result.returncode != 0, result.stdout
-        assert "Wrong integration source for radia_optuna" in result.stderr, result.stderr
+        assert "radia_optuna Python package is importable" in result.stderr, result.stderr
         assert not report.exists()
     else:
         assert result.returncode == 0, result.stderr
         record = json.loads(report.read_text(encoding="utf-8"))
-        assert Path(record["imports"]["radia_optuna"]) == Path(env["RADIA_OPTUNA_SOURCE"]) / "src/radia_optuna/__init__.py"
+        assert set(record["imports"]) == {"radia_mcp"}, record["imports"]
+        assert record["radia_optuna_importable"] is False
+        assert record["optuna_source_sha"] == helper.OPTUNA_SOURCE_SHA
         assert len(record["source_sha"]) == 40
         assert len(record["evidence"]["evidence_manifest"]["sha256"]) == 64
     workflow = (ROOT / ".github/workflows/radia-mcp-matrix.yml").read_text(encoding="utf-8")
     assert 'runpy.run_path("packages/radia-mcp/tools/integration_source.py")' in workflow
     assert 'source["source_environment"]' in workflow and 'source["identity_command"]' in workflow
+
+
+def test_optuna_pin_is_the_single_source_of_workflow_checkout_refs():
+    pin = precheck.integration_source.PIN
+    record = json.loads((ROOT / "packages/radia-mcp/src/radia_mcp/matlab/optuna_pin.json")
+                        .read_text(encoding="utf-8"))
+    assert record == pin, (record, pin)
+    refs = []
+    for name in ("policy-lint.yml", "radia-mcp-matrix.yml"):
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
+        for job in workflow["jobs"].values():
+            for step in job.get("steps", []):
+                options = step.get("with") or {}
+                if options.get("repository") == pin["source"]["repository"]:
+                    refs.append((name, options.get("ref")))
+    assert {name for name, _ in refs} == {"policy-lint.yml", "radia-mcp-matrix.yml"}, refs
+    assert all(ref == precheck.integration_source.OPTUNA_SOURCE_SHA for _, ref in refs), (
+        refs, precheck.integration_source.OPTUNA_SOURCE_SHA)
+
+
+def test_integration_source_rejects_a_package_subdirectory_and_unset_source():
+    helper = precheck.integration_source
+    package = Path(os.environ["RADIA_OPTUNA_SOURCE"]).resolve() / helper.PIN["source"]["package_dir"]
+    with pytest.raises(ValueError, match="checkout root"):
+        helper.source_environment(ROOT, {"RADIA_OPTUNA_SOURCE": str(package)})
+    with pytest.raises(ValueError, match="RADIA_OPTUNA_SOURCE"):
+        helper.source_environment(ROOT, {})
 
 
 def test_full_executes_prior_source_steps_and_full_mcp_plan(tmp_path, monkeypatch):

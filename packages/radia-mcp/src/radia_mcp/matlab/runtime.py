@@ -2,6 +2,7 @@ import hashlib,json,os,re,shutil,subprocess
 from collections import Counter
 from pathlib import Path
 from .optuna_boundary import matlab_optuna_mcp_route
+from .optuna_evidence import PIN, SOURCE_ENV, UPSTREAM_OPTUNA, checked_source
 from .optuna_quality import matlab_optuna_health, _optuna_source_commands
 HERE=Path(__file__).parent; EXT=HERE/"extensions/radia-matlab-tools.json"; MATLAB=HERE/"matlab"
 PROFILES={"existing":("existing","desktop"),"auto_nodesktop":("auto","nodesktop"),"new_nodesktop":("new","nodesktop")}
@@ -40,7 +41,7 @@ def matlab_official_server_config(profile="existing",*,include_generic_extension
     candidates = _official_server_candidates()
     cmd=os.getenv("RADIA_MATLAB_MCP_SERVER") or next((str(x) for x in candidates if x.is_file()),"matlab-mcp-server")
     return {"schema":"radia-mcp.matlab-server-config/v1","status":"ok","runtime_owner":"MathWorks MATLAB MCP Server","integration_owner":"radia-mcp.matlab","command_id":"matlab-mcp-server","command":cmd,"profile":profile,"args":args,"extension_files":files,"matlab_setup_code":setup}
-def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs","MATLAB Optuna 5.0.0 differential subset"]}
+def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs",f"MATLAB Optuna {UPSTREAM_OPTUNA} differential subset"]}
 
 
 def _agentic_toolkit_status():
@@ -109,11 +110,13 @@ def _radia_repo_root():
 
 
 def _optuna_mex_source():
-    configured = os.environ.get("RADIA_OPTUNA_SOURCE", "").strip()
-    if not configured:
+    """Gateway source in the pinned checkout; unset reports no commands, a wrong checkout raises."""
+    if not os.environ.get(SOURCE_ENV, "").strip():
         return None
-    source = Path(configured) / "native/optuna_mex.cpp"
-    return source if source.is_file() else None
+    source = checked_source() / PIN["source"]["native_gateway_source"]
+    if not source.is_file():
+        raise FileNotFoundError(f"Pinned Optuna gateway source is missing: {source}")
+    return source
 
 
 def _mex_command_branches():
@@ -553,7 +556,7 @@ def matlab_radia_mex_contract(topic="all"):
                     "gpu_boundary": "Caller-assembled CSR operators; NGSolve retains FE ownership",
                     "true_relative_residual_limit": 1e-6},
         "optimization": {"owner": "radia-optuna", "entrypoint": "optuna_mex",
-                         "native_build": "Standalone radia-optuna build",
+                         "native_build": "Shipped inside the radia-optuna MATLAB add-on (.mltbx)",
                          "health_tool": "matlab_optuna_health"},
         "simulink": {"owner": "radia-simulink", "builder": "radia.simulink.buildCudaPCGBlock",
                      "adapter": "readable Level-2 MATLAB S-Function",
@@ -574,19 +577,19 @@ def matlab_radia_mex_contract(topic="all"):
             "topic_data": {"sections": sections} if topic == "all" else sections[topic]}
 
 
-def matlab_optuna_simulink_contract():
+def matlab_optuna_simulink_contract(addon_root: str = "", source_root: str = ""):
     """Return the MATLAB-native Optuna and Simulink difference contract."""
-    health = matlab_optuna_health()
+    health = matlab_optuna_health(addon_root, source_root)
     from .optuna_oracle import matlab_optuna_compatibility_contract
 
-    upstream = matlab_optuna_compatibility_contract()
+    upstream = matlab_optuna_compatibility_contract(source_root or None)
     result = {
         "schema": "radia-mcp.matlab-optuna-simulink/v6",
         "status": "ready",
         "package": "radia.optuna",
         "distribution": "radia-optuna",
         "upstream_oracle": upstream,
-        "upstream_oracle_version": "optuna==5.0.0",
+        "upstream_oracle_version": f"optuna=={UPSTREAM_OPTUNA}",
         "mcp_ownership": matlab_optuna_mcp_route(),
         "distribution_health": health,
         "seed_semantics": {
@@ -602,18 +605,18 @@ def matlab_optuna_simulink_contract():
             "Trial": "suggestFloat/suggestInteger/suggestCategorical, report, shouldPrune, user attributes",
             "FixedTrial": "objective evaluation against supplied parameters with upstream-oracled suggestions, warnings, attributes, and compatibility errors",
             "TrialPruned": "throw(radia.optuna.TrialPruned()) is caught by Study.optimize and matches upstream PRUNED state, last intermediate value, and callback behavior",
-            "RandomSampler": "explicitly seeded proposals match the checked Optuna 5.0.0 oracle",
-            "TPESampler": "seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights proposals match the checked Optuna 5.0.0 oracle",
+            "RandomSampler": f"explicitly seeded proposals match the checked Optuna {UPSTREAM_OPTUNA} oracle",
+            "TPESampler": f"seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights proposals match the checked Optuna {UPSTREAM_OPTUNA} oracle",
             "CmaEsSampler": "seeded numeric proposals, restart, margin, separable, source-trial warm-start, learning-rate adaptation, pruned-trial consideration, warnings, and invalid option behavior are upstream-oracled",
-            "GPSampler": "Backend='upstream-python' delegates startup, constrained PyTorch/SciPy LogEI acquisition, and deterministic persisted-history replay to pinned Optuna 5.0.0; Backend='matlab-native' is integration-only",
-            "NSGAIISampler": "seeded population behavior and all six built-in crossover proposal sequences match Optuna 5.0.0",
-            "NSGAIIISampler": "seeded reference-line population behavior matches Optuna 5.0.0",
+            "GPSampler": f"Backend='upstream-python' delegates startup, constrained PyTorch/SciPy LogEI acquisition, and deterministic persisted-history replay to pinned Optuna {UPSTREAM_OPTUNA}; Backend='matlab-native' is integration-only",
+            "NSGAIISampler": f"seeded population behavior and all six built-in crossover proposal sequences match Optuna {UPSTREAM_OPTUNA}",
+            "NSGAIIISampler": f"seeded reference-line population behavior matches Optuna {UPSTREAM_OPTUNA}",
             "QMCSampler": "seeded scrambled and deterministic unscrambled Sobol/Halton proposals match Optuna/SciPy within the documented dimension boundary",
-            "GridSampler": "finite Cartesian-grid exhaustion matches Optuna 5.0.0",
-            "BruteForceSampler": "fixed and conditional define-by-run tree exhaustion matches Optuna 5.0.0",
-            "PartialFixedSampler": "fixed and delegated proposal sequences match Optuna 5.0.0",
+            "GridSampler": f"finite Cartesian-grid exhaustion matches Optuna {UPSTREAM_OPTUNA}",
+            "BruteForceSampler": f"fixed and conditional define-by-run tree exhaustion matches Optuna {UPSTREAM_OPTUNA}",
+            "PartialFixedSampler": f"fixed and delegated proposal sequences match Optuna {UPSTREAM_OPTUNA}",
             "Pruners": "Percentile, threshold, patient, no-op, successive-halving, Hyperband, and Wilcoxon decisions are upstream-oracled",
-            "Importance": "get_param_importances delegates fANOVA, mean-decrease-impurity, and PED-ANOVA evaluation to pinned Optuna 5.0.0",
+            "Importance": f"get_param_importances delegates fANOVA, mean-decrease-impurity, and PED-ANOVA evaluation to pinned Optuna {UPSTREAM_OPTUNA}",
             "Termination": "MaxTrialsCallback, BestValueStagnationEvaluator, Terminator, and TerminatorCallback provide upstream-oracled stopping behavior",
             "LiveMonitor": "trial progress, objective history, duration, parameter history, and live two-objective Pareto display",
             "SimulinkRunner": "CAE-aware SimulationInput configuration, adaptive-batch sim/parsim, c <= 0 constraints, validation, typed failures, artifact manifests, model SHA-256, and four-part timing",
@@ -708,11 +711,11 @@ def matlab_optuna_simulink_contract():
         },
         "sampler_quality": {
             "intended_scale": "expensive CAE trials where field-solver time dominates MATLAB table-backed ask/tell overhead",
-            "tpe_boundary": "seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights behavior is checked against Optuna 5.0.0",
+            "tpe_boundary": f"seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights behavior is checked against Optuna {UPSTREAM_OPTUNA}",
             "correlated_continuous": "CmaEsSampler has checked seeded numeric and independent-fallback parity; GPSampler Backend='upstream-python' owns exact checked LogEI behavior",
             "multi_objective": "use TPESampler or NSGAIISampler and inspect front error plus coverage, not Pareto point count alone",
             "validation": "validation_test/optimization/validate_matlab_optuna_quality.m",
-            "python_parity_claim": "Only behavior mapped to pinned optuna==5.0.0 fixtures is parity evidence; API coverage must close before a complete-compatibility claim.",
+            "python_parity_claim": f"Only behavior mapped to pinned optuna=={UPSTREAM_OPTUNA} fixtures is parity evidence; API coverage must close before a complete-compatibility claim.",
             "simulink_auto": "Use the declared search space and budget: small fixed-numeric budgets use native TPE instead of batch GP; larger eligible cases use CMA-ES or NSGA-II/III. Explicit GP and scrambled QMC are batch-only and rejected at step time, including resumed studies.",
         },
         "parallel_trials": {
@@ -838,7 +841,7 @@ def matlab_optuna_simulink_contract():
             "Optionally adapt the environment to rlFunctionEnv.",
             "For IH, train against the native distributed Eddy/Thermal block; do not substitute a LUT or lumped thermal environment.",
         ],
-        "python_relation": "The official optuna/optuna-mcp server owns every shared operation in its live tools/list. radia-mcp owns only MATLAB/Simulink differences and never performs a Python-to-MATLAB-Engine call per trial; exact GPSampler Backend='upstream-python' intentionally uses pinned Optuna 5.0.0 in-process.",
+        "python_relation": f"The official optuna/optuna-mcp server owns every shared operation in its live tools/list. radia-mcp owns only MATLAB/Simulink differences and never performs a Python-to-MATLAB-Engine call per trial; exact GPSampler Backend='upstream-python' intentionally uses pinned Optuna {UPSTREAM_OPTUNA} in-process.",
         "mcp_route": "matlab_optuna_mcp_route",
     }
 

@@ -58,37 +58,37 @@ def matlab_official_server_status()->str:
     """Report the installed official server and toolkit versions without starting MATLAB."""
     return json.dumps(_official_status(),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_simulink_contract()->str:
+def matlab_optuna_simulink_contract(addon_root:str="",source_root:str="")->str:
     """Describe the table-backed MATLAB Optuna and Simulink workflow."""
-    return json.dumps(_optuna_contract(),ensure_ascii=False,indent=2)
+    return json.dumps(_optuna_contract(addon_root,source_root),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_optuna_mcp_route(topic:str="overview")->str:
     """Route shared Optuna tools upstream and MATLAB differences to Radia."""
     return json.dumps(_optuna_mcp_route(topic),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_health(distribution_path:str="")->str:
-    """Check manifest, full upstream API mapping, MEX, Simulink, and notices."""
-    return json.dumps(_optuna_health(distribution_path),ensure_ascii=False,indent=2)
+def matlab_optuna_health(addon_root:str="",source_root:str="")->str:
+    """Check the installed add-on identity against the pinned source, API mapping, Simulink, and notices."""
+    return json.dumps(_optuna_health(addon_root,source_root),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_oracle_plan(scope:str="all",repository_path:str="",output_path:str="")->str:
+def matlab_optuna_oracle_plan(scope:str="all",addon_root:str="",source_root:str="",output_path:str="")->str:
     """Build an official-MATLAB-MCP-ready Optuna differential test plan."""
-    return json.dumps(_optuna_oracle_plan(scope,repository_path,output_path),ensure_ascii=False,indent=2)
+    return json.dumps(_optuna_oracle_plan(scope,addon_root,source_root,output_path),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_benchmark_plan(repository_path:str="",output_directory:str="")->str:
+def matlab_optuna_benchmark_plan(addon_root:str="",source_root:str="",output_directory:str="")->str:
     """Build the same-host cold/warmed MATLAB-versus-Optuna benchmark plan."""
-    return json.dumps(_optuna_benchmark_plan(repository_path,output_directory),ensure_ascii=False,indent=2)
+    return json.dumps(_optuna_benchmark_plan(addon_root,source_root,output_directory),ensure_ascii=False,indent=2)
 @_validation.tool()
-def matlab_optuna_release_gate(evidence_json:str,repository_path:str="",max_warmed_time_ratio:float=1.0)->str:
-    """Validate installed-wheel, Simulink, resume, oracle, and speed evidence."""
-    return json.dumps(_optuna_release_gate(evidence_json,repository_path,max_warmed_time_ratio),ensure_ascii=False,indent=2)
+def matlab_optuna_release_gate(evidence_json:str,addon_root:str="",source_root:str="",max_warmed_time_ratio:float=1.0,archive_sha256:str="")->str:
+    """Validate installed add-on identity, Simulink, resume, oracle, and speed evidence."""
+    return json.dumps(_optuna_release_gate(evidence_json,addon_root,source_root,max_warmed_time_ratio,archive_sha256),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_compatibility_contract(repo_root:str="")->str:
-    """Report verified Optuna 5.0.0 parity, MATLAB-only behavior, and gaps."""
-    return json.dumps(_optuna_compatibility(repo_root or None),ensure_ascii=False,indent=2)
+def matlab_optuna_compatibility_contract(source_root:str="")->str:
+    """Report verified upstream-Optuna parity, MATLAB-only behavior, and gaps from the pinned source."""
+    return json.dumps(_optuna_compatibility(source_root or None),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_oracle_audit(repo_root:str="")->str:
+def matlab_optuna_oracle_audit(source_root:str="")->str:
     """Audit Optuna fixtures, versions, hashes, policy sync, and test coverage."""
-    return json.dumps(_optuna_audit(repo_root or None),ensure_ascii=False,indent=2)
+    return json.dumps(_optuna_audit(source_root or None),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_simulink_library_contract()->str:
     """Describe Radia application blocks and Library Browser registration."""

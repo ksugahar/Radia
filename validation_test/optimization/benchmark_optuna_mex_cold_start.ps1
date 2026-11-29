@@ -1,13 +1,16 @@
 param(
-    [string]$OptunaSource = $env:RADIA_OPTUNA_SOURCE,
+    [string]$AddonRoot = $env:RADIA_OPTUNA_ADDON_ROOT,
+    [Parameter(Mandatory = $true)]
+    [ValidateRange(1, 1000)]
+    [int]$ExpectedCommandCount,
     [ValidateRange(1, 101)]
     [int]$Repeats = 7,
     [string]$Output = ""
 )
 
 $ErrorActionPreference = "Stop"
-if (-not $OptunaSource) { throw "Set RADIA_OPTUNA_SOURCE to a standalone radia-optuna checkout." }
-$RepoRoot = (Resolve-Path -LiteralPath $OptunaSource).Path
+if (-not $AddonRoot) { throw "Set RADIA_OPTUNA_ADDON_ROOT to the installed radia-optuna add-on folder." }
+$RepoRoot = (Resolve-Path -LiteralPath $AddonRoot).Path
 $ProbeRoot = $RepoRoot
 foreach ($Drive in Get-PSDrive -PSProvider FileSystem) {
     if ($Drive.DisplayRoot -and
@@ -17,15 +20,8 @@ foreach ($Drive in Get-PSDrive -PSProvider FileSystem) {
         break
     }
 }
-$MatlabDirPath = Join-Path $ProbeRoot "matlab"
+$MatlabDirPath = $ProbeRoot
 $MatlabDir = $MatlabDirPath.Replace("\", "/").Replace("'", "''")
-$ManifestPath = Join-Path $ProbeRoot "src\radia_optuna\manifest.json"
-if (-not (Test-Path -LiteralPath $ManifestPath)) {
-    throw "Missing radia-optuna manifest: $ManifestPath"
-}
-$ExpectedCommandCount = [int](
-    Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-).native_command_count
 $Batch = @"
 addpath('$MatlabDir'); clear optuna_mex; started=tic; info=optuna_mex('api.info'); elapsed=toc(started); assert(info.command_count==$ExpectedCommandCount); fprintf('OPTUNA_MEX_FIRST_CALL_S=%.9f\n',elapsed)
 "@
@@ -46,9 +42,9 @@ foreach ($Repeat in 1..$Repeats) {
         $Matches[1], [Globalization.CultureInfo]::InvariantCulture)
 }
 
-$Binary = Join-Path $RepoRoot "matlab\optuna_mex.mexw64"
+$Binary = Join-Path $RepoRoot "optuna_mex.mexw64"
 if (-not (Test-Path -LiteralPath $Binary)) {
-    throw "Missing $Binary. Build the standalone radia-optuna MEX first."
+    throw "Missing $Binary. Install the radia-optuna MATLAB add-on first."
 }
 $Sorted = @($Measurements | Sort-Object)
 $Median = if ($Sorted.Count % 2 -eq 1) {

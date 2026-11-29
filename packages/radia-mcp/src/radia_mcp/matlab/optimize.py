@@ -8,6 +8,7 @@ from typing import Any, Mapping
 
 from ..common.scratch import scratch_root
 from .optuna_boundary import matlab_optuna_mcp_route
+from .optuna_evidence import UPSTREAM_OPTUNA
 
 
 _FUNCTION = re.compile(r"^[A-Za-z]\w*(?:\.[A-Za-z]\w*)*$")
@@ -102,7 +103,7 @@ def matlab_optimize_build(spec: Mapping[str, Any] | str) -> dict[str, Any]:
         "Parallel scheduling can change proposal consumption and is a MATLAB "
         "integration contract, even when the sampler's sequential seeded path is oracled."
         if parallel
-        else "Sequential execution with the same explicit seed is eligible for the Optuna 5.0.0 differential oracle."
+        else f"Sequential execution with the same explicit seed is eligible for the Optuna {UPSTREAM_OPTUNA} differential oracle."
     )
     return {
         "schema": "radia-mcp.matlab-optimize-build/v3",
@@ -123,7 +124,7 @@ def matlab_optimize_build(spec: Mapping[str, Any] | str) -> dict[str, Any]:
         },
         "matlab_code": code,
         "oracle": {
-            "version": "5.0.0",
+            "version": f"{UPSTREAM_OPTUNA}",
             "classification": oracle_classification,
             "reason": oracle_reason,
             "explicit_seed": sampler["seed"],
@@ -427,7 +428,7 @@ def _sampler_spec(value: Any, directions: list[str], *, nested: bool = False) ->
         _append_function(args, options, "constraints_fcn", "ConstraintsFcn")
         code = f"radia.optuna.GPSampler({','.join(args)})"
         supported_surface = (
-            "exact pinned Optuna 5.0.0 GP including post-startup acquisition"
+            f"exact pinned Optuna {UPSTREAM_OPTUNA} GP including post-startup acquisition"
             if backend == "upstream-python"
             else "MATLAB-native GP integration only"
         )

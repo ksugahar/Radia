@@ -20,7 +20,7 @@ python validation_test\optimization\validation_optuna_waveguide_bragg_filter.py
 matlab -batch "addpath('validation_test/optimization'); validate_matlab_optuna_quality"
 python validation_test\optimization\benchmark_optuna50_python.py --output private-runtime-path
 matlab -batch "addpath('validation_test/optimization'); benchmark_matlab_optuna50('private-runtime-path')"
-pwsh -ExecutionPolicy Bypass -File validation_test\optimization\benchmark_optuna_mex_cold_start.ps1 -Output private-runtime-path
+pwsh -ExecutionPolicy Bypass -File validation_test\optimization\benchmark_optuna_mex_cold_start.ps1 -AddonRoot installed-addon-folder -ExpectedCommandCount N -Output private-runtime-path
 matlab -batch "addpath('validation_test/optimization'); validate_matlab_adjoint_quality"
 ```
 

@@ -272,15 +272,12 @@ after CI began; manual/PR CI events are ineligible. Normal publication is gated
 on `workflow_run` of an exact push-triggered tag-ref CI, and the tag still
 points at the broken commit.
 
-`radia-optuna` has one narrow administrative-cancellation recovery lane. A
-maintainer may manually select an immutable CI run only when that run itself
-was a successful in-repository `push` execution of `build-test.yml` for the
-exact commit now named by `radia-optuna-v*`, and both `build-test` and the
-installed-wheel MATLAB/Simulink E2E job passed. The release workflow downloads
-that run's wheel artifact and reverifies its contents, source version, and tag
-before trusted publishing. This does not accept a manual CI run, a local wheel,
-or a failed/cancelled tag run; it recovers when GitHub cancels redundant tag CI
-after an equivalent exact-SHA push CI already completed successfully.
+`radia-optuna` ships no Python wheel and nothing on PyPI: its only artifact is
+the MATLAB add-on (`.mltbx`) on its own GitHub Release, qualified and published
+by its own repository. radia-mcp binds to it only through the pin record
+`radia_mcp/matlab/optuna_pin.json` (source SHA, evidence-ledger path, add-on
+version, identifier, archive and MEX SHA-256) and the installed add-on folder
+named by `RADIA_OPTUNA_ADDON_ROOT`.
 
 When the exact source CI actually fails, **the only path forward is patch bump
 and re-tag**, per the skill's
