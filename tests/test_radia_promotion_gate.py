@@ -634,3 +634,32 @@ def test_publication_requires_the_release_lane_summary_for_the_published_wheel(d
     else:
         with pytest.raises(ValueError):
             gate.verify_release_lanes(API(), run, commit, expected)
+
+@pytest.mark.parametrize("version,failed,passes", [
+    ("5.5.0", gate.WEDGE_EXCLUSION["case"], True),
+    ("5.5.1", gate.WEDGE_EXCLUSION["case"], False),
+    ("5.5.0", "test_negative_jacobi_diagonal_raises", False),
+])
+def test_55_frozen_wedge_exclusion(version, failed, passes):
+    a, f, x, identity = evidence()
+    identity["version"] = a["version"] = f["version"] = version
+    a["excluded_cases"] = [gate.WEDGE_EXCLUSION]
+    a["original_records_sha256"] = dict.fromkeys(("acceptance", "full6", "focused", "pip-freeze"), "a" * 64)
+    next(step for step in a["steps"] if step["name"] == "focused")["exit_code"] = 1
+    tree = ET.fromstring(x)
+    suite = tree.find("testsuite")
+    missing = gate.STRENGTHENED_TESTS - {node.get("name") for node in suite.findall("testcase")}
+    for name in sorted(missing):
+        ET.SubElement(suite, "testcase", name=name, time="0")
+    suite.set("tests", "8")
+    suite.set("failures", "1")
+    case = next(node for node in suite.findall("testcase") if node.get("name") == failed)
+    ET.SubElement(case, "failure").text = "private failure traceback"
+    if passes:
+        a, f, x = gate.prepare_public_host(a, f, ET.tostring(tree), identity, "validation", b"x" * 32)
+        gate.verify_host(a, f, x, identity, "validation", public=True)
+        assert b"private failure traceback" not in x
+        assert ET.fromstring(x).find(".//failure") is not None
+    else:
+        with pytest.raises(ValueError):
+            gate.verify_host(a, f, ET.tostring(tree), identity, "validation")
