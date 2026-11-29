@@ -1,10 +1,12 @@
 # Gmsh development runtime
 
-Use the newest qualified official Gmsh **5** wheel. MSH output and input are
+Use the newest qualified official Gmsh wheel, starting at **5.0.0 dev**. MSH output and input are
 ASCII **4.2** only. A checked `.vol` and its versioned label contract remain the
 solver mesh authority; `.msh` is exclusively a derived visualization or field
 file. Conductor display surfaces/centerlines and streamfunction wires retain
-their discretization; their display artifacts use strict MSH 4.2.
+their discretization; their display artifacts use strict MSH 4.2. The
+non-point rows in `$Entities` include the embedded-entity count after the
+bounding entities. A final zero represents an empty list.
 
 The Gmsh dependency requirements live only in the package pyproject extras.
 Install Gmsh from its dedicated official development index first, then install
@@ -36,7 +38,7 @@ index listing before use. Retain the GPL licence with the privately archived
 artifact. Set `RADIA_GMSH_PROVENANCE` to the absolute path of the resulting
 provenance JSON. Recording checks that the installed Python API and native
 library match the wheel; it does not install or qualify numerical semantics.
-Native tools fail explicitly if runtime identity, Gmsh major 5, or MSH 4.2 is
+Native tools fail explicitly if runtime identity, Gmsh 5.0.0 dev or newer, or MSH 4.2 is
 missing. Pure Python structural checks require no native Gmsh installation.
 
 Private CI installs the retained artifact with hash verification. Generate
@@ -45,7 +47,7 @@ policy pin to a script or document. No private wheelhouse path belongs in
 public metadata.
 
 When adopting the released Gmsh on PyPI, update the extra requirement and
-this canonical install recipe together. Runtime guards check major 5,
+this canonical install recipe together. Runtime guards check the minimum Gmsh version,
 provenance and real MSH 4.2 I/O; they do not impose a second development-only
 version policy. Released and development builds need the same qualification.
 

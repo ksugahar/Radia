@@ -1,4 +1,4 @@
-"""Qualified Gmsh 5 runtime and strict MSH 4.2 boundary.
+"""Qualified Gmsh 5.0.0 dev or newer runtime and strict MSH 4.2 boundary.
 
 Record a downloaded official wheel before use with
 ``python -m radia_mcp.gmsh.runtime --wheel WHEEL --record FILE`` and set
@@ -59,18 +59,23 @@ def require_msh42(path, _seen=None) -> None:
     _validate_native_fields(path)
 
 
-def _gmsh5_distribution_version() -> str:
-    """Keep distribution-major validation independent of release channel."""
+def supports_gmsh_version(version: str) -> bool:
+    """Accept version strings from the wheel, Python API and native build."""
+    major = re.match(r'^([0-9]+)\.', version)
+    return major is not None and int(major[1]) >= 5
+
+
+def _gmsh_distribution_version() -> str:
     version = importlib.metadata.version('gmsh')
-    if version.split('.', 1)[0] != '5':
-        raise RuntimeError(f'Gmsh 5 required; installed {version}. See the canonical Gmsh runtime install guide.')
+    if not supports_gmsh_version(version):
+        raise RuntimeError(f'Gmsh 5.0.0 dev or newer required; installed {version}. See the canonical Gmsh runtime install guide.')
     return version
 
 
 def record_wheel(wheel: Path, destination: Path) -> dict:
     """Bind the downloaded wheel hash to the actually installed Python/DLL."""
     import gmsh
-    version = _gmsh5_distribution_version()
+    version = _gmsh_distribution_version()
     payload = {}
     with zipfile.ZipFile(wheel) as archive:
         metadata = [n for n in archive.namelist() if n.endswith('.dist-info/METADATA')]
@@ -93,7 +98,7 @@ def record_wheel(wheel: Path, destination: Path) -> dict:
 def verify_runtime_identity() -> dict:
     """Verify installed payload provenance without initializing or writing files."""
     try:
-        version = _gmsh5_distribution_version()
+        version = _gmsh_distribution_version()
     except importlib.metadata.PackageNotFoundError as error:
         raise RuntimeError(_INSTALL_GUIDANCE) from error
     record = os.environ.get('RADIA_GMSH_PROVENANCE')
@@ -120,8 +125,10 @@ def qualify_runtime() -> dict:
     import gmsh
     gmsh.initialize(['radia-gmsh-qualification'], readConfigFiles=False)
     try:
-        if gmsh.option.getNumber('Mesh.MshFileVersion') != 4.2 or gmsh.__version__.split('.')[0] != '5':
-            raise RuntimeError('Gmsh major 5 and default MSH 4.2 required')
+        if (gmsh.option.getNumber('Mesh.MshFileVersion') != 4.2
+                or not supports_gmsh_version(gmsh.__version__)
+                or not supports_gmsh_version(gmsh.option.getString('General.Version'))):
+            raise RuntimeError('Gmsh 5.0.0 dev or newer and default MSH 4.2 required')
         with tempfile.TemporaryDirectory(prefix='gmsh42_probe_') as directory:
             gmsh.option.setNumber('General.Terminal', 0)
             gmsh.model.add('runtime_probe')

@@ -69,14 +69,16 @@ def open_mesh(path: Path) -> None:
     """Display data in the existing viewer APIs without modifying installations."""
     if path.suffix.lower() == ".msh":
         import gmsh
+        from radia_mcp.gmsh.runtime import supports_gmsh_version
+
         gmsh.initialize(["radia-mesh-viewer"], readConfigFiles=False)
         try:
             gmsh.option.setNumber("General.SaveOptions", 0)
             gmsh.option.setNumber("General.SaveSession", 0)
-            if (gmsh.option.getString("General.Version").split('.')[0] != '5'
-                    or gmsh.__version__.split('.')[0] != '5'
+            if (not supports_gmsh_version(gmsh.option.getString("General.Version"))
+                    or not supports_gmsh_version(gmsh.__version__)
                     or gmsh.option.getNumber("Mesh.MshFileVersion") != 4.2):
-                raise RuntimeError("Gmsh major 5 and native default MSH 4.2 required")
+                raise RuntimeError("Gmsh 5.0.0 dev or newer and native default MSH 4.2 required")
             gmsh.option.setNumber("Mesh.VolumeEdges", 1)
             gmsh.option.setNumber("Mesh.SurfaceEdges", 1)
             gmsh.open(str(path))
