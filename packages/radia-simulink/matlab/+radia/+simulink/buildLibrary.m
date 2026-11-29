@@ -97,11 +97,6 @@ utilities=addEmptySubsystem(name,"Utilities",[470 570 730 660]);
 radia.simulink.addFieldStatsBlock(utilities,BlockName="Field Stats", ...
     Position=[45 35 285 105]);
 
-addEmptySubsystem(name,"SpiceSim",[70 305 310 405]);
-add_block("simulink/User-Defined Functions/Level-2 MATLAB S-Function",name+"/SpiceSim/SpiceSim Circuit", ...
- "FunctionName","radia_spicesim_sfun","Parameters","'', {'control'}, {'V(out)'}, 1e-3, 'C:\temp\radia_spicesim_block', inf, 300, ''",Position=[45 35 200 85]);
-add_block("simulink/User-Defined Functions/Level-2 MATLAB S-Function",name+"/SpiceSim/Hysteretic SpiceSim Plant", ...
- "FunctionName","radia_hysteretic_spicesim_sfun","Parameters","'', 1e-3, 'C:\temp\radia_hysteretic_spicesim_block'",Position=[45 105 200 155]);
 coupling=addEmptySubsystem(name,"Coupling",[470 305 730 405]);
 addWindingDictionaryBlock(coupling,"Winding Dictionary",[45 35 285 105]);
 addFieldStudyBlock(coupling,"Field Study Configuration",[45 125 285 195]);

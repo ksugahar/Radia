@@ -1,4 +1,4 @@
-"""Stage canonical, explicit GPU/Simulink/SpiceSim payload into a Windows wheel."""
+"""Stage canonical, explicit GPU/Simulink payload into a Windows wheel."""
 from pathlib import Path
 import hashlib
 import json
@@ -23,10 +23,7 @@ MATLAB = PACKAGE / "matlab"
 SIMULINK_FILES = (
     "+radia/csrPCG.m",
     "+radia/+simulink/cudaPCGSFunction.m", "+radia/+simulink/buildCudaPCGBlock.m",
-    "+radia/+simulink/buildSpiceSimBlock.m", "+radia/+simulink/spicesimSFunction.m",
-    "+radia/+simulink/runSpiceSim.m", "+radia/+simulink/runSpiceSimInterval.m",
-    "+radia/+simulink/runSpiceSimClosedLoop.m", "+radia/+simulink/+internal/runArtifacts.m",
-    "radia_simulink_pcg_sfun.m", "radia_spicesim_sfun.m",
+    "radia_simulink_pcg_sfun.m",
 )
 
 
@@ -133,7 +130,7 @@ class build_py(_build_py):
         if fmm:
             expected.update(payload_module().stage_fmm(ROOT, package, commit, fmm))
         hdiv_wrappers = set(payload_module().DEVICE_WRAPPERS)
-        for group in ("+radia/+gpu", "+radia/+spicesim"):
+        for group in ("+radia/+gpu",):
             for path in (MATLAB / group).rglob("*.m"):
                 if path.name == 'LaplaceFMM.m' and not fmm:
                     continue
@@ -192,7 +189,7 @@ class build_py(_build_py):
             bool(python_binding or resident))
         manifest = dict(schema="radia.gpu.distribution.v1", version=metadata["project"]["version"],
                         source_commit=commit, files=payload,
-                        capabilities=["CUDA FP64 CSR Jacobi-PCG", "Experimental CUDA FP64 AMS", "Experimental reusable CUDA FP64 IC(0)-PCG", "Reusable affine linear HCurl matrix and AMS hierarchy", "AMS HDF5 exchange", "Simulink CUDA PCG block", "SpiceSim sampled-data integration"] + (["Explicit CSR CPU MEX and direct Python CUDA adapter (qualification required)"] if python_binding else []) + (["HDiv device route: RT0 on affine tetrahedra; BDM1, BDM2 on affine and P2 tetrahedra and on hexahedra"] if device else []) + (["Resident GPU AMG Python adapter"] if resident else []) + (["Experimental Laplace FMM and flat P1 boundary maps"] if fmm else []),
+                        capabilities=["CUDA FP64 CSR Jacobi-PCG", "Experimental CUDA FP64 AMS", "Experimental reusable CUDA FP64 IC(0)-PCG", "Reusable affine linear HCurl matrix and AMS hierarchy", "AMS HDF5 exchange", "Simulink CUDA PCG block"] + (["Explicit CSR CPU MEX and direct Python CUDA adapter (qualification required)"] if python_binding else []) + (["HDiv device route: RT0 on affine tetrahedra; BDM1, BDM2 on affine and P2 tetrahedra and on hexahedra"] if device else []) + (["Resident GPU AMG Python adapter"] if resident else []) + (["Experimental Laplace FMM and flat P1 boundary maps"] if fmm else []),
                         runtime_requirements=runtime_common,
                         runtime_requirements_by_interface=runtime_interfaces)
         (package / "manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
