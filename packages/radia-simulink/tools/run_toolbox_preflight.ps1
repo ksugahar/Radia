@@ -65,5 +65,6 @@ Invoke-OwnedChild $Matlab @('-batch', $producer) $mkl
 $env:RADIA_TOOLBOX_EXPECTED_HASH = (Get-FileHash -LiteralPath $env:RADIA_TOOLBOX_ARCHIVE).Hash.ToLowerInvariant()
 $seal = Join-Path $Scratch 'toolbox.sha256'
 [IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
-$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
+$env:RADIA_TOOLBOX_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/radia_simulink')).Path
+$consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'));"
 Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl

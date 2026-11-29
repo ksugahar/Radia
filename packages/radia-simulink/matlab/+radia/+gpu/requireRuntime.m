@@ -6,8 +6,5 @@ end
 if ~license('test', 'Distrib_Computing_Toolbox')
     error('radia:gpu:Toolbox', 'Parallel Computing Toolbox is required.');
 end
-if exist('radia_cuda_csr_pcg', 'file') ~= 3
-    error('radia:gpu:MissingMex', 'The installed CUDA MEX binary is missing.');
-end
 gpuDevice(); % Validate availability without resetting caller-owned GPU data.
 end
