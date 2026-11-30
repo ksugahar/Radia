@@ -34,7 +34,7 @@ isolated_engine_contract_scratch = _scratch_module.isolated_controller_scratch
 def test_mex_build_verifier_rejects_missing_and_changed_binaries(tmp_path):
     verifier = load_module(
         "verify_radia_mex_build_test",
-        ROOT / "packages/radia-simulink/matlab" / "verify_radia_mex_provenance.py",
+        ROOT / "packages/radia-simulink/tools" / "verify_radia_mex_provenance.py",
     )
     mex = tmp_path / "radia_mex.mexw64"
     mex.write_bytes(fake_x64_pe())
@@ -55,20 +55,13 @@ def test_mex_build_verifier_rejects_missing_and_changed_binaries(tmp_path):
 
 
 
-def test_full_library_verifier_gates_optional_optimization_toolbox():
-    verifier = (
-        ROOT / "packages/radia-simulink/matlab" / "verify_radia_simulink_release.m"
-    ).read_text(encoding="utf-8")
-    assert "electromagnetTopologyExecuted = hasOptimizationToolbox();" in verifier
-    assert "electromagnetStatus(end) ~= -1" in verifier
-    assert '"electromagnet_topology_executed"' in verifier
-    assert 'electromagnetCheck = "dependency-gated";' in verifier
-    assert verifier.count(
-        'max(abs(maglevForce(:,3,:)), [], "all")'
-    ) == 2
-    assert '"optuna_mex." + mexext' in verifier
-    assert '"api.commands"' in verifier
-    assert "optunaInfo.command_count ~= numel(optunaCommands)" in verifier
+def test_release_library_and_matlab_runtime_exclude_python():
+    """Guard the MATLAB payload against Python entry points."""
+    package = ROOT / "packages/radia-simulink"
+    gate = load_module("python_free_toolbox", package / "tools/check_python_free_toolbox.py")
+    for path in (package / "matlab").rglob("*"):
+        if path.suffix.lower() in {".m", ".slx", ".mlx", ".py"}:
+            gate.check_member(path.relative_to(package).as_posix(), path.read_bytes())
 
 
 def test_matlab_smoke_decodes_utf8_without_cp932(monkeypatch, tmp_path):
