@@ -48,7 +48,7 @@ def stage(receipt_path, output, source_sha):
             or any(re.fullmatch(r"[A-Za-z0-9_+.-]+", part) is None for part in rel.parts)
             or rel.suffix.lower() not in KINDS or name.casefold() in seen
             or rel.name.casefold().startswith(("python", "cudart", "cublas", "cusolver", "cusparse"))
-            or name == "toolbox-manifest.json"
+            or rel.name.casefold() in {"toolbox-manifest.json", "python_api_parity_manifest.json"}
         ):
             raise ValueError(f"Unexpected toolbox member: {name}")
         seen.add(name.casefold())
