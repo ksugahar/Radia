@@ -188,12 +188,14 @@ def test_simulink_cuda_build_compiles_only_and_the_acceptance_job_executes():
     job = workflow['jobs']['validate']
     assert job['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
     commands = chr(10).join(step.get('run', '') for step in job['steps'])
-    assert '--simulink-bundle --sha $env:ACCEPTANCE_SHA' in commands and 'ci_gpu_artifact.py unbundle' in commands
-    for executed in ('run_device_boundary.py', 'run_poisson.py', 'run_installed.py', 'prepare_ci_evidence.py'):
-        assert executed in commands, executed
-    assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'python -m build', ' build wheel'])
-    evidence = next(step for step in job['steps'] if step.get('with', {}).get('name') == 'radia-simulink-cuda-evidence')
-    assert 'radia-simulink-public-' in evidence['with']['path']
+    assert '$env:GITHUB_SHA/native-toolbox.json' in commands
+    assert 'stage_toolbox.py --native-receipt $receipt' in commands
+    assert '--source-sha $env:GITHUB_SHA' in commands
+    assert 'run_toolbox_preflight.ps1' in commands
+    assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'python -m build'])
+    evidence = next(step for step in job['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
+    assert evidence['with']['name'] == 'radia-simulink-toolbox-lifecycle'
+    assert evidence['with']['if-no-files-found'] == 'error'
 
 
 def test_hdiv_a100_lane_is_compute_only_on_the_sealed_radia_wheel():
