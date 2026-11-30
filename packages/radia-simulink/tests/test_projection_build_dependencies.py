@@ -17,7 +17,7 @@ def test_projection_dependency_selection_and_identity(tmp_path,monkeypatch):
         p=net/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'isolated')
     monkeypatch.setattr(module.sys,'base_prefix',str(base))
     monkeypatch.setattr(module.importlib.util,'find_spec',lambda name:SimpleNamespace(origin=str(net/'__init__.py')))
-    fork = {"netgen-mesher-radia": "6.2.2608.post137", "ngsolve-radia": "6.2.2608.post493"}
+    fork = {"netgen-mesher-radia": "6.2.2608.post144", "ngsolve-radia": "6.2.2608.post499"}
 
     def version(name):
         if name not in fork:

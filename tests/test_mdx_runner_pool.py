@@ -34,7 +34,7 @@ def test_compute_probe_is_solver_only_and_keeps_row_contract(monkeypatch, capsys
     tool = load_tool('release_quad')
     radia = SimpleNamespace(__file__=str(tmp_path / '__init__.py'), __version__='1.0')
     monkeypatch.setitem(sys.modules, 'radia', radia)
-    solver_versions = {'ngsolve-radia': '6.2.2608.post493', 'netgen-mesher-radia': '6.2.2608.post137'}
+    solver_versions = {'ngsolve-radia': '6.2.2608.post499', 'netgen-mesher-radia': '6.2.2608.post144'}
     monkeypatch.setattr(
         importlib.metadata, 'version', lambda name: solver_versions[name])
     original_import = builtins.__import__

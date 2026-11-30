@@ -15,7 +15,7 @@ from radia_mcp.mesh_viewer import launcher, mcp as adapter
 @pytest.fixture(autouse=True)
 def netgen_metadata_pin(monkeypatch):
     monkeypatch.setattr(launcher.importlib.metadata, 'requires',
-                        lambda name: ['netgen-mesher-radia==6.2.2608.post137'])
+                        lambda name: ['netgen-mesher-radia==6.2.2608.post144'])
 
 
 @pytest.mark.parametrize("extension",[".py",".geo"])
@@ -32,16 +32,16 @@ def test_missing_file_is_rejected(tmp_path):
 
 def test_wrong_netgen_version_is_not_a_fallback(tmp_path,monkeypatch):
     monkeypatch.setattr(launcher.importlib.metadata,"version",lambda _:"6.2.2607")
-    with pytest.raises(RuntimeError,match=r"6\.2\.2608\.post137 required"):
+    with pytest.raises(RuntimeError,match=r"6\.2\.2608\.post144 required"):
         launcher.runtime_identity(tmp_path/"mesh.vol")
 
 
 def test_identity_binds_the_actual_native_module(tmp_path,monkeypatch):
     module=tmp_path/"__init__.py";module.write_bytes(b"module")
     native=tmp_path/"libngpy.pyd";native.write_bytes(b"native payload")
-    fake=NS(__version__="6.2.2608.post137",__file__=str(module),libngpy=NS(__file__=str(native)))
+    fake=NS(__version__="6.2.2608.post144",__file__=str(module),libngpy=NS(__file__=str(native)))
     monkeypatch.setitem(sys.modules,"netgen",fake)
-    monkeypatch.setattr(launcher.importlib.metadata,"version",lambda _:"6.2.2608.post137")
+    monkeypatch.setattr(launcher.importlib.metadata,"version",lambda _:"6.2.2608.post144")
     identity=launcher.runtime_identity(tmp_path/"mesh.vol")
     assert identity["runtime"]["native_module"]["sha256"]==hashlib.sha256(native.read_bytes()).hexdigest()
     fake.__version__="6.2.2607"
@@ -131,7 +131,7 @@ def test_registered_mcp_adapter_is_async():
 def test_netgen_pin_follows_installed_radia_metadata(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.importlib.metadata, 'requires',
                         lambda name: ['netgen-mesher-radia==6.2.2700'])
-    monkeypatch.setattr(launcher.importlib.metadata, 'version', lambda name: '6.2.2608.post137')
+    monkeypatch.setattr(launcher.importlib.metadata, 'version', lambda name: '6.2.2608.post144')
     with pytest.raises(RuntimeError, match='6.2.2700 required by radia metadata'):
         launcher.runtime_identity(tmp_path / 'mesh.vol')
 

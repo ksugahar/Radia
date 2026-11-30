@@ -4,11 +4,11 @@ import platform
 import sys
 
 FORK_VERSIONS = {
-    "netgen-mesher-radia": "6.2.2608.post137",
-    "ngsolve-radia": "6.2.2608.post493",
+    "netgen-mesher-radia": "6.2.2608.post144",
+    "ngsolve-radia": "6.2.2608.post499",
 }
-FLOW2_NETGEN_VERSION = "6.2.2608+radia.6d6b94a9"
-FLOW2_NGSOLVE_VERSION = "6.2.2608+radia.282496f4e"
+FLOW2_NETGEN_VERSION = "6.2.2608+radia.e7309812"
+FLOW2_NGSOLVE_VERSION = "6.2.2608+radia.0e9c9710e"
 UPSTREAM_DISTRIBUTIONS = ("netgen-mesher", "ngsolve")
 
 
@@ -24,7 +24,9 @@ def verify_fork_distributions():
     architecture = platform.machine().lower()
     x86_64 = architecture in {"amd64", "x86_64"}
     accepted = []
-    if x86_64 and sys.platform in {"win32", "linux"}:
+    if (x86_64 and sys.platform in {"win32", "linux"}) or (
+        sys.platform == "linux" and architecture == "aarch64"
+    ):
         accepted.append(FORK_VERSIONS)
     if sys.platform == "linux" and (x86_64 or architecture == "aarch64"):
         accepted.append({
