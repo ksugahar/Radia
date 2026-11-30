@@ -181,16 +181,13 @@ def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, mo
         builder.verify_linux_fork(path)
 
 
-def test_matlab_consumer_uses_the_producer_fork_and_checks_abi_before_parity():
-    workflow = ROOT / ".github/workflows/radia-simulink-a100.yml"
-    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["validate"]["steps"]
+def test_matlab_cuda_build_verifies_the_locked_fork_before_building():
+    workflow = ROOT / ".github/workflows/radia-simulink.yml"
+    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["cuda-mex"]["steps"]
     commands = "\n".join(step.get("run", "") for step in steps)
     assert (commands.index("verify_public_fe_sdk.py install")
             < commands.index("verify_public_fe_sdk.py verify")
-            < commands.index("Get-FileHash -LiteralPath $native.FullName")
-            < commands.index("import radia._radia_pybind")
-            < commands.index("run_device_boundary.py"))
-    assert "pip install @pins" not in commands
+            < commands.index("./Build.ps1 -CudaMexOnly -RequireNativeProvenance"))
 
 
 def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatch):
