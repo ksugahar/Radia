@@ -1,4 +1,4 @@
-"""Apply the approved Fld parity limits to the fixed A100 development cases."""
+"""Apply the approved Fld parity limits to the fixed A100 cases."""
 
 import argparse
 import hashlib
@@ -56,12 +56,13 @@ def settings(row):
     return row["order"], row["separation"], row["leaf_capacity"]
 
 
-def verify(block, scale):
-    if (block["status"] != "validated_development" or scale["status"] != "measured"
+def verify(block, scale, *, installed=False):
+    expected_status = "validated_installed" if installed else "validated_development"
+    if (block["status"] != expected_status or scale["status"] != "measured"
             or block["source_sha"] != scale["source_sha"]
             or block["gpu"]["device"] != scale["device"]
             or scale["device"] != "NVIDIA A100-SXM4-40GB"):
-        raise ValueError("Fld evidence must come from comparable A100 development runs")
+        raise ValueError("Fld evidence must come from comparable A100 runs")
     if settings(block["field_criterion"]) != SETTINGS:
         raise ValueError("Simulink block settings differ from the approved Fld settings")
 
@@ -87,13 +88,43 @@ def verify(block, scale):
         fixture = (row["boxes"], row["comparison_points"],
                    row["points_sha256"], row["comparison_indices_sha256"])
         if targets in selected or fixture != SCALE_CASES.get(targets):
-            raise ValueError(f"Unexpected or duplicated Fld scale fixture at {targets} targets")
+            raise ValueError(
+                f"Fld scale fixture at {targets} targets: got {fixture}, "
+                f"expected one row with {SCALE_CASES[targets]}"
+            )
         selected[targets] = accepted_error(row, 5e-8)
     if selected.keys() != SCALE_CASES.keys():
         raise ValueError("Expected all four fixed scale fixtures at the approved settings")
     return {"source_sha": block["source_sha"], "passed": True,
             "small_relative_l2_max": 1e-8, "scale_relative_l2_max": 5e-8,
             "small_relative_l2": small, "scale_relative_l2": selected}
+
+
+def verify_release(evidence, acceptance):
+    """Check the installed Fld block and scale results before promotion."""
+    hashes = acceptance["fld_evidence_sha256"]
+    records = {}
+    for key, name in (("block", "fld-block.json"), ("scale", "fld-scale.json")):
+        payload = (evidence / name).read_bytes()
+        actual = hashlib.sha256(payload).hexdigest()
+        if actual != hashes[key]:
+            raise ValueError(f"{name} SHA-256 is {actual}, expected {hashes[key]}")
+        record = json.loads(payload)
+        for field, expected in (
+            ("source_sha", acceptance["source_sha"]),
+            ("toolbox_sha256", acceptance["toolbox_sha256"]),
+            ("python_oracle_sha256", acceptance["python_oracle_sha256"]),
+            ("run_id", acceptance["run_id"]),
+            ("entry", "radia.Fld"),
+        ):
+            if record.get(field) != expected:
+                raise ValueError(f"{name} {field}: got {record.get(field)!r}, expected {expected!r}")
+        records[key] = record
+
+    verify_fixtures(evidence / "fld-scale-fixtures.zip", hashes["scale_fixtures"])
+    if records["scale"]["comparison_data_sha256"] != hashes["scale_fixtures"]:
+        raise ValueError("Fld scale result references a different comparison archive")
+    return verify(records["block"], records["scale"], installed=True)
 
 
 def main():
