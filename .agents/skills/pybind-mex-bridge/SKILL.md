@@ -5,6 +5,8 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
 
 # pybind11 to MEX
 
+Classify each entry: (a) thin MEX adapter, unchanged C++; (b) MATLAB rewrite, propose tolerances and store random fixtures; (c) minimal shared C++ change with a file and justification, reused by pybind11; (d) explicit Python at initialization, update or batch boundaries for third-party packages, with `backend="python"` and fail-loud dependency errors. Never fall back or launch Python per step. The core and four approved 0.1.5 routes stay Python-free.
+
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
    first, then port CUDA through the same `radia_mex(command, backend, ...)`
@@ -14,8 +16,8 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.
    Translate Python orchestration, pre/post-processing, and Python-only
-   algorithms into MATLAB. Leave shared C++ numerical kernels,
-   CUDA kernels, and the NGSolve fork unchanged.
+   algorithms into MATLAB for (b). Keep existing CUDA kernels and fork
+   sources unchanged; limit (c) to shared additions justified per entry.
 2. Keep bindings thin. Adapt types, shapes, sparse layout, errors and
    checked `uint64` lifetimes. Use versioned HDF5 for exchange and checked
    `.vol` or `.sol` for NGSolve data. NGSolve owns FE semantics and native
@@ -26,7 +28,7 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    build; if both adapters are built together, verify their linker inputs.
    Record source, SDK, artifact and loaded DLL paths and hashes in private
    receipts. Scan for private paths. Confirm Python independence by reviewing
-   the runtime source and staged payload list.
+   the 0.1.5 runtime source and staged payload list.
 4. Compare identical inputs with the pinned, verified public Radia Python
    5.5.x wheel in isolated CI; record the exact version and wheel SHA-256. CPU results from the same kernel
    must agree bitwise at one thread. When a MATLAB rewrite changes floating-
