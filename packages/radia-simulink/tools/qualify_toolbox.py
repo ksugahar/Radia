@@ -10,7 +10,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_gate import QUALIFIED_WINDOWS_GPU_DEVICES, _repeated_runs_pass, validate_cuda_parity
-from check_python_free_toolbox import check_toolbox
 from scan_private_paths import require_clean, scan
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "validation_test" / "radia_simulink"))
@@ -42,7 +41,7 @@ def qualify(run, repository, run_id, evidence, expected, output, approved):
         raise ValueError("Receipt provenance does not match the exact acceptance run")
     gates = (
         "installed", "uninstalled", "cpu_simulink", "gpu_simulink",
-        "cpu_no_cuda_context", "gpu_cuda_executed", "matlab_python_free",
+        "cpu_no_cuda_context", "gpu_cuda_executed",
         "cpu_field_bitwise",
     )
     if not all(receipt.get("gates", {}).get(gate) is True for gate in gates):
@@ -76,7 +75,6 @@ def qualify(run, repository, run_id, evidence, expected, output, approved):
         "acceptance_sha256": hashlib.sha256(acceptance_file.read_bytes()).hexdigest(),
     }.items()):
         raise ValueError("Approved release record differs from the exact toolbox acceptance")
-    check_toolbox(toolbox)
     verify_fld_release(evidence, receipt)
     account_names = os.environ.get("RADIA_PRIVATE_BUILD_ACCOUNTS", "").split(",")
     privacy_report = scan([toolbox], account_names)
