@@ -49,7 +49,10 @@ def test_pypi_distributions_have_independent_ci_boundaries():
     assert "radia-mcp-wheel" not in native
     assert "radia-optuna-wheel" not in native
     assert "tools/run_test_tier.py --profile native-smoke" in native
-    assert '-m pip install "setuptools>=77" build wheel pytest mcp' in native
+    assert '-m pip install "setuptools>=77" build wheel pytest' in native
+    assert 'build wheel pytest mcp' not in native
+    assert 'packages\\radia-mcp\\src' not in native
+    assert 'packages\\radia-simulink\\src' not in native
     assert "'tests/'" not in native
     assert "pytest-rerunfailures" not in native
     assert "--reruns" not in native
