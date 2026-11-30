@@ -39,6 +39,7 @@ jobs:
     # for diagnosis without chasing the next cliff.
 
     env:
+      RADIA_STANDALONE_TESTS: '1'
       RADIA_VALIDATION_HOST_ROLE: cpu_validation
       # Heavy validation tests are an explicit manual gate. Release-tag CI
       # does not spend hours revalidating numerical evidence by default.
@@ -388,7 +389,6 @@ jobs:
         shell: pwsh
         env:
           PYTHONPATH: '${{ github.workspace }}\src'
-          RADIA_STANDALONE_TESTS: '1'
           PYTEST_ADDOPTS: '--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter'
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
@@ -411,7 +411,6 @@ jobs:
         shell: pwsh
         env:
           PYTHONPATH: '${{ github.workspace }}\src'
-          RADIA_STANDALONE_TESTS: '1'
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
           GH_TOKEN: ${{ github.token }}
