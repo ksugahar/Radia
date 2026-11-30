@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def test_public_poisson_keeps_numerics_and_omits_private_provenance():
-    path = Path(__file__).resolve().parents[1] / 'prepare_ci_evidence.py'
+    path = Path(__file__).resolve().parents[1] / 'tools' / 'prepare_ci_evidence.py'
     spec = importlib.util.spec_from_file_location('public_gpu_evidence', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -7,7 +7,7 @@ import shutil
 import sys
 from zipfile import ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "validation_test" / "radia_simulink"))
 from check_fld_parity import SCALE_CASES, SETTINGS, SMALL_CASES, verify_fixtures, verify_release
 from release_gate import validate_cuda_parity
