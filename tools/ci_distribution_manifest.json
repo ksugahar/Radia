@@ -1192,7 +1192,7 @@
       ],
       "reason": {
         "kind": "shared_build",
-        "detail": "CPU build and GPU verify_radia_mex_provenance.py consume this helper contract; Optuna returns before helper import."
+        "detail": "CPU build and GPU packages/radia-simulink/tools/verify_radia_mex_provenance.py consume this helper contract; Optuna returns before helper import."
       },
       "selection": "all_owners"
     },
@@ -1204,7 +1204,7 @@
       ],
       "reason": {
         "kind": "shared_build",
-        "detail": "CPU build and GPU verify_radia_mex_provenance.py consume this helper contract; Optuna returns before helper import."
+        "detail": "CPU build and GPU packages/radia-simulink/tools/verify_radia_mex_provenance.py consume this helper contract; Optuna returns before helper import."
       },
       "selection": "all_owners"
     },
