@@ -1,9 +1,6 @@
 import hashlib,json,os,re,shutil,subprocess
 from collections import Counter
 from pathlib import Path
-from .optuna_boundary import matlab_optuna_mcp_route
-from .optuna_evidence import PIN, UPSTREAM_OPTUNA
-from .optuna_quality import matlab_optuna_health
 HERE=Path(__file__).parent; EXT=HERE/"extensions/radia-matlab-tools.json"; MATLAB=HERE/"matlab"
 PROFILES={"existing":("existing","desktop"),"auto_nodesktop":("auto","nodesktop"),"new_nodesktop":("new","nodesktop")}
 def matlab_extension_path():
@@ -41,7 +38,7 @@ def matlab_official_server_config(profile="existing",*,include_generic_extension
     candidates = _official_server_candidates()
     cmd=os.getenv("RADIA_MATLAB_MCP_SERVER") or next((str(x) for x in candidates if x.is_file()),"matlab-mcp-server")
     return {"schema":"radia-mcp.matlab-server-config/v1","status":"ok","runtime_owner":"MathWorks MATLAB MCP Server","integration_owner":"radia-mcp.matlab","command_id":"matlab-mcp-server","command":cmd,"profile":profile,"args":args,"extension_files":files,"matlab_setup_code":setup}
-def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs",f"MATLAB Optuna {UPSTREAM_OPTUNA} differential subset"]}
+def matlab_radia_acoustic_interface_contract(): return {"runtime_owner":"MathWorks MATLAB MCP Server","matlab_workflow_owner":"MathWorks MATLAB Agentic Toolkit","simulink_workflow_owner":"MathWorks Simulink Agentic Toolkit","generic_operations_owner":"radia_mcp.matlab","generic_matlab_package":"radia_mcp_matlab","production_owner":"radia.acoustics","education_solver_owner":"radia_mcp.acoustic_fembem","radia_extension_scope":["Radia MATLAB/MEX domain APIs"]}
 
 
 def _agentic_toolkit_status():
@@ -503,7 +500,7 @@ def _radia_mex_group(command):
 def matlab_radia_mex_contract(topic="all"):
     """Describe supported GPU execution and the retired CPU MEX boundary."""
     topic = str(topic).lower().strip()
-    allowed = {"all", "mex", "ngsolve", "optimization", "simulink", "limitations"}
+    allowed = {"all", "mex", "ngsolve", "simulink", "limitations"}
     if topic not in allowed:
         raise ValueError(f"unknown topic: {topic}; available: {', '.join(sorted(allowed))}")
     root = _radia_repo_root()
@@ -516,9 +513,6 @@ def matlab_radia_mex_contract(topic="all"):
         "ngsolve": {"owner": "NGSolve", "distribution": "radia", "cpu_execution": "Python/pybind11/NGSolve",
                     "gpu_boundary": "Caller-assembled CSR operators; NGSolve retains FE ownership",
                     "true_relative_residual_limit": 1e-6},
-        "optimization": {"owner": "radia-optuna", "entrypoint": "optuna_mex",
-                         "native_build": "Shipped inside the radia-optuna MATLAB add-on (.mltbx)",
-                         "health_tool": "matlab_optuna_health"},
         "simulink": {"owner": "radia-simulink", "builder": "radia.simulink.buildCudaPCGBlock",
                      "adapter": "readable Level-2 MATLAB S-Function",
                      "legacy_models": "Source-only until ported and validated; no CPU MEX support"},
@@ -533,301 +527,7 @@ def matlab_radia_mex_contract(topic="all"):
             "parity_status": "unverified" if source and source.is_file() else "incomplete",
             "source_of_truth": "packages/radia-simulink/native/radia_cuda_csr_pcg.cu",
             "mex_entrypoint": "radia_cuda_csr_pcg", "command_count": 0, "command_names": [],
-            "optuna_mex_entrypoint": "optuna_mex", "optuna_mex_command_count": PIN["source"]["native_command_count"],
-            "optuna_mex_command_names": [],
             "topic_data": {"sections": sections} if topic == "all" else sections[topic]}
-
-
-def matlab_optuna_simulink_contract(addon_root: str = ""):
-    """Return the MATLAB-native Optuna and Simulink difference contract."""
-    health = matlab_optuna_health(addon_root)
-    result = {
-        "schema": "radia-mcp.matlab-optuna-simulink/v6",
-        "status": "ready",
-        "package": "radia.optuna",
-        "distribution": "radia-optuna",
-        "upstream_oracle_version": f"optuna=={UPSTREAM_OPTUNA}",
-        "mcp_ownership": matlab_optuna_mcp_route(),
-        "distribution_health": health,
-        "seed_semantics": {
-            "explicit": "equal explicit uint32 seeds consume the checked NumPy RandomState-compatible stream",
-            "unseeded": "seed=None draws fresh private entropy per sampler without mutating MATLAB's global RNG; exact proposal sequences are intentionally nondeterministic",
-        },
-        "classes": {
-            "OptimizationParameter": "sdo-style Name/Value/Minimum/Maximum/Free parameter plus Optuna type, transform, step, and categorical choices",
-            "OptimizeOptions": "validated MATLAB options for sampler, pruner, seed, directions, callbacks, persistence, and named parallel mode",
-            "OptimizationSession": "persistent configured/running/paused/completed/cancelled lifecycle with one-trial stepping, checkpoint restore, stale-RUNNING recovery, trial selection, and model application",
-            "ObjectiveContext": "model-shaped objective services for intermediate reporting, pruning, and trial user attributes",
-            "Study": "ask/tell, scalar or vector objectives, normalized ObjectiveTable, HDF5 persistence in an HDF5-capable installation, bestTrial/bestValue/bestParams/bestSolution or paretoFront",
-            "Trial": "suggestFloat/suggestInteger/suggestCategorical, report, shouldPrune, user attributes",
-            "FixedTrial": "objective evaluation against supplied parameters with upstream-oracled suggestions, warnings, attributes, and compatibility errors",
-            "TrialPruned": "throw(radia.optuna.TrialPruned()) is caught by Study.optimize and matches upstream PRUNED state, last intermediate value, and callback behavior",
-            "RandomSampler": f"explicitly seeded proposals match the checked Optuna {UPSTREAM_OPTUNA} oracle",
-            "TPESampler": f"seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights proposals match the checked Optuna {UPSTREAM_OPTUNA} oracle",
-            "CmaEsSampler": "seeded numeric proposals, restart, margin, separable, source-trial warm-start, learning-rate adaptation, pruned-trial consideration, warnings, and invalid option behavior are upstream-oracled",
-            "GPSampler": f"Backend='upstream-python' delegates startup, constrained PyTorch/SciPy LogEI acquisition, and deterministic persisted-history replay to pinned Optuna {UPSTREAM_OPTUNA}; Backend='matlab-native' is integration-only",
-            "NSGAIISampler": f"seeded population behavior and all six built-in crossover proposal sequences match Optuna {UPSTREAM_OPTUNA}",
-            "NSGAIIISampler": f"seeded reference-line population behavior matches Optuna {UPSTREAM_OPTUNA}",
-            "QMCSampler": "seeded scrambled and deterministic unscrambled Sobol/Halton proposals match Optuna/SciPy within the documented dimension boundary",
-            "GridSampler": f"finite Cartesian-grid exhaustion matches Optuna {UPSTREAM_OPTUNA}",
-            "BruteForceSampler": f"fixed and conditional define-by-run tree exhaustion matches Optuna {UPSTREAM_OPTUNA}",
-            "PartialFixedSampler": f"fixed and delegated proposal sequences match Optuna {UPSTREAM_OPTUNA}",
-            "Pruners": "Percentile, threshold, patient, no-op, successive-halving, Hyperband, and Wilcoxon decisions are upstream-oracled",
-            "Importance": f"get_param_importances delegates fANOVA, mean-decrease-impurity, and PED-ANOVA evaluation to pinned Optuna {UPSTREAM_OPTUNA}",
-            "Termination": "MaxTrialsCallback, BestValueStagnationEvaluator, Terminator, and TerminatorCallback provide upstream-oracled stopping behavior",
-            "LiveMonitor": "trial progress, objective history, duration, parameter history, and live two-objective Pareto display",
-            "SimulinkRunner": "CAE-aware SimulationInput configuration, adaptive-batch sim/parsim, c <= 0 constraints, validation, typed failures, artifact manifests, model SHA-256, and four-part timing",
-            "SheetMetalRunner": "Optuna outer trials over the native HEX-sheet or HCurl sheet-metal two-level drivers, with isolated NGSolve/Cubit work directories and result.json provenance",
-        },
-        "simulink_blocks": [
-            "Radia/Applications/Induction Heating uses readable Level-2 MATLAB S-Functions backed by separate native Eddy and Thermal object handles for the distributed-field kernels; Eddy receives current, angle, and temperature distribution, while Thermal receives heat distribution, ambient temperature, and angle. Raw q/T fields remain available and a masked IH Monitor subsystem encapsulates the reduction and Bus Creators that publish fixed cell-weighted IHMonitorBusV1 telemetry under RadiaMonitorHeaderV1.",
-            "makeIHNativeConfig plus validateIHNativeConfig enforce native matrix dimensions, shared thermal CSR sparsity, positive cell weights, preassembled FEM/PEEC/BEM-A/BIM method metadata, and .vol preflight before initialization.",
-            "IH Thermal publishes its previous accepted field in the Level-2 Outputs callback, feeds it directly to Eddy, and advances only in Update. Linear current changes use current-squared heat scaling; temperature-dependent operator data trigger a new field solve. Nonlinear BH fails fast in the preview. LUT and lumped IH builders are removed.",
-            "buildTeam28LiftModel uses the validated 50 Hz full-FEM force-height LUT; makeTeam28CoilBuilderPlant and radia_team28_coilbuilder_dynamic.slx advance only the slower mechanical motion, so the cycle-averaged lane must not be called a full electromagnetic transient.",
-            "ExportHCurlEddyFosterJSON plus loadHCurlEddyFosterModel maps the Foster decay rates and modal input of a reduced HCurl-VIM model into a passive diagonal discrete state-space block; solveHCurlEddyFosterHarmonic is the diagonal modal solve. radia.ngsolve.hcurl_eddy_foster_model additionally assembles a Python-free local HCurl diffusion projection directly from a VOL mesh.",
-            "buildHCurlEddyFosterModel(..., Block=\"radia-mex\") uses the Python-free native state-space handle for fixed reduced HCurl models; makeMotorAngleFamily plus buildMotorAngleFamilyModel use the same persistent MEX handle for periodic angle interpolation and quadratic torque output.",
-            "ExportHCurlEddyFosterFamilyJSON plus loadHCurlEddyFosterFamily/interpolateHCurlEddyFosterFamily provides a height-indexed family with one shared Foster mode set; buildHCurlEddyFosterFamilyModel exposes height, derivative-current, and coil-current ports and outputs the instantaneous force K*z(t)*i(t).",
-            "Optimization/Optuna Study is the compact two-input/five-output facade: start/cancel, four scalar convenience signals, and fixed-schema OptunaMonitorBusV1 under RadiaMonitorHeaderV1. Variable-length history and Pareto data remain in normalized MAT tables. radia.simulink.buildOptunaBlock retains the advanced six-input/eighteen-output ABI for wired pause/resume/select/apply and complete telemetry.",
-            "Optimization/Sheet Metal Optimization evaluates a radia.optuna.SheetMetalRunner and uses the same best-update and Pareto monitor contract.",
-            "radia_optuna_teaching.slx and buildOptunaTeachingModel provide known-optimum, Pareto-selection, and deterministic pruned/failed student exercises without requiring Global Optimization Toolbox or Simulink Design Optimization.",
-        ],
-        "team28": {
-            "package": "radia.simulink",
-            "workflow": "makeTeam28LiftLUT -> evaluateTeam28LiftForce -> buildTeam28LiftModel",
-            "coilbuilder_dynamic_workflow": "makeTeam28CoilBuilderLUT -> makeTeam28CoilBuilderPlant -> radia_team28_coilbuilder_dynamic.slx",
-            "frequency_hz": 50,
-            "force_convention": "force_N is the physical signed force; upward_lift_N is positive upward.",
-            "high_fidelity_boundary": "numeric p=6 HCurl-VIM and shared-mode Foster height-family export are supported; the 25-height family is validated against the full-FEM force-height sweep.",
-            "validated_dynamic_scope": "cycle_averaged_mechanical_motion",
-            "electromagnetic_model_class": "fixed_frequency_cycle_averaged_force_height_lut",
-            "height_coupling": "quasi_steady_interpolation",
-            "electromagnetic_state_transient_included": False,
-            "motional_emf_included": False,
-            "damping_identified_from_measurement": False,
-            "artifact_gate": "maglev:team28_cycle_averaged_motion_gate",
-            "unsupported_claims": [
-                "full_electromagnetic_transient",
-                "carrier_resolved_electromagnetic_waveform",
-                "motion_induced_emf",
-                "experimentally_identified_damping",
-            ],
-            "full_transient_next_step": "Advance position-dependent electromagnetic states and the mechanical state together, including motion derivative terms of the modal input and force operators, then close current-force-energy-motion histories.",
-        },
-        "hcurl_eddy_foster": {
-            "package": "radia.simulink",
-            "workflow": "NGSolve radia_simulink.vim.ExportHCurlEddyFosterJSON -> MATLAB loadHCurlEddyFosterModel -> solveHCurlEddyFosterHarmonic/buildHCurlEddyFosterModel",
-            "equation": "(R+sL)c=-sPi diagonalised by R v = lambda L v (V'LV=I): z_dot=-diag(lambda)z+Bm u, y=Bm'z, Bm=V'P, u=-di/dt.",
-            "harmonic_solve": "diagonal modal solve z_j=-s(Bm i)_j/(s+lambda_j); no MEX kernel is required",
-            "force": "Optional modal K(k,j,b) force operator: evaluateHCurlEddyFosterForce gives the phasor time average 0.5*real(K z conj(i)); the Simulink block outputs the instantaneous K*z(t)*i(t).",
-            "moving_family": "ExportHCurlEddyFosterFamilyJSON -> loadHCurlEddyFosterFamily -> interpolateHCurlEddyFosterFamily -> buildHCurlEddyFosterFamilyModel; one shared Foster mode set and discrete state matrix, with only the modal input and force operators interpolated in height.",
-            "native_motor_angle_family": {
-                "matlab_factory": "radia.simulink.makeMotorAngleFamily",
-                "simulink_builder": "radia.simulink.buildMotorAngleFamilyModel",
-                "s_function": "radia_motor_angle_family_mex_sfunction",
-                "state": "persistent C++ handle with separated output/update, CustomSimState snapshot/restore, reset, and destroy lifecycle",
-                "interpolation": "periodic linear interpolation over one mechanical-angle period",
-                "torque": "0.5*x'*Q*x + x'*R*u + 0.5*u'*S*u",
-                "validation_artifact": "validation_test/radia_mcp/artifacts/annular_motor_dual_lane_v1/native_motor_angle_family.json",
-                "recorded_tests": 86,
-                "evidence_status": "recorded 2026-10-03 (MATLAB R2026a Update 5) by native_motor_family_gate with the clean ad4d1c8f9 radia_mex build; 86 of 86 tests passed, and the source hashes in the artifact match this source tree.",
-            },
-            "sibc": "SIBC termination must be rationalized before state-space export; the current numeric bridge records this boundary explicitly.",
-        },
-        "tables": ["TrialTable", "ObjectiveTable", "ParamTable", "IntermediateTable", "UserAttrTable", "ConstraintTable", "SamplerStateTable"],
-        "native_acceleration": {
-            "status_api": "radia.optuna.nativeStatus",
-            "gateway": "optuna_mex",
-            "command_count": PIN["source"]["native_command_count"],
-            "required": True,
-            "commands": [
-                "optuna.pareto.rank_crowding",
-                "optuna.parzen.log_pdf_numerical",
-                "optuna.parzen.log_pdf_categorical",
-                "optuna.sobol.points",
-            ],
-            "policy": "Require the exact independent optuna_mex command contract for checked optimizer kernels; keep Study/Trial, persistence, callbacks, and unsupported fused-option orchestration in readable MATLAB. A missing or incompatible optuna_mex is an error and never redirects through radia_mex or a silent substitute.",
-            "missing_mex_fallback": False,
-            "full_optimizer_in_cpp": False,
-            "python_per_trial": "false for MATLAB-native samplers; GPSampler Backend='upstream-python' and scrambled QMCSampler use Python and are excluded from the step-time block",
-            "upstream_python_gp_python_per_trial": True,
-        },
-        "cae_trial_contract": {
-            "success_schema": "radia.optuna.cae-trial.v1",
-            "failure_schema": "radia.optuna.cae-failure.v1",
-            "identity": ["model path", "model SHA-256", "MATLAB version", "Simulink version", "geometry/mesh/material/excitation context"],
-            "constraints": "c <= 0",
-            "timing": ["configuration", "simulation", "postprocess", "total"],
-            "failure_policy": "Classify mesh, convergence, license/resource, timeout, configuration, and observable failures; preserve the failed trial and continue when requested.",
-        },
-        "multi_objective": {
-            "directions": "one minimize/maximize entry per returned objective",
-            "storage": "ObjectiveTable has one row per trial and objective index; TrialTable.Value retains objective 1 for compatibility",
-            "selection": "bestTrial, bestValue, bestParams, and bestSolution are single-objective only; paretoFront returns non-dominated trials",
-            "visualization": "LiveMonitor plots objective history for one objective and a live Pareto scatter for two or more objectives",
-            "samplers": ["RandomSampler", "TPESampler", "NSGAIISampler"],
-        },
-        "sampler_quality": {
-            "intended_scale": "expensive CAE trials where field-solver time dominates MATLAB table-backed ask/tell overhead",
-            "tpe_boundary": f"seeded scalar, mixed, automatic/grouped multivariate, multi-objective, constrained, and callable gamma/weights behavior is checked against Optuna {UPSTREAM_OPTUNA}",
-            "correlated_continuous": "CmaEsSampler has checked seeded numeric and independent-fallback parity; GPSampler Backend='upstream-python' owns exact checked LogEI behavior",
-            "multi_objective": "use TPESampler or NSGAIISampler and inspect front error plus coverage, not Pareto point count alone",
-            "validation": "validation_test/optimization/validate_matlab_optuna_quality.m",
-            "python_parity_claim": f"Only behavior mapped to pinned optuna=={UPSTREAM_OPTUNA} fixtures is parity evidence; API coverage must close before a complete-compatibility claim.",
-            "simulink_auto": "Use the declared search space and budget: small fixed-numeric budgets use native TPE instead of batch GP; larger eligible cases use CMA-ES or NSGA-II/III. Explicit GP and scrambled QMC are batch-only and rejected at step time, including resumed studies.",
-        },
-        "parallel_trials": {
-            "simulink": "SimulinkRunner.optimizeParallel asks adaptive client-side batches and evaluates each SimulationInput batch with parsim so completed trials influence later proposals",
-            "state_safety": "Study, sampler, and table mutations stay on the client; workers return numerical results only",
-            "requirement": "Parallel Computing Toolbox; absence is an explicit error, never a silent serial fallback",
-        },
-        "cad_topology_optimization": {
-            "cad_owner": "Cubit design cells, element IDs, material blocks, and final CAD reconstruction",
-            "physics": "Radia-VIM analytic system linearization A*dm_i=db_i-dA_i*m",
-            "sensitivity_policy": "No cell-wise finite differences: factor/solve the VIM tangent system with all design perturbations as multiple right-hand sides",
-            "subproblem": "bounded linear programming with volume, field inequality, and move-limit constraints",
-            "matlab_api": ["radia.topopt.linearizeVIM", "radia.topopt.solveLPUpdate", "radia.topopt.optimizeVIMLP", "radia.topopt.writeCubitJournal"],
-            "abe_element_fill": {
-                "status": "native-mex-ready",
-                "mex_command": "topopt.abe_element_fill_plan",
-                "matlab_api": [
-                    "radia.topopt.solveAbeElementFillPlan",
-                    "radia.topopt.contractHDivElementFillResponse",
-                    "radia.topopt.composeSpecificationFillResponse",
-                    "radia.topopt.binElementFillToInterfaceHeight",
-                    "radia.topopt.blendedInterfaceDisplacement",
-                ],
-                "variables": "one signed fill fraction per design element; existing iron [-1,0], addable air [0,1]",
-                "factorization": "HACApK ACA+ followed by QR-TSVD, factored once and reused through bounded residual corrections",
-                "ngsolve_boundary": "local/global HDiv DOF transforms, GetTrafo deformation, complete field re-solves, and exact transfer-map acceptance remain caller-owned",
-            },
-            "adjoint_optimization": {
-                "status": "ready",
-                "contract": "Evaluator returns scalar objective, design gradient, c <= 0 inequalities with design-by-constraint Jacobian, and optional SQP equalities/Jacobian",
-                "matlab_api": [
-                    "radia.topopt.checkAdjointGradient",
-                    "radia.topopt.optimizeAdjoint",
-                    "radia.topopt.optimizeHCurlActivationAdjoint",
-                ],
-                "mma": "Finite-bound moving-asymptote iterations with analytic convex-subproblem Jacobians; inequalities only",
-                "sqp": "fmincon SQP with supplied objective and constraint gradients; inequalities and equalities",
-                "finite_difference_policy": "Directional finite differences are explicit QA only and are never an optimizer fallback",
-                "hybrid_role": "TPE/CMA-ES outer global or discrete search followed by MMA/SQP continuous field-sensitive refinement",
-            },
-            "mcp_tool": "matlab_cad_topology_build",
-            "implemented_surface": "mesh-cell material optimization and deterministic Cubit solid/void block journal",
-            "cad_reconstruction_route": "density field -> level set -> Coreform Cubit Sculpt -> Exodus mesh import",
-            "cubit_validation_gates": [
-                "cubit_ato_levelset_sculpt_source_replay_gate",
-                "cubit_levelset_sculpt_hex_validation_gate",
-            ],
-            "boundary": "The generic journal classifies an existing hex mesh; density-to-level-set/Sculpt reconstruction is design-domain-specific and must pass the Cubit gates before being called CAD-complete",
-            "sheet_metal": {
-                "variables": ["neutral-surface normal displacement", "thickness", "material activation"],
-                "constraints": ["linearized volume", "thickness bounds", "discrete curvature", "move limits", "user field inequalities"],
-                "routing": "Jacobian determinant, condition number, relative displacement, and topology change select ngsolve_deform, ngsolve_refine, or cubit_rebuild",
-                "python_executor": "radia.sheet_metal_optimization.apply_ngsolve_mesh_route uses Mesh.SetDeformation or SetRefinementFlag+Refine; Cubit rebuild remains an explicit external gated action",
-                "matlab_api": ["radia.topopt.localTrustRegion", "radia.topopt.solveSheetMetalLP", "radia.topopt.backtrackTrafoDeformation", "radia.topopt.optimizeHexSheetTopology", "radia.topopt.CubitHexRemeshBackend", "radia.topopt.routeMeshUpdate"],
-                "optuna_runner": "radia.optuna.SheetMetalRunner",
-                "simulink_block": "Optimization/Sheet Metal Optimization",
-                "simulink_builder": "radia.simulink.buildSheetMetalOptimizationBlock",
-                "trial_artifact": "radia.optuna.sheet-metal-trial.v1 result.json in an isolated trial directory",
-                "mcp_tool": "matlab_sheet_metal_topology_build",
-                "two_level_loop": {"inner": "5-20 NGSolve GetTrafo iterations with continuous activation and no H-matrix rebuild", "outer": "0.35/0.65 activation hysteresis accumulates pending topology changes until their fraction or age reaches the Cubit batch threshold", "post_cubit": "rebuild the H-matrix exactly once, then start the next inner batch"},
-                "continuity_policy": "Activation stays continuous through the complete inner batch; threshold classification is committed only at the outer Cubit boundary",
-                "analytic_shape_tangent": {
-                    "operator": "A=inv_chi*M+B^T*G*B differentiated by the full product rule",
-                    "laplace_pairs": "distance and quadrature-weight derivatives are analytic; no optimization finite differences",
-                    "matlab_api": ["radia.topopt.linearizeLaplacePairGram", "radia.topopt.linearizeVIMOperator", "radia.topopt.linearizeVIM"],
-                    "self_panel_boundary": "singular self-panel values and their shape derivatives must come from the topology-specific analytic moment kernel; the generic pair helper intentionally leaves its diagonal zero",
-                },
-                "hcurl_eddy_bubble": {
-                    "status": "native-mex-ready",
-                    "numerical_owner": "C++ MEX with NGSolve-owned HCurl assembly and HACApK scalar Gram",
-                    "matlab_api": [
-                        "radia.topopt.HCurlTopologyOperator",
-                        "radia.topopt.assembleHCurlResistanceShapeTangents",
-                        "radia.topopt.assembleHCurlCellCurlGrams",
-                        "radia.topopt.sampleHCurlSubtetVelocities",
-                        "radia.topopt.linearizeHCurlMultifrequencyJoule",
-                        "radia.topopt.linearizeHCurlActivationMultifrequencyJoule",
-                        "radia.topopt.optimizeAdjoint",
-                        "radia.topopt.optimizeHCurlActivationAdjoint",
-                        "radia.topopt.linearizeAndSolveHCurlSheetJouleLP",
-                        "radia.topopt.linearizeAndSolveHCurlActivationSheetJouleLP",
-                        "radia.topopt.optimizeHCurlEddyBubbleHexSheet",
-                        "radia.topopt.optimizeHCurlEddyBubbleActivationHexSheet",
-                    ],
-                    "mex_commands": [
-                        "hcurl.topopt.operator.*",
-                        "hcurl.topopt.resistance_shape_tangents",
-                        "hcurl.topopt.cell_curl_grams",
-                        "hcurl.topopt.multifrequency_joule",
-                        "hcurl.topopt.activation_multifrequency_joule",
-                    ],
-                    "shape_gradient": "analytic HCurl Piola dR plus HACApK dG and dB contractions; no directional dL matrix is materialized",
-                    "activation_gradient": "cell-local NGSolve curl Grams plus SIMP conductivity and matrix-free HACApK activation contractions",
-                    "load_cases": "weighted complex adjoints over multiple frequencies and excitations in one MEX call",
-                    "python_boundary": "none in the MATLAB optimization loop",
-                },
-            },
-        },
-        "persistence": (
-            "HDF5 source contract, not a live runtime capability check: require an "
-            "HDF5-capable radia-optuna installation before execution. Study.save "
-            "or AutoSave uses a caller-supplied StoragePath ending in .h5 (for "
-            "example Study.h5); the OptimizationSession checkpoint is "
-            "<StoragePath>.session.h5. OptimizationSession.load requires an "
-            "explicit ObjectiveFcn and the recorded OutputFcn, PlotFcn and "
-            "ConstraintFcn slots with their saved counts and order; function "
-            "handles are not reconstructed from storage. Tables remain "
-            "inspectable in MATLAB; SimulinkRunner records versioned CAE "
-            "trial/failure structs and artifact manifests. bestSolution derives "
-            "a best snapshot from the tables. Verify the installed source and "
-            "runtime; this description does not establish that a source "
-            "candidate has been merged, distributed or loaded."
-        ),
-        "simulink_workflow": [
-            "Create a radia.optuna.Study.",
-            "Configure each Trial into Simulink.SimulationInput.",
-            "Run sim/parsim and return finite objectives, c <= 0 constraints, validation, artifacts, and timing through the configured callbacks.",
-            "Record COMPLETE, PRUNED, or typed FAIL state and persist both readable tables and versioned CAE evidence.",
-        ],
-        "reinforcement_learning_workflow": [
-            "Create radia.rl.Environment for a native numerical step contract, or place a Simulink RL Agent around a production application block.",
-            "Call reset and step around Radia/NGSolve MEX numerical kernels.",
-            "Optionally adapt the environment to rlFunctionEnv.",
-            "For IH, train against the native distributed Eddy/Thermal block; do not substitute a LUT or lumped thermal environment.",
-        ],
-        "python_relation": f"The official optuna/optuna-mcp server owns every shared operation in its live tools/list. radia-mcp owns only MATLAB/Simulink differences and never performs a Python-to-MATLAB-Engine call per trial; exact GPSampler Backend='upstream-python' intentionally uses pinned Optuna {UPSTREAM_OPTUNA} in-process.",
-        "mcp_route": "matlab_optuna_mcp_route",
-    }
-
-    # Historical domain models are not supported CPU MEX implementations.
-    # Preserve their descriptions as provenance, separate from the active surface.
-    historical = result["simulink_blocks"][:7]
-    result["simulink_blocks"] = result["simulink_blocks"][7:]
-    result["integration_owner"] = "radia-simulink"
-    result["runtime_checked"] = False
-    result["cpu_radia_mex_supported"] = False
-    result["legacy_domain_models"] = {
-        "status": "source-only; unsupported CPU Radia MEX",
-        "distribution": "radia-simulink",
-        "descriptions": historical,
-    }
-    for key in ("team28", "hcurl_eddy_foster", "cad_topology_optimization"):
-        result[key]["distribution"] = "radia-simulink"
-        result[key]["support_status"] = "historical source; not accepted by radia-simulink release"
-    native_family = result["hcurl_eddy_foster"]["native_motor_angle_family"]
-    native_family["status"] = "unsupported-cpu-mex"
-    native_family["evidence_status"] = (
-        "recorded historical CPU MEX result; source relocation and old results "
-        "do not certify current CUDA support or current source hashes"
-    )
-    topology = result["cad_topology_optimization"]
-    topology["abe_element_fill"]["status"] = "unsupported-cpu-mex"
-    topology["adjoint_optimization"]["status"] = "source-only; CUDA acceptance pending"
-    topology["sheet_metal"]["hcurl_eddy_bubble"]["status"] = "unsupported-cpu-mex"
-    return result
 
 
 def matlab_simulink_library_contract():
@@ -853,9 +553,6 @@ def matlab_simulink_library_contract():
             "Material Models/Material Dictionary",
             "Coupling/Winding Dictionary",
             "Coupling/Field Study Configuration",
-            "Optimization/Optuna Study",
-            "Optimization/Sheet Metal Optimization",
-            "Optimization/Optuna Monitor",
         ],
         "applications": {
             "runner": "radia_simulink.simulink.application",
@@ -981,15 +678,6 @@ def matlab_simulink_library_contract():
                 "electromagnetic torque and force",
                 "copper, iron, and eddy-current losses",
             ],
-        },
-        "optimization": {
-            "execution": "one complete Optuna trial per Simulink sample after a rising start trigger",
-            "monitor": "standard Simulink Scope and XY Graph; no web browser",
-            "best_update": "one-sample pulse only when the primary-objective incumbent changes",
-            "pareto": "fixed-size X/Y arrays, active point count, and revision counter",
-            "sheet_metal_runner": "radia.optuna.SheetMetalRunner over native MATLAB/MEX plus NGSolve/Cubit drivers",
-            "quality_validation": "validation_test/optimization/validate_matlab_optuna_quality.m",
-            "sampler_mask": "auto, random, tpe, cmaes, nsgaii, nsgaiii, or bruteforce; auto selects native samplers from the declared search space and budget. GP and scrambled QMC require Python per trial and remain batch-only.",
         },
         "execute_with": "official MATLAB MCP evaluate_matlab_code",
     }

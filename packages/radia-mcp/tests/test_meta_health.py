@@ -230,9 +230,6 @@ def test_meta_related_exposes_external_optuna_mcp_without_catalog_import():
     ]
     assert upstream
     assert upstream[0]["owns"].startswith("Every shared Optuna operation")
-    assert upstream[0]["radia_difference_tool"].endswith(
-        "matlab_optuna_mcp_route"
-    )
 
 
 def test_meta_related_mesh_chain_points_to_radia_ngsolve_registry():

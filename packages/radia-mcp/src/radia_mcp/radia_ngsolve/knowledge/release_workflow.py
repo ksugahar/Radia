@@ -22,7 +22,7 @@ Read this when:
   stuck.
 
 The MCP server exposes this via release_workflow(topic=...). Topics:
-overview, mcp_release, phases, simulink_candidate, optuna_candidate, preflight_gates, mcp_quality_review,
+overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
 ci_failure_modes, recovery, patch_bump_protocol, lab_lock_release,
 version_pairs, ci_monitor_skill.
 """
@@ -64,7 +64,7 @@ run/workflow/repository, tag context and peeled SHA, main reachability, the
 four-lane summary, and wheel/native hashes; the published wheel is the
 `windows-python-gpu` lane artifact. Publication uses the same artifact without
 rebuilding. Changed bytes require new receipts. Linux wheels are not published.
-Topics: overview, mcp_release, phases, simulink_candidate, optuna_candidate, preflight_gates, mcp_quality_review,
+Topics: overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
 ci_failure_modes, recovery, patch_bump_protocol, lab_lock_release,
 version_pairs, ci_monitor_skill.
 
@@ -83,8 +83,7 @@ to PyPI. Each distribution follows its own declared verification targets:
 |                   |                         | Cubit MCP and the curved .vol worker              |
 | radia-simulink | `radia-simulink-v` | Independently released mexcuda, MATLAB and Simulink support |
 
-radia-optuna releases from its own repository and
-lanes. Packages are independently released. radia-mcp uses release-dual
+Packages are independently released. radia-mcp uses release-dual
 (validation host wheel, build host editable). Compatibility is still checked
 where an affected tool uses another package:
 * radia-mcp imports radia at runtime for several tools, and a
@@ -163,16 +162,6 @@ radia-mcp. MCP and Cubit retain their independent release lanes.
 CPU `ci-verify` resolves exact-SHA Actions workflow ownership before filtering
 independent distribution checks. Shared and CPU checks remain mandatory,
 including `radia-native-release-build`; missing ownership metadata fails closed.
-
-## ===
-## optuna_candidate — independent radia-optuna release
-## ===
-
-`radia-optuna` is a separate distribution with its own repository, CI and
-release workflow. `tools/release_quad.py` has no radia-optuna commands and the
-Radia solver release never builds, installs or publishes it. Its GPU and MATLAB
-qualification follows the same host rule: CPU build on the build host, Linux GPU
-on the supercomputer, Windows GPU and MATLAB on the Windows GPU validation host.
 
 ## ===
 ## preflight_gates — impact-scoped pre-push validation
@@ -271,13 +260,6 @@ workflows automatically reject a successful branch CI or a package tag added
 after CI began; manual/PR CI events are ineligible. Normal publication is gated
 on `workflow_run` of an exact push-triggered tag-ref CI, and the tag still
 points at the broken commit.
-
-`radia-optuna` ships no Python wheel and nothing on PyPI: its only artifact is
-the MATLAB add-on (`.mltbx`) on its own GitHub Release, qualified and published
-by its own repository. radia-mcp binds to it only through the pin record
-`radia_mcp/matlab/optuna_pin.json` (source SHA, evidence-ledger path, add-on
-version, identifier, archive and MEX SHA-256) and the installed add-on folder
-named by `RADIA_OPTUNA_ADDON_ROOT`.
 
 When the exact source CI actually fails, **the only path forward is patch bump
 and re-tag**, per the skill's
@@ -391,7 +373,6 @@ _TOPICS = (
     "mcp_release",
     "phases",
     "simulink_candidate",
-    "optuna_candidate",
     "preflight_gates",
     "mcp_quality_review",
     "ci_failure_modes",

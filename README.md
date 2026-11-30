@@ -468,10 +468,6 @@ the shared CUDA kernels and are not a GPU-user prerequisite.
 The GPU toolchain uses MATLAB-bundled CUDA 12.8 and Visual Studio Build Tools
 2022 / MSVC 14.44; see the package guide for build and validation requirements.
 
-[`radia-optuna`](https://github.com/ksugahar/optuna/tree/main/radia-optuna) independently owns MATLAB
-optimization workflows. [Eqnedit64](#eqnedit64) is the independent equation editor.
-These packages are separate from installing and using the Python CPU solver.
-
 ### Eqnedit64
 
 [Eqnedit64](https://github.com/ksugahar/EqnEdit64) is an independently released Windows equation
@@ -524,7 +520,7 @@ explicit configuration.
 | Python core | 3.12 |
 | Lightweight radia-mcp | Python 3.10 or later |
 | NGSolve / Netgen | 6.2.2608 |
-| radia-simulink / radia-optuna MATLAB | R2026a (yearly a release only), Windows x64; separate package requirements apply |
+| radia-simulink MATLAB | R2026a (yearly a release only), Windows x64; separate package requirements apply |
 | Coreform Cubit | 2026.8, optional |
 | radia-mcp Cubit export worker | Python 3.12 |
 | Native build | Visual Studio Build Tools 2022 / MSVC 14.44, CMake/Ninja, pip `mkl-devel` oneMKL |
@@ -539,9 +535,8 @@ and Simulink integration belongs to `radia-simulink`.
 | `radia` | `python -m pip install radia` | C++ core, Python APIs, NGSolve integration, physical methods, and application logic |
 | `radia-simulink` (source version 0.1.5rc1) | `python -m pip install radia-simulink` | MATLAB mexcuda solvers, Simulink integration; external products installed separately |
 | `radia-mcp` | `python -m pip install radia-mcp` | AI-facing MCP servers and executable domain knowledge, including the Cubit MCP, `export vol` plugin and Export Vol menu (`radia_mcp.cubit`) |
-| `radia-optuna` | MATLAB add-on (`.mltbx`) from its GitHub Release; no Python wheel | Standalone MATLAB Optuna namespace and native CPU gateway; no Radia solver, NGSolve, or MKL runtime |
 | `eqnedit64` (3.1.7) | `python -m pip install eqnedit64` | Windows equation editor, structural Python API, native TeX/MathML/SVG/clipboard backend, and Web assets |
-| `radia[optuna]` | `python -m pip install "radia[optuna]"` | Radia plus pinned upstream Python `optuna==5.0.0`; MATLAB optimization requires the separate `radia-optuna` distribution |
+| `radia[optuna]` | `python -m pip install "radia[optuna]"` | Radia plus pinned upstream Python `optuna==5.0.0` |
 
 Each distribution has its own release and validation gates. Record exact
 package versions when reproducing a calculation. See the
