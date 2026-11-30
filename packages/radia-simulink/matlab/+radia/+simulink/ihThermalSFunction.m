@@ -43,7 +43,7 @@ block.Dwork(2).Name = "native_handle_high";
 end
 
 function start(block)
-radia.setup(RequireMex=true);
+radia.setup();
 radia.simulink.requireIHNativeRuntime();
 destroyHandle(block);
 config = radia.simulink.validateIHNativeConfig(block.DialogPrm(1).Data);
