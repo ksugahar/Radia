@@ -129,7 +129,6 @@ where = ["src"]
 ]
 "radia_mcp.matlab" = [
     "skill.md",
-    "optuna_pin.json",
     "extensions/*.json",
     "matlab/+radia_mcp_matlab/*.m",
 ]
