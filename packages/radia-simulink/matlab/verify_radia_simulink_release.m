@@ -22,7 +22,7 @@ if ~isempty(missing)
         "Radia Simulink release is missing: %s", strjoin(missing, ", "));
 end
 
-setupInfo = radia.setup(RequireMex=true,Force=true);
+setupInfo = radia.setup();
 if ~setupInfo.mex_available
     error("radia:simulink:ReleaseMex", ...
         "The full library package did not load radia_mex.");

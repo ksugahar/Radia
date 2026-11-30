@@ -46,7 +46,7 @@ block.Dwork(2).Name = "native_handle_high";
 end
 
 function start(block)
-radia.setup(RequireMex=true);
+radia.setup();
 destroyHandle(block);
 config = radia.simulink.validateNonlinearReactorConfig(block.DialogPrm(1).Data);
 setHandle(block,radia_mex('reactor.create',config));
