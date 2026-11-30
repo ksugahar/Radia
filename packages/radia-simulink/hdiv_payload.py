@@ -6,9 +6,9 @@ import shutil
 
 DEVICE_WRAPPERS = ('solveHDivElements.m', 'solveNonlinearHDivElements.m', 'PreparedHDivNonlinear.m',
                    'HDivBHMaterial.m', 'makeHDivBHMaterial.m', 'HDivDeviceMass.m', 'HDivDeviceOperator.m',
-                   'prepareHDivDeviceSetup.m', 'loadHDivDeviceSetup.m', 'readHDivDeviceSetup.m',
+                   'loadHDivDeviceSetup.m', 'readHDivDeviceSetup.m',
                    'AnalyticChargeGram.m')
-DEVICE_INTERNALS = ('runPythonProcess.m', 'pythonProcessPath.m')
+DEVICE_INTERNALS = ()
 DEVICE_BINARY = 'radia_hdiv_device.mexw64'
 PROJECTION_BINARY = 'radia_cuda_projection.mexw64'
 

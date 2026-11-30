@@ -189,9 +189,8 @@ def verify(path: Path) -> dict:
                 'matlab/+radia/+gpu/' + name for name in
                 ('solveHDivElements.m', 'solveNonlinearHDivElements.m', 'PreparedHDivNonlinear.m',
                  'HDivBHMaterial.m', 'makeHDivBHMaterial.m', 'HDivDeviceMass.m', 'HDivDeviceOperator.m',
-                 'prepareHDivDeviceSetup.m', 'loadHDivDeviceSetup.m', 'readHDivDeviceSetup.m',
-                 'AnalyticChargeGram.m')} | {
-                'matlab/+radia/+internal/' + name for name in ('runPythonProcess.m', 'pythonProcessPath.m')}
+                 'loadHDivDeviceSetup.m', 'readHDivDeviceSetup.m',
+                 'AnalyticChargeGram.m')}
             if not required.issubset(manifest['files']):
                 raise ValueError('Incomplete HDiv device payload')
             device = json.loads(archive.read('radia_simulink/hdiv-device-build.json'))
