@@ -161,10 +161,14 @@ def test_build_scripts_resolve_netgen_from_the_active_python_environment():
     assert "pybind11.get_cmake_dir()" in cmake
     assert "set(pybind11_DIR ${PYTHON_SITE_PACKAGES}" not in cmake
     # CPU execution is pybind11. Its NGSolve-bundled headers must precede
-    # the system pybind11 headers; the retired CPU MEX target is not an ABI gate.
+    # the system pybind11 headers. Start after the MATLAB SDK oracle branch,
+    # which configures a different header path on the same target.
+    cpu_link = "else()\n    target_link_libraries(_radia_pybind PRIVATE radia_core)\nendif()"
+    assert cmake.count(cpu_link) == 1
+    cpu_setup = cmake.split(cpu_link, 1)[1]
     marker = "target_include_directories(_radia_pybind BEFORE PRIVATE"
-    assert marker in cmake
-    cpu_includes = cmake.split(marker, 1)[1].split(")", 1)[0]
+    assert cpu_setup.count(marker) == 1
+    cpu_includes = cpu_setup.split(marker, 1)[1].split(")", 1)[0]
     assert cpu_includes.split() == [
         "${NGSOLVE_BUNDLED_INC}", "${NGSOLVE_COMPAT_INC}",
         "${Netgen_INCLUDE_DIRS}", "${NGSolve_INCLUDE_DIRS}",
