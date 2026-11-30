@@ -194,7 +194,10 @@ def test_simulink_cuda_build_compiles_only_and_the_acceptance_job_executes():
     assert 'run_toolbox_preflight.ps1' in commands
     assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'python -m build'])
     evidence = next(step for step in job['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
-    assert evidence['with']['name'] == 'radia-simulink-toolbox-lifecycle'
+    assert '$env:RADIA_TOOLBOX_CANDIDATE_SHA -cne $env:GITHUB_SHA' in commands
+    assert 'Evidence digest mismatch' in commands
+    assert evidence['with']['name'] == 'radia-simulink-toolbox-acceptance'
+    assert '/toolbox-acceptance.json' in evidence['with']['path']
     assert evidence['with']['if-no-files-found'] == 'error'
 
 
