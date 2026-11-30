@@ -9,8 +9,8 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    the Python orchestration separately. Port both backends through the shared
    `radia_mex(command, backend, ...)` gateway. If a backend kernel or a
    Python-free SDK entry is missing, record the blocker for the user.
-   Translate Python orchestration to MATLAB. Flag Python-only numerical logic
-   for user decision before porting it. Leave shared C++ numerical kernels,
+   Translate Python orchestration, pre/post-processing, and Python-only
+   algorithms into MATLAB. Leave shared C++ numerical kernels,
    CUDA kernels, and the NGSolve fork unchanged.
 2. Keep bindings thin. Adapt types, shapes, sparse layout, errors and
    checked `uint64` lifetimes. Use versioned HDF5 for exchange and checked
@@ -25,7 +25,9 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    Python calls, Python payload files and Python runtime dependencies.
 4. Compare identical inputs with the pinned, verified public Radia Python
    wheel in an isolated CI environment. CPU results from the same kernel
-   must agree bitwise at one thread. Apply the user-approved CUDA criteria,
+   must agree bitwise at one thread. When a MATLAB rewrite changes floating-
+   point operation order, propose a case-specific tolerance for user approval.
+   Apply the user-approved CUDA criteria,
    including true residual for solves and fixture-specific error limits for
    FMM. When an oracle is missing, record the gap and the independent check
    used; the 3x3 CSR-PCG CPU case has an analytic reference. In fresh MATLAB,
