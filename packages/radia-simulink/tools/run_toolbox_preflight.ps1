@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-OwnedChild {
-    param([string] $Executable, [string[]] $Arguments, [string] $MatlabPath)
+    param([string] $Executable, [string[]] $Arguments, [string] $MatlabPath, [switch] $NoPython)
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $Executable
     $info.WorkingDirectory = $Scratch
@@ -15,7 +15,15 @@ function Invoke-OwnedChild {
         $info.Environment[$name] = '1'
     }
     $info.Environment['PYTEST_ADDOPTS'] = '--basetemp=' + (Join-Path $Scratch 'pytest')
-    if ($MatlabPath) { $info.Environment['PATH'] = "$MatlabPath;$env:PATH" }
+    if ($NoPython) {
+        $info.Environment['PATH'] = $MatlabPath
+        foreach ($name in @('PYTHONHOME', 'PYTHONPATH', 'VIRTUAL_ENV', 'CONDA_PREFIX',
+                            'RADIA_PYTHON_EXECUTABLE')) {
+            [void]$info.Environment.Remove($name)
+        }
+    } elseif ($MatlabPath) {
+        $info.Environment['PATH'] = "$MatlabPath;$env:PATH"
+    }
     $process = [Diagnostics.Process]::Start($info)
     try {
         $process.WaitForExit()
@@ -52,6 +60,7 @@ Invoke-OwnedChild $python @('-I', '-m', 'pip', 'install', '--no-index', '--only-
 $installed = (Get-Content -Raw -LiteralPath $installReport | ConvertFrom-Json).install
 $logicalLock = (Get-Content -Raw -LiteralPath $lock) -replace '\\[ \t]*\r?\n', ' '
 $versions = @{}
+$oracleWheels = [ordered]@{}
 foreach ($name in @('radia', 'ngsolve-radia', 'netgen-mesher-radia')) {
     $pattern = '(?im)^\s*' + ($name -replace '-', '[-_.]') + '==([^\s;]+)[ \t]+--hash=sha256:([0-9a-f]{64})[ \t]*(?:#.*)?\r?$'
     $pins = [regex]::Matches($logicalLock, $pattern)
@@ -64,6 +73,7 @@ foreach ($name in @('radia', 'ngsolve-radia', 'netgen-mesher-radia')) {
         throw "Installed wheel identity mismatch: $name."
     }
     $versions[$name] = $version
+    $oracleWheels[$name] = @{version=$version; sha256=$hash}
 }
 Invoke-OwnedChild $python @('-I', '-m', 'pip', 'check')
 Invoke-OwnedChild $python @('-I', '-c', 'import importlib.metadata as m, sys, radia._radia_pybind; assert all(m.version(n) == v for n, v in zip(sys.argv[1::2], sys.argv[2::2], strict=True))',
@@ -72,6 +82,17 @@ $mkl = Join-Path $venv 'Library/bin'
 if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
     throw 'Expected MKL runtime in the isolated oracle environment.'
 }
+$identity = Join-Path $Scratch 'oracle-identity.json'
+[IO.File]::WriteAllText($identity, (ConvertTo-Json -InputObject $oracleWheels -Depth 4) + "`n")
+# Supply native DLLs without adding an interpreter or wheel environment to MATLAB's PATH.
+$native = Join-Path $Scratch 'native-runtime'
+New-Item -ItemType Directory -Path $native | Out-Null
+Get-ChildItem -LiteralPath $mkl -File | Where-Object {
+    $_.Name -match '^(mkl.*|libiomp5md|tbb.*)\.dll$'
+} | Copy-Item -Destination $native
+$matlabBin = Split-Path -Parent $Matlab
+$consumerPath = (@($native, $matlabBin, (Join-Path $matlabBin 'win64'),
+    (Join-Path $env:SystemRoot 'System32')) -join ';')
 $env:RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
 $env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
 Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE, $env:RADIA_TOOLBOX_IC_ORACLE)
@@ -90,8 +111,9 @@ $env:RADIA_TOOLBOX_IC_VALIDATION = (Resolve-Path (Join-Path $PSScriptRoot '../..
 $consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION'),getenv('RADIA_TOOLBOX_IC_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'),getenv('RADIA_TOOLBOX_BACKEND'));"
 foreach ($backend in @('cpu', 'gpu')) {
     $env:RADIA_TOOLBOX_BACKEND = $backend
+    $env:RADIA_TOOLBOX_PYTHON_ENVIRONMENT = Join-Path $Scratch "python-environment-$backend.json"
     $env:RADIA_TOOLBOX_LIFECYCLE = Join-Path $Scratch "lifecycle-$backend.json"
-    Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl
+    Invoke-OwnedChild $Matlab @('-batch', $consumer) $consumerPath -NoPython
 }
 
 Invoke-OwnedChild $python @('-I', $acceptance, 'seal', $Scratch, $env:RADIA_TOOLBOX_ARCHIVE,
