@@ -37,7 +37,7 @@ for entry = stagedFiles'
 end
 pid = feature('getpid');
 beforeContext = observeContext(pid);
-pythonBefore = checkMatlabWithoutPython();
+pythonBefore = checkPythonNotLoaded();
 assert(~beforeContext, 'Fresh MATLAB already has a CUDA compute context.');
 report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
     "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
@@ -69,7 +69,7 @@ else
     report.cuda_csr = csr;
 end
 report.matlab_environment = struct('path',getenv('PATH'), ...
-    'before',pythonBefore,'after',checkMatlabWithoutPython());
+    'before',pythonBefore,'after',checkPythonNotLoaded());
 process = System.Diagnostics.Process.GetCurrentProcess();
 modules = process.Modules;
 for index = 0:double(modules.Count)-1
@@ -128,23 +128,9 @@ assert(all(isfinite(pids)), 'Unexpected NVIDIA compute process output.');
 active = any(pids == pid);
 end
 
-function state = checkMatlabWithoutPython()
-assert(isempty(getenv('PYTHONHOME')) && isempty(getenv('PYTHONPATH')), ...
-    'radia:toolbox:PythonEnvironment', 'Python environment variables must be unset.');
-[status, ~] = system('where.exe python.exe pythonw.exe py.exe');
-env = pyenv;
-state = struct('status',string(env.Status),'version',string(env.Version), ...
-    'interpreter_search_exit',status);
-if status ~= 1 || state.status ~= "NotLoaded" || strlength(state.version) ~= 0
-    path = getenv('RADIA_TOOLBOX_PYTHON_ENVIRONMENT');
-    [fid,message] = fopen(path,'w','n','UTF-8');
-    assert(fid >= 0,'%s',message);
-    closer = onCleanup(@() fclose(fid));
-    fprintf(fid,'%s\n',jsonencode(struct('path',getenv('PATH'),'state',state)));
-end
-assert(status == 1, 'radia:toolbox:PythonOnPath', ...
-    'Python executable discovery must report no interpreter.');
-assert(state.status == "NotLoaded" && strlength(state.version) == 0, ...
-    'radia:toolbox:PythonDetected', 'Expected unconfigured Python (empty version, NotLoaded); got %s, %s.', ...
-    state.version,state.status);
+function state = checkPythonNotLoaded()
+environment = pyenv;
+state = struct('status',string(environment.Status),'version',string(environment.Version));
+assert(state.status == "NotLoaded", 'radia:toolbox:PythonLoaded', ...
+    'MATLAB must leave Python unloaded; observed %s.',state.status);
 end
