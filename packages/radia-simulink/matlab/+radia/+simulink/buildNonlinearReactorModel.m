@@ -6,7 +6,7 @@ arguments
     options.Config (1,1) struct = struct()
     options.Open (1,1) logical = false
 end
-radia.setup(RequireMex=true);
+radia.setup();
 matlabRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
 if strlength(options.OutputDirectory) == 0
     options.OutputDirectory = matlabRoot;
