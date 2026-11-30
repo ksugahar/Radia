@@ -46,3 +46,5 @@ Use CSR-PCG for explicit dispatch and cleanup, complex filament fields for CPU
 bitwise parity, IC for CUDA handle and residual checks, and Fld for checked
 CPU/CUDA field parity and FMM work evidence. Keep fast contracts in `tests/`
 and source-bound numerical evidence in `validation_test/`.
+
+Next build: keep large state native behind checked handles and generate the C Matrix API boundary from one definition; audit R2018a, in-place outputs, allowed copy/callback calls, and one layout-conversion boundary.
