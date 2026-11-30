@@ -1,0 +1,80 @@
+{
+  "identity": {
+    "source_commit": "73b76a749ed28909841b53756520cd6078d7feb6",
+    "netgen_source": "e7309812e4e3b0846352e346ba73ea0f7549c4ed",
+    "ngsolve_source": "0e9c9710e1fed2a4615ca2946f8d5b3c38f8f2a1",
+    "netgen_wheel_sha256": "5f591e5296d2798a5f7a104c3f017a075d13759cf45ceedc0e83eb29ea3ad103",
+    "ngsolve_wheel_sha256": "439d3dbced78077921a25f02be9f680fb13c6d5ffcd3435613aaa6d3f49d75da",
+    "sdk_identity_overlay_sha256": "dd0eca415efd7744126124d773a5f4bc57a976e5fd18a53924b50c63c623f4b8",
+    "radia_artifact_kind": "source-built native extensions, not a Radia release wheel",
+    "native_extensions": {
+      "_radia_pybind.cp312-win_amd64.pyd": "e7c9b9f1b44b036e12c4ddc1fd5923c474a97e8d35bae4a1bf87b6745d43aa0a",
+      "sparsesolv_ngsolve.pyd": "b1dc54067c126d7d0be86e89bc33e9b35049d49e6d535710c061fab1cb67ec40"
+    }
+  },
+  "passed": true,
+  "controls": {
+    "order": 2,
+    "gram_eps": 1e-09,
+    "tol": 1e-09,
+    "nl_tol": 2e-05,
+    "nl_maxit": 80
+  },
+  "drive_A_per_m": 300000,
+  "threads": 4,
+  "dependencies": {
+    "netgen-mesher-radia": "6.2.2608.post144",
+    "ngsolve-radia": "6.2.2608.post499",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "mkl": "2026.2.1"
+  },
+  "outer_relative_residual": 5.862385735523727e-07,
+  "scipy_dense_true_relative_residual": 9.587289903329629e-14,
+  "iterations": 373,
+  "call": 13,
+  "inner_requested_tolerance": 0.001,
+  "maxit": 4000,
+  "captured_jacobi_calls": 14,
+  "inner_true_relative_residual": 0.0006861997834078032,
+  "arrays": {
+    "W": {
+      "shape": [
+        129,
+        129
+      ],
+      "norm": 87544.87848660449
+    },
+    "N": {
+      "shape": [
+        129,
+        129
+      ],
+      "norm": 102.65119777706573
+    },
+    "rhs": {
+      "shape": [
+        129
+      ],
+      "norm": 8.649185512789145
+    },
+    "initial_x": {
+      "shape": [
+        129
+      ],
+      "norm": 0.0
+    },
+    "returned_x": {
+      "shape": [
+        129
+      ],
+      "norm": 12.63277746821253
+    }
+  },
+  "frozen_npz_sha256": "13c8209ff6e6d2c3a172bbc541bea07328da7ce8fb72d4549897aed1b86891f8",
+  "true_residual_criterion": 0.0002744577167396936,
+  "criterion_decision": {
+    "date": "2026-11-30",
+    "user_quote": "Keep 2.74e-4"
+  }
+}
