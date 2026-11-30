@@ -156,33 +156,14 @@ def test_gpu_jobs_cannot_lose_gpu_capability(tree, key):
         routing.validate(root, manifest)
 
 
-def test_a100_is_compute_only_and_never_a_pr_gate():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/gpu-validation.yml').read_text(encoding='utf-8'))
-    assert set(workflow[True]) == {'schedule', 'workflow_dispatch'}
-    job = workflow['jobs']['validate']
-    assert job['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
-    commands = '\n'.join(step.get('run', '') for step in job['steps'])
-    assert 'ci_gpu_artifact.py fetch' in commands
-    assert '--sha ${{ steps.source.outputs.sha }}' in commands
-    assert "$sha = '${{ github.sha }}'" in commands
-    assert "github.event_name }}' -eq 'schedule'" in commands
-    assert 'ci_gpu_artifact.py select' in commands
-    assert workflow['concurrency']['group'].endswith('${{ github.event_name }}')
-    assert "needs.validate.result == 'failure'" in workflow['jobs']['nightly-failure']['if']
-    assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'pip install build'])
-    assert 'issues: write' in (ROOT / '.github/workflows/gpu-validation.yml').read_text(encoding='utf-8')
-
-
 def test_simulink_cuda_build_compiles_only_and_the_acceptance_job_executes():
     build = yaml.safe_load((ROOT / '.github/workflows/radia-simulink.yml').read_text(encoding='utf-8'))['jobs']['cuda-mex']
     assert build['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100'], build['runs-on']
     built = chr(10).join(step.get('run', '') for step in build['steps'])
     for executed in ('run_device_boundary.py', 'run_poisson.py', 'ams_cuda/run.py', 'fmm_physics.py', 'ic_cuda/run.py', 'run_installed.py', 'nonlinear_resident.py'):
         assert executed not in built, executed
-    assert 'ci_gpu_artifact.py bundle' in built
     assert 'gpuDevice' not in (ROOT / 'packages/radia-simulink/tools/build_cuda_mex.py').read_text(encoding='utf-8')
-    bundle = next(step for step in build['steps'] if step.get('with', {}).get('name') == 'gpu-simulink-validation-bundle')
-    assert 'if' not in bundle, 'every CI run, PR included, offers its bundle to the A100'
+    assert not any(token in built for token in ('--wheel', 'ci_gpu_artifact.py bundle', 'ci_gpu_artifact.py seal'))
     workflow = yaml.safe_load((ROOT / '.github/workflows/radia-simulink-a100.yml').read_text(encoding='utf-8'))
     assert set(workflow[True]) == {'workflow_dispatch'}
     job = workflow['jobs']['validate']

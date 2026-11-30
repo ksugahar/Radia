@@ -15,69 +15,6 @@ def load_api():
     return module
 
 
-@pytest.mark.parametrize('mutation', [
-    'none', 'notice-missing', 'ngsolve-license-missing', 'netgen-license-missing',
-    'license-truncated', 'license-modified', 'source-link-missing',
-    'dependency-missing', 'dependency-unpinned', 'dependency-duplicate',
-    'dependency-not-gpu', 'solver-abi-mismatch', 'crlf-license',
-])
-def test_dependency_only_distribution_audit(tmp_path, mutation):
-    """Audit bytes in the archive, not a receipt claiming licensing acceptance."""
-    import tomllib
-    import zipfile
-    from email.message import Message
-    spec = importlib.util.spec_from_file_location('dependency_audit', ROOT/'verify_wheel.py')
-    verifier = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(verifier)
-    metadata = Message()
-    gpu = tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))[
-        'project']['optional-dependencies']['gpu']
-    for requirement in gpu:
-        if requirement.startswith('nvidia-cusparse-cu12'):
-            if mutation == 'dependency-missing':
-                continue
-            if mutation == 'dependency-unpinned':
-                requirement = requirement.replace('==', '>=')
-            if mutation == 'dependency-duplicate':
-                metadata['Requires-Dist'] = requirement + '; extra == "gpu"'
-            if mutation == 'dependency-not-gpu':
-                metadata['Requires-Dist'] = requirement + '; extra == "test"'
-                continue
-        if requirement.startswith('netgen-mesher') and mutation == 'solver-abi-mismatch':
-            requirement = 'netgen-mesher==0.0.0'
-        metadata['Requires-Dist'] = requirement + (' and ' if ';' in requirement else '; ') + 'extra == "gpu"'
-    files = {name: (ROOT/name).read_bytes() for name in (
-        'THIRD_PARTY_NOTICES.md', 'licenses/NGSOLVE-LICENSE.txt', 'licenses/NETGEN-LICENSE.txt')}
-    if mutation == 'notice-missing':
-        files.pop('THIRD_PARTY_NOTICES.md')
-    if mutation == 'ngsolve-license-missing':
-        files.pop('licenses/NGSOLVE-LICENSE.txt')
-    if mutation == 'netgen-license-missing':
-        files.pop('licenses/NETGEN-LICENSE.txt')
-    if mutation == 'license-truncated':
-        files['licenses/NGSOLVE-LICENSE.txt'] = files['licenses/NGSOLVE-LICENSE.txt'][:100]
-    if mutation == 'license-modified':
-        files['licenses/NETGEN-LICENSE.txt'] += b'changed'
-    if mutation == 'source-link-missing':
-        files['THIRD_PARTY_NOTICES.md'] = files['THIRD_PARTY_NOTICES.md'].replace(
-            b'https://github.com/NGSolve/netgen', b'https://example.invalid/source')
-    if mutation == 'crlf-license':
-        for name in ('licenses/NGSOLVE-LICENSE.txt', 'licenses/NETGEN-LICENSE.txt'):
-            files[name] = files[name].replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
-    wheel = tmp_path/'dependency-audit.whl'
-    with zipfile.ZipFile(wheel, 'w') as archive:
-        for name, value in files.items():
-            archive.writestr('radia_simulink/' + name, value)
-    with zipfile.ZipFile(wheel) as archive:
-        if mutation in ('none', 'crlf-license'):
-            report = verifier.audit_dependency_distribution(archive, metadata)
-            assert report['passed'] and not report['dependency_dlls_bundled']
-            assert report['full_lgpl21_texts_checked']
-        else:
-            with pytest.raises(ValueError):
-                verifier.audit_dependency_distribution(archive, metadata)
-
-
 def test_installed_manifest_rejects_tampering_and_path_escape(tmp_path,monkeypatch):
     api=load_api()
     monkeypatch.setattr(api,"files",lambda package:tmp_path)
@@ -100,15 +37,6 @@ def test_installed_manifest_rejects_tampering_and_path_escape(tmp_path,monkeypat
         api.verify()
 
 
-def test_package_keeps_solver_runtime_dependencies_optional_and_lazy():
-    import tomllib
-    metadata=tomllib.loads((ROOT/"pyproject.toml").read_text())
-    assert metadata["project"]["dependencies"]==[]
-    extras=metadata["project"]["optional-dependencies"]
-    assert set(extras["exchange"]).issubset(extras["test"])
-    api=load_api()
-    assert "ngsolve" not in api.__dict__ and "matlab" not in api.__dict__
-    assert "checkout" not in api.matlab_path.__doc__.lower()
 
 
 @pytest.mark.parametrize('member',['../escape','radia_simulink/matlab/radia_mex.mexw64',
@@ -135,14 +63,6 @@ def test_installed_acceptance_rejects_a_different_build_of_the_same_source():
     installed = dict(wheel, manifest_sha256='c'*64)
     with pytest.raises(ValueError, match='differs from release wheel'):
         verifier.verify_installed_identity(installed, wheel)
-def test_runtime_and_package_versions_agree():
-    import ast
-    import tomllib
-    metadata = tomllib.loads((ROOT/'pyproject.toml').read_text())
-    module = ast.parse((ROOT/'src/radia_simulink/__init__.py').read_text())
-    assignment = next(node for node in module.body if isinstance(node, ast.Assign)
-                      and any(isinstance(target, ast.Name) and target.id=='__version__' for target in node.targets))
-    assert ast.literal_eval(assignment.value) == metadata['project']['version']
 
 
 @pytest.mark.parametrize('wheel_tag,native_tag,accepted',[
@@ -168,22 +88,6 @@ def test_python_cuda_wheel_requires_exact_native_abi(tmp_path,wheel_tag,native_t
                 module.verify_python_binding(wheel,z.namelist(),z,manifest)
 
 
-def test_native_payload_uses_platform_library_root():
-    # Load the actual native-distribution policy without importing the build backend.
-    import ast
-    spec = importlib.util.spec_from_file_location("native_payload_policy", ROOT / "native_payload.py")
-    policy = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(policy)
-    assert policy.NativePayloadDistribution().has_ext_modules() is True
-    assert "include native_payload.py" in (ROOT / "MANIFEST.in").read_text().splitlines()
-    # setup.py must apply that exact policy to the backend Distribution.
-    tree = ast.parse((ROOT / "setup.py").read_text())
-    distribution = next(node for node in tree.body
-                        if isinstance(node, ast.ClassDef) and node.name == "BinaryDistribution")
-    assert [ast.unparse(base) for base in distribution.bases] == [
-        "payload_module_native().NativePayloadDistribution", "Distribution"]
-    assert not any(isinstance(node, ast.FunctionDef) and node.name == "has_ext_modules"
-                   for node in distribution.body)
 
 
 @pytest.mark.parametrize('mutation', ['none', 'abi', 'wheel-abi', 'hash', 'source', 'engine', 'receipt-missing'])

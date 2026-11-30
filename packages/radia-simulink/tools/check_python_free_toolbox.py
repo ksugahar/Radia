@@ -12,7 +12,9 @@ PYTHON_MEMBER = re.compile(
 )
 PYTHON_CALL = re.compile(
     r"\b(?:pyenv|pyrun(?:file)?|pyversion)\b|\bpy\s*\.\s*[a-z_]\w*|"
-    r"\bradia\s*\.\s*python\b|\b(?:callPython|runPythonProcess|pythonProcessPath|"
+    r"\bradia\s*\.\s*python\b|\bradia_simulink\s*\.|"
+    r"\b(?:radia_application_sfun|prepareHDivDeviceSetup|python_executable)\b|"
+    r"\b(?:callPython|runPythonProcess|pythonProcessPath|"
     r"resolveAssemblyPython|selectedPythonExecutable|PythonExecutable)\b|"
     r"\bpython(?:w|[0-9.]*)\.exe\b|\b(?:system|dos|unix)\s*\(\s*['\"]\s*python\b|"
     r"\bpython(?:w|[0-9.]*)?\s+-(?:m|c|I|B)\b|\bRADIA_PYTHON_EXECUTABLE\b",
