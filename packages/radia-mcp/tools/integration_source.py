@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import importlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,7 +14,6 @@ def source_environment(root: Path, inherited: dict[str, str]) -> dict[str, str]:
     env = dict(inherited)
     env.pop("RADIA_MCP_CI_SELECTION_JSON", None)
     # Integration tests build their own temporary add-on; never inherit an installed one.
-    env.pop("RADIA_OPTUNA_ADDON_ROOT", None)
     env["PYTHONPATH"] = str(root / "packages/radia-mcp/src")
     env["PYTHONNOUSERSITE"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -36,16 +34,10 @@ def checked_identity(root: Path) -> dict:
     expected = (root / "packages/radia-mcp/src/radia_mcp/__init__.py").resolve()
     if actual != expected:
         raise ValueError(f"Wrong integration source for radia_mcp: actual={actual}, expected={expected}")
-    wheel = importlib.util.find_spec("radia_optuna")
-    if wheel is not None:
-        raise ValueError(f"A radia_optuna Python package is importable ({wheel.origin}); radia-optuna "
-                         "ships only a MATLAB add-on, so integration checks refuse to run beside it")
-
     sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"],
                                   text=True).strip()
     return {"schema": "radia.integration-source.v3", "source_sha": sha,
-            "interpreter": sys.executable, "imports": {"radia_mcp": str(actual)},
-            "radia_optuna_importable": False}
+            "interpreter": sys.executable, "imports": {"radia_mcp": str(actual)}}
 
 
 def main():

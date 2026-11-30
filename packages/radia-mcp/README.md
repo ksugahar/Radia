@@ -222,25 +222,6 @@ pip install radia-mcp[radia]          # adds Radia core (radia-coupled servers)
 pip install radia-mcp[full]           # everything above
 ```
 
-Install the radia-optuna MATLAB add-on (`.mltbx`, from the radia-optuna
-GitHub Release) and the official Optuna MCP server separately; neither is a
-runtime dependency of `radia-mcp`, and radia-optuna ships no Python wheel:
-
-```bash
-pip install --upgrade optuna optuna-mcp
-```
-
-The MATLAB workflow consumes the installed add-on without an Optuna source
-checkout. On Windows it checks the standard ProgramData/Optuna installation,
-or the folder supplied as `addon_root` or `RADIA_OPTUNA_ADDON_ROOT`.
-Run `which('optuna_mex')` in MATLAB and pass the returned path as
-`active_mex` to `matlab_optuna_health` to check the active path alongside the
-installed version and MEX SHA-256. The add-on's qualification and upstream
-oracle belong to the Optuna repository.
-
-Generic Study/Trial tools belong to upstream optuna-mcp. radia-mcp generates
-MATLAB and Simulink workflows for the installed add-on.
-
 Requires Python ≥ 3.10. The optional `cubit` extra installs the check-vol
 runtime (NGSolve/Netgen); it does not install or license Coreform Cubit. The
 export plugin is built locally against the fork Netgen (`native/cubit_to_vol_export/build.py`). On
@@ -309,7 +290,6 @@ radia_mcp_by_tag("optimization")
   → bayesian_opt_status()        # confirm radia-side theory tools
   → bayesian_opt_topics()        # topic enum for BO / GP / FMQA
   → official optuna-mcp          # every shared operation in live tools/list
-  → matlab_optuna_mcp_route()    # MATLAB/Simulink differences only
 ```
 
 ## MCP servers

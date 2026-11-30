@@ -2,8 +2,7 @@
 MathWorks' official MATLAB MCP Server is the execution substrate. The MATLAB
 Agentic Toolkit owns generic MATLAB workflows and the Simulink Agentic Toolkit
 owns generic model inspection, editing, checking, and testing. This
-package adds the Radia/NGSolve MEX capability contract, support for the
-table-backed `radia-optuna` MATLAB layer with `SimulinkRunner`, and 43 generic ML/RL
+package adds the Radia/NGSolve MEX capability contract, and 43 generic ML/RL
 gates backed by 86 self-contained MATLAB functions. The Simulink surface also
 contains the validated 50 Hz TEAM 28 full-FEM force-height LUT and a numeric
 HCurl Eddy Bubble reduced-state bridge in Foster modal form. The bridge
@@ -24,23 +23,6 @@ tools for generic Simulink work. Radia extensions own domain-specific CAE,
 MEX, artifact, and validation behavior, not generic connection notices or model
 operations. Keep custom-library toolkit configuration project-relative so
 projects can move between development hosts without embedded workstation paths.
-
-Call `matlab_optuna_mcp_route` and use `matlab_optuna_health` before MATLAB
-execution. Pass the path returned by MATLAB `which('optuna_mex')` as
-`active_mex`. The health tool checks the installed add-on version and MEX hash.
-An explicit `addon_root` or `RADIA_OPTUNA_ADDON_ROOT` overrides the standard
-Windows ProgramData/Optuna installation. Qualification and upstream oracle
-checks are run in ksugahar/optuna.
-
-Respect upstream stewardship when using this route. `radia-optuna` is
-independent and unofficial, uses no Optuna logo, and must not imply affiliation,
-sponsorship, or endorsement. Preserve the applicable Optuna/`optuna-mcp` MIT
-notice for copied or redistributed upstream material. Oracle regeneration runs
-the official MCP locally over stdio with a fresh temporary SQLite database;
-routine tests consume the checked fixture, never open Dashboard, never touch
-shared or production storage, and never automatically file an upstream issue or
-pull request. Public attribution is: "Optuna, the Optuna logo and any related
-marks are trademarks of Preferred Networks, Inc."
 
 For a reusable file exchange, call `radia.vim.ExportHCurlEddyFosterJSON` from
 the NGSolve/Python side and load it with
@@ -85,12 +67,7 @@ dependency for assembling the family, not a runtime dependency for MATLAB or
 Simulink.
 
 Use `matlab_radia_mex_contract` to inspect the current C++ `radia_mex` command
-list and the explicit non-parity boundaries. Use `matlab_optuna_mcp_route` for
-upstream-versus-Radia ownership and `matlab_optuna_simulink_contract` for the
-MATLAB optimization and Simulink difference workflow. Use
-the Optuna release's qualification record when reporting supported parity. Use `matlab_optimize_build` to generate official-MATLAB-MCP
-ready code; a sequential explicit-seed build is eligible for the upstream
-oracle, while a parallel build is a MATLAB integration contract. The MEX
+list and the explicit non-parity boundaries. The MEX
 boundary shares numerical contracts, not Python object
 identity: NGSolve continues to own meshes, spaces, Piola maps, and FE
 orientation.

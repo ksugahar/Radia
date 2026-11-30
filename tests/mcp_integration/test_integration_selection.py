@@ -37,8 +37,6 @@ def test_repository_changes_keep_integration_lane(changed):
 @pytest.mark.parametrize("changed", [
     "validation_test/maglev/results.json",
     "packages/radia-simulink/matlab/+radia/contract.m",
-    "tests/matlab/fixtures/optuna_test_manifest.json",
-    "tests/matlab/fixtures/generate_optuna_test_manifest.py",
     "docs/README.md",
 ])
 def test_unread_foreign_changes_do_not_run_the_integration_lane(changed):
@@ -48,7 +46,6 @@ def test_unread_foreign_changes_do_not_run_the_integration_lane(changed):
 def test_domain_changes_keep_moved_contracts():
     plan = SELECTOR.build_plan(["packages/radia-mcp/src/radia_mcp/matlab/server.py"])
     assert "tests/mcp_integration/test_matlab_source_contract.py" in plan["integration_tests"]
-    assert "tests/mcp_integration/test_matlab_optuna_quality.py" in plan["integration_tests"]
     assert "tests/mcp_integration/test_cubit_golden.py" not in plan["integration_tests"]
 
 

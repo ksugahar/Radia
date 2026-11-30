@@ -99,14 +99,6 @@ the JSON); values are unchanged.
 | radia-mcp | edge-tts | document |
 | radia-mcp | pywin32 | document |
 | radia-mcp | radia-mcp | full |
-| radia-optuna | optuna | upstream |
-| radia-optuna | scipy | upstream |
-| radia-optuna | torch | upstream |
-| radia-optuna | scikit-learn | upstream |
-| radia-optuna | cmaes | upstream |
-| radia-optuna | build | test |
-| radia-optuna | pytest | test |
-| radia-optuna | wheel | test |
 | radia-simulink | numpy | exchange |
 | radia-simulink | h5py | exchange |
 | radia-simulink | radia | coupling |

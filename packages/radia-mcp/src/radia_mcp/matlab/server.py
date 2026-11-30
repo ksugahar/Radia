@@ -8,16 +8,13 @@ from radia_mcp.matlab_agentic_ml import (
     validate_aicia_catalog as _validate_aicia_catalog,
 )
 from . import matlab_agent_guide as _guide
-from .optuna_boundary import matlab_optuna_mcp_route as _optuna_mcp_route
-from .optuna_quality import matlab_optuna_health as _optuna_health
-from .optimize import matlab_cad_topology_build as _cad_topology_build, matlab_optimize_build as _optimize_build, matlab_optimize_resume as _optimize_resume, matlab_sheet_metal_topology_build as _sheet_metal_topology_build
+from .optimize import matlab_cad_topology_build as _cad_topology_build, matlab_sheet_metal_topology_build as _sheet_metal_topology_build
 from .runtime import (
     matlab_extension_contract as _contract,
     matlab_official_server_config as _config,
     matlab_official_server_status as _official_status,
     matlab_radia_acoustic_interface_contract as _boundary,
     matlab_radia_mex_contract as _mex_contract,
-    matlab_optuna_simulink_contract as _optuna_contract,
     matlab_simulink_library_contract as _simulink_library_contract,
 )
 mcp=FastMCP("matlab-mcp-lab")
@@ -49,29 +46,9 @@ def matlab_official_server_status()->str:
     """Report the installed official server and toolkit versions without starting MATLAB."""
     return json.dumps(_official_status(),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_simulink_contract(addon_root:str="")->str:
-    """Describe the table-backed MATLAB Optuna and Simulink workflow."""
-    return json.dumps(_optuna_contract(addon_root),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_mcp_route(topic:str="overview")->str:
-    """Route shared Optuna tools upstream and MATLAB differences to Radia."""
-    return json.dumps(_optuna_mcp_route(topic),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_health(addon_root:str="",active_mex:str="")->str:
-    """Check the installed add-on and optionally compare the path returned by MATLAB which."""
-    return json.dumps(_optuna_health(addon_root,active_mex),ensure_ascii=False,indent=2)
-@mcp.tool()
 def matlab_simulink_library_contract()->str:
     """Describe Radia application blocks and Library Browser registration."""
     return json.dumps(_simulink_library_contract(),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optimize_build(spec_json:str)->str:
-    """Build validated MATLAB code for objective or Simulink optimization."""
-    return json.dumps(_optimize_build(spec_json),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optimize_resume(storage_path:str,n_trials:int,parallel:bool=False)->str:
-    """Build official-MATLAB-MCP-ready code to resume a persisted Study."""
-    return json.dumps(_optimize_resume(storage_path,n_trials,parallel=parallel),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_cad_topology_build(spec_json:str)->str:
     """Build a Cubit + Radia-VIM linearization + LP topology workflow."""
@@ -82,7 +59,7 @@ def matlab_sheet_metal_topology_build(spec_json:str)->str:
     return json.dumps(_sheet_metal_topology_build(spec_json),ensure_ascii=False,indent=2)
 _validation.install()
 
-register_status_tool(mcp,server_name="matlab-mcp-lab", tool_name='radia_matlab_status',description="Official MATLAB MCP composition, Radia/NGSolve MEX bridge, table-backed optimization, Simulink, and generic ML/RL gates",subpackage="radia_mcp.matlab",related_servers=["radia-mcp.ngsolve"])
+register_status_tool(mcp,server_name="matlab-mcp-lab", tool_name='radia_matlab_status',description="Official MATLAB MCP composition, Radia/NGSolve MEX bridge, Simulink, and generic ML/RL gates",subpackage="radia_mcp.matlab",related_servers=["radia-mcp.ngsolve"])
 def main():
     if "--selftest" in sys.argv: c=_contract(); assert c["ok"] and c["tool_count"]==43; print("Radia MATLAB MCP server self-test: OK"); return
     mcp.run()
