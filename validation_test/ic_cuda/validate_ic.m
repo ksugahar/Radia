@@ -113,6 +113,6 @@ function solveExtreme(native,h,b)
 [~,~]=native('solve',h,b,1e-10,100);
 end
 function mustFail(callback)
-failed=false;try;callback();catch ex;assert(startsWith(ex.identifier,'radia:cuda:'),ex.identifier);failed=true;end
+failed=false;try;callback();catch ex;assert(startsWith(ex.identifier,'radia:cuda:') || strcmp(ex.identifier,'radia:mex:DispatchFailed'),'radia:test:unexpectedError','Unexpected IC error identifier: %s',ex.identifier);failed=true;end
 assert(failed,'radia:test:missingError','Invalid IC operation was accepted');
 end

@@ -10,7 +10,7 @@ arguments
 end
 uuid = "9ac2cc0b-8310-44e0-88d8-1587c9f78391";
 before = matlab.addons.toolbox.installedToolboxes();
-assert(~any(strcmpi({before.Guid},uuid)), 'radia:toolbox:ExistingInstall', ...
+assert(isempty(before) || ~any(strcmpi({before.Guid},uuid)), 'radia:toolbox:ExistingInstall', ...
     'The qualification account already owns this toolbox UUID.');
 assert(isempty(which('radia.setup')), 'radia:toolbox:Shadowed', ...
     'A Radia checkout or an existing installation is already on the MATLAB path.');
@@ -87,6 +87,7 @@ end
 
 function uninstallOwned(uuid)
 entries = matlab.addons.toolbox.installedToolboxes();
+if isempty(entries), return; end
 owned = entries(strcmpi({entries.Guid},uuid));
 if isscalar(owned)
     matlab.addons.toolbox.uninstallToolbox(owned);
