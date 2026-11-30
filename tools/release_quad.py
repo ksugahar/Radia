@@ -286,7 +286,6 @@ def _read_repo_versions(labels=None):
     for label, path in [
         ("radia",             REPO / "pyproject.toml"),
         ("radia.__version__", REPO / "src/radia/__init__.py"),
-        ("radia-mcp",         REPO / "packages/radia-mcp/pyproject.toml"),
     ]:
         if labels is not None and label not in labels:
             continue
