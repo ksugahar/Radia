@@ -54,23 +54,11 @@ if backend == "cpu"
         reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
         fixture.real,fixture.imag,fixture.threads);
     cpu = check_installed(root,fullfile(fileparts(reportPath),'cpu-csr'),"cpu");
-    python = pyenv;
-    assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
-        'CPU MEX loaded Python in a fresh MATLAB process.');
-    process = System.Diagnostics.Process.GetCurrentProcess();
-    modules = process.Modules;
-    for index = 0:double(modules.Count)-1
-        item = modules.Item(index);
-        name = char(item.ModuleName);
-        assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
-            'radia:toolbox:PythonDll', 'CPU MEX caused a Python DLL to be loaded.');
-    end
     bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
     assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
         'CPU MEX field differs from the Radia Python oracle.');
     report.cpu_csr = cpu;
     report.cpu_field_bitwise = true;
-    report.matlab_python_free = true;
 else
     csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'),"gpu");
     icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
@@ -79,6 +67,18 @@ else
         fullfile(output,'fld-scale-raw.json'));
     report.cuda_csr = csr;
 end
+python = pyenv;
+assert(strcmp(python.Status,'NotLoaded'), 'radia:toolbox:PythonLoaded', ...
+    'MATLAB acceptance loaded Python in a fresh MATLAB process.');
+process = System.Diagnostics.Process.GetCurrentProcess();
+modules = process.Modules;
+for index = 0:double(modules.Count)-1
+    item = modules.Item(index);
+    name = char(item.ModuleName);
+    assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
+        'radia:toolbox:PythonDll', 'MATLAB acceptance caused a Python DLL to be loaded.');
+end
+report.matlab_python_free = true;
 afterContext = observeContext(pid);
 assert(afterContext == (backend == "gpu"), ...
     'Unexpected CUDA compute context state for %s, PID %d.',backend,pid);

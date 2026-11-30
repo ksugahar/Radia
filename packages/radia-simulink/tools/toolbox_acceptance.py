@@ -130,7 +130,7 @@ def seal(scratch, archive, run_id, attempt):
                  cpu_simulink=cpu_csr["passed"] is True, gpu_simulink=csr["passed"] is True,
                  cpu_no_cuda_context=cpu["cuda_context"]["before"] is False and cpu["cuda_context"]["after"] is False,
                  gpu_cuda_executed=gpu["cuda_context"]["after"] is True and ic["passed"] is True,
-                 matlab_python_free=cpu["matlab_python_free"] is True,
+                 matlab_python_free=all(lane["matlab_python_free"] is True for lane in (cpu, gpu)),
                  cpu_field_bitwise=cpu["cpu_field_bitwise"] is True)
     if not all(gates.values()):
         raise ValueError(f"Installed toolbox gates failed: {gates}")
