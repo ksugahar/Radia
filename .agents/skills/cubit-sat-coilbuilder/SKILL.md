@@ -54,6 +54,13 @@ For the legacy FFAG source, audit the chosen revision explicitly.  The current
 latest FFAG SAT revision reports 18 SAT bodies.  This is an import starting
 point, not proof that all 18 are physical iron or coils.
 
+The FFAG geometry is published as a Cubit journal, not as SAT:
+`validation_test/esrf_radia_examples_cubit/cad/ffag_mrng_dfd_poles_coils.jou`
+rebuilds the MRNG DFD cell (18 named volumes: F/D poles, F/D coils, main
+yokes and shunts) with blocks and groups.  The legacy SAT stays private.  Its
+coil bodies are still geometry evidence only; declare the winding contract in
+the DesignSpec as for any SAT import.
+
 Then import it in a dedicated no-graphics Cubit child process and save the
 volume inventory separately from the original CAD:
 
