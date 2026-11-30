@@ -5,6 +5,8 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
 
 # pybind11 to MEX
 
+MATLAB exposes no Netgen API through MEX or the Python bridge. Generate or edit meshes externally (Cubit via radia_mcp.cubit or build123d + Netgen in Python), run check-vol with the label contract, and load the checked .vol via NGSolve. nglib remains an internal SDK/NGSolve dependency.
+
 Keep Python for each route unless an identical-workload comparison shows it is materially slower than MEX in the intended MATLAB/Simulink workflow, measuring cold start, warmed median, transfers and end-to-end time. Start new routes in Python, with Simulink time steps and online GPU ROM evaluation as expected MEX candidates. Record the measurements that justify each MEX port in the ROM plan. The four approved 0.1.5 commands are already scoped.
 
 At initialization, update or batch boundaries, call Radia/NGSolve Python through one thin explicit bridge where performance is adequate. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
