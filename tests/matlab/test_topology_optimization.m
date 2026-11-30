@@ -206,34 +206,6 @@ verifyError(testCase,@()radia.topopt.optimizeHexSheetTopology(initial, ...
  "radia:topopt:InnerIterations");
 end
 
-function testSheetMetalOptunaRunnerPersistsParetoTrial(testCase)
-study=radia.optuna.createStudy(directions=["minimize","minimize"], ...
- Sampler=radia.optuna.RandomSampler(17),AutoSave=false);
-runner=radia.optuna.SheetMetalRunner( ...
- @(trial)localSheetMetalProblem(trial,testCase.TestData.MeshPath), ...
- Solver="hex-sheet", ...
- ScoreFcn=@(result,trial)[result.state.objective, ...
-     sum(result.state.thickness.*result.state.activation)], ... %#ok<INUSD>
- OutputRoot="C:\temp\radia_sheet_metal_optuna_test");
-trial=study.ask();
-[score,result]=runner.evaluate(trial);
-meshCleanup=onCleanup(@()delete(result.state.mesh));
-study.tell(trial,score);
-verifySize(testCase,score,[1,2]);
-verifyEqual(testCase,height(study.paretoFront()),1);
-verifyEqual(testCase,string(trial.UserAttrs.sheet_metal_solver),"hex-sheet");
-verifyTrue(testCase,isfolder(trial.UserAttrs.run_dir));
-verifyTrue(testCase,isfile(trial.UserAttrs.result_json));
-summary=jsondecode(fileread(trial.UserAttrs.result_json));
-verifyEqual(testCase,string(summary.schema), ...
-    "radia.optuna.sheet-metal-trial.v1");
-verifyEqual(testCase,string(summary.solver),"hex-sheet");
-verifyEqual(testCase,reshape(summary.objective_values,1,[]),score, ...
-    "AbsTol",1e-14);
-verifyEqual(testCase,summary.inner_iteration_count,5);
-clear meshCleanup
-end
-
 function model=localLinearize(density)
 model=struct("response",[density(1)-density(3);density(2)], ...
  "response_jacobian",[-1 0 1;0 1 0]);

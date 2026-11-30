@@ -7,10 +7,6 @@ crystallized as its own package.
 
 ## [Unreleased]
 
-- MATLAB consumes the installed radia-optuna 5.1.0.6 add-on. CI no longer
-  checks out Optuna source. The installed version, receipt, CPU MEX hash and
-  active MATLAB path are checked independently of upstream qualification.
-
 - Retire the bundled NGSolve MCP keys after moving their guidance to Radia MCP.
   The replacements are:
   - `ngsolve-mcp.core` / `ngsolve_usage` → `radia-mcp.ngsolve` / `ngsolve_usage`.

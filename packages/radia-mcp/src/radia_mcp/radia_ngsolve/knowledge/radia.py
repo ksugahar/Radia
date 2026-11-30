@@ -2721,13 +2721,11 @@ radia CPU: Build.ps1 / CMake (supported MSVC + MKL + NGSolve)
   +-> axifem.pyd               (axisymmetric FE, optional)
 
 radia-gpu: independent package-owned MATLAB mexcuda targets
-radia-optuna: standalone repository and release; not built here
 radia-mcp: Cubit export plugin (cubit_to_vol_export.dll), built locally
 ```
 
 CPU `radia` contains Python/pybind11 artifacts only. CPU MEX is unsupported;
-MATLAB/Simulink artifacts belong to `radia-gpu`, while the Optuna
-gateway belongs to `radia-optuna`. Selecting a package target does not make
+MATLAB/Simulink artifacts belong to `radia-simulink`. Selecting a package target does not make
 its artifacts part of another distribution or satisfy another release gate.
 
 ### Prerequisites
@@ -3368,11 +3366,6 @@ The bridge is intentionally contract-based:
   initial state cross MATLAB/MEX once at block start, while each Simulink step
   transfers only the input and output.  Moving height-family interpolation
   remains a MATLAB S-function because its operator changes with position.
-* `radia.optuna.Study` stores trial, parameter, intermediate-value, and user
-  attribute tables in a MAT-file.  `bestValue`, `bestParams`, and
-  `bestSolution` expose the persisted single-objective best after restart;
-  `paretoFront` is the multi-objective route.  `radia.optuna.SimulinkRunner`
-  uses `SimulationInput -> sim -> score -> Study.tell`.
 
 This is a shared numerical interface, not shared Python/MATLAB object identity.
 The MATLAB MEX path does not launch `python.exe`, but the current pip-provided

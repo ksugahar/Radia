@@ -28,7 +28,7 @@ def audit(repo_root: Path) -> dict:
     if manifest.get("implicit_cpu_fallback") is not False:
         errors.append("Implicit CPU fallback must remain disabled")
     expected_owners = {"cpu": "radia", "matlab": "radia-simulink", "simulink": "radia-simulink",
-                       "mcp": "radia-mcp", "optuna": "radia-optuna"}
+                       "mcp": "radia-mcp"}
     if manifest.get("owners") != expected_owners:
         errors.append("integration distribution owners differ from policy")
     rule_ids = [rule["id"] for rule in rules]
