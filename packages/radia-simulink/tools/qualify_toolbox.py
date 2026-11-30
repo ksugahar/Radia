@@ -8,7 +8,7 @@ import re
 import shutil
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_gate import QUALIFIED_WINDOWS_GPU_DEVICES, _repeated_runs_pass, validate_cuda_parity
 from check_python_free_toolbox import check_toolbox
 from scan_private_paths import require_clean, scan

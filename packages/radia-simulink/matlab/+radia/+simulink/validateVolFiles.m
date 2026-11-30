@@ -1,32 +1,35 @@
 function reports = validateVolFiles(volFiles, options)
-%VALIDATEVOLFILES Run check-vol before native solver initialization.
+%VALIDATEVOLFILES Verify previously generated, hash-bound check-vol reports.
+% The offline producer adds mesh_sha256 and, for a strict label contract,
+% contract_sha256 to the passing check-vol JSON. MATLAB only reads that file.
 arguments
     volFiles (:,1) string
     options.ReportDirectory (1,1) string = ""
     options.Contract (1,1) string = ""
 end
-if isempty(volFiles), reports = strings(0,1); return; end
-if strlength(options.ReportDirectory)==0
-    options.ReportDirectory = fullfile("C:\temp","radia_vol_checks");
-end
-if ~isfolder(options.ReportDirectory), mkdir(options.ReportDirectory); end
 reports = strings(size(volFiles));
-for k=1:numel(volFiles)
-    if ~isfile(volFiles(k)), error("radia:simulink:VolMissing", "Missing .vol file: %s",volFiles(k)); end
-    [~,stem] = fileparts(volFiles(k));
-    report = fullfile(options.ReportDirectory,stem+".vol-check.json");
-    command = "check-vol " + quote(volFiles(k)) + " --format json --report-json " + quote(report);
-    if strlength(options.Contract)>0
-        command = command + " --contract " + quote(options.Contract) + " --strict-labels";
+contractHash = "";
+if strlength(options.Contract) > 0
+    contract = radia.simulink.fileFingerprint(options.Contract);
+    contractHash = string(contract.sha256);
+end
+for k = 1:numel(volFiles)
+    [directory,stem] = fileparts(volFiles(k));
+    if strlength(options.ReportDirectory) > 0
+        directory = options.ReportDirectory;
     end
-    [status,output] = system(command);
-    if status ~= 0
-        error("radia:simulink:VolCheckFailed", "check-vol failed for %s:\n%s",volFiles(k),output);
+    report = fullfile(directory,stem+".vol-check.json");
+    assert(isfile(report),'radia:simulink:VolCheckMissing', ...
+        'A stored mesh check is required: %s.',report);
+    evidence = jsondecode(fileread(report));
+    mesh = radia.simulink.fileFingerprint(volFiles(k));
+    assert(isfield(evidence,'passed') && isequal(evidence.passed,true) && ...
+        isfield(evidence,'mesh_sha256') && string(evidence.mesh_sha256) == mesh.sha256, ...
+        'radia:simulink:VolCheckFailed','Stored mesh check failed or does not match %s.',volFiles(k));
+    if strlength(contractHash) > 0
+        assert(isfield(evidence,'contract_sha256') && string(evidence.contract_sha256) == contractHash, ...
+            'radia:simulink:VolCheckContract','Stored mesh check does not match the label contract.');
     end
     reports(k) = report;
 end
-end
-
-function value = quote(path)
-value = '"' + replace(string(path),'"','""') + '"';
 end
