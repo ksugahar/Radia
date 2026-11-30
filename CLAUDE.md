@@ -76,7 +76,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 
 ### CI Execution, Validation Evidence, and Notebook Policy (2026-09-03)
 
-**POLICY** (radia and NGSolve forks; 2026-12-01): all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100); a distribution whose A100 CI passes is accepted for release. The build host (100) is development only, with no CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer work is outside CI; GPU acceptance never gates a push.
+**POLICY** (radia and NGSolve forks; 2026-12-01): all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100); a distribution whose A100 CI passes is accepted for release. The build host (100) is development only, with no Radia CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer work is outside CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build runs only the local pre-push check; validation owns every release build. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
