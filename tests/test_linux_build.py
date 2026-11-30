@@ -24,9 +24,10 @@ spec.loader.exec_module(builder)
 @pytest.mark.parametrize(
     ("machine", "netgen", "ngsolve"),
     [
-        ("x86_64", "6.2.2608.post137", "6.2.2608.post493"),
-        ("x86_64", "6.2.2608+radia.6d6b94a9", "6.2.2608+radia.282496f4e.cpu"),
-        ("aarch64", "6.2.2608+radia.6d6b94a9", "6.2.2608+radia.282496f4e.cuda"),
+        ("x86_64", "6.2.2608.post144", "6.2.2608.post499"),
+        ("aarch64", "6.2.2608.post144", "6.2.2608.post499"),
+        ("x86_64", "6.2.2608+radia.e7309812", "6.2.2608+radia.0e9c9710e.cpu"),
+        ("aarch64", "6.2.2608+radia.e7309812", "6.2.2608+radia.0e9c9710e.cuda"),
     ],
 )
 def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, machine, netgen, ngsolve):

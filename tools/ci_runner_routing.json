@@ -32,11 +32,6 @@
       "target": "github-hosted",
       "legacy_100": false
     },
-    "radia-simulink-release.yml:github-release": {
-      "owner": "radia-simulink",
-      "target": "github-hosted",
-      "legacy_100": false
-    },
     "radia-simulink.yml:ci-impact": {
       "owner": "radia-simulink",
       "target": "github-hosted",
@@ -211,7 +206,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "deb9fe4d8fd88c3088d97a230a69fa1184b0c266e18ff2be5f032c536e8fa8f5",
+      "audit_sha256": "41eab38a3d3295c70cc575c398fbef13192257f19413fd654edee24d9eb5b08b",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"

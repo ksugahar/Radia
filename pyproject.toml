@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "radia"
-version = "5.5.0"
+version = "5.5.1"
 description = "Radia 3D Magnetostatics with NGSolve Integration and TaskManager Parallelization"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -41,8 +41,8 @@ dependencies = [
     "intel-cmplr-lib-rt>=2026,<2027; platform_machine != 'aarch64' and platform_machine != 'arm64'",
     # Build native extensions against the exact fork SDK used by the wheel runtime.
     # Both distributions retain the ngsolve and netgen module names.
-    "ngsolve-radia==6.2.2608.post493; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "netgen-mesher-radia==6.2.2608.post137; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "ngsolve-radia==6.2.2608.post499; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "netgen-mesher-radia==6.2.2608.post144; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]

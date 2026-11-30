@@ -63,15 +63,16 @@ def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
 @pytest.mark.parametrize(
     ("system", "machine", "netgen", "ngsolve", "upstream", "allowed"),
     [
-        ("win32", "AMD64", "post137", "post493", None, True),
-        ("linux", "x86_64", "post137", "post493", None, True),
-        ("linux", "x86_64", "+radia.6d6b94a9", "+radia.282496f4e.cpu", None, True),
-        ("linux", "aarch64", "+radia.6d6b94a9", "+radia.282496f4e.cuda", None, True),
-        ("linux", "aarch64", "+radia.6d6b94a9", "+radia.282496f4e.cpu", None, False),
+        ("win32", "AMD64", "post144", "post499", None, True),
+        ("linux", "x86_64", "post144", "post499", None, True),
+        ("linux", "x86_64", "+radia.e7309812", "+radia.0e9c9710e.cpu", None, True),
+        ("linux", "aarch64", "+radia.e7309812", "+radia.0e9c9710e.cuda", None, True),
+        ("linux", "aarch64", "+radia.e7309812", "+radia.0e9c9710e.cpu", None, False),
+        ("linux", "aarch64", "post144", "post499", None, True),
         ("linux", "aarch64", "post137", "post493", None, False),
-        ("linux", "x86_64", "post137", "+radia.282496f4e.cpu", None, False),
-        ("win32", "AMD64", "+radia.6d6b94a9", "+radia.282496f4e.cuda", None, False),
-        ("win32", "AMD64", "post137", "post493", "6.2.2608", False),
+        ("linux", "x86_64", "post144", "+radia.0e9c9710e.cpu", None, False),
+        ("win32", "AMD64", "+radia.e7309812", "+radia.0e9c9710e.cuda", None, False),
+        ("win32", "AMD64", "post144", "post499", "6.2.2608", False),
     ],
 )
 def test_r18_distribution_guard_checks_platform_and_complete_pairs(
