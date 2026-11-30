@@ -6,7 +6,7 @@ Radia is AI-native, AI-operable electromagnetic CAE through MCP. Users set analy
 Scope: (1) complete and validate HDiv-MMM topology optimization; (2) improve repository and `radia-mcp` quality, validation, build, CI, packaging and release operation.
 Do not add unrelated features. No backward compatibility: keep only the latest design; delete legacy paths, aliases, flags, shims and old releases; repository health comes first.
 ## Repository Boundaries
-Radia, Simulink and MCP (including the Cubit MCP adapter in `radia-mcp`) release here; the Cubit-to-Netgen converter releases with the Netgen fork. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
+Radia, Simulink and MCP (including the Cubit MCP adapter in `radia-mcp`) release here; the Cubit-to-Netgen converter ships with the Netgen fork. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
 `radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its own CI lane and release gate; `radia` publishes on its CPU and A100 Windows GPU lanes, and Flow2 lanes are reference only.
 
 - `src/`, `packages/`: production; integrations belong to their package owner.
@@ -20,7 +20,7 @@ Do not commit logs, transient solver output, binary backups, lock copies, genera
 ## Engineering Architecture
 Prefer established public abstractions over proprietary plumbing.
 - NGSolve owns spaces, orientation, Piola maps, curved geometry, quadrature, assembly, `CoefficientFunction` and `GridFunction` behavior.
-- Generic FE CUDA (ngscuda build, device assembly, sparse direct solvers, CUDA runtime loading) lives in the Netgen/NGSolve fork and goes upstream; Radia keeps only Radia-specific kernels and explicit backend selection.
+- Generic FE CUDA (ngscuda, device assembly, sparse direct solvers, CUDA runtime loading) lives in the Netgen/NGSolve fork and goes upstream; Radia keeps only Radia-specific kernels and explicit backend selection.
 - `radia-mcp`: Radia-method routes (PEEC, pure BEM, HDiv-MMM/VIM, SIBC/ESIM, stream functions, their motors, periodic step reuse, AMS core) and FEM/FEM-BEM guidance (Kelvin/DtN, A-phi, T-Omega, mixed Omega, gauging, AGE, AMS MCP).
 - Cubit and build123d own CAD authoring; Netgen/NGSolve and Cubit own solver meshing; Gmsh is the post-processing target. Modeling APIs use neutral domain names: no reference commercial-solver brands in identifiers, docs, tests or commit messages, and no vendor API compatibility claims.
 - Build thin Python/MATLAB/MCP adapters around tested domain workflows; do not duplicate solver logic or expose every helper (contracts per `packages/radia-mcp/CONTRIBUTING.md`). Keep two genuinely independent analysis routes for important models when feasible.
@@ -69,7 +69,7 @@ The bibliography is managed separately (private). Adopted validation records cit
 STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver boundary is a checked `.vol` regardless of the creation route.
 - Cubit-generated `.vol` files come from the Cubit-to-Netgen converter on a licensed Cubit machine; build123d + Netgen is the explicit alternative. radia CI consumes committed fixtures: a missing required fixture fails the test; only explicitly optional validation inputs may skip visibly.
 - Drive Cubit headless (APREPRO/Python CLI) and export through `radia_mcp.cubit`. LLM/MCP Cubit execution is always batch/nographics and fails rather than launching or attaching to a GUI; `export vol` runs only in the external worker, and journal/checkpoint handoff is artifact-only.
-- The whole Cubit-to-Netgen converter (labels, element orientation, high-order curving, periodic identification, the `export vol` plugin and the in-memory route) moves with its tests into the Netgen fork, all features kept (user 2026-12-01). `radia_mcp.cubit` keeps a thin Cubit MCP adapter; Radia deletes its converter once the fork matches it on the same inputs. `radia` owns check-vol (`radia.vol_check`), used one-way.
+- The whole Cubit-to-Netgen converter moves with its tests and all features (curving, refit, periodicity, plugin, in-memory route) into the Netgen fork. `radia_mcp.cubit` keeps a thin Cubit MCP adapter; Radia deletes its converter once the fork matches it on the same inputs. `radia` owns check-vol (`radia.vol_check`), used one-way.
 - Every solver-bound `.vol` passes `check-vol` with its versioned label contract before solver or Simulink initialization. Label checks validate topology/naming; DesignSpec validates physical data. Preserve canonical CAD, mesh, contracts and generation sources; remove only verified scratch or superseded output.
 
 ## Evidence And CI
@@ -79,7 +79,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 **POLICY** (radia and NGSolve forks; 2026-12-01): all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100); a distribution whose A100 CI passes is accepted for release. The build host (100) is development only, with no Radia CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer work is outside CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
-Build runs only the local pre-push check; validation owns every release build. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
+Build runs only the pre-push check; validation builds every release. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
 NGSolve starts from checked exported .vol files; validation runs Cubit headless only.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
@@ -121,11 +121,11 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 
 ## Build And Release
 
-- The validation role builds the candidate (`Build.ps1`/CMake, reviewed isolated sources) and its GPU/MATLAB lanes at one SHA. Never substitute dev artifacts into the validation wheel runtime or others' runtimes.
+- Validation builds the candidate (`Build.ps1`/CMake, reviewed isolated sources) and GPU/MATLAB lanes at one SHA. Never substitute dev artifacts into the validation wheel runtime or others' runtimes.
 - PyPI: Windows wheel only; Linux is GitHub source (`tools/build_linux.py`).
 - Dependency versions live in package metadata and CI; do not duplicate pins here. Retire old builds/fallbacks/toolchains after consumer/unique-work checks; no rollback reserves.
 - Install MKL from its supported package dependency; do not bundle MKL or an Intel-specific NumPy build. `radia_motor_rom.dll` is Radia-owned. Release wheels contain no third-party DLLs except dependencies explicitly permitted by packaging policy.
-- `release-quad` gate: the required lane receipts (exact-source CI, artifact hashes, native/machine gates); deploys nothing; legacy `release_quad.py done` is not it; host bindings/skills stay private. Keep exact-wheel/scientific gates separate. Verify fresh imports after deployment. Before tagging dispatch `Radia Native Release` at that SHA; `ci-verify` requires success.
+- `release-quad` gate: required lane receipts (exact-source CI, artifact hashes, native/machine gates); deploys nothing; legacy `release_quad.py done` is not it; host bindings/skills stay private. Keep exact-wheel/scientific gates separate. Verify fresh imports after deployment. Before tagging dispatch `Radia Native Release` at that SHA; `ci-verify` requires success.
 
 ## Optuna
 
