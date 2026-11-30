@@ -19,7 +19,7 @@ if options.Backend == "cpu"
 else
     [sources, charges] = surfaceSamples(boxes);
     assert(~isempty(charges), 'radia:fld:EmptySources', 'CUDA Fld requires a nonzero magnetization.');
-    context = radia.gpu.LaplaceFMM(sources,points,Order=8);
+    context = radia.gpu.LaplaceFMM(sources,points,Order=8,Separation=3,LeafCapacity=64);
     cleanup = onCleanup(@()delete(context));
     [field, info] = radia.gpu.fieldCloudFMM(context,gpuArray(charges));
     field = gather(field)*1e-7; % mu0/(4*pi); exterior B=mu0 H.
