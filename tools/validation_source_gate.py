@@ -413,7 +413,9 @@ class GitHub:
         return None
 
 
-def run(root, out, force=False, client=None, numerical_plan=None):
+def run(root, out, force=False, client=None, numerical_plan=None, exclude_paths=()):
+    if exclude_paths and (not force or numerical_plan is not None):
+        raise ValueError("Path exclusions require forced execution without a numerical plan")
     planned = None
     if numerical_plan is not None:
         from ci_numerical_runtime import verified_plan, selected_paths
@@ -440,6 +442,10 @@ def run(root, out, force=False, client=None, numerical_plan=None):
         result['reuse_detail']=str(error)
         result['rejected_untracked_paths']=getattr(error,'paths',[])
         print(result['reuse_reason']+': '+result['reuse_detail'],flush=True)
+    if exclude_paths:
+        fingerprint = None  # A partial profile cannot certify reuse of the full tier.
+        result.update(fingerprint=None, excluded_paths=list(exclude_paths),
+                      reuse_reason='explicit test exclusions')
     found=None
     if not force and fingerprint and client:
         try: found=client.find(root,fingerprint)
@@ -456,6 +462,8 @@ def run(root, out, force=False, client=None, numerical_plan=None):
         evidence.unlink(missing_ok=True)  # Never accept a previous attempt's XML.
         command=[sys.executable,'tools/run_test_tier.py','--profile',PROFILE,'--junitxml',str(out/'solver-heavy.xml')]
         if numerical_plan is not None: command += ['--numerical-plan', str(numerical_plan)]
+        for path in exclude_paths:
+            command.extend(('--exclude-path', path))
         process=subprocess.run(command,cwd=root,check=False)
         if process.returncode==0:
             try:
@@ -477,9 +485,10 @@ if __name__=='__main__':
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--force',action='store_true')
     parser.add_argument('--numerical-plan',type=Path)
+    parser.add_argument('--exclude-path', action='append', default=[])
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     token=os.environ.get('GH_TOKEN')
     repo=os.environ.get('GITHUB_REPOSITORY')
     client=GitHub(repo,token) if token and repo else None
-    sys.exit(run(root,args.output,args.force,client,args.numerical_plan))
+    sys.exit(run(root,args.output,args.force,client,args.numerical_plan,args.exclude_path))

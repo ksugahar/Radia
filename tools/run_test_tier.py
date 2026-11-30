@@ -115,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--collect-only", action="store_true")
     parser.add_argument("--since", help="Add affected lightweight contracts since this commit; empty means all registered impacts")
     parser.add_argument("--numerical-plan", type=Path, help="Recompute and verify exact-source per-case selection")
+    parser.add_argument("--exclude-path", action="append", default=[])
     args = parser.parse_args(argv)
 
     prune_solver_pr = False
@@ -140,6 +141,15 @@ def main(argv: list[str] | None = None) -> int:
                         previous_manifest = read_previous_manifest(args.since)
             paths = select_impact_tests(paths, changed, previous_manifest=previous_manifest,
                                         profile_name=args.profile)
+        if args.exclude_path:
+            if args.profile not in {"solver-numerics", "solver-heavy"} or args.numerical_plan or args.since is not None:
+                raise ValueError("Path exclusions require an explicit full solver profile")
+            unknown = set(args.exclude_path) - set(paths)
+            if unknown:
+                raise ValueError(f"Unknown excluded test paths: {sorted(unknown)}")
+            paths = [path for path in paths if path not in args.exclude_path]
+            if not paths:
+                raise ValueError("Test exclusions emptied the selected profile")
         if args.profile == "fast-contracts":
             check_light_selection(paths)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
