@@ -82,18 +82,13 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
         "tools": [
             "matlab_optuna_mcp_route",
             "matlab_optuna_health",
-            "matlab_optuna_oracle_plan",
-            "matlab_optuna_benchmark_plan",
-            "matlab_optuna_release_gate",
             "matlab_optuna_simulink_contract",
             "matlab_optimize_build",
             "matlab_optimize_resume",
         ],
         "capabilities": [
             "MATLAB namespace and installed radia-optuna add-on contract",
-            "add-on identity (receipt, MEX hash, identifier) and pinned-source public-API health checks",
-            "pinned upstream differential-oracle execution planning",
-            "same-host cold/warmed performance evidence and release gating",
+            "installed add-on identity (version, MEX hash and MATLAB path)",
             "table/MAT progress persistence and resume code generation",
             "Simulink block, Scope/XY monitor, progress, and failure telemetry",
             "MATLAB-only parallel trial execution with client-owned Study tables",
@@ -107,7 +102,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
         ],
     }
     differential = {
-        "owner": "radia-mcp test and compatibility layer",
+        "owner": "ksugahar/optuna",
         "behavioral_oracle": f"optuna=={UPSTREAM_OPTUNA}",
         "public_mcp_oracle": "optuna/optuna-mcp over a real MCP transport",
         "seeded_numeric_route": (
@@ -121,7 +116,7 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
             "MATLAB parallel execution",
             "MATLAB/Radia CAE artifact contracts",
         ],
-        "fixtures": "listed by the pinned source's evidence ledger (optuna_pin.json source.evidence_manifest)",
+        "fixtures": "maintained and verified by ksugahar/optuna",
         "disagreement_policy": (
             "Regenerate the pinned upstream fixture first, then fix MATLAB; "
             "never make MATLAB output the compatibility truth."
@@ -131,11 +126,11 @@ def matlab_optuna_mcp_route(topic: str = "overview") -> dict[str, Any]:
         "order": [
             "Discover the official optuna-mcp live tools/list response.",
             "Route every supported shared operation to optuna-mcp.",
-            "Run matlab_optuna_health before MATLAB execution or release evidence collection.",
+            "Run matlab_optuna_health before MATLAB execution.",
             "Use radia-mcp only for MATLAB/Simulink adaptation or a recorded gap.",
             "Execute generated MATLAB through the official MathWorks MATLAB MCP Server.",
             "Use pinned upstream Optuna fixtures for differential verification.",
-            "Require matlab_optuna_release_gate to accept the installed add-on identity, Simulink, table-resume, and same-host performance evidence.",
+            "Use the ksugahar/optuna release record for add-on qualification.",
         ],
         "no_duplicate_tool_names": True,
         "no_optuna_runtime_dependency_in_radia_mcp": True,

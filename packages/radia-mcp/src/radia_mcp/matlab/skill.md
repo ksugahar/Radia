@@ -25,48 +25,12 @@ MEX, artifact, and validation behavior, not generic connection notices or model
 operations. Keep custom-library toolkit configuration project-relative so
 projects can move between development hosts without embedded workstation paths.
 
-Call `matlab_optuna_mcp_route` first, then call `matlab_optuna_health` before
-executing or releasing the MATLAB package. radia-optuna ships only a MATLAB
-add-on (`.mltbx`); set `RADIA_OPTUNA_ADDON_ROOT` to the installed add-on folder
-and `RADIA_OPTUNA_SOURCE` to a clean checkout at the SHA in `optuna_pin.json`.
-The health gate checks the add-on receipt, MEX SHA-256, identifier and version
-against the pin, compares the add-on tree with the pinned source, and derives
-its counts from the pinned source's evidence ledger (public-API coverage,
-oracle hashes, test-policy manifest), its gateway command table, Simulink entry
-points, and upstream notices; never replace those checks with a fixed class or
-function count. Every shared operation present in the
-official `optuna/optuna-mcp` live `tools/list` belongs to that upstream server;
-radia-mcp must not proxy or reimplement it. Radia owns the MATLAB differences:
-table/MAT persistence, `OptimizationSession` lifecycle/checkpoint/selection,
-Simulink pause/resume/select/apply controls and telemetry, MATLAB
-parallel execution, `optuna_mex`, and CAE artifact adapters. For Simulink
-optimization, use the MATLAB-native `radia.optuna` route rather than calling
-MATLAB Engine once per Python Optuna trial. `Study` and `Trial` remain readable
-MATLAB objects and own MAT persistence. The required independent `optuna_mex`
-gateway is inspected with `radia.optuna.nativeStatus`; a missing-MEX fallback is
-not permitted. The Optimization block exposes start/cancel/pause/resume/apply,
-selected/current/checkpoint telemetry, attempted/pruned/failed trial counts,
-and a numeric failure class while preserving failed CAE trials. Generic Python
-Optuna and its official MCP server remain external
-tools, not dependencies of the Radia Simulink loop. Seeded numerical comparison
-uses the pinned upstream `optuna` release directly, because the verified
-upstream MCP sampler tool does not expose a seed.
-
-Use `matlab_optuna_oracle_plan` to select the checked differential suite and
-obtain code for the official MathWorks MATLAB MCP Server's
-`evaluate_matlab_code` operation; the plan runs the pinned source's MATLAB
-tests against the installed add-on. Fixtures are regenerated only in the
-radia-optuna source repository (direct pinned upstream `optuna`, and the
-official `optuna/optuna-mcp` stdio transport), never by radia-mcp. Use
-`matlab_optuna_benchmark_plan` for same-host, identical-input cold/warmed
-measurements. Finish with `matlab_optuna_release_gate`, which requires the pinned
-installed add-on identity (receipt, MEX hash, identifier; optionally the
-released archive SHA-256), all policy-classified MATLAB
-tests, standalone Simulink success and typed-failure paths, seven-table MAT
-resume, equal seeded checksums, and MATLAB warmed medians no slower than the
-pinned Python oracle. These Radia tools plan and validate the MATLAB difference;
-they never proxy upstream Study/Trial tools or replace the official MATLAB
-execution server.
+Call `matlab_optuna_mcp_route` and use `matlab_optuna_health` before MATLAB
+execution. Pass the path returned by MATLAB `which('optuna_mex')` as
+`active_mex`. The health tool checks the installed add-on version and MEX hash.
+An explicit `addon_root` or `RADIA_OPTUNA_ADDON_ROOT` overrides the standard
+Windows ProgramData/Optuna installation. Qualification and upstream oracle
+checks are run in ksugahar/optuna.
 
 Respect upstream stewardship when using this route. `radia-optuna` is
 independent and unofficial, uses no Optuna logo, and must not imply affiliation,
@@ -124,12 +88,7 @@ Use `matlab_radia_mex_contract` to inspect the current C++ `radia_mex` command
 list and the explicit non-parity boundaries. Use `matlab_optuna_mcp_route` for
 upstream-versus-Radia ownership and `matlab_optuna_simulink_contract` for the
 MATLAB optimization and Simulink difference workflow. Use
-`matlab_optuna_compatibility_contract` for the checked pinned-upstream Optuna
-surface and version/hash provenance, and `matlab_optuna_oracle_audit` before
-reporting supported parity. Never describe the MATLAB layer as a complete or
-drop-in Optuna implementation unless the generated required-scope evidence
-closure has zero missing, asserted, and unmapped entries; wider inventory
-assertions must remain separately counted. Use `matlab_optimize_build` to generate official-MATLAB-MCP
+the Optuna release's qualification record when reporting supported parity. Use `matlab_optimize_build` to generate official-MATLAB-MCP
 ready code; a sequential explicit-seed build is eligible for the upstream
 oracle, while a parallel build is a MATLAB integration contract. The MEX
 boundary shares numerical contracts, not Python object

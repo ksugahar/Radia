@@ -622,18 +622,6 @@
       ]
     },
     {
-      "pattern": "tests/matlab/test_optuna*.m",
-      "owners": [
-        "radia-mcp"
-      ]
-    },
-    {
-      "pattern": "validation_test/radia_optuna/**",
-      "owners": [
-        "radia"
-      ]
-    },
-    {
       "pattern": "validation_test/optimization/*optuna*",
       "owners": [
         "radia"
@@ -1537,12 +1525,6 @@
         "detail": "radia-mcp MATLAB/Simulink/acoustic contracts and runtime read these radia-simulink sources."
       },
       "selection": "all_owners"
-    },
-    {
-      "pattern": "validation_test/optimization/benchmark_*",
-      "owners": [
-        "radia-mcp"
-      ]
     },
     {
       "pattern": "validation_test/vim_coupled/results_*.json",
@@ -3285,11 +3267,9 @@
             "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m",
             "packages/radia-simulink/matlab/+radia/+acoustic/**",
             "packages/radia-simulink/native/radia_cuda_csr_pcg.cu",
-            "tests/matlab/test_optuna*.m",
             "validation_test/radia_mcp/**",
             "validation_test/vim_coupled/results_*.json",
             "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json",
-            "validation_test/optimization/benchmark_*",
             "docs/**/*.msh",
             "validation_test/**/*.msh",
             "src/radia/panels/samples/**/*.msh",
@@ -3324,11 +3304,9 @@
             "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m",
             "packages/radia-simulink/matlab/+radia/+acoustic/**",
             "packages/radia-simulink/native/radia_cuda_csr_pcg.cu",
-            "tests/matlab/test_optuna*.m",
             "validation_test/radia_mcp/**",
             "validation_test/vim_coupled/results_*.json",
             "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json",
-            "validation_test/optimization/benchmark_*",
             "docs/**/*.msh",
             "validation_test/**/*.msh",
             "src/radia/panels/samples/**/*.msh",

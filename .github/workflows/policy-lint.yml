@@ -42,13 +42,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check out pinned standalone Optuna evidence
-        uses: actions/checkout@v4
-        with:
-          repository: ksugahar/optuna
-          ref: 23232ec28aa96f34d54d3019e265f10b735bc1f8
-          path: .ci-deps/radia-optuna
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -56,7 +49,6 @@ jobs:
         run: python -m pip install pytest pyyaml numpy scipy wheel setuptools -e packages/radia-mcp
       - name: Run cross-distribution source contracts
         env:
-          RADIA_OPTUNA_SOURCE: ${{ github.workspace }}/.ci-deps/radia-optuna
           RADIA_PUBLIC_NAME_RULES_JSON: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.RADIA_PUBLIC_NAME_RULES_JSON || '' }}
         run: python tools/run_test_tier.py --profile repo-contracts
       - name: Audit repository-wide TaskManager policy

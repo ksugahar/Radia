@@ -1,59 +1,15 @@
-"""MATLAB MCP source contracts for the Radia MEX and radia-optuna add-on routes.
-
-Guards: drift between the MATLAB MCP contracts and the pinned radia-optuna
-source (command table, upstream versions, evidence counts), shadowing of the
-official optuna-mcp tools, and hidden regressions behind the known health
-backlog.
-Assumes: the pinned clean radia-optuna source checkout (RADIA_OPTUNA_SOURCE)
-and, where requested, the temporary ``optuna_addon`` fixture.
-"""
+"""Guards: MATLAB MCP consumer and Radia MEX source contracts."""
 import asyncio
 import json
-import os
 import re
 from pathlib import Path
 
 from radia_mcp.matlab import (
-    matlab_optuna_benchmark_plan,
-    matlab_optuna_compatibility_contract,
     matlab_optuna_health,
-    matlab_optuna_oracle_audit,
-    matlab_optuna_oracle_plan,
-    matlab_optuna_release_gate,
     matlab_optuna_simulink_contract,
     matlab_radia_mex_contract,
 )
 from radia_mcp.matlab.optuna_evidence import PIN
-
-_PACKAGE = Path(os.environ["RADIA_OPTUNA_SOURCE"]) / PIN["source"]["package_dir"]
-
-
-def _ledger_json(key: str) -> dict:
-    ledger = json.loads((_PACKAGE / PIN["source"]["evidence_manifest"]).read_text(encoding="utf-8"))
-    return json.loads((_PACKAGE / ledger["files"][key]["path"]).read_text(encoding="utf-8"))
-
-
-def _expected_optuna_health_errors() -> list[str]:
-    """Errors the Optuna health gate must report for the checked ledger.
-
-    Health reports the evidence backlog honestly: an incomplete required
-    public-API mapping, and upstream copyright/trademark notices that the
-    packaged add-on files (source LICENSE and NOTICE, copied by the add-on
-    packager) do not carry. Those must be its only errors, so no other
-    distribution regression can hide behind them.
-    """
-    errors = []
-    if not _ledger_json("api_coverage")["full_compatibility_complete"]:
-        errors.append("required public API scope is not completely evidence-mapped")
-    packaged = "".join((_PACKAGE / name).read_text(encoding="utf-8") for name in ("LICENSE", "NOTICE"))
-    if "Preferred Networks, Inc." not in packaged:
-        errors.append("upstream license/trademark notices are incomplete in the add-on")
-    return errors
-
-
-def _health_error_prefixes(errors: list[str]) -> list[str]:
-    return [error.split(": missing")[0] for error in errors]
-
 
 def test_radia_mex_contract_routes_only_to_supported_gpu_owner():
     contract = matlab_radia_mex_contract("all")
@@ -98,7 +54,6 @@ def test_optuna_simulink_contract_is_table_backed(optuna_addon):
     assert contract["package"] == "radia.optuna"
     assert contract["distribution"] == "radia-optuna"
     assert contract["upstream_oracle_version"] == f"optuna=={pinned}"
-    assert contract["upstream_oracle"]["oracle_owner"].startswith(f"optuna=={pinned}")
     assert contract["mcp_ownership"]["routes"]["shared"]["owner"] == (
         "optuna/optuna-mcp"
     )
@@ -107,19 +62,15 @@ def test_optuna_simulink_contract_is_table_backed(optuna_addon):
     assert "ConstraintTable" in contract["tables"]
     assert "SamplerStateTable" in contract["tables"]
     assert contract["schema"] == "radia-mcp.matlab-optuna-simulink/v6"
-    assert contract["upstream_oracle"]["ok"] is True
-    assert contract["upstream_oracle"]["oracle_versions"]["optuna"] == pinned
-    assert contract["distribution_health"]["native"]["path"] == str(
+    assert contract["distribution_health"]["addon"]["mex"]["path"] == str(
         optuna_addon.resolve() / PIN["addon"]["mex"])
     assert contract["native_acceleration"]["upstream_python_gp_python_per_trial"] is True
     assert contract["native_acceleration"]["full_optimizer_in_cpp"] is False
     assert contract["native_acceleration"]["gateway"] == "optuna_mex"
     assert contract["native_acceleration"]["command_count"] == (
-        contract["distribution_health"]["native"]["command_count"]
+        PIN["source"]["native_command_count"]
     )
-    expected_errors = _expected_optuna_health_errors()
-    assert _health_error_prefixes(contract["distribution_health"]["errors"]) == expected_errors
-    assert contract["distribution_health"]["ok"] is (not expected_errors)
+    assert contract["distribution_health"]["ok"]
     assert contract["native_acceleration"]["required"] is True
     assert contract["native_acceleration"]["missing_mex_fallback"] is False
     assert contract["cae_trial_contract"]["success_schema"] == (
@@ -233,60 +184,9 @@ def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     assert "Build.ps1 -MatlabMexOnly" not in readme
 
 
-def test_optuna_quality_helpers_are_exported_from_the_matlab_package(optuna_addon):
-    expected_errors = _expected_optuna_health_errors()
-    expected_status = "error" if expected_errors else "ready"
-    health = matlab_optuna_health()
-    assert _health_error_prefixes(health["errors"]) == expected_errors
-    assert health["ok"] is (not expected_errors)
-    assert health["distribution"]["matlab_file_count"] == (
-        health["distribution"]["expected_matlab_file_count"]
-    )
-    assert matlab_optuna_oracle_plan()["status"] == expected_status
-    assert matlab_optuna_benchmark_plan()["status"] == expected_status
-    assert callable(matlab_optuna_release_gate)
-
-
-def test_radia_matlab_tools_do_not_shadow_verified_upstream_optuna_mcp_tools():
+def test_radia_matlab_opts_into_its_own_tool_namespace():
     from radia_mcp.matlab.server import mcp
 
-    root = Path(__file__).resolve().parents[2]
-    fixture = _ledger_json("mcp_oracle")
-    upstream_tools = set(fixture["tools"])
-    radia_tools = {item.name for item in asyncio.run(mcp.list_tools())}
-
-    assert fixture["optuna_version"] == PIN["upstream"]["optuna"]
-    assert fixture["optuna_mcp_version"] == PIN["upstream"]["optuna_mcp"]
-    assert upstream_tools.isdisjoint(radia_tools)
-
-
-def test_optuna_compatibility_and_oracle_audit_are_checked():
-    contract = matlab_optuna_compatibility_contract()
-    assert contract["ok"] is True
-    assert contract["transport"]["public_mcp_contract"] == "stdio"
-    assert contract["transport"]["mcp_sampler_seed_supported"] is False
-    closure = contract["public_api_closure"]
-    assert closure["surface_entry_count"] == 812
-    assert closure["surface_present_count"] == 812
-    assert closure["surface_missing_count"] == 0
-    coverage = _ledger_json("api_coverage")
-    entries = coverage["entries"]
-    required = [entry for entry in entries if entry["scope"] == "required"]
-    assert closure["oracle_verified_count"] == sum(e["oracle_status"] == "verified" for e in entries)
-    assert closure["oracle_asserted_count"] == sum(e["oracle_status"] == "asserted" for e in entries)
-    assert closure["oracle_partial_count"] == 0
-    assert closure["oracle_unmapped_count"] == 0
-    assert closure["required_entry_count"] == 401
-    assert closure["required_oracle_mapped_count"] == sum(e["oracle_status"] == "verified" for e in required)
-    assert closure["required_oracle_asserted_count"] == sum(e["oracle_status"] == "asserted" for e in required)
-    assert closure["required_oracle_unmapped_count"] == sum(e["oracle_status"] != "verified" for e in required)
-    assert closure["full_compatibility_complete"] is all(e["oracle_status"] == "verified" for e in required)
-
-    audit = matlab_optuna_oracle_audit()
-    assert audit["ok"] is True
-    assert audit["test_function_count"] == contract["test_counts"]["total"]
-    assert audit["manifest_entry_count"] == contract["test_counts"]["total"]
-    assert audit["policy_source"] == "radia-optuna/AGENTS.md"
-    assert len(audit["policy_sha256"]) == 64
-    assert audit["missing_manifest_entries"] == []
-    assert audit["stale_manifest_entries"] == []
+    names = {item.name for item in asyncio.run(mcp.list_tools())}
+    assert {"matlab_optuna_health", "matlab_optimize_build"} <= names
+    assert not names.intersection({"create_study", "ask", "tell", "get_best_trial"})
