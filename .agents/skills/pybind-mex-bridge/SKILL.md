@@ -5,7 +5,9 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
 
 # pybind11 to MEX
 
-Use MEX for Simulink time steps, online ROM evaluation and other measured hot paths. At initialization, update or batch boundaries, call Radia/NGSolve Python through one thin explicit bridge where performance is adequate. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
+Keep Python for each route unless an identical-workload comparison shows it is materially slower than MEX in the intended MATLAB/Simulink workflow, measuring cold start, warmed median, transfers and end-to-end time. Start new routes in Python, with Simulink time steps and online GPU ROM evaluation as expected MEX candidates. Record the measurements that justify each MEX port in the ROM plan. The four approved 0.1.5 commands are already scoped.
+
+At initialization, update or batch boundaries, call Radia/NGSolve Python through one thin explicit bridge where performance is adequate. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
 
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
