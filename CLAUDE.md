@@ -7,7 +7,7 @@ Scope: (1) complete and validate HDiv-MMM topology optimization; (2) improve rep
 Do not add unrelated features. No backward compatibility: keep only the latest design; delete legacy paths, aliases, flags, shims and old releases; repository health comes first.
 ## Repository Boundaries
 Radia, Simulink and MCP (including Cubit MCP, export and GUI in `radia-mcp`) release here. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
-`radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `radia-optuna` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its CI lane, yet releases wait for all four lane receipts.
+`radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its CI lane, yet releases wait for all four lane receipts.
 
 - `src/`, `packages/`: production; integrations belong to their package owner.
 - `tests/`: protect against breakage by future changes, every push, impact-selected: surrogate tests (an adopted case's coarsest convergence level vs its stored baseline; ~1 % off analytic is fine: it guards code, not accuracy) and lint-like contracts. Docstrings state `Guards:`/`Assumes:`; never independent validation.
@@ -96,7 +96,7 @@ No workflow selects a retired or user-desktop runner.
 Radia is implemented only by AI agents; humans do not write code. Tests therefore target AI-typical failures, not human slips:
 - Acceptance criteria (validation thresholds, reference values, tolerances) are human-owned. Changing them requires explicit user approval; agents may only propose, with evidence.
 - Lifecycle: computation time is scale. A feature is adopted when its user-approved criterion passes in `validation_test/`; the coarsest level becomes a `tests/` surrogate test calling the same production entries (<= 30 s target; runtime recorded); at creation and regeneration a temporary production mutation per guarded feature must fail it and pass once restored. Lint-like contracts: policy, packaging, API, fail-loud. Development unit tests are triaged when committed: contract, validation or deletion. Tests are fluid, not a constitution: a new test may retire those it supersedes, a suite that only grows is a defect, overlap across paths is welcome; only full duplicates (same purpose, quantity, model and failure signal) are retired. Baselines regenerate only after validation re-certification, with review (reason, diff). Explanatory milestones go to `docs/**/*.ipynb`, validated workflows to radia-mcp.
-- Verified-reference rule: test a new implementation on identical inputs against a validated program, not its own output (MEX/GPU vs `radia` Python CPU; radia-optuna vs pinned upstream Optuna), in CI on every build. Its author never certifies expected values or baselines; reciprocal review checks oracle independence.
+- Verified-reference rule: test a new implementation on identical inputs against a validated program, not its own output (MEX/GPU vs `radia` Python CPU; optuna-matlab vs pinned upstream Optuna), in CI on every build. Its author never certifies expected values or baselines; reciprocal review checks oracle independence.
 - Assertions report actual and expected values. Prefer behavioral tests and generated single sources of truth over string-pinned text checks.
 - Never claim results that were not executed; evidence carries the source SHA and artifact hashes. Keep files small enough for an agent's context.
 
@@ -128,13 +128,13 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 
 ## Optuna
 
-radia-optuna is a CPU-only MATLAB add-on built, compared against the pinned
-upstream Optuna in its own CI, and released in ksugahar/optuna. It knows nothing
+optuna-matlab is a CPU-only MATLAB add-on built, compared against the pinned
+upstream Optuna in its own CI, and released in ksugahar/optuna-matlab. It knows nothing
 about Radia: no references, dependencies or `+radia` namespace. Radia may
 publish optional radia-simulink examples that call `optuna.*`, with their own
 verification against the released add-on (exact version and MEX hash); they
-are never a radia-optuna release condition. radia, radia-mcp and their CI
-neither use nor test radia-optuna. Generic Python use stays with upstream Optuna and optuna-mcp.
+are never an optuna-matlab release condition. radia, radia-mcp and their CI
+neither use nor test optuna-matlab. Generic Python use stays with upstream Optuna and optuna-mcp.
 
 ## Git And Agents
 
