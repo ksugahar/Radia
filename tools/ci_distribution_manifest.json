@@ -4148,15 +4148,7 @@
       "scope": "distribution",
       "native": false,
       "events": {
-        "workflow_dispatch": {
-          "inputs": {
-            "sha": {
-              "description": "Full commit SHA of a successful radia-simulink push run",
-              "required": "true",
-              "type": "string"
-            }
-          }
-        }
+        "workflow_dispatch": {}
       },
       "selector_refs": [],
       "markdown_inputs": [],
