@@ -20,7 +20,7 @@ Do not commit logs, transient solver output, binary backups, lock copies, genera
 ## Engineering Architecture
 Prefer established public abstractions over proprietary plumbing.
 - NGSolve owns spaces, orientation, Piola maps, curved geometry, quadrature, assembly, `CoefficientFunction` and `GridFunction` behavior.
-- Generic FE CUDA (ngscuda, device assembly, sparse direct solvers, CUDA runtime loading) lives in the Netgen/NGSolve fork and goes upstream; Radia keeps only Radia-specific kernels and explicit backend selection.
+- Generic FE CUDA (ngscuda, device assembly, sparse direct solvers, CUDA runtime loading) lives in the Netgen/NGSolve fork; Radia keeps only Radia-specific kernels and explicit backend selection.
 - `radia-mcp`: Radia-method routes (PEEC, pure BEM, HDiv-MMM/VIM, SIBC/ESIM, stream functions, their motors, periodic step reuse, AMS core) and FEM/FEM-BEM guidance (Kelvin/DtN, A-phi, T-Omega, mixed Omega, gauging, AGE, AMS MCP).
 - Cubit and build123d own CAD authoring; Netgen/NGSolve and Cubit own solver meshing; Gmsh is the post-processing target. Modeling APIs use neutral domain names: no reference commercial-solver brands in identifiers, docs, tests or commit messages, and no vendor API compatibility claims.
 - Build thin Python/MATLAB/MCP adapters around tested domain workflows; do not duplicate solver logic or expose every helper (contracts per `packages/radia-mcp/CONTRIBUTING.md`). Keep two genuinely independent analysis routes for important models when feasible.
@@ -79,7 +79,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 **POLICY** (radia and NGSolve forks; 2026-12-01): all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100); a distribution whose A100 CI passes is accepted for release. The build host (100) is development only, with no Radia CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer work is outside CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
-Build runs only the pre-push check; validation builds every release. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
+Build runs only the pre-push check; validation builds releases. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
 NGSolve starts from checked exported .vol files; validation runs Cubit headless only.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
