@@ -2,6 +2,11 @@ name: radia-simulink A100 toolbox qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Frozen main commit for the A100 toolbox acceptance
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +21,8 @@ jobs:
     runs-on: [self-hosted, Windows, X64, gpu-a100]
     timeout-minutes: 100
     env:
+      RADIA_TOOLBOX_CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      RADIA_TOOLBOX_EVIDENCE_ROOT: ${{ vars.RADIA_TOOLBOX_EVIDENCE_ROOT }}
       RADIA_TOOLBOX_NATIVE_ROOT: ${{ vars.RADIA_TOOLBOX_NATIVE_ROOT }}
     steps:
       - uses: actions/checkout@v4
@@ -26,10 +33,18 @@ jobs:
           if (!$env:RADIA_TOOLBOX_NATIVE_ROOT -or ![IO.Path]::IsPathFullyQualified($env:RADIA_TOOLBOX_NATIVE_ROOT)) {
             throw 'A100 qualification requires the approved native receipt root.'
           }
-          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch.' }
+          if ($env:RADIA_TOOLBOX_EVIDENCE_ROOT -notmatch '^W:[\\/]' -or
+              !(Test-Path -LiteralPath $env:RADIA_TOOLBOX_EVIDENCE_ROOT -PathType Container)) {
+            throw 'A100 qualification requires an existing private W: evidence root.'
+          }
+          if ($env:RADIA_TOOLBOX_CANDIDATE_SHA -cnotmatch '^[0-9a-f]{40}$' -or
+              $env:RADIA_TOOLBOX_CANDIDATE_SHA -cne $env:GITHUB_SHA -or
+              (git rev-parse HEAD) -cne $env:GITHUB_SHA) {
+            throw 'Frozen candidate, dispatch SHA, and checkout SHA must match.'
+          }
           $receipt = Join-Path $env:RADIA_TOOLBOX_NATIVE_ROOT "$env:GITHUB_SHA/native-toolbox.json"
           if (!(Test-Path -LiteralPath $receipt -PathType Leaf)) {
-            throw 'Exact-source W1-W3 shared CPU/CUDA build receipt is unavailable.'
+            throw 'Exact-source shared CPU/CUDA build receipt is unavailable.'
           }
           $scratch = Join-Path $env:RUNNER_TEMP "radia-toolbox-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory $scratch | Out-Null
@@ -43,17 +58,36 @@ jobs:
           $env:RADIA_TOOLBOX_TOOLS = Join-Path $PWD 'packages/radia-simulink/tools'
           & "$env:RADIA_TOOLBOX_TOOLS/run_toolbox_preflight.ps1" -Receipt $receipt -Scratch $scratch -Matlab $matlab
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # Lifecycle staging alone is not numerical acceptance and cannot be promoted.
-      - name: Retain toolbox lifecycle diagnostic
+      - name: 'Recover acceptance evidence to W:'
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RADIA_TOOLBOX_EVIDENCE_ROOT -notmatch '^W:[\\/]' -or
+              !(Test-Path -LiteralPath $env:RADIA_TOOLBOX_EVIDENCE_ROOT -PathType Container)) {
+            throw 'Private W: evidence root unavailable.'
+          }
+          $scratch = Join-Path $env:RUNNER_TEMP "radia-toolbox-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (!(Test-Path -LiteralPath $scratch -PathType Container)) { return }
+          $destination = Join-Path $env:RADIA_TOOLBOX_EVIDENCE_ROOT "$env:GITHUB_SHA-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $destination | Out-Null
+          Get-ChildItem -LiteralPath $scratch -File |
+            Where-Object { $_.Extension -in '.json', '.mltbx', '.sha256', '.zip' } |
+            ForEach-Object {
+              $copy = Join-Path $destination $_.Name
+              Copy-Item -LiteralPath $_.FullName -Destination $copy
+              if ((Get-FileHash -LiteralPath $_.FullName).Hash -cne (Get-FileHash -LiteralPath $copy).Hash) {
+                throw "Evidence digest mismatch: $($_.Name)"
+              }
+            }
+      - name: Upload sealed toolbox acceptance
         uses: actions/upload-artifact@v4
         with:
-          name: radia-simulink-toolbox-lifecycle
+          name: radia-simulink-toolbox-acceptance
           path: |
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/*.mltbx
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/lifecycle-*.json
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cuda-ic.json
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/toolbox.sha256
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cuda-csr/**
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/cpu-csr/**
-            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/stage/toolbox-manifest.json
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/toolbox-acceptance.json
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/fld-block.json
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/fld-scale.json
+            ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/fld-scale-fixtures.zip
           if-no-files-found: error

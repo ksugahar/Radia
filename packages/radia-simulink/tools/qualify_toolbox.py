@@ -42,7 +42,7 @@ def qualify(run, repository, run_id, evidence, expected, output, approved):
     gates = (
         "installed", "uninstalled", "cpu_simulink", "gpu_simulink",
         "cpu_no_cuda_context", "gpu_cuda_executed", "matlab_python_free",
-        "w1_w3_parity",
+        "cpu_field_bitwise",
     )
     if not all(receipt.get("gates", {}).get(gate) is True for gate in gates):
         raise ValueError("A required installed-toolbox gate is incomplete")

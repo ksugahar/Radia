@@ -50,3 +50,16 @@ and never enter qualification records or release artifacts.
 Stable GitHub releases omit the prerelease flag only after this qualification
 passes. A stable package version does not certify unevaluated HDiv-MMM or other
 capabilities; preserve the published per-feature support and limitation statements.
+
+### A100 toolbox acceptance inputs
+
+For a frozen source SHA, supply its native build receipt and payload, the
+release SDK receipt named `release-sdk-receipt.json`, and the
+`oracle-requirements.txt` lock plus its wheelhouse. The native receipt binds
+the two input receipts with `release_sdk_receipt_sha256` and
+`oracle_lock_sha256`. Place the approved cuboid JSON, comparison archive and
+four scale point files in the adjacent `fld-fixtures` directory. The runner
+verifies the fixture hashes and recomputes the CPU references with the locked
+public Radia wheel. The acceptance workflow stores verified copies under the
+configured private `RADIA_TOOLBOX_EVIDENCE_ROOT` on W: and uploads only the
+sealed toolbox and the required promotion receipts.

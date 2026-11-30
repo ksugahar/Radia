@@ -35,8 +35,14 @@ for entry = stagedFiles'
     assert(isfile(installed) && strcmp(hashFile(staged),hashFile(installed)), ...
         'radia:toolbox:Digest', 'Installed payload differs for %s.',relative);
 end
+pid = feature('getpid');
+beforeContext = observeContext(pid);
+assert(~beforeContext, 'Fresh MATLAB already has a CUDA compute context.');
 report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
     "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
+output = fileparts(reportPath);
+validateInstalledFldBlock(getenv('RADIA_TOOLBOX_FLD_ORACLE'),root, ...
+    fullfile(output,"fld-" + backend + ".json"),backend);
 if backend == "cpu"
     assert(startsWith(string(which('radia.hFromSegmentsComplex')), root + filesep), ...
         'radia:toolbox:CPUShadowed', 'CPU field wrapper did not resolve to the installed toolbox.');
@@ -69,8 +75,15 @@ else
     csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'),"gpu");
     icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
     validate_ic(getenv('RADIA_TOOLBOX_IC_ORACLE'),"",root,icReport);
+    measureInstalledFldScale(root,getenv('RADIA_TOOLBOX_FLD_INPUTS'), ...
+        fullfile(output,'fld-scale-raw.json'));
     report.cuda_csr = csr;
 end
+afterContext = observeContext(pid);
+assert(afterContext == (backend == "gpu"), ...
+    'Unexpected CUDA compute context state for %s, PID %d.',backend,pid);
+report.cuda_context = struct('pid',pid,'before',beforeContext,'after',afterContext, ...
+    'method','nvidia-smi compute process snapshots');
 clear mex
 clear cleanup
 after = matlab.addons.toolbox.installedToolboxes();
@@ -103,4 +116,14 @@ while ~feof(fid)
     digest.update(typecast(fread(fid,1048576,'*uint8'),'int8'));
 end
 value = lower(reshape(dec2hex(typecast(digest.digest(),'uint8'),2).',1,[]));
+end
+
+function active = observeContext(pid)
+[status, output] = system('nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits');
+assert(status == 0,'Could not query A100 compute processes.');
+rows = splitlines(strtrim(string(output)));
+rows(rows == "") = [];
+pids = str2double(rows);
+assert(all(isfinite(pids)), 'Unexpected NVIDIA compute process output.');
+active = any(pids == pid);
 end
