@@ -22,8 +22,7 @@ foreach ($inputFile in @('oracle-identity.json', 'cpu-field-oracle.json', 'ic-or
         throw "Missing stored acceptance input: $inputFile"
     }
 }
-$matlabBin = Split-Path -Parent $Matlab
-$pathEntries = @($matlabBin, (Join-Path $matlabBin 'win64'), (Join-Path $env:SystemRoot 'System32'))
+$pathEntries = @($env:PATH)
 if ($NativeRuntime) {
     $NativeRuntime = (Resolve-Path -LiteralPath $NativeRuntime).Path
     if (@(Get-ChildItem -LiteralPath $NativeRuntime -Force | Where-Object {
@@ -60,7 +59,6 @@ foreach ($backend in @('cpu', 'gpu')) {
         RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
         RADIA_TOOLBOX_FLD_ORACLE = Join-Path $Scratch 'fld-oracle.json'
         RADIA_TOOLBOX_FLD_INPUTS = Join-Path $Scratch 'fld-inputs'
-        RADIA_TOOLBOX_PYTHON_ENVIRONMENT = Join-Path $Scratch "python-environment-$backend.json"
         RADIA_TOOLBOX_LIFECYCLE = Join-Path $Scratch "lifecycle-$backend.json"
     }
     foreach ($entry in $values.GetEnumerator()) { $info.Environment[$entry.Key] = $entry.Value }
