@@ -127,16 +127,6 @@
       "owner": "radia",
       "legacy_100": false
     },
-    "gpu-validation.yml:validate": {
-      "target": "gpu-a100",
-      "owner": "radia-simulink",
-      "legacy_100": false
-    },
-    "gpu-validation.yml:nightly-failure": {
-      "target": "github-hosted",
-      "owner": "radia-simulink",
-      "legacy_100": false
-    },
     "radia-simulink.yml:python-contracts": {
       "owner": "radia-simulink",
       "target": "github-hosted",
@@ -206,7 +196,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "a510119acfcf4ad7f4852fac7b8c3256d918df87a103efaa69e2d168092eb0a2",
+      "audit_sha256": "e378cb99ba11b0957154fbb7b3fdbf7606aa45c58f76da5198860ab97f95873d",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"

@@ -334,19 +334,16 @@ jobs:
           python -m venv $venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $python = Join-Path $venv 'Scripts/python.exe'
-          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('packages/radia-simulink/pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['optional-dependencies']['gpu'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
+          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x.split(';')[0].strip() for x in d['project']['dependencies'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE contract pins' }
           & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py "mcp>=1.21.1,<2"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Append -Encoding utf8
-      - name: Run Python contracts and wheel metadata checks without GPU
+      - name: Run MATLAB ownership and toolbox contracts without GPU
         shell: pwsh
         run: |
           $env:PYTHONPATH = "$PWD/packages/radia-simulink/src;$PWD/packages/radia-mcp/src"
-          python -m pytest packages/radia-simulink/tests -q
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $metadata = Join-Path $env:RUNNER_TEMP "simulink-metadata-$env:GITHUB_RUN_ID"
-          python packages/radia-simulink/tools/check_wheel_metadata.py --out $metadata
+          python -m pytest tests/test_simulink_release_package.py tests/test_matlab_python_parity_manifest.py -q
           exit $LASTEXITCODE
 
   cuda-mex:
@@ -380,7 +377,7 @@ jobs:
           python -m venv $venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $python = Join-Path $venv 'Scripts/python.exe'
-          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x for x in d['project']['dependencies'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
+          $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x.split(';')[0].strip() for x in d['project']['dependencies'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE reference pins' }
           $matlab = Get-ChildItem "$env:ProgramFiles/MATLAB" -Directory | Sort-Object Name -Descending | Select-Object -First 1
           if (-not $matlab) { throw 'MATLAB is required for mexcuda CI' }
@@ -394,7 +391,7 @@ jobs:
           # Python GPU calls admit only the exact pip CUDA runtime named in the
           # radia metadata. The checkout is imported via PYTHONPATH; only its
           # PEP 517 metadata is registered in this run-local venv (no build).
-          $gpuPins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x.split(';')[0].strip() for x in d['project']['optional-dependencies']['gpu']], sep='\n')")
+          $gpuPins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x.split(';')[0].strip() for x in d['project']['dependencies']], sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $gpuPins.Count -ne 5) { throw 'Expected five exact CUDA runtime pins' }
           & $python -m pip install @gpuPins "setuptools>=77"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -503,18 +500,6 @@ jobs:
           # stays in the build root so the packaged tree remains clean.
           $hdivGpu = Join-Path (Split-Path -Parent $env:RADIA_HDIV_DEVICE_BUILD) 'gpu'
           Copy-Item -Path (Join-Path $hdivGpu '_hdiv_cuda*.pyd'),(Join-Path $hdivGpu '_hdiv_cuda*.pyd.build.json') -Destination src/radia
-      - name: Package and statically verify the independent distribution
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "$PWD/packages/radia-simulink/src;$PWD/packages/radia-mcp/src"
-          python -m pytest packages/radia-simulink/tests -q
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m build --wheel --outdir "$env:RUNNER_TEMP/radia-simulink-wheel-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" packages/radia-simulink
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $wheels = @(Get-ChildItem "$env:RUNNER_TEMP/radia-simulink-wheel-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/radia_simulink-*.whl")
-          if ($wheels.Count -ne 1) { throw 'Expected exactly one GPU wheel' }
-          python packages/radia-simulink/verify_wheel.py $wheels[0].FullName
-          exit $LASTEXITCODE
       - name: Select portable projection build evidence
         if: always()
         shell: pwsh
@@ -550,45 +535,3 @@ jobs:
           path: ${{ runner.temp }}/projection-ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}/*.json
           if-no-files-found: warn
           retention-days: 30
-
-      - name: Seal exact-SHA GPU wheel
-        shell: pwsh
-        run: |
-          python -m pytest tests/test_ci_gpu_artifact.py --confcutdir=tests/ci_routing -q -o addopts=
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/ci_gpu_artifact.py seal "${{ runner.temp }}/radia-simulink-wheel-${{ github.run_id }}-${{ github.run_attempt }}" --sha ${{ github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        with:
-          name: gpu-simulink-wheel
-          path: |
-            ${{ runner.temp }}/radia-simulink-wheel-${{ github.run_id }}-${{ github.run_attempt }}/*.whl
-            ${{ runner.temp }}/radia-simulink-wheel-${{ github.run_id }}-${{ github.run_attempt }}/gpu-artifact.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Bundle the compiled outputs for the A100 run
-        shell: pwsh
-        run: |
-          # Every native output the GPU acceptance executes, from this exact commit.
-          # The HDiv build root's private admission and command files stay here.
-          $tag = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $hdiv = Split-Path -Leaf (Split-Path -Parent $env:RADIA_HDIV_DEVICE_BUILD)
-          $fmm = Split-Path -Leaf $env:RADIA_FMM_BUILD
-          $entries = @('checkout:build-cuda-mex', 'checkout:build-ams-cuda', 'checkout:build-ic-lifecycle', "checkout:build-fmm-cuda/$fmm",
-            "temp:$(Split-Path -Leaf $env:RADIA_HDIV_PROJECTION_BUILD)", "temp:$hdiv/mex", "temp:$hdiv/fault",
-            "temp:radia-simulink-wheel-$tag")
-          $modules = @(git ls-files --others --ignored --exclude-standard -- src/radia | Where-Object { $_ -notmatch '__pycache__' })
-          if ($LASTEXITCODE -ne 0 -or $modules.Count -eq 0) { throw 'Expected built radia modules' }
-          $entries += $modules | ForEach-Object { "checkout:$_" }
-          $arguments = @()
-          foreach ($entry in $entries) { $arguments += @('--entry', $entry) }
-          python tools/ci_gpu_artifact.py bundle "$env:RUNNER_TEMP/gpu-simulink-bundle-$tag" --sha ${{ github.sha }} @arguments
-          exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gpu-simulink-validation-bundle
-          path: |
-            ${{ runner.temp }}/gpu-simulink-bundle-${{ github.run_id }}-${{ github.run_attempt }}/radia-simulink-gpu-bundle.zip
-            ${{ runner.temp }}/gpu-simulink-bundle-${{ github.run_id }}-${{ github.run_attempt }}/gpu-artifact.json
-          if-no-files-found: error
-          retention-days: 14
