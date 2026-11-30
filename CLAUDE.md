@@ -7,7 +7,7 @@ Scope: (1) complete and validate HDiv-MMM topology optimization; (2) improve rep
 Do not add unrelated features. No backward compatibility: keep only the latest design; delete legacy paths, aliases, flags, shims and old releases; repository health comes first.
 ## Repository Boundaries
 Radia, Simulink and MCP (including Cubit MCP, export and GUI in `radia-mcp`) release here. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
-`radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its CI lane, yet releases wait for all four lane receipts.
+`radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its own CI lane and release gate; `radia` publishes on its CPU and A100 Windows GPU lanes, and Flow2 lanes are reference only.
 
 - `src/`, `packages/`: production; integrations belong to their package owner.
 - `tests/`: protect against breakage by future changes, every push, impact-selected: surrogate tests (an adopted case's coarsest convergence level vs its stored baseline; ~1 % off analytic is fine: it guards code, not accuracy) and lint-like contracts. Docstrings state `Guards:`/`Assumes:`; never independent validation.
@@ -125,7 +125,7 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 - PyPI: Windows wheel only; Linux is GitHub source (`tools/build_linux.py`).
 - Dependency versions live in package metadata and CI; do not duplicate pins here. Retire old builds/fallbacks/toolchains after consumer/unique-work checks; no rollback reserves.
 - Install MKL from its supported package dependency; do not bundle MKL or an Intel-specific NumPy build. `radia_motor_rom.dll` is Radia-owned. Release wheels contain no third-party DLLs except dependencies explicitly permitted by packaging policy.
-- `release-quad` gate: four lane receipts (exact-source CI, artifact hashes, native/machine gates); deploys nothing; legacy `release_quad.py done` is not it; host bindings/skills stay private. Keep exact-wheel/scientific gates separate. Verify fresh imports after deployment. Before tagging dispatch `Radia Native Release` at that SHA; `ci-verify` requires success.
+- `release-quad` gate: the required lane receipts (exact-source CI, artifact hashes, native/machine gates); deploys nothing; legacy `release_quad.py done` is not it; host bindings/skills stay private. Keep exact-wheel/scientific gates separate. Verify fresh imports after deployment. Before tagging dispatch `Radia Native Release` at that SHA; `ci-verify` requires success.
 
 ## Optuna
 
