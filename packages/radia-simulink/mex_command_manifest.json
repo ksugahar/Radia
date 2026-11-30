@@ -77,7 +77,7 @@
       "native_command": "radia.Fld",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.Fld",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldCmpCrt.m",
