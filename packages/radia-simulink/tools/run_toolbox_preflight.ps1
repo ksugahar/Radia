@@ -11,6 +11,9 @@ function Invoke-OwnedChild {
     $info.WorkingDirectory = $Scratch
     $info.UseShellExecute = $false
     foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
+    foreach ($name in @('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS')) {
+        $info.Environment[$name] = '1'
+    }
     $info.Environment['PYTEST_ADDOPTS'] = '--basetemp=' + (Join-Path $Scratch 'pytest')
     if ($MatlabPath) { $info.Environment['PATH'] = "$MatlabPath;$env:PATH" }
     $process = [Diagnostics.Process]::Start($info)
@@ -32,6 +35,12 @@ $manifest = Get-Content -Raw -LiteralPath $Receipt | ConvertFrom-Json
 if ($manifest.oracle_lock_sha256 -cne (Get-FileHash -LiteralPath $lock).Hash.ToLowerInvariant()) {
     throw 'Python oracle lock hash mismatch.'
 }
+$sdkReceipt = Join-Path $inputRoot 'release-sdk-receipt.json'
+$sdkHash = (Get-FileHash -LiteralPath $sdkReceipt).Hash.ToLowerInvariant()
+if ($manifest.release_sdk_receipt_sha256 -cne $sdkHash) {
+    throw 'Release SDK receipt hash mismatch.'
+}
+[IO.File]::WriteAllText((Join-Path $Scratch 'release-sdk-receipt.sha256'), $sdkHash + "`n")
 $wheelhouse = Join-Path $inputRoot 'wheelhouse'
 $bootstrap = (Get-Command python -CommandType Application | Select-Object -First 1).Source
 $venv = Join-Path $Scratch 'oracle'
@@ -66,6 +75,10 @@ if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
 $env:RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
 $env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
 Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE, $env:RADIA_TOOLBOX_IC_ORACLE)
+$acceptance = Join-Path $PSScriptRoot 'toolbox_acceptance.py'
+$env:RADIA_TOOLBOX_FLD_ORACLE = Join-Path $Scratch 'fld-oracle.json'
+$env:RADIA_TOOLBOX_FLD_INPUTS = Join-Path $Scratch 'fld-inputs'
+Invoke-OwnedChild $python @('-I', $acceptance, 'prepare', (Join-Path $inputRoot 'fld-fixtures'), $Scratch)
 $producer = "addpath(getenv('RADIA_TOOLBOX_TOOLS')); packageToolboxCandidate(getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_ARCHIVE'));"
 Invoke-OwnedChild $Matlab @('-batch', $producer) $mkl
 Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'scan_private_paths.py'), $env:RADIA_TOOLBOX_ARCHIVE)
@@ -80,3 +93,6 @@ foreach ($backend in @('cpu', 'gpu')) {
     $env:RADIA_TOOLBOX_LIFECYCLE = Join-Path $Scratch "lifecycle-$backend.json"
     Invoke-OwnedChild $Matlab @('-batch', $consumer) $mkl
 }
+
+Invoke-OwnedChild $python @('-I', $acceptance, 'seal', $Scratch, $env:RADIA_TOOLBOX_ARCHIVE,
+    $env:GITHUB_RUN_ID, $env:GITHUB_RUN_ATTEMPT)
