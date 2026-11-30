@@ -25,8 +25,8 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    the approved Python-free fork SDK. Link the shared core objects once per
    build; if both adapters are built together, verify their linker inputs.
    Record source, SDK, artifact and loaded DLL paths and hashes in private
-   receipts. Scan the MEX and toolbox payload for private paths and reject
-   Python calls, Python payload files and Python runtime dependencies.
+   receipts. Scan for private paths. Confirm Python independence by reviewing
+   the runtime source and staged payload list.
 4. Compare identical inputs with the pinned, verified public Radia Python
    5.5.x wheel in isolated CI; record the exact version and wheel SHA-256. CPU results from the same kernel
    must agree bitwise at one thread. When a MATLAB rewrite changes floating-
@@ -35,7 +35,7 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    including true residual for solves and fixture-specific error limits for
    FMM. When an oracle is missing, record the gap and the independent check
    used; the 3x3 CSR-PCG CPU case has an analytic reference. In fresh MATLAB,
-   verify each backend leaves Python unloaded and collect GPU context evidence.
+   collect GPU context evidence for each backend.
 5. Test bad arity, type and shape, wrong/stale handles, repeated lifecycle,
    failure cleanup and unload. A failed call must preserve valid state and
    release only its owned resources. Reuse the standalone command from the

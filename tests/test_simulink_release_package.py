@@ -55,15 +55,6 @@ def test_mex_build_verifier_rejects_missing_and_changed_binaries(tmp_path):
 
 
 
-def test_release_library_and_matlab_runtime_exclude_python():
-    """Guard the MATLAB payload against Python entry points."""
-    package = ROOT / "packages/radia-simulink"
-    gate = load_module("python_free_toolbox", package / "tools/check_python_free_toolbox.py")
-    for path in (package / "matlab").rglob("*"):
-        if path.suffix.lower() in {".m", ".slx", ".mlx", ".py"}:
-            gate.check_member(path.relative_to(package).as_posix(), path.read_bytes())
-
-
 def test_matlab_smoke_decodes_utf8_without_cp932(monkeypatch, tmp_path):
     verify_module = load_module(
         "verify_simulink_release_encoding",

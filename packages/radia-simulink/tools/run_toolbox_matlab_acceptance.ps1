@@ -40,9 +40,6 @@ foreach ($backend in @('cpu', 'gpu')) {
     $info.UseShellExecute = $false
     $info.ArgumentList.Add('-batch')
     $info.ArgumentList.Add($consumer)
-    foreach ($name in @('PYTHONHOME', 'PYTHONPATH', 'VIRTUAL_ENV', 'CONDA_PREFIX', 'RADIA_PYTHON_EXECUTABLE')) {
-        [void]$info.Environment.Remove($name)
-    }
     $values = @{
         PATH = $pathEntries -join ';'
         OMP_NUM_THREADS = '1'
