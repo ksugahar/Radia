@@ -74,51 +74,10 @@ native rebuild and release validation review.
 
 ## Install
 
-```powershell
-python -m pip install radia-simulink
-radia-simulink-doctor --json
-radia-simulink-path
-```
-
-Add the reported directory to MATLAB's path. MATLAB R2026a, Parallel Computing
-Toolbox, an NVIDIA GPU and a compatible NVIDIA driver are external requirements.
-Those requirements apply to the MATLAB/MEX interface. Qualified optional
-Python GPU bindings use separately installed NVIDIA runtime packages and do
-not require MATLAB or MATLAB Engine at execution time:
-
-```powershell
-python -m pip install "radia-simulink[gpu,coupling]"
-```
-
-The wheel must include the qualified Python native binding for the requested
-solver; missing bindings or runtime dependencies raise without CPU fallback.
-See [Python GPU runtime dependencies](docs/python-gpu-runtime.md). HDiv workflows
-also require a checked `.vol` and its label contract; `check-vol` is supplied
-by the separately installed mesh-export checker and needs no CAD application.
-Its independent CPU accuracy validation is not a GPU-user prerequisite.
-CSR-PCG consumes caller-provided matrix arrays and requires no Python Radia or
-NGSolve runtime. The experimental native AMS candidate constructs its hierarchy
-inside mexcuda and requires compatible NGSolve/Netgen native libraries, including
-the permitted Python DLL dependency. GPU use requires no Python adapter,
-interpreter initialization, or Python-generated solver snapshot. Native-library
-deployment/packaging acceptance is separate from numerical candidate validation.
-Optional
-`radia-simulink[coupling]` installs Radia for workflows that explicitly need it.
-The Windows x64 binary contains sm_80 code and compute_80 PTX.
-CPU development and CPU-only checks run on the CPU build host, which compiles no
-CUDA. The CUDA MEX, the HDiv device module and the installed wheel are built on
-the Windows A100 GPU host from the same commit. Required release acceptance
-compares each published CUDA solver against Python/NGSolve on that A100 host and
-requires an independent review of the exact source. Record source/runtime
-versions, artifact hashes and machine-readable results; timings are diagnostic.
-Cubit mesh export is tested separately on the CPU build host. NGSolve validation
-starts by checking and loading an exported `.vol` with its versioned label
-contract; it does not require Cubit on the NGSolve host.
-
-The deployment target is the Windows A100 host. The A100 host is not always
-running: record its acceptance as pending while offline,
-then validate the same artifact hash when available. Do not treat an offline
-target as a successful test.
+Install the verified `.mltbx` in MATLAB R2026a. Use
+`install_radia_simulink` to configure the bundled shared MEX and open the
+library. CUDA execution requires Parallel Computing Toolbox and a compatible
+NVIDIA driver. Check the SHA-256 published alongside the toolbox.
 
 Call `radia.gpu.csrPCG` with zero-based int32 CSR row pointers/columns and FP64
 GPU values, RHS and positive inverse diagonal for a symmetric positive-definite
@@ -148,47 +107,21 @@ implementations, tests, and fixtures.
 
 ## Build and release
 
-Build on the Windows A100 GPU host from a clean exact commit with `Build.ps1 -CudaMexOnly
--RequireNativeProvenance` and `Build.ps1 -AmsCudaOnly
--RequireNativeProvenance`, then run `python -m build --wheel` in this directory.
-mexcuda compilation and GPU execution never use NGSolve `TaskManager`.
-NGSolve preprocessing in this route does not use TaskManager. AMS setup may
-use CUDA or OpenMP when validated for the workload; compare numerical parity,
-transfer-inclusive timing and memory before selecting either backend. The
-current snapshot adapter uses a serial reference. CUDA kernels and cuBLAS
-provide GPU solve parallelism. Independent CPU Radia workflows retain their
-own threading policy.
+The 0.1.5 release artifact is one Windows MATLAB toolbox (`.mltbx`) built
+on A100 from a fixed source commit. It contains the shared CPU/CUDA MEX,
+MATLAB entry points, and the Simulink library. The release scope is CSR-PCG,
+complex filament fields, CUDA IC, and exterior cuboid Fld (CPU direct and
+CUDA FMM).
 
-NGSolve's [device tutorial](https://docu.ngsolve.org/latest/i-tutorials/unit-5.5-cuda/poisson_cuda.html)
-uses `TaskManager` around `ngsolve.gpu` calls, but device operators are provided
-by `ngscuda`; [TaskManager itself](https://docu.ngsolve.org/latest/i-tutorials/appendix-taskmanager/taskmanager.html)
-manages host threads. Reconsider it for this route only with a demonstrated
-CUDA integration benefit and measured parity/performance, rather than assuming
-host parallel loops execute on the GPU.
+The candidate uses the approved Python-free fork SDK and MATLAB's bundled
+CUDA runtime. The A100 acceptance workflow verifies the toolbox SHA-256,
+installs the toolbox in fresh MATLAB sessions, checks both backends, and
+uninstalls it. The isolated public Radia Python wheel supplies CI comparison
+results. The release workflow promotes the same verified toolbox to GitHub
+Release after independent verification and approval.
 
-The wheel build requires the matching CUDA build receipt and binary hash.
-The independent CPU Radia reference follows its own Python threading policy.
-Canonical CUDA and MATLAB sources live in this package, under `native/` and
-`matlab/`. Packaging stages those sources; it does not read a root MATLAB tree.
-Use only the resulting verified wheel for deployment and PyPI publication.
-The initial alpha requires independent review before a stable release.
-
-`radia-simulink.yml` builds the installed wheel on the Windows A100 GPU host.
-`radia-simulink-release.yml` publishes that successful main CI artifact without
-rebuilding, requiring its exact SHA-256 and installed acceptance provenance.
-Stable versions additionally require the exact-source independent review and
-same-wheel A100/CPU parity record described in
-[`validation_test/radia_simulink/releases`](../../validation_test/radia_simulink/releases/README.md).
-Every CUDA module in the wheel needs independent CPU parity. CSR-PCG, AMS and
-the HDiv material solve also require an original-equation true residual. FMM
-and projection apply operators and must explicitly record that a solve residual
-is not applicable, with a null residual and the measured operator error. A zero
-invented residual cannot qualify these operator checks.
-Configure PyPI Trusted Publishing for project `radia-simulink`, GitHub owner
-`ksugahar`, repository `Radia`, workflow `radia-simulink-release.yml`, environment
-`pypi`. A new project needs a pending publisher; checking availability does
-not reserve its name. Publish only the Windows wheel, not a source archive
-that would require an end user's proprietary build toolchain.
+See [the toolbox acceptance inputs](../../validation_test/radia_simulink/releases/README.md).
+Older wheel-related records below document previous development runs.
 
 GPU AMS is developed separately. HDiv-MMM is a subsequent evaluation target,
 after solver/preconditioner parity: preserve NGSolve's FE ownership and validate
