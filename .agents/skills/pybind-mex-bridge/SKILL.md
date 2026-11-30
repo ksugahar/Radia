@@ -7,9 +7,9 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
 
 MATLAB exposes no Netgen API through MEX or the Python bridge. Generate or edit meshes externally (Cubit via radia_mcp.cubit or build123d + Netgen in Python), run check-vol with the label contract, and load the checked .vol via NGSolve. nglib remains an internal SDK/NGSolve dependency.
 
-Keep Python for each route unless an identical-workload comparison shows it is materially slower than MEX in the intended MATLAB/Simulink workflow, measuring cold start, warmed median, transfers and end-to-end time. Start new routes in Python, with Simulink time steps and online GPU ROM evaluation as expected MEX candidates. Record the measurements that justify each MEX port in the ROM plan. The four approved 0.1.5 commands are already scoped.
+Default to MEX wherever feasible and no slower than Python on the same workload. Record cold start, warmed median, transfer costs and end-to-end MATLAB/Simulink timings for both routes in the plan. Use the single explicit Python bridge where MEX measures slower, a third-party Python package is required, or the port is pending. Allow minimal shared C++ changes where a port requires them. Keep Netgen unexposed and the approved 0.1.5 scope and criteria intact.
 
-At initialization, update or batch boundaries, call Radia/NGSolve Python through one thin explicit bridge where performance is adequate. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
+Use the Python bridge explicitly at initialization, update or batch boundaries. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
 
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
@@ -19,8 +19,8 @@ At initialization, update or batch boundaries, call Radia/NGSolve Python through
    supplementary reference and feed portable lessons back to its skills.
    An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.
-   Keep FOM construction and forms in Python unless measurements justify
-   a native port. Reuse existing native kernels for MEX adapters.
+   Apply the same timing rule to FOM construction and forms. Reuse existing
+   native kernels for MEX adapters.
 2. Keep bindings thin. Adapt types, shapes, sparse layout, errors and
    checked `uint64` lifetimes. Use versioned HDF5 for exchange and checked
    `.vol` or `.sol` for NGSolve data. NGSolve owns FE semantics and native
