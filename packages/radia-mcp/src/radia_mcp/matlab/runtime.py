@@ -2,8 +2,8 @@ import hashlib,json,os,re,shutil,subprocess
 from collections import Counter
 from pathlib import Path
 from .optuna_boundary import matlab_optuna_mcp_route
-from .optuna_evidence import PIN, SOURCE_ENV, UPSTREAM_OPTUNA, checked_source
-from .optuna_quality import matlab_optuna_health, _optuna_source_commands
+from .optuna_evidence import PIN, UPSTREAM_OPTUNA
+from .optuna_quality import matlab_optuna_health
 HERE=Path(__file__).parent; EXT=HERE/"extensions/radia-matlab-tools.json"; MATLAB=HERE/"matlab"
 PROFILES={"existing":("existing","desktop"),"auto_nodesktop":("auto","nodesktop"),"new_nodesktop":("new","nodesktop")}
 def matlab_extension_path():
@@ -107,44 +107,6 @@ def _radia_repo_root():
     configured = os.environ.get("RADIA_REPO_ROOT", "").strip()
     candidates = ([Path(configured)] if configured else []) + list(HERE.resolve().parents)
     return next((root for root in candidates if (root / "src/lib/radia_pybind.cpp").is_file()), None)
-
-
-def _optuna_mex_source():
-    """Gateway source in the pinned checkout; unset reports no commands, a wrong checkout raises."""
-    if not os.environ.get(SOURCE_ENV, "").strip():
-        return None
-    source = checked_source() / PIN["source"]["native_gateway_source"]
-    if not source.is_file():
-        raise FileNotFoundError(f"Pinned Optuna gateway source is missing: {source}")
-    return source
-
-
-def _mex_command_branches():
-    """The CPU Radia MEX is retired; Optuna owns its independent command table."""
-    source = _optuna_mex_source()
-    if source is None:
-        return [], []
-    return [], _optuna_source_commands(source)
-
-
-def _radia_mex_commands():
-    """Read commands compiled into the general Radia MEX gateway."""
-    return _mex_command_branches()[0]
-
-
-def _optuna_mex_commands():
-    """Read commands compiled only into the lightweight Optuna gateway."""
-    return _mex_command_branches()[1]
-
-
-def _optuna_native_kernels(optuna_commands):
-    """Return the optimizer kernels, excluding the api.* gateway commands.
-
-    Selected by namespace rather than by a positional slice: a slice silently
-    reports the wrong kernel list the moment another non-kernel command is
-    added ahead of them.
-    """
-    return [name for name in optuna_commands if name.startswith("optuna.")]
 
 
 def _pybind_public_names():
@@ -546,7 +508,6 @@ def matlab_radia_mex_contract(topic="all"):
         raise ValueError(f"unknown topic: {topic}; available: {', '.join(sorted(allowed))}")
     root = _radia_repo_root()
     source = root / "packages/radia-simulink/native/radia_cuda_csr_pcg.cu" if root else None
-    optuna_commands = _optuna_mex_commands()
     sections = {
         "mex": {"owner": "radia-simulink", "entrypoint": "radia_cuda_csr_pcg",
                 "matlab_entrypoint": "radia.gpu.csrPCG", "kernel": "CUDA FP64 CSR Jacobi-PCG",
@@ -572,23 +533,19 @@ def matlab_radia_mex_contract(topic="all"):
             "parity_status": "unverified" if source and source.is_file() else "incomplete",
             "source_of_truth": "packages/radia-simulink/native/radia_cuda_csr_pcg.cu",
             "mex_entrypoint": "radia_cuda_csr_pcg", "command_count": 0, "command_names": [],
-            "optuna_mex_entrypoint": "optuna_mex", "optuna_mex_command_count": len(optuna_commands),
-            "optuna_mex_command_names": optuna_commands,
+            "optuna_mex_entrypoint": "optuna_mex", "optuna_mex_command_count": PIN["source"]["native_command_count"],
+            "optuna_mex_command_names": [],
             "topic_data": {"sections": sections} if topic == "all" else sections[topic]}
 
 
-def matlab_optuna_simulink_contract(addon_root: str = "", source_root: str = ""):
+def matlab_optuna_simulink_contract(addon_root: str = ""):
     """Return the MATLAB-native Optuna and Simulink difference contract."""
-    health = matlab_optuna_health(addon_root, source_root)
-    from .optuna_oracle import matlab_optuna_compatibility_contract
-
-    upstream = matlab_optuna_compatibility_contract(source_root or None)
+    health = matlab_optuna_health(addon_root)
     result = {
         "schema": "radia-mcp.matlab-optuna-simulink/v6",
         "status": "ready",
         "package": "radia.optuna",
         "distribution": "radia-optuna",
-        "upstream_oracle": upstream,
         "upstream_oracle_version": f"optuna=={UPSTREAM_OPTUNA}",
         "mcp_ownership": matlab_optuna_mcp_route(),
         "distribution_health": health,
@@ -680,7 +637,7 @@ def matlab_optuna_simulink_contract(addon_root: str = "", source_root: str = "")
         "native_acceleration": {
             "status_api": "radia.optuna.nativeStatus",
             "gateway": "optuna_mex",
-            "command_count": health.get("native", {}).get("command_count"),
+            "command_count": PIN["source"]["native_command_count"],
             "required": True,
             "commands": [
                 "optuna.pareto.rank_crowding",

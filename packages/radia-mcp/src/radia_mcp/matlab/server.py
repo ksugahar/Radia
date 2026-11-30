@@ -9,17 +9,8 @@ from radia_mcp.matlab_agentic_ml import (
 )
 from . import matlab_agent_guide as _guide
 from .optuna_boundary import matlab_optuna_mcp_route as _optuna_mcp_route
-from .optuna_quality import (
-    matlab_optuna_benchmark_plan as _optuna_benchmark_plan,
-    matlab_optuna_health as _optuna_health,
-    matlab_optuna_oracle_plan as _optuna_oracle_plan,
-    matlab_optuna_release_gate as _optuna_release_gate,
-)
+from .optuna_quality import matlab_optuna_health as _optuna_health
 from .optimize import matlab_cad_topology_build as _cad_topology_build, matlab_optimize_build as _optimize_build, matlab_optimize_resume as _optimize_resume, matlab_sheet_metal_topology_build as _sheet_metal_topology_build
-from .optuna_oracle import (
-    matlab_optuna_compatibility_contract as _optuna_compatibility,
-    matlab_optuna_oracle_audit as _optuna_audit,
-)
 from .runtime import (
     matlab_extension_contract as _contract,
     matlab_official_server_config as _config,
@@ -58,37 +49,17 @@ def matlab_official_server_status()->str:
     """Report the installed official server and toolkit versions without starting MATLAB."""
     return json.dumps(_official_status(),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_simulink_contract(addon_root:str="",source_root:str="")->str:
+def matlab_optuna_simulink_contract(addon_root:str="")->str:
     """Describe the table-backed MATLAB Optuna and Simulink workflow."""
-    return json.dumps(_optuna_contract(addon_root,source_root),ensure_ascii=False,indent=2)
+    return json.dumps(_optuna_contract(addon_root),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_optuna_mcp_route(topic:str="overview")->str:
     """Route shared Optuna tools upstream and MATLAB differences to Radia."""
     return json.dumps(_optuna_mcp_route(topic),ensure_ascii=False,indent=2)
 @mcp.tool()
-def matlab_optuna_health(addon_root:str="",source_root:str="")->str:
-    """Check the installed add-on identity against the pinned source, API mapping, Simulink, and notices."""
-    return json.dumps(_optuna_health(addon_root,source_root),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_oracle_plan(scope:str="all",addon_root:str="",source_root:str="",output_path:str="")->str:
-    """Build an official-MATLAB-MCP-ready Optuna differential test plan."""
-    return json.dumps(_optuna_oracle_plan(scope,addon_root,source_root,output_path),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_benchmark_plan(addon_root:str="",source_root:str="",output_directory:str="")->str:
-    """Build the same-host cold/warmed MATLAB-versus-Optuna benchmark plan."""
-    return json.dumps(_optuna_benchmark_plan(addon_root,source_root,output_directory),ensure_ascii=False,indent=2)
-@_validation.tool()
-def matlab_optuna_release_gate(evidence_json:str,addon_root:str="",source_root:str="",max_warmed_time_ratio:float=1.0,archive_sha256:str="")->str:
-    """Validate installed add-on identity, Simulink, resume, oracle, and speed evidence."""
-    return json.dumps(_optuna_release_gate(evidence_json,addon_root,source_root,max_warmed_time_ratio,archive_sha256),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_compatibility_contract(source_root:str="")->str:
-    """Report verified upstream-Optuna parity, MATLAB-only behavior, and gaps from the pinned source."""
-    return json.dumps(_optuna_compatibility(source_root or None),ensure_ascii=False,indent=2)
-@mcp.tool()
-def matlab_optuna_oracle_audit(source_root:str="")->str:
-    """Audit Optuna fixtures, versions, hashes, policy sync, and test coverage."""
-    return json.dumps(_optuna_audit(source_root or None),ensure_ascii=False,indent=2)
+def matlab_optuna_health(addon_root:str="",active_mex:str="")->str:
+    """Check the installed add-on and optionally compare the path returned by MATLAB which."""
+    return json.dumps(_optuna_health(addon_root,active_mex),ensure_ascii=False,indent=2)
 @mcp.tool()
 def matlab_simulink_library_contract()->str:
     """Describe Radia application blocks and Library Browser registration."""

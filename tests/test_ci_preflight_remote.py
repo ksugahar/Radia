@@ -389,7 +389,6 @@ def test_forwarded_env_lines_pass_locations_only():
     spec.loader.exec_module(module)
     lines = module.forwarded_env_lines({
         "RADIA_PUBLIC_NAME_RULES_FILE": "D:/rules/o'k.json",
-        "RADIA_OPTUNA_SOURCE": "  ",
         "UNRELATED": "x",
     })
     assert lines == ["$env:RADIA_PUBLIC_NAME_RULES_FILE = 'D:/rules/o''k.json'"], lines

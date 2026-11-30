@@ -30,11 +30,9 @@ on:
       - "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m"
       - "packages/radia-simulink/matlab/+radia/+acoustic/**"
       - "packages/radia-simulink/native/radia_cuda_csr_pcg.cu"
-      - "tests/matlab/test_optuna*.m"
       - "validation_test/radia_mcp/**"
       - "validation_test/vim_coupled/results_*.json"
       - "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json"
-      - "validation_test/optimization/benchmark_*"
       - "docs/**/*.msh"
       - "validation_test/**/*.msh"
       - "src/radia/panels/samples/**/*.msh"
@@ -65,11 +63,9 @@ on:
       - "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m"
       - "packages/radia-simulink/matlab/+radia/+acoustic/**"
       - "packages/radia-simulink/native/radia_cuda_csr_pcg.cu"
-      - "tests/matlab/test_optuna*.m"
       - "validation_test/radia_mcp/**"
       - "validation_test/vim_coupled/results_*.json"
       - "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json"
-      - "validation_test/optimization/benchmark_*"
       - "docs/**/*.msh"
       - "validation_test/**/*.msh"
       - "src/radia/panels/samples/**/*.msh"
@@ -323,19 +319,6 @@ jobs:
         python-version: ${{ fromJSON(needs.scope.outputs.python_versions) }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check out pinned standalone Optuna evidence
-        if: needs.scope.outputs.run_tests == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: ksugahar/optuna
-          ref: 23232ec28aa96f34d54d3019e265f10b735bc1f8
-          path: .ci-deps/radia-optuna
-          persist-credentials: false
-
-      - name: Set standalone Optuna evidence path
-        if: needs.scope.outputs.run_tests == 'true'
-        run: echo "RADIA_OPTUNA_SOURCE=$GITHUB_WORKSPACE/.ci-deps/radia-optuna" >> "$GITHUB_ENV"
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5

@@ -75,7 +75,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 
 ### CI Execution, Validation Evidence, and Notebook Policy (2026-09-03)
 
-**POLICY** (radia, radia-optuna, NGSolve forks; 2026-11-19): CPU build and CPU CI run on the build host with the `100` runner label, isolated from user runtimes; `ci-light` fast contracts. The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer GPU debug is outside CI. `gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push.
+**POLICY** (radia and NGSolve forks; 2026-11-19): CPU build and CPU CI run on the build host with the `100` runner label, isolated from user runtimes; `ci-light` fast contracts. The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer GPU debug is outside CI. `gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build owns CPU preflight/native builds; validation GPU/MATLAB builds. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
@@ -127,17 +127,13 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 - `release-quad` gate: four lane receipts (exact-source CI, artifact hashes, native/machine gates); deploys nothing; legacy `release_quad.py done` is not it; host bindings/skills stay private. Keep exact-wheel/scientific gates separate. Verify fresh imports after deployment. Before tagging dispatch `Radia Native Release` at that SHA; `ci-verify` requires success.
 
 ## Optuna
-`radia-optuna` shares nvcc-built CUDA kernels through pybind11 and plain MEX. Keep management, sequential RNG and work without a speed requirement on CPU. Choose GPU work by measured transfer-inclusive cost; no implicit fallback for declared GPU operations.
-Pinned Optuna 5.0.0 is the sole oracle for shared MATLAB behavior: seed, options,
-parameter/search-space order, history, named constraints, values, states, warnings,
-defaults, extension points, and random consumption match upstream-generated fixtures.
-Handwritten MATLAB output is not compatibility truth.
-Adopt the Optuna 5 design in place: delete active optuna49 fixtures/pins, removed APIs/options,
-legacy sampler-state restore and public multi-objective TPE; unified TPESampler owns both objectives.
-Table/HDF5 storage, Simulink, parallelism and MEX are extensions, not algorithm changes.
-Maintain API/oracle manifests and fail loudly.
-Released optuna-mcp==0.2.0 owns generic Study/Trial MCP for Optuna 5.0.0.
-radia-mcp owns MATLAB, Simulink, MEX, differential-oracle, performance-gate and Radia composition.
+
+radia-optuna is a CPU-only MATLAB add-on released and qualified in ksugahar/optuna.
+Its upstream Optuna pin and compatibility evidence belong to that repository.
+Radia CI and pre-push checks require no Optuna source checkout. radia-mcp uses
+the installed add-on for MATLAB/Simulink composition and checks the installed
+version, MEX hash, and the path reported by MATLAB. Generic Python use stays
+with upstream Optuna and optuna-mcp.
 
 ## Git And Agents
 
