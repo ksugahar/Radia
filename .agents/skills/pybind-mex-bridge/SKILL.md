@@ -1,54 +1,42 @@
 ---
 name: pybind-mex-bridge
-description: Expose an existing Radia C++/pybind11 capability through a standalone MATLAB MEX ABI and MATLAB wrapper, with numerical-parity, handle-lifecycle, error, and performance validation. Use when adding or reviewing MATLAB parity for a pybind11-backed Radia or NGSolve feature; not for MATLAB-only algorithms or Simulink model layout.
+description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX and translate orchestration to MATLAB while preserving native kernels and numerical parity.
 ---
 
-# pybind to MEX bridge
+# pybind11 to MEX
 
-Start from the shared C++ numerical kernel, not from the Python wrapper. Keep
-pybind11 and MEX as thin adapters over one implementation. If the pybind11
-surface contains Python object identity or callbacks, choose a stable numeric,
-sparse, file, struct, or checked-handle boundary instead of emulating Python
-objects in MATLAB.
+1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
+   the Python orchestration separately. Port both backends through the shared
+   `radia_mex(command, backend, ...)` gateway. If a backend kernel or a
+   Python-free SDK entry is missing, record the blocker for the user.
+   Translate Python orchestration to MATLAB. Flag Python-only numerical logic
+   for user decision before porting it. Leave shared C++ numerical kernels,
+   CUDA kernels, and the NGSolve fork unchanged.
+2. Keep bindings thin. Adapt types, shapes, sparse layout, errors and
+   checked `uint64` lifetimes. Use versioned HDF5 for exchange and checked
+   `.vol` or `.sol` for NGSolve data. NGSolve owns FE semantics and native
+   state. CPU calls use the approved thread policy and create no CUDA context.
+   CUDA calls run explicitly and never fall back to CPU or Python.
+3. Build the release MEX and toolbox on the Windows GPU validation host with
+   the approved Python-free fork SDK. Link the shared core objects once per
+   build; if both adapters are built together, verify their linker inputs.
+   Record source, SDK, artifact and loaded DLL paths and hashes in private
+   receipts. Scan the MEX and toolbox payload for private paths and reject
+   Python calls, Python payload files and Python runtime dependencies.
+4. Compare identical inputs with the pinned, verified public Radia Python
+   wheel in an isolated CI environment. CPU results from the same kernel
+   must agree bitwise at one thread. Apply the user-approved CUDA criteria,
+   including true residual for solves and fixture-specific error limits for
+   FMM. When an oracle is missing, record the gap and the independent check
+   used; the 3x3 CSR-PCG CPU case has an analytic reference. In fresh MATLAB,
+   verify each backend leaves Python unloaded and collect GPU context evidence.
+5. Test bad arity, type and shape, wrong/stale handles, repeated lifecycle,
+   failure cleanup and unload. A failed call must preserve valid state and
+   release only its owned resources. Reuse the standalone command from the
+   Simulink block. Record timings separately for cold and warm runs, including
+   transfers. Timings are diagnostic.
 
-## Boundary design
-
-- Prefer numeric arrays, MATLAB sparse matrices, versioned structs, `.vol`
-  paths, and independently callable commands.
-- Use an opaque `uint64` handle when copying or reconstructing the native object
-  would be material. Validate registry membership and object type on every
-  command; `create` owns one `mexLock`, and `destroy` releases it exactly once.
-- Never expose a raw pointer. MATLAB handle classes own tokens and clear them in
-  `delete`; Simulink Level-2 S-Functions release them in `Terminate`.
-- Preserve NGSolve ownership of spaces, element transforms, GridFunctions,
-  forms, matrices, vectors, and TaskManager work. Do not reconstruct FE basis
-  semantics in MATLAB.
-- Keep the standalone MEX command useful without Simulink. A readable Level-2
-  MATLAB S-Function may compose it later; do not bury a reusable kernel inside
-  a MEX S-Function.
-
-## Parity workflow
-
-1. Inventory the public pybind11 operation and identify the shared C++ call it
-   already uses. Record any deliberately retained Python-only boundary.
-2. Add the MEX command, command inventory entry, strict arity/type/shape checks,
-   MATLAB wrapper, and Python-to-MATLAB parity-manifest entry together.
-3. Build GPU kernels with `Build.ps1 -CudaMexOnly` on the Windows GPU validation
-   host, never on the CPU-only build host; CPU solver execution stays
-   in Python/pybind11. Do not add or rebuild the retired CPU `radia_mex` gateway. Test the staged MEX before replacing a
-   loaded production binary; never work around a MATLAB file lock by weakening
-   the ABI check.
-4. Generate expected numerical values by the public Python/pybind11 path on the
-   same input. Compare MATLAB MEX results with explicit relative and absolute
-   tolerances; do not use handwritten MATLAB goldens for shared behavior.
-5. Test invalid arity, scalar type, dimensions, stale/wrong handles, double
-   destroy, repeated create/use/destroy cycles, `clear mex`, and final live
-   handle count. A failed command must not leak a lock or mutate accepted state.
-6. Measure cold load separately from warmed execution and include transfer
-   costs. Do not assume MEX or pybind11 is faster without end-to-end evidence.
-
-Small deterministic regressions belong in `tests/`. Multi-mesh, scale,
-manufactured-solution, and published numerical evidence belongs in
-`validation_test/` with a versioned JSON result. Long MATLAB GPU runs execute on
-the Windows GPU validation host in an isolated job, one GPU job at a time; CPU-only
-MATLAB checks may run on the build host. Routine CI checks the artifact contract and focused fast lane.
+Use CSR-PCG for explicit dispatch and cleanup, complex filament fields for CPU
+bitwise parity, IC for CUDA handle and residual checks, and Fld for checked
+CPU/CUDA field parity and FMM work evidence. Keep fast contracts in `tests/`
+and source-bound numerical evidence in `validation_test/`.
