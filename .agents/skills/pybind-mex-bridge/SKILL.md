@@ -28,7 +28,7 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
    receipts. Scan the MEX and toolbox payload for private paths and reject
    Python calls, Python payload files and Python runtime dependencies.
 4. Compare identical inputs with the pinned, verified public Radia Python
-   wheel in an isolated CI environment. CPU results from the same kernel
+   5.5.x wheel in isolated CI; record the exact version and wheel SHA-256. CPU results from the same kernel
    must agree bitwise at one thread. When a MATLAB rewrite changes floating-
    point operation order, propose a case-specific tolerance for user approval.
    Apply the user-approved CUDA criteria,
