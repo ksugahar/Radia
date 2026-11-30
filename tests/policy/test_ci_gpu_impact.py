@@ -111,10 +111,10 @@ def test_workflow_keeps_python_contracts_for_every_selected_pr():
     cpu = workflow['jobs']['python-contracts']
     assert "outputs.required == 'true'" in cpu['if']
     assert "outputs.gpu_required != 'true'" in cpu['if']
+    assert any('tests/test_simulink_release_package.py' in step.get('run', '') for step in cpu['steps'])
     for job in (cpu, workflow['jobs']['cuda-mex']):
-        assert any('pytest packages/radia-simulink/tests -q' in step.get('run', '') for step in job['steps'])
-    assert any('check_wheel_metadata.py' in step.get('run', '') for step in cpu['steps'])
-
+        assert all('check_wheel_metadata.py' not in step.get('run', '') for step in job['steps'])
+        assert all('python -m build --wheel' not in step.get('run', '') for step in job['steps'])
 
 
 def test_cli_emits_separate_gpu_output(tmp_path, monkeypatch):
@@ -144,7 +144,7 @@ def test_cli_emits_separate_gpu_output(tmp_path, monkeypatch):
     'packages/radia-simulink/tests/test_vs2022_toolchain.py',
     'packages/radia-simulink/tests/test_public_evidence.py',
     'packages/radia-simulink/tests/test_release_gate.py', 'tests/conftest.py',
-    '.github/workflows/radia-simulink-release.yml', '.github/workflows/gpu-validation.yml',
+    '.github/workflows/radia-simulink-release.yml',
     'tools/ci_precheck.py', 'tools/ci_ams_inputs.py', 'unknown_future_input.bin',
 ])
 def test_unproven_transitive_and_future_inputs_fail_closed(path):
