@@ -8,7 +8,10 @@ description: Port Radia and NGSolve pybind11 interfaces to the shared MATLAB MEX
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
    first, then port CUDA through the same `radia_mex(command, backend, ...)`
-   gateway. An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
+   gateway. Use the Windows GPU validation host's Python GPU implementation
+   as the CUDA MEX port source and GPU oracle. Use Flow2 Type II as a
+   supplementary reference and feed portable lessons back to its skills.
+   An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.
    Translate Python orchestration, pre/post-processing, and Python-only
    algorithms into MATLAB. Leave shared C++ numerical kernels,
