@@ -22,8 +22,8 @@ def _assert_cpu_dependency_boundary(project):
         requirement for group in extras.values() for requirement in group
     ]
     names = [canonicalize_name(Requirement(req).name) for req in requirements]
-    assert "radia-optuna" not in names, (
-        f"CPU radia must not depend on radia-optuna: {requirements}"
+    assert "optuna-matlab" not in names, (
+        f"CPU radia must not depend on optuna-matlab: {requirements}"
     )
 
 
@@ -37,9 +37,9 @@ def test_cpu_optuna_extra_uses_only_the_upstream_distribution():
 
 
 @pytest.mark.parametrize("requirement", [
-    "radia-optuna@https://x/y.whl",
-    " radia.optuna(>=1)",
-    "radia--optuna>=1",
+    "optuna-matlab@https://x/y.whl",
+    " optuna.matlab(>=1)",
+    "optuna--matlab>=1",
 ])
 def test_cpu_boundary_rejects_pep508_distribution_spellings(requirement):
     project = {"dependencies": [requirement],
@@ -52,6 +52,6 @@ def test_cpu_boundary_rejects_pep508_distribution_spellings(requirement):
 def test_cpu_boundary_rejects_invalid_optuna_extras(extra):
     project = {"dependencies": [],
                "optional-dependencies": {"optuna": ["optuna==5.0.0"]}}
-    project["optional-dependencies"][extra] = ["radia-optuna"]
+    project["optional-dependencies"][extra] = ["optuna-matlab"]
     with pytest.raises(AssertionError):
         _assert_cpu_dependency_boundary(project)

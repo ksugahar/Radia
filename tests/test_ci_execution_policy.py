@@ -109,11 +109,7 @@ def test_distribution_ci_is_change_scoped_and_mcp_full_suite_is_explicit():
         encoding="utf-8"
     )
 
-    for independent_path in (
-        "packages/radia-mcp/**",
-        "packages/radia-optuna/**",
-    ):
-        assert independent_path not in fast
+    assert "packages/radia-mcp/**" not in fast
 
     # Universal Policy Lint triggers are owned by the workflow-owner contract
     # in tests/policy/test_workflow_owner_scope.py.
