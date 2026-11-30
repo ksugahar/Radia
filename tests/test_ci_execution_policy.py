@@ -306,7 +306,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "and verified wheels on the validation role, never an editable install there") in normalized
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
-    assert "The build host (100) is development only, with no CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution" in normalized
+    assert "The build host (100) is development only, with no Radia CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution" in normalized
     assert "Supercomputer work is outside CI; GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
     assert "validation runs Cubit headless only." in normalized
