@@ -86,10 +86,12 @@ def run(args: argparse.Namespace) -> dict:
 
     import ngsolve  # noqa: F401  -- load the fork nglib before the plugin binds to it
     import netgen
-    os.add_dll_directory(os.path.dirname(netgen.__file__))
+    if os.name == 'nt':
+        os.add_dll_directory(os.path.dirname(netgen.__file__))
     cubit_bin = str(Path(args.cubit_bin).resolve())
     sys.path.append(cubit_bin)
-    os.add_dll_directory(cubit_bin)
+    if os.name == 'nt':
+        os.add_dll_directory(cubit_bin)
     os.environ["CUBIT_PLUGIN_DIR"] = str(plugin_dir)
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])

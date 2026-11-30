@@ -23,9 +23,11 @@ try:
     import numpy as np
     import ngsolve as ng            # the fork nglib first, as the export worker does
     import netgen
-    os.add_dll_directory(os.path.dirname(netgen.__file__))
+    if os.name == 'nt':
+        os.add_dll_directory(os.path.dirname(netgen.__file__))
     sys.path.append(cubit_bin)
-    os.add_dll_directory(cubit_bin)
+    if os.name == 'nt':
+        os.add_dll_directory(cubit_bin)
     os.environ["CUBIT_PLUGIN_DIR"] = plugin_dir   # export vol, for the file side
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
