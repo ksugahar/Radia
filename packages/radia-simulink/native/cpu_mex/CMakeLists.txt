@@ -17,7 +17,7 @@ if(RADIA_MATLAB_CUDA)
     "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
 matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp LINK_TO ${mex_libraries} R2018a)
-target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core")
+target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core" "${PROJECT_SOURCE_DIR}/src/lib")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
 target_link_options(radia_mex PRIVATE /NODEFAULTLIB:LIBCMT /STACK:16777216)
 

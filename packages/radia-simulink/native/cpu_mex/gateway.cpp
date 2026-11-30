@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 
+void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
 #ifdef RADIA_MEX_SHARED_GATEWAY
 void dispatchCsr(int outputs, mxArray** out, int inputs, const mxArray** in);
@@ -36,6 +37,10 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     const auto backend = read_token(in[1]);
     if (backend != "cpu" && backend != "gpu") {
         throw std::invalid_argument("Backend must be cpu or gpu.");
+    }
+    if (command == "radia.Fld" && backend == "cpu") {
+        dispatch_fld(outputs, out, inputs - 2, in + 2);
+        return;
     }
     if (command == "biot_savart.h_segments_complex" && backend == "cpu") {
         dispatch_field(outputs, out, inputs - 2, in + 2);
