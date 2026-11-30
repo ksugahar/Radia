@@ -47,7 +47,7 @@ def setup_radia_path():
     # use `from radia.X import Y` exclusively.
 
     mcp_src = project_root / 'packages' / 'radia-mcp' / 'src'
-    if mcp_src.exists():
+    if os.environ.get("RADIA_STANDALONE_TESTS") != "1" and mcp_src.exists():
         sys.path.insert(0, str(mcp_src))
 
     # Add MKL DLL directory for peec_matrices.pyd etc.
