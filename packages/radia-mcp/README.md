@@ -230,62 +230,16 @@ runtime dependency of `radia-mcp`, and radia-optuna ships no Python wheel:
 pip install --upgrade optuna optuna-mcp
 ```
 
-The Optuna tools take two explicit inputs and never discover or substitute
-either one:
+The MATLAB workflow consumes the installed add-on without an Optuna source
+checkout. On Windows it checks the standard ProgramData/Optuna installation,
+or the folder supplied as `addon_root` or `RADIA_OPTUNA_ADDON_ROOT`.
+Run `which('optuna_mex')` in MATLAB and pass the returned path as
+`active_mex` to `matlab_optuna_health` to check the active path alongside the
+installed version and MEX SHA-256. The add-on's qualification and upstream
+oracle belong to the Optuna repository.
 
-* `RADIA_OPTUNA_ADDON_ROOT` (or the `addon_root` argument): the installed
-  add-on folder that holds `optuna_mex.mexw64`, `radia_optuna_native_build.json`
-  and the `+radia` tree.
-* `RADIA_OPTUNA_SOURCE` (or the `source_root` argument): the root of a clean
-  `ksugahar/optuna` checkout at the pinned commit. Oracle evidence is read
-  only from here; the add-on carries no oracles.
-
-The pin record `src/radia_mcp/matlab/optuna_pin.json` is the single source of
-truth for the source SHA, the evidence-ledger path inside that source and the
-published add-on identity (version, identifier, archive and MEX SHA-256).
-Moving the pin edits that record; CI workflow checkout refs are tested against
-it. A missing, stale (wrong source SHA or version), tampered (MEX differs from
-its receipt) or wrong-identity add-on raises a distinct error.
-
-The ownership rule is strict: the official `optuna/optuna-mcp` live
-`tools/list` owns every shared Study/Trial/query/visualization/Dashboard
-operation it exposes. `matlab-mcp-lab` supports only the MATLAB
-differences through `matlab_optuna_mcp_route`: table/MAT persistence,
-`OptimizationSession` lifecycle/checkpoint/selection, Simulink controls and
-telemetry, MATLAB parallel execution, the required
-`optuna_mex` command table read from the pinned source, and Radia CAE
-artifact adapters. Seeded numerical oracle checks execute the pinned upstream
-`optuna` release directly because the verified upstream MCP sampler tool does
-not expose a seed.
-
-The MATLAB difference lane is executable rather than descriptive:
-`matlab_optuna_health` checks the installed add-on identity (receipt, MEX
-hash, identifier, version), that its file tree equals the pinned source MATLAB
-tree, required-scope evidence mapping separately from wider assertion mapping,
-oracle hashes, Simulink entries, and notices;
-`matlab_optuna_oracle_plan` produces official-MATLAB-MCP-ready test code;
-`matlab_optuna_benchmark_plan` fixes the same-host seeded workloads; and
-`matlab_optuna_release_gate` accepts only the pinned installed add-on
-(optionally also the released `.mltbx` archive SHA-256), all
-policy-classified tests, standalone Simulink/table-resume evidence, matching
-checksums, and warmed MATLAB medians no slower than upstream Python.
-
-`radia-optuna` is independent and unofficial; it is not affiliated with,
-sponsored by, or endorsed by Preferred Networks, Inc. or the Optuna project.
-Optuna, the Optuna logo and any related marks are trademarks of Preferred Networks, Inc.
-Radia does not use the Optuna logo or present its MCP layer as
-official. Optuna and `optuna-mcp` are MIT-licensed upstream projects; their
-copyright/license notices must be present at the add-on root
-(`THIRD_PARTY_NOTICES.md`, `NOTICE`, `LICENSE`); health reports any that are
-missing. Oracle regeneration starts the official MCP locally
-over stdio with a fresh temporary SQLite database. Routine tests use the checked
-fixture, do not launch Dashboard, do not touch shared/production storage, and
-do not automatically open upstream issues or pull requests.
-
-`matlab_optuna_compatibility_contract` and `matlab_optuna_oracle_audit` expose
-the pinned direct-Python and real-stdio-MCP evidence behind that health gate.
-Unseeded constructors use fresh private entropy; exact proposal parity uses an
-explicit seed.
+Generic Study/Trial tools belong to upstream optuna-mcp. radia-mcp generates
+MATLAB and Simulink workflows for the installed add-on.
 
 Requires Python ≥ 3.10. The optional `cubit` extra installs the check-vol
 runtime (NGSolve/Netgen); it does not install or license Coreform Cubit. The

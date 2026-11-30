@@ -135,11 +135,11 @@ def create_bundle(base: str, head: str, bundle: Path, ref: str) -> str:
 RUNNER_WAIT_SECONDS = 2700
 RUNNER_POLL_SECONDS = 30
 LIGHT_RUNNER_ROOT = r"C:\actions-runner-light"
-FORWARDED_ENV = ("RADIA_PUBLIC_NAME_RULES_FILE", "RADIA_OPTUNA_SOURCE")
+FORWARDED_ENV = ("RADIA_PUBLIC_NAME_RULES_FILE",)
 
 
 def forwarded_env_lines(environ=os.environ) -> list[str]:
-    """Pass private-policy and pinned-source locations to the remote preflight.
+    """Pass the private-policy location to the remote preflight.
 
     Only locations are forwarded, never file contents; a missing path fails
     loudly on the remote side like a missing local setting does.

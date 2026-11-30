@@ -34,26 +34,6 @@ def test_matlab_exact_runtime_pair_only():
     assert c.semantic_sha256(path, old) != c.semantic_sha256(path, new.replace('power = 2', 'power = 3'))
 
 
-def test_private_same_host_proof_and_public_payload():
-    import pytest
-    spec = importlib.util.spec_from_file_location("privacy_assembler", Path(__file__).resolve().parents[1] / "validation_test/optimization/assemble_optuna_release_evidence.py")
-    assembler = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(assembler)
-    for left, right in (({}, {}), ({"host": "worker-one"}, {}), ({"host": "worker-one"}, {"host": "worker-two"})):
-        with pytest.raises(RuntimeError):
-            assembler._require_private_same_host(left, right)
-    assembler._require_private_same_host({"host": "worker-one"}, {"host": "WORKER-ONE"})
-    private = {"host": "worker-one", "runtime": {"hostname": "worker-one", "platform_class": "Windows", "threads": 8}, "power": [1.0, 2.0]}
-    public = assembler._public_runtime_payload(private)
-    assert public == {"runtime": {"platform_class": "Windows", "threads": 8}, "power": [1.0, 2.0]}
-    assert private["host"] == "worker-one"
-
-    assembler._validate_public_runtime_payload(public)
-    for raw in ({"note": "192.168.1.2"}, {"nested": [r"W:\private\file"]}, {"details": "mdx1"}, {"nested": [r"\\storage\share"]}):
-        with pytest.raises(RuntimeError):
-            assembler._validate_public_runtime_payload(raw)
-
-
 def test_python_runtime_pair_rejects_physics_code_drift():
     path = "validation_test/maglev/ecb_foster_lorentz_3d_reference.py"
     old = 'runtime = {"host": socket.gethostname()}; power = 1.0'

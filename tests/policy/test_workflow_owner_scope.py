@@ -111,7 +111,6 @@ MCP_LANE_READS = {
     "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "buildCircuitFieldStateSpaceModel"),
     "packages/radia-simulink/matlab/+radia/+acoustic/**": ("tests/mcp_integration/test_matlab_source_contract.py", "+acoustic"),
     "packages/radia-simulink/native/radia_cuda_csr_pcg.cu": ("packages/radia-mcp/src/radia_mcp/matlab/runtime.py", "radia_cuda_csr_pcg.cu"),
-    "validation_test/optimization/benchmark_*": ("packages/radia-mcp/src/radia_mcp/matlab/optuna_quality.py", "benchmark_"),
     "validation_test/vim_coupled/results_*.json": ("tests/mcp_integration/test_hdiv_vim_disk_validation_evidence.py", "vim_coupled"),
     "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json": ("tests/mcp_integration/test_team28_cycle_averaged_motion_gate.py", "team28_coilbuilder_dynamic_simulink_results.json"),
     "src/lib/radia_pybind.cpp": ("tests/mcp_integration/test_matlab_source_contract.py", "radia_pybind.cpp"),

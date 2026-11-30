@@ -26,16 +26,6 @@ def test_server_registers_bridge_tools():
     assert "matlab_optuna_simulink_contract" in tool_names
     assert "matlab_optuna_mcp_route" in tool_names
     assert "matlab_optuna_health" in tool_names
-    assert "matlab_optuna_oracle_plan" in tool_names
-    assert "matlab_optuna_benchmark_plan" in tool_names
-    assert "matlab_validation_catalog" in tool_names
-    assert "matlab_validation_run" in tool_names
-    catalog = mcp._tool_manager._tools["matlab_validation_catalog"].fn()
-    assert "matlab_optuna_release_gate" in {
-        item["name"] for item in catalog["operations"]
-    }
-    assert "matlab_optuna_compatibility_contract" in tool_names
-    assert "matlab_optuna_oracle_audit" in tool_names
     assert "matlab_optimize_build" in tool_names
     assert "matlab_optimize_resume" in tool_names
     assert "matlab_cad_topology_build" in tool_names
@@ -62,9 +52,6 @@ def test_optuna_mcp_route_keeps_shared_tools_upstream_and_matlab_differences_loc
     assert matlab["owner"] == "radia-mcp/matlab-mcp-lab"
     assert matlab["distribution"] == "radia-optuna"
     assert "matlab_optuna_health" in matlab["tools"]
-    assert "matlab_optuna_oracle_plan" in matlab["tools"]
-    assert "matlab_optuna_benchmark_plan" in matlab["tools"]
-    assert "matlab_optuna_release_gate" in matlab["tools"]
     assert "table/MAT progress persistence and resume code generation" in (
         matlab["capabilities"]
     )
@@ -308,8 +295,6 @@ def test_missing_sources_never_report_complete_parity(monkeypatch):
     from radia_mcp.matlab import runtime
 
     monkeypatch.setattr(runtime, "_radia_repo_root", lambda: None)
-    monkeypatch.setattr(runtime, "_radia_mex_commands", lambda: [])
-    monkeypatch.setattr(runtime, "_optuna_mex_commands", lambda: [])
     monkeypatch.setattr(runtime, "_pybind_public_names", lambda: [])
     monkeypatch.setattr(runtime, "_pybind_all_top_level_names", lambda: [])
     contract = runtime.matlab_radia_mex_contract("mex")

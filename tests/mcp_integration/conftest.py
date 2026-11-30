@@ -3,7 +3,6 @@
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sys
 
 import pytest
@@ -22,20 +21,15 @@ def selected_repository(monkeypatch):
 def optuna_addon(tmp_path, monkeypatch):
     """A temporary add-on folder laid out like the installed radia-optuna .mltbx.
 
-    It holds the pinned source MATLAB tree, the source LICENSE/NOTICE, a
-    placeholder MEX (presence and hash only, never executed) with a matching
-    receipt, upstream.json and add-on metadata. The pin's expected MEX hash is
-    redirected to the placeholder for this test only; every other identity
-    value is the real pin. Returns the add-on root.
+    This fixture exercises installed metadata and a placeholder MEX without MATLAB.
     """
     from radia_mcp.matlab import optuna_evidence as evidence
 
     pin = evidence.PIN
-    package = evidence.checked_source()
     root = tmp_path / "radia-optuna"
-    shutil.copytree(package / pin["source"]["matlab_tree"], root)
-    for name in ("LICENSE", "NOTICE"):
-        shutil.copy2(package / name, root / name)
+    identifier = root / pin["addon"]["identifier_file"]
+    identifier.parent.mkdir(parents=True)
+    identifier.write_text(f'value = "{pin["addon"]["identifier"]}";\n', encoding="utf-8")
     mex = root / pin["addon"]["mex"]
     mex.write_bytes(b"presence-only placeholder for the pinned optuna_mex build\n")
     digest = hashlib.sha256(mex.read_bytes()).hexdigest()
