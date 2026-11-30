@@ -9,9 +9,7 @@
     "cpu": "radia",
     "matlab": "radia-simulink",
     "simulink": "radia-simulink",
-
-    "mcp": "radia-mcp",
-    "optuna": "radia-optuna"
+    "mcp": "radia-mcp"
   },
   "cpu_mex_supported": true,
   "cpu_mex_scope": "packages/radia-simulink/mex_command_manifest.json",

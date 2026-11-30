@@ -34,12 +34,6 @@ test = ["pytest>=8", "build>=1.2", "numpy>=1.26", "h5py>=3.10", "mcp>=1.21.1,<2"
 Repository = "https://github.com/ksugahar/Radia"
 Documentation = "https://github.com/ksugahar/Radia/tree/main/packages/radia-simulink"
 
-[project.scripts]
-radia-ih-assemble = "radia_simulink.simulink.ih_operator_assembly:main"
-radia-simulink-path = "radia_simulink.cli:path_main"
-radia-simulink-doctor = "radia_simulink.cli:doctor_main"
-
-
 [tool.setuptools.packages.find]
 where = ["src"]
 
