@@ -128,12 +128,13 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 
 ## Optuna
 
-radia-optuna is a CPU-only MATLAB add-on released and qualified in ksugahar/optuna.
-Its upstream Optuna pin and compatibility evidence belong to that repository.
-Radia CI and pre-push checks require no Optuna source checkout. radia-mcp uses
-the installed add-on for MATLAB/Simulink composition and checks the installed
-version, MEX hash, and the path reported by MATLAB. Generic Python use stays
-with upstream Optuna and optuna-mcp.
+radia-optuna is a CPU-only MATLAB add-on built, compared against the pinned
+upstream Optuna in its own CI, and released in ksugahar/optuna. It knows nothing
+about Radia: no references, dependencies or `+radia` namespace. Radia may
+publish optional radia-simulink examples that call `optuna.*`, with their own
+verification against the released add-on (exact version and MEX hash); they
+are never a radia-optuna release condition. radia, radia-mcp and their CI
+neither use nor test radia-optuna. Generic Python use stays with upstream Optuna and optuna-mcp.
 
 ## Git And Agents
 
