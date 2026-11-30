@@ -9,6 +9,10 @@ import re
 
 TOKENS = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
 FUNCTION = re.compile(r'\b(?:void|bool)\s+(\w+)\s*\([^;{}]*\)\s*(?:noexcept)?\s*\{')
+GATEWAY_NAMES = {
+    'mexFunction', 'RadiaProjectionGateway',
+    'RADIA_AMS_ENTRY', 'RADIA_FIELD_ENTRY', 'RADIA_FMM_ENTRY', 'RADIA_IC_ENTRY', 'RADIA_IH_ENTRY',
+}
 ERROR = re.compile(r'\bmexErrMsg\w*\s*\(')
 GATEWAY = re.compile(
     r'(?:if\(nr!=7\|\|nl!=2\)mexErrMsgIdAndTxt\(STRING,STRING\);)?'
@@ -31,7 +35,7 @@ def inspect_text(source: str) -> list[str]:
         if not calls:
             continue
         covered.update(start + call.start() for call in calls)
-        if definition[1] not in ('mexFunction', 'RadiaProjectionGateway') or not GATEWAY.fullmatch(re.sub(r'\s+', '', body)):
+        if definition[1] not in GATEWAY_NAMES or not GATEWAY.fullmatch(re.sub(r'\s+', '', body)):
             failures.append(f'{definition[1]}: error exit outside recognized POD-only gateway')
     if any(call.start() not in covered for call in ERROR.finditer(code)):
         failures.append('Unrecognized error exit outside a checked function definition')

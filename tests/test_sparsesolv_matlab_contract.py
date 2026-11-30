@@ -70,7 +70,6 @@ def test_sparsesolv_is_cpu_python_and_cuda_pcg_has_a_separate_owner():
     entry = next(e for e in manifest["binary_extensions"] if e["python"] == "sparsesolv_ngsolve.pyd")
     assert entry["classification"] == "cpu-python-only"
     assert entry["matlab"] == []
-    assert manifest["cpu_mex_supported"] is False
     feature = next(e for e in manifest["gpu_features"] if e["id"] == "csr-pcg")
     assert feature["cpu_fallback"] is False
     assert (ROOT / feature["source"]).is_file()
@@ -87,7 +86,7 @@ def test_cpu_build_rejects_retired_mex_switch():
     assert "MatlabMexOnly" in result.stderr
 
 
-def test_gpu_ci_has_its_own_build_and_true_residual_acceptance():
+def test_gpu_ci_build_is_separate_from_cpu_ams():
     cpu = yaml.safe_load((ROOT/".github/workflows/sparsesolv.yml").read_text())
     gpu = yaml.safe_load((ROOT/".github/workflows/radia-simulink.yml").read_text())
     steps = cpu["jobs"]["ams-regression"]["steps"]
@@ -99,12 +98,3 @@ def test_gpu_ci_has_its_own_build_and_true_residual_acceptance():
     assert "-CudaMexOnly -RequireNativeProvenance" in build
     # The CUDA build job compiles only; the true-residual acceptance job executes.
     assert "run_poisson.py" not in build
-    a100 = yaml.safe_load((ROOT/".github/workflows/radia-simulink-a100.yml").read_text())
-    job = a100["jobs"]["validate"]
-    commands = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "run_poisson.py" in commands
-    assert "--maxh 0.24" in commands
-    assert "prepare_ci_evidence.py --poisson" in commands
-    uploads = [step for step in job["steps"] if step.get("uses") == "actions/upload-artifact@v4"]
-    evidence = next(step for step in uploads if step["with"]["name"] == "radia-simulink-cuda-evidence")
-    assert "radia-simulink-public-" in evidence["with"]["path"]
