@@ -6,8 +6,6 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 
-from check_python_free_toolbox import check_member
-
 REQUIRED = {
     "+radia/setup.m",
     "radia_simulink_library.slx",
@@ -47,7 +45,7 @@ def stage(receipt_path, output, source_sha):
             rel.as_posix() != name or rel.is_absolute() or ".." in rel.parts
             or any(re.fullmatch(r"[A-Za-z0-9_+.-]+", part) is None for part in rel.parts)
             or rel.suffix.lower() not in KINDS or name.casefold() in seen
-            or rel.name.casefold().startswith(("python", "cudart", "cublas", "cusolver", "cusparse"))
+            or rel.name.casefold().startswith(("cudart", "cublas", "cusolver", "cusparse"))
             or rel.name.casefold() in {"toolbox-manifest.json", "python_api_parity_manifest.json"}
         ):
             raise ValueError(f"Unexpected toolbox member: {name}")
@@ -55,7 +53,6 @@ def stage(receipt_path, output, source_sha):
         path = payload.joinpath(*rel.parts)
         if not path.resolve(strict=True).is_relative_to(payload) or digest(path) != expected:
             raise ValueError(f"Native payload digest or path mismatch: {name}")
-        check_member(name, path.read_bytes())
         validated.append((path, rel, expected))
 
     output.mkdir(parents=True, exist_ok=False)

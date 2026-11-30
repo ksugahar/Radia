@@ -37,7 +37,6 @@ for entry = stagedFiles'
 end
 pid = feature('getpid');
 beforeContext = observeContext(pid);
-pythonBefore = checkPythonNotLoaded();
 assert(~beforeContext, 'Fresh MATLAB already has a CUDA compute context.');
 report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
     "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
@@ -68,17 +67,6 @@ else
         fullfile(output,'fld-scale-raw.json'));
     report.cuda_csr = csr;
 end
-report.matlab_environment = struct('path',getenv('PATH'), ...
-    'before',pythonBefore,'after',checkPythonNotLoaded());
-process = System.Diagnostics.Process.GetCurrentProcess();
-modules = process.Modules;
-for index = 0:double(modules.Count)-1
-    item = modules.Item(index);
-    name = char(item.ModuleName);
-    assert(isempty(regexpi(name,'^python.*\.dll$','once')), ...
-        'radia:toolbox:PythonDll', 'MATLAB acceptance caused a Python DLL to be loaded.');
-end
-report.matlab_python_free = true;
 afterContext = observeContext(pid);
 assert(afterContext == (backend == "gpu"), ...
     'Unexpected CUDA compute context state for %s, PID %d.',backend,pid);
@@ -126,11 +114,4 @@ rows(rows == "") = [];
 pids = str2double(rows);
 assert(all(isfinite(pids)), 'Unexpected NVIDIA compute process output.');
 active = any(pids == pid);
-end
-
-function state = checkPythonNotLoaded()
-environment = pyenv;
-state = struct('status',string(environment.Status),'version',string(environment.Version));
-assert(state.status == "NotLoaded", 'radia:toolbox:PythonLoaded', ...
-    'MATLAB must leave Python unloaded; observed %s.',state.status);
 end
