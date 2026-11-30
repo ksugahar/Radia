@@ -80,7 +80,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build owns CPU preflight/native builds; validation GPU/MATLAB builds. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
-NGSolve starts from checked exported .vol files; validation has no Cubit.
+NGSolve starts from checked exported .vol files; validation runs Cubit headless only.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
 CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. the pre-push check runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
@@ -106,7 +106,7 @@ Prefer cheap independent checks over exhaustive enumeration: the necessary, suff
 
 ### Compute Host Routing
 
-Develop CPU on build (pybind11), Python GPU on Flow2 (PBS, outside CI), MATLAB/MEX on validation. Validation isolates jobs from QA/runtime; no Cubit. JMAG runs no Radia. Timings are diagnostic.
+Develop CPU on build (pybind11), Python GPU on Flow2 (PBS, outside CI), MATLAB/MEX on validation. Validation isolates jobs from QA/runtime. JMAG runs no Radia. Timings are diagnostic.
 Before remote work, probe reachability, running jobs and available memory. Use an idle host and one heavy job at a time; preserve active timing jobs and never stop another session's jobs.
 CPU/GPU jobs: build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional: no admission, owner-pool, idle-core or load gates. Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL. GPU jobs run only on the validation host (<=1 at a time), never on the build host; record host CPU use, avoid oversubscription. Keep artifact/architecture/ABI/runtime/owner scope; no install/config or unverified substitution. Never stop, repin or overwrite others' jobs/runtimes. Outside-frame CPU and other remote, environment, deployment/publication actions retain authorization.
 Use an isolated venv; preserve other/shared runtimes, BelowNormal, owned no-breakaway containment and absolute deadlines. Memory caps need specific justification. `owner.json` records owner/source/runtime/start/deadline/job count/resources; result JSON records actual topology/affinity/NUMA/threads/memory. Runs over about 30 minutes never gate a push; never repeat one-off comparisons.

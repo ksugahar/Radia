@@ -308,7 +308,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution" in normalized
     assert "`gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
-    assert "validation has no Cubit." in normalized
+    assert "validation runs Cubit headless only." in normalized
     assert "NGSolve starts from checked exported .vol files" in normalized
     assert "CI scope begins at the independently released distribution boundary" in normalized
     assert "each server's live `tools/list` response are the tool-discovery source of truth" in normalized
@@ -346,7 +346,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
     assert "Develop CPU on build (pybind11), Python GPU on Flow2 (PBS, outside CI), MATLAB/MEX on validation" in normalized
     assert "Build owns CI/formal artifacts" not in normalized
-    assert "Validation isolates jobs from QA/runtime; no Cubit." in normalized
+    assert "Validation isolates jobs from QA/runtime." in normalized
     assert "JMAG runs no Radia" in normalized
     assert "Compare CPU/GPU on the same host" in normalized
     assert "Timings are diagnostic" in normalized
