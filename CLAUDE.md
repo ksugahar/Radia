@@ -76,10 +76,10 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 
 ### CI Execution, Validation Evidence, and Notebook Policy (2026-09-03)
 
-**POLICY** (radia and NGSolve forks; 2026-11-19): CPU build and CPU CI run on the build host with the `100` runner label, isolated from user runtimes; `ci-light` fast contracts. The build host is a CPU machine: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer GPU debug is outside CI. `gpu-a100` runs Python GPU and MATLAB builds plus CI; GPU acceptance never gates a push.
+**POLICY** (radia and NGSolve forks; 2026-12-01): all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100); a distribution whose A100 CI passes is accepted for release. The build host (100) is development only, with no CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution. Supercomputer work is outside CI; GPU acceptance never gates a push.
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
-Build owns CPU preflight/native builds; validation GPU/MATLAB builds. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
+Build runs only the local pre-push check; validation owns every release build. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
 NGSolve starts from checked exported .vol files; validation runs Cubit headless only.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
@@ -121,7 +121,7 @@ Remote compute jobs finish only after verified recovery and cleanup of their job
 
 ## Build And Release
 
-- The build role owns the CPU candidate (`Build.ps1`/CMake, reviewed isolated sources); GPU/MATLAB lanes build at that SHA on their roles. Never substitute dev artifacts into the validation wheel runtime or others' runtimes.
+- The validation role builds the candidate (`Build.ps1`/CMake, reviewed isolated sources) and its GPU/MATLAB lanes at one SHA. Never substitute dev artifacts into the validation wheel runtime or others' runtimes.
 - PyPI: Windows wheel only; Linux is GitHub source (`tools/build_linux.py`).
 - Dependency versions live in package metadata and CI; do not duplicate pins here. Retire old builds/fallbacks/toolchains after consumer/unique-work checks; no rollback reserves.
 - Install MKL from its supported package dependency; do not bundle MKL or an Intel-specific NumPy build. `radia_motor_rom.dll` is Radia-owned. Release wheels contain no third-party DLLs except dependencies explicitly permitted by packaging policy.
