@@ -4148,7 +4148,15 @@
       "scope": "distribution",
       "native": false,
       "events": {
-        "workflow_dispatch": {}
+        "workflow_dispatch": {
+          "inputs": {
+            "candidate_sha": {
+              "description": "Frozen main commit for the A100 toolbox acceptance",
+              "required": "true",
+              "type": "string"
+            }
+          }
+        }
       },
       "selector_refs": [],
       "markdown_inputs": [],
