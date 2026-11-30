@@ -15,7 +15,7 @@ def test_ih_resident_start_requires_explicit_magnetic_mode_without_rewriting_it(
     assert "cfg=block.DialogPrm(1).Data;" in start
     guard = "if ~isfield(cfg,'bh_mode')\n    error('radia:ih:MissingMagneticMode','Explicit bh_mode is required.');\nend"
     assert guard in start
-    assert start.index(guard) < start.index("radia_cuda_ih('create',cfg)")
+    assert start.index(guard) < start.index("radia_mex('cuda.ih','gpu','create',cfg)")
     # Any explicit mode, including nonlinear, reaches native unchanged.
     # Its runtime acceptance/rejection remains a separate native gate.
     assert start.count("cfg=") == 1
