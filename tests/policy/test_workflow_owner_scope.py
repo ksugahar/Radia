@@ -146,7 +146,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     assert {p for p in shared if p.startswith("src/ext/sparsesolv/")} == set(actual)
     assert CONTRACT.owner_rule(MANIFEST, "src/ext/sparsesolv/include/sparsesolv/preconditioners/ic_preconditioner.hpp")["owners"] == ["radia"]
     helper = "tools/native_build_provenance.ps1"
-    assert helper in (ROOT / "packages/radia-simulink/matlab/verify_radia_mex_provenance.py").read_text(encoding="utf-8")
+    assert helper in (ROOT / "packages/radia-simulink/tools/verify_radia_mex_provenance.py").read_text(encoding="utf-8")
     assert "$NativeBuildProvenanceScript" in (ROOT / "Build.ps1").read_text(encoding="utf-8")
     assert CONTRACT.owner_rule(MANIFEST, helper)["owners"] == ["radia", "radia-simulink"]
     # Derive the shared core closure from real GPU quote includes and the build

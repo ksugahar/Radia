@@ -61,7 +61,7 @@ The bibliography is managed separately (private). Adopted validation records cit
 - Use MathWorks' official MATLAB MCP Server and Simulink Agentic Toolkit; record stable tool versions and regression-test upgrades. MATLAB Engine sessions never waive Toolkit model-edit, check, save/reopen or diagnostic gates. Close only owned sessions.
 - A tracked production `.slx` passes read, edit, check, save, close and reopen on the exact path; never patch SLX ZIP/XML directly. Public model-authored UI text is English; mojibake, broken wiring or unresolved blocks block release.
 - Production blocks are readable, user-customizable Level-2 MATLAB S-Functions; reusable kernels remain independently callable standalone MEX functions. Native objects use checked `uint64` handles; never expose raw pointers.
-- radia-simulink is Python-free (2026-12-01): the toolbox, blocks, MATLAB functions and MEX never load or launch Python; Python appears only in CI/validation as the `radia` oracle and in unshipped build tooling.
+- radia-simulink ports radia and NGSolve routes to MEX CPU/CUDA wherever the MEX route is not slower than Python (2026-12-01); Python remains through one explicit bridge where MEX would be slower, where third-party Python packages are required, or until a port lands. Netgen is not exposed to MATLAB. Backend selection is explicit and recorded, and failures raise.
 - Production models require typed ports, masks, sample-time semantics, dependency checks, lifecycle tests, numerical checks and durable `run.log`/`result.json`. Spatial runs emit checked Gmsh `.msh` v4.2 artifacts.
 
 ## Mesh And CAD
