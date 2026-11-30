@@ -1,65 +1,37 @@
-# NGSolve fork lanes
+# Netgen and NGSolve fork lanes
 
-Radia release lanes use the exact public Netgen and NGSolve versions in
-`pyproject.toml`. Windows CPU and GPU publication wheels, Linux source
-builds and MATLAB acceptance build and run against those same public pins.
-The published wheel must import in a fresh Windows environment using its
-normal pip dependencies, and the GPU wheel is also checked with its GPU
-extra. MATLAB producer and consumer must agree on the SDK and use it
-within their isolated job environments.
+Each fork qualifies and releases its own artifacts before Radia takes a new
+dependency. Build and validate Netgen first. The NGSolve source records the exact
+Netgen commit and its Python package requires the corresponding published
+Netgen wheel. Radia changes its pins only after both releases are available.
 
-The locked fork is available for explicit development and numerical
-qualification. Its receipts do not qualify a public-SDK release. Pyramid
-material staging that requires the fork mapping patch raises a capability
-error in the public GPU build.
+## Standalone lifecycle
 
-## Maintenance model
+1. Develop and run scoped CPU checks on the CPU development host.
+2. Develop CUDA on the Windows GPU validation host. Netgen reuses its CPU
+   native artifact for NGSolve CUDA when the compiler, architecture and ABI
+   match. Only builds with CUDA code require a separate CUDA build.
+3. Run CPU and applicable GPU CI on the validation host at the exact fork
+   source commit. Record build, test and artifact identity.
+4. Independently verify the receipts before publishing the standalone
+   `netgen-mesher-radia` and `ngsolve-radia` distributions and release assets.
+5. Deploy the released dependencies to the CPU development host. Build Flow2
+   lab wheels from the released sources. Flow2 results inform development and
+   lab deployment and do not gate publication.
 
-The forks are not a development line. Each maintenance round:
+Keep upstream fixes reviewable with minimal reproductions and regression
+tests. Drop the fork implementation when the corresponding upstream change
+passes those tests. Rebuild Radia after any dependency pin move because its
+native extensions link the NGSolve C++ ABI.
 
-1. merges the latest upstream `master` into the fork's `master`, keeping the
-   fork as close to upstream as possible;
-2. adds only bug fixes that Radia needs, as small labeled commits; general
-   fixes may be offered upstream only after the user approves the exact text;
-3. builds the pybind11 wheels and the MEX SDK (CPU and GPU) and runs the
-   fork checks;
-4. tags netgen and ngsolve with the same tag on `master` and publishes the
-   wheels and SDK on the forks' GitHub Releases;
-5. pins the explicit development lock to the exact published wheel versions of `ngsolve`
-   and `netgen-mesher` from that release (a PEP 440 version such as
-   `6.2.2608.post100.dev0+radia.1`, not the tag string), then rebuilds and
-   revalidates Radia against them.
+## Shared native SDK
 
-The fork has one long-lived branch, `master`. Radia's own binaries link the
-NGSolve C++ ABI, so every pin move rebuilds Radia; upstream changes are not
-assumed to be ABI compatible. The ngsolve fork's `external_dependencies/netgen`
-submodule points at the netgen fork commit with the same tag. Users install
-with `pip install --find-links <wheelhouse>`, where the wheelhouse is a page
-or directory that lists the actual wheel files of that release; an ordinary
-release page is not assumed to work as one. PyPI carries no fork wheels.
-Fork development lanes verify their exact lock and native ABI.
-
-## Supported lanes
-
-| Lane | CPU | GPU | Python |
-|---|---|---|---|
-| pybind11 | yes | yes | one wheel per Python version |
-| MEX | yes | yes | none: no Python version, DLL or import |
-
-- **pybind11** is the Python package of the fork, built per Python ABI.
-- **MEX** uses a Python-free C++ SDK: netgen and ngsolve built with
-  `USE_PYTHON=OFF`, installed with relocatable CMake config files, and
-  consumed through `find_package(NGSolve CONFIG)`. No SDK DLL and no MEX file
-  may import a `python*.dll`.
-
-## GPU development order
-
-Establish the CPU reference through pybind11 and MATLAB on the build host,
-develop the Python GPU lane on Flow2, then develop the MATLAB GPU lane through
-plain MEX on the validation host. Follow the shared
-[CUDA development policy](../induction_heating/CUDA_VALIDATION.md#development-order)
-for parity and host-specific evidence. Keep the four supported fork lanes and
-the maintenance release checks for each applicable artifact.
+For each supported Windows flavor, compile the OCC-enabled native DLLs once,
+then use those DLLs in both the Python distribution and MATLAB SDK. Python
+bindings link as adapters. Require matching shared DLL SHA-256 and full export
+tables, no direct or delay-loaded Python imports in SDK DLLs and MEX, and a
+relocated CMake consumer. Validate pickle, OCC meshing, native numerical
+contracts and MATLAB payloads against the packaged artifacts.
 
 ## MEX + CUDA build
 
@@ -84,20 +56,13 @@ them carry it as an inherited dependency (TaskManager symbols come from
 
 ## BLAS and LAPACK
 
-The MEX SDK links MATLAB's own MKL through `libmwblas` and `libmwlapack`,
-which use 64-bit integers (ILP64). The SDK is built with `LAPACK_ILP64=ON`
-and explicit `LAPACK_LIBRARIES`; it bundles no separate MKL or OpenBLAS.
-The libraries are exported by name, so the consumer supplies MATLAB's
-`extern/lib` directory, as `mex` does. The imported `ngsolve` target carries
-the `MKL_ILP64` definition, and consumers must compile with it. A consumer that
-drops it fails to link the tested C++ wrappers, whose mangled names encode the
-integer width. A direct call to an unmangled LAPACK routine with a 32-bit
-prototype can link despite the ABI mismatch and may produce silent wrong
-results or memory corruption.
+Use the declared oneMKL LP64 interface for the shared Windows fork build.
+Keep the compiler definitions, import libraries and headers from that build
+with the SDK. Recheck the integer ABI when linking a MATLAB consumer.
 
 ## Evidence
 
-Build receipts, hashes and consumer checks stay in private storage. A GPU
-result is scoped to the binding, source and GPU that actually ran it. Flow2
-qualifies Python development cases; the validation host checks the Windows
-MATLAB lane. Record build and link checks as separate evidence.
+Record exact source commits, dependency versions, build and validation run
+IDs, wheel and SDK hashes, and test results. Preserve build and link checks
+as separate evidence. Record a GPU result for the binding, artifact and device
+used by the test.
