@@ -86,10 +86,10 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
 
 }
 
-void mexFunction(int outputs, mxArray** out, int inputs, const mxArray** in)
+void mexFunction(int nl, mxArray** out, int nr, const mxArray** in)
 {
-    char message[2048] = {};
-    if (!radia_mex::checked(dispatch, outputs, out, inputs, in, message, sizeof(message))) {
-        mexErrMsgIdAndTxt("radia:mex:DispatchFailed", "%s", message);
+    char errorMessage[2048] = {0};
+    if (!radia_mex::checked(dispatch, nl, out, nr, in, errorMessage, sizeof(errorMessage))) {
+        mexErrMsgIdAndTxt("radia:mex:DispatchFailed", "%s", errorMessage);
     }
 }
