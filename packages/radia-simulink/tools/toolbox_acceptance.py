@@ -97,6 +97,14 @@ def seal(scratch, archive, run_id, attempt):
     wheel_install = read(scratch / "oracle-install.json")["install"]
     pins = {row["metadata"]["name"].lower().replace("_", "-"):
             row["download_info"]["archive_info"]["hashes"]["sha256"] for row in wheel_install}
+    oracle_wheels = read(scratch / "oracle-identity.json")
+    installed_versions = {row["metadata"]["name"].lower().replace("_", "-"): row["metadata"]["version"]
+                          for row in wheel_install}
+    for name in ("radia", "ngsolve-radia", "netgen-mesher-radia"):
+        if oracle_wheels.get(name) != {"version": installed_versions[name], "sha256": pins[name]}:
+            raise ValueError(f"Oracle identity differs from the installed {name} wheel")
+    if not oracle_wheels["radia"]["version"].startswith("5.5."):
+        raise ValueError("Toolbox acceptance requires a Radia 5.5.x oracle")
     provenance = dict(source_sha=manifest["source_sha"], toolbox_sha256=archive_hash,
                       python_oracle_sha256=pins["radia"], run_id=run_id)
     if cpu_fld["backend"] != "cpu" or gpu_fld["backend"] != "gpu":
@@ -137,6 +145,7 @@ def seal(scratch, archive, run_id, attempt):
     receipt = dict(provenance, schema="radia.simulink-toolbox-acceptance.v1", run_attempt=attempt,
                    version=manifest["version"], radia_sha=manifest["radia_sha"], gates=gates,
                    device=csr["device"], cuda_solvers=sorted(parity), cpu_parity=parity,
+                   oracle_wheels=oracle_wheels,
                    oracle_wheel_sha256={name: pins[name] for name in ("radia", "ngsolve-radia", "netgen-mesher-radia")},
                    native_receipt_sha256=manifest["native_receipt_sha256"],
                    release_sdk_receipt_sha256=(scratch / "release-sdk-receipt.sha256").read_text().strip(),
