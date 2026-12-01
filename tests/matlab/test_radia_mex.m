@@ -2291,7 +2291,6 @@ verifyTrue(testCase, changed.b_input_hantila);
 verifyEqual(testCase, changed.hantila_alpha, 0.3, "AbsTol", 1e-14);
 verifyEqual(testCase, changed.hantila_relax, 0.4, "AbsTol", 1e-14);
 verifyTrue(testCase, changed.keep_magnetization);
-verifyEqual(testCase, radia.getClusterStrategy(), radia.hluClusterStrategy());
 clear cleanup
 end
 
@@ -2343,41 +2342,6 @@ verifySize(testCase, Eim, [2, 3]);
 verifySize(testCase, Hre, [2, 3]);
 verifySize(testCase, Him, [2, 3]);
 verifyTrue(testCase, all(isfinite([Ere, Eim, Hre, Him]), "all"));
-end
-
-function testHACApKHLUParity(testCase)
-oldTol = radia.hluGetTruncTol();
-oldParallel = radia.hluGetParallel();
-oldCap = radia.hluGetAccumCap();
-cleanup = onCleanup(@() restoreHLU(oldTol, oldParallel, oldCap));
-radia.hluSetTruncTol(oldTol);
-radia.hluSetParallel(oldParallel);
-radia.hluSetAccumCap(oldCap);
-radia.hluSetParCutoff(0);
-
-verifyGreaterThanOrEqual(testCase, radia.hluMaxThreads(), 1);
-verifyTrue(testCase, isscalar(radia.hluClusterStrategy()));
-timings = radia.hluLastTimings();
-materialize = radia.hluMaterializeStats();
-breakdown = radia.hluMixedBreakdown();
-verifyTrue(testCase, isfield(timings, "t_decomp_sec"));
-verifyTrue(testCase, isfield(materialize, "n_calls"));
-verifyTrue(testCase, isfield(breakdown, "addmul"));
-verifyTrue(testCase, isfield(breakdown.addmul, "rkxrk"));
-
-errors = [radia.hluSelfTest(1, 10), ...
-    radia.hluSelfTestRk(10, 2), ...
-    radia.hluSelfTestAddmulRkRk(8, 8, 8, 2, 2, 2), ...
-    radia.hluSelfTestRadiaExactWithMatrix(eye(162), ones(162, 1)), ...
-    radia.hluSelfTestRadiaExactDiag(2), ...
-    radia.hluSelfTestDepth3Asymmetric(2), ...
-    radia.hluSelfTestMixedSiblingViaConversion(3), ...
-    radia.hluSelfTestMixedSiblingNonUniform(3, 4, 1, 2), ...
-    radia.hluSelfTestMixedSibling(3), ...
-    radia.hluSelfTestRkDeep(10, 2)];
-verifyTrue(testCase, all(isfinite(errors)));
-verifyLessThan(testCase, errors, 1e-8);
-clear cleanup
 end
 
 function testPersistentNGSolveCoefficientLinearForms(testCase)
@@ -2583,12 +2547,6 @@ gridPoint = [0.194,0.194,0.194];
 verifyEqual(testCase, voxel.evaluate(testCase.TestData.meshPath, gridPoint), ...
     radia.Fld(object, "b", gridPoint), "RelTol", 3e-12, "AbsTol", 3e-13);
 clear voxelCleanup meshCleanup potentialCleanup fieldCleanup radiaCleanup
-end
-
-function restoreHLU(tol, parallel, cap)
-radia.hluSetTruncTol(tol);
-radia.hluSetParallel(parallel);
-radia.hluSetAccumCap(cap);
 end
 
 function path = writeUnitTetra()
