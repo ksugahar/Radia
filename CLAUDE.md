@@ -6,7 +6,7 @@ Radia is AI-native, AI-operable electromagnetic CAE through MCP. Users set analy
 Scope: (1) complete and validate HDiv-MMM topology optimization; (2) improve repository and `radia-mcp` quality, validation, build, CI, packaging and release operation.
 Do not add unrelated features. No backward compatibility: keep only the latest design; delete legacy paths, aliases, flags, shims and old releases; repository health comes first.
 ## Repository Boundaries
-Radia, Simulink and MCP (including the Cubit MCP adapter in `radia-mcp`) release here; the Cubit-to-Netgen converter ships with the Netgen fork. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
+Radia, Simulink and MCP (including the Cubit MCP adapter in `radia-mcp`) release here; cubit-to-netgen ships with the Netgen fork. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
 `radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its own CI lane and release gate; `radia` publishes on its CPU and A100 Windows GPU lanes, and Flow2 lanes are reference only.
 
 - `src/`, `packages/`: production; integrations belong to their package owner.
@@ -67,9 +67,9 @@ The bibliography is managed separately (private). Adopted validation records cit
 
 ## Mesh And CAD
 STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver boundary is a checked `.vol` regardless of the creation route.
-- Cubit-generated `.vol` files come from the Cubit-to-Netgen converter on a licensed Cubit machine; build123d + Netgen is the explicit alternative. radia CI consumes committed fixtures: a missing required fixture fails the test; only explicitly optional validation inputs may skip visibly.
-- Drive Cubit headless (APREPRO/Python CLI) and export through `radia_mcp.cubit`. LLM/MCP Cubit execution is always batch/nographics and fails rather than launching or attaching to a GUI; `export vol` runs only in the external worker, and journal/checkpoint handoff is artifact-only.
-- The whole Cubit-to-Netgen converter moves with its tests and all features (curving, refit, periodicity, plugin, in-memory route) into the Netgen fork. `radia_mcp.cubit` keeps a thin Cubit MCP adapter; Radia deletes its converter once the fork matches it on the same inputs. `radia` owns check-vol (`radia.vol_check`), used one-way.
+- Cubit meshes reach Netgen through cubit-to-netgen (in-memory `Mesh`, licensed Cubit machine); a `.vol` is `Mesh.Save` output. build123d + Netgen is the explicit alternative. radia CI consumes committed fixtures: a missing required fixture fails the test; only explicitly optional validation inputs may skip visibly.
+- Drive Cubit headless (APREPRO/Python CLI) and export through `radia_mcp.cubit`. LLM/MCP Cubit execution is always batch/nographics and fails rather than launching or attaching to a GUI; conversion runs only in the external worker, and journal/checkpoint handoff is artifact-only.
+- cubit-to-netgen moves with its tests and all features (curving, refit, periodicity) into the Netgen fork; it writes no `.vol` of its own. `radia_mcp.cubit` keeps a thin Cubit MCP adapter; Radia deletes its converter once the fork matches it on the same inputs. `radia` owns check-vol (`radia.vol_check`), used one-way.
 - Every solver-bound `.vol` passes `check-vol` with its versioned label contract before solver or Simulink initialization. Label checks validate topology/naming; DesignSpec validates physical data. Preserve canonical CAD, mesh, contracts and generation sources; remove only verified scratch or superseded output.
 
 ## Evidence And CI
@@ -80,7 +80,7 @@ STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver bo
 Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, Linux Python GPU (supercomputer), Windows Python GPU and MATLAB/MEX (validation); publish once all four receipts pass.
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build runs only the pre-push check; validation builds releases. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
-NGSolve starts from checked exported .vol files; validation runs Cubit headless only.
+NGSolve starts from checked .vol files (`Mesh.Save`); validation runs Cubit headless only.
 MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
 CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. the pre-push check runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.

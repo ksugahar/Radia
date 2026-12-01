@@ -310,7 +310,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "Supercomputer work is outside CI; GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
     assert "validation runs Cubit headless only." in normalized
-    assert "NGSolve starts from checked exported .vol files" in normalized
+    assert "NGSolve starts from checked .vol files (`Mesh.Save`)" in normalized
     assert "CI scope begins at the independently released distribution boundary" in normalized
     assert "each server's live `tools/list` response are the tool-discovery source of truth" in normalized
     assert "Generated tool inventory snapshots are local diagnostics" in normalized
