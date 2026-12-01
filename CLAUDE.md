@@ -39,7 +39,7 @@ Python/MCP is the first-class AI interface. Operational workflows use MCP or hum
 The bibliography is managed separately (private). Adopted validation records cite `validation_records/references.bib`.
 
 ### CPU / GPU Execution Policy (2026-10-11)
-- CPU numerical default: 1 thread for independent optimization runs; multithreading supported, explicit 8-physical-core large-solve profile. Log TaskManager/OpenMP/MKL limits. Builds separate. MEX CPU: no CUDA context; no CPU-only MEX build.
+- CPU numerical default: 1 thread for independent optimization runs; multithreading supported, explicit 8-physical-core large-solve profile. Log TaskManager/OpenMP/MKL limits. Builds separate. One MEX carries the CPU and CUDA routes; CPU routes create no CUDA context and are never removed; no separate CPU-only build.
 - Windows builds: VS Build Tools 2022/MSVC 14.44, MATLAB-bundled CUDA 12.8; Linux `radia` GPU: nvcc 12.8; no other CUDA/compiler overrides. BLAS: MKL (x86), NVPL (aarch64). Python GPU runtime (2026-10-21): exact-version pip NVIDIA CUDA 12.8 runtime packages, loaded lazily on GPU paths only; wheels never ship the CUDA runtime.
 - Matrix residency (2026-11-02): H-matrices and sparse matrices, including blocks, factors, preconditioners and coarse operators, stay on the selected backend from assembly through solve. No CPU/GPU matrix transfers. Transfer only needed non-matrix inputs and requested results; log bytes and cost. Raise on backend failure. NGSolve owns its assembly and solver internals.
 - No implicit CPU/GPU/Python fallback: select explicitly (`Backend="gpu"|"cpu"`), record the backend and raise on failure. GPU-first; measure speed per case; record parity/artifact hashes/validation JSON; Poisson does not certify ICCG/AMS/HDiv-MMM.
