@@ -153,6 +153,12 @@ std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveMatrixHandle>>
     matrix_registry;
 std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveSolverHandle>>
     solver_registry;
+struct ChargeGramHandle {
+    std::shared_ptr<RadHACApKChargeGram> manager;
+    int n_dof;
+};
+
+std::unordered_map<std::uint64_t, std::unique_ptr<ChargeGramHandle>> charge_gram_registry;
 std::uint64_t next_handle = 1;
 
 [[noreturn]] void BadArgument(const std::string& message) {
@@ -3060,9 +3066,145 @@ void NGSolveVectorSetValues(int nlhs, mxArray* plhs[], int nrhs,
     }
 }
 
+std::uint64_t RegisterChargeGram(std::unique_ptr<ChargeGramHandle> gram) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    charge_gram_registry.emplace(handle, std::move(gram));
+    mexLock();
+    return handle;
+}
+
+ChargeGramHandle& ChargeGram(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = charge_gram_registry.find(handle);
+    if (found == charge_gram_registry.end())
+        BadArgument("invalid or stale HACApK charge-Gram handle");
+    return *found->second;
+}
+
+void ChargeGramDestroy(int nlhs, mxArray**, int nrhs, const mxArray** prhs) {
+    CheckArity(nrhs, 2, nlhs, 0, "hacapk.charge_gram.destroy requires one handle");
+    DestroyRegistered(charge_gram_registry, Handle(prhs[1]),
+                      "invalid or stale HACApK charge-Gram handle");
+}
+
+void ChargeGramCreateMonopole(int nlhs, mxArray* plhs[], int nrhs,
+                              const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 1,
+        "handle = radia_mex('hacapk.charge_gram.create_monopole', "
+        "centroids, measures, self_energy)");
+    std::size_t rows = 0, cols = 0;
+    auto centroids = RealMatrix(prhs[1], rows, cols, "centroids");
+    auto measures = RealVector(prhs[2], "measures");
+    auto self_energy = RealVector(prhs[3], "self_energy");
+    if (rows == 0 || rows > INT_MAX || cols != 3 || measures.size() != rows ||
+        self_energy.size() != rows)
+        BadArgument("centroids must be N-by-3 and measures/self_energy must have N entries");
+    auto holder = std::make_unique<ChargeGramHandle>();
+    holder->n_dof = static_cast<int>(rows);
+    holder->manager = std::make_shared<RadHACApKChargeGram>(
+        std::move(centroids), std::move(measures), std::move(self_energy));
+    plhs[0] = Uint64Output(RegisterChargeGram(std::move(holder)));
+}
+
+void ChargeGramBuild(int nlhs, mxArray* plhs[], int nrhs,
+                     const mxArray* prhs[]) {
+    CheckArity(nrhs, 7, nlhs, 1,
+        "ok = radia_mex('hacapk.charge_gram.build', handle, aca_eps, "
+        "leaf_size, eta, max_rank, print_level)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    RadHACApKParams params;
+    const double aca_eps = Scalar(prhs[2], "aca_eps");
+    const int leaf_size = IntegerScalar(prhs[3], "leaf_size");
+    const double eta = Scalar(prhs[4], "eta");
+    const int max_rank = IntegerScalar(prhs[5], "max_rank");
+    params.print_level = IntegerScalar(prhs[6], "print_level");
+    if (aca_eps > 0.0) params.aca_eps = aca_eps;
+    if (leaf_size > 0) params.leaf_size = leaf_size;
+    if (eta > 0.0) params.eta = eta;
+    if (max_rank > 0) params.max_rank = max_rank;
+    plhs[0] = mxCreateLogicalScalar(holder.manager->BuildHMatrix(params));
+}
+
+void ChargeGramMatVec(const std::string& command, int nlhs, mxArray* plhs[],
+                      int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+        "y = radia_mex('hacapk.charge_gram.<matvec>', handle, x)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const auto x = RealVector(prhs[2], "x");
+    const int n = holder.n_dof;
+    if (!holder.manager->IsValid())
+        BadArgument("charge-Gram matvec requires build() first");
+    if (n <= 0 || x.size() != static_cast<std::size_t>(n))
+        BadArgument("x must have one entry per charge degree of freedom after build");
+    std::vector<double> y(static_cast<std::size_t>(n));
+    if (command == "hacapk.charge_gram.matvec")
+        holder.manager->MatVec(x, y);
+    else if (command == "hacapk.charge_gram.matvec_transpose")
+        holder.manager->MatVecTranspose(x, y);
+    else
+        holder.manager->MatVecSym(x, y);
+    plhs[0] = RealColumn(y);
+}
+
+void ChargeGramEntry(int nlhs, mxArray* plhs[], int nrhs,
+                     const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 1,
+        "value = radia_mex('hacapk.charge_gram.entry', handle, i, j)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const int n = holder.n_dof;
+    const int i = PositiveInteger(prhs[2], "i");
+    const int j = PositiveInteger(prhs[3], "j");
+    if (i > n || j > n)
+        BadArgument("charge entry indices are out of range");
+    plhs[0] = mxCreateDoubleScalar(
+        holder.manager->GetInteractionMatrixElement(i - 1, j - 1));
+}
+
+void ChargeGramInfo(int nlhs, mxArray* plhs[], int nrhs,
+                    const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "info = radia_mex('hacapk.charge_gram.info', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const auto& stats = holder.manager->GetStats();
+    const char* fields[] = {
+        "n_dof", "valid", "n_lowrank", "n_dense", "max_rank", "n_leaves",
+        "compression", "build_time", "memory_mb", "dense_memory_mb"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 10, fields);
+    mxSetField(plhs[0], 0, "n_dof",
+               mxCreateDoubleScalar(holder.n_dof));
+    mxSetField(plhs[0], 0, "valid",
+               mxCreateLogicalScalar(holder.manager->IsValid()));
+    mxSetField(plhs[0], 0, "n_lowrank", mxCreateDoubleScalar(stats.n_lowrank));
+    mxSetField(plhs[0], 0, "n_dense", mxCreateDoubleScalar(stats.n_dense));
+    mxSetField(plhs[0], 0, "max_rank", mxCreateDoubleScalar(stats.max_rank));
+    mxSetField(plhs[0], 0, "n_leaves", mxCreateDoubleScalar(stats.n_leaves));
+    mxSetField(plhs[0], 0, "compression", mxCreateDoubleScalar(stats.compression));
+    mxSetField(plhs[0], 0, "build_time", mxCreateDoubleScalar(stats.build_time));
+    mxSetField(plhs[0], 0, "memory_mb", mxCreateDoubleScalar(stats.memory_mb));
+    mxSetField(plhs[0], 0, "dense_memory_mb",
+               mxCreateDoubleScalar(stats.dense_memory_mb));
+}
+
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"hacapk.charge_gram.build", ChargeGramBuild},
+    {"hacapk.charge_gram.create_monopole", ChargeGramCreateMonopole},
+    {"hacapk.charge_gram.destroy", ChargeGramDestroy},
+    {"hacapk.charge_gram.entry", ChargeGramEntry},
+    {"hacapk.charge_gram.info", ChargeGramInfo},
+    {"hacapk.charge_gram.matvec", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramMatVec("hacapk.charge_gram.matvec", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.matvec_transpose", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramMatVec("hacapk.charge_gram.matvec_transpose", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.matvec_sym", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramMatVec("hacapk.charge_gram.matvec_sym", nl, out, nr, in);
+    }},
     {"ngsolve.bilinear_form.create", NGSolveBilinearFormCreate},
     {"ngsolve.bilinear_form.create_boundary_from_coefficient", NGSolveBilinearFormCreateBoundaryFromCoefficient},
     {"ngsolve.bilinear_form.create_from_coefficient", NGSolveBilinearFormCreateFromCoefficient},
@@ -3161,7 +3303,7 @@ mxArray* ngsolve_gateway_info()
     const auto count = coefficient_registry.size() + gridfunction_registry.size()
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
-        + solver_registry.size();
+        + solver_registry.size() + charge_gram_registry.size();
     mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
     return result;
 }
