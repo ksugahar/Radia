@@ -13,6 +13,25 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 
 
+
+def _package_policy(package: str) -> str:
+    """Package rules extend the root policy; AGENTS.md and CLAUDE.md share one body."""
+    base = ROOT / "packages" / package
+    agents = (base / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    claude = (base / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    assert agents[0] == f"# Codex - {package} Package Policy"
+    assert claude[0] == f"# Claude Code - {package} Package Policy"
+    assert agents[1:] == claude[1:]
+    assert len("\n".join(agents).encode("utf-8")) < 8_000
+    return "\n".join(agents)
+
+
+def test_package_policies_are_linked_from_the_root_policy():
+    root = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    for package in ("radia-mcp", "radia-simulink"):
+        assert f"packages/{package}/AGENTS.md" in root
+        assert "extend the repository root policy" in _package_policy(package)
+
 def _preflight_module():
     source = ROOT / "tools" / "ci_preflight.py"
     spec = importlib.util.spec_from_file_location("ci_preflight", source)
@@ -299,6 +318,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     policy = section(agents)
     assert policy == section(claude)
     normalized = " ".join(policy.split())
+    mcp_policy = " ".join(_package_policy("radia-mcp").split())
     assert "all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100)" in normalized
     assert "a distribution whose A100 CI passes is accepted for release" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
@@ -311,15 +331,15 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "retired targets stay excluded" in normalized
     assert "validation runs Cubit headless only." in normalized
     assert "NGSolve starts from checked .vol files (`Mesh.Save`)" in normalized
-    assert "CI scope begins at the independently released distribution boundary" in normalized
-    assert "each server's live `tools/list` response are the tool-discovery source of truth" in normalized
-    assert "Generated tool inventory snapshots are local diagnostics" in normalized
-    assert "not committed artifacts or CI oracles" in normalized
-    assert "the pre-push check runs a stable compact contract set" in normalized
-    assert "tests selected from the changed source/test paths" in normalized
-    assert "only the affected server selftests" in normalized
-    assert "complete package pytest suite, all-server selftests" in normalized
-    assert "explicit full-audit workflow" in normalized
+    assert "CI scope begins at the independently released distribution boundary" in mcp_policy
+    assert "each server's live `tools/list` response are the tool-discovery source of truth" in mcp_policy
+    assert "Generated tool inventory snapshots are local diagnostics" in mcp_policy
+    assert "not committed artifacts or CI oracles" in mcp_policy
+    assert "the pre-push check runs a stable compact contract set" in mcp_policy
+    assert "tests selected from the changed source/test paths" in mcp_policy
+    assert "only the affected server selftests" in mcp_policy
+    assert "complete package pytest suite, all-server selftests" in mcp_policy
+    assert "explicit full-audit workflow" in mcp_policy
     assert "normal CI optimizes for fast, high-signal feedback" in normalized
     assert "does not automatically rerun a failed deterministic test" in normalized
     assert "run only the relevant validation lane and retain its result JSON" in normalized
@@ -390,6 +410,7 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
     assert len("\n".join(claude).encode("utf-8")) < 25_000
 
     policy = "\n".join(agents)
+    simulink_policy = _package_policy("radia-simulink")
     # Public text names roles, never physical hosts or private paths.
     for identifier in ("号機", "A100 host", "`packages/radia-gpu`"):
         assert identifier not in policy, identifier
@@ -398,15 +419,15 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
     assert "Investigations remain in Git" in policy
     # User decision 2026-11-16: Radia-owned MEX kernels stay TaskManager-free
     # (no include, link or use); only the four NGSolve fork lanes inherit it.
-    assert "Radia-owned MEX kernels never include, link or use TaskManager" in policy
-    assert "judge bounded OpenMP by parity, transfer-inclusive time" in policy
-    assert "docs/operations/ngsolve-fork-lanes.md" in policy
+    assert "Radia-owned MEX kernels never include, link or use TaskManager" in simulink_policy
+    assert "judge bounded OpenMP by parity, transfer-inclusive time" in simulink_policy
+    assert "docs/operations/ngsolve-fork-lanes.md" in simulink_policy
     lanes = (ROOT / "docs" / "operations" / "ngsolve-fork-lanes.md").read_text(encoding="utf-8")
     assert "Radia-owned MEX kernels never include, link or use TaskManager" in lanes
-    assert "mexcuda is retired; no fallback" in policy
-    assert "link the same objects/library from plain mex/matlab_add_mex" in policy
+    assert "mexcuda is retired; no fallback" in simulink_policy
+    assert "link the same objects/library from plain mex/matlab_add_mex" in simulink_policy
     assert all("mexcuda" not in line.lower() or "retired" in line.lower() for line in agents)
-    assert "NGSolve-inherited DLLs" in policy
+    assert "NGSolve-inherited DLLs" in simulink_policy
     assert "CPU numerical default: 1 thread for independent optimization runs" in policy
     assert "multithreading supported, explicit 8-physical-core large-solve profile" in policy
     assert "GPU-first; measure speed per case" in policy
@@ -418,8 +439,9 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
 
     # Runtime ownership must survive both agents' policy updates. This checks
     # the documentation contract, not an unimplemented deployment mutex.
-    assert "### Shared MCP Runtime Ownership" in policy
-    normalized = " ".join(policy.split())
+    mcp_policy = _package_policy("radia-mcp")
+    assert "## Shared MCP Runtime Ownership" in mcp_policy
+    normalized = " ".join((policy + "\n" + mcp_policy).split())
     assert "Developers may edit live MCP source and change its editable source" in normalized
     assert "no dedicated branch, frozen snapshot or separate deployment approval" in normalized
     assert "live loaded source separately" in normalized
@@ -429,7 +451,7 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
     assert "bibliography_canonical_path" not in normalized
     assert "commit-pinned source snapshot" not in normalized
     contract_path = "packages/radia-mcp/docs/operations/mcp-runtime-policy.md"
-    assert contract_path in policy
+    assert contract_path in mcp_policy
     contract = (ROOT / contract_path).read_text(encoding="utf-8")
     for required in (
         "change its editable installation source",

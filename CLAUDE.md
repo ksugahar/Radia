@@ -8,6 +8,7 @@ Do not add unrelated features. No backward compatibility: keep only the latest d
 ## Repository Boundaries
 Radia, Simulink and MCP (including the Cubit MCP adapter in `radia-mcp`) release here; cubit-to-netgen ships with the Netgen fork. MATLAB Optuna and EqnEdit64 release separately. Scope commits and CI to the owner; each PyPI distribution owns its CI lane in `tools/ci_distribution_manifest.json`, and shared files trigger multiple lanes only for real shared ABI, build or integration changes.
 `radia`: Python/pybind11 CPU and GPU, Windows and Linux; its code and tests never import `radia_simulink`. `packages/radia-simulink`: all MATLAB/Simulink source, build and distribution, depending on `radia` one-way (the retired `radia-gpu` name is not published). `radia-mcp`: cross-package knowledge/tools, optional GPU backend. `optuna-matlab` stays independent. `radia` wheels exclude MATLAB/MEX and Simulink artifacts; each distribution keeps its own CI lane and release gate; `radia` publishes on its CPU and A100 Windows GPU lanes, and Flow2 lanes are reference only.
+Package rules: `packages/radia-mcp/AGENTS.md` and `packages/radia-simulink/AGENTS.md` (CLAUDE.md alongside) extend this policy for their package; read them when working there.
 
 - `src/`, `packages/`: production; integrations belong to their package owner.
 - `tests/`: protect against breakage by future changes, every push, impact-selected: surrogate tests (an adopted case's coarsest convergence level vs its stored baseline; ~1 % off analytic is fine: it guards code, not accuracy) and lint-like contracts. Docstrings state `Guards:`/`Assumes:`; never independent validation.
@@ -21,10 +22,7 @@ Do not commit logs, transient solver output, binary backups, lock copies, genera
 Prefer established public abstractions over proprietary plumbing.
 - NGSolve owns spaces, orientation, Piola maps, curved geometry, quadrature, assembly, `CoefficientFunction` and `GridFunction` behavior.
 - Generic FE CUDA (ngscuda, device assembly, sparse direct solvers, CUDA runtime loading) lives in the Netgen/NGSolve fork; Radia keeps only Radia-specific kernels and explicit backend selection.
-- `radia-mcp`: Radia-method routes (PEEC, pure BEM, HDiv-MMM/VIM, SIBC/ESIM, stream functions, their motors, periodic step reuse, AMS core) and FEM/FEM-BEM guidance (Kelvin/DtN, A-phi, T-Omega, mixed Omega, gauging, AGE, AMS MCP).
 - Cubit and build123d own CAD authoring; Netgen/NGSolve and Cubit own solver meshing; Gmsh is the post-processing target. Modeling APIs use neutral domain names: no reference commercial-solver brands in identifiers, docs, tests or commit messages, and no vendor API compatibility claims.
-- Build thin Python/MATLAB/MCP adapters around tested domain workflows; do not duplicate solver logic or expose every helper (contracts per `packages/radia-mcp/CONTRIBUTING.md`). Keep two genuinely independent analysis routes for important models when feasible.
-- Application workflows live in `radia-mcp` application packs; `radia` holds the general library and validated solvers. MCP workflows compute only through validated `radia` entries (except AGE without a `radia` import), stay importable as Python functions, and move a component into `radia` once it becomes general and needs validation.
 ### Numerical Rules
 - Radia/radia-mcp must not include implementations infringing CLN patents; preserve citations and independent methods, renaming is not removal, and select reduced order by measured operating-band error. Follow [CLN implementation policy](docs/CLN_POLICY.md).
 - Call eigenmode-bulk + surface-impedance coupling **Modal-bulk SIBC** (formerly Foster + SIBC), never "mixed Galerkin".
@@ -37,34 +35,14 @@ Prefer established public abstractions over proprietary plumbing.
 ## Interfaces
 Python/MCP is the first-class AI interface. Operational workflows use MCP or human-AI collaboration through Cubit for CAD/mesh and masked blocks in the single Radia Simulink library; the effectiveness of MCP+LLM vs Simulink+MCP is an open research question. Standalone PySide/PyQt panels and notebook workbenches are retired; Radia installs no Cubit plugin, menu or toolbar, and normal Radia Python must not depend on Qt.
 
-### Shared MCP Runtime Ownership
-- radia-mcp releases independently of Radia (deployment below), never to JMAG or retired targets; isolated CI is not deployment.
-- Routine editable MCP: edit in place, run scoped checks, reconnect and verify live source and one harmless affected tool. Skip CI, precheck, full suite, wheel and version bump. Reinstall on relocation or dependency/metadata changes. Solver/native, shared-interface, packaging and release gates apply.
-- MCP updates are forward-only: fix forward, never revert/reinstall/redistribute an old version or keep rollback copies; remove obsolete copies after consumer and unique-work checks.
-- MCP is experimental tooling, not a solver release. Developers may edit live MCP source and change its editable source (`pip install -e`); routine experiments need no dedicated branch, frozen snapshot or separate deployment approval.
-- Coordinate overlapping edits and environment changes; preserve others' WIP and active CAD/MATLAB jobs. Never mass-kill processes to refresh MCP.
-- Verify the interpreter and actual import path after repointing. Report each client's live loaded source separately; reconnect as needed. Unknown or mixed evidence must stay unverified.
-- Keep solver release tests isolated from development. See [Shared MCP runtime policy](packages/radia-mcp/docs/operations/mcp-runtime-policy.md).
-
 ### Bibliography
 The bibliography is managed separately (private). Adopted validation records cite `validation_records/references.bib`.
 
 ### CPU / GPU Execution Policy (2026-10-11)
 - CPU numerical default: 1 thread for independent optimization runs; multithreading supported, explicit 8-physical-core large-solve profile. Log TaskManager/OpenMP/MKL limits. Builds separate. MEX CPU: no CUDA context; no CPU-only MEX build.
-- radia first: build C++/.cu kernels and shared host control once with CMake/nvcc; develop via pybind11 and link the same objects/library from plain mex/matlab_add_mex. mexcuda is retired; no fallback. Share domain data, validation/errors and lifecycle; bindings adapt ABI/types/memory/handles. `radia` owns EM; `radia-simulink` depends one-way; no MATLAB runtime in `radia`. Preserve same-kernel pybind11/MEX bitwise and CPU/GPU user-tolerance parity with independent physical validation. See [CUDA policy](docs/induction_heating/CUDA_VALIDATION.md).
-- MEX may use NGSolve-inherited DLLs, host control; Radia-owned MEX kernels never include, link or use TaskManager; MATLAB schedules host, CUDA device; judge bounded OpenMP by parity, transfer-inclusive time. [Forks](docs/operations/ngsolve-fork-lanes.md).
 - Windows builds: VS Build Tools 2022/MSVC 14.44, MATLAB-bundled CUDA 12.8; Linux `radia` GPU: nvcc 12.8; no other CUDA/compiler overrides. BLAS: MKL (x86), NVPL (aarch64). Python GPU runtime (2026-10-21): exact-version pip NVIDIA CUDA 12.8 runtime packages, loaded lazily on GPU paths only; wheels never ship the CUDA runtime.
 - Matrix residency (2026-11-02): H-matrices and sparse matrices, including blocks, factors, preconditioners and coarse operators, stay on the selected backend from assembly through solve. No CPU/GPU matrix transfers. Transfer only needed non-matrix inputs and requested results; log bytes and cost. Raise on backend failure. NGSolve owns its assembly and solver internals.
 - No implicit CPU/GPU/Python fallback: select explicitly (`Backend="gpu"|"cpu"`), record the backend and raise on failure. GPU-first; measure speed per case; record parity/artifact hashes/validation JSON; Poisson does not certify ICCG/AMS/HDiv-MMM.
-- `radia-simulink` (CPU/GPU) is Windows-only: MEX (CPU execution and CUDA) is built, reviewed, accepted and deployed on the validation host. Prove CPU/GPU agreement on small publishable cases before scaling; backend names are not speedup evidence. Data is HDF5 only (schema/version, SI units, index base, labels, dtypes, UTF-8) plus NGSolve `.vol`/`.sol`; no MAT. Validate readers/writers above 2 GB, never split. Claim GPU portability only after validated architecture/PTX compatibility and a rebuild per OS/MATLAB ABI.
-
-### MATLAB And Simulink
-- Use MathWorks' official MATLAB MCP Server and Simulink Agentic Toolkit; record stable tool versions and regression-test upgrades. MATLAB Engine sessions never waive Toolkit model-edit, check, save/reopen or diagnostic gates. Close only owned sessions.
-- A tracked production `.slx` passes read, edit, check, save, close and reopen on the exact path; never patch SLX ZIP/XML directly. Public model-authored UI text is English; mojibake, broken wiring or unresolved blocks block release.
-- Production blocks are readable, user-customizable Level-2 MATLAB S-Functions; reusable kernels remain independently callable standalone MEX functions. Native objects use checked `uint64` handles; never expose raw pointers.
-- radia-simulink ports radia and NGSolve routes to thin CPU/CUDA MEX wherever the MEX route is not slower than Python (2026-12-01); Python remains through one explicit bridge where MEX would be slower, where third-party Python packages are required, or until a port lands. Netgen is not exposed to MATLAB. Backend selection is explicit and recorded, and failures raise.
-- Production models require typed ports, masks, sample-time semantics, dependency checks, lifecycle tests, numerical checks and durable `run.log`/`result.json`. Spatial runs emit checked Gmsh `.msh` v4.2 artifacts.
-
 ## Mesh And CAD
 STEP is the portable CAD standard (SAT for Cubit's ACIS workflow); the solver boundary is a checked `.vol` regardless of the creation route.
 - Cubit meshes reach Netgen through cubit-to-netgen (in-memory `Mesh`, licensed Cubit machine); a `.vol` is `Mesh.Save` output. build123d + Netgen is the explicit alternative. radia CI consumes committed fixtures: a missing required fixture fails the test; only explicitly optional validation inputs may skip visibly.
@@ -81,9 +59,7 @@ Release order (2026-11-18): CPU candidate on build; from that SHA, in parallel, 
 Deployment follows release: radia and radia-mcp use editable development installs on the build role and verified wheels on the validation role, never an editable install there; the Cubit plugin and GUI are build-only. Solver releases never change/version-gate those packages; retired targets stay excluded.
 Build runs only the pre-push check; validation builds releases. Consumers use source-bound artifacts. NGSolve: metadata pin on its fork.
 NGSolve starts from checked .vol files (`Mesh.Save`); validation runs Cubit headless only.
-MATLAB-capable runners use a MATLAB-authenticated interactive account and pass an Engine startup/calculation/shutdown check in the actual runner context; never a MATLAB runner service.
 
-CI scope begins at the independently released distribution boundary. The checked `radia_mcp.meta` catalog and each server's live `tools/list` response are the tool-discovery source of truth. Generated tool inventory snapshots are local diagnostics, not committed artifacts or CI oracles. the pre-push check runs a stable compact contract set, tests selected from the changed source/test paths, and only the affected server selftests. The complete package pytest suite, all-server selftests, and live-catalog audit belong to an explicit full-audit workflow.
 
 normal CI optimizes for fast, high-signal feedback and does not automatically rerun a failed deterministic test. Do not keep two tests whose purpose and failure signal are the same. When CI exposes numerical uncertainty, run only the relevant validation lane and retain its result JSON.
 
