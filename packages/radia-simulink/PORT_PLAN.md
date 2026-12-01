@@ -204,3 +204,17 @@ replay. The three 4 ms traces exercise prescribed current, voltage and
 cascaded current/speed feedback. Preserve FOM-vs-ROM errors separately
 from the future MATLAB replay parity and qualify tracking over a longer
 case before adopting a performance or accuracy limit.
+
+## NGSolve motion routes for Simulink
+
+These are planned thin MEX routes. CPU qualification comes first;
+availability of a backend-resident CUDA matrix chain must be demonstrated.
+
+| Route | Setup and resident matrix chain | Simulink step and port work | Python parity |
+| --- | --- | --- | --- |
+| AGE harmonic air-gap coupling (airgap_element, airgap_machine, age_periodic_motion) | Option B may use Python to describe a checked .vol, FE space, winding and a typed gap spec: model kind, inner/outer radii ri/ro for an annulus (planar gap dimensions for a planar case), harmonics and labelled interfaces. MEX assembles the FE operator and adds its analytic harmonic DtN coupling natively, using resident projection vectors, sparse factor and low-rank correction. The matrix chain has no Python callback. | For the fixed-operator annular sweep, rotation changes the excitation phase only; each requested FOM output still needs the RHS update, reused solve and output projection. No rotation-driven remesh or refactor. Requires the approved NGSolve SDK. Category (c) only if needed to share native harmonic projection/coupling and low-rank solve with Python; MATLAB supplies scheduling and typed inputs without duplicating numerics. Treat planar parity separately. | Pin Radia 5.5.0 and hash the motor-pack source. Compare the existing Python AGE route on identical checked mesh, labels, modes, excitation and angles: matrix action and residual, phase, torque and any supported linkage. Verify one setup across the sweep. |
+| Pitch-based rotor stepping (radia.periodic_step_reuse.PeriodicStepReuseSolver) | Option B may describe a checked mesh, space, timestep, pitch permutation and orientation signs. MEX owns K/M assembly, the step operator, signed state permutation and reused sparsecholesky factor or native SparseSolv AMG/AMS PCG preconditioner. Keep matrix, history and handles resident. | Per step apply the signed pitch shift, update the load/history RHS and perform the reused solve plus residual check; this is a pitch-step method with a verified permutation, not a continuous arbitrary-angle phase shift. Requires the NGSolve SDK; category (a) for existing shared native solver primitives and (c) if needed for shared resident shift/RHS orchestration. MATLAB configures and schedules the block. | Compare the Radia 5.5.0 Python solver on the same matrix/form spec, backend, timestep, signed permutation, excitation and initial state; compare shifted state, full history and true residual. Check rejection of invalid permutations or changes that invalidate setup reuse. |
+
+For both routes, collect per-step update and solve timings separately
+and record setup reuse. No new physical model, block or gate is introduced
+by this plan.
