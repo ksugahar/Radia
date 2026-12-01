@@ -29,7 +29,7 @@ time on identical inputs. Choose the CPU route first; GPU work follows.
 | IH | Offline operator assembly; resident CUDA update with linear material mode. | Define a reduced artifact and distinguish replay parity from coupled FOM error |
 | Maglev/ports | Fixed and moving modal models; MATLAB family helpers. | Same-file replay, validity bounds and fixed in-domain FOM comparison |
 
-First candidate: linear PRIMA or modal replay for the ROM path. For a
+First ROM: Modal-bulk SIBC. For a
 separate SDK-free matrix-chain spike, the Radia dense Galerkin assembler
 is a candidate only once a compatible shared consuming solve and a
 supported gateway build are identified. The motor DLL consumes ROM
@@ -52,3 +52,45 @@ gauge-augmented system was identified. A generic dense solver is a
 candidate primitive, pending a shared gauge/system construction contract
 and parity against the production Python solve. Defer integration to the
 approved architecture-B SDK; any shared C++ change requires coordination.
+
+## First ROM: Modal-bulk SIBC
+
+Start with the public 5 mm conducting cube (conductivity 5.8e7 S/m,
+permeability 4π × 1e-7 H/m). The independent full-order reference is
+the scalar diffusion NGSolve FEM octant solve in
+`validation_test/mixed_galerkin/cube3d/07_ngsolve_freq_sweep.py`
+(SHA-256 `a7ebd16b6a850b0170ebe926f151712d5e260c5ff7f640343025605a2a6b50bb`).
+Use the archived P4 L/10 and L/12 refinement setup, with symmetry planes
+and Dirichlet outer faces. The proposed initial band is 1 kHz–1 MHz:
+the existing reference samples 1, 10, 100 and 1000 kHz in this interval,
+plus a separate 10 MHz point. The published rank-20 benchmark at 10 kHz
+reports |Y| ≈ 3.443 S versus the Aitken reference ≈ 3.4319 S (+0.33%);
+this is historical Modal-bulk SIBC evidence, not error from the proposed
+exported ROM. Compare complex admittance (real and imaginary parts in S);
+report |Y| in S and phase in radians as diagnostics. Confirm FOM mesh
+convergence and sample intermediate held-out points before adopting a
+ROM error limit. The cube uses scalar diffusion modes; extending to HCurl
+is a separate validation case.
+
+Use pinned Radia 5.5.x Python for offline full-order reference and ROM
+production/validation. Where the application needs HCurl, produce bulk
+modes with the HCurl Foster route and fit the rational SIBC contribution
+over the approved band before constructing the finite realization.
+For the cube use its scalar modal-bulk reference and rational surface
+response. Record the method and verify against the independent FEM
+response. Model setup and offline reduction/comparison may use the
+explicit Python bridge. Matrix assembly through solve in the MATLAB
+native route stays on the selected MEX backend. The external FOM remains
+an independent Python reference.
+
+Export `radia.rom.discrete_lti.v1` HDF5 with A_d, B_d, C, D and x0
+as finite float64 datasets with explicit axes, zero-based indices where
+applicable, UTF-8 port labels, SI units (voltage input, current output),
+sample time in seconds, hold/discretization and declared frequency band
+in Hz. Bind Radia version and wheel SHA-256, mesh and case hashes, FOM
+solver settings, modal/auxiliary orders and per-output errors to the
+artifact. Require checked .vol when the mesh enters MATLAB, and reject
+out-of-domain or uncheckable configurations. Keep the thin online MEX
+state and matrices resident behind checked handles, CPU first then
+CUDA. Compare the same ROM and stimulus against Python separately from
+ROM versus FOM. No tolerance adopted.
