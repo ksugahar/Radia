@@ -218,3 +218,57 @@ availability of a backend-resident CUDA matrix chain must be demonstrated.
 For both routes, collect per-step update and solve timings separately
 and record setup reuse. No new physical model, block or gate is introduced
 by this plan.
+
+## CPU MEX adapter contracts
+
+The MEX adapters call the native implementation behind the Python
+bindings. The Python orchestrators below are parity references and show
+which native operations need to be composed. These command names are
+proposed for the shared gateway, pending native entry qualification.
+
+| Proposed command | Python reference and native boundary | MATLAB arguments and return |
+| --- | --- | --- |
+| age.setup | airgap_coupling + airgap_factorize; FE setup and the bilinear harmonic projection and Woodbury factors | Checked .vol and typed gap/space/material spec, frequency, excitation basis; returns a checked uint64 AGE handle |
+| age.step | airgap_solve + airgap_torque; keep the bilinear products (no complex conjugation) and free-DOF residual check | AGE handle, mechanical angle in rad and source amplitudes; returns signed torque in N·m, the true residual and optional ring phasors |
+| periodic_step.setup | PeriodicStepReuseSolver constructor, including NGSolve sparsecholesky or SparseSolv native PCG with CompactAMG/AMS | Typed space/form spec, dt in seconds, zero-based signed permutation, explicit method and initial state; returns a checked uint64 step handle |
+| periodic_step.step | PeriodicStepReuseSolver.step; signed shift, history RHS and resident solve | Step handle and load input; returns residual and requested state observations. The previous state stays native. |
+| reset / release (each route) | Reset mutable state to the setup initial state; release only the matching owned handle | Checked handle of the matching route and backend; reset retains valid setup and release invalidates the handle |
+
+Use the existing explicit cpu backend token. Keep route-specific
+handle ownership and reject wrong-route/stale handles and unsupported
+methods. Commit a new state and increment the step counter only after
+a successful residual check. A change to mesh, space, frequency, dt,
+method or coupling requires new setup. Emit setup/solve counts so one
+factorization or preconditioner build can be verified across steps.
+The first pitch oracle uses sparsecholesky; AMG and AMS are separate
+cases. Category (c) shared work is needed where the reference combines
+native primitives in Python and no equivalent native entry exists
+(e.g. the AGE low-rank solve and pitch history update). Do not
+implement a second numerical algorithm inside the MEX adapter.
+
+### Fixed CPU parity inputs
+
+- AGE: reuse the two-region annulus and typed request in
+  `validation_test/radia_mcp/test_age_periodic_motion.py`. Start with the
+  static case (radii 0.10/0.11 m, harmonic 2, eight angles at pi/8,
+  axial length 0.05 m), then repeat on its 200 Hz complex variant.
+  Freeze the generated .vol and check-vol label receipt before using
+  the same bytes in both routes. Store angle, signed torque and reused
+  setup evidence. Record the checked residual and ring phasors where
+  the Python reference exposes them; mark reference gaps explicitly.
+- Pitch step: reuse the signed 12-DOF SPD ring in
+  `tests/test_periodic_step_reuse.py`, dt 0.01 s, one-position shift,
+  alternating signs, eight saved loads from seed 42, and zero initial
+  state. Feed the sparse matrices as controlled diagnostic inputs to
+  the resident native step chain; production assembly remains native.
+  Persist actual loads and the zero-based mapping so MATLAB never
+  regenerates a random stream. Compare full state and residual with
+  Python and use the test's independent dense replay as a second check.
+  Check setup count one, reset repeatability and failed-step rollback.
+
+Use the published Radia 5.5.0 wheel by hash for both references and
+record the AGE motor-pack source SHA separately. An identical shared
+kernel and execution order is a candidate for one-thread bitwise
+comparison. For other results record numerical differences and seek
+approval before adopting a tolerance. No new release command or
+qualification claim is made before the approved SDK and native entries.
