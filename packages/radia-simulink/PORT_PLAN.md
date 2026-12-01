@@ -179,3 +179,27 @@ The two-tooth fixture has a permanent magnet, iron and air, with no
 winding regions. Loaded flux and winding resistance require either a
 declared winding extension (phase regions, turns and resistance inputs)
 or a public loaded motor fixture with those inputs already defined.
+
+### Loaded motor-control reference
+
+Use the public two-pole IPM AGE benchmark's concentric-ring solve model
+for the loaded reference. The numerical model uses the benchmark's
+fundamental winding sheet and shared radii and magnet material. The
+slotted and buried-magnet CAD is a separate geometry case. The three
+phase axes are spaced 120 electrical degrees apart, with one pole pair
+and zero declared Park offset. Use 30 nominal fixture turns and calibrate
+the effective current sheet to 6e6 A/m² at 10 A as in the benchmark.
+Phase resistance (0.2 ohm), end-winding leakage (100 µH), rotor inertia
+(2e-5 kg·m²) and viscous friction (1e-5 N·m·s) are assumed fixture inputs.
+The 13 mechanical positions span one electrical and mechanical period
+without duplicating the endpoint. The dq cross samples zero and ±10 A
+on each axis to cover both excitation signs at the benchmark current.
+The current-loop smoke commands stay within that envelope; a full
+two-dimensional domain or saturated material requires further samples.
+
+Generate the HDF5 and Python reference with tools/ipm_age_reference.py.
+It uses the native AGE factorization and Radia's angle-periodic CPU
+replay. The three 4 ms traces exercise prescribed current, voltage and
+cascaded current/speed feedback. Preserve FOM-vs-ROM errors separately
+from the future MATLAB replay parity and qualify tracking over a longer
+case before adopting a performance or accuracy limit.
