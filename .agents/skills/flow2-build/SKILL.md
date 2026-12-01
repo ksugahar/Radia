@@ -64,6 +64,11 @@ gate. Flow2 is not a CI or release-gate host.
   NVHPC 26.5 (`NVPL_ROOT=.../math_libs/nvpl`), and CUDA 12.8 from the site
   (`CUDAToolkit_ROOT`, every nested CMake configure needs it). No other
   compiler or CUDA version.
+  When rebuilding the fork SDK from source, pass -march=armv8.3-a to the
+  host C++ compiler in both Netgen and NGSolve. The installed Netgen SIMD
+  headers use ARMv8.3 complex intrinsics, so an NGSolve build that omits the
+  host target can fail with a target option mismatch. Keep the CUDA target
+  architecture separate.
 - SDK: the aarch64 fork wheels from the fork GitHub release
   (`netgen_mesher_radia ... manylinux_2_34_aarch64`,
   `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
