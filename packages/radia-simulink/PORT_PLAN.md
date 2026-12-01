@@ -187,7 +187,8 @@ for the loaded reference. The numerical model uses the benchmark's
 fundamental winding sheet and shared radii and magnet material. The
 slotted and buried-magnet CAD is a separate geometry case. The three
 phase axes are spaced 120 electrical degrees apart, with one pole pair
-and zero declared Park offset. Use 30 nominal fixture turns and calibrate
+and a Park offset derived from the fundamental open-circuit phase flux.
+The FOM sampling grid uses its original zero offset, recorded separately. Use 30 nominal fixture turns and calibrate
 the effective current sheet to 6e6 A/m² at 10 A as in the benchmark.
 Phase resistance (0.2 ohm), end-winding leakage (100 µH), rotor inertia
 (2e-5 kg·m²) and viscous friction (1e-5 N·m·s) are assumed fixture inputs.
