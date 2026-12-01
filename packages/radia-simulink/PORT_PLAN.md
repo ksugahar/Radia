@@ -29,7 +29,7 @@ time on identical inputs. Choose the CPU route first; GPU work follows.
 | IH | Offline operator assembly; resident CUDA update with linear material mode. | Define a reduced artifact and distinguish replay parity from coupled FOM error |
 | Maglev/ports | Fixed and moving modal models; MATLAB family helpers. | Same-file replay, validity bounds and fixed in-domain FOM comparison |
 
-First ROM: Modal-bulk SIBC. For a
+First ROM: angle-periodic motor. For a
 separate SDK-free matrix-chain spike, the Radia dense Galerkin assembler
 is a candidate only once a compatible shared consuming solve and a
 supported gateway build are identified. The motor DLL consumes ROM
@@ -53,7 +53,7 @@ candidate primitive, pending a shared gauge/system construction contract
 and parity against the production Python solve. Defer integration to the
 approved architecture-B SDK; any shared C++ change requires coordination.
 
-## First ROM: Modal-bulk SIBC
+## Later ROM: Modal-bulk SIBC
 
 Start with the public 5 mm conducting cube (conductivity 5.8e7 S/m,
 permeability 4π × 1e-7 H/m). The independent full-order reference is
@@ -94,3 +94,42 @@ out-of-domain or uncheckable configurations. Keep the thin online MEX
 state and matrices resident behind checked handles, CPU first then
 CUDA. Compare the same ROM and stimulus against Python separately from
 ROM versus FOM. No tolerance adopted.
+
+## First ROM: angle-periodic motor
+
+Start with the public two-tooth salient-stator PM rotor in
+`validation_test/radia_mcp/test_motor_cogging_torque.py`. The FOM uses
+`solve_planar_magnetostatic` and `eggshell_torque_2d` through the
+motor pack's planar workflow, followed by
+`motor_periodic_torque_sampling_gate` on the computed trace. The first
+fixture is open circuit, 1 mm stack, 0–180 mechanical degrees sampled
+every 15 degrees; the repeated endpoint is excluded from spectra.
+This FOM uses the NGSolve fork via the Radia 5.5.x Python environment.
+
+| Analysis | Current motor entry and path |
+| --- | --- |
+| Torque vs angle and cogging | Planar magnetostatic solve plus weighted stress integration; periodic sampling and cogging cross-lane gates consume traces. Offline Python bridge with fork wheels; native assembly through solve requires the SDK and MEX. |
+| Flux linkage and back-EMF | `motor_circuit_field_analysis`, `motor_phase_flux_park_alignment_gate`, `motor_back_emf_cross_lane_gate`; offline solve via fork wheels and explicit bridge. Sweep at a declared speed and angle convention. |
+| Current/angle sweeps and Ld/Lq | `motor_ipm_two_run_ldlq_gate` checks an existing two-run extraction; use the planar FOM for samples. A validated full current/angle map remains a gap. |
+| Losses and efficiency | `motor_electrothermal_result_chain_gate` checks handoff and `motor_hollaus_eddy` supplies method guidance. A calibrated complete loss and efficiency map remains a gap. |
+| Magnet demagnetization | `motor_permanent_magnet_demagnetization_history_gate` and `motor_pm_absolute_demag_three_way_gate` check supplied evidence. A loaded-motor ROM demagnetization route remains a gap. |
+
+Use `AnglePeriodicMotorROM` and the existing motor ROM export as the
+offline Python route. Define HDF5 `radia.motor.angle_periodic.v1` with
+finite float64 angle-indexed inductance (H), resistance (ohm), phase
+flux linkage (Wb), cogging coenergy (J) and state tables with explicit
+axes, UTF-8 labels, zero-based indices where applicable, mechanical
+angles in radians, period, current envelope in A, time in seconds,
+and input/mesh/wheel hashes. Validate periodic closure and applicability.
+The first open-circuit FOM can bound cogging accuracy only. Loaded
+current/flux and back-EMF limits require corresponding FOM traces.
+
+The online Simulink block uses a thin CPU MEX adapter to
+`radia_motor_rom.dll` with checked uint64 ownership, typed ports,
+sample time, reset and cleanup; validate against same-file Python
+replay before comparing to FOM. The C ABI CPU kernel itself needs no
+NGSolve SDK; the shared MEX target still requires the approved SDK.
+CUDA replay is a later stage and has no verified matching kernel.
+Setup and post-processing use the measured route-selection rule;
+angle-periodic replay keeps resident state and matrix solves in MEX.
+0.1.5 scope and criteria are unchanged.
