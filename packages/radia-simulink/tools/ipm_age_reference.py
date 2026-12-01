@@ -100,9 +100,17 @@ def generate(mesh_path):
 
 def export(path, inputs, data):
     angles, dq, flux, torque, inductance = data
+    pm_flux = flux[:, np.all(dq == 0, axis=1).argmax()]
+    # The positive d axis follows the fundamental PM flux linkage vector.
+    phase_vector = pm_flux @ np.exp(1j * PHASE)
+    fundamental = np.mean(phase_vector * np.exp(-1j * angles))
+    if abs(fundamental) < 1e-12:
+        raise ValueError("Cannot define the d axis without fundamental PM flux")
+    park_offset = float(np.angle(fundamental))
     with h5py.File(path, "x") as file:
         file.attrs.update(schema=SCHEMA, period_rad=PERIOD, index_base=0,
-                          content="loaded_plant", phase_names="a,b,c", poles=2, park_offset_rad=0.,
+                          content="loaded_plant", phase_names="a,b,c", poles=2, park_offset_rad=park_offset,
+                          sample_park_offset_rad=0.,
                           current_radius_A=10., turns=TURNS, resistance_ohm=RESISTANCE,
                           inertia_kg_m2=INERTIA, friction_Nm_s=FRICTION,
                           end_winding_leakage_H=LEAKAGE, **inputs)
@@ -113,7 +121,7 @@ def export(path, inputs, data):
             ("torque", torque, "N*m", "angle,sample"),
             ("inductance", inductance, "H", "abc,abc"),
             ("resistance", RESISTANCE * np.eye(3), "ohm", "abc,abc"),
-            ("pm_flux", flux[:, np.all(dq == 0, axis=1).argmax()], "Wb", "angle,abc"),
+            ("pm_flux", pm_flux, "Wb", "angle,abc"),
         ):
             file.create_dataset(name, data=np.asarray(values, dtype="<f8")).attrs.update(
                 unit=unit, axes=axes)
@@ -124,18 +132,14 @@ def export(path, inputs, data):
         cogging.create_dataset("torque", data=np.r_[zero_torque, zero_torque[0]]).attrs["unit"] = "N*m"
 
 
-def settling_reference(model, inductance, resistance, inertia, friction):
-    """Run cascaded PI loops on the existing non-salient reference plant."""
-    d_axis = np.cos(-PHASE)
-    q_axis = -np.sin(-PHASE)
+def settling_reference(model, inductance, resistance, inertia, friction, offset):
+    """Run cascaded PI loops in the plant's declared Park frame."""
+    q_axis = -np.sin(offset - PHASE)
     zero_torque = model.torque_components(0., np.zeros(3))["total"]
-    d_torque = model.torque_components(0., d_axis)["total"] - zero_torque
-    q_torque = model.torque_components(0., q_axis)["total"] - zero_torque
-    offset = float(np.arctan2(-d_torque, q_torque))
-    kt = float(np.hypot(d_torque, q_torque))
+    kt = model.torque_components(0., q_axis)["total"] - zero_torque
     L = float(q_axis @ inductance @ q_axis / (q_axis @ q_axis))
     R = float(q_axis @ resistance @ q_axis / (q_axis @ q_axis))
-    if abs(kt) < 1e-9:
+    if kt <= 1e-9:
         raise ValueError("Torque constant is too small to design the speed controller")
     wc = min(R / L, 1000.)
     ws = min(wc / 20, 30.)
@@ -212,6 +216,8 @@ def replay(path, *, settle=False):
         fom_flux = file["flux"][:]
         inertia = file.attrs["inertia_kg_m2"]
         friction = file.attrs["friction_Nm_s"]
+        offset = float(file.attrs["park_offset_rad"])
+        sample_offset = float(file.attrs["sample_park_offset_rad"])
     table = PeriodicAngleTable
     model = AnglePeriodicMotorROM(
         MotorPortContract(("a", "b", "c")),
@@ -222,7 +228,7 @@ def replay(path, *, settle=False):
     prescribed = []
     predicted_flux = []
     for angle in angles:
-        basis = np.stack((np.cos(angle - PHASE), -np.sin(angle - PHASE)))
+        basis = np.stack((np.cos(angle + sample_offset - PHASE), -np.sin(angle + sample_offset - PHASE)))
         currents = dq @ basis
         predicted_flux.append(currents @ model.inductance(angle).T + model.pm_flux(angle))
         prescribed.append([model.torque_components(angle, row)["total"] for row in currents])
@@ -232,7 +238,7 @@ def replay(path, *, settle=False):
     imposed = []
     angle = speed = 0.
     for k in range(400):
-        current = -2. * np.sin(angle - PHASE)
+        current = -2. * np.sin(angle + offset - PHASE)
         motor_torque = model.torque_components(angle, current)["total"]
         speed += dt * (motor_torque - friction * speed) / inertia
         angle += dt * speed
@@ -240,14 +246,14 @@ def replay(path, *, settle=False):
     voltage_replay = []
     voltage_state = model.initial_state()
     for k in range(400):
-        voltage = -0.1 * np.sin(voltage_state.rotor_angle_rad - PHASE)
+        voltage = -0.1 * np.sin(voltage_state.rotor_angle_rad + offset - PHASE)
         voltage_state, outputs = model.step(voltage_state, MotorROMInput(voltage), dt)
         voltage_replay.append([k * dt + dt, voltage_state.rotor_angle_rad,
                                voltage_state.rotor_speed_rad_s,
                                *voltage_state.generalized_currents_A, outputs.electromagnetic_torque_Nm])
     closed = []
     for k in range(400):
-        basis_q = -np.sin(state.rotor_angle_rad - PHASE)
+        basis_q = -np.sin(state.rotor_angle_rad + offset - PHASE)
         current_ref = np.clip(0.25 * (10. - state.rotor_speed_rad_s), -4., 4.) * basis_q
         voltage = resistance @ current_ref + 0.4 * (current_ref - state.generalized_currents_A)
         state, outputs = model.step(state, MotorROMInput(voltage), dt)
@@ -259,7 +265,7 @@ def replay(path, *, settle=False):
                 prescribed_current_replay=imposed, voltage_replay=voltage_replay,
                 closed_loop=closed, sample_time_s=dt, speed_reference_rad_s=10.)
     if settle:
-        result["closed_loop_settling"] = settling_reference(model, inductance, resistance, inertia, friction)
+        result["closed_loop_settling"] = settling_reference(model, inductance, resistance, inertia, friction, offset)
     return result
 
 
