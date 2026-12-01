@@ -3,6 +3,13 @@
 
 #include <stdexcept>
 #include <string>
+#include <vector>
+
+bool dispatch_ngsolve(const std::string& command, int outputs, mxArray** out,
+                      int inputs, const mxArray** in);
+
+mxArray* ngsolve_gateway_commands();
+mxArray* ngsolve_gateway_info();
 
 void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
@@ -37,6 +44,24 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     const auto backend = read_token(in[1]);
     if (backend != "cpu" && backend != "gpu") {
         throw std::invalid_argument("Backend must be cpu or gpu.");
+    }
+    if (backend == "cpu" && inputs == 2 && outputs == 1) {
+        if (command == "api.commands") {
+            out[0] = ngsolve_gateway_commands();
+            return;
+        }
+        if (command == "api.info") {
+            out[0] = ngsolve_gateway_info();
+            return;
+        }
+    }
+    if (backend == "cpu" && (command.compare(0, 8, "ngsolve.") == 0
+                            || command.compare(0, 11, "sparsesolv.") == 0)) {
+        std::vector<const mxArray*> arguments{in[0]};
+        arguments.insert(arguments.end(), in + 2, in + inputs);
+        if (dispatch_ngsolve(command, outputs, out, inputs - 1, arguments.data())) {
+            return;
+        }
     }
     if (command == "radia.Fld" && backend == "cpu") {
         dispatch_fld(outputs, out, inputs - 2, in + 2);
@@ -90,6 +115,6 @@ void mexFunction(int nl, mxArray** out, int nr, const mxArray** in)
 {
     char errorMessage[2048] = {0};
     if (!radia_mex::checked(dispatch, nl, out, nr, in, errorMessage, sizeof(errorMessage))) {
-        mexErrMsgIdAndTxt("radia:mex:DispatchFailed", "%s", errorMessage);
+        mexErrMsgIdAndTxt("radia:mex:Exception", "%s", errorMessage);
     }
 }

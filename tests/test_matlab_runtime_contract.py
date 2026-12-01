@@ -18,13 +18,13 @@ def _source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_retired_cpu_gateway_cannot_be_loaded_by_matlab_setup():
+def test_matlab_cpu_gateway_is_resolved_before_call():
     setup = _source("packages/radia-simulink/matlab/+radia/setup.m")
     boundary = _source("packages/radia-simulink/matlab/+radia/+internal/callMex.m")
-    for source in (setup, boundary):
-        assert "radia:mex:Retired" in source
-        assert "radia_mex(" not in source
-        assert "-MatlabMexOnly" not in source
+    assert "which('radia_mex')" in setup
+    assert "isfile(expected) && strcmpi(mexPath,expected)" in setup
+    assert "radia:mex:Unavailable" in setup
+    assert boundary.index("radia.setup(") < boundary.index("radia_mex(char(command), 'cpu'")
     assert "MKL_THREADING_LAYER" not in setup
 
 
