@@ -133,3 +133,41 @@ CUDA replay is a later stage and has no verified matching kernel.
 Setup and post-processing use the measured route-selection rule;
 angle-periodic replay keeps resident state and matrix solves in MEX.
 0.1.5 scope and criteria are unchanged.
+
+## Motor-control environment
+
+The controller connects to a plant with an explicit drive mode. In voltage
+mode the current loop sends phase voltages in V and reads phase currents in A.
+In prescribed-current mode the input is phase current and the plant evaluates
+flux linkage and torque for that operating point. Mechanical mode either
+takes commanded mechanical angle/speed or integrates angle and speed from
+electromagnetic torque, load torque, inertia and viscous friction. Positive
+load torque opposes positive rotation. The speed loop uses measured speed
+and sends its current reference to the current loop. Plant outputs are abc
+currents, abc flux linkage (Wb), torque (N·m), mechanical angle (rad) and
+speed (rad/s). Declare sample time in seconds and initial angle, speed and
+currents; reset restores that state. Define update/output ordering before
+closing the loop to avoid algebraic loops.
+
+Use abc phase order and an amplitude-invariant Park transform with d-axis
+aligned to the positive rotor flux, q-axis using the negative sine row,
+and electrical angle equal to pole pairs times mechanical angle plus a
+declared offset. Record phase sequence, sign, offset, pole pairs and
+peak/RMS convention with the data. Use the inverse transform for controller
+commands and qualify the convention on a fixed phase/angle fixture.
+
+The explicit Python bridge is the offline entry for table generation.
+The existing public FOM can supply an open-circuit cogging table using
+the pinned Python fork wheels; MATLAB does not generate a mesh. This
+table is only one input to the plant: loaded flux/current and resistance
+data must also exist before a ROM can drive the closed loop. The CPU
+plant will load the full angle-periodic ROM HDF5 and own the evaluator
+through checked MEX handles to the existing motor DLL. The shared MEX
+build needs the approved SDK. CUDA replay follows CPU parity.
+
+| Existing component | Fit and gap |
+| --- | --- |
+| makeMotorAngleFamily and buildMotorAngleFamilyModel | Angle-indexed legacy model and model builder; check compatibility with the full C ABI plant and typed control ports. |
+| motorAngleFamilyMexSFunction | Existing discrete block pattern; full motor DLL handle lifecycle, reset, and drive-mode contract remain open. |
+| motor_rom_export.py and motor C ABI | Offline bundle export and native CPU step; versioned HDF5 reader and installed MEX parity remain open. |
+| Public open-circuit FOM trace | Cogging table input; supplies neither loaded flux nor controller-ready current dynamics. |
