@@ -462,7 +462,8 @@ consult that package for validated capabilities. It does not yet provide a GPU
 equivalent of the full Python CPU feature set.
 An explicitly selected CPU route compiled with mexcuda is permitted after API
 tracing proves that it creates no CUDA context, with and without a device.
-There is no separate CPU-only MEX build. CPU and GPU selection is explicit,
+One MEX carries the CPU and CUDA routes; CPU routes create no CUDA context
+and are never removed. There is no separate CPU-only MEX build. CPU and GPU selection is explicit,
 with no implicit fallback. Python CPU accuracy checks remain independent of
 the shared CUDA kernels and are not a GPU-user prerequisite.
 The GPU toolchain uses MATLAB-bundled CUDA 12.8 and Visual Studio Build Tools
