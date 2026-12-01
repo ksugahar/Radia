@@ -171,3 +171,11 @@ build needs the approved SDK. CUDA replay follows CPU parity.
 | motorAngleFamilyMexSFunction | Existing discrete block pattern; full motor DLL handle lifecycle, reset, and drive-mode contract remain open. |
 | motor_rom_export.py and motor C ABI | Offline bundle export and native CPU step; versioned HDF5 reader and installed MEX parity remain open. |
 | Public open-circuit FOM trace | Cogging table input; supplies neither loaded flux nor controller-ready current dynamics. |
+
+The open-circuit exchange uses the same angle-periodic schema with a
+/cogging group and content=cogging_only. A plant loader must require the
+electrical and mechanical datasets before accepting an artifact for replay.
+The two-tooth fixture has a permanent magnet, iron and air, with no
+winding regions. Loaded flux and winding resistance require either a
+declared winding extension (phase regions, turns and resistance inputs)
+or a public loaded motor fixture with those inputs already defined.
