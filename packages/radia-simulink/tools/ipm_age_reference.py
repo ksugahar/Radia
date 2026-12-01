@@ -124,7 +124,82 @@ def export(path, inputs, data):
         cogging.create_dataset("torque", data=np.r_[zero_torque, zero_torque[0]]).attrs["unit"] = "N*m"
 
 
-def replay(path):
+def settling_reference(model, inductance, resistance, inertia, friction):
+    """Run cascaded PI loops on the existing non-salient reference plant."""
+    d_axis = np.cos(-PHASE)
+    q_axis = -np.sin(-PHASE)
+    zero_torque = model.torque_components(0., np.zeros(3))["total"]
+    d_torque = model.torque_components(0., d_axis)["total"] - zero_torque
+    q_torque = model.torque_components(0., q_axis)["total"] - zero_torque
+    offset = float(np.arctan2(-d_torque, q_torque))
+    kt = float(np.hypot(d_torque, q_torque))
+    L = float(q_axis @ inductance @ q_axis / (q_axis @ q_axis))
+    R = float(q_axis @ resistance @ q_axis / (q_axis @ q_axis))
+    if abs(kt) < 1e-9:
+        raise ValueError("Torque constant is too small to design the speed controller")
+    wc = min(R / L, 1000.)
+    ws = min(wc / 20, 30.)
+    dt = 0.05 / wc
+    horizon = 12 / ws
+    current_kp, current_ki = L * wc, R * wc
+    speed_kp, speed_ki = (2 * inertia * ws - friction) / kt, inertia * ws**2 / kt
+    speed_target = 10.
+    limit = 8.
+    state = model.initial_state()
+    speed_integral = 0.
+    current_integral = np.zeros(2)
+    trace = []
+
+    for k in range(int(np.ceil(horizon / dt))):
+        angle = state.rotor_angle_rad
+        omega = state.rotor_speed_rad_s
+        basis = np.stack((np.cos(angle + offset - PHASE), -np.sin(angle + offset - PHASE)))
+        current = (2 / 3) * basis @ state.generalized_currents_A
+        speed_error = speed_target - omega
+        requested = speed_kp * speed_error + speed_integral
+        iq = np.clip(requested, -limit, limit)
+        if abs(requested) < limit or requested * speed_ki * speed_error < 0:
+            speed_integral += dt * speed_ki * speed_error
+        current_error = np.array([0., iq]) - current
+        current_integral += dt * current_ki * current_error
+        emf = omega * model.pm_flux(angle, derivative=1)
+        voltage = (current_kp * current_error + current_integral) @ basis + emf
+        state, output = model.step(state, MotorROMInput(voltage), dt)
+        angle = state.rotor_angle_rad
+        basis = np.stack((np.cos(angle + offset - PHASE), -np.sin(angle + offset - PHASE)))
+        current = (2 / 3) * basis @ state.generalized_currents_A
+        trace.append([dt * (k + 1), state.rotor_speed_rad_s, iq, *current,
+                      output.electromagnetic_torque_Nm])
+
+    data = np.asarray(trace)
+    peak_current = float(np.max(np.linalg.norm(data[:, 3:5], axis=1)))
+    if peak_current > 10.:
+        raise ValueError(f"Closed-loop current left the reference grid envelope: {peak_current} A")
+    speed = data[:, 1]
+    outside = np.flatnonzero(abs(speed - speed_target) > 0.02 * speed_target)
+    settled = int(outside[-1] + 1) if len(outside) else 0
+    onset = np.flatnonzero(speed >= 0.1 * speed_target)
+    rise = np.flatnonzero(speed >= 0.9 * speed_target)
+    tail = data[-max(1, len(data) // 10):]
+    return dict(
+        gains=dict(current_kp=current_kp, current_ki=current_ki,
+                   speed_kp=speed_kp, speed_ki=speed_ki),
+        plant=dict(L_H=L, R_ohm=R, kt_Nm_A=kt, inertia_kg_m2=inertia, friction_Nm_s=friction),
+        design=dict(current_bandwidth_rad_s=wc, speed_natural_frequency_rad_s=ws,
+                    sample_time_s=dt, horizon_s=horizon, iq_limit_A=limit,
+                    controller_park_offset_rad=offset),
+        speed_reference_rad_s=speed_target,
+        rise_10_90_s=float(data[rise[0], 0] - data[onset[0], 0]) if len(onset) and len(rise) else None,
+        settling_2pct_s=float(data[settled, 0]) if settled < len(data) else None,
+        tail_speed_error_rad_s=float(np.mean(speed_target - tail[:, 1])),
+        tail_iq_error_A=float(np.mean(tail[:, 2] - tail[:, 4])),
+        tail_id_A=float(np.mean(tail[:, 3])), peak_current_A=peak_current,
+        columns=["time_s", "speed_rad_s", "iq_reference_A", "id_A", "iq_A", "torque_Nm"],
+        trace=trace,
+    )
+
+
+def replay(path, *, settle=False):
     with h5py.File(path, "r") as file:
         if file.attrs["schema"] != SCHEMA:
             raise ValueError("Unexpected motor ROM schema")
@@ -178,11 +253,14 @@ def replay(path):
         state, outputs = model.step(state, MotorROMInput(voltage), dt)
         closed.append([k * dt + dt, state.rotor_angle_rad, state.rotor_speed_rad_s,
                        *state.generalized_currents_A, outputs.electromagnetic_torque_Nm])
-    return dict(prescribed_current_torque_Nm=prescribed,
+    result = dict(prescribed_current_torque_Nm=prescribed,
                 max_torque_error_Nm=float(np.max(np.abs(np.asarray(prescribed) - torque))),
                 max_flux_error_Wb=float(np.max(np.abs(np.asarray(predicted_flux) - fom_flux))),
                 prescribed_current_replay=imposed, voltage_replay=voltage_replay,
                 closed_loop=closed, sample_time_s=dt, speed_reference_rad_s=10.)
+    if settle:
+        result["closed_loop_settling"] = settling_reference(model, inductance, resistance, inertia, friction)
+    return result
 
 
 def main():
