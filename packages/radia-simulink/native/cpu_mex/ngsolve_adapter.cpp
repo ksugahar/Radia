@@ -1,0 +1,3178 @@
+#include "mex.h"
+
+#include "rad_ngsolve_field_coefficients.h"
+#include "rad_ngsolve_operators.h"
+#include "rad_ngsolve_radia_field.h"
+#include <core/taskmanager.hpp>
+#include <bdbequations.hpp>
+#include <bilinearform.hpp>
+#include <cg.hpp>
+#include <coefficient.hpp>
+#include <core/flags.hpp>
+#include <h1hofespace.hpp>
+#include <hcurl_equations.hpp>
+#include <hcurlhofespace.hpp>
+#include <hdiv_equations.hpp>
+#include <hdivhofespace.hpp>
+#include <gridfunction.hpp>
+#include <linearform.hpp>
+#include <meshaccess.hpp>
+#include <postproc.hpp>
+#include <sparsematrix.hpp>
+#include <sparsecholesky.hpp>
+#include "radia_mex_sparse_symmetry.h"
+#include <symbolicintegrator.hpp>
+// Shared SparseSolv types must preserve BaseMatrix scalar-type metadata.
+#include <sparsesolv/preconditioners/complex_compact_ams.hpp>
+#include <sparsesolv/ngsolve/sparsesolv_solvers.hpp>
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cctype>
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <cstdint>
+#include <climits>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <numeric>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <optional>
+#include <filesystem>
+#include <iterator>
+
+// MEX owns the typed handles. NGSolve and SparseSolv own the native objects
+// and numerical operations behind those handles.
+namespace {
+
+using Complex = std::complex<double>;
+struct NGSolveCoefficientHandle {
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient;
+};
+
+struct NGSolveGridFunctionHandle {
+    std::shared_ptr<ngcomp::MeshAccess> mesh;
+    std::shared_ptr<ngcomp::FESpace> fespace;
+    std::shared_ptr<ngcomp::GridFunction> gridfunction;
+    std::string space;
+    int order = 0;
+    bool nograds = true;
+};
+
+struct NGSolveLinearFormHandle {
+    std::shared_ptr<ngcomp::MeshAccess> mesh;
+    std::shared_ptr<ngcomp::FESpace> fespace;
+    std::shared_ptr<ngcomp::LinearForm> form;
+    std::shared_ptr<ngla::BaseVector> vector;
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient;
+    std::string space;
+    std::string source_name;
+    std::string label;
+    Complex source_value = Complex(1.0, 0.0);
+};
+
+struct NGSolveVectorHandle {
+    std::shared_ptr<ngla::BaseVector> vector;
+    // A GridFunction view must retain its owner while MATLAB holds the vector.
+    std::shared_ptr<ngcomp::GridFunction> parent_gridfunction;
+    // A LinearForm vector must retain its assembled form while MATLAB holds it.
+    std::shared_ptr<ngcomp::LinearForm> parent_linear_form;
+    // Vectors created from a native matrix retain that matrix for the same
+    // lifetime guarantee when MATLAB keeps only the vector handle.
+    std::shared_ptr<ngla::BaseMatrix> parent_matrix;
+    // A solver result retains the solver and its matrix/preconditioner graph.
+    std::shared_ptr<ngla::KrylovSpaceSolver> parent_solver;
+    int component = 0;
+    bool is_view = false;
+};
+
+struct NGSolveMeshHandle {
+    std::shared_ptr<ngcomp::MeshAccess> mesh;
+    std::string path;
+};
+
+struct NGSolveFESpaceHandle {
+    std::shared_ptr<ngcomp::MeshAccess> mesh;
+    std::shared_ptr<ngcomp::FESpace> fespace;
+    std::string space;
+    std::string dirichlet;
+    int order = 0;
+    bool nograds = true;
+    bool is_complex = false;
+};
+
+struct NGSolveBilinearFormHandle {
+    std::shared_ptr<ngcomp::MeshAccess> mesh;
+    std::shared_ptr<ngcomp::FESpace> fespace;
+    std::shared_ptr<ngcomp::BilinearForm> form;
+    std::shared_ptr<ngla::BaseMatrix> matrix;
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient;
+    std::string space;
+    std::string form_name;
+    std::string label;
+};
+
+struct NGSolveMatrixHandle {
+    std::shared_ptr<ngla::BaseMatrix> matrix;
+    std::shared_ptr<ngcomp::FESpace> fespace;
+    std::string kind;
+};
+
+struct NGSolveSolverHandle {
+    std::shared_ptr<ngla::KrylovSpaceSolver> solver;
+    std::shared_ptr<ngla::BaseMatrix> matrix;
+    std::shared_ptr<ngla::BaseMatrix> preconditioner;
+    std::string method;
+    double tolerance = 1e-8;
+    int max_steps = 1000;
+};
+
+std::mutex registry_mutex;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveCoefficientHandle>>
+    coefficient_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveGridFunctionHandle>>
+    gridfunction_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveLinearFormHandle>>
+    linear_form_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveVectorHandle>>
+    vector_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveMeshHandle>>
+    mesh_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveFESpaceHandle>>
+    fespace_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveBilinearFormHandle>>
+    bilinear_form_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveMatrixHandle>>
+    matrix_registry;
+std::unordered_map<std::uint64_t, std::unique_ptr<NGSolveSolverHandle>>
+    solver_registry;
+std::uint64_t next_handle = 1;
+
+[[noreturn]] void BadArgument(const std::string& message) {
+    throw std::invalid_argument(message);
+}
+
+void CheckArity(int nrhs, int expected_rhs, int nlhs, int expected_lhs,
+                const char* usage) {
+    if (nrhs != expected_rhs || nlhs != expected_lhs)
+        BadArgument(std::string("usage: ") + usage);
+}
+
+std::string Text(const mxArray* value, const char* name) {
+    if (!mxIsChar(value))
+        BadArgument(std::string(name) + " must be a character vector");
+    char* raw = mxArrayToString(value);
+    if (raw == nullptr)
+        throw std::runtime_error(std::string("could not decode ") + name);
+    std::string result(raw);
+    mxFree(raw);
+    return result;
+}
+
+double Scalar(const mxArray* value, const char* name) {
+    if (!mxIsDouble(value) || mxIsComplex(value) ||
+        mxGetNumberOfElements(value) != 1)
+        BadArgument(std::string(name) + " must be a real double scalar");
+    const double result = mxGetScalar(value);
+    if (!std::isfinite(result))
+        BadArgument(std::string(name) + " must be finite");
+    return result;
+}
+
+int PositiveInteger(const mxArray* value, const char* name) {
+    const double raw = Scalar(value, name);
+    if (raw < 1.0 || raw != std::floor(raw) ||
+        raw > static_cast<double>(std::numeric_limits<int>::max()))
+        BadArgument(std::string(name) + " must be a positive integer");
+    return static_cast<int>(raw);
+}
+
+int IntegerScalar(const mxArray* value, const char* name) {
+    const double raw = Scalar(value, name);
+    if (raw != std::floor(raw) ||
+        raw < static_cast<double>(std::numeric_limits<int>::min()) ||
+        raw > static_cast<double>(std::numeric_limits<int>::max()))
+        BadArgument(std::string(name) + " must be an integer scalar");
+    return static_cast<int>(raw);
+}
+
+long NonnegativeLong(const mxArray* value, const char* name) {
+    const double raw = Scalar(value, name);
+    if (raw < 0.0 || raw != std::floor(raw) ||
+        raw > static_cast<double>(std::numeric_limits<long>::max()))
+        BadArgument(std::string(name) + " must be a nonnegative integer scalar");
+    return static_cast<long>(raw);
+}
+
+int NonnegativeInteger(const mxArray* value, const char* name) {
+    const long raw = NonnegativeLong(value, name);
+    if (raw > static_cast<long>(std::numeric_limits<int>::max()))
+        BadArgument(std::string(name) + " is too large for the native integer contract");
+    return static_cast<int>(raw);
+}
+
+bool Boolean(const mxArray* value, const char* name) {
+    if (mxIsLogicalScalar(value))
+        return mxIsLogicalScalarTrue(value);
+    const double raw = Scalar(value, name);
+    if (raw != 0.0 && raw != 1.0)
+        BadArgument(std::string(name) + " must be logical or 0/1");
+    return raw != 0.0;
+}
+
+std::vector<double> RealVector(const mxArray* value, const char* name) {
+    if (!mxIsDouble(value) || mxIsComplex(value) || mxIsSparse(value))
+        BadArgument(std::string(name) + " must be a real double array");
+    const std::size_t count = mxGetNumberOfElements(value);
+    const double* data = mxGetDoubles(value);
+    return std::vector<double>(data, data + count);
+}
+
+std::vector<int> IntegerVector(const mxArray* value, const char* name) {
+    const std::size_t count = mxGetNumberOfElements(value);
+    std::vector<int> result(count);
+    if (mxIsInt32(value) && !mxIsComplex(value)) {
+        const auto* data = static_cast<const std::int32_t*>(mxGetData(value));
+        std::copy(data, data + count, result.begin());
+        return result;
+    }
+    if (!mxIsDouble(value) || mxIsComplex(value) || mxIsSparse(value))
+        BadArgument(std::string(name) + " must be int32 or real double");
+    const double* data = mxGetDoubles(value);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!std::isfinite(data[i]) || data[i] != std::floor(data[i]) ||
+            data[i] < static_cast<double>(std::numeric_limits<int>::min()) ||
+            data[i] > static_cast<double>(std::numeric_limits<int>::max()))
+            BadArgument(std::string(name) + " must contain integer values");
+        result[i] = static_cast<int>(data[i]);
+    }
+    return result;
+}
+
+std::vector<double> FixedRealVector(const mxArray* value, std::size_t size,
+                                    const char* name) {
+    auto result = RealVector(value, name);
+    if (result.size() != size)
+        BadArgument(std::string(name) + " must have " + std::to_string(size) + " entries");
+    return result;
+}
+
+
+Complex ComplexScalar(const mxArray* value, const char* name) {
+    if (!mxIsDouble(value) || mxGetNumberOfElements(value) != 1)
+        BadArgument(std::string(name) + " must be a double scalar");
+    if (!mxIsComplex(value))
+        return Complex(mxGetScalar(value), 0.0);
+    const mxComplexDouble* data = mxGetComplexDoubles(value);
+    return Complex(data[0].real, data[0].imag);
+}
+
+
+#include "ngsolve_matrix_layout.inc"
+
+mxArray* RealRow(const std::vector<double>& values) {
+    mxArray* result = mxCreateDoubleMatrix(1, values.size(), mxREAL);
+    std::copy(values.begin(), values.end(), mxGetDoubles(result));
+    return result;
+}
+
+mxArray* ComplexMatrixOutput(const std::vector<Complex>& values,
+                             std::size_t rows, std::size_t cols);
+
+mxArray* ComplexRow(const std::vector<Complex>& values) {
+    return ComplexMatrixOutput(values, 1, values.size());
+}
+
+mxArray* RealColumn(const std::vector<double>& values) {
+    mxArray* result = mxCreateDoubleMatrix(values.size(), 1, mxREAL);
+    std::copy(values.begin(), values.end(), mxGetDoubles(result));
+    return result;
+}
+
+mxArray* Int32Column(const std::vector<int>& values) {
+    static_assert(sizeof(int) == sizeof(std::int32_t));
+    mxArray* result = mxCreateNumericMatrix(
+        values.size(), 1, mxINT32_CLASS, mxREAL);
+    auto* data = static_cast<std::int32_t*>(mxGetData(result));
+    std::transform(values.begin(), values.end(), data,
+                   [](int value) { return static_cast<std::int32_t>(value); });
+    return result;
+}
+
+
+mxArray* RealTensor3Output(const std::vector<double>& values,
+                           std::size_t dim0, std::size_t dim1,
+                           std::size_t dim2) {
+    const mwSize dims[] = {static_cast<mwSize>(dim0),
+                           static_cast<mwSize>(dim1),
+                           static_cast<mwSize>(dim2)};
+    mxArray* result = mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL);
+    double* data = mxGetDoubles(result);
+    for (std::size_t i = 0; i < dim0; ++i)
+        for (std::size_t j = 0; j < dim1; ++j)
+            for (std::size_t k = 0; k < dim2; ++k)
+                data[i + dim0 * (j + dim1 * k)] =
+                    values[(i * dim1 + j) * dim2 + k];
+    return result;
+}
+
+mxArray* RealTensor4Output(const std::vector<double>& values,
+                           std::size_t dim0, std::size_t dim1,
+                           std::size_t dim2, std::size_t dim3) {
+    const mwSize dims[] = {static_cast<mwSize>(dim0),
+                           static_cast<mwSize>(dim1),
+                           static_cast<mwSize>(dim2),
+                           static_cast<mwSize>(dim3)};
+    mxArray* result = mxCreateNumericArray(4, dims, mxDOUBLE_CLASS, mxREAL);
+    double* data = mxGetDoubles(result);
+    for (std::size_t i = 0; i < dim0; ++i)
+        for (std::size_t j = 0; j < dim1; ++j)
+            for (std::size_t k = 0; k < dim2; ++k)
+                for (std::size_t l = 0; l < dim3; ++l)
+                    data[i + dim0 * (j + dim1 * (k + dim2 * l))] =
+                        values[((i * dim1 + j) * dim2 + k) * dim3 + l];
+    return result;
+}
+
+mxArray* TextOutput(const char* value) {
+    return mxCreateString(value ? value : "");
+}
+mxArray* ComplexScalarOutput(Complex value) {
+    mxArray* result = mxCreateDoubleMatrix(1, 1, mxCOMPLEX);
+    mxComplexDouble* data = mxGetComplexDoubles(result);
+    data[0].real = value.real();
+    data[0].imag = value.imag();
+    return result;
+}
+
+
+mxArray* Uint64Output(std::uint64_t value) {
+    mxArray* result = mxCreateNumericMatrix(1, 1, mxUINT64_CLASS, mxREAL);
+    *static_cast<std::uint64_t*>(mxGetData(result)) = value;
+    return result;
+}
+
+int MatrixDimension(std::size_t value, const char* name) {
+    if (value > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument(std::string(name) + " is too large");
+    return static_cast<int>(value);
+}
+
+std::uint64_t Handle(const mxArray* value) {
+    if (!mxIsUint64(value) || mxIsComplex(value) || mxGetNumberOfElements(value) != 1)
+        BadArgument("handle must be a uint64 scalar");
+    return *static_cast<const std::uint64_t*>(mxGetData(value));
+}
+
+std::vector<std::uint64_t> HandleVector(const mxArray* value,
+                                        const char* name) {
+    if (!mxIsUint64(value) || mxIsComplex(value))
+        BadArgument(std::string(name) + " must be a uint64 array");
+    const std::size_t count = mxGetNumberOfElements(value);
+    const auto* data = static_cast<const std::uint64_t*>(mxGetData(value));
+    return std::vector<std::uint64_t>(data, data + count);
+}
+
+
+template <class Registry>
+void DestroyRegistered(Registry& registry, std::uint64_t handle,
+                       const char* stale_handle_message) {
+    bool erased = false;
+    {
+        std::lock_guard<std::mutex> guard(registry_mutex);
+        erased = registry.erase(handle) != 0;
+    }
+    if (!erased)
+        BadArgument(stale_handle_message);
+
+    // Keep MATLAB API calls outside the registry critical section; cleanup
+    // timing must not be part of this mutex's locking contract.
+    mexUnlock();
+}
+std::uint64_t RegisterCoefficient(
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient) {
+    if (!coefficient)
+        BadArgument("NGSolve CoefficientFunction construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    auto holder = std::make_unique<NGSolveCoefficientHandle>();
+    holder->coefficient = std::move(coefficient);
+    coefficient_registry.emplace(handle, std::move(holder));
+    mexLock();
+    return handle;
+}
+
+std::shared_ptr<ngfem::CoefficientFunction> Coefficient(
+    std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = coefficient_registry.find(handle);
+    if (found == coefficient_registry.end())
+        BadArgument("invalid or stale NGSolve CoefficientFunction handle");
+    return found->second->coefficient;
+}
+
+void DestroyCoefficient(std::uint64_t handle) {
+    DestroyRegistered(coefficient_registry, handle,
+                      "invalid or stale NGSolve CoefficientFunction handle");
+}
+
+std::uint64_t RegisterGridFunction(
+    std::unique_ptr<NGSolveGridFunctionHandle> gridfunction) {
+    if (!gridfunction || !gridfunction->gridfunction)
+        BadArgument("NGSolve GridFunction construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    gridfunction_registry.emplace(handle, std::move(gridfunction));
+    mexLock();
+    return handle;
+}
+
+NGSolveGridFunctionHandle& GridFunction(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = gridfunction_registry.find(handle);
+    if (found == gridfunction_registry.end())
+        BadArgument("invalid or stale NGSolve GridFunction handle");
+    return *found->second;
+}
+
+void DestroyGridFunction(std::uint64_t handle) {
+    DestroyRegistered(gridfunction_registry, handle,
+                      "invalid or stale NGSolve GridFunction handle");
+}
+
+std::uint64_t RegisterLinearForm(
+    std::unique_ptr<NGSolveLinearFormHandle> linear_form) {
+    if (!linear_form || !linear_form->form || !linear_form->vector)
+        BadArgument("NGSolve LinearForm construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    linear_form_registry.emplace(handle, std::move(linear_form));
+    mexLock();
+    return handle;
+}
+
+NGSolveLinearFormHandle& LinearForm(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = linear_form_registry.find(handle);
+    if (found == linear_form_registry.end())
+        BadArgument("invalid or stale NGSolve LinearForm handle");
+    return *found->second;
+}
+
+void DestroyLinearForm(std::uint64_t handle) {
+    DestroyRegistered(linear_form_registry, handle,
+                      "invalid or stale NGSolve LinearForm handle");
+}
+
+std::uint64_t RegisterVector(std::unique_ptr<NGSolveVectorHandle> vector) {
+    if (!vector || !vector->vector)
+        BadArgument("NGSolve vector construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    vector_registry.emplace(handle, std::move(vector));
+    mexLock();
+    return handle;
+}
+
+NGSolveVectorHandle& Vector(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = vector_registry.find(handle);
+    if (found == vector_registry.end())
+        BadArgument("invalid or stale NGSolve vector handle");
+    return *found->second;
+}
+
+void DestroyVector(std::uint64_t handle) {
+    DestroyRegistered(vector_registry, handle,
+                      "invalid or stale NGSolve vector handle");
+}
+
+std::uint64_t RegisterMesh(std::unique_ptr<NGSolveMeshHandle> mesh) {
+    if (!mesh || !mesh->mesh)
+        BadArgument("NGSolve MeshAccess construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    mesh_registry.emplace(handle, std::move(mesh));
+    mexLock();
+    return handle;
+}
+
+NGSolveMeshHandle& Mesh(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = mesh_registry.find(handle);
+    if (found == mesh_registry.end())
+        BadArgument("invalid or stale NGSolve MeshAccess handle");
+    return *found->second;
+}
+
+void DestroyMesh(std::uint64_t handle) {
+    DestroyRegistered(mesh_registry, handle,
+                      "invalid or stale NGSolve MeshAccess handle");
+}
+
+std::uint64_t RegisterFESpace(std::unique_ptr<NGSolveFESpaceHandle> fespace) {
+    if (!fespace || !fespace->fespace)
+        BadArgument("NGSolve FESpace construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    fespace_registry.emplace(handle, std::move(fespace));
+    mexLock();
+    return handle;
+}
+
+NGSolveFESpaceHandle& FESpace(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = fespace_registry.find(handle);
+    if (found == fespace_registry.end())
+        BadArgument("invalid or stale NGSolve FESpace handle");
+    return *found->second;
+}
+
+void DestroyFESpace(std::uint64_t handle) {
+    DestroyRegistered(fespace_registry, handle,
+                      "invalid or stale NGSolve FESpace handle");
+}
+
+std::uint64_t RegisterBilinearForm(
+    std::unique_ptr<NGSolveBilinearFormHandle> form) {
+    if (!form || !form->form || !form->matrix)
+        BadArgument("NGSolve BilinearForm construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    bilinear_form_registry.emplace(handle, std::move(form));
+    mexLock();
+    return handle;
+}
+
+NGSolveBilinearFormHandle& BilinearForm(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = bilinear_form_registry.find(handle);
+    if (found == bilinear_form_registry.end())
+        BadArgument("invalid or stale NGSolve BilinearForm handle");
+    return *found->second;
+}
+
+void DestroyBilinearForm(std::uint64_t handle) {
+    DestroyRegistered(bilinear_form_registry, handle,
+                      "invalid or stale NGSolve BilinearForm handle");
+}
+
+std::uint64_t RegisterMatrix(std::unique_ptr<NGSolveMatrixHandle> matrix) {
+    if (!matrix || !matrix->matrix)
+        BadArgument("NGSolve BaseMatrix construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    matrix_registry.emplace(handle, std::move(matrix));
+    mexLock();
+    return handle;
+}
+
+NGSolveMatrixHandle& Matrix(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = matrix_registry.find(handle);
+    if (found == matrix_registry.end())
+        BadArgument("invalid or stale NGSolve BaseMatrix handle");
+    return *found->second;
+}
+
+void DestroyMatrix(std::uint64_t handle) {
+    DestroyRegistered(matrix_registry, handle,
+                      "invalid or stale NGSolve BaseMatrix handle");
+}
+
+std::uint64_t RegisterSolver(std::unique_ptr<NGSolveSolverHandle> solver) {
+    if (!solver || !solver->solver || !solver->matrix)
+        BadArgument("NGSolve Krylov solver construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("NGSolve handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    solver_registry.emplace(handle, std::move(solver));
+    mexLock();
+    return handle;
+}
+
+NGSolveSolverHandle& Solver(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = solver_registry.find(handle);
+    if (found == solver_registry.end())
+        BadArgument("invalid or stale NGSolve Solver handle");
+    return *found->second;
+}
+
+void DestroySolver(std::uint64_t handle) {
+    DestroyRegistered(solver_registry, handle,
+                      "invalid or stale NGSolve Solver handle");
+}
+
+
+std::string VolPath(const mxArray* value)
+{
+    const auto path = Text(value, "vol_path");
+    if (std::filesystem::path(path).extension() != ".vol") {
+        BadArgument("Expected a checked .vol mesh file");
+    }
+    return path;
+}
+
+void SpaceInfo(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs != 3 && nrhs != 4) || nlhs != 1)
+        BadArgument("usage: info = radia_mex('ngsolve.space_info', vol_path, order [, nograds])");
+    const std::string path = VolPath(prhs[1]);
+    const int order = PositiveInteger(prhs[2], "order");
+    const bool nograds = nrhs == 4 ? Boolean(prhs[3], "nograds") : true;
+
+    ngcore::RegionTaskManager task_manager(1);
+    auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
+    ngcore::Flags hcurl_flags;
+    hcurl_flags.SetFlag("order", order);
+    hcurl_flags.SetFlag("nograds", nograds);
+    auto hcurl = std::make_shared<ngcomp::HCurlHighOrderFESpace>(mesh, hcurl_flags);
+    hcurl->Update();
+    hcurl->FinalizeUpdate();
+    ngcore::Flags hdiv_flags;
+    hdiv_flags.SetFlag("order", order);
+    auto hdiv = std::make_shared<ngcomp::HDivHighOrderFESpace>(mesh, hdiv_flags);
+    hdiv->Update();
+    hdiv->FinalizeUpdate();
+
+    const char* fields[] = {"dimension", "vertices", "elements", "order",
+        "hcurl_nograds", "hcurl_ndof", "hdiv_ndof", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 8, fields);
+    mxSetField(plhs[0], 0, "dimension", mxCreateDoubleScalar(mesh->GetDimension()));
+    mxSetField(plhs[0], 0, "vertices", mxCreateDoubleScalar(mesh->GetNV()));
+    mxSetField(plhs[0], 0, "elements", mxCreateDoubleScalar(mesh->GetNE()));
+    mxSetField(plhs[0], 0, "order", mxCreateDoubleScalar(order));
+    mxSetField(plhs[0], 0, "hcurl_nograds", mxCreateLogicalScalar(nograds));
+    mxSetField(plhs[0], 0, "hcurl_ndof", mxCreateDoubleScalar(hcurl->GetNDof()));
+    mxSetField(plhs[0], 0, "hdiv_ndof", mxCreateDoubleScalar(hdiv->GetNDof()));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+std::string Lowercase(std::string value) {
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return value;
+}
+
+std::shared_ptr<ngcomp::FESpace> MakeNGSolveSpace(
+    const std::shared_ptr<ngcomp::MeshAccess>& mesh,
+    const std::string& space_name, int order, bool nograds,
+    bool complex_space = false, const std::string& dirichlet = "") {
+    ngcore::Flags flags;
+    flags.SetFlag("order", order);
+    if (complex_space)
+        flags.SetFlag("complex", true);
+    if (!dirichlet.empty())
+        flags.SetFlag("dirichlet", dirichlet);
+    if (space_name == "h1")
+        return std::make_shared<ngcomp::H1HighOrderFESpace>(mesh, flags);
+    if (space_name == "vectorh1") {
+        auto scalar = std::make_shared<ngcomp::H1HighOrderFESpace>(mesh, flags);
+        return std::make_shared<ngcomp::CompoundFESpaceAllSame>(
+            scalar, mesh->GetDimension(), flags);
+    }
+    if (space_name == "hcurl") {
+        flags.SetFlag("nograds", nograds);
+        return std::make_shared<ngcomp::HCurlHighOrderFESpace>(mesh, flags);
+    }
+    if (space_name == "hdiv")
+        return std::make_shared<ngcomp::HDivHighOrderFESpace>(mesh, flags);
+    BadArgument("space must be 'h1', 'vectorh1', 'hcurl', or 'hdiv'");
+}
+
+std::shared_ptr<ngfem::BilinearFormIntegrator> MakeNGSolveIntegrator(
+    const std::string& space_name, const std::string& form_name, int dimension,
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient = nullptr,
+    bool allow_complex = false) {
+    if (dimension != 2 && dimension != 3)
+        BadArgument("ngsolve.matrix_dump supports only 2D and 3D volume meshes");
+
+    if (!coefficient)
+        coefficient = ngfem::ConstantCF(1.0);
+    if (coefficient->IsComplex() && !allow_complex)
+        BadArgument("real NGSolve BilinearForms do not accept a complex CoefficientFunction");
+    if (coefficient->Dimension() != 1)
+        BadArgument("bilinear-form coefficients must be scalar CoefficientFunctions");
+    if (space_name == "h1") {
+        if (form_name == "mass") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::MassIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::MassIntegrator<3>>(coefficient);
+        }
+        if (form_name == "stiffness") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::LaplaceIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::LaplaceIntegrator<3>>(coefficient);
+        }
+    } else if (space_name == "hcurl") {
+        if (form_name == "mass") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::MassEdgeIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::MassEdgeIntegrator<3>>(coefficient);
+        }
+        if (form_name == "stiffness" || form_name == "curlcurl") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::CurlCurlEdgeIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::CurlCurlEdgeIntegrator<3>>(coefficient);
+        }
+    } else if (space_name == "hdiv") {
+        if (form_name == "mass") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::MassHDivIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::MassHDivIntegrator<3>>(coefficient);
+        }
+        if (form_name == "stiffness" || form_name == "divdiv") {
+            if (dimension == 2)
+                return std::make_shared<ngfem::DivDivHDivIntegrator<2>>(coefficient);
+            return std::make_shared<ngfem::DivDivHDivIntegrator<3>>(coefficient);
+        }
+    }
+    BadArgument("form is incompatible with the selected NGSolve space");
+}
+
+std::shared_ptr<ngfem::LinearFormIntegrator> MakeNGSolveLinearIntegrator(
+    const std::string& space_name, const std::string& source_name,
+    int dimension, Complex source_value, bool allow_complex = false) {
+    if (space_name != "h1")
+        BadArgument("native persistent LinearForm currently supports the h1 space only");
+    if (source_name != "constant")
+        BadArgument("source must be 'constant' for the native persistent LinearForm");
+    if (source_value.imag() != 0.0 && !allow_complex)
+        BadArgument("real NGSolve LinearForms do not accept a complex source value");
+    const auto coefficient = allow_complex
+        ? ngfem::MakeConstantCoefficientFunction(source_value)
+        : ngfem::ConstantCF(source_value.real());
+    if (dimension == 2)
+        return std::make_shared<ngfem::SourceIntegrator<2>>(
+            coefficient);
+    if (dimension == 3)
+        return std::make_shared<ngfem::SourceIntegrator<3>>(
+            coefficient);
+    BadArgument("native persistent LinearForm supports only 2D and 3D meshes");
+}
+
+std::shared_ptr<ngfem::LinearFormIntegrator>
+MakeNGSolveCoefficientLinearIntegrator(
+    const std::shared_ptr<ngcomp::FESpace>& fespace,
+    const std::shared_ptr<ngfem::CoefficientFunction>& coefficient,
+    int dimension, bool allow_complex = false) {
+    if (!fespace || !coefficient)
+        BadArgument("NGSolve coefficient LinearForm requires a valid space and coefficient");
+    if (dimension != 2 && dimension != 3)
+        BadArgument("native persistent LinearForm supports only 2D and 3D meshes");
+    if (coefficient->IsComplex() && !allow_complex)
+        BadArgument("native persistent real LinearForm does not accept a complex CoefficientFunction");
+
+    // Keep the test-function expression inside NGSolve.  This preserves the
+    // element-specific Piola maps and local orientation transforms for HCurl
+    // and HDiv spaces instead of reconstructing them at the MATLAB boundary.
+    const auto test_function = fespace->GetTestFunction();
+    const auto integrand = ngfem::InnerProduct(coefficient, *test_function);
+    return std::make_shared<ngfem::SymbolicLinearFormIntegrator>(
+        integrand, ngfem::VOL, ngfem::VOL);
+}
+
+std::shared_ptr<ngfem::LinearFormIntegrator>
+MakeNGSolveBoundaryCoefficientLinearIntegrator(
+    const std::shared_ptr<ngcomp::FESpace>& fespace,
+    const std::shared_ptr<ngfem::CoefficientFunction>& coefficient,
+    bool allow_complex = false) {
+    if (!fespace || !coefficient)
+        BadArgument("NGSolve boundary LinearForm requires a valid space and coefficient");
+    if (coefficient->IsComplex() && !allow_complex)
+        BadArgument("native persistent real boundary LinearForm does not accept a complex CoefficientFunction");
+
+    // Trace() is deliberately evaluated by NGSolve.  Its meaning is
+    // element-family specific (scalar, tangential, or normal trace), so the
+    // MEX boundary must not manufacture a surface basis in MATLAB.
+    const auto test_function = fespace->GetTestFunction();
+    const auto test_trace = (*test_function)->Trace();
+    const auto integrand = ngfem::InnerProduct(coefficient, test_trace);
+    return std::make_shared<ngfem::SymbolicFacetLinearFormIntegrator>(
+        integrand, ngfem::BND);
+}
+
+std::shared_ptr<ngfem::BilinearFormIntegrator>
+MakeNGSolveBoundaryCoefficientBilinearIntegrator(
+    const std::shared_ptr<ngcomp::FESpace>& fespace,
+    const std::shared_ptr<ngfem::CoefficientFunction>& coefficient,
+    bool allow_complex = false) {
+    if (!fespace || !coefficient)
+        BadArgument("NGSolve boundary BilinearForm requires a valid space and coefficient");
+    if (coefficient->IsComplex() && !allow_complex)
+        BadArgument("real NGSolve boundary BilinearForms do not accept a complex CoefficientFunction");
+    if (coefficient->Dimension() != 1)
+        BadArgument("boundary bilinear-form coefficients must be scalar CoefficientFunctions");
+
+    const auto trial_function = fespace->GetTrialFunction();
+    const auto test_function = fespace->GetTestFunction();
+    const auto trial_trace = (*trial_function)->Trace();
+    const auto test_trace = (*test_function)->Trace();
+    const auto integrand = ngfem::InnerProduct(
+        ngfem::operator*(coefficient, trial_trace), test_trace);
+    return std::make_shared<ngfem::SymbolicFacetBilinearFormIntegrator>(
+        integrand, ngfem::BND, false);
+}
+
+std::size_t NGSolveAssemblyHeapBytes(std::size_t minimum_total_bytes) {
+    // Assemble partitions the outer LocalHeap across TaskManager workers.
+    // High-order HEX coefficient forms need substantially more than the old
+    // 4 MiB worker slice even when the requested total is already 64 MiB.
+    constexpr std::size_t per_thread_bytes = 1u << 24;
+    const auto thread_count = static_cast<std::size_t>(
+        std::max(1, ngcore::TaskManager::GetNumThreads()));
+    if (thread_count >
+        std::numeric_limits<std::size_t>::max() / per_thread_bytes)
+        BadArgument("NGSolve assembly thread count is too large");
+    return std::max(minimum_total_bytes, thread_count * per_thread_bytes);
+}
+
+void NGSolveMatrixDump(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    if ((nrhs != 5 && nrhs != 6) || nlhs != 1)
+        BadArgument("usage: out = radia_mex('ngsolve.matrix_dump', "
+                    "vol_path, space, order, form [, nograds])");
+
+    const std::string path = VolPath(prhs[1]);
+    const std::string space_name = Lowercase(Text(prhs[2], "space"));
+    const int order = PositiveInteger(prhs[3], "order");
+    const std::string requested_form = Lowercase(Text(prhs[4], "form"));
+    const bool nograds = nrhs == 6 ? Boolean(prhs[5], "nograds") : true;
+    if (space_name != "h1" && space_name != "hcurl" && space_name != "hdiv")
+        BadArgument("space must be 'h1', 'hcurl', or 'hdiv'");
+
+    std::string form_name = requested_form;
+    if (space_name == "hcurl" && form_name == "curl_curl")
+        form_name = "curlcurl";
+    if (space_name == "hdiv" && form_name == "div_div")
+        form_name = "divdiv";
+
+    ngcore::RegionTaskManager task_manager(1);
+    auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
+    auto fespace = MakeNGSolveSpace(mesh, space_name, order, nograds);
+    fespace->Update();
+    fespace->FinalizeUpdate();
+
+    ngcore::Flags biform_flags;
+    auto biform = std::make_shared<ngcomp::T_BilinearForm<double>>(
+        fespace, "radia_matlab_dump", biform_flags);
+    biform->AddIntegrator(
+        MakeNGSolveIntegrator(space_name, form_name, mesh->GetDimension()));
+    // High-order HCurl/HDiv spaces (for example p=6 on a tetrahedron) need
+    // more local scratch space during mapped element integration than the
+    // old p<=2 default.  Keep this aligned with the native HCurl reduction
+    // path so matrix_dump remains a valid independent verification route.
+    ngstd::LocalHeap local_heap(
+        NGSolveAssemblyHeapBytes(1 << 26), "radia_matlab_matrix_dump");
+    biform->Assemble(local_heap);
+
+    auto matrix = biform->GetMatrixPtr();
+    auto sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(matrix);
+    if (!sparse)
+        BadArgument("NGSolve returned a non-real sparse matrix");
+
+    std::vector<double> rows;
+    std::vector<double> cols;
+    std::vector<double> values;
+    rows.reserve(sparse->NZE());
+    cols.reserve(sparse->NZE());
+    values.reserve(sparse->NZE());
+    std::size_t structural_nze = 0;
+    for (int row = 0; row < sparse->VHeight(); ++row) {
+        auto column_indices = sparse->GetRowIndices(row);
+        auto row_values = sparse->GetRowValues(row);
+        structural_nze += static_cast<std::size_t>(column_indices.Size());
+        for (int entry = 0; entry < column_indices.Size(); ++entry) {
+            const double value = row_values[entry];
+            if (value == 0.0)
+                continue;
+            rows.push_back(static_cast<double>(row + 1));
+            cols.push_back(static_cast<double>(column_indices[entry] + 1));
+            values.push_back(value);
+        }
+    }
+
+    const char* fields[] = {
+        "row", "col", "values", "shape", "space", "form", "dimension",
+        "order", "dof_count", "structural_nze", "nonzero_nze", "nograds",
+        "symmetric", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 14, fields);
+    mxArray* row_array = mxCreateDoubleMatrix(1, rows.size(), mxREAL);
+    mxArray* col_array = mxCreateDoubleMatrix(1, cols.size(), mxREAL);
+    mxArray* value_array = mxCreateDoubleMatrix(1, values.size(), mxREAL);
+    std::copy(rows.begin(), rows.end(), mxGetDoubles(row_array));
+    std::copy(cols.begin(), cols.end(), mxGetDoubles(col_array));
+    std::copy(values.begin(), values.end(), mxGetDoubles(value_array));
+    mxSetField(plhs[0], 0, "row", row_array);
+    mxSetField(plhs[0], 0, "col", col_array);
+    mxSetField(plhs[0], 0, "values", value_array);
+    mxArray* shape = mxCreateDoubleMatrix(1, 2, mxREAL);
+    mxGetDoubles(shape)[0] = static_cast<double>(sparse->VHeight());
+    mxGetDoubles(shape)[1] = static_cast<double>(sparse->VWidth());
+    mxSetField(plhs[0], 0, "shape", shape);
+    mxSetField(plhs[0], 0, "space", mxCreateString(space_name.c_str()));
+    mxSetField(plhs[0], 0, "form", mxCreateString(form_name.c_str()));
+    mxSetField(plhs[0], 0, "dimension",
+               mxCreateDoubleScalar(mesh->GetDimension()));
+    mxSetField(plhs[0], 0, "order", mxCreateDoubleScalar(order));
+    mxSetField(plhs[0], 0, "dof_count",
+               mxCreateDoubleScalar(fespace->GetNDof()));
+    mxSetField(plhs[0], 0, "structural_nze",
+               mxCreateDoubleScalar(structural_nze));
+    mxSetField(plhs[0], 0, "nonzero_nze",
+               mxCreateDoubleScalar(values.size()));
+    mxSetField(plhs[0], 0, "nograds", mxCreateLogicalScalar(nograds));
+    mxSetField(plhs[0], 0, "symmetric",
+               mxCreateLogicalScalar(matrix->IsSymmetric().IsTrue()));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+void NGSolveMeshCreate(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.mesh.create', vol_path)");
+    auto holder = std::make_unique<NGSolveMeshHandle>();
+    holder->path = VolPath(prhs[1]);
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        holder->mesh = std::make_shared<ngcomp::MeshAccess>(holder->path);
+    }
+    plhs[0] = Uint64Output(RegisterMesh(std::move(holder)));
+}
+
+void NGSolveMeshInfo(int nlhs, mxArray* plhs[], int nrhs,
+                     const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.mesh.info', handle)");
+    const auto& holder = Mesh(Handle(prhs[1]));
+    const char* fields[] = {"path", "dimension", "vertices", "elements",
+                            "has_deformation", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 6, fields);
+    mxSetField(plhs[0], 0, "path", TextOutput(holder.path.c_str()));
+    mxSetField(plhs[0], 0, "dimension",
+               mxCreateDoubleScalar(holder.mesh->GetDimension()));
+    mxSetField(plhs[0], 0, "vertices",
+               mxCreateDoubleScalar(holder.mesh->GetNV()));
+    mxSetField(plhs[0], 0, "elements",
+               mxCreateDoubleScalar(holder.mesh->GetNE()));
+    mxSetField(plhs[0], 0, "has_deformation",
+               mxCreateLogicalScalar(holder.mesh->GetDeformation() != nullptr));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+template <int D>
+double JacobianCondition2(const ngbla::Mat<D, D>& jacobian) {
+    double gram[D][D]{};
+    for (int row = 0; row < D; ++row)
+        for (int col = 0; col < D; ++col)
+            for (int component = 0; component < D; ++component)
+                gram[row][col] += jacobian(component, row) *
+                                  jacobian(component, col);
+
+    // Symmetric Jacobi rotations give the singular-value extrema without
+    // introducing a second dense-linear-algebra dependency into the gateway.
+    for (int sweep = 0; sweep < 16; ++sweep) {
+        int p = 0;
+        int q = 1;
+        double maximum = std::abs(gram[p][q]);
+        for (int row = 0; row < D; ++row)
+            for (int col = row + 1; col < D; ++col)
+                if (std::abs(gram[row][col]) > maximum) {
+                    p = row;
+                    q = col;
+                    maximum = std::abs(gram[row][col]);
+                }
+        if (maximum <= 1e-15)
+            break;
+        const double tau = (gram[q][q] - gram[p][p]) /
+                           (2.0 * gram[p][q]);
+        const double tangent = (tau >= 0.0 ? 1.0 : -1.0) /
+            (std::abs(tau) + std::sqrt(1.0 + tau * tau));
+        const double cosine = 1.0 / std::sqrt(1.0 + tangent * tangent);
+        const double sine = tangent * cosine;
+        const double app = gram[p][p];
+        const double aqq = gram[q][q];
+        const double apq = gram[p][q];
+        gram[p][p] = app - tangent * apq;
+        gram[q][q] = aqq + tangent * apq;
+        gram[p][q] = 0.0;
+        gram[q][p] = 0.0;
+        for (int index = 0; index < D; ++index) {
+            if (index == p || index == q)
+                continue;
+            const double aip = gram[index][p];
+            const double aiq = gram[index][q];
+            gram[index][p] = cosine * aip - sine * aiq;
+            gram[p][index] = gram[index][p];
+            gram[index][q] = sine * aip + cosine * aiq;
+            gram[q][index] = gram[index][q];
+        }
+    }
+    double minimum = gram[0][0];
+    double maximum = gram[0][0];
+    for (int index = 1; index < D; ++index) {
+        minimum = std::min(minimum, gram[index][index]);
+        maximum = std::max(maximum, gram[index][index]);
+    }
+    if (!(minimum > std::numeric_limits<double>::epsilon()) || maximum < 0.0)
+        return std::numeric_limits<double>::infinity();
+    return std::sqrt(maximum / minimum);
+}
+
+template <int D>
+void SampleElementTrafoQuality(ngfem::ElementTransformation& transformation,
+                               ngfem::ELEMENT_TYPE element_type,
+                               int integration_order, double& minimum_determinant,
+                               double& maximum_condition) {
+    const auto& rule = ngfem::SelectIntegrationRule(element_type, integration_order);
+    minimum_determinant = std::numeric_limits<double>::infinity();
+    maximum_condition = 0.0;
+    for (int index = 0; index < rule.Size(); ++index) {
+        ngfem::MappedIntegrationPoint<D, D> mapped(rule[index], transformation);
+        const auto& jacobian = mapped.GetJacobian();
+        minimum_determinant = std::min(
+            minimum_determinant, static_cast<double>(ngbla::Det(jacobian)));
+        maximum_condition = std::max(
+            maximum_condition, JacobianCondition2<D>(jacobian));
+    }
+}
+
+void NGSolveMeshSetDeformation(int nlhs, mxArray* plhs[], int nrhs,
+                               const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('ngsolve.mesh.set_deformation', mesh, gridfunction)");
+    auto& mesh = Mesh(Handle(prhs[1]));
+    const auto& deformation = GridFunction(Handle(prhs[2]));
+    if (mesh.mesh != deformation.mesh)
+        BadArgument("deformation GridFunction must share the target Mesh handle");
+    if (deformation.space != "vectorh1")
+        BadArgument("mesh deformation requires a real VectorH1 GridFunction");
+    if (deformation.gridfunction->GetVectorPtr(0)->IsComplex())
+        BadArgument("mesh deformation requires a real VectorH1 GridFunction");
+    ngcore::RegionTaskManager task_manager(1);
+    mesh.mesh->SetDeformation(deformation.gridfunction);
+}
+
+void NGSolveMeshUnsetDeformation(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 0,
+               "radia_mex('ngsolve.mesh.unset_deformation', mesh)");
+    auto& mesh = Mesh(Handle(prhs[1]));
+    ngcore::RegionTaskManager task_manager(1);
+    mesh.mesh->SetDeformation(nullptr);
+}
+
+void NGSolveMeshTrafoQuality(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    if ((nrhs != 3 && nrhs != 4) || nlhs != 1)
+        BadArgument(
+            "usage: q = radia_mex('ngsolve.mesh.trafo_quality', mesh, order "
+            "[, reference_determinants])");
+    const auto& holder = Mesh(Handle(prhs[1]));
+    const int integration_order = PositiveInteger(prhs[2], "integration_order");
+    const int element_count = holder.mesh->GetNE();
+    if (element_count <= 0)
+        BadArgument("Trafo quality requires at least one volume element");
+    std::vector<double> reference;
+    if (nrhs == 4) {
+        reference = RealVector(prhs[3], "reference_determinants");
+        if (reference.size() != static_cast<std::size_t>(element_count))
+            BadArgument("reference_determinants must match the volume element count");
+        for (double value : reference)
+            if (value == 0.0 || !std::isfinite(value))
+                BadArgument("reference_determinants must be finite and nonzero");
+    }
+
+    std::vector<double> raw(static_cast<std::size_t>(element_count));
+    std::vector<double> determinants(static_cast<std::size_t>(element_count));
+    std::vector<double> conditions(static_cast<std::size_t>(element_count));
+    ngcore::RegionTaskManager task_manager(1);
+    ngstd::LocalHeap local_heap(1 << 20, "radia_matlab_mesh_trafo_quality");
+    const int dimension = holder.mesh->GetDimension();
+    for (int element = 0; element < element_count; ++element) {
+        local_heap.CleanUp();
+        const ngfem::ElementId element_id(ngfem::VOL, element);
+        const auto element_type = holder.mesh->GetElement(element_id).GetType();
+        auto& transformation = holder.mesh->GetTrafo(element_id, local_heap);
+        if (dimension == 2)
+            SampleElementTrafoQuality<2>(transformation, element_type,
+                                         integration_order, raw[element],
+                                         conditions[element]);
+        else if (dimension == 3)
+            SampleElementTrafoQuality<3>(transformation, element_type,
+                                         integration_order, raw[element],
+                                         conditions[element]);
+        else
+            BadArgument("Trafo quality supports only 2D and 3D volume meshes");
+        determinants[element] = reference.empty()
+            ? raw[element]
+            : raw[element] / reference[static_cast<std::size_t>(element)];
+    }
+    const double minimum = *std::min_element(determinants.begin(), determinants.end());
+    const double maximum = *std::max_element(conditions.begin(), conditions.end());
+    const char* fields[] = {"schema", "jacobian_determinants",
+                            "raw_jacobian_determinants", "jacobian_conditions",
+                            "minimum_jacobian", "maximum_condition",
+                            "integration_order", "element_count",
+                            "reference_applied", "has_deformation"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 10, fields);
+    mxSetField(plhs[0], 0, "schema",
+               TextOutput("radia.ngsolve.trafo-quality/v1"));
+    mxSetField(plhs[0], 0, "jacobian_determinants", RealColumn(determinants));
+    mxSetField(plhs[0], 0, "raw_jacobian_determinants", RealColumn(raw));
+    mxSetField(plhs[0], 0, "jacobian_conditions", RealColumn(conditions));
+    mxSetField(plhs[0], 0, "minimum_jacobian", mxCreateDoubleScalar(minimum));
+    mxSetField(plhs[0], 0, "maximum_condition", mxCreateDoubleScalar(maximum));
+    mxSetField(plhs[0], 0, "integration_order",
+               mxCreateDoubleScalar(integration_order));
+    mxSetField(plhs[0], 0, "element_count", mxCreateDoubleScalar(element_count));
+    mxSetField(plhs[0], 0, "reference_applied",
+               mxCreateLogicalScalar(!reference.empty()));
+    mxSetField(plhs[0], 0, "has_deformation",
+               mxCreateLogicalScalar(holder.mesh->GetDeformation() != nullptr));
+}
+
+void NGSolveFESpaceCreate(int nlhs, mxArray* plhs[], int nrhs,
+                          const mxArray* prhs[]) {
+    if ((nrhs < 5 || nrhs > 7) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.fespace.create', "
+            "mesh_handle, space, order [, nograds [, complex [, dirichlet]]])");
+    const auto& mesh_holder = Mesh(Handle(prhs[1]));
+    const std::string space_name = Lowercase(Text(prhs[2], "space"));
+    const int order = PositiveInteger(prhs[3], "order");
+    const bool nograds = nrhs >= 5 ? Boolean(prhs[4], "nograds") : true;
+    const bool complex_space = nrhs >= 6 ? Boolean(prhs[5], "complex") : false;
+    const std::string dirichlet =
+        nrhs >= 7 ? Text(prhs[6], "dirichlet") : "";
+    auto holder = std::make_unique<NGSolveFESpaceHandle>();
+    holder->mesh = mesh_holder.mesh;
+    holder->space = space_name;
+    holder->order = order;
+    holder->nograds = nograds;
+    holder->is_complex = complex_space;
+    holder->dirichlet = dirichlet;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        holder->fespace = MakeNGSolveSpace(
+            holder->mesh, space_name, order, nograds, complex_space,
+            dirichlet);
+        holder->fespace->Update();
+        holder->fespace->FinalizeUpdate();
+    }
+    plhs[0] = Uint64Output(RegisterFESpace(std::move(holder)));
+}
+
+void NGSolveFESpaceInfo(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.fespace.info', handle)");
+    const auto& holder = FESpace(Handle(prhs[1]));
+    auto free_dofs = holder.fespace->GetFreeDofs(false);
+    std::size_t free_count = 0;
+    for (int i = 0; i < holder.fespace->GetNDof(); ++i)
+        if (free_dofs->Test(i))
+            ++free_count;
+    const char* fields[] = {"space", "order", "nograds", "is_complex",
+                            "dirichlet", "dimension", "vertices", "elements", "dof_count",
+                            "free_dof_count", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 11, fields);
+    mxSetField(plhs[0], 0, "space", TextOutput(holder.space.c_str()));
+    mxSetField(plhs[0], 0, "order", mxCreateDoubleScalar(holder.order));
+    mxSetField(plhs[0], 0, "nograds", mxCreateLogicalScalar(holder.nograds));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.is_complex));
+    mxSetField(plhs[0], 0, "dirichlet",
+               TextOutput(holder.dirichlet.c_str()));
+    mxSetField(plhs[0], 0, "dimension",
+               mxCreateDoubleScalar(holder.mesh->GetDimension()));
+    mxSetField(plhs[0], 0, "vertices",
+               mxCreateDoubleScalar(holder.mesh->GetNV()));
+    mxSetField(plhs[0], 0, "elements",
+               mxCreateDoubleScalar(holder.mesh->GetNE()));
+    mxSetField(plhs[0], 0, "dof_count",
+               mxCreateDoubleScalar(holder.fespace->GetNDof()));
+    mxSetField(plhs[0], 0, "free_dof_count",
+               mxCreateDoubleScalar(free_count));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveFESpaceFreeDofs(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "free = radia_mex('ngsolve.fespace.free_dofs', handle)");
+    const auto& holder = FESpace(Handle(prhs[1]));
+    const int ndof = holder.fespace->GetNDof();
+    auto free_dofs = holder.fespace->GetFreeDofs(false);
+    mxArray* result = mxCreateLogicalMatrix(static_cast<std::size_t>(ndof), 1);
+    auto* values = mxGetLogicals(result);
+    for (int dof = 0; dof < ndof; ++dof)
+        values[dof] = free_dofs->Test(dof);
+    plhs[0] = result;
+}
+
+void NGSolveBilinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
+                               const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 4) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.bilinear_form.create', "
+            "fespace_handle, form [, label])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const std::string form_name = Lowercase(Text(prhs[2], "form"));
+    const std::string label = nrhs == 4
+        ? Text(prhs[3], "label")
+        : "radia_matlab_bilinear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveBilinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->form_name = form_name;
+    holder->label = label;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveIntegrator(
+                holder->space, form_name, holder->mesh->GetDimension(), nullptr, true));
+            ngstd::LocalHeap local_heap(
+                NGSolveAssemblyHeapBytes(1 << 26),
+                "radia_matlab_persistent_complex_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveIntegrator(
+                holder->space, form_name, holder->mesh->GetDimension()));
+            ngstd::LocalHeap local_heap(
+                NGSolveAssemblyHeapBytes(1 << 26),
+                "radia_matlab_persistent_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->matrix)
+        BadArgument("NGSolve BilinearForm did not produce a matrix");
+    plhs[0] = Uint64Output(RegisterBilinearForm(std::move(holder)));
+}
+
+void NGSolveBilinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
+                                              const mxArray* prhs[]) {
+    if ((nrhs < 4 || nrhs > 5) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.bilinear_form.create_from_coefficient', "
+            "fespace_handle, form, coefficient_handle [, label])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const std::string form_name = Lowercase(Text(prhs[2], "form"));
+    const auto coefficient = Coefficient(Handle(prhs[3]));
+    const std::string label = nrhs == 5
+        ? Text(prhs[4], "label")
+        : "radia_matlab_coefficient_bilinear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveBilinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->form_name = form_name;
+    holder->label = label;
+    holder->coefficient = coefficient;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (!space_holder.is_complex && coefficient->IsComplex())
+            BadArgument("real NGSolve BilinearForms do not accept a complex CoefficientFunction");
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveIntegrator(
+                holder->space, form_name, holder->mesh->GetDimension(), coefficient, true));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_coefficient_complex_bilinear_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveIntegrator(
+                holder->space, form_name, holder->mesh->GetDimension(), coefficient));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_coefficient_bilinear_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->matrix)
+        BadArgument("NGSolve BilinearForm did not produce a matrix");
+    plhs[0] = Uint64Output(RegisterBilinearForm(std::move(holder)));
+}
+
+void NGSolveBilinearFormCreateBoundaryFromCoefficient(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 4) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.bilinear_form.create_boundary_from_coefficient', "
+            "fespace_handle, coefficient_handle [, label])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    const std::string label = nrhs == 4
+        ? Text(prhs[3], "label")
+        : "radia_matlab_boundary_coefficient_bilinear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveBilinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->form_name = "boundary_coefficient";
+    holder->label = label;
+    holder->coefficient = coefficient;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (!space_holder.is_complex && coefficient->IsComplex())
+            BadArgument("real NGSolve boundary BilinearForms do not accept a complex CoefficientFunction");
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveBoundaryCoefficientBilinearIntegrator(
+                holder->fespace, coefficient, true));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_boundary_complex_bilinear_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_BilinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveBoundaryCoefficientBilinearIntegrator(
+                holder->fespace, coefficient));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_boundary_bilinear_form");
+            form->Assemble(local_heap);
+            holder->matrix = form->GetMatrixPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->matrix)
+        BadArgument("NGSolve boundary BilinearForm did not produce a matrix");
+    plhs[0] = Uint64Output(RegisterBilinearForm(std::move(holder)));
+}
+
+void NGSolveBilinearFormInfo(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.bilinear_form.info', handle)");
+    const auto& holder = BilinearForm(Handle(prhs[1]));
+    const char* fields[] = {"space", "form", "label", "rows", "cols",
+                            "is_complex", "symmetric", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 8, fields);
+    mxSetField(plhs[0], 0, "space", TextOutput(holder.space.c_str()));
+    mxSetField(plhs[0], 0, "form", TextOutput(holder.form_name.c_str()));
+    mxSetField(plhs[0], 0, "label", TextOutput(holder.label.c_str()));
+    mxSetField(plhs[0], 0, "rows",
+               mxCreateDoubleScalar(holder.matrix->VHeight()));
+    mxSetField(plhs[0], 0, "cols",
+               mxCreateDoubleScalar(holder.matrix->VWidth()));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.matrix->IsComplex()));
+    mxSetField(plhs[0], 0, "symmetric",
+               mxCreateLogicalScalar(holder.matrix->IsSymmetric().IsTrue()));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+std::unique_ptr<NGSolveMatrixHandle> MakeNGSolveMatrixHandle(
+    std::shared_ptr<ngla::BaseMatrix> matrix,
+    std::shared_ptr<ngcomp::FESpace> fespace,
+    const std::string& kind) {
+    auto holder = std::make_unique<NGSolveMatrixHandle>();
+    holder->matrix = std::move(matrix);
+    holder->fespace = std::move(fespace);
+    holder->kind = kind;
+    return holder;
+}
+
+void NGSolveBilinearFormMatrix(int nlhs, mxArray* plhs[], int nrhs,
+                               const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.bilinear_form.matrix', handle)");
+    const auto& form = BilinearForm(Handle(prhs[1]));
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        form.matrix, form.fespace, "bilinear_form:" + form.form_name)));
+}
+
+void NGSolveMatrixInfo(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.matrix.info', handle)");
+    const auto& holder = Matrix(Handle(prhs[1]));
+    const char* fields[] = {"kind", "rows", "cols", "is_complex",
+                            "symmetric", "is_sparse", "nonzero_count",
+                            "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 8, fields);
+    const auto real_sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(
+        holder.matrix);
+    const auto complex_sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(
+        holder.matrix);
+    mxSetField(plhs[0], 0, "kind", TextOutput(holder.kind.c_str()));
+    mxSetField(plhs[0], 0, "rows",
+               mxCreateDoubleScalar(holder.matrix->VHeight()));
+    mxSetField(plhs[0], 0, "cols",
+               mxCreateDoubleScalar(holder.matrix->VWidth()));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.matrix->IsComplex()));
+    mxSetField(plhs[0], 0, "symmetric",
+               mxCreateLogicalScalar(holder.matrix->IsSymmetric().IsTrue()));
+    mxSetField(plhs[0], 0, "is_sparse",
+               mxCreateLogicalScalar(real_sparse != nullptr || complex_sparse != nullptr));
+    mxSetField(plhs[0], 0, "nonzero_count", mxCreateDoubleScalar(
+        real_sparse ? real_sparse->NZE() :
+        (complex_sparse ? complex_sparse->NZE() : 0)));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveProjectedMatrixCreate(int nlhs, mxArray* plhs[], int nrhs,
+                                  const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+        "handle = radia_mex('ngsolve.matrix.projected_create', "
+        "parent_handle, projection)");
+    const auto& parent = Matrix(Handle(prhs[1]));
+    std::size_t rows = 0, cols = 0;
+    auto projection = ComplexMatrix(prhs[2], rows, cols, "projection");
+    if (rows != static_cast<std::size_t>(parent.matrix->VHeight()) ||
+        parent.matrix->VHeight() != parent.matrix->VWidth() || cols == 0)
+        BadArgument(
+            "projection must have one row per square parent-matrix row");
+    auto matrix = std::make_shared<radia::ngsolve_bridge::ProjectedBaseMatrix>(
+        parent.matrix, std::move(projection), MatrixDimension(rows, "parent rows"),
+        MatrixDimension(cols, "reduced columns"));
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        std::move(matrix), nullptr, "projected_base_matrix")));
+}
+
+void NGSolveReducedBlockMatrixCreate(int nlhs, mxArray* plhs[], int nrhs,
+                                     const mxArray* prhs[]) {
+    CheckArity(nrhs, 6, nlhs, 1,
+        "handle = radia_mex('ngsolve.matrix.reduced_block_create', "
+        "dense, matrix_handles, starts, stops, scales)");
+    std::size_t dense_rows = 0, dense_cols = 0;
+    auto dense = ComplexMatrix(prhs[1], dense_rows, dense_cols, "dense");
+    if (dense_rows == 0 || dense_rows != dense_cols)
+        BadArgument("dense must be a nonempty square matrix");
+    const auto handles = HandleVector(prhs[2], "matrix_handles");
+    const auto starts = IntegerVector(prhs[3], "starts");
+    const auto stops = IntegerVector(prhs[4], "stops");
+    std::size_t scale_rows = 0, scale_cols = 0;
+    const auto scales = ComplexMatrix(
+        prhs[5], scale_rows, scale_cols, "scales");
+    if (handles.size() != starts.size() || starts.size() != stops.size() ||
+        stops.size() != scales.size())
+        BadArgument(
+            "matrix_handles, starts, stops, and scales must have equal lengths");
+    std::vector<radia::ngsolve_bridge::ReducedBlockMatrix::Term> terms;
+    terms.reserve(handles.size());
+    for (std::size_t i = 0; i < handles.size(); ++i) {
+        const auto& matrix = Matrix(handles[i]);
+        terms.push_back({matrix.matrix, starts[i], stops[i], scales[i]});
+    }
+    auto matrix = std::make_shared<radia::ngsolve_bridge::ReducedBlockMatrix>(
+        std::move(dense), MatrixDimension(dense_rows, "dense rows"),
+        std::move(terms));
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        std::move(matrix), nullptr, "reduced_block_matrix")));
+}
+
+void NGSolveMatrixDiagonalPreconditioner(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs != 2 && nrhs != 3) || nlhs != 1)
+        BadArgument(
+            "handle = radia_mex('ngsolve.matrix.diagonal_preconditioner', "
+            "matrix_handle [, relative_floor])");
+    const auto& holder = Matrix(Handle(prhs[1]));
+    const auto reduced = std::dynamic_pointer_cast<
+        radia::ngsolve_bridge::ReducedBlockMatrix>(holder.matrix);
+    if (!reduced)
+        BadArgument(
+            "diagonal_preconditioner requires a reduced block matrix");
+    const double relative_floor =
+        nrhs == 3 ? Scalar(prhs[2], "relative_floor") : 1.0e-14;
+    auto matrix = reduced->DiagonalPreconditioner(relative_floor);
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        std::move(matrix), nullptr, "complex_diagonal_inverse")));
+}
+
+void NGSolveMatrixTermCount(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "count = radia_mex('ngsolve.matrix.term_count', matrix_handle)");
+    const auto& holder = Matrix(Handle(prhs[1]));
+    const auto reduced = std::dynamic_pointer_cast<
+        radia::ngsolve_bridge::ReducedBlockMatrix>(holder.matrix);
+    if (!reduced)
+        BadArgument("term_count requires a reduced block matrix");
+    plhs[0] = mxCreateDoubleScalar(reduced->TermCount());
+}
+
+mxArray* NGSolveSparseOutput(
+    const std::shared_ptr<ngla::SparseMatrix<double>>& sparse) {
+    std::vector<double> rows;
+    std::vector<double> cols;
+    std::vector<double> values;
+    std::size_t structural_nze = 0;
+    for (int row = 0; row < sparse->VHeight(); ++row) {
+        auto column_indices = sparse->GetRowIndices(row);
+        auto row_values = sparse->GetRowValues(row);
+        structural_nze += static_cast<std::size_t>(column_indices.Size());
+        for (int entry = 0; entry < column_indices.Size(); ++entry) {
+            const double value = row_values[entry];
+            if (value == 0.0)
+                continue;
+            rows.push_back(static_cast<double>(row + 1));
+            cols.push_back(static_cast<double>(column_indices[entry] + 1));
+            values.push_back(value);
+        }
+    }
+    const char* fields[] = {"row", "col", "values", "shape",
+                            "structural_nze", "nonzero_nze", "symmetric"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 7, fields);
+    mxSetField(result, 0, "row", RealRow(rows));
+    mxSetField(result, 0, "col", RealRow(cols));
+    mxSetField(result, 0, "values", RealRow(values));
+    mxArray* shape = mxCreateDoubleMatrix(1, 2, mxREAL);
+    mxGetDoubles(shape)[0] = static_cast<double>(sparse->VHeight());
+    mxGetDoubles(shape)[1] = static_cast<double>(sparse->VWidth());
+    mxSetField(result, 0, "shape", shape);
+    mxSetField(result, 0, "structural_nze",
+               mxCreateDoubleScalar(structural_nze));
+    mxSetField(result, 0, "nonzero_nze",
+               mxCreateDoubleScalar(values.size()));
+    mxSetField(result, 0, "symmetric",
+               mxCreateLogicalScalar(sparse->IsSymmetric().IsTrue()));
+    return result;
+}
+
+struct ScalarSparseCOO {
+    std::vector<int> rows;
+    std::vector<int> cols;
+    std::vector<double> values;
+    int size = 0;
+};
+
+ScalarSparseCOO ExtractNGSolveScalarSparse(
+    const std::shared_ptr<ngla::BaseMatrix>& matrix, const char* caller) {
+    if (!matrix)
+        BadArgument(std::string(caller) + ": null NGSolve matrix");
+    if (matrix->VHeight() != matrix->VWidth())
+        BadArgument(std::string(caller) + ": matrix must be square");
+    const auto sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(matrix);
+    if (!sparse)
+        BadArgument(
+            std::string(caller) +
+            ": expected an assembled scalar ngla::SparseMatrix<double>; "
+            "assemble the NGSolve BilinearForm before configuring HDiv-VIM");
+
+    ScalarSparseCOO result;
+    result.size = matrix->VHeight();
+    result.rows.reserve(sparse->NZE());
+    result.cols.reserve(sparse->NZE());
+    result.values.reserve(sparse->NZE());
+    for (int row = 0; row < result.size; ++row) {
+        const auto indices = sparse->GetRowIndices(row);
+        const auto values = sparse->GetRowValues(row);
+        if (indices.Size() != values.Size())
+            BadArgument(std::string(caller) + ": inconsistent sparse row");
+        for (int local = 0; local < indices.Size(); ++local) {
+            result.rows.push_back(row);
+            result.cols.push_back(indices[local]);
+            result.values.push_back(values[local]);
+        }
+    }
+    return result;
+}
+
+mxArray* NGSolveSparseOutput(
+    const std::shared_ptr<ngla::SparseMatrix<Complex>>& sparse) {
+    std::vector<double> rows;
+    std::vector<double> cols;
+    std::vector<Complex> values;
+    std::size_t structural_nze = 0;
+    for (int row = 0; row < sparse->VHeight(); ++row) {
+        auto column_indices = sparse->GetRowIndices(row);
+        auto row_values = sparse->GetRowValues(row);
+        structural_nze += static_cast<std::size_t>(column_indices.Size());
+        for (int entry = 0; entry < column_indices.Size(); ++entry) {
+            const Complex value = row_values[entry];
+            if (value == Complex(0.0, 0.0))
+                continue;
+            rows.push_back(static_cast<double>(row + 1));
+            cols.push_back(static_cast<double>(column_indices[entry] + 1));
+            values.push_back(value);
+        }
+    }
+    const char* fields[] = {"row", "col", "values", "shape",
+                            "structural_nze", "nonzero_nze", "symmetric"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 7, fields);
+    mxSetField(result, 0, "row", RealRow(rows));
+    mxSetField(result, 0, "col", RealRow(cols));
+    mxSetField(result, 0, "values", ComplexRow(values));
+    mxArray* shape = mxCreateDoubleMatrix(1, 2, mxREAL);
+    mxGetDoubles(shape)[0] = static_cast<double>(sparse->VHeight());
+    mxGetDoubles(shape)[1] = static_cast<double>(sparse->VWidth());
+    mxSetField(result, 0, "shape", shape);
+    mxSetField(result, 0, "structural_nze",
+               mxCreateDoubleScalar(structural_nze));
+    mxSetField(result, 0, "nonzero_nze",
+               mxCreateDoubleScalar(values.size()));
+    mxSetField(result, 0, "symmetric",
+               mxCreateLogicalScalar(sparse->IsSymmetric().IsTrue()));
+    return result;
+}
+
+void NGSolveMatrixValues(int nlhs, mxArray* plhs[], int nrhs,
+                         const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "out = radia_mex('ngsolve.matrix.values', handle)");
+    const auto& holder = Matrix(Handle(prhs[1]));
+    const auto real_sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(
+        holder.matrix);
+    if (real_sparse) {
+        plhs[0] = NGSolveSparseOutput(real_sparse);
+        return;
+    }
+    const auto complex_sparse = std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(
+        holder.matrix);
+    if (complex_sparse) {
+        plhs[0] = NGSolveSparseOutput(complex_sparse);
+        return;
+    }
+    BadArgument("ngsolve.matrix.values requires an assembled sparse matrix");
+}
+
+void NGSolveMatrixVector(int nlhs, mxArray* plhs[], int nrhs,
+                         const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.matrix.vector', handle)");
+    const auto& matrix = Matrix(Handle(prhs[1]));
+    if (matrix.matrix->VHeight() != matrix.matrix->VWidth())
+        BadArgument("ngsolve.matrix.vector currently requires a square matrix");
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = matrix.matrix->CreateColVector();
+    holder->parent_matrix = matrix.matrix;
+    holder->is_view = false;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+}
+
+void NGSolveMatrixMatVec(int nlhs, mxArray* plhs[], int nrhs,
+                         const mxArray* prhs[]) {
+    if ((nrhs != 3 && nrhs != 4) || nlhs != 1)
+        BadArgument(
+            "out = radia_mex('ngsolve.matrix.matvec', matrix, vector "
+            "[, transpose])");
+    const auto& matrix = Matrix(Handle(prhs[1]));
+    const auto& input = Vector(Handle(prhs[2]));
+    const bool transpose = nrhs == 4 ? Boolean(prhs[3], "transpose") : false;
+    const int expected = transpose ? matrix.matrix->VHeight()
+                                   : matrix.matrix->VWidth();
+    if (input.vector->Size() != expected)
+        BadArgument("vector size does not match the NGSolve matrix dimension");
+    if (input.vector->IsComplex() != matrix.matrix->IsComplex())
+        BadArgument("NGSolve matrix and vector scalar types must match for matvec");
+    auto output = transpose ? matrix.matrix->CreateRowVector()
+                            : matrix.matrix->CreateColVector();
+    ngcore::RegionTaskManager task_manager(1);
+    if (transpose)
+        matrix.matrix->MultTrans(*input.vector, *output);
+    else
+        matrix.matrix->Mult(*input.vector, *output);
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = std::move(output);
+    holder->parent_matrix = matrix.matrix;
+    holder->is_view = false;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+}
+
+void NGSolveMatrixMatVecInto(int nlhs, mxArray*[], int nrhs,
+                             const mxArray* prhs[]) {
+    if ((nrhs != 4 && nrhs != 5) || nlhs != 0)
+        BadArgument(
+            "radia_mex('ngsolve.matrix.matvec_into', matrix, input, output "
+            "[, transpose])");
+    const auto& matrix = Matrix(Handle(prhs[1]));
+    const auto& input = Vector(Handle(prhs[2]));
+    auto& output = Vector(Handle(prhs[3]));
+    const bool transpose = nrhs == 5 ? Boolean(prhs[4], "transpose") : false;
+    const int input_size = transpose ? matrix.matrix->VHeight()
+                                     : matrix.matrix->VWidth();
+    const int output_size = transpose ? matrix.matrix->VWidth()
+                                      : matrix.matrix->VHeight();
+    if (input.vector->Size() != input_size ||
+        output.vector->Size() != output_size)
+        BadArgument("input or output vector size does not match the NGSolve matrix");
+    if (input.vector->IsComplex() != matrix.matrix->IsComplex() ||
+        output.vector->IsComplex() != matrix.matrix->IsComplex())
+        BadArgument("NGSolve matrix and vector scalar types must match for matvec_into");
+    if (input.vector.get() == output.vector.get())
+        BadArgument("matvec_into requires distinct input and output vectors");
+    ngcore::RegionTaskManager task_manager(1);
+    if (transpose)
+        matrix.matrix->MultTrans(*input.vector, *output.vector);
+    else
+        matrix.matrix->Mult(*input.vector, *output.vector);
+}
+
+std::shared_ptr<ngla::KrylovSpaceSolver> MakeNGSolveSolver(
+    const std::string& method,
+    const std::shared_ptr<ngla::BaseMatrix>& matrix,
+    const std::shared_ptr<ngla::BaseMatrix>& preconditioner) {
+    if (matrix->IsComplex()) {
+        if (method != "gmres")
+            BadArgument("complex native NGSolve Solver currently supports 'gmres'");
+        if (preconditioner)
+            return std::make_shared<ngla::GMRESSolver<ngla::ComplexConjugate>>(
+                matrix, preconditioner);
+        return std::make_shared<ngla::GMRESSolver<ngla::ComplexConjugate>>(matrix);
+    }
+    if (method == "cg") {
+        if (preconditioner)
+            return std::make_shared<ngla::CGSolver<double>>(
+                matrix, preconditioner);
+        return std::make_shared<ngla::CGSolver<double>>(matrix);
+    }
+    if (method == "gmres") {
+        if (preconditioner)
+            return std::make_shared<ngla::GMRESSolver<double>>(
+                matrix, preconditioner);
+        return std::make_shared<ngla::GMRESSolver<double>>(matrix);
+    }
+    if (method == "bicgstab") {
+        if (preconditioner)
+            return std::make_shared<ngla::BiCGStabSolver<double>>(
+                matrix, preconditioner);
+        return std::make_shared<ngla::BiCGStabSolver<double>>(matrix);
+    }
+    BadArgument("method must be 'cg', 'gmres', or 'bicgstab'");
+}
+
+void NGSolveSolverCreate(int nlhs, mxArray* plhs[], int nrhs,
+                         const mxArray* prhs[]) {
+    if ((nrhs < 5 || nrhs > 6) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.solver.create', matrix_handle, "
+            "method, tolerance, max_steps [, preconditioner_handle])");
+    const auto& matrix_holder = Matrix(Handle(prhs[1]));
+    const std::string method = Lowercase(Text(prhs[2], "method"));
+    const double tolerance = Scalar(prhs[3], "tolerance");
+    const int max_steps = PositiveInteger(prhs[4], "max_steps");
+    if (!(tolerance > 0.0) || !std::isfinite(tolerance))
+        BadArgument("tolerance must be finite and positive");
+    if (matrix_holder.matrix->VHeight() != matrix_holder.matrix->VWidth())
+        BadArgument("ngsolve.solver.create requires a square matrix");
+
+    std::shared_ptr<ngla::BaseMatrix> preconditioner;
+    if (nrhs == 6) {
+        const auto& preconditioner_holder = Matrix(Handle(prhs[5]));
+        if (preconditioner_holder.matrix->VHeight() != matrix_holder.matrix->VHeight() ||
+            preconditioner_holder.matrix->VWidth() != matrix_holder.matrix->VWidth())
+            BadArgument("preconditioner dimensions must match the solver matrix");
+        if (preconditioner_holder.matrix->IsComplex() != matrix_holder.matrix->IsComplex())
+            BadArgument("preconditioner scalar type must match the solver matrix");
+        preconditioner = preconditioner_holder.matrix;
+    }
+
+    auto holder = std::make_unique<NGSolveSolverHandle>();
+    holder->matrix = matrix_holder.matrix;
+    holder->preconditioner = preconditioner;
+    holder->method = method;
+    holder->tolerance = tolerance;
+    holder->max_steps = max_steps;
+    holder->solver = MakeNGSolveSolver(method, holder->matrix, preconditioner);
+    holder->solver->SetPrecision(tolerance);
+    holder->solver->SetMaxSteps(max_steps);
+    plhs[0] = Uint64Output(RegisterSolver(std::move(holder)));
+}
+
+void NGSolveSolverInfo(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.solver.info', handle)");
+    const auto& holder = Solver(Handle(prhs[1]));
+    const char* fields[] = {"method", "rows", "cols", "is_complex",
+                            "tolerance", "max_steps", "steps",
+                            "has_preconditioner", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 9, fields);
+    mxSetField(plhs[0], 0, "method", TextOutput(holder.method.c_str()));
+    mxSetField(plhs[0], 0, "rows",
+               mxCreateDoubleScalar(holder.matrix->VHeight()));
+    mxSetField(plhs[0], 0, "cols",
+               mxCreateDoubleScalar(holder.matrix->VWidth()));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.matrix->IsComplex()));
+    mxSetField(plhs[0], 0, "tolerance",
+               mxCreateDoubleScalar(holder.tolerance));
+    mxSetField(plhs[0], 0, "max_steps",
+               mxCreateDoubleScalar(holder.max_steps));
+    mxSetField(plhs[0], 0, "steps",
+               mxCreateDoubleScalar(holder.solver->GetSteps()));
+    mxSetField(plhs[0], 0, "has_preconditioner",
+               mxCreateLogicalScalar(holder.preconditioner != nullptr));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveSolverSolve(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "x = radia_mex('ngsolve.solver.solve', solver_handle, rhs_handle)");
+    const auto& holder = Solver(Handle(prhs[1]));
+    const auto& rhs = Vector(Handle(prhs[2]));
+    if (rhs.vector->Size() != holder.matrix->VHeight())
+        BadArgument("right-hand-side size does not match the solver matrix");
+    if (rhs.vector->IsComplex() != holder.matrix->IsComplex())
+        BadArgument("right-hand-side scalar type must match the solver matrix");
+    ngcore::RegionTaskManager task_manager(1);
+    auto solution = holder.solver->CreateColVector();
+    holder.solver->Mult(*rhs.vector, *solution);
+    auto result = std::make_unique<NGSolveVectorHandle>();
+    result->vector = std::move(solution);
+    result->parent_solver = holder.solver;
+    result->is_view = false;
+    plhs[0] = Uint64Output(RegisterVector(std::move(result)));
+}
+
+void SparseSolvAMS(int nlhs, mxArray* plhs[], int nrhs,
+                   const mxArray* prhs[]) {
+    CheckArity(nrhs, 6, nlhs, 1,
+        "h = radia_mex('sparsesolv.ams', matrix, space, complex, cycle, smooth)");
+    const auto& a = Matrix(Handle(prhs[1]));
+    const auto& space = FESpace(Handle(prhs[2]));
+    const bool complex = Boolean(prhs[3], "complex");
+    const int cycle = PositiveInteger(prhs[4], "cycle");
+    const int smooth = PositiveInteger(prhs[5], "smooth");
+    if (cycle != 1 && cycle != 7) BadArgument("AMS cycle must be 1 or 7");
+    auto hc = std::dynamic_pointer_cast<ngcomp::HCurlHighOrderFESpace>(space.fespace);
+    auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(a.matrix);
+    if (!hc || space.order != 1 || !space.nograds || space.mesh->GetDimension() != 3)
+        BadArgument("AMS requires 3D HCurl order 1 with NoGrads=true");
+    if (!mat || a.fespace != space.fespace || mat->VHeight() != mat->VWidth())
+        BadArgument("AMS requires a real sparse matrix assembled on the supplied space");
+    // Do not activate TaskManager during AMS hierarchy construction (Windows
+    // upstream/setup crash). Mult is parallelized by the normal matrix gateway.
+    auto grad = hc->CreateGradient();
+    const int nv = space.mesh->GetNV();
+    if (grad->VWidth() != nv || grad->VHeight() != mat->VHeight())
+        BadArgument("AMS gradient and vertex-coordinate layout mismatch");
+    std::vector<double> x(nv), y(nv), z(nv);
+    for (int i = 0; i < nv; ++i) {
+        const auto p = space.mesh->GetPoint<3>(i);
+        x[i] = p(0); y[i] = p(1); z[i] = p(2);
+    }
+    auto free = space.fespace->GetFreeDofs(false);
+    std::shared_ptr<ngla::BaseMatrix> result;
+    if (complex)
+        result = std::make_shared<ngla::ComplexHypreBasedAMS>(
+            mat, grad, free, x, y, z, mat->VHeight(), cycle, 0, 1.0, 0, smooth);
+    else
+        result = std::make_shared<ngla::HypreBasedAMS>(
+            mat, grad, free, x, y, z, cycle, smooth);
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        result, space.fespace, complex ? "sparsesolv.complex_ams" : "sparsesolv.ams")));
+}
+
+void SparseSolvIC(int nlhs, mxArray* plhs[], int nrhs,
+                  const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+        "h = radia_mex('sparsesolv.ic', matrix, shift)");
+    const auto& a = Matrix(Handle(prhs[1]));
+    const double shift = Scalar(prhs[2], "shift");
+    if (!std::isfinite(shift) || shift <= 0 ||
+        a.matrix->VHeight() != a.matrix->VWidth())
+        BadArgument("IC requires a square matrix and finite positive shift");
+    auto free = a.fespace ? a.fespace->GetFreeDofs(false) : nullptr;
+    std::shared_ptr<ngla::BaseMatrix> result;
+    if (a.matrix->IsComplex()) {
+        auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(a.matrix);
+        if (!mat) BadArgument("IC requires a sparse matrix");
+        auto ic = std::make_shared<ngla::SparseSolvICPreconditioner<Complex>>(mat, free, shift);
+        ic->Update(); result = ic;
+    } else {
+        auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(a.matrix);
+        if (!mat) BadArgument("IC requires a sparse matrix");
+        auto ic = std::make_shared<ngla::SparseSolvICPreconditioner<double>>(mat, free, shift);
+        ic->Update(); result = ic;
+    }
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(result, a.fespace, "sparsesolv.ic")));
+}
+
+void SparseSolvCOCR(int nlhs, mxArray* plhs[], int nrhs,
+                    const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 1,
+        "h = radia_mex('sparsesolv.cocr', matrix, preconditioner, tolerance, maxsteps)");
+    const auto& a = Matrix(Handle(prhs[1]));
+    const auto& p = Matrix(Handle(prhs[2]));
+    const double tol = Scalar(prhs[3], "tolerance");
+    const int steps = PositiveInteger(prhs[4], "maxsteps");
+    if (!std::isfinite(tol) || tol <= 0 || a.matrix->VHeight() != a.matrix->VWidth() ||
+        p.matrix->VHeight() != a.matrix->VHeight() || p.matrix->VWidth() != a.matrix->VWidth() ||
+        p.matrix->IsComplex() != a.matrix->IsComplex())
+        BadArgument("COCR requires matching square matrix/preconditioner and positive tolerance");
+    auto free = a.fespace ? a.fespace->GetFreeDofs(false) : nullptr;
+    std::shared_ptr<ngla::BaseMatrix> result;
+    if (a.matrix->IsComplex())
+        result = std::make_shared<ngla::COCRSolverNGS<Complex>>(a.matrix, p.matrix, free, steps, tol, false);
+    else
+        result = std::make_shared<ngla::COCRSolverNGS<double>>(a.matrix, p.matrix, free, steps, tol, false);
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(result, a.fespace, "sparsesolv.cocr")));
+}
+
+const mxArray* SparseSolvOption(const mxArray* options, const char* name) {
+    const mxArray* value = mxGetField(options, 0, name);
+    if (value == nullptr)
+        BadArgument(std::string("ICCG options are missing field '") + name + "'");
+    return value;
+}
+
+template<typename SCAL>
+void SparseSolvICCGSolve(const std::shared_ptr<ngla::SparseMatrix<SCAL>>& mat,
+                         const std::shared_ptr<ngcore::BitArray>& free,
+                         const mxArray* options, const ngla::BaseVector& rhs,
+                         ngla::BaseVector& solution, ngla::SparseSolvResult& result) {
+    ngla::SparseSolvSolver<SCAL> solver(
+        mat, "ICCG", free,
+        Scalar(SparseSolvOption(options, "tolerance"), "tolerance"),
+        NonnegativeInteger(SparseSolvOption(options, "max_iterations"), "max_iterations"),
+        Scalar(SparseSolvOption(options, "shift"), "shift"),
+        Boolean(SparseSolvOption(options, "save_best_result"), "save_best_result"),
+        Boolean(SparseSolvOption(options, "save_residual_history"), "save_residual_history"),
+        false);
+    // Older native callers omit this newly optional field.
+    const mxArray* conjugate = mxGetField(options, 0, "conjugate");
+    solver.SetConjugate(conjugate ? Boolean(conjugate, "conjugate") : false);
+    solver.SetAutoShift(Boolean(SparseSolvOption(options, "auto_shift"), "auto_shift"));
+    solver.SetDiagonalScaling(
+        Boolean(SparseSolvOption(options, "diagonal_scaling"), "diagonal_scaling"));
+    solver.SetDivergenceCheck(
+        Boolean(SparseSolvOption(options, "divergence_check"), "divergence_check"));
+    solver.SetDivergenceThreshold(
+        Scalar(SparseSolvOption(options, "divergence_threshold"), "divergence_threshold"));
+    solver.SetDivergenceCount(
+        NonnegativeInteger(SparseSolvOption(options, "divergence_count"), "divergence_count"));
+    solver.SetUseABMC(Boolean(SparseSolvOption(options, "use_abmc"), "use_abmc"));
+    solver.SetABMCBlockSize(
+        PositiveInteger(SparseSolvOption(options, "abmc_block_size"), "abmc_block_size"));
+    solver.SetABMCNumColors(
+        PositiveInteger(SparseSolvOption(options, "abmc_num_colors"), "abmc_num_colors"));
+    solver.SetABMCReorderSpMV(
+        Boolean(SparseSolvOption(options, "abmc_reorder_spmv"), "abmc_reorder_spmv"));
+    solver.SetABMCUseRCM(Boolean(SparseSolvOption(options, "abmc_use_rcm"), "abmc_use_rcm"));
+    result = solver.Solve(rhs, solution);
+}
+
+void SparseSolvICCG(int nlhs, mxArray* plhs[], int nrhs,
+                    const mxArray* prhs[]) {
+    if (nrhs != 5 || nlhs != 2)
+        BadArgument("Usage: [x, info] = radia_mex('sparsesolv.iccg', matrix, rhs, "
+                    "initial_guess_or_0, options)");
+    const auto& a = Matrix(Handle(prhs[1]));
+    const auto& rhs = Vector(Handle(prhs[2]));
+    if (!mxIsStruct(prhs[4]) || mxGetNumberOfElements(prhs[4]) != 1)
+        BadArgument("ICCG options must be a scalar struct");
+    static const char* known[] = {
+        "tolerance", "max_iterations", "shift", "auto_shift", "diagonal_scaling",
+        "save_best_result", "save_residual_history", "divergence_check",
+        "divergence_threshold", "divergence_count", "use_abmc", "abmc_block_size",
+        "abmc_num_colors", "abmc_reorder_spmv", "abmc_use_rcm", "conjugate"};
+    for (int f = 0; f < mxGetNumberOfFields(prhs[4]); ++f) {
+        const std::string field = mxGetFieldNameByNumber(prhs[4], f);
+        if (std::find(std::begin(known), std::end(known), field) == std::end(known))
+            BadArgument("unknown ICCG option: " + field);
+    }
+    if (a.matrix->VHeight() != a.matrix->VWidth())
+        BadArgument("ICCG requires a square matrix");
+    if (rhs.vector->Size() != static_cast<size_t>(a.matrix->VHeight()))
+        BadArgument("right-hand-side size does not match the matrix");
+    if (rhs.vector->IsComplex() != a.matrix->IsComplex())
+        BadArgument("right-hand-side scalar type must match the matrix");
+    auto solution = a.matrix->CreateColVector();
+    const std::uint64_t guess_handle = Handle(prhs[3]);
+    if (guess_handle == 0) {
+        *solution = 0.0;
+    } else {
+        const auto& guess = Vector(guess_handle);
+        if (guess.vector->Size() != rhs.vector->Size() ||
+            guess.vector->IsComplex() != rhs.vector->IsComplex())
+            BadArgument("initial guess must match the right-hand side in size and scalar type");
+        *solution = *guess.vector;
+    }
+    auto free = a.fespace ? a.fespace->GetFreeDofs(false) : nullptr;
+    ngla::SparseSolvResult result;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        if (a.matrix->IsComplex()) {
+            auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(a.matrix);
+            if (!mat) BadArgument("ICCG requires a sparse matrix");
+            SparseSolvICCGSolve<Complex>(mat, free, prhs[4], *rhs.vector, *solution, result);
+        } else {
+            auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(a.matrix);
+            if (!mat) BadArgument("ICCG requires a sparse matrix");
+            SparseSolvICCGSolve<double>(mat, free, prhs[4], *rhs.vector, *solution, result);
+        }
+    }
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = std::move(solution);
+    holder->parent_matrix = a.matrix;
+    holder->is_view = false;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+    static const char* fields[] = {"converged", "iterations", "best_iteration",
+                                   "final_residual", "true_residual", "actual_shift",
+                                   "residual_history"};
+    plhs[1] = mxCreateStructMatrix(1, 1, 7, fields);
+    mxSetField(plhs[1], 0, "converged", mxCreateLogicalScalar(result.converged));
+    mxSetField(plhs[1], 0, "iterations", mxCreateDoubleScalar(result.iterations));
+    mxSetField(plhs[1], 0, "best_iteration", mxCreateDoubleScalar(result.best_iteration));
+    mxSetField(plhs[1], 0, "final_residual", mxCreateDoubleScalar(result.final_residual));
+    mxSetField(plhs[1], 0, "true_residual", mxCreateDoubleScalar(result.true_residual));
+    mxSetField(plhs[1], 0, "actual_shift", mxCreateDoubleScalar(result.actual_shift));
+    mxArray* history = mxCreateDoubleMatrix(result.residual_history.size(), 1, mxREAL);
+    std::copy(result.residual_history.begin(), result.residual_history.end(),
+              mxGetDoubles(history));
+    mxSetField(plhs[1], 0, "residual_history", history);
+}
+
+void NGSolveMatrixInverse(int nlhs, mxArray* plhs[], int nrhs,
+                          const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.matrix.inverse', handle)");
+    const auto& matrix = Matrix(Handle(prhs[1]));
+    if (matrix.matrix->VHeight() != matrix.matrix->VWidth())
+        BadArgument("ngsolve.matrix.inverse requires a square matrix");
+    if (!matrix.fespace)
+        BadArgument("NGSolve matrix has no FESpace for free-DoF inversion");
+    ngcore::RegionTaskManager task_manager(1);
+    auto free_dofs = matrix.fespace->GetFreeDofs(false);
+    // Select the factorization without mutating the shared matrix's inverse
+    // preference (also on failure). Never inherit a process-wide default.
+    auto sparse = std::dynamic_pointer_cast<ngla::BaseSparseMatrix>(matrix.matrix);
+    if (!sparse)
+        BadArgument("ngsolve.matrix.inverse requires a native sparse matrix");
+    radia::matlab::SparseSymmetryCheck symmetry;
+    if (const auto typed = std::dynamic_pointer_cast<ngla::SparseMatrix<double>>(
+            matrix.matrix)) {
+        symmetry = radia::matlab::CheckSparseTransposeSymmetry<double>(
+            typed->VHeight(),
+            [&](int row) { return typed->GetRowIndices(row).Size(); },
+            [&](int row, int entry) { return typed->GetRowIndices(row)[entry]; },
+            [&](int row, int entry) { return typed->GetRowValues(row)[entry]; });
+    } else if (const auto typed =
+                   std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(
+                       matrix.matrix)) {
+        symmetry = radia::matlab::CheckSparseTransposeSymmetry<Complex>(
+            typed->VHeight(),
+            [&](int row) { return typed->GetRowIndices(row).Size(); },
+            [&](int row, int entry) { return typed->GetRowIndices(row)[entry]; },
+            [&](int row, int entry) { return typed->GetRowValues(row)[entry]; });
+    } else {
+        BadArgument(
+            "ngsolve.matrix.inverse symmetry check requires a scalar real or complex sparse matrix");
+    }
+    if (!symmetry.symmetric) {
+        std::ostringstream message;
+        message << "ngsolve.matrix.inverse requires a transpose-symmetric matrix before "
+                   "SparseCholesky; |A(" << (symmetry.row + 1) << ","
+                << (symmetry.column + 1) << ")-A(" << (symmetry.column + 1)
+                << "," << (symmetry.row + 1) << ")|=" << symmetry.difference
+                << " exceeds " << symmetry.tolerance;
+        BadArgument(message.str());
+    }
+    auto inverse = ngla::BaseSparseCholesky::Create(sparse, free_dofs);
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        std::move(inverse), matrix.fespace, "sparsecholesky(" + matrix.kind + ")")));
+}
+std::shared_ptr<ngfem::CoefficientFunction> MakeNGSolveConstantCoefficient(
+    const mxArray* value, std::size_t& rows, std::size_t& cols) {
+    const auto values = ComplexMatrix(value, rows, cols, "values");
+    if (values.empty())
+        BadArgument("values must be non-empty");
+
+    const bool is_complex = mxIsComplex(value);
+    auto make_scalar = [is_complex](Complex scalar) {
+        if (is_complex)
+            return ngfem::MakeConstantCoefficientFunction(scalar);
+        return ngfem::ConstantCF(scalar.real());
+    };
+    if (values.size() == 1)
+        return make_scalar(values.front());
+
+    const int component_count = MatrixDimension(values.size(), "values");
+    ngcore::Array<std::shared_ptr<ngfem::CoefficientFunction>> components(
+        component_count);
+    for (int i = 0; i < component_count; ++i)
+        components[i] = make_scalar(values[static_cast<std::size_t>(i)]);
+    auto coefficient = ngfem::MakeVectorialCoefficientFunction(std::move(components));
+    if (rows == 1 || cols == 1) {
+        coefficient->SetDimensions(ngcore::Array<int>{component_count});
+    } else {
+        coefficient->SetDimensions(ngcore::Array<int>{
+            MatrixDimension(rows, "values rows"),
+            MatrixDimension(cols, "values columns")});
+    }
+    return coefficient;
+}
+
+std::vector<double> NGSolveCoefficientDimensions(
+    const ngfem::CoefficientFunction& coefficient) {
+    std::vector<double> dimensions;
+    const auto shape = coefficient.Dimensions();
+    dimensions.reserve(shape.Size());
+    for (int value : shape)
+        dimensions.push_back(static_cast<double>(value));
+    return dimensions;
+}
+
+void NGSolveCoefficientConstantCreate(int nlhs, mxArray* plhs[], int nrhs,
+                                      const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.coefficient_function.constant_create', values)");
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    auto coefficient = MakeNGSolveConstantCoefficient(
+        prhs[1], rows, cols);
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(coefficient)));
+}
+
+void NGSolveCoefficientCoordinatesCreate(int nlhs, mxArray* plhs[], int nrhs,
+                                         const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "h = radia_mex('ngsolve.coefficient_function.coordinates_create', dimension)");
+    const int dimension = PositiveInteger(prhs[1], "dimension");
+    if (dimension != 2 && dimension != 3)
+        BadArgument("coordinate dimension must be 2 or 3");
+    ngcore::Array<std::shared_ptr<ngfem::CoefficientFunction>> components(dimension);
+    for (int component = 0; component < dimension; ++component)
+        components[component] = ngfem::MakeCoordinateCoefficientFunction(component);
+    auto coefficient = ngfem::MakeVectorialCoefficientFunction(std::move(components));
+    coefficient->SetDimensions(ngcore::Array<int>{dimension});
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(coefficient)));
+}
+
+void NGSolveCoefficientComponent(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+        "h = radia_mex('ngsolve.coefficient_function.component', handle, component)");
+    const auto coefficient = Coefficient(Handle(prhs[1]));
+    const int component = PositiveInteger(prhs[2], "component") - 1;
+    if (component >= coefficient->Dimension())
+        BadArgument("component exceeds the CoefficientFunction dimension");
+    plhs[0] = Uint64Output(RegisterCoefficient(
+        ngfem::MakeComponentCoefficientFunction(coefficient, component)));
+}
+
+void NGSolveCoefficientBinary(const std::string& command, int nlhs,
+                              mxArray* plhs[], int nrhs,
+                              const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "h = radia_mex('ngsolve.coefficient_function.<op>', left, right)");
+    const auto left = Coefficient(Handle(prhs[1]));
+    const auto right = Coefficient(Handle(prhs[2]));
+    std::shared_ptr<ngfem::CoefficientFunction> result;
+    if (command == "ngsolve.coefficient_function.add")
+        result = ngfem::operator+(left, right);
+    else if (command == "ngsolve.coefficient_function.subtract")
+        result = ngfem::operator-(left, right);
+    else if (command == "ngsolve.coefficient_function.multiply")
+        result = ngfem::operator*(left, right);
+    else
+        BadArgument("unknown NGSolve CoefficientFunction binary operation");
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(result)));
+}
+
+void NGSolveCoefficientScale(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "h = radia_mex('ngsolve.coefficient_function.scale', scalar, coefficient)");
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    if (mxIsComplex(prhs[1])) {
+        const Complex scalar = ComplexScalar(prhs[1], "scalar");
+        plhs[0] = Uint64Output(RegisterCoefficient(
+            ngfem::operator*(scalar, coefficient)));
+    } else {
+        const double scalar = Scalar(prhs[1], "scalar");
+        plhs[0] = Uint64Output(RegisterCoefficient(
+            ngfem::operator*(scalar, coefficient)));
+    }
+}
+
+void NGSolveCoefficientInfo(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.coefficient_function.info', handle)");
+    const auto coefficient = Coefficient(Handle(prhs[1]));
+    const auto hdiv = std::dynamic_pointer_cast<
+        radia::ngsolve_bridge::HDivFieldCoefficient>(coefficient);
+    const auto planar = std::dynamic_pointer_cast<
+        radia::ngsolve_bridge::PlanarHDivFieldCoefficient>(coefficient);
+    const char* fields[] = {"dimension", "dimensions", "is_complex",
+                            "description", "equivalence_key", "kind",
+                            "algorithm", "source_angle", "target_angle"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 9, fields);
+    mxSetField(plhs[0], 0, "dimension",
+               mxCreateDoubleScalar(static_cast<double>(coefficient->Dimension())));
+    mxSetField(plhs[0], 0, "dimensions",
+               RealRow(NGSolveCoefficientDimensions(*coefficient)));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(coefficient->IsComplex()));
+    mxSetField(plhs[0], 0, "description",
+               TextOutput(coefficient->GetDescription().c_str()));
+    mxSetField(plhs[0], 0, "equivalence_key",
+               TextOutput(coefficient->EquivalenceKey().c_str()));
+    mxSetField(plhs[0], 0, "kind", TextOutput(
+        hdiv ? "hdiv_field" : (planar ? "planar_hdiv_field" : "generic")));
+    mxSetField(plhs[0], 0, "algorithm",
+               TextOutput(hdiv ? hdiv->AlgorithmName() : ""));
+    mxSetField(plhs[0], 0, "source_angle", mxCreateDoubleScalar(
+        planar ? planar->SourceAngle() : std::numeric_limits<double>::quiet_NaN()));
+    mxSetField(plhs[0], 0, "target_angle", mxCreateDoubleScalar(
+        planar ? planar->TargetAngle() : std::numeric_limits<double>::quiet_NaN()));
+}
+
+void NGSolveCoefficientEvaluate(int nlhs, mxArray* plhs[], int nrhs,
+                                const mxArray* prhs[]) {
+    if (nrhs != 4 || nlhs != 1)
+        BadArgument(
+            "values = radia_mex('ngsolve.coefficient_function.evaluate', "
+            "vol_path, handle, points)");
+    const std::string path = VolPath(prhs[1]);
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    std::size_t point_count = 0;
+    std::size_t point_dimension = 0;
+    const auto points = RealMatrix(prhs[3], point_count, point_dimension, "points");
+    if (point_count == 0)
+        BadArgument("points must be non-empty");
+    if (point_dimension != 2 && point_dimension != 3)
+        BadArgument("points must have two or three columns");
+
+    ngcore::RegionTaskManager task_manager(1);
+    auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
+    if (mesh->GetDimension() != static_cast<int>(point_dimension))
+        BadArgument("points dimension must match the volume mesh dimension");
+    const std::size_t value_dimension = coefficient->Dimension();
+    if (value_dimension == 0)
+        BadArgument("CoefficientFunction has an invalid zero dimension");
+    std::vector<Complex> values(point_count * value_dimension, Complex(0.0, 0.0));
+    ngstd::LocalHeap local_heap(1 << 20, "radia_matlab_coefficient_evaluate");
+
+    for (std::size_t point = 0; point < point_count; ++point) {
+        local_heap.CleanUp();
+        double* point_data = const_cast<double*>(
+            points.data() + point * point_dimension);
+        ngbla::FlatVector<double> physical_point(
+            point_dimension, point_data);
+        ngfem::IntegrationPoint integration_point;
+        const ngfem::ElementId element = mesh->FindElementOfPoint(
+            physical_point, integration_point, true);
+        if (element.IsInvalid() || !element.IsVolume())
+            BadArgument("a requested evaluation point is outside the volume mesh");
+        auto& transformation = mesh->GetTrafo(element, local_heap);
+
+        auto store_real = [&](auto& mapped_point) {
+            ngbla::FlatVector<double> result(value_dimension, local_heap);
+            coefficient->Evaluate(mapped_point, result);
+            for (std::size_t component = 0; component < value_dimension; ++component)
+                values[point * value_dimension + component] =
+                    Complex(result[component], 0.0);
+        };
+        auto store_complex = [&](auto& mapped_point) {
+            ngbla::FlatVector<Complex> result(value_dimension, local_heap);
+            coefficient->Evaluate(mapped_point, result);
+            for (std::size_t component = 0; component < value_dimension; ++component)
+                values[point * value_dimension + component] = result[component];
+        };
+        if (point_dimension == 2) {
+            ngfem::MappedIntegrationPoint<2, 2> mapped_point(
+                integration_point, transformation);
+            if (coefficient->IsComplex())
+                store_complex(mapped_point);
+            else
+                store_real(mapped_point);
+        } else {
+            ngfem::MappedIntegrationPoint<3, 3> mapped_point(
+                integration_point, transformation);
+            if (coefficient->IsComplex())
+                store_complex(mapped_point);
+            else
+                store_real(mapped_point);
+        }
+    }
+    if (coefficient->IsComplex()) {
+        plhs[0] = ComplexMatrixOutput(values, point_count, value_dimension);
+    } else {
+        std::vector<double> real_values(values.size());
+        for (std::size_t i = 0; i < values.size(); ++i)
+            real_values[i] = values[i].real();
+        plhs[0] = RealMatrixOutput(real_values, point_count, value_dimension);
+    }
+}
+
+std::optional<std::vector<double>> OptionalVector3(
+    const mxArray* value, const char* name) {
+    if (mxIsEmpty(value)) return std::nullopt;
+    return FixedRealVector(value, 3, name);
+}
+
+std::shared_ptr<radia::ngsolve_bridge::RadiaFieldCoefficient>
+NGSolveRadiaField(std::uint64_t handle) {
+    auto field = std::dynamic_pointer_cast<
+        radia::ngsolve_bridge::RadiaFieldCoefficient>(Coefficient(handle));
+    if (!field)
+        BadArgument("handle does not refer to an NGSolve RadiaField");
+    return field;
+}
+
+void NGSolveRadiaFieldCreate(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 9, nlhs, 1,
+        "handle = radia_mex('ngsolve.radia_field.create', object, field_type, "
+        "origin, u_axis, v_axis, w_axis, precision, units)");
+    std::optional<double> precision;
+    if (!mxIsEmpty(prhs[7])) precision = Scalar(prhs[7], "precision");
+    auto field = std::make_shared<
+        radia::ngsolve_bridge::RadiaFieldCoefficient>(
+            PositiveInteger(prhs[1], "object"), Text(prhs[2], "field_type"),
+            OptionalVector3(prhs[3], "origin"),
+            OptionalVector3(prhs[4], "u_axis"),
+            OptionalVector3(prhs[5], "v_axis"),
+            OptionalVector3(prhs[6], "w_axis"), precision,
+            Text(prhs[8], "units"));
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(field)));
+}
+
+void NGSolveRadiaFieldInfo(int nlhs, mxArray* plhs[], int nrhs,
+                           const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "info = radia_mex('ngsolve.radia_field.info', handle)");
+    const auto field = NGSolveRadiaField(Handle(prhs[1]));
+    const char* fields[] = {"radia_obj", "field_type", "use_transform",
+                            "has_precision", "precision", "memoize"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 6, fields);
+    mxSetField(plhs[0], 0, "radia_obj",
+               mxCreateDoubleScalar(field->Object()));
+    mxSetField(plhs[0], 0, "field_type",
+               TextOutput(field->FieldType().c_str()));
+    mxSetField(plhs[0], 0, "use_transform",
+               mxCreateLogicalScalar(field->UsesTransform()));
+    mxSetField(plhs[0], 0, "has_precision",
+               mxCreateLogicalScalar(field->Precision().has_value()));
+    mxSetField(plhs[0], 0, "precision", mxCreateDoubleScalar(
+        field->Precision().value_or(std::numeric_limits<double>::quiet_NaN())));
+    mxSetField(plhs[0], 0, "memoize", mxCreateLogicalScalar(field->Memoizes()));
+}
+
+void NGSolveRadiaFieldSetMemoize(int nlhs, mxArray* plhs[], int nrhs,
+                                const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+        "radia_mex('ngsolve.radia_field.set_memoize', handle, enabled)");
+    NGSolveRadiaField(Handle(prhs[1]))->SetMemoize(Boolean(prhs[2], "enabled"));
+}
+
+void NGSolveRadiaFieldPrepareCache(int nlhs, mxArray* plhs[], int nrhs,
+                                   const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+        "radia_mex('ngsolve.radia_field.prepare_cache', handle, points)");
+    const auto field = NGSolveRadiaField(Handle(prhs[1]));
+    std::size_t rows = 0, cols = 0;
+    auto points = RealMatrix(prhs[2], rows, cols, "points");
+    if (cols != 3)
+        BadArgument("RadiaField cache points must have shape N-by-3");
+    field->PrepareCache(points);
+}
+
+void NGSolveRadiaFieldClearCache(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 0,
+        "radia_mex('ngsolve.radia_field.clear_cache', handle)");
+    NGSolveRadiaField(Handle(prhs[1]))->ClearCache();
+}
+
+void NGSolveRadiaFieldCacheStats(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "stats = radia_mex('ngsolve.radia_field.cache_stats', handle)");
+    const auto stats = NGSolveRadiaField(Handle(prhs[1]))->CacheStats();
+    const char* fields[] = {"enabled", "size", "hits", "misses", "hit_rate"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 5, fields);
+    mxSetField(plhs[0], 0, "enabled", mxCreateLogicalScalar(stats.enabled));
+    mxSetField(plhs[0], 0, "size", mxCreateDoubleScalar(stats.size));
+    mxSetField(plhs[0], 0, "hits", mxCreateDoubleScalar(stats.hits));
+    mxSetField(plhs[0], 0, "misses", mxCreateDoubleScalar(stats.misses));
+    mxSetField(plhs[0], 0, "hit_rate", mxCreateDoubleScalar(stats.hit_rate));
+}
+
+void NGSolveRadiaFieldAsVoxelCoefficient(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 1,
+        "coefficient = radia_mex('ngsolve.radia_field.as_voxel_coefficient', "
+        "field_handle, mesh_handle, resolution)");
+    const auto field = NGSolveRadiaField(Handle(prhs[1]));
+    const auto& mesh = Mesh(Handle(prhs[2]));
+    if (mesh.mesh->GetDimension() != 3 || mesh.mesh->GetNV() == 0)
+        BadArgument("RadiaField voxelization requires a nonempty 3D mesh");
+    std::array<double, 3> lower{
+        std::numeric_limits<double>::infinity(),
+        std::numeric_limits<double>::infinity(),
+        std::numeric_limits<double>::infinity()};
+    std::array<double, 3> upper{
+        -std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity()};
+    for (std::size_t vertex = 0; vertex < mesh.mesh->GetNV(); ++vertex) {
+        const auto point = mesh.mesh->GetPoint<3>(vertex);
+        for (int component = 0; component < 3; ++component) {
+            lower[component] = std::min(lower[component], point[component]);
+            upper[component] = std::max(upper[component], point[component]);
+        }
+    }
+    double maximum_extent = 0.0;
+    for (int component = 0; component < 3; ++component)
+        maximum_extent = std::max(
+            maximum_extent, upper[component] - lower[component]);
+    if (!(maximum_extent > 0.0))
+        BadArgument("RadiaField voxel mesh has a degenerate bounding box");
+    const double margin = 0.01 * maximum_extent;
+    for (int component = 0; component < 3; ++component) {
+        lower[component] -= margin;
+        upper[component] += margin;
+    }
+    auto voxel = field->AsVoxelCoefficient(
+        lower, upper, PositiveInteger(prhs[3], "resolution"));
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(voxel)));
+}
+
+void NGSolveGridFunctionVector(int nlhs, mxArray* plhs[], int nrhs,
+                               const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "values = radia_mex('ngsolve.grid_function.vector', handle)");
+    const auto& holder = GridFunction(Handle(prhs[1]));
+    const int multidim = std::max(1, holder.gridfunction->GetMultiDim());
+    const auto prototype = holder.gridfunction->GetVectorPtr(0);
+    const std::size_t rows = prototype->Size();
+    if (prototype->IsComplex()) {
+        std::vector<Complex> values(rows * static_cast<std::size_t>(multidim));
+        for (int component = 0; component < multidim; ++component) {
+            const auto vector = holder.gridfunction->GetVectorPtr(component);
+            const auto data = vector->FVComplex();
+            if (data.Size() != rows)
+                BadArgument("NGSolve GridFunction component sizes differ");
+            for (std::size_t row = 0; row < rows; ++row)
+                values[row * static_cast<std::size_t>(multidim) +
+                       static_cast<std::size_t>(component)] = data[row];
+        }
+        plhs[0] = ComplexMatrixOutput(values, rows,
+                                      static_cast<std::size_t>(multidim));
+    } else {
+        std::vector<double> values(rows * static_cast<std::size_t>(multidim));
+        for (int component = 0; component < multidim; ++component) {
+            const auto vector = holder.gridfunction->GetVectorPtr(component);
+            const auto data = vector->FVDouble();
+            if (data.Size() != rows)
+                BadArgument("NGSolve GridFunction component sizes differ");
+            for (std::size_t row = 0; row < rows; ++row)
+                values[row * static_cast<std::size_t>(multidim) +
+                       static_cast<std::size_t>(component)] = data[row];
+        }
+        plhs[0] = RealMatrixOutput(values, rows,
+                                   static_cast<std::size_t>(multidim));
+    }
+}
+
+void SetNGSolveGridFunctionVector(NGSolveGridFunctionHandle& holder,
+                                  const mxArray* value) {
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    const auto values = ComplexMatrix(value, rows, cols, "values");
+    const int multidim = std::max(1, holder.gridfunction->GetMultiDim());
+    const auto prototype = holder.gridfunction->GetVectorPtr(0);
+    const std::size_t dof_count = prototype->Size();
+    if (multidim == 1) {
+        if (values.size() != dof_count)
+            BadArgument("values must contain exactly the GridFunction DoF count");
+    } else if (rows != dof_count || cols != static_cast<std::size_t>(multidim)) {
+        BadArgument("values must have shape [dof_count, multidim]");
+    }
+    if (!prototype->IsComplex()) {
+        for (const auto& value_item : values)
+            if (value_item.imag() != 0.0)
+                BadArgument("complex values cannot be assigned to a real GridFunction");
+        for (int component = 0; component < multidim; ++component) {
+            auto target = holder.gridfunction->GetVectorPtr(component)->FVDouble();
+            for (std::size_t row = 0; row < dof_count; ++row) {
+                const std::size_t index = multidim == 1
+                    ? row
+                    : row * static_cast<std::size_t>(multidim) +
+                      static_cast<std::size_t>(component);
+                target[row] = values[index].real();
+            }
+        }
+    } else {
+        for (int component = 0; component < multidim; ++component) {
+            auto target = holder.gridfunction->GetVectorPtr(component)->FVComplex();
+            for (std::size_t row = 0; row < dof_count; ++row) {
+                const std::size_t index = multidim == 1
+                    ? row
+                    : row * static_cast<std::size_t>(multidim) +
+                      static_cast<std::size_t>(component);
+                target[row] = values[index];
+            }
+        }
+    }
+}
+
+void NGSolveGridFunctionCreate(int nlhs, mxArray* plhs[], int nrhs,
+                               const mxArray* prhs[]) {
+    if ((nrhs < 4 || nrhs > 7) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.grid_function.create', "
+            "vol_path, space, order [, nograds [, name [, complex]]])");
+    const std::string path = VolPath(prhs[1]);
+    const std::string space_name = Lowercase(Text(prhs[2], "space"));
+    const int order = PositiveInteger(prhs[3], "order");
+    const bool nograds = nrhs >= 5 ? Boolean(prhs[4], "nograds") : true;
+    const std::string name = nrhs >= 6 ? Text(prhs[5], "name") : "gfu";
+    const bool complex_space = nrhs >= 7 ? Boolean(prhs[6], "complex") : false;
+    if (name.empty())
+        BadArgument("name must not be empty");
+
+    ngcore::RegionTaskManager task_manager(1);
+    auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
+    auto fespace = MakeNGSolveSpace(
+        mesh, space_name, order, nograds, complex_space);
+    fespace->Update();
+    fespace->FinalizeUpdate();
+    auto gridfunction = ngcomp::CreateGridFunction(
+        fespace, name, ngcore::Flags());
+    if (!gridfunction)
+        BadArgument("NGSolve could not create the GridFunction");
+    gridfunction->Update();
+    auto holder = std::make_unique<NGSolveGridFunctionHandle>();
+    holder->mesh = std::move(mesh);
+    holder->fespace = std::move(fespace);
+    holder->gridfunction = std::move(gridfunction);
+    holder->space = space_name;
+    holder->order = order;
+    holder->nograds = nograds;
+    plhs[0] = Uint64Output(RegisterGridFunction(std::move(holder)));
+}
+
+void NGSolveGridFunctionFromFESpace(int nlhs, mxArray* plhs[], int nrhs,
+                                    const mxArray* prhs[]) {
+    if ((nrhs < 2 || nrhs > 3) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.grid_function.from_fespace', "
+            "fespace_handle [, name])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const std::string name = nrhs == 3 ? Text(prhs[2], "name") : "gfu";
+    if (name.empty())
+        BadArgument("name must not be empty");
+
+    ngcore::RegionTaskManager task_manager(1);
+    auto gridfunction = ngcomp::CreateGridFunction(
+        space_holder.fespace, name, ngcore::Flags());
+    if (!gridfunction)
+        BadArgument("NGSolve could not create the GridFunction");
+    gridfunction->Update();
+    auto holder = std::make_unique<NGSolveGridFunctionHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->gridfunction = std::move(gridfunction);
+    holder->space = space_holder.space;
+    holder->order = space_holder.order;
+    holder->nograds = space_holder.nograds;
+    plhs[0] = Uint64Output(RegisterGridFunction(std::move(holder)));
+}
+
+void NGSolveLinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 5) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.linear_form.create', "
+            "fespace_handle, source [, value [, label]])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const std::string source_name = Lowercase(Text(prhs[2], "source"));
+    const Complex source_value = nrhs >= 4
+        ? ComplexScalar(prhs[3], "value")
+        : Complex(1.0, 0.0);
+    if (!space_holder.is_complex && source_value.imag() != 0.0)
+        BadArgument("real NGSolve LinearForms do not accept a complex source value");
+    const std::string label = nrhs == 5
+        ? Text(prhs[4], "label")
+        : "radia_matlab_linear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveLinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->source_name = source_name;
+    holder->source_value = source_value;
+    holder->label = label;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveLinearIntegrator(
+                holder->space, source_name, holder->mesh->GetDimension(),
+                source_value, true));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_persistent_complex_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveLinearIntegrator(
+                holder->space, source_name, holder->mesh->GetDimension(),
+                source_value));
+            ngstd::LocalHeap local_heap(
+                NGSolveAssemblyHeapBytes(1 << 26),
+                "radia_matlab_persistent_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->vector)
+        BadArgument("NGSolve LinearForm did not produce a vector");
+    plhs[0] = Uint64Output(RegisterLinearForm(std::move(holder)));
+}
+
+void NGSolveLinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
+                                            const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 4) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.linear_form.create_from_coefficient', "
+            "fespace_handle, coefficient_handle [, label])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    const std::string label = nrhs == 4
+        ? Text(prhs[3], "label")
+        : "radia_matlab_coefficient_linear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveLinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->source_name = "coefficient";
+    holder->label = label;
+    holder->coefficient = coefficient;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveCoefficientLinearIntegrator(
+                holder->fespace, coefficient, holder->mesh->GetDimension(), true));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_coefficient_complex_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveCoefficientLinearIntegrator(
+                holder->fespace, coefficient, holder->mesh->GetDimension()));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_coefficient_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->vector)
+        BadArgument("NGSolve LinearForm did not produce a vector");
+    plhs[0] = Uint64Output(RegisterLinearForm(std::move(holder)));
+}
+
+void NGSolveLinearFormCreateBoundaryFromCoefficient(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 4) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.linear_form.create_boundary_from_coefficient', "
+            "fespace_handle, coefficient_handle [, label])");
+    const auto& space_holder = FESpace(Handle(prhs[1]));
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    const std::string label = nrhs == 4
+        ? Text(prhs[3], "label")
+        : "radia_matlab_boundary_coefficient_linear_form";
+    if (label.empty())
+        BadArgument("label must not be empty");
+
+    auto holder = std::make_unique<NGSolveLinearFormHandle>();
+    holder->mesh = space_holder.mesh;
+    holder->fespace = space_holder.fespace;
+    holder->space = space_holder.space;
+    holder->source_name = "boundary_coefficient";
+    holder->label = label;
+    holder->coefficient = coefficient;
+    {
+        ngcore::RegionTaskManager task_manager(1);
+        ngcore::Flags flags;
+        if (space_holder.is_complex) {
+            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveBoundaryCoefficientLinearIntegrator(
+                holder->fespace, coefficient, true));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_boundary_complex_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        } else {
+            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+                holder->fespace, label.c_str(), flags);
+            form->AddIntegrator(MakeNGSolveBoundaryCoefficientLinearIntegrator(
+                holder->fespace, coefficient));
+            ngstd::LocalHeap local_heap(NGSolveAssemblyHeapBytes(1 << 26),
+                                        "radia_matlab_boundary_linear_form");
+            form->Assemble(local_heap);
+            holder->vector = form->GetVectorPtr();
+            holder->form = std::move(form);
+        }
+    }
+    if (!holder->vector)
+        BadArgument("NGSolve boundary LinearForm did not produce a vector");
+    plhs[0] = Uint64Output(RegisterLinearForm(std::move(holder)));
+}
+
+void NGSolveLinearFormInfo(int nlhs, mxArray* plhs[], int nrhs,
+                           const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.linear_form.info', handle)");
+    const auto& holder = LinearForm(Handle(prhs[1]));
+    const char* fields[] = {"space", "source", "label", "size",
+                            "is_complex", "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 6, fields);
+    mxSetField(plhs[0], 0, "space", TextOutput(holder.space.c_str()));
+    mxSetField(plhs[0], 0, "source", TextOutput(holder.source_name.c_str()));
+    mxSetField(plhs[0], 0, "label", TextOutput(holder.label.c_str()));
+    mxSetField(plhs[0], 0, "size",
+               mxCreateDoubleScalar(holder.vector->Size()));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.vector->IsComplex()));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveLinearFormVector(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.linear_form.vector', handle)");
+    const auto& linear_form = LinearForm(Handle(prhs[1]));
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = linear_form.vector;
+    holder->parent_linear_form = linear_form.form;
+    holder->is_view = true;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+}
+
+void NGSolveGridFunctionInfo(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.grid_function.info', handle)");
+    const auto& holder = GridFunction(Handle(prhs[1]));
+    const auto vector = holder.gridfunction->GetVectorPtr(0);
+    const char* fields[] = {"name", "space", "order", "nograds",
+                            "dimension", "vertices", "elements",
+                            "dof_count", "multidim", "is_complex",
+                            "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 11, fields);
+    mxSetField(plhs[0], 0, "name",
+               TextOutput(holder.gridfunction->GetName().c_str()));
+    mxSetField(plhs[0], 0, "space", TextOutput(holder.space.c_str()));
+    mxSetField(plhs[0], 0, "order", mxCreateDoubleScalar(holder.order));
+    mxSetField(plhs[0], 0, "nograds", mxCreateLogicalScalar(holder.nograds));
+    mxSetField(plhs[0], 0, "dimension",
+               mxCreateDoubleScalar(holder.mesh->GetDimension()));
+    mxSetField(plhs[0], 0, "vertices",
+               mxCreateDoubleScalar(holder.mesh->GetNV()));
+    mxSetField(plhs[0], 0, "elements",
+               mxCreateDoubleScalar(holder.mesh->GetNE()));
+    mxSetField(plhs[0], 0, "dof_count",
+               mxCreateDoubleScalar(static_cast<double>(vector->Size())));
+    mxSetField(plhs[0], 0, "multidim",
+               mxCreateDoubleScalar(std::max(1, holder.gridfunction->GetMultiDim())));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(vector->IsComplex()));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveGridFunctionSetVector(int nlhs, mxArray* plhs[], int nrhs,
+                                  const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('ngsolve.grid_function.set_vector', handle, values)");
+    auto& holder = GridFunction(Handle(prhs[1]));
+    SetNGSolveGridFunctionVector(holder, prhs[2]);
+}
+
+void NGSolveGridFunctionInterpolate(int nlhs, mxArray* plhs[], int nrhs,
+                                    const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('ngsolve.grid_function.interpolate', gridfunction, coefficient)");
+    auto& holder = GridFunction(Handle(prhs[1]));
+    const auto coefficient = Coefficient(Handle(prhs[2]));
+    ngcore::RegionTaskManager task_manager(1);
+    ngstd::LocalHeap local_heap(1 << 20, "radia_matlab_gridfunction_interpolate");
+    ngcomp::SetValues(coefficient, *holder.gridfunction, ngfem::VOL, nullptr,
+                      local_heap);
+}
+
+void NGSolveGridFunctionAsCoefficient(int nlhs, mxArray* plhs[], int nrhs,
+                                      const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.grid_function.as_coefficient', handle)");
+    const auto& holder = GridFunction(Handle(prhs[1]));
+    auto coefficient = std::make_shared<ngcomp::GridFunctionCoefficientFunction>(
+        holder.gridfunction);
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(coefficient)));
+}
+
+void NGSolveGridFunctionVectorHandle(int nlhs, mxArray* plhs[], int nrhs,
+                                     const mxArray* prhs[]) {
+    if ((nrhs < 2 || nrhs > 3) || nlhs != 1)
+        BadArgument(
+            "usage: h = radia_mex('ngsolve.grid_function.vector_handle', "
+            "gridfunction [, component])");
+    const auto& gridfunction = GridFunction(Handle(prhs[1]));
+    const int multidim = std::max(1, gridfunction.gridfunction->GetMultiDim());
+    const int component = nrhs == 3
+        ? PositiveInteger(prhs[2], "component") - 1
+        : 0;
+    if (component >= multidim)
+        BadArgument("component must be between 1 and the GridFunction multidim count");
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = gridfunction.gridfunction->GetVectorPtr(component);
+    holder->parent_gridfunction = gridfunction.gridfunction;
+    holder->component = component;
+    holder->is_view = true;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+}
+
+void NGSolveVectorInfo(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('ngsolve.vector.info', handle)");
+    const auto& holder = Vector(Handle(prhs[1]));
+    const char* fields[] = {"size", "is_complex", "is_view", "component",
+                            "taskmanager_threads"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 5, fields);
+    mxSetField(plhs[0], 0, "size",
+               mxCreateDoubleScalar(static_cast<double>(holder.vector->Size())));
+    mxSetField(plhs[0], 0, "is_complex",
+               mxCreateLogicalScalar(holder.vector->IsComplex()));
+    mxSetField(plhs[0], 0, "is_view",
+               mxCreateLogicalScalar(holder.is_view));
+    mxSetField(plhs[0], 0, "component",
+               mxCreateDoubleScalar(holder.is_view
+                   ? static_cast<double>(holder.component + 1)
+                   : 0.0));
+    mxSetField(plhs[0], 0, "taskmanager_threads",
+               mxCreateDoubleScalar(ngcore::TaskManager::GetNumThreads()));
+}
+
+void NGSolveVectorCopy(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "h = radia_mex('ngsolve.vector.copy', handle)");
+    const auto& source = Vector(Handle(prhs[1]));
+    ngcore::RegionTaskManager task_manager(1);
+    auto copy = source.vector->CreateVector();
+    std::shared_ptr<ngla::BaseVector> copied = std::move(copy);
+    copied->Set(1.0, *source.vector);
+    auto holder = std::make_unique<NGSolveVectorHandle>();
+    holder->vector = std::move(copied);
+    holder->is_view = false;
+    plhs[0] = Uint64Output(RegisterVector(std::move(holder)));
+}
+
+void NGSolveVectorSetZero(int nlhs, mxArray* plhs[], int nrhs,
+                          const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 0,
+               "radia_mex('ngsolve.vector.set_zero', handle)");
+    auto& holder = Vector(Handle(prhs[1]));
+    ngcore::RegionTaskManager task_manager(1);
+    holder.vector->SetZero();
+}
+
+void NGSolveVectorScale(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('ngsolve.vector.scale', scalar, handle)");
+    const Complex scalar = ComplexScalar(prhs[1], "scalar");
+    auto& holder = Vector(Handle(prhs[2]));
+    if (!holder.vector->IsComplex() && scalar.imag() != 0.0)
+        BadArgument("a real NGSolve vector cannot be scaled by a complex scalar");
+    ngcore::RegionTaskManager task_manager(1);
+    if (holder.vector->IsComplex())
+        holder.vector->Scale(scalar);
+    else
+        holder.vector->Scale(scalar.real());
+}
+
+void NGSolveVectorAxpy(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 0,
+               "radia_mex('ngsolve.vector.axpy', alpha, y, x)");
+    const Complex alpha = ComplexScalar(prhs[1], "alpha");
+    auto& y = Vector(Handle(prhs[2]));
+    const auto& x = Vector(Handle(prhs[3]));
+    if (y.vector->Size() != x.vector->Size())
+        BadArgument("NGSolve vector sizes must match for axpy");
+    if (y.vector->IsComplex() != x.vector->IsComplex())
+        BadArgument("NGSolve vector scalar types must match for axpy");
+    if (!y.vector->IsComplex() && alpha.imag() != 0.0)
+        BadArgument("a real NGSolve vector cannot use a complex axpy scalar");
+    ngcore::RegionTaskManager task_manager(1);
+    if (y.vector->IsComplex())
+        y.vector->Add(alpha, *x.vector);
+    else
+        y.vector->Add(alpha.real(), *x.vector);
+}
+
+void NGSolveVectorDot(int nlhs, mxArray* plhs[], int nrhs,
+                      const mxArray* prhs[]) {
+    if ((nrhs < 3 || nrhs > 4) || nlhs != 1)
+        BadArgument(
+            "usage: value = radia_mex('ngsolve.vector.dot', left, right "
+            "[, conjugate])");
+    const auto& left = Vector(Handle(prhs[1]));
+    const auto& right = Vector(Handle(prhs[2]));
+    if (left.vector->Size() != right.vector->Size())
+        BadArgument("NGSolve vector sizes must match for dot");
+    if (left.vector->IsComplex() != right.vector->IsComplex())
+        BadArgument("NGSolve vector scalar types must match for dot");
+    const bool conjugate = nrhs == 4 ? Boolean(prhs[3], "conjugate") : false;
+    ngcore::RegionTaskManager task_manager(1);
+    if (left.vector->IsComplex())
+        plhs[0] = ComplexScalarOutput(
+            left.vector->InnerProductC(*right.vector, conjugate));
+    else
+        plhs[0] = mxCreateDoubleScalar(
+            left.vector->InnerProductD(*right.vector));
+}
+
+void NGSolveVectorNorm(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "value = radia_mex('ngsolve.vector.norm', handle)");
+    const auto& holder = Vector(Handle(prhs[1]));
+    ngcore::RegionTaskManager task_manager(1);
+    plhs[0] = mxCreateDoubleScalar(holder.vector->L2Norm());
+}
+
+void NGSolveVectorValues(int nlhs, mxArray* plhs[], int nrhs,
+                         const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "values = radia_mex('ngsolve.vector.values', handle)");
+    const auto& holder = Vector(Handle(prhs[1]));
+    const std::size_t size = holder.vector->Size();
+    if (holder.vector->IsComplex()) {
+        const auto data = holder.vector->FVComplex();
+        std::vector<Complex> values(size);
+        for (std::size_t i = 0; i < size; ++i)
+            values[i] = data[i];
+        plhs[0] = ComplexMatrixOutput(values, size, 1);
+    } else {
+        const auto data = holder.vector->FVDouble();
+        std::vector<double> values(size);
+        for (std::size_t i = 0; i < size; ++i)
+            values[i] = data[i];
+        plhs[0] = RealColumn(values);
+    }
+}
+
+void NGSolveVectorSetValues(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('ngsolve.vector.set_values', handle, values)");
+    auto& holder = Vector(Handle(prhs[1]));
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    const auto values = ComplexMatrix(prhs[2], rows, cols, "values");
+    if (values.size() != holder.vector->Size())
+        BadArgument("values must contain exactly the NGSolve vector size");
+    if (!holder.vector->IsComplex()) {
+        for (const auto& value : values)
+            if (value.imag() != 0.0)
+                BadArgument("complex values cannot be assigned to a real NGSolve vector");
+        auto data = holder.vector->FVDouble();
+        for (std::size_t i = 0; i < values.size(); ++i)
+            data[i] = values[i].real();
+    } else {
+        auto data = holder.vector->FVComplex();
+        for (std::size_t i = 0; i < values.size(); ++i)
+            data[i] = values[i];
+    }
+}
+
+using Entry = void (*)(int, mxArray**, int, const mxArray**);
+struct Route { const char* command; Entry entry; };
+static constexpr Route routes[] = {
+    {"ngsolve.bilinear_form.create", NGSolveBilinearFormCreate},
+    {"ngsolve.bilinear_form.create_boundary_from_coefficient", NGSolveBilinearFormCreateBoundaryFromCoefficient},
+    {"ngsolve.bilinear_form.create_from_coefficient", NGSolveBilinearFormCreateFromCoefficient},
+    {"ngsolve.bilinear_form.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.bilinear_form.destroy requires one handle"); DestroyBilinearForm(Handle(in[1])); }},
+    {"ngsolve.bilinear_form.info", NGSolveBilinearFormInfo},
+    {"ngsolve.bilinear_form.matrix", NGSolveBilinearFormMatrix},
+    {"ngsolve.coefficient_function.add", +[](int nl, mxArray** out, int nr, const mxArray** in) { NGSolveCoefficientBinary("ngsolve.coefficient_function.add", nl, out, nr, in); }},
+    {"ngsolve.coefficient_function.component", NGSolveCoefficientComponent},
+    {"ngsolve.coefficient_function.constant_create", NGSolveCoefficientConstantCreate},
+    {"ngsolve.coefficient_function.coordinates_create", NGSolveCoefficientCoordinatesCreate},
+    {"ngsolve.coefficient_function.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.coefficient_function.destroy requires one handle"); DestroyCoefficient(Handle(in[1])); }},
+    {"ngsolve.coefficient_function.evaluate", NGSolveCoefficientEvaluate},
+    {"ngsolve.coefficient_function.info", NGSolveCoefficientInfo},
+    {"ngsolve.coefficient_function.multiply", +[](int nl, mxArray** out, int nr, const mxArray** in) { NGSolveCoefficientBinary("ngsolve.coefficient_function.multiply", nl, out, nr, in); }},
+    {"ngsolve.coefficient_function.scale", NGSolveCoefficientScale},
+    {"ngsolve.coefficient_function.subtract", +[](int nl, mxArray** out, int nr, const mxArray** in) { NGSolveCoefficientBinary("ngsolve.coefficient_function.subtract", nl, out, nr, in); }},
+    {"ngsolve.fespace.create", NGSolveFESpaceCreate},
+    {"ngsolve.fespace.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.fespace.destroy requires one handle"); DestroyFESpace(Handle(in[1])); }},
+    {"ngsolve.fespace.free_dofs", NGSolveFESpaceFreeDofs},
+    {"ngsolve.fespace.info", NGSolveFESpaceInfo},
+    {"ngsolve.grid_function.as_coefficient", NGSolveGridFunctionAsCoefficient},
+    {"ngsolve.grid_function.create", NGSolveGridFunctionCreate},
+    {"ngsolve.grid_function.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.grid_function.destroy requires one handle"); DestroyGridFunction(Handle(in[1])); }},
+    {"ngsolve.grid_function.from_fespace", NGSolveGridFunctionFromFESpace},
+    {"ngsolve.grid_function.info", NGSolveGridFunctionInfo},
+    {"ngsolve.grid_function.interpolate", NGSolveGridFunctionInterpolate},
+    {"ngsolve.grid_function.set_vector", NGSolveGridFunctionSetVector},
+    {"ngsolve.grid_function.vector", NGSolveGridFunctionVector},
+    {"ngsolve.grid_function.vector_handle", NGSolveGridFunctionVectorHandle},
+    {"ngsolve.linear_form.create", NGSolveLinearFormCreate},
+    {"ngsolve.linear_form.create_boundary_from_coefficient", NGSolveLinearFormCreateBoundaryFromCoefficient},
+    {"ngsolve.linear_form.create_from_coefficient", NGSolveLinearFormCreateFromCoefficient},
+    {"ngsolve.linear_form.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.linear_form.destroy requires one handle"); DestroyLinearForm(Handle(in[1])); }},
+    {"ngsolve.linear_form.info", NGSolveLinearFormInfo},
+    {"ngsolve.linear_form.vector", NGSolveLinearFormVector},
+    {"ngsolve.matrix.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.matrix.destroy requires one handle"); DestroyMatrix(Handle(in[1])); }},
+    {"ngsolve.matrix.diagonal_preconditioner", NGSolveMatrixDiagonalPreconditioner},
+    {"ngsolve.matrix.info", NGSolveMatrixInfo},
+    {"ngsolve.matrix.inverse", NGSolveMatrixInverse},
+    {"ngsolve.matrix.matvec", NGSolveMatrixMatVec},
+    {"ngsolve.matrix.matvec_into", NGSolveMatrixMatVecInto},
+    {"ngsolve.matrix.projected_create", NGSolveProjectedMatrixCreate},
+    {"ngsolve.matrix.reduced_block_create", NGSolveReducedBlockMatrixCreate},
+    {"ngsolve.matrix.term_count", NGSolveMatrixTermCount},
+    {"ngsolve.matrix.values", NGSolveMatrixValues},
+    {"ngsolve.matrix.vector", NGSolveMatrixVector},
+    {"ngsolve.matrix_dump", NGSolveMatrixDump},
+    {"ngsolve.mesh.create", NGSolveMeshCreate},
+    {"ngsolve.mesh.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.mesh.destroy requires one handle"); DestroyMesh(Handle(in[1])); }},
+    {"ngsolve.mesh.info", NGSolveMeshInfo},
+    {"ngsolve.mesh.set_deformation", NGSolveMeshSetDeformation},
+    {"ngsolve.mesh.trafo_quality", NGSolveMeshTrafoQuality},
+    {"ngsolve.mesh.unset_deformation", NGSolveMeshUnsetDeformation},
+    {"ngsolve.radia_field.as_voxel_coefficient", NGSolveRadiaFieldAsVoxelCoefficient},
+    {"ngsolve.radia_field.cache_stats", NGSolveRadiaFieldCacheStats},
+    {"ngsolve.radia_field.clear_cache", NGSolveRadiaFieldClearCache},
+    {"ngsolve.radia_field.create", NGSolveRadiaFieldCreate},
+    {"ngsolve.radia_field.info", NGSolveRadiaFieldInfo},
+    {"ngsolve.radia_field.prepare_cache", NGSolveRadiaFieldPrepareCache},
+    {"ngsolve.radia_field.set_memoize", NGSolveRadiaFieldSetMemoize},
+    {"ngsolve.solver.create", NGSolveSolverCreate},
+    {"ngsolve.solver.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.solver.destroy requires one handle"); DestroySolver(Handle(in[1])); }},
+    {"ngsolve.solver.info", NGSolveSolverInfo},
+    {"ngsolve.solver.solve", NGSolveSolverSolve},
+    {"ngsolve.space_info", SpaceInfo},
+    {"ngsolve.vector.axpy", NGSolveVectorAxpy},
+    {"ngsolve.vector.copy", NGSolveVectorCopy},
+    {"ngsolve.vector.destroy", +[](int nl, mxArray**, int nr, const mxArray** in) { CheckArity(nr, 2, nl, 0, "ngsolve.vector.destroy requires one handle"); DestroyVector(Handle(in[1])); }},
+    {"ngsolve.vector.dot", NGSolveVectorDot},
+    {"ngsolve.vector.info", NGSolveVectorInfo},
+    {"ngsolve.vector.norm", NGSolveVectorNorm},
+    {"ngsolve.vector.scale", NGSolveVectorScale},
+    {"ngsolve.vector.set_values", NGSolveVectorSetValues},
+    {"ngsolve.vector.set_zero", NGSolveVectorSetZero},
+    {"ngsolve.vector.values", NGSolveVectorValues},
+    {"sparsesolv.ams", SparseSolvAMS},
+    {"sparsesolv.cocr", SparseSolvCOCR},
+    {"sparsesolv.ic", SparseSolvIC},
+    {"sparsesolv.iccg", SparseSolvICCG},
+};
+}
+
+mxArray* ngsolve_gateway_commands()
+{
+    mxArray* result = mxCreateCellMatrix(1, std::size(routes));
+    for (std::size_t i = 0; i < std::size(routes); ++i)
+        mxSetCell(result, i, mxCreateString(routes[i].command));
+    return result;
+}
+
+mxArray* ngsolve_gateway_info()
+{
+    std::lock_guard<std::mutex> lock(registry_mutex);
+    const char* fields[] = {"handle_count"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 1, fields);
+    const auto count = coefficient_registry.size() + gridfunction_registry.size()
+        + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
+        + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
+        + solver_registry.size();
+    mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
+    return result;
+}
+
+bool dispatch_ngsolve(const std::string& command, int nl, mxArray** out, int nr, const mxArray** in)
+{
+    for (const auto& route : routes) {
+        if (command == route.command) {
+            route.entry(nl, out, nr, in);
+            return true;
+        }
+    }
+    return false;
+}
