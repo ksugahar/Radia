@@ -6,7 +6,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-SCHEMA = "radia.motor.cogging_table.v1"
+SCHEMA = "radia.motor.angle_periodic.v1"
 
 
 def validate(angles, torque, period):
@@ -25,20 +25,25 @@ def write_table(path, angles_rad, torque_nm, period_rad):
     torque = np.asarray(torque_nm, dtype="<f8")
     validate(angles, torque, period_rad)
     with h5py.File(path, "x") as table:
-        table.attrs.update(schema=SCHEMA, period_rad=period_rad, current_A=0.0)
-        table.create_dataset("angle", data=angles).attrs["unit"] = "rad"
-        table.create_dataset("torque", data=torque).attrs["unit"] = "N*m"
+        table.attrs.update(schema=SCHEMA, content="cogging_only")
+        cogging = table.create_group("cogging")
+        cogging.attrs.update(period_rad=period_rad, current_A=0.0)
+        cogging.create_dataset("angle", data=angles).attrs["unit"] = "rad"
+        cogging.create_dataset("torque", data=torque).attrs["unit"] = "N*m"
 
 
 def read_table(path):
     with h5py.File(path, "r") as table:
-        if table.attrs["schema"] != SCHEMA or table.attrs["current_A"] != 0:
+        if table.attrs["schema"] != SCHEMA:
+            raise ValueError("Unexpected motor ROM schema")
+        cogging = table["cogging"]
+        if cogging.attrs["current_A"] != 0:
             raise ValueError("Expected a versioned open-circuit cogging table")
         for key, unit in (("angle", "rad"), ("torque", "N*m")):
-            if table[key].attrs["unit"] != unit or table[key].dtype != np.dtype("<f8"):
+            if cogging[key].attrs["unit"] != unit or cogging[key].dtype != np.dtype("<f8"):
                 raise ValueError(f"Unexpected {key} unit or dtype")
-        angles, torque = table["angle"][:], table["torque"][:]
-        period = float(table.attrs["period_rad"])
+        angles, torque = cogging["angle"][:], cogging["torque"][:]
+        period = float(cogging.attrs["period_rad"])
     validate(angles, torque, period)
     return angles, torque, period
 
