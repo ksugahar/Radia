@@ -9,6 +9,8 @@ MATLAB exposes no Netgen API through MEX or the Python bridge. Generate or edit 
 
 Default to MEX wherever feasible and no slower than Python on the same workload. Record cold start, warmed median, transfer costs and end-to-end MATLAB/Simulink timings for both routes in the plan. Use the single explicit Python bridge where MEX measures slower, a third-party Python package is required, or the port is pending. Allow minimal shared C++ changes where a port requires them. Keep Netgen unexposed and the approved 0.1.5 scope and criteria intact.
 
+A MEX entry is a thin wrapper over shared C++/CUDA and the fork SDK. It marshals arguments, manages checked uint64 handles, translates errors and selects the explicit backend. Keep solver logic in the shared implementation and avoid duplicating it in MEX or MATLAB.
+
 Use the Python bridge explicitly at initialization, update or batch boundaries. Record the backend and raise on failure. Choose in-process or out-of-process by measuring cold start, warm execution and transfers. The four approved 0.1.5 routes retain their existing backends.
 
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
