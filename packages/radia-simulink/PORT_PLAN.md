@@ -272,3 +272,11 @@ kernel and execution order is a candidate for one-thread bitwise
 comparison. For other results record numerical differences and seek
 approval before adopting a tolerance. No new release command or
 qualification claim is made before the approved SDK and native entries.
+
+The SDK-independent `native/cpu_mex/motion_adapter.cpp` marshals these
+commands to a CPU native provider. Setup takes a UTF-8 HDF5 path; AGE
+step takes angle and an excitation vector, and pitch step takes a load
+vector. Step returns an observation column and the relative residual.
+The provider must define observation layout against the typed fixture
+and own handle identity, lifetime and rollback. Gateway registration,
+provider implementation, link and numerical parity remain pending.
