@@ -3252,9 +3252,534 @@ void ChargeGramStats(int nlhs, mxArray* plhs[], int nrhs,
     plhs[0] = PairStructOutput(values);
 }
 
+void ChargeGramConfigureChargeMap(int nlhs, mxArray* plhs[], int nrhs,
+                                  const mxArray* prhs[]) {
+    CheckArity(nrhs, 6, nlhs, 0,
+               "radia_mex('hacapk.charge_gram.configure_charge_map', handle, B_indptr, B_indices, B_data, n_face)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    holder.manager->ConfigureChargeMap(
+        IntegerVector(prhs[2], "B_indptr"), IntegerVector(prhs[3], "B_indices"),
+        RealVector(prhs[4], "B_data"), NonnegativeInteger(prhs[5], "n_face"));
+}
+
+void ChargeGramConfigureVectorChargeMap(int nlhs, mxArray* plhs[], int nrhs,
+                                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 7, nlhs, 0,
+               "radia_mex('hacapk.charge_gram.configure_vector_charge_map', handle, B_indptr, B_indices, B_data, n_face, n_components)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    holder.manager->ConfigureVectorChargeMap(
+        IntegerVector(prhs[2], "B_indptr"), IntegerVector(prhs[3], "B_indices"),
+        RealVector(prhs[4], "B_data"), NonnegativeInteger(prhs[5], "n_face"),
+        PositiveInteger(prhs[6], "n_components"));
+}
+
+void ChargeGramConfigureMass(const std::string& command, int nlhs,
+                             mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 6, nlhs, 0,
+               "radia_mex('hacapk.charge_gram.configure_<mass>', handle, rows, cols, values, n_face)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    auto rows = IntegerVector(prhs[2], "mI");
+    auto cols = IntegerVector(prhs[3], "mJ");
+    auto values = RealVector(prhs[4], "mV");
+    if (rows.size() != cols.size() || rows.size() != values.size())
+        BadArgument("COO rows, cols, and values must have the same length");
+    const int n_face = NonnegativeInteger(prhs[5], "n_face");
+    if (command == "hacapk.charge_gram.configure_mass_matrix")
+        holder.manager->ConfigureMassMatrix(std::move(rows), std::move(cols),
+                                            std::move(values), n_face);
+    else
+        holder.manager->ConfigureGeometryMassMatrix(std::move(rows), std::move(cols),
+                                                    std::move(values), n_face);
+}
+
+void ChargeGramConfigureMassNGSolve(const std::string& command, int nlhs,
+                                    mxArray* plhs[], int nrhs,
+                                    const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+               "radia_mex('hacapk.charge_gram.configure_<mass>_ngsolve', charge_handle, matrix_handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const auto& matrix = Matrix(Handle(prhs[2]));
+    auto mass = ExtractNGSolveScalarSparse(matrix.matrix, command.c_str());
+    if (command == "hacapk.charge_gram.configure_mass_matrix_ngsolve")
+        holder.manager->ConfigureMassMatrix(
+            std::move(mass.rows), std::move(mass.cols),
+            std::move(mass.values), mass.size);
+    else
+        holder.manager->ConfigureGeometryMassMatrix(
+            std::move(mass.rows), std::move(mass.cols),
+            std::move(mass.values), mass.size);
+}
+
+void ChargeGramRestoreGeometryMassMatrix(int nlhs, mxArray* plhs[], int nrhs,
+                                         const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "changed = radia_mex('hacapk.charge_gram.restore_geometry_mass_matrix', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    plhs[0] = mxCreateLogicalScalar(holder.manager->RestoreGeometryMassMatrix());
+}
+
+void ChargeGramSetConfiguredConstraints(int nlhs, mxArray*[], int nrhs,
+                                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 0,
+        "radia_mex('hacapk.charge_gram.set_configured_constraints', "
+        "handle, dofs, preserve_existing)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    holder.manager->SetConfiguredConstraints(
+        IntegerVector(prhs[2], "dofs"),
+        Boolean(prhs[3], "preserve_existing"));
+}
+
+void ChargeGramOperatorInfo(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "info = radia_mex('hacapk.charge_gram.operator_info', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const char* fields[] = {"operator_configured", "charge_map_configured",
+                            "mass_matrix_configured", "geometry_mass_configured",
+                            "n_face", "constraint_count"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 6, fields);
+    mxSetField(plhs[0], 0, "operator_configured",
+               mxCreateLogicalScalar(holder.manager->HasConfiguredChargeMap() &&
+                                     holder.manager->HasConfiguredMassMatrix() &&
+                                     holder.manager->HasConfiguredGeometryMassMatrix()));
+    mxSetField(plhs[0], 0, "charge_map_configured",
+               mxCreateLogicalScalar(holder.manager->HasConfiguredChargeMap()));
+    mxSetField(plhs[0], 0, "mass_matrix_configured",
+               mxCreateLogicalScalar(holder.manager->HasConfiguredMassMatrix()));
+    mxSetField(plhs[0], 0, "geometry_mass_configured",
+               mxCreateLogicalScalar(holder.manager->HasConfiguredGeometryMassMatrix()));
+    mxSetField(plhs[0], 0, "n_face",
+               mxCreateDoubleScalar(holder.manager->ConfiguredNFace()));
+    mxSetField(plhs[0], 0, "constraint_count",
+               mxCreateDoubleScalar(holder.manager->ConfiguredConstraintCount()));
+}
+
+void ChargeGramConfiguredActiveHMatrixStats(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs < 2 || nrhs > 3) || nlhs != 1)
+        BadArgument(
+            "usage: stats = radia_mex('hacapk.charge_gram."
+            "configured_active_hmatrix_stats', handle [, component])");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const int component = nrhs == 3
+        ? PositiveInteger(prhs[2], "component") - 1
+        : 0;
+    const auto values = holder.manager->ConfiguredActiveHMatrixStats(component);
+    plhs[0] = PairStructOutput({
+        {"active_charges", static_cast<double>(values[0])},
+        {"total_charges", static_cast<double>(values[1])},
+        {"active_upper_leaves", static_cast<double>(values[2])},
+        {"total_upper_leaves", static_cast<double>(values[3])},
+    });
+}
+
+void ChargeGramDemagMatrix(int nlhs, mxArray* plhs[], int nrhs,
+                           const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+        "matrix = radia_mex('hacapk.charge_gram.demag_matrix', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    auto matrix = std::make_shared<radia::ngsolve_bridge::HDivDemagMatrix>(
+        holder.manager);
+    plhs[0] = Uint64Output(RegisterMatrix(MakeNGSolveMatrixHandle(
+        std::move(matrix), nullptr, "hdiv_demag_matrix")));
+}
+
+void ChargeGramConfiguredApply(const std::string& command, int nlhs,
+                               mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if (command == "hacapk.charge_gram.demag_apply") {
+        if ((nrhs != 3 && nrhs != 4) || nlhs != 1)
+            BadArgument("usage: y = radia_mex('hacapk.charge_gram.demag_apply', handle, x, symmetric)");
+    } else {
+        CheckArity(nrhs, 3, nlhs, 1,
+                   "y = radia_mex('hacapk.charge_gram.<configured_apply>', handle, x)");
+    }
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const int n = holder.manager->ConfiguredNFace();
+    auto x = RealVector(prhs[2], "x");
+    if (n < 0 || x.size() != static_cast<std::size_t>(n))
+        BadArgument("x must have one entry per configured face degree of freedom");
+    std::vector<double> y(static_cast<std::size_t>(n), 0.0);
+    if (command == "hacapk.charge_gram.demag_apply") {
+        const bool symmetric = nrhs == 4 ? Boolean(prhs[3], "symmetric") : true;
+        holder.manager->ApplyConfiguredDemag(x.data(), y.data(), symmetric);
+    } else if (command == "hacapk.charge_gram.geometry_mass_apply") {
+        holder.manager->ApplyConfiguredGeometryMass(x.data(), y.data());
+    } else {
+        y = holder.manager->ApplyConfiguredMassRiesz(x);
+    }
+    plhs[0] = RealColumn(y);
+}
+
+void ChargeGramLinearMaterialApply(const std::string& command, int nlhs,
+                                   mxArray* plhs[], int nrhs,
+                                   const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 1,
+        "y = radia_mex('hacapk.charge_gram."
+        "apply_configured_linear_material_operator[_many]', handle, "
+        "inv_chi, x, respect_constraints)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    const bool respect_constraints = Boolean(prhs[4], "respect_constraints");
+    if (command ==
+        "hacapk.charge_gram.apply_configured_linear_material_operator") {
+        auto x = RealVector(prhs[3], "x");
+        auto y = holder.manager->ApplyConfiguredLinearMaterialOperator(
+            inv_chi, x, respect_constraints);
+        plhs[0] = RealColumn(y);
+        return;
+    }
+    std::size_t nrhs_value = 0, n_face = 0;
+    auto x = RealMatrix(prhs[3], nrhs_value, n_face, "x");
+    if (nrhs_value == 0 ||
+        n_face != static_cast<std::size_t>(holder.manager->ConfiguredNFace()))
+        BadArgument("x must have shape n_rhs-by-configured_n_face");
+    if (nrhs_value >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("the right-hand-side count exceeds the native integer range");
+    auto y = holder.manager->ApplyConfiguredLinearMaterialOperatorMany(
+        inv_chi, x, static_cast<int>(nrhs_value), respect_constraints);
+    plhs[0] = RealMatrixOutput(y, nrhs_value, n_face);
+}
+
+void ChargeGramConfiguredLinearMaterialElementBlocks(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 1,
+        "values = radia_mex('hacapk.charge_gram."
+        "configured_linear_material_element_blocks', handle, inv_chi, "
+        "candidate_dofs, block_offsets)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    auto candidate_dofs = IntegerVector(prhs[3], "candidate_dofs");
+    auto block_offsets = IntegerVector(prhs[4], "block_offsets");
+    plhs[0] = RealColumn(
+        holder.manager->ConfiguredLinearMaterialElementBlocks(
+            inv_chi, candidate_dofs, block_offsets));
+}
+
+void ChargeGramConfiguredLinearMaterialCandidateClusters(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 1,
+        "result = radia_mex('hacapk.charge_gram."
+        "configured_linear_material_candidate_clusters', handle, "
+        "candidate_dofs, block_offsets, requested_clusters)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    auto candidate_dofs = IntegerVector(prhs[2], "candidate_dofs");
+    auto block_offsets = IntegerVector(prhs[3], "block_offsets");
+    const int requested_clusters =
+        PositiveInteger(prhs[4], "requested_clusters");
+    int n_cluster = 0;
+    auto labels = holder.manager->ConfiguredLinearMaterialCandidateClusters(
+        candidate_dofs, block_offsets, requested_clusters, n_cluster);
+    const char* fields[] = {"labels", "n_cluster"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
+    mxSetField(plhs[0], 0, "labels", Int32Column(labels));
+    mxSetField(plhs[0], 0, "n_cluster", mxCreateDoubleScalar(n_cluster));
+}
+
+void ChargeGramReduceConfiguredCandidateSchur(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 12, nlhs, 1,
+        "result = radia_mex('hacapk.charge_gram."
+        "reduce_configured_candidate_schur', handle, inv_chi, "
+        "candidate_dofs, rhs, state, response_matrix, adjoints, tol, "
+        "maxit, solve_batch_size, mass_riesz)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    auto candidate_dofs = IntegerVector(prhs[3], "candidate_dofs");
+    auto rhs = RealVector(prhs[4], "rhs");
+    auto state = RealVector(prhs[5], "state");
+    std::size_t n_response = 0, response_cols = 0;
+    auto response = RealMatrix(
+        prhs[6], n_response, response_cols, "response_matrix");
+    std::size_t adjoint_rows = 0, adjoint_cols = 0;
+    auto adjoints = RealMatrix(
+        prhs[7], adjoint_rows, adjoint_cols, "adjoints");
+    const int n_face = holder.manager->ConfiguredNFace();
+    if (n_response == 0 || response_cols != static_cast<std::size_t>(n_face) ||
+        adjoint_rows != n_response || adjoint_cols != response_cols)
+        BadArgument(
+            "response_matrix and adjoints must share shape n_response-by-configured_n_face");
+    if (n_response >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("the response count exceeds the native integer range");
+    const double tol = Scalar(prhs[8], "tol");
+    const int maxit = PositiveInteger(prhs[9], "maxit");
+    const int solve_batch_size = PositiveInteger(prhs[10], "solve_batch_size");
+    const bool mass_riesz = Boolean(prhs[11], "mass_riesz");
+    auto reduced = holder.manager->ReduceConfiguredCandidateSchur(
+        inv_chi, candidate_dofs, rhs, state, response, adjoints,
+        static_cast<int>(n_response), tol, maxit, solve_batch_size,
+        mass_riesz);
+    const char* fields[] = {"schur", "rhs", "response", "iters",
+                            "operator_s", "solve_s", "contraction_s"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 7, fields);
+    mxSetField(plhs[0], 0, "schur",
+        RealMatrixOutput(reduced.schur, reduced.n_candidate,
+                         reduced.n_candidate));
+    mxSetField(plhs[0], 0, "rhs", RealColumn(reduced.rhs));
+    mxSetField(plhs[0], 0, "response",
+        RealMatrixOutput(reduced.response, reduced.n_response,
+                         reduced.n_candidate));
+    const std::vector<double> iterations(
+        reduced.iterations.begin(), reduced.iterations.end());
+    mxSetField(plhs[0], 0, "iters", RealColumn(iterations));
+    mxSetField(plhs[0], 0, "operator_s",
+               mxCreateDoubleScalar(reduced.operator_s));
+    mxSetField(plhs[0], 0, "solve_s",
+               mxCreateDoubleScalar(reduced.solve_s));
+    mxSetField(plhs[0], 0, "contraction_s",
+               mxCreateDoubleScalar(reduced.contraction_s));
+}
+
+void ChargeGramReduceConfiguredCandidateDirectionalSchur(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 14, nlhs, 1,
+        "result = radia_mex('hacapk.charge_gram."
+        "reduce_configured_candidate_directional_schur', handle, inv_chi, "
+        "candidate_dofs, block_offsets, directions, rhs, state, "
+        "response_matrix, adjoints, tol, maxit, solve_batch_size, mass_riesz)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    auto candidate_dofs = IntegerVector(prhs[3], "candidate_dofs");
+    auto block_offsets = IntegerVector(prhs[4], "block_offsets");
+    auto directions = RealVector(prhs[5], "directions");
+    auto rhs = RealVector(prhs[6], "rhs");
+    auto state = RealVector(prhs[7], "state");
+    std::size_t n_response = 0, response_cols = 0;
+    auto response = RealMatrix(
+        prhs[8], n_response, response_cols, "response_matrix");
+    std::size_t adjoint_rows = 0, adjoint_cols = 0;
+    auto adjoints = RealMatrix(
+        prhs[9], adjoint_rows, adjoint_cols, "adjoints");
+    const int n_face = holder.manager->ConfiguredNFace();
+    if (n_response == 0 || response_cols != static_cast<std::size_t>(n_face) ||
+        adjoint_rows != n_response || adjoint_cols != response_cols)
+        BadArgument(
+            "response_matrix and adjoints must share shape n_response-by-configured_n_face");
+    if (n_response >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("the response count exceeds the native integer range");
+    const double tol = Scalar(prhs[10], "tol");
+    const int maxit = PositiveInteger(prhs[11], "maxit");
+    const int solve_batch_size = PositiveInteger(prhs[12], "solve_batch_size");
+    const bool mass_riesz = Boolean(prhs[13], "mass_riesz");
+    auto reduced = holder.manager->ReduceConfiguredCandidateDirectionalSchur(
+        inv_chi, candidate_dofs, block_offsets, directions, rhs, state,
+        response, adjoints, static_cast<int>(n_response), tol, maxit,
+        solve_batch_size, mass_riesz);
+    const char* fields[] = {
+        "schur", "rhs", "response", "iters", "coupling_mode_iters",
+        "coupling_rank", "coupling_relative_truncation_error", "operator_s",
+        "solve_s", "contraction_s"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 10, fields);
+    mxSetField(plhs[0], 0, "schur",
+        RealMatrixOutput(reduced.schur, reduced.n_candidate,
+                         reduced.n_candidate));
+    mxSetField(plhs[0], 0, "rhs", RealColumn(reduced.rhs));
+    mxSetField(plhs[0], 0, "response",
+        RealMatrixOutput(reduced.response, reduced.n_response,
+                         reduced.n_candidate));
+    const std::vector<double> iterations(
+        reduced.iterations.begin(), reduced.iterations.end());
+    const std::vector<double> coupling_iterations(
+        reduced.coupling_mode_iterations.begin(),
+        reduced.coupling_mode_iterations.end());
+    mxSetField(plhs[0], 0, "iters", RealColumn(iterations));
+    mxSetField(plhs[0], 0, "coupling_mode_iters",
+               RealColumn(coupling_iterations));
+    mxSetField(plhs[0], 0, "coupling_rank",
+               mxCreateDoubleScalar(reduced.coupling_rank));
+    mxSetField(plhs[0], 0, "coupling_relative_truncation_error",
+               mxCreateDoubleScalar(
+                   reduced.coupling_relative_truncation_error));
+    mxSetField(plhs[0], 0, "operator_s",
+               mxCreateDoubleScalar(reduced.operator_s));
+    mxSetField(plhs[0], 0, "solve_s",
+               mxCreateDoubleScalar(reduced.solve_s));
+    mxSetField(plhs[0], 0, "contraction_s",
+               mxCreateDoubleScalar(reduced.contraction_s));
+}
+
+void ChargeGramSolveConfigured(const std::string& command, int nlhs,
+                               mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if (nlhs != 1 || nrhs < 4 || nrhs > 8)
+        BadArgument("usage: result = radia_mex('hacapk.charge_gram.solve_configured_linear_material[_auto_prec]', handle, inv_chi, rhs, tol, maxit, symmetric, x0)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    auto rhs = RealVector(prhs[3], "rhs");
+    const double tol = nrhs >= 5 ? Scalar(prhs[4], "tol") : 1.0e-8;
+    const int maxit = nrhs >= 6 ? PositiveInteger(prhs[5], "maxit") : 5000;
+    const bool symmetric = nrhs >= 7 ? Boolean(prhs[6], "symmetric") : true;
+    std::vector<double> x0;
+    const std::vector<double>* x0_ptr = nullptr;
+    if (nrhs >= 8 && mxGetNumberOfElements(prhs[7]) != 0) {
+        x0 = RealVector(prhs[7], "x0");
+        x0_ptr = &x0;
+    }
+    int iters = 0;
+    double prec_min = 0.0, prec_max = 0.0;
+    std::vector<double> result;
+    if (command == "hacapk.charge_gram.solve_configured_linear_material")
+        result = holder.manager->SolveConfiguredLinearMaterial(
+            inv_chi, rhs, tol, maxit, iters, true, symmetric, x0_ptr);
+    else
+        result = holder.manager->SolveConfiguredLinearMaterialAutoPrec(
+            inv_chi, rhs, tol, maxit, iters, prec_min, prec_max, x0_ptr);
+    const char* fields[] = {"m", "iters", "prec_min", "prec_max", "timings"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 5, fields);
+    mxSetField(plhs[0], 0, "m", RealColumn(result));
+    mxSetField(plhs[0], 0, "iters", mxCreateDoubleScalar(iters));
+    mxSetField(plhs[0], 0, "prec_min", mxCreateDoubleScalar(prec_min));
+    mxSetField(plhs[0], 0, "prec_max", mxCreateDoubleScalar(prec_max));
+    mxSetField(plhs[0], 0, "timings", PairStructOutput(holder.manager->LastSolveTimings()));
+}
+
+void ChargeGramSolveConfiguredMany(int nlhs, mxArray* plhs[], int nrhs,
+                                   const mxArray* prhs[]) {
+    CheckArity(nrhs, 11, nlhs, 1,
+        "result = radia_mex('hacapk.charge_gram."
+        "solve_configured_linear_material_auto_prec_many', handle, "
+        "inv_chi, rhs, tol, maxit, cluster_coarse_size, "
+        "cluster_deflation_size, recycle_size, mass_riesz, x0)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const double inv_chi = Scalar(prhs[2], "inv_chi");
+    std::size_t nrhs_value = 0, n_face = 0;
+    auto rhs = RealMatrix(prhs[3], nrhs_value, n_face, "rhs");
+    if (nrhs_value == 0 ||
+        n_face != static_cast<std::size_t>(holder.manager->ConfiguredNFace()))
+        BadArgument("rhs must have shape n_rhs-by-configured_n_face");
+    if (nrhs_value >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("the right-hand-side count exceeds the native integer range");
+    const double tol = Scalar(prhs[4], "tol");
+    const int maxit = PositiveInteger(prhs[5], "maxit");
+    const int cluster_coarse_size =
+        NonnegativeInteger(prhs[6], "cluster_coarse_size");
+    const int cluster_deflation_size =
+        NonnegativeInteger(prhs[7], "cluster_deflation_size");
+    const int recycle_size = NonnegativeInteger(prhs[8], "recycle_size");
+    const bool mass_riesz = Boolean(prhs[9], "mass_riesz");
+    std::vector<double> x0;
+    const std::vector<double>* x0_ptr = nullptr;
+    if (mxGetNumberOfElements(prhs[10]) != 0) {
+        std::size_t x0_rows = 0, x0_cols = 0;
+        x0 = RealMatrix(prhs[10], x0_rows, x0_cols, "x0");
+        if (x0_rows != nrhs_value || x0_cols != n_face)
+            BadArgument("x0 must have the same shape as rhs");
+        x0_ptr = &x0;
+    }
+    std::vector<int> iterations;
+    double prec_min = 0.0, prec_max = 0.0;
+    double coarse_setup_s = 0.0, projection_s = 0.0;
+    int coarse_dim = 0, recycle_dim = 0;
+    auto result = holder.manager->SolveConfiguredLinearMaterialAutoPrecMany(
+        inv_chi, rhs, static_cast<int>(nrhs_value), tol, maxit,
+        cluster_coarse_size, cluster_deflation_size, recycle_size,
+        iterations, prec_min, prec_max, coarse_dim, recycle_dim,
+        coarse_setup_s, projection_s, mass_riesz, x0_ptr);
+    const char* fields[] = {
+        "m", "iters", "prec_min", "prec_max", "coarse_dim",
+        "recycle_dim", "coarse_setup_s", "projection_s",
+        "last_rhs_timings"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 9, fields);
+    mxSetField(plhs[0], 0, "m",
+               RealMatrixOutput(result, nrhs_value, n_face));
+    const std::vector<double> iteration_values(
+        iterations.begin(), iterations.end());
+    mxSetField(plhs[0], 0, "iters", RealColumn(iteration_values));
+    mxSetField(plhs[0], 0, "prec_min", mxCreateDoubleScalar(prec_min));
+    mxSetField(plhs[0], 0, "prec_max", mxCreateDoubleScalar(prec_max));
+    mxSetField(plhs[0], 0, "coarse_dim", mxCreateDoubleScalar(coarse_dim));
+    mxSetField(plhs[0], 0, "recycle_dim", mxCreateDoubleScalar(recycle_dim));
+    mxSetField(plhs[0], 0, "coarse_setup_s",
+               mxCreateDoubleScalar(coarse_setup_s));
+    mxSetField(plhs[0], 0, "projection_s",
+               mxCreateDoubleScalar(projection_s));
+    mxSetField(plhs[0], 0, "last_rhs_timings",
+               PairStructOutput(holder.manager->LastSolveTimings()));
+}
+
+void ChargeGramHexStateCheck(int nlhs, mxArray* plhs[], int nrhs,
+                             const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "check = radia_mex('hacapk.charge_gram.hex_state_check', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const char* fields[] = {"ctor", "now"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
+    mxSetField(plhs[0], 0, "ctor", mxCreateDoubleScalar(holder.manager->HexStateCtorChecksum()));
+    mxSetField(plhs[0], 0, "now", mxCreateDoubleScalar(holder.manager->HexStateChecksum()));
+}
+
+void ChargeGramHexStoredNodes(int nlhs, mxArray* plhs[], int nrhs,
+                              const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "nodes = radia_mex('hacapk.charge_gram.hex_stored_nodes', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const char* fields[] = {"cell_nodes", "face_nodes"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
+    mxSetField(plhs[0], 0, "cell_nodes", RealColumn(holder.manager->HexStoredCellNodes()));
+    mxSetField(plhs[0], 0, "face_nodes", RealColumn(holder.manager->HexStoredFaceNodes()));
+}
+
+void ChargeGramHexStateBreakdown(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "breakdown = radia_mex('hacapk.charge_gram.hex_state_breakdown', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    plhs[0] = PairStructOutput(holder.manager->HexStateBreakdown());
+}
+
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"hacapk.charge_gram.apply_configured_linear_material_operator", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramLinearMaterialApply("hacapk.charge_gram.apply_configured_linear_material_operator", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.apply_configured_linear_material_operator_many", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramLinearMaterialApply("hacapk.charge_gram.apply_configured_linear_material_operator_many", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.configure_charge_map", ChargeGramConfigureChargeMap},
+    {"hacapk.charge_gram.configure_geometry_mass_matrix", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfigureMass("hacapk.charge_gram.configure_geometry_mass_matrix", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.configure_geometry_mass_matrix_ngsolve", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfigureMassNGSolve("hacapk.charge_gram.configure_geometry_mass_matrix_ngsolve", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.configure_mass_matrix", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfigureMass("hacapk.charge_gram.configure_mass_matrix", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.configure_mass_matrix_ngsolve", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfigureMassNGSolve("hacapk.charge_gram.configure_mass_matrix_ngsolve", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.configure_vector_charge_map", ChargeGramConfigureVectorChargeMap},
+    {"hacapk.charge_gram.configured_active_hmatrix_stats", ChargeGramConfiguredActiveHMatrixStats},
+    {"hacapk.charge_gram.configured_linear_material_candidate_clusters", ChargeGramConfiguredLinearMaterialCandidateClusters},
+    {"hacapk.charge_gram.configured_linear_material_element_blocks", ChargeGramConfiguredLinearMaterialElementBlocks},
+    {"hacapk.charge_gram.demag_apply", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfiguredApply("hacapk.charge_gram.demag_apply", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.demag_matrix", ChargeGramDemagMatrix},
+    {"hacapk.charge_gram.geometry_mass_apply", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfiguredApply("hacapk.charge_gram.geometry_mass_apply", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.hex_state_breakdown", ChargeGramHexStateBreakdown},
+    {"hacapk.charge_gram.hex_state_check", ChargeGramHexStateCheck},
+    {"hacapk.charge_gram.hex_stored_nodes", ChargeGramHexStoredNodes},
+    {"hacapk.charge_gram.mass_riesz", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramConfiguredApply("hacapk.charge_gram.mass_riesz", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.operator_info", ChargeGramOperatorInfo},
+    {"hacapk.charge_gram.reduce_configured_candidate_directional_schur", ChargeGramReduceConfiguredCandidateDirectionalSchur},
+    {"hacapk.charge_gram.reduce_configured_candidate_schur", ChargeGramReduceConfiguredCandidateSchur},
+    {"hacapk.charge_gram.restore_geometry_mass_matrix", ChargeGramRestoreGeometryMassMatrix},
+    {"hacapk.charge_gram.set_configured_constraints", ChargeGramSetConfiguredConstraints},
+    {"hacapk.charge_gram.solve_configured_linear_material", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramSolveConfigured("hacapk.charge_gram.solve_configured_linear_material", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.solve_configured_linear_material_auto_prec", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramSolveConfigured("hacapk.charge_gram.solve_configured_linear_material_auto_prec", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.solve_configured_linear_material_auto_prec_many", ChargeGramSolveConfiguredMany},
     {"hacapk.charge_gram.set_image_rotations", ChargeGramSetImageRotations},
     {"hacapk.charge_gram.stats", ChargeGramStats},
     {"hacapk.charge_gram.create_sampled_laplace", +[](int nl, mxArray** out, int nr, const mxArray** in) {
