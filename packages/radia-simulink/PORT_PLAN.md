@@ -34,3 +34,21 @@ separate SDK-free matrix-chain spike, the Radia dense Galerkin assembler
 is a candidate only once a compatible shared consuming solve and a
 supported gateway build are identified. The motor DLL consumes ROM
 tables and does not establish a full-order matrix assembly route.
+
+## Galerkin assembly and solve
+
+The Python P1/P2 assembly entries are
+`radia._radia_pybind._AssembleSLDL_Galerkin` and
+`_AssembleSLDL_Galerkin_P2` (bindings in src/lib/radia_pybind.cpp).
+Use the same mesh, DOF ordering and quadrature for assembly parity.
+For solve parity, the production reference is
+`radia.bem_sibc_solver`'s `solve` on the same excitation, impedance,
+frequency and gauge. Its consuming `_solve_with_gauge` assembles the
+gauge-augmented system and calls SciPy LU. `solve_hacapk` instead uses
+SciPy GMRES over the native HACApK matvec. The existing
+`HACApKBEMManager` binding supplies compression and matvec, with no solve
+entry. No existing shared native solver consuming this exact
+gauge-augmented system was identified. A generic dense solver is a
+candidate primitive, pending a shared gauge/system construction contract
+and parity against the production Python solve. Defer integration to the
+approved architecture-B SDK; any shared C++ change requires coordination.
