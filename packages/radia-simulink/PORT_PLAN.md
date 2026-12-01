@@ -280,3 +280,15 @@ vector. Step returns an observation column and the relative residual.
 The provider must define observation layout against the typed fixture
 and own handle identity, lifetime and rollback. Gateway registration,
 provider implementation, link and numerical parity remain pending.
+
+### Zero-eddy 2D pitch comparator
+
+The 13-position magnetostatic annulus is an additional CPU comparison
+case for SparseCholesky and AMG-PCG. Use the identical checked fixture
+mesh, 96 free DOFs, signed pitch mapping, initial state and 13 stored
+loads from the HDF5 oracle (M = 0). Compare each route to its Python
+trace and to the independently reassembled rotated-mesh reference.
+Record true residual, rotor-frame radial and tangential flux density
+at the stored probe angles, torque, and setup and per-step times.
+Report one setup per solver and retain any discrepancies. Timings are
+diagnostic and no new acceptance threshold is adopted.
