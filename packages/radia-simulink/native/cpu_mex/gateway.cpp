@@ -1,7 +1,10 @@
 #include "../mex_error_boundary.hpp"
 #include <core/taskmanager.hpp>
 
+#include <charconv>
+#include <cstdlib>
 #include <stdexcept>
+#include <string_view>
 #include <string>
 #include <vector>
 
@@ -9,7 +12,7 @@ bool dispatch_ngsolve(const std::string& command, int outputs, mxArray** out,
                       int inputs, const mxArray** in);
 
 mxArray* ngsolve_gateway_commands();
-mxArray* ngsolve_gateway_info();
+mxArray* ngsolve_gateway_info(int shared_cpu_threads);
 
 void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
@@ -35,6 +38,42 @@ std::string read_token(const mxArray* value)
     return token;
 }
 
+int shared_cpu_threads()
+{
+    const char* configured = std::getenv("RADIA_NUM_THREADS");
+    if (!configured) {
+        return 1;
+    }
+    const std::string_view value(configured);
+    int threads = 0;
+    const auto result = std::from_chars(value.data(), value.data() + value.size(), threads);
+    if (result.ec != std::errc{} || result.ptr != value.data() + value.size()
+        || threads < 1) {
+        throw std::invalid_argument("RADIA_NUM_THREADS must be a positive integer.");
+    }
+    return threads;
+}
+
+class SharedCpuThreadScope {
+public:
+    explicit SharedCpuThreadScope(int threads)
+        : previous_(ngcore::TaskManager::GetMaxThreads())
+    {
+        if (ngcore::GetTaskManager()) {
+            throw std::runtime_error("Cannot configure CPU threads inside an active TaskManager region.");
+        }
+        ngcore::TaskManager::SetNumThreads(threads);
+    }
+
+    ~SharedCpuThreadScope() { ngcore::TaskManager::SetNumThreads(previous_); }
+
+    SharedCpuThreadScope(const SharedCpuThreadScope&) = delete;
+    SharedCpuThreadScope& operator=(const SharedCpuThreadScope&) = delete;
+
+private:
+    int previous_;
+};
+
 void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
 {
     if (inputs < 2) {
@@ -51,13 +90,20 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
             return;
         }
         if (command == "api.info") {
-            out[0] = ngsolve_gateway_info();
+            out[0] = ngsolve_gateway_info(shared_cpu_threads());
             return;
         }
     }
     if (backend == "cpu" && (command.compare(0, 8, "ngsolve.") == 0
-                            || command.compare(0, 11, "sparsesolv.") == 0
-                            || command.compare(0, 7, "hacapk.") == 0)) {
+                            || command.compare(0, 11, "sparsesolv.") == 0)) {
+        std::vector<const mxArray*> arguments{in[0]};
+        arguments.insert(arguments.end(), in + 2, in + inputs);
+        if (dispatch_ngsolve(command, outputs, out, inputs - 1, arguments.data())) {
+            return;
+        }
+    }
+    if (backend == "cpu" && command.compare(0, 7, "hacapk.") == 0) {
+        const SharedCpuThreadScope threads(shared_cpu_threads());
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
         if (dispatch_ngsolve(command, outputs, out, inputs - 1, arguments.data())) {

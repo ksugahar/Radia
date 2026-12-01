@@ -3188,9 +3188,81 @@ void ChargeGramInfo(int nlhs, mxArray* plhs[], int nrhs,
                mxCreateDoubleScalar(stats.dense_memory_mb));
 }
 
+void ChargeGramCreateSampled(const std::string& command, int nlhs,
+                             mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    const bool planar = command == "hacapk.charge_gram.create_sampled_planar_log";
+    CheckArity(nrhs, planar ? 5 : 4, nlhs, 1,
+        planar
+            ? "handle = radia_mex('hacapk.charge_gram.create_sampled_planar_log', points, weights, kernel_epsilon, reference_length)"
+            : "handle = radia_mex('hacapk.charge_gram.create_sampled_laplace', points, weights, kernel_epsilon)");
+    std::size_t rows = 0, cols = 0;
+    auto points = RealMatrix(prhs[1], rows, cols, "points");
+    auto weights = RealVector(prhs[2], "weights");
+    if (rows == 0 || rows > INT_MAX || cols != 3 || weights.size() != rows)
+        BadArgument("points must be N-by-3 and weights must have N entries");
+    const double kernel_epsilon = Scalar(prhs[3], "kernel_epsilon");
+    auto holder = std::make_unique<ChargeGramHandle>();
+    holder->n_dof = static_cast<int>(rows);
+    if (planar) {
+        holder->manager = std::make_shared<RadHACApKChargeGram>(
+            std::move(points), std::move(weights), kernel_epsilon,
+            Scalar(prhs[4], "reference_length"));
+    } else {
+        holder->manager = std::make_shared<RadHACApKChargeGram>(
+            std::move(points), std::move(weights), kernel_epsilon);
+    }
+    plhs[0] = Uint64Output(RegisterChargeGram(std::move(holder)));
+}
+
+void ChargeGramSetImageRotations(int nlhs, mxArray*[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 0,
+        "radia_mex('hacapk.charge_gram.set_image_rotations', handle, angles_rad)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    holder.manager->SetImageRotations(
+        RealVector(prhs[2], "image_rot_angle"));
+}
+
+mxArray* PairStructOutput(const std::vector<std::pair<std::string, double>>& values) {
+    std::vector<const char*> fields;
+    fields.reserve(values.size());
+    for (const auto& item : values) fields.push_back(item.first.c_str());
+    mxArray* result = mxCreateStructMatrix(1, 1, fields.size(), fields.data());
+    for (const auto& item : values)
+        mxSetField(result, 0, item.first.c_str(), mxCreateDoubleScalar(item.second));
+    return result;
+}
+
+void ChargeGramStats(int nlhs, mxArray* plhs[], int nrhs,
+                     const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "stats = radia_mex('hacapk.charge_gram.stats', handle)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    const auto& stats = holder.manager->GetStats();
+    std::vector<std::pair<std::string, double>> values = {
+        {"n_dof", static_cast<double>(stats.n_dof)},
+        {"n_leaves", static_cast<double>(stats.n_leaves)},
+        {"n_lowrank", static_cast<double>(stats.n_lowrank)},
+        {"n_dense", static_cast<double>(stats.n_dense)},
+        {"max_rank", static_cast<double>(stats.max_rank)},
+        {"compression", stats.compression}, {"build_time", stats.build_time},
+        {"memory_mb", stats.memory_mb}, {"dense_memory_mb", stats.dense_memory_mb}};
+    const auto cache = holder.manager->HexCacheStats();
+    values.insert(values.end(), cache.begin(), cache.end());
+    plhs[0] = PairStructOutput(values);
+}
+
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"hacapk.charge_gram.set_image_rotations", ChargeGramSetImageRotations},
+    {"hacapk.charge_gram.stats", ChargeGramStats},
+    {"hacapk.charge_gram.create_sampled_laplace", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramCreateSampled("hacapk.charge_gram.create_sampled_laplace", nl, out, nr, in);
+    }},
+    {"hacapk.charge_gram.create_sampled_planar_log", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        ChargeGramCreateSampled("hacapk.charge_gram.create_sampled_planar_log", nl, out, nr, in);
+    }},
     {"hacapk.charge_gram.build", ChargeGramBuild},
     {"hacapk.charge_gram.create_monopole", ChargeGramCreateMonopole},
     {"hacapk.charge_gram.destroy", ChargeGramDestroy},
@@ -3295,11 +3367,12 @@ mxArray* ngsolve_gateway_commands()
     return result;
 }
 
-mxArray* ngsolve_gateway_info()
+mxArray* ngsolve_gateway_info(int shared_cpu_threads)
 {
     std::lock_guard<std::mutex> lock(registry_mutex);
-    const char* fields[] = {"handle_count"};
-    mxArray* result = mxCreateStructMatrix(1, 1, 1, fields);
+    const char* fields[] = {"handle_count", "shared_cpu_threads"};
+    mxArray* result = mxCreateStructMatrix(1, 1, 2, fields);
+    mxSetField(result, 0, "shared_cpu_threads", mxCreateDoubleScalar(shared_cpu_threads));
     const auto count = coefficient_registry.size() + gridfunction_registry.size()
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
