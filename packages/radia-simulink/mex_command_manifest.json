@@ -1,20 +1,13 @@
 {
-  "schema_version": 1,
-  "scope": "83 legacy static-gateway inventory candidates. The nested +ngsolve package belongs to W2 and is outside this inventory.",
+  "schema_version": 2,
+  "scope": "MATLAB gateway calls and explicit native dispatch entries.",
   "commands": [
     {
-      "matlab_wrapper": "matlab/+radia/aFromSegmentsComplex.m",
-      "native_command": "biot_savart.a_segments_complex",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind._AFromSegmentsComplex",
-      "status": "planned"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/aFromTrianglesComplex.m",
-      "native_command": "biot_savart.a_triangles_complex",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind._AFromTrianglesComplex",
-      "status": "planned"
+      "matlab_wrapper": "matlab/+radia/commands.m",
+      "native_command": "api.commands",
+      "wave": "exclude",
+      "pybind11_oracle_entry": null,
+      "status": "gateway_diagnostic"
     },
     {
       "matlab_wrapper": "matlab/+radia/apiInfo.m",
@@ -24,53 +17,1029 @@
       "status": "gateway_diagnostic"
     },
     {
-      "matlab_wrapper": "matlab/+radia/averageBInBox.m",
-      "native_command": "radia.AverageBInBox",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind._average_B_in_box",
-      "status": "planned"
+      "native_command": "axifem.q1_magnetic_element_matrices",
+      "status": "waiting_r5_build_route"
     },
     {
-      "matlab_wrapper": "matlab/+radia/averageDemagTensor.m",
-      "native_command": "radia.AverageDemagTensor",
+      "native_command": "axifem.q2_magnetic_element_matrices",
+      "status": "waiting_r5_build_route"
+    },
+    {
+      "native_command": "beam.equation.rhs",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.field.sample",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.hamiltonian.canonical_body_jet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.lie.apply_dragt_finn_batch",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.lie.dragt_finn_factorize",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.lie.map_tensors_spoly",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.orbit.track_reference_3d",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.orbit.track_reference_to_plane",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.reference_particle.from_kinetic_energy_ev",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.species.electron",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.species.proton",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.step",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.track",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "beam.track.grid_function",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "beam.transfer.from_grid_function",
+      "status": "waiting_r5_build_route"
+    },
+    {
+      "native_command": "beam.transfer.multipole_from_grid_function",
+      "status": "waiting_r5_build_route"
+    },
+    {
+      "native_command": "beam.transfer.propagate_variational",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "bem.assemble_sldl",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "bem.assemble_sldl_p2",
+      "status": "implemented_unverified"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/aFromSegmentsComplex.m",
+      "native_command": "biot_savart.a_segments_complex",
       "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind._average_demag_tensor",
-      "status": "planned"
+      "pybind11_oracle_entry": "radia._radia_pybind._AFromSegmentsComplex",
+      "status": "implemented_unverified"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/aFromTrianglesComplex.m",
+      "native_command": "biot_savart.a_triangles_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._AFromTrianglesComplex",
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/bFromTrianglesComplex.m",
       "native_command": "biot_savart.b_triangles_complex",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind._BFromTrianglesComplex",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
-      "matlab_wrapper": "matlab/+radia/BuildMatrix.m",
-      "native_command": "radia.BuildMatrix",
-      "wave": "W3",
-      "pybind11_oracle_entry": "radia._radia_pybind.BuildMatrix",
-      "status": "planned"
+      "matlab_wrapper": "matlab/+radia/hFromSegmentsComplex.m",
+      "native_command": "biot_savart.h_segments_complex",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._HFromSegmentsComplex",
+      "status": "implemented_unverified"
     },
     {
-      "matlab_wrapper": "matlab/+radia/commands.m",
-      "native_command": "api.commands",
-      "wave": "exclude",
-      "pybind11_oracle_entry": null,
-      "status": "gateway_diagnostic"
+      "native_command": "csr.pcg",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.ams",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.field",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.fmm",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.ic",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.ih",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "cuda.projection",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.commit",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.forward",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.state0",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "energy_stop.stored_energy",
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/equivalenceSourceHarmonic.m",
       "native_command": "equivalence.harmonic",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind._EquivalenceSourceHarmonic",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/equivalenceSourceStaticH.m",
       "native_command": "equivalence.static_h",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind._EquivalenceSourceStaticH",
-      "status": "planned"
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "evrs.tmethod",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.bem.build",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.bem.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.bem.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.bem.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.bem.matvec",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.apply_configured_linear_material_operator",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.apply_configured_linear_material_operator_many",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.build",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_charge_map",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_geometry_mass_matrix",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_geometry_mass_matrix_ngsolve",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_mass_matrix",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_mass_matrix_ngsolve",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configure_vector_charge_map",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_active_hmatrix_stats",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_field_functional_rows",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_field_functional_rows_directional_derivative",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_field_values_shape_derivative",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_linear_material_candidate_clusters",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.configured_linear_material_element_blocks",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_analytic_polytope",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_analytic_tet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_curved_high_order_tet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_curved_polytope",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_field_evaluator",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_hex",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_high_order_tet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_local_polynomials",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_monopole",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_planar_2d",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_planar_field_evaluator",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_sampled_laplace",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_sampled_planar_log",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.create_wedge",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.demag_apply",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.demag_matrix",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.directional_derivative_contractions",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.directional_derivative_contractions_many",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.directional_derivative_operator",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.entry",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.geometry_mass_apply",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_face_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_state_breakdown",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_state_check",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_stored_nodes",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.hex_volume_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.mass_riesz",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.matvec",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.matvec_sym",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.matvec_transpose",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.operator_info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.reduce_configured_candidate_directional_schur",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.reduce_configured_candidate_schur",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.restore_geometry_mass_matrix",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.set_configured_constraints",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.set_image_rotations",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.solve_configured_linear_material",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.solve_configured_linear_material_auto_prec",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.solve_configured_linear_material_auto_prec_many",
+      "status": "implemented_unverified",
+      "constructed_by": "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
+    },
+    {
+      "native_command": "hacapk.charge_gram.stats",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.tet_charge_map_row_directional_rates",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.tet_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.tet_face_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.tet_volume_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.wedge_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.wedge_face_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram.wedge_volume_self_block_directional_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram_derivative.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram_derivative.entry",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram_derivative.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.charge_gram_derivative.matvec_sym",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.peec.build",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.peec.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.peec.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.peec.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hacapk.peec.matvec",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hcurl.eddy.native_basis",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.tet_reduced_gram",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.activation_multifrequency_joule",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.cell_curl_grams",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.multifrequency_joule",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.activation_contractions",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.activation_matvec",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.activation_to_dense",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.create",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.destroy",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.directional_contractions",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.info",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.matvec",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.operator.to_dense",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.resistance_shape_tangents",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hcurl.topopt.sample_subtet_velocities",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "hdiv.affine_cell_self_energy_shape_derivative",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.as_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.candidate_algorithm",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.field",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.field_gradient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.from_cloud",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.from_curved_tet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.from_tet",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.last_algorithm",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.field_evaluator.stats",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.as_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.az",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.field",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hdiv.planar_evaluator.stats",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.schur",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.sibc_admittance_tail",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.sibc_termination_admittance",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.sibc_termination_impedance",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.skin_impedance",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "hybrid_vim.solve",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ih.eddy.create",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.eddy.destroy",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.eddy.output",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.eddy.reset",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.thermal.create",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.thermal.destroy",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.thermal.output",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.thermal.reset",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ih.thermal.update",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.create_boundary_from_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.create_from_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.bilinear_form.matrix",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.add",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.component",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.constant_create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.coordinates_create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.evaluate",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.multiply",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.scale",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.coefficient_function.subtract",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.fespace.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.fespace.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.fespace.free_dofs",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.fespace.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.as_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.from_fespace",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.interpolate",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.set_vector",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.vector",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.grid_function.vector_handle",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.create_boundary_from_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.create_from_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.linear_form.vector",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.diagonal_preconditioner",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.inverse",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.matvec",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.matvec_into",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.projected_create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.reduced_block_create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.term_count",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.values",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix.vector",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.matrix_dump",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.set_deformation",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.trafo_quality",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.mesh.unset_deformation",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.as_voxel_coefficient",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.cache_stats",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.clear_cache",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.prepare_cache",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.radia_field.set_memoize",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.solver.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.solver.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.solver.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.solver.solve",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.space_info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.axpy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.copy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.dot",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.norm",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.scale",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.set_values",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.set_zero",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "ngsolve.vector.values",
+      "status": "implemented_unverified"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/averageBInBox.m",
+      "native_command": "radia.AverageBInBox",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._average_B_in_box",
+      "status": "pending_decision"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/averageDemagTensor.m",
+      "native_command": "radia.AverageDemagTensor",
+      "wave": "W1",
+      "pybind11_oracle_entry": "radia._radia_pybind._average_demag_tensor",
+      "status": "pending_decision"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/BuildMatrix.m",
+      "native_command": "radia.BuildMatrix",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.BuildMatrix",
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/Fld.m",
@@ -84,90 +1053,90 @@
       "native_command": "radia.FldCmpCrt",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldCmpCrt",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldCmpPrc.m",
       "native_command": "radia.FldCmpPrc",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldCmpPrc",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldFrc.m",
       "native_command": "radia.FldFrc",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldFrc",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldFrcShpRtg.m",
       "native_command": "radia.FldFrcShpRtg",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldFrcShpRtg",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldInt.m",
       "native_command": "radia.FldInt",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldInt",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldLenRndSw.m",
       "native_command": "radia.FldLenRndSw",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldLenRndSw",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldLenTol.m",
       "native_command": "radia.FldLenTol",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldLenTol",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/FldLst.m",
       "native_command": "radia.FldLst",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.FldLst",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/getClusterStrategy.m",
       "native_command": "radia.GetClusterStrategy",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.GetClusterStrategy",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/GetFaceGeom.m",
       "native_command": "radia.GetFaceGeom",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.GetFaceGeom",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/GetInteractMatrix.m",
       "native_command": "radia.GetInteractMatrix",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.GetInteractMatrix",
-      "status": "planned"
+      "status": "pending_decision"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/solveStats.m",
+      "native_command": "radia.GetSolveStats",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.GetSolveStats",
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/getSolverConfig.m",
       "native_command": "radia.GetSolverConfig",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.GetSolverConfig",
-      "status": "planned"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/hFromSegmentsComplex.m",
-      "native_command": "biot_savart.h_segments_complex",
-      "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind._HFromSegmentsComplex",
       "status": "implemented_unverified"
     },
     {
@@ -175,322 +1144,322 @@
       "native_command": "radia.MatApl",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatApl",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatEnergyHysteresis.m",
       "native_command": "radia.MatEnergyHysteresis",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatEnergyHysteresis",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysCommitBatch.m",
       "native_command": "radia.MatHysCommitBatch",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysCommitBatch",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysCommitState.m",
       "native_command": "radia.MatHysCommitState",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysCommitState",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysForwardBatch.m",
       "native_command": "radia.MatHysForwardBatch",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysForwardBatch",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysGetNuRev.m",
       "native_command": "radia.MatHysGetNuRev",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysGetNuRev",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysIrreversible.m",
       "native_command": "radia.MatHysIrreversible",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysIrreversible",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysRestoreState.m",
       "native_command": "radia.MatHysRestoreState",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysRestoreState",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatHysSaveState.m",
       "native_command": "radia.MatHysSaveState",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.MatHysSaveState",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatLin.m",
       "native_command": "radia.MatLin",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatLin",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatMvsH.m",
       "native_command": "radia.MatMvsH",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatMvsH",
-      "status": "planned"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/MatPlayHysteresis.m",
-      "native_command": "radia.MatPlayHysteresis",
-      "wave": "W3",
-      "pybind11_oracle_entry": "radia._radia_pybind.MatPlayHysteresis",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatPM.m",
       "native_command": "radia.MatPM",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatPM",
-      "status": "planned"
+      "status": "implemented_unverified"
+    },
+    {
+      "matlab_wrapper": "matlab/+radia/MatPlayHysteresis.m",
+      "native_command": "radia.MatPlayHysteresis",
+      "wave": "W3",
+      "pybind11_oracle_entry": "radia._radia_pybind.MatPlayHysteresis",
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatSatAniso.m",
       "native_command": "radia.MatSatAniso",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatSatAniso",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatSatIsoFrm.m",
       "native_command": "radia.MatSatIsoFrm",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatSatIsoFrm",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatSatIsoTab.m",
       "native_command": "radia.MatSatIsoTab",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatSatIsoTab",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatSatLamFrm.m",
       "native_command": "radia.MatSatLamFrm",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatSatLamFrm",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/MatSatLamTab.m",
       "native_command": "radia.MatSatLamTab",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.MatSatLamTab",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjAddToCnt.m",
       "native_command": "radia.ObjAddToCnt",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjAddToCnt",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjArcCur.m",
       "native_command": "radia.ObjArcCur",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjArcCur",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjArcPgnMag.m",
       "native_command": "radia.ObjArcPgnMag",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjArcPgnMag",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjBckg.m",
       "native_command": "radia.ObjBckg",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjBckg",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjCenFld.m",
       "native_command": "radia.ObjCenFld",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjCenFld",
-      "status": "planned"
+      "status": "pending_decision"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjCnt.m",
       "native_command": "radia.ObjCnt",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjCnt",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjCntSize.m",
       "native_command": "radia.ObjCntSize",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjCntSize",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjCntStuf.m",
       "native_command": "radia.ObjCntStuf",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjCntStuf",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjCylMag.m",
       "native_command": "radia.ObjCylMag",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjCylMag",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjDegFre.m",
       "native_command": "radia.ObjDegFre",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjDegFre",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjDpl.m",
       "native_command": "radia.ObjDpl",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjDpl",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjFlmCur.m",
       "native_command": "radia.ObjFlmCur",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjFlmCur",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjGeoVol.m",
       "native_command": "radia.ObjGeoVol",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjGeoVol",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjHexahedron.m",
       "native_command": "radia.ObjHexahedron",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjHexahedron",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjM.m",
       "native_command": "radia.ObjM",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjM",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjPyramid.m",
       "native_command": "radia.ObjPyramid",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjPyramid",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjRaceTrk.m",
       "native_command": "radia.ObjRaceTrk",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjRaceTrk",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjRecCur.m",
       "native_command": "radia.ObjRecCur",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjRecCur",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjScaleCur.m",
       "native_command": "radia.ObjScaleCur",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjScaleCur",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjSetM.m",
       "native_command": "radia.ObjSetM",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjSetM",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjTetrahedron.m",
       "native_command": "radia.ObjTetrahedron",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjTetrahedron",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjTetrahedronCurrent.m",
       "native_command": "radia.ObjTetrahedronCurrent",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjTetrahedronCurrent",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjThckPgn.m",
       "native_command": "radia.ObjThckPgn",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjThckPgn",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/ObjWedge.m",
       "native_command": "radia.ObjWedge",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.ObjWedge",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/planarChargeAz.m",
       "native_command": "radia.PlanarChargeAz",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.PlanarChargeAz",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/planarChargeField.m",
       "native_command": "radia.PlanarChargeField",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.PlanarChargeField",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/planarMaxwellForceCircle.m",
       "native_command": "radia.PlanarMaxwellForceCircle",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.PlanarMaxwellForceCircle",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/planarMaxwellTorqueCircle.m",
       "native_command": "radia.PlanarMaxwellTorqueCircle",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.PlanarMaxwellTorqueCircle",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/Solve.m",
@@ -511,77 +1480,158 @@
       "native_command": "radia.SolverConfig",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.SolverConfig",
-      "status": "planned"
-    },
-    {
-      "matlab_wrapper": "matlab/+radia/solveStats.m",
-      "native_command": "radia.GetSolveStats",
-      "wave": "W3",
-      "pybind11_oracle_entry": "radia._radia_pybind.GetSolveStats",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfCmbL.m",
       "native_command": "radia.TrfCmbL",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfCmbL",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfCmbR.m",
       "native_command": "radia.TrfCmbR",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfCmbR",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfInv.m",
       "native_command": "radia.TrfInv",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfInv",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfOrnt.m",
       "native_command": "radia.TrfOrnt",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfOrnt",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfRot.m",
       "native_command": "radia.TrfRot",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfRot",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/TrfTrsl.m",
       "native_command": "radia.TrfTrsl",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.TrfTrsl",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/UtiDel.m",
       "native_command": "radia.UtiDel",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.UtiDel",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/UtiDelAll.m",
       "native_command": "radia.UtiDelAll",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.UtiDelAll",
-      "status": "planned"
+      "status": "implemented_unverified"
     },
     {
       "matlab_wrapper": "matlab/+radia/UtiVer.m",
       "native_command": "radia.UtiVer",
       "wave": "W1",
       "pybind11_oracle_entry": "radia._radia_pybind.UtiVer",
-      "status": "planned"
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "reactor.create",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.destroy",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.output",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.reset",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.restore",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.snapshot",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "reactor.update",
+      "status": "pending_decision"
+    },
+    {
+      "native_command": "simulink.state_space.create",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.destroy",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.info",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.output",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.reset",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.restore",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.snapshot",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.step",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "simulink.state_space.update",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "sparsesolv.ams",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "sparsesolv.cocr",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "sparsesolv.ic",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "sparsesolv.iccg",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "stream.aca_tsvd",
+      "status": "implemented_unverified"
+    },
+    {
+      "native_command": "topopt.abe_element_fill_plan",
+      "status": "pending_decision"
     }
   ]
 }
