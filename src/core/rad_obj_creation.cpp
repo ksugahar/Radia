@@ -26,6 +26,8 @@
 
 #include <limits>
 #include <stdexcept>
+#include <unordered_set>
+#include <vector>
 #include <math.h>
 #include <string.h>
 
@@ -1800,6 +1802,45 @@ int radTApplication::OutGroupSize(int ElemKey)
 }
 
 //-------------------------------------------------------------------------
+
+bool radTApplication::CanAddToGroup(int key, const int* members, int count)
+{
+    const auto destination = GlobalMapOfHandlers.find(key);
+    if (destination == GlobalMapOfHandlers.end())
+        return false;
+    auto* target = Cast.g3dCast(destination->second.rep);
+    if (!target || !Cast.GroupCast(target))
+        return false;
+
+    std::vector<radTg3d*> pending;
+    for (int i = 0; i < count; ++i) {
+        const auto member = GlobalMapOfHandlers.find(members[i]);
+        if (member == GlobalMapOfHandlers.end())
+            return false;
+        auto* geometry = Cast.g3dCast(member->second.rep);
+        if (!geometry)
+            return false;
+        pending.push_back(geometry);
+    }
+
+    std::unordered_set<radTGroup*> visited;
+    while (!pending.empty()) {
+        auto* geometry = pending.back();
+        pending.pop_back();
+        if (geometry == target)
+            return false;
+        auto* group = Cast.GroupCast(geometry);
+        if (group && visited.insert(group).second) {
+            for (const auto& member : group->GroupMapOfHandlers) {
+                auto* child = Cast.g3dCast(member.second.rep);
+                if (!child)
+                    return false;
+                pending.push_back(child);
+            }
+        }
+    }
+    return true;
+}
 
 int radTApplication::BorrowGroupMembers(int key, int* aliases, int capacity)
 {

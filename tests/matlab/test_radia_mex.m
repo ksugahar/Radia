@@ -51,6 +51,29 @@ radia.UtiDel(container);
 verifyEqual(testCase, radia.apiInfo().handle_count, before);
 end
 
+function testContainerRejectsCyclesBeforeAddingAnyObjects(testCase)
+object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
+child = radia.ObjCnt([]);
+parent = radia.ObjCnt(child);
+alias = radia.ObjCntStuf(parent);
+cleanup = onCleanup(@() deleteContainerFixture(alias, parent, child, object));
+
+verifyError(testCase, @() radia.ObjAddToCnt(child, [object, alias]), "radia:mex:Exception");
+verifyEqual(testCase, radia.ObjCntSize(child), 0);
+verifyError(testCase, @() radia.ObjAddToCnt(child, parent), "radia:mex:Exception");
+verifyEqual(testCase, radia.ObjCntSize(child), 0);
+radia.ObjAddToCnt(child, object);
+verifyEqual(testCase, radia.ObjCntSize(child), 1);
+verifyEqual(testCase, radia.ObjGeoVol(parent), 6);
+end
+
+function deleteContainerFixture(alias, parent, child, object)
+radia.UtiDel(alias);
+radia.UtiDel(parent);
+radia.UtiDel(child);
+radia.UtiDel(object);
+end
+
 function testRectangularCurrentSourceProtectsDependentHandles(testCase)
 before = radia.apiInfo().handle_count;
 object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
