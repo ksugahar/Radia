@@ -2809,6 +2809,10 @@ q = py.numpy.asarray(Q.');
 p = py.numpy.asarray(P);
 verifyEqual(testCase, H, double(ref.PlanarChargeField(xq, q, p)));
 verifyEqual(testCase, Az, reshape(double(ref.PlanarChargeAz(xq, q, p)), [], 1));
+persistentEvaluator = radia.PlanarFieldEvaluator.create(Xq, Q);
+cleanup = onCleanup(@() delete(persistentEvaluator));
+verifyEqual(testCase, persistentEvaluator.field(P), double(ref.PlanarChargeField(xq, q, p)));
+verifyEqual(testCase, persistentEvaluator.az(P), reshape(double(ref.PlanarChargeAz(xq, q, p)), [], 1));
 verifyEqual(testCase, torque, double(ref.PlanarMaxwellTorqueCircle( ...
     xq, q, 3.0, 0.1, 0.2, int32(64), 0.0, 0.0)));
 verifyEqual(testCase, force, reshape(double(ref.PlanarMaxwellForceCircle( ...

@@ -6313,6 +6313,46 @@ void HDivFieldFromTet(int nlhs, mxArray* plhs[], int nrhs,
     }
 }
 
+void HDivFieldFromCurvedTet(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    if (nlhs != 1 || (nrhs != 7 && nrhs != 13))
+        BadArgument("usage: handle = radia_mex('hdiv.field_evaluator.from_curved_tet', volume, surface, gauss_points, gauss_weights, image_masks, image_signs [, options])");
+    std::size_t volume_rows = 0, volume_cols = 0;
+    std::size_t surface_rows = 0, surface_cols = 0;
+    auto volume = RealMatrix(prhs[1], volume_rows, volume_cols, "volume");
+    auto surface = RealMatrix(prhs[2], surface_rows, surface_cols, "surface");
+    if (volume_cols != 34 || surface_cols != 24 || !AllFinite(volume) || !AllFinite(surface))
+        BadArgument("curved volume must be N-by-34 and curved surface must be M-by-24");
+    auto gauss_points = RealVector(prhs[3], "gauss_points");
+    auto gauss_weights = RealVector(prhs[4], "gauss_weights");
+    if (gauss_points.empty() || gauss_points.size() != gauss_weights.size() || !AllFinite(gauss_points) || !AllFinite(gauss_weights))
+        BadArgument("gauss_points and gauss_weights must be nonempty and have equal lengths");
+    auto options = FieldOptions(nrhs, prhs, 7,
+        "handle = radia_mex('hdiv.field_evaluator.from_curved_tet', volume, surface, gauss_points, gauss_weights, image_masks, image_signs [, options])");
+    plhs[0] = Uint64Output(RegisterField(HDivFieldEvaluator::FromCurvedTet(
+        std::move(volume), std::move(surface), std::move(gauss_points),
+        std::move(gauss_weights), IntegerVector(prhs[5], "image_masks"),
+        RealVector(prhs[6], "image_signs"), options)));
+}
+
+void PlanarFieldCreate(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 1,
+               "handle = radia_mex('hdiv.planar_evaluator.create', positions, strengths, image_masks, image_signs)");
+    std::size_t rows = 0, cols = 0;
+    auto positions = RealMatrix(prhs[1], rows, cols, "positions");
+    auto strengths = RealVector(prhs[2], "strengths");
+    if (cols != 2 || strengths.size() != rows || !AllFinite(positions) || !AllFinite(strengths))
+        BadArgument("positions must be N-by-2 with one strength per row");
+    auto image_masks = IntegerVector(prhs[3], "image_masks");
+    auto image_signs = RealVector(prhs[4], "image_signs");
+    if (image_masks.size() != image_signs.size() || !AllFinite(image_signs))
+        BadArgument("image_masks and image_signs must have equal lengths");
+    plhs[0] = Uint64Output(RegisterPlanar(std::make_shared<PlanarFieldEvaluator>(
+        std::move(positions), std::move(strengths), std::move(image_masks),
+        std::move(image_signs))));
+}
+
 void HDivFieldFromCloud(int nlhs, mxArray* plhs[], int nrhs,
                         const mxArray* prhs[]) {
     if (nlhs != 1 || (nrhs != 5 && nrhs != 11))
@@ -7117,6 +7157,8 @@ static constexpr Route routes[] = {
     }},
     {"hacapk.charge_gram.build", ChargeGramBuild},
     {"hdiv.field_evaluator.from_tet", HDivFieldFromTet},
+    {"hdiv.field_evaluator.from_curved_tet", HDivFieldFromCurvedTet},
+    {"hdiv.planar_evaluator.create", PlanarFieldCreate},
     {"hdiv.field_evaluator.from_cloud", HDivFieldFromCloud},
     {"hdiv.affine_cell_self_energy_shape_derivative", AffineCellSelfEnergyShapeDerivative},
     {"hacapk.bem.create", HACApKBoundaryCreate<false>},

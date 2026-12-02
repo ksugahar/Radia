@@ -140,8 +140,6 @@ RESTORE_TODO = {
     "equivalence.harmonic",
     "equivalence.static_h",
     "evrs.tmethod",
-    "hdiv.field_evaluator.from_curved_tet",
-    "hdiv.planar_evaluator.create",
     "hybrid_vim.schur",
     "hybrid_vim.sibc_admittance_tail",
     "hybrid_vim.sibc_termination_admittance",
