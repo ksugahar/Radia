@@ -125,8 +125,6 @@ RESTORE_TODO = {
     "beam.transfer.from_grid_function",
     "beam.transfer.multipole_from_grid_function",
     "beam.transfer.propagate_variational",
-    "bem.assemble_sldl",
-    "bem.assemble_sldl_p2",
     "biot_savart.a_segments_complex",
     "biot_savart.a_triangles_complex",
     "biot_savart.b_triangles_complex",

@@ -3,9 +3,19 @@
 #include "mex.h"
 
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace radia::matlab {
+
+inline void transpose_square_in_place(mxArray* matrix)
+{
+    const auto size = mxGetM(matrix);
+    auto* data = mxGetDoubles(matrix);
+    for (std::size_t row = 1; row < size; ++row)
+        for (std::size_t column = 0; column < row; ++column)
+            std::swap(data[row * size + column], data[column * size + row]);
+}
 
 inline std::vector<double> read_row_major(const mxArray* matrix)
 {

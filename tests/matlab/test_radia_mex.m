@@ -1044,26 +1044,42 @@ verifyTrue(testCase, all(isfinite([bRe, bIm, surfaceARe, surfaceAIm]), "all"));
 end
 
 function testBEMGalerkinKernels(testCase)
-vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0];
-triangles = int64([0, 1, 2]);
-p2Nodes = [vertices(1, :), vertices(2, :), vertices(3, :), ...
-    0.5 * (vertices(1, :) + vertices(2, :)), ...
-    0.5 * (vertices(2, :) + vertices(3, :)), ...
-    0.5 * (vertices(3, :) + vertices(1, :))];
+% Guards: P1/P2 index and quadratic node layout on noncoplanar faces.
+vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1];
+triangles = int64([0, 1, 2; 0, 3, 1]);
+first = vertices(double(triangles(:,1)) + 1,:);
+second = vertices(double(triangles(:,2)) + 1,:);
+third = vertices(double(triangles(:,3)) + 1,:);
+p2Nodes = [first, second, third, (first + second)/2, ...
+    (second + third)/2, (third + first)/2];
 
 [SL, DL] = radia.assembleSldlGalerkin(vertices, triangles, p2Nodes, 3, 2, 1);
-verifySize(testCase, SL, [3, 3]);
-verifySize(testCase, DL, [3, 3]);
+verifySize(testCase, SL, [4, 4]);
+verifySize(testCase, DL, [4, 4]);
 verifyTrue(testCase, all(isfinite([SL, DL]), "all"));
 verifyGreaterThan(testCase, trace(SL), 0);
 
-dofs = int64(0:5);
+dofs = int64([0, 1, 2, 4, 5, 6; 0, 3, 1, 7, 8, 4]);
 [SLp2, DLp2] = radia.assembleSldlGalerkinP2( ...
-    vertices, triangles, p2Nodes, dofs, 6, 3, 2, 1);
-verifySize(testCase, SLp2, [6, 6]);
-verifySize(testCase, DLp2, [6, 6]);
+    vertices, triangles, p2Nodes, dofs, 9, 3, 2, 1);
+verifySize(testCase, SLp2, [9, 9]);
+verifySize(testCase, DLp2, [9, 9]);
 verifyTrue(testCase, all(isfinite([SLp2, DLp2]), "all"));
 verifyGreaterThan(testCase, trace(SLp2), 0);
+ref = py.importlib.import_module("radia._radia_pybind");
+linear = py.getattr(ref, "_AssembleSLDL_Galerkin");
+quadratic = py.getattr(ref, "_AssembleSLDL_Galerkin_P2");
+pyVertices = py.numpy.asarray(vertices);
+pyTriangles = py.numpy.asarray(triangles);
+pyNodes = py.numpy.asarray(p2Nodes).reshape(int32(2), int32(6), int32(3));
+pyDofs = py.numpy.asarray(dofs);
+expected = linear(pyVertices, pyTriangles, pyNodes, int32(3), int32(2), int32(1));
+verifyEqual(testCase, SL, double(expected{1}));
+verifyEqual(testCase, DL, double(expected{2}));
+expected = quadratic(pyVertices, pyTriangles, pyNodes, pyDofs, ...
+    int32(9), int32(3), int32(2), int32(1));
+verifyEqual(testCase, SLp2, double(expected{1}));
+verifyEqual(testCase, DLp2, double(expected{2}));
 end
 
 function testHACApKBEMLifecycle(testCase)

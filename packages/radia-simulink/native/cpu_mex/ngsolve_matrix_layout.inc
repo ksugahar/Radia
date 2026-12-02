@@ -52,13 +52,23 @@ mxArray* ComplexMatrixOutput(const std::vector<Complex>& values,
     return result;
 }
 
-std::vector<int> IntegerMatrix(const mxArray* value, std::size_t& rows,
+template <typename Index = int>
+std::vector<Index> IntegerMatrix(const mxArray* value, std::size_t& rows,
                                std::size_t& cols, const char* name) {
     if (mxGetNumberOfDimensions(value) != 2 || mxIsSparse(value))
         BadArgument(std::string(name) + " must be a dense two-dimensional integer matrix");
     rows = mxGetM(value);
     cols = mxGetN(value);
-    std::vector<int> result(rows * cols);
+    std::vector<Index> result(rows * cols);
+    if constexpr (std::is_same_v<Index, std::int64_t>) {
+        if (mxIsInt64(value) && !mxIsComplex(value)) {
+            const auto* data = mxGetInt64s(value);
+            for (std::size_t i = 0; i < rows; ++i)
+                for (std::size_t j = 0; j < cols; ++j)
+                    result[i * cols + j] = data[i + j * rows];
+            return result;
+        }
+    }
     if (mxIsInt32(value) && !mxIsComplex(value)) {
         const auto* data = static_cast<const std::int32_t*>(mxGetData(value));
         for (std::size_t i = 0; i < rows; ++i)
