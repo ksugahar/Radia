@@ -962,6 +962,41 @@ verifyEqual(testCase, radia.sibcTerminationImpedance(s, kSibc, d), ...
     z, "RelTol", 1e-14);
 verifyEqual(testCase, radia.sibcTerminationAdmittance(s, kSibc, d), ...
     1 / z, "RelTol", 1e-14);
+ref = py.importlib.import_module("radia._radia_pybind");
+skin = py.getattr(ref, "_SkinImpedance");
+tail = py.getattr(ref, "_SIBCAdmittanceTail");
+impedance = py.getattr(ref, "_SIBCSchurTerminationImpedance");
+admittance = py.getattr(ref, "_SIBCSchurTerminationAdmittance");
+pyS = py.complex(real(s), imag(s));
+verifyEqual(testCase, radia.skinImpedance(s, sigma, mu), pythonComplex(skin(pyS, sigma, mu)));
+verifyEqual(testCase, radia.sibcAdmittanceTail(s, surfaceMeasure, sigma, mu), ...
+    pythonComplex(tail(pyS, surfaceMeasure, sigma, mu)));
+verifyEqual(testCase, radia.sibcTerminationImpedance(s, kSibc, d), ...
+    pythonComplex(impedance(pyS, kSibc, d)));
+verifyEqual(testCase, radia.sibcTerminationAdmittance(s, kSibc, d), ...
+    pythonComplex(admittance(pyS, kSibc, d)));
+end
+
+function value = pythonComplex(z)
+value = complex(double(z.real), double(z.imag));
+end
+
+function testHybridVIMDenseParity(testCase)
+% Guards: matrix layout and multiple right-hand sides across bindings.
+A = [6, 1; 2, 4];
+b = [1, 2; 4, 3];
+keepEliminate = [2, 3; 4, 1];
+eliminateKeep = [1, 4; 2, 5];
+ref = py.importlib.import_module("radia._radia_pybind");
+solve = py.getattr(ref, "_HybridVIMSolve");
+schur = py.getattr(ref, "_HybridVIMSchurComplement");
+expectedSolve = solve(py.numpy.asarray(A), py.numpy.asarray(b));
+expectedSchur = schur(py.numpy.asarray(b), py.numpy.asarray(keepEliminate), ...
+    py.numpy.asarray(eliminateKeep), py.numpy.asarray(A));
+verifyEqual(testCase, radia.internal.callMex("hybrid_vim.solve", A, b), ...
+    double(expectedSolve.real));
+verifyEqual(testCase, radia.internal.callMex("hybrid_vim.schur", b, keepEliminate, eliminateKeep, A), ...
+    double(expectedSchur.real));
 end
 
 function testTetHCurlReducedGram(testCase)
