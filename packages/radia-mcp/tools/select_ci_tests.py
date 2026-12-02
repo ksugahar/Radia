@@ -289,6 +289,16 @@ def build_plan(
     family_servers = _family_to_server(catalog)
 
     for path in changed:
+        if (
+            path.endswith(".md")
+            or (
+                path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
+                and path.endswith((".py", ".ipynb"))
+            )
+            or path == "packages/radia-mcp/tests/inverse_solver_allowlist.json"
+        ):
+            selected.add("tests/test_inverse_solver_contract.py")
+
         if path == "packages/radia-mcp/tests/conftest.py":
             selected.add("tests/test_ci_collection_scope.py")
             continue
