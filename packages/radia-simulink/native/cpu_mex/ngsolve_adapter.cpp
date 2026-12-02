@@ -62,6 +62,12 @@ int RadObjThckPgn(int* result, double center, double length, double* polygon,
                   int vertex_count, char axis, double* magnetization);
 int RadObjCylMag(int* result, double* center, double radius, double height,
                  int segments, char axis, double* magnetization);
+int RadObjArcPgnMag(int* result, double* center, char axis, double* polygon, int vertices,
+                    double* angles, int segments, char symmetry, double* magnetization);
+int RadObjArcCur(int* result, double* center, double* radii, double* angles, double height,
+                 int segments, char segmentation, char axis, double current);
+int RadObjRaceTrk(int* result, double* center, double* radii, double* lengths, double height,
+                  int segments, char segmentation, char axis, double current);
 int RadObjPolyhdr(int* result, double* vertices, int vertex_count, int* faces,
                  int* lengths, int face_count, double* magnetization, double* magnetization_gradient,
                  double* current, double* current_gradient);
@@ -2521,27 +2527,83 @@ char RadiaGeometryAxis(const mxArray* input) {
     return axis.front();
 }
 
+bool AllFinite(const std::vector<double>& values);
+
+std::vector<double> RadiaPolygonCoordinates(const mxArray* polygon) {
+    if (!mxIsDouble(polygon) || mxIsSparse(polygon) || mxIsComplex(polygon)
+        || mxGetNumberOfDimensions(polygon) != 2 || mxGetM(polygon) < 3 || mxGetN(polygon) != 2)
+        BadArgument("polygon must be a real N-by-2 matrix with at least three rows");
+    if (mxGetM(polygon) > INT_MAX / 2)
+        BadArgument("too many polygon coordinates");
+    auto coordinates = radia::matlab::read_row_major(polygon);
+    if (!AllFinite(coordinates))
+        BadArgument("polygon coordinates must be finite");
+    return coordinates;
+}
+
 void RadiaExtrudedPolygon(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     CheckArity(nrhs, 6, nlhs, 1, "ObjThckPgn requires center, length, polygon, axis and magnetization");
     const double center = Scalar(in[1], "center");
     const double length = Scalar(in[2], "length");
-    const auto* polygon = in[3];
-    if (!mxIsDouble(polygon) || mxIsSparse(polygon) || mxIsComplex(polygon)
-        || mxGetNumberOfDimensions(polygon) != 2 || mxGetM(polygon) < 3 || mxGetN(polygon) != 2)
-        BadArgument("polygon must be a real N-by-2 matrix with at least three rows");
-    const int vertices = MatrixDimension(mxGetM(polygon), "vertex count");
-    if (vertices > INT_MAX / 2)
-        BadArgument("too many polygon coordinates");
-    auto coordinates = radia::matlab::read_row_major(polygon);
+    auto coordinates = RadiaPolygonCoordinates(in[3]);
+    const int vertices = static_cast<int>(coordinates.size() / 2);
     const char axis = RadiaGeometryAxis(in[4]);
     auto magnetization = FixedRealVector(in[5], 3, "magnetization");
-    const auto finite = [](double value) { return std::isfinite(value); };
-    if (length <= 0 || !std::all_of(coordinates.begin(), coordinates.end(), finite)
-        || !std::all_of(magnetization.begin(), magnetization.end(), finite))
-        BadArgument("ObjThckPgn requires positive length and finite coordinates and magnetization");
+    if (length <= 0 || !AllFinite(magnetization))
+        BadArgument("ObjThckPgn requires positive length and finite magnetization");
     out[0] = RegisterRadiaObject([&](int* key) {
         return RadObjThckPgn(key, center, length, coordinates.data(), vertices, axis, magnetization.data());
     }, "Radia could not construct the extruded polygon");
+}
+
+void RadiaArcPolygon(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 8, nlhs, 1, "ObjArcPgnMag requires center, axis, profile, angles, segments, symmetry and magnetization");
+    auto center = FixedRealVector(in[1], 2, "center");
+    const char axis = RadiaGeometryAxis(in[2]);
+    auto profile = RadiaPolygonCoordinates(in[3]);
+    const int vertices = static_cast<int>(profile.size() / 2);
+    auto angles = FixedRealVector(in[4], 2, "angles");
+    const int segments = PositiveInteger(in[5], "segments");
+    const auto symmetry = Text(in[6], "symmetry");
+    auto magnetization = FixedRealVector(in[7], 3, "magnetization");
+    if (!AllFinite(center) || !AllFinite(angles) || !AllFinite(magnetization))
+        BadArgument("ObjArcPgnMag requires finite center, angles and magnetization");
+    if (symmetry != "sym" && symmetry != "SYM" && symmetry != "nosym" && symmetry != "NOSYM")
+        BadArgument("ObjArcPgnMag symmetry must be sym or nosym");
+
+    for (int row = 0; row < vertices; ++row) {
+        const int next = (row + 1) % vertices;
+        if (profile[2 * row] == 0.0 && profile[2 * next] == 0.0)
+            BadArgument("ObjArcPgnMag profile edge " + std::to_string(row + 1) + "-"
+                + std::to_string(next + 1)
+                + " lies on the rotation axis and is rejected due to the shared SetArcPolygon defect");
+    }
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjArcPgnMag(key, center.data(), axis, profile.data(), vertices, angles.data(),
+                               segments, symmetry.front(), magnetization.data());
+    }, "Radia could not construct the arc polygon magnet");
+}
+
+template <auto Create>
+void RadiaCurvedCurrent(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 9, nlhs, 1, "curved current requires center, radii, angles or lengths, height, segments, mode, axis and current density");
+    auto center = FixedRealVector(in[1], 3, "center");
+    auto radii = FixedRealVector(in[2], 2, "radii");
+    auto geometry = FixedRealVector(in[3], 2, "angles or lengths");
+    const double height = Scalar(in[4], "height");
+    const int segments = PositiveInteger(in[5], "segments");
+    const auto mode = Text(in[6], "segmentation");
+    const char axis = RadiaGeometryAxis(in[7]);
+    const double current = Scalar(in[8], "current density");
+    if (!AllFinite(center) || !AllFinite(radii) || !AllFinite(geometry) || height <= 0)
+        BadArgument("curved current requires finite geometry and positive height");
+    if (mode.empty() || std::string_view("mMaA").find(mode.front()) == std::string_view::npos)
+        BadArgument("segmentation must be manual or automatic");
+
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return Create(key, center.data(), radii.data(), geometry.data(), height,
+                      segments, mode.front(), axis, current);
+    }, "Radia could not construct the curved current source");
 }
 
 void RadiaCylinder(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6260,6 +6322,9 @@ static constexpr Route routes[] = {
     {"radia.ObjSetM", RadiaObjectSetMagnetization},
     {"radia.ObjM", RadiaObjectMagnetization},
     {"radia.ObjThckPgn", RadiaExtrudedPolygon},
+    {"radia.ObjArcPgnMag", RadiaArcPolygon},
+    {"radia.ObjArcCur", RadiaCurvedCurrent<RadObjArcCur>},
+    {"radia.ObjRaceTrk", RadiaCurvedCurrent<RadObjRaceTrk>},
     {"radia.ObjCylMag", RadiaCylinder},
     {"radia.ObjTetrahedron", RadiaTetrahedralObject<false>},
     {"radia.ObjTetrahedronCurrent", RadiaTetrahedralObject<true>},

@@ -2268,6 +2268,57 @@ clear deleteReference
 clear cleanup
 end
 
+function testCurvedMagnetsAndCurrentsMatchPython(testCase)
+% Guards: annular construction, current coil geometry, and axis-edge rejection.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+profile = [0.2, 0; 0.3, 0; 0.3, 0.1; 0.2, 0.1];
+angles = [0, pi / 4];
+magnetization = [0, 0, 1e5];
+magnet = radia.ObjArcPgnMag([0, 0], "z", profile, angles, 4, "nosym", magnetization);
+pyProfile = py.numpy.asarray(profile);
+refMagnet = reference.ObjArcPgnMag(py.list({0.0, 0.0}), "z", pyProfile.tolist(), ...
+    py.list(num2cell(angles)), int32(4), "nosym", py.list(num2cell(magnetization)));
+deleteMagnet = onCleanup(@() reference.UtiDel(refMagnet));
+center = [0.1, 0.2, 0.3];
+radii = [0.2, 0.3];
+lengths = [0.4, 0.5];
+height = 0.1;
+j = 1e5;
+arc = radia.ObjArcCur(center, radii, angles, height, 8, "m", "z", j);
+track = radia.ObjRaceTrk(center, radii, lengths, height, 8, "m", "z", j);
+pyCenter = py.numpy.asarray(center);
+pyRadii = py.numpy.asarray(radii);
+refArc = reference.ObjArcCur(pyCenter, pyRadii, py.numpy.asarray(angles), height, int32(8), "m", "z", j);
+deleteArc = onCleanup(@() reference.UtiDel(refArc));
+refTrack = reference.ObjRaceTrk(pyCenter, pyRadii, py.numpy.asarray(lengths), height, int32(8), "m", "z", j);
+deleteTrack = onCleanup(@() reference.UtiDel(refTrack));
+point = [0.8, 0.9, 1.2];
+pyPoint = py.numpy.asarray(point);
+tokens = [magnet, arc, track];
+references = {refMagnet, refArc, refTrack};
+for index = 1:3
+    refToken = references{index};
+    verifyEqual(testCase, radia.ObjGeoVol(tokens(index)), double(reference.ObjGeoVol(refToken)));
+    expected = reshape(double(py.numpy.asarray(reference.Fld(refToken, "b", pyPoint))), 1, 3);
+    verifyEqual(testCase, radia.Fld(tokens(index), "b", point), expected);
+end
+
+% The closing edge is on the axis. This call must fail before core entry.
+axisProfile = [0, 0; 0.3, 0; 0.3, 0.1; 0, 0.1];
+try
+    unsafeMagnet = radia.ObjArcPgnMag([0, 0], "z", axisProfile, angles, 4, "nosym", magnetization);
+    %#ok<NASGU>
+    verifyFail(testCase, "An axis-aligned edge must be rejected.");
+catch exception
+    verifyEqual(testCase, exception.identifier, "radia:mex:Exception");
+    verifyTrue(testCase, contains(exception.message, "edge 4-1"));
+    verifyTrue(testCase, contains(exception.message, "SetArcPolygon"));
+end
+clear deleteTrack deleteArc deleteMagnet cleanup
+end
+
 function testExtrudedAndCylindricalMagnetsMatchPython(testCase)
 % Guards: polygon layout, axis convention, volume, and field parity.
 radia.UtiDelAll();
@@ -2382,7 +2433,7 @@ raceTrack = radia.ObjRaceTrk([0, 0, 0], [0.2, 0.3], [0.5, 0.5], ...
     0.1, 8, "m", "z", 1e5);
 filament = radia.ObjFlmCur([0, 0, 0; 1, 0, 0; 1, 1, 0], 1);
 arcPolygonMagnet = radia.ObjArcPgnMag([0, 0], "z", ...
-    [0, 0; 0.2, 0; 0.2, 0.2], [0, pi / 4], 4, "nosym", [0, 0, 1]);
+    [0.1, 0; 0.2, 0; 0.2, 0.2; 0.1, 0.2], [0, pi / 4], 4, "nosym", [0, 0, 1]);
 background = radia.ObjBckg([0, 0, 1]);
 
 handles = [polygonObject, cylinder, rectangularCurrent, arcCurrent, raceTrack, ...
