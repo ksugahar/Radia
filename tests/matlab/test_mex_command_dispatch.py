@@ -140,12 +140,6 @@ RESTORE_TODO = {
     "equivalence.harmonic",
     "equivalence.static_h",
     "evrs.tmethod",
-    "hybrid_vim.schur",
-    "hybrid_vim.sibc_admittance_tail",
-    "hybrid_vim.sibc_termination_admittance",
-    "hybrid_vim.sibc_termination_impedance",
-    "hybrid_vim.skin_impedance",
-    "hybrid_vim.solve",
     "stream.aca_tsvd",
 }
 
