@@ -93,14 +93,14 @@ def write_hdiv_device_setup(request, output):
 
 
 def main(argv=None):
-    """``python -m radia_simulink.hdiv <request.json> <setup.h5>``; this process owns its TaskManager."""
+    """``python -I -B prepare_hdiv_device_setup.py <request.json> <setup.h5>``; this process owns its TaskManager."""
     import argparse
     import json
-    import ngsolve
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("request")
     parser.add_argument("output")
     args = parser.parse_args(argv)
+    import ngsolve
     with open(args.request, encoding="utf-8") as stream:
         request = json.load(stream)
     with ngsolve.TaskManager():

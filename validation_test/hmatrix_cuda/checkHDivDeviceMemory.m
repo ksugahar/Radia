@@ -1,7 +1,7 @@
 function result=checkHDivDeviceMemory(inputsDir,outputDir)
 % 100-run process and device memory slope of the HDiv device solve, under the
 % limits of gateway_memory_protocol.json. inputsDir holds hdiv-device-setup.h5
-% from `python -m radia_simulink.hdiv`. Writes result.json in outputDir.
+% from `python -I -B packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py`. Writes result.json in outputDir.
 % Passing the limits is not proof of zero leaks or an exact global peak.
 protocol=jsondecode(fileread(fullfile(fileparts(mfilename('fullpath')),'gateway_memory_protocol.json')));
 device=gpuDevice;wait(device);

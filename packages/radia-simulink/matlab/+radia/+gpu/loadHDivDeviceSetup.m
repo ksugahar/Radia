@@ -1,7 +1,7 @@
 function setup=loadHDivDeviceSetup(path)
 % Read a radia.hdiv-device-setup.v1 HDF5 artifact into the checked struct that
 % radia_hdiv_device consumes. The artifact comes from prepareHDivDeviceSetup or
-% from `python -m radia_simulink.hdiv request.json setup.h5` run beforehand, so
+% from `python -I -B packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py request.json setup.h5` run beforehand, so
 % a MATLAB session consuming it needs no Python.
 arguments
     path (1,:) char {mustBeNonempty}

@@ -41,7 +41,7 @@ def _setup(compression):
 
 @pytest.mark.parametrize("compression", ["aca", "dense"])
 def test_device_publisher_owns_flat_columns_and_numbering(tmp_path, monkeypatch, compression):
-    module = load("packages/radia-simulink/src/radia_simulink/hdiv.py")
+    module = load("packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py")
     data = _setup(compression)
     calls = []
 
@@ -85,7 +85,7 @@ def test_device_publisher_owns_flat_columns_and_numbering(tmp_path, monkeypatch,
 def test_setup_file_keeps_tables_and_rejects_unknown_requests(tmp_path, monkeypatch, compression):
     """Guards: the process boundary keeps every table, dtype and scalar and rejects unknown fields."""
     h5py = pytest.importorskip("h5py")
-    module = load("packages/radia-simulink/src/radia_simulink/hdiv.py")
+    module = load("packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py")
     data = _setup(compression)
     aca = dict(eps=1e-8, eta=2, leaf_size=32, max_rank=64, rank_cap="fail") if compression == "aca" else None
     seen = {}
