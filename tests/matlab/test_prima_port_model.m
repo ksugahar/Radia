@@ -8,14 +8,15 @@ testCase.assumeTrue(license("test", "Control_Toolbox") && ~isempty(ver("control"
     "Control System Toolbox is required.");
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
+addpath(fullfile(repoRoot, "packages", "radia-simulink", "matlab"));
 folder = string(tempname("C:\temp"));
 pythonExecutable = string(getenv("RADIA_PYTHON_EXECUTABLE"));
 if strlength(pythonExecutable) == 0
     pythonExecutable = "python";
 end
-helper = fullfile(repoRoot, "tests", "matlab", "prima_port_model_python_reference.py");
-command = quoteCommandArgument(pythonExecutable) + " " + ...
+helper = fullfile(repoRoot, "packages", "radia-simulink", "tools", ...
+    "python_oracles", "prima_port_model_reference.py");
+command = quoteCommandArgument(pythonExecutable) + " -I -B " + ...
     quoteCommandArgument(helper) + " " + quoteCommandArgument(folder);
 [status, output] = radia.internal.runPythonProcess(command);
 if status ~= 0

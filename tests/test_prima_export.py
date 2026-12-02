@@ -1,6 +1,5 @@
 """PRIMA port models: orientation, pole-residue form, LTI exchange."""
 from __future__ import annotations
-import radia_simulink.ports as gpu_ports
 
 import json
 import math
@@ -10,11 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from radia import prima_export as pe
-
-sys.path.insert(0, str(Path(__file__).resolve().parent / "matlab"))
-from prima_port_model_python_reference import (  # noqa: E402
-    coupled_rl_admittance, rc_two_port_impedance)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/radia-simulink/tools/python_oracles"))
+from prima_port_model_reference import (  # noqa: E402
+    coupled_rl_admittance, export_prima_lti_json, prima_export as pe, rc_two_port_impedance)
 
 
 def test_inverse_is_the_exact_other_orientation():
@@ -64,7 +61,7 @@ def test_unstable_and_malformed_models_fail_loudly():
 
 def test_lti_exchange_is_row_major_and_self_checking(tmp_path):
     model = rc_two_port_impedance()
-    path = gpu_ports.export_prima_lti_json(model, tmp_path / "rc.json", metadata={"note": "x"})
+    path = export_prima_lti_json(model, tmp_path / "rc.json", metadata={"note": "x"})
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["schema"] == pe.SCHEMA
     assert (payload["input_unit"], payload["output_unit"]) == ("A", "V")
