@@ -136,7 +136,7 @@ def solve_force_pair(dz_m=0.0):
 
 
 if __name__ == "__main__":
-    fz, _ = solve_force()
+    fz = solve_force()
     ref = -2.1928
     print(f"\nF_z (baseline full-FEM) = {fz:+.4f} N")
     print(f"reference (lab .mat, dZ=0)  = {ref:+.4f} N")
