@@ -171,7 +171,7 @@ build needs the approved SDK. CUDA replay follows CPU parity.
 | --- | --- |
 | makeMotorAngleFamily and buildMotorAngleFamilyModel | Angle-indexed legacy model and model builder; check compatibility with the full C ABI plant and typed control ports. |
 | motorAngleFamilyMexSFunction | Existing discrete block pattern; full motor DLL handle lifecycle, reset, and drive-mode contract remain open. |
-| motor_rom_export.py and motor C ABI | Offline bundle export and native CPU step; versioned HDF5 reader and installed MEX parity remain open. |
+| Motor C ABI | Native CPU step; versioned HDF5 reader and installed MEX parity remain open. |
 | Public open-circuit FOM trace | Cogging table input; supplies neither loaded flux nor controller-ready current dynamics. |
 
 The open-circuit exchange uses the same angle-periodic schema with a
