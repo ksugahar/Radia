@@ -80,8 +80,6 @@ PENDING_COMMANDS = {
     "radia.MatPlayHysteresis",
     "radia.ObjBckg",
     "radia.ObjCenFld",
-    "radia.Solve",
-    "radia.SolveNonl",
     # reactor
     "reactor.create",
     "reactor.destroy",
@@ -107,6 +105,9 @@ CHARGE_GRAM_COMMANDS = (
     "hacapk.charge_gram.matvec_transpose",
     "hacapk.charge_gram.matvec_sym",
 )
+
+
+WAITING_CORE_FIX = {"radia.Solve", "radia.SolveNonl"}
 
 
 # TODO: Remove each command in the commit that restores its native route.
@@ -139,16 +140,6 @@ RESTORE_TODO = {
     "equivalence.harmonic",
     "equivalence.static_h",
     "evrs.tmethod",
-    "hacapk.bem.build",
-    "hacapk.bem.create",
-    "hacapk.bem.destroy",
-    "hacapk.bem.info",
-    "hacapk.bem.matvec",
-    "hacapk.peec.build",
-    "hacapk.peec.create",
-    "hacapk.peec.destroy",
-    "hacapk.peec.info",
-    "hacapk.peec.matvec",
     "hdiv.affine_cell_self_energy_shape_derivative",
     "hdiv.field_evaluator.from_cloud",
     "hdiv.field_evaluator.from_curved_tet",
@@ -189,8 +180,8 @@ def test_matlab_commands_have_native_routes():
     callers = matlab_calls()
     dispatched = dispatch_names(lambda name: (NATIVE / name).read_text(encoding="utf-8"))
     unresolved = callers.keys() - dispatched
-    allowed = PENDING_COMMANDS | RESTORE_TODO
-    assert not (PENDING_COMMANDS & RESTORE_TODO)
+    allowed = PENDING_COMMANDS | RESTORE_TODO | WAITING_CORE_FIX
+    assert len(allowed) == len(PENDING_COMMANDS) + len(RESTORE_TODO) + len(WAITING_CORE_FIX)
     stale = allowed - unresolved
     missing = unresolved - allowed
     assert not (missing or stale), "\n".join(

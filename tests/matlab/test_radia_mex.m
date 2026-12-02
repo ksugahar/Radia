@@ -1032,6 +1032,7 @@ verifyGreaterThan(testCase, trace(SLp2), 0);
 end
 
 function testHACApKBEMLifecycle(testCase)
+% Guards: checked lifecycle and same-kernel application against Python.
 coordinates = [0, 0, 0; 1, 0, 0; 0, 1, 0];
 entries = [4, 0.2, 0.1; 0.2, 3, 0.4; 0.1, 0.4, 2];
 before = radia.apiInfo();
@@ -1045,12 +1046,17 @@ verifyTrue(testCase, info.valid);
 verifyEqual(testCase, info.n_dof, 3);
 x = [1; -2; 0.5];
 verifyEqual(testCase, manager.matvec(x), entries * x, "AbsTol", 1e-10);
+ref = py.importlib.import_module("radia._radia_pybind");
+oracle = ref.HACApKBEMManager(py.numpy.asarray(coordinates), py.numpy.asarray(entries));
+verifyTrue(testCase, logical(oracle.BuildHMatrix(1e-10, int32(2), 2.0, int32(20), int32(0))));
+verifyEqual(testCase, manager.matvec(x), reshape(double(oracle.MatVec(py.numpy.asarray(x.'))), [], 1));
 delete(manager);
 after = radia.apiInfo();
 verifyEqual(testCase, after.handle_count, before.handle_count);
 end
 
 function testHACApKPEECLifecycle(testCase)
+% Guards: checked lifecycle and same-kernel application against Python.
 centers = [0, 0, 0; 0.01, 0, 0; 0.02, 0, 0];
 directions = repmat([0, 0, 1], 3, 1);
 lengths = 0.1 * ones(3, 1);
@@ -1071,6 +1077,12 @@ y = manager.matvec([1; -2; 0.5]);
 verifySize(testCase, y, [3, 1]);
 verifyTrue(testCase, all(isfinite(y)));
 verifyGreaterThan(testCase, norm(y), 0);
+ref = py.importlib.import_module("radia._radia_pybind");
+oracle = ref.HACApKPEECManager(py.numpy.asarray(centers), py.numpy.asarray(directions), ...
+    py.numpy.asarray(lengths.'), py.numpy.asarray(widths.'), ...
+    py.numpy.asarray(heights.'), py.numpy.asarray(sigmas.'));
+verifyTrue(testCase, logical(oracle.BuildHMatrix(1e-10, int32(2), 3.0, int32(20), int32(0))));
+verifyEqual(testCase, y, reshape(double(oracle.MatVec(py.numpy.asarray([1, -2, 0.5]))), [], 1));
 delete(manager);
 after = radia.apiInfo();
 verifyEqual(testCase, after.handle_count, before.handle_count);

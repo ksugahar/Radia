@@ -497,14 +497,14 @@
       "native_command": "radia.Solve",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.Solve",
-      "status": "planned"
+      "status": "waiting_core_fix"
     },
     {
       "matlab_wrapper": "matlab/+radia/SolveNonl.m",
       "native_command": "radia.SolveNonl",
       "wave": "W3",
       "pybind11_oracle_entry": "radia._radia_pybind.SolveNonl",
-      "status": "planned"
+      "status": "waiting_core_fix"
     },
     {
       "matlab_wrapper": "matlab/+radia/solverConfig.m",

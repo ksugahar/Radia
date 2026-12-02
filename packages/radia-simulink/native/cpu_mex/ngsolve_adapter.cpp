@@ -3,6 +3,8 @@
 #include "../state_space.hpp"
 
 #include "rad_hdiv_field_evaluator.h"
+#include "rad_hacapk_bem.h"
+#include "rad_hacapk_peec.h"
 #include "rad_ngsolve_field_coefficients.h"
 #include "rad_planar_charges.h"
 #include "rad_ngsolve_operators.h"
@@ -247,6 +249,14 @@ struct ChargeGramHandle {
 };
 
 std::unordered_map<std::uint64_t, std::unique_ptr<ChargeGramHandle>> charge_gram_registry;
+struct HACApKBoundaryHandle {
+    bool peec = false;
+    std::vector<double> coordinates;
+    std::vector<double> entries;
+    std::unique_ptr<radia::PEECMatrixBuilder> builder;
+    std::unique_ptr<RadHACApKBase> manager;
+};
+std::unordered_map<std::uint64_t, std::unique_ptr<HACApKBoundaryHandle>> hacapk_boundary_registry;
 struct ChargeGramDerivativeHandle {
     std::shared_ptr<RadHACApKChargeGram> parent;
     std::unique_ptr<RadHACApKChargeGramDerivative> manager;
@@ -4084,6 +4094,106 @@ void ChargeGramDestroy(int nlhs, mxArray**, int nrhs, const mxArray** prhs) {
                       "invalid or stale HACApK charge-Gram handle");
 }
 
+HACApKBoundaryHandle& HACApKBoundary(std::uint64_t token, bool peec) {
+    const auto found = hacapk_boundary_registry.find(token);
+    if (found == hacapk_boundary_registry.end() || found->second->peec != peec)
+        BadArgument("invalid, stale or wrong-family HACApK handle");
+    return *found->second;
+}
+
+template <bool PEEC>
+void HACApKBoundaryCreate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, PEEC ? 7 : 3, nlhs, 1, "invalid HACApK constructor arguments");
+    std::size_t rows = 0, columns = 0, other_rows = 0, other_columns = 0;
+    auto coordinates = RealMatrix(in[1], rows, columns, "coordinates");
+    auto entries = RealMatrix(in[2], other_rows, other_columns,
+                              PEEC ? "directions" : "entries");
+    if (rows == 0 || rows > INT_MAX || columns != 3 || other_rows != rows
+        || other_columns != (PEEC ? 3 : rows) || !AllFinite(coordinates) || !AllFinite(entries))
+        BadArgument("HACApK geometry and entries must have finite values and matching dimensions");
+    auto holder = std::make_unique<HACApKBoundaryHandle>();
+    holder->peec = PEEC;
+    if constexpr (PEEC) {
+        const auto lengths = FixedRealVector(in[3], rows, "lengths");
+        const auto widths = FixedRealVector(in[4], rows, "widths");
+        const auto heights = FixedRealVector(in[5], rows, "heights");
+        const auto sigmas = FixedRealVector(in[6], rows, "conductivities");
+        if (!AllFinite(lengths) || !AllFinite(widths) || !AllFinite(heights) || !AllFinite(sigmas))
+            BadArgument("PEEC dimensions and conductivities must be finite");
+        holder->builder = std::make_unique<radia::PEECMatrixBuilder>();
+        for (std::size_t row = 0; row < rows; ++row) {
+            const auto offset = 3 * row;
+            const double direction_norm = std::hypot(entries[offset], entries[offset + 1], entries[offset + 2]);
+            const TVector3d direction(entries[offset], entries[offset + 1], entries[offset + 2]);
+            if (lengths[row] <= 0 || widths[row] <= 0 || heights[row] <= 0 || sigmas[row] <= 0
+                || !std::isfinite(direction_norm) || direction_norm == 0)
+                BadArgument("PEEC requires positive dimensions and conductivity and nonzero directions");
+            holder->builder->AddSegment(radia::PEECSegment(
+                TVector3d(coordinates[offset], coordinates[offset + 1], coordinates[offset + 2]),
+                direction, lengths[row], widths[row], heights[row], sigmas[row]));
+        }
+        holder->manager = std::make_unique<RadHACApKPEECManager>(*holder->builder);
+    } else {
+        holder->coordinates = std::move(coordinates);
+        holder->entries = std::move(entries);
+        holder->manager = std::make_unique<RadHACApKBEMManager>(
+            holder->coordinates.data(), holder->entries.data(), static_cast<int>(rows));
+    }
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto token = next_handle++;
+    hacapk_boundary_registry.emplace(token, std::move(holder));
+    *mxGetUint64s(result.get()) = token;
+    mexLock();
+    out[0] = result.release();
+}
+
+template <bool PEEC>
+void HACApKBoundaryDestroy(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 0, "HACApK destroy requires a handle");
+    {
+        std::lock_guard<std::mutex> guard(registry_mutex);
+        const auto token = Handle(in[1]);
+        HACApKBoundary(token, PEEC);
+        hacapk_boundary_registry.erase(token);
+    }
+    mexUnlock();
+}
+
+template <bool PEEC>
+void HACApKBoundaryBuild(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 7, nlhs, 1, "HACApK build requires a handle and five build options");
+    auto params = PEEC ? RadHACApKPEECDefaultParams() : RadHACApKBEMDefaultParams();
+    const double eps = Scalar(in[2], "aca_eps");
+    const int leaf = IntegerScalar(in[3], "leaf_size");
+    const double eta = Scalar(in[4], "eta");
+    const int rank = IntegerScalar(in[5], "max_rank");
+    params.print_level = IntegerScalar(in[6], "print_level");
+    if (eps > 0) params.aca_eps = eps;
+    if (leaf > 0) params.leaf_size = leaf;
+    if (eta > 0) params.eta = eta;
+    if (rank > 0) params.max_rank = rank;
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    out[0] = mxCreateLogicalScalar(HACApKBoundary(Handle(in[1]), PEEC).manager->BuildHMatrix(params));
+}
+
+template <bool PEEC>
+void HACApKBoundaryMatVec(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "HACApK matvec requires a handle and vector");
+    const auto x = RealVector(in[2], "x");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    auto& manager = *HACApKBoundary(Handle(in[1]), PEEC).manager;
+    if (!manager.IsValid() || manager.GetNDOF() <= 0
+        || x.size() != static_cast<std::size_t>(manager.GetNDOF()) || !AllFinite(x))
+        BadArgument("HACApK matvec requires a built operator and one finite value per DOF");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        mxCreateDoubleMatrix(x.size(), 1, mxREAL), &mxDestroyArray);
+    manager.MatVecInto(x, mxGetDoubles(result.get()), x.size());
+    out[0] = result.release();
+}
+
 void ChargeGramCreateMonopole(int nlhs, mxArray* plhs[], int nrhs,
                               const mxArray* prhs[]) {
     CheckArity(nrhs, 4, nlhs, 1,
@@ -4155,29 +4265,38 @@ void ChargeGramEntry(int nlhs, mxArray* plhs[], int nrhs,
         holder.manager->GetInteractionMatrixElement(i - 1, j - 1));
 }
 
-void ChargeGramInfo(int nlhs, mxArray* plhs[], int nrhs,
-                    const mxArray* prhs[]) {
-    CheckArity(nrhs, 2, nlhs, 1,
-        "info = radia_mex('hacapk.charge_gram.info', handle)");
-    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
-    const auto& stats = holder.manager->GetStats();
+mxArray* HACApKInfo(const RadHACApKBase& manager, int n_dof) {
+    const auto& stats = manager.GetStats();
     const char* fields[] = {
         "n_dof", "valid", "n_lowrank", "n_dense", "max_rank", "n_leaves",
         "compression", "build_time", "memory_mb", "dense_memory_mb"};
-    plhs[0] = mxCreateStructMatrix(1, 1, 10, fields);
-    mxSetField(plhs[0], 0, "n_dof",
-               mxCreateDoubleScalar(holder.n_dof));
-    mxSetField(plhs[0], 0, "valid",
-               mxCreateLogicalScalar(holder.manager->IsValid()));
-    mxSetField(plhs[0], 0, "n_lowrank", mxCreateDoubleScalar(stats.n_lowrank));
-    mxSetField(plhs[0], 0, "n_dense", mxCreateDoubleScalar(stats.n_dense));
-    mxSetField(plhs[0], 0, "max_rank", mxCreateDoubleScalar(stats.max_rank));
-    mxSetField(plhs[0], 0, "n_leaves", mxCreateDoubleScalar(stats.n_leaves));
-    mxSetField(plhs[0], 0, "compression", mxCreateDoubleScalar(stats.compression));
-    mxSetField(plhs[0], 0, "build_time", mxCreateDoubleScalar(stats.build_time));
-    mxSetField(plhs[0], 0, "memory_mb", mxCreateDoubleScalar(stats.memory_mb));
-    mxSetField(plhs[0], 0, "dense_memory_mb",
+    mxArray* result = mxCreateStructMatrix(1, 1, 10, fields);
+    mxSetField(result, 0, "n_dof", mxCreateDoubleScalar(n_dof));
+    mxSetField(result, 0, "valid", mxCreateLogicalScalar(manager.IsValid()));
+    mxSetField(result, 0, "n_lowrank", mxCreateDoubleScalar(stats.n_lowrank));
+    mxSetField(result, 0, "n_dense", mxCreateDoubleScalar(stats.n_dense));
+    mxSetField(result, 0, "max_rank", mxCreateDoubleScalar(stats.max_rank));
+    mxSetField(result, 0, "n_leaves", mxCreateDoubleScalar(stats.n_leaves));
+    mxSetField(result, 0, "compression", mxCreateDoubleScalar(stats.compression));
+    mxSetField(result, 0, "build_time", mxCreateDoubleScalar(stats.build_time));
+    mxSetField(result, 0, "memory_mb", mxCreateDoubleScalar(stats.memory_mb));
+    mxSetField(result, 0, "dense_memory_mb",
                mxCreateDoubleScalar(stats.dense_memory_mb));
+    return result;
+}
+
+void ChargeGramInfo(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "HACApK charge-Gram info requires a handle");
+    const auto& holder = ChargeGram(Handle(in[1]));
+    out[0] = HACApKInfo(*holder.manager, holder.n_dof);
+}
+
+template <bool PEEC>
+void HACApKBoundaryInfo(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "HACApK info requires a handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto& manager = *HACApKBoundary(Handle(in[1]), PEEC).manager;
+    out[0] = HACApKInfo(manager, manager.GetNDOF());
 }
 
 void ChargeGramCreateSampled(const std::string& command, int nlhs,
@@ -6913,6 +7032,16 @@ static constexpr Route routes[] = {
         ChargeGramCreateSampled("hacapk.charge_gram.create_sampled_planar_log", nl, out, nr, in);
     }},
     {"hacapk.charge_gram.build", ChargeGramBuild},
+    {"hacapk.bem.create", HACApKBoundaryCreate<false>},
+    {"hacapk.bem.build", HACApKBoundaryBuild<false>},
+    {"hacapk.bem.matvec", HACApKBoundaryMatVec<false>},
+    {"hacapk.bem.info", HACApKBoundaryInfo<false>},
+    {"hacapk.bem.destroy", HACApKBoundaryDestroy<false>},
+    {"hacapk.peec.create", HACApKBoundaryCreate<true>},
+    {"hacapk.peec.build", HACApKBoundaryBuild<true>},
+    {"hacapk.peec.matvec", HACApKBoundaryMatVec<true>},
+    {"hacapk.peec.info", HACApKBoundaryInfo<true>},
+    {"hacapk.peec.destroy", HACApKBoundaryDestroy<true>},
     {"hacapk.charge_gram.create_monopole", ChargeGramCreateMonopole},
     {"hacapk.charge_gram.destroy", ChargeGramDestroy},
     {"hacapk.charge_gram.entry", ChargeGramEntry},
@@ -7019,7 +7148,7 @@ mxArray* ngsolve_gateway_info(int shared_cpu_threads)
     const auto count = coefficient_registry.size() + gridfunction_registry.size()
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
-        + solver_registry.size() + charge_gram_registry.size()
+        + solver_registry.size() + charge_gram_registry.size() + hacapk_boundary_registry.size()
         + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size() + state_space_registry.size() + radia_object_registry.size();
     mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
     return result;

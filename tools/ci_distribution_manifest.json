@@ -975,6 +975,66 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_constants.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_hacapk_bem.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_hacapk_peec.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_peec_matrices.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_peec_volume.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_hacapk_hdiv.h",
       "owners": [
         "radia",
@@ -3015,6 +3075,11 @@
         "src/core/rad_blas.h",
         "src/core/rad_hacapk.h",
         "src/core/rad_hacapk_hdiv.h",
+        "src/core/rad_constants.h",
+        "src/core/rad_hacapk_bem.h",
+        "src/core/rad_hacapk_peec.h",
+        "src/core/rad_peec_matrices.h",
+        "src/core/rad_peec_volume.h",
         "src/core/rad_ngsolve_field_coefficients.h",
         "src/core/rad_ngsolve_operators.h",
         "src/core/rad_ngsolve_radia_field.h",
