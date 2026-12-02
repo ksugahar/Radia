@@ -44,15 +44,23 @@ end
 function start(block)
 block.Dwork(1).Data = 0;
 config = radia.simulink.validateIHNativeConfig(block.DialogPrm(1).Data);
-set_param(block.BlockHandle,"UserData",config,"UserDataPersistent","off");
+heatWeights = double(config.heat_cell_weights(:));
+heatWeightSum = sum(heatWeights);
+if ~(isfinite(heatWeightSum) && heatWeightSum > 0)
+    error("radia:simulink:IHMonitorWeights", ...
+        "IH monitor weights must have a finite positive sum.");
+end
+state = struct("heatWeights", heatWeights, "heatWeightSum", heatWeightSum, ...
+    "evaluateTemperature", radia.simulink.ihTemperatureEvaluator(config));
+set_param(block.BlockHandle,"UserData",state,"UserDataPersistent","off");
 end
 
 function outputs(block)
-config = get_param(block.BlockHandle,"UserData");
+state = get_param(block.BlockHandle,"UserData");
 heat = double(block.InputPort(1).Data(:));
 temperature = double(block.InputPort(2).Data(:));
-heatWeights = double(config.heat_cell_weights(:));
-temperatureStatistics = radia.simulink.ihTemperatureStatistics(config,temperature);
+temperatureStatistics = state.evaluateTemperature(temperature);
+integratedHeat = dot(heat, state.heatWeights);
 revision = double(block.InputPort(6).Data);
 if any(~isfinite(heat)) || ...
         any(~isfinite([block.InputPort(3).Data;block.InputPort(4).Data;block.InputPort(5).Data]))
@@ -71,9 +79,9 @@ block.OutputPort(6).Data = double(block.InputPort(3).Data);
 block.OutputPort(7).Data = double(block.InputPort(4).Data);
 block.OutputPort(8).Data = double(block.InputPort(5).Data);
 block.OutputPort(9).Data = min(heat);
-block.OutputPort(10).Data = weightedMean(heat, heatWeights);
+block.OutputPort(10).Data = integratedHeat / state.heatWeightSum;
 block.OutputPort(11).Data = max(heat);
-block.OutputPort(12).Data = dot(heat, heatWeights);
+block.OutputPort(12).Data = integratedHeat;
 block.OutputPort(13).Data = temperatureStatistics(1);
 block.OutputPort(14).Data = temperatureStatistics(2);
 block.OutputPort(15).Data = temperatureStatistics(3);
@@ -81,13 +89,4 @@ end
 
 function update(block)
 block.Dwork(1).Data = block.Dwork(1).Data + 1;
-end
-
-function value = weightedMean(field, weights)
-denominator = sum(weights);
-if ~(isfinite(denominator) && denominator > 0)
-    error("radia:simulink:IHMonitorWeights", ...
-        "IH monitor weights must have a finite positive sum.");
-end
-value = dot(field, weights) / denominator;
 end

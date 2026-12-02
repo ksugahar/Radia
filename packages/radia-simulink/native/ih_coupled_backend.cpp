@@ -6,6 +6,6 @@ std::unique_ptr<PhysicsBackend> make_coupled_physics_backend(const CoupledConfig
     // Direct callers receive the same structural gate as CoupledDomain callers.
     (void)validate_config(config);
     throw DomainError(ErrorCode::unsupported_physics,
-        "IH backend independent_cpu is not implemented; no fallback. See packages/radia-simulink/docs/COUPLED_DOMAIN_INTERFACE.md");
+        "IH backend independent_cpu is unavailable because no production physics provider is qualified.");
 }
 } // namespace radia_ih::detail

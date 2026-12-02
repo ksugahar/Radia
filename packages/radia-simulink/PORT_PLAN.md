@@ -1,5 +1,7 @@
 # MATLAB port routing
 
+This document records stable port contracts. Keep milestone progress and run evidence in the owning execution plan.
+
 The table describes candidate ports beyond the four approved 0.1.5
 commands. MEX-required routes keep matrices, factors and preconditioners
 on their selected backend. Use checked handles and verify parity against
