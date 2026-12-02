@@ -17,7 +17,7 @@ void unavailable(const radia_ih::CoupledConfig& config) {
         const std::string message=e.what();
         factory_rejected=e.code()==ErrorCode::unsupported_physics &&
             message.find("independent_cpu")!=std::string::npos &&
-            message.find("COUPLED_DOMAIN_INTERFACE.md")!=std::string::npos;
+            message.find("production physics provider")!=std::string::npos;
     }
     require(factory_rejected,"Production factory must raise unsupported_physics");
     bool constructor_rejected=false;
