@@ -54,6 +54,8 @@ checkedSources = [
     nativeRoot + "/cpu_mex/gateway.cpp"
     nativeRoot + "/cpu_mex/field_mex.cpp"
     nativeRoot + "/cpu_mex/ngsolve_adapter.cpp"
+    nativeRoot + "/cpu_mex/state_space_commands.inc"
+    nativeRoot + "/cpu_mex/ngsolve_route_tables.inc"
     nativeRoot + "/cpu_mex/ngsolve_matrix_layout.inc"
     nativeRoot + "/state_space.cpp"
     nativeRoot + "/state_space.hpp"
