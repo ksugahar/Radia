@@ -3,6 +3,7 @@
 #include "../state_space.hpp"
 
 #include "rad_hdiv_field_evaluator.h"
+#include "rad_hdiv_vim.h"
 #include "rad_hacapk_bem.h"
 #include "rad_hacapk_peec.h"
 #include "rad_ngsolve_field_coefficients.h"
@@ -6284,6 +6285,89 @@ void ChargeGramCreateFieldEvaluator(int nlhs, mxArray* plhs[], int nrhs,
         holder.manager->CreateConfiguredFieldEvaluator(magnetization, options)));
 }
 
+void HDivFieldFromTet(int nlhs, mxArray* plhs[], int nrhs,
+                      const mxArray* prhs[]) {
+    if (nlhs != 1 && nlhs != 2)
+        BadArgument("usage: handle = radia_mex('hdiv.field_evaluator.from_tet', volume, surface, image_masks, image_signs [, options])");
+    if (nrhs != 5 && nrhs != 11)
+        BadArgument("usage: handle = radia_mex('hdiv.field_evaluator.from_tet', volume, surface, image_masks, image_signs [, leaf_size, theta, tree_min_sources, auto_min_work, tree_relative_tolerance, probe_count])");
+    std::size_t volume_rows = 0, volume_cols = 0;
+    std::size_t surface_rows = 0, surface_cols = 0;
+    auto volume = RealMatrix(prhs[1], volume_rows, volume_cols, "volume");
+    auto surface = RealMatrix(prhs[2], surface_rows, surface_cols, "surface");
+    if (volume_cols != 16 || surface_cols != 22 || !AllFinite(volume) || !AllFinite(surface))
+        BadArgument("volume must be N-by-16 and surface must be M-by-22");
+    auto image_masks = IntegerVector(prhs[3], "image_masks");
+    auto image_signs = RealVector(prhs[4], "image_signs");
+    const auto options = FieldOptions(nrhs, prhs, 5,
+        "handle = radia_mex('hdiv.field_evaluator.from_tet', volume, surface, image_masks, image_signs [, options])");
+    auto evaluator = HDivFieldEvaluator::FromTet(
+        std::move(volume), std::move(surface), std::move(image_masks),
+        std::move(image_signs), options);
+    plhs[0] = Uint64Output(RegisterField(std::move(evaluator)));
+    if (nlhs == 2) {
+        const char* fields[] = {"volume_count", "surface_count"};
+        plhs[1] = mxCreateStructMatrix(1, 1, 2, fields);
+        mxSetField(plhs[1], 0, "volume_count", mxCreateDoubleScalar(volume_rows));
+        mxSetField(plhs[1], 0, "surface_count", mxCreateDoubleScalar(surface_rows));
+    }
+}
+
+void HDivFieldFromCloud(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    if (nlhs != 1 || (nrhs != 5 && nrhs != 11))
+        BadArgument("usage: handle = radia_mex('hdiv.field_evaluator.from_cloud', xyz, strength, image_masks, image_signs [, leaf_size, theta, tree_min_sources, auto_min_work, tree_relative_tolerance, probe_count])");
+    std::size_t rows = 0, cols = 0;
+    auto xyz = RealMatrix(prhs[1], rows, cols, "xyz");
+    if (cols != 3)
+        BadArgument("xyz must be N-by-3");
+    auto strength = RealVector(prhs[2], "strength");
+    if (strength.size() != rows || !AllFinite(xyz) || !AllFinite(strength))
+        BadArgument("strength must have one entry per xyz row");
+    const auto options = FieldOptions(nrhs, prhs, 5,
+        "handle = radia_mex('hdiv.field_evaluator.from_cloud', xyz, strength, image_masks, image_signs [, options])");
+    plhs[0] = Uint64Output(RegisterField(HDivFieldEvaluator::FromCloud(
+        std::move(xyz), std::move(strength), IntegerVector(prhs[3], "image_masks"),
+        RealVector(prhs[4], "image_signs"), options)));
+}
+
+void AffineCellSelfEnergyShapeDerivative(
+    int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 1,
+        "result = radia_mex('hdiv.affine_cell_self_energy_shape_derivative', "
+        "cell_type, nodes, velocities)");
+    const std::string cell_type = Text(prhs[1], "cell_type");
+    const int kind = cell_type == "tet" ? 0 :
+                     cell_type == "hex" ? 1 :
+                     cell_type == "wedge" ? 2 : -1;
+    if (kind < 0)
+        BadArgument("cell_type must be 'tet', 'hex', or 'wedge'");
+    const std::size_t node_count = kind == 0 ? 4u : (kind == 1 ? 8u : 6u);
+
+    std::size_t node_rows = 0, node_cols = 0;
+    auto nodes = RealMatrix(prhs[2], node_rows, node_cols, "nodes");
+    if (node_rows != node_count || node_cols != 3)
+        BadArgument("nodes must have shape element_nodes-by-3");
+
+    std::size_t mode_count = 0, velocity_nodes = 0, components = 0;
+    const auto velocities = RealTensor3(prhs[3], mode_count, velocity_nodes, components, "velocities");
+    if (mode_count == 0 || mode_count > INT_MAX || velocity_nodes != node_count || components != 3
+        || !AllFinite(nodes) || !AllFinite(velocities))
+        BadArgument("nodes and velocities must be finite, with velocities shaped modes-by-nodes-by-3");
+
+    const auto result = rad_hdiv::AffineCellSelfEnergyShapeDerivative(
+        kind, nodes, velocities, static_cast<int>(mode_count));
+    if (result.size() != mode_count + 1)
+        throw std::runtime_error(
+            "affine self-energy derivative returned an invalid result size");
+    const char* fields[] = {"value", "derivative"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
+    mxSetField(plhs[0], 0, "value", mxCreateDoubleScalar(result[0]));
+    auto* derivative = mxCreateDoubleMatrix(mode_count, 1, mxREAL);
+    std::copy(result.begin() + 1, result.end(), mxGetDoubles(derivative));
+    mxSetField(plhs[0], 0, "derivative", derivative);
+}
+
 void ChargeGramCreatePlanarFieldEvaluator(int nlhs, mxArray* plhs[], int nrhs,
                                           const mxArray* prhs[]) {
     CheckArity(nrhs, 3, nlhs, 1,
@@ -7032,6 +7116,9 @@ static constexpr Route routes[] = {
         ChargeGramCreateSampled("hacapk.charge_gram.create_sampled_planar_log", nl, out, nr, in);
     }},
     {"hacapk.charge_gram.build", ChargeGramBuild},
+    {"hdiv.field_evaluator.from_tet", HDivFieldFromTet},
+    {"hdiv.field_evaluator.from_cloud", HDivFieldFromCloud},
+    {"hdiv.affine_cell_self_energy_shape_derivative", AffineCellSelfEnergyShapeDerivative},
     {"hacapk.bem.create", HACApKBoundaryCreate<false>},
     {"hacapk.bem.build", HACApKBoundaryBuild<false>},
     {"hacapk.bem.matvec", HACApKBoundaryMatVec<false>},
