@@ -116,7 +116,8 @@ def solve_force_pair(dz_m=0.0):
         a.Assemble()
         f.Assemble()
         gfuB = GridFunction(fes)
-        gfuB.vec.data = a.mat.Inverse(fes.FreeDofs()) * f.vec
+        # Opposite signs in the phi-B coupling make this system nonsymmetric.
+        gfuB.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * f.vec
 
         gfu = GridFunction(fesPhi); gfu.Set(gfuB.components[0])
         gfB1 = GridFunction(fesB);  gfB1.Set(gfuB.components[1])
@@ -135,7 +136,7 @@ def solve_force_pair(dz_m=0.0):
 
 
 if __name__ == "__main__":
-    fz = solve_force()
+    fz, _ = solve_force()
     ref = -2.1928
     print(f"\nF_z (baseline full-FEM) = {fz:+.4f} N")
     print(f"reference (lab .mat, dZ=0)  = {ref:+.4f} N")

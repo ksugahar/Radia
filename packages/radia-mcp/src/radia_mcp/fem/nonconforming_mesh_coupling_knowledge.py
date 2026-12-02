@@ -455,7 +455,7 @@ f += source_B * v_B * dx_B
 a.Assemble()
 f.Assemble()
 u_sol = GridFunction(fes)
-u_sol.vec.data = a.mat.Inverse(fes.FreeDofs()) * f.vec
+u_sol.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 ```
 
 ## Step 3: Nitsche variant (no LM space, SPD system)

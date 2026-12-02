@@ -287,7 +287,7 @@ sr.Assemble()
 
 # Solve
 gfAPhi = GridFunction(fesAPhi)
-gfAPhi.vec.data = a.mat.Inverse(fesAPhi.FreeDofs()) * sr.vec
+gfAPhi.vec.data = a.mat.Inverse(fesAPhi.FreeDofs(), inverse="sparsecholesky") * sr.vec
 gfA, gfPhi = gfAPhi.components
 
 # Extract fields
@@ -327,7 +327,8 @@ gfOmega.Set(Omega0, definedon=mesh.Boundaries("outer_boundary"))
 
 # Solve (simplified: single-loop case without loop field coupling)
 source = -a.mat * gfTOmega.vec
-gfTOmega.vec.data += a.mat.Inverse(fesTOmega.FreeDofs()) * source
+# The T-to-Omega coupling has no transpose term, so the system is nonsymmetric.
+gfTOmega.vec.data += a.mat.Inverse(fesTOmega.FreeDofs(), inverse="umfpack") * source
 
 # Direct R, L extraction
 R = Integrate((1.0 / Sigma) * curl(gfT)**2 * dx("conductor"), mesh)

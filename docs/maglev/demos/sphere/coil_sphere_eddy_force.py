@@ -199,7 +199,8 @@ def assemble(mesh, sphere_sigma, p=P_ORDER):
     F.Assemble()
 
     gfuB = GridFunction(fes)
-    gfuB.vec.data = K.mat.Inverse(fes.FreeDofs()) * F.vec
+    # Opposite signs in the phi-B coupling make this system nonsymmetric.
+    gfuB.vec.data = K.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * F.vec
     return fes, fesPhi, fesB, sig, gfuB, s
 
 

@@ -95,7 +95,7 @@ def field_harmonics(d2, d4, half_w=HALF_W, order=3, maxh=0.007, n_face=46):
         f.Assemble()
         r = f.vec.CreateVector()
         r.data = f.vec - a.mat * omega.vec
-        omega.vec.data += a.mat.Inverse(fes.FreeDofs()) * r
+        omega.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
 
     Bcf = -grad(omega)
 

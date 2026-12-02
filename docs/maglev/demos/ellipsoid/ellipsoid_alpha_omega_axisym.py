@@ -104,6 +104,7 @@ def alpha_c(mesh, omega, p=2):
         gf.components[0].Set(CF(B0 * x * x / 2), definedon=mesh.Boundaries("outer"))
         res = gf.vec.CreateVector()
         res.data = -a.mat * gf.vec
+        # The alpha-omega coupling gives a nonsymmetric block system.
         gf.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * res
         # induced axial moment m_z = -pi s sigma int r phi dr dz over 'cond'
         mom = Integrate(x * gf.components[0] * dx(mesh.Materials("cond")), mesh)

@@ -138,7 +138,7 @@ def solve_sy_endpack(order=3, maxh_air=0.005, maxh_iron=None,
         f.Assemble()
         r = f.vec.CreateVector()
         r.data = f.vec - a.mat * omega.vec
-        omega.vec.data += a.mat.Inverse(fes.FreeDofs()) * r
+        omega.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
 
     B_cf = -grad(omega)                                  # (B_y, B_z) up to scale
 
