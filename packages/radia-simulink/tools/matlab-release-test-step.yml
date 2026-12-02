@@ -1,0 +1,16 @@
+# Staged release-candidate step for the MATLAB-capable runner.
+# Add after the approved build installs the source-bound MEX beside +radia.
+- name: Run native MATLAB MEX family tests
+  shell: pwsh
+  run: |
+    $matlab = (Get-Command matlab.exe -ErrorAction Stop).Source
+    $expression = @"
+    suites = dir(fullfile("tests","matlab","test_radia_mex*.m"));
+    suites(strcmp({suites.name},"test_radia_mex_deferred.m")) = [];
+    assert(~isempty(suites),"radia:release:MissingSuites","No native MEX family tests found.");
+    paths = fullfile(string({suites.folder}),string({suites.name}));
+    results = runtests(paths);
+    assertSuccess(results);
+    "@
+    & $matlab -wait -batch $expression
+    if ($LASTEXITCODE -ne 0) { throw "Native MATLAB MEX family tests failed." }
