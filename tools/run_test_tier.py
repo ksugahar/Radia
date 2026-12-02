@@ -266,12 +266,18 @@ def changed_impact_tests(
     return selected
 
 
+def impact_rule_matches(source, tests, path):
+    return (source == path or (source.endswith('/') and path.startswith(source))
+            or path in tests)
+
+
 def select_impact_tests(
     paths: list[str], changed: list[str] | None, *, previous_manifest: dict | None = None,
-    profile_name: str | None = None,
+    profile_name: str | None = None, manifest: dict | None = None,
 ) -> list[str]:
     """Match files exactly and trailing-slash directories recursively; unknown bases fail broad."""
-    manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
+    if manifest is None:
+        manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
     rules = manifest.get('impact_rules', {})
     selected = list(paths)
     manifest_tests = set()
@@ -284,9 +290,7 @@ def select_impact_tests(
         else:
             selected.extend(sorted(manifest_tests))
     for source, tests in rules.items():
-        if (changed is None or source in changed
-                or (source.endswith('/') and any(path.startswith(source) for path in changed))
-                or any(test in changed for test in tests)):
+        if changed is None or any(impact_rule_matches(source, tests, path) for path in changed):
             selected.extend(tests)
     selected = list(dict.fromkeys(selected))
     current_references = {test for tests in rules.values() for test in tests}

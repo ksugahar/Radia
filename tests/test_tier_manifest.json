@@ -484,6 +484,48 @@
     ],
     "tests/test_peec_tet.py": [
       "tests/test_peec_tet.py"
+    ],
+    "tools/ci_runner_routing.json": [
+      "tests/ci_routing/test_runner_routing.py"
+    ],
+    "tools/policy_lint.py": [
+      "tests/test_policy_lint_execution_failure.py",
+      "tests/test_policy_notebook_payloads.py",
+      "tests/policy/test_public_name_policy.py"
+    ],
+    "tools/check_public_names.py": [
+      "tests/policy/test_public_name_policy.py"
+    ],
+    "pyproject.toml": [
+      "tests/test_version_consistency.py",
+      "tests/test_wheel_package_policy.py"
+    ],
+    "MANIFEST.in": [
+      "tests/test_wheel_package_policy.py"
+    ],
+    "packages/radia-simulink/pyproject.toml": [
+      "tests/test_simulink_release_package.py"
+    ],
+    ".github/workflows/radia-simulink.yml": [
+      "tests/test_simulink_release_package.py",
+      "tests/test_matlab_python_parity_manifest.py",
+      "tests/policy/test_workflow_owner_scope.py"
+    ],
+    ".github/workflows/radia-simulink-release.yml": [
+      "tests/test_simulink_release_package.py",
+      "tests/policy/test_workflow_owner_scope.py"
+    ],
+    ".github/workflows/radia-mcp-matrix.yml": [
+      "tests/policy/test_workflow_owner_scope.py"
+    ],
+    "src/radia/__init__.py": [
+      "tests/test_version_consistency.py"
+    ],
+    "packages/radia-mcp/pyproject.toml": [
+      "tests/test_version_consistency.py"
+    ],
+    "packages/radia-mcp/src/radia_mcp/__init__.py": [
+      "tests/test_version_consistency.py"
     ]
   },
   "profiles": {

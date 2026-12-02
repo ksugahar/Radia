@@ -3,16 +3,24 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 # Per-command budgets in seconds.  The shared precheck measured 255.76 s for the
 # policy tests alone, so the former fixed 180 s limit failed healthy pushes.
 COMMAND_BUDGETS_S = {'policy_lint': 600, 'compact_tests': 1500}
 
 COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_sparsesolv_ci_contract.py']
+SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
+                    'tests/test_matlab_python_parity_manifest.py')
+MCP_PREFIX = 'packages/radia-mcp/'
+INVERSE_CONTRACT = 'tests/test_inverse_solver_contract.py'
+HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'sparsesolv')
+POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
 
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -66,11 +74,80 @@ def git(root, *args):
 
 def changed_lines(root, base, candidate, path):
     """Do not promote historical assertions elsewhere in an edited file to new debt."""
-    diff = git(root, 'diff', '--unified=0', f'{base}...{candidate}', '--', path)
+    diff = git(root, 'diff', '--unified=0', base, candidate, '--', f':(literal){path}')
     lines = set()
     for start, count in re.findall(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@', diff, re.M):
         lines.update(range(int(start), int(start) + (int(count) if count else 1)))
     return lines
+
+
+def documentation(path):
+    return (
+        path.endswith(('.md', '.rst', '.ipynb'))
+        or (path.startswith(('.agents/skills/', 'docs/', MCP_PREFIX + 'docs/'))
+            and not path.endswith(('.py', '.ps1', '.sh', '.js', '.m')))
+        or (path.startswith(MCP_PREFIX + 'src/') and '/knowledge/' in path)
+    )
+
+
+def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None):
+    """Compose the existing tier and MCP selectors with lane-local fallbacks."""
+    rules = data['impact_rules']
+    heavy = set().union(*(tier.profile_paths(data, name) for name in HEAVY_PROFILES))
+    light = set().union(*(tier.profile_paths(data, name) for name in
+                         ('fast-contracts', 'repo-contracts', 'native-build-contracts')))
+    routing = json.loads((root / 'tools/ci_runner_routing.json').read_text(encoding='utf-8'))
+    for declaration in routing['light'].values():
+        light.update(declaration['entrypoints'])
+    heavy -= light
+    selected = set(tier.select_impact_tests(
+        [], paths, previous_manifest=previous, manifest=data
+    )) - heavy
+    package_tests = set()
+    unmapped = {}
+    for path in paths:
+        owners = ownership(path)['owners']
+        docs = documentation(path)
+        mapped = any(set(tests) - heavy and tier.impact_rule_matches(source, tests, path)
+                     for source, tests in rules.items())
+        direct_test = (
+            path.startswith(('tests/', 'packages/radia-simulink/tests/'))
+            and Path(path).name.startswith('test_') and path.endswith('.py')
+            and (root / path).is_file()
+        )
+        if direct_test and path not in heavy:
+            selected.add(path)
+
+        mcp_package = path.startswith(MCP_PREFIX) or path == '.github/workflows/radia-mcp-matrix.yml'
+        if mcp_package or docs:
+            package = set(mcp.build_plan(
+                [path], changed_symbols_by_file=symbols, include_always=False
+            )['package_tests'])
+            if docs:
+                package &= {INVERSE_CONTRACT}
+            package_tests.update(package)
+            if mcp_package:
+                mapped = mapped or bool(package - {INVERSE_CONTRACT})
+
+        if path == 'tests/test_tier_manifest.json':
+            selected.update({'tests/test_run_test_tier.py', 'tests/test_test_tier_policy.py'})
+            continue
+        if docs or direct_test or mapped:
+            continue
+        for lane in owners:
+            unmapped.setdefault(lane, []).append(path)
+
+    if {'repo', 'radia'} & unmapped.keys():
+        selected.update(COMPACT_TESTS)
+    if 'radia-simulink' in unmapped:
+        selected.update(SIMULINK_COMPACT)
+    if 'radia-mcp' in unmapped:
+        package_tests.update(mcp.ALWAYS_TESTS)
+
+    # Whole-file selectors supersede individual nodes from the same file.
+    package_tests = {test for test in package_tests
+                     if '::' not in test or test.split('::', 1)[0] not in package_tests}
+    return sorted(selected), sorted(package_tests), unmapped
 
 
 def plan(root, base, candidate):
@@ -82,7 +159,7 @@ def plan(root, base, candidate):
     impact = load(root / 'tools/sparsesolv_ci_impact.py', 'local_impact')
     try:
         git(root, 'cat-file', '-e', f'{base}^{{commit}}')
-        raw = git(root, 'diff', '--name-status', '-z', '-M', f'{base}...{candidate}')
+        raw = git(root, 'diff', '--name-status', '-z', '-M', base, candidate)
     except subprocess.CalledProcessError as exc:
         raise ValueError(f'cannot compare base {base}; fetch the remote base commit/history and retry') from exc
     paths = sorted(impact.changed_paths(raw)) if raw else []
@@ -90,8 +167,17 @@ def plan(root, base, candidate):
     def blobs(path):
         return git(root, 'show', f'{base}:{path}'), git(root, 'show', f'{candidate}:{path}')
     lanes = {lane: dict(zip(('required', 'reason'), impact.lane_required(lane, paths, blobs, data))) for lane in data['lanes']}
-    selector = subprocess.run([sys.executable, str(root/'packages/radia-mcp/tools/select_ci_tests.py'), '--changed-files-json', '-', '--base', base, '--head', candidate], input=json.dumps(paths), cwd=root, text=True, encoding='utf-8', capture_output=True, check=True)
-    mcp = json.loads(selector.stdout)
+    tier = load(root / 'tools/run_test_tier.py', 'local_tier')
+    tier_data = tier.validate_tier_data(root, tier.read_tier_data(tier.MANIFEST))
+    mcp = load(root / MCP_PREFIX / 'tools/select_ci_tests.py', 'local_mcp_selector')
+    symbols = mcp._changed_symbols_by_file(
+        [path for path in paths if not documentation(path)], base, candidate,
+    )
+    previous = tier.read_previous_manifest(base) if 'tests/test_tier_manifest.json' in paths else None
+    local_tests, mcp_tests, unmapped = select_tests(
+        root, paths, tier, tier_data,
+        lambda path: impact.CONTRACT.owner_rule(data, path), mcp, symbols, previous,
+    )
     policy = load(root/'tools/policy_lint.py', 'local_policy')
     findings = []
     for path in paths:
@@ -103,22 +189,65 @@ def plan(root, base, candidate):
             findings.append({'path': path, 'line': line, 'reason': 'positive assertion requires policy-banned runtime literal; review required'})
         if path.startswith('packages/radia-mcp/tests/'):
             findings.extend(dict(path=path, **item) for item in minimal_import_findings(text, added_lines))
-    return {'candidate': candidate, 'base': base, 'changed_paths': paths, 'lanes': lanes, 'local_tests': COMPACT_TESTS, 'mcp_selection': mcp, 'static_findings': findings, 'import_audit_scope': 'changed MCP tests, direct/all-scope imports only; no transitive proof', 'heavy_execution': False}
+    return {
+        'candidate': candidate, 'base': base, 'changed_paths': paths, 'lanes': lanes,
+        'local_tests': local_tests, 'mcp_tests': mcp_tests, 'unmapped_paths': unmapped,
+        'static_findings': findings, 'heavy_execution': False,
+        'repo_contract_plugin': bool(set(local_tests) & set(tier.profile_paths(tier_data, 'repo-contracts'))),
+    }
+
 
 def run(root, base, candidate):
+    started = time.monotonic()
     result = plan(root, base, candidate)
+    result['planning_seconds'] = round(time.monotonic() - started, 2)
     print(json.dumps(result, ensure_ascii=True), flush=True)
-    if result['static_findings']: return 1
-    commands = [('policy_lint', [sys.executable, 'tools/policy_lint.py', '--quiet']),
-                ('compact_tests', [sys.executable, '-m', 'pytest', *COMPACT_TESTS, '-q', '-o', 'addopts=', '-p', 'no:cacheprovider'])]
-    for name, command in commands:
-        budget = COMMAND_BUDGETS_S[name]
+    if result['static_findings']:
+        return 1
+
+    for lane, paths in result['unmapped_paths'].items():
+        print(f"pre-push: {lane} compact fallback for unmapped paths: {', '.join(paths)}",
+              flush=True)
+    paths = result['changed_paths']
+    lint = [sys.executable, 'tools/policy_lint.py', '--quiet']
+    lint_input = None
+    # A change to a lint implementation can affect every tracked file.
+    if not POLICY_INPUTS.intersection(paths) and len(json.dumps(paths)) < 16000:
+        lint.append('--paths-stdin')
+        lint_input = json.dumps(paths)
+    test_cmd = [sys.executable, '-m', 'pytest', '-q', '-o', 'addopts=', '-p', 'no:cacheprovider']
+    tests = result['local_tests']
+    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD='1', RADIA_SOURCE_ONLY_CONTRACTS='1')
+    env['PYTHONPATH'] = os.pathsep.join(
+        str(root / path) for path in ('tools', 'packages/radia-simulink/src', MCP_PREFIX + 'src')
+    )
+    commands = [('policy_lint', lint, root, env, lint_input)]
+    if tests:
+        if result['repo_contract_plugin']:
+            tests = ['-p', 'repository_contract_scratch', *tests]
+        commands.append(('compact_tests', [*test_cmd, *tests], root, env, None))
+    if result['mcp_tests']:
+        mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1',
+                       RADIA_MCP_CI_SELECTION_JSON=json.dumps(result['mcp_tests']))
+        commands.append(('compact_tests', [*test_cmd, 'tests/', '-m', 'not slow'],
+                         root / MCP_PREFIX, mcp_env, None))
+    deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
+    for name, command, cwd, environment, input_text in commands:
+        budget = (COMMAND_BUDGETS_S[name] if name == 'policy_lint'
+                  else max(0, deadline - time.monotonic()))
+        started = time.monotonic()
         try:
-            completed = subprocess.run(command, cwd=root, timeout=budget)
+            completed = subprocess.run(command, cwd=cwd, env=environment,
+                                       input=input_text, encoding='utf-8', timeout=budget)
         except subprocess.TimeoutExpired:
-            print(f'local push check {name} exceeded its {budget} s budget', file=sys.stderr, flush=True)
+            print(f'local push check {name} exceeded its budget', file=sys.stderr, flush=True)
             return 124
-        if completed.returncode: return completed.returncode
+        finally:
+            print(f'pre-push: {name} elapsed={time.monotonic() - started:.2f}s', flush=True)
+        if name == 'policy_lint':
+            deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
+        if completed.returncode:
+            return completed.returncode
     if git(root, 'rev-parse', 'HEAD') != candidate or git(root, 'status', '--porcelain', '--untracked-files=no'):
         raise ValueError('candidate checkout changed during local checks')
     return 0

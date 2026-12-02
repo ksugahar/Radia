@@ -194,7 +194,7 @@ def _symbols_for_line_ranges(
 
 
 def _changed_symbols_by_file(
-    changed_files: Iterable[str], base: str
+    changed_files: Iterable[str], base: str, head: str | None = None
 ) -> dict[str, set[str]]:
     paths = sorted(
         {
@@ -215,6 +215,7 @@ def _changed_symbols_by_file(
             "--unified=0",
             "--no-color",
             base,
+            *([head] if head else []),
             "--",
             *paths,
         ],
@@ -253,10 +254,15 @@ def _changed_symbols_by_file(
             continue
         current = REPO_ROOT / path
         try:
-            result[path] = _symbols_for_line_ranges(
-                current.read_text(encoding="utf-8"), line_ranges
-            )
-        except (OSError, SyntaxError, UnicodeError):
+            if head is None:
+                source = current.read_text(encoding="utf-8")
+            else:
+                source = subprocess.check_output(
+                    ["git", "-C", str(REPO_ROOT), "show", f"{head}:{path}"],
+                    encoding="utf-8", timeout=60,
+                )
+            result[path] = _symbols_for_line_ranges(source, line_ranges)
+        except (OSError, SyntaxError, UnicodeError, subprocess.SubprocessError):
             result[path] = {"*"}
     return result
 
@@ -266,6 +272,7 @@ def build_plan(
     *,
     full: bool = False,
     changed_symbols_by_file: dict[str, set[str]] | None = None,
+    include_always: bool = True,
 ) -> dict:
     """Return the deterministic package-test and server-selftest selection."""
 
@@ -283,7 +290,7 @@ def build_plan(
         }
 
     sources = _test_sources()
-    selected = {path for path in ALWAYS_TESTS if _test_file(path) in sources}
+    selected = {path for path in ALWAYS_TESTS if _test_file(path) in sources} if include_always else set()
     servers: set[str] = set()
     launchable = _launchable(catalog)
     family_servers = _family_to_server(catalog)
@@ -298,6 +305,12 @@ def build_plan(
             or path == "packages/radia-mcp/tests/inverse_solver_allowlist.json"
         ):
             selected.add("tests/test_inverse_solver_contract.py")
+
+        if not include_always and path in {
+            "packages/radia-mcp/tools/select_ci_tests.py",
+            ".github/workflows/radia-mcp-matrix.yml",
+        }:
+            selected.add("tests/test_ci_selection.py")
 
         if path == "packages/radia-mcp/tests/conftest.py":
             selected.add("tests/test_ci_collection_scope.py")
