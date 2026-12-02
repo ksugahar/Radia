@@ -107,6 +107,23 @@ int RadMatSatLamTab(int* result, double* table, int rows, double packing, double
 int RadMatSatAniso(int* result, double* parallel, int parallel_size, double* perpendicular, int perpendicular_size);
 int RadMatMvsH(double* result, int* count, int material, char* component, double* field);
 int RadMatApl(int* result, int object, int material);
+int RadGetSolveStats(double* values, int* count);
+int RadSetRelaxParam(int* result, double value);
+int RadGetRelaxParam(double* value);
+int RadSetKeepMagnetization(int* result, int value);
+int RadGetKeepMagnetization(int* value);
+int RadSetNewtonMethod(int* result, int value);
+int RadGetNewtonMethod(int* value);
+int RadSetNewtonDamping(int* result, int enabled, int max_iterations, double minimum_omega);
+int RadGetNewtonDampingStats(int* enabled, int* max_iterations, double* minimum_omega);
+int RadSetBInputNewton(int* result, int value);
+int RadGetBInputNewton(int* value);
+int RadSetBInputHantila(int* result, int value);
+int RadGetBInputHantila(int* value);
+int RadSetHantilaAlpha(int* result, double value);
+int RadGetHantilaAlpha(double* value);
+int RadSetHantilaRelax(int* result, double value);
+int RadGetHantilaRelax(double* value);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 int RadObjCntCanAdd(int key, const int* members, int count);
 }
@@ -3043,6 +3060,142 @@ void RadiaEvaluateMaterial(int nlhs, mxArray** out, int nrhs, const mxArray** in
         || object.epoch != RadObjectRegistryEpoch() || count != static_cast<int>(components))
         BadArgument("Radia returned an invalid magnetization response");
     out[0] = result.release();
+}
+
+template <typename Value>
+struct RadiaSolverOption {
+    const char* name;
+    int (*set)(int*, Value);
+    int (*get)(Value*);
+};
+
+constexpr RadiaSolverOption<double> solver_scalar_options[] = {
+    {"relax_param", RadSetRelaxParam, RadGetRelaxParam},
+    {"hantila_alpha", RadSetHantilaAlpha, RadGetHantilaAlpha},
+    {"hantila_relax", RadSetHantilaRelax, RadGetHantilaRelax},
+};
+constexpr RadiaSolverOption<int> solver_flag_options[] = {
+    {"keep_magnetization", RadSetKeepMagnetization, RadGetKeepMagnetization},
+    {"newton_method", RadSetNewtonMethod, RadGetNewtonMethod},
+    {"b_input_newton", RadSetBInputNewton, RadGetBInputNewton},
+    {"b_input_hantila", RadSetBInputHantila, RadGetBInputHantila},
+};
+constexpr const char* damping_flag_name = "newton_damping";
+constexpr const char* damping_iterations_name = "newton_damping_max_iter";
+constexpr const char* damping_omega_name = "newton_damping_min_omega";
+
+void RadiaSetSolverConfig(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 0, "SolverConfig requires a scalar options struct");
+    const auto* options = in[1];
+    if (!mxIsStruct(options) || mxGetNumberOfElements(options) != 1)
+        BadArgument("solver options must be a scalar struct");
+
+    std::array<std::optional<double>, std::size(solver_scalar_options)> scalars;
+    std::array<std::optional<int>, std::size(solver_flag_options)> flags;
+    int damping = 1;
+    int damping_iterations = 5;
+    double damping_omega = 0.01;
+    bool set_damping = false;
+    for (int index = 0; index < mxGetNumberOfFields(options); ++index) {
+        const std::string_view name(mxGetFieldNameByNumber(options, index));
+        const auto* value = mxGetFieldByNumber(options, 0, index);
+        if (!value)
+            BadArgument("missing SolverConfig value for " + std::string(name));
+        const auto scalar = std::find_if(std::begin(solver_scalar_options), std::end(solver_scalar_options),
+            [&](const auto& option) { return name == option.name; });
+        const auto flag = std::find_if(std::begin(solver_flag_options), std::end(solver_flag_options),
+            [&](const auto& option) { return name == option.name; });
+        if (scalar != std::end(solver_scalar_options)) {
+            const double setting = Scalar(value, scalar->name);
+            if (name == "relax_param" && (setting < 0 || setting > 1))
+                BadArgument("relax_param must be between zero and one");
+            scalars[scalar - std::begin(solver_scalar_options)] = setting;
+        } else if (flag != std::end(solver_flag_options)) {
+            flags[flag - std::begin(solver_flag_options)] = Boolean(value, flag->name);
+        } else if (name == damping_flag_name) {
+            damping = Boolean(value, damping_flag_name);
+            set_damping = true;
+        } else if (name == damping_iterations_name) {
+            damping_iterations = PositiveInteger(value, damping_iterations_name);
+            set_damping = true;
+        } else if (name == damping_omega_name) {
+            damping_omega = Scalar(value, damping_omega_name);
+            if (damping_omega <= 0 || damping_omega >= 1)
+                BadArgument("newton_damping_min_omega must be strictly between zero and one");
+            set_damping = true;
+        } else {
+            BadArgument("unknown SolverConfig option: " + std::string(name));
+        }
+    }
+
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    int result = 0;
+    for (std::size_t index = 0; index < scalars.size(); ++index)
+        if (scalars[index] && solver_scalar_options[index].set(&result, *scalars[index]) > 0)
+            BadArgument("could not set " + std::string(solver_scalar_options[index].name));
+    for (std::size_t index = 0; index < flags.size(); ++index)
+        if (flags[index] && solver_flag_options[index].set(&result, *flags[index]) > 0)
+            BadArgument("could not set " + std::string(solver_flag_options[index].name));
+    if (set_damping && RadSetNewtonDamping(&result, damping, damping_iterations, damping_omega) > 0)
+        BadArgument("could not set Newton damping");
+}
+
+void RadiaGetSolverConfig(int nlhs, mxArray** out, int nrhs, const mxArray**) {
+    CheckArity(nrhs, 1, nlhs, 1, "GetSolverConfig requires no arguments");
+    const char* names[] = {
+        "relax_param", "hantila_alpha", "hantila_relax", "keep_magnetization",
+        "newton_method", "b_input_newton", "b_input_hantila",
+        damping_flag_name, damping_iterations_name, damping_omega_name
+    };
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        mxCreateStructMatrix(1, 1, static_cast<int>(std::size(names)), names), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    for (const auto& option : solver_scalar_options) {
+        double value = 0;
+        if (option.get(&value) > 0)
+            BadArgument("could not read " + std::string(option.name));
+        mxSetField(result.get(), 0, option.name, mxCreateDoubleScalar(value));
+    }
+    for (const auto& option : solver_flag_options) {
+        int value = 0;
+        if (option.get(&value) > 0)
+            BadArgument("could not read " + std::string(option.name));
+        mxSetField(result.get(), 0, option.name, mxCreateLogicalScalar(value != 0));
+    }
+    int damping = 0;
+    int iterations = 0;
+    double omega = 0;
+    if (RadGetNewtonDampingStats(&damping, &iterations, &omega) > 0)
+        BadArgument("could not read Newton damping");
+    mxSetField(result.get(), 0, damping_flag_name, mxCreateLogicalScalar(damping != 0));
+    mxSetField(result.get(), 0, damping_iterations_name, mxCreateDoubleScalar(iterations));
+    mxSetField(result.get(), 0, damping_omega_name, mxCreateDoubleScalar(omega));
+    out[0] = result.release();
+}
+
+void RadiaSolveStatistics(int nlhs, mxArray** out, int nrhs, const mxArray**) {
+    CheckArity(nrhs, 1, nlhs, 1, "GetSolveStats requires no arguments");
+    double values[20] = {};
+    int count = 0;
+    {
+        std::lock_guard<std::mutex> guard(registry_mutex);
+        if (RadGetSolveStats(values, &count) > 0 || count < 0 || count > 20)
+            BadArgument("Radia returned invalid solve statistics");
+    }
+    const char* names[] = {
+        "t_matrix_build", "t_linear_solve", "linear_iterations", "nonl_iterations",
+        "taskmanager_enabled", "num_threads", "t_lu_decomp", "t_hmatrix_build",
+        "t_moment_fieldgrad", "t_moment_system_build"
+    };
+    constexpr int indices[] = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11};
+    out[0] = mxCreateStructMatrix(1, 1, static_cast<int>(std::size(names)), names);
+    for (int field = 0; field < static_cast<int>(std::size(indices)); ++field) {
+        const int index = indices[field];
+        auto* value = index < count
+            ? (index == 4 ? mxCreateLogicalScalar(values[index] > 0.5) : mxCreateDoubleScalar(values[index]))
+            : mxCreateDoubleMatrix(0, 0, mxREAL);
+        mxSetFieldByNumber(out[0], 0, field, value);
+    }
 }
 
 void RadiaObjectVolume(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6612,6 +6765,9 @@ static constexpr Route routes[] = {
     {"radia.MatSatAniso", RadiaAnisotropicFormula},
     {"radia.MatMvsH", RadiaEvaluateMaterial},
     {"radia.MatApl", RadiaTransformInPlace<RadMatApl>},
+    {"radia.SolverConfig", RadiaSetSolverConfig},
+    {"radia.GetSolverConfig", RadiaGetSolverConfig},
+    {"radia.GetSolveStats", RadiaSolveStatistics},
     {"radia.ObjThckPgn", RadiaExtrudedPolygon},
     {"radia.ObjArcPgnMag", RadiaArcPolygon},
     {"radia.ObjArcCur", RadiaCurvedCurrent<RadObjArcCur>},
