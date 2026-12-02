@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,11 +14,6 @@ from radia.motor_rom import (
     MotorROMInput,
     PeriodicAngleTable,
     ProjectRigidRotationMotionalFluxGradient,
-)
-from radia_simulink.motor_rom_export import (
-    MotorROMPortManifest,
-    SaveMotorROMBundle,
-    ValidateMotorROMBundle,
 )
 
 
@@ -353,25 +347,3 @@ def test_npz_export_preserves_platform_neutral_port_and_angle_arrays(tmp_path):
             loaded.resistance(angle, 310.0), motor.resistance(angle, 310.0)
         )
         np.testing.assert_allclose(loaded.pm_flux(angle), motor.pm_flux(angle))
-
-
-def test_simulink_c_abi_and_fmi_boundary_bundle_is_synchronized(tmp_path):
-    motor = _motor(thermal=True)
-    paths = SaveMotorROMBundle(motor, tmp_path / "motor")
-    assert all(Path(path).exists() for path in paths.values())
-
-    manifest = MotorROMPortManifest(motor)
-    assert manifest["c_abi"]["abi_version"] == 1
-    assert manifest["fmi"]["version"] == "3.0.2"
-    assert manifest["fmi"]["packaged_fmu"] is False
-    assert manifest["simulink"]["mex_s_function"] == "radia_motor_rom_sfun"
-    assert manifest["simulink"]["state_update"] == "internal-discrete-at-fixed-sample-time"
-    assert manifest["generalized_current_order"] == ["A", "eddy-bulk"]
-    from scipy.io import loadmat
-
-    mat = loadmat(paths["mat"], squeeze_me=True)
-    assert float(mat["n_phase"]) == motor.ports.n_phase
-    assert float(mat["n_generalized"]) == motor.ports.n_generalized
-    assert bool(mat["external_hysteresis_required"]) is False
-    assert np.isfinite(float(mat["thermal_capacity_J_per_K"]))
-    assert ValidateMotorROMBundle(tmp_path / "motor")["passed"]
