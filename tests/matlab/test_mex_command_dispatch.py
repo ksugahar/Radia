@@ -1,5 +1,6 @@
 """Guards: MATLAB gateway command literals resolve to native dispatch entries."""
 
+import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -21,102 +22,22 @@ CALL = re.compile(
 ROUTE = re.compile(rf'(?:\bcommand\s*==\s*|\{{\s*)"({COMMAND})"')
 
 
-# Only commands awaiting a family decision. Remove entries as routes land.
-PENDING_COMMANDS = {
-    # beam.equation
-    "beam.equation.rhs",
-    # beam.field
-    "beam.field.sample",
-    # beam.reference_particle
-    "beam.reference_particle.from_kinetic_energy_ev",
-    # beam.species
-    "beam.species.electron",
-    "beam.species.proton",
-    # beam.track
-    "beam.track.grid_function",
-    # hcurl
-    "hcurl.eddy.native_basis",
-    "hcurl.tet_reduced_gram",
-    "hcurl.topopt.activation_multifrequency_joule",
-    "hcurl.topopt.cell_curl_grams",
-    "hcurl.topopt.multifrequency_joule",
-    "hcurl.topopt.operator.activation_contractions",
-    "hcurl.topopt.operator.activation_matvec",
-    "hcurl.topopt.operator.activation_to_dense",
-    "hcurl.topopt.operator.create",
-    "hcurl.topopt.operator.destroy",
-    "hcurl.topopt.operator.directional_contractions",
-    "hcurl.topopt.operator.info",
-    "hcurl.topopt.operator.matvec",
-    "hcurl.topopt.operator.to_dense",
-    "hcurl.topopt.resistance_shape_tangents",
-    "hcurl.topopt.sample_subtet_velocities",
-    # ih.eddy
-    "ih.eddy.create",
-    "ih.eddy.destroy",
-    "ih.eddy.output",
-    "ih.eddy.reset",
-    # ih.thermal
-    "ih.thermal.create",
-    "ih.thermal.destroy",
-    "ih.thermal.output",
-    "ih.thermal.reset",
-    "ih.thermal.update",
-    # radia
-    "radia.AverageBInBox",
-    "radia.AverageDemagTensor",
-    "radia.BuildMatrix",
-    "radia.GetClusterStrategy",
-    "radia.GetFaceGeom",
-    "radia.GetInteractMatrix",
-    "radia.MatEnergyHysteresis",
-    "radia.MatHysCommitBatch",
-    "radia.MatHysCommitState",
-    "radia.MatHysForwardBatch",
-    "radia.MatHysGetNuRev",
-    "radia.MatHysIrreversible",
-    "radia.MatHysRestoreState",
-    "radia.MatHysSaveState",
-    "radia.MatPlayHysteresis",
-    "radia.ObjBckg",
-    "radia.ObjCenFld",
-    # reactor
-    "reactor.create",
-    "reactor.destroy",
-    "reactor.output",
-    "reactor.reset",
-    "reactor.restore",
-    "reactor.snapshot",
-    "reactor.update",
-    # topopt
-    "topopt.abe_element_fill_plan",
-}
-
-# Commands constructed or forwarded by HACApKChargeGram.
-CHARGE_GRAM_COMMANDS = (
-    "hacapk.charge_gram.apply_configured_linear_material_operator_many",
-    "hacapk.charge_gram.configured_field_functional_rows_directional_derivative",
-    "hacapk.charge_gram.configured_field_values_shape_derivative",
-    "hacapk.charge_gram.configured_linear_material_candidate_clusters",
-    "hacapk.charge_gram.configured_linear_material_element_blocks",
-    "hacapk.charge_gram.reduce_configured_candidate_directional_schur",
-    "hacapk.charge_gram.solve_configured_linear_material_auto_prec_many",
-    "hacapk.charge_gram.matvec",
-    "hacapk.charge_gram.matvec_transpose",
-    "hacapk.charge_gram.matvec_sym",
-)
+MANIFEST = ROOT / "packages/radia-simulink/mex_command_manifest.json"
+NATIVE_STATUSES = {"gateway_diagnostic", "implemented_unverified", "validated_development"}
+DEFERRED_STATUSES = {"pending_decision", "waiting_core_fix", "waiting_r5_build_route"}
 
 
-WAITING_CORE_FIX = {"radia.Solve", "radia.SolveNonl"}
-
-
-# TODO: Remove each command in the commit that restores its native route.
-RESTORE_TODO = {
-    "axifem.q1_magnetic_element_matrices",
-    "axifem.q2_magnetic_element_matrices",
-    "beam.transfer.from_grid_function",
-    "beam.transfer.multipole_from_grid_function",
-}
+def manifest_commands():
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == 2
+    commands = {}
+    for row in manifest["commands"]:
+        name = row["native_command"]
+        assert re.fullmatch(COMMAND, name), name
+        assert name not in commands, f"Duplicate manifest command: {name}"
+        assert row["status"] in NATIVE_STATUSES | DEFERRED_STATUSES, row
+        commands[name] = row
+    return commands
 
 
 def dispatch_names(read_source):
@@ -126,7 +47,7 @@ def dispatch_names(read_source):
     return names
 
 
-def matlab_calls():
+def matlab_calls(commands):
     callers = defaultdict(set)
     for directory in MATLAB_ROOTS:
         for path in (ROOT / directory).rglob("*.m"):
@@ -134,21 +55,26 @@ def matlab_calls():
             for match in CALL.finditer(source):
                 line = source.count("\n", 0, match.start()) + 1
                 callers[match["name"]].add(f"{path.relative_to(ROOT).as_posix()}:{line}")
-    charge_gram = "packages/radia-simulink/matlab/+radia/HACApKChargeGram.m"
-    for command in CHARGE_GRAM_COMMANDS:
-        callers[command].add(charge_gram)
+    for name, row in commands.items():
+        if path := row.get("constructed_by"):
+            assert (ROOT / path).is_file(), path
+            callers[name].add(path)
     return callers
 
 
 def test_matlab_commands_have_native_routes():
-    callers = matlab_calls()
+    commands = manifest_commands()
+    callers = matlab_calls(commands)
     dispatched = dispatch_names(lambda name: (NATIVE / name).read_text(encoding="utf-8"))
-    unresolved = callers.keys() - dispatched
-    allowed = PENDING_COMMANDS | RESTORE_TODO | WAITING_CORE_FIX
-    assert len(allowed) == len(PENDING_COMMANDS) + len(RESTORE_TODO) + len(WAITING_CORE_FIX)
-    stale = allowed - unresolved
-    missing = unresolved - allowed
-    assert not (missing or stale), "\n".join(
-        [f"Stale pending commands: {sorted(stale)}", "Missing commands and callers:"]
+    inventory = callers.keys() | dispatched
+    assert commands.keys() == inventory, (
+        f"Undeclared commands: {sorted(inventory - commands.keys())}; "
+        f"Stale commands: {sorted(commands.keys() - inventory)}"
+    )
+    expected = {name for name, row in commands.items() if row["status"] in NATIVE_STATUSES}
+    missing = expected - dispatched
+    unexpected = dispatched - expected
+    assert not (missing or unexpected), "\n".join(
+        [f"Deferred commands with routes: {sorted(unexpected)}", "Missing commands and callers:"]
         + [f"{name}: {', '.join(sorted(callers[name]))}" for name in sorted(missing)]
     )
