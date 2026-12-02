@@ -418,6 +418,16 @@ int CALL RadObjDpl(int* n, int Obj, char* Opt1)
 
 //-------------------------------------------------------------------------
 
+const double* CALL RadObjMResultView(int count)
+{
+	return ioBuffer.MagnetizationPairsView(count);
+}
+
+void CALL RadObjMResultClear()
+{
+	ioBuffer.EraseDoubleBufferMulti();
+}
+
 int CALL RadObjM(double* pM, int* arMesh, int Obj) //OC21092018
 //int CALL RadObjM(int* arMesh, int Obj) //OC15092018
 //int CALL RadObjM(double* pM, int Obj)

@@ -58,12 +58,18 @@ int shared_cpu_threads();
 extern "C" {
 std::uint64_t RadObjectRegistryEpoch();
 int RadObjRecCur(int* result, double* center, double* lengths, double* current);
+int RadObjPolyhdr(int* result, double* vertices, int vertex_count, int* faces,
+                 int* lengths, int face_count, double* magnetization, double* magnetization_gradient,
+                 double* current, double* current_gradient);
 int RadUtiDel(int* result, int key);
 int RadObjCnt(int* result, int* keys, int count);
 int RadObjAddToCnt(int key, int* keys, int count);
 int RadObjDpl(int* result, int key, char* option);
 int RadObjFlmCur(int* result, double* points, int count, double current);
 int RadObjSetM(int key, double* magnetization);
+int RadObjM(double* data, int* shape, int key);
+const double* RadObjMResultView(int count);
+void RadObjMResultClear();
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
@@ -2530,6 +2536,33 @@ void RadiaObjectFilament(int nlhs, mxArray** out, int nrhs, const mxArray** in) 
     }, "Radia could not construct the filament current");
 }
 
+template <bool IsCurrent>
+void RadiaTetrahedralObject(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "tetrahedron requires vertices and a source vector");
+    const auto* vertices = in[1];
+    if (!mxIsDouble(vertices) || mxIsSparse(vertices) || mxIsComplex(vertices)
+        || mxGetNumberOfDimensions(vertices) != 2 || mxGetM(vertices) != 4 || mxGetN(vertices) != 3)
+        BadArgument("tetrahedron vertices must be a real 4-by-3 matrix");
+    auto coordinates = radia::matlab::read_row_major(vertices);
+    auto source = FixedRealVector(in[2], 3, "source");
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!std::all_of(coordinates.begin(), coordinates.end(), finite)
+        || !std::all_of(source.begin(), source.end(), finite))
+        BadArgument("tetrahedron coordinates and source must be finite");
+
+    // Vertex ordering matches the one-based tetrahedral polyhedron input.
+    int faces[] = {1, 3, 2, 1, 2, 4, 2, 3, 4, 3, 1, 4};
+    int lengths[] = {3, 3, 3, 3};
+    double zero[3] = {};
+    double magnetization_gradient[9] = {};
+    double current_gradient[9] = {};
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjPolyhdr(key, coordinates.data(), 4, faces, lengths, 4,
+                            IsCurrent ? zero : source.data(), magnetization_gradient,
+                            IsCurrent ? source.data() : zero, current_gradient);
+    }, "Radia could not construct the tetrahedron");
+}
+
 void RadiaObjectSetMagnetization(int nlhs, mxArray**, int nrhs, const mxArray** in) {
     CheckArity(nrhs, 3, nlhs, 0, "ObjSetM requires an object handle and magnetization");
     auto magnetization = FixedRealVector(in[2], 3, "magnetization");
@@ -2540,6 +2573,34 @@ void RadiaObjectSetMagnetization(int nlhs, mxArray**, int nrhs, const mxArray** 
     const auto object = CheckedRadiaObject(Handle(in[1]));
     if (RadObjSetM(object.key, magnetization.data()) > 0)
         BadArgument("Radia could not set object magnetization");
+}
+
+void RadiaObjectMagnetization(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjM requires one Radia object handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    RadObjMResultClear();
+    struct ClearResult {
+        ~ClearResult() { RadObjMResultClear(); }
+    } clear_result;
+    int shape[21] = {};
+    if (RadObjM(nullptr, shape, object.key) > 0 || object.epoch != RadObjectRegistryEpoch()
+        || shape[0] != 3 || shape[1] != 3 || shape[2] != 2 || shape[3] < 0)
+        BadArgument("Radia returned an invalid magnetization result shape");
+    const int count = shape[3];
+    const auto* pairs = RadObjMResultView(count);
+    if (count > 0 && !pairs)
+        BadArgument("Radia magnetization result does not match its reported size");
+
+    const char* fields[] = {"center", "magnetization"};
+    const auto destroy = &mxDestroyArray;
+    std::unique_ptr<mxArray, decltype(destroy)> result(mxCreateStructMatrix(1, 1, 2, fields), destroy);
+    std::unique_ptr<mxArray, decltype(destroy)> centers(mxCreateDoubleMatrix(count, 3, mxREAL), destroy);
+    std::unique_ptr<mxArray, decltype(destroy)> magnetizations(mxCreateDoubleMatrix(count, 3, mxREAL), destroy);
+    radia::matlab::write_interleaved_vector_pairs(pairs, centers.get(), magnetizations.get());
+    mxSetField(result.get(), 0, "center", centers.release());
+    mxSetField(result.get(), 0, "magnetization", magnetizations.release());
+    out[0] = result.release();
 }
 
 void RadiaForceRectangle(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6145,6 +6206,9 @@ static constexpr Route routes[] = {
     {"radia.ObjDpl", RadiaObjectDuplicate},
     {"radia.ObjFlmCur", RadiaObjectFilament},
     {"radia.ObjSetM", RadiaObjectSetMagnetization},
+    {"radia.ObjM", RadiaObjectMagnetization},
+    {"radia.ObjTetrahedron", RadiaTetrahedralObject<false>},
+    {"radia.ObjTetrahedronCurrent", RadiaTetrahedralObject<true>},
     {"radia.FldFrcShpRtg", RadiaForceRectangle},
     {"radia.FldFrc", RadiaFieldForce},
     {"radia.ObjGeoVol", RadiaObjectVolume},
