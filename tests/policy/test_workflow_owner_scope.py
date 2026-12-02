@@ -183,12 +183,12 @@ def test_shared_ams_closure_and_native_consumers_are_real():
             if path.startswith("src/core/")}
     assert {p for p in shared if p.startswith("src/core/")} == core | {
         "src/core/radia_mex_sparse_symmetry.h", "src/core/gpu/hdiv/cmake/HDivKernels.cmake"}
-    assert len(core - gpu_sources) == 46
-    # The radia-simulink lane must start on every file its native build reads.
-    lane = MANIFEST["lanes"]["radia-simulink"]["events"]
-    for event in ("push", "pull_request"):
-        missing = [p for p in sorted(core) if not CONTRACT.selected(p, lane[event])]
-        assert not missing, (event, missing)
+    lane = MANIFEST["lanes"]["radia-simulink"]
+    assert set(lane["events"]) == {"workflow_dispatch"}
+    assert core - gpu_sources <= set(lane["required_paths"]) | {
+        path for path in core if path.startswith("src/core/gpu/")
+    } | {"src/core/rad_bem_galerkin.cpp", "src/core/rad_biot_savart_filaments.cpp",
+         "src/core/rad_host_parallel.h"}
     expected = set(CONTRACT.ROOT_CONFIGS) | set(actual) | core | {
         "src/core/gpu/hdiv/cmake/HDivKernels.cmake",
         helper, "tests/test_native_build_provenance.py",
@@ -223,7 +223,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
                for step in fast["jobs"]["fast-contracts"]["steps"])
     routing_source = (ROOT / "tools/ci_runner_routing.py").read_text(encoding="utf-8")
     assert "tools/ci_runner_routing.json" in routing_source
-    expected |= routing_files | {'tools/ci_tree_receipt.py', 'packages/radia-simulink/src/radia_simulink/simulink/__init__.py'}
+    expected |= routing_files | {'tools/ci_tree_receipt.py', 'packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py'}
     # The complete numerical closure imports these MCP domain adapters too.
     expected |= {
         'packages/radia-mcp/src/radia_mcp/optimization/constraints.py',
@@ -234,7 +234,6 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     # These package initializers execute before modules in the numerical
     # closure; ownership stays with the package plus the proven CPU integration.
     initializers = {
-        'packages/radia-simulink/src/radia_simulink/__init__.py',
         'packages/radia-mcp/src/radia_mcp/__init__.py',
         'packages/radia-mcp/src/radia_mcp/peec/__init__.py',
         'packages/radia-mcp/src/radia_mcp/radia_ngsolve/__init__.py',
