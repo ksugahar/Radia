@@ -34,3 +34,20 @@ contracts and relocatable build consumers against the installed wheels.
 Keep Radia's explicit sparsecholesky selection. Fork wheels use NGSolve's
 upstream default inverse and enable UMFPACK. Use GCC for Linux fork builds,
 with the BLAS/LAPACK provider and integer ABI declared in the build profile.
+
+## TaskManager
+
+Radia-owned MEX kernels never include, link or use TaskManager directly.
+NGSolve consumers inherit TaskManager through the installed wheel libraries.
+Keep the NGSolve dependency and the Radia-owned kernels separate when
+checking the final link.
+
+## Windows profiles
+
+- **win-cpu-dev**: MSVC 14.44 and the MSVC C++ runtime, oneMKL LP64 for
+  Radia, sequential MKL with one thread, wheel-selected SIMD, no CUDA target,
+  matching CPU fork wheels, and the native CPU test tier.
+- **win-gpu**: MSVC 14.44 for host code and CUDA 12.8 for device code, oneMKL
+  LP64 for Radia's CPU operations, sequential MKL for CPU validation,
+  wheel-selected host SIMD, explicitly selected CUDA architecture, matching
+  CUDA fork wheels, and CPU plus GPU validation tiers.
