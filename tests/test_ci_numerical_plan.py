@@ -405,7 +405,7 @@ def test_cli_records_static_third_party_dependency_for_heavy_environment(reposit
 
 
 @pytest.mark.parametrize('path', [
-    'packages/radia-simulink/src/radia_simulink/simulink/contracts/ih_workpiece_v1.json',
+    'packages/radia-simulink/tools/python_oracles/contracts/ih_workpiece_v1.json',
     '.github/workflows/sparsesolv.yml',
 ])
 def test_cli_fallback_input_invalidates_trusted_heavy_receipt(repository, tmp_path, path):

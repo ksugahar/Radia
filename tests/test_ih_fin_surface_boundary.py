@@ -11,7 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from radia_simulink.simulink import ih_operator_assembly as assembly
+from runpy import run_path
+_producer = run_path(str(Path(__file__).resolve().parents[1] /
+    "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
+assembly = _producer
 
 ROOT = Path(__file__).resolve().parents[1]
 

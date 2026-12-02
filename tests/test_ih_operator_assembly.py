@@ -9,7 +9,10 @@ import numpy as np
 import pytest
 from radia.vol_check import check_consistency as _required_check_consistency
 
-from radia_simulink.simulink import ih_operator_assembly as assembly
+from runpy import run_path
+_producer = run_path(str(Path(__file__).resolve().parents[1] /
+    "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
+assembly = _producer
 
 
 @pytest.fixture(autouse=True)

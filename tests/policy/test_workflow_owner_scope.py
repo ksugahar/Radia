@@ -197,7 +197,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         "packages/radia-mcp/src/radia_mcp/common/__init__.py"} | {pattern for pattern in MCP_LANE_READS if pattern != "validation_test/optimization/benchmark_*"}
     expected |= {
         "src/core/radia_mex_sparse_symmetry.h",
-        "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py",
+        "packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py",
         "tests/test_ih_operator_assembly.py", "tests/test_ih_operator_axisym.py",
         "tests/test_ih_fin_surface_boundary.py", "tests/test_ih_panel_esim_assembly.py",
         "validation_test/induction_heating/test_ih_operator_physics_golden.py",
@@ -254,8 +254,8 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     for path in ("tests/test_ih_operator_assembly.py", "tests/test_ih_operator_axisym.py",
                  "tests/test_ih_fin_surface_boundary.py", "tests/test_ih_panel_esim_assembly.py",
                  "validation_test/induction_heating/test_ih_operator_physics_golden.py"):
-        assert "from radia_simulink.simulink" in (ROOT / path).read_text(encoding="utf-8")
-    adapter = (ROOT / "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py").read_text(encoding="utf-8")
+        assert "load_ih_operator_assembly.py" in (ROOT / path).read_text(encoding="utf-8")
+    adapter = (ROOT / "packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py").read_text(encoding="utf-8")
     assert "radia.panels" in adapter
     assert "radia.vol_check" in (ROOT / "tests/test_ih_operator_assembly.py").read_text(encoding="utf-8")
 
