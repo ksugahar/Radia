@@ -115,7 +115,10 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
         h.Load(result['ht_sol'])
         assert np.all(np.isfinite(h.vec.FV().NumPy()))
         if specified:
-            from radia_simulink.simulink import ih_operator_assembly as assembly
+            from runpy import run_path
+            _producer = run_path(str(Path(__file__).resolve().parents[2] /
+                "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
+            assembly = _producer
             options = assembly.IHOperatorAssemblyOptions(
                 frequency_hz=1000, workpiece_conductivity_S_per_m=5.8e7,
                 workpiece_relative_permeability=1, panel_zs_file=str(zs_file))

@@ -70,7 +70,11 @@ def _assemble(tmp):
         WorkPlane,
     )
 
-    from radia_simulink.simulink import ih_operator_assembly as assembly
+    from pathlib import Path
+    from runpy import run_path
+    _producer = run_path(str(Path(__file__).resolve().parents[2] /
+        "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
+    assembly = _producer
 
     shape = Box(Pnt(0, 0, 0), Pnt(0.01, 0.01, 0.01))
     shape.mat("workpiece")
