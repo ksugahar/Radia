@@ -326,9 +326,9 @@ cost is the Biot-Savart design-matrix assembly, itself linear in N).  Locked by
 
 ## Validation
 
-- `tests/test_simulink_application.py` and
-  `tests/matlab/test_simulink_workflow.m` — the block runner, mask, and artifact
-  contract.
+- `tests/test_application_interface_manifest.py` checks the interface inventory.
+  `tests/matlab/test_simulink_workflow.m` covers the block runner, mask, and
+  artifact contract.
 - The stream-function golden validation lane locks the calc behavior (design /
   pareto levers / manufacture / field-aware chain / confine / order-p contour +
   bubble flux / cross-codebase), run via subprocess.

@@ -27,7 +27,6 @@ Stream Function, and IH are Simulink-only. Notebook workbenches are retired.
 Run from the repository root:
 
 ```powershell
-python -m pytest tests/test_simulink_application.py -q
 python -m pytest tests/test_application_interface_manifest.py -q
 python tools/audit_application_block_contract.py
 ```

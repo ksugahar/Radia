@@ -22,9 +22,9 @@ implicit solver switches.
 Run:
 
 ```powershell
-python tools/audit_new_panel_contract.py
-python -m pytest tests/test_simulink_application.py -q
+python tools/audit_application_block_contract.py
+python -m pytest tests/test_application_interface_manifest.py -q
 ```
 
-Then run `simulink-app-health`. No application keeps a notebook production
+Run `tests/matlab/test_simulink_workflow.m` through `simulink-app-health`. No application keeps a notebook production
 adapter; docs notebooks are checked separately by `ipynb-gui-health`.
