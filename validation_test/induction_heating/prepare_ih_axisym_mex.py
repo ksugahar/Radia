@@ -12,8 +12,6 @@ parser.add_argument('--output',type=Path,default=Path('C:/temp/ih-axisym-native/
 parser.add_argument('--manufactured',action='store_true',help='quadratic radial temperature, insulated end caps, exact linear time evolution')
 args=parser.parse_args()
 radia.__path__.insert(0,str(root/'src/radia'))
-import radia_simulink.simulink
-radia.simulink.__path__.insert(0,str(root/'src/radia/simulink'))
 from runpy import run_path
 _producer = run_path(str(Path(__file__).resolve().parents[2] /
     "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()

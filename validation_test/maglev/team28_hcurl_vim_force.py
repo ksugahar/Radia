@@ -9,7 +9,6 @@ host; ``--maxh 0.025`` is the smaller developer smoke.
 """
 
 from __future__ import annotations
-import radia_simulink.vim as gpu_vim
 
 import argparse
 import json
@@ -18,6 +17,7 @@ import socket
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from runpy import run_path
 
 import numpy as np
 from scipy.special import ellipe, ellipk
@@ -25,6 +25,13 @@ from scipy.special import ellipe, ellipk
 import radia
 import radia.vim as vim
 
+_foster_exchange = run_path(
+    str(Path(__file__).resolve().parents[2]
+        / "packages/radia-simulink/tools/python_oracles/hcurl_foster_exchange.py")
+)
+
+ExportHCurlEddyFosterFamilyJSON = _foster_exchange["ExportHCurlEddyFosterFamilyJSON"]
+ExportHCurlEddyFosterJSON = _foster_exchange["ExportHCurlEddyFosterJSON"]
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = HERE / "team28_hcurl_vim_force_summary.json"
@@ -261,7 +268,7 @@ def run_case(maxh_m, outer_quad, export_model=None):
         (1, 0),
     )[:, :, None]
     if export_model is not None:
-        gpu_vim.ExportHCurlEddyFosterJSON(
+        ExportHCurlEddyFosterJSON(
             foster_model,
             export_model,
             force_operator=force_operator,
@@ -373,7 +380,7 @@ def run_height_sweep(
         )
         physical_forces.append(force.tolist())
     if export_family is not None:
-        gpu_vim.ExportHCurlEddyFosterFamilyJSON(
+        ExportHCurlEddyFosterFamilyJSON(
             snapshots,
             export_family,
             metadata={
