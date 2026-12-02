@@ -66,8 +66,6 @@ PENDING_COMMANDS = {
     "radia.AverageBInBox",
     "radia.AverageDemagTensor",
     "radia.BuildMatrix",
-    "radia.FldInt",
-    "radia.FldLst",
     "radia.GetClusterStrategy",
     "radia.GetFaceGeom",
     "radia.GetInteractMatrix",
