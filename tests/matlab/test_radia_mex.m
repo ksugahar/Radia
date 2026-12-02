@@ -2038,9 +2038,15 @@ clear polytopeCleanup tetCleanup
 end
 
 function testPersistentHDivFieldEvaluators(testCase)
+% Guards: persistent cloud evaluator and same-kernel direct application.
 cloud = radia.HDivFieldEvaluator.fromCloud([0, 0, 0; 1, 0, 0], [1; -0.25]);
 cleanup = onCleanup(@() delete(cloud));
 field = cloud.field([0, 1, 0; 0, 0, 2], Algorithm="direct");
+ref = py.importlib.import_module("radia._radia_pybind");
+factory = py.getattr(ref, "_HDivFieldEvaluator");
+oracle = factory.from_cloud(py.numpy.asarray([0, 0, 0; 1, 0, 0]), ...
+    py.numpy.asarray([1, -0.25]));
+verifyEqual(testCase, field, double(oracle.field(py.numpy.asarray([0, 1, 0; 0, 0, 2]), "direct")));
 verifySize(testCase, field, [2, 3]);
 verifyTrue(testCase, all(isfinite(field), "all"));
 stats = cloud.stats();
@@ -2110,6 +2116,13 @@ volume = [reshape(cellVerts.', 1, []), 1, 0, 0, 0];
 reference = radia.HDivFieldEvaluator.fromTet(volume, zeros(0,22));
 referenceCleanup = onCleanup(@() delete(reference));
 observations = [2, 2, 2; -0.5, 0.25, 0.3; 0.3, 0.2, 1.5];
+ref = py.importlib.import_module("radia._radia_pybind");
+pyVolume = py.numpy.asarray(volume).reshape(int32(1), int32(16));
+pySurface = py.numpy.zeros(py.tuple({int32(0), int32(22)}));
+factory = py.getattr(ref, "_HDivFieldEvaluator");
+oracle = factory.from_tet(pyVolume, pySurface);
+verifyEqual(testCase, reference.field(observations, Algorithm="direct"), ...
+    double(oracle.field(py.numpy.asarray(observations), "direct")));
 verifyEqual(testCase, configured.field(observations, Algorithm="direct"), ...
     reference.field(observations, Algorithm="direct"), ...
     "RelTol", 3e-13, "AbsTol", 2e-15);
@@ -2898,6 +2911,7 @@ verifyEqual(testCase, after.handle_count, before.handle_count);
 end
 
 function testAffineCellSelfEnergyShapeDerivative(testCase)
+% Guards: array layout and the same affine derivative kernel in both bindings.
 nodes = [0,0,0; 1,0,0; 0,1,0; 0,0,1];
 velocities = zeros(2,4,3);
 velocities(1,:,1) = nodes(:,1).';
@@ -2912,6 +2926,12 @@ verifyGreaterThan(testCase, result.value, 0);
 verifySize(testCase, result.derivative, [2,1]);
 verifyTrue(testCase, all(isfinite(result.derivative)));
 verifyEqual(testCase, result.derivative(2), 0, "AbsTol", 2e-13);
+ref = py.importlib.import_module("radia._radia_pybind");
+differentiate = py.getattr(ref, "_AffineCellSelfEnergyShapeDerivative");
+expected = differentiate("tet", py.numpy.asarray(nodes), ...
+    py.numpy.asarray(velocities));
+verifyEqual(testCase, result.value, double(expected{"value"}));
+verifyEqual(testCase, result.derivative, reshape(double(expected{"derivative"}), [], 1));
 end
 
 function testStreamACATSVD(testCase)
