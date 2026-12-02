@@ -314,6 +314,10 @@ EXP int CALL RadObjCntSize(int* n, int cnt);
 */
 EXP int CALL RadObjCntStuf(int* Objs, int cnt);
 
+/* Returns member count, or -1 on error. With a null output, queries size.
+   Otherwise installs fresh keys referring to members for caller-managed release. */
+EXP int CALL RadObjCntBorrowMembers(int cnt, int* aliases, int capacity);
+
 /** Builds interaction matrix for magnetostatic problem.
 @param n [out] reference number of the interaction matrix (for GetInteractMatrix)
 @param ElemKey [in] reference number of the object to build matrix for

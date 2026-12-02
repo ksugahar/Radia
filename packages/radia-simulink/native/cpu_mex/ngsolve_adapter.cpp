@@ -59,6 +59,8 @@ extern "C" {
 std::uint64_t RadObjectRegistryEpoch();
 int RadObjRecCur(int* result, double* center, double* lengths, double* current);
 int RadUtiDel(int* result, int key);
+int RadObjCnt(int* result, int* keys, int count);
+int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 }
 
 namespace {
@@ -68,6 +70,7 @@ struct RadiaObjectDependency {
     int key;
     std::uint64_t epoch;
     std::uint64_t token = 0;
+    std::uint64_t borrowed_from = 0;
 };
 
 struct NGSolveCoefficientHandle {
@@ -414,9 +417,11 @@ std::uint64_t Handle(const mxArray* value) {
 
 std::vector<std::uint64_t> HandleVector(const mxArray* value,
                                         const char* name) {
-    if (!mxIsUint64(value) || mxIsComplex(value))
+    if (!mxIsUint64(value) || mxIsComplex(value) || mxIsSparse(value))
         BadArgument(std::string(name) + " must be a uint64 array");
     const std::size_t count = mxGetNumberOfElements(value);
+    if (count == 0)
+        return {};
     const auto* data = static_cast<const std::uint64_t*>(mxGetData(value));
     return std::vector<std::uint64_t>(data, data + count);
 }
@@ -2479,6 +2484,75 @@ void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     out[0] = result.release();
 }
 
+void RadiaObjectContainer(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjCnt requires a uint64 array of object handles");
+    const auto handles = HandleVector(in[1], "objects");
+    std::vector<int> keys;
+    keys.reserve(handles.size());
+    const int count = MatrixDimension(handles.size(), "objects");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    for (const auto handle : handles)
+        keys.push_back(CheckedRadiaObject(handle).key);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto token = next_handle++;
+    auto node = radia_object_registry.emplace(token, RadiaObjectDependency{0, 0}).first;
+    int key = 0;
+    if (RadObjCnt(&key, keys.data(), count) > 0 || key <= 0) {
+        radia_object_registry.erase(node);
+        BadArgument("Radia could not construct the container");
+    }
+    node->second = {key, RadObjectRegistryEpoch(), token};
+    *mxGetUint64s(result.get()) = token;
+    mexLock();
+    out[0] = result.release();
+}
+
+void RadiaObjectContainerSize(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjCntSize requires one container handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto container = CheckedRadiaObject(Handle(in[1]));
+    const int size = RadObjCntBorrowMembers(container.key, nullptr, 0);
+    if (size < 0)
+        BadArgument("Radia could not inspect the container");
+    out[0] = mxCreateDoubleScalar(size);
+}
+
+void RadiaObjectContainerMembers(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjCntStuf requires one container handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto container = CheckedRadiaObject(Handle(in[1]));
+    const int size = RadObjCntBorrowMembers(container.key, nullptr, 0);
+    if (size < 0)
+        BadArgument("Radia could not inspect the container");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        mxCreateNumericMatrix(1, size, mxUINT64_CLASS, mxREAL), &mxDestroyArray);
+    auto* tokens = mxGetUint64s(result.get());
+    std::vector<int> aliases(static_cast<std::size_t>(size));
+    int registered = 0;
+    try {
+        for (; registered < size; ++registered) {
+            if (next_handle == 0)
+                throw std::overflow_error("Native handle namespace exhausted");
+            const auto token = next_handle++;
+            radia_object_registry.emplace(token, RadiaObjectDependency{0, 0});
+            tokens[registered] = token;
+        }
+        if (size != 0 && RadObjCntBorrowMembers(container.key, aliases.data(), size) != size)
+            BadArgument("Radia could not borrow the container members");
+    } catch (...) {
+        for (int i = 0; i < registered; ++i)
+            radia_object_registry.erase(tokens[i]);
+        throw;
+    }
+    for (int i = 0; i < size; ++i) {
+        radia_object_registry.at(tokens[i]) = {aliases[i], container.epoch, tokens[i], container.token};
+        mexLock();
+    }
+    out[0] = result.release();
+}
+
 void RequireUnreferencedRadiaObject(RadiaObjectDependency object) {
     const auto check = [&](const auto& registry, const char* type) {
         for (const auto& entry : registry)
@@ -2504,6 +2578,9 @@ void RadiaObjectDelete(int nlhs, mxArray**, int nrhs, const mxArray** in) {
     std::lock_guard<std::mutex> guard(registry_mutex);
     const auto object = CheckedRadiaObject(handle);
     RequireUnreferencedRadiaObject(object);
+    for (const auto& entry : radia_object_registry)
+        if (entry.second.borrowed_from == handle)
+            BadArgument("Radia object is retained by borrowed handle " + std::to_string(entry.first));
     DeleteRadiaObject(object);
     radia_object_registry.erase(handle);
     mexUnlock();
@@ -5906,6 +5983,9 @@ void RadiaPlanar(const std::string& command, int nlhs, mxArray* plhs[],
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"radia.ObjCnt", RadiaObjectContainer},
+    {"radia.ObjCntSize", RadiaObjectContainerSize},
+    {"radia.ObjCntStuf", RadiaObjectContainerMembers},
     {"radia.ObjRecCur", RadiaObjectRecCur},
     {"radia.UtiDel", RadiaObjectDelete},
     {"radia.UtiDelAll", RadiaObjectDeleteAll},
