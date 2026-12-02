@@ -91,6 +91,17 @@ int RadTrfInv(int* result);
 int RadTrfCmbL(int* result, int original, int transform);
 int RadTrfCmbR(int* result, int original, int transform);
 int RadTrfOrnt(int* result, int object, int transform);
+int RadMatLinIso(int* result, double susceptibility);
+int RadMatLinAniso(int* result, double* susceptibility, double* easy_axis);
+int RadMatPM(int* result, double remanence, double coercivity, double* easy_axis);
+int RadMatSatIsoFrm(int* result, double* first, double* second, double* third);
+int RadMatSatIsoTab(int* result, double* table, int rows);
+int RadMatSatLamFrm(int* result, double* first, double* second, double* third,
+                   double packing, double* normal);
+int RadMatSatLamTab(int* result, double* table, int rows, double packing, double* normal);
+int RadMatSatAniso(int* result, double* parallel, int parallel_size, double* perpendicular, int perpendicular_size);
+int RadMatMvsH(double* result, int* count, int material, char* component, double* field);
+int RadMatApl(int* result, int object, int material);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 int RadObjCntCanAdd(int key, const int* members, int count);
 }
@@ -2828,7 +2839,7 @@ void RadiaInversion(int nlhs, mxArray** out, int nrhs, const mxArray**) {
 
 template <auto Transform>
 void RadiaTransformInPlace(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, 3, nlhs, 1, "transformation requires two Radia handles");
+    CheckArity(nrhs, 3, nlhs, 1, "operation requires two Radia handles");
     std::lock_guard<std::mutex> guard(registry_mutex);
     const auto original = CheckedRadiaObject(Handle(in[1]));
     const auto transform = CheckedRadiaObject(Handle(in[2]));
@@ -2837,7 +2848,135 @@ void RadiaTransformInPlace(int nlhs, mxArray** out, int nrhs, const mxArray** in
     int result_key = 0;
     if (Transform(&result_key, original.key, transform.key) > 0
         || original.epoch != RadObjectRegistryEpoch() || result_key != original.key)
-        BadArgument("Radia could not transform the original handle in place");
+        BadArgument("Radia could not update the original handle in place");
+    out[0] = result.release();
+}
+
+void RadiaLinearMaterial(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    if ((nrhs != 2 && nrhs != 3) || nlhs != 1)
+        BadArgument("MatLin requires permeability and an optional easy axis");
+    const auto permeability = RealVector(in[1], "permeability");
+    if (!AllFinite(permeability)
+        || std::any_of(permeability.begin(), permeability.end(), [](double value) { return value < 1; }))
+        BadArgument("relative permeability must be finite and at least one");
+    if (permeability.size() == 1) {
+        out[0] = RegisterRadiaObject([&](int* key) {
+            return RadMatLinIso(key, permeability[0] - 1.0);
+        }, "Radia could not construct the isotropic material");
+        return;
+    }
+    if (permeability.size() != 2 || nrhs != 3)
+        BadArgument("anisotropic permeability requires two entries and an easy axis");
+    auto axis = FixedRealVector(in[2], 3, "easy axis");
+    if (!AllFinite(axis))
+        BadArgument("easy axis must be finite");
+    double susceptibility[] = {permeability[0] - 1.0, permeability[1] - 1.0};
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadMatLinAniso(key, susceptibility, axis.data());
+    }, "Radia could not construct the anisotropic material");
+}
+
+void RadiaPermanentMaterial(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 4, nlhs, 1, "MatPM requires remanence, coercivity and an easy axis");
+    const double remanence = Scalar(in[1], "remanence");
+    const double coercivity = Scalar(in[2], "coercivity");
+    auto axis = FixedRealVector(in[3], 3, "easy axis");
+    if (!AllFinite(axis))
+        BadArgument("easy axis must be finite");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadMatPM(key, remanence, coercivity, axis.data());
+    }, "Radia could not construct the permanent magnet material");
+}
+
+void RadiaIsotropicFormula(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "MatSatIsoFrm requires a matrix of formula terms");
+    std::size_t rows = 0, cols = 0;
+    auto coefficients = RealMatrix(in[1], rows, cols, "formula terms");
+    if (cols != 2 || rows > 3 || !AllFinite(coefficients))
+        BadArgument("formula terms must be finite, with at most three rows and two columns");
+    coefficients.resize(6, 0.0);
+    auto* values = coefficients.data();
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadMatSatIsoFrm(key, values, values + 2, values + 4);
+    }, "Radia could not construct the isotropic saturation formula");
+}
+
+template <bool Laminated>
+void RadiaMaterialTable(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, Laminated ? 4 : 2, nlhs, 1, "material table requires samples and laminated tables also require packing and normal");
+    std::size_t sample_count = 0, columns = 0;
+    auto table = RealMatrix(in[1], sample_count, columns, "material samples");
+    if (columns != 2 || sample_count == 0 || !AllFinite(table))
+        BadArgument("material samples must be a nonempty finite N-by-2 matrix");
+    const int rows = MatrixDimension(sample_count, "material sample count");
+    if constexpr (Laminated) {
+        const double packing = Scalar(in[2], "packing");
+        auto normal = FixedRealVector(in[3], 3, "normal");
+        if (rows < 4 || !AllFinite(normal))
+            BadArgument("laminated material requires at least four samples and a finite normal");
+        out[0] = RegisterRadiaObject([&](int* key) {
+            return RadMatSatLamTab(key, table.data(), rows, packing, normal.data());
+        }, "Radia could not construct the laminated material table");
+    } else {
+        out[0] = RegisterRadiaObject([&](int* key) {
+            return RadMatSatIsoTab(key, table.data(), rows);
+        }, "Radia could not construct the isotropic material table");
+    }
+}
+
+void RadiaLaminatedFormula(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 6, nlhs, 1, "MatSatLamFrm requires three terms, packing and a normal");
+    auto first = FixedRealVector(in[1], 2, "first term");
+    auto second = FixedRealVector(in[2], 2, "second term");
+    auto third = FixedRealVector(in[3], 2, "third term");
+    const double packing = Scalar(in[4], "packing");
+    auto normal = FixedRealVector(in[5], 3, "normal");
+    if (!AllFinite(first) || !AllFinite(second) || !AllFinite(third) || !AllFinite(normal))
+        BadArgument("formula terms and normal must be finite");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadMatSatLamFrm(key, first.data(), second.data(), third.data(), packing, normal.data());
+    }, "Radia could not construct the laminated saturation formula");
+}
+
+void RadiaAnisotropicFormula(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "MatSatAniso requires parallel and perpendicular coefficients");
+    auto parallel = RealVector(in[1], "parallel coefficients");
+    auto perpendicular = RealVector(in[2], "perpendicular coefficients");
+    const int npar = MatrixDimension(parallel.size(), "parallel coefficient count");
+    const int nper = MatrixDimension(perpendicular.size(), "perpendicular coefficient count");
+    if (!AllFinite(parallel) || !AllFinite(perpendicular)
+        || (nper != 1 && nper != 7) || (npar != 8 && npar != 11 && !(npar == 1 && nper == 7)))
+        BadArgument("unsupported anisotropic material coefficient lengths or nonfinite coefficients");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadMatSatAniso(key, parallel.data(), npar, perpendicular.data(), nper);
+    }, "Radia could not construct the anisotropic saturation formula");
+}
+
+void RadiaEvaluateMaterial(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 4, nlhs, 1, "MatMvsH requires a material or object, a component selector, and a field");
+    auto selector = Text(in[2], "component");
+    auto field = FixedRealVector(in[3], 3, "field");
+    if (!AllFinite(field))
+        BadArgument("field must be finite");
+    std::size_t components = selector.empty() ? 3 : 0;
+    const std::string_view axes("xXyYzZ");
+    for (std::size_t pos = 0; pos < selector.size(); ++pos) {
+        if (axes.find(selector[pos]) != std::string_view::npos)
+            ++components;
+        else if ((selector[pos] == 'm' || selector[pos] == 'M')
+            && (pos + 1 == selector.size() || axes.find(selector[pos + 1]) == std::string_view::npos))
+            components += 3;
+    }
+    if (components == 0 || components > 3)
+        BadArgument("MatMvsH selector must request one to three components (native buffer limit)");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        mxCreateDoubleMatrix(1, components, mxREAL), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    int count = 0;
+    if (RadMatMvsH(mxGetDoubles(result.get()), &count, object.key, selector.data(), field.data()) > 0
+        || object.epoch != RadObjectRegistryEpoch() || count != static_cast<int>(components))
+        BadArgument("Radia returned an invalid magnetization response");
     out[0] = result.release();
 }
 
@@ -6399,6 +6538,15 @@ static constexpr Route routes[] = {
     {"radia.TrfCmbL", RadiaTransformInPlace<RadTrfCmbL>},
     {"radia.TrfCmbR", RadiaTransformInPlace<RadTrfCmbR>},
     {"radia.TrfOrnt", RadiaTransformInPlace<RadTrfOrnt>},
+    {"radia.MatLin", RadiaLinearMaterial},
+    {"radia.MatPM", RadiaPermanentMaterial},
+    {"radia.MatSatIsoFrm", RadiaIsotropicFormula},
+    {"radia.MatSatIsoTab", RadiaMaterialTable<false>},
+    {"radia.MatSatLamFrm", RadiaLaminatedFormula},
+    {"radia.MatSatLamTab", RadiaMaterialTable<true>},
+    {"radia.MatSatAniso", RadiaAnisotropicFormula},
+    {"radia.MatMvsH", RadiaEvaluateMaterial},
+    {"radia.MatApl", RadiaTransformInPlace<RadMatApl>},
     {"radia.ObjThckPgn", RadiaExtrudedPolygon},
     {"radia.ObjArcPgnMag", RadiaArcPolygon},
     {"radia.ObjArcCur", RadiaCurvedCurrent<RadObjArcCur>},
