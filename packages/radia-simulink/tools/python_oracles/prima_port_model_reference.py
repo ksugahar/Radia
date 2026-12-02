@@ -1,11 +1,24 @@
-"""MATLAB exchange adapters for CPU-owned descriptor port models."""
+"""Write the MATLAB PRIMA reference exchanges using Radia CPU models."""
 from __future__ import annotations
 from pathlib import Path
+import importlib.util
 import json
 import math
+import sys
 import numpy as np
 import scipy.linalg
-from radia.prima_export import DescriptorPortModel, pole_residue, SCHEMA, RECONSTRUCTION_LIMIT, _QUANTITIES
+# This numerical module itself has no native dependency.
+core_source = Path(__file__).resolve().parents[4] / "src/radia/prima_export.py"
+spec = importlib.util.spec_from_file_location("radia_prima_export", core_source)
+prima_export = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = prima_export
+spec.loader.exec_module(prima_export)
+
+DescriptorPortModel = prima_export.DescriptorPortModel
+pole_residue = prima_export.pole_residue
+SCHEMA = prima_export.SCHEMA
+RECONSTRUCTION_LIMIT = prima_export.RECONSTRUCTION_LIMIT
+_QUANTITIES = prima_export._QUANTITIES
 
 def _encode(array: np.ndarray) -> dict:
     array = np.asarray(array, dtype=np.float64)
@@ -59,3 +72,36 @@ def export_prima_lti_json(model: DescriptorPortModel, path, *,
         json.dump(payload, handle, indent=2, allow_nan=False)
         handle.write("\n")
     return path
+
+
+def coupled_rl_admittance():
+    """Two coupled RL loops driven at loop 1: proper admittance, improper impedance."""
+    L = np.array([[1e-3, 4e-4], [4e-4, 2e-3]])
+    R = np.diag([0.5, 2.0])
+    return DescriptorPortModel(
+        L, -R, np.array([[1.0], [0.0]]), np.array([[1.0, 0.0]]), np.zeros((1, 1)),
+        "voltage", ("coil",), {"case": "coupled_rl"})
+
+
+def rc_two_port_impedance():
+    """Two-node RC network with both nodes as ports: proper MIMO impedance."""
+    C = np.diag([1e-6, 2e-6])
+    G = np.array([[1.5e-3, -1e-3], [-1e-3, 3e-3]])
+    return DescriptorPortModel(
+        C, -G, np.eye(2), np.eye(2), np.zeros((2, 2)), "current",
+        ("node1", "node2"), {"case": "rc_two_port"})
+
+
+def write_all(directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    rl = coupled_rl_admittance()
+    export_prima_lti_json(rl, directory / "rl_admittance.json")
+    export_prima_lti_json(rl, directory / "rl_impedance.json",
+                                       orientation="impedance")
+    export_prima_lti_json(rc_two_port_impedance(), directory / "rc_impedance.json")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: prima_port_model_python_reference.py <output directory>")
+    write_all(Path(sys.argv[1]))
