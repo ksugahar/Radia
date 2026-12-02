@@ -2656,31 +2656,54 @@ void RadiaObjectFilament(int nlhs, mxArray** out, int nrhs, const mxArray** in) 
     }, "Radia could not construct the filament current");
 }
 
-template <bool IsCurrent>
-void RadiaTetrahedralObject(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
-    CheckArity(nrhs, 3, nlhs, 1, "tetrahedron requires vertices and a source vector");
+template <bool IsCurrent, std::size_t FaceCount>
+mxArray* RadiaPolyhedralObject(int nlhs, int nrhs, const mxArray** in, int vertex_count,
+                              int* faces, int (&lengths)[FaceCount]) {
+    CheckArity(nrhs, 3, nlhs, 1, "polyhedron requires vertices and a source vector");
     const auto* vertices = in[1];
     if (!mxIsDouble(vertices) || mxIsSparse(vertices) || mxIsComplex(vertices)
-        || mxGetNumberOfDimensions(vertices) != 2 || mxGetM(vertices) != 4 || mxGetN(vertices) != 3)
-        BadArgument("tetrahedron vertices must be a real 4-by-3 matrix");
+        || mxGetNumberOfDimensions(vertices) != 2
+        || mxGetM(vertices) != static_cast<mwSize>(vertex_count) || mxGetN(vertices) != 3)
+        BadArgument("vertices must be a real " + std::to_string(vertex_count) + "-by-3 matrix");
     auto coordinates = radia::matlab::read_row_major(vertices);
     auto source = FixedRealVector(in[2], 3, "source");
-    const auto finite = [](double value) { return std::isfinite(value); };
-    if (!std::all_of(coordinates.begin(), coordinates.end(), finite)
-        || !std::all_of(source.begin(), source.end(), finite))
-        BadArgument("tetrahedron coordinates and source must be finite");
+    if (!AllFinite(coordinates) || !AllFinite(source))
+        BadArgument("polyhedron coordinates and source must be finite");
 
-    // Vertex ordering matches the one-based tetrahedral polyhedron input.
-    int faces[] = {1, 3, 2, 1, 2, 4, 2, 3, 4, 3, 1, 4};
-    int lengths[] = {3, 3, 3, 3};
     double zero[3] = {};
     double magnetization_gradient[9] = {};
     double current_gradient[9] = {};
-    out[0] = RegisterRadiaObject([&](int* key) {
-        return RadObjPolyhdr(key, coordinates.data(), 4, faces, lengths, 4,
+    return RegisterRadiaObject([&](int* key) {
+        return RadObjPolyhdr(key, coordinates.data(), vertex_count, faces, lengths, static_cast<int>(FaceCount),
                             IsCurrent ? zero : source.data(), magnetization_gradient,
                             IsCurrent ? source.data() : zero, current_gradient);
-    }, "Radia could not construct the tetrahedron");
+    }, "Radia could not construct the polyhedron");
+}
+
+template <bool IsCurrent>
+void RadiaTetrahedralObject(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    int faces[] = {1, 3, 2, 1, 2, 4, 2, 3, 4, 3, 1, 4};
+    int lengths[] = {3, 3, 3, 3};
+    out[0] = RadiaPolyhedralObject<IsCurrent>(nlhs, nrhs, in, 4, faces, lengths);
+}
+
+void RadiaHexahedron(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    int faces[] = {1, 2, 3, 4, 2, 6, 7, 3, 1, 5, 6, 2,
+                   1, 4, 8, 5, 3, 7, 8, 4, 5, 8, 7, 6};
+    int lengths[] = {4, 4, 4, 4, 4, 4};
+    out[0] = RadiaPolyhedralObject<false>(nlhs, nrhs, in, 8, faces, lengths);
+}
+
+void RadiaWedge(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    int faces[] = {1, 3, 2, 4, 5, 6, 1, 2, 5, 4, 2, 3, 6, 5, 3, 1, 4, 6};
+    int lengths[] = {3, 3, 4, 4, 4};
+    out[0] = RadiaPolyhedralObject<false>(nlhs, nrhs, in, 6, faces, lengths);
+}
+
+void RadiaPyramid(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    int faces[] = {1, 4, 3, 2, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1, 5};
+    int lengths[] = {4, 3, 3, 3, 3};
+    out[0] = RadiaPolyhedralObject<false>(nlhs, nrhs, in, 5, faces, lengths);
 }
 
 void RadiaObjectSetMagnetization(int nlhs, mxArray**, int nrhs, const mxArray** in) {
@@ -6383,6 +6406,9 @@ static constexpr Route routes[] = {
     {"radia.ObjCylMag", RadiaCylinder},
     {"radia.ObjTetrahedron", RadiaTetrahedralObject<false>},
     {"radia.ObjTetrahedronCurrent", RadiaTetrahedralObject<true>},
+    {"radia.ObjHexahedron", RadiaHexahedron},
+    {"radia.ObjWedge", RadiaWedge},
+    {"radia.ObjPyramid", RadiaPyramid},
     {"radia.FldFrcShpRtg", RadiaForceRectangle},
     {"radia.FldFrc", RadiaFieldForce},
     {"radia.ObjGeoVol", RadiaObjectVolume},
