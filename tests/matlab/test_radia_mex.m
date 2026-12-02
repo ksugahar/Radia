@@ -27,6 +27,20 @@ for index = 1:numel(excluded)
 end
 end
 
+function testRectangularCurrentSourceProtectsDependentHandles(testCase)
+before = radia.apiInfo().handle_count;
+object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
+verifyClass(testCase, object, "uint64");
+field = radia.RadiaField(object, "b");
+verifyEqual(testCase, field.fieldInfo().radia_obj, object);
+verifyError(testCase, @() radia.UtiDel(object), "radia:mex:Exception");
+verifyError(testCase, @() radia.UtiDelAll(), "radia:mex:Exception");
+delete(field);
+radia.UtiDel(object);
+verifyError(testCase, @() radia.UtiDel(object), "radia:mex:Exception");
+verifyEqual(testCase, radia.apiInfo().handle_count, before);
+end
+
 function testRadiaCoreVersionMatchesPython(testCase)
 reference = py.importlib.import_module("radia._radia_pybind");
 verifyEqual(testCase, radia.UtiVer(), double(reference.UtiVer()));

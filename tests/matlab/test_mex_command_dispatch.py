@@ -110,7 +110,6 @@ PENDING_COMMANDS = {
     "radia.ObjM",
     "radia.ObjPyramid",
     "radia.ObjRaceTrk",
-    "radia.ObjRecCur",
     "radia.ObjScaleCur",
     "radia.ObjSetM",
     "radia.ObjTetrahedron",
@@ -126,8 +125,6 @@ PENDING_COMMANDS = {
     "radia.TrfOrnt",
     "radia.TrfRot",
     "radia.TrfTrsl",
-    "radia.UtiDel",
-    "radia.UtiDelAll",
     # reactor
     "reactor.create",
     "reactor.destroy",

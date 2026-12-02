@@ -107,7 +107,8 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     }
     if (backend == "cpu" && (command.compare(0, 7, "hacapk.") == 0
                             || command.compare(0, 5, "hdiv.") == 0
-                            || command.compare(0, 12, "radia.Planar") == 0)) {
+                            || (command.compare(0, 6, "radia.") == 0
+                                && command != "radia.Fld" && command != "radia.UtiVer"))) {
         const SharedCpuThreadScope threads(shared_cpu_threads());
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
