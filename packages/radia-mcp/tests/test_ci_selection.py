@@ -37,6 +37,13 @@ def test_selector_is_package_relative_without_a_repository(monkeypatch, tmp_path
     assert plan["package_tests"]
 
 
+def test_inverse_contract_is_selected_for_copyable_examples():
+    plan = SELECTOR.build_plan(["docs/fem/demo.py"])
+    assert "tests/test_inverse_solver_contract.py" in plan["package_tests"]
+    unrelated = SELECTOR.build_plan(["docs/fem/figure.png"])
+    assert "tests/test_inverse_solver_contract.py" not in unrelated["package_tests"]
+
+
 def test_internal_optimization_domain_selects_its_existing_pack():
     plan = SELECTOR.build_plan(["packages/radia-mcp/src/radia_mcp/optimization/diagnostics.py"])
     assert plan["server_selftests"] == ["radia-mcp.optimize"]

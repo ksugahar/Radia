@@ -1686,7 +1686,28 @@ def check_ngsolve_sparse_type_portability(filepath: str, lines: List[str]) -> Li
     return sorted(findings, key=lambda finding: finding['line'])
 
 
+def check_inverse_solver(filepath: str, lines: list[str]) -> list[dict]:
+    """Require an explicit NGSolve inverse backend and reject PARDISO."""
+    from ._inverse_calls import inverse_calls, is_pardiso
+
+    findings = []
+    for call, backend in inverse_calls("".join(lines)):
+        if is_pardiso(backend):
+            findings.append({
+                "line": call.lineno, "severity": "ERROR", "rule": "pardiso-requested",
+                "message": "PARDISO requested. Use sparsecholesky for symmetric FE solves.",
+            })
+        elif backend is None:
+            findings.append({
+                "line": call.lineno, "severity": "HIGH", "rule": "inverse-without-explicit-solver",
+                "message": 'Inverse without explicit solver. Use inverse="sparsecholesky" '
+                           'for symmetric FE solves, or use CheckedInverse.',
+            })
+    return findings
+
+
 ALL_RULES = [
+    check_inverse_solver,
     # Radia API-drift / example-bitrot
     check_solve_result_bad_index,
     check_objarccur_missing_axis,
