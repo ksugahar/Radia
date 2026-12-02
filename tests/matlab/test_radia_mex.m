@@ -2345,6 +2345,16 @@ verifySize(testCase, H, [2, 2]);
 verifySize(testCase, Az, [2, 1]);
 verifySize(testCase, force, [1, 2]);
 verifyTrue(testCase, all(isfinite([H(:); Az(:); torque; force(:)])));
+ref = py.importlib.import_module("radia._radia_pybind");
+xq = py.numpy.asarray(Xq);
+q = py.numpy.asarray(Q.');
+p = py.numpy.asarray(P);
+verifyEqual(testCase, H, double(ref.PlanarChargeField(xq, q, p)));
+verifyEqual(testCase, Az, reshape(double(ref.PlanarChargeAz(xq, q, p)), [], 1));
+verifyEqual(testCase, torque, double(ref.PlanarMaxwellTorqueCircle( ...
+    xq, q, 3.0, 0.1, 0.2, int32(64), 0.0, 0.0)));
+verifyEqual(testCase, force, reshape(double(ref.PlanarMaxwellForceCircle( ...
+    xq, q, 3.0, 0.1, 0.2, int32(64), 0.0, 0.0)), 1, []));
 end
 
 function testClosedFormCuboidAverages(testCase)
