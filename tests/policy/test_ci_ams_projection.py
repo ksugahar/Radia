@@ -123,9 +123,12 @@ def test_records_exemption_keeps_all_executable_projections_and_unknown_data_clo
     after = json.loads(blobs[OWNERS][1])
     if mutation == 'native-rule':
         after['rules'].append({'pattern': 'src/new_solver/**', 'owners': ['radia']})
-    elif mutation in ('lane', 'other-lane'):
-        name = 'sparsesolv' if mutation == 'lane' else 'radia-simulink'
-        after['lanes'][name]['events']['pull_request']['paths'].append('src/new_solver/**')
+    elif mutation == 'lane':
+        after['lanes']['sparsesolv']['events']['pull_request']['paths'].append('src/new_solver/**')
+    elif mutation == 'other-lane':
+        events = after['lanes']['radia-simulink']['events']
+        assert set(events) == {'workflow_dispatch'}
+        events['pull_request'] = {'paths': ['src/new_solver/**']}
     elif mutation == 'attribution':
         after['root_content_diff']['unknown'] = 'ignore'
     elif mutation == 'include-closure':
@@ -191,12 +194,11 @@ def test_review_native_contract_counterexamples_remain_required(mutation):
     assert not impact.ams_tier_projection_unchanged(*blobs[TIER])
 
 
-@pytest.mark.parametrize('package', ['radia_simulink', 'radia_mcp', 'radia_mcp/radia_ngsolve'])
+@pytest.mark.parametrize('package', ['radia_mcp', 'radia_mcp/radia_ngsolve'])
 @pytest.mark.parametrize('version_change', [False, True])
 def test_review_parent_initializers_are_real_execution_inputs(package, version_change):
     blobs, data = documents()
-    initializer = ('packages/radia-simulink/src/' if package == 'radia_simulink'
-                   else 'packages/radia-mcp/src/') + package + '/__init__.py'
+    initializer = 'packages/radia-mcp/src/' + package + '/__init__.py'
     if version_change:
         blobs = {'pyproject.toml': ('[project]\nversion="1"\n', '[project]\nversion="2"\n')}
     else:
@@ -206,6 +208,13 @@ def test_review_parent_initializers_are_real_execution_inputs(package, version_c
     blobs[initializer] = ('__version__ = "1"\n',
                           '__version__ = "1"\nimport numpy\nnumpy.seterr(all="raise")\n')
     assert decide(blobs, data)
+
+
+def test_legacy_simulink_initializer_is_outside_the_ams_execution_projection():
+    _, data = documents()
+    initializer = 'packages/radia-simulink/src/radia_simulink/__init__.py'
+    assert not decide({initializer: ('__version__ = "1"\n',
+                                     '__version__ = "1"\nimport numpy\n')}, data)
 
 
 
