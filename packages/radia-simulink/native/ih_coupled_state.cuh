@@ -149,15 +149,18 @@ public:
         cudaCheck(cudaMemcpyAsync(out.data(),acceptedElectromagnetic_,out.size()*sizeof(cuDoubleComplex),cudaMemcpyDeviceToHost,eddy_->stream()));
         cudaCheck(cudaStreamSynchronize(eddy_->stream()));return out;
     }
-    std::vector<double> temperature() {
-        std::vector<double> out(op_.thermalSystem.rows);
-        cudaCheck(cudaMemcpyAsync(out.data(),temperature_,out.size()*sizeof(double),cudaMemcpyDeviceToHost,thermal_->stream()));
-        cudaCheck(cudaStreamSynchronize(thermal_->stream()));return out;
+    std::size_t temperatureSize() const { return op_.thermalSystem.rows; }
+    std::size_t heatSize() const { return op_.heatSamples; }
+
+    void copyTemperature(double* output) {
+        cudaCheck(cudaMemcpyAsync(output, temperature_, temperatureSize() * sizeof(double),
+                                  cudaMemcpyDeviceToHost, thermal_->stream()));
+        cudaCheck(cudaStreamSynchronize(thermal_->stream()));
     }
-    std::vector<double> heat() {
-        std::vector<double> out(op_.heatSamples);
-        cudaCheck(cudaMemcpyAsync(out.data(),heat_,out.size()*sizeof(double),cudaMemcpyDeviceToHost,thermal_->stream()));
-        cudaCheck(cudaStreamSynchronize(thermal_->stream()));return out;
+    void copyHeat(double* output) {
+        cudaCheck(cudaMemcpyAsync(output, heat_, heatSize() * sizeof(double),
+                                  cudaMemcpyDeviceToHost, thermal_->stream()));
+        cudaCheck(cudaStreamSynchronize(thermal_->stream()));
     }
     ComplexSolver::Result eddyResult()const{return lastEddy_;}
     ComplexSolver::Result thermalResult()const{return lastThermal_;}
