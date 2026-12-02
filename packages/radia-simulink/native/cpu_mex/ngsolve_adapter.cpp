@@ -67,6 +67,8 @@ int RadObjSetM(int key, double* magnetization);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
+int RadFldFrcShpRtg(int* result, double* center, double* dimensions);
+int RadFldFrc(double* force, int* count, int source, int shape);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 int RadObjCntCanAdd(int key, const int* members, int count);
 }
@@ -2538,6 +2540,37 @@ void RadiaObjectSetMagnetization(int nlhs, mxArray**, int nrhs, const mxArray** 
     const auto object = CheckedRadiaObject(Handle(in[1]));
     if (RadObjSetM(object.key, magnetization.data()) > 0)
         BadArgument("Radia could not set object magnetization");
+}
+
+void RadiaForceRectangle(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "FldFrcShpRtg requires center and dimensions");
+    auto center = FixedRealVector(in[1], 3, "center");
+    auto dimensions = FixedRealVector(in[2], 2, "dimensions");
+    if (!std::all_of(center.begin(), center.end(),
+                     [](double value) { return std::isfinite(value); })
+        || !std::all_of(dimensions.begin(), dimensions.end(),
+                       [](double value) { return std::isfinite(value) && value > 0; }))
+        BadArgument("FldFrcShpRtg requires a finite center and positive finite dimensions");
+
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadFldFrcShpRtg(key, center.data(), dimensions.data());
+    }, "Radia could not construct the rectangular force surface");
+}
+
+void RadiaFieldForce(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "FldFrc requires source and shape handles");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        mxCreateDoubleMatrix(1, 3, mxREAL), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto source = CheckedRadiaObject(Handle(in[1]));
+    const auto shape = CheckedRadiaObject(Handle(in[2]));
+    int count = 0;
+    auto* force = mxGetDoubles(result.get());
+    if (RadFldFrc(force, &count, source.key, shape.key) > 0
+        || source.epoch != RadObjectRegistryEpoch() || count != 3
+        || !std::all_of(force, force + 3, [](double value) { return std::isfinite(value); }))
+        BadArgument("Radia could not compute a finite three-component force");
+    out[0] = result.release();
 }
 
 void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6112,6 +6145,8 @@ static constexpr Route routes[] = {
     {"radia.ObjDpl", RadiaObjectDuplicate},
     {"radia.ObjFlmCur", RadiaObjectFilament},
     {"radia.ObjSetM", RadiaObjectSetMagnetization},
+    {"radia.FldFrcShpRtg", RadiaForceRectangle},
+    {"radia.FldFrc", RadiaFieldForce},
     {"radia.ObjGeoVol", RadiaObjectVolume},
     {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
     {"radia.ObjScaleCur", RadiaObjectScaleCurrent},
