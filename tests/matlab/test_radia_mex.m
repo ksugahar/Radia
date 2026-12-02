@@ -27,6 +27,28 @@ for index = 1:numel(excluded)
 end
 end
 
+function testContainerBorrowsMembersAfterOriginalTokenIsDeleted(testCase)
+before = radia.apiInfo().handle_count;
+object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
+container = radia.ObjCnt(object);
+radia.UtiDel(object);
+verifyEqual(testCase, radia.ObjCntSize(container), 1);
+borrowed = radia.ObjCntStuf(container);
+again = radia.ObjCntStuf(container);
+verifyClass(testCase, borrowed, "uint64");
+verifyNotEqual(testCase, borrowed, again);
+verifyNotEqual(testCase, borrowed, object);
+field = radia.RadiaField(borrowed, "b");
+verifyEqual(testCase, field.fieldInfo().radia_obj, borrowed);
+verifyError(testCase, @() radia.UtiDel(borrowed), "radia:mex:Exception");
+delete(field);
+radia.UtiDel(borrowed);
+radia.UtiDel(again);
+verifyEqual(testCase, radia.ObjCntSize(container), 1);
+radia.UtiDel(container);
+verifyEqual(testCase, radia.apiInfo().handle_count, before);
+end
+
 function testRectangularCurrentSourceProtectsDependentHandles(testCase)
 before = radia.apiInfo().handle_count;
 object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
