@@ -20,6 +20,7 @@
 #ifndef __RAD_HACAPK_H
 #define __RAD_HACAPK_H
 
+#include <cstddef>
 #include <vector>
 #include <mutex>
 
@@ -202,6 +203,7 @@ public:
 
 protected:
     RadHACApKBase();
+    void MatVecSymInto(const std::vector<double>& x, double* y, std::size_t output_size);
 
     // Internal row-major symmetric apply with optional active principal mask
     // and fused S*A*S diagonal scaling.  The optional arrays contain ndof+1

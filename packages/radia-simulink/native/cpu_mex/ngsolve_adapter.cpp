@@ -1,4 +1,5 @@
 #include "mex.h"
+#include "matrix_layout.hpp"
 #include "../state_space.hpp"
 
 #include "rad_hdiv_field_evaluator.h"
@@ -3147,7 +3148,7 @@ void ChargeGramBuild(int nlhs, mxArray* plhs[], int nrhs,
     plhs[0] = mxCreateLogicalScalar(holder.manager->BuildHMatrix(params));
 }
 
-void ChargeGramMatVec(const std::string& command, int nlhs, mxArray* plhs[],
+void ChargeGramMatVec(int nlhs, mxArray* plhs[],
                       int nrhs, const mxArray* prhs[]) {
     CheckArity(nrhs, 3, nlhs, 1,
         "y = radia_mex('hacapk.charge_gram.<matvec>', handle, x)");
@@ -3158,14 +3159,12 @@ void ChargeGramMatVec(const std::string& command, int nlhs, mxArray* plhs[],
         BadArgument("charge-Gram matvec requires build() first");
     if (n <= 0 || x.size() != static_cast<std::size_t>(n))
         BadArgument("x must have one entry per charge degree of freedom after build");
-    std::vector<double> y(static_cast<std::size_t>(n));
-    if (command == "hacapk.charge_gram.matvec")
-        holder.manager->MatVec(x, y);
-    else if (command == "hacapk.charge_gram.matvec_transpose")
-        holder.manager->MatVecTranspose(x, y);
-    else
-        holder.manager->MatVecSym(x, y);
-    plhs[0] = RealColumn(y);
+    const auto size = static_cast<std::size_t>(n);
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> y(
+        mxCreateDoubleMatrix(size, 1, mxREAL), &mxDestroyArray);
+    // All three charge-Gram applies share this symmetric kernel.
+    holder.manager->MatVecSym(x, mxGetDoubles(y.get()), size);
+    plhs[0] = y.release();
 }
 
 void ChargeGramEntry(int nlhs, mxArray* plhs[], int nrhs,
@@ -5898,15 +5897,9 @@ static constexpr Route routes[] = {
     {"hacapk.charge_gram.destroy", ChargeGramDestroy},
     {"hacapk.charge_gram.entry", ChargeGramEntry},
     {"hacapk.charge_gram.info", ChargeGramInfo},
-    {"hacapk.charge_gram.matvec", +[](int nl, mxArray** out, int nr, const mxArray** in) {
-        ChargeGramMatVec("hacapk.charge_gram.matvec", nl, out, nr, in);
-    }},
-    {"hacapk.charge_gram.matvec_transpose", +[](int nl, mxArray** out, int nr, const mxArray** in) {
-        ChargeGramMatVec("hacapk.charge_gram.matvec_transpose", nl, out, nr, in);
-    }},
-    {"hacapk.charge_gram.matvec_sym", +[](int nl, mxArray** out, int nr, const mxArray** in) {
-        ChargeGramMatVec("hacapk.charge_gram.matvec_sym", nl, out, nr, in);
-    }},
+    {"hacapk.charge_gram.matvec", ChargeGramMatVec},
+    {"hacapk.charge_gram.matvec_transpose", ChargeGramMatVec},
+    {"hacapk.charge_gram.matvec_sym", ChargeGramMatVec},
     {"ngsolve.bilinear_form.create", NGSolveBilinearFormCreate},
     {"ngsolve.bilinear_form.create_boundary_from_coefficient", NGSolveBilinearFormCreateBoundaryFromCoefficient},
     {"ngsolve.bilinear_form.create_from_coefficient", NGSolveBilinearFormCreateFromCoefficient},

@@ -1,4 +1,5 @@
 #include "mex.h"
+#include "matrix_layout.hpp"
 #include <core/taskmanager.hpp>
 
 #include "rad_biot_savart_filaments.h"
@@ -28,30 +29,6 @@ int bounded_count(mwSize size)
         throw std::invalid_argument("Input exceeds the native index range.");
     }
     return static_cast<int>(size);
-}
-
-std::vector<double> row_major(const mxArray* matrix)
-{
-    const auto rows = mxGetM(matrix);
-    const auto cols = mxGetN(matrix);
-    const auto* data = mxGetDoubles(matrix);
-    std::vector<double> result(mxGetNumberOfElements(matrix));
-    for (mwSize row = 0; row < rows; ++row) {
-        for (mwSize col = 0; col < cols; ++col) {
-            result[row * cols + col] = data[col * rows + row];
-        }
-    }
-    return result;
-}
-
-void copy_field(const std::vector<double>& source, mxArray* output, mwSize rows)
-{
-    auto* data = mxGetDoubles(output);
-    for (mwSize row = 0; row < rows; ++row) {
-        for (mwSize col = 0; col < 3; ++col) {
-            data[col * rows + row] = source[row * 3 + col];
-        }
-    }
 }
 
 void evaluate(int outputs, mxArray* out[], int inputs, const mxArray* in[])
@@ -91,8 +68,8 @@ void evaluate(int outputs, mxArray* out[], int inputs, const mxArray* in[])
         threads = static_cast<int>(value);
     }
 
-    const auto segment_data = row_major(in[0]);
-    const auto points = row_major(in[1]);
+    const auto segment_data = radia::matlab::read_row_major(in[0]);
+    const auto points = radia::matlab::read_row_major(in[1]);
     std::vector<double> real(points.size()), imaginary(points.size());
     {
         if (ngcore::GetTaskManager()) {
@@ -108,8 +85,8 @@ void evaluate(int outputs, mxArray* out[], int inputs, const mxArray* in[])
 
     out[0] = mxCreateDoubleMatrix(observations, 3, mxREAL);
     out[1] = mxCreateDoubleMatrix(observations, 3, mxREAL);
-    copy_field(real, out[0], observations);
-    copy_field(imaginary, out[1], observations);
+    radia::matlab::write_row_major(real, out[0]);
+    radia::matlab::write_row_major(imaginary, out[1]);
 }
 
 }
@@ -179,8 +156,8 @@ void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in)
     if (box_count < 1 || point_count < 1 || mxGetN(in[0]) != 9 || mxGetN(in[1]) != 3) {
         throw std::invalid_argument("Fld requires N-by-9 cuboids and M-by-3 observation coordinates.");
     }
-    const auto boxes = row_major(in[0]);
-    auto points = row_major(in[1]);
+    const auto boxes = radia::matlab::read_row_major(in[0]);
+    auto points = radia::matlab::read_row_major(in[1]);
     require_finite(boxes);
     require_finite(points);
     for (int index = 0; index < box_count; ++index) {
@@ -218,7 +195,7 @@ void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in)
         throw std::runtime_error("RadFldBatch failed.");
     }
     out[0] = mxCreateDoubleMatrix(point_count, 3, mxREAL);
-    copy_field(field, out[0], point_count);
+    radia::matlab::write_row_major(field, out[0]);
 }
 
 void dispatch_uti_ver(int outputs, mxArray** out, int inputs)
