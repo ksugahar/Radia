@@ -119,7 +119,16 @@ def test_unrelated_package_never_selects_heavy_lane(lane):
 @pytest.mark.parametrize('lane', receipt.LANES)
 def test_every_declared_existing_input_selects_its_lane(lane):
     data = impact.manifest()
-    projection = data['lanes'][lane]['events']['pull_request']
+    definition = data['lanes'][lane]
+    if lane == 'radia-simulink':
+        assert set(definition['events']) == {'workflow_dispatch'}
+        tracked = set(impact.CONTRACT.tracked(ROOT))
+        for path in definition['required_paths']:
+            assert path in tracked, path
+            assert set(impact.CONTRACT.owner_rule(data, path)['owners']) & set(definition['owners']), path
+        assert impact.required_for_event(lane, 'workflow_dispatch', {}, None, data)[0]
+        return
+    projection = definition['events']['pull_request']
     for path in impact.CONTRACT.tracked(ROOT):
         if path not in impact.CONTRACT.ROOT_CONFIGS and impact.CONTRACT.selected(path, projection):
             assert impact.lane_required(lane, {path}, None, data)[0], path
@@ -193,9 +202,14 @@ def test_numerical_tests_are_retained_and_full_release_is_mandatory():
 
 def test_evidence_changes_do_not_build_gpu_but_executable_helpers_do():
     data = impact.manifest()
-    for path in ('validation_test/ams_cuda/run.py', 'validation_test/ams_cuda/setup_benchmark.py'):
-        assert impact.lane_required('radia-simulink', {path}, None, data)[0]
-    assert impact.lane_required('radia-simulink', {'validation_test/ams_cuda/input.json'}, None, data)[0]
+    definition = data['lanes']['radia-simulink']
+    workflow = yaml.load((ROOT / definition['workflow']).read_text(encoding='utf-8'),
+                         Loader=yaml.BaseLoader)
+    assert set(workflow['on']) == {'workflow_dispatch'}
+    for path in ('validation_test/ams_cuda/run.py', 'validation_test/ams_cuda/setup_benchmark.py',
+                 'validation_test/ams_cuda/input.json'):
+        assert 'radia-simulink' in impact.CONTRACT.owner_rule(data, path)['owners'], path
+    assert impact.gpu_required_for_event('workflow_dispatch', {}, None, data)[0]
 
 
 @pytest.mark.parametrize('path,expected', [
