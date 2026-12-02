@@ -27,18 +27,6 @@ void dispatchCudaIh(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaProjection(int outputs, mxArray** out, int inputs, const mxArray** in);
 #endif
 
-namespace {
-
-std::string read_token(const mxArray* value)
-{
-    char token[128] = {};
-    if (!mxIsChar(value) || mxGetM(value) != 1
-        || mxGetString(value, token, sizeof(token)) != 0) {
-        throw std::invalid_argument("Command and backend must be short character rows.");
-    }
-    return token;
-}
-
 int shared_cpu_threads()
 {
     const char* configured = std::getenv("RADIA_NUM_THREADS");
@@ -53,6 +41,18 @@ int shared_cpu_threads()
         throw std::invalid_argument("RADIA_NUM_THREADS must be a positive integer.");
     }
     return threads;
+}
+
+namespace {
+
+std::string read_token(const mxArray* value)
+{
+    char token[128] = {};
+    if (!mxIsChar(value) || mxGetM(value) != 1
+        || mxGetString(value, token, sizeof(token)) != 0) {
+        throw std::invalid_argument("Command and backend must be short character rows.");
+    }
+    return token;
 }
 
 class SharedCpuThreadScope {
@@ -153,7 +153,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
             if (ngcore::GetTaskManager()) {
                 throw std::runtime_error("CPU MEX requires ownership of its TaskManager region.");
             }
-            ngcore::RegionTaskManager region(1);
+            ngcore::RegionTaskManager region(shared_cpu_threads());
             dispatchCsr(outputs, out, 8, arguments);
         } else {
             dispatchCsr(outputs, out, 8, arguments);
