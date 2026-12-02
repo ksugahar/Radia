@@ -47,7 +47,9 @@ def main():
         cases=fixtures()
         if args.phase=='fixtures':
             sys.path.insert(0,str(root/'packages/radia-simulink/src'))
-            from radia_simulink.ams_exchange import write_exchange
+            from runpy import run_path
+            ams_exchange = run_path(str(Path(__file__).resolve().parents[2] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+            write_exchange = ams_exchange["write_exchange"]
             write_exchange(args.output,dict(cases=[values for _,_,values in cases]))
             return
         receipt=json.loads((args.build_dir/'build.json').read_text())
