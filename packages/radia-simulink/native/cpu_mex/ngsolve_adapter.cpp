@@ -1,6 +1,7 @@
 #include "mex.h"
 #include "matrix_layout.hpp"
 #include "../state_space.hpp"
+#include "beam_adapter.hpp"
 
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hdiv_vim.h"
@@ -6829,6 +6830,29 @@ void EnergyBatch(EnergyOperation operation, int nlhs, mxArray* plhs[], int nrhs,
     }
 }
 
+void BeamOrbit3D(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "radia_mex('beam.orbit.track_reference_3d', config)");
+    if (!mxIsStruct(in[1]) || mxGetNumberOfElements(in[1]) != 1)
+        BadArgument("orbit config must be a scalar struct");
+    const auto* token = mxGetField(in[1], 0, "radia_object");
+    if (!token)
+        BadArgument("orbit config requires a checked Radia object handle");
+    const std::lock_guard<std::mutex> guard(registry_mutex);
+    const int key = CheckedRadiaObject(Handle(token)).key;
+    radia::matlab::beam::TrackReferenceOrbit3DCommand(key, nlhs, out, nrhs, in);
+}
+
+void BeamOrbitToPlane(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "radia_mex('beam.orbit.track_reference_to_plane', field, config)");
+    if (!mxIsStruct(in[2]) || mxGetNumberOfElements(in[2]) != 1)
+        BadArgument("orbit config must be a scalar struct");
+    const auto field = Field(Handle(in[1]));
+    const auto* object = mxGetField(in[2], 0, "radia_object");
+    const std::lock_guard<std::mutex> guard(registry_mutex);
+    const int key = object && !mxIsEmpty(object) ? CheckedRadiaObject(Handle(object)).key : -1;
+    radia::matlab::beam::BeamTrackReferenceOrbitToPlane(field, key, nlhs, out, nrhs, in);
+}
+
 void HDivFieldFromCloud(int nlhs, mxArray* plhs[], int nrhs,
                         const mxArray* prhs[]) {
     if (nlhs != 1 || (nrhs != 5 && nrhs != 11))
@@ -7657,6 +7681,15 @@ static constexpr Route routes[] = {
     {"energy_stop.forward", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::Forward, nl, out, nr, in); }},
     {"energy_stop.commit", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::Commit, nl, out, nr, in); }},
     {"energy_stop.stored_energy", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::StoredEnergy, nl, out, nr, in); }},
+    {"beam.step", radia::matlab::beam::BeamStep},
+    {"beam.track", radia::matlab::beam::BeamTrack},
+    {"beam.transfer.propagate_variational", radia::matlab::beam::Propagate},
+    {"beam.hamiltonian.canonical_body_jet", radia::matlab::beam::CanonicalHamiltonianJet},
+    {"beam.lie.map_tensors_spoly", radia::matlab::beam::LieMapTensorsSpoly},
+    {"beam.lie.dragt_finn_factorize", radia::matlab::beam::LieDragtFinnFactorize},
+    {"beam.lie.apply_dragt_finn_batch", radia::matlab::beam::LieApplyDragtFinnBatch},
+    {"beam.orbit.track_reference_3d", BeamOrbit3D},
+    {"beam.orbit.track_reference_to_plane", BeamOrbitToPlane},
     {"hdiv.field_evaluator.from_cloud", HDivFieldFromCloud},
     {"hdiv.affine_cell_self_energy_shape_derivative", AffineCellSelfEnergyShapeDerivative},
     {"hacapk.bem.create", HACApKBoundaryCreate<false>},
