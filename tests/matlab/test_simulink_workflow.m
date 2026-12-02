@@ -5,7 +5,7 @@ end
 function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
+addpath(fullfile(repoRoot, "packages", "radia-simulink", "matlab"));
 testCase.TestData.RepoRoot = string(repoRoot);
 scratch = string(getenv("RADIA_TEMP_ROOT"));
 if strlength(scratch) == 0
