@@ -23,7 +23,7 @@ def audit_module(monkeypatch, tmp_path):
     [
         ("src/radia/solver.py", "helper"),
         ("src/radia/panels/calc_heat.py", "caller"),
-        ("packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py", "caller"),
+        ("packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py", "caller"),
         ("validation_test/heat/check_energy.py", "caller"),
         ("tests/test_heat.py", "caller"),
         ("docs/heat/notebook_helper.py", "caller"),
@@ -49,7 +49,7 @@ def test_classification_matches_repository_lanes(
 
 
 @pytest.mark.parametrize("relative_path", [
-    "packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py",
+    "packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py",
     "validation_test/ams_cuda/run.py",
     "validation_test/ams_cuda/setup_benchmark.py",
     "validation_test/ams_cuda/native_setup_validation.py",

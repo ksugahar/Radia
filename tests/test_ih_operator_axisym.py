@@ -3,7 +3,11 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import ngsolve as ng
-from radia_simulink.simulink.ih_operator_assembly import IHOperatorAssemblyOptions, _assemble_thermal_operators
+from runpy import run_path
+_producer = run_path(str(Path(__file__).resolve().parents[1] /
+    "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
+IHOperatorAssemblyOptions = _producer.IHOperatorAssemblyOptions
+_assemble_thermal_operators = _producer._assemble_thermal_operators
 
 
 def fixture():

@@ -757,7 +757,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
                 assert 'vcvars64.bat' in scripts and 'call `"$vcvars`" && cmake' in scripts
                 assert '-G "Visual Studio' not in scripts
     inputs = {
-        "sparsesolv": ["packages/radia-simulink/src/radia_simulink/simulink/ih_operator_assembly.py",
+        "sparsesolv": ["packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py",
                        "packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py",
                        "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_direct.py",
                        "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_vendor/residual_gate.py",
