@@ -122,6 +122,7 @@ public:
      * meshes).  Implementations are unchanged for every other subclass.
      */
     virtual void MatVec(const std::vector<double>& x, std::vector<double>& y);
+    void MatVecInto(const std::vector<double>& x, double* y, std::size_t output_size);
     // y = A^T x (transpose H-matvec) and y = G_sym x (EXACTLY symmetric apply built from the
     // upper-triangular leaves -- valid for a symmetric cluster tree like the charge Gram).
     virtual void MatVecTranspose(const std::vector<double>& x, std::vector<double>& y);

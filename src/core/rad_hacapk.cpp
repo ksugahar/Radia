@@ -423,13 +423,20 @@ void RadHACApKBase::SetDeflation(const std::vector<int>& plaq_offsets,
 }
 
 void RadHACApKBase::MatVec(const std::vector<double>& x, std::vector<double>& y) {
+    MatVecInto(x, y.data(), y.size());
+}
+
+void RadHACApKBase::MatVecInto(const std::vector<double>& x, double* y, std::size_t output_size) {
     if (!m_valid || !m_leafmtxp || !m_control) {
-        std::fill(y.begin(), y.end(), 0.0);
+        std::fill_n(y, output_size, 0.0);
         return;
     }
 
     int nd = HACApK_leafmtxp_get_nd(m_leafmtxp);
-    HACApK_matvec_wrapper(m_leafmtxp, m_control, x.data(), y.data(), nd);
+    if (nd < 0 || static_cast<std::size_t>(nd) > output_size
+        || static_cast<std::size_t>(nd) > x.size())
+        throw std::invalid_argument("HACApK MatVec buffers are smaller than the operator");
+    HACApK_matvec_wrapper(m_leafmtxp, m_control, x.data(), y, nd);
 
     // Matrix-free loop-mode deflation: y += alpha * L (L^T x).  L L^T acts
     // only on span(L) = the null (loop) subspace, lifting its eigenvalues
