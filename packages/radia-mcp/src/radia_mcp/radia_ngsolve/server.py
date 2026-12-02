@@ -371,6 +371,8 @@ def lint_radia_script(filepath: str) -> str:
     - Removed APIs: FldUnits, FldBatch, old solver params (HIGH)
 
     NGSolve checks:
+    - PARDISO requested (ERROR)
+    - Inverse without explicit solver (HIGH)
     - BEM on HDivSurface without .Trace() (CRITICAL)
     - Circular SIBC using jv instead of iv (CRITICAL)
     - HCurl magnetostatics without nograds=True (HIGH)
@@ -452,7 +454,7 @@ def lint_radia_directory(directory: str = ".") -> str:
 
     total_findings = 0
     file_results = []
-    summary_by_severity = {'CRITICAL': 0, 'HIGH': 0, 'MODERATE': 0, 'LOW': 0, 'INFO': 0}
+    summary_by_severity = {'CRITICAL': 0, 'HIGH': 0, 'MODERATE': 0, 'LOW': 0, 'INFO': 0, 'ERROR': 0}
 
     for py_file in py_files:
         findings = _lint_file(str(py_file))
@@ -467,7 +469,8 @@ def lint_radia_directory(directory: str = ".") -> str:
     output_parts = [
         f"NGSolve Lint Report: {len(py_files)} files scanned, {total_findings} issues found.",
         "",
-        f"Summary: {summary_by_severity['CRITICAL']} CRITICAL, "
+        f"Summary: {summary_by_severity['ERROR']} ERROR, "
+        f"{summary_by_severity['CRITICAL']} CRITICAL, "
         f"{summary_by_severity['HIGH']} HIGH, "
         f"{summary_by_severity['MODERATE']} MODERATE, "
         f"{summary_by_severity['LOW']} LOW",
@@ -491,6 +494,18 @@ def get_radia_lint_rules() -> str:
     Returns a summary of each rule, its severity, and what it checks for.
     """
     rules_info = [
+        {
+            'rule': 'inverse-without-explicit-solver',
+            'severity': 'HIGH',
+            'description': 'An omitted inverse backend uses the runtime default.',
+            'fix': 'Use inverse="sparsecholesky" for symmetric FE solves, or CheckedInverse.',
+        },
+        {
+            'rule': 'pardiso-requested',
+            'severity': 'ERROR',
+            'description': 'PARDISO is forbidden by the direct FE solver policy.',
+            'fix': 'Use sparsecholesky for symmetric FE solves.',
+        },
         {
             'rule': 'ngsolve-missing-trace-bem',
             'severity': 'CRITICAL',

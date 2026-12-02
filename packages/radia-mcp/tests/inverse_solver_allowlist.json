@@ -1,0 +1,5 @@
+{
+  "src/radia/acoustics/cq.py": {
+    "pre = BilinearForm(u * v * ds(\"sphere\"), diagonal=True).Assemble().mat.Inverse()": "Assembled diagonal preconditioner. DiagonalMatrix.Inverse never selects a sparse backend."
+  }
+}
