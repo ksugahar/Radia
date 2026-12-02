@@ -2268,6 +2268,36 @@ clear deleteReference
 clear cleanup
 end
 
+function testLineFieldAndIntegralMatchPython(testCase)
+% Guards: native line-result dimensions, distance column and integral parity.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+center = [0.1, 0.2, 0.3];
+magnetization = [0, 0, 1e5];
+object = radia.ObjCylMag(center, 0.2, 0.4, 8, "z", magnetization);
+refObject = reference.ObjCylMag(py.numpy.asarray(center), 0.2, 0.4, int32(8), ...
+    "z", py.numpy.asarray(magnetization));
+deleteReference = onCleanup(@() reference.UtiDel(refObject));
+first = [0.8, 0.9, 1.0];
+last = [1.2, 1.3, 1.4];
+pyFirst = py.list(num2cell(first));
+pyLast = py.list(num2cell(last));
+for selector = ["b", "bz"]
+    for mode = ["arg", "noarg"]
+        actual = radia.FldLst(object, selector, first, last, 5, mode, 2);
+        expected = double(py.numpy.asarray(reference.FldLst( ...
+            refObject, selector, pyFirst, pyLast, int32(5), mode, 2)));
+        verifyEqual(testCase, actual, reshape(expected, size(actual)));
+    end
+end
+expected = double(reference.FldInt(refObject, "fin", "ibz", pyFirst, pyLast));
+verifyEqual(testCase, radia.FldInt(object, "fin", "ibz", first, last), expected);
+% Core expands the legacy one-point request to 101. Python allocates one row.
+verifySize(testCase, radia.FldLst(object, "bz", first, last, 1), [101, 1]);
+clear deleteReference cleanup
+end
+
 function testMagneticMaterialsMatchPython(testCase)
 % Guards: material input layout, material attachment and M(H) parity.
 radia.UtiDelAll();

@@ -79,7 +79,12 @@ int RadObjFlmCur(int* result, double* points, int count, double current);
 int RadObjSetM(int key, double* magnetization);
 int RadObjM(double* data, int* shape, int key);
 const double* RadObjMResultView(int count);
-void RadObjMResultClear();
+void RadDoubleResultClear();
+const double* RadDoubleResultView(std::uint64_t count, int* columns, int* rows);
+int RadFldLst(double* data, int* count, int source, char* field, double* first,
+              double* last, int points, char* argument, double start);
+int RadFldInt(double* data, int* count, int source, char* mode, char* field,
+              double* first, double* last);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
@@ -2733,9 +2738,9 @@ void RadiaObjectMagnetization(int nlhs, mxArray** out, int nrhs, const mxArray**
     CheckArity(nrhs, 2, nlhs, 1, "ObjM requires one Radia object handle");
     std::lock_guard<std::mutex> guard(registry_mutex);
     const auto object = CheckedRadiaObject(Handle(in[1]));
-    RadObjMResultClear();
+    RadDoubleResultClear();
     struct ClearResult {
-        ~ClearResult() { RadObjMResultClear(); }
+        ~ClearResult() { RadDoubleResultClear(); }
     } clear_result;
     int shape[21] = {};
     if (RadObjM(nullptr, shape, object.key) > 0 || object.epoch != RadObjectRegistryEpoch()
@@ -2786,6 +2791,66 @@ void RadiaFieldForce(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
         || !std::all_of(force, force + 3, [](double value) { return std::isfinite(value); }))
         BadArgument("Radia could not compute a finite three-component force");
     out[0] = result.release();
+}
+
+template <bool IsList>
+void RadiaFieldOnLine(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, IsList ? 8 : 6, nlhs, 1, "field-on-line arguments do not match the command");
+    auto field = Text(in[IsList ? 2 : 3], "field");
+    auto first = FixedRealVector(in[IsList ? 3 : 4], 3, "first point");
+    auto last = FixedRealVector(in[IsList ? 4 : 5], 3, "last point");
+    if (!AllFinite(first) || !AllFinite(last))
+        BadArgument("line endpoints must be finite");
+
+    int points = 1;
+    double start = 0.0;
+    std::string mode;
+    if constexpr (IsList) {
+        points = PositiveInteger(in[5], "point count");
+        mode = Text(in[6], "argument mode");
+        std::transform(mode.begin(), mode.end(), mode.begin(),
+                       [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+        start = Scalar(in[7], "start");
+        if (mode != "arg" && mode != "noarg")
+            BadArgument("argument mode must be arg or noarg");
+        if (points > INT_MAX / 46 || field.size() > 15)
+            BadArgument("field-on-line request exceeds the native output index range");
+    } else {
+        mode = Text(in[2], "integration mode");
+        std::transform(mode.begin(), mode.end(), mode.begin(),
+                       [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+        if (mode != "fin" && mode != "inf")
+            BadArgument("integration mode must be fin or inf");
+        if (first == last)
+            BadArgument("field integral requires distinct endpoints");
+        if (field.size() > 15 || (!field.empty()
+            && std::string_view("xXyYzZ").find(field.front()) != std::string_view::npos))
+            BadArgument("field integral selector must use a field prefix before the first component");
+    }
+
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    RadDoubleResultClear();
+    struct ClearResult {
+        ~ClearResult() { RadDoubleResultClear(); }
+    } clear_result;
+    int count = 0;
+    int status = 0;
+    if constexpr (IsList) {
+        status = RadFldLst(nullptr, &count, object.key, field.data(), first.data(),
+                           last.data(), points, mode.data(), start);
+    } else {
+        status = RadFldInt(nullptr, &count, object.key, mode.data(), field.data(),
+                           first.data(), last.data());
+    }
+    if (status > 0 || object.epoch != RadObjectRegistryEpoch() || count <= 0)
+        BadArgument("Radia returned an invalid field-on-line result");
+    int columns = 0, rows = 0;
+    const auto* data = RadDoubleResultView(static_cast<std::uint64_t>(count), &columns, &rows);
+    if (!data || columns <= 0 || rows <= 0 || count % rows != 0 || count / rows != columns)
+        BadArgument("Radia field-on-line result does not match the reported size");
+    out[0] = mxCreateDoubleMatrix(rows, columns, mxREAL);
+    radia::matlab::write_row_major(data, out[0]);
 }
 
 void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6559,6 +6624,8 @@ static constexpr Route routes[] = {
     {"radia.ObjPyramid", RadiaPyramid},
     {"radia.FldFrcShpRtg", RadiaForceRectangle},
     {"radia.FldFrc", RadiaFieldForce},
+    {"radia.FldLst", RadiaFieldOnLine<true>},
+    {"radia.FldInt", RadiaFieldOnLine<false>},
     {"radia.ObjGeoVol", RadiaObjectVolume},
     {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
     {"radia.ObjScaleCur", RadiaObjectScaleCurrent},

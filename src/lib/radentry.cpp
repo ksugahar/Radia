@@ -423,9 +423,14 @@ const double* CALL RadObjMResultView(int count)
 	return ioBuffer.MagnetizationPairsView(count);
 }
 
-void CALL RadObjMResultClear()
+void CALL RadDoubleResultClear()
 {
 	ioBuffer.EraseDoubleBufferMulti();
+}
+
+const double* CALL RadDoubleResultView(uint64_t count, int* columns, int* rows)
+{
+	return count <= SIZE_MAX ? ioBuffer.DoubleResultView(static_cast<std::size_t>(count), columns, rows) : nullptr;
 }
 
 int CALL RadObjM(double* pM, int* arMesh, int Obj) //OC21092018
