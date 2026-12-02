@@ -69,6 +69,14 @@ gate. Flow2 is not a CI or release-gate host.
   headers use ARMv8.3 complex intrinsics, so an NGSolve build that omits the
   host target can fail with a target option mismatch. Keep the CUDA target
   architecture separate.
+  For a matched stock/fork SDK comparison, use the same approved host
+  compiler for both pairs. Stock Netgen at 40e98901 calls
+  `__builtin_shufflevector` in ARM64 `SwapPairs`; GCC 11 cannot compile it
+  and GCC 12 or later provides this builtin. The fork's 9584e1b0 uses
+  `vextq_f64` and is a candidate for an upstream portability patch.
+  Before using a newer approved host GCC, compile an sm_100 probe with CUDA
+  12.8 and that exact compiler. Record both versions and keep the toolkit's
+  normal compiler-version check enabled.
 - SDK: the aarch64 fork wheels from the fork GitHub release
   (`netgen_mesher_radia ... manylinux_2_34_aarch64`,
   `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
