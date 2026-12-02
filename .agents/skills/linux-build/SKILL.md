@@ -1,6 +1,6 @@
 ---
 name: linux-build
-description: Build and verify Radia CPU extensions from source on Linux using tools/build_linux.py. Use for x86_64 Intel LLVM with oneMKL or aarch64 GCC with NVPL.
+description: Build and verify Radia CPU extensions from source on Linux using tools/build_linux.py. Use for x86_64 GCC 14 with oneMKL or aarch64 GCC with NVPL.
 ---
 
 # Build Radia from source on Linux
@@ -12,8 +12,7 @@ exact source revision being tested.
 
 ## Prepare the target environment
 
-- Select the recipe by architecture. The guide specifies Intel LLVM and
-  oneMKL on x86_64, and GCC 11.5 with LP64 sequential NVPL on aarch64.
+- Select the recipe by architecture. Select `--profile t1-upstream-gcc` for GCC 14 and oneMKL LP64 on x86_64, and GCC 14 with LP64 sequential NVPL on aarch64.
 - Resolve compiler, library and module locations on the target host. Site
   module names, library paths and scheduler allocations depend on the site.
   Use a fresh job environment and a separate build directory. Set the job
@@ -71,8 +70,6 @@ yours.
   and a radia test that needs it is a defect. Include `OCP`, `mcp` and
   `trimesh` in the test closure. When the scheduler's debug queue is short,
   chain separate build and test jobs.
-- The Linux fork SDK has no UMFPACK. A route that asks for `umfpack` fails
-  there; report it rather than switching solvers yourself.
 
 ## Verify and report
 

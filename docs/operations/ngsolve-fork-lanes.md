@@ -24,45 +24,13 @@ tests. Drop the fork implementation when the corresponding upstream change
 passes those tests. Rebuild Radia after any dependency pin move because its
 native extensions link the NGSolve C++ ABI.
 
-## Shared native SDK
+## Wheel SDK
 
-For each supported Windows flavor, compile the OCC-enabled native DLLs once,
-then use those DLLs in both the Python distribution and MATLAB SDK. Python
-bindings link as adapters. Require matching shared DLL SHA-256 and full export
-tables, no direct or delay-loaded Python imports in SDK DLLs and MEX, and a
-relocated CMake consumer. Validate pickle, OCC meshing, native numerical
-contracts and MATLAB payloads against the packaged artifacts.
+Use the headers, libraries and CMake exports installed by the matching Netgen
+and NGSolve wheels. Record the wheel hashes when staging the environment and
+build from that environment. Validate OCC meshing, pickle, native numerical
+contracts and relocatable build consumers against the installed wheels.
 
-## MEX + CUDA build
-
-The MEX GPU lane is a **MEX + CUDA build**. MSVC builds the MEX through
-`matlab_add_mex`. The MEX links the SDK's `ngscudalib`, which links the CUDA
-runtime and NVRTC bundled with MATLAB (`cudart`, `nvrtc`) and the NVIDIA
-driver library (`nvcuda`), which comes with the driver, not with MATLAB.
-Kernels are compiled at run time by NVRTC. MATLAB's `mexcuda` command is not
-used.
-
-A MEX initialises the GPU backend itself, without Python:
-`ngs_cuda::InitCUDA`, `ngs_cuda::InitCudaDevice` and `ngla::InitCuLinalg`.
-
-## TaskManager
-
-Radia-owned MEX kernels never include, link or use TaskManager directly.
-
-The four fork lanes above are the only exception. Their CPU lanes need
-NGSolve's TaskManager, so `libngsolve`, `ngscudalib` and every MEX linked to
-them carry it as an inherited dependency (TaskManager symbols come from
-`ngcore`). This does not allow a Radia-owned kernel to call TaskManager.
-
-## BLAS and LAPACK
-
-Use the declared oneMKL LP64 interface for the shared Windows fork build.
-Keep the compiler definitions, import libraries and headers from that build
-with the SDK. Recheck the integer ABI when linking a MATLAB consumer.
-
-## Evidence
-
-Record exact source commits, dependency versions, build and validation run
-IDs, wheel and SDK hashes, and test results. Preserve build and link checks
-as separate evidence. Record a GPU result for the binding, artifact and device
-used by the test.
+Keep Radia's explicit sparsecholesky selection. Fork wheels use NGSolve's
+upstream default inverse and enable UMFPACK. Use GCC for Linux fork builds,
+with the BLAS/LAPACK provider and integer ABI declared in the build profile.
