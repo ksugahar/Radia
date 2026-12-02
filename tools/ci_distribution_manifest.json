@@ -999,6 +999,66 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_hdiv_hysteresis.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_stream_function.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_evrs_tmethod.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_equivalence_source.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_biot_savart_surface.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_hybrid_vim_schur.h",
       "owners": [
         "radia",
@@ -3089,6 +3149,11 @@
         "src/core/rad_hacapk_hdiv.h",
         "src/core/rad_constants.h",
         "src/core/rad_hacapk_bem.h",
+        "src/core/rad_hdiv_hysteresis.h",
+        "src/core/rad_stream_function.h",
+        "src/core/rad_evrs_tmethod.h",
+        "src/core/rad_equivalence_source.h",
+        "src/core/rad_biot_savart_surface.h",
         "src/core/rad_hybrid_vim_schur.h",
         "src/core/rad_hacapk_peec.h",
         "src/core/rad_peec_matrices.h",

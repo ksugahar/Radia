@@ -936,6 +936,17 @@ P = [1; 2; -1];
 
 result = radia.evrsTMethod(C, D, G, Q, MR, ML, P);
 CQ = C * Q;
+ref = py.importlib.import_module("radia._radia_pybind");
+assemble = py.getattr(ref, "_EVRSTMethodAlgebra");
+expected = assemble(py.numpy.asarray(C), py.numpy.asarray(D).reshape(int32(1), int32(3)), ...
+    py.numpy.asarray(G).reshape(int32(2), int32(1)), ...
+    py.numpy.asarray(Q).reshape(int32(2), int32(1)), ...
+    py.numpy.asarray(MR), py.numpy.asarray(ML), ...
+    py.numpy.asarray(P).reshape(int32(3), int32(1)));
+for name = ["current_evrs", "resistance_t", "inductance_t", "resistance_evrs", ...
+        "inductance_evrs", "port_t", "port_evrs"]
+    verifyEqual(testCase, result.(name), double(expected{name}));
+end
 verifyEqual(testCase, result.current_evrs, CQ, "AbsTol", 1e-14);
 verifyEqual(testCase, result.resistance_t, C' * MR * C, "AbsTol", 1e-14);
 verifyEqual(testCase, result.inductance_t, C' * ML * C, "AbsTol", 1e-14);
@@ -1041,6 +1052,26 @@ surfaceCurrentIm = [0, 1, 0];
 verifySize(testCase, bRe, [1, 3]);
 verifySize(testCase, surfaceARe, [1, 3]);
 verifyTrue(testCase, all(isfinite([bRe, bIm, surfaceARe, surfaceAIm]), "all"));
+ref = py.importlib.import_module("radia._radia_pybind");
+segmentPotential = py.getattr(ref, "_AFromSegmentsComplex");
+trianglePotential = py.getattr(ref, "_AFromTrianglesComplex");
+triangleField = py.getattr(ref, "_BFromTrianglesComplex");
+pySegments = py.numpy.asarray(segments).reshape(int32(1), int32(2), int32(3));
+pyCurrentRe = py.numpy.asarray(currentRe).reshape(int32(1));
+pyCurrentIm = py.numpy.asarray(currentIm).reshape(int32(1));
+expected = segmentPotential(pySegments, py.numpy.asarray(obs), pyCurrentRe, pyCurrentIm, int32(1));
+verifyEqual(testCase, aRe, double(expected{1}));
+verifyEqual(testCase, aIm, double(expected{2}));
+pyVertices = py.numpy.asarray(vertices).reshape(int32(1), int32(3), int32(3));
+pyRe = py.numpy.asarray(surfaceCurrentRe).reshape(int32(1), int32(3));
+pyIm = py.numpy.asarray(surfaceCurrentIm).reshape(int32(1), int32(3));
+pyObservation = py.numpy.asarray([0.2, 0.3, 1.0]).reshape(int32(1), int32(3));
+expected = trianglePotential(pyVertices, pyRe, pyIm, pyObservation, int32(1));
+verifyEqual(testCase, surfaceARe, reshape(double(expected{1}), 1, 3));
+verifyEqual(testCase, surfaceAIm, reshape(double(expected{2}), 1, 3));
+expected = triangleField(pyVertices, pyRe, pyIm, pyObservation, int32(1));
+verifyEqual(testCase, bRe, reshape(double(expected{1}), 1, 3));
+verifyEqual(testCase, bIm, reshape(double(expected{2}), 1, 3));
 end
 
 function testBEMGalerkinKernels(testCase)
@@ -2291,6 +2322,17 @@ verifySize(testCase, energy, [3, 1]);
 verifyTrue(testCase, all(isfinite(H), "all"));
 verifyTrue(testCase, all(isfinite(newStates), "all"));
 verifyGreaterThanOrEqual(testCase, min(energy), 0);
+ref = py.importlib.import_module("radia._radia_pybind");
+factory = py.getattr(ref, "_EnergyStopMaterial");
+oracle = factory(py.numpy.asarray(0.2).reshape(int32(1)), ...
+    py.numpy.asarray([0, 0.2]), py.numpy.asarray([0, 1000]), ...
+    py.numpy.asarray(int32([0, 2])), py.numpy.asarray(0.0).reshape(int32(1)), 5.0, 1.0);
+verifyEqual(testCase, material.state0(), reshape(double(oracle.state0()), 1, []));
+pyB = py.numpy.asarray(B);
+pyStates = py.numpy.asarray(states);
+verifyEqual(testCase, H, double(oracle.forward_batch(pyB, pyStates)));
+verifyEqual(testCase, newStates, double(oracle.commit_batch(pyB, pyStates)));
+verifyEqual(testCase, energy, reshape(double(oracle.stored_energy_batch(pyB, pyStates)), [], 1));
 
 delete(material);
 after = radia.apiInfo();
@@ -2904,6 +2946,26 @@ verifySize(testCase, Eim, [2, 3]);
 verifySize(testCase, Hre, [2, 3]);
 verifySize(testCase, Him, [2, 3]);
 verifyTrue(testCase, all(isfinite([Ere, Eim, Hre, Him]), "all"));
+ref = py.importlib.import_module("radia._radia_pybind");
+staticField = py.getattr(ref, "_EquivalenceSourceStaticH");
+harmonic = py.getattr(ref, "_EquivalenceSourceHarmonic");
+pyCentroids = py.numpy.asarray(centroids).reshape(int32(1), int32(3));
+pyNormals = py.numpy.asarray(normals).reshape(int32(1), int32(3));
+pyAreas = py.numpy.asarray(areas).reshape(int32(1));
+pyObs = py.numpy.asarray(obs);
+pyHsurf = py.numpy.asarray(Hsurf).reshape(int32(1), int32(3));
+verifyEqual(testCase, H, double(staticField(pyCentroids, pyNormals, pyAreas, ...
+    pyHsurf, pyObs, int32(1))));
+pyEre = py.numpy.asarray(EreSurf).reshape(int32(1), int32(3));
+pyEim = py.numpy.asarray(EimSurf).reshape(int32(1), int32(3));
+pyHre = py.numpy.asarray(HreSurf).reshape(int32(1), int32(3));
+pyHim = py.numpy.asarray(HimSurf).reshape(int32(1), int32(3));
+expected = harmonic(pyCentroids, pyNormals, pyAreas, pyEre, pyEim, ...
+    pyHre, pyHim, pyObs, 1e6, int32(1));
+verifyEqual(testCase, Ere, double(expected{1}));
+verifyEqual(testCase, Eim, double(expected{2}));
+verifyEqual(testCase, Hre, double(expected{3}));
+verifyEqual(testCase, Him, double(expected{4}));
 end
 
 function testPersistentNGSolveCoefficientLinearForms(testCase)
@@ -2998,6 +3060,15 @@ matrix = left * right.';
 [U, singularValues, V, acaRank] = radia.stream.acaTsvd( ...
     matrix, 3, MaxRank=5, AcaTolerance=1e-12);
 reconstructed = U * diag(singularValues) * V.';
+ref = py.importlib.import_module("radia._radia_pybind");
+decompose = py.getattr(ref, "_stream_aca_tsvd");
+entry = pyrun("entry = lambda i, j, matrix=matrix: float(matrix[i, j])", ...
+    "entry", matrix=py.numpy.asarray(matrix));
+expected = decompose(int32(7), int32(5), entry, int32(3), int32(5), 1e-12);
+verifyEqual(testCase, U, double(expected{1}));
+verifyEqual(testCase, singularValues, reshape(double(expected{2}), [], 1));
+verifyEqual(testCase, V, double(expected{3}));
+verifyEqual(testCase, acaRank, double(expected{4}));
 verifyGreaterThanOrEqual(testCase, acaRank, 3);
 verifySize(testCase, U, [7,3]);
 verifySize(testCase, V, [5,3]);

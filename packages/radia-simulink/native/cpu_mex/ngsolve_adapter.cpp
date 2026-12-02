@@ -4,6 +4,12 @@
 
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hdiv_vim.h"
+#include "rad_hdiv_hysteresis.h"
+#include "rad_stream_function.h"
+#include "rad_evrs_tmethod.h"
+#include "rad_equivalence_source.h"
+#include "rad_biot_savart_surface.h"
+#include "rad_biot_savart_filaments.h"
 #include "rad_hybrid_vim_schur.h"
 #include "rad_hacapk_bem.h"
 #include "rad_hacapk_peec.h"
@@ -269,6 +275,8 @@ struct ChargeGramDerivativeHandle {
 };
 
 std::unordered_map<std::uint64_t, std::unique_ptr<ChargeGramDerivativeHandle>> charge_gram_derivative_registry;
+using rad_hdiv::EnergyStopMaterial;
+std::unordered_map<std::uint64_t, std::unique_ptr<EnergyStopMaterial>> energy_registry;
 using rad_hdiv::HDivFieldEvaluator;
 using rad_planar_charges::PlanarFieldEvaluator;
 std::unordered_map<std::uint64_t, std::shared_ptr<HDivFieldEvaluator>> field_registry;
@@ -6488,6 +6496,339 @@ void HybridScalar(std::string_view command, int nlhs, mxArray* plhs[],
     plhs[0] = ComplexScalarOutput(result);
 }
 
+void BiotSavartSegments(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs != 5 && nrhs != 6) || nlhs != 2)
+        BadArgument("usage: [real, imaginary] = radia_mex('biot_savart.a_segments_complex', segments, obs, I_re, I_im [, n_threads])");
+    std::size_t segment_count = 0, endpoints = 0, axes = 0;
+    const auto segments = RealTensor3(prhs[1], segment_count, endpoints, axes, "segments");
+    std::size_t obs_count = 0, columns = 0;
+    const auto obs = RealMatrix(prhs[2], obs_count, columns, "obs");
+    const auto current_re = RealVector(prhs[3], "I_re");
+    const auto current_im = RealVector(prhs[4], "I_im");
+    if (segment_count == 0 || endpoints != 2 || axes != 3 || obs_count == 0 || columns != 3
+        || current_re.size() != segment_count || current_im.size() != segment_count)
+        BadArgument("expected N-by-2-by-3 segments, M-by-3 observations and N currents");
+    const int ns = MatrixDimension(segment_count, "segment count");
+    const int np = MatrixDimension(obs_count, "observation count");
+    const int requested = nrhs == 6 ? NonnegativeInteger(prhs[5], "n_threads") : 0;
+    const int threads = requested == 0 ? shared_cpu_threads() : requested;
+    std::vector<double> out_re(obs.size()), out_im(obs.size());
+    radia::bs::AFromSegmentsComplex(
+        segments.data(), ns, obs.data(), np, current_re.data(), current_im.data(),
+        out_re.data(), out_im.data(), threads);
+    plhs[0] = RealMatrixOutput(out_re, obs_count, 3);
+    plhs[1] = RealMatrixOutput(out_im, obs_count, 3);
+}
+
+template <bool potential>
+void BiotSavartTriangles(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    if ((nrhs != 5 && nrhs != 6) || nlhs != 2)
+        BadArgument("usage: [real, imaginary] = radia_mex('biot_savart.<a|b>_triangles_complex', vertices, J_re, J_im, obs [, n_threads])");
+    std::size_t triangle_count = 0, corners = 0, axes = 0;
+    const auto vertices = RealTensor3(prhs[1], triangle_count, corners, axes, "vertices");
+    std::size_t re_rows = 0, re_cols = 0, im_rows = 0, im_cols = 0;
+    const auto current_re = RealMatrix(prhs[2], re_rows, re_cols, "J_re");
+    const auto current_im = RealMatrix(prhs[3], im_rows, im_cols, "J_im");
+    std::size_t obs_count = 0, columns = 0;
+    const auto obs = RealMatrix(prhs[4], obs_count, columns, "obs");
+    if (triangle_count == 0 || corners != 3 || axes != 3 || obs_count == 0 || columns != 3
+        || re_rows != triangle_count || im_rows != triangle_count || re_cols != 3 || im_cols != 3)
+        BadArgument("expected N-by-3-by-3 vertices, N-by-3 currents and M-by-3 observations");
+    const int nt = MatrixDimension(triangle_count, "triangle count");
+    const int np = MatrixDimension(obs_count, "observation count");
+    const int requested = nrhs == 6 ? NonnegativeInteger(prhs[5], "n_threads") : 0;
+    const int threads = requested == 0 ? shared_cpu_threads() : requested;
+    std::vector<double> out_re(obs.size()), out_im(obs.size());
+    constexpr auto evaluate = potential ? radia::bs::AFromTrianglesComplex : radia::bs::BFromTrianglesComplex;
+    evaluate(vertices.data(), nt, current_re.data(), current_im.data(), obs.data(), np,
+             out_re.data(), out_im.data(), threads);
+    plhs[0] = RealMatrixOutput(out_re, obs_count, 3);
+    plhs[1] = RealMatrixOutput(out_im, obs_count, 3);
+}
+
+void RadiaEquivalenceSource(std::string_view command, int nlhs, mxArray* plhs[],
+                            int nrhs, const mxArray* prhs[]) {
+    if (command == "equivalence.static_h") {
+        if ((nrhs != 6 && nrhs != 7) || nlhs != 1)
+            BadArgument("usage: H = radia_mex('equivalence.static_h', centroids, normals, areas, H_surf, obs [, n_threads])");
+        std::size_t face_rows = 0, face_cols = 0, normal_rows = 0, normal_cols = 0;
+        std::size_t field_rows = 0, field_cols = 0, obs_rows = 0, obs_cols = 0;
+        auto centroids = RealMatrix(prhs[1], face_rows, face_cols, "centroids");
+        auto normals = RealMatrix(prhs[2], normal_rows, normal_cols, "normals");
+        auto areas = RealVector(prhs[3], "areas");
+        auto H_surf = RealMatrix(prhs[4], field_rows, field_cols, "H_surf");
+        auto obs = RealMatrix(prhs[5], obs_rows, obs_cols, "obs");
+        if (face_cols != 3 || normal_cols != 3 || field_cols != 3 || obs_cols != 3 ||
+            normal_rows != face_rows || areas.size() != face_rows || field_rows != face_rows)
+            BadArgument("centroids, normals, H_surf, and obs must be count-by-3; face arrays must match");
+        const int requested = nrhs == 7 ? NonnegativeInteger(prhs[6], "n_threads") : 0;
+        const int n_threads = requested == 0 ? shared_cpu_threads() : requested;
+        std::vector<double> output(obs_rows * 3, 0.0);
+        radia::eqsrc::EvaluateStaticH(
+            centroids.data(), normals.data(), areas.data(), H_surf.data(),
+            MatrixDimension(face_rows, "centroids"), obs.data(),
+            MatrixDimension(obs_rows, "obs"), output.data(), n_threads);
+        plhs[0] = RealMatrixOutput(output, obs_rows, 3);
+        return;
+    }
+
+    if ((nrhs != 10 && nrhs != 11) || nlhs != 4)
+        BadArgument("usage: [Ere,Eim,Hre,Him] = radia_mex('equivalence.harmonic', centroids, normals, areas, Ere, Eim, Hre, Him, obs, omega [, n_threads])");
+    std::size_t face_rows = 0, face_cols = 0, normal_rows = 0, normal_cols = 0;
+    std::size_t er_rows = 0, er_cols = 0, ei_rows = 0, ei_cols = 0;
+    std::size_t hr_rows = 0, hr_cols = 0, hi_rows = 0, hi_cols = 0;
+    std::size_t obs_rows = 0, obs_cols = 0;
+    auto centroids = RealMatrix(prhs[1], face_rows, face_cols, "centroids");
+    auto normals = RealMatrix(prhs[2], normal_rows, normal_cols, "normals");
+    auto areas = RealVector(prhs[3], "areas");
+    auto E_re = RealMatrix(prhs[4], er_rows, er_cols, "E_re");
+    auto E_im = RealMatrix(prhs[5], ei_rows, ei_cols, "E_im");
+    auto H_re = RealMatrix(prhs[6], hr_rows, hr_cols, "H_re");
+    auto H_im = RealMatrix(prhs[7], hi_rows, hi_cols, "H_im");
+    auto obs = RealMatrix(prhs[8], obs_rows, obs_cols, "obs");
+    const double omega = Scalar(prhs[9], "omega");
+    if (omega <= 0.0)
+        BadArgument("omega must be positive for equivalence.harmonic");
+    if (face_cols != 3 || normal_cols != 3 || er_cols != 3 || ei_cols != 3 ||
+        hr_cols != 3 || hi_cols != 3 || obs_cols != 3 ||
+        normal_rows != face_rows || areas.size() != face_rows ||
+        er_rows != face_rows || ei_rows != face_rows ||
+        hr_rows != face_rows || hi_rows != face_rows)
+        BadArgument("all equivalence face arrays must have matching count-by-3 shapes");
+    const int requested = nrhs == 11 ? NonnegativeInteger(prhs[10], "n_threads") : 0;
+    const int n_threads = requested == 0 ? shared_cpu_threads() : requested;
+    std::vector<double> E_re_out(obs_rows * 3, 0.0), E_im_out(obs_rows * 3, 0.0);
+    std::vector<double> H_re_out(obs_rows * 3, 0.0), H_im_out(obs_rows * 3, 0.0);
+    radia::eqsrc::EvaluateHarmonic(
+        centroids.data(), normals.data(), areas.data(), E_re.data(), E_im.data(),
+        H_re.data(), H_im.data(), MatrixDimension(face_rows, "centroids"),
+        obs.data(), MatrixDimension(obs_rows, "obs"), omega,
+        E_re_out.data(), E_im_out.data(), H_re_out.data(), H_im_out.data(), n_threads);
+    plhs[0] = RealMatrixOutput(E_re_out, obs_rows, 3);
+    plhs[1] = RealMatrixOutput(E_im_out, obs_rows, 3);
+    plhs[2] = RealMatrixOutput(H_re_out, obs_rows, 3);
+    plhs[3] = RealMatrixOutput(H_im_out, obs_rows, 3);
+}
+
+void EVRSTMethodAlgebra(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 8, nlhs, 1,
+        "out = radia_mex('evrs.tmethod', curl_map, div_map, grad_map, "
+        "evrs_map, resistance_current, inductance_current, port_current)");
+
+    std::size_t curl_rows = 0, curl_cols = 0;
+    std::size_t div_rows = 0, div_cols = 0;
+    std::size_t grad_rows = 0, grad_cols = 0;
+    std::size_t evrs_rows = 0, evrs_cols = 0;
+    std::size_t resistance_rows = 0, resistance_cols = 0;
+    std::size_t inductance_rows = 0, inductance_cols = 0;
+    std::size_t port_rows = 0, port_cols = 0;
+
+    const auto curl = RealMatrix(prhs[1], curl_rows, curl_cols, "curl_map");
+    const auto div = RealMatrix(prhs[2], div_rows, div_cols, "div_map");
+    const auto grad = RealMatrix(prhs[3], grad_rows, grad_cols, "grad_map");
+    const auto evrs = RealMatrix(prhs[4], evrs_rows, evrs_cols, "evrs_map");
+    const auto resistance = RealMatrix(prhs[5], resistance_rows, resistance_cols,
+                                        "resistance_current");
+    const auto inductance = RealMatrix(prhs[6], inductance_rows, inductance_cols,
+                                       "inductance_current");
+    const auto port = RealMatrix(prhs[7], port_rows, port_cols, "port_current");
+
+    const auto r = radia::evrs::BuildTMethodAlgebra(
+        curl, MatrixDimension(curl_rows, "curl_map rows"),
+        MatrixDimension(curl_cols, "curl_map columns"),
+        div, MatrixDimension(div_rows, "div_map rows"),
+        MatrixDimension(div_cols, "div_map columns"),
+        grad, MatrixDimension(grad_rows, "grad_map rows"),
+        MatrixDimension(grad_cols, "grad_map columns"),
+        evrs, MatrixDimension(evrs_rows, "evrs_map rows"),
+        MatrixDimension(evrs_cols, "evrs_map columns"),
+        resistance, MatrixDimension(resistance_rows, "resistance rows"),
+        MatrixDimension(resistance_cols, "resistance columns"),
+        inductance, MatrixDimension(inductance_rows, "inductance rows"),
+        MatrixDimension(inductance_cols, "inductance columns"),
+        port, MatrixDimension(port_rows, "port rows"),
+        MatrixDimension(port_cols, "port columns"));
+
+    const char* fields[] = {
+        "current_evrs", "resistance_t", "inductance_t", "resistance_evrs",
+        "inductance_evrs", "port_t", "port_evrs", "diagnostics"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 8, fields);
+    mxSetField(plhs[0], 0, "current_evrs",
+               RealMatrixOutput(r.current_evrs, r.n_current, r.n_evrs));
+    mxSetField(plhs[0], 0, "resistance_t",
+               RealMatrixOutput(r.resistance_t, r.n_t, r.n_t));
+    mxSetField(plhs[0], 0, "inductance_t",
+               RealMatrixOutput(r.inductance_t, r.n_t, r.n_t));
+    mxSetField(plhs[0], 0, "resistance_evrs",
+               RealMatrixOutput(r.resistance_evrs, r.n_evrs, r.n_evrs));
+    mxSetField(plhs[0], 0, "inductance_evrs",
+               RealMatrixOutput(r.inductance_evrs, r.n_evrs, r.n_evrs));
+    mxSetField(plhs[0], 0, "port_t",
+               RealMatrixOutput(r.port_t, r.n_t, r.n_ports));
+    mxSetField(plhs[0], 0, "port_evrs",
+               RealMatrixOutput(r.port_evrs, r.n_evrs, r.n_ports));
+
+    const char* diagnostic_fields[] = {
+        "n_current", "n_t", "n_phi", "n_evrs", "n_ports", "n_rho",
+        "div_curl_norm", "div_evrs_norm", "resistance_gauge_norm",
+        "inductance_gauge_norm", "port_gauge_norm", "resistance_symmetry_norm",
+        "inductance_symmetry_norm", "evrs_resistance_symmetry_norm",
+        "evrs_inductance_symmetry_norm", "evrs_resistance_galerkin_residual",
+        "evrs_inductance_galerkin_residual"};
+    mxArray* diagnostics = mxCreateStructMatrix(1, 1, 17, diagnostic_fields);
+    mxSetField(diagnostics, 0, "n_current", mxCreateDoubleScalar(r.n_current));
+    mxSetField(diagnostics, 0, "n_t", mxCreateDoubleScalar(r.n_t));
+    mxSetField(diagnostics, 0, "n_phi", mxCreateDoubleScalar(r.n_phi));
+    mxSetField(diagnostics, 0, "n_evrs", mxCreateDoubleScalar(r.n_evrs));
+    mxSetField(diagnostics, 0, "n_ports", mxCreateDoubleScalar(r.n_ports));
+    mxSetField(diagnostics, 0, "n_rho", mxCreateDoubleScalar(r.n_rho));
+    mxSetField(diagnostics, 0, "div_curl_norm",
+               mxCreateDoubleScalar(r.div_curl_norm));
+    mxSetField(diagnostics, 0, "div_evrs_norm",
+               mxCreateDoubleScalar(r.div_evrs_norm));
+    mxSetField(diagnostics, 0, "resistance_gauge_norm",
+               mxCreateDoubleScalar(r.resistance_gauge_norm));
+    mxSetField(diagnostics, 0, "inductance_gauge_norm",
+               mxCreateDoubleScalar(r.inductance_gauge_norm));
+    mxSetField(diagnostics, 0, "port_gauge_norm",
+               mxCreateDoubleScalar(r.port_gauge_norm));
+    mxSetField(diagnostics, 0, "resistance_symmetry_norm",
+               mxCreateDoubleScalar(r.resistance_symmetry_norm));
+    mxSetField(diagnostics, 0, "inductance_symmetry_norm",
+               mxCreateDoubleScalar(r.inductance_symmetry_norm));
+    mxSetField(diagnostics, 0, "evrs_resistance_symmetry_norm",
+               mxCreateDoubleScalar(r.evrs_resistance_symmetry_norm));
+    mxSetField(diagnostics, 0, "evrs_inductance_symmetry_norm",
+               mxCreateDoubleScalar(r.evrs_inductance_symmetry_norm));
+    mxSetField(diagnostics, 0, "evrs_resistance_galerkin_residual",
+               mxCreateDoubleScalar(r.evrs_resistance_galerkin_residual));
+    mxSetField(diagnostics, 0, "evrs_inductance_galerkin_residual",
+               mxCreateDoubleScalar(r.evrs_inductance_galerkin_residual));
+    mxSetField(plhs[0], 0, "diagnostics", diagnostics);
+}
+
+void StreamACATSVD(int nlhs, mxArray* plhs[], int nrhs,
+                   const mxArray* prhs[]) {
+    CheckArity(nrhs, 5, nlhs, 4,
+        "[U,S,V,k_aca] = radia_mex('stream.aca_tsvd', A, modes, kmax, aca_eps)");
+    std::size_t rows = 0, cols = 0;
+    const auto matrix = RealMatrix(prhs[1], rows, cols, "A");
+    if (rows == 0 || cols == 0 ||
+        rows > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        cols > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("A must be a nonempty matrix with native integer dimensions");
+    const int modes = PositiveInteger(prhs[2], "modes");
+    const int kmax = NonnegativeInteger(prhs[3], "kmax");
+    const double aca_eps = Scalar(prhs[4], "aca_eps");
+    if (aca_eps <= 0.0)
+        BadArgument("aca_eps must be positive");
+    if (!std::all_of(matrix.begin(), matrix.end(),
+                     [](double value) { return std::isfinite(value); }))
+        BadArgument("A must contain finite values");
+
+    const int row_count = static_cast<int>(rows);
+    const int col_count = static_cast<int>(cols);
+    const auto result = radia::stream_function::ACATSVD(
+        row_count, col_count,
+        [&matrix, col_count](int row, int col) {
+            return matrix[static_cast<std::size_t>(row) * col_count + col];
+        }, modes, kmax, aca_eps);
+    plhs[0] = RealMatrixOutput(result.U, result.M, result.modes);
+    plhs[1] = RealColumn(result.S);
+    plhs[2] = RealMatrixOutput(result.V, result.N, result.modes);
+    plhs[3] = mxCreateDoubleScalar(result.k_aca);
+}
+
+enum class EnergyOperation { Forward, Commit, StoredEnergy };
+
+std::uint64_t RegisterEnergy(std::unique_ptr<EnergyStopMaterial> material) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto handle = next_handle++;
+    energy_registry.emplace(handle, std::move(material));
+    mexLock();
+    return handle;
+}
+
+const EnergyStopMaterial& Energy(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = energy_registry.find(handle);
+    if (found == energy_registry.end())
+        BadArgument("invalid or stale energy-stop material handle");
+    return *found->second;
+}
+
+void EnergyDestroy(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 0, "radia_mex('energy_stop.destroy', handle)");
+    DestroyRegistered(energy_registry, Handle(in[1]), "invalid or stale energy-stop material handle");
+}
+
+void EnergyCreate(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 8, nlhs, 1,
+        "h = radia_mex('energy_stop.create', eta, table_r, table_g, offsets, gamma, alpha, b_max)");
+    auto material = std::make_unique<EnergyStopMaterial>(
+        RealVector(prhs[1], "eta"), RealVector(prhs[2], "table_r"),
+        RealVector(prhs[3], "table_g"), IntegerVector(prhs[4], "offsets"),
+        RealVector(prhs[5], "gamma"), Scalar(prhs[6], "alpha"),
+        Scalar(prhs[7], "b_max"));
+    plhs[0] = Uint64Output(RegisterEnergy(std::move(material)));
+}
+
+void EnergyInfo(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1, "info = radia_mex('energy_stop.info', handle)");
+    const EnergyStopMaterial& material = Energy(Handle(prhs[1]));
+    const char* fields[] = {"alpha", "b_max", "nu_bound", "branch_count",
+                            "state_size", "eta", "gamma"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 7, fields);
+    mxSetField(plhs[0], 0, "alpha", mxCreateDoubleScalar(material.Alpha()));
+    mxSetField(plhs[0], 0, "b_max", mxCreateDoubleScalar(material.BMax()));
+    mxSetField(plhs[0], 0, "nu_bound", mxCreateDoubleScalar(material.NuBound()));
+    mxSetField(plhs[0], 0, "branch_count",
+               mxCreateDoubleScalar(static_cast<double>(material.BranchCount())));
+    mxSetField(plhs[0], 0, "state_size",
+               mxCreateDoubleScalar(static_cast<double>(material.StateSize())));
+    mxSetField(plhs[0], 0, "eta", RealRow(material.Eta()));
+    mxSetField(plhs[0], 0, "gamma", RealRow(material.Gamma()));
+}
+
+void EnergyState0(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1, "state = radia_mex('energy_stop.state0', handle)");
+    const EnergyStopMaterial& material = Energy(Handle(prhs[1]));
+    plhs[0] = mxCreateDoubleMatrix(1, material.StateSize(), mxREAL);
+    material.State0(mxGetDoubles(plhs[0]));
+}
+
+void EnergyBatch(EnergyOperation operation, int nlhs, mxArray* plhs[], int nrhs,
+                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 4, nlhs, 1,
+        "out = radia_mex('energy_stop.<forward|commit|stored_energy>', handle, B, states)");
+    const EnergyStopMaterial& material = Energy(Handle(prhs[1]));
+    std::size_t b_rows = 0, b_cols = 0, s_rows = 0, s_cols = 0;
+    const auto b = RealMatrix(prhs[2], b_rows, b_cols, "B");
+    const auto states = RealMatrix(prhs[3], s_rows, s_cols, "states");
+    if (b_cols != 3)
+        BadArgument("B must have shape count-by-3");
+    if (s_rows != b_rows || s_cols != material.StateSize())
+        BadArgument("states must have shape count-by-state_size");
+    if (b_rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        BadArgument("batch is too large");
+    const int count = static_cast<int>(b_rows);
+    if (operation == EnergyOperation::Forward) {
+        std::vector<double> result(b_rows * 3);
+        material.ForwardBatch(b.data(), states.data(), count, result.data());
+        plhs[0] = RealMatrixOutput(result, b_rows, 3);
+    } else if (operation == EnergyOperation::Commit) {
+        std::vector<double> result(b_rows * material.StateSize());
+        material.CommitBatch(b.data(), states.data(), count, result.data());
+        plhs[0] = RealMatrixOutput(result, b_rows, material.StateSize());
+    } else {
+        plhs[0] = mxCreateDoubleMatrix(b_rows, 1, mxREAL);
+        material.StoredEnergyBatch(b.data(), states.data(), count, mxGetDoubles(plhs[0]));
+    }
+}
+
 void HDivFieldFromCloud(int nlhs, mxArray* plhs[], int nrhs,
                         const mxArray* prhs[]) {
     if (nlhs != 1 || (nrhs != 5 && nrhs != 11))
@@ -7302,6 +7643,20 @@ static constexpr Route routes[] = {
     {"hybrid_vim.sibc_admittance_tail", +[](int nl, mxArray** out, int nr, const mxArray** in) { HybridScalar("hybrid_vim.sibc_admittance_tail", nl, out, nr, in); }},
     {"hybrid_vim.sibc_termination_impedance", +[](int nl, mxArray** out, int nr, const mxArray** in) { HybridScalar("hybrid_vim.sibc_termination_impedance", nl, out, nr, in); }},
     {"hybrid_vim.sibc_termination_admittance", +[](int nl, mxArray** out, int nr, const mxArray** in) { HybridScalar("hybrid_vim.sibc_termination_admittance", nl, out, nr, in); }},
+    {"biot_savart.a_segments_complex", BiotSavartSegments},
+    {"biot_savart.a_triangles_complex", BiotSavartTriangles<true>},
+    {"biot_savart.b_triangles_complex", BiotSavartTriangles<false>},
+    {"equivalence.static_h", +[](int nl, mxArray** out, int nr, const mxArray** in) { RadiaEquivalenceSource("equivalence.static_h", nl, out, nr, in); }},
+    {"equivalence.harmonic", +[](int nl, mxArray** out, int nr, const mxArray** in) { RadiaEquivalenceSource("equivalence.harmonic", nl, out, nr, in); }},
+    {"evrs.tmethod", EVRSTMethodAlgebra},
+    {"stream.aca_tsvd", StreamACATSVD},
+    {"energy_stop.create", EnergyCreate},
+    {"energy_stop.destroy", EnergyDestroy},
+    {"energy_stop.info", EnergyInfo},
+    {"energy_stop.state0", EnergyState0},
+    {"energy_stop.forward", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::Forward, nl, out, nr, in); }},
+    {"energy_stop.commit", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::Commit, nl, out, nr, in); }},
+    {"energy_stop.stored_energy", +[](int nl, mxArray** out, int nr, const mxArray** in) { EnergyBatch(EnergyOperation::StoredEnergy, nl, out, nr, in); }},
     {"hdiv.field_evaluator.from_cloud", HDivFieldFromCloud},
     {"hdiv.affine_cell_self_energy_shape_derivative", AffineCellSelfEnergyShapeDerivative},
     {"hacapk.bem.create", HACApKBoundaryCreate<false>},
@@ -7421,7 +7776,7 @@ mxArray* ngsolve_gateway_info(int shared_cpu_threads)
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
         + solver_registry.size() + charge_gram_registry.size() + hacapk_boundary_registry.size()
-        + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size() + state_space_registry.size() + radia_object_registry.size();
+        + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size() + state_space_registry.size() + energy_registry.size() + radia_object_registry.size();
     mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
     return result;
 }
