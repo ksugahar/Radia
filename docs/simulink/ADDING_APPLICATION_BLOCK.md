@@ -144,7 +144,7 @@ MEX path merely because it compiles.
 
 - `python calc_<topic>.py --help` exits successfully and lists every user knob.
 - Every supported solver switch passes its headless sample/golden.
-- `python -m pytest tests/test_simulink_application.py -q` passes.
+- `python -m pytest tests/test_application_interface_manifest.py -q` passes.
 - `tests/matlab/test_simulink_workflow.m` finds the masked block, updates a
   model containing it, and covers success and failure artifacts.
 - The block and headless paths agree within the same documented golden band.

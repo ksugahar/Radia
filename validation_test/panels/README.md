@@ -7,12 +7,11 @@ retired for every application, including IH.
 The primary health gate is:
 
 ```powershell
-python -m pytest tests/test_application_interface_manifest.py tests/test_simulink_application.py -q
+python -m pytest tests/test_application_interface_manifest.py -q
 ```
 
-This locks the application manifest's Simulink-only states and the common
-block runner. The library is locked by
-`tests/matlab/test_simulink_workflow.m`.
+This checks the application manifest's Simulink-only states. Run
+`tests/matlab/test_simulink_workflow.m` for the library and block contract.
 
 The old desktop `radia_*.py` PySide6 analysis panels and their ignored GUI
 tests have been removed. Interface behavior belongs to Simulink tests; solver
