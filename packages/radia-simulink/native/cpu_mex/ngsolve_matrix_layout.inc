@@ -6,12 +6,7 @@ std::vector<double> RealMatrix(const mxArray* value, std::size_t& rows,
         BadArgument(std::string(name) + " must be a real double matrix");
     rows = mxGetM(value);
     cols = mxGetN(value);
-    const double* data = mxGetDoubles(value);
-    std::vector<double> result(rows * cols);
-    for (std::size_t i = 0; i < rows; ++i)
-        for (std::size_t j = 0; j < cols; ++j)
-            result[i * cols + j] = data[i + j * rows];
-    return result;
+    return radia::matlab::read_row_major(value);
 }
 
 std::vector<Complex> ComplexMatrix(const mxArray* value, std::size_t& rows,
@@ -40,10 +35,7 @@ std::vector<Complex> ComplexMatrix(const mxArray* value, std::size_t& rows,
 mxArray* RealMatrixOutput(const std::vector<double>& values,
                           std::size_t rows, std::size_t cols) {
     mxArray* result = mxCreateDoubleMatrix(rows, cols, mxREAL);
-    double* data = mxGetDoubles(result);
-    for (std::size_t i = 0; i < rows; ++i)
-        for (std::size_t j = 0; j < cols; ++j)
-            data[i + j * rows] = values[i * cols + j];
+    radia::matlab::write_row_major(values, result);
     return result;
 }
 
