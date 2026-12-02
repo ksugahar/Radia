@@ -68,6 +68,7 @@ RadFldShimSig
 
 RadUtiDel
 RadUtiDelAll
+RadObjectRegistryEpoch
 RadUtiIntrptTim
 RadUtiVer
 ; RadUtiDmp / RadUtiDmpSize REMOVED (Phase B1, 2026-04-15) - .rad save/load no longer supported
