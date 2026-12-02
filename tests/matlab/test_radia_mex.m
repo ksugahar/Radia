@@ -98,6 +98,35 @@ verifyError(testCase, @() radia.UtiDel(object), "radia:mex:Exception");
 verifyEqual(testCase, radia.apiInfo().handle_count, before);
 end
 
+function testRectangularMaxwellForceMatchesPython(testCase)
+% Guards: force shape handles, native force parity, and deleted-handle rejection.
+center = [0, 0, 0];
+dimensions = [0.1, 0.08, 0.04];
+currentDensity = [1e6, 0, 0];
+surfaceCenter = [0, 0, 0.08];
+surfaceSize = [0.06, 0.04];
+source = radia.ObjRecCur(center, dimensions, currentDensity);
+deleteSource = onCleanup(@() radia.UtiDel(source));
+shape = radia.FldFrcShpRtg(surfaceCenter, surfaceSize);
+deleteShape = onCleanup(@() radia.UtiDel(shape));
+
+reference = py.importlib.import_module("radia._radia_pybind");
+refSource = reference.ObjRecCur(py.numpy.asarray(center), ...
+    py.numpy.asarray(dimensions), py.numpy.asarray(currentDensity));
+deleteRefSource = onCleanup(@() reference.UtiDel(refSource));
+refShape = reference.FldFrcShpRtg(py.numpy.asarray(surfaceCenter), py.numpy.asarray(surfaceSize));
+deleteRefShape = onCleanup(@() reference.UtiDel(refShape));
+expected = reshape(double(reference.FldFrc(refSource, refShape)), 1, 3);
+actual = radia.FldFrc(source, shape);
+verifySize(testCase, actual, [1, 3]);
+verifyGreaterThan(testCase, norm(expected), 0);
+verifyLessThanOrEqual(testCase, norm(actual - expected), 1e-6 * norm(expected));
+
+clear deleteShape
+verifyError(testCase, @() radia.FldFrc(source, shape), "radia:mex:Exception");
+clear deleteSource deleteRefShape deleteRefSource
+end
+
 function testRadiaCoreVersionMatchesPython(testCase)
 reference = py.importlib.import_module("radia._radia_pybind");
 verifyEqual(testCase, radia.UtiVer(), double(reference.UtiVer()));
