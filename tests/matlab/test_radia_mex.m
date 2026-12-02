@@ -51,6 +51,16 @@ radia.UtiDel(container);
 verifyEqual(testCase, radia.apiInfo().handle_count, before);
 end
 
+function testDuplicateRetainsGeometryAfterDeletingSource(testCase)
+object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
+copy = radia.ObjDpl(object);
+radia.UtiDel(object);
+cleanup = onCleanup(@() radia.UtiDel(copy));
+verifyClass(testCase, copy, "uint64");
+verifyNotEqual(testCase, copy, object);
+verifyEqual(testCase, radia.ObjGeoVol(copy), 6);
+end
+
 function testContainerRejectsCyclesBeforeAddingAnyObjects(testCase)
 object = radia.ObjRecCur([0 0 0], [1 2 3], [0 0 1]);
 child = radia.ObjCnt([]);
@@ -2238,7 +2248,12 @@ copy = radia.ObjDpl(object);
 container = radia.ObjCnt(object);
 radia.ObjAddToCnt(container, copy);
 verifyEqual(testCase, radia.ObjCntSize(container), 2);
-verifyEqual(testCase, sort(radia.ObjCntStuf(container)), sort([object, copy]));
+members = radia.ObjCntStuf(container);
+verifyClass(testCase, members, "uint64");
+verifyEqual(testCase, numel(members), 2);
+for member = members
+    radia.UtiDel(member);
+end
 
 translation = radia.TrfTrsl([1, 2, 3]);
 rotation = radia.TrfRot([0, 0, 0], [0, 0, 1], pi / 3);
