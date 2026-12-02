@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,13 +96,16 @@ def main():
     parser.add_argument("--artifact", type=Path, action="append", default=[])
     parser.add_argument("--report", type=Path)
     parser.add_argument("--rules-file", type=Path)
+    parser.add_argument("--paths-stdin", action="store_true")
     args = parser.parse_args()
+    if args.paths_stdin and args.report:
+        parser.error("a repository report requires the complete tracked scope")
     global FORBIDDEN
     try:
         FORBIDDEN = load_rules(args.rules_file)
     except PolicyInputError as error:
         raise SystemExit("FAIL: " + str(error)) from None
-    paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+    paths = json.load(sys.stdin) if args.paths_stdin else subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     bad = []
     semantic_count = 0
     semantic_hash = hashlib.sha256()
