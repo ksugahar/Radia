@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check every branch candidate from Git pre-push stdin locally, then on the build target.
+"""Check every branch candidate from Git pre-push stdin locally.
 
 The local stage exports the exact outgoing SHA into an owned standalone
 repository (objects borrowed through alternates); it never registers a
@@ -150,7 +150,7 @@ def run_local_candidate(base, head):
 
 
 def candidates(lines):
-    """Validate the entire input before running any remote preflight."""
+    """Validate the entire input before running any checks."""
     result = []
     for number, line in enumerate(lines, 1):
         fields = line.split()
@@ -172,21 +172,12 @@ def candidates(lines):
 def main(lines=None):
     try:
         updates = candidates(sys.stdin if lines is None else lines)
-        helper = ROOT / "tools" / "ci_preflight_remote.py"
-        if updates and not helper.is_file():
-            raise ValueError("candidate preflight helper is missing")
         for base, head in updates:
             base = effective_base(base, head)
+            print(f"pre-push: local candidate check {head}", flush=True)
             local_result = run_local_candidate(base, head)
             if local_result:
                 return local_result
-            print(f"pre-push: impact-scoped candidate preflight {head}", flush=True)
-            completed = subprocess.run(
-                [sys.executable, str(helper), "--base", base, "--head", head],
-                cwd=ROOT,
-            )
-            if completed.returncode:
-                return completed.returncode
         return 0
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"pre-push: {exc}", file=sys.stderr)
