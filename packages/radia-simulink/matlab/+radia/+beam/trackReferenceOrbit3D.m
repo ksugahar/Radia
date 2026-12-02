@@ -6,9 +6,7 @@ function result = trackReferenceOrbit3D(radiaObject,rigidity,entrancePoint,entra
 %   planarity gate (tracking is 3D -- a field that leaves the bend plane
 %   fails loudly instead of being silently flattened).
 %
-%   The MEX route drives Radia-object sources (coils, magnet blocks,
-%   containers); the HDiv iron-evaluator term is a pybind-owned handle
-%   and joins once an evaluator handle exists in the MEX registry.
+%   radiaObject is the checked uint64 handle returned by a Radia constructor.
 %
 %   RIGIDITY carries the charge sign (q*|B rho|).  signed_curvature_per_m
 %   uses the planar frame x = z x t, y = z: positive h bends toward -x.
@@ -17,7 +15,7 @@ function result = trackReferenceOrbit3D(radiaObject,rigidity,entrancePoint,entra
 %   signed_curvature_per_m (N-1), length_m, out_of_plane_m,
 %   out_of_plane_slope.
 arguments
-    radiaObject (1,1) double {mustBeInteger,mustBePositive}
+    radiaObject (1,1) {mustBeA(radiaObject,'uint64'),mustBePositive}
     rigidity (1,1) double {mustBeReal,mustBeFinite}
     entrancePoint (1,3) double {mustBeReal,mustBeFinite}
     entranceDirection (1,3) double {mustBeReal,mustBeFinite}
@@ -29,7 +27,7 @@ arguments
     options.StationCount (1,1) double {mustBeInteger,mustBePositive} = 65
 end
 config = struct();
-config.radia_object = double(radiaObject);
+config.radia_object = radiaObject;
 config.mirror_z = logical(options.MirrorZ);
 config.magnetic_rigidity_t_m = double(rigidity);
 config.entrance_point_m = double(entrancePoint);

@@ -24,7 +24,7 @@ arguments
     exitPlaneOffset (1,1) double {mustBeReal,mustBeFinite}
     options.IronScale (1,1) double {mustBeReal,mustBeFinite} = 1.0e-7
     options.IronAlgorithm (1,1) string = "auto"
-    options.RadiaObject (1,1) double {mustBeInteger,mustBeNonnegative} = 0
+    options.RadiaObject {mustBeA(options.RadiaObject,'uint64')} = uint64.empty
     options.MirrorZ (1,1) logical = false
     options.ConstantField (1,3) double {mustBeReal,mustBeFinite} = [0,0,0]
     options.CurvatureSign (1,1) double {mustBeReal,mustBeFinite} = 1.0
@@ -44,11 +44,7 @@ end
 config = struct();
 config.iron_scale = double(options.IronScale);
 config.iron_algorithm = char(options.IronAlgorithm);
-if options.RadiaObject == 0
-    config.radia_object = -1.0;
-else
-    config.radia_object = double(options.RadiaObject);
-end
+config.radia_object = options.RadiaObject;
 config.mirror_z = logical(options.MirrorZ);
 config.constant_field_t = double(options.ConstantField);
 config.magnetic_rigidity_t_m = double(rigidity) / options.CurvatureSign;

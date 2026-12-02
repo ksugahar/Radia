@@ -999,6 +999,66 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_lie_map_kernel.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_lie_map_batch.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_orbit_tracker.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_beam_transfer.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_beam_dynamics.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_hdiv_hysteresis.h",
       "owners": [
         "radia",
@@ -3149,6 +3209,11 @@
         "src/core/rad_hacapk_hdiv.h",
         "src/core/rad_constants.h",
         "src/core/rad_hacapk_bem.h",
+        "src/core/rad_lie_map_kernel.h",
+        "src/core/rad_lie_map_batch.h",
+        "src/core/rad_orbit_tracker.h",
+        "src/core/rad_beam_transfer.h",
+        "src/core/rad_beam_dynamics.h",
         "src/core/rad_hdiv_hysteresis.h",
         "src/core/rad_stream_function.h",
         "src/core/rad_evrs_tmethod.h",

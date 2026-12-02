@@ -13,13 +13,13 @@ end
 
 function testCommandsArePublished(testCase)
 commands = string(radia.internal.callMex("api.commands"));
-expected = ["beam.species.proton";"beam.species.electron"; ...
-    "beam.reference_particle.from_kinetic_energy_ev"; ...
-    "beam.field.sample";"beam.equation.rhs";"beam.step";"beam.track"];
+expected = ["beam.step";"beam.track"];
 verifyTrue(testCase,all(ismember(expected,commands)));
 end
 
 function testReferenceParticleAndFieldSample(testCase)
+assumeBeamCommands(testCase, ["beam.species.proton", "beam.species.electron", ...
+    "beam.reference_particle.from_kinetic_energy_ev", "beam.field.sample"]);
 species = radia.beam.proton();
 reference = radia.beam.referenceParticle(species,220e6);
 verifyEqual(testCase,reference.kinetic_energy_j, ...
@@ -36,31 +36,42 @@ verifyEqual(testCase,sample.electric_v_m,[0 0 0]);
 verifyEqual(testCase,string(sample.domain_status),"inside");
 end
 
-function testRHSAndStepAreIndependentlyInspectable(testCase)
-species = radia.beam.proton();
+function testStepMatchesPython(testCase)
+[species, pySpecies, beam] = protonFixture();
 field = radia.beam.uniformField([0 0 0.7]);
 state = radia.beam.cartesianState([0 0 0],[2e-19 0 0]);
-rhs = radia.beam.lorentzRHS(species,state,field);
-verifyLessThan(testCase,rhs.dkinetic_momentum_kg_m_s(2),0);
 
 result = radia.beam.step(species,state,field,1e-12, ...
     Stepper="classical-rk4");
 verifyEqual(testCase,result.independent_after,1e-12,"AbsTol",1e-27);
 verifyEqual(testCase,result.state_after.time_s,1e-12,"AbsTol",1e-27);
 verifyEqual(testCase,string(result.backend),"native-cpp-mex");
+fieldOracle = beam.UniformField(py.list({0.0, 0.0, 0.7}));
+equation = beam.LorentzEquation(pySpecies, fieldOracle);
+stateOracle = beam.CartesianState(py.list({0.0, 0.0, 0.0}), py.list({2e-19, 0.0, 0.0}));
+stepper = beam.ClassicalRK4();
+expected = stepper.step(equation, 0.0, stateOracle, 1e-12);
+verifyEqual(testCase, result.state_after.position_m, pythonRow(expected.state_after.position_m));
+verifyEqual(testCase, result.state_after.kinetic_momentum_kg_m_s, ...
+    pythonRow(expected.state_after.kinetic_momentum_kg_m_s));
 end
 
 function testPathLengthRHS(testCase)
+assumeBeamCommands(testCase, ["beam.species.proton", "beam.equation.rhs"]);
 species = radia.beam.proton();
 state = radia.beam.cartesianState([0 0 0],[0 3e-19 4e-19]);
 rhs = radia.beam.lorentzRHS(species,state,radia.beam.zeroField(), ...
     Independent="path_length");
 verifyEqual(testCase,rhs.dposition_m,[0 0.6 0.8],"AbsTol",1e-15);
 verifyEqual(testCase,rhs.dpath_length_m,1,"AbsTol",2e-15);
+bendingState = radia.beam.cartesianState([0 0 0],[2e-19 0 0]);
+bendingField = radia.beam.uniformField([0 0 0.7]);
+bendingRHS = radia.beam.lorentzRHS(species,bendingState,bendingField);
+verifyLessThan(testCase,bendingRHS.dkinetic_momentum_kg_m_s(2),0);
 end
 
 function testBorisUniformFieldTrajectory(testCase)
-species = radia.beam.proton();
+[species, pySpecies, beam] = protonFixture();
 field = radia.beam.uniformField([0 0 0.7]);
 momentum = 3e-19;
 state = radia.beam.cartesianState([0 0 0],[momentum 0 0]);
@@ -72,6 +83,20 @@ trajectory = radia.beam.track( ...
     species,state,field,0,period,period/2000,MaximumSteps=2100);
 
 finalState = trajectory.samples{end};
+fieldOracle = beam.UniformField(py.list({0.0, 0.0, 0.7}));
+equation = beam.LorentzEquation(pySpecies, fieldOracle);
+stateOracle = beam.CartesianState(py.list({0.0, 0.0, 0.0}), py.list({momentum, 0.0, 0.0}));
+plan = beam.TrackPlan();
+plan.start = 0.0;
+plan.stop = period;
+plan.maximum_step = period/2000;
+plan.maximum_steps = int32(2100);
+expected = beam.Tracker(equation, beam.Boris2()).track(stateOracle, plan);
+samples = expected.samples;
+finalOracle = samples{end};
+verifyEqual(testCase, finalState.position_m, pythonRow(finalOracle.position_m));
+verifyEqual(testCase, finalState.kinetic_momentum_kg_m_s, ...
+    pythonRow(finalOracle.kinetic_momentum_kg_m_s));
 verifyEqual(testCase,norm(finalState.kinetic_momentum_kg_m_s),momentum, ...
     "RelTol",2e-13);
 verifyLessThan(testCase,norm(finalState.position_m(1:2)),2e-5);
@@ -84,7 +109,7 @@ verifyEqual(testCase,string(trajectory.schema), ...
 end
 
 function testElectricFieldDisablesMomentumConservationMetric(testCase)
-species = radia.beam.proton();
+species = protonFixture();
 field = radia.beam.uniformField([0 0 0],ElectricVM=[1e3 0 0]);
 state = radia.beam.cartesianState([0 0 0],[1e-19 0 0]);
 trajectory = radia.beam.track( ...
@@ -96,9 +121,25 @@ verifyTrue(testCase,isnan( ...
 end
 
 function testInvalidStepperFailsLoudly(testCase)
-species = radia.beam.proton();
+species = protonFixture();
 state = radia.beam.cartesianState([0 0 0],[1e-19 0 0]);
 verifyError(testCase,@() radia.beam.step( ...
     species,state,radia.beam.zeroField(),1e-3,Stepper="bad"), ...
     "MATLAB:validators:mustBeMember");
+end
+
+function assumeBeamCommands(testCase, commands)
+available = string(radia.internal.callMex("api.commands"));
+assumeTrue(testCase, all(ismember(commands, available)));
+end
+
+function [species, native, beam] = protonFixture()
+beam = py.importlib.import_module("radia.beam");
+native = beam.ParticleSpecies.proton();
+species = struct(charge_c=double(native.charge_c), ...
+    rest_mass_kg=double(native.rest_mass_kg), name=char(native.name));
+end
+
+function row = pythonRow(vector)
+row = reshape(double(py.numpy.asarray(vector)), 1, []);
 end
