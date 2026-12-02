@@ -555,7 +555,6 @@ def matlab_simulink_library_contract():
             "Coupling/Field Study Configuration",
         ],
         "applications": {
-            "runner": "radia_simulink.simulink.application",
             "matlab_entry_point": "radia.simulink.runApplication",
             "config_writer": "radia.simulink.writeApplicationConfig",
             "config_schema": "radia.simulink.application_config.v1",

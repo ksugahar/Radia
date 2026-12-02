@@ -51,12 +51,14 @@ trial callback; commit its restart state only after the coupled step succeeds.
     "ports": """\
 # Simulink, C ABI, and FMI Boundary
 
-`radia_simulink.motor_rom_export.SaveMotorROMBundle` writes canonical NPZ arrays, a MAT
-mirror and MATLAB loader, a JSON port/unit manifest, and an FMI 3.0.2 variable
-fragment.  `src/core/rad_motor_rom_c.h` is C ABI version 1 with row-major
-tables and an opaque handle.  The bundle is an FMI source boundary, not a
-packaged FMU.  A wrapper must retain phase/eddy ordering, units, the pure-trial
-hysteresis rule, and the discrete energy-balance output.
+The offline route exchanges the ROM as HDF5 schema
+`radia.motor.angle_periodic.v1`: finite float64 angle-indexed tables with
+explicit axes, SI units, UTF-8 labels, the period and the input/mesh/wheel
+hashes.  There is no MAT or NPZ export.
+`src/core/rad_motor_rom_c.h` is C ABI version 1 with row-major tables and an
+opaque handle.  A Simulink or FMI
+wrapper must retain phase/eddy ordering, units, the pure-trial hysteresis rule,
+and the discrete energy-balance output.
 """,
     "mesh_gate": """\
 # Curved Mesh Gate
