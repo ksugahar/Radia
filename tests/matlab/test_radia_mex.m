@@ -5,8 +5,8 @@ end
 function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
-testCase.TestData.setupInfo = radia.setup(Force=true);
+addpath(fullfile(repoRoot, "packages", "radia-simulink", "matlab"));
+testCase.TestData.setupInfo = radia.setup();
 testCase.TestData.meshPath = writeUnitTetra();
 end
 
