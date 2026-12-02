@@ -8,6 +8,7 @@
 #include "rad_bem_galerkin.h"
 #include "rad_biot_savart_filaments.h"
 #include <map>
+#include <memory>
 #include <string>
 #include <cstdint>
 #include <chrono>
@@ -272,7 +273,6 @@ std::map<uint64_t,std::unique_ptr<Context>> contexts;uint64_t generation=uint64_
 void cleanup(){contexts.clear();}
 uint64_t handle(const mxArray* a){if(!mxIsUint64(a)||mxIsComplex(a)||mxGetNumberOfElements(a)!=1)throw std::invalid_argument("IH handle must be scalar uint64");return *static_cast<const uint64_t*>(mxGetData(a));}
 Context& get(const mxArray* a){auto h=handle(a);auto it=contexts.find(h);if(it==contexts.end())throw std::invalid_argument("IH handle has wrong type, generation or liveness");it->second->check();return *it->second;}
-mxArray* vectorOut(const std::vector<double>& v){auto* a=mxCreateDoubleMatrix(v.size(),1,mxREAL);std::copy(v.begin(),v.end(),mxGetDoubles(a));return a;}
 }
 void dispatchIh(int nlhs,mxArray** out,int nrhs,const mxArray** in){
   if(!nrhs)throw std::invalid_argument("Missing IH command");const auto command=text(in[0]);
@@ -311,8 +311,17 @@ void dispatchIh(int nlhs,mxArray** out,int nrhs,const mxArray** in){
    for(size_t i=0;i<v.size();++i){mxGetComplexDoubles(out[0])[i].real=cuCreal(v[i]);mxGetComplexDoubles(out[0])[i].imag=cuCimag(v[i]);}return;
   }
   if(command=="outputs"){
-   if(nrhs!=2||nlhs!=3)throw std::invalid_argument("outputs returns temperature, heat and info");
-   out[0]=vectorOut(c.state->temperature());out[1]=vectorOut(c.state->heat());const char* f[]={"steps","owned_device_bytes","eddy_iterations","eddy_true_residual","thermal_iterations","thermal_true_residual","preconditioner_precision","constitutive_iterations","constitutive_true_residual","constitutive_field_residual","material_mode","thermal_material_mode","thermal_nonlinear_residual","thermal_energy_relative_defect","thermal_input_power_W","thermal_storage_power_W","thermal_boundary_loss_W","thermal_energy_defect_W","port_input_power_W","coil_loss_power_W","integrated_heat_power_W","port_heat_defect_W","port_heat_relative_defect"};out[2]=mxCreateStructMatrix(1,1,23,f);
+   if(nrhs!=2||(nlhs!=2&&nlhs!=3))
+       throw std::invalid_argument("outputs returns temperature and heat with optional info");
+   using MatlabArray = std::unique_ptr<mxArray, decltype(&mxDestroyArray)>;
+   MatlabArray temperature(mxCreateDoubleMatrix(c.state->temperatureSize(),1,mxREAL),&mxDestroyArray);
+   MatlabArray heat(mxCreateDoubleMatrix(c.state->heatSize(),1,mxREAL),&mxDestroyArray);
+   c.state->copyTemperature(mxGetDoubles(temperature.get()));
+   c.state->copyHeat(mxGetDoubles(heat.get()));
+   out[0]=temperature.release();
+   out[1]=heat.release();
+   if(nlhs==2)return;
+   const char* f[]={"steps","owned_device_bytes","eddy_iterations","eddy_true_residual","thermal_iterations","thermal_true_residual","preconditioner_precision","constitutive_iterations","constitutive_true_residual","constitutive_field_residual","material_mode","thermal_material_mode","thermal_nonlinear_residual","thermal_energy_relative_defect","thermal_input_power_W","thermal_storage_power_W","thermal_boundary_loss_W","thermal_energy_defect_W","port_input_power_W","coil_loss_power_W","integrated_heat_power_W","port_heat_defect_W","port_heat_relative_defect"};out[2]=mxCreateStructMatrix(1,1,23,f);
    mxSetField(out[2],0,f[0],mxCreateDoubleScalar(double(c.state->steps())));mxSetField(out[2],0,f[1],mxCreateDoubleScalar(double(c.owned)));
    mxSetField(out[2],0,f[2],mxCreateDoubleScalar(c.state->eddyResult().iterations));
    mxSetField(out[2],0,f[3],mxCreateDoubleScalar(c.state->eddyResult().trueRelativeResidual));
