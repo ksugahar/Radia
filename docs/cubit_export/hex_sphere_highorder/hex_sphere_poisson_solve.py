@@ -63,7 +63,7 @@ def l2_error(order):
     a = BilinearForm(grad(u) * grad(v) * dx).Assemble()
     L = LinearForm(f_rhs * v * dx).Assemble()
     r = L.vec - a.mat * gfu.vec
-    gfu.vec.data += a.mat.Inverse(fes.FreeDofs()) * r
+    gfu.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
     nhex = sum(1 for el in mesh.Elements(VOL))
     return nhex, fes.ndof, sqrt(Integrate((gfu - u_ex) ** 2, mesh))
 

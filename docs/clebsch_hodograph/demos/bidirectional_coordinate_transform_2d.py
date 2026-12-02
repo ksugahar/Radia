@@ -167,7 +167,7 @@ def solve_both_ways(Fx, Fy, label, order=3, maxh=0.08):
         g_dir.Set(x ** 3 - 3 * x * y ** 2, definedon=mesh.Boundaries(".*"))
         r_dir = g_dir.vec.CreateVector()
         r_dir.data = -a_dir.mat * g_dir.vec
-        g_dir.vec.data += a_dir.mat.Inverse(fes.FreeDofs()) * r_dir
+        g_dir.vec.data += a_dir.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r_dir
         mesh.UnsetDeformation()
 
         # (b) PULLBACK: computational mesh, W-weighted, Dirichlet = pulled-back exact
@@ -178,7 +178,7 @@ def solve_both_ways(Fx, Fy, label, order=3, maxh=0.08):
         g_pb.Set(uex_pb, definedon=mesh.Boundaries(".*"))
         r_pb = g_pb.vec.CreateVector()
         r_pb.data = -a_pb.mat * g_pb.vec
-        g_pb.vec.data += a_pb.mat.Inverse(fes.FreeDofs()) * r_pb
+        g_pb.vec.data += a_pb.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r_pb
 
         mat_rel = sps.linalg.norm(_to_csr(a_dir) - _to_csr(a_pb)) / sps.linalg.norm(_to_csr(a_dir))
         sol_rel = (np.linalg.norm(np.array(g_dir.vec) - np.array(g_pb.vec))

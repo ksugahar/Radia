@@ -102,7 +102,7 @@ Empirically (verified 2026-05-27 audit):
   outside.  Convention: inside.
 - `.Assemble()`: **MUST** be inside.  Parallelises over elements.
 - `Mesh.Curve(...)`: **MUST** be inside.  Geometry projection per element.
-- `mat.Inverse()` / `CGSolver` / `GMRESSolver`: **MUST** be inside.
+- Sparse direct solves / `CGSolver` / `GMRESSolver`: **MUST** be inside.
   Direct solver internal parallelism + iterative solver MatVecs.
 - `Integrate(...)` post-processing: **SHOULD** be inside (parallel
   domain integration); negligible if obs is point.
@@ -398,12 +398,12 @@ TASKMANAGER_COMMON_MISTAKES = r"""
 # WRONG — Assemble runs serially
 bf.Assemble()
 with TaskManager():
-    gfu.vec.data = bf.mat.Inverse(...) * lf.vec
+    gfu.vec.data = bf.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * lf.vec
 
 # CORRECT
 with TaskManager():
     bf.Assemble()
-    gfu.vec.data = bf.mat.Inverse(...) * lf.vec
+    gfu.vec.data = bf.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * lf.vec
 ```
 
 How to spot: `grep -n "\.Assemble\(\)" calc_*.py` and confirm each
@@ -625,7 +625,7 @@ go through TaskManager.**  Wrap them anyway.
 |---|---|---|
 | `BilinearForm.Assemble()`     | YES                                | YES |
 | `LinearForm.Assemble()`       | YES                                | YES |
-| `mat.Inverse(inverse="...")`  | YES (SparseCholesky)                 | YES |
+| `mat.Inverse(inverse="sparsecholesky")`  | YES (SparseCholesky)                 | YES |
 | `mesh.Curve(p)`               | YES                                | YES |
 | `gf.Set(cf, ...)`             | YES (CF evaluation)                | YES |
 | `Integrate(cf, mesh, ...)`    | YES                                | YES |

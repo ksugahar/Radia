@@ -91,6 +91,7 @@ def _newton_ls(a, gfu, fes, maxit=80, tol=1e-14):
         a.Apply(gfu.vec, res)
         a.AssembleLinearization(gfu.vec)
         try:
+            # Full Newton Hessians can be indefinite away from the minimum.
             inv = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack")
         except Exception:
             break
