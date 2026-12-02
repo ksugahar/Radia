@@ -568,12 +568,6 @@
       ]
     },
     {
-      "pattern": "tools/verify_simulink_release.py",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
       "pattern": "tools/audit_application_block_contract.py",
       "owners": [
         "radia-simulink"
