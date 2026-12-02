@@ -370,6 +370,10 @@ EXP int CALL RadObjDpl(int* n, int obj, char* opt);
 @author O.C.
 */
 EXP int CALL RadObjM(double* M, int* arMesh, int obj); //OC27092018
+// Internal binding access. Hold the native registry lock from the size query
+// through use of the view, and clear the result before releasing that lock.
+EXP const double* CALL RadObjMResultView(int count);
+EXP void CALL RadObjMResultClear();
 //EXP int CALL RadObjM(double* M, int obj);
 
 /** Provides coordinates of geometrical center point and magnetic field at that point.

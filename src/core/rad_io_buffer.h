@@ -326,6 +326,17 @@ public:
 			}
 		}
 	}
+	const double* MagnetizationPairsView(int count) const
+	{
+		if(count < 0 || NumDimsDoubleBufferMulti != 3 ||
+		   vDimsDoubleBufferMulti.size() != 3 ||
+		   vDimsDoubleBufferMulti[0] != 3 || vDimsDoubleBufferMulti[1] != 2 ||
+		   vDimsDoubleBufferMulti[2] != count ||
+		   vDoubleBufferMulti.size() / 6 != static_cast<std::size_t>(count) ||
+		   vDoubleBufferMulti.size() % 6 != 0)
+			return nullptr;
+		return vDoubleBufferMulti.data();
+	}
 	const char* OutStringPtr() //OC27092018
 	//const char* OutString()
 	{

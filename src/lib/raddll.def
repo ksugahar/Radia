@@ -26,6 +26,8 @@ RadObjFullMag
 
 RadObjDpl
 RadObjM
+RadObjMResultView
+RadObjMResultClear
 RadObjGeoVol
 
 RadTrfCmbL

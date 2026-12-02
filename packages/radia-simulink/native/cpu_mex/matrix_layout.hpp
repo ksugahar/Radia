@@ -29,4 +29,16 @@ inline void write_row_major(const std::vector<double>& source, mxArray* matrix)
             data[column * rows + row] = source[row * columns + column];
 }
 
+inline void write_interleaved_vector_pairs(const double* source, mxArray* first, mxArray* second)
+{
+    const auto rows = mxGetM(first);
+    auto* left = mxGetDoubles(first);
+    auto* right = mxGetDoubles(second);
+    for (std::size_t column = 0; column < 3; ++column)
+        for (std::size_t row = 0; row < rows; ++row) {
+            left[column * rows + row] = source[6 * row + column];
+            right[column * rows + row] = source[6 * row + 3 + column];
+        }
+}
+
 }
