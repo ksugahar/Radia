@@ -487,6 +487,7 @@ public:
     // explicit dense backend below is the exact medium-mesh reference.
     // See bug pattern facet-tet-charge-gram-indefinite-cg-stall.
     void MatVecSym(const std::vector<double>& x, std::vector<double>& y) override;
+    void MatVecSym(const std::vector<double>& x, double* y, std::size_t output_size);
     void MatVecSymMany(const std::vector<double>& x, int nrhs,
                        std::vector<double>& y) override;
     // Diagnostic access: sigma_p = sqrt(raw G_pp) (empty before BuildHMatrix).

@@ -8797,9 +8797,24 @@ void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x,
                                     std::vector<double>& y)
 {
     if (!m_exactDenseNormalizedGram.empty()) {
+        if (x.size() != static_cast<std::size_t>(m_n) || !m_sigmaActive)
+            throw std::runtime_error("MatVecSym: invalid exact dense Gram state");
+        y.resize(static_cast<std::size_t>(m_n));
+    }
+    MatVecSym(x, y.data(), y.size());
+}
+
+void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x, double* y,
+                                    std::size_t output_size)
+{
+    if (m_sigmaActive &&
+        (x.size() < static_cast<std::size_t>(m_n) ||
+         output_size < static_cast<std::size_t>(m_n) || !y))
+        throw std::invalid_argument("MatVecSym: vector storage is too small");
+    if (!m_exactDenseNormalizedGram.empty()) {
         if ((int)x.size() != m_n || !m_sigmaActive)
             throw std::runtime_error("MatVecSym: invalid exact dense Gram state");
-        std::vector<double> xs((size_t)m_n), yhat((size_t)m_n, 0.0);
+        std::vector<double> xs((size_t)m_n);
         for (int p = 0; p < m_n; ++p)
             xs[(size_t)p] = x[(size_t)p] * m_chargeSigma[(size_t)p];
         ngcore::RegionTaskManager rtm(radia::GetMaxThreads());
@@ -8808,20 +8823,17 @@ void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x,
             long double value = 0.0L;
             for (int j = 0; j < m_n; ++j)
                 value += (long double)row[j] * xs[(size_t)j];
-            yhat[i_size] = (double)value;
+            y[i_size] = (double)value * m_chargeSigma[i_size];
         });
-        y.resize((size_t)m_n);
-        for (int p = 0; p < m_n; ++p)
-            y[(size_t)p] = yhat[(size_t)p] * m_chargeSigma[(size_t)p];
         return;
     }
-    if (!m_sigmaActive) { RadHACApKBase::MatVecSym(x, y); return; }
+    if (!m_sigmaActive) { RadHACApKBase::MatVecSymInto(x, y, output_size); return; }
     // stored leaves hold Ghat = S^-1 G S^-1; the physical apply is
     // G x = S (Ghat (S x)).
     std::vector<double> xs((size_t)m_n);
     for (int p = 0; p < m_n; ++p)
         xs[(size_t)p] = x[(size_t)p] * m_chargeSigma[(size_t)p];
-    RadHACApKBase::MatVecSym(xs, y);
+    RadHACApKBase::MatVecSymInto(xs, y, output_size);
     for (int p = 0; p < m_n; ++p)
         y[(size_t)p] *= m_chargeSigma[(size_t)p];
 }

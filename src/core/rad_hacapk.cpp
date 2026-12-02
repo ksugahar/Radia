@@ -467,12 +467,22 @@ void RadHACApKBase::MatVecTranspose(const std::vector<double>& x, std::vector<do
 }
 
 void RadHACApKBase::MatVecSym(const std::vector<double>& x, std::vector<double>& y) {
+    MatVecSymInto(x, y.data(), y.size());
+}
+
+void RadHACApKBase::MatVecSymInto(const std::vector<double>& x, double* y,
+                                  std::size_t output_size) {
+    if (!y && output_size != 0)
+        throw std::invalid_argument("MatVecSym: missing output storage");
     if (!m_valid || !m_leafmtxp || !m_control) {
-        std::fill(y.begin(), y.end(), 0.0);
+        std::fill_n(y, output_size, 0.0);
         return;
     }
     int nd = HACApK_leafmtxp_get_nd(m_leafmtxp);
-    HACApK_matvec_sym_wrapper(m_leafmtxp, m_control, x.data(), y.data(), nd);
+    if (x.size() < static_cast<std::size_t>(nd) ||
+        output_size < static_cast<std::size_t>(nd))
+        throw std::invalid_argument("MatVecSym: vector storage is too small");
+    HACApK_matvec_sym_wrapper(m_leafmtxp, m_control, x.data(), y, nd);
     if (m_defl_nplaq > 0 && m_defl_alpha != 0.0) {   // L L^T is already symmetric
         for (int p = 0; p < m_defl_nplaq; p++) {
             double c = 0.0;
