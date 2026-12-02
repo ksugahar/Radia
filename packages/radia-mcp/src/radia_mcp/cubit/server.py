@@ -533,7 +533,7 @@ f += 1 * v * dx
 f.Assemble()
 
 gfu = GridFunction(fes)
-gfu.vec.data = a.mat.Inverse(fes.FreeDofs()) * f.vec
+gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
 print(f"DOFs: {fes.ndof}")
 print(f"Integral of solution: {Integrate(gfu, mesh):.6f}")

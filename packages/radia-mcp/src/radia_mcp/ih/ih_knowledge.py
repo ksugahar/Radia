@@ -1529,11 +1529,11 @@ fes_T = H1(mesh, order=order, definedon="work_main|work_skin")
 ```python
 # WRONG: Steady-state solve for transient problem
 a.Assemble()
-gfT.vec.data = a.mat.Inverse(freedofs) * f.vec  # No time derivative!
+gfT.vec.data = a.mat.Inverse(freedofs, inverse="sparsecholesky") * f.vec  # No time derivative!
 
 # CORRECT: theta-scheme with mass matrix
 mstar = m.mat + dt * a.mat  # M + dt*K
-mstar_inv = mstar.Inverse(freedofs)
+mstar_inv = mstar.Inverse(freedofs, inverse="sparsecholesky")
 gfT.vec.data = mstar_inv * (m.mat * gfT.vec + dt * f.vec)
 ```
 

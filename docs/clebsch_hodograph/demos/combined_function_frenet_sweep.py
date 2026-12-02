@@ -131,7 +131,7 @@ def solve_combined(tilt=TILT, roll_deg=0.0, order=3, maxh=0.006):
         a.Assemble()
         rhs = gf.vec.CreateVector()
         rhs.data = -a.mat * gf.vec
-        gf.vec.data += a.mat.Inverse(fes.FreeDofs()) * rhs
+        gf.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * rhs
         B = -grad(gf)
 
         def B_perp(x, y):

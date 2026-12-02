@@ -585,7 +585,7 @@ f_state += Q * v * dx  # plus boundary terms
 # Solve:
 a_state.Assemble()
 f_state.Assemble()
-gfu.vec.data = a_state.mat.Inverse() * f_state.vec
+gfu.vec.data = a_state.mat.Inverse(inverse="sparsecholesky") * f_state.vec
 
 # Self-adjoint sensitivity (heat, single primal solve)
 sens_cf = -p_SIMP * (1 - eps) * rho**(p_SIMP - 1) * grad(gfu)*grad(gfu)
@@ -1042,7 +1042,7 @@ f_filter += rho * v_tilde * dx
 f_filter.Assemble()
 
 # Each opt iter:
-rho_tilde.vec.data = a_filter.mat.Inverse() * f_filter.vec
+rho_tilde.vec.data = a_filter.mat.Inverse(inverse="sparsecholesky") * f_filter.vec
 # Use rho_tilde for state solve + sensitivity.
 ```
 
@@ -1718,7 +1718,7 @@ f += Q * v * dx
 for opt_iter in range(MAX_ITER):
     a.Assemble()
     f.Assemble()
-    gfu.vec.data = a.mat.Inverse() * f.vec
+    gfu.vec.data = a.mat.Inverse(inverse="sparsecholesky") * f.vec
 
     # 2. Self-adjoint sensitivity (heat)
     sens_cf = -p_SIMP * (1 - eps) * rho_t**(p_SIMP - 1) * grad(gfu)*grad(gfu)
@@ -1734,7 +1734,7 @@ for opt_iter in range(MAX_ITER):
     f_filter += phi * v_t * dx
     a_filter.Assemble()
     f_filter.Assemble()
-    rho_t.vec.data = a_filter.mat.Inverse() * f_filter.vec
+    rho_t.vec.data = a_filter.mat.Inverse(inverse="sparsecholesky") * f_filter.vec
 
     # 4. RD evolution for phi (one-step explicit Euler)
     # m d phi/dt = C_diff Lap(phi) - sens(x)
@@ -1781,7 +1781,7 @@ for newton_step in range(MAX_NEWTON):
     res.data -= f.vec
     if Norm(res) < tol_newton:
         break
-    inv = a.mat.Inverse(fes.FreeDofs())
+    inv = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
     du = -inv * res
     # Armijo line search on energy
     alpha = 1.0
@@ -1797,7 +1797,7 @@ gfp = GridFunction(fes)
 f_adj = LinearForm(fes)
 f_adj += dJ_du * v * dx   # cost-gradient RHS
 f_adj.Assemble()
-gfp.vec.data = a.mat.Inverse(fes.FreeDofs()) * f_adj.vec
+gfp.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f_adj.vec
 
 # Sensitivity (averaged-adjoint for nonlinear case, see Gangl Part I)
 # S = -(d nu / d rho) * (curl u . curl p) + lambda dg/drho

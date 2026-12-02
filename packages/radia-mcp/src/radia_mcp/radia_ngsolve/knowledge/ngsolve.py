@@ -1617,10 +1617,9 @@ a.Assemble()
 
 ```python
 # CORRECT - respects Dirichlet BC
-inv = a.mat.Inverse(fes.FreeDofs())
+inv = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
 
-# WRONG - includes constrained DOFs -> singular matrix
-inv = a.mat.Inverse()  # Dangerous!
+# Omitting FreeDofs includes constrained DOFs and can make the matrix singular.
 ```
 
 ## 6. TaskManager Scope
@@ -2090,7 +2089,7 @@ Static condensation eliminates internal DOFs, solving only interface DOFs:
 a = BilinearForm(grad(u)*grad(v)*dx, condense=True).Assemble()
 
 # Solution recovery: 3-step process
-invS = a.mat.Inverse(freedofs=fes.FreeDofs(coupling=True))
+invS = a.mat.Inverse(freedofs=fes.FreeDofs(coupling=True), inverse="sparsecholesky")
 ext = IdentityMatrix() + a.harmonic_extension
 extT = IdentityMatrix() + a.harmonic_extension_trans
 invA = ext @ invS @ extT + a.inner_solve
@@ -3372,7 +3371,7 @@ for iteration in range(50):
     f += J_source * N * dx("coil")
     f.Assemble()
 
-    gfA.vec.data = a.mat.Inverse(fesA.FreeDofs()) * f.vec
+    gfA.vec.data = a.mat.Inverse(fesA.FreeDofs(), inverse="sparsecholesky") * f.vec
 
     # Update Zs from surface |H_t|
     H_surf = 1/mu0 * curl(gfA)
@@ -4647,7 +4646,8 @@ lff = LinearForm(v * Jz * dx).Assemble()
 
 # Solve
 gfu = GridFunction(fes)
-gfu.vec.data = bfa.mat.Inverse(fes.FreeDofs()) * lff.vec
+# Opposite signs in the phi-B coupling make this system nonsymmetric.
+gfu.vec.data = bfa.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * lff.vec
 
 phi_sol = gfu.components[0]  # phi = rA (flux function)
 B_sol = gfu.components[1]    # B = (Br, Bz) directly available
@@ -4749,7 +4749,8 @@ def solve_nonlinear_axi(mesh, bh_curve, Jz, p=3, tol=1e-6, maxiter=50):
         res = lff.vec - bfa.mat * gfu.vec
         if Norm(res) < tol:
             break
-        gfu.vec.data += bfa.mat.Inverse(fes.FreeDofs()) * res
+        # Opposite signs in the phi-B coupling make this system nonsymmetric.
+        gfu.vec.data += bfa.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * res
 
     return gfu
 ```

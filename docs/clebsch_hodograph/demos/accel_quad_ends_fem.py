@@ -128,7 +128,7 @@ def _solve_phi(mesh, order=2):
         f.Assemble()
         r = f.vec.CreateVector()
         r.data = f.vec - a.mat * phi.vec
-        phi.vec.data += a.mat.Inverse(fes.FreeDofs()) * r
+        phi.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
     return fes, phi
 
 

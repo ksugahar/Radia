@@ -120,7 +120,7 @@ def _solve_field(half_w, delta, order=3, maxh=0.006):
         f.Assemble()
         r = f.vec.CreateVector()
         r.data = f.vec - a.mat * omega.vec
-        omega.vec.data += a.mat.Inverse(fes.FreeDofs()) * r
+        omega.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
 
     Bcf = -grad(omega)                           # (Bx, Bz) up to mu0 (ratios only)
 

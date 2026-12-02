@@ -123,7 +123,7 @@ def solve_quad(phi_deg=0.0, order=4, maxh_fac=6.0, n_bnd=360):
         a.Assemble()
         rhs = gf.vec.CreateVector()
         rhs.data = -a.mat * gf.vec
-        gf.vec.data += a.mat.Inverse(fes.FreeDofs()) * rhs
+        gf.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * rhs
         B = -grad(gf)
         ne = int(mesh.ne)
 
