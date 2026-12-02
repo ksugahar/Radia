@@ -62,6 +62,8 @@ int RadUtiDel(int* result, int key);
 int RadObjCnt(int* result, int* keys, int count);
 int RadObjAddToCnt(int key, int* keys, int count);
 int RadObjDpl(int* result, int key, char* option);
+int RadObjFlmCur(int* result, double* points, int count, double current);
+int RadObjSetM(int key, double* magnetization);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
@@ -2460,6 +2462,28 @@ RadiaObjectDependency CheckedRadiaObject(std::uint64_t handle) {
     return found->second;
 }
 
+template <class Create>
+mxArray* RegisterRadiaObject(Create create, const char* error) {
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto handle = next_handle++;
+    auto node = radia_object_registry.emplace(handle, RadiaObjectDependency{0, 0}).first;
+    int key = 0;
+    try {
+        if (create(&key) > 0 || key <= 0)
+            BadArgument(error);
+    } catch (...) {
+        radia_object_registry.erase(node);
+        throw;
+    }
+    node->second = {key, RadObjectRegistryEpoch(), handle};
+    *mxGetUint64s(result.get()) = handle;
+    mexLock();
+    return result.release();
+}
+
 void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     CheckArity(nrhs, 4, nlhs, 1, "ObjRecCur requires center, dimensions and current density");
     auto center = FixedRealVector(in[1], 3, "center");
@@ -2473,21 +2497,47 @@ void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
            }))
         BadArgument("ObjRecCur needs finite coordinates and positive dimensions");
 
-    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
-    std::lock_guard<std::mutex> guard(registry_mutex);
-    if (next_handle == 0)
-        throw std::overflow_error("Native handle namespace exhausted");
-    const auto handle = next_handle++;
-    auto node = radia_object_registry.emplace(handle, RadiaObjectDependency{0, 0}).first;
-    int key = 0;
-    if (RadObjRecCur(&key, center.data(), lengths.data(), current.data()) != 0 || key <= 0) {
-        radia_object_registry.erase(node);
-        BadArgument("Radia could not construct the rectangular current source");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjRecCur(key, center.data(), lengths.data(), current.data()) != 0;
+    }, "Radia could not construct the rectangular current source");
+}
+
+void RadiaObjectFilament(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "ObjFlmCur requires points and current");
+    const auto* points = in[1];
+    if (!mxIsDouble(points) || mxIsSparse(points) || mxIsComplex(points)
+        || mxGetNumberOfDimensions(points) != 2 || mxGetN(points) != 3 || mxGetM(points) < 2)
+        BadArgument("points must be a real N-by-3 matrix with at least two rows");
+    const auto rows = mxGetM(points);
+    const int count = MatrixDimension(rows, "point count");
+    if (count > INT_MAX / 3)
+        BadArgument("too many filament coordinates");
+    const double current = Scalar(in[2], "current");
+    const auto* coordinates = mxGetDoubles(points);
+    std::vector<double> interleaved(3 * rows);
+    for (std::size_t row = 0; row < rows; ++row) {
+        for (std::size_t col = 0; col < 3; ++col) {
+            const double coordinate = coordinates[row + col * rows];
+            if (!std::isfinite(coordinate))
+                BadArgument("filament coordinates must be finite");
+            interleaved[3 * row + col] = coordinate;
+        }
     }
-    node->second = {key, RadObjectRegistryEpoch(), handle};
-    *mxGetUint64s(result.get()) = handle;
-    mexLock();
-    out[0] = result.release();
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjFlmCur(key, interleaved.data(), count, current);
+    }, "Radia could not construct the filament current");
+}
+
+void RadiaObjectSetMagnetization(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 0, "ObjSetM requires an object handle and magnetization");
+    auto magnetization = FixedRealVector(in[2], 3, "magnetization");
+    if (!std::all_of(magnetization.begin(), magnetization.end(),
+                     [](double value) { return std::isfinite(value); }))
+        BadArgument("magnetization must be finite");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    if (RadObjSetM(object.key, magnetization.data()) > 0)
+        BadArgument("Radia could not set object magnetization");
 }
 
 void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6060,6 +6110,8 @@ static constexpr Route routes[] = {
     {"radia.ObjCntSize", RadiaObjectContainerSize},
     {"radia.ObjCntStuf", RadiaObjectContainerMembers},
     {"radia.ObjDpl", RadiaObjectDuplicate},
+    {"radia.ObjFlmCur", RadiaObjectFilament},
+    {"radia.ObjSetM", RadiaObjectSetMagnetization},
     {"radia.ObjGeoVol", RadiaObjectVolume},
     {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
     {"radia.ObjScaleCur", RadiaObjectScaleCurrent},
