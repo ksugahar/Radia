@@ -29,6 +29,7 @@ using PyObject = _object;
 #include "rad_geom_types.h"
 #include "rad_auxiliary_structures.h"
 
+#include <cstdint>
 #include <sstream> // Porting
 
 //-------------------------------------------------------------------------
@@ -42,6 +43,7 @@ class radTApplication {
 
 	radTmhg GlobalMapOfHandlers;
 	int GlobalUniqueMapKey;
+	std::uint64_t m_objectRegistryEpoch = 0;
 	radTCast Cast;
 	radTCompCriterium CompCriterium;
 
@@ -125,8 +127,11 @@ public:
 	}
 	~radTApplication() {}
 
+	std::uint64_t ObjectRegistryEpoch() const noexcept { return m_objectRegistryEpoch; }
+
 	void Initialize()
 	{
+		++m_objectRegistryEpoch;
 		GlobalUniqueMapKey = 1;
 		CompCriterium.BasedOnPrecLevel = 0;
 		SendingIsRequired = 1;

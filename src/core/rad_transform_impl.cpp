@@ -703,6 +703,7 @@ int radTApplication::DeleteAllElements(int DeletionMethNo)
 				GlobalMapOfHandlers.erase(iter);
 			GlobalMapOfHandlers.erase(GlobalMapOfHandlers.begin());
 		}
+		++m_objectRegistryEpoch;
 		GlobalUniqueMapKey = 1;
 
 		// Reset solve cache - interaction object keys are now invalid

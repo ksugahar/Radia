@@ -199,6 +199,11 @@ int AuxSetOptionNameAndValue(const char* OptTot, char* OptName, const char** Opt
 //-------------------------------------------------------------------------
 
 radTApplication rad;
+
+extern "C" std::uint64_t RadObjectRegistryEpoch()
+{
+    return rad.ObjectRegistryEpoch();
+}
 radTIOBuffer ioBuffer;
 radTYield radYield;
 radTConvergRepair& radCR = rad.CnRep;

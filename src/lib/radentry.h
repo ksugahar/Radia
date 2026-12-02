@@ -28,6 +28,8 @@
 #else
 #endif
 #endif /*ALPHA_NONE*/
+#include <stdint.h>
+
 // Forward declaration for Python callback support
 struct _object;
 typedef _object PyObject;
@@ -910,6 +912,9 @@ EXP int CALL RadUtiDel(int* n, int obj);
 @author O.C.
 */
 EXP int CALL RadUtiDelAll(int* n);
+
+/* Changes when the application resets the object key allocator. */
+EXP uint64_t CALL RadObjectRegistryEpoch(void);
 
 // RadUtiDmp / RadUtiDmpPrs REMOVED (Phase B1, 2026-04-15) -
 // .rad save/load is no longer supported.
