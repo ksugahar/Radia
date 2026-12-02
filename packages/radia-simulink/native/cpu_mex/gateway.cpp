@@ -95,7 +95,8 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
         }
     }
     if (backend == "cpu" && (command.compare(0, 8, "ngsolve.") == 0
-                            || command.compare(0, 11, "sparsesolv.") == 0)) {
+                            || command.compare(0, 11, "sparsesolv.") == 0
+                            || command.compare(0, 21, "simulink.state_space.") == 0)) {
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
         if (dispatch_ngsolve(command, outputs, out, inputs - 1, arguments.data())) {

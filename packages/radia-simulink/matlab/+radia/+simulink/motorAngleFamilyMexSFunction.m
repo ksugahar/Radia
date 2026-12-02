@@ -47,7 +47,7 @@ end
 function start(block)
 family = block.DialogPrm(1).Data;
 radia.setup();
-nativeHandle = radia_mex('simulink.state_space.create', ...
+nativeHandle = radia_mex('simulink.state_space.create', 'cpu', ...
     family.angle_grid_rad, family.period_rad, ...
     family.A, family.B, family.C, family.D, ...
     family.Q, family.R, family.S, family.x0);
@@ -57,7 +57,7 @@ end
 function initializeConditions(block)
 nativeHandle = getNativeHandle(block);
 if nativeHandle ~= 0
-    radia_mex('simulink.state_space.reset', nativeHandle);
+    radia_mex('simulink.state_space.reset', 'cpu', nativeHandle);
 end
 end
 
@@ -69,13 +69,13 @@ if nativeHandle == 0
 end
 input = double(block.InputPort(1).Data(:));
 block.OutputPort(1).Data = radia_mex( ...
-    'simulink.state_space.output', nativeHandle, input(1), input(2:end));
+    'simulink.state_space.output', 'cpu', nativeHandle, input(1), input(2:end));
 end
 
 function update(block)
 nativeHandle = requireNativeHandle(block);
 input = double(block.InputPort(1).Data(:));
-radia_mex('simulink.state_space.update', ...
+radia_mex('simulink.state_space.update', 'cpu', ...
     nativeHandle, input(1), input(2:end));
 end
 
@@ -83,7 +83,7 @@ function terminate(block)
 nativeHandle = getNativeHandle(block);
 if nativeHandle ~= 0
     try
-        radia_mex('simulink.state_space.destroy', nativeHandle);
+        radia_mex('simulink.state_space.destroy', 'cpu', nativeHandle);
     catch
     end
     block.Dwork(1).Data = 0;
@@ -104,12 +104,12 @@ end
 
 function state = getSimState(block)
 nativeHandle = requireNativeHandle(block);
-state = radia_mex('simulink.state_space.snapshot', nativeHandle);
+state = radia_mex('simulink.state_space.snapshot', 'cpu', nativeHandle);
 end
 
 function setSimState(block, state)
 nativeHandle = requireNativeHandle(block);
-radia_mex('simulink.state_space.restore', nativeHandle, state);
+radia_mex('simulink.state_space.restore', 'cpu', nativeHandle, state);
 end
 
 function validateFamily(family)
