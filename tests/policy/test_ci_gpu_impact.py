@@ -151,14 +151,9 @@ def test_unproven_transitive_and_future_inputs_fail_closed(path):
     assert decide([path])
 
 
-def test_every_non_documentation_workflow_path_selects_gpu():
+def test_simulink_workflow_requires_manual_dispatch():
     workflow = yaml.load((ROOT / '.github/workflows/radia-simulink.yml').read_text(), Loader=yaml.BaseLoader)
-    for event in ('pull_request', 'push'):
-        for pattern in workflow['on'][event]['paths']:
-            if pattern.startswith('!') or pattern.endswith('.md'):
-                continue
-            path = pattern.replace('**/', 'future/').replace('**', 'future').replace('*', 'future')
-            assert decide([path], event=event), (event, pattern)
+    assert set(workflow["on"]) == {"workflow_dispatch"}
 
 
 def test_version_only_push_still_produces_release_gpu_artifacts():
