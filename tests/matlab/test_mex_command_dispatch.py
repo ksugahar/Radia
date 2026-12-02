@@ -99,12 +99,6 @@ PENDING_COMMANDS = {
     "radia.Solve",
     "radia.SolveNonl",
     "radia.SolverConfig",
-    "radia.TrfCmbL",
-    "radia.TrfCmbR",
-    "radia.TrfInv",
-    "radia.TrfOrnt",
-    "radia.TrfRot",
-    "radia.TrfTrsl",
     # reactor
     "reactor.create",
     "reactor.destroy",

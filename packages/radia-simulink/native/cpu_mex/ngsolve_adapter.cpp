@@ -85,6 +85,12 @@ int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
 int RadFldFrcShpRtg(int* result, double* center, double* dimensions);
 int RadFldFrc(double* force, int* count, int source, int shape);
+int RadTrfTrsl(int* result, double* displacement);
+int RadTrfRot(int* result, double* point, double* axis, double angle);
+int RadTrfInv(int* result);
+int RadTrfCmbL(int* result, int original, int transform);
+int RadTrfCmbR(int* result, int original, int transform);
+int RadTrfOrnt(int* result, int object, int transform);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 int RadObjCntCanAdd(int key, const int* members, int count);
 }
@@ -2766,6 +2772,49 @@ void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in)
     node->second = {key, RadObjectRegistryEpoch(), token};
     *mxGetUint64s(result.get()) = token;
     mexLock();
+    out[0] = result.release();
+}
+
+void RadiaTranslation(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "TrfTrsl requires a displacement");
+    auto displacement = FixedRealVector(in[1], 3, "displacement");
+    if (!AllFinite(displacement))
+        BadArgument("displacement must be finite");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadTrfTrsl(key, displacement.data());
+    }, "Radia could not construct the translation");
+}
+
+void RadiaRotation(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 4, nlhs, 1, "TrfRot requires a point, axis, and angle");
+    auto point = FixedRealVector(in[1], 3, "point");
+    auto axis = FixedRealVector(in[2], 3, "axis");
+    const double angle = Scalar(in[3], "angle");
+    if (!AllFinite(point) || !AllFinite(axis)
+        || std::none_of(axis.begin(), axis.end(), [](double value) { return value != 0; }))
+        BadArgument("TrfRot requires a finite point and a finite nonzero axis");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadTrfRot(key, point.data(), axis.data(), angle);
+    }, "Radia could not construct the rotation");
+}
+
+void RadiaInversion(int nlhs, mxArray** out, int nrhs, const mxArray**) {
+    CheckArity(nrhs, 1, nlhs, 1, "TrfInv requires no arguments");
+    out[0] = RegisterRadiaObject(RadTrfInv, "Radia could not construct the field inversion");
+}
+
+template <auto Transform>
+void RadiaTransformInPlace(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "transformation requires two Radia handles");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto original = CheckedRadiaObject(Handle(in[1]));
+    const auto transform = CheckedRadiaObject(Handle(in[2]));
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(
+        Uint64Output(original.token), &mxDestroyArray);
+    int result_key = 0;
+    if (Transform(&result_key, original.key, transform.key) > 0
+        || original.epoch != RadObjectRegistryEpoch() || result_key != original.key)
+        BadArgument("Radia could not transform the original handle in place");
     out[0] = result.release();
 }
 
@@ -6321,6 +6370,12 @@ static constexpr Route routes[] = {
     {"radia.ObjFlmCur", RadiaObjectFilament},
     {"radia.ObjSetM", RadiaObjectSetMagnetization},
     {"radia.ObjM", RadiaObjectMagnetization},
+    {"radia.TrfTrsl", RadiaTranslation},
+    {"radia.TrfRot", RadiaRotation},
+    {"radia.TrfInv", RadiaInversion},
+    {"radia.TrfCmbL", RadiaTransformInPlace<RadTrfCmbL>},
+    {"radia.TrfCmbR", RadiaTransformInPlace<RadTrfCmbR>},
+    {"radia.TrfOrnt", RadiaTransformInPlace<RadTrfOrnt>},
     {"radia.ObjThckPgn", RadiaExtrudedPolygon},
     {"radia.ObjArcPgnMag", RadiaArcPolygon},
     {"radia.ObjArcCur", RadiaCurvedCurrent<RadObjArcCur>},
