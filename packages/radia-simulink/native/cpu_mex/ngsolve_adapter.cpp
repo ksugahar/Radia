@@ -58,6 +58,10 @@ int shared_cpu_threads();
 extern "C" {
 std::uint64_t RadObjectRegistryEpoch();
 int RadObjRecCur(int* result, double* center, double* lengths, double* current);
+int RadObjThckPgn(int* result, double center, double length, double* polygon,
+                  int vertex_count, char axis, double* magnetization);
+int RadObjCylMag(int* result, double* center, double radius, double height,
+                 int segments, char axis, double* magnetization);
 int RadObjPolyhdr(int* result, double* vertices, int vertex_count, int* faces,
                  int* lengths, int face_count, double* magnetization, double* magnetization_gradient,
                  double* current, double* current_gradient);
@@ -2508,6 +2512,54 @@ void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     out[0] = RegisterRadiaObject([&](int* key) {
         return RadObjRecCur(key, center.data(), lengths.data(), current.data()) != 0;
     }, "Radia could not construct the rectangular current source");
+}
+
+char RadiaGeometryAxis(const mxArray* input) {
+    const auto axis = Text(input, "axis");
+    if (axis.size() != 1 || axis.find_first_not_of("xyzXYZ") != std::string::npos)
+        BadArgument("axis must be x, y, or z");
+    return axis.front();
+}
+
+void RadiaExtrudedPolygon(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 6, nlhs, 1, "ObjThckPgn requires center, length, polygon, axis and magnetization");
+    const double center = Scalar(in[1], "center");
+    const double length = Scalar(in[2], "length");
+    const auto* polygon = in[3];
+    if (!mxIsDouble(polygon) || mxIsSparse(polygon) || mxIsComplex(polygon)
+        || mxGetNumberOfDimensions(polygon) != 2 || mxGetM(polygon) < 3 || mxGetN(polygon) != 2)
+        BadArgument("polygon must be a real N-by-2 matrix with at least three rows");
+    const int vertices = MatrixDimension(mxGetM(polygon), "vertex count");
+    if (vertices > INT_MAX / 2)
+        BadArgument("too many polygon coordinates");
+    auto coordinates = radia::matlab::read_row_major(polygon);
+    const char axis = RadiaGeometryAxis(in[4]);
+    auto magnetization = FixedRealVector(in[5], 3, "magnetization");
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (length <= 0 || !std::all_of(coordinates.begin(), coordinates.end(), finite)
+        || !std::all_of(magnetization.begin(), magnetization.end(), finite))
+        BadArgument("ObjThckPgn requires positive length and finite coordinates and magnetization");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjThckPgn(key, center, length, coordinates.data(), vertices, axis, magnetization.data());
+    }, "Radia could not construct the extruded polygon");
+}
+
+void RadiaCylinder(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 7, nlhs, 1, "ObjCylMag requires center, radius, height, segments, axis and magnetization");
+    auto center = FixedRealVector(in[1], 3, "center");
+    const double radius = Scalar(in[2], "radius");
+    const double height = Scalar(in[3], "height");
+    const int segments = PositiveInteger(in[4], "segments");
+    const char axis = RadiaGeometryAxis(in[5]);
+    auto magnetization = FixedRealVector(in[6], 3, "magnetization");
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (radius <= 0 || height <= 0 || segments < 3
+        || !std::all_of(center.begin(), center.end(), finite)
+        || !std::all_of(magnetization.begin(), magnetization.end(), finite))
+        BadArgument("ObjCylMag requires positive dimensions, at least three segments and finite vectors");
+    out[0] = RegisterRadiaObject([&](int* key) {
+        return RadObjCylMag(key, center.data(), radius, height, segments, axis, magnetization.data());
+    }, "Radia could not construct the cylindrical magnet");
 }
 
 void RadiaObjectFilament(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6207,6 +6259,8 @@ static constexpr Route routes[] = {
     {"radia.ObjFlmCur", RadiaObjectFilament},
     {"radia.ObjSetM", RadiaObjectSetMagnetization},
     {"radia.ObjM", RadiaObjectMagnetization},
+    {"radia.ObjThckPgn", RadiaExtrudedPolygon},
+    {"radia.ObjCylMag", RadiaCylinder},
     {"radia.ObjTetrahedron", RadiaTetrahedralObject<false>},
     {"radia.ObjTetrahedronCurrent", RadiaTetrahedralObject<true>},
     {"radia.FldFrcShpRtg", RadiaForceRectangle},
