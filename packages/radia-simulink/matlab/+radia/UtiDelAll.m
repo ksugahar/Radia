@@ -1,5 +1,5 @@
 function UtiDelAll()
-%UTIDELALL Delete all objects managed by the legacy Radia core.
+%UTIDELALL Delete the objects owned by the MATLAB gateway.
 
 radia.internal.callMex('radia.UtiDelAll');
 end
