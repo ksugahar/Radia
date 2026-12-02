@@ -51,7 +51,9 @@ def cpu_oracle(path,oracle_dir=ROOT/'build-ams-cuda'):
     from pyngcore import Array_I_S,Array_D_S
     sys.path.insert(0,str(ROOT/'packages/radia-simulink/src'))
     sys.path.insert(0,str(oracle_dir))
-    from radia_simulink.ams_exchange import read_exchange
+    from runpy import run_path
+    ams_exchange = run_path(str(Path(__file__).resolve().parents[2] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+    read_exchange = ams_exchange["read_exchange"]
     import _radia_ams_snapshot as bridge
     ng.SetNumThreads(1)
     data=read_exchange(path);model=data['model']

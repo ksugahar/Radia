@@ -19,7 +19,9 @@ def main(args):
     import sys
     source_root=Path(__file__).resolve().parents[2]
     sys.path[:0]=[str(source_root),str(source_root/'packages/radia-simulink/src')]
-    from radia_simulink.ams_exchange import write_exchange
+    from runpy import run_path
+    ams_exchange = run_path(str(Path(__file__).resolve().parents[2] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+    write_exchange = ams_exchange["write_exchange"]
     from validation_test.hmatrix_cuda.hdiv_hdf5 import read_hdiv_h5
     import matlab.engine
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)

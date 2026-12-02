@@ -45,7 +45,9 @@ def test_csr_cpu_oracle_fixtures_roundtrip_hdf5(tmp_path,monkeypatch):
     original_path=list(sys.path)
     try:
         module.main()
-        from radia_simulink.ams_exchange import read_exchange
+        from runpy import run_path
+        ams_exchange = run_path(str(Path(__file__).resolve().parents[1] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+        read_exchange = ams_exchange["read_exchange"]
         decoded=read_exchange(output)
     finally:
         sys.path[:]=original_path
@@ -73,7 +75,10 @@ def test_csr_fixture_storage_survives_ngsolve_matrix_owner_drop(tmp_path,monkeyp
     # A standalone exported fixture must not retain borrowed CSR memory.
     assert all(value.flags.owndata for fields in snapshots for value in fields.values())
     monkeypatch.syspath_prepend(str(ROOT/'packages/radia-simulink/src'))
-    from radia_simulink.ams_exchange import write_exchange,read_exchange
+    from runpy import run_path
+    ams_exchange = run_path(str(Path(__file__).resolve().parents[1] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+    write_exchange = ams_exchange["write_exchange"]
+    read_exchange = ams_exchange["read_exchange"]
     path=tmp_path/'owned-fixtures.h5'
     write_exchange(path,dict(cases=snapshots))
     for actual,wanted in zip(read_exchange(path)['cases'],expected):

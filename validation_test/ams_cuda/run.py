@@ -18,7 +18,11 @@ from netgen.csg import unit_cube
 from scipy.io import loadmat
 from scipy.sparse import coo_matrix
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'packages/radia-simulink/src'))
-from radia_simulink.ams_exchange import write_exchange, read_exchange, file_sha256
+from runpy import run_path
+ams_exchange = run_path(str(Path(__file__).resolve().parents[2] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+write_exchange = ams_exchange["write_exchange"]
+read_exchange = ams_exchange["read_exchange"]
+file_sha256 = ams_exchange["file_sha256"]
 
 def source_identity(root, manifest=None):
     if manifest:

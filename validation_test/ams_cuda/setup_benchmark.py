@@ -23,7 +23,10 @@ from scipy.io import loadmat
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'packages/radia-simulink/src'))
-from radia_simulink.ams_exchange import write_exchange, file_sha256
+from runpy import run_path
+ams_exchange = run_path(str(Path(__file__).resolve().parents[2] / "packages/radia-simulink/tools/python_oracles/ams_exchange.py"))
+write_exchange = ams_exchange["write_exchange"]
+file_sha256 = ams_exchange["file_sha256"]
 from run import source_identity, jsonable
 
 def same_snapshot(reference, actual):
