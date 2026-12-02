@@ -88,7 +88,22 @@ class LintExecutionError(RuntimeError):
     """The lint could not run a check, which is not the same as passing it."""
 
 
+_PUSH_PATHS = None
+
+
+def _tracked_paths(*patterns):
+    rc, out = _sh(["git", "ls-files", "-z", "--", *patterns])
+    if rc:
+        raise LintExecutionError(f"git ls-files exited {rc}: {out.strip()}")
+    return {p for p in out.split("\0") if p}
+
+
 def _git_grep(pattern, pathspecs, extra=()):
+    if _PUSH_PATHS is not None:
+        scoped = _PUSH_PATHS & _tracked_paths(*pathspecs)
+        if not scoped:
+            return []
+        pathspecs = [f":(literal){path}" for path in sorted(scoped)]
     # git grep exits 0 with matches and 1 without; anything else means the
     # search itself failed (not a repository, bad pathspec, git missing).
     # That used to return None, which every caller read as "no violation" --
@@ -103,6 +118,8 @@ def _git_grep(pattern, pathspecs, extra=()):
 
 
 def _git_ls_files(*patterns):
+    if _PUSH_PATHS is not None:
+        return sorted(_PUSH_PATHS & _tracked_paths(*patterns))
     # Same contract as _git_grep: a listing that could not be produced is
     # not an empty listing.  Three policies read "no tracked files" as
     # "no violation", so a failing git used to pass all three.
@@ -467,8 +484,13 @@ def check_public_runtime_privacy():
 
 def check_public_product_names():
     """Keep child workflow commands out of parent diagnostic text."""
-    names = subprocess.run([sys.executable, os.path.join(REPO, "tools/check_public_names.py")],
-                           cwd=REPO, capture_output=True, text=True, encoding="utf-8")
+    command = [sys.executable, os.path.join(REPO, "tools/check_public_names.py")]
+    paths = None
+    if _PUSH_PATHS is not None:
+        command.append("--paths-stdin")
+        paths = json.dumps(_git_ls_files())
+    names = subprocess.run(command, input=paths, cwd=REPO, capture_output=True,
+                           text=True, encoding="utf-8")
     detail = "\n".join(line for line in (names.stdout + names.stderr).splitlines()
                        if not line.startswith("::add-mask::")).strip()
     if not detail:
@@ -626,7 +648,10 @@ def check_all():
 
 
 def main(argv=None):
-    quiet = "--quiet" in (argv if argv is not None else sys.argv[1:])
+    global _PUSH_PATHS
+    args = argv if argv is not None else sys.argv[1:]
+    quiet = "--quiet" in args
+    _PUSH_PATHS = set(json.load(sys.stdin)) if "--paths-stdin" in args else None
     try:
         results = check_all()
     except (LintExecutionError, OSError) as exc:

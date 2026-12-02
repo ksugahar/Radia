@@ -86,3 +86,74 @@ def test_unresolved_dynamic_import_stays_file_wide():
     source = "import importlib\nname = 'radia'\nmod = importlib.import_module(name)\n"
     assert [f['line'] for f in m.minimal_import_findings(source, {2})] == [3]
     assert [f['line'] for f in m.minimal_import_findings("mod = importlib.import_module(f'pkg.{x}')\n", set())] == [1]
+
+
+def _select(paths, *, symbols=None, removed_rule=None):
+    root = Path(__file__).resolve().parents[1]
+    tier = m.load(root / 'tools/run_test_tier.py', 'sample_push_tier')
+    ownership = m.load(root / 'tools/ci_distribution_contract.py', 'sample_push_ownership')
+    mcp = m.load(root / 'packages/radia-mcp/tools/select_ci_tests.py', 'sample_push_mcp')
+    owners = ownership.load(root)
+    data = tier.read_tier_data(tier.MANIFEST)
+    if removed_rule:
+        del data['impact_rules'][removed_rule]
+    return m.select_tests(
+        root, paths, tier, data, lambda path: ownership.owner_rule(owners, path),
+        mcp, symbols or {},
+    )
+
+
+def test_skill_push_runs_only_copyable_example_contract():
+    root_tests, package_tests, unmapped = _select(['.agents/skills/build/SKILL.md'])
+    assert root_tests == []
+    assert package_tests == ['tests/test_inverse_solver_contract.py']
+    assert unmapped == {}
+
+
+def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
+    path = 'packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py'
+    root_tests, package_tests, unmapped = _select([path], symbols={path: {'laminated_mu_eff'}})
+    assert root_tests == []
+    assert 'tests/test_lamination_adapter.py' in package_tests
+    assert 'tests/test_inverse_solver_contract.py' in package_tests
+    assert 'tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers' not in package_tests
+    assert unmapped == {}
+
+
+def test_core_push_selects_only_static_contracts():
+    path = 'src/core/gpu/csr_pcg_python.cpp'
+    assert _select([path]) == (
+        ['tests/test_gpu_sparse_entry.py', 'tests/test_radia_gpu_contract.py'], [], {},
+    )
+
+
+def test_workflow_push_selects_its_simulink_and_ownership_contracts():
+    assert _select(['.github/workflows/radia-simulink.yml']) == (
+        ['tests/policy/test_workflow_owner_scope.py',
+         'tests/test_matlab_python_parity_manifest.py',
+         'tests/test_simulink_release_package.py'], [], {},
+    )
+
+
+def test_unmapped_sources_fall_back_in_their_own_lanes():
+    paths = ['src/core/new_kernel.cpp', 'packages/radia-mcp/unmapped.cfg',
+             'packages/radia-simulink/unmapped.cfg']
+    root_tests, package_tests, unmapped = _select(paths)
+    assert set(root_tests) == set(m.COMPACT_TESTS) | set(m.SIMULINK_COMPACT)
+    assert 'tests/test_ci_selection.py' in package_tests
+    assert unmapped == dict(zip(('radia', 'radia-mcp', 'radia-simulink'),
+                                ([path] for path in paths)))
+
+
+def test_removing_core_mapping_runs_compact_fallback():
+    path = 'src/core/gpu/csr_pcg_python.cpp'
+    assert _select([path], removed_rule=path) == (
+        sorted(set(m.COMPACT_TESTS) | set(m.SIMULINK_COMPACT)), [],
+        {'radia': [path], 'radia-simulink': [path]},
+    )
+
+
+def test_metadata_push_selects_only_version_and_packaging_contracts():
+    assert _select(['pyproject.toml']) == (
+        ['tests/test_version_consistency.py', 'tests/test_wheel_package_policy.py'], [], {},
+    )
