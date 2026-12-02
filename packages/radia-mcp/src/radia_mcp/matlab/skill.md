@@ -45,7 +45,7 @@ the maglev MCP `team28_cycle_averaged_motion_gate` before promoting this model;
 the accepted scope is `cycle_averaged_mechanical_motion`, not
 `full_electromagnetic_transient`.
 
-The first high-level Python-free assembly path is
+The high-level MATLAB assembly entry point is
 `radia.ngsolve.hcurl_eddy_foster_model`. It calls the MEX-native HCurl response
 reduction on a `.vol` mesh, returns `M_r = V' M V`, `K_r = V' K V`, and
 `P_r = V' ports`, and forms a local diffusion Foster model with user-supplied

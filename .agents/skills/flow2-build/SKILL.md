@@ -1,6 +1,6 @@
 ---
 name: flow2-build
-description: Build and test Radia from a release tag on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, Intel LLVM + oneMKL) or Type II (aarch64 Grace + GB200, GCC + NVPL + CUDA). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
+description: Build and test Radia from a release tag on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, GCC 14 + oneMKL) or Type II (aarch64 Grace + GB200, GCC + NVPL + CUDA). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
 ---
 
 # Build Radia on Flow2
@@ -31,6 +31,12 @@ gate. Flow2 is not a CI or release-gate host.
 
 ## Type I (x86_64 CPU)
 
+For the series-wheel route select `--profile t1-upstream-gcc` with GCC 14 and
+its libstdc++, the installed matching fork wheels, the baseline x86_64 target
+and no CUDA architecture. Set `MKLROOT`, `MKL_THREADING_LAYER=SEQUENTIAL` and
+`MKL_INTERFACE_LAYER=LP64`. Run the CPU tiers below. The following Intel
+deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
+
 - Queue `t1-debug`: a whole node (384 CPUs), 1 h, one running job per user.
   Request `-l node=1`. Chain build and test with `-W depend=afterok:<build>`.
 - Toolchain: `module load oneapi/2026.1.0`, `CC=icx CXX=icpx`, and
@@ -46,7 +52,7 @@ gate. Flow2 is not a CI or release-gate host.
   (`netgen-occt` ships only `manylinux2014`). Add `intel-cmplr-lib-rt`, `mkl`,
   the build tools (`setuptools`, `wheel`, `build`, `cmake`, `ninja`,
   `pybind11`) and the test tools the tiers import.
-- Build: `python tools/build_linux.py --provider mkl --build-dir <job>/build-mkl
+- Build: `python tools/build_linux.py --profile t1-deploy-intel --build-dir <job>/build-mkl
   --jobs 16 --require-clean-source`, then
   `python -m build --wheel --no-isolation --outdir <job>/wheel <checkout>`.
 - The modules keep the build venv's absolute RUNPATH. Before distribution, rewrite
@@ -59,7 +65,7 @@ gate. Flow2 is not a CI or release-gate host.
 - Build on `t2-dev` (`-l gpu=1`; 1 MIG slice, 4 CPUs, 31 GB, 1 h, one running
   job per user). `select`/`ncpus` options are rejected. Run GPU acceptance on a
   full GB200 queue (`-l gpu=1`), never on the MIG slice.
-- Toolchain: system GCC 11.5 (`/usr/bin/gcc`, `/usr/bin/g++`),
+- Toolchain: GCC 14 and its libstdc++,
   `CFLAGS=CXXFLAGS=-march=armv8.3-a` for the CPU build only, NVPL from the site
   NVHPC 26.5 (`NVPL_ROOT=.../math_libs/nvpl`), and CUDA 12.8 from the site
   (`CUDAToolkit_ROOT`, every nested CMake configure needs it). No other
@@ -82,7 +88,7 @@ gate. Flow2 is not a CI or release-gate host.
   `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
   `CMAKE_PREFIX_PATH`/`LD_LIBRARY_PATH`, and the pinned `nvidia-*-cu12` runtime
   wheels. Pass the same pair to `build_python_gpu.py --linux-fork-lock`.
-- Build: `build_linux.py --provider nvpl --cc /usr/bin/gcc --cxx /usr/bin/g++
+- Build: `build_linux.py --profile t2-gb200
   --jobs 2`, then `build_python_gpu.py --architectures 100`, verify the GPU
   payload with `tools/python_gpu_payload.py`, then `python -m build --wheel`.
 - Before installing the wheel anywhere else, rewrite each module's RPATH from

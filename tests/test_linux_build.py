@@ -24,6 +24,7 @@ spec.loader.exec_module(builder)
 @pytest.mark.parametrize(
     ("machine", "netgen", "ngsolve"),
     [
+        ("x86_64", "6.2.2608.post140.dev0", "6.2.2608.post523.dev0"),
         ("x86_64", "6.2.2608.post144", "6.2.2608.post499"),
         ("aarch64", "6.2.2608.post144", "6.2.2608.post499"),
         ("x86_64", "6.2.2608+radia.e7309812", "6.2.2608+radia.0e9c9710e.cpu"),
@@ -42,6 +43,11 @@ def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, mac
     monkeypatch.setattr(builder.platform, "machine", lambda: machine)
     monkeypatch.setattr(metadata, "version", installed_version)
     assert builder.check_versions() == pins
+    if ngsolve.endswith(".dev0"):
+        pins["netgen-mesher-radia"] = "6.2.2608.post144"
+        with pytest.raises(ImportError, match="post523.dev0"):
+            builder.check_versions()
+        pins["netgen-mesher-radia"] = netgen
     pins["netgen-mesher"] = "6.2.2608"
     with pytest.raises(ImportError, match="found netgen-mesher=6.2.2608"):
         builder.check_versions()
@@ -69,7 +75,7 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
     monkeypatch.setattr(builder.os, "sched_getaffinity", lambda _: {20}, raising=False)
     monkeypatch.setattr(builder, "check_versions", lambda: {"ngsolve": "6.2.2608"})
     monkeypatch.setattr(builder.shutil, "which", lambda name:
-                        None if name == "icpx" and failure == "missing-compiler" else name)
+                        None if name == "g++" and failure == "missing-compiler" else name)
     commands = []
 
     def run(command, **kwargs):
@@ -81,7 +87,7 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
             raise subprocess.CalledProcessError(7, command)
         output = b"diff" if kwargs.get("capture_output") and not kwargs.get("text") else ""
         if "--version" in command:
-            output = "Intel(R) oneAPI DPC++/C++ Compiler"
+            output = f"{command[0]} (GCC) 14.2.1"
         if "rev-parse" in command:
             output = "a" * 40
         return subprocess.CompletedProcess(command, 0, output, "")
@@ -104,7 +110,7 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
     else:
         assert imported, commands
     if configured:
-        assert "-DCMAKE_CXX_COMPILER=icpx" in configured[0], configured
+        assert "-DCMAKE_CXX_COMPILER=g++" in configured[0], configured
     if built:
         assert built[0][-2:] == ["--parallel", "1"], built
     if failure is None:
