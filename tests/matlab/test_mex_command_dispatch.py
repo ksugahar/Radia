@@ -42,7 +42,7 @@ def manifest_commands():
 
 def dispatch_names(read_source):
     names = set()
-    for filename in ("gateway.cpp", "ngsolve_adapter.cpp"):
+    for filename in ("gateway.cpp", "ngsolve_route_tables.inc"):
         names.update(ROUTE.findall(read_source(filename)))
     return names
 
