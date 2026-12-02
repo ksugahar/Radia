@@ -2268,6 +2268,52 @@ clear deleteReference
 clear cleanup
 end
 
+function testCheckedTransformsMatchPython(testCase)
+% Guards: left and right composition order and stable in-place handles.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1];
+magnetization = [0.1, 0.2, 0.3];
+offset = [0.25, 0.5, 0.75];
+origin = [0, 0, 0];
+axis = [0, 0, 1];
+rotation = radia.TrfRot(origin, axis, pi / 3);
+inversion = radia.TrfInv();
+refRotation = reference.TrfRot(py.numpy.asarray(origin), py.numpy.asarray(axis), pi / 3);
+deleteRotation = onCleanup(@() reference.UtiDel(refRotation));
+refInversion = reference.TrfInv();
+deleteInversion = onCleanup(@() reference.UtiDel(refInversion));
+pyVertices = py.numpy.asarray(vertices);
+for side = ["left", "right"]
+    object = radia.ObjTetrahedron(vertices, magnetization);
+    refObject = reference.ObjTetrahedron(pyVertices.tolist(), py.numpy.asarray(magnetization));
+    deleteObject = onCleanup(@() reference.UtiDel(refObject));
+    translation = radia.TrfTrsl(offset);
+    refTranslation = reference.TrfTrsl(py.numpy.asarray(offset));
+    deleteTranslation = onCleanup(@() reference.UtiDel(refTranslation));
+    if side == "left"
+        composed = radia.TrfCmbL(translation, rotation);
+        reference.TrfCmbL(refTranslation, refRotation);
+    else
+        composed = radia.TrfCmbR(translation, rotation);
+        reference.TrfCmbR(refTranslation, refRotation);
+    end
+    verifyEqual(testCase, composed, translation);
+    verifyEqual(testCase, radia.TrfOrnt(object, composed), object);
+    verifyEqual(testCase, radia.TrfOrnt(object, inversion), object);
+    reference.TrfOrnt(refObject, refTranslation);
+    reference.TrfOrnt(refObject, refInversion);
+    actual = radia.ObjM(object);
+    expected = reference.ObjM(refObject);
+    verifyEqual(testCase, actual.center, double(py.numpy.asarray(expected{"center"})), "AbsTol", 1e-14);
+    verifyEqual(testCase, actual.magnetization, ...
+        double(py.numpy.asarray(expected{"magnetization"})), "AbsTol", 1e-14);
+    clear deleteObject deleteTranslation
+end
+clear deleteRotation deleteInversion cleanup
+end
+
 function testCurvedMagnetsAndCurrentsMatchPython(testCase)
 % Guards: annular construction, current coil geometry, and axis-edge rejection.
 radia.UtiDelAll();
