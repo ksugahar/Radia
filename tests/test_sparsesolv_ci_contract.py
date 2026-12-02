@@ -729,9 +729,13 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
         workflow = yaml.load((ROOT / definition["workflow"]).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         scripts = "\n".join(step.get("run", "") for job in workflow["jobs"].values()
                             for step in job.get("steps", []))
+        if lane == "radia-simulink":
+            assert set(workflow["on"]) == set(definition["events"]) == {"workflow_dispatch"}
+            assert IMPACT.required_for_event(lane, "workflow_dispatch", {}, None, data)[0]
         for path in paths:
-            assert all(IMPACT.CONTRACT.selected(path, definition["events"][e])
-                       for e in ("push", "pull_request")), (lane, path)
+            if lane == "sparsesolv":
+                assert all(IMPACT.CONTRACT.selected(path, definition["events"][e])
+                           for e in ("push", "pull_request")), (lane, path)
             assert set(IMPACT.CONTRACT.owner_rule(data, path)["owners"]) & set(definition["owners"])
             if lane == "sparsesolv":
                 profiles = [name for name in ("solver-numerics", "solver-heavy")
@@ -768,8 +772,12 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
     }
     for lane, paths in inputs.items():
         for path in paths:
-            assert all(IMPACT.CONTRACT.selected(path, data["lanes"][lane]["events"][e])
-                       for e in ("push", "pull_request")), (lane, path)
+            definition = data["lanes"][lane]
+            if lane == "radia-simulink":
+                assert set(IMPACT.CONTRACT.owner_rule(data, path)["owners"]) & set(definition["owners"]), path
+            else:
+                assert all(IMPACT.CONTRACT.selected(path, definition["events"][e])
+                           for e in ("push", "pull_request")), (lane, path)
     mcp_workflow = yaml.load((ROOT / ".github/workflows/radia-mcp-matrix.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
     assert "numerical-validation" not in mcp_workflow["jobs"]
     # #421 runs the router contract once in the always-on Ubuntu policy job.
