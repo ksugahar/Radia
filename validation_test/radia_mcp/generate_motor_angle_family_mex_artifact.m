@@ -26,6 +26,7 @@ if ~any(hostRole == ["compute","developer-smoke"])
 end
 testFiles = [
     "tests/matlab/test_radia_mex.m"
+    "tests/matlab/test_radia_mex_state_space.m"
     "tests/matlab/test_simulink_workflow.m"
 ];
 testNames = [
@@ -35,7 +36,9 @@ testNames = [
     "testNativePeriodicMotorAngleFamilyBlock"
 ];
 suite = matlab.unittest.TestSuite.fromFile(fullfile(root, testFiles(1)));
-suite = [suite, matlab.unittest.TestSuite.fromFile(fullfile(root, testFiles(2)))];
+for index = 2:numel(testFiles)
+    suite = [suite, matlab.unittest.TestSuite.fromFile(fullfile(root, testFiles(index)))];
+end
 selected = endsWith(string({suite.Name}), "/" + testNames(1));
 for index = 2:numel(testNames)
     selected = selected | endsWith(string({suite.Name}), "/" + testNames(index));
@@ -56,6 +59,7 @@ checkedSources = [
     nativeRoot + "/state_space.hpp"
     "packages/radia-simulink/matlab/+radia/+simulink/motorAngleFamilyMexSFunction.m"
     "packages/radia-simulink/matlab/+radia/+simulink/stateSpaceMexSFunction.m"
+    "tests/matlab/private/setupRadiaMexTest.m"
     testFiles
 ];
 sourceRecords = repmat(struct("path", "", "sha256", ""), numel(checkedSources), 1);
