@@ -2246,6 +2246,7 @@ clear cleanup
 end
 
 function testTetrahedronCurrentSource(testCase)
+% Guards: tetrahedral current construction and the shared native field result.
 radia.UtiDelAll();
 cleanup = onCleanup(@() radia.UtiDelAll());
 vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1];
@@ -2256,6 +2257,44 @@ B = radia.Fld(object, "b", [2, 2, 2]);
 verifySize(testCase, B, [1, 3]);
 verifyTrue(testCase, all(isfinite(B)));
 verifyGreaterThan(testCase, norm(B), 0);
+reference = py.importlib.import_module("radia._radia_pybind");
+pyVertices = py.numpy.asarray(vertices);
+refObject = reference.ObjTetrahedronCurrent(pyVertices.tolist(), py.numpy.asarray([0, 0, 1e6]));
+deleteReference = onCleanup(@() reference.UtiDel(refObject));
+expected = reshape(double(py.numpy.asarray(reference.Fld(refObject, "b", ...
+    py.numpy.asarray([2, 2, 2])))), 1, 3);
+verifyEqual(testCase, B, expected);
+clear deleteReference
+clear cleanup
+end
+
+function testGroupedObjectMagnetizationMatchesIndividualPythonObjects(testCase)
+% Guards: size-checked output for two fixed magnets with zero material DOFs.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1];
+magnetizations = [0.1, 0.2, 0.3; -0.5, 0.25, 0.1];
+tokens = zeros(1, 2, "uint64");
+expectedCenters = zeros(2, 3);
+expectedMagnetizations = zeros(2, 3);
+for index = 1:2
+    points = vertices + [2 * (index - 1), 0, 0];
+    values = magnetizations(index, :);
+    tokens(index) = radia.ObjTetrahedron(points, values);
+    pyPoints = py.numpy.asarray(points);
+    refObject = reference.ObjTetrahedron(pyPoints.tolist(), py.numpy.asarray(values));
+    deleteReference = onCleanup(@() reference.UtiDel(refObject));
+    member = reference.ObjM(refObject);
+    expectedCenters(index, :) = double(py.numpy.asarray(member{"center"}));
+    expectedMagnetizations(index, :) = double(py.numpy.asarray(member{"magnetization"}));
+    clear deleteReference
+end
+group = radia.ObjCnt(tokens);
+verifyEqual(testCase, radia.ObjDegFre(group), 0);
+state = radia.ObjM(group);
+verifyEqual(testCase, state.center, expectedCenters, "AbsTol", 1e-14);
+verifyEqual(testCase, state.magnetization, expectedMagnetizations, "AbsTol", 1e-14);
 clear cleanup
 end
 
