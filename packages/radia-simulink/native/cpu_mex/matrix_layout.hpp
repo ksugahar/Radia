@@ -19,7 +19,7 @@ inline std::vector<double> read_row_major(const mxArray* matrix)
     return result;
 }
 
-inline void write_row_major(const std::vector<double>& source, mxArray* matrix)
+inline void write_row_major(const double* source, mxArray* matrix)
 {
     const auto rows = mxGetM(matrix);
     const auto columns = mxGetN(matrix);
@@ -27,6 +27,11 @@ inline void write_row_major(const std::vector<double>& source, mxArray* matrix)
     for (std::size_t row = 0; row < rows; ++row)
         for (std::size_t column = 0; column < columns; ++column)
             data[column * rows + row] = source[row * columns + column];
+}
+
+inline void write_row_major(const std::vector<double>& source, mxArray* matrix)
+{
+    write_row_major(source.data(), matrix);
 }
 
 inline void write_interleaved_vector_pairs(const double* source, mxArray* first, mxArray* second)

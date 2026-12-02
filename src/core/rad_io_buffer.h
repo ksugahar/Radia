@@ -337,6 +337,14 @@ public:
 			return nullptr;
 		return vDoubleBufferMulti.data();
 	}
+	const double* DoubleResultView(std::size_t count, int* columns, int* rows) const
+	{
+		if(vDoubleBufferMulti.size() != count || vDimsDoubleBufferMulti.size() != 2)
+			return nullptr;
+		*columns = vDimsDoubleBufferMulti[0];
+		*rows = vDimsDoubleBufferMulti[1];
+		return vDoubleBufferMulti.data();
+	}
 	const char* OutStringPtr() //OC27092018
 	//const char* OutString()
 	{
