@@ -53,6 +53,8 @@
 
 // MEX owns the typed handles. NGSolve and SparseSolv own the native objects
 // and numerical operations behind those handles.
+int shared_cpu_threads();
+
 namespace {
 
 using Complex = std::complex<double>;
@@ -668,7 +670,7 @@ void SpaceInfo(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     const int order = PositiveInteger(prhs[2], "order");
     const bool nograds = nrhs == 4 ? Boolean(prhs[3], "nograds") : true;
 
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
     ngcore::Flags hcurl_flags;
     hcurl_flags.SetFlag("order", order);
@@ -895,7 +897,7 @@ void NGSolveMatrixDump(int nlhs, mxArray* plhs[], int nrhs,
     if (space_name == "hdiv" && form_name == "div_div")
         form_name = "divdiv";
 
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
     auto fespace = MakeNGSolveSpace(mesh, space_name, order, nograds);
     fespace->Update();
@@ -982,7 +984,7 @@ void NGSolveMeshCreate(int nlhs, mxArray* plhs[], int nrhs,
     auto holder = std::make_unique<NGSolveMeshHandle>();
     holder->path = VolPath(prhs[1]);
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         holder->mesh = std::make_shared<ngcomp::MeshAccess>(holder->path);
     }
     plhs[0] = Uint64Output(RegisterMesh(std::move(holder)));
@@ -1098,7 +1100,7 @@ void NGSolveMeshSetDeformation(int nlhs, mxArray* plhs[], int nrhs,
         BadArgument("mesh deformation requires a real VectorH1 GridFunction");
     if (deformation.gridfunction->GetVectorPtr(0)->IsComplex())
         BadArgument("mesh deformation requires a real VectorH1 GridFunction");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     mesh.mesh->SetDeformation(deformation.gridfunction);
 }
 
@@ -1107,7 +1109,7 @@ void NGSolveMeshUnsetDeformation(int nlhs, mxArray* plhs[], int nrhs,
     CheckArity(nrhs, 2, nlhs, 0,
                "radia_mex('ngsolve.mesh.unset_deformation', mesh)");
     auto& mesh = Mesh(Handle(prhs[1]));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     mesh.mesh->SetDeformation(nullptr);
 }
 
@@ -1135,7 +1137,7 @@ void NGSolveMeshTrafoQuality(int nlhs, mxArray* plhs[], int nrhs,
     std::vector<double> raw(static_cast<std::size_t>(element_count));
     std::vector<double> determinants(static_cast<std::size_t>(element_count));
     std::vector<double> conditions(static_cast<std::size_t>(element_count));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     ngstd::LocalHeap local_heap(1 << 20, "radia_matlab_mesh_trafo_quality");
     const int dimension = holder.mesh->GetDimension();
     for (int element = 0; element < element_count; ++element) {
@@ -1202,7 +1204,7 @@ void NGSolveFESpaceCreate(int nlhs, mxArray* plhs[], int nrhs,
     holder->is_complex = complex_space;
     holder->dirichlet = dirichlet;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         holder->fespace = MakeNGSolveSpace(
             holder->mesh, space_name, order, nograds, complex_space,
             dirichlet);
@@ -1282,7 +1284,7 @@ void NGSolveBilinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
     holder->form_name = form_name;
     holder->label = label;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
             auto form = std::make_shared<ngcomp::T_BilinearForm<Complex>>(
@@ -1336,7 +1338,7 @@ void NGSolveBilinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrh
     holder->label = label;
     holder->coefficient = coefficient;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (!space_holder.is_complex && coefficient->IsComplex())
             BadArgument("real NGSolve BilinearForms do not accept a complex CoefficientFunction");
@@ -1389,7 +1391,7 @@ void NGSolveBilinearFormCreateBoundaryFromCoefficient(
     holder->label = label;
     holder->coefficient = coefficient;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (!space_holder.is_complex && coefficient->IsComplex())
             BadArgument("real NGSolve boundary BilinearForms do not accept a complex CoefficientFunction");
@@ -1742,7 +1744,7 @@ void NGSolveMatrixMatVec(int nlhs, mxArray* plhs[], int nrhs,
         BadArgument("NGSolve matrix and vector scalar types must match for matvec");
     auto output = transpose ? matrix.matrix->CreateRowVector()
                             : matrix.matrix->CreateColVector();
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     if (transpose)
         matrix.matrix->MultTrans(*input.vector, *output);
     else
@@ -1776,7 +1778,7 @@ void NGSolveMatrixMatVecInto(int nlhs, mxArray*[], int nrhs,
         BadArgument("NGSolve matrix and vector scalar types must match for matvec_into");
     if (input.vector.get() == output.vector.get())
         BadArgument("matvec_into requires distinct input and output vectors");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     if (transpose)
         matrix.matrix->MultTrans(*input.vector, *output.vector);
     else
@@ -1892,7 +1894,7 @@ void NGSolveSolverSolve(int nlhs, mxArray* plhs[], int nrhs,
         BadArgument("right-hand-side size does not match the solver matrix");
     if (rhs.vector->IsComplex() != holder.matrix->IsComplex())
         BadArgument("right-hand-side scalar type must match the solver matrix");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto solution = holder.solver->CreateColVector();
     holder.solver->Mult(*rhs.vector, *solution);
     auto result = std::make_unique<NGSolveVectorHandle>();
@@ -2069,7 +2071,7 @@ void SparseSolvICCG(int nlhs, mxArray* plhs[], int nrhs,
     auto free = a.fespace ? a.fespace->GetFreeDofs(false) : nullptr;
     ngla::SparseSolvResult result;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         if (a.matrix->IsComplex()) {
             auto mat = std::dynamic_pointer_cast<ngla::SparseMatrix<Complex>>(a.matrix);
             if (!mat) BadArgument("ICCG requires a sparse matrix");
@@ -2110,7 +2112,7 @@ void NGSolveMatrixInverse(int nlhs, mxArray* plhs[], int nrhs,
         BadArgument("ngsolve.matrix.inverse requires a square matrix");
     if (!matrix.fespace)
         BadArgument("NGSolve matrix has no FESpace for free-DoF inversion");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto free_dofs = matrix.fespace->GetFreeDofs(false);
     // Select the factorization without mutating the shared matrix's inverse
     // preference (also on failure). Never inherit a process-wide default.
@@ -2313,7 +2315,7 @@ void NGSolveCoefficientEvaluate(int nlhs, mxArray* plhs[], int nrhs,
     if (point_dimension != 2 && point_dimension != 3)
         BadArgument("points must have two or three columns");
 
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
     if (mesh->GetDimension() != static_cast<int>(point_dimension))
         BadArgument("points dimension must match the volume mesh dimension");
@@ -2603,7 +2605,7 @@ void NGSolveGridFunctionCreate(int nlhs, mxArray* plhs[], int nrhs,
     if (name.empty())
         BadArgument("name must not be empty");
 
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto mesh = std::make_shared<ngcomp::MeshAccess>(path);
     auto fespace = MakeNGSolveSpace(
         mesh, space_name, order, nograds, complex_space);
@@ -2635,7 +2637,7 @@ void NGSolveGridFunctionFromFESpace(int nlhs, mxArray* plhs[], int nrhs,
     if (name.empty())
         BadArgument("name must not be empty");
 
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto gridfunction = ngcomp::CreateGridFunction(
         space_holder.fespace, name, ngcore::Flags());
     if (!gridfunction)
@@ -2678,7 +2680,7 @@ void NGSolveLinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
     holder->source_value = source_value;
     holder->label = label;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
             auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
@@ -2732,7 +2734,7 @@ void NGSolveLinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
     holder->label = label;
     holder->coefficient = coefficient;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
             auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
@@ -2783,7 +2785,7 @@ void NGSolveLinearFormCreateBoundaryFromCoefficient(
     holder->label = label;
     holder->coefficient = coefficient;
     {
-        ngcore::RegionTaskManager task_manager(1);
+        ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
             auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
@@ -2889,7 +2891,7 @@ void NGSolveGridFunctionInterpolate(int nlhs, mxArray* plhs[], int nrhs,
                "radia_mex('ngsolve.grid_function.interpolate', gridfunction, coefficient)");
     auto& holder = GridFunction(Handle(prhs[1]));
     const auto coefficient = Coefficient(Handle(prhs[2]));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     ngstd::LocalHeap local_heap(1 << 20, "radia_matlab_gridfunction_interpolate");
     ngcomp::SetValues(coefficient, *holder.gridfunction, ngfem::VOL, nullptr,
                       local_heap);
@@ -2953,7 +2955,7 @@ void NGSolveVectorCopy(int nlhs, mxArray* plhs[], int nrhs,
     CheckArity(nrhs, 2, nlhs, 1,
                "h = radia_mex('ngsolve.vector.copy', handle)");
     const auto& source = Vector(Handle(prhs[1]));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     auto copy = source.vector->CreateVector();
     std::shared_ptr<ngla::BaseVector> copied = std::move(copy);
     copied->Set(1.0, *source.vector);
@@ -2968,7 +2970,7 @@ void NGSolveVectorSetZero(int nlhs, mxArray* plhs[], int nrhs,
     CheckArity(nrhs, 2, nlhs, 0,
                "radia_mex('ngsolve.vector.set_zero', handle)");
     auto& holder = Vector(Handle(prhs[1]));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     holder.vector->SetZero();
 }
 
@@ -2980,7 +2982,7 @@ void NGSolveVectorScale(int nlhs, mxArray* plhs[], int nrhs,
     auto& holder = Vector(Handle(prhs[2]));
     if (!holder.vector->IsComplex() && scalar.imag() != 0.0)
         BadArgument("a real NGSolve vector cannot be scaled by a complex scalar");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     if (holder.vector->IsComplex())
         holder.vector->Scale(scalar);
     else
@@ -3000,7 +3002,7 @@ void NGSolveVectorAxpy(int nlhs, mxArray* plhs[], int nrhs,
         BadArgument("NGSolve vector scalar types must match for axpy");
     if (!y.vector->IsComplex() && alpha.imag() != 0.0)
         BadArgument("a real NGSolve vector cannot use a complex axpy scalar");
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     if (y.vector->IsComplex())
         y.vector->Add(alpha, *x.vector);
     else
@@ -3020,7 +3022,7 @@ void NGSolveVectorDot(int nlhs, mxArray* plhs[], int nrhs,
     if (left.vector->IsComplex() != right.vector->IsComplex())
         BadArgument("NGSolve vector scalar types must match for dot");
     const bool conjugate = nrhs == 4 ? Boolean(prhs[3], "conjugate") : false;
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     if (left.vector->IsComplex())
         plhs[0] = ComplexScalarOutput(
             left.vector->InnerProductC(*right.vector, conjugate));
@@ -3034,7 +3036,7 @@ void NGSolveVectorNorm(int nlhs, mxArray* plhs[], int nrhs,
     CheckArity(nrhs, 2, nlhs, 1,
                "value = radia_mex('ngsolve.vector.norm', handle)");
     const auto& holder = Vector(Handle(prhs[1]));
-    ngcore::RegionTaskManager task_manager(1);
+    ngcore::RegionTaskManager task_manager(shared_cpu_threads());
     plhs[0] = mxCreateDoubleScalar(holder.vector->L2Norm());
 }
 
