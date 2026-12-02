@@ -98,7 +98,6 @@ PENDING_COMMANDS = {
     "radia.ObjBckg",
     "radia.ObjCenFld",
     "radia.ObjCylMag",
-    "radia.ObjDpl",
     "radia.ObjFlmCur",
     "radia.ObjHexahedron",
     "radia.ObjM",

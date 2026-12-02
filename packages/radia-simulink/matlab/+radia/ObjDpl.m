@@ -1,10 +1,8 @@
 function object = ObjDpl(source, option)
-%OBJDPL Duplicate a Radia object.
+%OBJDPL Duplicate a Radia object and return a new checked handle.
 
 if nargin < 2
-    object = radia.internal.callMex('radia.ObjDpl', double(source));
-else
-    object = radia.internal.callMex( ...
-        'radia.ObjDpl', double(source), char(string(option)));
+    option = '';
 end
+object = radia.internal.callMex('radia.ObjDpl', source, char(string(option)));
 end

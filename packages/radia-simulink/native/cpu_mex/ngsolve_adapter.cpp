@@ -60,6 +60,8 @@ std::uint64_t RadObjectRegistryEpoch();
 int RadObjRecCur(int* result, double* center, double* lengths, double* current);
 int RadUtiDel(int* result, int key);
 int RadObjCnt(int* result, int* keys, int count);
+int RadObjAddToCnt(int key, int* keys, int count);
+int RadObjDpl(int* result, int key, char* option);
 int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
@@ -2484,6 +2486,27 @@ void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     }
     node->second = {key, RadObjectRegistryEpoch(), handle};
     *mxGetUint64s(result.get()) = handle;
+    mexLock();
+    out[0] = result.release();
+}
+
+void RadiaObjectDuplicate(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 1, "ObjDpl requires a Radia object handle and an option");
+    auto option = Text(in[2], "option");
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto source = CheckedRadiaObject(Handle(in[1]));
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto token = next_handle++;
+    auto node = radia_object_registry.emplace(token, RadiaObjectDependency{0, 0}).first;
+    int key = 0;
+    if (RadObjDpl(&key, source.key, option.data()) > 0 || key <= 0) {
+        radia_object_registry.erase(node);
+        BadArgument("Radia could not duplicate the object");
+    }
+    node->second = {key, RadObjectRegistryEpoch(), token};
+    *mxGetUint64s(result.get()) = token;
     mexLock();
     out[0] = result.release();
 }
@@ -6036,6 +6059,7 @@ static constexpr Route routes[] = {
     {"radia.ObjAddToCnt", RadiaObjectContainerAdd},
     {"radia.ObjCntSize", RadiaObjectContainerSize},
     {"radia.ObjCntStuf", RadiaObjectContainerMembers},
+    {"radia.ObjDpl", RadiaObjectDuplicate},
     {"radia.ObjGeoVol", RadiaObjectVolume},
     {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
     {"radia.ObjScaleCur", RadiaObjectScaleCurrent},
