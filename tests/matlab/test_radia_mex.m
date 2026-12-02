@@ -2268,6 +2268,54 @@ clear deleteReference
 clear cleanup
 end
 
+function testMagneticMaterialsMatchPython(testCase)
+% Guards: material input layout, material attachment and M(H) parity.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+axis = [0, 0, 1];
+pyAxis = py.numpy.asarray(axis);
+formula = [0.01, 1e5; 0.1, 2e5; 0, 0];
+pyFormula = py.numpy.asarray(formula);
+bh = [0, 0; 100, 0.1; 1000, 0.5; 1e5, 1];
+mh = [0, 0; 100, 1e4; 1000, 5e4; 1e5, 1e5];
+pyBh = py.numpy.asarray(bh);
+pyMh = py.numpy.asarray(mh);
+per = [0.01, 1e5, 0.01, 5e4, 0.01, 2e4, 1e-3];
+% The Python binding counts nested rows but flattens their contents.
+% Encode the same seven native coefficients in the leading entries.
+pyPer = py.numpy.asarray(reshape([per, zeros(1, 7)], 2, []).');
+material = [radia.MatLin(20), radia.MatLin([20, 10], axis), ...
+    radia.MatPM(1.2, 9e5, axis), radia.MatSatIsoFrm(formula), ...
+    radia.MatSatIsoTab(bh), radia.MatSatLamTab(mh, 0.95, axis), ...
+    radia.MatSatLamFrm(formula(1, :), formula(2, :), formula(3, :), 0.95, axis), ...
+    radia.MatSatAniso(1e-3, per)];
+refMaterial = {reference.MatLin(20.0), reference.MatLin(py.list({20.0, 10.0}), py.list({0, 0, 1})), ...
+    reference.MatPM(1.2, 9e5, pyAxis), reference.MatSatIsoFrm(pyFormula.tolist()), ...
+    reference.MatSatIsoTab(pyBh.tolist()), reference.MatSatLamTab(pyMh.tolist(), 0.95, pyAxis), ...
+    reference.MatSatLamFrm(py.list(num2cell(formula(1, :))), py.list(num2cell(formula(2, :))), ...
+        py.list(num2cell(formula(3, :))), 0.95, py.list({0, 0, 1})), ...
+    reference.MatSatAniso(py.list({py.list({1e-3, 0.0})}), pyPer.tolist())};
+vertices = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1];
+pyVertices = py.numpy.asarray(vertices);
+field = [11, 22, 33];
+pyField = py.numpy.asarray(field);
+for index = 1:numel(material)
+    refMat = refMaterial{index};
+    deleteMaterial = onCleanup(@() reference.UtiDel(refMat));
+    object = radia.ObjTetrahedron(vertices, axis);
+    refObject = reference.ObjTetrahedron(pyVertices.tolist(), pyAxis);
+    deleteObject = onCleanup(@() reference.UtiDel(refObject));
+    verifyEqual(testCase, radia.MatApl(object, material(index)), object);
+    reference.MatApl(refObject, refMat);
+    expected = reshape(double(reference.MatMvsH(refObject, "m", pyField)), 1, 3);
+    verifyEqual(testCase, radia.MatMvsH(object, "m", field), expected);
+    clear deleteObject deleteMaterial
+end
+verifyError(testCase, @() radia.MatMvsH(material(1), "mm", field), "radia:mex:Exception");
+clear cleanup
+end
+
 function testStandardPolyhedraMatchPython(testCase)
 % Guards: ordered face connectivity, volumes, and same-kernel external fields.
 radia.UtiDelAll();
