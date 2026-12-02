@@ -15,6 +15,7 @@ mxArray* ngsolve_gateway_commands();
 mxArray* ngsolve_gateway_info(int shared_cpu_threads);
 
 void dispatch_uti_ver(int outputs, mxArray** out, int inputs);
+void dispatch_field_control(std::string_view command, int outputs, int inputs, const mxArray** in);
 void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
 #ifdef RADIA_MEX_SHARED_GATEWAY
@@ -116,6 +117,13 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     }
     if (command == "radia.UtiVer" && backend == "cpu") {
         dispatch_uti_ver(outputs, out, inputs - 2);
+        return;
+    }
+    if (backend == "cpu" && (command == "radia.FldCmpCrt"
+                            || command == "radia.FldCmpPrc"
+                            || command == "radia.FldLenRndSw"
+                            || command == "radia.FldLenTol")) {
+        dispatch_field_control(command, outputs, inputs - 2, in + 2);
         return;
     }
     if (command == "radia.Fld" && backend == "cpu") {

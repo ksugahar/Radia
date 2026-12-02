@@ -11,6 +11,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -208,4 +209,49 @@ void dispatch_uti_ver(int outputs, mxArray** out, int inputs)
         throw std::runtime_error("Radia failed to report its core API version.");
     }
     out[0] = mxCreateDoubleScalar(version);
+}
+
+void dispatch_field_control(std::string_view command, int outputs, int inputs,
+                            const mxArray** in)
+{
+    if (outputs != 0) {
+        throw std::invalid_argument("Field controls accept no outputs.");
+    }
+    const auto scalar = [](const mxArray* value) {
+        require_matrix(value, "Expected a finite double scalar.");
+        if (mxGetNumberOfElements(value) != 1 || !std::isfinite(mxGetScalar(value))) {
+            throw std::invalid_argument("Expected a finite double scalar.");
+        }
+        return mxGetScalar(value);
+    };
+    int result = 0;
+    int status = 0;
+    if (command == "radia.FldCmpCrt" && inputs == 6) {
+        status = RadFldCmpCrt(&result, scalar(in[0]), scalar(in[1]), scalar(in[2]),
+                              scalar(in[3]), scalar(in[4]), scalar(in[5]));
+    } else if (command == "radia.FldLenTol" && (inputs == 2 || inputs == 3)) {
+        status = RadFldLenTol(&result, scalar(in[0]), scalar(in[1]),
+                              inputs == 3 ? scalar(in[2]) : 0.0);
+    } else if ((command == "radia.FldCmpPrc" || command == "radia.FldLenRndSw")
+               && inputs == 1) {
+        if (!mxIsChar(in[0]) || mxGetM(in[0]) != 1) {
+            throw std::invalid_argument("Expected a character row.");
+        }
+        const auto length = mxGetNumberOfElements(in[0]);
+        if (command == "radia.FldLenRndSw" && length > 15) {
+            throw std::invalid_argument("Expected a short on/off option.");
+        }
+        std::vector<char> text(length + 1);
+        if (mxGetString(in[0], text.data(), text.size()) != 0) {
+            throw std::invalid_argument("Cannot read field-control options.");
+        }
+        status = command == "radia.FldCmpPrc"
+            ? RadFldCmpPrc(&result, text.data())
+            : RadFldLenRndSw(&result, text.data());
+    } else {
+        throw std::invalid_argument("Wrong number of field-control arguments.");
+    }
+    if (status != 0) {
+        throw std::runtime_error("Radia rejected the field control.");
+    }
 }
