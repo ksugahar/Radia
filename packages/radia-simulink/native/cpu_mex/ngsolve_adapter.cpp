@@ -55,11 +55,23 @@
 // MEX owns the typed handles. NGSolve and SparseSolv own the native objects
 // and numerical operations behind those handles.
 int shared_cpu_threads();
+extern "C" {
+std::uint64_t RadObjectRegistryEpoch();
+int RadObjRecCur(int* result, double* center, double* lengths, double* current);
+int RadUtiDel(int* result, int key);
+}
 
 namespace {
 
 using Complex = std::complex<double>;
+struct RadiaObjectDependency {
+    int key;
+    std::uint64_t epoch;
+    std::uint64_t token = 0;
+};
+
 struct NGSolveCoefficientHandle {
+    std::vector<RadiaObjectDependency> radia_dependencies;
     std::shared_ptr<ngfem::CoefficientFunction> coefficient;
 };
 
@@ -73,6 +85,7 @@ struct NGSolveGridFunctionHandle {
 };
 
 struct NGSolveLinearFormHandle {
+    std::vector<RadiaObjectDependency> radia_dependencies;
     std::shared_ptr<ngcomp::MeshAccess> mesh;
     std::shared_ptr<ngcomp::FESpace> fespace;
     std::shared_ptr<ngcomp::LinearForm> form;
@@ -115,6 +128,7 @@ struct NGSolveFESpaceHandle {
 };
 
 struct NGSolveBilinearFormHandle {
+    std::vector<RadiaObjectDependency> radia_dependencies;
     std::shared_ptr<ngcomp::MeshAccess> mesh;
     std::shared_ptr<ngcomp::FESpace> fespace;
     std::shared_ptr<ngcomp::BilinearForm> form;
@@ -179,6 +193,7 @@ std::unordered_map<std::uint64_t, std::shared_ptr<PlanarFieldEvaluator>> planar_
 using radia::simulink::NativeStateSpaceHandle;
 using radia::simulink::StateSpaceEvaluation;
 std::unordered_map<std::uint64_t, std::unique_ptr<NativeStateSpaceHandle>> state_space_registry;
+std::unordered_map<std::uint64_t, RadiaObjectDependency> radia_object_registry;
 std::uint64_t next_handle = 1;
 
 [[noreturn]] void BadArgument(const std::string& message) {
@@ -423,7 +438,8 @@ void DestroyRegistered(Registry& registry, std::uint64_t handle,
     mexUnlock();
 }
 std::uint64_t RegisterCoefficient(
-    std::shared_ptr<ngfem::CoefficientFunction> coefficient) {
+    std::shared_ptr<ngfem::CoefficientFunction> coefficient,
+    std::vector<RadiaObjectDependency> dependencies = {}) {
     if (!coefficient)
         BadArgument("NGSolve CoefficientFunction construction returned null");
     std::lock_guard<std::mutex> guard(registry_mutex);
@@ -432,18 +448,39 @@ std::uint64_t RegisterCoefficient(
     const std::uint64_t handle = next_handle++;
     auto holder = std::make_unique<NGSolveCoefficientHandle>();
     holder->coefficient = std::move(coefficient);
+    holder->radia_dependencies = std::move(dependencies);
     coefficient_registry.emplace(handle, std::move(holder));
     mexLock();
     return handle;
 }
 
-std::shared_ptr<ngfem::CoefficientFunction> Coefficient(
-    std::uint64_t handle) {
-    std::lock_guard<std::mutex> guard(registry_mutex);
+void RequireCurrentRadiaDependencies(const std::vector<RadiaObjectDependency>& dependencies,
+                                    std::uint64_t handle, const char* type) {
+    if (dependencies.empty())
+        return;
+    const auto epoch = RadObjectRegistryEpoch();
+    for (const auto& dependency : dependencies)
+        if (dependency.epoch != epoch)
+            BadArgument(std::string("stale ") + type + " handle " + std::to_string(handle)
+                        + " for Radia object handle " + std::to_string(dependency.token));
+}
+
+const NGSolveCoefficientHandle& CheckedCoefficient(std::uint64_t handle) {
     const auto found = coefficient_registry.find(handle);
     if (found == coefficient_registry.end())
         BadArgument("invalid or stale NGSolve CoefficientFunction handle");
-    return found->second->coefficient;
+    RequireCurrentRadiaDependencies(found->second->radia_dependencies, handle, "NGSolve CoefficientFunction");
+    return *found->second;
+}
+
+std::shared_ptr<ngfem::CoefficientFunction> Coefficient(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    return CheckedCoefficient(handle).coefficient;
+}
+
+std::vector<RadiaObjectDependency> CoefficientDependencies(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    return CheckedCoefficient(handle).radia_dependencies;
 }
 
 void DestroyCoefficient(std::uint64_t handle) {
@@ -495,6 +532,7 @@ NGSolveLinearFormHandle& LinearForm(std::uint64_t handle) {
     const auto found = linear_form_registry.find(handle);
     if (found == linear_form_registry.end())
         BadArgument("invalid or stale NGSolve LinearForm handle");
+    RequireCurrentRadiaDependencies(found->second->radia_dependencies, handle, "NGSolve LinearForm");
     return *found->second;
 }
 
@@ -596,6 +634,7 @@ NGSolveBilinearFormHandle& BilinearForm(std::uint64_t handle) {
     const auto found = bilinear_form_registry.find(handle);
     if (found == bilinear_form_registry.end())
         BadArgument("invalid or stale NGSolve BilinearForm handle");
+    RequireCurrentRadiaDependencies(found->second->radia_dependencies, handle, "NGSolve BilinearForm");
     return *found->second;
 }
 
@@ -1338,6 +1377,7 @@ void NGSolveBilinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrh
     holder->form_name = form_name;
     holder->label = label;
     holder->coefficient = coefficient;
+    holder->radia_dependencies = CoefficientDependencies(Handle(prhs[3]));
     {
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
@@ -1391,6 +1431,7 @@ void NGSolveBilinearFormCreateBoundaryFromCoefficient(
     holder->form_name = "boundary_coefficient";
     holder->label = label;
     holder->coefficient = coefficient;
+    holder->radia_dependencies = CoefficientDependencies(Handle(prhs[2]));
     {
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
@@ -2229,7 +2270,8 @@ void NGSolveCoefficientComponent(int nlhs, mxArray* plhs[], int nrhs,
     if (component >= coefficient->Dimension())
         BadArgument("component exceeds the CoefficientFunction dimension");
     plhs[0] = Uint64Output(RegisterCoefficient(
-        ngfem::MakeComponentCoefficientFunction(coefficient, component)));
+        ngfem::MakeComponentCoefficientFunction(coefficient, component),
+        CoefficientDependencies(Handle(prhs[1]))));
 }
 
 void NGSolveCoefficientBinary(const std::string& command, int nlhs,
@@ -2248,7 +2290,14 @@ void NGSolveCoefficientBinary(const std::string& command, int nlhs,
         result = ngfem::operator*(left, right);
     else
         BadArgument("unknown NGSolve CoefficientFunction binary operation");
-    plhs[0] = Uint64Output(RegisterCoefficient(std::move(result)));
+    auto dependencies = CoefficientDependencies(Handle(prhs[1]));
+    const auto other_dependencies = CoefficientDependencies(Handle(prhs[2]));
+    for (const auto& dependency : other_dependencies)
+        if (std::none_of(dependencies.begin(), dependencies.end(), [&](const auto& existing) {
+                return existing.token == dependency.token;
+            }))
+            dependencies.push_back(dependency);
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(result), std::move(dependencies)));
 }
 
 void NGSolveCoefficientScale(int nlhs, mxArray* plhs[], int nrhs,
@@ -2259,11 +2308,11 @@ void NGSolveCoefficientScale(int nlhs, mxArray* plhs[], int nrhs,
     if (mxIsComplex(prhs[1])) {
         const Complex scalar = ComplexScalar(prhs[1], "scalar");
         plhs[0] = Uint64Output(RegisterCoefficient(
-            ngfem::operator*(scalar, coefficient)));
+            ngfem::operator*(scalar, coefficient), CoefficientDependencies(Handle(prhs[2]))));
     } else {
         const double scalar = Scalar(prhs[1], "scalar");
         plhs[0] = Uint64Output(RegisterCoefficient(
-            ngfem::operator*(scalar, coefficient)));
+            ngfem::operator*(scalar, coefficient), CoefficientDependencies(Handle(prhs[2]))));
     }
 }
 
@@ -2393,6 +2442,87 @@ NGSolveRadiaField(std::uint64_t handle) {
     return field;
 }
 
+RadiaObjectDependency CheckedRadiaObject(std::uint64_t handle) {
+    const auto found = radia_object_registry.find(handle);
+    if (found == radia_object_registry.end() || found->second.epoch != RadObjectRegistryEpoch())
+        BadArgument("invalid or stale Radia object handle " + std::to_string(handle));
+    return found->second;
+}
+
+void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 4, nlhs, 1, "ObjRecCur requires center, dimensions and current density");
+    auto center = FixedRealVector(in[1], 3, "center");
+    auto lengths = FixedRealVector(in[2], 3, "dimensions");
+    auto current = FixedRealVector(in[3], 3, "current_density");
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!std::all_of(center.begin(), center.end(), finite)
+        || !std::all_of(current.begin(), current.end(), finite)
+        || !std::all_of(lengths.begin(), lengths.end(), [&](double value) {
+               return finite(value) && value > 0;
+           }))
+        BadArgument("ObjRecCur needs finite coordinates and positive dimensions");
+
+    std::unique_ptr<mxArray, decltype(&mxDestroyArray)> result(Uint64Output(0), &mxDestroyArray);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const auto handle = next_handle++;
+    auto node = radia_object_registry.emplace(handle, RadiaObjectDependency{0, 0}).first;
+    int key = 0;
+    if (RadObjRecCur(&key, center.data(), lengths.data(), current.data()) != 0 || key <= 0) {
+        radia_object_registry.erase(node);
+        BadArgument("Radia could not construct the rectangular current source");
+    }
+    node->second = {key, RadObjectRegistryEpoch(), handle};
+    *mxGetUint64s(result.get()) = handle;
+    mexLock();
+    out[0] = result.release();
+}
+
+void RequireUnreferencedRadiaObject(RadiaObjectDependency object) {
+    const auto check = [&](const auto& registry, const char* type) {
+        for (const auto& entry : registry)
+            for (const auto& dependency : entry.second->radia_dependencies)
+                if (dependency.token == object.token)
+                    BadArgument(std::string("Radia object is retained by ") + type + " handle "
+                                + std::to_string(entry.first));
+    };
+    check(coefficient_registry, "NGSolve coefficient");
+    check(linear_form_registry, "NGSolve linear form");
+    check(bilinear_form_registry, "NGSolve bilinear form");
+}
+
+void DeleteRadiaObject(RadiaObjectDependency object) {
+    int result = 0;
+    if (RadUtiDel(&result, object.key) != 0)
+        BadArgument("Radia could not delete object key " + std::to_string(object.key));
+}
+
+void RadiaObjectDelete(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 0, "UtiDel requires one Radia object handle");
+    const auto handle = Handle(in[1]);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(handle);
+    RequireUnreferencedRadiaObject(object);
+    DeleteRadiaObject(object);
+    radia_object_registry.erase(handle);
+    mexUnlock();
+}
+
+void RadiaObjectDeleteAll(int nlhs, mxArray**, int nrhs, const mxArray**) {
+    CheckArity(nrhs, 1, nlhs, 0, "UtiDelAll takes no arguments");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    for (const auto& entry : radia_object_registry)
+        if (entry.second.epoch == RadObjectRegistryEpoch())
+            RequireUnreferencedRadiaObject(entry.second);
+    for (auto it = radia_object_registry.begin(); it != radia_object_registry.end();) {
+        if (it->second.epoch == RadObjectRegistryEpoch())
+            DeleteRadiaObject(it->second);
+        it = radia_object_registry.erase(it);
+        mexUnlock();
+    }
+}
+
 void NGSolveRadiaFieldCreate(int nlhs, mxArray* plhs[], int nrhs,
                              const mxArray* prhs[]) {
     CheckArity(nrhs, 9, nlhs, 1,
@@ -2400,15 +2530,21 @@ void NGSolveRadiaFieldCreate(int nlhs, mxArray* plhs[], int nrhs,
         "origin, u_axis, v_axis, w_axis, precision, units)");
     std::optional<double> precision;
     if (!mxIsEmpty(prhs[7])) precision = Scalar(prhs[7], "precision");
+    const auto token = Handle(prhs[1]);
+    RadiaObjectDependency object;
+    {
+        std::lock_guard<std::mutex> guard(registry_mutex);
+        object = CheckedRadiaObject(token);
+    }
     auto field = std::make_shared<
         radia::ngsolve_bridge::RadiaFieldCoefficient>(
-            PositiveInteger(prhs[1], "object"), Text(prhs[2], "field_type"),
+            object.key, Text(prhs[2], "field_type"),
             OptionalVector3(prhs[3], "origin"),
             OptionalVector3(prhs[4], "u_axis"),
             OptionalVector3(prhs[5], "v_axis"),
             OptionalVector3(prhs[6], "w_axis"), precision,
             Text(prhs[8], "units"));
-    plhs[0] = Uint64Output(RegisterCoefficient(std::move(field)));
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(field), {object}));
 }
 
 void NGSolveRadiaFieldInfo(int nlhs, mxArray* plhs[], int nrhs,
@@ -2420,7 +2556,7 @@ void NGSolveRadiaFieldInfo(int nlhs, mxArray* plhs[], int nrhs,
                             "has_precision", "precision", "memoize"};
     plhs[0] = mxCreateStructMatrix(1, 1, 6, fields);
     mxSetField(plhs[0], 0, "radia_obj",
-               mxCreateDoubleScalar(field->Object()));
+               Uint64Output(CoefficientDependencies(Handle(prhs[1])).front().token));
     mxSetField(plhs[0], 0, "field_type",
                TextOutput(field->FieldType().c_str()));
     mxSetField(plhs[0], 0, "use_transform",
@@ -2734,6 +2870,7 @@ void NGSolveLinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
     holder->source_name = "coefficient";
     holder->label = label;
     holder->coefficient = coefficient;
+    holder->radia_dependencies = CoefficientDependencies(Handle(prhs[2]));
     {
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
@@ -2785,6 +2922,7 @@ void NGSolveLinearFormCreateBoundaryFromCoefficient(
     holder->source_name = "boundary_coefficient";
     holder->label = label;
     holder->coefficient = coefficient;
+    holder->radia_dependencies = CoefficientDependencies(Handle(prhs[2]));
     {
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
@@ -5768,6 +5906,9 @@ void RadiaPlanar(const std::string& command, int nlhs, mxArray* plhs[],
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"radia.ObjRecCur", RadiaObjectRecCur},
+    {"radia.UtiDel", RadiaObjectDelete},
+    {"radia.UtiDelAll", RadiaObjectDeleteAll},
     {"radia.PlanarChargeAz", +[](int nl, mxArray** out, int nr, const mxArray** in) {
         RadiaPlanar("radia.PlanarChargeAz", nl, out, nr, in);
     }},
@@ -6000,7 +6141,7 @@ mxArray* ngsolve_gateway_info(int shared_cpu_threads)
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
         + solver_registry.size() + charge_gram_registry.size()
-        + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size() + state_space_registry.size();
+        + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size() + state_space_registry.size() + radia_object_registry.size();
     mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
     return result;
 }

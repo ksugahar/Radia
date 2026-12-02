@@ -4,7 +4,7 @@ classdef RadiaField < radia.ngsolve.CoefficientFunction
     methods
         function obj = RadiaField(radiaObject, fieldType, options)
             arguments
-                radiaObject (1,1) double {mustBeInteger, mustBePositive}
+                radiaObject (1,1) {mustBeA(radiaObject,'uint64'), mustBePositive}
                 fieldType (1,1) string = "b"
                 options.Origin double = []
                 options.UAxis double = []
