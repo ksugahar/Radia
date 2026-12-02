@@ -44,7 +44,7 @@ def test_non_gpu_changes_do_not_acquire_gpu_runner(path):
     "packages/radia-simulink/tools/build_ams_cuda.py",
     "packages/radia-simulink/src/radia_simulink/_cuda_runtime.py",
     "packages/radia-simulink/src/radia_simulink/resident_amg.py",
-    "packages/radia-simulink/src/radia_simulink/hdiv.py",
+    "packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py",
     "packages/radia-simulink/tests/test_ams_acceptance.py",
     "packages/radia-simulink/native_payload.py",
     "validation_test/ams_cuda/run.py", "validation_test/ic_cuda/input.vol",
