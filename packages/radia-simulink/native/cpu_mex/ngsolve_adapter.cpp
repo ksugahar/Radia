@@ -60,6 +60,9 @@ std::uint64_t RadObjectRegistryEpoch();
 int RadObjRecCur(int* result, double* center, double* lengths, double* current);
 int RadUtiDel(int* result, int key);
 int RadObjCnt(int* result, int* keys, int count);
+int RadObjGeoVol(double* result, int key);
+int RadObjDegFre(int* result, int key);
+int RadObjScaleCur(int key, double scale);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
 }
 
@@ -2482,6 +2485,35 @@ void RadiaObjectRecCur(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     *mxGetUint64s(result.get()) = handle;
     mexLock();
     out[0] = result.release();
+}
+
+void RadiaObjectVolume(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjGeoVol requires one Radia object handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    double volume = 0.;
+    if (RadObjGeoVol(&volume, object.key) > 0)
+        BadArgument("Radia could not compute the object volume");
+    out[0] = mxCreateDoubleScalar(volume);
+}
+
+void RadiaObjectDegreesOfFreedom(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 2, nlhs, 1, "ObjDegFre requires one Radia object handle");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    int count = 0;
+    if (RadObjDegFre(&count, object.key) > 0)
+        BadArgument("Radia could not compute the degree-of-freedom count");
+    out[0] = mxCreateDoubleScalar(count);
+}
+
+void RadiaObjectScaleCurrent(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 0, "ObjScaleCur requires an object handle and a scale");
+    const double scale = Scalar(in[2], "scale");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(Handle(in[1]));
+    if (RadObjScaleCur(object.key, scale) > 0)
+        BadArgument("Radia could not scale the object current");
 }
 
 void RadiaObjectContainer(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -5986,6 +6018,9 @@ static constexpr Route routes[] = {
     {"radia.ObjCnt", RadiaObjectContainer},
     {"radia.ObjCntSize", RadiaObjectContainerSize},
     {"radia.ObjCntStuf", RadiaObjectContainerMembers},
+    {"radia.ObjGeoVol", RadiaObjectVolume},
+    {"radia.ObjDegFre", RadiaObjectDegreesOfFreedom},
+    {"radia.ObjScaleCur", RadiaObjectScaleCurrent},
     {"radia.ObjRecCur", RadiaObjectRecCur},
     {"radia.UtiDel", RadiaObjectDelete},
     {"radia.UtiDelAll", RadiaObjectDeleteAll},

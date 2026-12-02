@@ -38,6 +38,8 @@ again = radia.ObjCntStuf(container);
 verifyClass(testCase, borrowed, "uint64");
 verifyNotEqual(testCase, borrowed, again);
 verifyNotEqual(testCase, borrowed, object);
+verifyEqual(testCase, radia.ObjGeoVol(borrowed), 6);
+radia.ObjScaleCur(borrowed, 2);
 field = radia.RadiaField(borrowed, "b");
 verifyEqual(testCase, field.fieldInfo().radia_obj, borrowed);
 verifyError(testCase, @() radia.UtiDel(borrowed), "radia:mex:Exception");
