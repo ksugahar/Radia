@@ -57,7 +57,7 @@ h=handle(block);
 if h~=0, radia_mex('cuda.ih','gpu','reset',h); end
 end
 function outputs(block)
-[t,q,~]=radia_mex('cuda.ih','gpu','outputs',handle(block));
+[t,q]=radia_mex('cuda.ih','gpu','outputs',handle(block));
 block.OutputPort(1).Data=t;
 block.OutputPort(2).Data=q;
 end
