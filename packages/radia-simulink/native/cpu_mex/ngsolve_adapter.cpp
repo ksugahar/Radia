@@ -1,6 +1,8 @@
 #include "mex.h"
 
+#include "rad_hdiv_field_evaluator.h"
 #include "rad_ngsolve_field_coefficients.h"
+#include "rad_planar_charges.h"
 #include "rad_ngsolve_operators.h"
 #include "rad_ngsolve_radia_field.h"
 #include <core/taskmanager.hpp>
@@ -166,6 +168,10 @@ struct ChargeGramDerivativeHandle {
 };
 
 std::unordered_map<std::uint64_t, std::unique_ptr<ChargeGramDerivativeHandle>> charge_gram_derivative_registry;
+using rad_hdiv::HDivFieldEvaluator;
+using rad_planar_charges::PlanarFieldEvaluator;
+std::unordered_map<std::uint64_t, std::shared_ptr<HDivFieldEvaluator>> field_registry;
+std::unordered_map<std::uint64_t, std::shared_ptr<PlanarFieldEvaluator>> planar_registry;
 std::uint64_t next_handle = 1;
 
 [[noreturn]] void BadArgument(const std::string& message) {
@@ -5101,9 +5107,267 @@ void ChargeGramDerivativeMatVecSym(int nlhs, mxArray* plhs[], int nrhs,
     plhs[0] = RealColumn(y);
 }
 
+rad_hdiv::FieldEvaluatorOptions FieldOptions(int nrhs, const mxArray* prhs[],
+                                             int first_option, const char* usage) {
+    const int count = nrhs - first_option;
+    if (count != 0 && count != 6) BadArgument(std::string("usage: ") + usage);
+    rad_hdiv::FieldEvaluatorOptions options;
+    if (count == 6) {
+        options.leaf_size = PositiveInteger(prhs[first_option], "leaf_size");
+        options.theta = Scalar(prhs[first_option + 1], "theta");
+        options.tree_min_sources = static_cast<std::size_t>(
+            NonnegativeLong(prhs[first_option + 2], "tree_min_sources"));
+        options.auto_min_work = static_cast<std::size_t>(
+            NonnegativeLong(prhs[first_option + 3], "auto_min_work"));
+        options.tree_relative_tolerance = Scalar(
+            prhs[first_option + 4], "tree_relative_tolerance");
+        options.probe_count = NonnegativeInteger(prhs[first_option + 5], "probe_count");
+    }
+    return options;
+}
+
+std::uint64_t RegisterField(std::shared_ptr<HDivFieldEvaluator> evaluator) {
+    if (!evaluator) BadArgument("field evaluator construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    field_registry.emplace(handle, std::move(evaluator));
+    mexLock();
+    return handle;
+}
+
+std::shared_ptr<HDivFieldEvaluator> Field(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = field_registry.find(handle);
+    if (found == field_registry.end())
+        BadArgument("invalid or stale HDiv field evaluator handle");
+    return found->second;
+}
+
+void DestroyField(std::uint64_t handle) {
+    DestroyRegistered(field_registry, handle,
+                      "invalid or stale HDiv field evaluator handle");
+}
+
+std::uint64_t RegisterPlanar(std::shared_ptr<PlanarFieldEvaluator> evaluator) {
+    if (!evaluator) BadArgument("planar field evaluator construction returned null");
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    if (next_handle == 0)
+        throw std::overflow_error("Native handle namespace exhausted");
+    const std::uint64_t handle = next_handle++;
+    planar_registry.emplace(handle, std::move(evaluator));
+    mexLock();
+    return handle;
+}
+
+std::shared_ptr<PlanarFieldEvaluator> Planar(std::uint64_t handle) {
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto found = planar_registry.find(handle);
+    if (found == planar_registry.end())
+        BadArgument("invalid or stale planar field evaluator handle");
+    return found->second;
+}
+
+void DestroyPlanar(std::uint64_t handle) {
+    DestroyRegistered(planar_registry, handle,
+                      "invalid or stale planar field evaluator handle");
+}
+
+void ChargeGramCreateFieldEvaluator(int nlhs, mxArray* plhs[], int nrhs,
+                                    const mxArray* prhs[]) {
+    if (nlhs != 1 || (nrhs != 3 && nrhs != 9))
+        BadArgument("usage: handle = radia_mex('hacapk.charge_gram.create_field_evaluator', handle, magnetization [, leaf_size, theta, tree_min_sources, auto_min_work, tree_relative_tolerance, probe_count])");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    auto magnetization = RealVector(prhs[2], "magnetization");
+    const auto options = FieldOptions(nrhs, prhs, 3,
+        "handle = radia_mex('hacapk.charge_gram.create_field_evaluator', handle, magnetization [, options])");
+    plhs[0] = Uint64Output(RegisterField(
+        holder.manager->CreateConfiguredFieldEvaluator(magnetization, options)));
+}
+
+void ChargeGramCreatePlanarFieldEvaluator(int nlhs, mxArray* plhs[], int nrhs,
+                                          const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "handle = radia_mex('hacapk.charge_gram.create_planar_field_evaluator', handle, magnetization)");
+    ChargeGramHandle& holder = ChargeGram(Handle(prhs[1]));
+    auto magnetization = RealVector(prhs[2], "magnetization");
+    plhs[0] = Uint64Output(RegisterPlanar(
+        holder.manager->CreateConfiguredPlanarFieldEvaluator(magnetization)));
+}
+
+void HDivFieldAsCoefficient(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    if ((nrhs != 2 && nrhs != 3) || nlhs != 1)
+        BadArgument(
+            "handle = radia_mex('hdiv.field_evaluator.as_coefficient', "
+            "evaluator_handle [, algorithm])");
+    const auto evaluator = Field(Handle(prhs[1]));
+    const std::string algorithm =
+        nrhs == 3 ? Text(prhs[2], "algorithm") : "direct";
+    auto coefficient =
+        std::make_shared<radia::ngsolve_bridge::HDivFieldCoefficient>(
+            evaluator, algorithm);
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(coefficient)));
+}
+
+void HDivFieldCandidateAlgorithm(int nlhs, mxArray* plhs[], int nrhs,
+                                 const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "algorithm = radia_mex('hdiv.field_evaluator.candidate_algorithm', handle, n_observations)");
+    const auto evaluator = Field(Handle(prhs[1]));
+    plhs[0] = TextOutput(HDivFieldEvaluator::AlgorithmName(
+        evaluator->AlgorithmFor(static_cast<std::size_t>(NonnegativeLong(
+            prhs[2], "n_observations")))));
+}
+
+void HDivFieldDestroy(int nlhs, mxArray* plhs[], int nrhs,
+                      const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 0,
+               "radia_mex('hdiv.field_evaluator.destroy', handle)");
+    DestroyField(Handle(prhs[1]));
+}
+
+void HDivFieldField(int nlhs, mxArray* plhs[], int nrhs,
+                    const mxArray* prhs[]) {
+    if ((nrhs != 3 && nrhs != 4) || nlhs != 1)
+        BadArgument("usage: value = radia_mex('hdiv.field_evaluator.field', handle, observations [, algorithm])");
+    const auto evaluator = Field(Handle(prhs[1]));
+    std::size_t rows = 0, cols = 0;
+    auto observations = RealMatrix(prhs[2], rows, cols, "observations");
+    if (cols != 3) BadArgument("observations must be N-by-3");
+    const auto algorithm = nrhs == 4
+        ? HDivFieldEvaluator::ParseAlgorithm(Text(prhs[3], "algorithm"))
+        : HDivFieldEvaluator::Algorithm::Auto;
+    std::vector<double> output(rows * 3, 0.0);
+    evaluator->Evaluate(observations.data(), rows, output.data(), algorithm);
+    plhs[0] = RealMatrixOutput(output, rows, 3);
+}
+
+void HDivFieldGradient(int nlhs, mxArray* plhs[], int nrhs,
+                       const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+        "gradient = radia_mex('hdiv.field_evaluator.field_gradient', "
+        "handle, observations)");
+    const auto evaluator = Field(Handle(prhs[1]));
+    std::size_t rows = 0, cols = 0;
+    auto observations = RealMatrix(prhs[2], rows, cols, "observations");
+    if (cols != 3) BadArgument("observations must be N-by-3");
+    std::vector<double> gradient(rows * 9, 0.0);
+    evaluator->EvaluateGradient(observations.data(), rows, gradient.data());
+    plhs[0] = RealTensor3Output(gradient, rows, 3, 3);
+}
+
+void HDivFieldLastAlgorithm(int nlhs, mxArray* plhs[], int nrhs,
+                            const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "algorithm = radia_mex('hdiv.field_evaluator.last_algorithm', handle)");
+    const auto evaluator = Field(Handle(prhs[1]));
+    plhs[0] = TextOutput(HDivFieldEvaluator::AlgorithmName(evaluator->LastAlgorithm()));
+}
+
+void HDivFieldStats(int nlhs, mxArray* plhs[], int nrhs,
+                    const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "stats = radia_mex('hdiv.field_evaluator.stats', handle)");
+    const auto evaluator = Field(Handle(prhs[1]));
+    double lower[3] = {0.0, 0.0, 0.0}, upper[3] = {0.0, 0.0, 0.0};
+    evaluator->Bounds(lower, upper);
+    const char* fields[] = {"source_count", "image_count", "tree_nodes", "leaf_size",
+                            "theta", "tree_min_sources", "auto_min_work",
+                            "tree_relative_tolerance", "probe_count",
+                            "source_representation", "last_algorithm", "bounds_min", "bounds_max"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 13, fields);
+    mxSetField(plhs[0], 0, "source_count", mxCreateDoubleScalar(evaluator->SourceCount()));
+    mxSetField(plhs[0], 0, "image_count", mxCreateDoubleScalar(evaluator->ImageCount()));
+    mxSetField(plhs[0], 0, "tree_nodes", mxCreateDoubleScalar(evaluator->TreeNodeCount()));
+    mxSetField(plhs[0], 0, "leaf_size", mxCreateDoubleScalar(evaluator->LeafSize()));
+    mxSetField(plhs[0], 0, "theta", mxCreateDoubleScalar(evaluator->Theta()));
+    mxSetField(plhs[0], 0, "tree_min_sources", mxCreateDoubleScalar(evaluator->TreeMinSources()));
+    mxSetField(plhs[0], 0, "auto_min_work", mxCreateDoubleScalar(evaluator->AutoMinWork()));
+    mxSetField(plhs[0], 0, "tree_relative_tolerance",
+               mxCreateDoubleScalar(evaluator->TreeRelativeTolerance()));
+    mxSetField(plhs[0], 0, "probe_count", mxCreateDoubleScalar(evaluator->ProbeCount()));
+    mxSetField(plhs[0], 0, "source_representation", TextOutput(evaluator->SourceRepresentation()));
+    mxSetField(plhs[0], 0, "last_algorithm",
+               TextOutput(HDivFieldEvaluator::AlgorithmName(evaluator->LastAlgorithm())));
+    mxSetField(plhs[0], 0, "bounds_min", RealRow({lower[0], lower[1], lower[2]}));
+    mxSetField(plhs[0], 0, "bounds_max", RealRow({upper[0], upper[1], upper[2]}));
+}
+
+void PlanarFieldAsCoefficient(int nlhs, mxArray* plhs[], int nrhs,
+                              const mxArray* prhs[]) {
+    CheckArity(nrhs, 6, nlhs, 1,
+        "handle = radia_mex('hdiv.planar_evaluator.as_coefficient', "
+        "evaluator_handle, source_angle, target_angle, center_x, center_y)");
+    const auto evaluator = Planar(Handle(prhs[1]));
+    auto coefficient =
+        std::make_shared<radia::ngsolve_bridge::PlanarHDivFieldCoefficient>(
+            evaluator, Scalar(prhs[2], "source_angle"),
+            Scalar(prhs[3], "target_angle"),
+            Scalar(prhs[4], "center_x"), Scalar(prhs[5], "center_y"));
+    plhs[0] = Uint64Output(RegisterCoefficient(std::move(coefficient)));
+}
+
+void PlanarFieldEvaluate(const std::string& command, int nlhs, mxArray* plhs[],
+                         int nrhs, const mxArray* prhs[]) {
+    CheckArity(nrhs, 3, nlhs, 1,
+               "value = radia_mex('hdiv.planar_evaluator.<field|az>', handle, points)");
+    const auto evaluator = Planar(Handle(prhs[1]));
+    std::size_t rows = 0, cols = 0;
+    auto points = RealMatrix(prhs[2], rows, cols, "points");
+    if (cols != 2) BadArgument("points must be N-by-2");
+    if (command == "hdiv.planar_evaluator.field") {
+        std::vector<double> output(rows * 2, 0.0);
+        evaluator->EvaluateField(points.data(), rows, output.data());
+        plhs[0] = RealMatrixOutput(output, rows, 2);
+    } else {
+        std::vector<double> output(rows, 0.0);
+        evaluator->EvaluateAz(points.data(), rows, output.data());
+        plhs[0] = RealColumn(output);
+    }
+}
+
+void PlanarFieldDestroy(int nlhs, mxArray* plhs[], int nrhs,
+                        const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 0,
+               "radia_mex('hdiv.planar_evaluator.destroy', handle)");
+    DestroyPlanar(Handle(prhs[1]));
+}
+
+void PlanarFieldStats(int nlhs, mxArray* plhs[], int nrhs,
+                      const mxArray* prhs[]) {
+    CheckArity(nrhs, 2, nlhs, 1,
+               "stats = radia_mex('hdiv.planar_evaluator.stats', handle)");
+    const auto evaluator = Planar(Handle(prhs[1]));
+    const char* fields[] = {"base_source_count", "source_count", "image_count"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 3, fields);
+    mxSetField(plhs[0], 0, "base_source_count", mxCreateDoubleScalar(evaluator->BaseSourceCount()));
+    mxSetField(plhs[0], 0, "source_count", mxCreateDoubleScalar(evaluator->SourceCount()));
+    mxSetField(plhs[0], 0, "image_count", mxCreateDoubleScalar(evaluator->ImageCount()));
+}
+
 using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
+    {"hacapk.charge_gram.create_field_evaluator", ChargeGramCreateFieldEvaluator},
+    {"hacapk.charge_gram.create_planar_field_evaluator", ChargeGramCreatePlanarFieldEvaluator},
+    {"hdiv.field_evaluator.as_coefficient", HDivFieldAsCoefficient},
+    {"hdiv.field_evaluator.candidate_algorithm", HDivFieldCandidateAlgorithm},
+    {"hdiv.field_evaluator.destroy", HDivFieldDestroy},
+    {"hdiv.field_evaluator.field", HDivFieldField},
+    {"hdiv.field_evaluator.field_gradient", HDivFieldGradient},
+    {"hdiv.field_evaluator.last_algorithm", HDivFieldLastAlgorithm},
+    {"hdiv.field_evaluator.stats", HDivFieldStats},
+    {"hdiv.planar_evaluator.as_coefficient", PlanarFieldAsCoefficient},
+    {"hdiv.planar_evaluator.az", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        PlanarFieldEvaluate("hdiv.planar_evaluator.az", nl, out, nr, in);
+    }},
+    {"hdiv.planar_evaluator.destroy", PlanarFieldDestroy},
+    {"hdiv.planar_evaluator.field", +[](int nl, mxArray** out, int nr, const mxArray** in) {
+        PlanarFieldEvaluate("hdiv.planar_evaluator.field", nl, out, nr, in);
+    }},
+    {"hdiv.planar_evaluator.stats", PlanarFieldStats},
     {"hacapk.charge_gram.directional_derivative_operator", ChargeGramDirectionalDerivativeOperatorCreate},
     {"hacapk.charge_gram_derivative.destroy", ChargeGramDerivativeDestroy},
     {"hacapk.charge_gram_derivative.entry", ChargeGramDerivativeEntry},
@@ -5303,7 +5567,7 @@ mxArray* ngsolve_gateway_info(int shared_cpu_threads)
         + linear_form_registry.size() + vector_registry.size() + mesh_registry.size()
         + fespace_registry.size() + bilinear_form_registry.size() + matrix_registry.size()
         + solver_registry.size() + charge_gram_registry.size()
-        + charge_gram_derivative_registry.size();
+        + charge_gram_derivative_registry.size() + field_registry.size() + planar_registry.size();
     mxSetField(result, 0, "handle_count", mxCreateDoubleScalar(count));
     return result;
 }
