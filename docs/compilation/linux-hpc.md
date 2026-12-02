@@ -1,8 +1,8 @@
 # Linux HPC source builds
 
 The Linux entry point is `tools/build_linux.py`. It builds CPU Python extensions
-with Intel LLVM (`icx`/`icpx`) and MKL on x86_64, or explicit GCC 11.5
-and LP64 sequential NVPL on Linux aarch64. Both routes use CMake and Ninja. It never installs
+with GCC 14 and oneMKL LP64 on x86_64, or GCC 14 and LP64 sequential NVPL
+on Linux aarch64. Intel LLVM is available through the explicit deployment profile. Both routes use CMake and Ninja. It never installs
 dependencies, loads environment modules, selects GCC as a fallback, submits a
 scheduler job or modifies a shared Python installation. Windows continues to use
 `Build.ps1` and Visual Studio Build Tools 2022 / MSVC 14.44.
@@ -35,7 +35,7 @@ name proves runtime independence.
 
 Use a fresh isolated job venv and an isolated checkout. Do not reuse a Windows
 build directory, an existing CMake cache from another compiler, or another
-job's environment. Load the site's Intel LLVM and oneMKL modules before running
+job's environment. Load GCC 14 and oneMKL before running
 these commands. Module names and filesystem paths are site-owned settings;
 keep those in private operations notes.
 
@@ -55,7 +55,8 @@ python3.12 -m venv "$JOB_ROOT/venv"
 test -f "$MKLROOT/include/mkl.h"
 test -f "$MKLROOT/lib/libmkl_rt.so"
 export LD_LIBRARY_PATH="$MKLROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-python tools/build_linux.py --build-dir "$JOB_ROOT/build-icpx" --jobs 1 --require-clean-source
+export MKL_INTERFACE_LAYER=LP64 MKL_THREADING_LAYER=SEQUENTIAL
+python tools/build_linux.py --profile t1-upstream-gcc --build-dir "$JOB_ROOT/build-gcc" --jobs 1 --require-clean-source
 ```
 
 Increase `--jobs` only within the admitted allocation. The default is one job;
@@ -63,9 +64,9 @@ the builder does not infer permission to consume all visible CPUs. Run long
 builds in a scheduler allocation, not on a shared login node. The toolchain and
 standard-library paths selected for the job must also be visible there.
 
-On x86, `CC`/`CXX` or `--cc`/`--cxx` select an explicit LLVM toolchain. Clang is an
-explicit alternative requiring its own platform verification; there is no
-automatic fallback. All four CPU modules (`_radia_pybind`, `peec_matrices`,
+Use `--profile t1-deploy-intel` for an Intel LLVM deployment with a matching
+GNU C++ runtime. `CC`/`CXX` or `--cc`/`--cxx` select the compiler paths for
+the chosen profile. All four CPU modules (`_radia_pybind`, `peec_matrices`,
 `sparsesolv_ngsolve`, `axifem`) build by default. `--targets` limits an iteration
 build; it does not establish acceptance of the omitted modules.
 
@@ -89,7 +90,7 @@ when the selected computation runs on GPU:
 ```bash
 export OMP_NUM_THREADS=1
 export LD_LIBRARY_PATH="$NVPL_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-python tools/build_linux.py --provider nvpl --cc /usr/bin/gcc --cxx /usr/bin/g++ \
+python tools/build_linux.py --profile t2-gb200 \
   --build-dir "$JOB_ROOT/build-nvpl" --jobs 2 --require-clean-source
 ```
 

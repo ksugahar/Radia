@@ -23,6 +23,14 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
 
 
+# Provider, default compilers, and compiler family/version.
+PROFILES = {
+    "t1-upstream-gcc": ("mkl", "gcc", "g++", r"(?im)^(?:gcc|g\+\+).*\b14\.\d+"),
+    "t1-deploy-intel": ("mkl", "icx", "icpx", r"(?im)^(?:Intel|.*clang)"),
+    "t2-gb200": ("nvpl", "gcc", "g++", r"(?im)^(?:gcc|g\+\+).*\b14\.\d+"),
+}
+
+
 def check_versions(root=ROOT):
     # Load the metadata-only helper without importing radia, whose native
     # extensions do not exist before this build.
@@ -105,6 +113,7 @@ def main(argv=None):
                         help="admitted parallel build jobs (default: 1)")
     parser.add_argument("--cc", default=os.environ.get("CC"))
     parser.add_argument("--cxx", default=os.environ.get("CXX"))
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument("--provider", choices=("mkl", "nvpl"), help="must match the target architecture")
     parser.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
     parser.add_argument("--require-clean-source", action="store_true",
@@ -136,19 +145,22 @@ def main(argv=None):
         if args.require_clean_source and start["source_dirty"]:
             raise RuntimeError("Clean source is required for this build")
         report["versions"] = check_versions()
-        provider = provider_configuration(platform.machine(), args.provider)
+        machine = platform.machine()
+        profile = args.profile or ("t2-gb200" if machine.lower() in {"aarch64", "arm64"}
+                                   else "t1-upstream-gcc")
+        provider_name, default_cc, default_cxx, compiler_pattern = PROFILES[profile]
+        if args.provider is not None and args.provider != provider_name:
+            raise RuntimeError(f"Profile {profile} requires {provider_name}, got {args.provider}")
+        provider = provider_configuration(machine, provider_name)
+        report["profile"] = profile
         report["provider"] = provider
-        default_cc, default_cxx = ("gcc", "g++") if provider["name"] == "nvpl" else ("icx", "icpx")
         cc, cxx, cmake = tool(args.cc or default_cc), tool(args.cxx or default_cxx), tool("cmake")
         tool("ninja")
         compiler_version = run([cxx, "--version"], capture_output=True, text=True).stdout
         c_version = run([cc, "--version"], capture_output=True, text=True).stdout
-        if provider["name"] == "nvpl":
-            if not all(re.search(r"(?:gcc|g\+\+|GCC).*11\.5", version) for version in (c_version, compiler_version)):
-                raise RuntimeError("Linux aarch64/NVPL requires explicit GCC 11.5; no compiler fallback")
-        elif not all(re.search(r"Intel|clang", version, flags=re.I)
-                     for version in (c_version, compiler_version)):
-            raise RuntimeError("x86 Linux requires Intel LLVM or explicit Clang; no GCC fallback")
+        if not all(re.search(compiler_pattern, version) for version in (c_version, compiler_version)):
+            raise RuntimeError(f"Compiler version does not match profile {profile}: "
+                               f"{c_version.splitlines()[:1]}, {compiler_version.splitlines()[:1]}")
         report["compiler"] = {"cc": cc, "cxx": cxx, "version": compiler_version, "c_version": c_version}
         for target in args.targets:
             Path(str(ROOT / "src/radia" / f"{target}.so") + ".build.json").unlink(missing_ok=True)
