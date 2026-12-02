@@ -1,5 +1,7 @@
-"""Outgoing ref coverage and fail-closed dispatch, without SSH or live hooks."""
+"""Outgoing ref coverage and fail-closed dispatch, and local-only hook execution."""
 import importlib.util
+import os
+import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -37,57 +39,60 @@ def test_deletes_tags_and_duplicate_pairs():
 
 
 @pytest.mark.parametrize("bad", ["malformed", record("refs/heads/main", head="HEAD")])
-def test_invalid_later_record_prevents_all_remote_work(monkeypatch, bad):
-    monkeypatch.setattr(check.subprocess, "run", lambda *a, **kw: pytest.fail("remote started"))
+def test_invalid_later_record_prevents_all_checks(monkeypatch, bad):
+    monkeypatch.setattr(check, "run_local_candidate", lambda *a: pytest.fail("check started"))
     assert check.main([record("refs/heads/valid"), bad]) == 1
 
 
 def test_failed_gate_stops_multi_ref_push(monkeypatch):
     calls = []
-    def run(command, **kwargs):
-        calls.append(command)
-        return SimpleNamespace(returncode=7)
-    monkeypatch.setattr(check.subprocess, "run", run)
+    monkeypatch.setattr(check, "run_local_candidate", lambda base, head:
+                        calls.append((base, head)) or 7)
     assert check.main([record("refs/heads/one"), record("refs/heads/two", base=ZERO)]) == 7
-    assert len(calls) == 1
-    assert calls[0][-4:] == ["--base", A, "--head", B]
+    assert calls == [(A, B)]
 
 
-def test_transport_failure_is_not_success(monkeypatch):
-    def run(*args, **kwargs):
+def test_local_stage_failure_is_not_success(monkeypatch):
+    def run(base, head):
         raise OSError("unavailable")
-    monkeypatch.setattr(check.subprocess, "run", run)
+    monkeypatch.setattr(check, "run_local_candidate", run)
     assert check.main([record("refs/heads/new", base=ZERO)]) == 1
 
 
-def test_success_dispatches_every_distinct_candidate(monkeypatch):
+def test_dispatch_runs_only_local_checks(monkeypatch):
+    """Guards: dispatch runs the local stage once per distinct candidate."""
     calls = []
-    monkeypatch.setattr(check.subprocess, "run", lambda cmd, **kw:
-                        calls.append(cmd) or SimpleNamespace(returncode=0))
-    assert check.main([record("refs/heads/main"), record("refs/heads/new", base=ZERO)]) == 0
-    assert [cmd[-4:] for cmd in calls] == [["--base", A, "--head", B], ["--base", ZERO, "--head", B]]
-
-
-def test_missing_helper_blocks_push(monkeypatch, tmp_path):
-    monkeypatch.setattr(check, "ROOT", tmp_path)
-    assert check.main([record("refs/heads/new")]) == 1
-
-
-def test_local_failure_blocks_remote_transport(monkeypatch):
-    monkeypatch.setattr(check, "run_local_candidate", lambda base, head: 5)
-    monkeypatch.setattr(check.subprocess, "run", lambda *a, **kw: pytest.fail("SSH launched"))
-    assert check.main([record("refs/heads/new")]) == 5
-
-
-def test_local_candidate_precedes_each_remote_preflight(monkeypatch):
-    events = []
     monkeypatch.setattr(check, "run_local_candidate", lambda base, head:
-                        events.append(("local", base, head)) or 0)
-    monkeypatch.setattr(check.subprocess, "run", lambda cmd, **kw:
-                        events.append(("remote", cmd[-3], cmd[-1])) or SimpleNamespace(returncode=0))
+                        calls.append((base, head)) or 0)
+    monkeypatch.setattr(check.subprocess, "run", lambda *a, **kw:
+                        pytest.fail("dispatcher launched an extra subprocess"))
     assert check.main([record("refs/heads/main"), record("refs/heads/new", base=ZERO)]) == 0
-    assert events == [("local", A, B), ("remote", A, B),
-                      ("local", ZERO, B), ("remote", ZERO, B)]
+    assert calls == [(A, B), (ZERO, B)]
+
+
+def test_hook_propagates_failure_with_retired_override_set(tmp_path):
+    """Guards: an old environment override cannot bypass a failing check."""
+    bash = shutil.which("bash")
+    if os.name == "nt":
+        git_root = Path(_git(tmp_path, "--exec-path")).parents[2]
+        git_bash = git_root / "bin" / "bash.exe"
+        if git_bash.is_file():
+            bash = str(git_bash)
+    assert bash, "Bash is required to verify the pre-push hook"
+    _git(tmp_path, "init", "-q")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "pre_push_check.py").write_text(
+        "import sys\nprint(sys.stdin.read().strip())\nraise SystemExit(7)\n",
+        encoding="utf-8", newline="\n")
+    outgoing = record("refs/heads/main")
+    override = "_".join(("CI", "PREFLIGHT", "SKIP"))
+    env = {**os.environ, override: "1"}
+    hook = Path(__file__).resolve().parents[1] / "tools/git-hooks/pre-push"
+    result = subprocess.run([bash, str(hook)], cwd=tmp_path, env=env, input=outgoing,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 7, (result.returncode, result.stdout, result.stderr)
+    assert result.stdout.strip() == outgoing.strip()
 
 
 def _git(cwd, *args):
@@ -223,16 +228,14 @@ def test_missing_base_suggests_fetch_without_checkout(monkeypatch, capsys):
     assert 'fetch the remote base commit/history' in capsys.readouterr().err
 
 
-def test_local_and_remote_checks_use_the_effective_base(monkeypatch):
-    events = []
+def test_local_check_uses_the_effective_base(monkeypatch):
+    calls = []
     main_base = "d" * 40
     monkeypatch.setattr(check, "effective_base", lambda base, head: main_base)
     monkeypatch.setattr(check, "run_local_candidate", lambda base, head:
-                        events.append(("local", base, head)) or 0)
-    monkeypatch.setattr(check.subprocess, "run", lambda cmd, **kw:
-                        events.append(("remote", cmd[-3], cmd[-1])) or SimpleNamespace(returncode=0))
+                        calls.append((base, head)) or 0)
     assert check.main([record("refs/heads/branch")]) == 0
-    assert events == [("local", main_base, B), ("remote", main_base, B)]
+    assert calls == [(main_base, B)]
 
 
 def test_update_that_merges_main_is_compared_with_main(monkeypatch, tmp_path):
