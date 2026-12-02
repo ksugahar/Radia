@@ -10,12 +10,16 @@ def test_inverse_selection_findings(tmp_path, monkeypatch):
         'a.mat.Inverse(fes.FreeDofs(coupling=True))\n'
         'b.mat.Inverse(\n'
         '    fes.FreeDofs(), inverse="PARDISO",\n'
-        ')\n',
+        ')\n'
+        'c.mat.Inverse(freedofs, "pardiso")\n'
+        'd.mat.Inverse(freedofs=freedofs, inverse=None)\n',
         encoding="utf-8",
     )
     result = lint_radia_script(str(script))
     assert "L   1 [HIGH] inverse-without-explicit-solver" in result
     assert "L   2 [ERROR] pardiso-requested" in result
+    assert "L   5 [ERROR] pardiso-requested" in result
+    assert "L   6 [HIGH] inverse-without-explicit-solver" in result
     assert 'inverse="sparsecholesky"' in result
     rules = get_radia_lint_rules()
     assert "inverse-without-explicit-solver" in rules
