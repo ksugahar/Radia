@@ -18,8 +18,6 @@ import radia
 
 ROOT = Path(__file__).resolve().parents[2]
 radia.__path__.insert(0, str(ROOT/'src/radia'))
-import radia_simulink.simulink
-radia.simulink.__path__.insert(0, str(ROOT/'src/radia/simulink'))
 from runpy import run_path
 _producer = run_path(str(Path(__file__).resolve().parents[2] /
     "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()

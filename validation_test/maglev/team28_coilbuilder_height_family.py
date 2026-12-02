@@ -7,7 +7,6 @@ without a hidden state transfer and can drive an averaged mechanical plant.
 """
 
 from __future__ import annotations
-import radia_simulink.vim as gpu_vim
 
 import argparse
 import json
@@ -15,6 +14,7 @@ import platform
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from runpy import run_path
 
 import numpy as np
 
@@ -36,6 +36,12 @@ from team28_hcurl_vim_force import (
     _build_eddy_basis,
 )
 
+_foster_exchange = run_path(
+    str(Path(__file__).resolve().parents[2]
+        / "packages/radia-simulink/tools/python_oracles/hcurl_foster_exchange.py")
+)
+
+ExportHCurlEddyFosterFamilyJSON = _foster_exchange["ExportHCurlEddyFosterFamilyJSON"]
 HERE = Path(__file__).resolve().parent
 DEFAULT_RESULT = HERE / "team28_coilbuilder_height_family_results.json"
 DEFAULT_FAMILY = HERE / "team28_coilbuilder_hcurl_eddy_foster_family.json"
@@ -174,7 +180,7 @@ def run_family(
         positions_m=offsets_m,
         models=tuple(snapshot["model"] for snapshot in snapshots),
     )
-    gpu_vim.ExportHCurlEddyFosterFamilyJSON(
+    ExportHCurlEddyFosterFamilyJSON(
         snapshots,
         family_file,
         metadata={

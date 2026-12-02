@@ -12,7 +12,6 @@ MATLAB exchange export in one reproducible artifact.
 """
 
 from __future__ import annotations
-import radia_simulink.vim as gpu_vim
 
 import argparse
 import json
@@ -20,6 +19,7 @@ import platform
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from runpy import run_path
 
 import numpy as np
 
@@ -37,6 +37,12 @@ from team28_hcurl_vim_force import (
     _rectangular_coil_fields,
 )
 
+_foster_exchange = run_path(
+    str(Path(__file__).resolve().parents[2]
+        / "packages/radia-simulink/tools/python_oracles/hcurl_foster_exchange.py")
+)
+
+ExportHCurlEddyFosterJSON = _foster_exchange["ExportHCurlEddyFosterJSON"]
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 DEFAULT_OUTPUT = HERE / "team28_coilbuilder_eddy_bubble_results.json"
@@ -336,7 +342,7 @@ def run_case(
             )
         )
     )
-    gpu_vim.ExportHCurlEddyFosterJSON(
+    ExportHCurlEddyFosterJSON(
         foster_model,
         exchange_file,
         force_operator=force_operator,
