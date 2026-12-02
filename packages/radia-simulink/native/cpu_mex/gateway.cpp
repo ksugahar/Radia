@@ -113,6 +113,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
                             || command.compare(0, 5, "evrs.") == 0
                             || command.compare(0, 7, "stream.") == 0
                             || command.compare(0, 12, "energy_stop.") == 0
+                            || command.compare(0, 5, "beam.") == 0
                             || command.compare(0, 5, "hdiv.") == 0
                             || (command.compare(0, 6, "radia.") == 0
                                 && command != "radia.Fld" && command != "radia.UtiVer"))) {

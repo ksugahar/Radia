@@ -114,17 +114,8 @@ WAITING_CORE_FIX = {"radia.Solve", "radia.SolveNonl"}
 RESTORE_TODO = {
     "axifem.q1_magnetic_element_matrices",
     "axifem.q2_magnetic_element_matrices",
-    "beam.hamiltonian.canonical_body_jet",
-    "beam.lie.apply_dragt_finn_batch",
-    "beam.lie.dragt_finn_factorize",
-    "beam.lie.map_tensors_spoly",
-    "beam.orbit.track_reference_3d",
-    "beam.orbit.track_reference_to_plane",
-    "beam.step",
-    "beam.track",
     "beam.transfer.from_grid_function",
     "beam.transfer.multipole_from_grid_function",
-    "beam.transfer.propagate_variational",
 }
 
 
