@@ -215,15 +215,6 @@ RESTORE_TODO = {
     "hybrid_vim.sibc_termination_impedance",
     "hybrid_vim.skin_impedance",
     "hybrid_vim.solve",
-    "simulink.state_space.create",
-    "simulink.state_space.destroy",
-    "simulink.state_space.info",
-    "simulink.state_space.output",
-    "simulink.state_space.reset",
-    "simulink.state_space.restore",
-    "simulink.state_space.snapshot",
-    "simulink.state_space.step",
-    "simulink.state_space.update",
     "stream.aca_tsvd",
 }
 
