@@ -125,20 +125,6 @@ RESTORE_TODO = {
     "beam.transfer.from_grid_function",
     "beam.transfer.multipole_from_grid_function",
     "beam.transfer.propagate_variational",
-    "biot_savart.a_segments_complex",
-    "biot_savart.a_triangles_complex",
-    "biot_savart.b_triangles_complex",
-    "energy_stop.commit",
-    "energy_stop.create",
-    "energy_stop.destroy",
-    "energy_stop.forward",
-    "energy_stop.info",
-    "energy_stop.state0",
-    "energy_stop.stored_energy",
-    "equivalence.harmonic",
-    "equivalence.static_h",
-    "evrs.tmethod",
-    "stream.aca_tsvd",
 }
 
 

@@ -108,6 +108,11 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     if (backend == "cpu" && (command.compare(0, 7, "hacapk.") == 0
                             || command.compare(0, 11, "hybrid_vim.") == 0
                             || command.compare(0, 4, "bem.") == 0
+                            || command.compare(0, 12, "biot_savart.") == 0
+                            || command.compare(0, 12, "equivalence.") == 0
+                            || command.compare(0, 5, "evrs.") == 0
+                            || command.compare(0, 7, "stream.") == 0
+                            || command.compare(0, 12, "energy_stop.") == 0
                             || command.compare(0, 5, "hdiv.") == 0
                             || (command.compare(0, 6, "radia.") == 0
                                 && command != "radia.Fld" && command != "radia.UtiVer"))) {
