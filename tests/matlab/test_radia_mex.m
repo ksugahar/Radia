@@ -27,6 +27,11 @@ for index = 1:numel(excluded)
 end
 end
 
+function testRadiaCoreVersionMatchesPython(testCase)
+reference = py.importlib.import_module("radia._radia_pybind");
+verifyEqual(testCase, radia.UtiVer(), double(reference.UtiVer()));
+end
+
 function testIHHandleCommandsAndLifecycle(testCase)
 commands = string(radia.internal.callMex('api.commands'));
 required = [ ...

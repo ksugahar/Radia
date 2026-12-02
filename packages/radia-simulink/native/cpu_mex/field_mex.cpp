@@ -220,3 +220,15 @@ void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in)
     out[0] = mxCreateDoubleMatrix(point_count, 3, mxREAL);
     copy_field(field, out[0], point_count);
 }
+
+void dispatch_uti_ver(int outputs, mxArray** out, int inputs)
+{
+    if (outputs != 1 || inputs != 0) {
+        throw std::invalid_argument("UtiVer expects one output and no arguments.");
+    }
+    double version = 0.0;
+    if (RadUtiVer(&version) != 0) {
+        throw std::runtime_error("Radia failed to report its core API version.");
+    }
+    out[0] = mxCreateDoubleScalar(version);
+}
