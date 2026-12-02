@@ -204,6 +204,11 @@ extern "C" std::uint64_t RadObjectRegistryEpoch()
 {
     return rad.ObjectRegistryEpoch();
 }
+extern "C" int RadObjCntCanAdd(int key, const int* members, int count)
+{
+    return rad.CanAddToGroup(key, members, count);
+}
+
 extern "C" int RadObjCntBorrowMembers(int key, int* aliases, int capacity)
 {
     return rad.BorrowGroupMembers(key, aliases, capacity);

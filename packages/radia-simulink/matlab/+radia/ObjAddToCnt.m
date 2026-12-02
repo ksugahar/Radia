@@ -1,6 +1,8 @@
 function ObjAddToCnt(container, objects)
-%OBJADDTOCNT Add object handles to an existing Radia container.
+%OBJADDTOCNT Add checked Radia object handles to a container.
 
-radia.internal.callMex( ...
-    'radia.ObjAddToCnt', double(container), double(objects));
+if isempty(objects)
+    objects = uint64([]);
+end
+radia.internal.callMex('radia.ObjAddToCnt', container, objects);
 end

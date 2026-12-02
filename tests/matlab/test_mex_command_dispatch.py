@@ -93,7 +93,6 @@ PENDING_COMMANDS = {
     "radia.MatSatIsoTab",
     "radia.MatSatLamFrm",
     "radia.MatSatLamTab",
-    "radia.ObjAddToCnt",
     "radia.ObjArcCur",
     "radia.ObjArcPgnMag",
     "radia.ObjBckg",

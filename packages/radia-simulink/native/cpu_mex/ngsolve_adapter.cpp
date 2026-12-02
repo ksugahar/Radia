@@ -64,6 +64,7 @@ int RadObjGeoVol(double* result, int key);
 int RadObjDegFre(int* result, int key);
 int RadObjScaleCur(int key, double scale);
 int RadObjCntBorrowMembers(int key, int* aliases, int capacity);
+int RadObjCntCanAdd(int key, const int* members, int count);
 }
 
 namespace {
@@ -2539,6 +2540,22 @@ void RadiaObjectContainer(int nlhs, mxArray** out, int nrhs, const mxArray** in)
     *mxGetUint64s(result.get()) = token;
     mexLock();
     out[0] = result.release();
+}
+
+void RadiaObjectContainerAdd(int nlhs, mxArray**, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 3, nlhs, 0, "ObjAddToCnt requires a container handle and a uint64 array of object handles");
+    const auto handles = HandleVector(in[2], "objects");
+    const int count = MatrixDimension(handles.size(), "objects");
+    std::vector<int> keys;
+    keys.reserve(handles.size());
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto container = CheckedRadiaObject(Handle(in[1]));
+    for (const auto handle : handles)
+        keys.push_back(CheckedRadiaObject(handle).key);
+    if (!RadObjCntCanAdd(container.key, keys.data(), count))
+        BadArgument("ObjAddToCnt requires a Radia container and cannot create a membership cycle");
+    if (RadObjAddToCnt(container.key, keys.data(), count) > 0)
+        BadArgument("Radia could not add objects to the container");
 }
 
 void RadiaObjectContainerSize(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
@@ -6016,6 +6033,7 @@ using Entry = void (*)(int, mxArray**, int, const mxArray**);
 struct Route { const char* command; Entry entry; };
 static constexpr Route routes[] = {
     {"radia.ObjCnt", RadiaObjectContainer},
+    {"radia.ObjAddToCnt", RadiaObjectContainerAdd},
     {"radia.ObjCntSize", RadiaObjectContainerSize},
     {"radia.ObjCntStuf", RadiaObjectContainerMembers},
     {"radia.ObjGeoVol", RadiaObjectVolume},
