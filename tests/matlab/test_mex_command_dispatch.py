@@ -69,8 +69,6 @@ PENDING_COMMANDS = {
     "radia.GetClusterStrategy",
     "radia.GetFaceGeom",
     "radia.GetInteractMatrix",
-    "radia.GetSolveStats",
-    "radia.GetSolverConfig",
     "radia.MatEnergyHysteresis",
     "radia.MatHysCommitBatch",
     "radia.MatHysCommitState",
@@ -84,7 +82,6 @@ PENDING_COMMANDS = {
     "radia.ObjCenFld",
     "radia.Solve",
     "radia.SolveNonl",
-    "radia.SolverConfig",
     # reactor
     "reactor.create",
     "reactor.destroy",

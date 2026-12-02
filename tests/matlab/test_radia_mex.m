@@ -2687,9 +2687,12 @@ clear cleanup
 end
 
 function testSolverConfigurationParity(testCase)
+% Guards: solver options round-trip through the same shared configuration.
 original = radia.getSolverConfig();
-cleanup = onCleanup(@() radia.solverConfig(original));
-radia.solverConfig(struct( ...
+reference = py.importlib.import_module("radia._radia_pybind");
+referenceOriginal = reference.GetSolverConfig();
+cleanup = onCleanup(@() restoreSolverConfiguration(original, reference, referenceOriginal));
+options = struct( ...
     "relax_param", 0.25, ...
     "newton_method", true, ...
     "newton_damping", true, ...
@@ -2699,8 +2702,20 @@ radia.solverConfig(struct( ...
     "b_input_hantila", true, ...
     "hantila_alpha", 0.3, ...
     "hantila_relax", 0.4, ...
-    "keep_magnetization", true));
+    "keep_magnetization", true);
+radia.solverConfig(options);
+setPythonSolverConfiguration(reference, options);
 changed = radia.getSolverConfig();
+expected = reference.GetSolverConfig();
+names = fieldnames(options);
+for index = 1:numel(names)
+    name = names{index};
+    if islogical(options.(name))
+        verifyEqual(testCase, changed.(name), logical(expected{name}));
+    else
+        verifyEqual(testCase, changed.(name), double(expected{name}));
+    end
+end
 verifyEqual(testCase, changed.relax_param, 0.25, "AbsTol", 1e-14);
 verifyTrue(testCase, changed.newton_method);
 verifyTrue(testCase, changed.newton_damping);
@@ -2711,7 +2726,44 @@ verifyTrue(testCase, changed.b_input_hantila);
 verifyEqual(testCase, changed.hantila_alpha, 0.3, "AbsTol", 1e-14);
 verifyEqual(testCase, changed.hantila_relax, 0.4, "AbsTol", 1e-14);
 verifyTrue(testCase, changed.keep_magnetization);
+verifyError(testCase, @() radia.solverConfig(struct("relax_param", 0.5, "unknown", true)), ...
+    "radia:mex:Exception");
+verifyEqual(testCase, radia.getSolverConfig(), changed);
 clear cleanup
+end
+
+function setPythonSolverConfiguration(reference, options)
+names = fieldnames(options);
+args = cell(1, 2 * numel(names));
+for index = 1:numel(names)
+    name = names{index};
+    value = options.(name);
+    if strcmp(name, "newton_damping_max_iter")
+        value = int32(value);
+    end
+    args(2 * index - 1:2 * index) = {name, value};
+end
+reference.SolverConfig(pyargs(args{:}));
+end
+
+function restoreSolverConfiguration(original, reference, referenceOriginal)
+% Damping values can be set only while damping is enabled.
+radia.solverConfig(struct("newton_damping", true, ...
+    "newton_damping_max_iter", original.newton_damping_max_iter, ...
+    "newton_damping_min_omega", original.newton_damping_min_omega));
+radia.solverConfig(original);
+for name = string(fieldnames(original)).'
+    key = char(name);
+    if islogical(original.(key))
+        original.(key) = logical(referenceOriginal{key});
+    else
+        original.(key) = double(referenceOriginal{key});
+    end
+end
+reference.SolverConfig(pyargs("newton_damping", true, ...
+    "newton_damping_max_iter", int32(original.newton_damping_max_iter), ...
+    "newton_damping_min_omega", original.newton_damping_min_omega));
+setPythonSolverConfiguration(reference, original);
 end
 
 function testPlanarChargeKernels(testCase)
