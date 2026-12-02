@@ -2268,6 +2268,39 @@ clear deleteReference
 clear cleanup
 end
 
+function testStandardPolyhedraMatchPython(testCase)
+% Guards: ordered face connectivity, volumes, and same-kernel external fields.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+hex = [0, 0, 0; 1, 0, 0; 1, 1, 0; 0, 1, 0; ...
+       0, 0, 1; 1, 0, 1; 1, 1, 1; 0, 1, 1];
+wedge = [0, 0, 0; 1, 0, 0; 0, 1, 0; 0, 0, 1; 1, 0, 1; 0, 1, 1];
+pyramid = [hex(1:4, :); 0.5, 0.5, 1];
+coordinates = {hex, wedge, pyramid};
+constructors = {@radia.ObjHexahedron, @radia.ObjWedge, @radia.ObjPyramid};
+pyConstructors = {py.getattr(reference, "ObjHexahedron"), ...
+    py.getattr(reference, "ObjWedge"), py.getattr(reference, "ObjPyramid")};
+magnetization = [0.1, 0.2, 0.3];
+pyMagnetization = py.numpy.asarray(magnetization);
+point = [1.8, 1.9, 2.2];
+pyPoint = py.numpy.asarray(point);
+for index = 1:3
+    vertices = coordinates{index};
+    create = constructors{index};
+    object = create(vertices, magnetization);
+    pyVertices = py.numpy.asarray(vertices);
+    refCreate = pyConstructors{index};
+    refObject = refCreate(pyVertices.tolist(), pyMagnetization);
+    deleteReference = onCleanup(@() reference.UtiDel(refObject));
+    verifyEqual(testCase, radia.ObjGeoVol(object), double(reference.ObjGeoVol(refObject)));
+    expected = reshape(double(py.numpy.asarray(reference.Fld(refObject, "b", pyPoint))), 1, 3);
+    verifyEqual(testCase, radia.Fld(object, "b", point), expected);
+    clear deleteReference
+end
+clear cleanup
+end
+
 function testCheckedTransformsMatchPython(testCase)
 % Guards: left and right composition order and stable in-place handles.
 radia.UtiDelAll();
