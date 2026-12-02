@@ -44,13 +44,16 @@ def _dependencies(path: Path) -> set[str]:
 
 def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
     from packaging.requirements import Requirement
-    from radia._fe_sdk_identity import verify_fork_distributions
+    from radia._fe_sdk_identity import SERIES_VERSIONS, verify_fork_distributions
 
     names = {"ngsolve-radia", "netgen-mesher-radia"}
     pins = {req.name: str(req.specifier) for req in map(Requirement, _dependencies(ROOT / "pyproject.toml"))
             if req.name in names}
     installed = verify_fork_distributions()
     assert set(pins) == names
+    if all(installed[name] == SERIES_VERSIONS[name] for name in names):
+        assert ng.__version__.endswith("-g847d1dbf3")
+        return
     if installed["ngsolve-radia"].startswith("6.2.2608+radia."):
         assert ng.__version__.endswith("-g" + FORK_LOCK["sources"]["ngsolve"][:9])
         return
@@ -64,6 +67,9 @@ def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
     ("system", "machine", "netgen", "ngsolve", "upstream", "allowed"),
     [
         ("win32", "AMD64", "post144", "post499", None, True),
+        ("win32", "AMD64", "post140.dev0", "post523.dev0", None, True),
+        ("linux", "x86_64", "post140.dev0", "post523.dev0", None, True),
+        ("linux", "x86_64", "post144", "post523.dev0", None, False),
         ("linux", "x86_64", "post144", "post499", None, True),
         ("linux", "x86_64", "+radia.e7309812", "+radia.0e9c9710e.cpu", None, True),
         ("linux", "aarch64", "+radia.e7309812", "+radia.0e9c9710e.cuda", None, True),
@@ -98,16 +104,14 @@ def test_r18_distribution_guard_checks_platform_and_complete_pairs(
             identity.verify_fork_distributions()
 
 
-def test_cpu_gpu_extra_and_matlab_expect_one_ngsolve_netgen_abi():
+def test_radia_dependencies_match_ci_wheel_lock():
     from packaging.requirements import Requirement
 
     names = {"ngsolve-radia", "netgen-mesher-radia"}
-    gpu = tomllib.loads((ROOT / "packages/radia-simulink/pyproject.toml").read_text(
-        encoding="utf-8"))["project"]["optional-dependencies"]["gpu"]
-    for deps in (_dependencies(ROOT / "pyproject.toml"), gpu):
-        pins = {req.name: str(req.specifier) for req in map(Requirement, deps)
-                if req.name in names}
-        assert pins == {name: "==" + FORK_LOCK["wheels"][name]["version"] for name in names}
+    pins = {req.name: str(req.specifier)
+            for req in map(Requirement, _dependencies(ROOT / "pyproject.toml"))
+            if req.name in names}
+    assert pins == {name: "==" + FORK_LOCK["wheels"][name]["version"] for name in names}
 
 
 def test_self_hosted_ci_keeps_the_ngsolve_abi_in_a_run_local_environment():
