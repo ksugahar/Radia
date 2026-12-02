@@ -136,7 +136,6 @@ PENDING_COMMANDS = {
     "radia.TrfTrsl",
     "radia.UtiDel",
     "radia.UtiDelAll",
-    "radia.UtiVer",
     # reactor
     "reactor.create",
     "reactor.destroy",
