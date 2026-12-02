@@ -12,6 +12,7 @@ end
 
 function setup(block)
 block.NumDialogPrms = 1;
+block.DialogPrmsTunable = {'Nontunable'};
 family = block.DialogPrm(1).Data;
 validateFamily(family);
 nPort = family.port_count;
@@ -32,6 +33,7 @@ block.SimStateCompliance = "DefaultSimState";
 
 block.RegBlockMethod("PostPropagationSetup", @postPropagationSetup);
 block.RegBlockMethod("InitializeConditions", @initializeConditions);
+block.RegBlockMethod("Start", @start);
 block.RegBlockMethod("Outputs", @outputs);
 block.RegBlockMethod("Update", @update);
 end
@@ -51,15 +53,37 @@ family = block.DialogPrm(1).Data;
 block.Dwork(1).Data = family.x0(:);
 end
 
+function start(block)
+family = block.DialogPrm(1).Data;
+ad = diag(family.Ad);
+if ~isequal(family.Ad, diag(ad))
+    error("radia:simulink:HCurlFosterFamily", "The shared state matrix must be diagonal.");
+end
+state = struct("evaluate", radia.internal.compileHCurlEddyFosterInterpolation(family, "", ""), ...
+    "height", NaN, "Bm", [], "force", [], "ad", ad, "gain", family.bd_gain);
+set_param(block.BlockHandle, "UserData", state, "UserDataPersistent", "off");
+end
+
+function state = operatorsAt(block, height)
+state = get_param(block.BlockHandle, "UserData");
+if height ~= state.height
+    [Bm, force] = state.evaluate(height);
+    state.Bm = Bm;
+    state.force = force;
+    state.height = height;
+    set_param(block.BlockHandle, "UserData", state);
+end
+end
+
 function outputs(block)
 family = block.DialogPrm(1).Data;
 u = double(block.InputPort(1).Data(:));
 nPort = family.port_count;
-model = radia.simulink.interpolateHCurlEddyFosterFamily(family, u(nPort + 1));
+state = operatorsAt(block, u(nPort + 1));
 z = double(block.Dwork(1).Data(:));
-response = model.Cd * z + model.Dd * u(1:nPort);
+response = state.Bm.' * z;
 force = radia.internal.hcurlEddyFosterInstantaneousForce( ...
-    model.force_operator, z, u(nPort + 2:end));
+    state.force, z, u(nPort + 2:end));
 block.OutputPort(1).Data = [response(:); force(:)];
 end
 
@@ -67,9 +91,9 @@ function update(block)
 family = block.DialogPrm(1).Data;
 u = double(block.InputPort(1).Data(:));
 nPort = family.port_count;
-model = radia.simulink.interpolateHCurlEddyFosterFamily(family, u(nPort + 1));
+state = operatorsAt(block, u(nPort + 1));
 z = double(block.Dwork(1).Data(:));
-block.Dwork(1).Data = model.Ad * z + model.Bd * u(1:nPort);
+block.Dwork(1).Data = state.ad .* z + (state.gain .* state.Bm) * u(1:nPort);
 end
 
 function validateFamily(family)
