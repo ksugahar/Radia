@@ -963,6 +963,90 @@
       ]
     },
     {
+      "pattern": "src/core/rad_hacapk.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_hacapk_hdiv.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_ngsolve_field_coefficients.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_ngsolve_operators.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_ngsolve_radia_field.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_parallel.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_planar_charges.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_bem_galerkin.h",
       "owners": [
         "radia",
@@ -1747,7 +1831,7 @@
       ]
     },
     {
-      "pattern": "packages/radia-simulink/src/radia_simulink/simulink/__init__.py",
+      "pattern": "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py",
       "owners": [
         "radia",
         "radia-simulink"
@@ -1873,18 +1957,6 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "packages/radia-simulink/src/radia_simulink/__init__.py",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "integration",
-        "detail": "Ancestor package initializer executed by the required CPU numerical import closure; changing it can alter solver validation state."
-      },
-      "selection": "all_owners"
-    },
-    {
       "pattern": "tools/regression_lock.py",
       "owners": [
         "repo",
@@ -1917,8 +1989,14 @@
     {
       "pattern": "src/core/rad_blas.h",
       "owners": [
-        "radia"
-      ]
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Used by the Radia core and the shared MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
     },
     {
       "pattern": "tools/build_python_gpu.py",
@@ -2932,7 +3010,16 @@
         "tests/test_tier_manifest.json"
       ],
       "required_paths": [
+        "src/core/radia_mex_sparse_symmetry.h",
         "src/core/rad_bem_galerkin.h",
+        "src/core/rad_blas.h",
+        "src/core/rad_hacapk.h",
+        "src/core/rad_hacapk_hdiv.h",
+        "src/core/rad_ngsolve_field_coefficients.h",
+        "src/core/rad_ngsolve_operators.h",
+        "src/core/rad_ngsolve_radia_field.h",
+        "src/core/rad_parallel.h",
+        "src/core/rad_planar_charges.h",
         "src/core/rad_biot_savart_filaments.h",
         "src/core/rad_charge_quadrature.h",
         "src/core/rad_field_cloud_kernel.h",
@@ -3123,7 +3210,7 @@
             "src/radia/planar_charges.py",
             "src/radia/planar_materials.py",
             "src/radia/soft_iron.py",
-            "packages/radia-simulink/src/radia_simulink/simulink/__init__.py",
+            "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py",
             "src/radia/_b3d_shim.py",
             "src/radia/bem/coil_inductance_ngsolve.py",
             "src/radia/bem_complete_reaction.py",
@@ -3411,7 +3498,6 @@
             "packages/radia-mcp/src/radia_mcp/peec/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_vendor/__init__.py",
-            "packages/radia-simulink/src/radia_simulink/__init__.py",
             "tests/__init__.py",
             "tests/analytical_formulas/__init__.py",
             "validation_test/panels/__init__.py",
@@ -3448,7 +3534,7 @@
             "src/radia/planar_charges.py",
             "src/radia/planar_materials.py",
             "src/radia/soft_iron.py",
-            "packages/radia-simulink/src/radia_simulink/simulink/__init__.py",
+            "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py",
             "src/radia/_b3d_shim.py",
             "src/radia/bem/coil_inductance_ngsolve.py",
             "src/radia/bem_complete_reaction.py",
@@ -3736,7 +3822,6 @@
             "packages/radia-mcp/src/radia_mcp/peec/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_vendor/__init__.py",
-            "packages/radia-simulink/src/radia_simulink/__init__.py",
             "tests/__init__.py",
             "tests/analytical_formulas/__init__.py",
             "validation_test/panels/__init__.py",
