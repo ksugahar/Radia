@@ -6,7 +6,10 @@ Assumes analytic fields with exact answers:
   the plane y = 0, x in [r1, r2], z in [-h/2, h/2] carries
   mu0 I h ln(r2 / r1) / (2 pi);
 - B = z_hat inside the ball |p| < R and no data (NaN) outside it;
-- a uniformly magnetised ball: 2/3 b_r z_hat inside, a dipole outside.
+- a uniformly magnetised ball: 2/3 b_r z_hat inside, a dipole outside;
+- a magnetic spherical shell (radii a < b, mu_r) in a uniform field: scalar
+  potential -(K r + L / r^2) cos(theta) per region, with the Stokes flux
+  function mu (K r^2 - 2 L / r) sin^2(theta) constant along every line.
 """
 
 import numpy as np
@@ -399,3 +402,124 @@ def test_a_null_met_only_by_a_trial_stage_does_not_stop_the_line():
     assert len(lines) == 1 and lines[0].closed, (lines, record)
     np.testing.assert_allclose(np.hypot(lines[0].points_m[:, 0], lines[0].points_m[:, 1]), 1,
                                atol=1e-3)
+
+
+def _shell(mu, a=0.04, b=0.05):
+    """Field and exact flux function of a magnetic shell in a unit uniform field."""
+    m = np.array([[1, -1, -1 / a**3, 0], [1, -mu, 2 * mu / a**3, 0],
+                  [0, 1, 1 / b**3, -1 / b**3], [0, mu, -2 * mu / b**3, 2 / b**3]], float)
+    c, d, e, f = np.linalg.solve(m, [0, 0, 1, 1])
+    regions = ((1.0, c, 0.0), (mu, d, e), (1.0, 1.0, f))
+
+    def split(p):
+        r = np.linalg.norm(p, axis=1)
+        return r, (r < a, (r >= a) & (r < b), r >= b)
+
+    @_flat
+    def field(p):
+        r, masks = split(p)
+        out = np.zeros_like(p)
+        for (mu_k, k, l), sel in zip(regions, masks):
+            q, rr = p[sel], r[sel]
+            h = np.zeros_like(q)
+            h[:, 2] = k + l / rr**3
+            h -= 3 * l * q[:, 2:3] * q / rr[:, None] ** 5
+            out[sel] = mu_k * h
+        return out
+
+    def psi(p):
+        r, masks = split(p)
+        s2 = (p[:, 0] ** 2 + p[:, 1] ** 2) / r**2
+        out = np.empty(len(p))
+        for (mu_k, k, l), sel in zip(regions, masks):
+            out[sel] = mu_k * (k * r[sel] ** 2 - 2 * l / r[sel]) * s2[sel]
+        return out
+
+    rho1 = 0.0110221286  # seed radius at z = -0.12 of the line grazing r = a (mu 100)
+    sdf = [lambda q: np.linalg.norm(q, axis=1) - a, lambda q: np.linalg.norm(q, axis=1) - b]
+    return field, psi, rho1, sdf
+
+
+def test_lines_grazing_a_high_mu_interface_stay_on_their_flux_surface():
+    """Guards: with interfaces given, a line crossing a mu_r = 100 interface at a shallow
+    angle keeps the exact flux function; without them it drifts by percent.
+
+    Assumes the shell's Stokes flux function; seeds just inside and outside the line
+    that grazes the cavity (the band where the jump search lost the surface).
+    """
+    field, psi, rho1, sdf = _shell(100.0)
+    seeds = np.array([[rho1 * f, 0.0, -0.12] for f in (0.5, 0.99, 1.001, 1.01)])
+    box = {"min": [-0.3, -0.3, -0.3], "max": [0.3, 0.3, 0.2]}
+
+    def drift(**kw):
+        lines, record = trace_field_lines(field, seeds, step_m=5e-4, max_steps=4000,
+                                          both_directions=False, extent_m=box, **kw)
+        assert [ln.seed_index for ln in lines] == list(range(len(seeds))), record
+        assert all(ln.reasons == {"forward": "left_extent"} for ln in lines), [ln.reasons for ln in lines]
+        return max(float(np.max(np.abs(psi(ln.points_m) / psi(seeds[[ln.seed_index]])[0] - 1)))
+                   for ln in lines), record
+
+    worst, record = drift(interfaces=sdf)
+    assert worst <= 1e-5 and record["interface_events"] >= 8, (worst, record)
+    worst_off, _ = drift()
+    assert worst_off > 1e-3, worst_off  # the field-only jump search: the reason for interfaces
+
+
+def test_interfaces_must_be_signed_distance_callables():
+    """Guards: a malformed interfaces argument fails loudly."""
+    with pytest.raises(ValueError, match="interfaces"):
+        trace_field_lines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[])
+    with pytest.raises(ValueError, match="interfaces"):
+        trace_field_lines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[1.0])
+
+
+def test_thin_interface_slab_cannot_be_skipped():
+    """Guards: same-side RK stages and fixed arc samples cannot hide a slab."""
+    def sdf(p):
+        return np.abs(p[:, 2] - 0.28125) - 0.001
+
+    @_flat
+    def field(p):
+        return np.column_stack((sdf(p) < 0, np.zeros(len(p)), np.ones(len(p))))
+
+    lines, record = trace_field_lines(field, [[0, 0, 0]], step_m=1, max_steps=8,
+                                      both_directions=False, interfaces=[sdf],
+                                      interface_feature_m=0.002)
+    assert record["interface_feature_m"] == 0.002, record
+    assert len(lines) == 1, record
+    assert (record["interface_events"] == 2
+            or lines[0].reasons["forward"] == "unresolved_turn"), (lines[0].reasons, record)
+
+    _, default_record = trace_field_lines(field, [[0, 0, 0]], step_m=1, max_steps=8,
+                                          both_directions=False, interfaces=[sdf])
+    assert default_record["interface_feature_m"] == 1.0, default_record
+
+
+def test_nonfinite_signed_distance_names_the_interface():
+    """Guards: a non-finite trial distance fails instead of classifying as outside."""
+    @_flat
+    def field(p):
+        return np.broadcast_to([0, 0, 1], p.shape)
+
+    def sdf(p):
+        return np.where(p[:, 2] > 0, np.nan, 1.0)
+
+    with pytest.raises(ValueError, match="interface 1 .*non-finite"):
+        trace_field_lines(field, [[0, 0, 0]], step_m=1, both_directions=False,
+                          interfaces=[lambda p: p[:, 0] + 1, sdf])
+
+
+def test_hermite_only_interface_at_minimum_step_stops_the_line():
+    """Guards: an arc sample inside an interface missed by all RK stages stops the line."""
+    @_flat
+    def field(p):
+        return np.broadcast_to([0, 0, 1], p.shape)
+
+    def sdf(p):
+        return np.linalg.norm(p - [0, 0, 1 / 256], axis=1) - 1e-4
+
+    lines, record = trace_field_lines(field, [[0, 0, -1]], step_m=1, max_steps=8,
+                                      both_directions=False, interfaces=[sdf],
+                                      interface_feature_m=0.0002)
+    assert lines[0].reasons == {"forward": "unresolved_turn"}, record
+    assert record["grazing_unresolved"] == 1 and record["interface_events"] == 0, record
