@@ -2268,6 +2268,35 @@ clear deleteReference
 clear cleanup
 end
 
+function testExtrudedAndCylindricalMagnetsMatchPython(testCase)
+% Guards: polygon layout, axis convention, volume, and field parity.
+radia.UtiDelAll();
+cleanup = onCleanup(@() radia.UtiDelAll());
+reference = py.importlib.import_module("radia._radia_pybind");
+polygon = [0, 0; 0.4, 0; 0, 0.3];
+magnetization = [0.2, -0.1, 1e5];
+pyPolygon = py.numpy.asarray(polygon);
+pyMagnetization = py.numpy.asarray(magnetization);
+extrusion = radia.ObjThckPgn(0.1, 0.2, polygon, "x", magnetization);
+refExtrusion = reference.ObjThckPgn(0.1, 0.2, pyPolygon.tolist(), "x", pyMagnetization);
+deleteExtrusion = onCleanup(@() reference.UtiDel(refExtrusion));
+center = [0.3, 0.2, 0.1];
+cylinder = radia.ObjCylMag(center, 0.2, 0.4, 8, "z", magnetization);
+refCylinder = reference.ObjCylMag(py.numpy.asarray(center), 0.2, 0.4, int32(8), "z", pyMagnetization);
+deleteCylinder = onCleanup(@() reference.UtiDel(refCylinder));
+point = [0.8, 0.9, 1.2];
+pyPoint = py.numpy.asarray(point);
+verifyEqual(testCase, radia.ObjGeoVol(extrusion), double(reference.ObjGeoVol(refExtrusion)));
+verifyEqual(testCase, radia.ObjGeoVol(cylinder), double(reference.ObjGeoVol(refCylinder)));
+verifyEqual(testCase, radia.Fld(extrusion, "b", point), ...
+    reshape(double(py.numpy.asarray(reference.Fld(refExtrusion, "b", pyPoint))), 1, 3));
+verifyEqual(testCase, radia.Fld(cylinder, "b", point), ...
+    reshape(double(py.numpy.asarray(reference.Fld(refCylinder, "b", pyPoint))), 1, 3));
+verifyError(testCase, @() radia.ObjCylMag(center, 0.2, 0.4, 8, "q", magnetization), ...
+    "radia:mex:Exception");
+clear deleteCylinder deleteExtrusion cleanup
+end
+
 function testGroupedObjectMagnetizationMatchesIndividualPythonObjects(testCase)
 % Guards: size-checked output for two fixed magnets with zero material DOFs.
 radia.UtiDelAll();
