@@ -204,6 +204,11 @@ extern "C" std::uint64_t RadObjectRegistryEpoch()
 {
     return rad.ObjectRegistryEpoch();
 }
+extern "C" int RadObjCntBorrowMembers(int key, int* aliases, int capacity)
+{
+    return rad.BorrowGroupMembers(key, aliases, capacity);
+}
+
 radTIOBuffer ioBuffer;
 radTYield radYield;
 radTConvergRepair& radCR = rad.CnRep;

@@ -24,6 +24,8 @@
 #include "rad_convergence.h"
 #include "rad_operation_names.h"
 
+#include <limits>
+#include <stdexcept>
 #include <math.h>
 #include <string.h>
 
@@ -1798,6 +1800,49 @@ int radTApplication::OutGroupSize(int ElemKey)
 }
 
 //-------------------------------------------------------------------------
+
+int radTApplication::BorrowGroupMembers(int key, int* aliases, int capacity)
+{
+    const auto found = GlobalMapOfHandlers.find(key);
+    if (found == GlobalMapOfHandlers.end())
+        return -1;
+    auto* geometry = Cast.g3dCast(found->second.rep);
+    if (!geometry)
+        return -1;
+    auto* group = Cast.GroupCast(geometry);
+    const auto count = group ? group->GroupMapOfHandlers.size() : 1;
+    const auto max_key = std::numeric_limits<int>::max();
+    if (count > static_cast<std::size_t>(max_key))
+        return -1;
+    if (!aliases)
+        return static_cast<int>(count);
+    if (capacity < 0 || static_cast<std::size_t>(capacity) < count)
+        return -1;
+
+    int written = 0;
+    const auto append = [&](const radThg& member) {
+        while (GlobalUniqueMapKey < max_key && GlobalMapOfHandlers.count(GlobalUniqueMapKey))
+            ++GlobalUniqueMapKey;
+        if (GlobalUniqueMapKey == max_key)
+            throw std::overflow_error("Radia object key namespace exhausted");
+        const int alias = GlobalUniqueMapKey++;
+        GlobalMapOfHandlers.emplace(alias, member);
+        aliases[written++] = alias;
+    };
+    try {
+        if (group) {
+            for (const auto& member : group->GroupMapOfHandlers)
+                append(member.second);
+        } else {
+            append(found->second);
+        }
+    } catch (...) {
+        while (written != 0)
+            GlobalMapOfHandlers.erase(aliases[--written]);
+        return -1;
+    }
+    return written;
+}
 
 int radTApplication::OutGroupSubObjectKeys(int ElemKey)
 {

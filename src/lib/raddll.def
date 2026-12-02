@@ -21,6 +21,7 @@ RadObjCnt
 RadObjAddToCnt
 RadObjCntSize
 RadObjCntStuf
+RadObjCntBorrowMembers
 RadObjFullMag
 
 RadObjDpl

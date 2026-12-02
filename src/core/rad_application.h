@@ -236,6 +236,7 @@ public:
 	int AddToGroup(int GroupKey, int* ArrayOfKeys, long lenArrayOfKeys);
 	int OutGroupSize(int ElemKey);
 	int OutGroupSubObjectKeys(int ElemKey);
+	int BorrowGroupMembers(int key, int* aliases, int capacity);
 
 	int SetRaceTrack(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient);
 	int SetFlmCur(double I, TVector3d* ArrayOfPoints, int lenArrayOfPoints);
