@@ -16,7 +16,7 @@ if(RADIA_MATLAB_CUDA)
   list(APPEND mex_libraries CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
     "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
-matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp ngsolve_adapter.cpp ../state_space.cpp LINK_TO ${mex_libraries} R2018a)
+matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp ngsolve_adapter.cpp ../state_space.cpp motion_adapter.cpp LINK_TO ${mex_libraries} R2018a)
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core" "${PROJECT_SOURCE_DIR}/src/lib"
   "${PROJECT_SOURCE_DIR}/src/ext/sparsesolv/include"
   "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
