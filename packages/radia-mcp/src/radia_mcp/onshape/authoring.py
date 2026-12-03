@@ -1,0 +1,516 @@
+"""Build native, parametric parts in private Onshape documents made by this server.
+
+A plan is checked completely before the first request. Lengths are in mm. An expression is a number (mm), or
+"#name" and "12 mm" with + - * /, parentheses and plain factors: "#w/2 - 10 mm".
+"""
+
+import ast
+import json
+import math
+import os
+import re
+from pathlib import Path
+
+from .discovery import ID
+
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}")
+PLANES = {"Top", "Front", "Right"}
+OPERATIONS = {"NEW", "ADD", "REMOVE"}
+AXES = {"X", "Y", "Z"}
+
+
+class PlanError(ValueError):
+    """The plan or an input is wrong; nothing was sent."""
+
+
+# --- ledger: the only documents that may be written to ---
+def _ledger_path():
+    return Path(os.environ.get("ONSHAPE_AUTHORING_LEDGER")
+                or Path.home() / ".radia-mcp" / "onshape_documents.json")
+
+
+def owned_documents():
+    path = _ledger_path()
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def record_document(document_id, entry):
+    path = _ledger_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = {**owned_documents(), document_id: entry}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def owned(document_id):
+    entry = owned_documents().get(document_id) if ID.fullmatch(document_id) else None
+    if entry is None:
+        raise PlanError("This server may write only to documents made by onshape_create_document.")
+    return entry
+
+
+# --- expressions ---
+_OPS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
+        ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b}
+
+
+def evaluate(expression, variables):
+    """Value in mm. Parsed, never executed. Units are tracked as Onshape does, and the text is sent unchanged."""
+    if isinstance(expression, bool) or not isinstance(expression, (int, float, str)):
+        raise PlanError("A dimension must be a number or an expression.")
+    source = str(expression)
+    if len(source) > 200 or not re.fullmatch(r"[\w#.+\-*/() ]+", source, re.ASCII):
+        raise PlanError(f"Cannot read the expression {expression!r}.")
+    names = set(re.findall(r"#(\w+)", source))
+    for name in names:
+        if name not in variables:
+            raise PlanError(f"Unknown variable #{name}.")
+    text = re.sub(r"(?<![\w.])(\d+(?:\.\d+)?)\s*mm\b", r"(\1*_mm)", source)
+    text = re.sub(r"#(\w+)", r"_v_\1", text)
+    try:
+        tree = ast.parse(text.strip(), mode="eval").body
+    except (SyntaxError, ValueError, RecursionError):
+        raise PlanError(f"Cannot read the expression {expression!r}.") from None
+
+    def walk(node):
+        """(value, power of length)"""
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return float(node.value), 0
+        if isinstance(node, ast.Name) and node.id == "_mm":
+            return 1.0, 1
+        if isinstance(node, ast.Name) and node.id.startswith("_v_") and node.id[3:] in names:
+            return variables[node.id[3:]], 1
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            v, p = walk(node.operand)
+            return (-v if isinstance(node.op, ast.USub) else v), p
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            (a, p), (b, q) = walk(node.left), walk(node.right)
+            if isinstance(node.op, (ast.Add, ast.Sub)) and p != q:
+                raise PlanError(f"{expression!r} adds a length to a plain number; write mm.")
+            try:
+                value = _OPS[type(node.op)](a, b)
+            except (ZeroDivisionError, OverflowError):
+                raise PlanError(f"Cannot compute {expression!r}.") from None
+            return value, p + q if isinstance(node.op, ast.Mult) else p - q if isinstance(node.op, ast.Div) else p
+        raise PlanError(f"Only numbers, #names and + - * / are allowed: {expression!r}.")
+
+    value, power = walk(tree)
+    if power != 1 and (power != 0 or names or "mm" in source):
+        raise PlanError(f"{expression!r} is not a length.")
+    if not math.isfinite(value) or abs(value) > 500000:
+        raise PlanError(f"{expression!r} is outside +-500 m.")
+    return value
+
+
+def onshape_text(expression):
+    """The expression as Onshape reads it: unchanged, except that a plain number is in mm."""
+    text = format(expression, ".17g") if isinstance(expression, float) else str(expression).strip()
+    return text if "#" in text or "mm" in text else f"({text}) * 1 mm"
+
+
+# --- Onshape feature JSON ---
+def _quantity(parameter, expression):
+    return {"btType": "BTMParameterQuantity-147", "parameterId": parameter, "expression": expression}
+
+
+def _enum(parameter, name, value):
+    return {"btType": "BTMParameterEnum-145", "parameterId": parameter, "enumName": name, "value": value}
+
+
+def _boolean(parameter, value):
+    return {"btType": "BTMParameterBoolean-144", "parameterId": parameter, "value": value}
+
+
+def _queries(parameter, *queries):
+    rows = [q if isinstance(q, dict) else {"btType": "BTMIndividualQuery-138", "queryString": f"query={q};"}
+            for q in queries]
+    return {"btType": "BTMParameterQueryList-148", "parameterId": parameter, "queries": rows}
+
+
+def _string(parameter, value):
+    return {"btType": "BTMParameterString-149", "parameterId": parameter, "value": value}
+
+
+def _feature(kind, name, parameters):
+    return {"btType": "BTMFeature-134", "featureType": kind, "name": name, "parameters": parameters}
+
+
+def _plane(name):
+    return f'qCreatedBy(makeId("{name}"), EntityType.FACE)'
+
+
+def variable_feature(name, expression):
+    return _feature("assignVariable", name, [
+        _enum("variableType", "VariableType", "LENGTH"), _string("name", name),
+        _quantity("lengthValue", onshape_text(expression)),
+        _quantity("value", onshape_text(expression))])
+
+
+def _constraint(kind, name, *parameters):
+    return {"btType": "BTMSketchConstraint-2", "constraintType": kind, "entityId": name, "parameters": list(parameters)}
+
+
+def _line(name, a, b):
+    length = math.dist(a, b)
+    return {"btType": "BTMSketchCurveSegment-155", "entityId": name, "startPointId": f"{name}.start",
+            "endPointId": f"{name}.end", "startParam": 0.0, "endParam": length / 1e3, "isConstruction": False,
+            "geometry": {"btType": "BTCurveGeometryLine-117", "pntX": a[0] / 1e3, "pntY": a[1] / 1e3,
+                         "dirX": (b[0] - a[0]) / length, "dirY": (b[1] - a[1]) / length}}
+
+
+def _at(sketch_id, point, expressions, values):
+    """Fix a sketch point by its signed distances from the origin."""
+    out = []
+    for direction, alignment, expression, value in zip(("HORIZONTAL", "VERTICAL"), ("VERTICAL", "HORIZONTAL"),
+                                                       expressions, values):
+        name = f"{point}.{direction.lower()}"
+        ends = (_string("localFirst", point), _queries("externalSecond", 'qCreatedBy(makeId("Origin"), EntityType.VERTEX)'))
+        if value == 0:
+            out.append(_constraint(alignment, name, *ends))
+            continue
+        text = onshape_text(expression)
+        out.append(_constraint("DISTANCE", name, *ends, _enum("direction", "DimensionDirection", direction),
+                               _quantity("length", text if value > 0 else f"-({text})")))
+    return out
+
+
+def sketch_feature(row, variables):
+    entities, constraints = [], []
+    v = lambda e: evaluate(e, variables)
+    for k, shape in enumerate(row["shapes"]):
+        tag = f"{row['id']}_{k}"
+        kind = shape["kind"]
+        if kind == "circle":
+            x, y = (v(e) for e in shape["center"])
+            entities.append({"btType": "BTMSketchCurve-4", "entityId": tag, "centerId": f"{tag}.center",
+                             "isConstruction": False,
+                             "geometry": {"btType": "BTCurveGeometryCircle-115", "radius": v(shape["diameter"]) / 2e3,
+                                          "xCenter": x / 1e3, "yCenter": y / 1e3, "xDir": 1.0, "yDir": 0.0,
+                                          "clockwise": False}})
+            constraints.append(_constraint("DIAMETER", f"{tag}.d", _string("localFirst", tag),
+                                           _quantity("length", onshape_text(shape["diameter"]))))
+            constraints += _at(row["id"], f"{tag}.center", shape["center"], (x, y))
+            continue
+        points = shape["points"]
+        xy = [tuple(v(e) for e in p) for p in points]
+        n = len(points)
+        for i in range(n):
+            entities.append(_line(f"{tag}_{i}", xy[i], xy[(i + 1) % n]))
+            constraints.append(_constraint("COINCIDENT", f"{tag}_{i}.join", _string("localFirst", f"{tag}_{i}.end"),
+                                           _string("localSecond", f"{tag}_{(i + 1) % n}.start")))
+            constraints += _at(row["id"], f"{tag}_{i}.start", points[i], xy[i])
+    return {"btType": "BTMSketch-151", "featureType": "newSketch", "name": row["id"],
+            "parameters": [_queries("sketchPlane", _plane(row["plane"]))],
+            "entities": entities, "constraints": constraints}
+
+
+def _profile(feature_id):
+    return {"btType": "BTMIndividualSketchRegionQuery-140", "featureId": feature_id}
+
+
+def feature_json(row, variables, ids):
+    kind = row["type"]
+    text = lambda key: onshape_text(row[key])
+    if kind == "sketch":
+        return sketch_feature(row, variables)
+    if kind in ("extrude", "revolve"):
+        common = [_enum("bodyType", "ExtendedToolBodyType", "SOLID"),
+                  _enum("operationType", "NewBodyOperationType", row["operation"]),
+                  _queries("entities", _profile(ids[row["sketch"]])), _boolean("defaultScope", True)]
+        if kind == "extrude":
+            through = row.get("depth") == "through"
+            end = [_enum("endBound", "BoundingType", "THROUGH_ALL" if through else "BLIND")]
+            if not through:
+                end.append(_quantity("depth", text("depth")))
+            return _feature("extrude", row["id"], common + end + [
+                _boolean("oppositeDirection", bool(row.get("opposite", False)))])
+        edge = f'sketchEntityQuery(makeId("{ids[row["sketch"]]}"), EntityType.EDGE, "{row["sketch"]}_0_{row["axis_edge"]}")'
+        return _feature("revolve", row["id"], common + [_queries("axis", edge),
+                                                        _enum("revolveType", "RevolveType", "FULL")])
+    if kind == "fillet":
+        edges = f'qCreatedBy(makeId("{ids[row["of"]]}"), EntityType.EDGE)'
+        if row.get("parallel_to"):
+            vector = {"X": "1, 0, 0", "Y": "0, 1, 0", "Z": "0, 0, 1"}[row["parallel_to"]]
+            edges = f"qParallelEdges({edges}, vector({vector}))"
+        return _feature("fillet", row["id"], [_queries("entities", edges), _quantity("radius", text("radius"))])
+    # linear pattern of features along the normal of a default plane
+    normal = {"X": "Right", "Y": "Front", "Z": "Top"}[row["direction"]]
+    return _feature("linearPattern", row["id"], [
+        _enum("patternType", "PatternType", "FEATURE"),
+        {"btType": "BTMParameterFeatureList-1749", "parameterId": "instanceFunction",
+         "featureIds": [ids[f] for f in row["features"]]},
+        _queries("directionOne", _plane(normal)), _quantity("distance", text("spacing")),
+        _quantity("instanceCount", str(row["count"])),
+        _boolean("oppositeDirection", bool(row.get("opposite", False)))])
+
+
+# --- plan check ---
+_KEYS = {
+    "sketch": ({"type", "id", "plane", "shapes"}, set()),
+    "extrude": ({"type", "id", "sketch", "operation", "depth"}, {"opposite"}),
+    "revolve": ({"type", "id", "sketch", "operation", "axis_edge"}, set()),
+    "fillet": ({"type", "id", "of", "radius"}, {"parallel_to"}),
+    "linear_pattern": ({"type", "id", "features", "direction", "spacing", "count"}, {"opposite"}),
+}
+
+
+def _need(condition, message):
+    if not condition:
+        raise PlanError(message)
+
+
+def _positive(row, key, variables):
+    _need(evaluate(row[key], variables) > 0, f"{row.get('id', key)}: {key} must be positive.")
+
+
+def _pair(value, what):
+    _need(isinstance(value, (list, tuple)) and len(value) == 2, f"{what} must be two values.")
+
+
+def _check_sketch(row, variables):
+    _need(row["plane"] in PLANES, f"{row['id']}: plane must be Top, Front or Right.")
+    _need(isinstance(row["shapes"], list) and 1 <= len(row["shapes"]) <= 100, f"{row['id']}: give 1 to 100 shapes.")
+    shapes = []
+    for shape in row["shapes"]:
+        _need(isinstance(shape, dict), f"{row['id']}: a shape must be an object.")
+        kind = shape.get("kind")
+        if kind == "circle":
+            _need(set(shape) == {"kind", "center", "diameter"}, f"{row['id']}: a circle needs center and diameter.")
+            _pair(shape["center"], "center")
+            _positive(shape, "diameter", variables)
+            for e in shape["center"]:
+                evaluate(e, variables)
+        elif kind == "rectangle":
+            _need(set(shape) == {"kind", "center", "size"}, f"{row['id']}: a rectangle needs center and size.")
+            _pair(shape["center"], "center")
+            _pair(shape["size"], "size")
+            for e in shape["size"]:
+                _need(evaluate(e, variables) > 0, f"{row['id']}: size must be positive.")
+            for e in shape["center"]:
+                evaluate(e, variables)
+            # plain numbers become text with mm, so that sums stay lengths
+            c, s = ([onshape_text(e) for e in shape[k]] for k in ("center", "size"))
+            c = [None if evaluate(e, variables) == 0 else t for e, t in zip(shape["center"], c)]
+            corner = lambda i, sign: (f"{sign}({s[i]})/2" if c[i] is None else f"({c[i]}) {sign} ({s[i]})/2")
+            shape = {"kind": "polygon", "points": [[corner(0, a), corner(1, b)] for a, b in
+                                                   (("-", "-"), ("+", "-"), ("+", "+"), ("-", "+"))]}
+            shape["points"] = [[e.removeprefix("+") for e in p] for p in shape["points"]]
+            xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
+            _need(all(math.dist(q, r) > 1e-5 for q, r in zip(xy, xy[1:] + xy[:1])), f"{row['id']}: the rectangle is too thin.")
+        elif kind == "polygon":
+            _need(set(shape) == {"kind", "points"} and isinstance(shape["points"], list)
+                  and 3 <= len(shape["points"]) <= 100, f"{row['id']}: a polygon needs 3 to 100 points.")
+            for p in shape["points"]:
+                _pair(p, "point")
+            xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
+            _need(all(math.dist(a, b) > 1e-5 for a, b in zip(xy, xy[1:] + xy[:1])),
+                  f"{row['id']}: two neighbouring points coincide.")
+            area = 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(xy, xy[1:] + xy[:1]))
+            _need(abs(area) > 1e-8, f"{row['id']}: the polygon has no area.")
+        else:
+            raise PlanError(f"{row['id']}: unknown shape {kind!r}.")
+        shapes.append(shape)
+    return {**row, "shapes": shapes}
+
+
+def check_plan(plan):
+    """The plan with rectangles written as polygons, and its variable values in mm; PlanError if anything is wrong."""
+    _need(isinstance(plan, dict) and set(plan) <= {"variables", "features"}, "A plan has variables and features.")
+    variables = {}
+    given = plan.get("variables", {})
+    _need(isinstance(given, dict), "variables must be an object.")
+    for name, expression in given.items():
+        _need(isinstance(name, str) and NAME.fullmatch(name), f"Bad variable name {name!r}.")
+        variables[name] = evaluate(expression, variables)
+    rows = plan.get("features")
+    _need(isinstance(rows, list) and 1 <= len(rows) <= 100, "Give 1 to 100 features.")
+    seen, out = {}, []
+    for row in rows:
+        _need(isinstance(row, dict) and row.get("type") in _KEYS, "Unknown feature type.")
+        required, optional = _KEYS[row["type"]]
+        _need(required <= set(row) <= required | optional,
+              f"{row['type']} needs {sorted(required)} and may have {sorted(optional)}.")
+        name = row["id"]
+        _need(isinstance(name, str) and NAME.fullmatch(name), f"Bad id {name!r}.")
+        _need(name not in seen and name not in variables, f"The id {name} is used twice.")
+        kind = row["type"]
+        if kind == "sketch":
+            row = _check_sketch(row, variables)
+        elif kind in ("extrude", "revolve"):
+            _need(seen.get(row["sketch"], {}).get("type") == "sketch", f"{name}: no earlier sketch {row['sketch']!r}.")
+            _need(row["operation"] in OPERATIONS, f"{name}: operation must be NEW, ADD or REMOVE.")
+            _need(row["operation"] == "NEW" or any(r["type"] in ("extrude", "revolve") for r in seen.values()),
+                  f"{name}: there is no body yet, use NEW.")
+            if kind == "extrude":
+                if row["depth"] == "through":
+                    _need(row["operation"] == "REMOVE", f"{name}: depth through is for REMOVE only.")
+                else:
+                    _positive(row, "depth", variables)
+            else:
+                shape = seen[row["sketch"]]["shapes"][0]
+                _need(shape["kind"] == "polygon" and type(row["axis_edge"]) is int
+                      and 0 <= row["axis_edge"] < len(shape["points"]),
+                      f"{name}: axis_edge must be an edge number of the sketch's first polygon.")
+                xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
+                a, b = xy[row["axis_edge"]], xy[(row["axis_edge"] + 1) % len(xy)]
+                side = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in xy]
+                _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
+        elif kind == "fillet":
+            _need(seen.get(row["of"], {}).get("type") in ("extrude", "revolve"), f"{name}: no earlier solid {row['of']!r}.")
+            _need(row.get("parallel_to", "X") in AXES, f"{name}: parallel_to must be X, Y or Z.")
+            _positive(row, "radius", variables)
+        else:
+            _need(isinstance(row["features"], list) and row["features"]
+                  and all(seen.get(f, {}).get("type") in ("extrude", "revolve") for f in row["features"]),
+                  f"{name}: pattern earlier extrude or revolve features.")
+            _need(row["direction"] in AXES, f"{name}: direction must be X, Y or Z.")
+            _need(type(row["count"]) is int and 2 <= row["count"] <= 1000, f"{name}: count must be 2 to 1000.")
+            _positive(row, "spacing", variables)
+        _need(type(row.get("opposite", False)) is bool, f"{name}: opposite must be true or false.")
+        seen[name] = row
+        out.append(row)
+    return {"variables": given, "features": out}, variables
+
+
+# --- requests ---
+def create_document(request, name):
+    reply = request("/documents", {"name": name, "isPublic": False})
+    document_id, workspace = reply["id"], reply["defaultWorkspace"]["id"]
+    if not ID.fullmatch(document_id) or not ID.fullmatch(workspace):
+        raise ValueError("Unexpected document reply.")
+    if reply.get("public") is not False:
+        return {"status": "error", "stage": "privacy", "document_id": document_id,
+                "error": "Onshape did not confirm that the document is private. It was not recorded, check it by hand."}
+    elements = request(f"/documents/d/{document_id}/w/{workspace}/elements")
+    studios = [e["id"] for e in elements if e.get("elementType") == "PARTSTUDIO"]
+    if len(studios) != 1:
+        raise ValueError("Expected one Part Studio.")
+    entry = {"name": name, "workspace_id": workspace, "element_id": studios[0], "variables": {}}
+    record_document(document_id, entry)
+    return {"document_id": document_id, **entry, "public": False,
+            "url": f"https://cad.onshape.com/documents/{document_id}/w/{workspace}/e/{studios[0]}"}
+
+
+def confirm_private(request, document_id):
+    """Read the document again before every write: someone may have made it public."""
+    if request(f"/documents/{document_id}").get("public") is not False:
+        raise PlanError("Onshape does not confirm that this document is private now. Nothing was written.")
+
+
+def _features_path(document_id, entry):
+    return f"/partstudios/d/{document_id}/w/{entry['workspace_id']}/e/{entry['element_id']}/features"
+
+
+def _call(feature):
+    return {"btType": "BTFeatureDefinitionCall-1406", "feature": feature}
+
+
+def _state(reply):
+    return reply.get("featureState", {}).get("featureStatus")
+
+
+def build_part(request, document_id, plan, entry):
+    checked, variables = check_plan(plan)
+    _need(not entry["variables"], "This document already has a part; make a new document.")
+    confirm_private(request, document_id)
+    path, ids, made, names = _features_path(document_id, entry), {}, [], {}
+    steps = [("variable", n, lambda n=n, e=e: variable_feature(n, e)) for n, e in checked["variables"].items()]
+    steps += [(r["type"], r["id"], lambda r=r: feature_json(r, variables, ids)) for r in checked["features"]]
+    try:
+        for kind, name, make in steps:
+            reply = request(path, _call(make()))
+            feature_id, state = reply["feature"]["featureId"], _state(reply)
+            if not isinstance(feature_id, str) or not re.fullmatch(r"[A-Za-z0-9_+/=-]{1,64}", feature_id):
+                raise ValueError("Unexpected feature id.")
+            ids[name] = feature_id
+            made.append({"id": name, "type": kind, "feature_id": feature_id, "state": state})
+            if kind == "variable":
+                names[name] = feature_id
+            if state != "OK":
+                return {"status": "error", "stage": "feature", "features": made,
+                        "error": f"{name} is {state}. Stopped here; later features were not sent."}
+    except Exception as exc:
+        exc.features_made = made
+        raise
+    finally:
+        if made:
+            record_document(document_id, {**entry, "variables": names or {"": ""}})
+    return {"features": made}
+
+
+def set_variables(request, document_id, values, entry):
+    known = {k: v for k, v in entry["variables"].items() if k}
+    _need(isinstance(values, dict) and values, "Give at least one variable.")
+    for name, expression in values.items():
+        _need(name in known, f"Unknown variable {name!r}.")
+        _need("#" not in str(expression), "Give a number in mm.")
+        _need(evaluate(expression, {}) > 0, f"{name} must be positive.")
+    confirm_private(request, document_id)
+    path, rows = _features_path(document_id, entry), []
+    for name, expression in values.items():
+        reply = request(f"{path}/featureid/{known[name]}",
+                        _call({**variable_feature(name, expression), "featureId": known[name]}))
+        rows.append({"variable": name, "state": _state(reply)})
+        if rows[-1]["state"] != "OK":
+            return {"status": "error", "stage": "feature", "variables": rows, "error": f"{name} is {rows[-1]['state']}."}
+    listed = request(path)
+    bad = sorted(k for k, s in listed.get("featureStates", {}).items() if s.get("featureStatus") != "OK")
+    if bad:
+        return {"status": "error", "stage": "feature", "variables": rows, "not_ok": bad,
+                "error": "A feature broke after the change."}
+    return {"variables": rows}
+
+
+def check_part(request, document_id, expected, tolerance, entry):
+    allowed = {"volume_mm3", "area_mm2", "bodies", "faces"}
+    _need(isinstance(expected, dict) and expected and set(expected) <= allowed, f"expected may have {sorted(allowed)}.")
+    _need(all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in expected.values()),
+          "Expected values must be positive numbers.")
+    _need(type(tolerance) in (int, float) and 0 < tolerance < 1, "tolerance must be between 0 and 1.")
+    base = _features_path(document_id, entry)
+    studio = base.removesuffix("/features")
+    states = request(base).get("featureStates", {})
+    bad = sorted(k for k, s in states.items() if s.get("featureStatus") != "OK")
+    mass = [b for b in request(f"{studio}/massproperties?massAsGroup=false").get("bodies", {}).values()]
+    details = request(f"{studio}/bodydetails").get("bodies", [])
+    measured = {"volume_mm3": sum(b["volume"][0] for b in mass) * 1e9, "area_mm2": sum(b["periphery"][0] for b in mass) * 1e6,
+                "bodies": len(details), "faces": sum(len(b.get("faces", [])) for b in details)}
+    rows = {}
+    for key, want in expected.items():
+        got = measured[key]
+        ok = got == want if key in ("bodies", "faces") else abs(got / want - 1) <= tolerance
+        rows[key] = {"expected": want, "measured": got, "passed": bool(ok)}
+    return {"passed": all(r["passed"] for r in rows.values()) and not bad, "checks": rows, "measured": measured,
+            "features_not_ok": bad}
+
+
+_HEADS = {".x_t": lambda h: b"**PARASOLID" in h, ".step": lambda h: h.lstrip().startswith(b"ISO-10303-21"),
+          ".stp": lambda h: h.lstrip().startswith(b"ISO-10303-21"),
+          ".sat": lambda h: re.match(rb"\d+[ \t]+\d+[ \t]+\d+[ \t]+\d+[ \t]*\r?\n", h.lstrip()) is not None}
+
+
+def read_cad_file(path, max_bytes):
+    _need(not str(path).startswith(("\\\\", "//")), "Give a local path, not a network share.")
+    path = Path(path)
+    check = _HEADS.get(path.suffix.lower())
+    _need(check is not None and path.is_file(), "Give an existing .x_t, .step, .stp or .sat file.")
+    _need(path.stat().st_size <= max_bytes, f"The file is larger than {max_bytes} bytes.")
+    data = path.read_bytes()
+    _need(check(data[:4096]), "The file content does not match its extension.")
+    return path.name, data
+
+
+def multipart(fields, filename, data, boundary):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", filename)
+    parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+             for k, v in fields.items()]
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{safe}"\r\n'
+                 f"Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n")
+    return b"".join(parts) + f"--{boundary}--\r\n".encode()
+
+
+def import_fields(filename):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", filename)
+    return {"encodedFilename": safe, "translate": "true", "flattenAssemblies": "true",
+            "allowFaultyParts": "false", "storeInDocument": "false"}

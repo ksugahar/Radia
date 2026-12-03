@@ -1,0 +1,238 @@
+"""Guards: onshape authoring checks, request order, ledger and privacy. Assumes: no network; Onshape replies are stubs."""
+import asyncio
+import io
+import json
+import math
+
+import pytest
+
+from radia_mcp.onshape import authoring, server
+
+DID, WID, EID = "a" * 24, "b" * 24, "c" * 24
+PLATE = {"variables": {"w": 100, "t": 10, "hole": 8}, "features": [
+    {"type": "sketch", "id": "base", "plane": "Top", "shapes": [{"kind": "rectangle", "center": [0, 0], "size": ["#w", 60]}]},
+    {"type": "extrude", "id": "body", "sketch": "base", "operation": "NEW", "depth": "#t"},
+    {"type": "sketch", "id": "holes", "plane": "Top", "shapes": [
+        {"kind": "circle", "center": [x, y], "diameter": "#hole"} for x in (-40, 40) for y in (-20, 20)]},
+    {"type": "extrude", "id": "cut", "sketch": "holes", "operation": "REMOVE", "depth": "through"}]}
+SHAFT = {"features": [
+    {"type": "sketch", "id": "s", "plane": "Front", "shapes": [{"kind": "polygon", "points": [[0, 0], [0, 50], [10, 50], [10, 0]]}]},
+    {"type": "revolve", "id": "r", "sketch": "s", "operation": "NEW", "axis_edge": 0},
+    {"type": "fillet", "id": "f", "of": "r", "radius": 1},
+    {"type": "linear_pattern", "id": "p", "features": ["r"], "direction": "X", "spacing": 30, "count": 3}]}
+
+
+@pytest.fixture
+def onshape(monkeypatch, tmp_path):
+    monkeypatch.setenv("ONSHAPE_AUTHORING_LEDGER", str(tmp_path / "ledger.json"))
+    monkeypatch.setenv("ONSHAPE_ACCESS_KEY", "dummy-access")
+    monkeypatch.setenv("ONSHAPE_SECRET_KEY", "dummy-secret")
+
+    class Stub:
+        sent, public, bad, replies = [], False, None, {}
+
+        def open(self, request, timeout):
+            path = request.full_url.removeprefix("https://cad.onshape.com/api/v11")
+            assert path != request.full_url
+            if path == f"/documents/{DID}":
+                return io.BytesIO(json.dumps({"public": self.public}).encode())
+            body = request.data
+            if body and request.headers["Content-type"] == "application/json":
+                body = json.loads(body)
+            self.sent.append((request.get_method(), path, body))
+            for end, reply in self.replies.items():
+                if path.endswith(end):
+                    return io.BytesIO(json.dumps(reply).encode())
+            if path == "/documents":
+                reply = {"id": DID, "public": self.public, "defaultWorkspace": {"id": WID}}
+            elif path.endswith("/elements"):
+                reply = [{"id": EID, "elementType": "PARTSTUDIO"}]
+            elif request.get_method() == "POST":
+                n = sum(1 for m, p, b in self.sent if p.endswith("/features"))
+                reply = {"feature": {"featureId": f"F{n}"}, "featureState": {"featureStatus": "ERROR" if n == self.bad else "OK"}}
+            else:
+                reply = {"featureStates": {}}
+            return io.BytesIO(json.dumps(reply).encode())
+
+    stub = Stub()
+    stub.sent, stub.replies = [], {}
+    monkeypatch.setattr(server, "build_opener", lambda *args: stub)
+    return stub
+
+
+def call(tool, *args, **kwargs):
+    return asyncio.run(tool(*args, **kwargs))
+
+
+def make(stub):
+    assert call(server.onshape_create_document, "test")["status"] == "ok"
+    stub.sent.clear()
+
+
+def test_plate_requests_are_in_order_and_driven_by_variables(onshape):
+    make(onshape)
+    result = call(server.onshape_build_part, DID, PLATE, dry_run=False)
+    assert result["status"] == "ok", result
+    kinds = [b["feature"]["featureType"] for _, _, b in onshape.sent]
+    assert kinds == ["assignVariable"] * 3 + ["newSketch", "extrude", "newSketch", "extrude"]
+    text = json.dumps([b for _, _, b in onshape.sent])
+    assert '"expression": "#hole"' in text and '"expression": "#t"' in text and "#w" in json.dumps(onshape.sent[3][2])
+    assert '"featureId": "F4"' in json.dumps(onshape.sent[4][2]) and '"featureId": "F6"' in json.dumps(onshape.sent[6][2])
+    sketch = onshape.sent[3][2]["feature"]
+    starts = sorted((round(e["geometry"]["pntX"], 9), round(e["geometry"]["pntY"], 9)) for e in sketch["entities"])
+    assert starts == [(-0.05, -0.03), (-0.05, 0.03), (0.05, -0.03), (0.05, 0.03)]
+
+
+def test_shaft_fillet_and_pattern_refer_to_returned_ids(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, SHAFT, dry_run=False)["status"] == "ok"
+    assert [b["feature"]["featureType"] for _, _, b in onshape.sent] == ["newSketch", "revolve", "fillet", "linearPattern"]
+    assert 's_0_0' in json.dumps(onshape.sent[1][2]) and 'makeId(\\"F2\\")' in json.dumps(onshape.sent[2][2])
+    assert '"featureIds": ["F2"]' in json.dumps(onshape.sent[3][2])
+
+
+def edit(plan, path, value):
+    plan = json.loads(json.dumps(plan))
+    node = plan
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = value
+    return plan
+
+
+BAD = [
+    edit(PLATE, ["features", 1, "depth"], "#nope"), edit(PLATE, ["features", 1, "id"], "base"),
+    edit(PLATE, ["features", 1, "sketch"], "none"), edit(PLATE, ["variables", "t"], 0),
+    edit(PLATE, ["features", 1, "operation"], "CUT"), edit(PLATE, ["features", 1, "operation"], "ADD"),
+    edit(PLATE, ["features", 1, "depth"], "__import__('os').getcwd()"), edit(PLATE, ["features", 1, "depth"], "#t.real"),
+    edit(PLATE, ["features", 1, "depth"], "#t*#t"), edit(PLATE, ["features", 1, "depth"], "1/0"),
+    edit(PLATE, ["features", 1, "depth"], True), edit(PLATE, ["features", 0, "plane"], "Left"),
+    edit(SHAFT, ["features", 1, "axis_edge"], 9), edit(SHAFT, ["features", 0, "shapes", 0, "points", 2], [-10, 50]),
+    edit(SHAFT, ["features", 3, "count"], 1), edit(PLATE, ["features", 0, "shapes", 0, "center"], [1e20, 0]), {"features": []}, {"features": [{"type": "sketch"}]},
+]
+
+
+@pytest.mark.parametrize("plan", BAD)
+def test_bad_plan_sends_nothing(onshape, plan):
+    make(onshape)
+    for dry_run in (True, False):
+        result = call(server.onshape_build_part, DID, plan, dry_run=dry_run)
+        assert (result["status"], result["stage"]) == ("error", "input"), result
+    assert onshape.sent == []
+
+
+def test_dry_run_is_the_default_and_sends_nothing(onshape):
+    result = call(server.onshape_build_part, DID, PLATE)
+    assert result["status"] == "ok" and result["dry_run"] and result["variables_mm"]["w"] == 100 and onshape.sent == []
+
+
+def test_only_listed_documents_are_written(onshape, tmp_path):
+    f = tmp_path / "a.x_t"
+    f.write_text("**PARASOLID !\n")
+    for result in (call(server.onshape_build_part, DID, PLATE, dry_run=False), call(server.onshape_set_variables, DID, {"t": 1}),
+                   call(server.onshape_check_part, DID, {"faces": 1}), call(server.onshape_import_cad, DID, str(f))):
+        assert (result["status"], result["stage"]) == ("error", "input")
+    assert onshape.sent == []
+
+
+@pytest.mark.parametrize("public", [True, None])
+def test_a_document_not_confirmed_private_is_not_listed(onshape, public):
+    onshape.public = public
+    result = call(server.onshape_create_document, "test")
+    assert (result["status"], result["stage"]) == ("error", "privacy")
+    assert onshape.sent[0][2]["isPublic"] is False and authoring.owned_documents() == {}
+
+
+def test_build_stops_at_the_first_failed_feature(onshape):
+    make(onshape)
+    onshape.bad = 2
+    result = call(server.onshape_build_part, DID, PLATE, dry_run=False)
+    assert result["status"] == "error" and [f["state"] for f in result["features"]] == ["OK", "ERROR"]
+    assert len(onshape.sent) == 2
+    assert call(server.onshape_build_part, DID, PLATE, dry_run=False)["stage"] == "input"     # never built twice
+
+
+def test_no_keys_sends_nothing(onshape, monkeypatch):
+    make(onshape)
+    monkeypatch.delenv("ONSHAPE_SECRET_KEY")
+    result = call(server.onshape_build_part, DID, PLATE, dry_run=False)
+    assert result["stage"] == "auth" and onshape.sent == [] and "dummy" not in json.dumps(result)
+
+
+def test_set_variables_updates_the_feature_and_reports_breaks(onshape):
+    make(onshape)
+    call(server.onshape_build_part, DID, PLATE, dry_run=False)
+    onshape.sent.clear()
+    assert call(server.onshape_set_variables, DID, {"t": 12})["status"] == "ok"
+    assert onshape.sent[0][1].endswith("/features/featureid/F2") and '"(12) * 1 mm"' in json.dumps(onshape.sent[0][2])
+    for bad in ({"zz": 1}, {"t": -1}, {"t": "#w"}, {}):
+        onshape.sent.clear()
+        assert call(server.onshape_set_variables, DID, bad)["status"] == "error" and onshape.sent == []
+    onshape.replies["/features"] = {"featureStates": {"F5": {"featureStatus": "ERROR"}}}
+    assert call(server.onshape_set_variables, DID, {"t": 12})["not_ok"] == ["F5"]
+
+
+@pytest.mark.parametrize("scale,passed", [(1.0, True), (1 + 2e-6, False)])
+def test_check_compares_with_the_closed_form(onshape, scale, passed):
+    make(onshape)
+    volume = 60000 - 4 * math.pi * 16 * 10
+    onshape.replies = {"massAsGroup=false": {"bodies": {"J": {"volume": [volume * scale * 1e-9] * 3, "periphery": [1e-2] * 3}}},
+                       "/bodydetails": {"bodies": [{"faces": [{}] * 10}]}}
+    result = call(server.onshape_check_part, DID, {"volume_mm3": volume, "faces": 10, "bodies": 1})
+    assert result["passed"] is passed, result
+    onshape.replies["massAsGroup=false"] = {"bodies": {}}
+    assert call(server.onshape_check_part, DID, {"volume_mm3": volume})["passed"] is False
+
+
+def test_import_checks_the_file_and_refuses_faulty_parts(onshape, tmp_path):
+    make(onshape)
+    for name, text in (("a.txt", "**PARASOLID"), ("a.step", "**PARASOLID"), ("a.x_t", "ISO-10303-21;"), ("a.sat", "x")):
+        f = tmp_path / name
+        f.write_text(text)
+        assert call(server.onshape_import_cad, DID, str(f))["stage"] == "input"
+    assert onshape.sent == []
+    f = tmp_path / "ok.x_t"
+    f.write_text("**PARASOLID !\n")
+    tid = "d" * 24
+    onshape.replies = {f"/w/{WID}": {"translationId": tid}, f"/translations/{tid}": {"requestState": "DONE", "resultElementIds": [EID]}}
+    result = call(server.onshape_import_cad, DID, str(f))
+    assert result["element_ids"] == [EID], result
+    body = onshape.sent[0][2]
+    assert b'name="allowFaultyParts"\r\n\r\nfalse' in body and b"**PARASOLID !" in body
+
+
+@pytest.mark.parametrize("expression,value,text", [
+    (10, 10, "(10) * 1 mm"), ("10", 10, "(10) * 1 mm"), ("12 mm", 12, "12 mm"), ("#w/2", 50, "#w/2"),
+    ("#w - 10 mm", 90, "#w - 10 mm"), ("-(#w + 5 mm)*2", -210, "-(#w + 5 mm)*2"), ("#w/(2+3)", 20, "#w/(2+3)")])
+def test_expressions(expression, value, text):
+    assert authoring.evaluate(expression, {"w": 100.0}) == pytest.approx(value)
+    assert authoring.onshape_text(expression) == text
+
+
+@pytest.mark.parametrize("expression", ["#w - 10", "#w*#w", "#w/#w", "2 mm * 3 mm", "1e999", "#w**2", "600000", "(1", ""])
+def test_wrong_expressions(expression):
+    with pytest.raises(authoring.PlanError):
+        authoring.evaluate(expression, {"w": 100.0})
+
+
+def test_a_document_made_public_later_is_not_written(onshape, tmp_path):
+    make(onshape)
+    call(server.onshape_build_part, DID, PLATE, dry_run=False)
+    f = tmp_path / "ok.x_t"
+    f.write_text("**PARASOLID !\n")
+    onshape.public = True
+    onshape.sent.clear()
+    for result in (call(server.onshape_set_variables, DID, {"t": 1}), call(server.onshape_import_cad, DID, str(f))):
+        assert (result["status"], result["stage"]) == ("error", "input")
+    assert onshape.sent == []
+
+
+def test_network_path_and_empty_import_are_refused(onshape, tmp_path):
+    make(onshape)
+    for path in ("//host/share/a.x_t", "\\\\host\\share\\a.x_t"):
+        assert "local path" in call(server.onshape_import_cad, DID, path)["error"]
+    f = tmp_path / "ok.x_t"
+    f.write_text("**PARASOLID !\n")
+    tid = "d" * 24
+    onshape.replies = {f"/w/{WID}": {"translationId": tid}, f"/translations/{tid}": {"requestState": "DONE", "resultElementIds": []}}
+    assert call(server.onshape_import_cad, DID, str(f))["status"] == "error"

@@ -1,4 +1,4 @@
-"""Version-pinned Onshape CAD export with local provenance."""
+"""Version-pinned Onshape CAD export and authoring of parts in private documents."""
 
 import base64
 import hashlib
@@ -24,6 +24,7 @@ from pydantic import Field
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.server_hardening import ANN_READONLY_WEB
 
+from . import authoring
 from .assembly import inspect_assembly
 from .discovery import ID as _ID, ORIGIN as _ORIGIN, discover, parse_document_url
 from .parameters import UnknownConfigurationParameters, read_parameters
@@ -610,10 +611,158 @@ def _export_cad(document_id, element_id, version_id, element_type, export_dir,
         return _error(stage, "Unexpected Onshape response.")
 
 
+def _author(stage, action):
+    """Run one authoring action. Writes go only to documents in the local ledger."""
+    authorization = _authorization()
+    if authorization is None:
+        return _auth_error()
+    opener = build_opener(_NoRedirect())
+
+    def request(path, body=None, content_type=None):
+        data = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
+        headers = {"Accept": "application/json", "Authorization": authorization}
+        if data is not None:
+            headers["Content-Type"] = content_type or "application/json"
+        with opener.open(Request(_ORIGIN + _API + path, data=data, headers=headers), timeout=120) as response:
+            payload = response.read(32 * 1024 * 1024 + 1)
+            if len(payload) > 32 * 1024 * 1024:
+                raise ValueError("Onshape response too large.")
+            return json.loads(payload)
+
+    def failed(message, exc, **more):
+        made = getattr(exc, "features_made", None)
+        return {**_error(stage, message), **more, **({"features": made} if made else {})}
+
+    try:
+        return {"status": "ok", **action(request)}
+    except authoring.PlanError as exc:
+        return _error("input", str(exc))
+    except HTTPError as exc:
+        exc.close()
+        return failed("Onshape rejected the request. Check the key's write permission.", exc, http_status=exc.code)
+    except (URLError, OSError, HTTPException) as exc:
+        return failed("Onshape connection or local file failed. The last request may have reached Onshape.", exc)
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        return failed("Unexpected Onshape response.", exc)
+
+
+async def _author_thread(stage, action, check=None):
+    """check runs before the keys are read, so a wrong input sends nothing."""
+    import anyio
+
+    def run():
+        try:
+            if check is not None:
+                check()
+        except authoring.PlanError as exc:
+            return _error("input", str(exc))
+        except (OSError, ValueError, KeyError, TypeError):
+            return _error("input", "Cannot read the input or the local document list.")
+        return _author(stage, action)
+
+    return await anyio.to_thread.run_sync(run)
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_create_document(name: str) -> dict:
+    """Make a private Onshape document for CAD authoring.
+
+    The document is listed locally; the other authoring tools write only to listed documents.
+    Needs an API key with write permission in the server environment. There is no delete tool.
+    """
+    def check():
+        if not name.strip() or len(name) > 200:
+            raise authoring.PlanError("Give a name of 1 to 200 characters.")
+
+    return await _author_thread("create", lambda request: authoring.create_document(request, name.strip()), check)
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True) -> dict:
+    """Build a native, editable part from a plan. dry_run (default) only checks the plan and sends nothing.
+
+    plan = {"variables": {"t": 10}, "features": [...]}; lengths are mm, expressions are like "#t/2 - 3 mm".
+    sketch: id, plane (Top, Front, Right), shapes: {"kind": "rectangle", "center", "size"},
+    {"kind": "circle", "center", "diameter"} or {"kind": "polygon", "points"}.
+    extrude: id, sketch, operation (NEW, ADD, REMOVE), depth ("through" for REMOVE), opposite.
+    revolve: id, sketch, operation, axis_edge (edge number of the first polygon). fillet: id, of, radius, parallel_to.
+    linear_pattern: id, features, direction (X, Y, Z), spacing, count, opposite.
+    It stops at the first feature that is not OK. Check the result with onshape_check_part.
+    """
+    def check():
+        authoring.check_plan(plan)
+        authoring.owned(document_id)
+
+    if dry_run:
+        try:
+            checked, values = authoring.check_plan(plan)
+        except authoring.PlanError as exc:
+            return _error("input", str(exc))
+        except (ValueError, KeyError, TypeError):
+            return _error("input", "Cannot read the plan.")
+        return {"status": "ok", "dry_run": True, "variables_mm": values,
+                "features": [{"id": r["id"], "type": r["type"]} for r in checked["features"]]}
+    return await _author_thread("build", lambda request: authoring.build_part(
+        request, document_id, plan, authoring.owned(document_id)), check)
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_set_variables(document_id: str, values: dict) -> dict:
+    """Change named lengths (mm) of a part made by onshape_build_part, and check that no feature broke."""
+    return await _author_thread("variables", lambda request: authoring.set_variables(
+        request, document_id, values, authoring.owned(document_id)), lambda: authoring.owned(document_id))
+
+
+@mcp.tool(annotations=ANN_READONLY_WEB)
+async def onshape_check_part(document_id: str, expected: dict, tolerance: float = 1e-6) -> dict:
+    """Compare the part with expected volume_mm3, area_mm2, bodies and faces; also list features that are not OK."""
+    return await _author_thread("check", lambda request: authoring.check_part(
+        request, document_id, expected, tolerance, authoring.owned(document_id)), lambda: authoring.owned(document_id))
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_import_cad(
+    document_id: str, path: str,
+    poll_timeout_s: Annotated[int, Field(strict=True, gt=0, le=3600)] = 300,
+) -> dict:
+    """Import a local x_t, STEP or SAT file (up to 256 MiB) as new tabs. Faulty parts are not allowed in."""
+    loaded = {}
+
+    def check():
+        authoring.owned(document_id)
+        loaded["file"] = authoring.read_cad_file(path, _DEFAULT_MAX_BYTES)
+
+    def action(request):
+        entry = authoring.owned(document_id)
+        filename, data = loaded["file"]
+        authoring.confirm_private(request, document_id)
+        boundary = hashlib.sha256(data).hexdigest()
+        state = request(f"/blobelements/d/{document_id}/w/{entry['workspace_id']}",
+                        authoring.multipart(authoring.import_fields(filename), filename, data, boundary),
+                        f"multipart/form-data; boundary={boundary}")
+        translation_id = state.get("translationId") or state["id"]
+        if not _ID.fullmatch(translation_id):
+            raise ValueError("Invalid translation ID")
+        deadline = time.monotonic() + poll_timeout_s
+        state = request(f"/translations/{translation_id}")
+        while state.get("requestState") == "ACTIVE" and time.monotonic() < deadline:
+            time.sleep(2)
+            state = request(f"/translations/{translation_id}")
+        result = {"document_id": document_id, "file_sha256": boundary, "translation_id": translation_id}
+        if state.get("requestState") != "DONE":
+            return {**_error("import", "Onshape did not import the file."), **result,
+                    "request_state": state.get("requestState"), "reason": state.get("failureReason")}
+        if not state.get("resultElementIds"):
+            return {**_error("import", "Onshape finished but made no tab."), **result}
+        return {**result, "element_ids": state["resultElementIds"]}
+
+    return await _author_thread("import", action, check)
+
+
 register_status_tool(
     mcp,
     server_name="onshape-mcp", tool_name="onshape_status",
-    description="Research-only, version-pinned Onshape STEP, Parasolid and ACIS export",
+    description="Onshape research export, inspection and private part authoring",
     subpackage="radia_mcp.onshape",
     related_servers=["build123d-mcp"],
     optional_deps=["build123d"],
@@ -632,7 +781,8 @@ def main():
         if {tool.name for tool in tools} - {"onshape_reload_code"} != {
             "onshape_export_cad", "onshape_discover", "onshape_read_parameters",
             "onshape_render_shaded_views", "onshape_inspect_assembly", "onshape_measure_planar_face",
-            "onshape_status",
+            "onshape_create_document", "onshape_build_part", "onshape_set_variables", "onshape_check_part",
+            "onshape_import_cad", "onshape_status",
         }:
             raise SystemExit("Unexpected Onshape research tool catalog")
         print("Onshape research tool registration passed")
