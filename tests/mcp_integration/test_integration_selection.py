@@ -37,10 +37,15 @@ def test_repository_changes_keep_integration_lane(changed):
 @pytest.mark.parametrize("changed", [
     "validation_test/maglev/results.json",
     "packages/radia-simulink/matlab/+radia/contract.m",
-    "docs/README.md",
+    "docs/figure.png",
 ])
 def test_unread_foreign_changes_do_not_run_the_integration_lane(changed):
     assert SELECTOR.build_plan([changed])["integration_tests"] == []
+
+
+def test_readable_docs_run_only_the_inverse_contract():
+    assert SELECTOR.build_plan(["docs/README.md"])["integration_tests"] == [
+        "tests/mcp_integration/test_inverse_solver_contract.py"]
 
 
 def test_domain_changes_keep_moved_contracts():

@@ -12,7 +12,7 @@ import tokenize
 from radia_mcp.radia_ngsolve._inverse_calls import inverse_calls, is_pardiso
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("inverse_solver_allowlist.json")
 CALL = re.compile(r"\.[ \t]*Inverse[ \t]*\(")
 

@@ -296,16 +296,6 @@ def build_plan(
     family_servers = _family_to_server(catalog)
 
     for path in changed:
-        if (
-            path.endswith(".md")
-            or (
-                path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
-                and path.endswith((".py", ".ipynb"))
-            )
-            or path == "packages/radia-mcp/tests/inverse_solver_allowlist.json"
-        ):
-            selected.add("tests/test_inverse_solver_contract.py")
-
         if not include_always and path in {
             "packages/radia-mcp/tools/select_ci_tests.py",
             ".github/workflows/radia-mcp-matrix.yml",
@@ -458,6 +448,15 @@ def _integration_tests(changed: list[str]) -> list[str]:
         if any(f"radia_mcp.{family}" in path.read_text(encoding="utf-8")
                for family in families)
     }
+    if any(
+        path.endswith(".md")
+        or (
+            path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
+            and path.endswith((".py", ".ipynb"))
+        )
+        for path in changed
+    ):
+        selected.add("tests/mcp_integration/test_inverse_solver_contract.py")
     if any(path.endswith(".msh") for path in changed):
         selected.add("tests/mcp_integration/test_repo_msh_assets.py")
     return sorted(selected)

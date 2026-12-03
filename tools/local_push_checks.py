@@ -18,7 +18,7 @@ COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/tes
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
                     'tests/test_matlab_python_parity_manifest.py')
 MCP_PREFIX = 'packages/radia-mcp/'
-INVERSE_CONTRACT = 'tests/test_inverse_solver_contract.py'
+INVERSE_CONTRACT = 'tests/mcp_integration/test_inverse_solver_contract.py'
 HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'sparsesolv')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
 
@@ -120,14 +120,15 @@ def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None
 
         mcp_package = path.startswith(MCP_PREFIX) or path == '.github/workflows/radia-mcp-matrix.yml'
         if mcp_package or docs:
-            package = set(mcp.build_plan(
+            mcp_plan = mcp.build_plan(
                 [path], changed_symbols_by_file=symbols, include_always=False
-            )['package_tests'])
-            if docs:
-                package &= {INVERSE_CONTRACT}
+            )
+            if {INVERSE_CONTRACT, 'tests/mcp_integration'}.intersection(mcp_plan['integration_tests']):
+                selected.add(INVERSE_CONTRACT)
+            package = set() if docs else set(mcp_plan['package_tests'])
             package_tests.update(package)
             if mcp_package:
-                mapped = mapped or bool(package - {INVERSE_CONTRACT})
+                mapped = mapped or bool(package)
 
         if path == 'tests/test_tier_manifest.json':
             selected.update({'tests/test_run_test_tier.py', 'tests/test_test_tier_policy.py'})
