@@ -879,3 +879,61 @@ def write_field_lines_msh(path: str | Path, lines: list[FieldLine], *,
         _emit_v42_msh(stream, payload)
     return {"path": str(path), "n_lines": len(lines), "n_nodes": next_id - 1,
             "n_segments": sum(len(b.connectivity) for b in payload.element_blocks)}
+
+
+FIELD_LINES_SCHEMA = "radia.field-lines.v1"
+
+
+def write_field_lines_h5(path: str | Path, lines: list[FieldLine], *,
+                         bodies: dict | None = None, provenance: dict | None = None) -> dict:
+    """Write lines as a radia.field-lines.v1 HDF5 file (SI, float64, index base 0).
+
+    /lines/offset (n + 1) delimits each line's rows in /points/xyz_m and
+    /points/B_T, which keep the traced values unchanged and run along +B.
+    /lines/closed, /lines/seed_index and /lines/end describe each line; a
+    closed line does not repeat its first point. bodies = {name: (vertices_m
+    (k, 3), triangles (m, 3))} adds surfaces to draw with the lines.
+    provenance becomes root attributes. An existing file is not replaced.
+    Returns counts. Needs h5py.
+    """
+    import h5py
+
+    if not lines:
+        raise ValueError("no field lines to write")
+    for line in lines:
+        if line.field_T is None:
+            raise ValueError("every line needs field_T values to be written")
+        if len(line.points_m) < (3 if line.closed else 2):
+            raise ValueError(f"line of seed {line.seed_index} has too few points")
+    reserved = {"schema", "units"} & set(provenance or {})
+    if reserved:
+        raise ValueError(f"provenance must not set {sorted(reserved)}")
+    meshes = {}
+    for name, (vertices, triangles) in (bodies or {}).items():
+        vertices = np.asarray(vertices, dtype=np.float64)
+        triangles = np.asarray(triangles, dtype=np.int64)
+        if not name or "/" in name:
+            raise ValueError(f"invalid body name {name!r}")
+        if vertices.ndim != 2 or vertices.shape[1] != 3 or not np.all(np.isfinite(vertices)):
+            raise ValueError(f"body {name!r}: vertices must be finite (k, 3)")
+        if (triangles.ndim != 2 or triangles.shape[1] != 3 or not len(triangles)
+                or triangles.min() < 0 or triangles.max() >= len(vertices)):
+            raise ValueError(f"body {name!r}: triangles must be (m, 3) vertex indices")
+        meshes[name] = (vertices, triangles)
+    offset = np.concatenate([[0], np.cumsum([len(line.points_m) for line in lines])])
+    with h5py.File(path, "x") as f:
+        for key, value in (provenance or {}).items():
+            f.attrs[key] = value
+        f.attrs["schema"] = FIELD_LINES_SCHEMA
+        f.attrs["units"] = "m, T"
+        f["lines/offset"] = offset.astype(np.int64)
+        f["lines/closed"] = np.array([line.closed for line in lines], dtype=np.uint8)
+        f["lines/seed_index"] = np.array([line.seed_index for line in lines], dtype=np.int64)
+        f["lines/end"] = np.array([line.end for line in lines], dtype=h5py.string_dtype())
+        f["points/xyz_m"] = np.concatenate([line.points_m for line in lines])
+        f["points/B_T"] = np.concatenate([line.field_T for line in lines])
+        for name, (vertices, triangles) in meshes.items():
+            f[f"bodies/{name}/vertices_m"] = vertices
+            f[f"bodies/{name}/triangles"] = triangles
+    return {"path": str(path), "n_lines": len(lines), "n_points": int(offset[-1]),
+            "n_bodies": len(meshes)}
