@@ -56,3 +56,9 @@ def test_process_exit_ends_only_the_isolated_child():
 def test_race_rejects_unknown_rule_before_spawning():
     info = json.loads(server._build123d_try_race_sync(["b = Box(1, 1, 1)"], prefer="bogus"))
     assert info["status"] == "error" and "bogus" in info["error"]
+
+
+def test_a_child_that_cannot_exit_still_gives_its_result():
+    script = "import threading, time\nthreading.Thread(target=time.sleep, args=(300,)).start()\npart = Box(1, 2, 3)\n"
+    result = json.loads(server._execute_build123d_sync(script, timeout_s=90))
+    assert result["status"] == "ok" and result["volume"] == 6
