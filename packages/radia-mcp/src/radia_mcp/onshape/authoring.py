@@ -265,12 +265,26 @@ def feature_json(row, variables, ids):
         edge = f'sketchEntityQuery(makeId("{ids[row["sketch"]]}"), EntityType.EDGE, "{row["sketch"]}_0_{row["axis_edge"]}")'
         return _feature("revolve", row["id"], common + [_queries("axis", edge),
                                                         _enum("revolveType", "RevolveType", "FULL")])
-    if kind == "fillet":
+    if kind in ("fillet", "chamfer"):
         edges = f'qCreatedBy(makeId("{ids[row["of"]]}"), EntityType.EDGE)'
         if row.get("parallel_to"):
             vector = {"X": "1, 0, 0", "Y": "0, 1, 0", "Z": "0, 0, 1"}[row["parallel_to"]]
             edges = f"qParallelEdges({edges}, vector({vector}))"
+        if kind == "chamfer":
+            return _feature("chamfer", row["id"], [_queries("entities", edges), _enum(
+                "chamferType", "ChamferType", "EQUAL_OFFSETS"), _quantity("width", text("width"))])
         return _feature("fillet", row["id"], [_queries("entities", edges), _quantity("radius", text("radius"))])
+    if kind == "shell":
+        caps = ["START", "END"] if row["open"] == "both" else [row["open"].upper()]
+        faces = [f'qCapEntity(makeId("{ids[row["of"]]}"), CapType.{cap}, EntityType.FACE)' for cap in caps]
+        return _feature("shell", row["id"], [_queries("entities", *faces), _quantity("thickness", text("thickness")),
+                                             _boolean("oppositeDirection", False)])
+    if kind == "mirror":
+        return _feature("mirror", row["id"], [
+            _enum("patternType", "MirrorType", "FEATURE"),
+            {"btType": "BTMParameterFeatureList-1749", "parameterId": "instanceFunction",
+             "featureIds": [ids[f] for f in row["features"]]},
+            _queries("mirrorPlane", _plane(row["plane"]))])
     if kind == "circular_pattern":
         helper = f"{row['id']} axis"
         return _feature("circularPattern", row["id"], [
@@ -326,6 +340,9 @@ _KEYS = {
     "extrude": ({"type", "id", "sketch", "operation", "depth"}, {"opposite"}),
     "revolve": ({"type", "id", "sketch", "operation", "axis_edge"}, set()),
     "fillet": ({"type", "id", "of", "radius"}, {"parallel_to"}),
+    "chamfer": ({"type", "id", "of", "width"}, {"parallel_to"}),
+    "shell": ({"type", "id", "of", "thickness", "open"}, set()),
+    "mirror": ({"type", "id", "features", "plane"}, set()),
     "circular_pattern": ({"type", "id", "features", "axis", "count"}, set()),
     "linear_pattern": ({"type", "id", "features", "direction", "spacing", "count"}, {"opposite"}),
 }
@@ -460,17 +477,24 @@ def check_plan(plan):
                 a, b = xy[row["axis_edge"]], xy[(row["axis_edge"] + 1) % len(xy)]
                 side = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in xy]
                 _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
-        elif kind == "fillet":
+        elif kind in ("fillet", "chamfer"):
             _need(seen.get(row["of"], {}).get("type") in ("extrude", "revolve"), f"{name}: no earlier solid {row['of']!r}.")
             _need(row.get("parallel_to", "X") in AXES, f"{name}: parallel_to must be X, Y or Z.")
-            _positive(row, "radius", variables)
+            _positive(row, "radius" if kind == "fillet" else "width", variables)
+        elif kind == "shell":
+            base = seen.get(row["of"], {})
+            _need(base.get("type") == "extrude" and base["operation"] == "NEW", f"{name}: shell an earlier NEW extrude.")
+            _need(row["open"] in ("start", "end", "both"), f"{name}: open must be start, end or both.")
+            _positive(row, "thickness", variables)
         else:
             _need(isinstance(row["features"], list) and row["features"]
                   and all(seen.get(f, {}).get("type") in ("extrude", "revolve") for f in row["features"]),
                   f"{name}: pattern earlier extrude or revolve features.")
-            axis = "direction" if kind == "linear_pattern" else "axis"
-            _need(isinstance(row[axis], str) and row[axis] in AXES, f"{name}: {axis} must be X, Y or Z.")
-            _need(type(row["count"]) is int and 2 <= row["count"] <= 1000, f"{name}: count must be 2 to 1000.")
+            axis, allowed = {"linear_pattern": ("direction", AXES), "circular_pattern": ("axis", AXES),
+                             "mirror": ("plane", PLANES)}[kind]
+            _need(isinstance(row[axis], str) and row[axis] in allowed, f"{name}: {axis} must be one of {sorted(allowed)}.")
+            if kind != "mirror":
+                _need(type(row["count"]) is int and 2 <= row["count"] <= 1000, f"{name}: count must be 2 to 1000.")
             if kind == "linear_pattern":
                 _positive(row, "spacing", variables)
         _need(type(row.get("opposite", False)) is bool, f"{name}: opposite must be true or false.")
