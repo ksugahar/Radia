@@ -152,4 +152,6 @@ def test_tool_annotations_declare_web_access_and_local_writes(monkeypatch):
         "onshape_set_variables": (False, False, True),
         "onshape_check_part": (True, False, True),
         "onshape_import_cad": (False, False, True),
+        "onshape_add_part": (False, False, True),
+        "onshape_assemble": (False, False, True),
     }

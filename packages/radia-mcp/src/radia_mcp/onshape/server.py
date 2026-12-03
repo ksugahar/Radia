@@ -627,7 +627,8 @@ def _author(stage, action):
             payload = response.read(32 * 1024 * 1024 + 1)
             if len(payload) > 32 * 1024 * 1024:
                 raise ValueError("Onshape response too large.")
-            return json.loads(payload)
+            # some successful writes (assembly instances, transforms) have an empty reply
+            return json.loads(payload) if payload.strip() else {}
 
     def failed(message, exc, **more):
         made = getattr(exc, "features_made", None)
@@ -678,7 +679,7 @@ async def onshape_create_document(name: str) -> dict:
 
 
 @mcp.tool(annotations=_ANN_WRITES_WEB)
-async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True) -> dict:
+async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True, part: str = "") -> dict:
     """Build a native, editable part from a plan. dry_run (default) only checks the plan and sends nothing.
 
     plan = {"variables": {"t": 10}, "features": [...]}; lengths are mm, expressions are like "#t/2 - 3 mm".
@@ -692,11 +693,12 @@ async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True)
     mirror: id, features, plane (Top, Front, Right).
     linear_pattern: id, features, direction (X, Y, Z), spacing, count, opposite.
     circular_pattern: id, features, axis (X, Y, Z through the origin), count (equally spaced over a full turn).
+    part: a name from onshape_add_part; empty for the first Part Studio.
     It stops at the first feature that is not OK. Check the result with onshape_check_part.
     """
     def check():
         authoring.check_plan(plan)
-        authoring.owned(document_id)
+        authoring.owned_part(document_id, part)
 
     if dry_run:
         try:
@@ -708,21 +710,51 @@ async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True)
         return {"status": "ok", "dry_run": True, "variables_mm": values,
                 "features": [{"id": r["id"], "type": r["type"]} for r in checked["features"]]}
     return await _author_thread("build", lambda request: authoring.build_part(
-        request, document_id, plan, authoring.owned(document_id)), check)
+        request, document_id, plan, authoring.owned_part(document_id, part)), check)
 
 
 @mcp.tool(annotations=_ANN_WRITES_WEB)
-async def onshape_set_variables(document_id: str, values: dict) -> dict:
+async def onshape_set_variables(document_id: str, values: dict, part: str = "") -> dict:
     """Change named lengths (mm) of a part made by onshape_build_part, and check that no feature broke."""
     return await _author_thread("variables", lambda request: authoring.set_variables(
-        request, document_id, values, authoring.owned(document_id)), lambda: authoring.owned(document_id))
+        request, document_id, values, authoring.owned_part(document_id, part)), lambda: authoring.owned_part(document_id, part))
 
 
 @mcp.tool(annotations=ANN_READONLY_WEB)
-async def onshape_check_part(document_id: str, expected: dict, tolerance: float = 1e-6) -> dict:
+async def onshape_check_part(document_id: str, expected: dict, tolerance: float = 1e-6, part: str = "") -> dict:
     """Compare the part with expected volume_mm3, area_mm2, bodies and faces; also list features that are not OK."""
     return await _author_thread("check", lambda request: authoring.check_part(
-        request, document_id, expected, tolerance, authoring.owned(document_id)), lambda: authoring.owned(document_id))
+        request, document_id, expected, tolerance, authoring.owned_part(document_id, part)),
+        lambda: authoring.owned_part(document_id, part))
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_add_part(document_id: str, part: str) -> dict:
+    """Add one more empty Part Studio, named part, to a document made here. Build it with onshape_build_part."""
+    return await _author_thread("add_part", lambda request: authoring.add_part(request, document_id, part),
+                                lambda: authoring.check_part_name(document_id, part))
+
+
+@mcp.tool(annotations=_ANN_WRITES_WEB)
+async def onshape_assemble(document_id: str, name: str, instances: list, dry_run: bool = True) -> dict:
+    """Make a new assembly from built parts. dry_run (default) only checks the input and sends nothing.
+
+    instances = [{"part": "", "position": [x, y, z], "rotate": {"axis": "Z", "degrees": 90}}]; mm; rotate is optional.
+    A part turns about an axis through its origin, then moves. It must be one solid. Parts are placed, not mated.
+    """
+    def check():
+        authoring.check_instances(document_id, name, instances)
+
+    if dry_run:
+        try:
+            check()
+        except authoring.PlanError as exc:
+            return _error("input", str(exc))
+        except (OSError, ValueError, KeyError, TypeError):
+            return _error("input", "Cannot read the input or the local document list.")
+        return {"status": "ok", "dry_run": True, "instances": len(instances)}
+    return await _author_thread("assembly", lambda request: authoring.assemble(
+        request, document_id, name, instances), check)
 
 
 @mcp.tool(annotations=_ANN_WRITES_WEB)
@@ -787,7 +819,7 @@ def main():
             "onshape_export_cad", "onshape_discover", "onshape_read_parameters",
             "onshape_render_shaded_views", "onshape_inspect_assembly", "onshape_measure_planar_face",
             "onshape_create_document", "onshape_build_part", "onshape_set_variables", "onshape_check_part",
-            "onshape_import_cad", "onshape_status",
+            "onshape_import_cad", "onshape_add_part", "onshape_assemble", "onshape_status",
         }:
             raise SystemExit("Unexpected Onshape research tool catalog")
         print("Onshape research tool registration passed")
