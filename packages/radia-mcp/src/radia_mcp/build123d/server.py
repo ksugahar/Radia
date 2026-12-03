@@ -1873,6 +1873,10 @@ def _run_isolated(func_name: str, kwargs: dict, *, timeout_s: float,
         "payload = json.load(sys.stdin)\n"
         "result = getattr(server, payload['func'])(**payload['kwargs'])\n"
         f"sys.__stdout__.write('\\n{_ISOLATED_RESULT_MARKER}' + result)\n"
+        "sys.__stdout__.flush()\n"
+        # the result is complete: a stuck exit must not turn it into a timeout
+        "import os\n"
+        "os._exit(0)\n"
     )
     src_root = str(Path(__file__).resolve().parents[2])
     env = dict(_os.environ, PYTHONIOENCODING="utf-8")
