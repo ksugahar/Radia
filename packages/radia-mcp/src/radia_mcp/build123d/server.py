@@ -1753,6 +1753,106 @@ def _build123d_run_sync(script: str, params: dict[str, object], export_dir: str)
     return _dumps(result, indent=2)
 
 
+@mcp.tool()
+async def build123d_build_plan(
+    plan: dict, values: dict[str, float] | None = None, expected: dict | None = None,
+    tolerance: float = 1e-6, export_dir: str = "", dry_run: bool = False,
+) -> str:
+    """Build a part from a JSON plan, checked completely first. Lengths are mm; nothing in the plan is executed.
+
+    plan = {"variables": {"t": 10}, "features": [...]}; expressions are like "#t/2 - 3 mm".
+    values gives other numbers for variables. expected may have volume_mm3, area_mm2, bodies and
+    box_mm ([x0, y0, z0, x1, y1, z1]); volume and area use the relative tolerance, the box 1e-3 mm.
+    sketch: id, plane (Top, Front, Right, or {"plane": "Top", "offset": "#t"} along +X, +Y, +Z), shapes:
+    {"kind": "rectangle", "center", "size"}, {"kind": "circle", "center", "diameter"}, {"kind": "polygon", "points"},
+    {"kind": "path", "points", "arcs": [{"edge", "center", "clockwise"}]} (edge k runs from point k to the next).
+    A shape inside another is not a hole; cut it with REMOVE. Sketch normals are +Z (Top), -Y (Front), +X (Right).
+    extrude: id, sketch, operation (NEW, ADD, REMOVE), depth ("through" for REMOVE), opposite.
+    revolve: id, sketch, operation, axis (X, Y, Z through the origin) or axis_edge (straight edge of the first shape).
+    sweep: id, profile, path (sketch with one shape, also {"kind": "open_path", "points", "arcs"}), operation.
+    fillet: id, of, radius, parallel_to. chamfer: id, of, width, parallel_to ("of" names the solid that made the edges).
+    shell: id, of (a NEW extrude), thickness (inward), open (start, end, both).
+    mirror: id, features, plane. linear_pattern: id, features, direction (X, Y, Z), spacing, count, opposite.
+    circular_pattern: id, features, axis, count (over a full turn).
+    Each feature must give valid solids, and one that adds or removes must change the part.
+    With export_dir the STEP is saved in a new directory and read back.
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(
+        _build123d_build_plan_sync, plan, values, expected, tolerance, export_dir, dry_run)
+
+
+def _build123d_build_plan_sync(plan, values, expected, tolerance, export_dir, dry_run) -> str:
+    import tempfile
+    from . import plan as _plan
+
+    try:
+        checked, variables = _plan.check_plan(_plan.with_values(plan, values))
+        _plan.check_expected(expected or {}, tolerance)
+    except _plan.PlanError as exc:
+        return _dumps(_error_payload_common("input", str(exc)))
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return _dumps(_error_payload_common("input", "Cannot read the plan."))
+    if dry_run:
+        return _dumps({"status": "ok", "dry_run": True, "variables_mm": variables,
+                       "features": [{"id": r["id"], "type": r["type"]} for r in checked["features"]]}, indent=2)
+    run_dir = ""
+    if export_dir.strip():
+        try:
+            root = Path(export_dir).resolve()
+            root.mkdir(parents=True, exist_ok=True)
+            run_dir = tempfile.mkdtemp(prefix="build123d-", dir=root)
+        except OSError as exc:
+            return _dumps(_error_payload_common("export", str(exc)))
+    return _run_isolated("_build_plan_in_process",
+                         {"plan": plan, "values": values, "expected": expected or {},
+                          "tolerance": tolerance, "export_dir": run_dir},
+                         timeout_s=_ISOLATED_TIMEOUT_S, stage="build")
+
+
+def _build_plan_in_process(plan, values, expected, tolerance, export_dir) -> str:
+    from . import plan as _plan
+
+    try:
+        solids, steps = _plan.build(plan, values)
+    except (_plan.PlanError, _plan.BuildError) as exc:
+        return _dumps(_error_payload_common("build", str(exc)), indent=2)
+    measured = _plan.measure(solids)
+    checks = _plan.compare(measured, expected, tolerance)
+    info = {"status": "ok", "features": steps, "measured": measured, "checks": checks,
+            "passed": all(row["passed"] for row in checks.values()) if checks else None}
+    if export_dir:
+        from build123d import Compound, export_step
+
+        target = solids[0] if len(solids) == 1 else Compound(children=solids)
+        info.update(_export_target(lambda fmt, path: export_step(target, path), "model", export_dir, "step"))
+        if "export_error" in info:
+            info.update(status="error", stage="export")
+        else:
+            info["readback"] = json.loads(_inspect_step_readback(info["exported"]))
+            if info["readback"]["status"] != "ok":
+                info.update(status="error", stage="step_readback")
+    return _dumps(info, indent=2)
+
+
+@mcp.tool()
+def build123d_find_circular_edges(step_path: str, radius_mm: float | None = None, tolerance_mm: float = 1e-3) -> str:
+    """List circles and arcs of a STEP file with radius, centre and axis in mm, e.g. to find holes or rims."""
+    from .plan import circular_edges
+
+    path = Path(step_path)
+    if path.suffix.lower() not in (".step", ".stp") or not path.is_file():
+        return _dumps(_error_payload_common("input", "Give an existing .step or .stp file."))
+    try:
+        from build123d import import_step
+
+        rows = circular_edges(import_step(str(path)), radius_mm, tolerance_mm)
+    except Exception as exc:  # noqa: BLE001
+        return _dumps(_error_payload_common("read", f"{type(exc).__name__}: {exc}"))
+    return _dumps({"status": "ok", "edges": rows}, indent=2)
+
+
 _ISOLATED_RESULT_MARKER = "__RADIA_MCP_ISOLATED_RESULT__"
 _ISOLATED_TIMEOUT_S = 300
 
