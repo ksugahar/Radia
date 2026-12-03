@@ -105,17 +105,16 @@ def _select(paths, *, symbols=None, removed_rule=None):
 
 def test_skill_push_runs_only_copyable_example_contract():
     root_tests, package_tests, unmapped = _select(['.agents/skills/build/SKILL.md'])
-    assert root_tests == []
-    assert package_tests == ['tests/test_inverse_solver_contract.py']
+    assert root_tests == ['tests/mcp_integration/test_inverse_solver_contract.py']
+    assert package_tests == []
     assert unmapped == {}
 
 
 def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
     path = 'packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py'
     root_tests, package_tests, unmapped = _select([path], symbols={path: {'laminated_mu_eff'}})
-    assert root_tests == []
+    assert root_tests == ['tests/mcp_integration/test_inverse_solver_contract.py']
     assert 'tests/test_lamination_adapter.py' in package_tests
-    assert 'tests/test_inverse_solver_contract.py' in package_tests
     assert 'tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers' not in package_tests
     assert unmapped == {}
 
