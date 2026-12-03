@@ -51,6 +51,27 @@ def owned(document_id):
     return entry
 
 
+def owned_part(document_id, part=""):
+    """The Part Studio of a part; the first one of the document has no name."""
+    entry = owned(document_id)
+    if part == "":
+        return entry
+    row = entry.get("parts", {}).get(part) if isinstance(part, str) else None
+    if row is None:
+        raise PlanError(f"No part {part!r} in this document; make it with onshape_add_part.")
+    return {**entry, **row, "part": part}
+
+
+def record_variables(document_id, entry, names):
+    current = owned(document_id)
+    if entry.get("part"):
+        parts = current["parts"]
+        current["parts"] = {**parts, entry["part"]: {**parts[entry["part"]], "variables": names}}
+    else:
+        current = {**current, "variables": names}
+    record_document(document_id, current)
+
+
 # --- expressions ---
 _OPS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
         ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b}
@@ -568,6 +589,93 @@ def confirm_private(request, document_id):
         raise PlanError("Onshape does not confirm that this document is private now. Nothing was written.")
 
 
+def check_part_name(document_id, part):
+    _need(isinstance(part, str) and NAME.fullmatch(part), f"Bad part name {part!r}.")
+    _need(part not in owned(document_id).get("parts", {}), f"The part {part} exists already.")
+
+
+def add_part(request, document_id, part):
+    check_part_name(document_id, part)
+    entry = owned(document_id)
+    confirm_private(request, document_id)
+    element_id = request(f"/partstudios/d/{document_id}/w/{entry['workspace_id']}", {"name": part})["id"]
+    if not isinstance(element_id, str) or not ID.fullmatch(element_id):
+        raise ValueError("Unexpected Part Studio reply.")
+    entry = owned(document_id)
+    record_document(document_id, {**entry, "parts": {**entry.get("parts", {}),
+                                                     part: {"element_id": element_id, "variables": {}}}})
+    return {"part": part, "element_id": element_id}
+
+
+# --- assembly ---
+def placement(row):
+    """4x4 matrix by rows, lengths in m: turn about an axis through the origin, then move."""
+    turn = row.get("rotate")
+    angle = math.radians(turn["degrees"]) if turn else 0.0
+    cos, sin = round(math.cos(angle), 15), round(math.sin(angle), 15)
+    axis = turn["axis"] if turn else "Z"
+    r = {"X": [[1, 0, 0], [0, cos, -sin], [0, sin, cos]], "Y": [[cos, 0, sin], [0, 1, 0], [-sin, 0, cos]],
+         "Z": [[cos, -sin, 0], [sin, cos, 0], [0, 0, 1]]}[axis]
+    return [float(x) for line, p in zip(r, row["position"]) for x in (*line, p / 1e3)] + [0.0, 0.0, 0.0, 1.0]
+
+
+def check_instances(document_id, name, instances):
+    number = lambda x: type(x) in (int, float) and math.isfinite(x)
+    _need(isinstance(name, str) and name.strip() and len(name) <= 200, "Give the assembly a name of 1 to 200 characters.")
+    _need(isinstance(instances, list) and 1 <= len(instances) <= 100, "Give 1 to 100 instances.")
+    for k, row in enumerate(instances):
+        _need(isinstance(row, dict) and {"part", "position"} <= set(row) <= {"part", "position", "rotate"},
+              f"Instance {k} needs part and position, and may have rotate.")
+        _need(isinstance(row["position"], (list, tuple)) and len(row["position"]) == 3
+              and all(number(x) and abs(x) <= 500000 for x in row["position"]), f"Instance {k}: position is three numbers in mm.")
+        if "rotate" in row:
+            turn = row["rotate"]
+            _need(isinstance(turn, dict) and set(turn) == {"axis", "degrees"} and isinstance(turn["axis"], str)
+                  and turn["axis"] in AXES and number(turn["degrees"]) and abs(turn["degrees"]) <= 360,
+                  f"Instance {k}: rotate needs axis (X, Y, Z) and degrees (up to 360).")
+        _need(owned_part(document_id, row["part"])["variables"], f"Instance {k}: the part {row['part']!r} is not built yet.")
+
+
+def _instance_ids(definition):
+    return [i["id"] for i in definition["rootAssembly"]["instances"]]
+
+
+def assemble(request, document_id, name, instances):
+    check_instances(document_id, name, instances)
+    confirm_private(request, document_id)
+    entry = owned(document_id)
+    at = f"/d/{document_id}/w/{entry['workspace_id']}"
+    solids = {}
+    for part in dict.fromkeys(row["part"] for row in instances):
+        element = owned_part(document_id, part)["element_id"]
+        rows = request(f"/parts{at}/e/{element}")
+        _need(len(rows) == 1 and rows[0].get("bodyType") == "solid",
+              f"The part {part!r} must be exactly one solid. Nothing was written.")
+        solids[part] = (element, rows[0]["partId"])
+    element_id = request(f"/assemblies{at}", {"name": name.strip()})["id"]
+    if not isinstance(element_id, str) or not ID.fullmatch(element_id):
+        raise ValueError("Unexpected assembly reply.")
+    base, placed = f"/assemblies{at}/e/{element_id}", []
+    for row in instances:
+        element, part_id = solids[row["part"]]
+        request(f"{base}/instances", {"documentId": document_id, "elementId": element, "partId": part_id,
+                                      "isAssembly": False, "isWholePartStudio": False})
+        new = [i for i in _instance_ids(request(base)) if i not in placed]
+        if len(new) != 1:
+            return {"status": "error", "stage": "assembly", "element_id": element_id, "placed": len(placed),
+                    "error": "Onshape did not add exactly one instance. Stopped here."}
+        placed += new
+        request(f"{base}/occurrencetransforms", {"isRelative": False, "occurrences": [{"path": new}],
+                                                 "transform": placement(row)})
+    found = {o["path"][0]: o["transform"] for o in request(base)["rootAssembly"]["occurrences"] if len(o["path"]) == 1}
+    rows = [{"part": row["part"], "instance_id": i, "placed_as_asked": i in found and len(found[i]) == 16 and all(
+        abs(a - b) <= 1e-9 for a, b in zip(found[i], placement(row)))} for row, i in zip(instances, placed)]
+    result = {"element_id": element_id, "instances": rows}
+    if not all(r["placed_as_asked"] for r in rows):
+        return {"status": "error", "stage": "assembly", "error": "A part is not where it was asked to be.", **result}
+    return result
+
+
 def _features_path(document_id, entry):
     return f"/partstudios/d/{document_id}/w/{entry['workspace_id']}/e/{entry['element_id']}/features"
 
@@ -582,7 +690,7 @@ def _state(reply):
 
 def build_part(request, document_id, plan, entry):
     checked, variables = check_plan(plan)
-    _need(not entry["variables"], "This document already has a part; make a new document.")
+    _need(not entry["variables"], "This Part Studio already has a part; make a new one with onshape_add_part.")
     confirm_private(request, document_id)
     path, ids, made, names = _features_path(document_id, entry), {}, [], {}
     steps = plan_steps(checked, variables, ids)
@@ -604,7 +712,7 @@ def build_part(request, document_id, plan, entry):
         raise
     finally:
         if made:
-            record_document(document_id, {**entry, "variables": names or {"": ""}})
+            record_variables(document_id, entry, names or {"": ""})
     return {"features": made}
 
 
