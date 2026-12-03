@@ -164,3 +164,60 @@ def test_tool_checks_exports_and_reports(tmp_path):
 def test_dry_run_only_checks():
     result = json.loads(asyncio.run(server.build123d_build_plan(PLATE, values={"t": 5}, dry_run=True)))
     assert result["dry_run"] and result["variables_mm"]["t"] == 5
+
+
+TWO = {"variables": {"d": 10}, "features": [
+    sketch("a", "Top", rect((10, 10)), rect((10, 10), (30, 0))), extrude("boxes", "a", "NEW", "#d")]}
+
+
+def test_labels_reach_the_step(tmp_path):
+    plan = {**TWO, "label": {"left": [0, 0, "#d/2"], "right": [30, 0, 5]}}
+    result = json.loads(asyncio.run(server.build123d_build_plan(plan, export_dir=str(tmp_path))))
+    solids = result["readback"]["solids"]
+    assert {s["label"]: round(s["centroid_mm"][0]) for s in solids} == {"left": 0, "right": 30}
+    assert result["readback"]["labels_unique_and_present"]
+
+
+@pytest.mark.parametrize("label", ["one", {"left": [0, 0, 5]}, {"left": [0, 0, 5], "right": [1, 0, 5]},
+                                   {"left": [0, 0, 5], "right": [15, 0, 5]}])
+def test_labels_that_do_not_fit_are_errors(label):
+    result = json.loads(asyncio.run(server.build123d_build_plan({**TWO, "label": label})))
+    assert (result["status"], result["stage"]) == ("error", "build")
+
+
+@pytest.mark.parametrize("label", ["bad name", {}, [], {"a": [0, 0]}, {"a": [0, 0, 1], "A": [30, 0, 1]}])
+def test_bad_labels_build_nothing(label):
+    result = json.loads(asyncio.run(server.build123d_build_plan({**TWO, "label": label})))
+    assert (result["status"], result["stage"]) == ("error", "input")
+
+
+def test_faces_tell_their_surface(tmp_path):
+    from build123d import Cylinder, Pos, Rot, export_step
+    step = str(tmp_path / "pin.step")
+    export_step(Pos(3, 0, 5) * Rot(90, 0, 0) * Cylinder(4, 20), step)
+    for faces in (json.loads(server.build123d_probe(step, "entities"))["faces"],
+                  json.loads(server.inspect_geometry(path=step))["faces"],
+                  json.loads(server.inspect_geometry(file_path=step))["faces"]):
+        assert sorted(f["surface"] for f in faces) == ["cylinder", "plane", "plane"]
+        side = next(f for f in faces if f["surface"] == "cylinder")
+        assert side["radius"] == 4 and abs(side["axis"][1]) == 1
+        assert (side["axis_point"][0], side["axis_point"][2]) == (3, 5)
+        assert sorted(f["normal"][1] for f in faces if f["surface"] == "plane") == [-1, 1]
+
+
+def test_sections_lie_on_a_curved_path(tmp_path):
+    from build123d import Circle, Helix, Plane, export_step, sweep
+    path = Helix(pitch=6, height=30, radius=10)
+    step = str(tmp_path / "spring.step")
+    export_step(sweep(Plane(origin=path @ 0, z_dir=path % 0) * Circle(1.5), path=path, is_frenet=True), step)
+    points = [list(path @ (i / 200)) for i in range(201)]
+    rows = json.loads(server.section_along_path(step, json.dumps(points), 20))["segments"]
+    assert len(rows) == 20 and all(r["center_offset"] < 0.02 for r in rows)
+    assert all(abs(r["equivalent_diameter"] - 3) < 0.01 for r in rows)
+
+
+def test_a_script_without_build_is_told_so(tmp_path):
+    result = json.loads(asyncio.run(server.build123d_run("part = Box(1, 1, 1)", export_dir=str(tmp_path))))
+    assert result["status"] == "error" and "def build(params)" in result["hint"]
+    good = json.loads(asyncio.run(server.build123d_run("def build(params): return Box(1, 1, 1)", export_dir=str(tmp_path))))
+    assert good["status"] == "ok"
