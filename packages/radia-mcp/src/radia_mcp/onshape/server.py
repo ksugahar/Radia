@@ -682,11 +682,13 @@ async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True)
     """Build a native, editable part from a plan. dry_run (default) only checks the plan and sends nothing.
 
     plan = {"variables": {"t": 10}, "features": [...]}; lengths are mm, expressions are like "#t/2 - 3 mm".
-    sketch: id, plane (Top, Front, Right), shapes: {"kind": "rectangle", "center", "size"},
-    {"kind": "circle", "center", "diameter"} or {"kind": "polygon", "points"}.
+    sketch: id, plane (Top, Front, Right, or {"plane": "Top", "offset": "#t"}; offsets follow +X, +Y, +Z), shapes: {"kind": "rectangle", "center", "size"},
+    {"kind": "circle", "center", "diameter"} or {"kind": "polygon", "points"}, or
+    {"kind": "path", "points", "arcs": [{"edge", "center", "clockwise"}]} (edge k runs from point k to the next).
     extrude: id, sketch, operation (NEW, ADD, REMOVE), depth ("through" for REMOVE), opposite.
     revolve: id, sketch, operation, axis_edge (edge number of the first polygon). fillet: id, of, radius, parallel_to.
     linear_pattern: id, features, direction (X, Y, Z), spacing, count, opposite.
+    circular_pattern: id, features, axis (X, Y, Z through the origin), count (equally spaced over a full turn).
     It stops at the first feature that is not OK. Check the result with onshape_check_part.
     """
     def check():

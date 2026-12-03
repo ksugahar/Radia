@@ -246,3 +246,49 @@ def test_pattern_goes_to_the_named_side(direction, opposite, flag):
            "count": 3, "opposite": opposite}
     parameters = authoring.feature_json(row, {}, {"e": "F"})["parameters"]
     assert [p["value"] for p in parameters if p["parameterId"] == "oppositeDirection"] == [flag]
+
+
+COIL = {"variables": {"z": 15}, "features": [
+    {"type": "sketch", "id": "s", "plane": {"plane": "Top", "offset": "#z"}, "shapes": [
+        {"kind": "path", "points": [[-40, -10], [40, -10], [40, 10], [-40, 10]],
+         "arcs": [{"edge": 1, "center": [40, 0]}, {"edge": 3, "center": [-40, 0]}]}]},
+    {"type": "extrude", "id": "e", "sketch": "s", "operation": "NEW", "depth": 8},
+    {"type": "circular_pattern", "id": "c", "features": ["e"], "axis": "Z", "count": 3}]}
+
+
+def test_helpers_come_first_and_are_referred_to(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, COIL, dry_run=False)["status"] == "ok"
+    sent = [b for _, _, b in onshape.sent]
+    assert [b["feature"]["featureType"] for b in sent] == [
+        "assignVariable", "cPlane", "newSketch", "extrude", "newSketch", "circularPattern"]
+    assert '"#z"' in json.dumps(sent[1]) and 'makeId(\\"F2\\")' in json.dumps(sent[2])
+    assert 'makeId(\\"F5\\")' in json.dumps(sent[5]) and '"featureIds": ["F4"]' in json.dumps(sent[5])
+    # 4 corners x 2, one dropped after each arc, 2 centers x 2, 4 joins
+    assert len(sent[2]["feature"]["constraints"]) == 8 - 2 + 4 + 4
+
+
+@pytest.mark.parametrize("plane,offset,flag", [
+    ("Top", 5, False), ("Top", -5, True), ("Front", 5, True), ("Front", -5, False), ("Right", -5, True)])
+def test_offset_follows_the_positive_axis(plane, offset, flag):
+    _, feature = authoring.helper_feature({"type": "sketch", "id": "s", "plane": plane, "offset": offset}, {})
+    assert [p["value"] for p in feature["parameters"] if p["parameterId"] == "oppositeDirection"] == [flag]
+
+
+def test_clockwise_arc_is_the_same_curve_with_swapped_ends():
+    a, b = (25, 20), (15, 20)
+    assert authoring._arc("x", a, b, (20, 20), True) == authoring._arc("x", b, a, (20, 20), False)
+    assert authoring._arc_area(a, b, (20, 20), True) == pytest.approx(-12.5 * math.pi)
+
+
+@pytest.mark.parametrize("path,value", [
+    (["features", 0, "plane", "offset"], "#nope"), (["features", 0, "plane", "plane"], "Left"),
+    (["features", 0, "plane"], {"plane": "Top"}), (["features", 0, "plane"], []),
+    (["features", 0, "shapes", 0, "arcs"], []), (["features", 0, "shapes", 0, "arcs", 0, "center"], [41, 1]),
+    (["features", 0, "shapes", 0, "arcs", 0, "edge"], 3), (["features", 0, "shapes", 0, "arcs", 0, "edge"], True),
+    (["features", 0, "shapes", 0, "arcs", 0, "clockwise"], 1), (["features", 2, "axis"], "W"),
+    (["features", 2, "axis"], []), (["features", 2, "count"], 1)])
+def test_bad_new_plans_send_nothing(onshape, path, value):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, edit(COIL, path, value), dry_run=False)["status"] == "error"
+    assert onshape.sent == []

@@ -159,11 +159,36 @@ def _line(name, a, b):
                          "dirX": (b[0] - a[0]) / length, "dirY": (b[1] - a[1]) / length}}
 
 
-def _at(sketch_id, point, expressions, values):
+def _arc(name, a, b, center, clockwise):
+    """Always written counterclockwise; a clockwise edge is the same arc with its ends swapped."""
+    if clockwise:
+        a, b = b, a
+    t0 = math.atan2(a[1] - center[1], a[0] - center[0])
+    t1 = math.atan2(b[1] - center[1], b[0] - center[0])
+    if t1 <= t0:
+        t1 += 2 * math.pi
+    return {"btType": "BTMSketchCurveSegment-155", "entityId": name, "startPointId": f"{name}.start",
+            "endPointId": f"{name}.end", "centerId": f"{name}.center", "startParam": t0, "endParam": t1,
+            "isConstruction": False,
+            "geometry": {"btType": "BTCurveGeometryCircle-115", "radius": math.dist(a, center) / 1e3,
+                         "xCenter": center[0] / 1e3, "yCenter": center[1] / 1e3, "xDir": 1.0, "yDir": 0.0,
+                         "clockwise": False}}
+
+
+def _arc_area(a, b, center, clockwise):
+    """Signed area between the chord and the arc; add it to the shoelace area."""
+    turn = math.atan2(b[1] - center[1], b[0] - center[0]) - math.atan2(a[1] - center[1], a[0] - center[0])
+    turn = -((-turn) % (2 * math.pi)) if clockwise else turn % (2 * math.pi)
+    return 0.5 * math.dist(a, center) ** 2 * (turn - math.sin(turn))
+
+
+def _at(sketch_id, point, expressions, values, keep=(0, 1)):
     """Fix a sketch point by its signed distances from the origin."""
     out = []
-    for direction, alignment, expression, value in zip(("HORIZONTAL", "VERTICAL"), ("VERTICAL", "HORIZONTAL"),
-                                                       expressions, values):
+    rows = zip(("HORIZONTAL", "VERTICAL"), ("VERTICAL", "HORIZONTAL"), expressions, values)
+    for axis, (direction, alignment, expression, value) in enumerate(rows):
+        if axis not in keep:
+            continue
         name = f"{point}.{direction.lower()}"
         ends = (_string("localFirst", point), _queries("externalSecond", 'qCreatedBy(makeId("Origin"), EntityType.VERTEX)'))
         if value == 0:
@@ -175,7 +200,7 @@ def _at(sketch_id, point, expressions, values):
     return out
 
 
-def sketch_feature(row, variables):
+def sketch_feature(row, variables, plane=None):
     entities, constraints = [], []
     v = lambda e: evaluate(e, variables)
     for k, shape in enumerate(row["shapes"]):
@@ -195,13 +220,25 @@ def sketch_feature(row, variables):
         points = shape["points"]
         xy = [tuple(v(e) for e in p) for p in points]
         n = len(points)
+        arcs = {arc["edge"]: arc for arc in shape.get("arcs", [])}
+        end = lambda i, first: f"{tag}_{i}." + ("start" if first != (i in arcs and arcs[i]["clockwise"]) else "end")
         for i in range(n):
-            entities.append(_line(f"{tag}_{i}", xy[i], xy[(i + 1) % n]))
-            constraints.append(_constraint("COINCIDENT", f"{tag}_{i}.join", _string("localFirst", f"{tag}_{i}.end"),
-                                           _string("localSecond", f"{tag}_{(i + 1) % n}.start")))
-            constraints += _at(row["id"], f"{tag}_{i}.start", points[i], xy[i])
+            before, keep = arcs.get((i - 1) % n), (0, 1)
+            if i in arcs:
+                center = tuple(v(e) for e in arcs[i]["center"])
+                entities.append(_arc(f"{tag}_{i}", xy[i], xy[(i + 1) % n], center, arcs[i]["clockwise"]))
+                constraints += _at(row["id"], f"{tag}_{i}.center", arcs[i]["center"], center)
+            else:
+                entities.append(_line(f"{tag}_{i}", xy[i], xy[(i + 1) % n]))
+            if before:
+                # the arc before already fixes this point in one direction: keep the dimension along its tangent
+                c = tuple(v(e) for e in before["center"])
+                keep = (0,) if abs(xy[i][1] - c[1]) > abs(xy[i][0] - c[0]) else (1,)
+            constraints.append(_constraint("COINCIDENT", f"{tag}_{i}.join", _string("localFirst", end(i, False)),
+                                           _string("localSecond", end((i + 1) % n, True))))
+            constraints += _at(row["id"], end(i, True), points[i], xy[i], keep)
     return {"btType": "BTMSketch-151", "featureType": "newSketch", "name": row["id"],
-            "parameters": [_queries("sketchPlane", _plane(row["plane"]))],
+            "parameters": [_queries("sketchPlane", plane or _plane(row["plane"]))],
             "entities": entities, "constraints": constraints}
 
 
@@ -213,7 +250,7 @@ def feature_json(row, variables, ids):
     kind = row["type"]
     text = lambda key: onshape_text(row[key])
     if kind == "sketch":
-        return sketch_feature(row, variables)
+        return sketch_feature(row, variables, _plane(ids[f"{row['id']} plane"]) if "offset" in row else None)
     if kind in ("extrude", "revolve"):
         common = [_enum("bodyType", "ExtendedToolBodyType", "SOLID"),
                   _enum("operationType", "NewBodyOperationType", row["operation"]),
@@ -234,6 +271,14 @@ def feature_json(row, variables, ids):
             vector = {"X": "1, 0, 0", "Y": "0, 1, 0", "Z": "0, 0, 1"}[row["parallel_to"]]
             edges = f"qParallelEdges({edges}, vector({vector}))"
         return _feature("fillet", row["id"], [_queries("entities", edges), _quantity("radius", text("radius"))])
+    if kind == "circular_pattern":
+        helper = f"{row['id']} axis"
+        return _feature("circularPattern", row["id"], [
+            _enum("patternType", "PatternType", "FEATURE"),
+            {"btType": "BTMParameterFeatureList-1749", "parameterId": "instanceFunction",
+             "featureIds": [ids[f] for f in row["features"]]},
+            _queries("axis", f'sketchEntityQuery(makeId("{ids[helper]}"), EntityType.EDGE, "axis")'),
+            _quantity("angle", "360 deg"), _quantity("instanceCount", str(row["count"])), _boolean("equalSpace", True)])
     # linear pattern of features along the normal of a default plane; the Front normal is -Y
     normal = {"X": "Right", "Y": "Front", "Z": "Top"}[row["direction"]]
     return _feature("linearPattern", row["id"], [
@@ -245,12 +290,43 @@ def feature_json(row, variables, ids):
         _boolean("oppositeDirection", bool(row.get("opposite", False)) != (row["direction"] == "Y"))])
 
 
+def helper_feature(row, variables):
+    """(name, feature) that must come before this row: an offset plane or the line to turn about; or None."""
+    if row["type"] == "sketch" and "offset" in row:
+        name, value = f"{row['id']} plane", evaluate(row["offset"], variables)
+        text = onshape_text(row["offset"])
+        return name, _feature("cPlane", name, [
+            _queries("entities", _plane(row["plane"])), _enum("cplaneType", "CPlaneType", "OFFSET"),
+            _quantity("offset", text if value >= 0 else f"-({text})"),
+            # offsets follow +X, +Y, +Z; the Front normal is -Y
+            _boolean("oppositeDirection", (value < 0) != (row["plane"] == "Front"))])
+    if row["type"] == "circular_pattern":
+        name = f"{row['id']} axis"
+        plane, tip = {"X": ("Top", (10, 0)), "Y": ("Top", (0, 10)), "Z": ("Front", (0, 10))}[row["axis"]]
+        return name, {"btType": "BTMSketch-151", "featureType": "newSketch", "name": name,
+                      "parameters": [_queries("sketchPlane", _plane(plane))], "entities": [_line("axis", (0, 0), tip)],
+                      "constraints": _at(name, "axis.start", (0, 0), (0, 0)) + _at(name, "axis.end", tip, tip)}
+    return None
+
+
+def plan_steps(checked, variables, ids):
+    """(type, name, make) in order; make() needs the ids of the earlier steps."""
+    steps = [("variable", n, lambda n=n, e=e: variable_feature(n, e)) for n, e in checked["variables"].items()]
+    for row in checked["features"]:
+        helper = helper_feature(row, variables)
+        if helper:
+            steps.append(("helper", helper[0], lambda f=helper[1]: f))
+        steps.append((row["type"], row["id"], lambda r=row: feature_json(r, variables, ids)))
+    return steps
+
+
 # --- plan check ---
 _KEYS = {
     "sketch": ({"type", "id", "plane", "shapes"}, set()),
     "extrude": ({"type", "id", "sketch", "operation", "depth"}, {"opposite"}),
     "revolve": ({"type", "id", "sketch", "operation", "axis_edge"}, set()),
     "fillet": ({"type", "id", "of", "radius"}, {"parallel_to"}),
+    "circular_pattern": ({"type", "id", "features", "axis", "count"}, set()),
     "linear_pattern": ({"type", "id", "features", "direction", "spacing", "count"}, {"opposite"}),
 }
 
@@ -268,8 +344,31 @@ def _pair(value, what):
     _need(isinstance(value, (list, tuple)) and len(value) == 2, f"{what} must be two values.")
 
 
+def _check_arcs(name, arcs, xy, variables):
+    _need(isinstance(arcs, list) and arcs, f"{name}: a path needs arcs.")
+    out, used = [], set()
+    for arc in arcs:
+        _need(isinstance(arc, dict) and {"edge", "center"} <= set(arc) <= {"edge", "center", "clockwise"},
+              f"{name}: an arc needs edge and center, and may have clockwise.")
+        k = arc["edge"]
+        _need(type(k) is int and 0 <= k < len(xy) and k not in used, f"{name}: bad arc edge {k!r}.")
+        used.add(k)
+        _need(type(arc.get("clockwise", False)) is bool, f"{name}: clockwise must be true or false.")
+        _pair(arc["center"], "center")
+        center = tuple(evaluate(e, variables) for e in arc["center"])
+        r, q = math.dist(xy[k], center), math.dist(xy[(k + 1) % len(xy)], center)
+        _need(r > 1e-5 and abs(r - q) <= 1e-6 * r, f"{name}: both ends of arc {k} must be equally far from its center.")
+        out.append({"edge": k, "center": arc["center"], "clockwise": arc.get("clockwise", False)})
+    _need(len(used) < len(xy), f"{name}: a path needs at least one straight edge; use a circle.")
+    return out
+
+
 def _check_sketch(row, variables):
-    _need(row["plane"] in PLANES, f"{row['id']}: plane must be Top, Front or Right.")
+    if isinstance(row["plane"], dict):
+        _need(set(row["plane"]) == {"plane", "offset"}, f"{row['id']}: a plane object needs plane and offset.")
+        row = {**row, **row["plane"]}
+        evaluate(row["offset"], variables)
+    _need(isinstance(row["plane"], str) and row["plane"] in PLANES, f"{row['id']}: plane must be Top, Front or Right.")
     _need(isinstance(row["shapes"], list) and 1 <= len(row["shapes"]) <= 100, f"{row['id']}: give 1 to 100 shapes.")
     shapes = []
     for shape in row["shapes"]:
@@ -298,15 +397,20 @@ def _check_sketch(row, variables):
             shape["points"] = [[e.removeprefix("+") for e in p] for p in shape["points"]]
             xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
             _need(all(math.dist(q, r) > 1e-5 for q, r in zip(xy, xy[1:] + xy[:1])), f"{row['id']}: the rectangle is too thin.")
-        elif kind == "polygon":
-            _need(set(shape) == {"kind", "points"} and isinstance(shape["points"], list)
-                  and 3 <= len(shape["points"]) <= 100, f"{row['id']}: a polygon needs 3 to 100 points.")
+        elif kind in ("polygon", "path"):
+            keys, least = ({"kind", "points"}, 3) if kind == "polygon" else ({"kind", "points", "arcs"}, 2)
+            _need(set(shape) == keys and isinstance(shape["points"], list)
+                  and least <= len(shape["points"]) <= 100, f"{row['id']}: a {kind} needs {sorted(keys)}, {least} to 100 points.")
             for p in shape["points"]:
                 _pair(p, "point")
             xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
             _need(all(math.dist(a, b) > 1e-5 for a, b in zip(xy, xy[1:] + xy[:1])),
                   f"{row['id']}: two neighbouring points coincide.")
             area = 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(xy, xy[1:] + xy[:1]))
+            if kind == "path":
+                shape = {**shape, "arcs": _check_arcs(row["id"], shape["arcs"], xy, variables)}
+                area += sum(_arc_area(xy[k], xy[(k + 1) % len(xy)], tuple(evaluate(e, variables) for e in a["center"]),
+                                      a["clockwise"]) for a in shape["arcs"] for k in [a["edge"]])
             _need(abs(area) > 1e-8, f"{row['id']}: the polygon has no area.")
         else:
             raise PlanError(f"{row['id']}: unknown shape {kind!r}.")
@@ -364,9 +468,11 @@ def check_plan(plan):
             _need(isinstance(row["features"], list) and row["features"]
                   and all(seen.get(f, {}).get("type") in ("extrude", "revolve") for f in row["features"]),
                   f"{name}: pattern earlier extrude or revolve features.")
-            _need(row["direction"] in AXES, f"{name}: direction must be X, Y or Z.")
+            axis = "direction" if kind == "linear_pattern" else "axis"
+            _need(isinstance(row[axis], str) and row[axis] in AXES, f"{name}: {axis} must be X, Y or Z.")
             _need(type(row["count"]) is int and 2 <= row["count"] <= 1000, f"{name}: count must be 2 to 1000.")
-            _positive(row, "spacing", variables)
+            if kind == "linear_pattern":
+                _positive(row, "spacing", variables)
         _need(type(row.get("opposite", False)) is bool, f"{name}: opposite must be true or false.")
         seen[name] = row
         out.append(row)
@@ -415,8 +521,7 @@ def build_part(request, document_id, plan, entry):
     _need(not entry["variables"], "This document already has a part; make a new document.")
     confirm_private(request, document_id)
     path, ids, made, names = _features_path(document_id, entry), {}, [], {}
-    steps = [("variable", n, lambda n=n, e=e: variable_feature(n, e)) for n, e in checked["variables"].items()]
-    steps += [(r["type"], r["id"], lambda r=r: feature_json(r, variables, ids)) for r in checked["features"]]
+    steps = plan_steps(checked, variables, ids)
     try:
         for kind, name, make in steps:
             reply = request(path, _call(make()))
