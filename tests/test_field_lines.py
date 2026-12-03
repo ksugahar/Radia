@@ -12,13 +12,38 @@ Assumes analytic fields with exact answers:
   function mu (K r^2 - 2 L / r) sin^2(theta) constant along every line.
 """
 
+import os
+import sys
+import types
+from pathlib import Path
+
 import numpy as np
 import pytest
 
+# The source-only check has no compiled Radia; these modules need only numpy, so
+# it loads them from the source tree under a bare package while this file runs.
+_BARE = {}
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.modules:
+    _BARE["radia"] = types.ModuleType("radia")
+    _BARE["radia"].__path__ = [str(Path(__file__).resolve().parents[1] / "src" / "radia")]
+    sys.modules.update(_BARE)
+
 from radia.field_lines import (flux_account, surface_crossings, trace_field_lines,
-                               write_field_lines_msh)
+                               write_field_lines_h5, write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
 from radia.flux_seeding import surface_crossings as _seeding_crossings
+
+if _BARE:  # other test files must not see the bare package
+    _BARE.update({k: v for k, v in sys.modules.items() if k.startswith("radia.")})
+    for _name in _BARE:
+        del sys.modules[_name]
+
+
+@pytest.fixture(autouse=True)
+def _bare_package(monkeypatch):
+    for name, module in _BARE.items():
+        monkeypatch.setitem(sys.modules, name, module)
+
 
 MU0 = 4e-7 * np.pi
 
@@ -523,3 +548,36 @@ def test_hermite_only_interface_at_minimum_step_stops_the_line():
                                       interface_feature_m=0.0002)
     assert lines[0].reasons == {"forward": "unresolved_turn"}, record
     assert record["grazing_unresolved"] == 1 and record["interface_events"] == 0, record
+
+
+def test_h5_round_trip_keeps_every_traced_value(tmp_path):
+    """Guards: radia.field-lines.v1 holds points and B bitwise, per line, with closure."""
+    h5py = pytest.importorskip("h5py")
+    radii = [0.01, 0.02]
+
+    @_flat
+    def wire(p):
+        r2 = p[:, 0] ** 2 + p[:, 1] ** 2
+        return MU0 / (2 * np.pi * r2)[:, None] * np.column_stack([-p[:, 1], p[:, 0], 0 * r2])
+
+    lines, _ = trace_field_lines(wire, [[r, 0, 0] for r in radii], step_m=1e-3)
+    assert [line.closed for line in lines] == [True, True]
+    body = ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+    path = tmp_path / "lines.h5"
+    report = write_field_lines_h5(path, lines, bodies={"iron": body}, provenance={"case": "wire"})
+    with h5py.File(path) as f:
+        off = f["lines/offset"][()]
+        assert f.attrs["schema"] == "radia.field-lines.v1" and f.attrs["case"] == "wire"
+        assert f["lines/closed"][()].tolist() == [1, 1]
+        assert f["lines/seed_index"][()].tolist() == [0, 1]
+        for i, line in enumerate(lines):
+            assert np.array_equal(f["points/xyz_m"][off[i]:off[i + 1]], line.points_m)
+            assert np.array_equal(f["points/B_T"][off[i]:off[i + 1]], line.field_T)
+            radius = np.linalg.norm(line.points_m[:, :2], axis=1)
+            assert np.abs(radius / radii[i] - 1).max() < 1e-6, radius
+        assert report["n_points"] == off[-1] == len(f["points/xyz_m"])
+        assert np.array_equal(f["bodies/iron/triangles"][()], body[1])
+    with pytest.raises(FileExistsError):
+        write_field_lines_h5(path, lines)
+    with pytest.raises(ValueError, match="triangles"):
+        write_field_lines_h5(tmp_path / "x.h5", lines, bodies={"iron": (body[0], [[0, 1, 3]])})
