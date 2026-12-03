@@ -687,7 +687,7 @@ async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True,
     {"kind": "circle", "center", "diameter"} or {"kind": "polygon", "points"}, or
     {"kind": "path", "points", "arcs": [{"edge", "center", "clockwise"}]} (edge k runs from point k to the next).
     extrude: id, sketch, operation (NEW, ADD, REMOVE), depth ("through" for REMOVE), opposite.
-    revolve: id, sketch, operation, axis_edge (edge number of the first polygon). fillet: id, of, radius, parallel_to.
+    revolve: id, sketch, operation, axis_edge (a straight edge of the first shape, a polygon or path). fillet: id, of, radius, parallel_to.
     sweep: id, profile (sketch across the path), path (sketch with one shape, also {"kind": "open_path", "points", "arcs"}),
     operation. chamfer: id, of, width, parallel_to. shell: id, of (a NEW extrude), thickness (inward), open (start, end, both).
     mirror: id, features, plane (Top, Front, Right).

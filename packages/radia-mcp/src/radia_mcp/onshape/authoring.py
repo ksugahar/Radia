@@ -204,6 +204,16 @@ def _arc_area(a, b, center, clockwise):
     return 0.5 * math.dist(a, center) ** 2 * (turn - math.sin(turn))
 
 
+def _arc_extremes(a, b, center, clockwise, direction):
+    """The points of the arc farthest along +direction and -direction, where they lie inside the arc."""
+    if clockwise:
+        a, b = b, a
+    angle = lambda p: math.atan2(p[1] - center[1], p[0] - center[0])
+    span, radius, length = (angle(b) - angle(a)) % (2 * math.pi), math.dist(a, center), math.hypot(*direction)
+    points = [tuple(m + sign * radius * d / length for m, d in zip(center, direction)) for sign in (1, -1)]
+    return [p for p in points if (angle(p) - angle(a)) % (2 * math.pi) <= span]
+
+
 def _at(sketch_id, point, expressions, values, keep=(0, 1)):
     """Fix a sketch point by its signed distances from the origin."""
     out = []
@@ -531,11 +541,19 @@ def check_plan(plan):
                     _positive(row, "depth", variables)
             else:
                 shape = seen[row["sketch"]]["shapes"][0]
-                _need(shape["kind"] == "polygon" and type(row["axis_edge"]) is int
+                _need(shape["kind"] in ("polygon", "path") and type(row["axis_edge"]) is int
                       and 0 <= row["axis_edge"] < len(shape["points"]),
-                      f"{name}: axis_edge must be an edge number of the sketch's first polygon.")
+                      f"{name}: axis_edge must be an edge number of the sketch's first shape, a polygon or path.")
+                arcs = shape.get("arcs", [])
+                _need(all(arc["edge"] != row["axis_edge"] for arc in arcs), f"{name}: the axis edge must be straight.")
                 xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
+                shape_xy = xy
                 a, b = xy[row["axis_edge"]], xy[(row["axis_edge"] + 1) % len(xy)]
+                normal = (a[1] - b[1], b[0] - a[0])
+                for arc in arcs:
+                    k = arc["edge"]
+                    xy = xy + _arc_extremes(shape_xy[k], shape_xy[(k + 1) % len(shape_xy)], tuple(
+                        evaluate(e, variables) for e in arc["center"]), arc["clockwise"], normal)
                 side = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in xy]
                 _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
         elif kind in ("fillet", "chamfer"):
