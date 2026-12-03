@@ -1,7 +1,7 @@
 """Guards: blender_field_animation input checks, worker resolution and readback.
 
 Assumes: h5py for dataset tests.  The live write/reopen test runs only when
-RADIA_BLENDER_PYTHON points at a Python 3.13 + bpy interpreter; it is the
+RADIA_BLENDER_EXE points at Blender; it is the
 direct check that a reopened .blend reproduces pose, time and signed J.
 """
 import copy
@@ -56,15 +56,15 @@ def test_rejects_non_orthonormal_rotation(tmp_path):
 
 
 def test_missing_interpreter_is_a_clear_error(monkeypatch):
-    monkeypatch.delenv("RADIA_BLENDER_PYTHON", raising=False)
-    with pytest.raises(fa.BlenderWorkerError, match="RADIA_BLENDER_PYTHON is not set"):
+    monkeypatch.delenv("RADIA_BLENDER_EXE", raising=False)
+    with pytest.raises(fa.BlenderWorkerError, match="RADIA_BLENDER_EXE is not set"):
         fa.resolve_worker()
 
 
 def test_missing_worker_is_a_clear_error(monkeypatch, tmp_path):
-    fake = tmp_path / "python.exe"
+    fake = tmp_path / "blender.exe"
     fake.write_text("")
-    monkeypatch.setenv("RADIA_BLENDER_PYTHON", str(fake))
+    monkeypatch.setenv("RADIA_BLENDER_EXE", str(fake))
     monkeypatch.setenv("RADIA_BLENDER_WORKER", str(tmp_path / "absent.py"))
     with pytest.raises(fa.BlenderWorkerError, match="not shipped in the wheel"):
         fa.resolve_worker()
@@ -169,7 +169,7 @@ def test_compare_accepts_faithful_and_rejects_altered_readback(tmp_path):
         assert not res["passed"] and any(needle in f for f in res["failures"]), res["failures"]
 
 
-@pytest.mark.skipif(not os.environ.get("RADIA_BLENDER_PYTHON"), reason="optional bpy worker not configured")
+@pytest.mark.skipif(not os.environ.get("RADIA_BLENDER_EXE"), reason="optional Blender not configured")
 def test_live_write_reopen_matches_closed_form(tmp_path):
     p = _dataset(tmp_path / "d.h5")
     res = fa.field_animation(p, tmp_path / "out", {"resolution": [160, 90], "samples": 1,
@@ -184,31 +184,29 @@ def test_live_write_reopen_matches_closed_form(tmp_path):
 
 _FLIP = """
 import sys, bpy
-bpy.ops.wm.open_mainfile(filepath=sys.argv[1])
+bpy.ops.wm.open_mainfile(filepath=sys.argv[-1])
 me = bpy.data.objects["J_glyph_0002"].data
 for a in range(len(me.vertices) // 7):        # reverse every arrow of step 2 only
     v = [me.vertices[7 * a + i].co.copy() for i in range(7)]
     base, tip = (v[0] + v[6]) / 2, v[3]
     for i in range(7):
         me.vertices[7 * a + i].co = base + tip - v[i]
-bpy.ops.wm.save_mainfile(filepath=sys.argv[1])
+bpy.ops.wm.save_mainfile(filepath=sys.argv[-1])
 """
 
 
-@pytest.mark.skipif(not os.environ.get("RADIA_BLENDER_PYTHON"), reason="optional bpy worker not configured")
+@pytest.mark.skipif(not os.environ.get("RADIA_BLENDER_EXE"), reason="optional Blender not configured")
 def test_live_rendered_glyph_edit_is_rejected(tmp_path):
-    import subprocess
     p = _dataset(tmp_path / "d.h5")
     res = fa.field_animation(p, tmp_path / "out", {"resolution": [160, 90], "samples": 1,
                                                    "video": False, "preview_steps": [2], "threads": 2})
     assert res["status"] == "ok", json.dumps(res["readback"], indent=1)
-    py, worker, _ = fa.resolve_worker()
+    exe, worker, _ = fa.resolve_worker()
     script = tmp_path / "flip.py"
     script.write_text(_FLIP, encoding="utf-8")
     blend = res["artifacts"]["blend"]
-    subprocess.run([py, "-I", "-B", str(script), blend], check=True, capture_output=True,
-                   stdin=subprocess.DEVNULL, timeout=300)
-    back = fa._run(py, worker, "inspect", {"blend_path": blend, "steps": [0, 2]}, tmp_path, 300)
+    fa.run_blender(exe, script, [blend], cwd=tmp_path, timeout=300).check_returncode()
+    back = fa._run(exe, worker, "inspect", {"blend_path": blend, "steps": [0, 2]}, tmp_path, 300)
     pay = fa.load_dataset(p)
     pay["scale_max"] = res["field_scale"][1]
     v = fa.compare(pay, back, res["spec"], [0, 2])
