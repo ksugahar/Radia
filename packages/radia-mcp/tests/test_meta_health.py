@@ -365,7 +365,6 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "radia_mcp.metamaterial": lambda: importlib.import_module("radia_mcp.metamaterial.server"),
         "radia_mcp.mor": lambda: importlib.import_module("radia_mcp.mor.server"),
         "radia_mcp.motor": lambda: importlib.import_module("radia_mcp.motor.server"),
-        "radia_mcp.onshape": lambda: importlib.import_module("radia_mcp.onshape.server"),
         "radia_mcp.pcb": lambda: importlib.import_module("radia_mcp.pcb.server"),
         "radia_mcp.peec": lambda: importlib.import_module("radia_mcp.peec.server"),
         "radia_mcp.pinn": lambda: importlib.import_module("radia_mcp.pinn.server"),

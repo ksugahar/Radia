@@ -32,10 +32,10 @@ CATALOG: dict[str, dict[str, Any]] = {
     "build123d-mcp": {
         "subpackage": "radia_mcp.build123d",
         "description": "build123d STEP authoring (CAD-as-code) + Cubit interop",
-        "primary_tools": ["build123d_api", "build123d_run", "execute_build123d",
+        "primary_tools": ["build123d_api", "build123d_run", "build123d_build_plan", "execute_build123d",
                             "build123d_render_views", "build123d_diff_shapes",
                             "build123d_to_cubit_hex"],
-        "related": ["cubit-mcp", "gmsh-mcp", "onshape-mcp", "radia-mcp.ngsolve"],
+        "related": ["cubit-mcp", "gmsh-mcp", "radia-mcp.ngsolve"],
         "tags": ["cad"],
     },
     "cubit-mcp": {
@@ -48,18 +48,6 @@ CATALOG: dict[str, dict[str, Any]] = {
         "related": ["build123d-mcp", "gmsh-mcp", "radia-mcp.ngsolve"],
         "audit_command": "radia-mcp serve cubit-mcp --selftest --audit-repo",
         "tags": ["cad", "mesh"],
-    },
-    "onshape-mcp": {
-        "subpackage": "radia_mcp.onshape",
-        "description": "Onshape research export, inspection and private part authoring",
-        "primary_tools": ["onshape_discover", "onshape_read_parameters",
-                          "onshape_render_shaded_views", "onshape_inspect_assembly",
-                          "onshape_measure_planar_face",
-                          "onshape_export_cad", "onshape_create_document", "onshape_build_part",
-                          "onshape_set_variables", "onshape_check_part", "onshape_import_cad",
-                          "onshape_add_part", "onshape_assemble"],
-        "related": ["build123d-mcp"],
-        "tags": ["cad"],
     },
     "gmsh-mcp": {
         "subpackage": "radia_mcp.gmsh",
