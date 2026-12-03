@@ -292,3 +292,31 @@ def test_bad_new_plans_send_nothing(onshape, path, value):
     make(onshape)
     assert call(server.onshape_build_part, DID, edit(COIL, path, value), dry_run=False)["status"] == "error"
     assert onshape.sent == []
+
+
+BOX = {"features": [
+    PLATE["features"][0] | {"shapes": [{"kind": "rectangle", "center": [0, 0], "size": [40, 30]}]},
+    {"type": "extrude", "id": "e", "sketch": "base", "operation": "NEW", "depth": 20},
+    {"type": "chamfer", "id": "c", "of": "e", "width": 2, "parallel_to": "Z"},
+    {"type": "shell", "id": "s", "of": "e", "thickness": 2, "open": "both"},
+    {"type": "mirror", "id": "m", "features": ["e"], "plane": "Right"}]}
+
+
+def test_chamfer_shell_and_mirror_refer_to_the_extrude(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, BOX, dry_run=False)["status"] == "ok"
+    sent = [b["feature"] for _, _, b in onshape.sent]
+    assert [f["featureType"] for f in sent[2:]] == ["chamfer", "shell", "mirror"]
+    shell = json.dumps(sent[3])
+    assert "CapType.START" in shell and "CapType.END" in shell and "F2" in shell
+    assert '"featureIds": ["F2"]' in json.dumps(sent[4])
+
+
+@pytest.mark.parametrize("path,value", [
+    (["features", 2, "width"], 0), (["features", 2, "of"], "base"), (["features", 3, "open"], "side"),
+    (["features", 3, "thickness"], "-1"), (["features", 3, "of"], "c"), (["features", 4, "plane"], "X"),
+    (["features", 4, "plane"], {"plane": "Top", "offset": 1}), (["features", 4, "features"], ["c"])])
+def test_bad_chamfer_shell_mirror_send_nothing(onshape, path, value):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, edit(BOX, path, value), dry_run=False)["status"] == "error"
+    assert onshape.sent == []

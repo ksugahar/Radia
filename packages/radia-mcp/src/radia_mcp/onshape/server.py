@@ -687,6 +687,8 @@ async def onshape_build_part(document_id: str, plan: dict, dry_run: bool = True)
     {"kind": "path", "points", "arcs": [{"edge", "center", "clockwise"}]} (edge k runs from point k to the next).
     extrude: id, sketch, operation (NEW, ADD, REMOVE), depth ("through" for REMOVE), opposite.
     revolve: id, sketch, operation, axis_edge (edge number of the first polygon). fillet: id, of, radius, parallel_to.
+    chamfer: id, of, width, parallel_to. shell: id, of (a NEW extrude), thickness (inward), open (start, end, both).
+    mirror: id, features, plane (Top, Front, Right).
     linear_pattern: id, features, direction (X, Y, Z), spacing, count, opposite.
     circular_pattern: id, features, axis (X, Y, Z through the origin), count (equally spaced over a full turn).
     It stops at the first feature that is not OK. Check the result with onshape_check_part.
