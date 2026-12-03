@@ -350,3 +350,106 @@ def test_bad_sweeps_send_nothing(onshape, path, value):
     make(onshape)
     assert call(server.onshape_build_part, DID, edit(SWEEP, path, value), dry_run=False)["status"] == "error"
     assert onshape.sent == []
+
+
+AID, PID = "d" * 24, "e" * 24
+
+
+def assembly_stub(stub, moved=True, solids=1):
+    """A small stand-in for the assembly part of Onshape."""
+    made, sent = [], []
+
+    def request(path, body=None, *_):
+        sent.append((path, body))
+        if path.startswith("/documents/"):
+            return {"public": False}
+        if path.startswith("/parts/"):
+            return [{"partId": "JHD", "bodyType": "solid"}] * solids
+        if path.endswith("/instances"):
+            made.append({"id": f"I{len(made)}", "t": None})
+        elif path.endswith("/occurrencetransforms"):
+            next(m for m in made if [m["id"]] == body["occurrences"][0]["path"])["t"] = body["transform"]
+        elif body is not None:
+            return {"id": AID}
+        else:
+            return {"rootAssembly": {"instances": made, "occurrences": [
+                {"path": [m["id"]], "transform": m["t"] if moved else [1.0] * 16} for m in made]}}
+        return {}
+
+    return request, sent
+
+
+INSTANCES = [{"part": "", "position": [0, 0, 0]},
+             {"part": "arm", "position": [50, 0, 0], "rotate": {"axis": "Z", "degrees": 90}}]
+
+
+@pytest.fixture
+def two_parts(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, PLATE, dry_run=False)["status"] == "ok"
+    onshape.replies = {f"/partstudios/d/{DID}/w/{WID}": {"id": PID}}
+    assert call(server.onshape_add_part, DID, "arm")["status"] == "ok"
+    assert call(server.onshape_add_part, DID, "arm")["stage"] == "input"
+    onshape.replies = {}
+    onshape.sent.clear()
+    assert call(server.onshape_build_part, DID, COIL, dry_run=False, part="arm")["status"] == "ok"
+    assert all(f"/e/{PID}/" in path for _, path, _ in onshape.sent)
+    onshape.sent.clear()
+    return onshape
+
+
+def test_each_part_keeps_its_own_variables(two_parts):
+    assert sorted(authoring.owned_part(DID)["variables"]) == ["hole", "t", "w"]
+    assert list(authoring.owned_part(DID, "arm")["variables"]) == ["z"]
+    assert call(server.onshape_set_variables, DID, {"t": 5}, part="arm")["status"] == "error"
+    assert two_parts.sent == []
+
+
+def test_assembly_places_each_part_and_reads_it_back(two_parts):
+    request, sent = assembly_stub(two_parts)
+    result = authoring.assemble(request, DID, "asm", INSTANCES)
+    assert [r["placed_as_asked"] for r in result["instances"]] == [True, True]
+    turns = [b["transform"] for p, b in sent if p.endswith("/occurrencetransforms")]
+    assert turns[1] == [0, -1, 0, 0.05, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    assert [b["elementId"] for p, b in sent if p.endswith("/instances")] == [EID, PID]
+
+
+def test_misplaced_part_is_an_error(two_parts):
+    assert authoring.assemble(assembly_stub(two_parts, moved=False)[0], DID, "asm", INSTANCES)["status"] == "error"
+
+
+def test_part_with_two_solids_makes_no_assembly(two_parts):
+    request, sent = assembly_stub(two_parts, solids=2)
+    with pytest.raises(authoring.PlanError):
+        authoring.assemble(request, DID, "asm", INSTANCES)
+    assert all(body is None for _, body in sent)
+
+
+@pytest.mark.parametrize("path,value", [
+    ([1, "part"], "none"), ([1, "part"], []), ([1, "position"], [0, 0]), ([1, "position", 0], "1"),
+    ([1, "position", 0], True), ([1, "rotate", "axis"], "W"), ([1, "rotate", "axis"], []),
+    ([1, "rotate", "degrees"], 361), ([1, "rotate"], {"axis": "Z"}), ([1], {"part": ""})])
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_bad_instances_send_nothing(two_parts, path, value, dry_run):
+    result = call(server.onshape_assemble, DID, "asm", edit(INSTANCES, path, value), dry_run=dry_run)
+    assert result["stage"] == "input" and two_parts.sent == []
+
+
+def test_unbuilt_part_cannot_be_assembled(onshape):
+    make(onshape)
+    assert call(server.onshape_assemble, DID, "asm", INSTANCES[:1])["stage"] == "input"
+
+
+def test_assembly_tool_accepts_the_empty_replies_of_onshape(two_parts, monkeypatch):
+    request, sent = assembly_stub(two_parts)
+
+    class Opener:
+        def open(self, req, timeout):
+            path = req.full_url.removeprefix("https://cad.onshape.com/api/v11")
+            reply = request(path, json.loads(req.data) if req.data else None)
+            empty = path.endswith(("/instances", "/occurrencetransforms"))
+            return io.BytesIO(b"" if empty else json.dumps(reply).encode())
+
+    monkeypatch.setattr(server, "build_opener", lambda *args: Opener())
+    result = call(server.onshape_assemble, DID, "asm", INSTANCES, dry_run=False)
+    assert result["status"] == "ok" and len(result["instances"]) == 2, result
