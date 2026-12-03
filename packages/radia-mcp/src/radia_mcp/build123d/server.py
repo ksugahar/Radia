@@ -482,6 +482,7 @@ def build123d_repeated_cavity_source_replay_gate(summary_json: str) -> str:
 # ============================================================
 
 _B3D_ERROR_HEURISTICS: list[tuple[str, str]] = [
+    ("must define build(params)", "Wrap the code: def build(params): ... return part. params may be empty."),
     ("nameerror",                "Undefined name — check imports. build123d exposes everything via `from build123d import *` (already prepended)."),
     ("attributeerror",           "Wrong object type. Use `build123d_lookup(query=...)` to find the right method."),
     ("typeerror",                "Argument type mismatch. Consult `build123d_usage(topic='api')` or `build123d_web_docs(query='<symbol>')`."),
@@ -1703,12 +1704,13 @@ async def execute_build123d(
 
 
 @mcp.tool()
-async def build123d_run(script: str, params: dict[str, object], export_dir: str) -> str:
+async def build123d_run(script: str, params: dict[str, object] | None = None, export_dir: str = "") -> str:
     """Run trusted Python defining build(params), export STEP, and inspect its readback.
 
     Pass the same script and a revised parameter dictionary to regenerate it.
     Values must be finite JSON numbers.
-    The function must return a valid build123d Shape. Use millimetres for CAD
+    build(params) must exist and return a valid build123d Shape; params may be
+    left out, export_dir is required. Use millimetres for CAD
     lengths. STEP readback measures clearance, interference and shared face
     area for every solid pair.
     Each run saves its STEP in a separate directory under export_dir.
@@ -1716,7 +1718,7 @@ async def build123d_run(script: str, params: dict[str, object], export_dir: str)
     import anyio
 
     return await anyio.to_thread.run_sync(
-        _build123d_run_sync, script, params, export_dir
+        _build123d_run_sync, script, params or {}, export_dir
     )
 
 
@@ -1760,7 +1762,10 @@ async def build123d_build_plan(
 ) -> str:
     """Build a part from a JSON plan, checked completely first. Lengths are mm; nothing in the plan is executed.
 
-    plan = {"variables": {"t": 10}, "features": [...]}; expressions are like "#t/2 - 3 mm".
+    plan = {"variables": {"t": 10}, "features": [{"type": "sketch", "id": "s", "plane": "Top", "shapes": [
+    {"kind": "rectangle", "center": [0, 0], "size": [40, "#t*2"]}]}, {"type": "extrude", "id": "body", "sketch": "s",
+    "operation": "NEW", "depth": "#t"}], "label": "plate"}. Expressions are like "#t/2 - 3 mm": with a variable, every added
+    length needs mm. label (optional) is the solid's name, or {name: [x, y, z]} with a point inside each solid.
     values gives other numbers for variables. expected may have volume_mm3, area_mm2, bodies and
     box_mm ([x0, y0, z0, x1, y1, z1]); volume and area use the relative tolerance, the box 1e-3 mm.
     sketch: id, plane (Top, Front, Right, or {"plane": "Top", "offset": "#t"} along +X, +Y, +Z), shapes:
@@ -1816,6 +1821,7 @@ def _build_plan_in_process(plan, values, expected, tolerance, export_dir) -> str
 
     try:
         solids, steps = _plan.build(plan, values)
+        _plan.apply_labels(plan, values, solids)
     except (_plan.PlanError, _plan.BuildError) as exc:
         return _dumps(_error_payload_common("build", str(exc)), indent=2)
     measured = _plan.measure(solids)
@@ -1837,17 +1843,17 @@ def _build_plan_in_process(plan, values, expected, tolerance, export_dir) -> str
 
 
 @mcp.tool()
-def build123d_find_circular_edges(step_path: str, radius_mm: float | None = None, tolerance_mm: float = 1e-3) -> str:
+def build123d_find_circular_edges(path: str, radius_mm: float | None = None, tolerance_mm: float = 1e-3) -> str:
     """List circles and arcs of a STEP file with radius, centre and axis in mm, e.g. to find holes or rims."""
     from .plan import circular_edges
 
-    path = Path(step_path)
-    if path.suffix.lower() not in (".step", ".stp") or not path.is_file():
+    step = Path(path)
+    if step.suffix.lower() not in (".step", ".stp") or not step.is_file():
         return _dumps(_error_payload_common("input", "Give an existing .step or .stp file."))
     try:
         from build123d import import_step
 
-        rows = circular_edges(import_step(str(path)), radius_mm, tolerance_mm)
+        rows = circular_edges(import_step(str(step)), radius_mm, tolerance_mm)
     except Exception as exc:  # noqa: BLE001
         return _dumps(_error_payload_common("read", f"{type(exc).__name__}: {exc}"))
     return _dumps({"status": "ok", "edges": rows}, indent=2)
@@ -2011,6 +2017,8 @@ def _inspect_build123d_in_process(
         if params is not None:
             from build123d import Shape
 
+            if not callable(namespace.get("build")):
+                raise ValueError("the script must define build(params) and return the shape")
             result = namespace["build"](dict(params))
             if not isinstance(result, Shape) or not result.is_valid:
                 raise ValueError("build(params) must return a valid build123d Shape")
@@ -2233,7 +2241,7 @@ def preview_shape_in_cubit(script: str, label: str = "preview") -> str:
         _shutil.rmtree(tmp, ignore_errors=True)
 
 @mcp.tool()
-def inspect_geometry(file_path: str) -> str:
+def inspect_geometry(path: str = "", file_path: str = "") -> str:
     """
     Inspect a STEP or BREP file for CAE quality.
 
@@ -2241,11 +2249,15 @@ def inspect_geometry(file_path: str) -> str:
     counts, minimum edge length, bounding box, and CAE quality warnings.
 
     Args:
-        file_path: Path to .step or .brep file.
+        path: Path to .step or .brep file. file_path is the older name of it.
 
     Returns:
-        JSON with geometry inspection results and CAE quality warnings.
+        JSON with geometry inspection results (each face with its surface
+        type, and radius and axis for round ones) and CAE quality warnings.
     """
+    if not path and not file_path:
+        return _dumps(_error_payload_common("input", "Give path."))
+    file_path = path or file_path
     p = Path(file_path)
     if not p.exists():
         return _dumps({"status": "error", "kind": "input", "error": f"File not found: {file_path}"})
@@ -2336,7 +2348,7 @@ def inspect_geometry(file_path: str) -> str:
     if faces:
         face_info = []
         for idx, face in enumerate(faces):
-            fi = {"index": idx, "area": round(face.area, 6)}
+            fi = {"index": idx, "area": round(face.area, 6), **_surface_fields(face)}
             if face.label:
                 fi["label"] = face.label
             try:
@@ -2407,11 +2419,13 @@ def section_along_path(
             (N+1 points for N segments), in CAD units (typically mm).
             Example: "[[50,0,0],[0,50,4],[-50,0,8],[0,-50,12],[50,0,16]]"
         n_sections: If > 0, resample path to this many equidistant
-            segments before sectioning.  0 = use path points as-is.
+            segments along the curve before sectioning.  0 = use path points as-is.
 
     Returns:
-        JSON with per-segment: index, midpoint, area, w_est, h_est,
-        plus a summary of the taper range.
+        JSON with per-segment: index, midpoint, area, w_est = h_est =
+        sqrt(area) (the side of a square of that area, not a measured width),
+        equivalent_diameter (of a circle of that area) and
+        center_offset (distance from the path to the section's centre), plus a summary of the taper range.
     """
     import math
     import numpy as np
@@ -2440,17 +2454,20 @@ def section_along_path(
             cum[i] = cum[i - 1] + np.linalg.norm(pts[i] - pts[i - 1])
         t_orig = cum / cum[-1]
         t_new = np.linspace(0, 1, n_sections + 1)
-        pts = np.column_stack([
-            interp1d(t_orig, pts[:, k], kind="cubic")(t_new)
-            for k in range(3)
-        ])
-
-    n_seg = pts.shape[0] - 1
-    midpoints = 0.5 * (pts[:-1] + pts[1:])
-    diffs = np.diff(pts, axis=0)
-    norms = np.linalg.norm(diffs, axis=1, keepdims=True)
-    norms = np.maximum(norms, 1e-30)
-    tangents = diffs / norms
+        curve = interp1d(t_orig, pts, axis=0, kind="cubic" if len(pts) > 3 else "linear")
+        # Cut on the curve itself: the middle of a long chord lies beside it.
+        t_mid = 0.5 * (t_new[:-1] + t_new[1:])
+        h = 1e-3 / n_sections
+        midpoints = curve(t_mid)
+        diffs = curve(t_mid + h) - curve(t_mid - h)
+        tangents = diffs / np.maximum(np.linalg.norm(diffs, axis=1, keepdims=True), 1e-30)
+        norms = np.full((n_sections, 1), cum[-1] / n_sections)
+    else:
+        midpoints = 0.5 * (pts[:-1] + pts[1:])
+        diffs = np.diff(pts, axis=0)
+        norms = np.maximum(np.linalg.norm(diffs, axis=1, keepdims=True), 1e-30)
+        tangents = diffs / norms
+    n_seg = len(midpoints)
 
     # Load solid
     suffix = p.suffix.lower()
@@ -2496,6 +2513,8 @@ def section_along_path(
             "area": round(area, 6),
             "w_est": round(side, 6),
             "h_est": round(side, 6),
+            "equivalent_diameter": round(2 * side / math.sqrt(math.pi), 6),
+            "center_offset": round((best_face.center() - origin).length, 6),
         })
 
     areas = [s["area"] for s in segments if "area" in s]
@@ -4960,6 +4979,37 @@ def _step_pair_measurements(a, b) -> dict:
     }
 
 
+def _surface_fields(face) -> dict:
+    """Surface type of a face, with the outward normal of a plane or the radius and axis of a round surface."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    xyz = lambda v: _round6((v.X(), v.Y(), v.Z()))
+    kind = face.geom_type.name.lower()
+    out: dict = {"surface": kind}
+    surface = BRepAdaptor_Surface(face.wrapped)
+    if kind == "plane":
+        n = face.normal_at(face.center())
+        out["normal"] = _round6((n.X, n.Y, n.Z))
+    elif kind == "cylinder":
+        g = surface.Cylinder()
+        out["radius"] = round(g.Radius(), 6)
+    elif kind == "cone":
+        import math
+
+        g = surface.Cone()
+        out["half_angle_deg"] = round(abs(math.degrees(g.SemiAngle())), 6)
+        out["apex"] = xyz(g.Apex())
+    elif kind == "sphere":
+        g = surface.Sphere()
+        out.update(radius=round(g.Radius(), 6), sphere_center=xyz(g.Location()))
+    elif kind == "torus":
+        g = surface.Torus()
+        out.update(radius=round(g.MajorRadius(), 6), tube_radius=round(g.MinorRadius(), 6))
+    if kind in ("cylinder", "cone", "torus"):
+        out.update(axis_point=xyz(g.Axis().Location()), axis=xyz(g.Axis().Direction()))
+    return out
+
+
 def _read_step_solids(step: Path):
     from .step_units import load_step_mm
 
@@ -5098,7 +5148,8 @@ def build123d_probe(path: str, query: str = "summary") -> str:
       "summary"  — {solids, faces, edges, vertices} counts
       "entities" — Probe-Don't-Guess dump: every solid {id, label,
                    centroid, bbox_min/max, extent, volume} and face
-                   {id, center, bbox_min/max, extent, area}. ALWAYS run
+                   {id, center, bbox_min/max, extent, area, surface, and
+                   normal, or radius and axis of round faces}. ALWAYS run
                    this before writing entity-classification predicates
                    or claiming a sweep produced a valid solid.
       "labels"   — per-solid labels + naming audit (unnamed solids,
@@ -5161,6 +5212,7 @@ def build123d_probe(path: str, query: str = "summary") -> str:
                 "id": i,
                 "center": _round6((c.X, c.Y, c.Z)),
                 "area": float(f.area),
+                **_surface_fields(f),
             }
             entry.update(_bbox_fields_b3d(f.bounding_box()))
             result["faces"].append(entry)
