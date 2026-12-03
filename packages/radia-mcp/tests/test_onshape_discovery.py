@@ -134,7 +134,7 @@ def test_discovery_to_fixed_step_export(discover, monkeypatch, tmp_path):
 
 
 def test_tool_annotations_declare_web_access_and_local_writes(monkeypatch):
-    """Guards: every Onshape tool is open-world; only export and shaded views write."""
+    """Guards: every Onshape tool is open-world; only local-output and authoring tools write."""
     monkeypatch.setattr(server, "build_opener", lambda *args: pytest.fail("tools/list opened network"))
     tools = {tool.name: tool.annotations for tool in asyncio.run(server.mcp.list_tools())
              if tool.name not in {"onshape_status", "onshape_reload_code"}}
@@ -147,4 +147,9 @@ def test_tool_annotations_declare_web_access_and_local_writes(monkeypatch):
         "onshape_measure_planar_face": (True, False, True),
         "onshape_render_shaded_views": (False, False, True),
         "onshape_export_cad": (False, False, True),
+        "onshape_create_document": (False, False, True),
+        "onshape_build_part": (False, False, True),
+        "onshape_set_variables": (False, False, True),
+        "onshape_check_part": (True, False, True),
+        "onshape_import_cad": (False, False, True),
     }
