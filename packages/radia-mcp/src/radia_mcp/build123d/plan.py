@@ -60,7 +60,7 @@ def evaluate(expression, variables):
         if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
             (a, p), (b, q) = walk(node.left), walk(node.right)
             if isinstance(node.op, (ast.Add, ast.Sub)) and p != q:
-                raise PlanError(f"{expression!r} adds a length to a plain number; write mm.")
+                raise PlanError(f"{expression!r} adds a length to a plain number; write the number with mm, like '#r + 8 mm'.")
             try:
                 value = _OPS[type(node.op)](a, b)
             except (ZeroDivisionError, OverflowError):
@@ -258,7 +258,8 @@ def _check_revolve(row, sketch, variables):
 
 def check_plan(plan):
     """The plan with rectangles written as polygons, and its variable values in mm; PlanError if anything is wrong."""
-    _need(isinstance(plan, dict) and set(plan) <= {"variables", "features"}, "A plan has variables and features.")
+    _need(isinstance(plan, dict) and set(plan) <= {"variables", "features", "label"},
+          "A plan has variables, features and an optional label.")
     variables = {}
     given = plan.get("variables", {})
     _need(isinstance(given, dict), "variables must be an object.")
@@ -321,6 +322,16 @@ def check_plan(plan):
         _need(type(row.get("opposite", False)) is bool, f"{name}: opposite must be true or false.")
         seen[name] = row
         out.append(row)
+    label = plan.get("label")
+    names = [label] if isinstance(label, str) else label
+    _need(label is None or isinstance(label, (str, dict)) and names and all(
+        isinstance(n, str) and NAME.fullmatch(n) for n in names), "label must be a name or {name: [x, y, z]}.")
+    _need(label is None or len({n.lower() for n in names}) == len(names), "Two labels differ only by letter case.")
+    if isinstance(label, dict):
+        for name, point in label.items():
+            _need(isinstance(point, list) and len(point) == 3, f"label {name}: give a point [x, y, z] inside the solid.")
+            for value in point:
+                evaluate(value, variables)
     return {"variables": given, "features": out}, variables
 
 
@@ -510,6 +521,33 @@ class _Builder:
 def build(plan, values=None):
     """(solids, one row per feature)"""
     return _Builder(*check_plan(with_values(plan, values))).run()
+
+
+def apply_labels(plan, values, solids):
+    """Name the solids as the plan's label says."""
+    label = plan.get("label")
+    if label is None:
+        return
+    if isinstance(label, str):
+        if len(solids) != 1:
+            raise BuildError(f"label is one name, but there are {len(solids)} solids; give {{name: [x, y, z]}}.")
+        solids[0].label = label
+        return
+    from build123d import Vector
+    _, variables = check_plan(with_values(plan, values))
+    taken = {}
+    for name, point in label.items():
+        at = Vector(*(evaluate(v, variables) for v in point))
+        found = [i for i, s in enumerate(solids) if s.is_inside(at)]
+        if len(found) != 1:
+            raise BuildError(f"label {name}: the point is inside {len(found)} solids, not one.")
+        if found[0] in taken:
+            raise BuildError(f"labels {taken[found[0]]} and {name} are on the same solid.")
+        taken[found[0]] = name
+    if len(taken) != len(solids):
+        raise BuildError(f"{len(solids) - len(taken)} solids have no label.")
+    for i, name in taken.items():
+        solids[i].label = name
 
 
 _EXPECTED = {"volume_mm3", "area_mm2", "bodies", "box_mm"}
