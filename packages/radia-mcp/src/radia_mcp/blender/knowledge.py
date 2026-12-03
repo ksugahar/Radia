@@ -40,8 +40,8 @@ Example producer: docs/maglev/demos/rotating_magnet_eddy_animation_export.py
 - pip install "radia-mcp[blender]" (NumPy and h5py for the MCP process).
 
 ## Worker setup (optional, outside the wheel)
-- Python 3.13 venv with bpy: pip install -r packages/radia-mcp/tools/blender/requirement.txt
-- RADIA_BLENDER_PYTHON = that interpreter.  It is started with -I -B.
+- RADIA_BLENDER_EXE = the Blender executable.  It brings its own Python and
+  NumPy and starts headless with factory settings; no bpy package is needed.
 - RADIA_BLENDER_WORKER = tools/blender/field_animation_worker.py; this may be
   omitted in an editable source checkout.  Missing settings give a clear error.
 - Rendering uses Cycles on the CPU (no GPU); set "threads" in spec_json.
@@ -70,6 +70,11 @@ Deliberately NOT adopted: live-session sockets, execute-code tools, asset
 download, generative content.  Here the reopened file is checked by
 numbers (interpolation must be CONSTANT only; region bbox equals the
 dataset), not by a vision judgement.
+
+## Field lines (blender_field_lines)
+Trace with radia.field_lines.trace_field_lines, write with
+radia.field_lines.write_field_lines_h5, then call blender_field_lines.  Gmsh is
+not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 
 ## Analytic mapping check
 For a field-mapping test independent of the FEM, export a dataset whose J is

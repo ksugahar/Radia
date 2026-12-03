@@ -1,12 +1,13 @@
 """MCP Server: radia_mcp.blender  (3-D model animation through headless Blender)
 
 Gmsh owns Radia mesh/field inspection and sections; this domain owns 3-D model
-animation.  One typed operation, ``blender_field_animation``, maps a solver
+animation.  ``blender_field_lines`` draws traced field lines as tubes and checks
+the reopened file.  ``blender_field_animation`` maps a solver
 dataset (``radia.field-animation.v1`` HDF5: one solved vector field, J in A/m^2
 or B in T, optionally with the magnet pose of the same solver steps) to a ``.blend``, preview frames and an MP4,
 then reopens the ``.blend`` in a separate process and compares it with the
-dataset.  The Blender worker is optional, runs as an explicit Python 3.13 +
-bpy interpreter with ``-I -B`` and is not shipped in the wheel.  There is no
+dataset.  The Blender worker is optional, runs in the configured
+Blender executable and is not shipped in the wheel.  There is no
 generic script execution and no socket listener.
 
 Usage:
@@ -40,7 +41,7 @@ def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{
     arrow_length_m, arrow_width_m, glyph_stride, preview_steps [solver steps],
     video (bool), field_scale ("global" or a positive value in the field unit).
 
-    Requires RADIA_BLENDER_PYTHON (Python 3.13 with bpy) and, outside a source
+    Requires RADIA_BLENDER_EXE (the Blender executable) and, outside a source
     checkout, RADIA_BLENDER_WORKER.  Returns JSON with artifact paths, SHA-256,
     dataset provenance, timing and readback errors.  status "mismatch" means
     the reopened .blend did not reproduce the dataset.  Rendering quality is
@@ -55,6 +56,38 @@ def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{
         if not isinstance(spec, dict):
             raise ValueError("spec_json must be a JSON object")
         return json.dumps(field_animation(dataset_path, out_dir, spec), indent=1)
+    except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
+        return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
+
+
+@mcp.tool(meta={"caeai.maturity": "artifact_gate"})
+def blender_field_lines(dataset_path: str, out_dir: str, spec_json: str = "{}") -> str:
+    """Draw traced magnetic field lines as colored tubes in Blender, then verify them.
+
+    Input: a `radia.field-lines.v1` HDF5 file written by
+    radia.field_lines.write_field_lines_h5 (SI; traced points, B at each point,
+    optional body surfaces).  Writes <stem>.blend and <stem>_<camera>.png into
+    out_dir, reopens the .blend in a separate headless process and compares
+    tube positions, radius, colors, connections, B and bodies with the dataset.
+    Lines are drawn as traced: no smoothing or resampling.
+
+    spec_json (optional keys): tube_radius_m, tube_sides, field_scale ("global"
+    or a positive value in T), colormap, cameras (list of isometric, top, front,
+    side), up_axis ("y" or "z"), body_alpha, title, samples, threads,
+    resolution [w, h], render (bool).
+
+    Requires RADIA_BLENDER_EXE (the Blender executable) and, outside a source
+    checkout, RADIA_BLENDER_WORKER.  status "mismatch" means the reopened
+    .blend did not reproduce the dataset.
+    """
+    from .field_animation import BlenderWorkerError
+    from .field_lines import field_lines
+
+    try:
+        spec = json.loads(spec_json or "{}")
+        if not isinstance(spec, dict):
+            raise ValueError("spec_json must be a JSON object")
+        return json.dumps(field_lines(dataset_path, out_dir, spec), indent=1)
     except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
         return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
 

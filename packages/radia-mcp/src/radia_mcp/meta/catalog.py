@@ -76,7 +76,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "subpackage": "radia_mcp.blender",
         "description": "Solver-faithful 3-D model animation through an optional "
                        "headless Blender worker (write + separate reopen check)",
-        "primary_tools": ["blender_field_animation", "blender_usage"],
+        "primary_tools": ["blender_field_animation", "blender_field_lines", "blender_usage"],
         "related": ["gmsh-mcp"],
         "tags": ["mesh"],
     },

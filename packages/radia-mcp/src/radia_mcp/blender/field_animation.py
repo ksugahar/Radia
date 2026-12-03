@@ -2,12 +2,12 @@
 
 The adapter reads a ``radia.field-animation.v1`` HDF5 dataset (solved
 conductor J(x, t) plus the magnet pose of the same solver steps), drives the
-explicit bpy worker in one process to write the ``.blend``, previews and MP4,
+bpy worker in headless Blender in one process to write the ``.blend``, previews and MP4,
 then reopens the ``.blend`` in a SECOND process and compares pose, timing,
 colour scale and signed J per sample identifier with the dataset.
 
 The worker lives outside the wheel.  Resolution (fail loud, no fallback):
-    RADIA_BLENDER_PYTHON  explicit Python 3.13 interpreter with bpy installed
+    RADIA_BLENDER_EXE     Blender executable (runs the worker in its own Python)
     RADIA_BLENDER_WORKER  path to field_animation_worker.py; defaults to the
                           editable source tree (packages/radia-mcp/tools/blender)
 """
@@ -102,14 +102,14 @@ def _sha256(path):
 
 
 def resolve_worker():
-    """Return (interpreter, worker_script) or raise with the setting to fix."""
-    py = os.environ.get("RADIA_BLENDER_PYTHON", "").strip()
-    if not py:
+    """Return (blender_executable, worker_script, version) or raise with the setting to fix."""
+    exe = os.environ.get("RADIA_BLENDER_EXE", "").strip()
+    if not exe:
         raise BlenderWorkerError(
-            "RADIA_BLENDER_PYTHON is not set: point it to a Python 3.13 interpreter "
-            "with bpy installed (pip install -r packages/radia-mcp/tools/blender/requirement.txt).")
-    if not Path(py).is_file():
-        raise BlenderWorkerError(f"RADIA_BLENDER_PYTHON does not exist: {py}")
+            "RADIA_BLENDER_EXE is not set: point it to the Blender executable (it brings its own "
+            "Python and NumPy; the Python that runs radia-mcp needs no bpy).")
+    if not Path(exe).is_file():
+        raise BlenderWorkerError(f"RADIA_BLENDER_EXE does not exist: {exe}")
     worker = os.environ.get("RADIA_BLENDER_WORKER", "").strip()
     if worker:
         wpath = Path(worker)
@@ -119,15 +119,27 @@ def resolve_worker():
         raise BlenderWorkerError(
             f"Blender worker not found at {wpath}; the worker is not shipped in the wheel. "
             "Set RADIA_BLENDER_WORKER to tools/blender/field_animation_worker.py of a source checkout.")
-    probe = subprocess.run([py, "-I", "-B", "-c",
-                            "import sys, bpy; print(sys.version_info[:2] == (3, 13), bpy.app.version_string)"],
-                           capture_output=True, text=True, timeout=300,
-                           stdin=subprocess.DEVNULL)  # never inherit the MCP stdio pipe
-    if probe.returncode != 0 or not probe.stdout.startswith("True"):
+    with tempfile.TemporaryDirectory(prefix="radia_blender_") as wd:
+        probe = Path(wd) / "probe.py"
+        probe.write_text("import bpy, numpy\nprint('RADIA-BLENDER', bpy.app.version_string)\n", encoding="utf-8")
+        try:
+            p = run_blender(exe, probe, [], cwd=wd, timeout=600)  # a cold first start can take minutes
+        except subprocess.TimeoutExpired as exc:
+            raise BlenderWorkerError("RADIA_BLENDER_EXE did not start within 600 s") from exc
+    found = [v for v in p.stdout.splitlines() if v.startswith("RADIA-BLENDER ")]
+    if p.returncode != 0 or not found:
         raise BlenderWorkerError(
-            f"RADIA_BLENDER_PYTHON is not Python 3.13 with bpy: rc={probe.returncode} "
-            f"{probe.stdout.strip()} {probe.stderr.strip()[-400:]}")
-    return py, wpath, probe.stdout.split(None, 1)[1].strip()
+            f"RADIA_BLENDER_EXE is not a working Blender: rc={p.returncode} {p.stderr.strip()[-400:]}")
+    return exe, wpath, found[0].split(None, 1)[1].strip()
+
+
+def run_blender(exe, script, args, *, cwd, timeout):
+    """Run a script in headless Blender with factory settings and no PYTHON* variables."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    return subprocess.run([str(exe), "--background", "--factory-startup", "--python-exit-code", "1",
+                           "--python", str(script), "--", *args], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=timeout, env=env, cwd=cwd,
+                          stdin=subprocess.DEVNULL)  # never inherit the MCP stdio pipe
 
 
 def load_dataset(path):
@@ -192,15 +204,12 @@ def load_dataset(path):
         }
 
 
-def _run(py, worker, mode, req, workdir, timeout):
+def _run(exe, worker, mode, req, workdir, timeout):
     rq = Path(workdir) / f"{mode}_request.json"
     req["result_path"] = str(Path(workdir) / f"{mode}_result.json")
     rq.write_text(json.dumps(req), encoding="utf-8")
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     try:
-        p = subprocess.run([py, "-I", "-B", str(worker), mode, str(rq)], capture_output=True,
-                           text=True, timeout=timeout, env=env, cwd=workdir,
-                           stdin=subprocess.DEVNULL)  # never inherit the MCP stdio pipe
+        p = run_blender(exe, worker, [mode, str(rq)], cwd=workdir, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise BlenderWorkerError(f"worker {mode} exceeded {timeout} s") from exc
     if p.returncode != 0:
@@ -221,7 +230,7 @@ def field_animation(dataset_path, out_dir, spec=None, timeout_s=3600):
     for opt, allowed in (("style", STYLES), ("camera", CAMERAS), ("colormap", tuple(COLORMAPS))):
         if s[opt] not in allowed:
             raise ValueError(f"unknown {opt} {s[opt]!r}; expected one of {allowed}")
-    py, worker, blender_version = resolve_worker()
+    exe, worker, blender_version = resolve_worker()
     pay = load_dataset(dataset_path)
     J = np.asarray(pay["vectors"])
     n = J.shape[0]
@@ -256,9 +265,9 @@ def field_animation(dataset_path, out_dir, spec=None, timeout_s=3600):
                 "blend_path": str(out / f"{stem}.blend"),
                 "preview_pattern": str(out / f"{stem}_step{{step:04d}}.png"),
                 "video_path": str(out / f"{stem}.mp4") if s["video"] else None}
-        written = _run(py, worker, "write", wreq, wd, timeout_s)
+        written = _run(exe, worker, "write", wreq, wd, timeout_s)
         check = sorted(set([0] + list(s["preview_steps"])))
-        back = _run(py, worker, "inspect", {"blend_path": written["blend_path"], "steps": check},
+        back = _run(exe, worker, "inspect", {"blend_path": written["blend_path"], "steps": check},
                     wd, 600)
     verification = compare(pay, back, s, check)
     artifacts = {"blend": written["blend_path"], "previews": written["previews"],

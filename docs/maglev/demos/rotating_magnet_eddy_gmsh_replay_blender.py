@@ -8,7 +8,7 @@ HDF5.  It then compares the reopened signed J with an independent NumPy Quad4
 evaluation from the *source* record, so the chain source -> Gmsh -> HDF5 ->
 .blend is checked end to end.
 
-Needs RADIA_BLENDER_PYTHON (Python 3.13 with bpy) and, outside an editable
+Needs RADIA_BLENDER_EXE (the Blender executable) and, outside an editable
 checkout, RADIA_BLENDER_WORKER.  Rendering uses at most --threads CPU threads.
 
 Run:

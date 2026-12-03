@@ -1,8 +1,8 @@
-"""Optional headless Blender worker for ``blender_field_animation``.
+"""Optional headless Blender worker for ``blender_field_animation`` and ``blender_field_lines``.
 
-Runs ONLY under an explicit Python 3.13 interpreter with ``bpy`` installed
-(see requirement.txt), started by the radia-mcp server as
-``python -I -B field_animation_worker.py <mode> <request.json>``.  It is not
+Runs ONLY inside headless Blender, started by the radia-mcp server as
+``blender --background --factory-startup --python field_animation_worker.py
+-- <mode> <request.json>``.  It is not
 part of the radia-mcp wheel and imports nothing from radia or radia_mcp.
 
 Modes
@@ -10,6 +10,8 @@ Modes
            preview frames and an MP4 (Cycles on the CPU, no GPU).
   inspect  reopen a saved .blend in a fresh process and report what it holds:
            scene summary, timing, magnet pose and the stored J per sample.
+  write_lines    draw traced field lines as tubes, one ring per traced point.
+  inspect_lines  reopen that .blend and report rings, links, colours and B.
 
 Fidelity rules: every animated quantity comes from the payload.  Magnet pose
 and the J glyphs change only at solver steps (CONSTANT keyframes, no
@@ -541,10 +543,273 @@ def inspect(req):
     return out
 
 
+def _tube_rings(p, closed, radius, sides):
+    """(m, sides, 3) ring vertices; frames are parallel transported along the line."""
+    m = len(p)
+    if closed:
+        d = np.roll(p, -1, axis=0) - p
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        t = d + np.roll(d, 1, axis=0)
+    else:
+        d = np.diff(p, axis=0)
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        t = np.vstack([d[:1], d[:-1] + d[1:], d[-1:]])
+    norm = np.linalg.norm(t, axis=1)
+    if np.any(norm < 1e-6):
+        raise ValueError("a field line reverses on itself")
+    t /= norm[:, None]
+
+    def carry(u, tangent):
+        u = u - tangent * (u @ tangent)
+        return u / np.linalg.norm(u)
+
+    u = np.empty_like(p)
+    u[0] = carry(np.eye(3)[int(np.argmin(np.abs(t[0])))], t[0])
+    for i in range(1, m):
+        u[i] = carry(u[i - 1], t[i])
+    w = np.cross(t, u)
+    twist = np.zeros(m)
+    if closed:  # spread the frame's closing angle so the last ring meets the first
+        e = carry(u[-1], t[0])
+        twist = -math.atan2(e @ w[0], e @ u[0]) * np.arange(m) / m
+    a = 2.0 * math.pi * np.arange(sides) / sides + twist[:, None]
+    return (p[:, None, :] + radius * (np.cos(a)[..., None] * u[:, None, :]
+                                      + np.sin(a)[..., None] * w[:, None, :]))
+
+
+def _unlit(name, attr=None, color=None):
+    """Material that shows a table colour as is: no lighting, sRGB table to linear by gamma 2.2."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0, 0, 0, 1)
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    if attr is None:
+        bsdf.inputs["Emission Color"].default_value = (*(c ** 2.2 for c in color), 1.0)
+        return m
+    node, gamma = nt.nodes.new("ShaderNodeAttribute"), nt.nodes.new("ShaderNodeGamma")
+    node.attribute_name = attr
+    gamma.inputs["Gamma"].default_value = 2.2
+    nt.links.new(node.outputs["Color"], gamma.inputs["Color"])
+    nt.links.new(gamma.outputs["Color"], bsdf.inputs["Emission Color"])
+    return m
+
+
+def _fit_distance(points, centre, euler, tan_x, tan_y):
+    """Smallest camera distance that keeps every point inside the half-angle tangents."""
+    local = (points - np.array(centre)) @ np.array(euler.to_matrix())
+    return float((local[:, 2] + np.maximum(np.abs(local[:, 0]) / tan_x, np.abs(local[:, 1]) / tan_y)).max())
+
+
+def _line_mesh(pay, spec):
+    """One mesh holding every tube, with the source point row and |B| colour per vertex."""
+    xyz, b, off = np.asarray(pay["xyz"], float), np.asarray(pay["B"], float), pay["offset"]
+    scale, sides = float(pay["scale_max"]), int(spec["tube_sides"])
+    verts, faces, smooth = [], [], []
+    for lo, hi, closed in zip(off[:-1], off[1:], pay["closed"]):
+        verts.append(_tube_rings(xyz[lo:hi], closed, float(spec["tube_radius_m"]), sides).reshape(-1, 3))
+        pairs = [(i, i + 1) for i in range(lo, hi - 1)] + ([(hi - 1, lo)] if closed else [])
+        for i, j in pairs:
+            for k in range(sides):
+                n = (k + 1) % sides
+                faces.append((i * sides + k, i * sides + n, j * sides + n, j * sides + k))
+        smooth.extend([True] * (len(pairs) * sides))
+        if not closed:
+            faces.append(tuple(lo * sides + k for k in reversed(range(sides))))
+            faces.append(tuple((hi - 1) * sides + k for k in range(sides)))
+            smooth.extend([False, False])
+    me = bpy.data.meshes.new("FieldLines")
+    me.from_pydata(np.concatenate(verts).tolist(), [], faces)
+    me.attributes.new("point_row", "INT", "POINT").data.foreach_set(
+        "value", np.repeat(np.arange(len(xyz)), sides).tolist())
+    rgba = np.array([(*_cmap(v / scale, spec["colormap"]), 1.0) for v in np.linalg.norm(b, axis=1)])
+    me.color_attributes.new("line_color", "FLOAT_COLOR", "POINT").data.foreach_set(
+        "color", np.repeat(rgba, sides, axis=0).ravel().tolist())
+    me.polygons.foreach_set("use_smooth", smooth)
+    return me
+
+
+def write_lines(req):
+    pay = json.load(open(req["payload_path"], encoding="utf-8"))
+    spec = req["spec"]
+    global _LUT
+    rgb = req.get("colormap_rgb")
+    if not (isinstance(rgb, list) and len(rgb) == 256 and all(len(c) == 3 for c in rgb)):
+        raise ValueError("request colormap_rgb must be 256 RGB rows")
+    _LUT = (spec["colormap"], [tuple(float(x) for x in c) for c in rgb])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    world = bpy.data.worlds.new("World")
+    sc.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.012, 0.015, 0.022, 1)
+
+    me = _line_mesh(pay, spec)
+    me.materials.append(_unlit("FieldLines", attr="line_color"))
+    sc.collection.objects.link(bpy.data.objects.new("FieldLines", me))
+    carrier = bpy.data.meshes.new("FieldLineData")  # not rendered: points and signed B
+    carrier.from_pydata(pay["xyz"], [], [])
+    carrier.attributes.new("B_T", "FLOAT_VECTOR", "POINT").data.foreach_set(
+        "vector", np.asarray(pay["B"], float).ravel().tolist())
+    holder = bpy.data.objects.new("FieldLineData", carrier)
+    holder.hide_render = True
+    sc.collection.objects.link(holder)
+
+    everything = [np.asarray(pay["xyz"], float)]
+    for name, body in pay["bodies"].items():
+        bm = bpy.data.meshes.new(f"Body_{name}")
+        bm.from_pydata(body["vertices"], [], body["triangles"])
+        ob = bpy.data.objects.new(f"Body_{name}", bm)
+        ob["radia_body"] = name
+        bm.materials.append(_material(f"Body_{name}", (0.55, 0.57, 0.60), alpha=float(spec["body_alpha"]),
+                                      metallic=0.2, rough=0.5))
+        sc.collection.objects.link(ob)
+        everything.append(np.asarray(body["vertices"], float))
+    everything = np.concatenate(everything)
+    lo, hi = everything.min(0), everything.max(0)
+    centre = Vector((0.5 * (lo + hi)).tolist())
+
+    z_up = spec["up_axis"] == "z"
+    up = Vector((0, 0, 1)) if z_up else Vector((0, 1, 0))
+    front = Vector((0, -1, 0)) if z_up else Vector((0, 0, 1))
+    side = Vector((1, 0, 0))
+    views = {"isometric": (side * 0.7 + front + up * 0.7, up), "front": (front, up),
+             "side": (side, up), "top": (up, -front)}
+    text_mat = _material("Label", (0.92, 0.93, 0.95), emission=2.0)
+    aspect = spec["resolution"][1] / spec["resolution"][0]
+    for view in spec["cameras"]:
+        cam = bpy.data.objects.new(f"Camera_{view}", bpy.data.cameras.new(f"Camera_{view}"))
+        sc.collection.objects.link(cam)
+        away, cam_up = views[view]
+        away = away.normalized()
+        cam.data.lens, cam.data.sensor_fit = 40, "HORIZONTAL"
+        tan_half = cam.data.sensor_width / (2 * cam.data.lens)
+        euler = _look_at(-away, cam_up)
+        # Leave room for the title (top) and the legend (right).
+        dist = _fit_distance(everything, centre, euler, 0.70 * tan_half, 0.80 * tan_half * aspect)
+        cam.location = centre + away * dist
+        cam.rotation_euler = euler
+        cam.data.clip_start, cam.data.clip_end = 1e-3 * dist, 10 * dist
+        depth = 0.05 * dist
+        hw = depth * tan_half
+
+        def hud(ob, x, y):
+            ob.parent = cam
+            ob.location = (x * hw, y * hw * aspect, -depth)
+            ob.rotation_euler = (0.0, 0.0, 0.0)
+            ob["radia_view"] = view
+
+        hud(_text("Title", spec["title"], (0, 0, 0), 0.055 * hw, text_mat), -0.95, 0.86)
+        for i in range(32):
+            hud(_box("Legend", (0, 0, 0), (0.025 * hw, 0.9 * hw * aspect / 32, 1e-6 * hw),
+                     _unlit("Legend", color=_cmap((i + 0.5) / 32, spec["colormap"]))),
+                0.80, -0.45 + 0.9 * i / 32)
+        for text, y in (("0", -0.46), (f"{float(pay['scale_max']):.3g}", 0.42), ("|B| (T)", 0.52)):
+            hud(_text("Legend", text, (0, 0, 0), 0.032 * hw, text_mat), 0.84, y)
+    sun = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))
+    sun.data.energy = 3.0
+    sun.rotation_euler = _look_at(-(side * 0.5 + front * 0.6 + up))
+    sc.collection.objects.link(sun)
+
+    sc.view_settings.view_transform = "Standard"  # colours carry |B|: no filmic tone curve
+    sc["radia_schema"], sc["radia_source"] = pay["schema"], json.dumps(pay["provenance"])
+    sc["radia_colormap"], sc["scale_max_T"] = spec["colormap"], float(pay["scale_max"])
+    sc["line_offset"], sc["line_closed"] = pay["offset"], [int(v) for v in pay["closed"]]
+    sc["line_seed_index"] = pay["seed_index"]
+    r = sc.render
+    r.engine = "CYCLES"
+    sc.cycles.device, sc.cycles.samples, sc.cycles.seed = "CPU", int(spec["samples"]), 0
+    r.threads_mode, r.threads = "FIXED", int(spec["threads"])
+    r.resolution_x, r.resolution_y = spec["resolution"]
+    if hasattr(r.image_settings, "media_type"):
+        r.image_settings.media_type = "IMAGE"
+    r.image_settings.file_format = "PNG"
+
+    def select(view):
+        sc.camera = bpy.data.objects[f"Camera_{view}"]
+        for ob in sc.objects:
+            if "radia_view" in ob:
+                ob.hide_render = ob.hide_viewport = ob["radia_view"] != view
+
+    select(spec["cameras"][0])
+    bpy.ops.wm.save_as_mainfile(filepath=req["blend_path"])
+    previews = []
+    for view in spec["cameras"] if spec["render"] else []:
+        select(view)
+        r.filepath = req["preview_pattern"].format(camera=view)
+        bpy.ops.render.render(write_still=True)
+        previews.append(r.filepath)
+    return {"blend_path": req["blend_path"], "previews": previews, "blender": bpy.app.version_string}
+
+
+def inspect_lines(req):
+    bpy.ops.wm.open_mainfile(filepath=req["blend_path"])
+    sc = bpy.context.scene
+    ob = bpy.data.objects["FieldLines"]
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()  # geometry as rendered: modifiers and transforms applied
+    mw = np.array(ev.matrix_world)
+    nv = len(me.vertices)
+    co, col = np.empty(3 * nv, np.float32), np.empty(4 * nv, np.float32)
+    row = np.empty(nv, np.int32)
+    me.vertices.foreach_get("co", co)
+    me.attributes["point_row"].data.foreach_get("value", row)
+    me.color_attributes["line_color"].data.foreach_get("color", col)
+    co = co.reshape(-1, 3).astype(float) @ mw[:3, :3].T + mw[:3, 3]
+    col = col.reshape(-1, 4)[:, :3].astype(float)
+    rows, inv = np.unique(row, return_inverse=True)
+    count = np.bincount(inv)
+    centre = np.column_stack([np.bincount(inv, co[:, i]) for i in range(3)]) / count[:, None]
+    dist = np.linalg.norm(co - centre[inv], axis=1)
+    rmin, rmax = np.full(len(rows), np.inf), np.zeros(len(rows))
+    np.minimum.at(rmin, inv, dist)
+    np.maximum.at(rmax, inv, dist)
+    cmin, cmax = np.full((len(rows), 3), np.inf), np.full((len(rows), 3), -np.inf)
+    np.minimum.at(cmin, inv, col)
+    np.maximum.at(cmax, inv, col)
+    links = {}
+    for poly in me.polygons:
+        key = tuple(sorted({int(row[v]) for v in poly.vertices}))
+        if len(key) == 2:
+            links[key] = links.get(key, 0) + 1
+        elif len(key) > 2:
+            raise RuntimeError(f"face joins {len(key)} rings")
+    ev.to_mesh_clear()
+    data = bpy.data.objects["FieldLineData"].data
+    b = np.empty(3 * len(data.vertices), np.float32)
+    data.attributes["B_T"].data.foreach_get("vector", b)
+    bodies = {o["radia_body"]: {
+        "vertices": [list(o.matrix_world @ v.co) for v in o.data.vertices],
+        "triangles": [list(p.vertices) for p in o.data.polygons]}
+        for o in bpy.data.objects if "radia_body" in o}
+    source = [n.attribute_name for m in ob.data.materials for n in m.node_tree.nodes
+              if n.type == "ATTRIBUTE" and any(
+                  k.to_node.type == "GAMMA" and any(e.to_socket.name == "Emission Color"
+                                                    for e in k.to_node.outputs["Color"].links)
+                  for k in n.outputs["Color"].links)]
+    return {"blender": bpy.app.version_string, "schema": sc.get("radia_schema"),
+            "colormap": sc.get("radia_colormap"), "view_transform": sc.view_settings.view_transform,
+            "scale_max": sc.get("scale_max_T"),
+            "offset": list(sc["line_offset"]), "closed": [bool(v) for v in sc["line_closed"]],
+            "hidden": [o.name for o in bpy.data.objects
+                       if o.hide_render and (o.name == "FieldLines" or "radia_body" in o)],
+            "color_attribute": source[0] if len(source) == 1 else source,
+            "ring_row": rows.tolist(), "ring_centre": centre.tolist(),
+            "ring_rmin": rmin.tolist(), "ring_rmax": rmax.tolist(),
+            "ring_color": np.stack([cmin, cmax], axis=1).tolist(),
+            "links": [[*k, c] for k, c in sorted(links.items())],
+            "B": b.astype(float).tolist(), "bodies": bodies}
+
+
 def main():
-    mode, path = sys.argv[1], sys.argv[2]
+    mode, path = sys.argv[sys.argv.index("--") + 1:]
     req = json.load(open(path, encoding="utf-8"))
-    res = {"write": write, "inspect": inspect}[mode](req)
+    res = {"write": write, "inspect": inspect,
+           "write_lines": write_lines, "inspect_lines": inspect_lines}[mode](req)
     with open(req["result_path"], "w", encoding="utf-8") as f:
         json.dump(res, f)
 
