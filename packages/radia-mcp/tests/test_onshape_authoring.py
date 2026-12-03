@@ -453,3 +453,34 @@ def test_assembly_tool_accepts_the_empty_replies_of_onshape(two_parts, monkeypat
     monkeypatch.setattr(server, "build_opener", lambda *args: Opener())
     result = call(server.onshape_assemble, DID, "asm", INSTANCES, dry_run=False)
     assert result["status"] == "ok" and len(result["instances"]) == 2, result
+
+
+def revolved(points, arcs, axis_edge=0):
+    return {"features": [
+        {"type": "sketch", "id": "s", "plane": "Front", "shapes": [{"kind": "path", "points": points, "arcs": arcs}]},
+        {"type": "revolve", "id": "r", "sketch": "s", "operation": "NEW", "axis_edge": axis_edge}]}
+
+
+BALL = ([[0, -10], [0, 10]], [{"edge": 1, "center": [0, 0], "clockwise": True}])
+
+
+def waist(radius):
+    """A concave arc reaching the radius 15 - radius from the axis."""
+    return [[0, 0], [0, 2 * radius], [15, 2 * radius], [15, 0]], [{"edge": 2, "center": [15, radius]}]
+
+
+def test_arcs_may_be_revolved():
+    for shape in (BALL, waist(10)):
+        assert authoring.check_plan(revolved(*shape))
+
+
+@pytest.mark.parametrize("shape,axis_edge", [
+    (BALL, 1), (waist(16), 0), (([[0, 0], [0, 20], [10, 20], [10, 0]], [{"edge": 1, "center": [5, 20], "clockwise": True}]), 1)])
+def test_arc_axis_and_arc_over_the_axis_are_refused(shape, axis_edge):
+    with pytest.raises(authoring.PlanError):
+        authoring.check_plan(revolved(*shape, axis_edge=axis_edge))
+
+
+def test_arc_extremes_only_inside_the_arc():
+    assert authoring._arc_extremes((0, 10), (0, -10), (0, 0), True, (1, 0)) == [(10, 0)]
+    assert authoring._arc_extremes((0, 10), (0, -10), (0, 0), False, (1, 0)) == [(-10, 0)]
