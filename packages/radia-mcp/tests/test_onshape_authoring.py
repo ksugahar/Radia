@@ -236,3 +236,13 @@ def test_network_path_and_empty_import_are_refused(onshape, tmp_path):
     tid = "d" * 24
     onshape.replies = {f"/w/{WID}": {"translationId": tid}, f"/translations/{tid}": {"requestState": "DONE", "resultElementIds": []}}
     assert call(server.onshape_import_cad, DID, str(f))["status"] == "error"
+
+
+@pytest.mark.parametrize("direction,opposite,flag", [
+    ("X", False, False), ("Y", False, True), ("Z", False, False), ("X", True, True), ("Y", True, False)])
+def test_pattern_goes_to_the_named_side(direction, opposite, flag):
+    """The Front plane normal is -Y, so +Y needs the opposite direction."""
+    row = {"type": "linear_pattern", "id": "p", "features": ["e"], "direction": direction, "spacing": 30,
+           "count": 3, "opposite": opposite}
+    parameters = authoring.feature_json(row, {}, {"e": "F"})["parameters"]
+    assert [p["value"] for p in parameters if p["parameterId"] == "oppositeDirection"] == [flag]

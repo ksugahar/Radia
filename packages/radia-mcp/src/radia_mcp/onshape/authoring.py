@@ -234,7 +234,7 @@ def feature_json(row, variables, ids):
             vector = {"X": "1, 0, 0", "Y": "0, 1, 0", "Z": "0, 0, 1"}[row["parallel_to"]]
             edges = f"qParallelEdges({edges}, vector({vector}))"
         return _feature("fillet", row["id"], [_queries("entities", edges), _quantity("radius", text("radius"))])
-    # linear pattern of features along the normal of a default plane
+    # linear pattern of features along the normal of a default plane; the Front normal is -Y
     normal = {"X": "Right", "Y": "Front", "Z": "Top"}[row["direction"]]
     return _feature("linearPattern", row["id"], [
         _enum("patternType", "PatternType", "FEATURE"),
@@ -242,7 +242,7 @@ def feature_json(row, variables, ids):
          "featureIds": [ids[f] for f in row["features"]]},
         _queries("directionOne", _plane(normal)), _quantity("distance", text("spacing")),
         _quantity("instanceCount", str(row["count"])),
-        _boolean("oppositeDirection", bool(row.get("opposite", False)))])
+        _boolean("oppositeDirection", bool(row.get("opposite", False)) != (row["direction"] == "Y"))])
 
 
 # --- plan check ---
