@@ -7,6 +7,10 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add `blender_field_lines`: draw traced field lines (`radia.field-lines.v1`
+  HDF5) as tubes in Blender and check the reopened file against the dataset.
+- Run the Blender worker in the Blender executable (`RADIA_BLENDER_EXE`), which
+  replaces the separate Python 3.13 + bpy interpreter (`RADIA_BLENDER_PYTHON`).
 - Retire the bundled NGSolve MCP keys after moving their guidance to Radia MCP.
   The replacements are:
   - `ngsolve-mcp.core` / `ngsolve_usage` → `radia-mcp.ngsolve` / `ngsolve_usage`.
