@@ -403,6 +403,21 @@ def build_plan(
     }
 
 
+INVERSE_CONTRACT = "tests/mcp_integration/test_inverse_solver_contract.py"
+
+
+def needs_inverse_contract(path: str) -> bool:
+    """Whether a changed path can affect the copyable ``.Inverse(...)`` contract."""
+    return (
+        path.endswith(".md")
+        or (
+            path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
+            and path.endswith((".py", ".ipynb"))
+        )
+        or path == "tests/mcp_integration/inverse_solver_allowlist.json"
+    )
+
+
 def _integration_tests(changed: list[str]) -> list[str]:
     """Run repository contracts separately, without package collection filters.
 
@@ -448,15 +463,8 @@ def _integration_tests(changed: list[str]) -> list[str]:
         if any(f"radia_mcp.{family}" in path.read_text(encoding="utf-8")
                for family in families)
     }
-    if any(
-        path.endswith(".md")
-        or (
-            path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
-            and path.endswith((".py", ".ipynb"))
-        )
-        for path in changed
-    ):
-        selected.add("tests/mcp_integration/test_inverse_solver_contract.py")
+    if any(needs_inverse_contract(path) for path in changed):
+        selected.add(INVERSE_CONTRACT)
     if any(path.endswith(".msh") for path in changed):
         selected.add("tests/mcp_integration/test_repo_msh_assets.py")
     return sorted(selected)

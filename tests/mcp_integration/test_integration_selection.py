@@ -43,9 +43,9 @@ def test_unread_foreign_changes_do_not_run_the_integration_lane(changed):
     assert SELECTOR.build_plan([changed])["integration_tests"] == []
 
 
-def test_readable_docs_run_only_the_inverse_contract():
+def test_copyable_examples_run_only_the_inverse_contract():
     assert SELECTOR.build_plan(["docs/README.md"])["integration_tests"] == [
-        "tests/mcp_integration/test_inverse_solver_contract.py"]
+        SELECTOR.INVERSE_CONTRACT]
 
 
 def test_domain_changes_keep_moved_contracts():
