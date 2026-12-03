@@ -17,6 +17,7 @@ NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}")
 PLANES = {"Top", "Front", "Right"}
 OPERATIONS = {"NEW", "ADD", "REMOVE"}
 AXES = {"X", "Y", "Z"}
+SOLIDS = {"extrude", "revolve", "sweep"}
 
 
 class PlanError(ValueError):
@@ -219,12 +220,15 @@ def sketch_feature(row, variables, plane=None):
             continue
         points = shape["points"]
         xy = [tuple(v(e) for e in p) for p in points]
-        n = len(points)
+        n, closed = len(points), kind != "open_path"
         arcs = {arc["edge"]: arc for arc in shape.get("arcs", [])}
         end = lambda i, first: f"{tag}_{i}." + ("start" if first != (i in arcs and arcs[i]["clockwise"]) else "end")
         for i in range(n):
-            before, keep = arcs.get((i - 1) % n), (0, 1)
-            if i in arcs:
+            before, keep = arcs.get((i - 1) % n if closed else i - 1), (0, 1)
+            last = not closed and i == n - 1  # the free end has no edge of its own
+            if last:
+                pass
+            elif i in arcs:
                 center = tuple(v(e) for e in arcs[i]["center"])
                 entities.append(_arc(f"{tag}_{i}", xy[i], xy[(i + 1) % n], center, arcs[i]["clockwise"]))
                 constraints += _at(row["id"], f"{tag}_{i}.center", arcs[i]["center"], center)
@@ -234,9 +238,10 @@ def sketch_feature(row, variables, plane=None):
                 # the arc before already fixes this point in one direction: keep the dimension along its tangent
                 c = tuple(v(e) for e in before["center"])
                 keep = (0,) if abs(xy[i][1] - c[1]) > abs(xy[i][0] - c[0]) else (1,)
-            constraints.append(_constraint("COINCIDENT", f"{tag}_{i}.join", _string("localFirst", end(i, False)),
-                                           _string("localSecond", end((i + 1) % n, True))))
-            constraints += _at(row["id"], end(i, True), points[i], xy[i], keep)
+            if closed or i < n - 2:
+                constraints.append(_constraint("COINCIDENT", f"{tag}_{i}.join", _string("localFirst", end(i, False)),
+                                               _string("localSecond", end((i + 1) % n, True))))
+            constraints += _at(row["id"], end(i - 1, False) if last else end(i, True), points[i], xy[i], keep)
     return {"btType": "BTMSketch-151", "featureType": "newSketch", "name": row["id"],
             "parameters": [_queries("sketchPlane", plane or _plane(row["plane"]))],
             "entities": entities, "constraints": constraints}
@@ -265,6 +270,14 @@ def feature_json(row, variables, ids):
         edge = f'sketchEntityQuery(makeId("{ids[row["sketch"]]}"), EntityType.EDGE, "{row["sketch"]}_0_{row["axis_edge"]}")'
         return _feature("revolve", row["id"], common + [_queries("axis", edge),
                                                         _enum("revolveType", "RevolveType", "FULL")])
+    if kind == "sweep":
+        return _feature("sweep", row["id"], [
+            _enum("bodyType", "ExtendedToolBodyType", "SOLID"),
+            _enum("operationType", "NewBodyOperationType", row["operation"]),
+            _queries("profiles", _profile(ids[row["profile"]])),
+            # only the lines: a closed sketch also makes a face, whose edges would be taken twice
+            _queries("path", f'qBodyType(qCreatedBy(makeId("{ids[row["path"]]}"), EntityType.EDGE), BodyType.WIRE)'),
+            _boolean("extendToFullPath", False), _boolean("defaultScope", True)])
     if kind in ("fillet", "chamfer"):
         edges = f'qCreatedBy(makeId("{ids[row["of"]]}"), EntityType.EDGE)'
         if row.get("parallel_to"):
@@ -340,6 +353,7 @@ _KEYS = {
     "extrude": ({"type", "id", "sketch", "operation", "depth"}, {"opposite"}),
     "revolve": ({"type", "id", "sketch", "operation", "axis_edge"}, set()),
     "fillet": ({"type", "id", "of", "radius"}, {"parallel_to"}),
+    "sweep": ({"type", "id", "profile", "path", "operation"}, set()),
     "chamfer": ({"type", "id", "of", "width"}, {"parallel_to"}),
     "shell": ({"type", "id", "of", "thickness", "open"}, set()),
     "mirror": ({"type", "id", "features", "plane"}, set()),
@@ -361,14 +375,14 @@ def _pair(value, what):
     _need(isinstance(value, (list, tuple)) and len(value) == 2, f"{what} must be two values.")
 
 
-def _check_arcs(name, arcs, xy, variables):
+def _check_arcs(name, arcs, xy, variables, closed):
     _need(isinstance(arcs, list) and arcs, f"{name}: a path needs arcs.")
     out, used = [], set()
     for arc in arcs:
         _need(isinstance(arc, dict) and {"edge", "center"} <= set(arc) <= {"edge", "center", "clockwise"},
               f"{name}: an arc needs edge and center, and may have clockwise.")
         k = arc["edge"]
-        _need(type(k) is int and 0 <= k < len(xy) and k not in used, f"{name}: bad arc edge {k!r}.")
+        _need(type(k) is int and 0 <= k < len(xy) - (not closed) and k not in used, f"{name}: bad arc edge {k!r}.")
         used.add(k)
         _need(type(arc.get("clockwise", False)) is bool, f"{name}: clockwise must be true or false.")
         _pair(arc["center"], "center")
@@ -376,7 +390,7 @@ def _check_arcs(name, arcs, xy, variables):
         r, q = math.dist(xy[k], center), math.dist(xy[(k + 1) % len(xy)], center)
         _need(r > 1e-5 and abs(r - q) <= 1e-6 * r, f"{name}: both ends of arc {k} must be equally far from its center.")
         out.append({"edge": k, "center": arc["center"], "clockwise": arc.get("clockwise", False)})
-    _need(len(used) < len(xy), f"{name}: a path needs at least one straight edge; use a circle.")
+    _need(not closed or len(used) < len(xy), f"{name}: a path needs at least one straight edge; use a circle.")
     return out
 
 
@@ -425,14 +439,33 @@ def _check_sketch(row, variables):
                   f"{row['id']}: two neighbouring points coincide.")
             area = 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(xy, xy[1:] + xy[:1]))
             if kind == "path":
-                shape = {**shape, "arcs": _check_arcs(row["id"], shape["arcs"], xy, variables)}
+                shape = {**shape, "arcs": _check_arcs(row["id"], shape["arcs"], xy, variables, True)}
                 area += sum(_arc_area(xy[k], xy[(k + 1) % len(xy)], tuple(evaluate(e, variables) for e in a["center"]),
                                       a["clockwise"]) for a in shape["arcs"] for k in [a["edge"]])
             _need(abs(area) > 1e-8, f"{row['id']}: the polygon has no area.")
+        elif kind == "open_path":
+            _need({"kind", "points"} <= set(shape) <= {"kind", "points", "arcs"} and isinstance(shape["points"], list)
+                  and 2 <= len(shape["points"]) <= 100, f"{row['id']}: an open_path needs 2 to 100 points.")
+            for p in shape["points"]:
+                _pair(p, "point")
+            xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
+            _need(all(math.dist(a, b) > 1e-5 for a, b in zip(xy, xy[1:])), f"{row['id']}: two neighbouring points coincide.")
+            if "arcs" in shape:
+                shape = {**shape, "arcs": _check_arcs(row["id"], shape["arcs"], xy, variables, False)}
         else:
             raise PlanError(f"{row['id']}: unknown shape {kind!r}.")
         shapes.append(shape)
     return {**row, "shapes": shapes}
+
+
+def _is_closed(sketch):
+    return all(shape["kind"] != "open_path" for shape in sketch["shapes"])
+
+
+def _check_operation(row, seen):
+    _need(row["operation"] in OPERATIONS, f"{row['id']}: operation must be NEW, ADD or REMOVE.")
+    _need(row["operation"] == "NEW" or any(r["type"] in SOLIDS for r in seen.values()),
+          f"{row['id']}: there is no body yet, use NEW.")
 
 
 def check_plan(plan):
@@ -458,11 +491,18 @@ def check_plan(plan):
         kind = row["type"]
         if kind == "sketch":
             row = _check_sketch(row, variables)
+        elif kind == "sweep":
+            for key in ("profile", "path"):
+                _need(isinstance(row[key], str) and seen.get(row[key], {}).get("type") == "sketch",
+                      f"{name}: no earlier sketch {row[key]!r}.")
+            _need(row["profile"] != row["path"], f"{name}: profile and path must be different sketches.")
+            _need(_is_closed(seen[row["profile"]]), f"{name}: the profile must be closed.")
+            _need(len(seen[row["path"]]["shapes"]) == 1, f"{name}: the path sketch must have one shape.")
+            _check_operation(row, seen)
         elif kind in ("extrude", "revolve"):
             _need(seen.get(row["sketch"], {}).get("type") == "sketch", f"{name}: no earlier sketch {row['sketch']!r}.")
-            _need(row["operation"] in OPERATIONS, f"{name}: operation must be NEW, ADD or REMOVE.")
-            _need(row["operation"] == "NEW" or any(r["type"] in ("extrude", "revolve") for r in seen.values()),
-                  f"{name}: there is no body yet, use NEW.")
+            _need(_is_closed(seen[row["sketch"]]), f"{name}: the sketch must be closed.")
+            _check_operation(row, seen)
             if kind == "extrude":
                 if row["depth"] == "through":
                     _need(row["operation"] == "REMOVE", f"{name}: depth through is for REMOVE only.")
@@ -478,7 +518,7 @@ def check_plan(plan):
                 side = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in xy]
                 _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
         elif kind in ("fillet", "chamfer"):
-            _need(seen.get(row["of"], {}).get("type") in ("extrude", "revolve"), f"{name}: no earlier solid {row['of']!r}.")
+            _need(seen.get(row["of"], {}).get("type") in SOLIDS, f"{name}: no earlier solid {row['of']!r}.")
             _need(row.get("parallel_to", "X") in AXES, f"{name}: parallel_to must be X, Y or Z.")
             _positive(row, "radius" if kind == "fillet" else "width", variables)
         elif kind == "shell":
@@ -488,8 +528,8 @@ def check_plan(plan):
             _positive(row, "thickness", variables)
         else:
             _need(isinstance(row["features"], list) and row["features"]
-                  and all(seen.get(f, {}).get("type") in ("extrude", "revolve") for f in row["features"]),
-                  f"{name}: pattern earlier extrude or revolve features.")
+                  and all(seen.get(f, {}).get("type") in SOLIDS for f in row["features"]),
+                  f"{name}: use earlier extrude, revolve or sweep features.")
             axis, allowed = {"linear_pattern": ("direction", AXES), "circular_pattern": ("axis", AXES),
                              "mirror": ("plane", PLANES)}[kind]
             _need(isinstance(row[axis], str) and row[axis] in allowed, f"{name}: {axis} must be one of {sorted(allowed)}.")
