@@ -87,10 +87,8 @@ def test_matlab_mcp_exposes_aicia_catalog_gate():
     from radia_mcp.matlab.server import matlab_aicia_catalog_gate, mcp
 
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert "matlab_validation_catalog" in names
-    catalog = mcp._tool_manager._tools["matlab_validation_catalog"].fn()
-    assert "matlab_aicia_catalog_gate" in {
-        item["name"] for item in catalog["operations"]
-    }
+    # Two gates are below the grouping size, so each is its own tool.
+    assert "matlab_aicia_catalog_gate" in names
+    assert "matlab_validation_catalog" not in names
     result = json.loads(matlab_aicia_catalog_gate(json.dumps(_catalog())))
     assert result["status"] == "ok"
