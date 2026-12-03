@@ -484,3 +484,38 @@ def test_arc_axis_and_arc_over_the_axis_are_refused(shape, axis_edge):
 def test_arc_extremes_only_inside_the_arc():
     assert authoring._arc_extremes((0, 10), (0, -10), (0, 0), True, (1, 0)) == [(10, 0)]
     assert authoring._arc_extremes((0, 10), (0, -10), (0, 0), False, (1, 0)) == [(-10, 0)]
+
+
+def ring(plane="Front", center=(30, 0), axis="Z", **more):
+    return {"features": [
+        {"type": "sketch", "id": "s", "plane": plane, "shapes": [{"kind": "circle", "center": list(center), "diameter": 10}]},
+        {"type": "revolve", "id": "r", "sketch": "s", "operation": "NEW", "axis": axis, **more}]}
+
+
+def test_ring_turns_about_a_helper_line(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, ring(), dry_run=False)["status"] == "ok"
+    sent = [b["feature"] for _, _, b in onshape.sent]
+    assert [f["featureType"] for f in sent] == ["newSketch", "newSketch", "revolve"]
+    axis = next(json.dumps(p) for p in sent[2]["parameters"] if p["parameterId"] == "axis")
+    assert "F2" in axis and "F1" in json.dumps(sent[2]["parameters"])
+
+
+@pytest.mark.parametrize("plan", [
+    ring(axis="Y"), ring("Top"), ring(center=(3, 0)), ring(axis="W"), ring(axis=[]), ring(axis_edge=0),
+    ring({"plane": "Front", "offset": 1})])
+def test_bad_rings_send_nothing(onshape, plan):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, plan, dry_run=False)["stage"] == "input"
+    assert onshape.sent == []
+
+
+def test_revolve_needs_an_axis_and_checks_every_shape():
+    plan = ring()
+    del plan["features"][1]["axis"]
+    with pytest.raises(authoring.PlanError):
+        authoring.check_plan(plan)
+    plan = ring()
+    plan["features"][0]["shapes"].append({"kind": "circle", "center": [-2, 40], "diameter": 10})
+    with pytest.raises(authoring.PlanError):
+        authoring.check_plan(plan)

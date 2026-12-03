@@ -282,6 +282,11 @@ def _profile(feature_id):
     return {"btType": "BTMIndividualSketchRegionQuery-140", "featureId": feature_id}
 
 
+def _axis_query(row, ids):
+    helper = ids[f"{row['id']} axis"]
+    return f'sketchEntityQuery(makeId("{helper}"), EntityType.EDGE, "axis")'
+
+
 def feature_json(row, variables, ids):
     kind = row["type"]
     text = lambda key: onshape_text(row[key])
@@ -298,7 +303,10 @@ def feature_json(row, variables, ids):
                 end.append(_quantity("depth", text("depth")))
             return _feature("extrude", row["id"], common + end + [
                 _boolean("oppositeDirection", bool(row.get("opposite", False)))])
-        edge = f'sketchEntityQuery(makeId("{ids[row["sketch"]]}"), EntityType.EDGE, "{row["sketch"]}_0_{row["axis_edge"]}")'
+        if "axis" in row:
+            edge = _axis_query(row, ids)
+        else:
+            edge = f'sketchEntityQuery(makeId("{ids[row["sketch"]]}"), EntityType.EDGE, "{row["sketch"]}_0_{row["axis_edge"]}")'
         return _feature("revolve", row["id"], common + [_queries("axis", edge),
                                                         _enum("revolveType", "RevolveType", "FULL")])
     if kind == "sweep":
@@ -330,12 +338,11 @@ def feature_json(row, variables, ids):
              "featureIds": [ids[f] for f in row["features"]]},
             _queries("mirrorPlane", _plane(row["plane"]))])
     if kind == "circular_pattern":
-        helper = f"{row['id']} axis"
         return _feature("circularPattern", row["id"], [
             _enum("patternType", "PatternType", "FEATURE"),
             {"btType": "BTMParameterFeatureList-1749", "parameterId": "instanceFunction",
              "featureIds": [ids[f] for f in row["features"]]},
-            _queries("axis", f'sketchEntityQuery(makeId("{ids[helper]}"), EntityType.EDGE, "axis")'),
+            _queries("axis", _axis_query(row, ids)),
             _quantity("angle", "360 deg"), _quantity("instanceCount", str(row["count"])), _boolean("equalSpace", True)])
     # linear pattern of features along the normal of a default plane; the Front normal is -Y
     normal = {"X": "Right", "Y": "Front", "Z": "Top"}[row["direction"]]
@@ -358,7 +365,7 @@ def helper_feature(row, variables):
             _quantity("offset", text if value >= 0 else f"-({text})"),
             # offsets follow +X, +Y, +Z; the Front normal is -Y
             _boolean("oppositeDirection", (value < 0) != (row["plane"] == "Front"))])
-    if row["type"] == "circular_pattern":
+    if row["type"] in ("circular_pattern", "revolve") and "axis" in row:
         name = f"{row['id']} axis"
         plane, tip = {"X": ("Top", (10, 0)), "Y": ("Top", (0, 10)), "Z": ("Front", (0, 10))}[row["axis"]]
         return name, {"btType": "BTMSketch-151", "featureType": "newSketch", "name": name,
@@ -382,7 +389,7 @@ def plan_steps(checked, variables, ids):
 _KEYS = {
     "sketch": ({"type", "id", "plane", "shapes"}, set()),
     "extrude": ({"type", "id", "sketch", "operation", "depth"}, {"opposite"}),
-    "revolve": ({"type", "id", "sketch", "operation", "axis_edge"}, set()),
+    "revolve": ({"type", "id", "sketch", "operation"}, {"axis_edge", "axis"}),
     "fillet": ({"type", "id", "of", "radius"}, {"parallel_to"}),
     "sweep": ({"type", "id", "profile", "path", "operation"}, set()),
     "chamfer": ({"type", "id", "of", "width"}, {"parallel_to"}),
@@ -499,6 +506,42 @@ def _check_operation(row, seen):
           f"{row['id']}: there is no body yet, use NEW.")
 
 
+def _outline(shape, direction, variables):
+    """Corner points, and the points of circles and arcs farthest along +-direction."""
+    pair = lambda p: tuple(evaluate(e, variables) for e in p)
+    if shape["kind"] == "circle":
+        center, radius, length = pair(shape["center"]), evaluate(shape["diameter"], variables) / 2, math.hypot(*direction)
+        return [tuple(m + sign * radius * d / length for m, d in zip(center, direction)) for sign in (1, -1)]
+    xy = [pair(p) for p in shape["points"]]
+    out = list(xy)
+    for arc in shape.get("arcs", []):
+        k = arc["edge"]
+        out += _arc_extremes(xy[k], xy[(k + 1) % len(xy)], pair(arc["center"]), arc["clockwise"], direction)
+    return out
+
+
+def _check_revolve(row, sketch, variables):
+    name = row["id"]
+    _need(("axis" in row) != ("axis_edge" in row), f"{name}: give axis or axis_edge, not both.")
+    if "axis" in row:
+        _need(isinstance(row["axis"], str) and row["axis"] in AXES, f"{name}: axis must be X, Y or Z.")
+        in_plane = {"Top": "XY", "Front": "XZ", "Right": "YZ"}[sketch["plane"]]
+        _need("offset" not in sketch and row["axis"] in in_plane, f"{name}: the axis must lie in the sketch plane.")
+        a, b = (0.0, 0.0), ((1.0, 0.0) if in_plane.index(row["axis"]) == 0 else (0.0, 1.0))
+    else:
+        shape = sketch["shapes"][0]
+        _need(shape["kind"] in ("polygon", "path") and type(row["axis_edge"]) is int
+              and 0 <= row["axis_edge"] < len(shape["points"]),
+              f"{name}: axis_edge must be an edge number of the sketch's first shape, a polygon or path.")
+        _need(all(arc["edge"] != row["axis_edge"] for arc in shape.get("arcs", [])), f"{name}: the axis edge must be straight.")
+        a, b = (tuple(evaluate(e, variables) for e in shape["points"][(row["axis_edge"] + k) % len(shape["points"])])
+                for k in (0, 1))
+    normal = (a[1] - b[1], b[0] - a[0])
+    for shape in sketch["shapes"]:
+        side = [normal[0] * (q[0] - a[0]) + normal[1] * (q[1] - a[1]) for q in _outline(shape, normal, variables)]
+        _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
+
+
 def check_plan(plan):
     """The plan with rectangles written as polygons, and its variable values in mm; PlanError if anything is wrong."""
     _need(isinstance(plan, dict) and set(plan) <= {"variables", "features"}, "A plan has variables and features.")
@@ -540,22 +583,7 @@ def check_plan(plan):
                 else:
                     _positive(row, "depth", variables)
             else:
-                shape = seen[row["sketch"]]["shapes"][0]
-                _need(shape["kind"] in ("polygon", "path") and type(row["axis_edge"]) is int
-                      and 0 <= row["axis_edge"] < len(shape["points"]),
-                      f"{name}: axis_edge must be an edge number of the sketch's first shape, a polygon or path.")
-                arcs = shape.get("arcs", [])
-                _need(all(arc["edge"] != row["axis_edge"] for arc in arcs), f"{name}: the axis edge must be straight.")
-                xy = [tuple(evaluate(e, variables) for e in p) for p in shape["points"]]
-                shape_xy = xy
-                a, b = xy[row["axis_edge"]], xy[(row["axis_edge"] + 1) % len(xy)]
-                normal = (a[1] - b[1], b[0] - a[0])
-                for arc in arcs:
-                    k = arc["edge"]
-                    xy = xy + _arc_extremes(shape_xy[k], shape_xy[(k + 1) % len(shape_xy)], tuple(
-                        evaluate(e, variables) for e in arc["center"]), arc["clockwise"], normal)
-                side = [(b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) for q in xy]
-                _need(min(side) >= -1e-9 or max(side) <= 1e-9, f"{name}: the profile crosses the axis.")
+                _check_revolve(row, seen[row["sketch"]], variables)
         elif kind in ("fillet", "chamfer"):
             _need(seen.get(row["of"], {}).get("type") in SOLIDS, f"{name}: no earlier solid {row['of']!r}.")
             _need(row.get("parallel_to", "X") in AXES, f"{name}: parallel_to must be X, Y or Z.")
