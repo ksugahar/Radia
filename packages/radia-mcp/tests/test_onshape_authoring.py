@@ -320,3 +320,33 @@ def test_bad_chamfer_shell_mirror_send_nothing(onshape, path, value):
     make(onshape)
     assert call(server.onshape_build_part, DID, edit(BOX, path, value), dry_run=False)["status"] == "error"
     assert onshape.sent == []
+
+
+SWEEP = {"features": [
+    {"type": "sketch", "id": "line", "plane": "Top", "shapes": [
+        {"kind": "open_path", "points": [[0, 0], [40, 0], [60, 20], [60, 50]], "arcs": [{"edge": 1, "center": [40, 20]}]}]},
+    {"type": "sketch", "id": "sec", "plane": "Right", "shapes": [{"kind": "circle", "center": [0, 0], "diameter": 6}]},
+    {"type": "sweep", "id": "w", "profile": "sec", "path": "line", "operation": "NEW"}]}
+
+
+def test_sweep_uses_the_profile_and_the_open_path(onshape):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, SWEEP, dry_run=False)["status"] == "ok"
+    sent = [b["feature"] for _, _, b in onshape.sent]
+    assert [f["featureType"] for f in sent] == ["newSketch", "newSketch", "sweep"]
+    assert len(sent[0]["entities"]) == 3
+    # 4 points x 2, one dropped after the arc, its center x 2, 2 joins
+    assert len(sent[0]["constraints"]) == 8 - 1 + 2 + 2
+    q = {p["parameterId"]: json.dumps(p) for p in sent[2]["parameters"]}
+    assert "F2" in q["profiles"] and "F1" in q["path"] and "BodyType.WIRE" in q["path"] and "extendToFullPath" in q
+
+
+@pytest.mark.parametrize("path,value", [
+    (["features", 2, "profile"], "line"), (["features", 2, "path"], "sec"), (["features", 2, "path"], []),
+    (["features", 2, "operation"], "REMOVE"), (["features", 0, "shapes", 0, "arcs", 0, "edge"], 3),
+    (["features", 0, "shapes", 0, "points"], [[0, 0]]), (["features", 1, "shapes", 0], SWEEP["features"][0]["shapes"][0]),
+    (["features", 2], {"type": "extrude", "id": "w", "sketch": "line", "operation": "NEW", "depth": 1})])
+def test_bad_sweeps_send_nothing(onshape, path, value):
+    make(onshape)
+    assert call(server.onshape_build_part, DID, edit(SWEEP, path, value), dry_run=False)["status"] == "error"
+    assert onshape.sent == []
