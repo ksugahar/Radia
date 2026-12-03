@@ -110,6 +110,11 @@ def test_skill_push_runs_only_copyable_example_contract():
     assert unmapped == {}
 
 
+def test_inverse_allowlist_push_runs_its_contract():
+    root_tests, _, _ = _select(['tests/mcp_integration/inverse_solver_allowlist.json'])
+    assert 'tests/mcp_integration/test_inverse_solver_contract.py' in root_tests
+
+
 def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
     path = 'packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py'
     root_tests, package_tests, unmapped = _select([path], symbols={path: {'laminated_mu_eff'}})
