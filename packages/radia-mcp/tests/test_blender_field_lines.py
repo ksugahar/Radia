@@ -140,9 +140,8 @@ def test_stdio_tool_call_imports_numpy_without_stalling(tmp_path):
     pytest.importorskip("mcp")
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
-    src = str(Path(fl.__file__).resolve().parents[2])
     env = {k: v for k, v in os.environ.items() if k != "RADIA_BLENDER_EXE"}
-    env["PYTHONPATH"] = os.pathsep.join(filter(None, [src, env.get("PYTHONPATH")]))
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, sys.path))
     params = StdioServerParameters(command=sys.executable, args=["-m", "radia_mcp.blender.server"],
                                    env=env, cwd=str(tmp_path))
 
