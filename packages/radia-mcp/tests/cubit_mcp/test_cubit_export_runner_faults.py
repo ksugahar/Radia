@@ -20,7 +20,7 @@ from radia_mcp.cubit import export_runner as runner
 from radia_mcp.cubit import server
 from radia_mcp.cubit import vol_export
 
-GOOD = {"worker": "vol_export.py", "netgen": "6.2", "ngsolve": "6.2"}
+GOOD = {"worker": "vol_export.py", "netgen": "6.2", "ngsolve": "6.2", "converter": "cubit_to_netgen.pyd"}
 
 
 def _setup(tmp_path):
