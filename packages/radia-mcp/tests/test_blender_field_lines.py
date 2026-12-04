@@ -3,6 +3,7 @@
 Assumes: circles B = (-y, x, 0) / r^2 are exact lines, so points and B are known
 without the tracer.  Live tests run only with RADIA_BLENDER_EXE configured.
 """
+import asyncio
 import copy
 import importlib.util
 import json
@@ -132,6 +133,28 @@ def test_tube_rings_are_centred_round_and_untwisted(monkeypatch, closed):
     cur = rings if closed else rings[:-1]
     arms = ((nxt - nxt.mean(1, keepdims=True)) * (cur - cur.mean(1, keepdims=True))).sum(2) / 1e-4
     assert arms.min() > 0.98, f"neighbouring rings twist: min cosine {arms.min()}"
+
+
+def test_stdio_tool_call_imports_numpy_without_stalling(tmp_path):
+    """A first tool call over real pipes must answer; Blender itself is not needed."""
+    pytest.importorskip("mcp")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    src = str(Path(fl.__file__).resolve().parents[2])
+    env = {k: v for k, v in os.environ.items() if k != "RADIA_BLENDER_EXE"}
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [src, env.get("PYTHONPATH")]))
+    params = StdioServerParameters(command=sys.executable, args=["-m", "radia_mcp.blender.server"],
+                                   env=env, cwd=str(tmp_path))
+
+    async def call():
+        async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.call_tool("blender_field_lines", {
+                "dataset_path": str(_dataset(tmp_path / "d.h5")), "out_dir": str(tmp_path / "out")})
+            return json.loads(result.content[0].text)
+
+    res = asyncio.run(asyncio.wait_for(call(), 90))
+    assert res["status"] == "error" and "RADIA_BLENDER_EXE" in res["message"], res
 
 
 @live
