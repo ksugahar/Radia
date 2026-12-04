@@ -5492,6 +5492,8 @@ _DESTRUCTIVE_TOOLS = {
 }
 _WRITING_TOOLS = {
     "build123d_defeature",
+    # Builds from a JSON plan and may export files to export_dir.
+    "build123d_build_plan",
     # Write STEP/preview files and/or spawn a Cubit batch process;
     # no persistent live state is mutated.
     "build123d_to_cubit_hex", "cadquery_to_cubit_hex",
@@ -5509,7 +5511,7 @@ _B3D_READONLY_HINTS = (
     "_manifest", "_handoff", "_package", "_probe", "_doctor", "_status",
     "lint_", "inspect_", "_inspect", "generate_", "_catalog",
     "build123d_diff_shapes", "build123d_run", "build123d_render_views",
-    "build123d_print_check",
+    "build123d_print_check", "build123d_find_circular_edges",
 )
 
 _UNCLASSIFIED_TOOLS = _classify_tool_annotations_common(
