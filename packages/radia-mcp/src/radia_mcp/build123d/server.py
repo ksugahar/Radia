@@ -4977,7 +4977,9 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
     Rules (mm): wall 1.2, gap 0.4 and hole diameter 2 minimum; unsupported
     faces at most overhang_deg 45 from vertical unless they bridge at most 10;
     size at most 200 per axis; no floating part and no closed cavity.
-    Override numbers with limits, e.g. {"wall": 2}. `problems` names each
+    layer_overhang reports the worst overhang between slices, which also sees
+    sharp edges and points that start in mid-air; it fails the part only when
+    limits has layer_deg. Override numbers with limits, e.g. {"wall": 2}. `problems` names each
     broken rule and a place. Surfaces are sampled, so features under about
     1 mm can be missed: `printable` means no problem was found.
     """
@@ -4990,7 +4992,7 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
 
 
 def _print_check_step(path, limits=None) -> str:
-    from .print_check import check_print, merge_limits
+    from .print_check import check_print_layers, merge_limits
 
     step = Path(path).resolve()
     if step.suffix.lower() not in {".step", ".stp"} or not step.is_file():
@@ -4999,13 +5001,13 @@ def _print_check_step(path, limits=None) -> str:
         used = merge_limits(limits)
         from .step_units import load_step_mm
         shape, units = load_step_mm(step)
-        problems = check_print(shape, used)
+        problems, layers = check_print_layers(shape, used)
     except ValueError as exc:
         return _dumps(_error_payload_common("input", str(exc)))
     except Exception:
         return _dumps(_error_payload_common("print_check", traceback.format_exc()))
     return _dumps({"status": "ok", "step": str(step), **units, "printable": not problems,
-                   "problems": problems, "limits": used, "method": "sampled"}, indent=2)
+                   "problems": problems, "layer_overhang": layers, "limits": used, "method": "sampled"}, indent=2)
 
 
 def _step_pair_measurements(a, b) -> dict:

@@ -6,6 +6,7 @@ import numpy as np
 
 DEFAULT_LIMITS = {"wall": 1.2, "gap": 0.4, "hole": 2.0, "overhang_deg": 45.0,
                   "bridge": 10.0, "size": 200.0}
+OPTIONAL_LIMITS = {"layer_deg"}  # measured always, judged only when given
 MAX_TRIANGLES = 20000
 _TOL = 1e-2
 _FACING = -math.cos(math.radians(20))  # opposite faces within 20 degrees of parallel
@@ -14,15 +15,17 @@ _HOLE_SPAN = math.radians(200)  # a concave fillet spans less than this
 
 
 def merge_limits(limits: dict | None) -> dict:
-    unknown = set(limits or {}) - set(DEFAULT_LIMITS)
+    known = set(DEFAULT_LIMITS) | OPTIONAL_LIMITS
+    unknown = set(limits or {}) - known
     if unknown:
-        raise ValueError(f"unknown limits {sorted(unknown)}; use {sorted(DEFAULT_LIMITS)}")
+        raise ValueError(f"unknown limits {sorted(unknown)}; use {sorted(known)}")
     merged = {**DEFAULT_LIMITS, **(limits or {})}
     for name, value in merged.items():
         if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"limit {name!r} must be a positive finite number")
-    if merged["overhang_deg"] >= 90:
-        raise ValueError("limit 'overhang_deg' must be below 90")
+    for name in ("overhang_deg", "layer_deg"):
+        if merged.get(name, 0) >= 90:
+            raise ValueError(f"limit {name!r} must be below 90")
     return merged
 
 
@@ -82,13 +85,21 @@ def _small_holes(solids, diameter):
 
 def check_print(shape, limits: dict | None = None, samples: int = 6000) -> dict:
     """Problems found by rule name; an empty dict means none were found."""
+    return check_print_layers(shape, limits, samples)[0]
+
+
+def check_print_layers(shape, limits: dict | None = None, samples: int = 6000):
+    """Problems by rule name, and the measured layer overhang."""
+    from .print_layers import layer_overhang
+
     lim = merge_limits(limits)
     solids = list(shape.solids())
     if not solids:
         raise ValueError("the shape has no solid")
     if not all(s.is_valid for s in solids):
         raise ValueError("the shape has an invalid solid")
-    tri = np.concatenate([_triangles(s) for s in solids])
+    parts = [_triangles(s) for s in solids]
+    tri = np.concatenate(parts)
     normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     area = np.linalg.norm(normal, axis=1)
     keep = area > 1e-9
@@ -140,4 +151,7 @@ def check_print(shape, limits: dict | None = None, samples: int = 6000) -> dict:
     size = np.ptp(tri.reshape(-1, 3), axis=0)
     if (size > lim["size"] + _TOL).any():
         bad["size"] = {"size_mm": size.round(2).tolist()}
-    return bad
+    layers = layer_overhang(parts, lim["bridge"])
+    if layers["max_deg"] > lim.get("layer_deg", 90.0):
+        bad["layer"] = {"max_deg": layers["max_deg"], "at": layers["at"]}
+    return bad, layers
