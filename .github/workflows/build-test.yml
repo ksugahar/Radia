@@ -713,7 +713,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      - name: Build and check the licensed Cubit converter
+        if: vars.RADIA_CUBIT_SDK_DIR != ''
+        env:
+          RADIA_CUBIT_SDK_DIR: ${{ vars.RADIA_CUBIT_SDK_DIR }}
+          OMP_NUM_THREADS: '16'
+          MKL_NUM_THREADS: '16'
+          CMAKE_BUILD_PARALLEL_LEVEL: '16'
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
+          if (!$vs) { throw 'MSVC 14.44 is required for the Cubit converter' }
+          $dev = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
+          $settings = & cmd.exe /d /c ('call "{0}" -arch=amd64 -host_arch=amd64 -vcvars_ver=14.44 >nul && set' -f $dev)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($setting in $settings) {
+              if ($setting -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
+          }
+          function Invoke-Affine($program, [string[]]$arguments) {
+              $quoted = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+              & cmd.exe /d /c ('start "" /b /wait /belownormal /affinity FFFF "{0}" {1}' -f $program, $quoted)
+              if ($LASTEXITCODE -ne 0) { throw "$program failed with exit code $LASTEXITCODE" }
+          }
+          $python = Join-Path $env:RADIA_CI_VENV 'Scripts/python.exe'
+          $netgen = Get-ChildItem (Join-Path $env:RADIA_CI_VENV 'Lib/site-packages') -Filter NetgenConfig.cmake -Recurse | Select-Object -First 1
+          if (!$netgen) { throw 'The matched Netgen SDK configuration is missing' }
+          $cubit = Split-Path -Parent (Resolve-Path -LiteralPath $env:RADIA_CUBIT_SDK_DIR).Path
+          $work = Join-Path $env:RUNNER_TEMP "radia-cubit-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $env:PATH = "$cubit/bin;$(Split-Path -Parent $netgen.DirectoryName);$env:PATH"
+          Invoke-Affine (Get-Command cmake -ErrorAction Stop).Source @('-S', 'src/cubit_to_netgen', '-B', $work,
+              '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCUBIT_TO_NETGEN=ON', '-DNETGEN_CURVING_PYMODULE=ON',
+              "-DNetgen_DIR=$($netgen.DirectoryName)", "-DCubit_DIR=$env:RADIA_CUBIT_SDK_DIR", "-DPython3_EXECUTABLE=$python")
+          Invoke-Affine (Get-Command cmake -ErrorAction Stop).Source @('--build', $work)
+          Invoke-Affine (Get-Command ctest -ErrorAction Stop).Source @('--test-dir', $work, '--output-on-failure', '--no-tests=error')
+          Invoke-Affine $python @('-B', 'src/cubit_to_netgen/tests/cubit-cylinder.py', $cubit, $work, $work,
+              (Join-Path $env:RADIA_CI_OUTPUT_DIR 'cubit-cylinder.json')) *> (Join-Path $work 'cubit-private.log')
+          $converter = @(Get-ChildItem -LiteralPath $work -Filter 'cubit_to_netgen*.pyd')
+          if ($converter.Count -ne 1) { throw 'Expected one native Cubit converter' }
+          Copy-Item -LiteralPath $converter[0].FullName -Destination src/radia
+
       - name: Build the published wheel
+        env:
+          RADIA_CUBIT_SDK_DIR: ${{ vars.RADIA_CUBIT_SDK_DIR }}
         run: |
           & "${{ github.workspace }}\Build_Wheel.ps1" -DryRun -RequirePythonGpu
           if ($LASTEXITCODE -ne 0) {

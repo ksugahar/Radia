@@ -13,6 +13,7 @@ include BUILD.md
 
 # Include Python utilities
 recursive-include src/radia *.py
+recursive-include src/cubit_to_netgen *.cpp *.hpp *.py *.md CMakeLists.txt LICENSE
 
 # Exclude Path B reference implementation (requires netgen fork, not for distribution)
 exclude src/radia/panels/cub5_to_vol.py

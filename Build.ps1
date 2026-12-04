@@ -248,6 +248,7 @@ if (-not (Test-Path $MklImportLibrary) -or -not (Test-Path $MklRuntime)) {
 # NGSolve (optional override via NGSOLVE_DIR / Netgen_DIR environment variables)
 $NGSolveCMakeArgs = ""
 $NetgenPackageDir = $null
+$NetgenCMakeDir = $null
 if ($env:NGSOLVE_DIR -and (Test-Path "$env:NGSOLVE_DIR\NGSolveConfig.cmake")) {
     $NetgenCMakeDir = if ($env:Netgen_DIR -and
         (Test-Path "$env:Netgen_DIR\NetgenConfig.cmake")) {
@@ -266,6 +267,19 @@ if (-not (Test-Path "$NetgenPackageDir\include")) {
 }
 
 $PythonCMakeArgs = " ^`n    -DPython3_EXECUTABLE=`"$PythonExecutable`" ^`n    -Dpybind11_DIR=`"$Pybind11CMakeDir`""
+$CubitCMakeArgs = " ^`n    -DCUBIT_TO_NETGEN=OFF"
+$CubitBuildTarget = ""
+if ($env:RADIA_CUBIT_SDK_DIR) {
+    $CubitSdk = (Resolve-Path -LiteralPath $env:RADIA_CUBIT_SDK_DIR).Path
+    if (-not (Test-Path -LiteralPath (Join-Path $CubitSdk 'CubitConfig.cmake'))) {
+        throw "Cubit SDK configuration missing from $CubitSdk"
+    }
+    if (-not $NetgenCMakeDir) {
+        $NetgenCMakeDir = Join-Path $NetgenPackageDir 'cmake'
+    }
+    $CubitCMakeArgs = " ^`n    -DCUBIT_TO_NETGEN=ON ^`n    -DCubit_DIR=`"$CubitSdk`" ^`n    -DNetgen_DIR=`"$NetgenCMakeDir`""
+    $CubitBuildTarget = "radia_stage_cubit_converter"
+}
 
 # CPU toolchain follows the MATLAB-compatible VS2022 / MSVC 14.44 policy.
 $VS_PATH = $null
@@ -428,6 +442,7 @@ if errorlevel 1 (
 $MklBatchEnvironment
 set RADIA_ONLY=$RadiaOnly
 set RUN_CPP_TESTS=$Test
+set RUN_CUBIT_CONNECTIVITY=$([bool]($Test -or $env:CI))
 
 cd /d "$BUILD_DIR"
 
@@ -440,7 +455,7 @@ echo ========================================
     -DCMAKE_MAKE_PROGRAM="$NINJA_EXE" ^
     -DCMAKE_C_COMPILER=cl ^
     -DCMAKE_CXX_COMPILER=cl ^
-    -DCMAKE_BUILD_TYPE=Release$PythonCMakeArgs$NGSolveCMakeArgs
+    -DCMAKE_BUILD_TYPE=Release$PythonCMakeArgs$NGSolveCMakeArgs$CubitCMakeArgs
 
 if errorlevel 1 (
     echo ERROR: CMake configuration failed
@@ -456,7 +471,7 @@ echo.
 echo ========================================
 echo   Building _radia_pybind
 echo ========================================
-"$CMAKE_EXE" --build . --config Release --target _radia_pybind -j $BuildJobs
+"$CMAKE_EXE" --build . --config Release --target _radia_pybind $CubitBuildTarget -j $BuildJobs
 if errorlevel 1 (
     echo ERROR: _radia_pybind build failed
     exit /b 1
@@ -465,6 +480,13 @@ if errorlevel 1 (
 if errorlevel 1 (
     echo ERROR: _radia_pybind header dependency build failed
     exit /b 1
+)
+
+if /I "%RUN_CUBIT_CONNECTIVITY%"=="True" (
+    "$CMAKE_EXE" --build . --config Release --target test_element_connectivity -j $BuildJobs
+    if errorlevel 1 exit /b 1
+    "$(Join-Path (Split-Path -Parent $CMAKE_EXE) 'ctest.exe')" --test-dir . -C Release -R "^element_connectivity$" --output-on-failure --no-tests=error
+    if errorlevel 1 exit /b 1
 )
 
 if /I "%RUN_CPP_TESTS%"=="True" (
