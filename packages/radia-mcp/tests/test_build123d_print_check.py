@@ -107,3 +107,33 @@ def test_try_does_not_wait_on_an_open_stdin_pipe():
                           stdout=subprocess.PIPE, text=True, encoding="utf-8") as child:
         out = child.stdout.read()  # stdin stays open, as under an MCP client
     assert json.loads(out)["status"] == "ok", out
+
+
+def hanging_tip():
+    from build123d import Cone
+    return (box(-20, 20, -20, 20, 20, 22) + box(14, 20, -20, 20, 0, 20) + box(-20, -14, -20, 20, 0, 20)
+            + Pos(0, 0, 16) * Cone(0.01, 8, 8.2))
+
+
+def measured(shape):
+    from radia_mcp.build123d.print_check import _triangles
+    from radia_mcp.build123d.print_layers import layer_overhang
+    return layer_overhang([_triangles(s) for s in shape.solids()], 10.0)["max_deg"]
+
+
+# corner of a 45 degree pyramid: atan(sqrt 2) = 54.7; the grid reads up to 4 degrees low
+@pytest.mark.parametrize("make,low,high", [
+    (lambda: BASE, 0, 0), (lambda: flare(20), 50, 55), (lambda: flare(12), 64, 71),
+    (hanging_tip, 80, 90), (lambda: bored(9), 0, 0), (CASES["tee"][0], 80, 90),
+    (CASES["bridge10"][0], 0, 0), (CASES["bridge11"][0], 80, 90)])
+def test_layers_see_edges_and_hanging_points(make, low, high):
+    assert low <= measured(make()) <= high
+
+
+def test_the_layer_limit_is_judged_only_when_given():
+    tip = hanging_tip()
+    assert "layer" not in check_print(tip)
+    assert "layer" in check_print(tip, {"layer_deg": 60})
+    assert "layer" not in check_print(flare(20), {"layer_deg": 60})
+    with pytest.raises(ValueError):
+        merge_limits({"layer_deg": 90})
