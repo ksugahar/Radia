@@ -59,6 +59,15 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
   each `radia/*.so` to `$ORIGIN/../netgen_mesher.libs:$ORIGIN/../../..` (the second
   entry finds the `mkl` and Intel runtime wheels in the venv `lib`), with `patchelf`
   from its PyPI wheel, rebuild `RECORD`, and record old and new hashes.
+- When qualifying a rebuilt NGSolve SDK, stage optional solver dependencies
+  as hash-verified source inputs for offline compute jobs. For native tests
+  that link to the Python-enabled SDK, use the embedding library matching
+  the job's CPython version in the test executable link. Keep the wheel link
+  options separate from the executable link options.
+- When an offline Netgen wheel build finds only system Zlib headers, build
+  the upstream-pinned Zlib release as a static PIC library in the job's
+  scratch directory. Pass its SDK to CMake as `ZLIB_ROOT` and verify the
+  resolved library in the CMake cache.
 
 ## Type II (aarch64 Grace + GB200)
 
