@@ -1,4 +1,4 @@
-"""Guards: the MCP export route starts the native-plugin worker isolated and fails loudly.
+"""Guards: the MCP export route starts the converter worker isolated and fails loudly.
 
 Assumes: no Cubit, no Netgen and no worker run; ``subprocess.run`` is replaced
 by a recorder, so these tests check the command line, the runtime and plugin
@@ -10,7 +10,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,7 +24,7 @@ from radia_mcp.cubit import vol_export
 PERIODIC = {"periodic_name": "kt", "periodic_master": "source", "periodic_slave": "target",
             "periodic_unit": "m", "periodic_patches": "6:7", "periodic_tx": 1, "periodic_ty": 0,
             "periodic_tz": 0, "periodic_match": "1e-6"}
-GOOD = {"worker": "vol_export.py", "netgen": "6.2", "ngsolve": "6.2"}
+GOOD = {"worker": "vol_export.py", "netgen": "6.2", "ngsolve": "6.2", "converter": "cubit_to_netgen.pyd"}
 
 
 def _cubit_bin(tmp_path):
@@ -76,7 +75,7 @@ def _fake_run(probe, calls, status=None, returncode=None, before=None, companion
     return run
 
 
-def test_worker_runs_isolated_with_plugin_periodic_and_kelvin(tmp_path, monkeypatch):
+def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
     result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 3, cubit_bin=_cubit_bin(tmp_path),
@@ -88,7 +87,7 @@ def test_worker_runs_isolated_with_plugin_periodic_and_kelvin(tmp_path, monkeypa
     assert export_cmd[:4] == [sys.executable, "-I", "-B", "-c"], export_cmd
     assert "radia_mcp.cubit.vol_export" in export_cmd[4]
     assert export_cmd[export_cmd.index("--order") + 1] == "3"
-    assert export_cmd[export_cmd.index("--plugin-dir") + 1] == str(tmp_path / "plugin")
+    assert "--plugin-dir" not in export_cmd
     assert json.loads(export_cmd[export_cmd.index("--periodic") + 1]) == PERIODIC
     assert json.loads(export_cmd[export_cmd.index("--kelvin") + 1])["kelvin_sym_z"] == "bn"
     assert calls[1][1]["stdin"] is runner.subprocess.DEVNULL
@@ -171,20 +170,18 @@ def test_kelvin_symmetry_maps_to_reduction():
     assert kelvin.validate_options({})["add_kelvin"] is False
 
 
-def test_missing_plugin_runtime_and_cubit_fail_loudly(tmp_path, monkeypatch):
+def test_missing_converter_runtime_and_cubit_fail_loudly(tmp_path, monkeypatch):
     journal = _journal(tmp_path)
     calls = []
-    monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls))
-    monkeypatch.delenv("RADIA_CUBIT_PLUGIN_DIR", raising=False)
-    with pytest.raises(runner.WorkerRuntimeError, match="plugin directory not set"):
-        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
-    with pytest.raises(runner.WorkerRuntimeError, match=re.escape(f"{vol_export.PLUGIN_DLL} not found")):
-        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable,
-                          plugin_dir=tmp_path)
+    monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD | {"converter": None}, calls))
     with pytest.raises(runner.WorkerRuntimeError, match="Cubit Python package not found"):
         runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=tmp_path, python=sys.executable,
                           plugin_dir=_plugin(tmp_path))
     assert calls == [], "no subprocess may start before the runtime checks pass"
+    with pytest.raises(runner.WorkerRuntimeError, match="Cubit converter is unavailable"):
+        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
+    assert len(calls) == 1, "no export may start after a failed probe"
+    calls.clear()
     monkeypatch.setattr(runner.subprocess, "run", _fake_run({"worker": "x", "netgen_error": "ImportError"}, calls))
     with pytest.raises(runner.WorkerRuntimeError, match="ngsolve/netgen"):
         runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable,

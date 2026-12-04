@@ -28,10 +28,9 @@ radia-mcp serve cubit-mcp --selftest   # lightweight self-test
 This server, the Cubit Python API/reference and the curved `.vol` worker
 belong to `radia_mcp.cubit`; the server does not import `radia`. Curved
 `.vol` export: `cubit_export_vol` plays the journal in an isolated external Python
-(`-I -B`) that loads the fork NGSolve, then Cubit with the native
-`export vol` command plugin (`cubit_to_vol_export.dll`, built locally from
-`packages/radia-mcp/native/cubit_to_vol_export`; `plugin_dir` or
-`RADIA_CUBIT_PLUGIN_DIR`).
+(`-I -B`) that loads the matched Netgen/NGSolve runtime and headless Cubit.
+It calls `radia.cubit_to_netgen` from the Radia wheel and saves the result
+with Netgen's `Mesh.Save`.
 `check-vol` is the `radia` console script (`radia.vol_check`).
 
 Cubit failure logs and documentation caches use `CUBIT_MCP_STATE_DIR`, or the

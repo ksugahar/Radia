@@ -2,7 +2,15 @@
 
 Export mesh to Netgen `.vol` format with high-order curved elements (order 1-5).
 
-## Syntax
+## Headless Radia workflow
+
+Pass a meshed Cubit journal to `cubit_export_vol(journal_path, out_path, order=3)`.
+The isolated worker uses the native `radia.cubit_to_netgen` extension in the Radia
+wheel and its matched Netgen/NGSolve dependencies. The worker writes the mesh
+with `Mesh.Save` and a companion JSON record with CAD reference values.
+Check the output against the label contract before initializing a solver.
+
+## Historical Cubit command reference
 
 ```
 export vol "filename.vol" [order <1-5>] [overwrite]

@@ -1,23 +1,7 @@
-"""Curved Netgen ``.vol`` export worker: Cubit plus the native ``export vol`` plugin.
+"""Isolated headless Cubit worker for Radia's in-memory Netgen converter.
 
-Runs in an isolated external CPython (``python -I -B -m
-radia_mcp.cubit.vol_export``), never inside the MCP server or Cubit's embedded
-Python.  Order of operations:
-
-1. ``import ngsolve`` first, so the fork nglib the plugin was built against is
-   the one already loaded in the process;
-2. add the Netgen package and Cubit ``bin`` directories to the DLL search path;
-3. point ``CUBIT_PLUGIN_DIR`` at the directory holding the native command plugin;
-4. ``import cubit`` and ``cubit.init([... '-noinitfile'])``;
-5. play the journal line by line;
-6. optionally add the Kelvin open-boundary sphere (:mod:`radia_mcp.cubit.kelvin`);
-7. ``export vol "<out>" order <p> [periodic or Kelvin args] overwrite``;
-   after the Kelvin step the command carries ``kelvin.export_arguments(info)``
-   and the plugin writes the ``kelvin`` periodic group (fresh output only).
-
-The plugin writes ``<out>`` and the companion ``<out>.json``.  The worker
-writes a status JSON (``--result``) with the companion record and the sha256
-of the ``.vol``.  Every failure is reported there and the exit code is 1.
+The worker plays the journal, builds its mesh through the Radia extension,
+and writes the Netgen Mesh.Save archive and its CAD companion record.
 """
 from __future__ import annotations
 
@@ -65,9 +49,6 @@ def export_command(out: Path, order: int, periodic: dict | None, kelvin: str = "
 
 def run(args: argparse.Namespace) -> dict:
     out = Path(args.out).resolve()
-    plugin_dir = Path(args.plugin_dir).resolve()
-    if not (plugin_dir / PLUGIN_DLL).is_file():
-        raise FileNotFoundError(f"{PLUGIN_DLL} not found in plugin_dir {plugin_dir}")
     periodic = json.loads(args.periodic) if args.periodic else None
     kelvin_options = json.loads(args.kelvin) if args.kelvin else {}
     from radia_mcp.cubit import kelvin as _kelvin
@@ -82,9 +63,7 @@ def run(args: argparse.Namespace) -> dict:
         if existing:
             raise FileExistsError(f"a periodic (Kelvin or kt) export needs a fresh output path; "
                                   f"these already exist: {existing}")
-    command = export_command(out, args.order, periodic)
-
-    import ngsolve  # noqa: F401  -- load the fork nglib before the plugin binds to it
+    import ngsolve  # noqa: F401  -- load the fork runtime before the converter
     import netgen
     if os.name == 'nt':
         os.add_dll_directory(os.path.dirname(netgen.__file__))
@@ -92,7 +71,6 @@ def run(args: argparse.Namespace) -> dict:
     sys.path.append(cubit_bin)
     if os.name == 'nt':
         os.add_dll_directory(cubit_bin)
-    os.environ["CUBIT_PLUGIN_DIR"] = str(plugin_dir)
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
     started = time.perf_counter()
@@ -106,26 +84,25 @@ def run(args: argparse.Namespace) -> dict:
         if not kelvin_info:
             raise RuntimeError("the journal already built a Kelvin block, so its offset is unknown "
                                "here; leave the Kelvin step to the export options")
-        command = export_command(out, args.order, None, _kelvin.export_arguments(kelvin_info))
-    cubit.cmd(command)
-    if not out.is_file():
-        raise RuntimeError(f"export vol wrote no file: {command}")
+    from radia_mcp.cubit import vol_mesh
+    mesh, companion = vol_mesh._build(args.order, kelvin_info if wants_kelvin else None,
+                                      None, periodic, metadata=True)
+    mesh.Save(str(out))
+    companion["export_time_s"] = round(time.perf_counter() - started, 3)
     companion_path = Path(str(out) + ".json")
-    companion = json.loads(companion_path.read_text(encoding="utf-8")) if companion_path.is_file() else None
-    if companion is None:
-        raise RuntimeError(f"export vol wrote no companion JSON: {companion_path}")
+    companion_path.write_text(json.dumps(companion, allow_nan=False) + "\n", encoding="utf-8")
     return {"status": "ok", "vol": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
             "companion_json": str(companion_path), "companion": companion,
             "companion_sha256": hashlib.sha256(companion_path.read_bytes()).hexdigest(),
-            "export_command": command, "plugin": str(plugin_dir / PLUGIN_DLL),
+            "converter": vol_mesh._native().__file__,
             "kelvin": kelvin_info, "netgen": getattr(netgen, "__version__", None),
             "elapsed_s": round(time.perf_counter() - started, 3)}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Curved .vol export through the native Cubit plugin")
+    parser = argparse.ArgumentParser(description="Curved .vol export through Radia's Cubit converter")
     parser.add_argument("--cubit-bin", required=True)
-    parser.add_argument("--plugin-dir", required=True)
+    parser.add_argument("--plugin-dir", help=argparse.SUPPRESS)
     parser.add_argument("--journal", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--order", type=int, required=True)
