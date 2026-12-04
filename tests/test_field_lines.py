@@ -28,7 +28,7 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     _BARE["radia"].__path__ = [str(Path(__file__).resolve().parents[1] / "src" / "radia")]
     sys.modules.update(_BARE)
 
-from radia.field_lines import (flux_account, surface_crossings, trace_field_lines,
+from radia.field_lines import (_off_interfaces, flux_account, surface_crossings, trace_field_lines,
                                write_field_lines_h5, write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
 from radia.flux_seeding import surface_crossings as _seeding_crossings
@@ -548,6 +548,46 @@ def test_hermite_only_interface_at_minimum_step_stops_the_line():
                                       interface_feature_m=0.0002)
     assert lines[0].reasons == {"forward": "unresolved_turn"}, record
     assert record["grazing_unresolved"] == 1 and record["interface_events"] == 0, record
+
+
+def test_wrong_field_within_rounding_of_an_interface_does_not_stop_lines():
+    """Guards: B is never taken within 1e-10 of a step of an interface (radia.Fld of a
+    block returns reversed B there); the traced lines stay as with the exact field."""
+    a, step = 0.05, 0.002
+    exact = _magnetised_ball(a, 1.0)
+
+    def sdf(p):
+        return np.linalg.norm(p, axis=1) - a
+
+    @_flat
+    def poisoned(p):
+        return np.where((np.abs(sdf(p)) < 1e-10 * step)[:, None], -3.0, 1.0) * exact(p)
+
+    seeds = [[0.3 * a, 0, 0], [0.7 * a, 0.1 * a, 0], [0.95 * a, 0, 0]]
+    want, want_record = trace_field_lines(exact, seeds, step_m=step, interfaces=[sdf])
+    got, record = trace_field_lines(poisoned, seeds, step_m=step, interfaces=[sdf])
+    assert [x.reasons for x in got] == [x.reasons for x in want], [x.reasons for x in got]
+    assert all(x.end != "unresolved" for x in got)
+    assert record["interface_events"] == want_record["interface_events"] >= 6, record
+    for x, y in zip(got, want):
+        assert x.points_m.shape == y.points_m.shape
+        assert np.abs(x.points_m - y.points_m).max() <= 1e-6 * step
+
+
+@pytest.mark.parametrize("gap", [1e-3, 1e-9])
+def test_field_points_keep_the_side_of_every_interface(gap):
+    """Guards: moved evaluation points change no side; in a gap thinner than the margin they stay."""
+    planes = [lambda p: p[:, 2], lambda p: p[:, 2] - gap, lambda p: p[:, 0] - 1.0]
+    z = np.array([-1e-12, 0.0, 1e-12, 0.4 * gap, gap - 1e-12, gap, gap + 1e-12])
+    pts = np.column_stack([np.tile([0.5, 1.0 - 1e-12, 1.0], len(z)), np.zeros(3 * len(z)), np.repeat(z, 3)])
+    out = _off_interfaces(planes, pts, 1e-7)
+    side = lambda q: np.column_stack([f(q) < 0 for f in planes])
+    np.testing.assert_array_equal(side(out), side(pts))
+    inside = (pts[:, 2] >= 0) & (pts[:, 2] < gap)
+    if gap < 1e-7:
+        np.testing.assert_array_equal(out[inside], pts[inside])
+    else:
+        assert min(np.abs(f(out)).min() for f in planes) >= 0.99e-7
 
 
 def test_h5_round_trip_keeps_every_traced_value(tmp_path):
