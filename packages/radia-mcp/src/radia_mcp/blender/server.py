@@ -121,7 +121,8 @@ def main():
             print(f"  worker: unavailable ({exc})")
         print("OK")
         return
-    mcp.run()
+    from radia_mcp.common.windows_stdio import run_stdio
+    run_stdio(mcp)  # tools import NumPy on use: a plain stdin read stalls that on Windows
 
 
 if __name__ == "__main__":
