@@ -280,6 +280,7 @@ if ($env:RADIA_CUBIT_SDK_DIR) {
     $CubitCMakeArgs = " ^`n    -DCUBIT_TO_NETGEN=ON ^`n    -DCubit_DIR=`"$CubitSdk`" ^`n    -DNetgen_DIR=`"$NetgenCMakeDir`""
     $CubitBuildTarget = "radia_stage_cubit_converter"
 }
+$NGSolveCMakeArgs += $CubitCMakeArgs
 
 # CPU toolchain follows the MATLAB-compatible VS2022 / MSVC 14.44 policy.
 $VS_PATH = $null
@@ -455,7 +456,7 @@ echo ========================================
     -DCMAKE_MAKE_PROGRAM="$NINJA_EXE" ^
     -DCMAKE_C_COMPILER=cl ^
     -DCMAKE_CXX_COMPILER=cl ^
-    -DCMAKE_BUILD_TYPE=Release$PythonCMakeArgs$NGSolveCMakeArgs$CubitCMakeArgs
+    -DCMAKE_BUILD_TYPE=Release$PythonCMakeArgs$NGSolveCMakeArgs
 
 if errorlevel 1 (
     echo ERROR: CMake configuration failed
@@ -471,7 +472,7 @@ echo.
 echo ========================================
 echo   Building _radia_pybind
 echo ========================================
-"$CMAKE_EXE" --build . --config Release --target _radia_pybind $CubitBuildTarget -j $BuildJobs
+"$CMAKE_EXE" --build . --config Release --target _radia_pybind -j $BuildJobs
 if errorlevel 1 (
     echo ERROR: _radia_pybind build failed
     exit /b 1
@@ -480,6 +481,14 @@ if errorlevel 1 (
 if errorlevel 1 (
     echo ERROR: _radia_pybind header dependency build failed
     exit /b 1
+)
+
+if not "$CubitBuildTarget"=="" (
+    "$CMAKE_EXE" --build . --config Release --target $CubitBuildTarget -j $BuildJobs
+    if errorlevel 1 (
+        echo ERROR: Cubit converter build failed
+        exit /b 1
+    )
 )
 
 if /I "%RUN_CUBIT_CONNECTIVITY%"=="True" (
