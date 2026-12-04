@@ -4991,6 +4991,81 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
     ))
 
 
+@mcp.tool()
+async def build123d_defeature(path: str, export_dir: str = "", hole_diameter: float = 2.0,
+                              blend_radius: float = 1.0, remove: list[int] | None = None) -> str:
+    """Simplify a local STEP for meshing: find small holes and small rounds.
+
+    Lists holes narrower than hole_diameter (mm) and rounds (cylinder, torus
+    or sphere faces) smaller than blend_radius. Without export_dir nothing is
+    changed. With export_dir the listed features, or only the ids in remove,
+    are taken out (holes filled, rounds made sharp) and defeatured.step is
+    written. The reply gives each feature, validity and the volume change.
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(lambda: _run_isolated(
+        "_defeature_step", {"path": path, "export_dir": export_dir, "hole_diameter": hole_diameter,
+                            "blend_radius": blend_radius, "remove": remove},
+        timeout_s=_ISOLATED_TIMEOUT_S, stage="defeature",
+    ))
+
+
+def _defeature_step(path, export_dir="", hole_diameter=2.0, blend_radius=1.0, remove=None) -> str:
+    import math
+
+    from .defeature import find_small_features, remove_faces
+    from .step_units import load_step_mm
+
+    step = Path(path).resolve()
+    if step.suffix.lower() not in {".step", ".stp"} or not step.is_file():
+        return _dumps(_error_payload_common("input", "Provide an existing .step or .stp file."))
+    for value in (hole_diameter, blend_radius):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            return _dumps(_error_payload_common("input", "Sizes must be finite numbers of 0 or more."))
+    try:
+        shape, units = load_step_mm(step)
+        features = find_small_features(shape, hole_diameter, blend_radius)
+        listed = [{k: v for k, v in f.items() if k != "faces"} for f in features]
+        reply = {"status": "ok", "step": str(step), **units, "features": listed,
+                 "volume_mm3": round(shape.volume, 6)}
+        if not export_dir.strip():
+            reply["note"] = "listed only; give export_dir to remove them"
+            return _dumps(reply, indent=2)
+        chosen = list(range(len(features))) if remove is None else remove
+        unknown = sorted(set(chosen) - set(range(len(features))))
+        if unknown:
+            return _dumps(_error_payload_common("input", f"No feature with id {unknown}."))
+        result = shape
+        if chosen:
+            faces = [face for i in chosen for face in features[i]["faces"]]
+            result = remove_faces(shape, faces)
+        from build123d import export_step
+
+        out = Path(export_dir).resolve()
+        out.mkdir(parents=True, exist_ok=True)
+        target = out / "defeatured.step"
+        export_step(result, str(target))
+        after, _ = load_step_mm(target)
+        left = find_small_features(after, hole_diameter, blend_radius)
+        reply.update(removed=sorted(chosen), exported=str(target),
+                     solids=len(after.solids()), is_valid=bool(after.is_valid),
+                     volume_after_mm3=round(after.volume, 6),
+                     volume_change_mm3=round(after.volume - shape.volume, 6),
+                     still_found=[{k: v for k, v in f.items() if k not in ("faces", "id")} for f in left])
+        kept = [f for i, f in enumerate(features) if i not in set(chosen)]
+        problem = None
+        if not after.is_valid or len(after.solids()) != len(shape.solids()):
+            problem = "the result is not a valid shape with the same number of solids"
+        elif len(left) > len(kept):
+            problem = "some chosen features are still there; the kernel did not remove them"
+        if problem:
+            reply.update(status="error", stage="defeature", error=problem)
+        return _dumps(reply, indent=2)
+    except Exception:
+        return _dumps(_error_payload_common("defeature", traceback.format_exc()))
+
+
 def _print_check_step(path, limits=None) -> str:
     from .print_check import check_print_layers, merge_limits
 
@@ -5412,6 +5487,7 @@ _DESTRUCTIVE_TOOLS = {
     "build123d_try_race",
 }
 _WRITING_TOOLS = {
+    "build123d_defeature",
     # Write STEP/preview files and/or spawn a Cubit batch process;
     # no persistent live state is mutated.
     "build123d_to_cubit_hex", "cadquery_to_cubit_hex",
