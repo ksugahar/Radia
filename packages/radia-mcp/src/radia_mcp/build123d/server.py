@@ -1681,6 +1681,8 @@ async def execute_build123d(
 
     The script should create build123d objects. The last Part, Sketch, or
     Compound assigned to a variable will be inspected and optionally exported.
+    Put your own measurements in a top-level dict named `report`
+    (report = {"gap": 1.5}); it is returned as JSON with the result.
 
     Args:
         script: Python code using build123d. Must be self-contained.
@@ -1711,7 +1713,8 @@ async def build123d_run(script: str, params: dict[str, object] | None = None, ex
     Values must be finite JSON numbers.
     build(params) must exist and return a valid build123d Shape; params may be
     left out, export_dir is required. Use millimetres for CAD
-    lengths. STEP readback measures clearance, interference and shared face
+    lengths. Measurements stored in a top-level dict named `report` are
+    returned with the result. STEP readback measures clearance, interference and shared face
     area for every solid pair.
     Each run saves its STEP in a separate directory under export_dir.
     """
@@ -1886,6 +1889,7 @@ def _run_isolated(func_name: str, kwargs: dict, *, timeout_s: float,
     )
     src_root = str(Path(__file__).resolve().parents[2])
     env = dict(_os.environ, PYTHONIOENCODING="utf-8")
+    env.setdefault("OPENBLAS_NUM_THREADS", "8")
     env["PYTHONPATH"] = _os.pathsep.join(
         [src_root] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
     try:
@@ -1994,6 +1998,17 @@ def _export_target(write, base_name: str, export_dir: str, export_format: str) -
     return {"exported": str(fpath)}
 
 
+def _script_report(namespace: dict) -> dict:
+    """The script's own measurements: its top-level ``report`` dict."""
+    report = namespace.get("report")
+    if not isinstance(report, dict) or not report:
+        return {}
+    try:
+        return {"report": json.loads(json.dumps(report, allow_nan=False))}
+    except (TypeError, ValueError) as exc:
+        return {"report_error": f"report must hold JSON values: {exc}"}
+
+
 def _inspect_build123d_in_process(
     script: str,
     export_dir: str = "",
@@ -2059,11 +2074,13 @@ def _inspect_build123d_in_process(
             "status": "ok",
             "message": "Script executed but no Shape object found in namespace.",
             "stdout": stdout_text,
+            **_script_report(namespace),
         }, indent=2)
 
     # Inspect geometry
     info = {
         "status": "ok",
+        **_script_report(namespace),
         "variable": target_name,
         "type": type(target).__name__,
         "is_valid": target.is_valid,
@@ -4098,6 +4115,7 @@ async def build123d_try(script: str, timeout_s: int = 90) -> str:
 
 
 def _build123d_try_sync(script: str, timeout_s: int = 90) -> str:
+    import os as _os
     import subprocess as _sp
     import tempfile as _tmp
     preflight = _b3d_preflight_warn(script)
@@ -4124,14 +4142,18 @@ def _build123d_try_sync(script: str, timeout_s: int = 90) -> str:
         r = _sp.run(
             [sys.executable, str(script_path)],
             cwd=str(tmp),
-            capture_output=True, text=True,
-            timeout=timeout_s,
+            # an inherited MCP stdin pipe blocks the child forever on Windows
+            stdin=_sp.DEVNULL,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout_s, env=dict(_os.environ, PYTHONIOENCODING="utf-8"),
         )
     except _sp.TimeoutExpired as e:
+        def partial(data):
+            return (data.decode("utf-8", "replace") if isinstance(data, bytes) else data or "")[-4000:]
         return _dumps({"status": "error", "stage": "timeout",
                            "error": f"exceeded {timeout_s}s",
-                           "stdout": e.stdout or "",
-                           "stderr": e.stderr or ""}, indent=2)
+                           "stdout": partial(e.stdout),
+                           "stderr": partial(e.stderr)}, indent=2)
     except OSError as e:
         return _dumps({"status": "error", "stage": "spawn",
                            "error": str(e)}, indent=2)
@@ -4948,6 +4970,44 @@ def _render_step_views(path, export_dir, formats, section_plane, section_offset_
         ))
 
 
+@mcp.tool()
+async def build123d_print_check(path: str, limits: dict[str, float] | None = None) -> str:
+    """Check a local STEP for FDM 3D printing with +Z up and no support material.
+
+    Rules (mm): wall 1.2, gap 0.4 and hole diameter 2 minimum; unsupported
+    faces at most overhang_deg 45 from vertical unless they bridge at most 10;
+    size at most 200 per axis; no floating part and no closed cavity.
+    Override numbers with limits, e.g. {"wall": 2}. `problems` names each
+    broken rule and a place. Surfaces are sampled, so features under about
+    1 mm can be missed: `printable` means no problem was found.
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(lambda: _run_isolated(
+        "_print_check_step", {"path": path, "limits": limits},
+        timeout_s=_ISOLATED_TIMEOUT_S, stage="print_check",
+    ))
+
+
+def _print_check_step(path, limits=None) -> str:
+    from .print_check import check_print, merge_limits
+
+    step = Path(path).resolve()
+    if step.suffix.lower() not in {".step", ".stp"} or not step.is_file():
+        return _dumps(_error_payload_common("input", "Provide an existing .step or .stp file."))
+    try:
+        used = merge_limits(limits)
+        from .step_units import load_step_mm
+        shape, units = load_step_mm(step)
+        problems = check_print(shape, used)
+    except ValueError as exc:
+        return _dumps(_error_payload_common("input", str(exc)))
+    except Exception:
+        return _dumps(_error_payload_common("print_check", traceback.format_exc()))
+    return _dumps({"status": "ok", "step": str(step), **units, "printable": not problems,
+                   "problems": problems, "limits": used, "method": "sampled"}, indent=2)
+
+
 def _step_pair_measurements(a, b) -> dict:
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from OCP.Precision import Precision
@@ -5367,6 +5427,7 @@ _B3D_READONLY_HINTS = (
     "_manifest", "_handoff", "_package", "_probe", "_doctor", "_status",
     "lint_", "inspect_", "_inspect", "generate_", "_catalog",
     "build123d_diff_shapes", "build123d_run", "build123d_render_views",
+    "build123d_print_check",
 )
 
 _UNCLASSIFIED_TOOLS = _classify_tool_annotations_common(
