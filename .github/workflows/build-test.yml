@@ -714,13 +714,14 @@ jobs:
           retention-days: 30
 
       - name: Build and check the licensed Cubit converter
-        if: vars.RADIA_CUBIT_SDK_DIR != ''
+        if: github.ref_type == 'tag' || vars.RADIA_CUBIT_SDK_DIR != ''
         env:
           RADIA_CUBIT_SDK_DIR: ${{ vars.RADIA_CUBIT_SDK_DIR }}
           OMP_NUM_THREADS: '16'
           MKL_NUM_THREADS: '16'
           CMAKE_BUILD_PARALLEL_LEVEL: '16'
         run: |
+          if (!$env:RADIA_CUBIT_SDK_DIR) { throw 'Set RADIA_CUBIT_SDK_DIR to the licensed Cubit SDK for the Radia release wheel.' }
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $vs = & $vswhere -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
           if (!$vs) { throw 'MSVC 14.44 is required for the Cubit converter' }
