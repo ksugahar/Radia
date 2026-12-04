@@ -28,6 +28,31 @@ def _blend_radius(face):
     return None
 
 
+def _fills_a_corner(face):
+    """True for a concave round: the centre of its small radius lies outside the material."""
+    import numpy as np
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType
+
+    surface = BRepAdaptor_Surface(face.wrapped)
+    kind = surface.GetType()
+    point = face.position_at(0.5, 0.5)
+    p = np.array([point.X, point.Y, point.Z])
+    n = np.array(list(face.normal_at(point)))  # outward, follows the face orientation
+    if kind == GeomAbs_SurfaceType.GeomAbs_Sphere:
+        c = surface.Sphere().Location()
+        centre = np.array([c.X(), c.Y(), c.Z()])
+    else:
+        frame = surface.Cylinder().Position() if kind == GeomAbs_SurfaceType.GeomAbs_Cylinder else surface.Torus().Position()
+        o, d = frame.Location(), frame.Direction()
+        o, d = np.array([o.X(), o.Y(), o.Z()]), np.array([d.X(), d.Y(), d.Z()])
+        centre = o + d * (p - o).dot(d)  # nearest point on the axis
+        if kind == GeomAbs_SurfaceType.GeomAbs_Torus:
+            radial = p - centre
+            centre = centre + radial / np.linalg.norm(radial) * surface.Torus().MajorRadius()
+    return float((centre - p).dot(n)) > 0
+
+
 def _real_edges(face):
     from OCP.BRep import BRep_Tool
 
@@ -70,8 +95,14 @@ def _groups(faces):
     return out
 
 
-def find_small_features(shape, hole_diameter: float, blend_radius: float) -> list[dict]:
-    """Holes narrower than hole_diameter and blends smaller than blend_radius."""
+def find_small_features(shape, hole_diameter: float, blend_radius: float,
+                        concave_blends: bool = False) -> list[dict]:
+    """Holes narrower than hole_diameter and blends smaller than blend_radius.
+
+    Concave blends (inside corners) are left out unless concave_blends: a
+    sharp inside corner has no finite peak stress, so removing them changes
+    stress results with the mesh.
+    """
     from build123d import GeomType
 
     faces = list(shape.faces())
@@ -83,7 +114,8 @@ def find_small_features(shape, hole_diameter: float, blend_radius: float) -> lis
             holes.setdefault(_axis_key(face), []).append(face)
         size = _blend_radius(face)
         if size is not None and size < blend_radius - 1e-6:
-            blends.append(face)
+            if concave_blends or not _fills_a_corner(face):
+                blends.append(face)
 
     features, used = [], set()
     for key, group in holes.items():
@@ -107,10 +139,13 @@ def find_small_features(shape, hole_diameter: float, blend_radius: float) -> lis
                          "axis_direction": list(key[:3]), "axis_point_mm": list(key[3:6]),
                          "faces": members})
     blend_faces = [f for f in blends if f not in used]
-    for group in _groups(blend_faces):
+    inside = [f for f in blend_faces if _fills_a_corner(f)]
+    outside = [f for f in blend_faces if f not in inside]
+    for group in _groups(outside) + _groups(inside):
         sizes = [_blend_radius(f) for f in group]
         c = group[0].center()
         features.append({"kind": "blend", "radius_mm": round(max(sizes), 4), "face_count": len(group),
+                         "concave": _fills_a_corner(group[0]),
                          "at_mm": [round(v, 3) for v in (c.X, c.Y, c.Z)], "faces": group})
     for number, feature in enumerate(features):
         feature["id"] = number
