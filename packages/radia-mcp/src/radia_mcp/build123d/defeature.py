@@ -12,6 +12,22 @@ def _u_span(face):
     return surface.LastUParameter() - surface.FirstUParameter()
 
 
+def _blend_radius(face):
+    """Radius of a cylinder or sphere, or the tube radius of a torus."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType
+
+    surface = BRepAdaptor_Surface(face.wrapped)
+    kind = surface.GetType()
+    if kind == GeomAbs_SurfaceType.GeomAbs_Cylinder:
+        return surface.Cylinder().Radius()
+    if kind == GeomAbs_SurfaceType.GeomAbs_Torus:
+        return surface.Torus().MinorRadius()
+    if kind == GeomAbs_SurfaceType.GeomAbs_Sphere:
+        return surface.Sphere().Radius()
+    return None
+
+
 def _real_edges(face):
     from OCP.BRep import BRep_Tool
 
@@ -65,11 +81,8 @@ def find_small_features(shape, hole_diameter: float, blend_radius: float) -> lis
         kind = face.geom_type
         if kind == GeomType.CYLINDER and face.radius < hole_diameter / 2 - 1e-6 and _is_concave(face):
             holes.setdefault(_axis_key(face), []).append(face)
-        if kind == GeomType.CYLINDER and face.radius < blend_radius - 1e-6:
-            blends.append(face)
-        elif kind == GeomType.TORUS and face.minor_radius < blend_radius - 1e-6:
-            blends.append(face)
-        elif kind == GeomType.SPHERE and face.radius < blend_radius - 1e-6:
+        size = _blend_radius(face)
+        if size is not None and size < blend_radius - 1e-6:
             blends.append(face)
 
     features, used = [], set()
@@ -95,7 +108,7 @@ def find_small_features(shape, hole_diameter: float, blend_radius: float) -> lis
                          "faces": members})
     blend_faces = [f for f in blends if f not in used]
     for group in _groups(blend_faces):
-        sizes = [f.minor_radius if f.geom_type == GeomType.TORUS else f.radius for f in group]
+        sizes = [_blend_radius(f) for f in group]
         c = group[0].center()
         features.append({"kind": "blend", "radius_mm": round(max(sizes), 4), "face_count": len(group),
                          "at_mm": [round(v, 3) for v in (c.X, c.Y, c.Z)], "faces": group})
