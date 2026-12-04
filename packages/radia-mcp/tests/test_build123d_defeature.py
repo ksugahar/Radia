@@ -60,3 +60,10 @@ def test_a_chamfered_hole_goes_with_its_chamfer(tmp_path):
     done = call(src, export_dir=str(tmp_path / "out"))
     assert done["status"] == "ok" and done["still_found"] == []
     assert done["volume_after_mm3"] == pytest.approx(40 * 30 * 10, rel=1e-9)
+
+
+def test_a_round_on_a_circular_edge_is_found():
+    from build123d import Cylinder as Cyl
+    disc = fillet(Cyl(10, 5).edges().group_by(Axis.Z)[-1], 0.5)  # a torus face
+    (blend,) = find_small_features(disc, 2.0, 1.0)
+    assert blend["kind"] == "blend" and blend["radius_mm"] == 0.5
