@@ -73,6 +73,14 @@ yours.
 
 ## Verify and report
 
+When qualifying NGSolve itself from source with the upstream test suite,
+record the available sparse inverses separately from the suite's chosen
+default inverse. For tests that explicitly request UMFPACK, build the
+upstream-pinned SuiteSparse source as static PIC against the selected LP64
+BLAS. Set `USE_UMFPACK=ON`, `UMFPACK_STATIC=ON`, and `UMFPACK_DIR` to that
+isolated SDK. Keep dependency-only and source-change runs separate when
+attributing failures.
+
 Run the build on the target, import the rebuilt extensions in a fresh Python
 process, and run the relevant numerical checks from the guide. Record source
 revision, architecture, dependency versions, compiler, provider and check
