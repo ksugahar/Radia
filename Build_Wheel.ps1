@@ -136,6 +136,10 @@ if (-not $SkipBuild) {
     Copy-Item $OrigWheel.FullName $ZipPath -Force
     Expand-Archive -Path $ZipPath -DestinationPath $TempDir -Force
     Remove-Item $ZipPath
+    if ($env:RADIA_CUBIT_SDK_DIR -and
+        -not (Get-ChildItem (Join-Path $TempDir 'radia') -File -Filter 'cubit_to_netgen*.pyd')) {
+        throw "The Radia wheel is missing the staged Cubit converter"
+    }
 
     # Keep the Radia-owned standalone C ABI, but remove third-party runtime
     # DLLs (especially MKL) that may have leaked in from a local build tree.
