@@ -67,3 +67,24 @@ def test_a_round_on_a_circular_edge_is_found():
     disc = fillet(Cyl(10, 5).edges().group_by(Axis.Z)[-1], 0.5)  # a torus face
     (blend,) = find_small_features(disc, 2.0, 1.0)
     assert blend["kind"] == "blend" and blend["radius_mm"] == 0.5
+
+
+def tray():
+    """open box: rounds r 0.8 inside the floor corner (concave), r 0.5 on the top rim (convex)"""
+    from build123d import Box as B
+    s = B(40, 30, 10) - Pos(0, 0, 1) * B(36, 26, 8)
+    inner = [e for e in s.edges() if abs(e.center().Z + 3) < 1e-6]
+    s = fillet(inner, 0.8)
+    rim = [e for e in s.edges() if abs(e.center().Z - 5) < 1e-6 and abs(abs(e.center().X) - 20) < 1e-6]
+    return fillet(rim, 0.5)
+
+
+def test_inside_rounds_are_kept_unless_asked():
+    kept = find_small_features(tray(), 2.0, 1.0)
+    assert [(f["radius_mm"], f["concave"]) for f in kept] == [(0.5, False), (0.5, False)]
+    every = find_small_features(tray(), 2.0, 1.0, concave_blends=True)
+    assert sorted((f["radius_mm"], f["concave"]) for f in every) == [(0.5, False), (0.5, False), (0.8, True)]
+
+
+def test_a_hole_wall_is_not_taken_for_a_round():
+    assert [f["kind"] for f in find_small_features(Box(10, 10, 5) - Cylinder(0.6, 5), 2.0, 1.0)] == ["hole"]

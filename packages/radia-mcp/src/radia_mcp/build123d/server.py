@@ -4993,25 +4993,29 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
 
 @mcp.tool()
 async def build123d_defeature(path: str, export_dir: str = "", hole_diameter: float = 2.0,
-                              blend_radius: float = 1.0, remove: list[int] | None = None) -> str:
+                              blend_radius: float = 1.0, remove: list[int] | None = None,
+                              concave_blends: bool = False) -> str:
     """Simplify a local STEP for meshing: find small holes and small rounds.
 
     Lists holes narrower than hole_diameter (mm) and rounds (cylinder, torus
     or sphere faces) smaller than blend_radius. Without export_dir nothing is
     changed. With export_dir the listed features, or only the ids in remove,
     are taken out (holes filled, rounds made sharp) and defeatured.step is
-    written. The reply gives each feature, validity and the volume change.
+    written. Rounds in inside corners are kept unless concave_blends is true:
+    a sharp inside corner makes the peak stress depend on the mesh. The reply gives each feature, validity and the volume change.
     """
     import anyio
 
     return await anyio.to_thread.run_sync(lambda: _run_isolated(
         "_defeature_step", {"path": path, "export_dir": export_dir, "hole_diameter": hole_diameter,
-                            "blend_radius": blend_radius, "remove": remove},
+                            "blend_radius": blend_radius, "remove": remove,
+                            "concave_blends": concave_blends},
         timeout_s=_ISOLATED_TIMEOUT_S, stage="defeature",
     ))
 
 
-def _defeature_step(path, export_dir="", hole_diameter=2.0, blend_radius=1.0, remove=None) -> str:
+def _defeature_step(path, export_dir="", hole_diameter=2.0, blend_radius=1.0, remove=None,
+                    concave_blends=False) -> str:
     import math
 
     from .defeature import find_small_features, remove_faces
@@ -5025,7 +5029,7 @@ def _defeature_step(path, export_dir="", hole_diameter=2.0, blend_radius=1.0, re
             return _dumps(_error_payload_common("input", "Sizes must be finite numbers of 0 or more."))
     try:
         shape, units = load_step_mm(step)
-        features = find_small_features(shape, hole_diameter, blend_radius)
+        features = find_small_features(shape, hole_diameter, blend_radius, concave_blends)
         listed = [{k: v for k, v in f.items() if k != "faces"} for f in features]
         reply = {"status": "ok", "step": str(step), **units, "features": listed,
                  "volume_mm3": round(shape.volume, 6)}
@@ -5047,7 +5051,7 @@ def _defeature_step(path, export_dir="", hole_diameter=2.0, blend_radius=1.0, re
         target = out / "defeatured.step"
         export_step(result, str(target))
         after, _ = load_step_mm(target)
-        left = find_small_features(after, hole_diameter, blend_radius)
+        left = find_small_features(after, hole_diameter, blend_radius, concave_blends)
         reply.update(removed=sorted(chosen), exported=str(target),
                      solids=len(after.solids()), is_valid=bool(after.is_valid),
                      volume_after_mm3=round(after.volume, 6),
