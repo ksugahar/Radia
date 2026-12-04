@@ -853,10 +853,9 @@ def cubit_export_vol(journal_path: str,
 
 	Plays `journal_path` in a fresh batch/nographics Cubit inside an isolated
 	Python subprocess (`python -I -B -m radia_mcp.cubit.vol_export`) that has
-	loaded the fork NGSolve/Netgen and the `cubit_to_vol_export.dll` command
-	plugin, then runs `export vol "<out_path>" order <order> ... overwrite`.
-	The plugin writes `out_path` plus `out_path.json`.  Fails loudly when Cubit,
-	the worker interpreter or the plugin DLL is missing.  Run `cubit_check_vol`
+	loaded the matched Netgen/NGSolve runtime and initialized headless Cubit.
+	The worker uses `radia.cubit_to_netgen` and writes `out_path` with
+	`Mesh.Save`, plus its companion `out_path.json`. Run `cubit_check_vol`
 	on the result before any solver use.
 
 	Args:
@@ -867,8 +866,7 @@ def cubit_export_vol(journal_path: str,
 	    worker_python: Absolute worker interpreter (default
 	        $RADIA_CUBIT_WORKER_PYTHON, then this server's interpreter).
 	    timeout_s: Worker wall-clock limit in seconds.
-	    plugin_dir: Directory holding cubit_to_vol_export.dll (default
-	        $RADIA_CUBIT_PLUGIN_DIR).
+	    plugin_dir: Legacy argument accepted for existing callers.
 	    periodic: Optional named periodic request with all nine fields
 	        periodic_name/master/slave/unit/patches/tx/ty/tz/match.
 	    add_kelvin: Add the Kelvin open-boundary sphere before export
@@ -881,7 +879,7 @@ def cubit_export_vol(journal_path: str,
 
 	Returns:
 	    JSON worker status: {"status", "vol", "sha256", "companion",
-	    "export_command", "kelvin", "command", "worker_probe", "returncode"}.
+	    "converter", "kelvin", "command", "worker_probe", "returncode"}.
 	"""
 	from radia_mcp.cubit import export_runner as _runner
 	kelvin = None
@@ -2605,13 +2603,12 @@ def cubit_doctor() -> str:
 	# --- 3. Export worker and native plugin -----------------------------
 	from radia_mcp.cubit import export_runner as _runner
 	try:
-		checks["export_worker"] = {"status": "ok", **_runner.probe_worker(),
-		                           "plugin_dir": str(_runner.resolve_plugin_dir())}
+		checks["export_worker"] = {"status": "ok", **_runner.probe_worker()}
 	except (_runner.WorkerRuntimeError, OSError, ValueError) as exc:
 		checks["export_worker"] = {
 			"status": "error", "detail": str(exc),
-			"fix": ("Set RADIA_CUBIT_WORKER_PYTHON to an interpreter with the fork "
-			        "NGSolve and RADIA_CUBIT_PLUGIN_DIR to the built plugin directory"),
+			"fix": ("Set RADIA_CUBIT_WORKER_PYTHON to an interpreter with the Radia "
+			        "wheel and its matched Netgen/NGSolve pair"),
 		}
 		problems.append("export worker: not usable")
 

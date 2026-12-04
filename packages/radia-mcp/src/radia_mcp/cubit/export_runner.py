@@ -3,15 +3,13 @@
 The MCP server never imports Cubit or Netgen to export.  It starts
 :mod:`radia_mcp.cubit.vol_export` with an explicit interpreter and the
 isolated flags ``-I -B``, exchanges paths and a JSON status file, and fails
-loudly when Cubit, the worker interpreter or the native plugin is missing.
+loudly when Cubit, the worker interpreter or the Radia converter is missing.
 
 Interpreter: the ``python`` argument, else ``$RADIA_CUBIT_WORKER_PYTHON``, else
 the server's own interpreter; it must import the fork ``ngsolve``/``netgen``
-the plugin was built against.  The worker modules are stdlib-only; the runner
+the converter was built against. The worker modules are stdlib-only; the runner
 puts the server's own ``radia_mcp`` source root first on the isolated worker's
-``sys.path`` (``-I`` ignores ``PYTHONPATH``), so worker and server code match.  Plugin: the
-``plugin_dir`` argument, else ``$RADIA_CUBIT_PLUGIN_DIR``; it must hold
-``cubit_to_vol_export.dll`` (built from ``packages/radia-mcp/native/cubit_to_vol_export``).
+``sys.path`` (``-I`` ignores ``PYTHONPATH``), so worker and server code match.
 """
 from __future__ import annotations
 
@@ -28,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from radia_mcp.cubit import kelvin as _kelvin
-from radia_mcp.cubit.vol_export import PLUGIN_DLL, periodic_arguments
+from radia_mcp.cubit.vol_export import periodic_arguments
 
 WORKER_MODULE = "radia_mcp.cubit.vol_export"
 ISOLATED_FLAGS = ("-I", "-B")
@@ -43,6 +41,8 @@ _PROBE = (
     "import json, sys\n"
     "sys.path.insert(0, %r)\n"
     "import importlib.util as u\n"
+    "from importlib.machinery import EXTENSION_SUFFIXES\n"
+    "from pathlib import Path\n"
     "spec = u.find_spec('radia_mcp.cubit.vol_export')\n"
     "out = {'worker': spec.origin if spec else None}\n"
     "try:\n"
@@ -51,6 +51,11 @@ _PROBE = (
     "    out['ngsolve'] = getattr(ngsolve, '__version__', None)\n"
     "except Exception as e:\n"
     "    out['netgen_error'] = f'{type(e).__name__}: {e}'\n"
+    "radia = u.find_spec('radia')\n"
+    "roots = radia.submodule_search_locations or () if radia else ()\n"
+    "out['converter'] = next((str(Path(root) / ('cubit_to_netgen' + suffix))\n"
+    "    for root in roots for suffix in EXTENSION_SUFFIXES\n"
+    "    if (Path(root) / ('cubit_to_netgen' + suffix)).is_file()), None)\n"
     "print(json.dumps(out))\n"
 ) % SOURCE_ROOT
 
@@ -90,20 +95,8 @@ def resolve_cubit_bin(cubit_bin: str | os.PathLike[str] | None = None) -> Path:
     return path
 
 
-def resolve_plugin_dir(plugin_dir: str | os.PathLike[str] | None = None) -> Path:
-    """Return the directory holding cubit_to_vol_export.dll; fail loudly when absent."""
-    chosen = plugin_dir or os.environ.get("RADIA_CUBIT_PLUGIN_DIR")
-    if not chosen:
-        raise WorkerRuntimeError("Native plugin directory not set; pass plugin_dir or set "
-                                 "RADIA_CUBIT_PLUGIN_DIR (build it with native/cubit_to_vol_export/build.py)")
-    path = Path(chosen).resolve()
-    if not (path / PLUGIN_DLL).is_file():
-        raise WorkerRuntimeError(f"{PLUGIN_DLL} not found in {path}")
-    return path
-
-
 def probe_worker(python: str | os.PathLike[str] | None = None, *, timeout_s: float = 120.0) -> dict[str, Any]:
-    """Check, in the isolated worker interpreter, that the worker and ngsolve/netgen import."""
+    """Check the worker interpreter's SDK imports and converter file."""
     exe = resolve_python(python)
     run = subprocess.run([str(exe), *ISOLATED_FLAGS, "-c", _PROBE], stdin=subprocess.DEVNULL,
                          capture_output=True, timeout=timeout_s, creationflags=_creationflags())
@@ -116,6 +109,8 @@ def probe_worker(python: str | os.PathLike[str] | None = None, *, timeout_s: flo
         raise WorkerRuntimeError(f"{WORKER_MODULE} is not importable from {SOURCE_ROOT} by {exe}")
     if report.get("netgen_error") or not report.get("netgen"):
         raise WorkerRuntimeError(f"ngsolve/netgen are not importable by {exe}: {report.get('netgen_error')}")
+    if not report.get("converter"):
+        raise WorkerRuntimeError(f"Radia's Cubit converter is unavailable to {exe}")
     return report
 
 
@@ -132,6 +127,8 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     with the probe and command line added.  Raises
     :class:`WorkerRuntimeError` for a missing runtime; a failed export is
     returned as ``status == "error"`` with the worker's own message.
+    ``plugin_dir`` is accepted for existing callers. The worker uses the converter
+    from its installed Radia wheel.
     """
     if int(order) != order or order < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")
@@ -157,11 +154,10 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     if os.path.lexists(held):
         raise FileExistsError(f"another export holds {held}")
     bin_dir = resolve_cubit_bin(cubit_bin)
-    plugin = resolve_plugin_dir(plugin_dir)
     probe = probe_worker(python)
     lock = _claim(out)
     try:
-        result = _export_locked(journal_path, out, companion_path, order, bin_dir, plugin, probe,
+        result = _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
                                 periodic, kelvin, timeout_s)
     except BaseException as exc:
         release_error = _release(lock)
@@ -214,7 +210,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _export_locked(journal_path, out, companion_path, order, bin_dir, plugin, probe,
+def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
                    periodic, kelvin, timeout_s) -> dict[str, Any]:
     token = uuid.uuid4().hex
     stage = out.parent / f".{out.name}.{token}.stage"
@@ -226,7 +222,7 @@ def _export_locked(journal_path, out, companion_path, order, bin_dir, plugin, pr
         status_path = stage / "status.json"
         boot = _BOOT % (SOURCE_ROOT, WORKER_MODULE, WORKER_MODULE)
         command = [probe["python"], *ISOLATED_FLAGS, "-c", boot, "--cubit-bin", str(bin_dir),
-                   "--plugin-dir", str(plugin), "--journal", str(journal_path), "--out", str(staged),
+                   "--journal", str(journal_path), "--out", str(staged),
                    "--order", str(int(order)), "--result", str(status_path),
                    "--token", token]
         if periodic:

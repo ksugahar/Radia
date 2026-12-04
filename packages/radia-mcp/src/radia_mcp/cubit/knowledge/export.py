@@ -2,8 +2,7 @@
 Export documentation for the radia-mcp Cubit server.
 
 Curved Netgen ``.vol`` export runs through the MCP tool ``cubit_export_vol``:
-an isolated worker loads the fork NGSolve, Cubit and the native
-``export vol`` command plugin.
+an isolated worker loads the fork NGSolve, Cubit and Radia's native converter.
 """
 
 EXPORT_OVERVIEW = """
@@ -13,18 +12,15 @@ EXPORT_OVERVIEW = """
 
 | Route | Call | Runs in |
 |-------|------|---------|
-| Native plugin in an isolated worker | `cubit_export_vol(journal, "mesh.vol", order=N)` | `python -I -B` worker + `cubit_to_vol_export.dll` |
+| Radia converter in an isolated worker | `cubit_export_vol(journal, "mesh.vol", order=N)` | `python -I -B` worker + `radia.cubit_to_netgen` |
 
 `cubit_export_vol` plays the journal in an isolated external Python
-(`-I -B`) that loads the fork NGSolve, then Cubit with the native
-`export vol` command plugin (`cubit_to_vol_export.dll`, built locally from
-`packages/radia-mcp/native/cubit_to_vol_export`; `plugin_dir` or
-`RADIA_CUBIT_PLUGIN_DIR`).  The worker runs `import ngsolve` first so the plugin binds to
-the same nglib, plays the journal in batch/nographics Cubit (`-noinitfile`),
-optionally adds the Kelvin sphere, then runs
-`export vol "<out>" order N [periodic args | Kelvin args] overwrite`.  The plugin writes
-the `.vol` and `.vol.json`; the tool returns the companion record and the
-sha256.  A missing Cubit, worker runtime or plugin DLL fails loudly.
+(`-I -B`) that loads the matched fork NGSolve/Netgen runtime and initializes
+Cubit in batch/nographics mode with `-noinitfile`. The worker optionally
+adds the Kelvin sphere, then builds the in-memory mesh with
+`radia.cubit_to_netgen` from the Radia wheel. It writes the `.vol` with
+`Mesh.Save`, creates the companion `.vol.json` and returns the record and
+SHA-256. The worker reports a missing Cubit or converter runtime as an error.
 
 Named periodic export is opt-in and requires all nine `periodic_*` fields: name
 `kt`, exact master/slave boundary labels, coordinate unit `m`, BC patch-pair

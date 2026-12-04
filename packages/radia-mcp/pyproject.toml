@@ -34,7 +34,7 @@ build123d = [
 ]
 # Cubit MCP. Licensed Cubit is found at run time; check-vol comes from radia
 # (radia.vol_check, first released after 5.4.6); the curved .vol export
-# additionally needs the locally built plugin (native/cubit_to_vol_export).
+# additionally needs the Radia wheel's Cubit converter.
 cubit = [
     "numpy>=1.24",
     "ngsolve-radia==6.2.2608.post499; platform_machine == 'AMD64' or platform_machine == 'x86_64'",

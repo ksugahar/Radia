@@ -11,7 +11,7 @@ another order, for a p-convergence study without exporting again:
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
     cubit.cmd('playback "model.jou"')
     from radia_mcp.cubit import vol_mesh
-    ngmesh = vol_mesh.mesh_from_cubit(order=2, plugin_dir=...)
+    ngmesh = vol_mesh.mesh_from_cubit(order=2)
     mesh = ngsolve.Mesh(ngmesh)
     for p in (2, 3, 4):
         vol_mesh.curve(mesh, p)
@@ -29,41 +29,49 @@ every later :func:`curve` refuses it: build it again.  Do not call NGSolve's ``m
 Cubit geometry but skips the model check, the geometric refit (order >= 3) and
 the periodic coefficient copy.  A saved ``.vol`` keeps the order it was saved at.
 
-The compiled module ``_cubit_to_vol_mesh`` is built by
-``native/cubit_to_vol_export/build.py`` next to ``cubit_to_vol_export.dll``;
-``plugin_dir`` or ``$RADIA_CUBIT_PLUGIN_DIR`` names that directory.
+The worker uses the wheel's ``radia.cubit_to_netgen`` extension.
 """
 from __future__ import annotations
 
-import importlib.machinery
-import importlib.util
+import importlib
 import os
 import sys
-from pathlib import Path
-
-MODULE = "_cubit_to_vol_mesh"
 
 
-def _native(plugin_dir: str | os.PathLike[str] | None = None):
-    """The compiled module from the plugin directory, loaded once."""
-    if MODULE in sys.modules:
-        return sys.modules[MODULE]
+def _native():
+    """Load the converter after the worker has initialized Cubit."""
     if "cubit" not in sys.modules:
         raise RuntimeError("import cubit and call cubit.init(...) before building a mesh from Cubit")
-    from radia_mcp.cubit.export_runner import resolve_plugin_dir
-    directory = resolve_plugin_dir(plugin_dir)
-    # Only the module built for this interpreter; one of another Python is ignored.
-    path = directory / (MODULE + importlib.machinery.EXTENSION_SUFFIXES[0])
-    if not path.is_file():
-        others = sorted(p.name for p in directory.glob(MODULE + "*"))
-        raise RuntimeError(f"no {path.name} for this Python in {directory} (found {others}); "
-                           "build it with native/cubit_to_vol_export/build.py")
-    import netgen.meshing  # noqa: F401  -- the Mesh type the module returns
-    spec = importlib.util.spec_from_file_location(MODULE, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    sys.modules[MODULE] = module
-    return module
+    return importlib.import_module("radia.cubit_to_netgen")
+
+
+def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
+    from radia_mcp.cubit import kelvin as _kelvin
+    from radia_mcp.cubit.vol_export import periodic_arguments
+
+    if kelvin is not None and periodic:
+        raise ValueError("one named periodic group per mesh: Kelvin and periodic cannot be combined")
+    if kelvin is None and kelvin_match is not None:
+        raise ValueError("kelvin_match needs kelvin")
+    translation = match = contract = None
+    native = _native()
+    if kelvin is not None:
+        translation, match = _kelvin.pair_fields(kelvin, kelvin_match)
+    if periodic:
+        periodic_arguments(periodic)
+        if periodic["periodic_unit"] != "m" or periodic["periodic_name"] not in {"kt", "kelvin"}:
+            raise ValueError("named periodic export requires group kt or kelvin and coordinate unit m")
+        contract = native.PeriodicIdentification()
+        contract.name = periodic["periodic_name"]
+        contract.master_label = periodic["periodic_master"]
+        contract.slave_label = periodic["periodic_slave"]
+        contract.translation = tuple(float(periodic[f"periodic_t{axis}"]) for axis in "xyz")
+        contract.matching_distance = float(periodic["periodic_match"])
+        contract.boundary_pairs = [
+            tuple(map(int, pair.split(":"))) for pair in str(periodic["periodic_patches"]).split(",")
+        ]
+    operation = native.build_with_metadata if metadata else native.build
+    return operation(int(order), contract, translation, match)
 
 
 def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match: float | None = None,
@@ -75,22 +83,9 @@ def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match:
     ``center``), with the pairing distance ``kelvin_match`` (default 1e-6 R), as
     for :func:`radia_mcp.cubit.kelvin.export_arguments`.  ``periodic`` holds the
     nine named periodic fields of :func:`radia_mcp.cubit.vol_export.periodic_arguments`.
+    ``plugin_dir`` is accepted for existing callers. The converter comes from the Radia wheel.
     """
-    from radia_mcp.cubit import kelvin as _kelvin
-    from radia_mcp.cubit.vol_export import periodic_arguments
-    if not periodic:
-        periodic = None      # as for export vol: an empty request is no periodic group
-    if kelvin is not None and periodic is not None:
-        raise ValueError("one named periodic group per mesh: Kelvin and periodic cannot be combined")
-    if kelvin is None and kelvin_match is not None:
-        raise ValueError("kelvin_match needs kelvin")
-    translation = match = fields = None
-    if kelvin is not None:
-        translation, match = _kelvin.pair_fields(kelvin, kelvin_match)
-    if periodic is not None:
-        periodic_arguments(periodic)  # the same field checks as export vol
-        fields = {name: str(value) for name, value in periodic.items()}
-    return _native(plugin_dir).build(int(order), translation, match, fields)
+    return _build(order, kelvin, kelvin_match, periodic)
 
 
 def curve(mesh, order: int):
