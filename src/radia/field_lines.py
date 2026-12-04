@@ -135,8 +135,10 @@ class FieldLine:
 class _Field:
     """Batched evaluation with outside, extent and stagnation status."""
 
-    def __init__(self, field_T: Callable, extent_m, stagnation_T: float):
+    def __init__(self, field_T: Callable, extent_m, stagnation_T: float,
+                 interfaces=None, margin: float = 0.0):
         self.field_T = field_T
+        self.interfaces, self.margin = interfaces, margin
         self.lo = self.hi = None
         if extent_m is not None:
             self.lo, self.hi = (np.asarray(extent_m[k], dtype=float) for k in ("min", "max"))
@@ -152,7 +154,10 @@ class _Field:
             inside = np.all((points >= self.lo) & (points <= self.hi), axis=1)
             status[~inside] = _LEFT_EXTENT
         if np.any(inside):
-            got = np.asarray(self.field_T(points[inside]), dtype=float)
+            at = points[inside]
+            if self.interfaces is not None:
+                at = _off_interfaces(self.interfaces, at, self.margin)
+            got = np.asarray(self.field_T(at), dtype=float)
             if got.shape != (int(inside.sum()), 3):
                 raise ValueError(f"field_T must return shape (k, 3), got {got.shape}")
             self.calls += 1
@@ -302,6 +307,36 @@ def _distances(interfaces, points):
 
 def _region(interfaces, points):
     return _distances(interfaces, points) < 0
+
+
+def _off_interfaces(interfaces, points, margin):
+    """Where to evaluate B for points: at least margin off every interface, same side.
+
+    A source may be wrong within rounding of a charged face (radia.Fld of a block
+    within about 1e-12 of its size), so B there is taken a margin away. A point
+    that cannot move without changing side (a gap thinner than the margin) stays.
+    """
+    start = _distances(interfaces, points)
+    near = np.flatnonzero(np.any(np.abs(start) < margin, axis=1))
+    if not near.size:
+        return points
+    moved = points.copy()
+    for w in range(len(interfaces)):
+        q = moved[near]
+        d = _distances(interfaces, q)[:, w]
+        e = 10 * margin * np.eye(3)
+        shifted = np.concatenate([q + e[a] for a in range(3)] + [q - e[a] for a in range(3)])
+        d6 = _distances(interfaces, shifted)[:, w].reshape(6, -1)
+        grad = (d6[:3] - d6[3:]).T
+        norm = np.linalg.norm(grad, axis=1)
+        go = (np.abs(d) < margin) & (norm > 0)
+        out = np.where(start[near, w] < 0, -1.0, 1.0)
+        shift = (out * margin - d) / np.where(norm > 0, norm, 1.0)
+        moved[near[go]] = q[go] + (shift[:, None] * grad)[go]
+    end = _distances(interfaces, moved[near])
+    bad = np.any((end < 0) != (start[near] < 0), axis=1)
+    moved[near[bad]] = points[near[bad]]
+    return moved
 
 
 def _rk_step(probe, p0, t0, h, sign):
@@ -508,6 +543,8 @@ def trace_field_lines(
     outside the contract. The record reports interface_feature_m used, counts
     interface_events, and lists unresolved directions that never produced a
     segment in interface_seed_stops.
+    B for a point within 1e-7 step_m of an interface is evaluated 1e-7 step_m off it
+    on the same side, since a source may be wrong within rounding of a face.
     The direction-only jump search above applies only without signed distance interfaces.
     """
     seeds = np.asarray(seeds_m, dtype=float)
@@ -538,7 +575,7 @@ def trace_field_lines(
         if not interfaces or not all(callable(f) for f in interfaces):
             raise ValueError("interfaces must be a non-empty list of signed distance callables")
 
-    probe = _Field(field_T, extent_m, 0.0)
+    probe = _Field(field_T, extent_m, 0.0, interfaces, 1e-7 * step)
     b0, n0, s0 = probe(seeds)
     if stagnation_T is None:
         good = n0[s0 == _OK]
