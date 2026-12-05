@@ -147,3 +147,21 @@ def test_lost_solid_labels_warn():
     kept = json.loads(server._inspect_build123d_in_process(base + "r = Compound(children=[a, b])"))
     assert any("labels are lost" in w for w in lost.get("cae_warnings", [])), lost.get("cae_warnings")
     assert not any("labels are lost" in w for w in kept.get("cae_warnings", [])), kept.get("cae_warnings")
+
+
+def test_common_api_slips_get_specific_hints():
+    """Guards: slips agents repeat (to_tuple, is_valid()) name the fix."""
+    from radia_mcp.build123d import server
+    cases = {"Vector(1,2,3).to_tuple()": "tuple(v)", "Box(1,1,1).is_valid()": "properties"}
+    for script, word in cases.items():
+        reply = json.loads(server._inspect_build123d_in_process(script))
+        assert word in reply.get("hint", ""), (script, reply.get("hint"))
+
+
+def test_bridged_overhang_is_reported():
+    """Guards: a bridged hole roof shows as bridged_z, not as a silent 0 deg."""
+    from build123d import Box, Cylinder, Pos, Rot
+    from radia_mcp.build123d.print_check import check_print_layers
+    part = Pos(0, 0, 5) * (Box(30, 10, 10) - Rot(90, 0, 0) * Cylinder(3, 10))
+    layers = check_print_layers(part)[1]
+    assert layers["max_deg"] == 0 and layers.get("bridged_layers", 0) > 0, layers
