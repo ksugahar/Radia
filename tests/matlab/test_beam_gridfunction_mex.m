@@ -136,8 +136,19 @@ clear fieldCleanup
 end
 
 function testGridFunctionTrackingUsesNativePointEvaluation(testCase)
+% Guards: only an explicitly pending route can defer native point evaluation.
+repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+manifest = jsondecode(fileread(fullfile(repoRoot, "packages", ...
+    "radia-simulink", "mex_command_manifest.json")));
+command = "beam.track.grid_function";
+row = manifest.commands(string({manifest.commands.native_command}) == command);
+assertEqual(testCase, numel(row), 1);
 commands = string(radia.internal.callMex("api.commands"));
-assumeTrue(testCase, any(commands == "beam.track.grid_function"));
+if ~any(commands == command)
+    assumeNotEqual(testCase, string(row.status), "pending_decision");
+    assertTrue(testCase, any(commands == command), ...
+        "The manifest requires beam.track.grid_function, but the MEX omits it.");
+end
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"vectorh1",1);
 fieldCleanup = onCleanup(@() delete(field));
