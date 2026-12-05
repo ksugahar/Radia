@@ -1,6 +1,6 @@
 classdef LaplaceFMM < handle
     %LAPLACEFMM Numeric free-space 1/r scalar/dipole CUDA FMM.
-    % All geometry/tree setup and execution complete within MATLAB/mexcuda.
+    % All geometry/tree setup and execution complete through the shared CUDA MEX.
     % Potential has no 1/(4*pi) factor; Field is -grad(Potential).
     % charge is ns x channels, dipole is ns x (3*channels), channels=1..3.
     % Coincident points raise unless SelfInteraction="omit" is explicit.

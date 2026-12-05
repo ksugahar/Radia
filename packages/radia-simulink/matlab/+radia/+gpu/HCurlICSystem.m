@@ -29,7 +29,7 @@ classdef HCurlICSystem < handle
             wait(g);factorTimer=tic;self.Context=radia.gpu.ICContext(operator,Shift=options.Shift);wait(g);
             self.SetupInfo=struct('assembly',assembly,'ic_setup',self.Context.SetupInfo, ...
                 'ic_setup_seconds',toc(factorTimer),'total_seconds',toc(timer), ...
-                'backend','MATLAB/mexcuda GPU IC(0)','geometry_and_coefficients_fixed',true);
+                'backend','MATLAB shared CUDA MEX IC(0)','geometry_and_coefficients_fixed',true);
         end
         function [x,info]=solve(self,options)
             arguments
@@ -44,7 +44,7 @@ classdef HCurlICSystem < handle
             [x,linear]=self.Context.solve(options.CurrentScale*self.RHS,Tolerance=options.Tolerance, ...
                 MaxIterations=options.MaxIterations,ReturnOnGPU=options.ReturnOnGPU);wait(g);
             info=struct('linear',linear,'total_seconds',toc(timer),'matrix_reused',true, ...
-                'factor_reused',true,'current_scale',options.CurrentScale,'backend','MATLAB/mexcuda GPU IC(0)');
+                'factor_reused',true,'current_scale',options.CurrentScale,'backend','MATLAB shared CUDA MEX IC(0)');
         end
         function delete(self)
             if ~self.Released
