@@ -214,3 +214,20 @@ def test_motion_check_finds_captive_and_free_moves(tmp_path):
     assert r["moves"][0]["free"], r
     bad = json.loads(server._motion_check_step(str(path), [1], [{"spin": 1}], 4))
     assert bad["status"] == "error", bad
+
+
+def test_run_folders_are_numbered_and_report_comes_first(tmp_path):
+    script = "from build123d import Box\nreport = {'w': 2}\ndef build(p):\n    return Box(1, 2, 3)\n"
+    first = json.loads(server._build123d_run_sync(script, {}, str(tmp_path)))
+    second = json.loads(server._build123d_run_sync(script, {}, str(tmp_path)))
+    assert first["run_dir"].endswith("run-001") and second["run_dir"].endswith("run-002")
+    assert list(first)[:2] == ["status", "report"] and first["report"] == {"w": 2}
+    assert "readback" in first
+
+
+def test_inspect_step_hides_generic_compound_label(tmp_path):
+    from build123d import Box, Compound, Pos, export_step
+    path = tmp_path / "two.step"
+    export_step(Compound(children=[Box(1, 1, 1), Pos(3, 0, 0) * Box(1, 1, 1)]), str(path))
+    shapes = json.loads(server.build123d_inspect_step(str(path)))["shapes"]
+    assert all(s["label"] != "COMPOUND" for s in shapes)
