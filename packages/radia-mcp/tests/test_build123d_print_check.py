@@ -165,3 +165,14 @@ def test_bridged_overhang_is_reported():
     part = Pos(0, 0, 5) * (Box(30, 10, 10) - Rot(90, 0, 0) * Cylinder(3, 10))
     layers = check_print_layers(part)[1]
     assert layers["max_deg"] == 0 and layers.get("bridged_layers", 0) > 0, layers
+
+
+def test_small_chamfer_overhang_uses_true_normal():
+    """Guards: a 0.5 x 45 deg bottom chamfer passes although its facets tilt past 45 deg;
+    a 0.5 x 0.6 chamfer (50 deg from vertical) still fails."""
+    from build123d import Axis, Cylinder, Pos, chamfer
+    from radia_mcp.build123d.print_check import check_print
+    c = Pos(0, 0, 10) * Cylinder(6.1, 20)
+    bottom = c.edges().group_by(Axis.Z)[0]
+    assert "overhang" not in check_print(chamfer(bottom, 0.5))
+    assert "overhang" in check_print(chamfer(bottom, 0.6, 0.5, reference=c.faces().sort_by(Axis.Z)[0]))

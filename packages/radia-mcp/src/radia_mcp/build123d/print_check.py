@@ -34,6 +34,29 @@ def _triangles(shape):
     return np.array([list(p) for p in vertices])[np.array(triangles)]
 
 
+def _exactly_steep(points, solids, steep, limit=2000):
+    """Keep the points whose true surface normal is steep.
+
+    Facet normals tilt by up to about sag/height: on a 0.5 chamfer that is a
+    degree, enough to fail an exact 45 degree face. The true normal decides.
+    """
+    from build123d import Vector
+
+    if not len(points) or len(points) > limit:
+        return points
+    faces = [f for s in solids for f in s.faces()]
+    boxes = [f.bounding_box() for f in faces]
+    lo = np.array([[b.min.X, b.min.Y, b.min.Z] for b in boxes]) - 0.05
+    hi = np.array([[b.max.X, b.max.Y, b.max.Z] for b in boxes]) + 0.05
+    keep = []
+    for p in points:
+        v = Vector(*p)
+        near = np.where(((p >= lo) & (p <= hi)).all(1))[0]
+        face = min((faces[i] for i in near) if len(near) else faces, key=lambda f: f.distance_to(v))
+        keep.append(face.normal_at(v).Z < steep)
+    return points[np.array(keep, bool)]
+
+
 def _cast(origins, directions, tri):
     """Distance to the nearest triangle along each ray, and its index."""
     center = tri.reshape(-1, 3).mean(0)
@@ -133,6 +156,7 @@ def check_print_layers(shape, limits: dict | None = None, samples: int = 6000):
     z0 = tri[..., 2].min()
     steep = -math.sin(math.radians(lim["overhang_deg"] + _ANGLE_TOL_DEG))
     q = points[(m[:, 2] < steep) & (points[:, 2] > z0 + 0.02)]
+    q = _exactly_steep(q, solids, steep)
     if len(q):
         base, span = q - np.array([0, 0, 0.05]), np.full(len(q), np.inf)
         for angle in np.radians(np.arange(0, 180, 15)):
