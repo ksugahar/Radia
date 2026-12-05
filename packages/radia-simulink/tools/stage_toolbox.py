@@ -32,9 +32,8 @@ def stage(receipt_path, output, source_sha):
     if not REQUIRED <= files.keys():
         raise ValueError("MATLAB entry points or library missing")
     mex = [name for name in files if name.lower().endswith(".mexw64")]
-    dlls = [name for name in files if name.lower().endswith(".dll")]
-    if len(mex) != 1 or not dlls:
-        raise ValueError("Expected the shared CPU/CUDA MEX and fork SDK DLLs")
+    if len(mex) != 1:
+        raise ValueError("Expected the shared CPU/CUDA MEX")
 
     payload = (receipt_path.parent / "payload").resolve(strict=True)
     validated = []
@@ -46,6 +45,7 @@ def stage(receipt_path, output, source_sha):
             or any(re.fullmatch(r"[A-Za-z0-9_+.-]+", part) is None for part in rel.parts)
             or rel.suffix.lower() not in KINDS or name.casefold() in seen
             or rel.name.casefold().startswith(("cudart", "cublas", "cusolver", "cusparse"))
+            or rel.name.casefold() in {"ngcore.dll", "nglib.dll", "libngsolve.dll"}
             or rel.name.casefold() in {"toolbox-manifest.json", "python_api_parity_manifest.json"}
         ):
             raise ValueError(f"Unexpected toolbox member: {name}")

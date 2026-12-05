@@ -295,7 +295,7 @@ void NGSolveLinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
-            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveLinearIntegrator(
                 holder->space, source_name, holder->mesh->GetDimension(),
@@ -306,7 +306,7 @@ void NGSolveLinearFormCreate(int nlhs, mxArray* plhs[], int nrhs,
             holder->vector = form->GetVectorPtr();
             holder->form = std::move(form);
         } else {
-            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveLinearIntegrator(
                 holder->space, source_name, holder->mesh->GetDimension(),
@@ -350,7 +350,7 @@ void NGSolveLinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
-            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveCoefficientLinearIntegrator(
                 holder->fespace, coefficient, holder->mesh->GetDimension(), true));
@@ -360,7 +360,7 @@ void NGSolveLinearFormCreateFromCoefficient(int nlhs, mxArray* plhs[], int nrhs,
             holder->vector = form->GetVectorPtr();
             holder->form = std::move(form);
         } else {
-            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveCoefficientLinearIntegrator(
                 holder->fespace, coefficient, holder->mesh->GetDimension()));
@@ -402,7 +402,7 @@ void NGSolveLinearFormCreateBoundaryFromCoefficient(
         ngcore::RegionTaskManager task_manager(shared_cpu_threads());
         ngcore::Flags flags;
         if (space_holder.is_complex) {
-            auto form = std::make_shared<ngcomp::T_LinearForm<Complex>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveBoundaryCoefficientLinearIntegrator(
                 holder->fespace, coefficient, true));
@@ -412,7 +412,7 @@ void NGSolveLinearFormCreateBoundaryFromCoefficient(
             holder->vector = form->GetVectorPtr();
             holder->form = std::move(form);
         } else {
-            auto form = std::make_shared<ngcomp::T_LinearForm<double>>(
+            auto form = ngcomp::CreateLinearForm(
                 holder->fespace, label.c_str(), flags);
             form->AddIntegrator(MakeNGSolveBoundaryCoefficientLinearIntegrator(
                 holder->fespace, coefficient));

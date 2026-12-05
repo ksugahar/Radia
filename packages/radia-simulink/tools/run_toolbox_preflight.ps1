@@ -4,6 +4,10 @@ param(
     [Parameter(Mandatory)][string] $Matlab
 )
 $ErrorActionPreference = 'Stop'
+if (!$env:RADIA_TOOLBOX_WHEEL_PYTHON -or
+    !(Test-Path -LiteralPath $env:RADIA_TOOLBOX_WHEEL_PYTHON -PathType Leaf)) {
+    throw 'Set RADIA_TOOLBOX_WHEEL_PYTHON to the verified MEX build venv interpreter.'
+}
 function Invoke-OwnedChild {
     param([string] $Executable, [string[]] $Arguments, [string] $MatlabPath)
     $info = [Diagnostics.ProcessStartInfo]::new()
@@ -76,12 +80,6 @@ if (!(Test-Path -LiteralPath (Join-Path $mkl 'mkl_rt.3.dll') -PathType Leaf)) {
 }
 $identity = Join-Path $Scratch 'oracle-identity.json'
 [IO.File]::WriteAllText($identity, (ConvertTo-Json -InputObject $oracleWheels -Depth 4) + "`n")
-# Supply native DLLs without adding an interpreter or wheel environment to MATLAB's PATH.
-$native = Join-Path $Scratch 'native-runtime'
-New-Item -ItemType Directory -Path $native | Out-Null
-Get-ChildItem -LiteralPath $mkl -File | Where-Object {
-    $_.Name -match '^(mkl.*|libiomp5md|tbb.*)\.dll$'
-} | Copy-Item -Destination $native
 $env:RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
 $env:RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
 Invoke-OwnedChild $python @('-I', (Join-Path $PSScriptRoot 'toolbox_field_oracle.py'), $env:RADIA_TOOLBOX_ORACLE, $env:RADIA_TOOLBOX_IC_ORACLE)
@@ -96,7 +94,8 @@ $env:RADIA_TOOLBOX_EXPECTED_HASH = (Get-FileHash -LiteralPath $env:RADIA_TOOLBOX
 $seal = Join-Path $Scratch 'toolbox.sha256'
 [IO.File]::WriteAllText($seal, $env:RADIA_TOOLBOX_EXPECTED_HASH + "`n")
 & (Join-Path $PSScriptRoot 'run_toolbox_matlab_acceptance.ps1') -Scratch $Scratch -Matlab $Matlab `
-    -Archive $env:RADIA_TOOLBOX_ARCHIVE -ExpectedHash $env:RADIA_TOOLBOX_EXPECTED_HASH -NativeRuntime $native
+    -Archive $env:RADIA_TOOLBOX_ARCHIVE -ExpectedHash $env:RADIA_TOOLBOX_EXPECTED_HASH `
+    -WheelPython $env:RADIA_TOOLBOX_WHEEL_PYTHON
 
 Invoke-OwnedChild $python @('-I', $acceptance, 'seal', $Scratch, $env:RADIA_TOOLBOX_ARCHIVE,
     $env:GITHUB_RUN_ID, $env:GITHUB_RUN_ATTEMPT)

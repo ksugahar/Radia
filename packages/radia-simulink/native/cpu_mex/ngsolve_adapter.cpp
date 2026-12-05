@@ -440,22 +440,6 @@ mxArray* Int32Column(const std::vector<int>& values) {
 }
 
 
-mxArray* RealTensor3Output(const std::vector<double>& values,
-                           std::size_t dim0, std::size_t dim1,
-                           std::size_t dim2) {
-    const mwSize dims[] = {static_cast<mwSize>(dim0),
-                           static_cast<mwSize>(dim1),
-                           static_cast<mwSize>(dim2)};
-    mxArray* result = mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL);
-    double* data = mxGetDoubles(result);
-    for (std::size_t i = 0; i < dim0; ++i)
-        for (std::size_t j = 0; j < dim1; ++j)
-            for (std::size_t k = 0; k < dim2; ++k)
-                data[i + dim0 * (j + dim1 * k)] =
-                    values[(i * dim1 + j) * dim2 + k];
-    return result;
-}
-
 mxArray* RealTensor4Output(const std::vector<double>& values,
                            std::size_t dim0, std::size_t dim1,
                            std::size_t dim2, std::size_t dim3) {
