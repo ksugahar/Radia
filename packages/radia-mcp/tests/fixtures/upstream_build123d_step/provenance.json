@@ -1,0 +1,10 @@
+{
+  "writer": "build123d-mcp export_file (upstream pzfreo/build123d-mcp)",
+  "build123d_mcp": "0.3.91",
+  "build123d": "0.13.0",
+  "model": "from build123d import Box, Cylinder, Pos\n# Millimetres. Base 30 x 20 x 6 with a 1 mm hole (too small to print or mesh\n# cheaply) and a 4 mm hole that holds a 3 mm pin with 0.5 mm radial clearance.\nbase = Pos(15, 10, 3) * Box(30, 20, 6)\nbase -= Pos(8, 10, 3) * Cylinder(0.5, 6)\nbase -= Pos(20, 10, 3) * Cylinder(2.0, 6)\npin = Pos(20, 10, 7) * Cylinder(1.5, 10)\nshow(base, \"base\")\nshow(pin, \"pin\")",
+  "sha256": {
+    "base.step": "d006dd64cc2ed54eec1c3eb8ddebca2b6c561d4fb868240319d07b7df7aa40a2",
+    "assembly.step": "1eba089bbc1184613797dc6efb3aa19931a77c9384d687f303972538943cd97c"
+  }
+}
