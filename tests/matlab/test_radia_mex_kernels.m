@@ -71,23 +71,16 @@ verifyEqual(testCase, radia.sibcTerminationImpedance(s, kSibc, d), ...
     z, "RelTol", 1e-14);
 verifyEqual(testCase, radia.sibcTerminationAdmittance(s, kSibc, d), ...
     1 / z, "RelTol", 1e-14);
-ref = py.importlib.import_module("radia._radia_pybind");
-skin = py.getattr(ref, "_SkinImpedance");
-tail = py.getattr(ref, "_SIBCAdmittanceTail");
-impedance = py.getattr(ref, "_SIBCSchurTerminationImpedance");
-admittance = py.getattr(ref, "_SIBCSchurTerminationAdmittance");
-pyS = py.complex(real(s), imag(s));
-verifyEqual(testCase, radia.skinImpedance(s, sigma, mu), pythonComplex(skin(pyS, sigma, mu)));
+oracle = matlabMexOracle();
+parts = double(oracle.sibc_values(real(s), imag(s), sigma, mu, surfaceMeasure, kSibc, d));
+reference = complex(parts(:,1), parts(:,2));
+verifyEqual(testCase, radia.skinImpedance(s, sigma, mu), reference(1));
 verifyEqual(testCase, radia.sibcAdmittanceTail(s, surfaceMeasure, sigma, mu), ...
-    pythonComplex(tail(pyS, surfaceMeasure, sigma, mu)));
+    reference(2));
 verifyEqual(testCase, radia.sibcTerminationImpedance(s, kSibc, d), ...
-    pythonComplex(impedance(pyS, kSibc, d)));
+    reference(3));
 verifyEqual(testCase, radia.sibcTerminationAdmittance(s, kSibc, d), ...
-    pythonComplex(admittance(pyS, kSibc, d)));
-end
-
-function value = pythonComplex(z)
-value = complex(double(z.real), double(z.imag));
+    reference(4));
 end
 
 function testHybridVIMDenseParity(testCase)
@@ -96,16 +89,12 @@ A = [6, 1; 2, 4];
 b = [1, 2; 4, 3];
 keepEliminate = [2, 3; 4, 1];
 eliminateKeep = [1, 4; 2, 5];
-ref = py.importlib.import_module("radia._radia_pybind");
-solve = py.getattr(ref, "_HybridVIMSolve");
-schur = py.getattr(ref, "_HybridVIMSchurComplement");
-expectedSolve = solve(py.numpy.asarray(A), py.numpy.asarray(b));
-expectedSchur = schur(py.numpy.asarray(b), py.numpy.asarray(keepEliminate), ...
-    py.numpy.asarray(eliminateKeep), py.numpy.asarray(A));
+oracle = matlabMexOracle();
+reference = oracle.hybrid_dense(A, b, keepEliminate, eliminateKeep);
 verifyEqual(testCase, radia.internal.callMex("hybrid_vim.solve", A, b), ...
-    double(expectedSolve.real));
+    complex(double(reference{1}), double(reference{2})));
 verifyEqual(testCase, radia.internal.callMex("hybrid_vim.schur", b, keepEliminate, eliminateKeep, A), ...
-    double(expectedSchur.real));
+    complex(double(reference{3}), double(reference{4})));
 end
 
 function testComplexBiotSavartKernels(testCase)
@@ -215,17 +204,12 @@ verifySize(testCase, energy, [3, 1]);
 verifyTrue(testCase, all(isfinite(H), "all"));
 verifyTrue(testCase, all(isfinite(newStates), "all"));
 verifyGreaterThanOrEqual(testCase, min(energy), 0);
-ref = py.importlib.import_module("radia._radia_pybind");
-factory = py.getattr(ref, "_EnergyStopMaterial");
-oracle = factory(py.numpy.asarray(0.2).reshape(int32(1)), ...
-    py.numpy.asarray([0, 0.2]), py.numpy.asarray([0, 1000]), ...
-    py.numpy.asarray(int32([0, 2])), py.numpy.asarray(0.0).reshape(int32(1)), 5.0, 1.0);
-verifyEqual(testCase, material.state0(), reshape(double(oracle.state0()), 1, []));
-pyB = py.numpy.asarray(B);
-pyStates = py.numpy.asarray(states);
-verifyEqual(testCase, H, double(oracle.forward_batch(pyB, pyStates)));
-verifyEqual(testCase, newStates, double(oracle.commit_batch(pyB, pyStates)));
-verifyEqual(testCase, energy, reshape(double(oracle.stored_energy_batch(pyB, pyStates)), [], 1));
+oracle = matlabMexOracle();
+reference = oracle.energy_stop(B, states);
+verifyEqual(testCase, material.state0(), reshape(double(reference{1}), 1, []));
+verifyEqual(testCase, H, double(reference{2}));
+verifyEqual(testCase, newStates, double(reference{3}));
+verifyEqual(testCase, energy, reshape(double(reference{4}), [], 1));
 
 delete(material);
 after = radia.apiInfo();
@@ -239,8 +223,8 @@ Q = [1; -0.5];
 P = [0.25, 0.5; 2, 0.2];
 H = radia.planarChargeField(Xq, Q, P);
 Az = radia.planarChargeAz(Xq, Q, P);
-torque = radia.planarMaxwellTorqueCircle(Xq, Q, 3, [0.1, 0.2], [0, 0], 64);
-force = radia.planarMaxwellForceCircle(Xq, Q, 3, [0.1, 0.2], [0, 0], 64);
+torque = radia.planarMaxwellTorqueCircle(Xq, Q, 3, [0, 0], [0.1, 0.2], 64);
+force = radia.planarMaxwellForceCircle(Xq, Q, 3, [0, 0], [0.1, 0.2], 64);
 verifySize(testCase, H, [2, 2]);
 verifySize(testCase, Az, [2, 1]);
 verifySize(testCase, force, [1, 2]);

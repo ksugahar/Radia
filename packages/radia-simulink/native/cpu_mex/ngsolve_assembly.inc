@@ -173,8 +173,8 @@ MakeNGSolveBoundaryCoefficientLinearIntegrator(
     const auto test_function = fespace->GetTestFunction();
     const auto test_trace = (*test_function)->Trace();
     const auto integrand = ngfem::InnerProduct(coefficient, test_trace);
-    return std::make_shared<ngfem::SymbolicFacetLinearFormIntegrator>(
-        integrand, ngfem::BND);
+    return std::make_shared<ngfem::SymbolicLinearFormIntegrator>(
+        integrand, ngfem::BND, ngfem::VOL);
 }
 
 std::shared_ptr<ngfem::BilinearFormIntegrator>
@@ -195,8 +195,8 @@ MakeNGSolveBoundaryCoefficientBilinearIntegrator(
     const auto test_trace = (*test_function)->Trace();
     const auto integrand = ngfem::InnerProduct(
         ngfem::operator*(coefficient, trial_trace), test_trace);
-    return std::make_shared<ngfem::SymbolicFacetBilinearFormIntegrator>(
-        integrand, ngfem::BND, false);
+    return std::make_shared<ngfem::SymbolicBilinearFormIntegrator>(
+        integrand, ngfem::BND, ngfem::VOL);
 }
 
 std::size_t NGSolveAssemblyHeapBytes(std::size_t minimum_total_bytes) {
