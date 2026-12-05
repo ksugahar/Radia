@@ -20,7 +20,7 @@
 > **Defensive publication.** This document, together with the
 > reference implementation in `radia-mcp` (publicly released on PyPI
 > on 2026-04-20), constitutes prior-art disclosure of the pattern
-> described below. The Sugawara Lab does not claim a patent and
+> described below. The Sugahara Lab does not claim a patent and
 > intends the pattern to remain freely usable.
 
 ---
@@ -367,7 +367,7 @@ which handles undo/redo for a single actor.)
 
 ## 7. Why defensive publication, not patent
 
-The Sugawara Lab evaluated three options — defensive publication,
+The Sugahara Lab evaluated three options — defensive publication,
 JP provisional patent, or trade secret — and chose option 1 for
 the following reasons:
 
@@ -397,7 +397,7 @@ Ansys/SolidWorks/Onshape MCPs, and any future CAE-MCP author.
 If you use or describe this pattern, the suggested citation is:
 
 > Sugahara, K. (2026). *Checkpoint-Batch-Commit-Race: a design
-> pattern for AI-driven interactive CAE*. Sugawara Lab, Kindai
+> pattern for AI-driven interactive CAE*. Sugahara Lab, Kindai
 > University. radia-mcp documentation, 2026-04-20.
 > https://github.com/ksugahar/Radia
 > https://pypi.org/project/radia-mcp/0.25.0/
@@ -411,7 +411,7 @@ For BibTeX:
                    for AI-driven interactive CAE}},
   year         = {2026},
   month        = {April},
-  howpublished = {radia-mcp documentation, Sugawara Lab,
+  howpublished = {radia-mcp documentation, Sugahara Lab,
                    Kindai University},
   url          = {https://github.com/ksugahar/Radia},
   note         = {radia-mcp v0.25.0 reference implementation,

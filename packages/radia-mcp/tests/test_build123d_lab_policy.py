@@ -31,6 +31,11 @@ def test_cad_stance_does_not_name_removed_tools():
             assert not re.search(rf"\b{tool}\b", text), (name, tool)
 
 
+def test_lab_name_is_spelled_sugahara():
+    for name, text in _texts().items():
+        assert "Sugawara" not in text, name
+
+
 def test_tools_named_in_the_stance_exist():
     from radia_mcp.cubit import server as cubit_server
 

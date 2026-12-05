@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Author** | Kengo Sugahara (菅原 賢悟) — Sugawara Lab, Kindai University |
+| **Author** | Kengo Sugahara (菅原 賢悟) — Sugahara Lab, Kindai University |
 | **Status** | Operating, distillation runs ad-hoc (target: weekly) |
 | **License of this document** | CC-BY-4.0 (recipes themselves are Apache-2.0 via the wheel) |
 | **First public disclosure** | 2026-04-20, this repository |
@@ -12,7 +12,7 @@
 
 ## 1. Why this exists
 
-The Sugawara Lab's `radia-mcp` 0.25 introduced
+The Sugahara Lab's `radia-mcp` 0.25 introduced
 [CBCR](checkpoint_batch_commit_race.md): a human and *N* AI agents
 race to mesh a stuck geometry; first-to-finish wins; the human's
 work is never overwritten. By 0.29, every winning recipe (human or
@@ -111,7 +111,7 @@ Apache-2.0 license, but **this methodology document and the
 distilled summary statistics** are published under CC-BY-4.0 so
 they can be:
 
-- Cited in the Sugawara Lab's papers without complication.
+- Cited in the Sugahara Lab's papers without complication.
 - Reused by other research labs / CAE software vendors for their
   own AI-mesh-assistant designs.
 - Compared against future lab-curated datasets from elsewhere.
@@ -186,7 +186,7 @@ If you use the curated recipe bundle or describe this pipeline:
   title        = {{Lab-curated mesh recipes: a collective intelligence
                    pipeline for AI-driven CAE meshing}},
   year         = {2026},
-  howpublished = {radia-mcp documentation, Sugawara Lab,
+  howpublished = {radia-mcp documentation, Sugahara Lab,
                    Kindai University},
   url          = {https://github.com/ksugahar/Radia},
   note         = {radia-mcp v0.30.0+; companion to the CBCR pattern
