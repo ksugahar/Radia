@@ -108,8 +108,8 @@ undecided. MATLAB `.m`/`.mlx` files remain implementation assets under
 `matlab/`, not documentation artifacts; GitHub-renderable Markdown or an
 executed Python `.ipynb` carries the public discovery story and results.
 
-What makes it different from typical CAD-MCP servers (FreeCAD, OpenSCAD,
-Blender):
+What makes it different from typical CAD-MCP servers (OpenSCAD, Blender,
+Onshape):
 
 - **Test-then-reflect safety pattern**: every risky operation
   auto-checkpoints to `.cub5`, runs in a disposable batch Cubit first,
@@ -119,9 +119,8 @@ Blender):
   `auto → sweep → polyhedron → tetmesh`, auto-detects compound bodies
   (volume/surface ratio heuristic) and auto-`webcut`s before retrying.
 - **Universal mesh backend** for the CAD-MCP ecosystem:
-  `any_step_to_cubit_hex` accepts STEP from any upstream MCP
-  (FreeCAD-MCP / OpenSCAD-MCP / cadquery-mcp / Blender-MCP / Onshape-MCP
-  / KiCad-MCP) and dispatches to the same hex-mesh backend.
+  `cubit_mesh_auto(step_path=...)` meshes STEP from any upstream CAD or
+  CAD MCP (Onshape, build123d, OpenSCAD, ...) with the same scheme ladder.
 - **Deeply scraped knowledge** (≈800 lab files + 65 build123d examples
   + 15 bd_warehouse + GitHub issues + GitLab issues + StackOverflow +
   YouTube tutorial transcripts + Coreform training pack), all
@@ -413,17 +412,15 @@ otherwise cache TTL is 7 days.
 
 ## Lab stance (Sugahara Lab, 菅原研究室)
 
-| Tool | Position |
+| Tool | Role |
 |---|---|
-| **build123d** | **主力 (push)** — new lab work is authored here |
-| **Cubit** | **主力 (push)** — hex mesh + visualization |
-| **FreeCAD** | **応援 (friendly)** — first-class interop, not first-class authoring; lab respects the FreeCAD community |
-| CadQuery | interop / compat — OCCT sibling |
-| OpenSCAD | interop / compat — legacy scripts |
+| **Onshape** | interactive design and motion checks with mates (external Onshape MCP) |
+| **build123d** | scripted CAD: modeling through upstream pzfreo/build123d-mcp; radia-mcp adds the CAE side (defeature/heal, print check, CAD-level optimization with `build123d_build_plan`, Gmsh pictures with `build123d_render_png`) |
+| **Cubit** | meshing: hex and hex-led mixed meshes |
 
-The MCP-tool layer encodes this stance: `list_cad_mcp_interop` reports
-`primary_pair: "build123d (CAD authoring) + Cubit (hex mesh)"` and
-flags FreeCAD as `friendly`, others as `compat`.
+FreeCAD and OpenSCAD are not used in the lab. CadQuery scripts go to Cubit
+through `cadquery_to_cubit_hex`; any other shape enters as STEP through
+`cubit_mesh_auto(step_path=...)`.
 
 ---
 

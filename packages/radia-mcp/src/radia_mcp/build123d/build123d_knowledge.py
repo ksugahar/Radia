@@ -1516,44 +1516,31 @@ and key primitives/operations.
 """
 
 LAB_POLICY = """\
-# Sugawara Lab (菅原研) CAD / meshing stance (2026-04-20, reaffirmed)
+# Sugahara Lab (菅原研) CAD / meshing stance (updated 2026-12-06)
 
-**Official lab position: build123d + Cubit are the primary pair.**
-These two cover the vast majority of lab work — build123d for CAD
-authoring (AI-writable, Python-native, OCCT), Cubit for
-industrial-grade hex meshing and visualization.
+**Official lab position: three tools, each with one job.**
 
-## Stance toward neighbouring CAD tools
-
-| Tool | Lab stance |
+| Tool | Role in the lab |
 |---|---|
-| **build123d** | **主力 (push)** — 新規 lab work はこれで執筆 |
-| **Cubit** | **主力 (push)** — hex mesh + visualization の正面 |
-| **FreeCAD** | **応援 (friendly)** — 菅原研は FreeCAD コミュニティを支持する。lab では主力ではないが、assembly/設計共有は FreeCAD が強いシーンがあるので interop を大切にする。`freecad_to_cubit_hex` 経由で pipeline に乗る |
-| CadQuery | interop / compat — OCCT sibling、既存資産の移行 |
-| OpenSCAD | interop / compat — 既存スクリプト対応 |
+| **Onshape** | 人が画面で設計し、関節 (mates) で部品の動きを確かめる。Onshape MCP は外部のものを使う |
+| **build123d** | Python で形を作る。モデリングは本家 pzfreo/build123d-mcp、研究室の radia-mcp は CAE 側（defeature/heal、print check、`build123d_build_plan` による CADレベルの最適化、`build123d_render_png`） |
+| **Cubit** | メッシュ（hex と hex 主体の混合メッシュ）。STEP は `cubit_mesh_auto(step_path=...)` で受ける |
 
-FreeCAD は「前面には出さないが味方」のスタンス。コミュニティを応援
-し、貶める気は無い。ただし**研究室の運用 (lab-internal workflow) は
-build123d**であり、新規モデリング・反復・パラメータスイープ・CAE
-パイプラインの全てで build123d を使う。FreeCAD を lab 内部で使うこ
-とはない。`freecad_exec_safely` は外部 / community 向け interop。
+FreeCAD と OpenSCAD は研究室では使わない（2026-12-06 決定）。それらで作った形も
+STEP にすれば上の流れにそのまま乗る。CadQuery の script は `cadquery_to_cubit_hex` で
+Cubit へ渡せる。ほかの専用の連携ツールは置かない。
 
-## Lab iteration pattern (build123d 派)
+## Lab iteration pattern (build123d)
 
-build123d は stateless (毎 `execute_build123d` が fresh Python) なので、
-Cubit/FreeCAD 流の `*_exec_safely` (live state を checkpoint→ batch
-dry-run → commit) は不要。代わりに lab は:
+build123d は stateless（実行のたびに新しい Python プロセス）なので、
+Cubit 流の checkpoint → batch dry-run → commit は不要。代わりに lab は:
 
-- **`build123d_try`** — 1 変種を subprocess 隔離試行
-- **`build123d_try_race(scripts, max_concurrent)`** — N 変種を並列
-  試行、`valid_largest_volume` / `first_valid` / `first_ok` 規則で
-  winner 自動選定。fillet 半径や寸法のパラメータスイープに最適
-- **`build123d_to_cubit_hex(script)`** — winner を STEP → Cubit hex
-  まで一発で
+- **`build123d_build_plan(plan, values)`** — 同じ JSON 計画を寸法だけ変えて
+  作り直し、体積・外形を予定値と照合する。設計変数は CAD の寸法に置き、
+  メッシュは毎回 CAD から切り直す（メッシュ側に設計変数を持たない）
+- **`build123d_to_cubit_hex(script)`** — script を STEP → Cubit hex まで一発で
 
 source は git で管理 → revert は `git restore`、安全網は VCS 任せ。
-build123d パイプラインに `*_exec_safely` 不要、というのが lab 設計。
 
 Use this topic when deciding which tool to use or when translating
 between them.
@@ -1564,7 +1551,7 @@ between them.
 |---|---|---|
 | **build123d** (Python / OCCT) + **Netgen/OCC** | **tet-only path, Python-driven** | Default CAD and tet-only meshing. VSCode-native authoring. build123d → Netgen (tet) → checked `.vol` → Radia; derived MSH 4.2 goes to Gmsh for post-processing. AI-writable. |
 | **Cubit** (`.jou`, `cubit.cmd(...)`) | **hex path + mixed-mesh CAD fallback** | (1) Radia/ELF requires hex — **only Cubit can supply**. (2) Hex-led meshes with tet regions and pyramid transition elements. (3) Shared-topology CAD cleanup via imprint/merge. (4) Shapes build123d cannot express cleanly. (5) Legacy `.jou` assets. |
-| (not used) | | FreeCAD (reproducibility), raw OCCT Python (verbose) |
+| (not used) | | FreeCAD, raw OCCT Python (verbose) |
 
 **This is a complementary split, not an either/or.** Both tools live in
 the lab toolchain permanently. Cubit is **not** being deprecated.
@@ -2559,7 +2546,8 @@ stops at SimMechanics connection (control loop is out of scope).
 JOINTS_AND_MATES = """# Joints, Locations, and Assembly Mates
 
 build123d has first-class joint objects for kinematic / assembly
-relationships, mirroring FreeCAD / Fusion 360 mates.
+relationships, like Onshape / Fusion 360 mates. In the lab, motion checks
+with mates stay in Onshape; joints here only place parts.
 
 ## Core joint types
 
