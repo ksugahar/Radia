@@ -18,7 +18,6 @@ import pytest
 
 from radia_mcp.build123d import server as b3d_server
 from radia_mcp.common.server_hardening import (
-    ANN_DESTRUCTIVE,
     ANN_READONLY,
     error_payload,
 )
@@ -54,9 +53,8 @@ def test_no_unclassified_tools(server_mod):
 def test_critical_tools_keep_their_preset():
     """The safety-critical classifications must never drift."""
     b3d = b3d_server.mcp._tool_manager
-    assert b3d.get_tool("execute_build123d").annotations == ANN_DESTRUCTIVE
-    assert b3d.get_tool("build123d_probe").annotations == ANN_READONLY
-    assert b3d.get_tool("build123d_doctor").annotations == ANN_READONLY
+    assert b3d.get_tool("build123d_print_check").annotations == ANN_READONLY
+    assert b3d.get_tool("build123d_motion_check").annotations == ANN_READONLY
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +63,7 @@ def test_critical_tools_keep_their_preset():
 
 def test_server_instructions_declared():
     b3d = b3d_server.mcp.instructions or ""
-    assert "label" in b3d and "build123d_probe" in b3d
+    assert "label" in b3d and "pzfreo/build123d-mcp" in b3d
     assert '"kind"' in b3d or "kind=" in b3d
 
 

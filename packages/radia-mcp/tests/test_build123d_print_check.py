@@ -95,18 +95,6 @@ def test_report_returns_measurements():
     assert "report_error" in json.loads(server._inspect_build123d_in_process("report = {'b': Box(1,1,1)}\nb = Box(1,1,1)"))
 
 
-def test_try_does_not_wait_on_an_open_stdin_pipe():
-    code = ("from radia_mcp.build123d import server as s\n"
-            "import threading, sys\n"
-            "threading.Thread(target=sys.stdin.buffer.read, daemon=True).start()\n"
-            "import time; time.sleep(1)\n"
-            "r = s._build123d_try_sync('print(Box(1, 2, 3).volume)', 60)\n"
-            "sys.stdout.write(r); sys.stdout.flush()\n"
-            "import os; os._exit(0)\n")
-    with subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE,
-                          stdout=subprocess.PIPE, text=True, encoding="utf-8") as child:
-        out = child.stdout.read()  # stdin stays open, as under an MCP client
-    assert json.loads(out)["status"] == "ok", out
 
 
 def hanging_tip():
@@ -216,18 +204,5 @@ def test_motion_check_finds_captive_and_free_moves(tmp_path):
     assert bad["status"] == "error", bad
 
 
-def test_run_folders_are_numbered_and_report_comes_first(tmp_path):
-    script = "from build123d import Box\nreport = {'w': 2}\ndef build(p):\n    return Box(1, 2, 3)\n"
-    first = json.loads(server._build123d_run_sync(script, {}, str(tmp_path)))
-    second = json.loads(server._build123d_run_sync(script, {}, str(tmp_path)))
-    assert first["run_dir"].endswith("run-001") and second["run_dir"].endswith("run-002")
-    assert list(first)[:2] == ["status", "report"] and first["report"] == {"w": 2}
-    assert "readback" in first
 
 
-def test_inspect_step_hides_generic_compound_label(tmp_path):
-    from build123d import Box, Compound, Pos, export_step
-    path = tmp_path / "two.step"
-    export_step(Compound(children=[Box(1, 1, 1), Pos(3, 0, 0) * Box(1, 1, 1)]), str(path))
-    shapes = json.loads(server.build123d_inspect_step(str(path)))["shapes"]
-    assert all(s["label"] != "COMPOUND" for s in shapes)

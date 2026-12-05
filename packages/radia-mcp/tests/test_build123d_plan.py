@@ -155,10 +155,6 @@ def test_tool_checks_exports_and_reports(tmp_path):
     assert good["status"] == "ok" and good["passed"] and good["readback"]["status"] == "ok"
     bad = json.loads(asyncio.run(server.build123d_build_plan(PLATE, expected={"volume_mm3": want * 1.001})))
     assert bad["status"] == "ok" and bad["passed"] is False
-    found = json.loads(server.build123d_find_circular_edges(good["exported"], 4))
-    assert len(found["edges"]) == 8 and all(e["full_circle"] for e in found["edges"])
-    assert {tuple(round(abs(c), 6) for c in e["center_mm"][:2]) for e in found["edges"]} == {(40, 20)}
-    assert json.loads(server.build123d_find_circular_edges(good["exported"], 5))["edges"] == []
 
 
 def test_dry_run_only_checks():
@@ -191,18 +187,6 @@ def test_bad_labels_build_nothing(label):
     assert (result["status"], result["stage"]) == ("error", "input")
 
 
-def test_faces_tell_their_surface(tmp_path):
-    from build123d import Cylinder, Pos, Rot, export_step
-    step = str(tmp_path / "pin.step")
-    export_step(Pos(3, 0, 5) * Rot(90, 0, 0) * Cylinder(4, 20), step)
-    for faces in (json.loads(server.build123d_probe(step, "entities"))["faces"],
-                  json.loads(server.inspect_geometry(path=step))["faces"],
-                  json.loads(server.inspect_geometry(file_path=step))["faces"]):
-        assert sorted(f["surface"] for f in faces) == ["cylinder", "plane", "plane"]
-        side = next(f for f in faces if f["surface"] == "cylinder")
-        assert side["radius"] == 4 and abs(side["axis"][1]) == 1
-        assert (side["axis_point"][0], side["axis_point"][2]) == (3, 5)
-        assert sorted(f["normal"][1] for f in faces if f["surface"] == "plane") == [-1, 1]
 
 
 def test_sections_lie_on_a_curved_path(tmp_path):
@@ -216,8 +200,3 @@ def test_sections_lie_on_a_curved_path(tmp_path):
     assert all(abs(r["equivalent_diameter"] - 3) < 0.01 for r in rows)
 
 
-def test_a_script_without_build_is_told_so(tmp_path):
-    result = json.loads(asyncio.run(server.build123d_run("part = Box(1, 1, 1)", export_dir=str(tmp_path))))
-    assert result["status"] == "error" and "def build(params)" in result["hint"]
-    good = json.loads(asyncio.run(server.build123d_run("def build(params): return Box(1, 1, 1)", export_dir=str(tmp_path))))
-    assert good["status"] == "ok"

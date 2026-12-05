@@ -104,8 +104,7 @@ RSS.
 Both `radia_mcp.build123d.build123d_knowledge._TOPICS` and
 `radia_mcp.gmsh.gmsh_knowledge.TOPICS` are dictionaries of markdown strings
 keyed by topic name. Add an entry, register it in the dict, and the
-unified retrieval picks it up automatically (`build123d_lookup` /
-`gmsh_ask`). Topics that would help: more Plane/Axis recipes,
+unified retrieval picks it up automatically (`gmsh_ask`). Topics that would help: more Plane/Axis recipes,
 boundary-layer mesh recipes, sideset/nodeset conventions for specific
 solvers (Abaqus / Sierra / OpenFOAM).
 
@@ -117,13 +116,6 @@ solvers (Abaqus / Sierra / OpenFOAM).
 `{line, severity, rule, message}` records. Add the function and
 append it to `ALL_RULES`. Keep `severity` to one of
 `CRITICAL | HIGH | MODERATE | LOW`.
-
-### 4. New starter templates in `generate_build123d_script`
-
-Add a key to `_B3D_TEMPLATES` (raw Python source string) and update
-the docstring on `generate_build123d_script`. Lab-relevant patterns
-particularly welcome: more Radia magnet topologies (Halbach 3D, ring
-quadrupole, …), motor / generator components, accelerator devices.
 
 ## Common pitfalls
 

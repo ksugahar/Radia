@@ -189,7 +189,7 @@ only as an internal benchmark.
 
 ## Demo (placeholder — recordings to be added)
 
-`build123d_to_cubit_hex(script=generate_build123d_script("helix_coil")["script"], target_size=1.0)`
+`build123d_to_cubit_hex(script=<a build123d helix-coil script>, target_size=1.0)`
 in one call:
 
 ```
@@ -303,7 +303,7 @@ shown below for reference; everything else is discoverable via meta.
 | Server | Entry point | Access | Highlights |
 |---|---|---|---|
 | **★ meta** | `radia-mcp-meta` | direct | Cross-server catalog + health/golden gate — RECOMMENDED FIRST CALL |
-| **build123d** | `build123d-mcp` | direct + validation catalog | `build123d_to_cubit_hex`, `lint_build123d_script`, `build123d_try` (subprocess isolation), `build123d_inspect_step`, `build123d_heal`, `build123d_api`, Radia/general templates, CadQuery + bd_warehouse interop |
+| **build123d** | `build123d-mcp` | direct + validation catalog | CAE side only (modeling itself: upstream [pzfreo/build123d-mcp](https://github.com/pzfreo/build123d-mcp)): `build123d_print_check`, `build123d_motion_check`, `build123d_defeature`, `build123d_heal`, `build123d_build_plan`, `build123d_to_cubit_hex`, `cadquery_to_cubit_hex` |
 | **GMSH** | `gmsh-mcp` | direct | `lint_gmsh_script`, `gmsh_audit_summary`, references + examples |
 | **Force** | `force` | direct + validation catalog | Common Motor/MagLev force layer: shared result normalization; static and peak/RMS phasor Lorentz/Maxwell force and torque; virtual work, coenergy and uniform/sampled air-gap torque; method selection, independent-method/action-reaction/lift-weight gates; and validation guidance (numerical tools require the `radia` extra). |
 | **differential-forms** | `differential-forms` | direct | Visual differential geometry for computational EM: intrinsic metric, curvature/holonomy, Cartan moving frames, k-forms, exterior derivative, **Hodge star, Whitney complex, de Rham, tree-cotree, FEEC**, and executable geometry/gauge gates. Distilled from Needham 2021/2026, Bossavit 1998, Whitney 1957, Kameari 2011, Arnold-Falk-Winther 2006, 新しい計算電磁気学 2003, and Codecasa 2010. |
@@ -403,10 +403,6 @@ content. Consult its own catalog for current source availability.
 | `the lab Cubit archive` + `the repository's retired examples tier` | `cubit_examples` | 787 `.jou` / `.py` files (lab archive + Coreform training pack) |
 | Cubit YouTube tutorials | `cubit_examples` | 5 transcripts |
 | GitHub `.jou` code search (PAT) | `cubit_examples` | 15 files |
-| `gumyr/build123d/examples` | `build123d_examples` | 65 scripts |
-| `gumyr/bd_warehouse` | `build123d_examples` | 15 modules |
-| `gumyr/build123d` Issues + GraphQL Discussions | `build123d_examples` | 60 + 50 |
-| build123d YouTube | `build123d_examples` | 4 transcripts |
 | `gitlab.onelab.info/gmsh/gmsh` issues | `gmsh_examples` | walking 3000+ |
 | StackOverflow / SciComp.SE `[gmsh]` | `gmsh_examples` | 30 votes-sorted |
 | gmsh YouTube | `gmsh_examples` | 5 transcripts |

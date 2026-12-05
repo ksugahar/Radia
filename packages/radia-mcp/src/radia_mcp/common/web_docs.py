@@ -7,7 +7,7 @@ Design:
   - Cached under `<state_dir>/cache/web/<sha1>.json` with TTL
   - Returns plain-text extract (HTML tags stripped, scripts/styles removed)
 
-Used by the `build123d_web_docs` MCP tool. Fail-silent:
+Shared web-docs helper. Fail-silent:
 network errors return a structured error dict rather than raising.
 """
 
