@@ -2,9 +2,10 @@
 
 These tests exercise the current public Cubit path:
 
-    cubit.cmd('export vol "model.vol" order N overwrite')
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=N).Save("model.vol")
 
-The plugin (``cubit_to_vol_export.dll``) curves the mesh in-process.
+``radia.cubit_to_netgen`` (Radia wheel) curves the mesh in-process.
 """
 
 from __future__ import annotations
@@ -74,10 +75,7 @@ def init_cubit():
             "with Cubit's bundled python3/python.exe"
         )
 
-    # Cubit 2026.8 reads CUBIT_PLUGIN_DIR at startup (it has no
-    # -commandplugindir); the plugin links the fork nglib, loaded first.
-    from radia_mcp.cubit.layout import export_plugin_directory
-    os.environ["CUBIT_PLUGIN_DIR"] = str(export_plugin_directory(cubit_bin))
+    # radia.cubit_to_netgen links the fork nglib, loaded before Cubit.
     import ngsolve  # noqa: F401
     import cubit
 
@@ -87,13 +85,14 @@ def init_cubit():
 
 
 def export_vol(cubit, stem: str, order: int = 1) -> Path:
-    """Run the public 2025.12 Netgen export command and return the .vol path."""
+    """Build the current Cubit mesh with radia.cubit_to_netgen, save it, return the .vol path."""
     out_dir = Path(tempfile.mkdtemp(prefix="cubit_export_test_"))
     out = out_dir / f"{stem}_o{order}.vol"
     cmd_path = str(out).replace("\\", "/")
-    cubit.cmd(f'export vol "{cmd_path}" order {order} overwrite')
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=order).Save(cmd_path)
     if not out.is_file() or out.stat().st_size == 0:
-        raise AssertionError(f"export vol did not create {out}")
+        raise AssertionError(f"cubit_to_netgen did not create {out}")
     return out
 
 

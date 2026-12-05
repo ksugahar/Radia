@@ -1,4 +1,4 @@
-"""Curved cylinder accuracy through Cubit 2025.12 export vol."""
+"""Curved cylinder accuracy through Cubit 2025.12 and radia.cubit_to_netgen."""
 
 import math
 

@@ -32,12 +32,6 @@ def _cubit_bin(tmp_path):
     return tmp_path / "bin"
 
 
-def _plugin(tmp_path):
-    (tmp_path / "plugin").mkdir(exist_ok=True)
-    (tmp_path / "plugin" / vol_export.PLUGIN_DLL).write_bytes(b"")
-    return tmp_path / "plugin"
-
-
 def _journal(tmp_path):
     journal = tmp_path / "m.jou"
     journal.write_text("reset\n", encoding="utf-8")
@@ -79,7 +73,7 @@ def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
     result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 3, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path), periodic=PERIODIC,
+                               python=sys.executable, periodic=PERIODIC,
                                kelvin={"add_kelvin": True, "kelvin_sym_z": "bn"})
     assert result["status"] == "ok", result
     probe_cmd, export_cmd = calls[0][0], calls[1][0]
@@ -91,14 +85,6 @@ def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch):
     assert json.loads(export_cmd[export_cmd.index("--periodic") + 1]) == PERIODIC
     assert json.loads(export_cmd[export_cmd.index("--kelvin") + 1])["kelvin_sym_z"] == "bn"
     assert calls[1][1]["stdin"] is runner.subprocess.DEVNULL
-
-
-def test_export_command_matches_the_plugin_syntax(tmp_path):
-    command = vol_export.export_command(tmp_path / "a.vol", 3, PERIODIC)
-    assert command.startswith(f'export vol "{(tmp_path / "a.vol").as_posix()}" order 3 ')
-    assert ('periodic_name "kt" periodic_master "source" periodic_slave "target" periodic_unit "m" '
-            'periodic_patches "6:7" periodic_tx 1 periodic_ty 0 periodic_tz 0 periodic_match 1e-6 overwrite') in command
-    assert vol_export.export_command(tmp_path / "a.vol", 2, None).endswith(" order 2 overwrite")
 
 
 @pytest.mark.parametrize("periodic, message", [
@@ -121,12 +107,11 @@ def test_kelvin_contract_rejects(options, message):
         kelvin.validate_options(options)
 
 
-def test_kelvin_export_arguments_carry_the_offset_into_the_command(tmp_path):
-    fields = kelvin.export_arguments({"R": 0.3, "center": (0.0, 0.0, 0.6)})
-    assert fields == "kelvin_tx 0 kelvin_ty 0 kelvin_tz 0.59999999999999998 kelvin_match 2.9999999999999999e-07"
-    assert kelvin.export_arguments({"R": 0.3, "center": (1, 2, 3)}, match=1e-5).endswith(" kelvin_match 1.0000000000000001e-05")
-    command = vol_export.export_command(tmp_path / "a.vol", 2, None, fields)
-    assert command.endswith(f" order 2 {fields} overwrite"), command
+def test_kelvin_pair_fields_carry_the_offset_and_match():
+    offset, match = kelvin.pair_fields({"R": 0.3, "center": (0.0, 0.0, 0.6)})
+    assert offset == [0.0, 0.0, 0.6]
+    assert match == pytest.approx(3e-7, rel=1e-15)
+    assert kelvin.pair_fields({"R": 0.3, "center": (1, 2, 3)}, match=1e-5)[1] == 1e-5
 
 
 @pytest.mark.parametrize("info, match", [
@@ -134,15 +119,13 @@ def test_kelvin_export_arguments_carry_the_offset_into_the_command(tmp_path):
     ({"R": 0.3, "center": (0, 0)}, None), ({"R": 0.3, "center": (0, 0, float("nan"))}, None),
     ({"R": 0.3, "center": (0, 0, 1)}, 0.0),
 ])
-def test_kelvin_export_arguments_reject(info, match):
+def test_kelvin_pair_fields_reject(info, match):
     with pytest.raises(ValueError):
-        kelvin.export_arguments(info, match=match)
+        kelvin.pair_fields(info, match=match)
 
 
 def _worker_args(tmp_path, out, periodic=None, kelvin_options=None):
-    (tmp_path / "plugin").mkdir(exist_ok=True)
-    (tmp_path / "plugin" / vol_export.PLUGIN_DLL).write_bytes(b"")
-    return argparse.Namespace(out=str(out), plugin_dir=str(tmp_path / "plugin"), order=2,
+    return argparse.Namespace(out=str(out), order=2,
                               periodic=json.dumps(periodic) if periodic else "",
                               kelvin=json.dumps(kelvin_options) if kelvin_options else "",
                               cubit_bin=str(tmp_path), journal=str(tmp_path / "m.jou"))
@@ -175,8 +158,7 @@ def test_missing_converter_runtime_and_cubit_fail_loudly(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD | {"converter": None}, calls))
     with pytest.raises(runner.WorkerRuntimeError, match="Cubit Python package not found"):
-        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=tmp_path, python=sys.executable,
-                          plugin_dir=_plugin(tmp_path))
+        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=tmp_path, python=sys.executable)
     assert calls == [], "no subprocess may start before the runtime checks pass"
     with pytest.raises(runner.WorkerRuntimeError, match="Cubit converter is unavailable"):
         runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
@@ -184,8 +166,7 @@ def test_missing_converter_runtime_and_cubit_fail_loudly(tmp_path, monkeypatch):
     calls.clear()
     monkeypatch.setattr(runner.subprocess, "run", _fake_run({"worker": "x", "netgen_error": "ImportError"}, calls))
     with pytest.raises(runner.WorkerRuntimeError, match="ngsolve/netgen"):
-        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable,
-                          plugin_dir=_plugin(tmp_path))
+        runner.run_export(journal, tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
     assert len(calls) == 1, "no export may start after a failed probe"
 
 
@@ -204,7 +185,7 @@ def test_bad_inputs_are_refused(tmp_path, monkeypatch):
 def test_worker_crash_without_status_is_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], None))
     result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "error" and result["error_type"] == "WorkerCrash", result
 
 
@@ -212,8 +193,7 @@ def test_tool_reports_environment_and_input_errors_as_json(tmp_path, monkeypatch
     journal = _journal(tmp_path)
     monkeypatch.setattr(runner.subprocess, "run", _fake_run({"worker": None}, []))
     out = json.loads(server.cubit_export_vol(str(journal), str(tmp_path / "m.vol"), 2,
-                                             cubit_bin=str(_cubit_bin(tmp_path)), worker_python=sys.executable,
-                                             plugin_dir=str(_plugin(tmp_path))))
+                                             cubit_bin=str(_cubit_bin(tmp_path)), worker_python=sys.executable))
     assert out["status"] == "error" and out["kind"] == "environment", out
     out = json.loads(server.cubit_export_vol(str(journal), str(tmp_path / "m.vol"), 2, add_kelvin=True,
                                              kelvin_sym_y="sideways"))
@@ -225,7 +205,7 @@ def test_stale_status_and_silent_worker_are_not_success(tmp_path, monkeypatch):
     (tmp_path / "m.vol.status.json").write_text(json.dumps({"status": "ok"}), encoding="utf-8")
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], None, returncode=0))
     result = runner.run_export(_journal(tmp_path), out, 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "error" and result["error_type"] == "WorkerCrash", result
 
 
@@ -239,7 +219,7 @@ def test_ok_status_without_outputs_is_an_error(tmp_path, monkeypatch):
         return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
     monkeypatch.setattr(runner.subprocess, "run", run)
     result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "error" and result["error_type"] == "WorkerOutputMismatch", result
 
 
@@ -248,7 +228,7 @@ def test_existing_companion_is_refused(tmp_path, monkeypatch):
     (tmp_path / "m.vol.json").write_text("{}", encoding="utf-8")
     with pytest.raises(FileExistsError):
         runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
-                          python=sys.executable, plugin_dir=_plugin(tmp_path))
+                          python=sys.executable)
 
 
 def test_altered_companion_is_rejected(tmp_path, monkeypatch):
@@ -256,7 +236,7 @@ def test_altered_companion_is_rejected(tmp_path, monkeypatch):
                         _fake_run(GOOD, [], {"status": "ok"}, companion=b'{"x": 1}'))
     out = tmp_path / "m.vol"
     result = runner.run_export(_journal(tmp_path), out, 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "error" and "companion_sha256" in result["error"], result
     assert not out.exists() and not (tmp_path / "m.vol.json").exists()
 
@@ -272,7 +252,7 @@ def test_concurrent_exports_to_one_path_publish_once(tmp_path, monkeypatch):
 
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], {"status": "ok"}, before=hold))
     out, journal = tmp_path / "m.vol", _journal(tmp_path)
-    kwargs = dict(cubit_bin=_cubit_bin(tmp_path), python=sys.executable, plugin_dir=_plugin(tmp_path))
+    kwargs = dict(cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
     results = {}
     first = threading.Thread(target=lambda: results.setdefault(
         "first", runner.run_export(journal, out, 2, **kwargs)))
@@ -295,7 +275,7 @@ def test_worker_cwd_is_destination_parent_with_absolute_staged_outputs(tmp_path,
     out = tmp_path / "sub" / "m.vol"
     out.parent.mkdir()
     result = runner.run_export(_journal(tmp_path), out, 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "ok", result
     command, kwargs = calls[1]
     assert kwargs["cwd"] == str(out.parent), (kwargs["cwd"], str(out.parent))
@@ -312,7 +292,7 @@ def test_companion_planted_before_publish_rolls_back_and_retry_succeeds(tmp_path
         planted.write_bytes(b'{"other": 1}')
 
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], {"status": "ok"}, before=plant))
-    kwargs = dict(cubit_bin=_cubit_bin(tmp_path), python=sys.executable, plugin_dir=_plugin(tmp_path))
+    kwargs = dict(cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
     with pytest.raises(FileExistsError):
         runner.run_export(_journal(tmp_path), out, 2, **kwargs)
     assert not out.exists(), "the .vol this run linked must be rolled back"
@@ -339,7 +319,7 @@ def test_companion_replaced_during_verification_keeps_it_and_removes_own_vol(tmp
     monkeypatch.setattr(runner, "_verify_outputs", swap_then_verify)
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], {"status": "ok"}))
     result = runner.run_export(_journal(tmp_path), out, 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "error", result
     assert "no longer this run's output" in result["error"], result
     assert not out.exists(), "this run's .vol must still be rolled back"
@@ -366,7 +346,7 @@ def test_worker_error_survives_a_failing_stage_cleanup(tmp_path, monkeypatch):
     monkeypatch.setattr(runner.shutil, "rmtree", broken_rmtree)
     with pytest.raises(WorkerBoom, match="worker failed") as info:
         runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
-                          python=sys.executable, plugin_dir=_plugin(tmp_path))
+                          python=sys.executable)
     notes = getattr(info.value, "__notes__", [])
     assert any("staging cleanup failed" in n for n in notes), notes
     assert not (tmp_path / "m.vol.lock").exists()
@@ -383,7 +363,7 @@ def test_worker_error_with_stage_subdirectory_cleans_up(tmp_path, monkeypatch):
     monkeypatch.setattr(runner.subprocess, "run", run)
     with pytest.raises(OSError, match="worker launch failed"):
         runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
-                          python=sys.executable, plugin_dir=_plugin(tmp_path))
+                          python=sys.executable)
     assert not list(tmp_path.glob(".m.vol.*.stage")) and not (tmp_path / "m.vol.lock").exists()
 
 
@@ -423,7 +403,7 @@ def test_lock_release_failure_after_publish_keeps_the_result(tmp_path, monkeypat
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], {"status": "ok"}))
     monkeypatch.setattr(Path, "unlink", failing_unlink)
     result = runner.run_export(_journal(tmp_path), out, 2, cubit_bin=_cubit_bin(tmp_path),
-                               python=sys.executable, plugin_dir=_plugin(tmp_path))
+                               python=sys.executable)
     assert result["status"] == "ok", result
     assert "lock held by a scanner" in result["lock_release_error"], result
     assert out.read_bytes() == b"mesh" and (tmp_path / "m.vol.json").exists()

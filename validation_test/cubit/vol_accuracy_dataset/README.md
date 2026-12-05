@@ -1,7 +1,7 @@
 # Complex Cubit `.vol` volume-accuracy dataset
 
 This validation lane measures whether moderately complex Cubit CAD survives
-`export vol` as the same geometric volume in NGSolve. It is not an analytic
+the `radia.cubit_to_netgen` export as the same geometric volume in NGSolve. It is not an analytic
 primitive test. The eight cases deliberately exercise failure-prone CAD and
 meshing operations:
 
@@ -25,7 +25,7 @@ The coarse 355-degree sweep stays a diagnostic case. At 12 profile and 48
 sweep intervals, the cubit-mesh-export curving (0.14.x) gave 13
 orientation-flipped order-3 samples although the CAD-volume error was only
 0.0349%; the 16/64 refined twin had none. With the geometric refit of
-`export vol` (order >= 3), the coarse sweep has no invalid or flipped sample
+the export (order >= 3), the coarse sweep has no invalid or flipped sample
 at orders 2 and 3, with a minimum scaled Jacobian of 0.17 and an order-3
 volume error of 3.4e-6%. The test now requires both twins to pass the
 structural gate. Should the refit regress, the coarse case is where the fold
@@ -40,7 +40,7 @@ the dataset specifically so a small volume error cannot erase a known mapping
 failure.
 
 For every case, the same Cubit mesh is exported at curve orders 1, 2, and 3.
-The exporter sidecar supplies Cubit's ACIS volume for the named material.
+The exporter companion `.vol.json` supplies Cubit's ACIS volume for the named material.
 Normal Python then runs the production `check_consistency` path, which reloads
 the `.vol` with NGSolve and evaluates
 `Integrate(CF(1), mesh, definedon=mesh.Materials(name))`. Each learning row
@@ -50,9 +50,10 @@ flip counts, and source-command hash.
 
 ## Generate
 
-Save and close interactive Cubit first. Cubit's embedded Python lacks NGSolve,
-so `generate.py` intentionally launches Cubit as a separate batch process and
-performs the NGSolve measurements after it exits.
+Save and close interactive Cubit first. `generate.py` launches a separate
+CPython that imports NGSolve before Cubit, plays each case journal and builds
+the `.vol` files with `radia.cubit_to_netgen`; it performs the NGSolve
+measurements after that process exits.
 
 ```powershell
 python validation_test/cubit/vol_accuracy_dataset/generate.py
@@ -69,5 +70,5 @@ Tracked outputs:
   model/order/material.
 
 These values are empirical observations, not handwritten truth. Regenerate
-them after changing Cubit, the `export vol` plugin, Netgen, NGSolve, CAD projection,
+them after changing Cubit, the `radia.cubit_to_netgen` converter, Netgen, NGSolve, CAD projection,
 or the case definitions.

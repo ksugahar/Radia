@@ -14,16 +14,13 @@ import time
 import traceback
 from pathlib import Path
 
-from radia_mcp.cubit.layout import COMMAND_PLUGIN
-
-PLUGIN_DLL = COMMAND_PLUGIN
 PERIODIC_FIELDS = ("periodic_name", "periodic_master", "periodic_slave", "periodic_unit",
                    "periodic_patches", "periodic_tx", "periodic_ty", "periodic_tz", "periodic_match")
 _PERIODIC_TEXT = {"periodic_name", "periodic_master", "periodic_slave", "periodic_unit", "periodic_patches"}
 
 
 def periodic_arguments(periodic: dict | None) -> str:
-    """Render the named periodic request as ``export vol`` arguments (all nine or none)."""
+    """Check the named periodic request (all nine fields or none) and render it as text."""
     if not periodic:
         return ""
     unknown = set(periodic) - set(PERIODIC_FIELDS)
@@ -39,12 +36,6 @@ def periodic_arguments(periodic: dict | None) -> str:
             raise ValueError(f"{name} must not contain quotes or newlines")
         parts.append(f'{name} "{value}"' if name in _PERIODIC_TEXT else f"{name} {value}")
     return " ".join(parts)
-
-
-def export_command(out: Path, order: int, periodic: dict | None, kelvin: str = "") -> str:
-    """``kelvin`` is ``radia_mcp.cubit.kelvin.export_arguments(info)`` for a Kelvin mesh."""
-    extra = " ".join(part for part in (periodic_arguments(periodic), kelvin) if part)
-    return f'export vol "{out.as_posix()}" order {int(order)} ' + (extra + " " if extra else "") + "overwrite"
 
 
 def run(args: argparse.Namespace) -> dict:
@@ -102,7 +93,6 @@ def run(args: argparse.Namespace) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Curved .vol export through Radia's Cubit converter")
     parser.add_argument("--cubit-bin", required=True)
-    parser.add_argument("--plugin-dir", help=argparse.SUPPRESS)
     parser.add_argument("--journal", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--order", type=int, required=True)

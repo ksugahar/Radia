@@ -10,7 +10,10 @@ Why a `.py` and not a `.jou`: Cubit journal files cannot import
 Python modules.  The `add_kelvin_cubit()` helper that builds the
 Kelvin shell + 1:1 copy-mesh + GND nodeset is a Python function in
 `radia_mcp.cubit.kelvin`, so any sample that needs Kelvin must be a `.py`
-script that runs in Cubit's embedded Python.  See
+script.  The final `.vol` step uses `radia.cubit_to_netgen` from the Radia
+wheel, so run this file in an external CPython that imports the matched
+NGSolve before `cubit` (the export worker's environment), not in Cubit's
+embedded Python.  See
 `validation_test/induction_heating/demoted_samples_legacy/README.md` for the
 .jou-vs-.py rationale (2026-04-23 demotion of confusing .jou+.py
 pairs).
@@ -36,12 +39,12 @@ typical desktop.  Trade off mesh fineness for runtime: this is the
 result -- for production use `ih_fem_kelvin_skin_fine.jou` and add
 the launcher's add_kelvin step manually.
 
-Workflow once this script is played in Cubit (GUI or batch):
+Workflow:
 
-    # Step 1: play this script in Cubit: builds the model, adds the Kelvin
-    # sphere and exports ih_fem_kelvin_demo.vol with its Kelvin pairs
-    # (export vol ... kelvin_tx/ty/tz kelvin_match; fresh output path).
-    play "ih_fem_kelvin_demo.py"
+    # Step 1: run this script in the export worker's Python (NGSolve imported
+    # before cubit): builds the model, adds the Kelvin sphere and saves
+    # ih_fem_kelvin_demo.vol with its Kelvin pairs through radia.cubit_to_netgen.
+    python ih_fem_kelvin_demo.py
 
     # Step 3: outside Cubit -- PEEC coil L+R from the .step.
     # Use the canonical `_peec_ind.json` output suffix so the .gitignore
@@ -84,7 +87,10 @@ import math
 import os
 import sys
 
+import ngsolve  # noqa: F401  -- the matched NGSolve before cubit, for radia.cubit_to_netgen
 import cubit
+
+cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
 
 # --- Locate add_kelvin_cubit ----------------------------------------------
 # `radia_mcp.cubit.kelvin` is standard-library only at import time, so
@@ -100,11 +106,11 @@ try:
 except NameError:
     _here = os.getcwd()
 try:
-    from radia_mcp.cubit.kelvin import add_kelvin_cubit, export_arguments
+    from radia_mcp.cubit.kelvin import add_kelvin_cubit
 except ImportError:
     # This file lives at <src>/radia_mcp/cubit/samples/.
     sys.path.insert(0, os.path.normpath(os.path.join(_here, "..", "..", "..")))
-    from radia_mcp.cubit.kelvin import add_kelvin_cubit, export_arguments
+    from radia_mcp.cubit.kelvin import add_kelvin_cubit
 # Outputs go to the working directory, never into the installed package.
 _out = os.getcwd()
 
@@ -217,14 +223,15 @@ cubit.cmd('sideset 3 name "sibc"')
 #   - nodeset 100 = "GND" at Kelvin centre (anchors the Omega gauge)
 info = add_kelvin_cubit(R=R_air, symmetry=["z"])
 
-# === 12. Export .vol with the Radia Cubit plugin =====================
+# === 12. Export .vol with radia.cubit_to_netgen ======================
 # This bakes blocks (coil + air + kelvin), sidesets (source / sink /
 # sibc / kelvin_int / kelvin_ext), and the Kelvin identifications into
 # a self-contained .vol that `calc_fem_kelvin.py --require-kelvin`
 # can consume directly.  Order 1 is enough for the demo (the panel
 # tests are at order 1; higher orders are for production p-convergence).
 out_vol = os.path.join(_out, "ih_fem_kelvin_demo.vol").replace("\\", "/")
-cubit.cmd('export vol "%s" order 1 %s overwrite' % (out_vol, export_arguments(info)))
+from radia_mcp.cubit import vol_mesh
+vol_mesh.mesh_from_cubit(order=1, kelvin=info).Save(out_vol)
 
 print()
 print("ih_fem_kelvin_demo.py: done")

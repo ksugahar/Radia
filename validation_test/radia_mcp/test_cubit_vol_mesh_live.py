@@ -1,10 +1,10 @@
-"""Validation: the in-memory Cubit mesh equals the export vol file at every order.
+"""Validation: the in-memory Cubit mesh equals the saved .vol file at every order.
 
-Guards: ``radia_mcp.cubit.vol_mesh`` (``_cubit_to_vol_mesh``).  On a real Cubit
+Guards: ``radia_mcp.cubit.vol_mesh`` (``radia.cubit_to_netgen``).  On a real Cubit
 unit cylinder and on the Kelvin quarter air + coil model, the mesh built in
 memory at order 2 and curved again at orders 3, 1 and 2 maps every
-tetrahedron's points where the ``export vol`` file of the same order, written
-in the same Cubit session, maps them (difference <= 1e-12 of the coordinate
+tetrahedron's points where the ``.vol`` file of a fresh build at the same order,
+saved in the same Cubit session, maps them (difference <= 1e-12 of the coordinate
 scale), with the same counts, labels and Kelvin periodic pairs (the same
 vertex pairs and groups).  Curving back to order 2 reproduces the first
 order-2 mesh, the cylinder volume error falls from order 1 to 3, and curving
@@ -17,10 +17,9 @@ seam faces carry the projection noise of a planar face; a re-curving has no
 seam triangles left.  There the 1e-12 bound holds for the elements off the
 seam, and the seam elements' difference is reported, not bounded.
 
-Assumes: a licensed Cubit (``RADIA_CUBIT_BIN``), the plugin directory with
-``cubit_to_vol_export.dll`` and ``_cubit_to_vol_mesh`` (``RADIA_CUBIT_PLUGIN_DIR``)
-and the worker Python they were built for (``RADIA_CUBIT_WORKER_PYTHON``).
-Without them the tests skip visibly.  The export vol file is the reference;
+Assumes: a licensed Cubit (``RADIA_CUBIT_BIN``) and the worker Python with the
+Radia wheel's ``radia.cubit_to_netgen`` (``RADIA_CUBIT_WORKER_PYTHON``).
+Without them the tests skip visibly.  The saved .vol file is the reference;
 its own accuracy is guarded by test_cubit_vol_export_curving.py.
 """
 from __future__ import annotations
@@ -40,7 +39,7 @@ SOURCE_ROOT = HERE.parents[1] / "packages" / "radia-mcp" / "src"
 
 
 def _session(tmp_path, case, journal):
-    names = ("RADIA_CUBIT_BIN", "RADIA_CUBIT_PLUGIN_DIR", "RADIA_CUBIT_WORKER_PYTHON")
+    names = ("RADIA_CUBIT_BIN", "RADIA_CUBIT_WORKER_PYTHON")
     missing = [name for name in names if not os.environ.get(name)]
     if missing:
         pytest.skip(f"native Cubit export runtime not configured: {missing}")
@@ -48,7 +47,7 @@ def _session(tmp_path, case, journal):
     out = tmp_path / f"{case}.json"
     run = subprocess.run(
         [os.environ["RADIA_CUBIT_WORKER_PYTHON"], "-I", "-B", str(HERE / "cubit_vol_mesh_session.py"),
-         str(out), os.environ["RADIA_CUBIT_PLUGIN_DIR"], os.environ["RADIA_CUBIT_BIN"],
+         str(out), os.environ["RADIA_CUBIT_BIN"],
          str(SOURCE_ROOT), str(tmp_path), case],
         capture_output=True, encoding="utf-8", errors="replace", timeout=600)
     assert out.is_file(), run.stdout[-2000:] + run.stderr[-2000:]

@@ -4,7 +4,7 @@ Test: sweep torus p-convergence with UV-guided projection fix.
 Verifies that ACIS projection correctly handles sweep torus surfaces
 split at z=0.
 
-Tests Path A (C++ plugin, export vol command) p-convergence.
+Tests Path A (radia.cubit_to_netgen) p-convergence.
 
 Previously: closest_point_trimmed cross-projected between upper/lower halves,
 causing negative Jacobians and broken p-convergence.
@@ -23,12 +23,6 @@ from radia_mcp.cubit.session import find_cubit_bin
 _cubit_path = find_cubit_bin()
 if _cubit_path: sys.path.append(_cubit_path)
 
-from radia_mcp.cubit.layout import export_plugin_directory
-# $RADIA_CUBIT_PLUGIN_DIR (a build.py output) or the installed plugin directory.
-_plugin_dir = str(export_plugin_directory(_cubit_path)) if _cubit_path else None
-if _plugin_dir:
-    os.environ['CUBIT_PLUGIN_DIR'] = _plugin_dir
-
 import netgen.meshing
 from ngsolve import Mesh, Integrate, CF
 from ngsolve import TaskManager
@@ -36,6 +30,7 @@ from ngsolve import TaskManager
 import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
+from radia import cubit_to_netgen
 from radia.vol_check import check_mesh_quality
 
 OUT_DIR = os.path.join(_test_dir, 'sweep_torus_test')
@@ -93,10 +88,10 @@ def volume_from_vol(vol_path, order):
 
 
 # ============================================================
-# Test: Path A (C++ plugin) p-convergence
+# Test: Path A (radia.cubit_to_netgen) p-convergence
 # ============================================================
 print("=" * 75)
-print("Path A (C++ plugin) p-convergence")
+print("Path A (radia.cubit_to_netgen) p-convergence")
 print(f"{'Method':<16} {'Order':>5} {'V_ngsolve':>14} {'Error%':>12} {'folded':>8}")
 print("-" * 60)
 
@@ -110,7 +105,7 @@ for method_name, commands in torus_methods:
     for order in orders:
         vol_path = os.path.join(OUT_DIR, f"{method_name}_A_order{order}.vol")
 
-        cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
+        cubit_to_netgen.build(order=order).Save(vol_path)
 
         V_ng = volume_from_vol(vol_path, order)
         err_pct = (V_ng - V_exact) / V_exact * 100.0

@@ -3,7 +3,7 @@
 Demonstrates the full near-field-source production pipeline:
 
   1. Cubit headless: create sphere mesh, mark "nfs_surface" sideset,
-     `export vol` -> inner_mesh.vol
+     radia.cubit_to_netgen -> inner_mesh.vol
   2. NGSolve: load inner_mesh.vol; sample analytic magnetic-dipole
      H field on its VectorH1 space; save as H_inner.sol
   3. Subprocess: invoke the CLI
@@ -41,7 +41,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import shutil
 import subprocess
 import sys
@@ -103,27 +102,20 @@ def step1_cubit_mesh():
     if cubit_bin is None:
         print("  Cubit not found -- SKIP (will use OCC fallback)")
         return False
-    from radia_mcp.cubit.layout import export_plugin_directory
-    plugin_dir = str(export_plugin_directory(Path(cubit_bin)))
-    os.environ["CUBIT_PLUGIN_DIR"] = plugin_dir
     sys.path.insert(0, cubit_bin)
 
     try:
-        import ngsolve  # noqa: F401  -- the fork nglib the plugin links, before Cubit
+        import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, before Cubit
         import cubit
     except ImportError as e:
         print(f"  cubit Python module import failed: {e}  -- SKIP")
         return False
 
-    # Cubit 2026.8 reads CUBIT_PLUGIN_DIR (set above); it has no -commandplugindir.
     try:
         cubit.init(["cubit", "-nojournal", "-batch", "-noinitfile"])
     except Exception as e:
         print(f"  cubit.init failed: {e}  -- SKIP")
         return False
-    print(f"  CUBIT_PLUGIN_DIR = {os.environ.get('CUBIT_PLUGIN_DIR')}")
-    print(f"  plugin .ccm exists: "
-          f"{Path(plugin_dir, 'cubit_to_vol_export.dll').exists()}")
 
     cubit.cmd("reset")
     cubit.cmd("create sphere radius 0.5")
@@ -143,15 +135,14 @@ def step1_cubit_mesh():
     if INNER_VOL.exists():
         INNER_VOL.unlink()
     try:
-        cubit.cmd(f'export vol "{vol_path}" order 1')
-    except SyntaxError:
-        print("  NOTE: export keyword not registered on Cubit 2025.12")
-        print("  (plugin .ccm loads but commands fail to register; needs")
-        print("   plugin rebuild against the new Cubit SDK).  Falling back")
-        print("  to OCC mesh path.")
+        from radia import cubit_to_netgen
+    except ImportError as e:
+        print(f"  radia.cubit_to_netgen import failed: {e}")
+        print("  Falling back to OCC mesh path.")
         return False
+    cubit_to_netgen.build(order=1).Save(vol_path)
     if not INNER_VOL.exists():
-        print(f"  ERROR: export vol did not produce {INNER_VOL}")
+        print(f"  ERROR: cubit_to_netgen did not produce {INNER_VOL}")
         return False
     size_kb = INNER_VOL.stat().st_size // 1024
     print(f"  Exported {INNER_VOL.name}  ({size_kb} KB)")

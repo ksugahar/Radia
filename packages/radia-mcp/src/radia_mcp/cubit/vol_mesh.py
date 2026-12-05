@@ -1,8 +1,8 @@
-"""The ``export vol`` mesh in memory: Cubit to ``netgen.meshing.Mesh`` without a file.
+"""Cubit to ``netgen.meshing.Mesh`` in memory, through Radia's ``radia.cubit_to_netgen``.
 
-:func:`mesh_from_cubit` runs the same export as the ``export vol`` command
-(labels, Kelvin or named periodic pairs, curving with the geometric refit) on
-the current Cubit model and returns the mesh instead of writing it.  The mesh
+:func:`mesh_from_cubit` converts the current Cubit model (labels, Kelvin or
+named periodic pairs, curving with the geometric refit) and returns the mesh;
+``mesh.Save(path)`` writes the ``.vol``.  The mesh
 stays attached to the Cubit geometry, so :func:`curve` can curve it again at
 another order, for a p-convergence study without exporting again:
 
@@ -34,7 +34,6 @@ The worker uses the wheel's ``radia.cubit_to_netgen`` extension.
 from __future__ import annotations
 
 import importlib
-import os
 import sys
 
 
@@ -75,15 +74,14 @@ def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
 
 
 def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match: float | None = None,
-                    periodic: dict | None = None,
-                    plugin_dir: str | os.PathLike[str] | None = None):
-    """The ``export vol`` mesh of the current Cubit model, as a ``netgen.meshing.Mesh``.
+                    periodic: dict | None = None):
+    """The current Cubit model as a curved ``netgen.meshing.Mesh``.
 
     ``kelvin`` is the dict ``add_kelvin_cubit`` returned (its ``R`` and
     ``center``), with the pairing distance ``kelvin_match`` (default 1e-6 R), as
-    for :func:`radia_mcp.cubit.kelvin.export_arguments`.  ``periodic`` holds the
+    for :func:`radia_mcp.cubit.kelvin.pair_fields`.  ``periodic`` holds the
     nine named periodic fields of :func:`radia_mcp.cubit.vol_export.periodic_arguments`.
-    ``plugin_dir`` is accepted for existing callers. The converter comes from the Radia wheel.
+    The converter comes from the Radia wheel.
     """
     return _build(order, kelvin, kelvin_match, periodic)
 

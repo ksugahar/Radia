@@ -657,7 +657,7 @@ the Maxwell stress tensor path is independent and unaffected.
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `rad.ObjDivMag(obj, k)` | Use external meshers: Cubit (`export vol`) or Netgen OCC -> `.vol` -> `netgen_mesh_to_radia`. |
+| `rad.ObjDivMag(obj, k)` | Use external meshers: Cubit (`cubit_export_vol` / `radia.cubit_to_netgen`) or Netgen OCC -> `.vol` -> `netgen_mesh_to_radia`. |
 | `rad.ObjDivMagPln(obj, planes)` | Same. Plane-based splits are mesh generation, not Radia's job. |
 | `rad.ObjCutMag(obj, plane)` | Same. |
 
@@ -755,7 +755,7 @@ rad.MatApl(container, mat)
 from ngsolve import Mesh
 from radia.netgen_mesh_import import netgen_mesh_to_radia
 
-# Load .vol exported from Cubit (export vol "mesh.vol" order N)
+# Load .vol exported from Cubit (cubit_to_netgen.build(order=N).Save("mesh.vol"))
 mesh = Mesh("mesh.vol")
 container = netgen_mesh_to_radia(mesh, material={'magnetization': [0, 0, 0]}, units='m')
 ```
@@ -2718,10 +2718,11 @@ radia CPU: Build.ps1 / CMake (supported MSVC + MKL + NGSolve)
   |-> _radia_pybind.pyd       (main C++ extension, required)
   |-> peec_matrices.pyd        (PEEC matrix assembly, required in full build)
   |-> sparsesolv_ngsolve.pyd   (NGSolve sparse solvers, optional)
-  +-> axifem.pyd               (axisymmetric FE, optional)
+  |-> axifem.pyd               (axisymmetric FE, optional)
+  +-> cubit_to_netgen          (Cubit -> Netgen mesh, radia.cubit_to_netgen)
 
 radia-gpu: independent package-owned MATLAB mexcuda targets
-radia-mcp: Cubit export plugin (cubit_to_vol_export.dll), built locally
+radia-mcp: `cubit_export_vol` worker (uses radia.cubit_to_netgen)
 ```
 
 CPU `radia` contains Python/pybind11 artifacts only. CPU MEX is unsupported;
@@ -3156,7 +3157,7 @@ CRITICAL: The operation order matters. Mesh air FIRST, then create kelvin and co
    target curve <dst_c> target vertex <dst_v>
 7. Tet mesh kelvin volumes (copied surface constrains boundary)
 8. Create blocks: yoke, air, kelvin, kelvin_int, kelvin_ext
-9. export vol -> Scale(mm_to_m) -> add_periodic_kelvin
+9. cubit_to_netgen -> Scale(mm_to_m) -> add_periodic_kelvin
 ```
 
 ### Why This Order

@@ -39,10 +39,9 @@ Full production pipeline test: Cubit `.jou` -> `.vol` -> CLI -> NFS
 
 Workflow:
 1. Cubit headless: create sphere R=0.5, sideset `nfs_surface`,
-   `export vol` -> `inner_mesh.vol`.
-   (Falls back to NGSolve OCC if Cubit 2025.12 plugin isn't
-   registered; the plugin needs rebuild against the new Cubit SDK
-   but the rest of the pipeline is independent of Cubit.)
+   `radia.cubit_to_netgen` -> `inner_mesh.vol`.
+   (Falls back to NGSolve OCC if Cubit or `radia.cubit_to_netgen` is
+   unavailable; the rest of the pipeline is independent of Cubit.)
 2. NGSolve: sample analytic dipole H on VectorH1 inner mesh -> `H_inner.sol`.
 3. Subprocess: `calc_equivalence_source.py --vol --sol --surface
    nfs_surface --output nfs.json` -> NFS artifact (~240 KB).

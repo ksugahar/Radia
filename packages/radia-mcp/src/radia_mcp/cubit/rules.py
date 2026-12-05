@@ -10,8 +10,30 @@ import re
 import os
 from typing import List, Dict
 
-# The APREPRO export command the rules key on: cubit.cmd('export vol "f.vol" ...').
-_VOL_EXPORT = re.compile(r'export\s+vol\s')
+# The .vol conversion calls the rules key on: radia.cubit_to_netgen.build(...),
+# vol_mesh.mesh_from_cubit(...) and the cubit_export_vol tool.
+_VOL_EXPORT = re.compile(r'\b(?:cubit_to_netgen\.build(?:_with_metadata)?|mesh_from_cubit|cubit_export_vol)\s*\(')
+# The APREPRO command of the removed native plugin.
+_RETIRED_EXPORT_VOL = re.compile(r"""cubit\.cmd\s*\(\s*f?["'].*\bexport\s+vol\s""", re.IGNORECASE)
+
+
+def check_retired_export_vol(filepath: str, lines: List[str]) -> List[Dict]:
+	"""CRITICAL: ``cubit.cmd('export vol ...')`` needs the removed native plugin."""
+	for i, line in enumerate(lines, 1):
+		stripped = line.strip()
+		if not stripped.startswith('#') and _RETIRED_EXPORT_VOL.search(stripped):
+			return [{
+				'line': i,
+				'severity': 'CRITICAL',
+				'rule': 'retired-export-vol-command',
+				'message': (
+					'The `export vol` command came from the removed native plugin. '
+					"In the export worker's Python: from radia import cubit_to_netgen; "
+					'cubit_to_netgen.build(order=N).Save("f.vol"), or call the MCP tool '
+					'cubit_export_vol(journal, "f.vol", order=N).'
+				),
+			}]
+	return []
 
 
 def check_missing_block_registration(filepath: str, lines: List[str]) -> List[Dict]:
@@ -241,10 +263,7 @@ def check_missing_boundary_block(filepath: str, lines: List[str]) -> List[Dict]:
 		for line in lines
 	)
 	# Only flag for Netgen/curved exports (boundary elements most important)
-	has_vol_export = any(
-		re.search(r'export vol', line)
-		for line in lines
-	)
+	has_vol_export = any(_VOL_EXPORT.search(line) for line in lines)
 
 	if has_3d_block and not has_2d_block and not has_surface_block and has_vol_export:
 		findings.append({
@@ -498,7 +517,7 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 	A mesh from ``vol_mesh.mesh_from_cubit`` is curved again with
 	``vol_mesh.curve(mesh, p)``; ``mesh.Curve(p)`` skips the model check, the
 	geometric refit and the periodic copy (HIGH).  Otherwise ``.Curve(p >= 2)``
-	without ``export vol`` or an OCC ``GenerateMesh`` is the legacy pattern (MODERATE).
+	without a Cubit conversion call or an OCC ``GenerateMesh`` is the legacy pattern (MODERATE).
 	"""
 	code = [(i, line.strip()) for i, line in enumerate(lines, 1)
 	        if not line.strip().startswith('#')]
@@ -528,16 +547,16 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 	line = first(r'\.Curve\s*\(\s*[2-9]')
 	if line is None:
 		return []
-	if any('export vol' in text or 'GenerateMesh' in text for _, text in code):
+	if any(_VOL_EXPORT.search(text) or 'GenerateMesh' in text for _, text in code):
 		return []
 	return [{
 		'line': line,
 		'severity': 'MODERATE',
 		'rule': 'curve-without-export-vol',
 		'message': (
-			'mesh.Curve() called but no export vol command found. '
-			'For Cubit meshes, export at the order needed with '
-			'cubit.cmd(\'export vol "f.vol" order N overwrite\'), or, in the Cubit session, '
+			'mesh.Curve() called but no Cubit conversion found. '
+			'For Cubit meshes, convert at the order needed with '
+			'cubit_to_netgen.build(order=N).Save("f.vol") or cubit_export_vol, or, in the Cubit session, '
 			'build the mesh with vol_mesh.mesh_from_cubit and change its order with '
 			'vol_mesh.curve(mesh, p). See: netgen_workflow_guide("cubit_export_vol")'
 		),
@@ -867,6 +886,7 @@ def check_cubit_toolbar_missing_claro_parent(filepath: str,
 
 # All rules in execution order
 ALL_RULES = [
+	check_retired_export_vol,
 	check_missing_block_registration,
 	check_missing_mesh_command,
 	check_geometry_block_for_2nd_order,

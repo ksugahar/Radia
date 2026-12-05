@@ -134,7 +134,8 @@ def _mesh_and_export(cubit, *, output, fold, intervals, inner_radius,
         cubit.cmd('sideset 22 name "skin"')
         periodic_surfaces = (minimum, maximum)
     output.parent.mkdir(parents=True, exist_ok=True)
-    cubit.cmd(f'export vol "{output.as_posix()}" order 2 overwrite')
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=2).Save(output.as_posix())
     cubit.cmd(
         f'save cub5 "{output.with_suffix(".cub5").as_posix()}" overwrite')
     if (cubit.get_hex_count() <= 0 or not output.is_file()

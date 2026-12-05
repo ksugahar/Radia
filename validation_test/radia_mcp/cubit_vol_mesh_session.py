@@ -1,9 +1,9 @@
 """One Cubit session for test_cubit_vol_mesh_live.py; run by the worker Python.
 
-argv: result.json plugin_dir cubit_bin radia_mcp_source_root work_dir case
+argv: result.json cubit_bin radia_mcp_source_root work_dir case
 For ``case`` (cylinder, kelvin_quarter or kelvin_seam) it builds the in-memory
-mesh, curves it again at several orders and, in the same session, writes
-``export vol`` files at the same orders.  For each order it records the largest
+mesh, curves it again at several orders and, in the same session, builds a
+fresh mesh at each of the same orders and saves it as a ``.vol`` file.  For each order it records the largest
 distance between the mapped points of the in-memory mesh and of the reloaded
 file, separately for the elements with a vertex on the z = 0 plane: in
 kelvin_seam that plane is a same-material webcut seam, whose triangles the
@@ -16,7 +16,7 @@ import sys
 import traceback
 from pathlib import Path
 
-out_json, plugin_dir, cubit_bin, source_root, work, case = sys.argv[1:7]
+out_json, cubit_bin, source_root, work, case = sys.argv[1:6]
 sys.path.insert(0, source_root)
 result = {"case": case}
 try:
@@ -28,12 +28,10 @@ try:
     sys.path.append(cubit_bin)
     if os.name == 'nt':
         os.add_dll_directory(cubit_bin)
-    os.environ["CUBIT_PLUGIN_DIR"] = plugin_dir   # export vol, for the file side
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
     from radia_mcp.cubit import kelvin as _kelvin
     from radia_mcp.cubit import vol_mesh
-    from radia_mcp.cubit.vol_export import export_command
 
     journal = Path(work) / f"{case}.jou"
     if not cubit.cmd(f'playback "{journal.as_posix()}"'):
@@ -41,7 +39,6 @@ try:
     options = {"kelvin_seam": {"add_kelvin": True},
                "kelvin_quarter": {"add_kelvin": True, "kelvin_sym_x": "ht", "kelvin_sym_z": "bn"}}
     kelvin_info = _kelvin.apply_options(options[case]) if case in options else None
-    kelvin_args = _kelvin.export_arguments(kelvin_info) if kelvin_info else ""
 
     REF = [(0.25, 0.25, 0.25), (0.5, 0.0, 0.0), (0.0, 0.5, 0.5), (0.1, 0.2, 0.3), (0.5, 0.5, 0.0)]
 
@@ -57,7 +54,7 @@ try:
                 "boundaries": list(mesh.GetBoundaries()), "materials": list(mesh.GetMaterials()),
                 "periodic_pairs": len(pairs), "periodic_pair_set": pair_set}
 
-    live = vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info, plugin_dir=plugin_dir)
+    live = vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info)
     mesh = ng.Mesh(live)
     result["is_live"] = vol_mesh.is_live(mesh)
     points = mesh.ngmesh.Points()
@@ -69,8 +66,9 @@ try:
         if rows:                       # the mesh was built at order 2
             vol_mesh.curve(mesh, order)
         path = Path(work) / f"{case}_p{order}_{len(rows)}.vol"
-        if not cubit.cmd(export_command(path, order, None, kelvin_args)):
-            raise RuntimeError(f"export vol failed at order {order}")
+        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info).Save(str(path))
+        if not path.is_file():
+            raise RuntimeError(f"the .vol build failed at order {order}")
         filed = ng.Mesh(str(path))
         row = {"order": order, "live": summary(mesh), "file": summary(filed)}
         a, b = mapped(mesh), mapped(filed)
@@ -93,7 +91,7 @@ try:
     # stale geometry or labels: a fresh mesh is built, the model edited, and
     # curving that mesh again must raise.
     def refused(*commands):
-        probe = ng.Mesh(vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info, plugin_dir=plugin_dir))
+        probe = ng.Mesh(vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info))
         for command in commands:
             if not cubit.cmd(command):
                 raise RuntimeError(f"Cubit refused {command!r}")
@@ -105,7 +103,7 @@ try:
             return {"refused": "changed" in str(error) and probe.GetCurveOrder() == 2,
                     "message": str(error), "order_after": probe.GetCurveOrder()}
     # A bad order is refused before the mesh is touched and leaves it usable.
-    probe = ng.Mesh(vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info, plugin_dir=plugin_dir))
+    probe = ng.Mesh(vol_mesh.mesh_from_cubit(2, kelvin=kelvin_info))
     bad = {}
     try:
         vol_mesh.curve(probe, 6)

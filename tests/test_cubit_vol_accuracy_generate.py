@@ -44,7 +44,6 @@ def test_reused_work_dir_with_a_failed_cubit_run_is_refused(tmp_path, monkeypatc
 
     monkeypatch.setattr(generate, "_running_cubit_processes", lambda: [])
     monkeypatch.setattr(generate, "_find_cubit_exe", lambda: tmp_path / "bin" / "cubitx.exe")
-    monkeypatch.setattr(generate, "export_plugin_directory", lambda root: tmp_path)
     monkeypatch.setattr(generate.subprocess, "run", fake_run)
 
     with pytest.raises(RuntimeError, match="Cubit exited 1"):

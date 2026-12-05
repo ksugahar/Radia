@@ -37,10 +37,9 @@ for an intentional local installation test; editable development normally
 loads the extensions from this checkout.
 
 Radia consumes checked `.vol` files without requiring Cubit. The optional
-Cubit `export vol` plugin is built from
-`packages/radia-mcp/native/cubit_to_vol_export` (`build.py`) and loaded only
-by the external export worker (`RADIA_CUBIT_PLUGIN_DIR`); it is never
-installed into Cubit.
+Cubit-to-Netgen converter is built from `src/cubit_to_netgen` (see its
+`README.md`) and ships as `radia.cubit_to_netgen`; the external export worker
+imports it after initializing headless Cubit. Nothing is installed into Cubit.
 
 ## Toolchain Contract
 

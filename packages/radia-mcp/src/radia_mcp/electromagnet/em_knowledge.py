@@ -71,7 +71,7 @@ CoilBuilder (Radia)
        v
 Cubit (hex mesh)
   Iron yoke + air + Kelvin domain -> hex sweep mesh
-  export vol "model.vol" order N -> arbitrary-order hex mesh
+  cubit_to_netgen.build(order=N) -> arbitrary-order hex mesh
   CallbackGeometry -> ACIS direct curving (NO STEP/OCC)
        |
        | curved hex mesh (.vol)
@@ -452,8 +452,8 @@ sideset 1 name "kelvin_int"
 sideset 2 add surface {kelvin_outer}
 sideset 2 name "kelvin_ext"
 
-# 6. Export
-export vol "magnet.vol" order 2 overwrite
+# 6. Export: cubit_export_vol(journal, "magnet.vol", order=2)
+#    (in Python: cubit_to_netgen.build(order=2).Save("magnet.vol"))
 ```
 
 ## NGSolve FEM Solve (Omega-Reduced Scalar Potential)

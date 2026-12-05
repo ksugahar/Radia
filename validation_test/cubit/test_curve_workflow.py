@@ -1,4 +1,4 @@
-"""Cubit 2025.12 -> export vol -> NGSolve high-order workflow."""
+"""Cubit 2025.12 -> radia.cubit_to_netgen -> NGSolve high-order workflow."""
 
 import math
 

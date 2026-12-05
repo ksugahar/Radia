@@ -1,7 +1,7 @@
 """Skip the Cubit validation suite unless explicitly opted in.
 
-The validation_test/cubit/* modules exercise Coreform Cubit 2025.12's APREPRO
-export plugin and may import `cubit` / call `cubit.init([...])`. Outside a
+The validation_test/cubit/* modules exercise Coreform Cubit 2025.12 with the
+radia.cubit_to_netgen converter and may import `cubit` / call `cubit.init([...])`. Outside a
 Cubit-enabled interpreter that import either fails (ModuleNotFound) or --
 worse -- `cubit.init()` blocks on the Coreform engine/license, hanging pytest
 collection. So these tests must be run only in a deliberate Cubit context,

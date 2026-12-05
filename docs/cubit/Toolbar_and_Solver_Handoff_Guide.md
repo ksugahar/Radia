@@ -8,8 +8,8 @@ operation surface over the same headless application contracts.
 ## Supported Cubit Extension
 
 Radia installs no Cubit toolbar, menu or plugin. Export runs headless in the
-external worker (`radia_mcp.cubit.export_runner`), which loads the built
-`export vol` plugin through `RADIA_CUBIT_PLUGIN_DIR`. PySide6 must not leak
+external worker (`radia_mcp.cubit.export_runner`), which converts the model
+with `radia.cubit_to_netgen` from the Radia wheel. PySide6 must not leak
 into the `radia` package or an external solver process.
 
 The toolbar may:
@@ -25,7 +25,7 @@ duplicate a Simulink mask.
 ## Handoff Contract
 
 ```text
-Cubit / radia_mcp.cubit (export vol)
+Cubit / radia_mcp.cubit (radia.cubit_to_netgen)
   CAD (SAT or STEP)
   -> mesh and labels
   -> Netgen .vol
@@ -75,7 +75,6 @@ solver mode determines which are required.
 
 ```powershell
 check-vol model.vol --strict-labels --contract path\to\labels.json
-cubit-plugin-install --verify-only --all-users
 python tools/audit_pyside6_only.py
 ```
 

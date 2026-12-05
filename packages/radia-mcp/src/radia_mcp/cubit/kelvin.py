@@ -6,17 +6,18 @@ this file by path inside Cubit's embedded Python.
 
 * ``add_kelvin_cubit`` / ``auto_add_kelvin_from_current_model`` /
   ``apply_options``: Cubit Python, after the journal is played and before
-  ``export vol``; called by the external curved-export worker.
+  ``radia.cubit_to_netgen`` builds the mesh; called by the external
+  curved-export worker.
 * ``add_kelvin_occ`` / ``add_kelvin_2d_axisym``: NGSolve/OCC geometry, before
   meshing, in a normal Python with ``netgen``.
 
 Cubit 3D semantics: create an exterior sphere of the air radius at an
 offset, handle the symmetry cuts (mesh-seam or domain-reduction mode), copy
 the air outer-surface mesh 1:1, tet-mesh the Kelvin volume, assign the
-``kelvin`` block, sidesets and the GND nodeset.  The plugin labels the shared
+``kelvin`` block, sidesets and the GND nodeset.  The converter labels the shared
 air|kelvin faces ``kelvin_int`` and the outer Kelvin faces ``kelvin_ext``, and
-writes their ``kelvin`` periodic group when the export command carries
-``export_arguments(info)`` (the plugin refuses a Kelvin mesh without them).
+writes their ``kelvin`` periodic group when it is given the Kelvin translation
+and matching distance from ``pair_fields(info)``.
 
 Change from the retired plugin: a missing or empty air block, an invalid per-axis
 symmetry value or an unusable air surface now raises instead of warning and
@@ -565,7 +566,7 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
         for vid in kelvin_vols:
             for s in cubit.get_relatives("volume", vid, "surface"):
                 # Port change: skip the merged seam face shared by two
-                # Kelvin volumes; the export plugin rejects an explicit
+                # Kelvin volumes; the converter rejects an explicit
                 # label on a same-material internal surface.
                 if s in live_surfs and len(cubit.get_relatives("surface", s, "volume")) == 1:
                     all_kelvin_surfs.add(s)
@@ -1051,7 +1052,7 @@ def auto_add_kelvin_from_current_model(air_block="air",
     """Detect air sphere + symmetry, then call add_kelvin_cubit().
 
     Called by the export worker after the journal and before
-    `export vol`, in the worker's Cubit Python session.
+    `radia.cubit_to_netgen` builds the mesh, in the worker's Cubit session.
 
     Steps (matching the 2026-04-14 c60a6007 implementation):
       1. If a `<kelvin_block>` block already exists, skip (idempotent).
@@ -1260,22 +1261,13 @@ def validate_options(options):
     return out
 
 
-def export_arguments(info, match=None):
-    """``export vol`` arguments that make the plugin write the Kelvin pairs.
+def pair_fields(info, match=None):
+    """The Kelvin pairing for ``radia.cubit_to_netgen.build`` as ``(translation, match)``.
 
     ``info`` is the dict ``add_kelvin_cubit`` returns; its ``center`` is the
-    Kelvin sphere offset, the translation from each ``kelvin_int`` point to its
-    ``kelvin_ext`` copy.  ``match`` is the pairing distance in m (default
-    ``1e-6 * R``).  The plugin rejects a Kelvin mesh exported without these
-    fields, so the ``.vol`` always carries its ``kelvin`` periodic group.
+    translation from each ``kelvin_int`` point to its ``kelvin_ext`` copy.
+    ``match`` is the pairing distance in m (default ``1e-6 * R``).
     """
-    offset, tol = pair_fields(info, match)
-    return ("kelvin_tx %.17g kelvin_ty %.17g kelvin_tz %.17g kelvin_match %.17g"
-            % (offset[0], offset[1], offset[2], tol))
-
-
-def pair_fields(info, match=None):
-    """The Kelvin pairing of :func:`export_arguments` as ``(translation, match)``."""
     if not info or "center" not in info or "R" not in info:
         raise ValueError("Kelvin export arguments need the add_kelvin_cubit info (R, center)")
     R = float(info["R"])
