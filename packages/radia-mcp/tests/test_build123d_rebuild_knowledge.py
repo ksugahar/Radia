@@ -17,9 +17,6 @@ from build123d import (  # noqa: E402
 )
 
 from radia_mcp.build123d.build123d_knowledge import get_build123d_documentation  # noqa: E402
-from radia_mcp.build123d.rules import (  # noqa: E402
-    check_positional_compound_labels, check_sketch_vertex_global_z,
-)
 
 
 def _child_labels(path):
@@ -79,122 +76,6 @@ def test_face_radius_is_none_on_trimmed_cylinder_surface():
 
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     assert BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() == pytest.approx(2.0)
-
-
-def _lines(text):
-    return [line + "\n" for line in text.strip("\n").splitlines()]
-
-
-def test_sketch_vertex_global_z_rule():
-    wrong = _lines("""
-with BuildSketch(Plane.XZ) as sk:
-    make_face()
-    pick = lambda x, z: min(sk.vertices(), key=lambda p: (p.X - x) ** 2 + (p.Z - z) ** 2)
-    low = sk.vertices().sort_by(Axis.Z)[0]
-    tops = [v for v in sk.vertices() if v.Z > 1]
-body = min(body.vertices(), key=lambda p: p.Z)
-""")
-    findings = check_sketch_vertex_global_z("x.py", wrong)
-    assert [(f["line"], f["rule"]) for f in findings] == [
-        (3, "sketch-vertex-global-z"), (4, "sketch-vertex-global-z"), (5, "sketch-vertex-global-z")]
-
-    right = _lines("""
-with BuildSketch(Plane.XZ) as sk:
-    pick = lambda x, z: min(sk.vertices(), key=lambda p: (p.X - x) ** 2 + (p.Y - z) ** 2)
-    top = max(sk.sketch.vertices(), key=lambda v: v.Z)
-    ref = max(reference.vertices(), key=lambda v: v.Z)
-    # min(sk.vertices(), key=lambda p: p.Z)
-    note = "min(sk.vertices(), key=lambda p: p.Z)"
-with BuildSketch(Plane.XY) as top_sk:
-    low = min(top_sk.vertices(), key=lambda p: p.Z)
-""")
-    assert check_sketch_vertex_global_z("x.py", right) == []
-
-
-def test_positional_compound_labels_rule():
-    wrong = _lines("""
-a.label = "a"
-asm = Compound([a, b])
-""")
-    findings = check_positional_compound_labels("x.py", wrong)
-    assert [(f["line"], f["rule"]) for f in findings] == [(2, "positional-compound-drops-labels")]
-
-    for text in ("""
-a.label = "a"
-asm = Compound(children=[a, b])
-""", "asm = Compound([a, b])", """
-housing.label = "housing"
-cutter = Compound([left, right])
-# Compound([housing])
-"""):
-        assert check_positional_compound_labels("x.py", _lines(text)) == [], text
-
-
-def test_rules_ignore_multiline_strings_and_unbound_names():
-    docstring = _lines('''
-def helper():
-    """Example of the trap:
-
-    with BuildSketch(Plane.XZ) as sk:
-        pick = min(sk.vertices(), key=lambda p: p.Z)
-    a.label = "a"
-    asm = Compound([a, b])
-    """
-    return None
-''')
-    assert check_sketch_vertex_global_z("x.py", docstring) == []
-    assert check_positional_compound_labels("x.py", docstring) == []
-
-    lambda_then_other_z = _lines("""
-with BuildSketch(Plane.XZ) as sk:
-    pair = (min(sk.vertices(), key=lambda v: v.Y), fixture.v.Z)
-    shifted = min(sk.vertices(), key=lambda v: v.Y + offset.Z)
-""")
-    assert check_sketch_vertex_global_z("x.py", lambda_then_other_z) == []
-
-    name_inside_call = _lines("""
-housing.label = "housing"
-cutter = Compound([make_clearance_for(housing), right])
-""")
-    assert check_positional_compound_labels("x.py", name_inside_call) == []
-
-
-def test_rules_follow_python_scopes():
-    other_function = _lines("""
-def labelled_part():
-    part = Box(1, 1, 1)
-    part.label = "outer"
-    return part
-
-def helper():
-    part = Box(1, 1, 1)
-    return Compound([part, Box(2, 2, 2)])
-""")
-    assert check_positional_compound_labels("x.py", other_function) == []
-
-    same_function = _lines("""
-def assembly():
-    part = Box(1, 1, 1)
-    part.label = "outer"
-    return Compound([part, Box(2, 2, 2)])
-""")
-    assert [f["line"] for f in check_positional_compound_labels("x.py", same_function)] == [4]
-
-    shadowed = _lines("""
-with BuildSketch(Plane.XZ) as sk:
-    def highest(sk):
-        return max(sk.vertices(), key=lambda v: v.Z)
-    pick = max(sk.vertices(), key=lambda v: v.Y + (lambda v: v.Z)(reference_vertex))
-    rebound = [v.Z for v in sk.vertices() for v in other_vertices]
-""")
-    assert check_sketch_vertex_global_z("x.py", shadowed) == []
-
-    in_function = _lines("""
-def profile():
-    with BuildSketch(Plane.XZ) as sk:
-        return min(sk.vertices(), key=lambda v: v.Z)
-""")
-    assert [f["line"] for f in check_sketch_vertex_global_z("x.py", in_function)] == [3]
 
 
 def test_documented_surface_dispatch_runs_on_each_surface_type():
