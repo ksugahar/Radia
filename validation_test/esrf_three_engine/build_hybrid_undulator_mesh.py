@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -26,9 +25,6 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY_ROOT = HERE.parents[1]
-DEFAULT_CUBIT = Path(
-    r"C:\Program Files\Coreform Cubit 2025.12\bin\coreform_cubit.com"
-)
 DEFAULT_KELVIN_HELPER = (
     REPOSITORY_ROOT
     / "packages"
@@ -270,16 +266,34 @@ def build_inside_cubit(
     }
 
 
-def _kelvin_export_arguments(helper: Path, radius_m: float) -> str:
-    """Kelvin pair fields for ``export vol``: same offset as add_kelvin_cubit(symmetry=["z"])."""
-    spec = importlib.util.spec_from_file_location("_kelvin_export_arguments", helper)
+def _kelvin_pairs(helper: Path, radius_m: float) -> dict[str, object]:
+    """Kelvin pairs for the converter: same offset as add_kelvin_cubit(symmetry=["z"])."""
+    spec = importlib.util.spec_from_file_location("_kelvin_pairs", helper)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Could not load Kelvin helper {helper}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     radius = float(radius_m)
-    return module.export_arguments(
-        {"R": radius, "center": module.compute_offset_vector(radius, ["z"])})
+    return {"R": radius, "center": list(module.compute_offset_vector(radius, ["z"]))}
+
+
+def export_vol(journal: Path, vol: Path, *, curve_order: int, kelvin_pairs: dict[str, object],
+               cubit_bin: Path | None = None) -> dict[str, object]:
+    """Play ``journal`` in the radia-mcp export worker and write ``vol`` with radia.cubit_to_netgen."""
+    mcp_src = REPOSITORY_ROOT / "packages" / "radia-mcp" / "src"
+    if str(mcp_src) not in sys.path:
+        sys.path.insert(0, str(mcp_src))
+    from radia_mcp.cubit import export_runner
+
+    for stale in (vol, Path(str(vol) + ".json")):
+        if stale.exists():
+            stale.unlink()
+    status = export_runner.run_export(journal, vol, int(curve_order), cubit_bin=cubit_bin,
+                                      kelvin_pairs=kelvin_pairs)
+    if status.get("status") != "ok":
+        raise RuntimeError(f"Cubit export failed for {journal}: "
+                           f"{status.get('error_type')}: {status.get('error')}")
+    return status
 
 
 def write_journal(
@@ -293,7 +307,10 @@ def write_journal(
     curve_order: int,
     kelvin_helper: Path = DEFAULT_KELVIN_HELPER,
 ) -> tuple[Path, Path]:
-    """Write a self-contained Cubit journal and its in-session Python helper."""
+    """Write a self-contained Cubit meshing journal and its in-session Python helper.
+
+    The journal only meshes; :func:`export_vol` plays it and writes the .vol.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     iron_step = assets_dir / "iron.step"
     magnet_step = assets_dir / "magnet.step"
@@ -319,13 +336,7 @@ def write_journal(
     )
     vol = output_dir / "hybrid_undulator_kelvin.vol"
     journal = output_dir / "build_hybrid_undulator_kelvin.jou"
-    kelvin_fields = _kelvin_export_arguments(kelvin_helper, kelvin_radius_m)
-    journal.write_text(
-        f'play "{inside.as_posix()}"\n'
-        f'export vol "{vol.as_posix()}" order {int(curve_order)} {kelvin_fields} overwrite\n'
-        "exit\n",
-        encoding="utf-8",
-    )
+    journal.write_text(f'play "{inside.as_posix()}"\n', encoding="utf-8")
     return journal, vol
 
 
@@ -443,7 +454,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--cubit", type=Path, default=DEFAULT_CUBIT)
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--kelvin-radius", type=float, default=0.18)
     parser.add_argument("--iron-size", type=float, default=0.004)
     parser.add_argument("--air-size", type=float, default=0.006)
@@ -451,8 +463,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--curve-order", type=int, default=2)
     parser.add_argument("--kelvin-helper", type=Path, default=DEFAULT_KELVIN_HELPER)
     options = parser.parse_args(argv)
-    if not options.cubit.is_file():
-        raise FileNotFoundError(options.cubit)
     journal, vol = write_journal(
         options.output_dir.resolve(),
         assets_dir=options.assets_dir.resolve(),
@@ -463,22 +473,11 @@ def main(argv: list[str] | None = None) -> int:
         curve_order=options.curve_order,
         kelvin_helper=options.kelvin_helper.resolve(),
     )
-    completed = subprocess.run(
-        [
-            str(options.cubit),
-            "-nographics",
-            "-batch",
-            "-nojournal",
-            "-input",
-            str(journal),
-        ],
-        cwd=options.output_dir,
-        check=False,
-    )
-    if not vol.is_file():
-        raise RuntimeError(f"Cubit did not create {vol}")
+    status = export_vol(journal, vol, curve_order=options.curve_order,
+                        kelvin_pairs=_kelvin_pairs(options.kelvin_helper.resolve(), options.kelvin_radius),
+                        cubit_bin=options.cubit_bin)
     payload = validate_fem_mesh(vol)
-    payload["cubit_returncode"] = int(completed.returncode)
+    payload["export_status"] = status["status"]
     (options.output_dir / "hybrid_undulator_kelvin.mesh.json").write_text(
         json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
     )

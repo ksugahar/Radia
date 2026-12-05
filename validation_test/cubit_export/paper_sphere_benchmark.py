@@ -1,7 +1,8 @@
 """Reproducible Cubit-to-NGSolve curved-mesh benchmark (no Cubit GUI).
 
-Two independent Cubit batch runs produce TET and HEX sphere meshes at orders
-1--3. Netgen/OCC TET is the independent conversion/meshing comparator. The
+Independent headless Cubit runs produce TET and HEX sphere meshes at orders
+1--3: the radia-mcp export worker plays each meshing journal and converts it
+with radia.cubit_to_netgen, one run per order. Netgen/OCC TET is the independent conversion/meshing comparator. The
 electrostatic manufactured problem is -Delta(phi)=3*pi**2*phi with
 phi=sin(pi*x)cos(pi*y)cos(pi*z) and exact Dirichlet data on the whole sphere.
 Raw runs, logs and a machine-readable result are retained outside the checkout.
@@ -14,7 +15,6 @@ import importlib.metadata
 import json
 import math
 import platform
-import subprocess
 import time
 from pathlib import Path
 
@@ -24,6 +24,7 @@ from ngsolve import (
 )
 from netgen.occ import Pnt, Sphere
 from radia.vol_check import check_consistency
+from radia_mcp.cubit import export_runner
 
 
 EXPECTED_VOLUME = 4 * math.pi / 3
@@ -75,56 +76,50 @@ def solve(mesh: Mesh, order: int) -> dict:
     }
 
 
-def cubit_journal(kind: str, run_dir: Path) -> str:
+def cubit_journal(kind: str) -> str:
     scheme = "tetmesh" if kind == "tet" else "sphere"
     size = "0.65" if kind == "tet" else "0.4"
-    exports = "\n".join(
-        f'export vol "{(run_dir / f"{kind}_o{order}.vol").as_posix()}" order {order} overwrite'
-        for order in ORDERS
-    )
     return (
         "reset\ncreate sphere radius 1\n"
         f"volume all scheme {scheme}\nvolume all size {size}\n"
         "mesh volume all\nblock 1 volume all\nblock 1 name \"body\"\n"
         "sideset 1 surface all\nsideset 1 name \"outer\"\n"
-        f"{exports}\nexit 0\n"
     )
 
 
-def run_cubit(exe: Path, kind: str, run_dir: Path, timeout: int) -> list[dict]:
+def run_cubit(cubit_bin: Path | None, kind: str, run_dir: Path, timeout: int) -> list[dict]:
     run_dir.mkdir(parents=True, exist_ok=True)
     journal = run_dir / "driver.jou"
-    journal.write_text(cubit_journal(kind, run_dir), encoding="utf-8")
-    started = time.monotonic()
-    proc = subprocess.run(
-        [str(exe), "-batch", "-nographics", "-nojournal",
-         "-commandplugindir", str(exe.parent / "plugins"), str(journal)],
-        cwd=run_dir, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=timeout,
-    )
-    elapsed = time.monotonic()-started
-    (run_dir / "cubit.log").write_text(
-        f"exit={proc.returncode}\n=== STDOUT ===\n{proc.stdout}\n=== STDERR ===\n{proc.stderr}",
-        encoding="utf-8",
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"Cubit exited {proc.returncode}; see {run_dir / 'cubit.log'}")
+    journal.write_text(cubit_journal(kind), encoding="utf-8")
     rows = []
     for order in ORDERS:
         vol = run_dir / f"{kind}_o{order}.vol"
-        if not vol.is_file():
-            raise RuntimeError(f"Cubit exit {proc.returncode}; missing {vol}; see {run_dir / 'cubit.log'}")
+        export = _export(journal, vol, order, cubit_bin, timeout)
         row = solve(Mesh(str(vol)), order)
         gate = check_consistency(vol, strict_labels=True,
                                  required_boundaries=("outer",),
                                  required_materials=("body",))
         row.update(route="cubit_export_netgen", kind=kind, run_dir=str(run_dir),
-                   cubit_exit=proc.returncode, mesh_seconds=elapsed,
+                   export_status=export["export_status"], mesh_seconds=export["export_seconds"],
                    vol_check_passed=gate["passed"],
                    invalid_jacobian_samples=gate["quality"]["invalid_jacobian_sample_count"],
                    vol_check_warnings=gate["warnings"])
         rows.append(row)
     return rows
+
+
+def _export(journal: Path, vol: Path, order: int, cubit_bin: Path | None, timeout: int) -> dict:
+    """One independent headless Cubit run: the radia-mcp export worker plays
+    ``journal`` and writes ``vol`` with radia.cubit_to_netgen."""
+    for stale in (vol, Path(str(vol) + ".json")):
+        if stale.exists():
+            stale.unlink()
+    started = time.monotonic()
+    status = export_runner.run_export(journal, vol, order, cubit_bin=cubit_bin, timeout_s=timeout)
+    if status.get("status") != "ok":
+        raise RuntimeError(f"Cubit export failed for {journal} order {order}: "
+                           f"{status.get('error_type')}: {status.get('error')}")
+    return {"export_seconds": time.monotonic() - started, "export_status": status["status"]}
 
 
 def run_occ(run_dir: Path) -> list[dict]:
@@ -145,7 +140,7 @@ def run_occ(run_dir: Path) -> list[dict]:
     return rows
 
 
-def run_label_case(exe: Path, run_dir: Path, timeout: int) -> dict:
+def run_label_case(cubit_bin: Path | None, run_dir: Path, timeout: int) -> dict:
     """Check nontrivial sideset/block labels on the bundled EM sample."""
     run_dir.mkdir(parents=True, exist_ok=True)
     sample = (Path(__file__).resolve().parents[2] / "packages" /
@@ -155,25 +150,8 @@ def run_label_case(exe: Path, run_dir: Path, timeout: int) -> dict:
         raise FileNotFoundError(sample)
     vol = run_dir / "em_sample_o2.vol"
     driver = run_dir / "driver.jou"
-    driver.write_text(
-        f'play "{sample.as_posix()}"\n'
-        f'export vol "{vol.as_posix()}" order 2 overwrite\nexit 0\n',
-        encoding="utf-8",
-    )
-    proc = subprocess.run(
-        [str(exe), "-batch", "-nographics", "-nojournal",
-         "-commandplugindir", str(exe.parent / "plugins"), str(driver)],
-        cwd=run_dir, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=timeout,
-    )
-    (run_dir / "cubit.log").write_text(
-        f"exit={proc.returncode}\n=== STDOUT ===\n{proc.stdout}\n=== STDERR ===\n{proc.stderr}",
-        encoding="utf-8",
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"Cubit exited {proc.returncode}; see {run_dir / 'cubit.log'}")
-    if not vol.is_file():
-        raise RuntimeError(f"Cubit exit {proc.returncode}; missing {vol}")
+    driver.write_text(f'play "{sample.as_posix()}"\n', encoding="utf-8")
+    export = _export(driver, vol, 2, cubit_bin, timeout)
     mesh = Mesh(str(vol))
     boundaries = sorted(set(mesh.GetBoundaries()))
     materials = sorted(set(mesh.GetMaterials()))
@@ -192,14 +170,14 @@ def run_label_case(exe: Path, run_dir: Path, timeout: int) -> dict:
         "material_label_preservation": len(set(materials) & SAMPLE_MATERIALS)/len(SAMPLE_MATERIALS),
         "vol_check_passed": gate["passed"],
         "invalid_jacobian_samples": gate["quality"]["invalid_jacobian_sample_count"],
-        "cubit_exit": proc.returncode, "run_dir": str(run_dir),
+        "export_status": export["export_status"], "run_dir": str(run_dir),
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cubit-exe", type=Path,
-                        default=Path(r"C:\Program Files\Coreform Cubit 2025.12\bin\coreform_cubit.exe"))
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--output", type=Path,
                         default=Path(r"C:\temp\cubit-paper-sphere-benchmark"))
     parser.add_argument("--repeats", type=int, default=2)
@@ -207,8 +185,6 @@ def main() -> None:
     args = parser.parse_args()
     if args.repeats < 2:
         parser.error("at least two independent runs are required for reproducibility")
-    if not args.cubit_exe.is_file():
-        parser.error(f"Cubit executable not found: {args.cubit_exe}")
     args.output.mkdir(parents=True, exist_ok=True)
     rows = []
     label_rows = []
@@ -217,12 +193,12 @@ def main() -> None:
             for kind in ("tet", "hex"):
                 print(f"Cubit {kind} repeat {repeat+1}/{args.repeats}", flush=True)
                 rows.extend({**row, "repeat": repeat+1} for row in run_cubit(
-                    args.cubit_exe, kind, args.output / f"cubit_{kind}_{repeat+1}", args.timeout))
+                    args.cubit_bin, kind, args.output / f"cubit_{kind}_{repeat+1}", args.timeout))
             print(f"Netgen/OCC tet repeat {repeat+1}/{args.repeats}", flush=True)
             rows.extend({**row, "repeat": repeat+1} for row in run_occ(
                 args.output / f"occ_tet_{repeat+1}"))
             print(f"Cubit multi-label EM sample repeat {repeat+1}/{args.repeats}", flush=True)
-            label_rows.append({**run_label_case(args.cubit_exe,
+            label_rows.append({**run_label_case(args.cubit_bin,
                 args.output / f"em_labels_{repeat+1}", args.timeout), "repeat": repeat+1})
     result = {
         "protocol": "sphere radius=1; Cubit tet max size=0.65, hex sphere size=0.4; Netgen OCC maxh=0.42 (approximately matched TET DOFs); p=1..3; repeated independent mesh generations",
@@ -231,7 +207,8 @@ def main() -> None:
                         "platform": platform.platform(),
                         "ngsolve": importlib.metadata.version("ngsolve-radia"),
                         "radia_mcp": importlib.metadata.version("radia-mcp")},
-        "cubit_exe": str(args.cubit_exe), "rows": rows,
+        "cubit_bin": str(args.cubit_bin) if args.cubit_bin else None,
+        "vol_converter": "radia.cubit_to_netgen via radia_mcp.cubit.export_runner", "rows": rows,
         "multi_label_rows": label_rows,
     }
     for route, kind in (("cubit_export_netgen", "tet"),

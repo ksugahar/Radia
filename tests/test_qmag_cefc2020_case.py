@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -17,6 +18,9 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 LANE = REPO / "validation_test" / "quadrupole_cefc2020"
+# The source-only check forbids the compiled Radia and the Netgen/NGSolve fork.
+native = pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+                            reason="needs the compiled Radia and the Netgen/NGSolve fork")
 
 
 def _load_case():
@@ -32,6 +36,7 @@ def qmag():
     return _load_case()
 
 
+@native
 def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
     rad = pytest.importorskip("radia")
     rad.UtiDelAll()
@@ -67,6 +72,7 @@ def test_iron_law_is_a_monotone_h_b_table(qmag):
     assert 1.0e4 < mu_r_initial < 1.5e4
 
 
+@native
 def test_three_engine_cube_average_is_exact_for_a_linear_field():
     spec = importlib.util.spec_from_file_location("run_qmag_three_engine", LANE / "run_qmag_three_engine.py")
     module = importlib.util.module_from_spec(spec)
@@ -86,28 +92,29 @@ def test_three_engine_cube_average_is_exact_for_a_linear_field():
 
 def test_mesh_journal_is_conforming_and_id_free(qmag, tmp_path):
     journal = tmp_path / "qmag.jou"
-    qmag.write_mesh_journal(journal, tmp_path / "qmag.vol", size_m=0.01, order=2)
+    qmag.write_mesh_journal(journal, size_m=0.01)
     text = journal.read_text(encoding="ascii")
     assert text.index("import step") < text.index("imprint volume all") < text.index("merge volume all") \
-        < text.index("mesh volume all") < text.index("export vol")
+        < text.index("mesh volume all") < text.index('"with not is_meshed"')
+    assert "export vol" not in text and "exit" not in text.split()
     assert "#{Loop(_n)}" in text and "#{EndLoop}" in text
     sweep = [line for line in text.splitlines() if "scheme sweep" in line]
     assert len(sweep) == 1 and "z_coord < -0.02994" in sweep[0] and "z_coord > 0.02994" in sweep[0]
     assert 'block 1 name "iron"' in text and 'sideset 1 name "outer_boundary"' in text
-    assert "order 2 overwrite" in text
     assert not any(line.strip().startswith("volume ") and line.split()[1].isdigit() for line in text.splitlines())
     assert qmag.STEP_PATH.is_file() and qmag.STEP_PATH.stat().st_size > 100_000
     # the TET comparison route shares the import / imprint / merge / labels and only swaps the scheme
     tet = tmp_path / "qmag_tet.jou"
-    qmag.write_mesh_journal(tet, tmp_path / "qmag_tet.vol", size_m=0.01, order=2, scheme="tet")
+    qmag.write_mesh_journal(tet, size_m=0.01, scheme="tet")
     tet_text = tet.read_text(encoding="ascii")
     assert "volume all scheme tetmesh" in tet_text and "scheme sweep" not in tet_text and "#{Loop" not in tet_text
     assert tet_text.index("merge volume all") < tet_text.index("scheme tetmesh") < tet_text.index("mesh volume all")
-    assert 'block 1 name "iron"' in tet_text and "order 2 overwrite" in tet_text
+    assert 'block 1 name "iron"' in tet_text and "export vol" not in tet_text
     with pytest.raises(ValueError, match="scheme"):
-        qmag.write_mesh_journal(tet, tmp_path / "x.vol", size_m=0.01, order=2, scheme="hex")
+        qmag.write_mesh_journal(tet, size_m=0.01, scheme="hex")
 
 
+@native
 def test_multipole_expansion_recovers_a_synthetic_quadrupole_with_b6():
     """A field B_y + i B_x = C2 (z/r) + C6 (z/r)^5 is recovered to round-off by the FFT expansion."""
     spec = importlib.util.spec_from_file_location("run_qmag_multipoles", LANE / "run_qmag_multipoles.py")

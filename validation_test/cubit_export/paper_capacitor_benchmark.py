@@ -3,7 +3,9 @@
 The concentric electrodes have radii a=0.3 and b=1, potentials 1 and 0,
 and uniform relative permittivity 1. Exact capacitance is 4*pi*a*b/(b-a).
 Cubit and Netgen/OCC use independent meshing paths with nearby H1 DOF counts.
-All Cubit execution is batch/nographics; no GUI is started.
+All Cubit execution is headless: the radia-mcp export worker plays the
+meshing journal and converts it with radia.cubit_to_netgen, one independent
+Cubit run per order; no GUI is started.
 """
 
 from __future__ import annotations
@@ -13,11 +15,11 @@ import importlib.metadata
 import json
 import math
 import platform
-import subprocess
 import time
 from pathlib import Path
 
 from radia.vol_check import check_consistency
+from radia_mcp.cubit import export_runner
 from netgen.occ import Pnt, Sphere
 from ngsolve import (
     BND, VOL, BilinearForm, CoefficientFunction, GridFunction, H1, Integrate,
@@ -67,11 +69,7 @@ def solve(mesh: Mesh, order: int) -> dict:
     }
 
 
-def journal(run_dir: Path) -> str:
-    exports = "\n".join(
-        f'export vol "{(run_dir / f"capacitor_o{p}.vol").as_posix()}" order {p} overwrite'
-        for p in ORDERS
-    )
+def journal() -> str:
     return (
         "reset\ncreate sphere radius 1\ncreate sphere radius 0.3\n"
         "subtract volume 2 from volume 1\n"
@@ -79,44 +77,42 @@ def journal(run_dir: Path) -> str:
         "block 1 volume all\nblock 1 name \"dielectric\"\n"
         "sideset 1 surface 1\nsideset 1 name \"outer\"\n"
         "sideset 2 surface 3\nsideset 2 name \"inner\"\n"
-        f"{exports}\nexit 0\n"
     )
 
 
-def cubit_run(exe: Path, run_dir: Path, timeout: int) -> list[dict]:
+def cubit_run(cubit_bin: Path | None, run_dir: Path, timeout: int) -> list[dict]:
     run_dir.mkdir(parents=True, exist_ok=True)
     driver = run_dir / "driver.jou"
-    driver.write_text(journal(run_dir), encoding="utf-8")
-    started = time.monotonic()
-    proc = subprocess.run(
-        [str(exe), "-batch", "-nographics", "-nojournal",
-         "-commandplugindir", str(exe.parent / "plugins"), str(driver)],
-        cwd=run_dir, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=timeout,
-    )
-    elapsed = time.monotonic()-started
-    (run_dir / "cubit.log").write_text(
-        f"exit={proc.returncode}\n=== STDOUT ===\n{proc.stdout}\n=== STDERR ===\n{proc.stderr}",
-        encoding="utf-8",
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"Cubit exited {proc.returncode}; see {run_dir / 'cubit.log'}")
+    driver.write_text(journal(), encoding="utf-8")
     rows = []
     for order in ORDERS:
         vol = run_dir / f"capacitor_o{order}.vol"
-        if not vol.is_file():
-            raise RuntimeError(f"Cubit exit {proc.returncode}; missing {vol}")
+        export = _export(driver, vol, order, cubit_bin, timeout)
         gate = check_consistency(vol, strict_labels=True,
                                  required_boundaries=("inner", "outer"),
                                  required_materials=("dielectric",))
         row = solve(Mesh(str(vol)), order)
         row.update(route="cubit_export_netgen", run_dir=str(run_dir),
-                   cubit_exit=proc.returncode, mesh_seconds=elapsed,
+                   export_status=export["export_status"], mesh_seconds=export["export_seconds"],
                    vol_check_passed=gate["passed"],
                    vol_check_warnings=gate["warnings"],
                    invalid_jacobian_samples=gate["quality"]["invalid_jacobian_sample_count"])
         rows.append(row)
     return rows
+
+
+def _export(journal: Path, vol: Path, order: int, cubit_bin: Path | None, timeout: int) -> dict:
+    """One independent headless Cubit run: the radia-mcp export worker plays
+    ``journal`` and writes ``vol`` with radia.cubit_to_netgen."""
+    for stale in (vol, Path(str(vol) + ".json")):
+        if stale.exists():
+            stale.unlink()
+    started = time.monotonic()
+    status = export_runner.run_export(journal, vol, order, cubit_bin=cubit_bin, timeout_s=timeout)
+    if status.get("status") != "ok":
+        raise RuntimeError(f"Cubit export failed for {journal} order {order}: "
+                           f"{status.get('error_type')}: {status.get('error')}")
+    return {"export_seconds": time.monotonic() - started, "export_status": status["status"]}
 
 
 def occ_run(run_dir: Path) -> list[dict]:
@@ -142,8 +138,8 @@ def occ_run(run_dir: Path) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cubit-exe", type=Path,
-                        default=Path(r"C:\Program Files\Coreform Cubit 2025.12\bin\coreform_cubit.exe"))
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--output", type=Path,
                         default=Path(r"C:\temp\cubit-paper-capacitor-benchmark"))
     parser.add_argument("--repeats", type=int, default=2)
@@ -151,15 +147,13 @@ def main() -> None:
     args = parser.parse_args()
     if args.repeats < 2:
         parser.error("at least two independent runs are required")
-    if not args.cubit_exe.is_file():
-        parser.error(f"Cubit executable not found: {args.cubit_exe}")
     args.output.mkdir(parents=True, exist_ok=True)
     rows = []
     with TaskManager():
         for repeat in range(args.repeats):
             print(f"Cubit capacitor repeat {repeat+1}/{args.repeats}", flush=True)
             rows.extend({**row, "repeat": repeat+1} for row in cubit_run(
-                args.cubit_exe, args.output / f"cubit_{repeat+1}", args.timeout))
+                args.cubit_bin, args.output / f"cubit_{repeat+1}", args.timeout))
             print(f"Netgen/OCC capacitor repeat {repeat+1}/{args.repeats}", flush=True)
             rows.extend({**row, "repeat": repeat+1} for row in occ_run(
                 args.output / f"occ_{repeat+1}"))
@@ -169,7 +163,8 @@ def main() -> None:
                         "platform": platform.platform(),
                         "ngsolve": importlib.metadata.version("ngsolve-radia"),
                         "radia_mcp": importlib.metadata.version("radia-mcp")},
-        "cubit_exe": str(args.cubit_exe), "rows": rows,
+        "cubit_bin": str(args.cubit_bin) if args.cubit_bin else None,
+        "vol_converter": "radia.cubit_to_netgen via radia_mcp.cubit.export_runner", "rows": rows,
     }
     for route in ("cubit_export_netgen", "netgen_occ_native"):
         for repeat in range(1, args.repeats+1):

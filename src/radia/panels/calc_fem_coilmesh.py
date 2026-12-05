@@ -969,9 +969,9 @@ def main():
                 return {"error":
                         f"--require-kelvin: .vol has 'kelvin' material but "
                         f"no usable Kelvin pairs: {exc}. Export it with the "
-                        f"Kelvin pairs (export vol ... kelvin_tx/ty/tz "
-                        f"kelvin_match; radia_mcp.cubit.kelvin."
-                        f"export_arguments(info))."}
+                        f"Kelvin pairs (radia_mcp cubit_export_vol with add_kelvin, or "
+                        f"radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=info) "
+                        f"after add_kelvin_cubit)."}
         if args.impedance_model == "esim" and not args.bh_file:
             return {
                 "error": "--impedance-model esim requires --bh-file "

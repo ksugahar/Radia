@@ -42,12 +42,18 @@ def run(args: argparse.Namespace) -> dict:
     out = Path(args.out).resolve()
     periodic = json.loads(args.periodic) if args.periodic else None
     kelvin_options = json.loads(args.kelvin) if args.kelvin else {}
+    # Pairs for a Kelvin block the journal built itself: its R and center.
+    kelvin_pairs = json.loads(args.kelvin_pairs) if getattr(args, "kelvin_pairs", "") else None
     from radia_mcp.cubit import kelvin as _kelvin
     wants_kelvin = _kelvin.validate_options(kelvin_options)["add_kelvin"]
-    if wants_kelvin and periodic:
+    if kelvin_pairs is not None:
+        _kelvin.pair_fields(kelvin_pairs)
+        if wants_kelvin:
+            raise ValueError("Kelvin pairs from the journal and add_kelvin cannot be combined")
+    if (wants_kelvin or kelvin_pairs is not None) and periodic:
         raise ValueError("one named periodic group per export: kt periodic fields and "
                          "Kelvin pairs cannot be combined")
-    if wants_kelvin or periodic:
+    if wants_kelvin or kelvin_pairs is not None or periodic:
         # Named periodic groups publish only to a fresh path; never delete files.
         existing = [str(p) for p in (out, Path(str(out) + ".json"), Path(str(out) + ".partial.vol"))
                     if os.path.lexists(p)]
@@ -75,8 +81,10 @@ def run(args: argparse.Namespace) -> dict:
         if not kelvin_info:
             raise RuntimeError("the journal already built a Kelvin block, so its offset is unknown "
                                "here; leave the Kelvin step to the export options")
+    if kelvin_pairs is not None:
+        kelvin_info = kelvin_pairs
     from radia_mcp.cubit import vol_mesh
-    mesh, companion = vol_mesh._build(args.order, kelvin_info if wants_kelvin else None,
+    mesh, companion = vol_mesh._build(args.order, kelvin_info if wants_kelvin or kelvin_pairs else None,
                                       None, periodic, metadata=True)
     mesh.Save(str(out))
     companion["export_time_s"] = round(time.perf_counter() - started, 3)
@@ -100,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--token", required=True, help="run token echoed into the status file")
     parser.add_argument("--periodic", default="", help="JSON object with the nine periodic_* fields")
     parser.add_argument("--kelvin", default="", help="JSON object with the Kelvin options")
+    parser.add_argument("--kelvin-pairs", default="",
+                        help="JSON object {R, center} of a Kelvin block the journal built")
     args = parser.parse_args(argv)
     try:
         status = run(args)

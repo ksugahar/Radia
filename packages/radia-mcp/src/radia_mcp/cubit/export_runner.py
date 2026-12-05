@@ -119,7 +119,8 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
                python: str | os.PathLike[str] | None = None,
                periodic: dict[str, Any] | None = None,
                timeout_s: float = 1800.0,
-               kelvin: dict[str, Any] | None = None) -> dict[str, Any]:
+               kelvin: dict[str, Any] | None = None,
+               kelvin_pairs: dict[str, Any] | None = None) -> dict[str, Any]:
     """Export ``journal`` to a curved ``.vol`` through the isolated worker.
 
     Returns the worker's status JSON (companion record and sha256 included)
@@ -127,6 +128,9 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     :class:`WorkerRuntimeError` for a missing runtime; a failed export is
     returned as ``status == "error"`` with the worker's own message.
     The worker uses the converter from its installed Radia wheel.
+    ``kelvin`` runs Auto-Kelvin after the journal; ``kelvin_pairs`` is the
+    ``{"R", "center"}`` of a Kelvin block the journal built itself (the
+    ``add_kelvin_cubit`` return), which the converter then pairs.
     """
     if int(order) != order or order < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")
@@ -135,6 +139,11 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     periodic_arguments(periodic)  # all nine fields or none; raises otherwise
     kelvin = dict(kelvin or {})
     _kelvin.validate_options(kelvin)
+    if kelvin_pairs is not None:
+        offset, _ = _kelvin.pair_fields(kelvin_pairs)
+        kelvin_pairs = {"R": float(kelvin_pairs["R"]), "center": offset}
+        if kelvin.get("add_kelvin") or periodic:
+            raise ValueError("kelvin_pairs cannot be combined with add_kelvin or periodic")
     journal_path = Path(journal).resolve()
     if not journal_path.is_file():
         raise FileNotFoundError(f"journal not found: {journal_path}")
@@ -156,7 +165,7 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     lock = _claim(out)
     try:
         result = _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
-                                periodic, kelvin, timeout_s)
+                                periodic, kelvin, timeout_s, kelvin_pairs)
     except BaseException as exc:
         release_error = _release(lock)
         if release_error:
@@ -209,7 +218,7 @@ def _sha256(path: Path) -> str:
 
 
 def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
-                   periodic, kelvin, timeout_s) -> dict[str, Any]:
+                   periodic, kelvin, timeout_s, kelvin_pairs=None) -> dict[str, Any]:
     token = uuid.uuid4().hex
     stage = out.parent / f".{out.name}.{token}.stage"
     stage.mkdir()
@@ -227,6 +236,8 @@ def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
             command += ["--periodic", json.dumps(periodic)]
         if kelvin.get("add_kelvin"):
             command += ["--kelvin", json.dumps(kelvin)]
+        if kelvin_pairs is not None:
+            command += ["--kelvin-pairs", json.dumps(kelvin_pairs)]
         # cwd stays the destination's parent so relative paths in the journal
         # resolve as before; every staged output is passed as an absolute path.
         run = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, cwd=str(out.parent),
