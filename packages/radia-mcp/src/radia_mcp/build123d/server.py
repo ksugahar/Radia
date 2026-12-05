@@ -1720,7 +1720,8 @@ async def build123d_run(script: str, params: dict[str, object] | None = None, ex
     lengths. Measurements stored in a top-level dict named `report` are
     returned with the result. STEP readback measures clearance, interference and shared face
     area for every solid pair.
-    Each run saves its STEP in a separate directory under export_dir.
+    Each run saves model.step in export_dir/run-001, run-002, ... (run_dir in the reply).
+    When a report exists the reply is {status, report, readback}.
     """
     import anyio
 
@@ -1749,7 +1750,7 @@ def _build123d_run_sync(script: str, params: dict[str, object], export_dir: str)
     try:
         root = Path(export_dir).resolve()
         root.mkdir(parents=True, exist_ok=True)
-        run_dir = tempfile.mkdtemp(prefix="build123d-", dir=root)
+        run_dir = _next_run_dir(root)
     except OSError as exc:
         return _dumps(_error_payload_common("export", str(exc)))
 
@@ -1758,8 +1759,26 @@ def _build123d_run_sync(script: str, params: dict[str, object], export_dir: str)
         {"script": script, "params": params, "export_dir": run_dir, "export_name": "model"},
         timeout_s=_ISOLATED_TIMEOUT_S, stage="exec",
     ))
-    result.update(params=params, script_sha256=hashlib.sha256(script.encode("utf-8")).hexdigest())
+    result.update(params=params, script_sha256=hashlib.sha256(script.encode("utf-8")).hexdigest(),
+                  run_dir=run_dir)
+    # The script's own measurements come first, apart from the readback.
+    if "report" in result or "report_error" in result:
+        head = {k: result.pop(k) for k in ("status", "report", "report_error", "run_dir") if k in result}
+        result = {**head, "readback": result}
     return _dumps(result, indent=2)
+
+
+def _next_run_dir(root: Path) -> str:
+    """run-001, run-002, ... under root, so each run has a predictable folder."""
+    n = 1 + max((int(d.name[4:]) for d in root.glob("run-[0-9][0-9][0-9]")
+                 if d.name[4:].isdigit()), default=0)
+    while True:
+        d = root / f"run-{n:03d}"
+        try:
+            d.mkdir()
+            return str(d)
+        except FileExistsError:
+            n += 1
 
 
 @mcp.tool()
@@ -4620,8 +4639,9 @@ def build123d_inspect_step(path: str) -> str:
     warnings: list[str] = []
     for i, sh in enumerate(shapes):
         info: dict = {"index": i, "type": type(sh).__name__,
-                      "label": (sh.label if getattr(sh, "label", None)
-                                else "(none)")}
+                      "label": ((sh.label or "").strip()
+                                if (getattr(sh, "label", "") or "").strip().upper()
+                                not in _GENERIC_CAD_LABELS else "(none)")}
         try:
             info["is_valid"] = bool(sh.is_valid)
         except Exception:
