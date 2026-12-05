@@ -6,18 +6,24 @@ Regenerate when bumping build123d in the environment.
 
 API_REFERENCE = '''# build123d API reference (auto-generated)
 
-build123d version: 0.10.0
+build123d version: 0.13.0
 
 ## Functions (module-level, Algebra API)
 
 ### add(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | build123d.topology.composite.Compound | build123d.build_common.Builder | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | build123d.topology.composite.Compound | build123d.build_common.Builder], rotation: float | build123d.geometry.Rotation | tuple[float, float, float] | None = None, clean: bool = True, mode: build123d.build_enums.Mode = <Mode.ADD>) -> build123d.topology.composite.Compound
-- Generic Object: Add Object to Part or Sketch
+- Generic Object: Add Object to Part, Sketch, or Line
+
+### all_location_like(items: 'Iterable[Any]') -> 'list[Location | Plane]'
+- Returns the items as a list unless any of them is not an instance of `Location | Plane`.
 
 ### ansi_pattern(*args)
 - Prepare an ANSI line pattern for ezdxf usage.
 
-### available_fonts() -> list[build123d.utils.FontInfo]
-- Get list of available fonts by name and available styles (also called aspects).
+### apply_location_like(obj: 'MovableT', other: 'Location | Plane | Iterable[Location | Plane]') -> 'MovableT | list[MovableT]'
+- Position obj by a Location or Plane, or once per item of an iterable.
+
+### available_fonts() -> list[build123d.text.FontInfo]
+- Get available fonts without initializing the font manager on import.
 
 ### bounding_box(objects: build123d.topology.shape_core.Shape | collections.abc.Iterable[build123d.topology.shape_core.Shape] | None = None, mode: build123d.build_enums.Mode = <Mode.PRIVATE>) -> build123d.topology.composite.Sketch | build123d.topology.composite.Part
 - Generic Operation: Add Bounding Box
@@ -27,6 +33,9 @@ build123d version: 0.10.0
 
 ### delta(shapes_one: 'Iterable[Shape]', shapes_two: 'Iterable[Shape]') -> 'list[Shape]'
 - Compare the OCCT objects of each list and return the differences
+
+### detect_primitives(mesh: 'Shape') -> 'tuple[ShapeList[Face], ShapeList[Face], list[str]]'
+- Detect analytic primitives in a mesh and return faces, leftovers, and code.
 
 ### downcast(obj: 'TopoDS_Shape') -> 'TopoDS_Shape'
 - Downcasts a TopoDS object to suitable specialized type
@@ -43,17 +52,23 @@ build123d version: 0.10.0
 ### edges_to_wires(edges: 'Iterable[Edge]', tol: 'float' = 1e-06) -> 'ShapeList[Wire]'
 - Convert edges to a list of wires.
 
-### export_brep(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes | _io.BytesIO) -> bool
+### export_brep(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes | _io.BytesIO | typing.BinaryIO) -> bool
 - Export this shape to a BREP file
 
 ### export_gltf(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes, unit: build123d.build_enums.Unit = <Unit.MM>, binary: bool = False, linear_deflection: float = 0.001, angular_deflection: float = 0.1) -> bool
 - export_gltf
 
-### export_step(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes, unit: build123d.build_enums.Unit = <Unit.MM>, write_pcurves: bool = True, precision_mode: build123d.build_enums.PrecisionMode = <PrecisionMode.AVERAGE>, *, timestamp: str | datetime.datetime | None = None) -> bool
+### export_obj(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes | _io.BytesIO | typing.BinaryIO, linear_deflection: float = 0.001, angular_deflection: float = 0.1, include_uvs: bool = True, atlas_packing: bool = True, atlas_gutter: float = 0.0) -> bool
+- export_obj
+
+### export_step(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes | _io.BytesIO | typing.BinaryIO, unit: build123d.build_enums.Unit = <Unit.MM>, write_pcurves: bool = True, precision_mode: build123d.build_enums.PrecisionMode = <PrecisionMode.AVERAGE>, *, timestamp: str | datetime.datetime | None = None) -> bool
 - export_step
 
 ### export_stl(to_export: build123d.topology.shape_core.Shape, file_path: os.PathLike | str | bytes, tolerance: float = 0.001, angular_tolerance: float = 0.1, ascii_format: bool = False) -> bool
 - Export STL
+
+### export_to_pcbway(to_export: build123d.topology.shape_core.Shape, unit: build123d.build_enums.Unit = <Unit.MM>, write_pcurves: bool = True, precision_mode: build123d.build_enums.PrecisionMode = <PrecisionMode.AVERAGE>) -> str
+- Export a shape to PCBWay for quoting.
 
 ### extrude(to_extrude: 'Face | Sketch | None' = None, amount: 'float | None' = None, dir: 'VectorLike | None' = None, until: 'Until | None' = None, target: 'Compound | Solid | None' = None, both: 'bool' = False, taper: 'float' = 0.0, clean: 'bool' = True, mode: 'Mode' = <Mode.ADD>) -> 'Part'
 - Part Operation: extrude
@@ -76,23 +91,29 @@ build123d version: 0.10.0
 ### flatten_sequence(*obj: 'T') -> 'ShapeList[Any]'
 - Convert a sequence of object potentially containing iterables into a flat list
 
-### full_round(edge: 'Edge', invert: 'bool' = False, voronoi_point_count: 'int' = 100, mode: 'Mode' = <Mode.REPLACE>) -> 'tuple[Sketch, Vector, float]'
+### full_round(edge: 'Edge', invert: 'bool' = False, voronoi_point_count: 'int' = 100, mode: 'Mode' = <Mode.REPLACE>) -> 'Sketch'
 - Sketch Operation: full_round
 
 ### import_brep(file_name: os.PathLike | str | bytes) -> build123d.topology.shape_core.Shape
 - Import shape from a BREP file
 
+### import_dxf(dxf_file: str | os.PathLike | typing.TextIO | typing.BinaryIO) -> build123d.topology.shape_core.ShapeList
+- Import shapes from a DXF file
+
 ### import_step(filename: os.PathLike | str | bytes) -> build123d.topology.composite.Compound
 - import_step
 
-### import_stl(file_name: os.PathLike | str | bytes) -> build123d.topology.two_d.Face
+### import_stl(file_name: os.PathLike | str | bytes, model_unit: build123d.build_enums.Unit = <Unit.MM>) -> build123d.topology.two_d.Face
 - import_stl
 
-### import_svg(svg_file: str | pathlib.Path | typing.TextIO, *, flip_y: bool = True, align: build123d.build_enums.Align | tuple[build123d.build_enums.Align, build123d.build_enums.Align] | None = <Align.MIN>, ignore_visibility: bool = False, label_by: Union[Literal['id', 'class', 'inkscape:label'], str] = 'id', is_inkscape_label: bool | None = None) -> build123d.topology.shape_core.ShapeList[build123d.topology.one_d.Wire | build123d.topology.two_d.Face]
+### import_svg(svg_file: str | pathlib.Path | typing.TextIO, *, flip_y: bool = True, align: build123d.build_enums.Align | tuple[build123d.build_enums.Align, build123d.build_enums.Align] | None = <Align.MIN>, ignore_visibility: bool = False, label_by: Union[Literal['id', 'class', 'inkscape:label'], str] = 'id') -> build123d.topology.shape_core.ShapeList[build123d.topology.one_d.Wire | build123d.topology.two_d.Face]
 - import_svg
 
-### import_svg_as_buildline_code(file_name: os.PathLike | str | bytes) -> tuple[str, str]
+### import_svg_as_buildline_code(file_name: os.PathLike | str | bytes, precision: int = 6) -> tuple[str, str]
 - translate_to_buildline_code
+
+### insert(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | build123d.topology.composite.Compound | build123d.build_common.Builder | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | build123d.topology.composite.Compound | build123d.build_common.Builder], rotation: float | build123d.geometry.Rotation | tuple[float, float, float] | None = None, clean: bool = True, mode: build123d.build_enums.Mode = <Mode.ADD>) -> build123d.topology.composite.Compound
+- Generic Object: Insert Object into Part, Sketch, or Line
 
 ### isclose_b(x: 'float', y: 'float', rel_tol=1e-09, abs_tol=1e-14) -> 'bool'
 - Determine whether two floating point numbers are close in value.
@@ -106,13 +127,13 @@ build123d version: 0.10.0
 ### make_brake_formed(thickness: 'float', station_widths: 'float | Iterable[float]', line: 'Edge | Wire | Curve | None' = None, side: 'Side' = <Side.LEFT>, kind: 'Kind' = <Kind.ARC>, clean: 'bool' = True, mode: 'Mode' = <Mode.ADD>) -> 'Part'
 - make_brake_formed
 
-### make_face(edges: 'Edge | Iterable[Edge] | None' = None, mode: 'Mode' = <Mode.ADD>) -> 'Sketch'
+### make_face(edges: 'Edge | Wire | Curve | Iterable[Edge | Wire | Curve] | None' = None, mode: 'Mode' = <Mode.ADD>) -> 'Sketch'
 - Sketch Operation: make_face
 
 ### make_hull(edges: 'Edge | Iterable[Edge] | None' = None, mode: 'Mode' = <Mode.ADD>) -> 'Sketch'
 - Sketch Operation: make_hull
 
-### mirror(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.composite.Compound | build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.composite.Compound | build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part] | None = None, about: build123d.geometry.Plane = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, -1.00, 0.00)), mode: build123d.build_enums.Mode = <Mode.ADD>) -> build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | build123d.topology.composite.Compound
+### mirror(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.composite.Compound | build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.composite.Compound | build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part] | None = None, about: build123d.geometry.Plane = Plane((0, 0, 0), (1, 0, 0), (0, -1, 0)), mode: build123d.build_enums.Mode = <Mode.ADD>) -> build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | build123d.topology.composite.Compound
 - Generic Operation: mirror
 
 ### modify_copyreg()
@@ -139,13 +160,13 @@ build123d version: 0.10.0
 ### project_workplane(origin: 'VectorLike | Vertex', x_dir: 'VectorLike | Vertex', projection_dir: 'VectorLike', distance: 'float') -> 'Plane'
 - Part Operation: project_workplane
 
-### revolve(profiles: 'Face | Iterable[Face] | None' = None, axis: 'Axis' = ((0.0, 0.0, 0.0),(0.0, 0.0, 1.0)), revolution_arc: 'float' = 360.0, clean: 'bool' = True, mode: 'Mode' = <Mode.ADD>) -> 'Part'
+### revolve(profiles: 'Face | Iterable[Face] | None' = None, axis: 'Axis' = Axis((0, 0, 0), (0, 0, 1)), revolution_arc: 'float' = 360.0, clean: 'bool' = True, mode: 'Mode' = <Mode.ADD>) -> 'Part'
 - Part Operation: Revolve
 
-### scale(objects: build123d.topology.shape_core.Shape | collections.abc.Iterable[build123d.topology.shape_core.Shape] | None = None, by: float | tuple[float, float, float] = 1, mode: build123d.build_enums.Mode = <Mode.REPLACE>) -> build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | build123d.topology.composite.Compound
+### scale(objects: build123d.topology.shape_core.Shape | collections.abc.Iterable[build123d.topology.shape_core.Shape] | None = None, by: float | tuple[float, float, float] = 1, about: build123d.geometry.Vector | tuple[float, float] | tuple[float, float, float] | collections.abc.Sequence[float] | None = None, mode: build123d.build_enums.Mode = <Mode.REPLACE>) -> build123d.topology.composite.Curve | build123d.topology.composite.Sketch | build123d.topology.composite.Part | build123d.topology.composite.Compound
 - Generic Operation: scale
 
-### section(obj: 'Part | None' = None, section_by: 'Plane | Iterable[Plane]' = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, -1.00, 0.00)), height: 'float' = 0.0, clean: 'bool' = True, mode: 'Mode' = <Mode.PRIVATE>) -> 'Sketch'
+### section(obj: 'Part | None' = None, section_by: 'Plane | Iterable[Plane]' = Plane((0, 0, 0), (1, 0, 0), (0, -1, 0)), height: 'float' = 0.0, clean: 'bool' = True, mode: 'Mode' = <Mode.PRIVATE>) -> 'Sketch'
 - Part Operation: section
 
 ### solid(self, select: 'Select' = <Select.ALL>) -> 'Solid'
@@ -157,7 +178,7 @@ build123d version: 0.10.0
 ### sort_wires_by_build_order(wire_list: 'list[Wire]') -> 'list[list[Wire]]'
 - Tries to determine how wires should be combined into faces.
 
-### split(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid] | None = None, bisect_by: build123d.geometry.Plane | build123d.topology.two_d.Face | build123d.topology.two_d.Shell = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, -1.00, 0.00)), keep: build123d.build_enums.Keep = <Keep.TOP>, mode: build123d.build_enums.Mode = <Mode.REPLACE>)
+### split(objects: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | collections.abc.Iterable[build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid] | None = None, bisect_by: build123d.geometry.Plane | build123d.topology.two_d.Face | build123d.topology.two_d.Shell = Plane((0, 0, 0), (1, 0, 0), (0, -1, 0)), keep: build123d.build_enums.Keep = <Keep.TOP>, mode: build123d.build_enums.Mode = <Mode.REPLACE>)
 - Generic Operation: split
 
 ### sweep(sections: build123d.topology.composite.Compound | build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid | collections.abc.Iterable[build123d.topology.composite.Compound | build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | build123d.topology.two_d.Face | build123d.topology.three_d.Solid] | None = None, path: build123d.topology.composite.Curve | build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | collections.abc.Iterable[build123d.topology.one_d.Edge] | None = None, multisection: bool = False, is_frenet: bool = False, transition: build123d.build_enums.Transition = <Transition.TRANSFORMED>, normal: build123d.geometry.Vector | tuple[float, float] | tuple[float, float, float] | collections.abc.Sequence[float] | None = None, binormal: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire | None = None, clean: bool = True, mode: build123d.build_enums.Mode = <Mode.ADD>) -> build123d.topology.composite.Part | build123d.topology.composite.Sketch
@@ -166,8 +187,11 @@ build123d version: 0.10.0
 ### thicken(to_thicken: 'Face | Sketch | None' = None, amount: 'float | None' = None, normal_override: 'VectorLike | None' = None, both: 'bool' = False, clean: 'bool' = True, mode: 'Mode' = <Mode.ADD>) -> 'Part'
 - Part Operation: thicken
 
-### to_align_offset(min_point: 'VectorLike', max_point: 'VectorLike', align: 'Align2DType | Align3DType', center: 'VectorLike | None' = None) -> 'Vector'
+### to_align_offset(min_point: 'VectorLike', max_point: 'VectorLike', align: 'Align2D | Align3D', center: 'VectorLike | None' = None) -> 'Vector'
 - Amount to move object to achieve the desired alignment
+
+### topo_distance_to(other: 'Shape | Iterable[Shape]') -> 'Callable[[Shape], int | float]'
+- Return a key function that yields topological distance to ``other``.
 
 ### topo_explore_common_vertex(edge1: 'Edge | TopoDS_Edge', edge2: 'Edge | TopoDS_Edge') -> 'Vertex | None'
 - Given two edges, find the common vertex
@@ -210,7 +234,7 @@ build123d version: 0.10.0
 
 ### class BuildLine : Builder
 - BuildLine
-- ctor: `BuildLine(self, workplane: 'Face | Plane | Location' = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, 0.00, 1.00)), mode: 'Mode' = <Mode.ADD>)`
+- ctor: `BuildLine(self, placement: 'Face | Plane | Location' = Plane((0, 0, 0), (1, 0, 0), (0, 0, 1)), mode: 'Mode' = <Mode.ADD>)`
   - `edge(self, select: 'Select' = <Select.ALL>) -> 'Edge'` — Return Edge
   - `edges(self, select: 'Select' = <Select.ALL>) -> 'ShapeList[Edge]'` — Return Edges
   - `face(self, *args)` — face() not implemented
@@ -225,7 +249,7 @@ build123d version: 0.10.0
 
 ### class BuildPart : Builder
 - BuildPart
-- ctor: `BuildPart(self, *workplanes: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
+- ctor: `BuildPart(self, *placements: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
   - `edge(self, select: 'Select' = <Select.ALL>) -> 'Edge'` — Return Edge
   - `edges(self, select: 'Select' = <Select.ALL>) -> 'ShapeList[Edge]'` — Return Edges
   - `face(self, select: 'Select' = <Select.ALL>) -> 'Face'` — Return Face
@@ -238,9 +262,14 @@ build123d version: 0.10.0
   - `wire(self, select: 'Select' = <Select.ALL>) -> 'Wire'` — Return Wire
   - … +1 more methods
 
+### class BuildScope
+- Immutable context state shared by Builders and BaseObjects.
+- ctor: `BuildScope(self, parent: 'BuildScope | None' = None, builder: 'Builder | None' = None, operation_locations: 'tuple[Location, ...]' = <factory>, publication_locations: 'tuple[Location, ...]' = <factory>, output_placements: 'tuple[Location, ...]' = <factory>, owner: 'object | None' = None, publication_target: 'Builder | None' = None, isolated: 'bool' = False, location_context: 'LocationList | None' = None, object_context: 'BuildScope | None' = None, object_local_locations: 'tuple[Location, ...]' = <factory>, object_placements: 'tuple[Location, ...]' = <factory>) -> None`
+  - `derive(self, *, builder: 'Builder | None | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, operation_locations: 'tuple[Location, ...] | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, publication_locations: 'tuple[Location, ...] | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, output_placements: 'tuple[Location, ...] | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, owner: 'object | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, publication_target: 'Builder | None | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, isolated: 'bool | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, location_context: 'LocationList | None | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, object_context: 'BuildScope | None | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, object_local_locations: 'tuple[Location, ...] | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>, object_placements: 'tuple[Location, ...] | _InheritedScopeValue' = <build123d.build_common._InheritedScopeValue object at 0x0000016EDC1E8110>) -> 'BuildScope'` — Create a child scope, inheriting arguments that were omitted.
+
 ### class BuildSketch : Builder
 - BuildSketch
-- ctor: `BuildSketch(self, *workplanes: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
+- ctor: `BuildSketch(self, *placements: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
   - `consolidate_edges(self) -> 'Wire | list[Wire]'` — Unify pending edges into one or more Wires
   - `edge(self, select: 'Select' = <Select.ALL>) -> 'Edge'` — Return Edge
   - `edges(self, select: 'Select' = <Select.ALL>) -> 'ShapeList[Edge]'` — Return Edges
@@ -255,7 +284,7 @@ build123d version: 0.10.0
 
 ### class Builder
 - Builder
-- ctor: `Builder(self, *workplanes: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
+- ctor: `Builder(self, *placements: 'Face | Plane | Location', mode: 'Mode' = <Mode.ADD>)`
   - `edge(self, select: 'Select' = <Select.ALL>) -> 'Edge'` — Return Edge
   - `edges(self, select: 'Select' = <Select.ALL>) -> 'ShapeList[Edge]'` — Return Edges
   - `face(self, select: 'Select' = <Select.ALL>) -> 'Face'` — Return Face
@@ -274,92 +303,92 @@ build123d version: 0.10.0
 ### class Box : BasePartObject, Part, Compound
 - Part Object: Box
 - ctor: `Box(self, length: 'float', width: 'float', height: 'float', rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Cone : BasePartObject, Part, Compound
 - Part Object: Cone
 - ctor: `Cone(self, bottom_radius: 'float', top_radius: 'float', height: 'float', arc_size: 'float' = 360, rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Cylinder : BasePartObject, Part, Compound
 - Part Object: Cylinder
 - ctor: `Cylinder(self, radius: 'float', height: 'float', arc_size: 'float' = 360, rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Sphere : BasePartObject, Part, Compound
 - Part Object: Sphere
 - ctor: `Sphere(self, radius: 'float', arc_size1: 'float' = -90, arc_size2: 'float' = 90, arc_size3: 'float' = 360, rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Torus : BasePartObject, Part, Compound
 - Part Object: Torus
 - ctor: `Torus(self, major_radius: 'float', minor_radius: 'float', minor_start_angle: 'float' = 0, minor_end_angle: 'float' = 360, major_angle: 'float' = 360, rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Wedge : BasePartObject, Part, Compound
 - Part Object: Wedge
 - ctor: `Wedge(self, xsize: 'float', ysize: 'float', zsize: 'float', xmin: 'float', zmin: 'float', xmax: 'float', zmax: 'float', rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align]' = (<Align.CENTER>, <Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 
 ## 2D primitives
@@ -367,8 +396,9 @@ build123d version: 0.10.0
 ### class Airfoil : BaseLineObject, Wire, Mixin1D
 - Create an airfoil described by a 4-digit (or fractional) NACA airfoil
 - ctor: `Airfoil(self, airfoil_code: 'str', n_points: 'int' = 50, finite_te: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Wire'` — chamfer_2d
   - `clean(self) -> 'Self'` — clean
@@ -376,210 +406,209 @@ build123d version: 0.10.0
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combine(wires: 'Iterable[Wire | Edge]', tol: 'float' = 1e-09) -> 'ShapeList[Wire]'` — combine
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - … +85 more methods
+  - … +92 more methods
 
 ### class Arrow : BaseSketchObject, Sketch, Compound
 - Sketch Object: Arrow with shaft
 - ctor: `Arrow(self, arrow_size: float, shaft_path: build123d.topology.one_d.Edge | build123d.topology.one_d.Wire, shaft_width: float, head_at_start: bool = True, head_type: build123d.build_enums.HeadType = <HeadType.CURVED>, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Circle : BaseSketchObject, Sketch, Compound
 - Sketch Object: Circle
-- ctor: `Circle(self, radius: 'float', align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+- ctor: `Circle(self, radius: 'float', arc_size: 'float' = 360.0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Ellipse : BaseSketchObject, Sketch, Compound
 - Sketch Object: Ellipse
 - ctor: `Ellipse(self, x_radius: 'float', y_radius: 'float', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Polygon : BaseSketchObject, Sketch, Compound
 - Sketch Object: Polygon
-- ctor: `Polygon(self, *pts: 'VectorLike | Iterable[VectorLike]', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+- ctor: `Polygon(self, *pts: 'VectorLike | Iterable[VectorLike]', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.NONE>, <Align.NONE>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Rectangle : BaseSketchObject, Sketch, Compound
 - Sketch Object: Rectangle
 - ctor: `Rectangle(self, width: 'float', height: 'float', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class RegularPolygon : BaseSketchObject, Sketch, Compound
 - Sketch Object: Regular Polygon
 - ctor: `RegularPolygon(self, radius: 'float', side_count: 'int', major_radius: 'bool' = True, rotation: 'float' = 0, align: 'tuple[Align, Align]' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class SlotArc : BaseSketchObject, Sketch, Compound
 - Sketch Object: Slot Arc
 - ctor: `SlotArc(self, arc: 'Edge | Wire', height: 'float', rotation: 'float' = 0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class SlotCenterPoint : BaseSketchObject, Sketch, Compound
 - Sketch Object: Slot Center Point
 - ctor: `SlotCenterPoint(self, center: 'VectorLike', point: 'VectorLike', height: 'float', rotation: 'float' = 0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class SlotCenterToCenter : BaseSketchObject, Sketch, Compound
 - Sketch Object: Slot Center To Center
 - ctor: `SlotCenterToCenter(self, center_separation: 'float', height: 'float', rotation: 'float' = 0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class SlotOverall : BaseSketchObject, Sketch, Compound
 - Sketch Object: Slot Overall
 - ctor: `SlotOverall(self, width: 'float', height: 'float', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Text : BaseSketchObject, Sketch, Compound
 - Sketch Object: Text
-- ctor: `Text(self, txt: 'str', font_size: 'float', font: 'str' = 'Arial', font_path: 'str | None' = None, font_style: 'FontStyle' = <FontStyle.REGULAR>, text_align: 'tuple[TextAlign, TextAlign]' = (<TextAlign.CENTER>, <TextAlign.CENTER>), align: 'Align | tuple[Align, Align] | None' = None, path: 'Edge | Wire | None' = None, position_on_path: 'float' = 0.0, rotation: 'float' = 0.0, mode: 'Mode' = <Mode.ADD>)`
+- ctor: `Text(self, txt: 'str', font_size: 'float', font: 'str' = 'Arial', font_path: 'PathLike[str] | str | None' = None, font_style: 'FontStyle' = <FontStyle.REGULAR>, text_align: 'tuple[TextAlign, TextAlign]' = (<TextAlign.CENTER>, <TextAlign.CENTER>), align: 'Align | tuple[Align, Align] | None' = None, path: 'Edge | Wire | None' = None, position_on_path: 'float' = 0.0, single_line_width: 'float | None' = None, rotation: 'float' = 0.0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Trapezoid : BaseSketchObject, Sketch, Compound
 - Sketch Object: Trapezoid
 - ctor: `Trapezoid(self, width: 'float', height: 'float', left_side_angle: 'float', right_side_angle: 'float | None' = None, rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Triangle : BaseSketchObject, Sketch, Compound
 - Sketch Object: Triangle
 - ctor: `Triangle(self, *, a: 'float | None' = None, b: 'float | None' = None, c: 'float | None' = None, A: 'float | None' = None, B: 'float | None' = None, C: 'float | None' = None, align: 'Align | tuple[Align, Align] | None' = None, rotation: 'float' = 0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 
 ## Geometry primitives (Plane / Axis / Location / Vector / Color)
 
 ### class Axis
 - Axis
-- ctor: `Axis(self, *args, **kwargs)`
+- ctor: `Axis(self, *args: 'Any', **kwargs: 'Any') -> 'None'`
   - `angle_between(self, other: 'Axis') -> 'float'` — calculate angle between axes
   - `intersect(self, *args, **kwargs)` — Find intersection of axis and geometric object or shape
   - `is_coaxial(self, other: 'Axis', angular_tolerance: 'float' = 1e-05, linear_tolerance: 'float' = 1e-05) -> 'bool'` — are axes coaxial
@@ -589,22 +618,19 @@ build123d version: 0.10.0
   - `is_skew(self, other: 'Axis', tolerance: 'float' = 1e-05) -> 'bool'` — are axes skew
   - `located(self, new_location: 'Location')` — relocates self to a new location possibly changing position and direction
   - `reverse(self) -> 'Axis'` — Return a copy of self with the direction reversed
-  - `to_plane(self) -> 'Plane'` — Return self as Plane
 
 ### class Color
 - Color object based on OCCT Quantity_ColorRGBA.
 - ctor: `Color(self, *args, **kwargs)`
-  - `to_tuple(self)` — Value as tuple
+  - `categorical_set(color_count: 'int', starting_hue: 'ColorLike | float' = 0.0, alpha: 'float | Iterable[float]' = 1.0) -> 'list[Color]'` — Generate a palette of evenly spaced colors.
 
 ### class Location
 - Location in 3D space. Depending on usage can be absolute or relative.
-- ctor: `Location(self, *args, **kwargs)`
+- ctor: `Location(self, *args: 'Any', **kwargs: 'Any') -> 'None'`
   - `center(self) -> 'Vector'` — Return center of the location - useful for sorting
   - `intersect(self, *args, **kwargs)` — Find intersection of location and geometric object or shape
   - `inverse(self) -> 'Location'` — Inverted location
   - `mirror(self, mirror_plane: 'Plane') -> 'Location'` — Return a new Location mirrored across the given plane.
-  - `to_axis(self) -> 'Axis'` — Convert the location into an Axis
-  - `to_tuple(self) -> 'tuple[tuple[float, float, float], tuple[float, float, float]]'` — Convert the location to a translation, rotation tuple.
 
 ### class Locations : LocationList
 - Location Context: Push Points
@@ -615,23 +641,23 @@ build123d version: 0.10.0
 - ctor: `Matrix(self, *args, **kwargs)`
   - `inverse(self) -> 'Matrix'` — Invert Matrix
   - `multiply(self, other)` — Matrix multiplication
-  - `rotate(self, axis: 'Axis', angle: 'float')` — General rotate about axis
+  - `rotate(self, axis: 'Axis', angle: 'float')` — General rotate about axis by angle in degrees
   - `transposed_list(self) -> 'Sequence[float]'` — Needed by the cqparts gltf exporter
 
 ### class Plane
 - Plane
-- ctor: `Plane(self, *args, **kwargs)`
+- ctor: `Plane(self, *args: 'Any', **kwargs: 'Any') -> 'None'`
   - `contains(self, obj: 'VectorLike | Axis', tolerance: 'float' = 1e-06) -> 'bool'` — contains
   - `from_local_coords(self, obj: 'tuple | Vector | Any | BoundBox')` — Reposition the object relative from this plane
   - `get_topods_face_normal(face: 'TopoDS_Face') -> 'Vector'` — Find the normal at the center of a TopoDS_Face
   - `intersect(self, *args, **kwargs)` — Find intersection of plane and geometric object or shape
   - `location_between(self, other: 'Plane') -> 'Location'` — Return a location representing the translation from self to other
-  - `move(self, loc: 'Location') -> 'Plane'` — Change the position & orientation of self by applying a relative location
+  - `move(self, loc: 'Location | Plane') -> 'Plane'` — Change the position & orientation of self by applying a relative location
+  - `moved(self, loc: 'Location | Plane') -> 'Plane'` — Change the position & orientation of a copy of self by applying a relative location
   - `offset(self, amount: 'float') -> 'Plane'` — Move the Plane by amount in the direction of z_dir
   - `reverse(self) -> 'Plane'` — Reverse z direction of plane
   - `rotated(self, rotation: 'VectorLike' = (0, 0, 0), ordering: 'Extrinsic | Intrinsic | None' = None) -> 'Plane'` — Returns a copy of this plane, rotated about the specified axes
-  - `shift_origin(self, locator: 'Axis | VectorLike | Vertex') -> 'Plane'` — shift plane origin
-  - … +2 more methods
+  - … +4 more methods
 
 ### class Pos : Location
 - A position only sub-class of Location
@@ -640,13 +666,11 @@ build123d version: 0.10.0
   - `intersect(self, *args, **kwargs)` — Find intersection of location and geometric object or shape
   - `inverse(self) -> 'Location'` — Inverted location
   - `mirror(self, mirror_plane: 'Plane') -> 'Location'` — Return a new Location mirrored across the given plane.
-  - `to_axis(self) -> 'Axis'` — Convert the location into an Axis
-  - `to_tuple(self) -> 'tuple[tuple[float, float, float], tuple[float, float, float]]'` — Convert the location to a translation, rotation tuple.
 
 ### class Vector
 - Create a 3-dimensional vector
 - ctor: `Vector(self, *args, **kwargs)`
-  - `add(self: 'Vector', vec: 'VectorLike')`
+  - `add(self, vec: 'VectorLike') -> 'Vector'` — Mathematical addition function
   - `center(self) -> 'Vector'` — center
   - `cross(self, vec: 'Vector') -> 'Vector'` — Mathematical cross function
   - `distance_to_plane(self, plane: 'Plane') -> 'float'` — Minimum unsigned distance between vector and plane
@@ -656,166 +680,167 @@ build123d version: 0.10.0
   - `intersect(self, *args, **kwargs)` — Find intersection of vector and geometric object or shape
   - `multiply(self, scale: 'float') -> 'Vector'` — Mathematical multiply function
   - `normalized(self) -> 'Vector'` — Scale to length of 1
-  - … +10 more methods
+  - … +9 more methods
 
 
 ## Topology (Shape / Part / Sketch / Edge / Face / Wire / Vertex / Compound / Solid)
 
 ### class Compound : Mixin3D, Shape
 - A Compound in build123d is a topological entity representing a collection of
-- ctor: `Compound(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'str' = '', joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+- ctor: `Compound(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'FinishedMaterial | None' = None, joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Curve : Compound, Mixin3D, Shape
 - A Compound containing 1D objects - aka Edges
-- ctor: `Curve(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'str' = '', joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+- ctor: `Curve(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'FinishedMaterial | None' = None, joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Edge : Mixin1D, Shape
 - An Edge in build123d is a fundamental element in the topological data structure
 - ctor: `Edge(self, obj: 'TopoDS_Edge | Axis | None | None' = None, label: 'str' = '', color: 'Color | None' = None, parent: 'Compound | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Face : Mixin2D, Shape
 - A Face in build123d represents a 3D bounded surface within the topological data
 - ctor: `Face(self, *args: 'Any', **kwargs: 'Any')`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of Face
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Face'` — Apply 2D chamfer to a face
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +79 more methods
+  - … +85 more methods
 
 ### class Part : Compound, Mixin3D, Shape
 - A Compound containing 3D objects - aka Solids
-- ctor: `Part(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'str' = '', joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+- ctor: `Part(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'FinishedMaterial | None' = None, joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Shape
 - Shape
 - ctor: `Shape(self, obj: 'TopoDS_Shape | None' = None, label: 'str' = '', color: 'ColorLike | None' = None, parent: 'Compound | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Self'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - `copy_attributes_to(self, target: 'Shape', exceptions: 'Iterable[str] | None' = None)` — Copy common object attributes to target
-  - `cut(self, *to_cut: 'Shape') -> 'Self | ShapeList[Self]'` — Remove the positional arguments from this Shape.
-  - … +45 more methods
+  - `compute_mass(self, mass_unit: 'Unit' = <Unit.G>, length_unit: 'Unit' = <Unit.MM>) -> 'float'` — Calculates the 'mass' of an object.
+  - `compute_volume(self) -> 'float'` — Calculates the volume of an object.
+  - … +54 more methods
 
 ### class Shell : Mixin2D, Shape
 - A Shell is a fundamental component in build123d's topological data structure
 - ctor: `Shell(self, obj: 'TopoDS_Shell | Face | Iterable[Face] | None' = None, label: 'str' = '', color: 'Color | None' = None, parent: 'Compound | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self) -> 'Vector'` — Center of mass of the shell
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - `copy_attributes_to(self, target: 'Shape', exceptions: 'Iterable[str] | None' = None)` — Copy common object attributes to target
-  - … +56 more methods
+  - `compute_mass(self, mass_unit: 'Unit' = <Unit.G>, length_unit: 'Unit' = <Unit.MM>) -> 'float'` — Calculates the 'mass' of an object.
+  - … +64 more methods
 
 ### class Sketch : Compound, Mixin3D, Shape
 - A Compound containing 2D objects - aka Faces
-- ctor: `Sketch(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'str' = '', joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+- ctor: `Sketch(self, obj: 'TopoDS_Compound | Iterable[Shape] | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'FinishedMaterial | None' = None, joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None, children: 'Sequence[Shape] | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Solid : Mixin3D, Shape
 - A Solid in build123d represents a three-dimensional solid geometry
-- ctor: `Solid(self, obj: 'TopoDS_Solid | Shell | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'str' = '', joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None)`
+- ctor: `Solid(self, obj: 'TopoDS_Solid | Shell | None' = None, label: 'str' = '', color: 'Color | None' = None, material: 'FinishedMaterial | None' = None, joints: 'dict[str, Joint] | None' = None, parent: 'Compound | None' = None)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Self'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +74 more methods
+  - … +81 more methods
 
 ### class Vertex : Shape
 - A Vertex in build123d represents a zero-dimensional point in the topological
 - ctor: `Vertex(self, *args, **kwargs)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Self'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self) -> 'Vector'` — The center of a vertex is itself!
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - `copy_attributes_to(self, target: 'Shape', exceptions: 'Iterable[str] | None' = None)` — Copy common object attributes to target
-  - … +49 more methods
+  - `compute_mass(self, mass_unit: 'Unit' = <Unit.G>, length_unit: 'Unit' = <Unit.MM>) -> 'float'` — Calculates the 'mass' of an object.
+  - … +56 more methods
 
 ### class Wire : Mixin1D, Shape
 - A Wire in build123d is a topological entity representing a connected sequence
 - ctor: `Wire(self, *args, **kwargs)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Wire'` — chamfer_2d
   - `clean(self) -> 'Self'` — clean
@@ -823,21 +848,20 @@ build123d version: 0.10.0
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combine(wires: 'Iterable[Wire | Edge]', tol: 'float' = 1e-09) -> 'ShapeList[Wire]'` — combine
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - … +84 more methods
+  - … +91 more methods
 
 
 ## Joints (assembly kinematics)
 
 ### class BallJoint : Joint
 - BallJoint
-- ctor: `BallJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, joint_location: 'Location | None' = None, angular_range: 'tuple[tuple[float, float], tuple[float, float], tuple[float, float]]' = ((0, 360), (0, 360), (0, 360)), angle_reference: 'Plane' = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, 0.00, 1.00)))`
+- ctor: `BallJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, joint_location: 'Location | None' = None, angular_range: 'tuple[tuple[float, float], tuple[float, float], tuple[float, float]]' = ((0, 360), (0, 360), (0, 360)), angle_reference: 'Plane' = Plane((0, 0, 0), (1, 0, 0), (0, 0, 1)))`
   - `connect_to(self, other: 'RigidJoint', *, angles: 'RotationLike | None' = None)` — Connect BallJoint and RigidJoint
   - `relative_to(self, other: 'RigidJoint', *, angles: 'RotationLike | None' = None)` — relative_to - BallJoint
 
 ### class CylindricalJoint : Joint
 - CylindricalJoint
-- ctor: `CylindricalJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = ((0.0, 0.0, 0.0),(0.0, 0.0, 1.0)), angle_reference: 'VectorLike | None' = None, linear_range: 'tuple[float, float]' = (0, inf), angular_range: 'tuple[float, float]' = (0, 360))`
+- ctor: `CylindricalJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = Axis((0, 0, 0), (0, 0, 1)), angle_reference: 'VectorLike | None' = None, linear_range: 'tuple[float, float]' = (0, inf), angular_range: 'tuple[float, float]' = (0, 360))`
   - `connect_to(self, other: 'RigidJoint', *, position: 'float | None' = None, angle: 'float | None' = None)` — Connect CylindricalJoint and RigidJoint"
   - `relative_to(self, other: 'RigidJoint', *, position: 'float | None' = None, angle: 'float | None' = None)` — Relative location of CylindricalJoint to RigidJoint
 
@@ -849,13 +873,13 @@ build123d version: 0.10.0
 
 ### class LinearJoint : Joint
 - LinearJoint
-- ctor: `LinearJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = ((0.0, 0.0, 0.0),(0.0, 0.0, 1.0)), linear_range: 'tuple[float, float]' = (0, inf))`
+- ctor: `LinearJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = Axis((0, 0, 0), (0, 0, 1)), linear_range: 'tuple[float, float]' = (0, inf))`
   - `connect_to(self, other: 'Joint', **kwargs)` — Connect LinearJoint to another Joint
   - `relative_to(self, other, **kwargs)` — Relative location of LinearJoint to RevoluteJoint or RigidJoint
 
 ### class RevoluteJoint : Joint
 - RevoluteJoint
-- ctor: `RevoluteJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = ((0.0, 0.0, 0.0),(0.0, 0.0, 1.0)), angle_reference: 'VectorLike | None' = None, angular_range: 'tuple[float, float]' = (0, 360))`
+- ctor: `RevoluteJoint(self, label: 'str', to_part: 'Solid | Compound | None' = None, axis: 'Axis' = Axis((0, 0, 0), (0, 0, 1)), angle_reference: 'VectorLike | None' = None, angular_range: 'tuple[float, float]' = (0, 360))`
   - `connect_to(self, other: 'RigidJoint', *, angle: 'float | None' = None)` — Connect RevoluteJoint and RigidJoint
   - `relative_to(self, other: 'RigidJoint', *, angle: 'float | None' = None)` — Relative location of RevoluteJoint to RigidJoint
 
@@ -901,7 +925,7 @@ build123d version: 0.10.0
 - ctor: `PrecisionMode(self, *args, **kwds)`
 
 ### class Select
-- Selector scope - all, last operation or new objects
+- How much of a shape a selector returns.
 - ctor: `Select(self, *args, **kwds)`
 
 ### class SortBy
@@ -919,50 +943,20 @@ build123d version: 0.10.0
 - DXF export spline approximation strategy
 - ctor: `ApproxOption(self, *args, **kwds)`
 
-### class ArcArcTangentArc : BaseEdgeObject, Edge, Mixin1D
-- Line Object: Arc Arc Tangent Arc
-- ctor: `ArcArcTangentArc(self, start_arc: 'Curve | Edge | Wire', end_arc: 'Curve | Edge | Wire', radius: 'float', side: 'Side' = <Side.LEFT>, keep: 'Keep | tuple[Keep, Keep]' = (<Keep.INSIDE>, <Keep.INSIDE>), short_sagitta: 'bool' = True, mode: 'Mode' = <Mode.ADD>)`
-  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
-  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
-  - `clean(self) -> 'Self'` — clean
-  - `close(self) -> 'Edge | Wire'` — Close an Edge
-  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
-  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
-
-### class ArcArcTangentLine : BaseEdgeObject, Edge, Mixin1D
-- Line Object: Arc Arc Tangent Line
-- ctor: `ArcArcTangentLine(self, start_arc: 'Curve | Edge | Wire', end_arc: 'Curve | Edge | Wire', side: 'Side' = <Side.LEFT>, keep: 'Keep' = <Keep.INSIDE>, mode: 'Mode' = <Mode.ADD>)`
-  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
-  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
-  - `clean(self) -> 'Self'` — clean
-  - `close(self) -> 'Edge | Wire'` — Close an Edge
-  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
-  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
-
 ### class ArrowHead : BaseSketchObject, Sketch, Compound
 - Sketch Object: ArrowHead
 - ctor: `ArrowHead(self, size: float, head_type: build123d.build_enums.HeadType = <HeadType.CURVED>, rotation: float = 0, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class AutoNameEnum
 - An enum class that automatically sets members' value to their name.
@@ -972,26 +966,57 @@ build123d version: 0.10.0
 - Axis meta class to enable class properties
 - ctor: `AxisMeta(self, /, *args, **kwargs)`
 
-### class BaseEdgeObject : Edge, Mixin1D, Shape
-- BaseEdgeObject specialized for Edge.
-- ctor: `BaseEdgeObject(self, curve: 'Edge', mode: 'Mode' = <Mode.ADD>)`
+### class BSpline : BaseEdgeObject, Edge, Mixin1D
+- Line Object: BSpline
+- ctor: `BSpline(self, control_points: 'Iterable[VectorLike]', knots: 'Iterable[float]', degree: 'int', weights: 'Iterable[float] | None' = None, periodic: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
+
+### class BaseCurveObject : Curve, Compound, Mixin3D
+- BaseCurveObject specialized for Curve.
+- ctor: `BaseCurveObject(self, curve: 'Curve', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
+  - `clean(self) -> 'Self'` — clean
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - … +71 more methods
+
+### class BaseEdgeObject : Edge, Mixin1D, Shape
+- BaseEdgeObject specialized for Edge.
+- ctor: `BaseEdgeObject(self, curve: 'Edge', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
+  - `clean(self) -> 'Self'` — clean
+  - `close(self) -> 'Edge | Wire'` — Close an Edge
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class BaseLineObject : Wire, Mixin1D, Shape
 - BaseLineObject specialized for Wire.
 - ctor: `BaseLineObject(self, curve: 'Wire', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Wire'` — chamfer_2d
   - `clean(self) -> 'Self'` — clean
@@ -999,93 +1024,104 @@ build123d version: 0.10.0
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combine(wires: 'Iterable[Wire | Edge]', tol: 'float' = 1e-09) -> 'ShapeList[Wire]'` — combine
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - … +84 more methods
+  - … +91 more methods
+
+### class BaseObject
+- Common context-isolation behavior for builder-aware objects.
+
+### class BaseObjectMeta
+- Isolate BaseObject internals from their caller's implicit contexts.
+- ctor: `BaseObjectMeta(self, /, *args, **kwargs)`
 
 ### class BasePartObject : Part, Compound, Mixin3D
 - BasePartObject
 - ctor: `BasePartObject(self, part: 'Part | Solid', rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align] | None' = None, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class BaseSketchObject : Sketch, Compound, Mixin3D
 - BaseSketchObject
 - ctor: `BaseSketchObject(self, obj: 'Compound | Face', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = None, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Bezier : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Bezier Curve
 - ctor: `Bezier(self, *cntl_pnts: 'VectorLike', weights: 'list[float] | None' = None, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class BlendCurve : BaseEdgeObject, Edge, Mixin1D
 - Line Object: BlendCurve
 - ctor: `BlendCurve(self, curve0: 'Edge', curve1: 'Edge', continuity: 'ContinuityLevel' = <ContinuityLevel.C2: 2>, end_points: 'tuple[VectorLike, VectorLike] | None' = None, tangent_scalars: 'tuple[float, float] | None' = None, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class BoundBox
-- A BoundingBox for a Shape
-- ctor: `BoundBox(self, bounding_box: 'Bnd_Box') -> 'None'`
+- An axis-aligned bounding box for a shape.
+- ctor: `BoundBox(self, *args, **kwargs)`
   - `add(self, obj: 'tuple[float, float, float] | Vector | BoundBox', tol: 'float | None' = None) -> 'BoundBox'` — Returns a modified (expanded) bounding box
   - `center(self) -> 'Vector'` — Return center of the bounding box
+  - `contains(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether this bounding box contains *other*.
+  - `contains_properly(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether *other* is contained without touching this box's boundary.
+  - `covered_by(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether every point of this bounding box is in *other*.
+  - `covers(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether this bounding box includes every point of *other*.
+  - `disjoint(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether these bounding boxes do not intersect.
   - `find_outside_box_2d(bb1: 'BoundBox', bb2: 'BoundBox') -> 'BoundBox | None'` — Compares bounding boxes
   - `from_topo_ds(shape: 'TopoDS_Shape', tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Constructs a bounding box from a TopoDS_Shape
-  - `is_inside(self, second_box: 'BoundBox') -> 'bool'` — Is the provided bounding box inside this one?
-  - `to_align_offset(self, align: 'Align2DType | Align3DType') -> 'Vector'` — Amount to move object to achieve the desired alignment
+  - `intersects(self, other: 'BoundBox', tolerance: 'float' = 1e-06) -> 'bool'` — Return whether the distance between bounding boxes is within *tolerance*.
+  - … +5 more methods
 
 ### class CenterArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Center Arc
-- ctor: `CenterArc(self, center: 'VectorLike', radius: 'float', start_angle: 'float', arc_size: 'float', mode: 'Mode' = <Mode.ADD>)`
+- ctor: `CenterArc(self, center: 'VectorLike', radius: 'float', start_angle: 'float', arc_size: 'float | Shape | Axis | Location | Plane | VectorLike', mode: 'Mode' = <Mode.ADD>) -> 'None'`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class CenterOf
 - Center Options
@@ -1098,58 +1134,103 @@ build123d version: 0.10.0
 ### class Comparable
 - Abstract base class that requires comparison methods
 
-### class ContextComponentGetter
-- Base class for protocol classes.
-- ctor: `ContextComponentGetter(self, *args, **kwargs)`
+### class ConstrainedArcs : BaseCurveObject, Curve, Compound
+- Line Object: Arc(s) constrained by other geometric objects.
+- ctor: `ConstrainedArcs(self, *args, **kwargs)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
+  - `clean(self) -> 'Self'` — clean
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
+  - … +71 more methods
+
+### class ConstrainedLines : BaseCurveObject, Curve, Compound
+- Line Object: Lines(s) constrained by other geometric objects.
+- ctor: `ConstrainedLines(self, *args, **kwargs) -> 'None'`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
+  - `clean(self) -> 'Self'` — clean
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
+  - … +71 more methods
 
 ### class ContinuityLevel
 - Continuity level for evaluating geometric connections.
 - ctor: `ContinuityLevel(self, *args, **kwds)`
 
-### class CounterBoreHole : BasePartObject, Part, Compound
+### class ConvexPolyhedron : BasePartObject, Part, Compound
+- Part Object: ConvexPolyhedron
+- ctor: `ConvexPolyhedron(self, points: 'Iterable[VectorLike]', rotation: 'RotationLike' = (0, 0, 0), align: 'Align | tuple[Align, Align, Align] | None' = <Align.NONE>, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
+  - `clean(self) -> 'Self'` — clean
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
+  - … +71 more methods
+
+### class Convexity
+- How the material of a shape sits around one of its elements.
+- ctor: `Convexity(self, *args, **kwds)`
+
+### class CounterBoreHole : _BaseHole, BasePartObject, Part
 - Part Operation: Counter Bore Hole
 - ctor: `CounterBoreHole(self, radius: 'float', counter_bore_radius: 'float', counter_bore_depth: 'float', depth: 'float | None' = None, mode: 'Mode' = <Mode.SUBTRACT>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
-### class CounterSinkHole : BasePartObject, Part, Compound
+### class CounterSinkHole : _BaseHole, BasePartObject, Part
 - Part Operation: Counter Sink Hole
 - ctor: `CounterSinkHole(self, radius: 'float', counter_sink_radius: 'float', depth: 'float | None' = None, counter_sink_angle: 'float' = 82, mode: 'Mode' = <Mode.SUBTRACT>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class DimensionLine : BaseSketchObject, Sketch, Compound
 - Sketch Object: DimensionLine
 - ctor: `DimensionLine(self, path: build123d.topology.one_d.Wire | build123d.topology.one_d.Edge | list[build123d.geometry.Vector | build123d.topology.zero_d.Vertex | tuple[float, float, float]], draft: build123d.drafting.Draft, sketch: build123d.topology.composite.Sketch | None = None, label: str | None = None, arrows: tuple[bool, bool] = (True, True), tolerance: float | tuple[float, float] | None = None, label_angle: bool = False, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class DotLength
 - Line type dash pattern dot widths, expressed in tenths of an inch.
@@ -1158,17 +1239,17 @@ build123d version: 0.10.0
 ### class DoubleTangentArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Double Tangent Arc
 - ctor: `DoubleTangentArc(self, pnt: 'VectorLike', tangent: 'VectorLike', other: 'Curve | Edge | Wire', keep: 'Keep' = <Keep.TOP>, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Draft
 - Draft
@@ -1184,33 +1265,33 @@ build123d version: 0.10.0
 
 ### class EllipticalCenterArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Elliptical Center Arc
-- ctor: `EllipticalCenterArc(self, center: 'VectorLike', x_radius: 'float', y_radius: 'float', start_angle: 'float' = 0.0, end_angle: 'float' = 90.0, rotation: 'float' = 0.0, angular_direction: 'AngularDirection' = <AngularDirection.COUNTER_CLOCKWISE>, mode: 'Mode' = <Mode.ADD>)`
+- ctor: `EllipticalCenterArc(self, center: 'VectorLike', x_radius: 'float', y_radius: 'float', start_angle: 'float' = 0.0, *, arc_size: 'float | Shape | Axis | Location | Plane | VectorLike' = 90.0, rotation: 'float' = 0.0, mode: 'Mode' = <Mode.ADD>) -> 'None'`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class EllipticalStartArc : BaseEdgeObject, Edge, Mixin1D
-- Line Object: Elliptical Start Arc
-- ctor: `EllipticalStartArc(self, start: 'VectorLike', end: 'VectorLike', x_radius: 'float', y_radius: 'float', rotation: 'float' = 0.0, large_arc: 'bool' = False, sweep_flag: 'bool' = True, plane: 'Plane' = Plane(o=(0.00, 0.00, 0.00), x=(1.00, 0.00, 0.00), z=(0.00, 0.00, 1.00)), mode: 'Mode' = <Mode.ADD>)`
+- Line Object: EllipticalStartArc
+- ctor: `EllipticalStartArc(self, start_pnt: 'VectorLike', start_tangent: 'VectorLike', x_radius: 'float', y_radius: 'float', arc_size: 'float', *, start_angle: 'float | None' = None, major_axis_dir: 'VectorLike | None' = None, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Export2D
 - Base class for 2D exporters (DXF, SVG).
@@ -1220,29 +1301,29 @@ build123d version: 0.10.0
 - ctor: `ExportDXF(self, version: str = 'AC1027', unit: build123d.build_enums.Unit = <Unit.MM>, color: build123d.exporters.ColorIndex | None = None, line_weight: float | None = None, line_type: build123d.exporters.LineType | None = None)`
   - `add_layer(self, name: str, *, color: build123d.exporters.ColorIndex | None = None, line_weight: float | None = None, line_type: build123d.exporters.LineType | None = None) -> Self` — add_layer
   - `add_shape(self, shape: build123d.topology.shape_core.Shape | collections.abc.Iterable[build123d.topology.shape_core.Shape], layer: str = '') -> Self` — add_shape
-  - `write(self, file_name: os.PathLike | str | bytes)` — write
+  - `write(self, file_name: os.PathLike | str | bytes | _io.BytesIO, ascii_format: bool = True)` — write
 
 ### class ExportSVG : Export2D
 - ExportSVG
-- ctor: `ExportSVG(self, unit: build123d.build_enums.Unit = <Unit.MM>, scale: float = 1, margin: float = 0, fit_to_stroke: bool = True, precision: int = 6, fill_color: build123d.exporters.ColorIndex | ezdxf.colors.RGB | build123d.geometry.Color | None = None, line_color: build123d.exporters.ColorIndex | ezdxf.colors.RGB | build123d.geometry.Color | None = <ColorIndex.BLACK: 7>, line_weight: float = 0.09, line_type: build123d.exporters.LineType = <LineType.CONTINUOUS: 'CONTINUOUS'>, dot_length: build123d.exporters.DotLength | float = <DotLength.INKSCAPE_COMPAT: 0.01>)`
-  - `add_layer(self, name: str, *, fill_color: build123d.exporters.ColorIndex | ezdxf.colors.RGB | build123d.geometry.Color | None = None, line_color: build123d.exporters.ColorIndex | ezdxf.colors.RGB | build123d.geometry.Color | None = <ColorIndex.BLACK: 7>, line_weight: float = 0.09, line_type: build123d.exporters.LineType = <LineType.CONTINUOUS: 'CONTINUOUS'>) -> Self` — add_layer
+- ctor: `ExportSVG(self, unit: build123d.build_enums.Unit = <Unit.MM>, scale: float = 1, margin: float = 0, fit_to_stroke: bool = True, precision: int = 6, fill_color: str | tuple[str, float | int] | tuple[float | int, float | int, float | int] | tuple[float | int, float | int, float | int, float | int] | int | tuple[int, int] | build123d.geometry.Color | OCP.OCP.Quantity.Quantity_ColorRGBA | build123d.exporters.ColorIndex | ezdxf.colors.RGB | None | typing_extensions.sentinel = INHERIT_COLOR, line_color: str | tuple[str, float | int] | tuple[float | int, float | int, float | int] | tuple[float | int, float | int, float | int, float | int] | int | tuple[int, int] | build123d.geometry.Color | OCP.OCP.Quantity.Quantity_ColorRGBA | build123d.exporters.ColorIndex | ezdxf.colors.RGB | None | typing_extensions.sentinel = INHERIT_COLOR, line_weight: float = 0.09, line_type: build123d.exporters.LineType = <LineType.CONTINUOUS: 'CONTINUOUS'>, dot_length: build123d.exporters.DotLength | float = <DotLength.INKSCAPE_COMPAT: 0.01>)`
+  - `add_layer(self, name: str, *, fill_color: str | tuple[str, float | int] | tuple[float | int, float | int, float | int] | tuple[float | int, float | int, float | int, float | int] | int | tuple[int, int] | build123d.geometry.Color | OCP.OCP.Quantity.Quantity_ColorRGBA | build123d.exporters.ColorIndex | ezdxf.colors.RGB | None | typing_extensions.sentinel = INHERIT_COLOR, line_color: str | tuple[str, float | int] | tuple[float | int, float | int, float | int] | tuple[float | int, float | int, float | int, float | int] | int | tuple[int, int] | build123d.geometry.Color | OCP.OCP.Quantity.Quantity_ColorRGBA | build123d.exporters.ColorIndex | ezdxf.colors.RGB | None | typing_extensions.sentinel = INHERIT_COLOR, line_weight: float = 0.09, line_type: build123d.exporters.LineType = <LineType.CONTINUOUS: 'CONTINUOUS'>) -> Self` — add_layer
   - `add_shape(self, shape: build123d.topology.shape_core.Shape | collections.abc.Iterable[build123d.topology.shape_core.Shape], layer: str = '', reverse_wires: bool = False)` — add_shape
-  - `write(self, path: os.PathLike | str | bytes)` — write
+  - `write(self, path: os.PathLike | str | bytes | _io.BytesIO)` — write
 
 ### class ExtensionLine : BaseSketchObject, Sketch, Compound
 - Sketch Object: Extension Line
-- ctor: `ExtensionLine(self, border: build123d.topology.one_d.Wire | build123d.topology.one_d.Edge | list[build123d.geometry.Vector | build123d.topology.zero_d.Vertex | tuple[float, float, float]], offset: float, draft: build123d.drafting.Draft, sketch: build123d.topology.composite.Sketch | None = None, label: str | None = None, arrows: tuple[bool, bool] = (True, True), tolerance: float | tuple[float, float] | None = None, label_angle: bool = False, project_line: build123d.geometry.Vector | tuple[float, float] | tuple[float, float, float] | collections.abc.Sequence[float] | None = None, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+- ctor: `ExtensionLine(self, border: build123d.topology.one_d.Wire | build123d.topology.one_d.Edge | list[build123d.geometry.Vector | build123d.topology.zero_d.Vertex | tuple[float, float, float]], offset: float | build123d.geometry.Vector | tuple[float, float] | tuple[float, float, float] | collections.abc.Sequence[float], draft: build123d.drafting.Draft, sketch: build123d.topology.composite.Sketch | None = None, label: str | None = None, arrows: tuple[bool, bool] = (True, True), tolerance: float | tuple[float, float] | None = None, label_angle: bool = False, measurement_direction: build123d.geometry.Vector | tuple[float, float] | tuple[float, float, float] | collections.abc.Sequence[float] | None = None, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Extrinsic
 - Order to apply extrinsic rotations by axis
@@ -1250,9 +1331,10 @@ build123d version: 0.10.0
 
 ### class FilletPolyline : BaseLineObject, Wire, Mixin1D
 - Line Object: Fillet Polyline
-- ctor: `FilletPolyline(self, *pts: 'VectorLike | Iterable[VectorLike]', radius: 'float', close: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+- ctor: `FilletPolyline(self, *pts: 'VectorLike | Iterable[VectorLike]', radius: 'float | Iterable[float]', close: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Wire'` — chamfer_2d
   - `clean(self) -> 'Self'` — clean
@@ -1260,8 +1342,17 @@ build123d version: 0.10.0
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combine(wires: 'Iterable[Wire | Edge]', tol: 'float' = 1e-09) -> 'ShapeList[Wire]'` — combine
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - … +84 more methods
+  - … +91 more methods
+
+### class FontManager
+- Wrap OCP Font_FontMgr
+- ctor: `FontManager(self)`
+  - `available_fonts(self) -> list[build123d.text.FontInfo]` — Get list of available fonts by name and available styles (also called aspects)
+  - `check_font(self, path: str) -> OCP.OCP.Font.Font_SystemFont | None` — Check if font exists at path and return system font
+  - `find_font(self, name: str, style: build123d.build_enums.FontStyle) -> OCP.OCP.Font.Font_SystemFont` — Find font in FontManager library by name and style
+  - `register_folder(self, path: str, override: bool = False, single_stroke=False) -> list[str]` — Register all fonts in a folder
+  - `register_font(self, path: str, override: bool = False, single_stroke=False) -> list[str]` — Register all font faces in a font file and return font face names.
+  - `register_system_fonts(self)` — Runner to (re)inititalize the OCCT FontMgr font list since user folder is
 
 ### class FontStyle
 - Text Font Styles
@@ -1294,51 +1385,66 @@ build123d version: 0.10.0
 ### class Helix : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Helix
 - ctor: `Helix(self, pitch: 'float', height: 'float', radius: 'float', center: 'VectorLike' = (0, 0, 0), direction: 'VectorLike' = (0, 0, 1), cone_angle: 'float' = 0, lefthand: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class HexLocations : LocationList
 - Location Context: Hex Array
 - ctor: `HexLocations(self, radius: 'float', x_count: 'int', y_count: 'int', major_radius: 'bool' = False, align: 'Align | tuple[Align, Align]' = (<Align.CENTER>, <Align.CENTER>))`
 
-### class Hole : BasePartObject, Part, Compound
+### class Hole : _BaseHole, BasePartObject, Part
 - Part Operation: Hole
 - ctor: `Hole(self, radius: 'float', depth: 'float | None' = None, mode: 'Mode' = <Mode.SUBTRACT>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
-### class IntersectingLine : BaseEdgeObject, Edge, Mixin1D
-- Intersecting Line Object: Line
-- ctor: `IntersectingLine(self, start: 'VectorLike', direction: 'VectorLike', other: 'Curve | Edge | Wire', mode: 'Mode' = <Mode.ADD>)`
+### class HyperbolicCenterArc : BaseEdgeObject, Edge, Mixin1D
+- Line Object: Hyperbolic Center Arc
+- ctor: `HyperbolicCenterArc(self, center: 'VectorLike', x_radius: 'float', y_radius: 'float', start_angle: 'float' = 0.0, *, arc_size: 'float | Shape | Axis | Location | Plane | VectorLike' = 90.0, rotation: 'float' = 0.0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
+
+### class IntersectingLine : BaseEdgeObject, Edge, Mixin1D
+- Intersecting Line Object: Line
+- ctor: `IntersectingLine(self, start: 'VectorLike', direction: 'VectorLike', other: 'Curve | Edge | Wire', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
+  - `clean(self) -> 'Self'` — clean
+  - `close(self) -> 'Edge | Wire'` — Close an Edge
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Intrinsic
 - Order to apply intrinsic rotations by axis
@@ -1346,43 +1452,37 @@ build123d version: 0.10.0
 
 ### class JernArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Jern Arc
-- ctor: `JernArc(self, start: 'VectorLike', tangent: 'VectorLike', radius: 'float', arc_size: 'float', mode: 'Mode' = <Mode.ADD>)`
+- ctor: `JernArc(self, start: 'VectorLike', tangent: 'VectorLike', radius: 'float', arc_size: 'float | Shape | Axis | Location | Plane | VectorLike', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Line : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Line
 - ctor: `Line(self, *pts: 'VectorLike | Iterable[VectorLike]', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class LineType : AutoNameEnum
 - Line Types
 - ctor: `LineType(self, *args, **kwds)`
-
-### class LocationEncoder
-- Custom JSON Encoder for Location values
-- ctor: `LocationEncoder(self, *, skipkeys=False, ensure_ascii=True, check_circular=True, allow_nan=True, sort_keys=False, indent=None, separators=None, default=None)`
-  - `default(self, o: 'Location') -> 'dict'` — Return a serializable object
-  - `location_hook(obj) -> 'dict'` — Convert Locations loaded from json to Location objects
 
 ### class LocationList
 - Location Context
@@ -1403,6 +1503,16 @@ build123d version: 0.10.0
   - `get_meta_data_by_key(self, name_space: str, name: str) -> dict` — Retrieve the metadata value and type for the provided name space and name
   - `read(self, file_name: os.PathLike | str | bytes) -> list[build123d.topology.shape_core.Shape]` — read
   - `write(self, file_name: os.PathLike | str | bytes)` — write
+  - `write_stream(self, stream: _io.BytesIO, file_type: Literal['3mf', 'stl'])` — write_stream
+
+### class Movable
+- Something that can be repositioned by a Location or a Plane.
+- ctor: `Movable(self, *args, **kwargs)`
+  - `moved(self, loc: 'Location | Plane') -> 'Any'` — Return a copy of self moved to a relative location
+
+### class NotAllLocationLikeError
+- Raised when an iterable contains objects that cannot be converted to Locations.
+- ctor: `NotAllLocationLikeError(self, wrong_types: 'Iterable[Type[Any]]') -> 'None'`
 
 ### class NumberDisplay
 - Methods for displaying numbers
@@ -1419,54 +1529,39 @@ build123d version: 0.10.0
 - Align object about Axis
 - ctor: `PageSize(self, *args, **kwds)`
 
+### class ParabolicCenterArc : BaseEdgeObject, Edge, Mixin1D
+- Line Object: Parabolic Center Arc
+- ctor: `ParabolicCenterArc(self, vertex: 'VectorLike', focal_length: 'float', start_angle: 'float' = 0.0, *, arc_size: 'float | Shape | Axis | Location | Plane | VectorLike' = 90.0, rotation: 'float' = 0.0, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
+  - `clean(self) -> 'Self'` — clean
+  - `close(self) -> 'Edge | Wire'` — Close an Edge
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
+
 ### class PlaneMeta
 - Plane meta class to enable class properties
 - ctor: `PlaneMeta(self, /, *args, **kwargs)`
 
-### class PointArcTangentArc : BaseEdgeObject, Edge, Mixin1D
-- Line Object: Point Arc Tangent Arc
-- ctor: `PointArcTangentArc(self, point: 'VectorLike', direction: 'VectorLike', arc: 'Curve | Edge | Wire', side: 'Side' = <Side.LEFT>, mode: 'Mode' = <Mode.ADD>)`
-  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
-  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
-  - `clean(self) -> 'Self'` — clean
-  - `close(self) -> 'Edge | Wire'` — Close an Edge
-  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
-  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
-
-### class PointArcTangentLine : BaseEdgeObject, Edge, Mixin1D
-- Line Object: Point Arc Tangent Line
-- ctor: `PointArcTangentLine(self, point: 'VectorLike', arc: 'Curve | Edge | Wire', side: 'Side' = <Side.LEFT>, mode: 'Mode' = <Mode.ADD>)`
-  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
-  - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
-  - `clean(self) -> 'Self'` — clean
-  - `close(self) -> 'Edge | Wire'` — Close an Edge
-  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
-  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
-
 ### class PolarLine : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Polar Line
-- ctor: `PolarLine(self, start: 'VectorLike', length: 'float', angle: 'float | None' = None, direction: 'VectorLike | None' = None, length_mode: 'LengthMode' = <LengthMode.DIAGONAL>, mode: 'Mode' = <Mode.ADD>)`
+- ctor: `PolarLine(self, start: 'VectorLike', length: 'float | Shape | Axis | Location | Plane | VectorLike', angle: 'float | None' = None, direction: 'VectorLike | None' = None, length_mode: 'LengthMode' = <LengthMode.DIAGONAL>, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class PolarLocations : LocationList
 - Location Context: Polar Array
@@ -1475,8 +1570,9 @@ build123d version: 0.10.0
 ### class Polyline : BaseLineObject, Wire, Mixin1D
 - Line Object: Polyline
 - ctor: `Polyline(self, *pts: 'VectorLike | Iterable[VectorLike]', close: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `chamfer_2d(self, distance: 'float', distance2: 'float', vertices: 'Iterable[Vertex]', edge: 'Edge | None' = None) -> 'Wire'` — chamfer_2d
   - `clean(self) -> 'Self'` — clean
@@ -1484,38 +1580,37 @@ build123d version: 0.10.0
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combine(wires: 'Iterable[Wire | Edge]', tol: 'float' = 1e-09) -> 'ShapeList[Wire]'` — combine
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - … +84 more methods
+  - … +91 more methods
 
 ### class RadiusArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Radius Arc
 - ctor: `RadiusArc(self, start_point: 'VectorLike', end_point: 'VectorLike', radius: 'float', short_sagitta: 'bool' = True, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class RectangleRounded : BaseSketchObject, Sketch, Compound
 - Sketch Object: Rectangle Rounded
 - ctor: `RectangleRounded(self, width: 'float', height: 'float', radius: 'float', rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class Rot : Location
 - Subclass of Location used only for object rotation
@@ -1524,8 +1619,6 @@ build123d version: 0.10.0
   - `intersect(self, *args, **kwargs)` — Find intersection of location and geometric object or shape
   - `inverse(self) -> 'Location'` — Inverted location
   - `mirror(self, mirror_plane: 'Plane') -> 'Location'` — Return a new Location mirrored across the given plane.
-  - `to_axis(self) -> 'Axis'` — Convert the location into an Axis
-  - `to_tuple(self) -> 'tuple[tuple[float, float, float], tuple[float, float, float]]'` — Convert the location to a translation, rotation tuple.
 
 ### class Rotation : Location
 - Subclass of Location used only for object rotation
@@ -1534,8 +1627,6 @@ build123d version: 0.10.0
   - `intersect(self, *args, **kwargs)` — Find intersection of location and geometric object or shape
   - `inverse(self) -> 'Location'` — Inverted location
   - `mirror(self, mirror_plane: 'Plane') -> 'Location'` — Return a new Location mirrored across the given plane.
-  - `to_axis(self) -> 'Axis'` — Convert the location into an Axis
-  - `to_tuple(self) -> 'tuple[tuple[float, float, float], tuple[float, float, float]]'` — Convert the location to a translation, rotation tuple.
 
 ### class Sagitta
 - Sagitta selection
@@ -1544,17 +1635,32 @@ build123d version: 0.10.0
 ### class SagittaArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Sagitta Arc
 - ctor: `SagittaArc(self, start_point: 'VectorLike', end_point: 'VectorLike', sagitta: 'float', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
+
+### class ShapeHistory
+- The record of what an operation did to its inputs' sub-shapes.
+- ctor: `ShapeHistory(self, history: 'BRepTools_History | None' = None, before: 'Iterable[TopoDS_Shape]' = (), brought: 'Iterable[TopoDS_Shape]' = ())`
+  - `add_modified(self, before: 'TopoDS_Shape', after: 'TopoDS_Shape') -> 'Self'` — Record that ``before`` was rebuilt into ``after``.
+  - `from_algorithm(algorithm: 'MakeShapeLike', inputs: 'Iterable[TopoDS_Shape]', result: 'TopoDS_Shape') -> 'ShapeHistory'` — Collect the per-sub-shape answers of a ``BRepBuilderAPI_MakeShape``.
+  - `from_boolean(operation: 'BRepAlgoAPI_BuilderAlgo', before: 'Iterable[TopoDS_Shape]' = (), brought: 'Iterable[TopoDS_Shape]' = ()) -> 'ShapeHistory'` — The record a boolean operation (or splitter) kept while building.
+  - `from_relocation(before: 'TopoDS_Shape', after: 'TopoDS_Shape') -> 'ShapeHistory'` — The record of moving a shape: each sub-shape modified into its moved self.
+  - `from_sewing(sewing: 'BRepBuilderAPI_Sewing', inputs: 'Iterable[TopoDS_Shape]') -> 'ShapeHistory'` — The record of sewing faces into a shell.
+  - `from_unify(upgrader: 'ShapeUpgrade_UnifySameDomain') -> 'ShapeHistory'` — The record of a ``clean``.
+  - `generated(self, shape: 'TopoDS_Shape') -> 'list[TopoDS_Shape]'` — What was made from an input sub-shape, if anything.
+  - `is_last(self, shape: 'TopoDS_Shape') -> 'bool'` — Did the operation bring this sub-shape of the result in, or create it?
+  - `is_new(self, shape: 'TopoDS_Shape') -> 'bool'` — Did this sub-shape of the result exist in no input, in any form?
+  - `is_removed(self, shape: 'TopoDS_Shape') -> 'bool'` — Was an input sub-shape removed by the operation?
+  - … +5 more methods
 
 ### class ShapeList
 - Subclass of list with custom filter and sort methods appropriate to CAD
@@ -1564,16 +1670,12 @@ build123d version: 0.10.0
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this ShapeList
   - `edge(self) -> 'Edge'` — Return the Edge
   - `edges(self) -> 'ShapeList[Edge]'` — edges - all the edges in this ShapeList
+  - `expand(self) -> 'ShapeList'` — Expand by dissolving compounds, wires, and shells, filtering nulls.
   - `face(self) -> 'Face'` — Return the Face
   - `faces(self) -> 'ShapeList[Face]'` — faces - all the faces in this ShapeList
-  - `filter_by(self, filter_by: 'ShapePredicate | Axis | Plane | GeomType | property', reverse: 'bool' = False, tolerance: 'float' = 1e-05) -> 'ShapeList[T]'` — filter by Axis, Plane, or GeomType
+  - `filter_by(self, filter_by: 'Callable[[T], bool] | Axis | Plane | GeomType | Convexity | property', reverse: 'bool' = False, tolerance: 'float' = 1e-05) -> 'ShapeList[T]'` — filter by
   - `filter_by_position(self, axis: 'Axis', minimum: 'float', maximum: 'float', inclusive: 'tuple[bool, bool]' = (True, True)) -> 'ShapeList[T]'` — filter by position
-  - `group_by(self, group_by: 'Callable[[Shape], K] | Axis | Edge | Wire | SortBy | property' = ((0.0, 0.0, 0.0),(0.0, 0.0, 1.0)), reverse=False, tol_digits=6) -> 'GroupBy[T, K]'` — group by
-  - … +10 more methods
-
-### class ShapePredicate
-- Predicate for shape filters
-- ctor: `ShapePredicate(self, *args, **kwargs)`
+  - … +11 more methods
 
 ### class Side
 - 2D Offset types
@@ -1585,17 +1687,32 @@ build123d version: 0.10.0
 ### class Spline : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Spline
 - ctor: `Spline(self, *pts: 'VectorLike | Iterable[VectorLike]', tangents: 'Iterable[VectorLike] | None' = None, tangent_scalars: 'Iterable[float] | None' = None, periodic: 'bool' = False, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
+
+### class Superellipse : BaseSketchObject, Sketch, Compound
+- Sketch Object: Superellipse
+- ctor: `Superellipse(self, width: 'float', height: 'float', order: 'float' = 4, point_count: 'int' = 16, rotation: 'float' = 0, align: 'Align | tuple[Align, Align] | None' = (<Align.CENTER>, <Align.CENTER>), mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
+  - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
+  - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
+  - `clean(self) -> 'Self'` — clean
+  - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
+  - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - … +71 more methods
 
 ### class Tangency
 - Tangency constraint for solvers edge selection
@@ -1604,32 +1721,32 @@ build123d version: 0.10.0
 ### class TangentArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Tangent Arc
 - ctor: `TangentArc(self, *pts: 'VectorLike | Iterable[VectorLike]', tangent: 'VectorLike', tangent_from_first: 'bool' = True, mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class TechnicalDrawing : BaseSketchObject, Sketch, Compound
 - Sketch Object: TechnicalDrawing
 - ctor: `TechnicalDrawing(self, designed_by: str = 'build123d', design_date: datetime.date | None = None, page_size: build123d.build_enums.PageSize = <PageSize.A4>, title: str = 'Title', sub_title: str = 'Sub Title', drawing_number: str = 'B3D-1', sheet_number: int | None = None, drawing_scale: float = 1.0, nominal_text_size: float = 10.0, line_width: float = 0.5, mode: build123d.build_enums.Mode = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire | Face | Shell | Solid | Compound'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — Return center of object
-  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Self'` — Chamfer
+  - `chamfer(self, length: 'float', length2: 'float | None', edge_list: 'Iterable[Edge]', face: 'Face | None' = None) -> 'Solid | Part'` — Chamfer
   - `clean(self) -> 'Self'` — clean
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `compound(self) -> 'Compound | None'` — Return the Compound
+  - `compound(self) -> 'Compound'` — Return the Compound
   - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - `compute_mass(obj: 'Shape') -> 'float'` — Calculates the 'mass' of an object.
-  - … +63 more methods
+  - … +71 more methods
 
 ### class TextAlign
 - Text Alignment
@@ -1638,17 +1755,17 @@ build123d version: 0.10.0
 ### class ThreePointArc : BaseEdgeObject, Edge, Mixin1D
 - Line Object: Three Point Arc
 - ctor: `ThreePointArc(self, *pts: 'VectorLike | Iterable[VectorLike]', mode: 'Mode' = <Mode.ADD>)`
+  - `as_shape(obj: 'Shape | Vector | Location | Axis | Plane') -> 'Shape'` — Return the Shape equivalent of a geometry object.
   - `bounding_box(self, tolerance: 'float | None' = None, optimal: 'bool' = True) -> 'BoundBox'` — Create a bounding box for this Shape.
-  - `cast(obj: 'TopoDS_Shape') -> 'Vertex | Edge | Wire'` — Returns the right type of wrapper, given a OCCT object
+  - `cast(obj: 'TopoDS_Shape') -> 'Shape'` — Returns the right type of wrapper, given a OCCT object
   - `center(self, center_of: 'CenterOf' = <CenterOf.GEOMETRY>) -> 'Vector'` — Center of object
   - `clean(self) -> 'Self'` — clean
   - `close(self) -> 'Edge | Wire'` — Close an Edge
   - `closest_points(self, other: 'Shape | VectorLike') -> 'tuple[Vector, Vector]'` — Points on two shapes where the distance between them is minimal
   - `combined_center(objects: 'Iterable[Shape]', center_of: 'CenterOf' = <CenterOf.MASS>) -> 'Vector'` — combined center
-  - `common_plane(self, *lines: 'Edge | Wire | None') -> 'None | Plane'` — common_plane
-  - `compound(self) -> 'Compound | None'` — Return the Compound
-  - `compounds(self) -> 'ShapeList[Compound]'` — compounds - all the compounds in this Shape
-  - … +90 more methods
+  - `common_plane(self, *lines: 'Edge | Wire | None', tolerance: 'float' = 1e-06) -> 'None | Plane'` — common_plane
+  - `compound(self) -> 'Compound'` — Return the Compound
+  - … +101 more methods
 
 ### class Transition
 - Sweep discontinuity handling option
@@ -1661,11 +1778,6 @@ build123d version: 0.10.0
 ### class Until
 - Extrude limit
 - ctor: `Until(self, *args, **kwds)`
-
-### class WorkplaneList
-- Workplane Context
-- ctor: `WorkplaneList(self, *workplanes: 'Face | Plane | Location')`
-  - `localize(*points: 'VectorLike')` — Localize a sequence of points to the active workplane
 
 '''
 

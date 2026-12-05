@@ -137,3 +137,13 @@ def test_the_layer_limit_is_judged_only_when_given():
     assert "layer" not in check_print(flare(20), {"layer_deg": 60})
     with pytest.raises(ValueError):
         merge_limits({"layer_deg": 90})
+
+
+def test_lost_solid_labels_warn():
+    """Guards: Compound([a, b]) drops labels before STEP export, and the tool says so."""
+    from radia_mcp.build123d import server
+    base = "a = Box(1,1,1); a.label = 'a'\nb = Pos(3,0,0) * Box(1,1,1); b.label = 'b'\n"
+    lost = json.loads(server._inspect_build123d_in_process(base + "r = Compound([a, b])"))
+    kept = json.loads(server._inspect_build123d_in_process(base + "r = Compound(children=[a, b])"))
+    assert any("labels are lost" in w for w in lost.get("cae_warnings", [])), lost.get("cae_warnings")
+    assert not any("labels are lost" in w for w in kept.get("cae_warnings", [])), kept.get("cae_warnings")
