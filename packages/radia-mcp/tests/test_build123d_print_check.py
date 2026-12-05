@@ -176,3 +176,41 @@ def test_small_chamfer_overhang_uses_true_normal():
     bottom = c.edges().group_by(Axis.Z)[0]
     assert "overhang" not in check_print(chamfer(bottom, 0.5))
     assert "overhang" in check_print(chamfer(bottom, 0.6, 0.5, reference=c.faces().sort_by(Axis.Z)[0]))
+
+
+def test_none_from_solid_intersection_gets_hint():
+    """Guards: Solid & Solid with no overlap returns None; the error names that."""
+    from radia_mcp.build123d import server
+    script = "a = Box(1,1,1).solids()[0]\nb = (Pos(5,0,0) * Box(1,1,1)).solids()[0]\nv = (a & b).volume"
+    assert "is None" in json.loads(server._inspect_build123d_in_process(script)).get("hint", "")
+
+
+def test_result_variable_is_exported_even_if_not_last():
+    """Guards: a shape named result wins over shapes assigned after it."""
+    from radia_mcp.build123d import server
+    reply = json.loads(server._inspect_build123d_in_process(
+        "result = Box(2,2,2)\nprobe = Box(1,1,1)\nreport = {'v': probe.volume}"))
+    assert reply["variable"] == "result" and abs(reply["volume"] - 8) < 1e-9, reply
+
+
+def test_motion_check_finds_captive_and_free_moves(tmp_path):
+    """Guards: a pin in a closed hole touches when pushed sideways or up, turns
+    freely about its axis, and a pin over an open slot pulls out upward."""
+    from build123d import Box, Compound, Cylinder, Pos, export_step
+    from radia_mcp.build123d import server
+    block = Pos(0, 0, 5) * Box(20, 20, 10) - Pos(0, 0, 5) * Cylinder(3, 10)
+    lid = Pos(0, 0, 11) * Box(20, 20, 2)
+    pin = Pos(0, 0, 5) * Cylinder(2.5, 9)
+    path = tmp_path / "pin.step"
+    export_step(Compound(children=[block, lid, pin]), str(path))
+    moves = [{"translate": [1, 0, 0]}, {"translate": [0, 0, 3]},
+             {"rotate": {"axis_point": [0, 0, 0], "axis_dir": [0, 0, 1], "angle_deg": 90}}]
+    r = json.loads(server._motion_check_step(str(path), [2], moves, 20))
+    free = [m["free"] for m in r["moves"]]
+    assert r["status"] == "ok" and free == [False, False, True], r
+    assert abs(r["moves"][0]["touches_at"] - 0.5) <= 0.05 + 1e-9, r["moves"][0]
+    export_step(Compound(children=[block, pin]), str(path))
+    r = json.loads(server._motion_check_step(str(path), [1], [{"translate": [0, 0, 20]}], 40))
+    assert r["moves"][0]["free"], r
+    bad = json.loads(server._motion_check_step(str(path), [1], [{"spin": 1}], 4))
+    assert bad["status"] == "error", bad
