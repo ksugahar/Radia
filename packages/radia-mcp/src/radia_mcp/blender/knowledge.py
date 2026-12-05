@@ -76,6 +76,35 @@ Trace with radia.field_lines.trace_field_lines, write with
 radia.field_lines.write_field_lines_h5, then call blender_field_lines.  Gmsh is
 not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 
+## Time-harmonic E-field lines (lessons from a 2.45 GHz microwave-oven video)
+Model: NGSolve HCurl order 2, complex, PEC walls, static condensation, one
+direct factorisation reused for every right-hand side.  Lines show
+Re(E e^{jwt}) at one phase per frame; |E| colour is relative, not V/m.
+- Fix the checks before running: empty-box eigenfrequencies (closed form),
+  power balance per solve (input = dielectric loss to ~1e-9), order p vs p+1,
+  tracer step h vs h/4, mesh <= 100 000 tetrahedra.
+- Order 2 at 20 mm air / 4.5 mm water was NOT converged (loss 1-15 %, probe E
+  ~20 % vs order 3, which costs ~10x).  Label such a video qualitative.
+- Tracing: lines that cross lossy water or the feed diverge (141 mm between
+  h and h/4).  Stop lines at the plate and water surfaces and draw them in
+  the air only; then h vs h/4 agreed within ~1 mm.  The phase where E is
+  near its zero crossing is the hardest (a few lines > 1 mm).
+- Animation: advance the time phase slowly (2*pi/120 per frame, 3 deg) and
+  measure flicker as the frame-mean brightness jump and its spectrum; the
+  remaining slow swell is the physical phase cycle.
+- A rotating source (stirrer antenna) costs one solve per angle (360 solves
+  of 10-20 s after one ~6 min factorisation at 8 threads); tracing ~2 h
+  single-thread; Cycles rendering of 360 frames ~1 h at 32 threads.  The
+  render is the larger cost, so keep solutions until the picture is final.
+- Port feeding instead: WR-340 TE10 ports with
+  n x curl E - j beta E_t = -2 j beta E_inc give exact power identities
+  (inflow = loss ~1e-10, S21 of a straight guide 0.9999996).  Four unit
+  solves superpose to any phase drive (k*90 deg lag turns the pattern).
+- Presentation: a fixed camera; an orbiting camera made viewers think the
+  base turned.  Draw the source as it is modelled (impressed current along
+  the post and arm) and label what is not modelled (the feed waveguide);
+  never label a point as "where the current is applied" unless it is.
+
 ## Analytic mapping check
 For a field-mapping test independent of the FEM, export a dataset whose J is
 known in closed form (for example a rigidly rotating uniform field) and
