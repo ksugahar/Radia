@@ -44,6 +44,9 @@ try:
     gmsh.initialize(["-noconfig"])
     try:
         gmsh.option.setNumber("General.Terminal", 0)
+        # The FLTK menu tree shares the window: at its default 200 px the
+        # picture comes out 200 px narrower than asked. No menu, exact width.
+        gmsh.option.setNumber("General.MenuWidth", 0)
         gmsh.option.setNumber("General.GraphicsWidth", cfg["width"])
         gmsh.option.setNumber("General.GraphicsHeight", cfg["height"])
         gmsh.option.setNumber("General.GraphicsPositionX", 100)
@@ -918,9 +921,9 @@ def render_png(path: str | Path,
             notes.append(scale_note)
         if size and size[0] < int(width):
             notes.append(
-                f"exported width {size[0]} < requested {width}: the FLTK "
-                f"sidebar consumes part of the window on Windows builds; "
-                f"request a larger General.GraphicsWidth for exact sizes")
+                f"exported width {size[0]} < requested {width}: something "
+                f"else took part of the window (the menu tree is already "
+                f"hidden); check options that set General.MenuWidth")
         blank = result.get("blank_check") or {}
         if blank.get("looks_blank"):
             notes.append(

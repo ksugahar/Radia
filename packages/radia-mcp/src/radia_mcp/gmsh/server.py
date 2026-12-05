@@ -635,8 +635,8 @@ def gmsh_render(path: str,
     Args:
         path: .msh or .geo file to render.
         png_out: Output PNG path (default: alongside input).
-        width: Requested window width (exported PNG can be narrower by
-               the FLTK sidebar; the result reports the actual size).
+        width: PNG width in pixels (the menu tree is hidden, so the
+               picture gets the whole window; png_size reports it).
         height: Window height in pixels.
         numsubedges: Subdivisions for curved high-order mesh display.
         camera_preset: Named view. "+x" "-x" "+y" "-y" "+z" "-z" "iso"

@@ -1355,10 +1355,11 @@ For multi-view animations, set `PostProcessing.Link = 1`, set each
 causes flicker when a pressure view and a displacement view are meant to be
 shown simultaneously.
 
-On Windows FLTK builds, the exported PNG width can be smaller than
-`General.GraphicsWidth` because the GUI sidebar consumes part of the window.
-If an exact 800x800 exported frame is required and `GraphicsWidth=800` produces
-600x800, set `General.GraphicsWidth=1000` and `General.GraphicsHeight=800`.
+The FLTK menu tree shares the window with the picture: at its default
+`General.MenuWidth = 200` an exported PNG is 200 px narrower than
+`General.GraphicsWidth`. Set `General.MenuWidth = 0` before
+`gmsh.fltk.initialize()` and the PNG has exactly the requested size;
+gmsh_render and gmsh_export_animation already do this.
 
 ## Coordinate Transformation Pipeline (applied in order)
 
