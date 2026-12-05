@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+# The source-only check forbids the compiled Radia and the Netgen/NGSolve fork.
+native = pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+                            reason="needs the compiled Radia and the Netgen/NGSolve fork")
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,8 +128,9 @@ def test_hybrid_undulator_journal_preserves_cubit_and_kelvin_contract(tmp_path):
     assert vol.name == "hybrid_undulator_kelvin.vol"
     text = journal.read_text(encoding="utf-8")
     assert "build_hybrid_undulator_inside_cubit.py" in text
-    assert "export vol" in text
-    assert "order 2" in text
+    assert "export vol" not in text and "exit" not in text.split()
+    assert builder._kelvin_pairs(builder.DEFAULT_KELVIN_HELPER, 0.18) == {
+        "R": 0.18, "center": pytest.approx([0.54, 0.0, 0.0])}
     inside = journal.with_name("build_hybrid_undulator_inside_cubit.py")
     inside_text = inside.read_text(encoding="utf-8")
     assert "build_inside_cubit" in inside_text
@@ -133,6 +139,7 @@ def test_hybrid_undulator_journal_preserves_cubit_and_kelvin_contract(tmp_path):
     assert "kelvin_radius_m=0.17999999999999999" in inside_text
 
 
+@native
 def test_hybrid_undulator_runner_keeps_fixed_magnetization_out_of_material_unknowns():
     runner = _runner_module()
     assert runner.MIXED_DOMAIN.reduced_materials == ("air",)
@@ -201,7 +208,8 @@ def test_coil_yoke_journal_uses_kelvin_not_a_finite_outer_air_box(tmp_path):
     )
     assert contract["finite_outer_air_box_forbidden"] is True
     assert vol.name == "coil_yoke_kelvin.vol"
-    assert 'export vol' in journal.read_text(encoding="utf-8")
+    assert "export vol" not in journal.read_text(encoding="utf-8")
+    assert "export_runner.run_export(" in COIL_YOKE_BUILDER_PATH.read_text(encoding="utf-8")
     inside = journal.with_name("build_esrf_coil_yoke_inside_cubit.py")
     text = inside.read_text(encoding="utf-8")
     assert "build_inside_cubit" in text
@@ -292,6 +300,7 @@ def _converged_diagnostics(converged=True, *, hdiv=False):
     }
 
 
+@native
 def test_coil_yoke_checkpoint_rejects_different_native_build(tmp_path, monkeypatch):
     runner = _coil_yoke_runner_module(monkeypatch)
     contract = runner._checkpoint_contract(
@@ -341,6 +350,7 @@ def test_coil_yoke_runner_declares_reduced_a_picard_state_and_newton_mixed():
     assert "nu_initial=nu_initial" in shared
 
 
+@native
 def test_coil_yoke_checkpoint_reader_accepts_only_converged_matching_results(tmp_path, monkeypatch):
     runner = _coil_yoke_runner_module(monkeypatch)
     contract = runner._checkpoint_contract(
@@ -392,6 +402,7 @@ def test_coil_yoke_checkpoint_reader_accepts_only_converged_matching_results(tmp
     assert runner._read_checkpoint(tmp_path / "missing.json", contract) is None
 
 
+@native
 def test_coil_yoke_picard_state_roundtrip_is_explicitly_partial(tmp_path, monkeypatch):
     runner = _coil_yoke_runner_module(monkeypatch)
     contract = runner._checkpoint_contract(

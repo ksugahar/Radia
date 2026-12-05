@@ -2,9 +2,10 @@
 
 Usage:
     python build_qmag_cubit_mesh.py --output-dir <dir> [--sizes 0.010 0.006 0.004] [--order 2]
-                                    [--cubit "C:/Program Files/Coreform Cubit 2025.12/bin/coreform_cubit.com"]
+                                    [--cubit-bin "<Coreform Cubit>/bin"]
 
-Every size writes ``qmag_h<mm>.vol`` plus its journal and Cubit log, runs the conformity survey
+Every size writes ``qmag_h<mm>.vol`` plus its journal and companion record through the radia-mcp
+export worker (radia.cubit_to_netgen), runs the conformity survey
 (no hanging facets, no duplicated boundary faces) and ``check-vol``, and records everything in
 ``mesh_manifest.json``.  A non-conforming or incomplete mesh is an error, never a warning.
 """
@@ -30,9 +31,6 @@ import ngsolve as ng  # noqa: E402
 import qmag_case as Q  # noqa: E402
 from radia.vim import mesh_conformity_report  # noqa: E402
 
-DEFAULT_CUBIT = Path(r"C:\Program Files\Coreform Cubit 2025.12\bin\coreform_cubit.com")
-
-
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -42,14 +40,12 @@ def main(argv=None) -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--sizes", type=float, nargs="+", default=(0.010, 0.006, 0.004), help="mesh sizes in metres")
     parser.add_argument("--order", type=int, default=2, help="curved-element order of the .vol export")
-    parser.add_argument("--cubit", type=Path, default=DEFAULT_CUBIT)
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--scheme", choices=("sweep", "tet"), default="sweep",
                         help="sweep = conforming all-HEX (qmag_h<mm>.vol); tet = the TET comparison route "
                              "(qmag_tet_h<mm>.vol) from the same CAD import")
     options = parser.parse_args(argv)
-    cubit = options.cubit.resolve()
-    if not cubit.is_file():
-        raise FileNotFoundError(cubit)
     out = options.output_dir.resolve()
     out.mkdir(parents=True, exist_ok=True)
     meshes = []
@@ -57,9 +53,8 @@ def main(argv=None) -> int:
         tag = f"qmag_h{size * 1000.0:g}" if options.scheme == "sweep" else f"qmag_tet_h{size * 1000.0:g}"
         vol = out / f"{tag}.vol"
         journal = out / f"{tag}.jou"
-        log = out / f"{tag}.cubit.log"
-        Q.write_mesh_journal(journal, vol, size_m=size, order=options.order, scheme=options.scheme)
-        Q.run_cubit(cubit, journal, log)
+        Q.write_mesh_journal(journal, size_m=size, scheme=options.scheme)
+        Q.export_vol(journal, vol, order=options.order, cubit_bin=options.cubit_bin)
         with ng.TaskManager():
             mesh = ng.Mesh(str(vol))
         conformity = mesh_conformity_report(mesh)
@@ -84,7 +79,7 @@ def main(argv=None) -> int:
     manifest = {
         "schema": "radia.qmag-cefc2020-mesh-manifest.v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(), "platform_class": platform.system(),
-        "cubit": str(cubit), "step": str(Q.STEP_PATH), "step_sha256": _sha256(Q.STEP_PATH),
+        "cubit_bin": str(options.cubit_bin) if options.cubit_bin else None, "step": str(Q.STEP_PATH), "step_sha256": _sha256(Q.STEP_PATH),
         "iron_volume_m3_cad": Q.IRON_VOLUME_M3, "meshes": meshes,
     }
     manifest_name = "mesh_manifest.json" if options.scheme == "sweep" else "mesh_manifest_tet.json"

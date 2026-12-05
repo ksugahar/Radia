@@ -124,11 +124,56 @@ def test_kelvin_pair_fields_reject(info, match):
         kelvin.pair_fields(info, match=match)
 
 
-def _worker_args(tmp_path, out, periodic=None, kelvin_options=None):
+def _worker_args(tmp_path, out, periodic=None, kelvin_options=None, kelvin_pairs=None):
     return argparse.Namespace(out=str(out), order=2,
                               periodic=json.dumps(periodic) if periodic else "",
                               kelvin=json.dumps(kelvin_options) if kelvin_options else "",
+                              kelvin_pairs=json.dumps(kelvin_pairs) if kelvin_pairs else "",
                               cubit_bin=str(tmp_path), journal=str(tmp_path / "m.jou"))
+
+
+PAIRS = {"R": 0.3, "center": [0.0, 0.0, 0.9]}
+
+
+def test_runner_passes_journal_kelvin_pairs(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
+    result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
+                               python=sys.executable, kelvin_pairs={"R": 0.3, "center": (0, 0, 0.9)})
+    assert result["status"] == "ok", result
+    export_cmd = calls[1][0]
+    assert json.loads(export_cmd[export_cmd.index("--kelvin-pairs") + 1]) == PAIRS
+    assert "--kelvin" not in export_cmd
+
+
+@pytest.mark.parametrize("extra", [{"kelvin": {"add_kelvin": True}}, {"periodic": PERIODIC}])
+def test_runner_refuses_kelvin_pairs_with_other_pairing(tmp_path, extra):
+    with pytest.raises(ValueError, match="kelvin_pairs cannot be combined"):
+        runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
+                          python=sys.executable, kelvin_pairs=PAIRS, **extra)
+
+
+def test_runner_refuses_bad_kelvin_pairs(tmp_path):
+    with pytest.raises(ValueError):
+        runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),
+                          python=sys.executable, kelvin_pairs={"R": 0.3})
+
+
+@pytest.mark.parametrize("periodic, options, message", [
+    (PERIODIC, None, "cannot be combined"),
+    (None, {"add_kelvin": True}, "add_kelvin cannot be combined"),
+])
+def test_worker_refuses_kelvin_pairs_with_other_pairing(tmp_path, periodic, options, message):
+    with pytest.raises(ValueError, match=message):
+        vol_export.run(_worker_args(tmp_path, tmp_path / "a.vol", periodic, options, PAIRS))
+
+
+def test_worker_kelvin_pairs_need_a_fresh_path(tmp_path):
+    out = tmp_path / "a.vol"
+    out.write_bytes(b"other")
+    with pytest.raises(FileExistsError, match="fresh output path"):
+        vol_export.run(_worker_args(tmp_path, out, None, None, PAIRS))
+    assert out.read_bytes() == b"other"
 
 
 def test_worker_refuses_kelvin_with_periodic(tmp_path):

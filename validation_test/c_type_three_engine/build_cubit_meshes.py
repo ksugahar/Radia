@@ -9,7 +9,8 @@ Two meshes are deliberate:
   Omega-reduced-Omega share this open-boundary mesh.
 
 Both artifacts originate from ``cad/c_type_iron.jou``. Python never authors a
-replacement C-yoke with ``netgen.occ``.
+replacement C-yoke with ``netgen.occ``. The journals mesh only; the radia-mcp
+export worker plays each one and writes the ``.vol`` with radia.cubit_to_netgen.
 """
 
 from __future__ import annotations
@@ -21,15 +22,14 @@ import json
 import math
 import platform
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
 CAD_JOURNAL = HERE / "cad" / "c_type_iron.jou"
-CUBIT_DEFAULT = Path(
-    r"C:\Program Files\Coreform Cubit 2025.12\bin\coreform_cubit.com"
-)
+MCP_SRC = HERE.parents[1] / "packages" / "radia-mcp" / "src"
 EXACT_IRON_VOLUME_M3 = 1_446_095.333333e-9
 
 
@@ -64,7 +64,6 @@ def _run(command: list[str], cwd: Path, log: Path) -> dict[str, object]:
 
 def _write_journal(
     path: Path,
-    output: Path,
     *,
     iron_size_m: float,
     air_size_m: float | None,
@@ -72,7 +71,8 @@ def _write_journal(
     kelvin_radius_m: float,
     kelvin_mesh_size_m: float,
     curve_order: int,
-) -> None:
+) -> dict[str, object]:
+    """Write the meshing journal; return the export order and Kelvin pairs."""
     cad_lines = CAD_JOURNAL.read_text(encoding="utf-8").rstrip().splitlines()
     reflect_command = "volume all copy reflect z"
     if not cad_lines or cad_lines[-1].strip().lower() != reflect_command:
@@ -99,7 +99,7 @@ def _write_journal(
     )
     lines = [positive_cad, "", f'play "{physical_script.as_posix()}"']
     if air_size_m is None:
-        export = f'export vol "{output.as_posix()}" order 1 overwrite'
+        export = {"order": 1, "kelvin_pairs": None}
     else:
         helper = (
             HERE.parents[1]
@@ -121,17 +121,16 @@ def _write_journal(
             encoding="utf-8",
         )
         lines.append(f'play "{kelvin_script.as_posix()}"')
-        # Same offset as add_kelvin_cubit(symmetry=["z"]): the plugin writes the pairs.
+        # Same offset as add_kelvin_cubit(symmetry=["z"]); the converter pairs it.
         spec = importlib.util.spec_from_file_location("_radia_c_type_kelvin_args", helper)
         kelvin_args = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(kelvin_args)
         radius = float(kelvin_radius_m)
-        kelvin_fields = kelvin_args.export_arguments(
-            {"R": radius, "center": kelvin_args.compute_offset_vector(radius, ["z"])})
-        export = (f'export vol "{output.as_posix()}" order {int(curve_order)} '
-                  f'{kelvin_fields} overwrite')
-    lines.extend([export, "exit"])
+        export = {"order": int(curve_order),
+                  "kelvin_pairs": {"R": radius,
+                                   "center": list(kelvin_args.compute_offset_vector(radius, ["z"]))}}
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return export
 
 
 def _check_vol(vol: Path, output_dir: Path, *, kelvin_domain: bool) -> dict[str, object]:
@@ -610,29 +609,19 @@ def build(options: argparse.Namespace) -> dict[str, object]:
 
     output_dir = options.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    cubit = options.cubit.resolve()
-    if not cubit.is_file():
-        raise FileNotFoundError(cubit)
     if not CAD_JOURNAL.is_file():
         raise FileNotFoundError(CAD_JOURNAL)
-    command_plugin_dir = (
-        options.command_plugin_dir.resolve()
-        if options.command_plugin_dir is not None
-        else None
-    )
-    if command_plugin_dir is not None:
-        command_plugin = command_plugin_dir / "cubit_to_vol_export.dll"
-        if not command_plugin.is_file():
-            raise FileNotFoundError(command_plugin)
+    if str(MCP_SRC) not in sys.path:
+        sys.path.insert(0, str(MCP_SRC))
+    from radia_mcp.cubit import export_runner
 
     iron_vol = output_dir / "iron.vol"
     kelvin_vol = output_dir / "kelvin_domain.vol"
     iron_journal = output_dir / "build_iron.jou"
     kelvin_journal = output_dir / "build_kelvin_domain.jou"
 
-    _write_journal(
+    iron_export = _write_journal(
         iron_journal,
-        iron_vol,
         iron_size_m=options.iron_size,
         air_size_m=None,
         gap_size_m=options.gap_size,
@@ -640,9 +629,8 @@ def build(options: argparse.Namespace) -> dict[str, object]:
         kelvin_mesh_size_m=options.kelvin_mesh_size,
         curve_order=options.curve_order,
     )
-    _write_journal(
+    kelvin_export = _write_journal(
         kelvin_journal,
-        kelvin_vol,
         iron_size_m=options.iron_size,
         air_size_m=options.air_size,
         gap_size_m=options.gap_size,
@@ -652,22 +640,22 @@ def build(options: argparse.Namespace) -> dict[str, object]:
     )
 
     runs = {}
-    for name, journal, vol in (
-        ("iron", iron_journal, iron_vol),
-        ("kelvin_domain", kelvin_journal, kelvin_vol),
+    for name, journal, vol, export in (
+        ("iron", iron_journal, iron_vol, iron_export),
+        ("kelvin_domain", kelvin_journal, kelvin_vol, kelvin_export),
     ):
-        command = [str(cubit), "-nographics", "-batch", "-nojournal"]
-        if command_plugin_dir is not None:
-            command.extend(["-commandplugindir", str(command_plugin_dir)])
-        command.extend(["-input", str(journal)])
-        run = _run(
-            command,
-            output_dir,
-            output_dir / f"{name}.cubit.log",
-        )
-        runs[name] = run
-        if not vol.is_file():
-            raise RuntimeError(f"Cubit did not create {vol}; see {run['log']}")
+        for stale in (vol, Path(str(vol) + ".json")):
+            if stale.exists():
+                stale.unlink()
+        started = time.perf_counter()
+        status = export_runner.run_export(journal, vol, export["order"], cubit_bin=options.cubit_bin,
+                                          kelvin_pairs=export["kelvin_pairs"])
+        runs[name] = {"journal": str(journal), "order": export["order"],
+                      "kelvin_pairs": export["kelvin_pairs"], "status": status.get("status"),
+                      "vol_sha256": status.get("sha256"), "runtime_s": float(time.perf_counter() - started)}
+        if status.get("status") != "ok":
+            raise RuntimeError(f"Cubit export failed for {journal}: "
+                               f"{status.get('error_type')}: {status.get('error')}")
 
     checks = {
         "iron": _check_vol(iron_vol, output_dir, kelvin_domain=False),
@@ -739,10 +727,8 @@ def build(options: argparse.Namespace) -> dict[str, object]:
         "platform_class": platform.system(),
         "cad_authority": str(CAD_JOURNAL),
         "cad_sha256": sha256(CAD_JOURNAL),
-        "cubit": str(cubit),
-        "command_plugin_dir": (
-            str(command_plugin_dir) if command_plugin_dir is not None else None
-        ),
+        "cubit_bin": str(options.cubit_bin) if options.cubit_bin else None,
+        "vol_converter": "radia.cubit_to_netgen via radia_mcp.cubit.export_runner",
         "mesh_policy": {
             "hdiv_mmm": "exact iron-only Cubit/ACIS TET .vol; Coulomb open boundary",
             "reduced_a": "exact iron + locally refined physical air + Kelvin exterior",
@@ -788,12 +774,8 @@ def build(options: argparse.Namespace) -> dict[str, object]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--cubit", type=Path, default=CUBIT_DEFAULT)
-    parser.add_argument(
-        "--command-plugin-dir",
-        type=Path,
-        help="Cubit command-plugin directory containing cubit_to_vol_export.dll",
-    )
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--iron-size", type=float, default=0.010)
     parser.add_argument("--air-size", type=float, default=0.015)
     parser.add_argument("--gap-size", type=float, default=0.002,
