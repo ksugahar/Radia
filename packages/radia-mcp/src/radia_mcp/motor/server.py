@@ -1833,8 +1833,8 @@ def main():
         assert "cycle basis" in motor_angle_periodic_rom("face_policy")
         assert "positive-real state system" in motor_angle_periodic_rom("time_domain")
         ports_text = motor_angle_periodic_rom("ports")
-        assert "FMI source boundary" in ports_text
-        assert "packaged FMU" in ports_text
+        assert "radia.motor.angle_periodic.v1" in ports_text
+        assert "There is no MAT or NPZ export" in ports_text
         bridge = motor_deck_bridge("insufficiency_audit")
         assert "gold_numeric_invariant" in bridge
         assert "radia-motor" in motor_deck_bridge("radia_strengthening_queue")
