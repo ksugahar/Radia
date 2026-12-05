@@ -3113,7 +3113,15 @@
       "scope": "distribution",
       "native": true,
       "events": {
-        "workflow_dispatch": {}
+        "workflow_dispatch": {},
+        "workflow_call": {
+          "inputs": {
+            "device_checks_only": {
+              "type": "boolean",
+              "required": "true"
+            }
+          }
+        }
       },
       "selector_refs": [
         "tools/sparsesolv_ci_impact.py:required_for_event"

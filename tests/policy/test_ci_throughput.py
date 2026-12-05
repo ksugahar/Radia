@@ -121,7 +121,7 @@ def test_every_declared_existing_input_selects_its_lane(lane):
     data = impact.manifest()
     definition = data['lanes'][lane]
     if lane == 'radia-simulink':
-        assert set(definition['events']) == {'workflow_dispatch'}
+        assert set(definition['events']) == {'workflow_dispatch', 'workflow_call'}
         tracked = set(impact.CONTRACT.tracked(ROOT))
         for path in definition['required_paths']:
             assert path in tracked, path
@@ -205,7 +205,7 @@ def test_evidence_changes_do_not_build_gpu_but_executable_helpers_do():
     definition = data['lanes']['radia-simulink']
     workflow = yaml.load((ROOT / definition['workflow']).read_text(encoding='utf-8'),
                          Loader=yaml.BaseLoader)
-    assert set(workflow['on']) == {'workflow_dispatch'}
+    assert set(workflow['on']) == {'workflow_dispatch', 'workflow_call'}
     for path in ('validation_test/ams_cuda/run.py', 'validation_test/ams_cuda/setup_benchmark.py',
                  'validation_test/ams_cuda/input.json'):
         assert 'radia-simulink' in impact.CONTRACT.owner_rule(data, path)['owners'], path

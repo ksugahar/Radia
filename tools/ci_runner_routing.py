@@ -124,6 +124,13 @@ def validate(root, manifest=None, mode=None):
     for key, job in actual.items():
         rule = manifest['jobs'][key]
         if rule.get('owner') not in OWNERS: raise ValueError(f'missing owner: {key}')
+        if rule['target'] == 'reusable':
+            # A job that only calls a workflow of this repository; the called
+            # workflow's own jobs are routed under their own keys.
+            called = job.get('uses', '')
+            if 'runs-on' in job or 'steps' in job or not called.startswith('./.github/workflows/')                     or not (root / called[2:]).is_file():
+                raise ValueError(f'reusable route changed: {key}')
+            continue
         labels = job.get('runs-on')
         local = isinstance(labels, list) and 'self-hosted' in labels
         if rule['target'] == 'github-hosted':
