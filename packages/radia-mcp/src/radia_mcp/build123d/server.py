@@ -63,7 +63,6 @@ drawings -- use the upstream build123d-mcp server (pzfreo/build123d-mcp);
 this server does not repeat it. It takes the STEP files that come out of
 that work and adds what upstream does not have:
 - FDM print rules with bridges and exact face normals: build123d_print_check
-- does it turn / does it come out: build123d_motion_check
 - FEM preparation: build123d_defeature, build123d_heal
 - JSON plans that execute no code, for shape optimization: build123d_build_plan
 - STEP -> Cubit meshing and previews: build123d_to_cubit_hex, cadquery_to_cubit_hex, preview_*
@@ -2411,45 +2410,6 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
 
 
 @mcp.tool()
-async def build123d_motion_check(path: str, moving: list[int], moves: list[dict],
-                                 steps: int = 24) -> str:
-    """Move solids of a local STEP assembly and report where they first touch the rest.
-
-    moving lists solid numbers (STEP order, from 0); the other solids stay
-    fixed. Each move starts from the pose in the file and is either
-    {"translate": [dx, dy, dz]} or {"rotate": {"axis_point": [x, y, z],
-    "axis_dir": [ux, uy, uz], "angle_deg": a}}. The path is checked at `steps`
-    even steps on the exact B-rep: a move is free, or it touches at a distance
-    or angle. Use it for captive parts (a 1 mm push should touch), free turns
-    (a hinge or pin turning should be free) and links that must not come apart.
-    A wall thinner than `step` can be jumped, so keep step below the thinnest wall.
-    """
-    import anyio
-
-    return await anyio.to_thread.run_sync(lambda: _run_isolated(
-        "_motion_check_step", {"path": path, "moving": moving, "moves": moves, "steps": steps},
-        timeout_s=_ISOLATED_TIMEOUT_S, stage="motion_check",
-    ))
-
-
-def _motion_check_step(path, moving, moves, steps=24) -> str:
-    from .motion import sweep
-    from .step_units import load_step_mm
-
-    step = Path(path).resolve()
-    if step.suffix.lower() not in {".step", ".stp"} or not step.is_file():
-        return _dumps(_error_payload_common("input", "Provide an existing .step or .stp file."))
-    try:
-        shape, units = load_step_mm(step)
-        solids = list(shape.solids())
-        reply = {"status": "ok", "step": str(step), **units, "solids": len(solids),
-                 **sweep(solids, list(moving), list(moves), int(steps))}
-    except ValueError as exc:
-        return _dumps(_error_payload_common("input", str(exc)))
-    return _dumps(reply, indent=2)
-
-
-@mcp.tool()
 async def build123d_defeature(path: str, export_dir: str = "", hole_diameter: float = 2.0,
                               blend_radius: float = 1.0, remove: list[int] | None = None,
                               concave_blends: bool = False) -> str:
@@ -2675,7 +2635,6 @@ _B3D_READONLY_HINTS = (
     "lint_", "inspect_", "_inspect", "generate_", "_catalog",
     "build123d_diff_shapes", "build123d_run", "build123d_render_views",
     "build123d_print_check", "build123d_find_circular_edges",
-    "build123d_motion_check",
 )
 
 _UNCLASSIFIED_TOOLS = _classify_tool_annotations_common(

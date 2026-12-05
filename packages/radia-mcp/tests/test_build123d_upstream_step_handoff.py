@@ -1,7 +1,7 @@
 """Guards: STEP written by upstream build123d-mcp enters our CAE checks unchanged.
 
 Question: does a STEP from the upstream ``export`` tool keep its labels, units,
-solid order and sizes when our print, motion and defeature checks read it?
+solid order and sizes when our print and defeature checks read it?
 
 The fixtures were written by upstream build123d-mcp 0.3.91 (build123d 0.13.0)
 with ``fixtures/upstream_build123d_step/generate.py``; nothing from radia_mcp
@@ -14,8 +14,6 @@ Criteria, fixed before the first run:
 3. Volumes match the analytic values to 1e-6 relative.
 4. print_check on base.step reports only the 1 mm hole (diameter 1.0 mm).
 5. defeature on base.step finds exactly that hole, diameter 1.0 mm, axis +Z.
-6. motion_check on the pin: +5 mm along Z is free; +1 mm along X touches
-   within one step (1/24 mm) of the 0.5 mm clearance.
 
 Known limits: the Cubit hex route takes a build123d script, not a STEP file,
 and needs a Cubit licence, so it is not covered. Regenerate the fixtures and
@@ -82,16 +80,3 @@ def test_defeature_finds_the_same_hole():
     assert feature["diameter_mm"] == pytest.approx(1.0, abs=1e-6)
     assert feature["axis_direction"] == pytest.approx([0.0, 0.0, 1.0], abs=1e-9)
     assert feature["axis_point_mm"][:2] == pytest.approx([8.0, 10.0], abs=1e-6)
-
-
-def test_motion_check_sees_the_pin_clearance():
-    steps = 24
-    reply = json.loads(server._motion_check_step(
-        str(ASSEMBLY), [1], [{"translate": [0, 0, 5]}, {"translate": [1, 0, 0]}], steps))
-    assert reply["status"] == "ok"
-    assert reply["solids"] == 2
-    assert reply["start_clearance_mm"] == pytest.approx(0.5, abs=1e-4)
-    lift, side = reply["moves"]
-    assert lift["free"] is True
-    assert side["free"] is False
-    assert side["touches_at"] == pytest.approx(0.5, abs=1.0 / steps)
