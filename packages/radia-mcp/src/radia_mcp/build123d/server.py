@@ -2131,6 +2131,11 @@ def _inspect_build123d_in_process(
             )
     if not target.is_valid:
         warnings.append("Shape is not valid — may cause meshing issues")
+    if (".label" in script and len(target.solids()) > 1
+            and not any(c.label for c in getattr(target, "children", ()))):
+        warnings.append(
+            "Solid labels are lost: Compound([a, b]) drops them. "
+            "Use Compound(children=[a, b]) so the STEP keeps each name")
     if warnings:
         info["cae_warnings"] = warnings
 
