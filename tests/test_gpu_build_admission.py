@@ -96,7 +96,7 @@ def test_explicit_ci_route_has_no_host_bypass(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("script,lane", [
-    ("build_ams_cuda.py", "ams"), ("build_cuda_mex.py", "csr-ic"),
+    ("build_cuda_mex.py", "csr-ic"),
     ("build_field_cuda.py", "field"), ("build_fmm_cuda.py", "fmm"),
     ("build_ih_cuda.py", "ih"),
 ])

@@ -434,7 +434,7 @@ ROOT_CASES = [
     ('Build.ps1', "param()\nif ($OptunaMexOnly) { matlab -batch 'old' }\n",
      "param()\nif ($OptunaMexOnly) { matlab -batch 'new' }\n", {'radia', 'radia-simulink', 'radia-mcp'}),
     ('Build.ps1', 'if ($RadiaOnly) { python old }', 'if ($RadiaOnly) { python new }', {'radia'}),
-    ('Build.ps1', 'if ($AmsCudaOnly) { python old }', 'if ($AmsCudaOnly) { python new }', {'radia-simulink'}),
+    ('Build.ps1', 'if ($FmmCudaOnly) { python old }', 'if ($FmmCudaOnly) { python new }', {'radia-simulink'}),
     ('CMakeLists.txt', 'option(RADIA_BUILD_MATLAB_MEX "enable" OFF)',
      'option(RADIA_BUILD_MATLAB_MEX "enable" ON)', {'radia-simulink'}),
     ('CMakeLists.txt', 'target_compile_definitions(_radia_pybind PRIVATE OLD)',
@@ -490,7 +490,7 @@ def test_unattributed_root_edits_select_all_file_owners(path,before,after):
 
 
 @pytest.mark.parametrize('path,broken', [
-    ('pyproject.toml','[broken'),('Build.ps1','if ($AmsCudaOnly) {'),
+    ('pyproject.toml','[broken'),('Build.ps1','if ($FmmCudaOnly) {'),
     ('CMakeLists.txt','add_library('),('MANIFEST.in','unknown directive'),
     ('tests/test_tier_manifest.json','{'),
 ])

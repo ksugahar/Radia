@@ -11,14 +11,12 @@
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -RadiaOnly
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -RadiaOnly -RequireNativeProvenance
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -CudaMexOnly
-#   pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AmsCudaOnly
 #   pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -Test
 #
 # Options:
 #   -Rebuild    Clean only the selected build directories
 #   -RadiaOnly  Build and copy only _radia_pybind.pyd
 #   -CudaMexOnly  Stage the CUDA-only NGSolve assembled-operator bridge
-#   -AmsCudaOnly  Stage the experimental AMS CUDA gateway and snapshot adapter
 #   -RequireNativeProvenance  Reject dirty source before building; otherwise a
 #                 dirty development build succeeds without a provenance sidecar
 #   -Test       Run source-tree import test + pytest after build
@@ -46,8 +44,6 @@ param(
     [switch]$IhCudaOnly,          # isolated persistent coupled IH CUDA gateway
     [switch]$FieldCudaOnly,       # isolated retained-cloud RadFld CUDA gateway
     [switch]$FmmCudaOnly,         # isolated numeric Laplace FMM CUDA gateway
-    [switch]$AmsValidationOracle, # separate validation-only MEX
-    [switch]$AmsCudaOnly,         # experimental AMS snapshot adapter + CUDA MEX
     [switch]$AxiFemOnly,           # configure + build ONLY axifem (fast C++ iteration)
     [switch]$CsrPythonBindings,     # optional direct Python CSR CUDA binding
     [switch]$ResidentAmgPython,    # explicit staged resident algebraic GPU validation module
@@ -62,9 +58,9 @@ if ($CsrPythonBindings -and -not $CudaMexOnly) { throw '-CsrPythonBindings requi
 if ($ResidentAmgPython -and -not $CudaMexOnly) { throw "Resident AMG Python requires -CudaMexOnly" }
 if ($ProjectionLifecycleDiagnostic -and -not $ProjectionCudaOnly) { throw 'Projection lifecycle diagnostic requires the isolated Projection target' }
 if ([bool]$GpuBuildAdmission -ne [bool]$GpuBuildAdmissionSha256) { throw 'GPU build admission and hash must be supplied together' }
-if ($GpuBuildAdmission -and -not ($ProjectionCudaOnly -or $FmmCudaOnly -or $FieldCudaOnly -or $IhCudaOnly -or $AmsCudaOnly -or $CudaMexOnly)) { throw 'GPU build admission requires an isolated native CUDA target' }
+if ($GpuBuildAdmission -and -not ($ProjectionCudaOnly -or $FmmCudaOnly -or $FieldCudaOnly -or $IhCudaOnly -or $CudaMexOnly)) { throw 'GPU build admission requires an isolated native CUDA target' }
 if ($FmmCudaOnly) {
-    if ($RadiaOnly -or $ProjectionCudaOnly -or $IhCudaOnly -or $FieldCudaOnly -or $AmsCudaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test -or $args.Count) {
+    if ($RadiaOnly -or $ProjectionCudaOnly -or $IhCudaOnly -or $FieldCudaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test -or $args.Count) {
         throw '-FmmCudaOnly is an isolated experimental build'
     }
     $fmmBuildArgs = @()
@@ -79,7 +75,7 @@ if ($args.Count -gt 0) {
 }
 
 if ($ProjectionCudaOnly) {
-    if ($RadiaOnly -or $IhCudaOnly -or $FieldCudaOnly -or $AxiFemOnly -or $AmsCudaOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
+    if ($RadiaOnly -or $IhCudaOnly -or $FieldCudaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
         throw '-ProjectionCudaOnly is an isolated experimental build'
     }
     $projectionBuildArgs = @()
@@ -92,7 +88,7 @@ if ($ProjectionCudaOnly) {
 }
 
 if ($IhCudaOnly) {
-    if ($RadiaOnly -or $FieldCudaOnly -or $AxiFemOnly -or $AmsCudaOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
+    if ($RadiaOnly -or $FieldCudaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
         throw '-IhCudaOnly is an isolated experimental build; incompatible options supplied'
     }
     $ihBuildArgs = @()
@@ -104,7 +100,7 @@ if ($IhCudaOnly) {
 }
 
 if ($FieldCudaOnly) {
-    if ($RadiaOnly -or $AxiFemOnly -or $AmsCudaOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
+    if ($RadiaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild -or $Test) {
         throw '-FieldCudaOnly is an isolated experimental build; incompatible options supplied'
     }
     $fieldBuildArgs = @()
@@ -112,20 +108,6 @@ if ($FieldCudaOnly) {
     if ($RequireNativeProvenance) { $fieldBuildArgs += '--require-clean-source' }
     & python (Join-Path $PSScriptRoot 'packages/radia-simulink/tools/build_field_cuda.py') @fieldBuildArgs
     if ($LASTEXITCODE -ne 0) { throw 'RadFld CUDA experimental build failed' }
-    return
-}
-
-if ($AmsValidationOracle -and -not $AmsCudaOnly) { throw '-AmsValidationOracle requires -AmsCudaOnly' }
-if ($AmsCudaOnly) {
-    if ($RadiaOnly -or $AxiFemOnly -or $CudaMexOnly -or $InstallToSitePackages -or $Rebuild) {
-        throw '-AmsCudaOnly is an isolated experimental build; incompatible options supplied'
-    }
-    $amsBuildArgs = @()
-    if ($AmsValidationOracle) { $amsBuildArgs += '--validation-oracle' }
-    if ($GpuBuildAdmission) { $amsBuildArgs += @('--build-admission', $GpuBuildAdmission, '--build-admission-sha256', $GpuBuildAdmissionSha256) }
-    if ($RequireNativeProvenance) { $amsBuildArgs += '--require-clean-source' }
-    & python (Join-Path $PSScriptRoot 'packages/radia-simulink/tools/build_ams_cuda.py') @amsBuildArgs
-    if ($LASTEXITCODE -ne 0) { throw 'AMS CUDA experimental build failed' }
     return
 }
 

@@ -10,7 +10,7 @@
 #include <stdexcept>
 
 RadiaHCurlStage RadiaStageHCurl(const std::string& path,
-    const std::vector<std::string>& labels,const std::string& dirichlet,bool exportValidationModel) {
+    const std::vector<std::string>& labels,const std::string& dirichlet) {
     auto mesh=std::make_shared<ngcomp::MeshAccess>(path);
     auto ne=mesh->GetNE(ngfem::VOL);
     if(mesh->GetDimension()!=3||!ne||ne>size_t((INT_MAX-256)/36)||mesh->GetDeformation()||mesh->GetCurveOrder()>1)
@@ -36,7 +36,7 @@ RadiaHCurlStage RadiaStageHCurl(const std::string& path,
     s.shape.resize(ne*s.nq*18);s.weights.resize(ne*s.nq);s.volume.resize(ne);
     s.free.resize(nd);auto mask=space->GetFreeDofs();
     for(int i=0;i<s.n;++i)s.free[i]=mask->Test(i);
-    std::vector<std::vector<int>> rows(exportValidationModel ? nd : 0),incident(nd);
+    std::vector<std::vector<int>> incident(nd);
     ngstd::LocalHeap heap(1<<22,"radia_cuda_hcurl_stage");
     for(int e=0;e<s.e;++e){
         ngstd::HeapReset reset(heap);ngfem::ElementId eid(ngfem::VOL,e);
@@ -49,7 +49,6 @@ RadiaHCurlStage RadiaStageHCurl(const std::string& path,
         for(int a=0;a<6;++a){
             if(dofs[a]<0||dofs[a]>=s.n)throw std::invalid_argument("Unsupported HCurl constrained DOF");
             s.dofs[e*6+a]=dofs[a];incident[dofs[a]].push_back(e*6+a);
-            if(exportValidationModel)for(int b=0;b<6;++b)rows[dofs[a]].push_back(dofs[b]);
         }
         ngbla::Matrix<> shape(6,3),curl(6,3);
         ngfem::IntegrationPoint center(.25,.25,.25);
@@ -67,18 +66,10 @@ RadiaHCurlStage RadiaStageHCurl(const std::string& path,
         }s.volume[e]=volume;
     }
     s.incident_rp.push_back(0);
-    if(exportValidationModel)s.rp.push_back(0);
     for(int i=0;i<s.n;++i){
         if(incident[i].empty())throw std::runtime_error("Unused HCurl DOF");
         s.incident.insert(s.incident.end(),incident[i].begin(),incident[i].end());
         s.incident_rp.push_back(int(s.incident.size()));
-        if(exportValidationModel){
-            auto& row=rows[i];
-            std::sort(row.begin(),row.end());
-            row.erase(std::unique(row.begin(),row.end()),row.end());
-            s.ci.insert(s.ci.end(),row.begin(),row.end());
-            s.rp.push_back(int(s.ci.size()));
-        }
     }
     auto grad=space->CreateGradient();
     if(grad->Height()!=s.n||grad->Width()!=mesh->GetNV())throw std::runtime_error("NGSolve gradient/vertex contract failed");

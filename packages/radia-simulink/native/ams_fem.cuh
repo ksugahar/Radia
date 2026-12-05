@@ -11,11 +11,6 @@ template<class V> FEMArray femVector(const std::vector<V>& v,mxClassID type,bool
         auto p=femOwn(mxGPUCreateMxArrayOnGPU(g));mxGPUDestroyGPUArray(g);return p;
     }catch(...){mxGPUDestroyGPUArray(g);throw;}
 }
-FEMArray femCSR(int n,int m,const std::vector<int>& rp,const std::vector<int>& ci,FEMArray values,bool gpu){
-    auto p=femStruct({"rows","cols","rowptr","columns","values"});
-    femPut(p.get(),"rows",femOwn(mxCreateDoubleScalar(n)));femPut(p.get(),"cols",femOwn(mxCreateDoubleScalar(m)));
-    femPut(p.get(),"rowptr",femVector(rp,mxINT32_CLASS,gpu));femPut(p.get(),"columns",femVector(ci,mxINT32_CLASS,gpu));femPut(p.get(),"values",std::move(values));return p;
-}
 __global__ void femLocal(int e,int nq,const double* shape,const double* weights,const double* curl,
     const double* volume,double massCoefficient,double jx,double jy,double jz,double* localMass,double* localCurl,double* localRhs){
     int k=blockIdx.x*blockDim.x+threadIdx.x;if(k>=e*36)return;int cell=k/36,a=(k%36)/6,b=k%6;
@@ -55,11 +50,7 @@ FEMArray femDeviceIndices(const int* source,size_t count){
 }
 bool femCommand(const std::string& command,int nl,mxArray** out,int nr,const mxArray** in){
     if(command!="assemble_hcurl")return false;
-    bool exportModel=false;
-#ifdef RADIA_AMS_VALIDATION
-    exportModel=nr==9&&mxIsLogicalScalarTrue(in[8]);
-#endif
-    if((exportModel ? (nr!=9||nl!=3) : (nr!=8||nl!=2)))
+    if(nr!=8||nl!=2)
         throw std::invalid_argument("[fem,info]=radia_cuda_ams('assemble_hcurl',vol,labels,dirichlet,nu,mass,J,gamma)");
 
     auto totalStart=std::chrono::steady_clock::now();
@@ -72,7 +63,7 @@ bool femCommand(const std::string& command,int nl,mxArray** out,int nr,const mxA
     // in[7] is the explicit polynomial nonlinearity coefficient, zero for linear runs.
     double gamma=scalar(in[7]);if(gamma<0)throw std::invalid_argument("Nonnegative constitutive gamma required");
     const double* j=mxGetPr(in[6]);for(int c=0;c<3;++c)if(!std::isfinite(j[c]))throw std::invalid_argument("Nonfinite source current");
-    auto s=RadiaStageHCurl(word(in[1]),labels,word(in[3]),exportModel);
+    auto s=RadiaStageHCurl(word(in[1]),labels,word(in[3]));
     double hostSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-totalStart).count();
     const size_t nnzBound=size_t(s.e)*36;
     size_t nz=0;
@@ -102,7 +93,6 @@ bool femCommand(const std::string& command,int nl,mxArray** out,int nr,const mxA
         femPatternKeys<<<(triples+T-1)/T,T>>>(triples,radia_fem::bits_for(s.n),ip(dofs,s.dofs.size()),keys.p);
         auto plan=radia_fem::make_plan(ledger,keys,triples,s.n,s.n,"HCurl device pattern");
         nz=size_t(plan.nnz);
-        if(exportModel&&nz!=s.ci.size())throw std::runtime_error("HCurl device pattern count differs from validation topology");
         radia_fem::Dev<int> scatter(triples,"HCurl device scatter");
         femPatternSlots<<<(plan.nnz+T-1)/T,T>>>(plan.nnz,plan.starts.p,plan.order.p,scatter.p);
         slots=femDeviceIndices(scatter.p,triples);
@@ -117,19 +107,6 @@ bool femCommand(const std::string& command,int nl,mxArray** out,int nr,const mxA
     verify_vec<<<(int(nz)+T-1)/T,T>>>(int(nz),A.p,false,view.validation.p);
     verify_vec<<<(s.n+T-1)/T,T>>>(s.n,rhs.p,false,view.validation.p);view.validation.check();ck(cudaGetLastError());ck(cudaDeviceSynchronize());
     double deviceSeconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
-#ifdef RADIA_AMS_VALIDATION
-    if(exportModel){
-    auto model=femStruct({"schema","A","G","coordinates","free","cycle"});
-    femPut(model.get(),"schema",femOwn(mxCreateString("radia.ams-native-input.v1")));
-    auto hostA=femOwn(mxCreateDoubleMatrix(nz,1,mxREAL));ck(cudaMemcpy(mxGetPr(hostA.get()),A.p,nz*sizeof(double),cudaMemcpyDeviceToHost));
-    femPut(model.get(),"A",femCSR(s.n,s.n,s.rp,s.ci,std::move(hostA),false));
-    femPut(model.get(),"G",femCSR(s.n,nv,s.grp,s.gci,femVector(s.gvalues,mxDOUBLE_CLASS,false),false));
-    auto xyz=femOwn(mxCreateDoubleMatrix(nv,3,mxREAL));std::copy(s.coordinates.begin(),s.coordinates.end(),mxGetPr(xyz.get()));
-    femPut(model.get(),"coordinates",std::move(xyz));femPut(model.get(),"free",femVector(s.free,mxINT32_CLASS,false));
-    femPut(model.get(),"cycle",femOwn(mxCreateDoubleScalar(1)));
-    out[2]=model.release();
-    }
-#endif
     auto fem=femStruct({"schema","mass","elements","dofs","slots","curls","volume","free","rhs","nu0","gamma","vertices","edge_vertices","coordinates"});
     {
         std::vector<int> edge_vertices(size_t(s.n)*2);
@@ -163,9 +140,9 @@ bool femCommand(const std::string& command,int nl,mxArray** out,int nr,const mxA
     number("total_seconds",std::chrono::duration<double>(std::chrono::steady_clock::now()-totalStart).count());
     // Includes output copies concurrently with all setup buffers, and validation flag.
     number("gpu_peak_owned_bytes_upper_bound",ownedBytes);
-    number("upload_bytes",mappedBytes+topologyBytes+edgeBytes);number("download_bytes",exportModel ? nz*sizeof(double) : 0);
+    number("upload_bytes",mappedBytes+topologyBytes+edgeBytes);number("download_bytes",0);
     number("matrix_h2d_bytes",0);
-    number("matrix_d2h_bytes",exportModel ? nz*sizeof(double) : 0);
+    number("matrix_d2h_bytes",0);
     femPut(info.get(),"taskmanager_started",femOwn(mxCreateLogicalScalar(false)));femPut(info.get(),"python_adapter_used",femOwn(mxCreateLogicalScalar(false)));
     femPut(info.get(),"assembly",femOwn(mxCreateString("NGSolve affine HCurl mapped shapes; CUDA FP64 element quadrature and deterministic row reduction")));
     out[0]=fem.release();out[1]=info.release();return true;

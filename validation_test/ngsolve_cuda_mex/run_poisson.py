@@ -5,6 +5,7 @@ import hashlib
 import importlib.metadata as md
 import json
 import math
+import os
 from pathlib import Path
 import platform
 import socket
@@ -24,13 +25,17 @@ def run(args):
     root = Path(__file__).resolve().parents[2]
     out = args.out.resolve(); out.mkdir(parents=True,exist_ok=False)
     if args.threads != 1:
-        raise ValueError("The mexcuda validation route requires serial NGSolve preprocessing (--threads 1)")
+        raise ValueError("The CUDA validation route requires serial NGSolve preprocessing (--threads 1)")
     ng.SetNumThreads(1)
     cases=[]
+    os.environ['RADIA_TOOLBOX_WHEEL_PYTHON'] = sys.executable
     start=time.perf_counter()
     eng=matlab.engine.start_matlab('-nodesktop -nosplash')
     startup=time.perf_counter()-start
     try:
+        tools = root / "packages/radia-simulink/tools"
+        eng.addpath(str(tools), nargout=0)
+        eng.eval("startWheelMatlabRuntime(string(getenv('RADIA_TOOLBOX_WHEEL_PYTHON')));", nargout=0)
         eng.addpath(str(Path(__file__).parent),nargout=0)
         gateway=eng.check_gateway(str(args.binary_dir.resolve()),nargout=1)
         for index,h in enumerate(args.maxh):
@@ -96,7 +101,7 @@ def run(args):
             (case/'result.json').write_text(json.dumps(row,indent=2,default=convert)+'\n')
             print(json.dumps({k:row[k] for k in ('free_dofs','gpu_true_relative_residual','gpu_vs_cpu_direct_relative_l2','gpu_resident_speedup_vs_cpu_cg')}),flush=True)
         result=dict(schema='radia.ngsolve-cuda-poisson.v1',passed=True,hostname=socket.gethostname(),
-                    platform=platform.platform(),python=sys.executable,versions={n:md.version(n) for n in ('ngsolve','netgen-mesher','numpy','scipy','matlabengine')},
+                    platform=platform.platform(),python=sys.executable,versions={n:md.version(n) for n in ('ngsolve-radia','netgen-mesher-radia','numpy','scipy','matlabengine')},
                     ngsolve_upstream_cuda_enabled=bool(ng.config.USE_CUDA),cpu_threads=args.threads,taskmanager_used=False,
                     matlab_startup_seconds=startup,gateway_checks=dict(gateway),python_peak_rss_bytes=psutil.Process().memory_info().peak_wset,
                     source_commit=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip(),
@@ -104,7 +109,7 @@ def run(args):
                     limitations=['Assembled CSR bridge, not an upstream NGSolve matrix-free CUDA backend',
                                  'Jacobi PCG only; IC/AMS/HDiv-MMM not implemented by this experiment',
                                  'CPU/GPU CG stopping norms differ; true residual and direct-reference parity are checked',
-                                 'Small installation acceptance on 100, not an A100 scalability study'],cases=cases)
+                                 'Single-mesh precision measurement'],cases=cases)
         (out/'result.json').write_text(json.dumps(result,indent=2,default=convert)+'\n')
     finally:eng.quit()
 
