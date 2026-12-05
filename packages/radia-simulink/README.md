@@ -10,7 +10,8 @@ Computing Toolbox and a compatible NVIDIA driver.
 | CSR-PCG | `radia.csrPCG` and the CSR-PCG blocks | Shared MEX, CPU or CUDA |
 | Complex filament fields | `radia.hFromSegmentsComplex` | Shared MEX, CPU |
 | Incomplete Cholesky | `radia.gpu.ICContext` | Shared MEX, CUDA |
-| Exterior cuboid Fld | `radia.Fld` and the Fld blocks | CPU direct or CUDA FMM via MEX |
+| Object field | `radia.Fld` | CPU via MEX |
+| Exterior cuboid Fld | `radia.gpu.cuboidField` and the Fld blocks | CPU direct or CUDA FMM via MEX |
 
 Select the backend explicitly. The Fld CUDA defaults are order 8, separation
 3 and leaf capacity 64. See [the MATLAB entry points](matlab/README.md).

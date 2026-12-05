@@ -33,7 +33,7 @@ end
 end
 
 function start(block)
-[field,info] = radia.Fld(block.DialogPrm(1).Data,"b",block.DialogPrm(2).Data, ...
+[field,info] = radia.gpu.cuboidField(block.DialogPrm(1).Data,"b",block.DialogPrm(2).Data, ...
     Backend=string(block.DialogPrm(3).Data));
 block.Dwork(1).Data = field(:);
 block.Dwork(2).Data = info.far_pairs;

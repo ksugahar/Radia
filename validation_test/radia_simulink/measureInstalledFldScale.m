@@ -1,7 +1,7 @@
 function measureInstalledFldScale(installedRoot, inputRoot, reportPath)
 % The launcher verifies the fixed input files and computes the CPU oracle.
 root = string(installedRoot);
-assert(startsWith(string(which('radia.Fld')), root + filesep, IgnoreCase=true));
+assert(startsWith(string(which('radia.gpu.cuboidField')), root + filesep, IgnoreCase=true));
 assert(startsWith(string(which('radia_mex')), root + filesep, IgnoreCase=true));
 device = gpuDevice();
 assert(strcmp(device.Name, "NVIDIA A100-SXM4-40GB"));
@@ -18,7 +18,7 @@ for k = 1:numel(counts)
     times = zeros(1, 4);
     for j = 1:numel(times)
         start = tic;
-        [field, info] = radia.Fld(boxes, "b", points, Backend="gpu");
+        [field, info] = radia.gpu.cuboidField(boxes, "b", points, Backend="gpu");
         times(j) = toc(start);
     end
     relativeL2 = norm(field(indices,:) - reference, 'fro') / norm(reference, 'fro');

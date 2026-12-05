@@ -16,7 +16,7 @@ mxArray* ngsolve_gateway_info(int shared_cpu_threads);
 
 void dispatch_uti_ver(int outputs, mxArray** out, int inputs);
 void dispatch_field_control(std::string_view command, int outputs, int inputs, const mxArray** in);
-void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in);
+void dispatch_cuboid_field(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatch_field(int outputs, mxArray** out, int inputs, const mxArray** in);
 #ifdef RADIA_MEX_SHARED_GATEWAY
 void dispatchCsr(int outputs, mxArray** out, int inputs, const mxArray** in);
@@ -116,7 +116,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
                             || command.compare(0, 5, "beam.") == 0
                             || command.compare(0, 5, "hdiv.") == 0
                             || (command.compare(0, 6, "radia.") == 0
-                                && command != "radia.Fld" && command != "radia.UtiVer"))) {
+                                && command != "radia.gpu.cuboidField" && command != "radia.UtiVer"))) {
         const SharedCpuThreadScope threads(shared_cpu_threads());
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
@@ -135,8 +135,8 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
         dispatch_field_control(command, outputs, inputs - 2, in + 2);
         return;
     }
-    if (command == "radia.Fld" && backend == "cpu") {
-        dispatch_fld(outputs, out, inputs - 2, in + 2);
+    if (command == "radia.gpu.cuboidField" && backend == "cpu") {
+        dispatch_cuboid_field(outputs, out, inputs - 2, in + 2);
         return;
     }
     if (command == "biot_savart.h_segments_complex" && backend == "cpu") {

@@ -5,7 +5,7 @@ arguments
     resultPath (1,1) string
     backend (1,1) string
 end
-for entry = ["radia_mex", "radia.Fld", "radia.simulink.buildFldBlock", "radia_fld_sfun"]
+for entry = ["radia_mex", "radia.gpu.cuboidField", "radia.simulink.buildFldBlock", "radia_fld_sfun"]
     assert(startsWith(string(which(entry)),root+filesep,IgnoreCase=true));
 end
 fixture=jsondecode(fileread(fixturePath));

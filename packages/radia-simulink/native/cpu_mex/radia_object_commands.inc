@@ -265,6 +265,57 @@ void RadiaObjectMagnetization(int nlhs, mxArray** out, int nrhs, const mxArray**
     out[0] = result.release();
 }
 
+void RadiaObjectField(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
+    CheckArity(nrhs, 4, nlhs, 1, "Fld requires an object handle, field type and observation points");
+    auto field = Text(in[2], "field type");
+    std::string selector = field;
+    std::transform(selector.begin(), selector.end(), selector.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    const std::string_view vectors = "bham";
+    const bool vector_field = selector.size() == 1 && vectors.find(selector[0]) != std::string_view::npos;
+    const bool component = selector.size() == 2 && vectors.find(selector[0]) != std::string_view::npos
+        && std::string_view("xyz").find(selector[1]) != std::string_view::npos;
+    if (!vector_field && !component && selector != "phi" && selector != "p")
+        BadArgument("Fld requires b, h, a, m, phi or a vector component such as bz");
+    std::size_t rows = 0, cols = 0;
+    auto points = RealMatrix(in[3], rows, cols, "points");
+    if (cols != 3 || rows == 0 || rows > INT_MAX / 3 || !AllFinite(points))
+        BadArgument("Fld points must be a nonempty finite N-by-3 matrix");
+
+    const auto token = Handle(in[1]);
+    std::lock_guard<std::mutex> guard(registry_mutex);
+    const auto object = CheckedRadiaObject(token);
+    const int n_points = static_cast<int>(rows);
+    const int width = vector_field ? 3 : 1;
+    std::vector<double> values(rows * width);
+    int status = 0;
+    if (rows > 1 && (field == "b" || field == "h")) {
+        std::vector<double> other(values.size());
+        double* b = field == "b" ? values.data() : other.data();
+        double* h = field == "h" ? values.data() : other.data();
+        status = RadFldBatch(b, h, n_points, points.data(), object.key);
+    } else if (rows > 1 && field == "a") {
+        status = RadFldA(values.data(), n_points, points.data(), object.key);
+    } else if (rows > 1 && field == "phi") {
+        status = RadFldPhi(values.data(), n_points, points.data(), object.key);
+    } else {
+        if (selector == "phi")
+            field = "p";
+        for (int i = 0; i < n_points; ++i) {
+            std::array<double, 6> value{};
+            int count = 0;
+            status = RadFld(value.data(), &count, object.key, field.data(), points.data() + 3*i, 1);
+            if (status > 0 || count != width || object.epoch != RadObjectRegistryEpoch())
+                BadArgument("Radia returned an invalid object field result");
+            std::copy_n(value.begin(), width, values.begin() + width*i);
+        }
+    }
+    if (status > 0 || object.epoch != RadObjectRegistryEpoch())
+        BadArgument("Radia could not evaluate the object field");
+    out[0] = mxCreateDoubleMatrix(rows, width, mxREAL);
+    radia::matlab::write_row_major(values, out[0]);
+}
+
 void RadiaForceRectangle(int nlhs, mxArray** out, int nrhs, const mxArray** in) {
     CheckArity(nrhs, 3, nlhs, 1, "FldFrcShpRtg requires center and dimensions");
     auto center = FixedRealVector(in[1], 3, "center");
