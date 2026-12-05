@@ -88,18 +88,7 @@ installation or release changes.
 
 ## High-value contribution areas
 
-### 1. New scrape sub-sources in `radia_mcp.common.examples`
-
-Pattern: write `refresh_<source>(...) -> dict` that fetches, indexes
-to `_examples_dir(<source>) / *.md`, and writes the index.json.
-Then add to `REFRESH_FUNCS` and the appropriate `FAMILIES` list.
-Examples already shipped: GitHub Issues / Discussions (REST + GraphQL),
-Discourse forum search, GitLab issues, StackExchange API, YouTube
-transcripts via `youtube-transcript-api`. Targets: mailing list
-archives (mailman / Pipermail), more YouTube channels, blog posts via
-RSS.
-
-### 2. Cookbook KB topics
+### 1. Cookbook KB topics
 
 Both `radia_mcp.build123d.build123d_knowledge._TOPICS` and
 `radia_mcp.gmsh.gmsh_knowledge.TOPICS` are dictionaries of markdown strings
@@ -108,10 +97,9 @@ unified retrieval picks it up automatically (`gmsh_ask`). Topics that would help
 boundary-layer mesh recipes, sideset/nodeset conventions for specific
 solvers (Abaqus / Sierra / OpenFOAM).
 
-### 3. Lint rules
+### 2. Lint rules
 
-`radia_mcp.cubit.rules` (cubit) and `radia_mcp.build123d.rules`
-(build123d) both follow the same shape: a function taking
+`radia_mcp.cubit.rules` (cubit) follows this shape: a function taking
 `(filepath, lines: list[str]) -> list[dict]` that returns
 `{line, severity, rule, message}` records. Add the function and
 append it to `ALL_RULES`. Keep `severity` to one of

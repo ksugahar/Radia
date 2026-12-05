@@ -448,8 +448,6 @@ inferred from neutral mesh groups.
 
 Bug reports + PRs welcome — particularly for:
 
-- **Additional scrape sub-sources** under `radia_mcp.common.examples`
-  (mailing list archives, more YouTube channels, blog posts).
 - **Cookbook topics** for `build123d_usage` / `gmsh_usage` / `gmsh_reference` —
   worked-example knowledge fragments are always welcome.
 

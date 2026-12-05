@@ -2997,8 +2997,6 @@ source of `BRep_API: Make Shape failed` when forgotten.
 """
 
 
-from .build123d_api import get_api_reference as _get_b3d_api_reference
-
 
 PARAMETRIC_LIBRARY = r"""
 # Parametric modeling library (radia_mcp.build123d.modeling + .archetypes)
@@ -3273,7 +3271,6 @@ _TOPICS = {
     "cae_workflow_tips": CAE_WORKFLOW_TIPS,
     "plane_axis_location_cookbook": PLANE_AXIS_LOCATION_COOKBOOK,
     "builder_vs_algebra_rosetta": BUILDER_VS_ALGEBRA_ROSETTA,
-    "api_reference": _get_b3d_api_reference(),
 }
 
 

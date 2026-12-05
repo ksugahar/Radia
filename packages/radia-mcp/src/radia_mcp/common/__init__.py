@@ -27,7 +27,6 @@ _LAZY_ATTRS = {
 
 _LAZY_MODULES = {
     "async_runner",
-    "examples",
     "failure_log",
     "learning_quality",
     "mcp_contract",
@@ -39,7 +38,6 @@ _LAZY_MODULES = {
     "topics",
     "user_agent",
     "utf8_stdout",
-    "web_docs",
 }
 
 
