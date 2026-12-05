@@ -95,6 +95,10 @@ int RadObjM(double* data, int* shape, int key);
 const double* RadObjMResultView(int count);
 void RadDoubleResultClear();
 const double* RadDoubleResultView(std::uint64_t count, int* columns, int* rows);
+int RadFld(double* data, int* count, int source, char* field, double* points, int n_points);
+int RadFldBatch(double* b, double* h, int n_points, double* points, int source);
+int RadFldA(double* a, int n_points, double* points, int source);
+int RadFldPhi(double* phi, int n_points, double* points, int source);
 int RadFldLst(double* data, int* count, int source, char* field, double* first,
               double* last, int points, char* argument, double start);
 int RadFldInt(double* data, int* count, int source, char* mode, char* field,

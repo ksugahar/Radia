@@ -298,6 +298,7 @@ constexpr Route radia_routes[] = {
     {"radia.ObjHexahedron", RadiaHexahedron},
     {"radia.ObjWedge", RadiaWedge},
     {"radia.ObjPyramid", RadiaPyramid},
+    {"radia.Fld", RadiaObjectField},
     {"radia.FldFrcShpRtg", RadiaForceRectangle},
     {"radia.FldFrc", RadiaFieldForce},
     {"radia.FldLst", RadiaFieldOnLine<true>},
