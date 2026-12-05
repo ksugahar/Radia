@@ -1,4 +1,4 @@
-function runDeviceBoundary(mode,checkout,mexDir,work,python,faultDir)
+function runDeviceBoundary(mode,checkout,mexDir,work,faultDir)
 % One step of run_device_boundary.py in its own batch MATLAB: the same-kernel MEX
 % record, the setup read controls, the MATLAB device workflow test, or the fault sweep.
 addpath(mexDir,fullfile(checkout,'packages','radia-simulink','matlab'), ...
@@ -17,14 +17,14 @@ switch mode
         assert(any(endsWith(names,'testWarmAndColdReadsAgree')),'The warm and cold read control did not run');
         writeReport(fullfile(work,'setup-read.json'),struct('accepted',true,'cases',numel(results)));
     case 'device-test'
-        writeReport(fullfile(work,'device-test.json'),test_prepared_hdiv_device_setup(checkedSetup(checkout,python,'hex_pair'),softIron(),fullfile(work,'device-test.h5')));
+        writeReport(fullfile(work,'device-test.json'),test_prepared_hdiv_device_setup(checkedSetup(work,'hex_pair','hex'),softIron(),fullfile(work,'device-test.h5')));
     case 'device-test-mixed'
-        writeReport(fullfile(work,'device-test-mixed.json'),test_prepared_hdiv_device_setup(checkedSetup(checkout,python,'tet_pyramid_hex'),softIron(),fullfile(work,'device-test-mixed.h5')));
+        writeReport(fullfile(work,'device-test-mixed.json'),test_prepared_hdiv_device_setup(checkedSetup(work,'tet_pyramid_hex','mixed'),softIron(),fullfile(work,'device-test-mixed.h5')));
     case 'device-fault'
         addpath(faultDir,fullfile(checkout,'validation_test','hmatrix_cuda','device_fault'));
         flat=readHDivParityInput(fullfile(work,'fault-input.h5'));
         mixed=readHDivParityInput(fullfile(work,'fault-input-mixed.h5'));
-        setup=checkedSetup(checkout,python,'hex_pair');
+        setup=checkedSetup(work,'hex_pair','hex');
         hex=struct('name','hex-pair','dofs',setup.dofs,'charges',setup.charges,'evaluation',setup.evaluation, ...
             'law',radia.gpu.makeHDivBHMaterial(softIron()),'apply',sin((1:setup.dofs)'),'rhs',setup.rhs_operator*[1000;-2000;5000], ...
             'initial',zeros(setup.dofs,1),'inv_chi',.1,'tolerance',1e-11,'maximum_iterations',2000, ...
@@ -35,14 +35,10 @@ switch mode
 end
 end
 
-function setup=checkedSetup(checkout,python,name)
-fixtures=fullfile(checkout,'tests','fixtures','hdiv');
-receipt=fullfile(fixtures,[name '.receipt.json']);
-setup=radia.gpu.prepareHDivDeviceSetup(fullfile(fixtures,[name '.vol']),2, ...
-    LabelContract=fullfile(fixtures,[name '.labels.json']),MeshCheckReceipt=receipt, ...
-    MeshCheckReceiptSha256=sha256File(receipt), ...
-    MeshCheckProvenance=jsondecode(fileread([receipt '.provenance.json'])), ...
-    PythonExecutable=string(python));
+function setup=checkedSetup(work,name,family)
+setup=radia.gpu.loadHDivDeviceSetup(fullfile(work,[name '-setup.h5']));
+assert(setup.order==2 && strcmp(setup.family,family),'radia:gpu:DeviceSetup', ...
+    'Device setup order or geometry family differs from the request');
 end
 
 function bh=softIron()
@@ -53,11 +49,4 @@ end
 function writeReport(path,report)
 stream=fopen(path,'w');assert(stream>0,'radia:gpu:DeviceBoundary','Cannot write %s',path);
 closer=onCleanup(@()fclose(stream));fwrite(stream,jsonencode(report),'char');
-end
-
-function digest=sha256File(path)
-stream=fopen(path,'r');assert(stream>0,'radia:gpu:DeviceBoundary','Cannot read %s',path);
-closer=onCleanup(@()fclose(stream));bytes=fread(stream,inf,'*uint8');
-engine=java.security.MessageDigest.getInstance('SHA-256');engine.update(typecast(bytes,'int8'));
-digest=lower(reshape(dec2hex(typecast(engine.digest(),'uint8'),2)',1,[]));
 end
