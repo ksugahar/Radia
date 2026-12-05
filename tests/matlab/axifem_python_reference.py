@@ -7,10 +7,7 @@ import numpy as np
 from scipy.io import savemat
 
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
-
-import radia.axifem as axifem  # noqa: E402
+import radia.axifem as axifem
 
 
 def evaluate_q1(values: np.ndarray) -> dict[str, np.ndarray]:
