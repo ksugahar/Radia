@@ -1,6 +1,6 @@
 function result = benchmark_gpu(inputPath, outputPath, binaryDir)
 % NGSolve owns assembly; only the reduced SPD solve runs on the GPU.
-addpath(binaryDir);
+addpath(binaryDir,'-begin');
 s = load(inputPath);
 d = gpuDevice();
 freeBefore = d.AvailableMemory;
@@ -10,12 +10,12 @@ b = gpuArray(s.rhs); di = gpuArray(s.diagonal_inverse);
 wait(d); transfer = toc(t);
 tol = 1e-10; maxiter = 10000;
 t = tic;
-[x, ~] = radia_cuda_csr_pcg(rp,ci,av,b,di,tol,maxiter);
+[x, ~] = radia_mex('csr.pcg','gpu',rp,ci,av,b,di,tol,maxiter);
 wait(d); cold = toc(t);
 times = zeros(1,5);
 for k = 1:5
     t = tic;
-    [x, ~] = radia_cuda_csr_pcg(rp,ci,av,b,di,tol,maxiter);
+    [x, ~] = radia_mex('csr.pcg','gpu',rp,ci,av,b,di,tol,maxiter);
     wait(d); times(k) = toc(t);
 end
 t = tic; solution = gather(x); download = toc(t);
@@ -30,7 +30,7 @@ for k = 1:5
     wait(d); t = tic;
     rp = gpuArray(s.rowptr); ci = gpuArray(s.columns); av = gpuArray(s.values);
     b = gpuArray(s.rhs); di = gpuArray(s.diagonal_inverse);
-    [x, fullInfo] = radia_cuda_csr_pcg(rp,ci,av,b,di,tol,maxiter);
+    [x, fullInfo] = radia_mex('csr.pcg','gpu',rp,ci,av,b,di,tol,maxiter);
     fullSolution = gather(x);
     clear rp ci av b di x;
     wait(d); fullTimes(k) = toc(t);

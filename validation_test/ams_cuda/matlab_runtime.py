@@ -137,38 +137,3 @@ def start_matlab(engine, options):
             except psutil.NoSuchProcess:
                 continue
         raise
-
-
-def probe_ams_mex(engine, path):
-    """Exercise the loader in the new MATLAB process before any numerical call."""
-    path = Path(path).resolve()
-    _require_dll(path.parent, path.name)
-    expected = ("[x,info]=radia_cuda_ams(" if path.stem.endswith("_validation")
-                else "A resident HCurl command is required")
-    candidates = _matlab_children()
-    pid = _call(f"{path.name} MATLAB process identity", PATH_TIMEOUT,
-                lambda: engine.feature("getpid", background=True),
-                lambda: candidates if len(candidates) == 1 else ())
-    owned = lambda: {process for process in candidates if process.pid == int(pid)}
-    if len(owned()) != 1:
-        raise RuntimeError(f"Could not establish ownership of MATLAB process {pid}")
-    print(f"BEGIN AMS MEX probe {path.name}", flush=True)
-    _call(f"{path.name} addpath", PATH_TIMEOUT,
-          lambda: engine.addpath(str(path.parent), "-begin", nargout=0, background=True), owned)
-    resolved = _call(f"{path.name} origin", PATH_TIMEOUT,
-                     lambda: engine.which(path.stem, background=True), owned)
-    if Path(resolved).resolve() != path:
-        raise RuntimeError(f"MATLAB resolved a different MEX for {path}")
-    try:
-        _call(f"{path.name} feval", MEX_TIMEOUT,
-              lambda: engine.feval(path.stem, nargout=0, background=True), owned)
-    except TimeoutError:
-        raise
-    except Exception as error:
-        if expected not in str(error):
-            raise RuntimeError(f"MATLAB could not load {path.name}: {error}") from error
-    else:
-        raise RuntimeError(f"{path.name} did not return its expected no-input diagnostic")
-    _call(f"{path.name} rmpath", PATH_TIMEOUT,
-          lambda: engine.rmpath(str(path.parent), nargout=0, background=True), owned)
-    print(f"END AMS MEX probe {path.name}", flush=True)

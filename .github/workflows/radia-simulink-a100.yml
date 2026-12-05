@@ -93,6 +93,36 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $result = Get-Content -Raw -ErrorAction Stop "$root/ic-result/result.json" | ConvertFrom-Json
           if ($result.passed -ne $true) { throw 'IC device-switch lifecycle did not pass' }
+      - name: Verify shipped AMS GPU route
+        shell: pwsh
+        run: |
+          $root = $env:RADIA_DEVICE_CHECK_ROOT
+          $python = $env:RADIA_DEVICE_CHECK_PYTHON
+          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a/bin/matlab.exe'
+          & cmd.exe /d /c "start `"`" /b /wait /belownormal /affinity FFFF `"$python`" -B validation_test/ams_cuda/run_shipped_route.py ams --inputs `"$root/checks/routes`" --mex `"$root/checks/routes`" --matlab `"$matlab`" --out `"$root/ams-result`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = Get-Content -Raw -ErrorAction Stop "$root/ams-result/result.json" | ConvertFrom-Json
+          if ($result.passed -ne $true -or $result.source_sha -cne $env:GITHUB_SHA) { throw 'AMS route did not pass for this source' }
+      - name: Verify shipped IH GPU route
+        shell: pwsh
+        run: |
+          $root = $env:RADIA_DEVICE_CHECK_ROOT
+          $python = $env:RADIA_DEVICE_CHECK_PYTHON
+          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a/bin/matlab.exe'
+          & cmd.exe /d /c "start `"`" /b /wait /belownormal /affinity FFFF `"$python`" -B validation_test/ams_cuda/run_shipped_route.py ih --inputs `"$root/checks/routes`" --mex `"$root/checks/routes`" --matlab `"$matlab`" --out `"$root/ih-result`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = Get-Content -Raw -ErrorAction Stop "$root/ih-result/result.json" | ConvertFrom-Json
+          if ($result.passed -ne $true -or $result.source_sha -cne $env:GITHUB_SHA) { throw 'IH route did not pass for this source' }
+      - name: Verify shipped PROJECTION GPU route
+        shell: pwsh
+        run: |
+          $root = $env:RADIA_DEVICE_CHECK_ROOT
+          $python = $env:RADIA_DEVICE_CHECK_PYTHON
+          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a/bin/matlab.exe'
+          & cmd.exe /d /c "start `"`" /b /wait /belownormal /affinity FFFF `"$python`" -B validation_test/ams_cuda/run_shipped_route.py projection --inputs `"$root/checks/routes`" --mex `"$root/checks/routes`" --matlab `"$matlab`" --out `"$root/projection-result`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = Get-Content -Raw -ErrorAction Stop "$root/projection-result/result.json" | ConvertFrom-Json
+          if ($result.passed -ne $true -or $result.source_sha -cne $env:GITHUB_SHA) { throw 'PROJECTION route did not pass for this source' }
       - name: Verify native build receipt and package exact source on A100
         shell: pwsh
         run: |
@@ -154,6 +184,9 @@ jobs:
           path: |
             ${{ runner.temp }}/device-run-${{ github.run_id }}-${{ github.run_attempt }}/hdiv-result/result.json
             ${{ runner.temp }}/device-run-${{ github.run_id }}-${{ github.run_attempt }}/ic-result/result.json
+            ${{ runner.temp }}/device-run-${{ github.run_id }}-${{ github.run_attempt }}/projection-result/result.json
+            ${{ runner.temp }}/device-run-${{ github.run_id }}-${{ github.run_attempt }}/ih-result/result.json
+            ${{ runner.temp }}/device-run-${{ github.run_id }}-${{ github.run_attempt }}/ams-result/result.json
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/*.mltbx
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/toolbox-acceptance.json
             ${{ runner.temp }}/radia-toolbox-${{ github.run_id }}-${{ github.run_attempt }}/fld-block.json

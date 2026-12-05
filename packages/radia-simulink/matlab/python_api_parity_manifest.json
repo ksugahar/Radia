@@ -61,16 +61,16 @@
       "scope": "Experimental affine tetrahedral lowest-order HCurl assembly and positive-gauge nonlinear solve; explicit homogeneous coefficients",
       "source": "packages/radia-simulink/native/ams_fem.cuh",
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/solveHCurl.m",
-      "validation": "validation_test/ams_cuda/native_hcurl.py",
+      "validation": "validation_test/ams_cuda/run_shipped_route.py",
       "cpu_reference": "Independent Python NGSolve FE assembly and Newton solve",
       "cpu_fallback": false
     },
     {
       "id": "reusable-linear-hcurl-ams",
       "scope": "Experimental fixed affine lowest-order linear HCurl matrix/hierarchy reuse with explicit source-current scaling; recreate for geometry, labels or coefficient changes",
-      "source": "packages/radia-simulink/native/ams_resident.cuh",
+      "source": "packages/radia-simulink/native/ams_nonlinear.cuh",
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/HCurlSystem.m",
-      "validation": "validation_test/ams_cuda/ams_tuning.py",
+      "validation": "validation_test/ams_cuda/shipped_oracle.py",
       "cpu_reference": "Independent Python NGSolve sparsecholesky linear solution and operator true residual; nonlinear candidate independently checked with NGSolve Newton/AMS",
       "cpu_fallback": false
     },

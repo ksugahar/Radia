@@ -162,8 +162,6 @@ jobs:
         run: |
           & ./Build.ps1 -CudaMexOnly -RequireNativeProvenance
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./Build.ps1 -AmsCudaOnly -AmsValidationOracle -RequireNativeProvenance
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $projectionStart = [DateTime]::UtcNow
           & ./Build.ps1 -ProjectionCudaOnly -RequireNativeProvenance
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -295,7 +293,14 @@ jobs:
           $netgenHash = (Get-FileHash -LiteralPath $netgen).Hash.ToLowerInvariant()
           $cpu = Join-Path $scratch 'cpu'
           cmake -S $repo -B $cpu -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF "-DCMAKE_CUDA_HOST_COMPILER=$env:CL_EXE" "-DPython3_EXECUTABLE=$python" "-DMatlab_ROOT_DIR=$matlab" -DRADIA_BUILD_MATLAB_MEX=ON -DRADIA_MATLAB_CUDA=ON "-DRADIA_MATLAB_NGSOLVE_WHEEL_SHA256=$ngsolveHash" "-DRADIA_MATLAB_NETGEN_WHEEL_SHA256=$netgenHash"
-          cmake --build $cpu --target _radia_pybind
+          cmake --build $cpu --target _radia_pybind radia_mex
+          $routes = Join-Path $payload 'routes'
+          New-Item -ItemType Directory $routes | Out-Null
+          $shipped = @(Get-ChildItem $cpu -Recurse -File -Filter 'radia_mex.mexw64')
+          if ($shipped.Count -ne 1) { throw 'Expected one shared CUDA MEX' }
+          Copy-Item -LiteralPath $shipped[0].FullName -Destination $routes
+          & $python -B validation_test/ams_cuda/shipped_oracle.py $routes $routes validation_test/ams_cuda/native_hcurl_labels.json prepare all
+          & $python -B validation_test/ih_cuda/real_thermal_fixture.py "$routes/ih-thermal-fixture.json"
           $gpu = Join-Path $scratch 'gpu'
           $approval = Join-Path $scratch 'admission.json'
           @{source_sha=$source.source_commit; owner="device-checks-$env:GITHUB_RUN_ID"; gpu_build_approved=$true} |

@@ -136,14 +136,9 @@ def test_mcp_lane_shared_reads_are_real_and_triggered():
 
 
 def test_shared_ams_closure_and_native_consumers_are_real():
-    closure, = MANIFEST["shared_include_closures"]
-    actual = CONTRACT.include_closure(ROOT, closure["seeds"], closure["prefix"])
-    assert actual == closure["paths"]
-    build = (ROOT / "packages/radia-simulink/tools/build_ams_cuda.py").read_text(encoding="utf-8")
-    for seed in closure["seeds"]:
-        assert seed in build
+    assert MANIFEST["shared_include_closures"] == []
     shared = {r["pattern"] for r in MANIFEST["rules"] if len(r["owners"]) > 1}
-    assert {p for p in shared if p.startswith("src/ext/sparsesolv/")} == set(actual)
+    assert not {p for p in shared if p.startswith("src/ext/sparsesolv/")}
     assert CONTRACT.owner_rule(MANIFEST, "src/ext/sparsesolv/include/sparsesolv/preconditioners/ic_preconditioner.hpp")["owners"] == ["radia"]
     helper = "tools/native_build_provenance.ps1"
     assert helper in (ROOT / "packages/radia-simulink/tools/verify_radia_mex_provenance.py").read_text(encoding="utf-8")
@@ -189,7 +184,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         path for path in core if path.startswith("src/core/gpu/")
     } | {"src/core/rad_bem_galerkin.cpp", "src/core/rad_biot_savart_filaments.cpp",
          "src/core/rad_host_parallel.h"}
-    expected = set(CONTRACT.ROOT_CONFIGS) | set(actual) | core | {
+    expected = set(CONTRACT.ROOT_CONFIGS) | core | {
         "src/core/gpu/hdiv/cmake/HDivKernels.cmake",
         helper, "tests/test_native_build_provenance.py",
         "tools/sparsesolv_ci_impact.py",

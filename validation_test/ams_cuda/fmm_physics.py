@@ -1,6 +1,5 @@
 """Analytic sphere layer potentials and circular-current Biot-Savart checks."""
 from pathlib import Path
-from matlab_runtime import start_matlab
 import argparse,hashlib,json,socket,os,sys
 import numpy as np
 from scipy.io import savemat,loadmat
@@ -20,9 +19,13 @@ def main(args):
         height=np.linspace(.2,2,64);coilTargets=np.column_stack([np.zeros(64),np.zeros(64),height])
         savemat(out/'input.mat',dict(sphere=sphere,weights=weights[:,None],targets=targets,coil=coil,current=current,coilTargets=coilTargets))
         receipt=json.loads((args.binary/'build.json').read_text());record['build']=receipt
-        if hashlib.sha256((args.binary/'radia_cuda_fmm.mexw64').read_bytes()).hexdigest()!=receipt['binary_sha256']:raise RuntimeError('Binary hash mismatch')
+        if hashlib.sha256((args.binary/'radia_mex.mexw64').read_bytes()).hexdigest()!=receipt['binary_sha256']:raise RuntimeError('Binary hash mismatch')
         import matlab.engine
-        engine=start_matlab(matlab.engine, '-nodesktop -nosplash');engine.addpath(str(Path(__file__).parent),nargout=0)
+        os.environ["RADIA_TOOLBOX_WHEEL_PYTHON"] = sys.executable
+        engine = matlab.engine.start_matlab("-nodesktop -nosplash")
+        engine.addpath(str(root / "packages/radia-simulink/tools"), nargout=0)
+        engine.eval("startWheelMatlabRuntime(string(getenv('RADIA_TOOLBOX_WHEEL_PYTHON')));", nargout=0)
+        engine.addpath(str(Path(__file__).parent), nargout=0)
         engine.fmm_physics(str(out/'input.mat'),str(args.binary.resolve()),str(root/'packages/radia-simulink/matlab'),str(out/'output.mat'),nargout=0)
         result=loadmat(out/'output.mat',simplify_cells=True);r=np.linalg.norm(targets,axis=1)
         expectedSL=np.where(r>1,1/r,1.);expectedDL=np.where(r>1,0.,-1.)

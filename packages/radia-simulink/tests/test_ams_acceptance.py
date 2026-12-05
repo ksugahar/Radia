@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-path=Path(__file__).resolve().parents[3]/'validation_test/ams_cuda/ams_tuning.py'
+path=Path(__file__).resolve().parents[3]/'validation_test/ams_cuda/ams_oracle_errors.py'
 spec=importlib.util.spec_from_file_location('ams_acceptance',path)
 acceptance=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(acceptance)
