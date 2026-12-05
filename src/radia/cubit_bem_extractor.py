@@ -5,10 +5,10 @@ BEM Impedance Extractor for inductors/transformers.
 
 Extracts L(f), R(f), M (mutual inductance) from Cubit mesh using
 ngsbem BEM solver. Supports high-order curved elements via Cubit's ACIS kernel +
-export_NGSolveCurvedMesh().
+radia.cubit_to_netgen.
 
 Architecture:
-    Cubit -> export_NGSolveCurvedMesh() -> NGSolve Mesh -> ngsbem BEM -> L, R, M
+    Cubit -> radia.cubit_to_netgen -> NGSolve Mesh -> ngsbem BEM -> L, R, M
 
 Solver: ngsbem (Lucy Weggler's stabilized formulation)
 ESIM:   Karl Hollaus's nonlinear surface impedance for magnetic cores
@@ -224,20 +224,18 @@ class BEMExtractor:
     def load_cubit_mesh(self, cubit, curve_order=3):
         """Load Cubit mesh as NGSolve mesh with curved elements.
 
-        Uses export_NGSolveCurvedMesh() which works directly with Cubit's ACIS kernel
-        for high-order curving. No STEP files or OCC geometry needed.
+        Converts the meshed Cubit model in memory with radia.cubit_to_netgen,
+        which curves the elements on Cubit's geometry. No STEP files or OCC
+        geometry needed.
 
         Args:
             cubit: Cubit Python interface object
             curve_order: Polynomial order for curved elements (1-5)
         """
-        import tempfile
-        from ngsolve import Mesh as NGMesh
+        from ngsolve import Mesh as NGMesh  # load NGSolve before the converter
+        from radia import cubit_to_netgen
 
-        # Export Cubit mesh via C++ plugin (ACIS kernel curving)
-        vol_path = tempfile.mktemp(suffix='.vol')
-        cubit.cmd(f'export vol "{vol_path}" order {curve_order} overwrite')
-        self.mesh = NGMesh(vol_path)
+        self.mesh = NGMesh(cubit_to_netgen.build(order=int(curve_order)))
         self._cubit = cubit
         self._curve_order = curve_order
 
@@ -255,8 +253,8 @@ class BEMExtractor:
         For BEM, only the conductor surface is needed (not the volume).
         This extracts triangular/quad surface elements from a Cubit block.
 
-        For high-order curved surface meshes, use export_NGSolveCurvedMesh() with
-        surface_only=True instead of this method.
+        For high-order curved meshes, use load_cubit_mesh(), which curves the
+        volume mesh on Cubit's geometry; BEM takes its boundary.
 
         Blocks are the only Cubit entity type that supports element type
         specification (TRI6, QUAD8 for 2nd order elements).
