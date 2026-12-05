@@ -4,18 +4,7 @@ tests = functiontests(localfunctions);
 end
 
 function setupOnce(testCase)
-testDir = fileparts(mfilename("fullpath"));
-repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
-radia.setup();
-testCase.TestData.meshPath = writeUnitTetra();
-end
-
-function teardownOnce(testCase)
-path = testCase.TestData.meshPath;
-if isfile(path)
-    delete(path);
-end
+setupRadiaMexTest(testCase, true);
 end
 
 function setup(~)
@@ -245,7 +234,7 @@ verifyRelativeVector(testCase, ...
 end
 
 function container = buildCurrentContainer()
-objects = zeros(1,4);
+objects = zeros(1,4,"uint64");
 objects(1) = radia.TrfOrnt( ...
     radia.ObjRecCur([0,0,0], [0.01,0.2,0.01], [0,3e6,0]), ...
     radia.TrfTrsl([0.08,0,0.03]));
@@ -274,54 +263,4 @@ function verifyRelativeVector(testCase, actual, reference, tolerance)
 scale = norm(reference);
 verifyGreaterThan(testCase, scale, 0);
 verifyLessThanOrEqual(testCase, norm(actual-reference)/scale, tolerance);
-end
-
-function path = writeUnitTetra()
-if ispc && isfolder("C:\temp")
-    scratch = "C:\temp";
-else
-    scratch = string(tempdir);
-end
-path = string(tempname(scratch)) + ".vol";
-lines = [
-    "mesh3d"
-    "dimension"
-    "3"
-    "geomtype"
-    "0"
-    "facedescriptors"
-    "1"
-    "1 1 0 1 1"
-    "surfaceelements"
-    "4"
-    "1 1 1 0 3 1 2 3"
-    "1 1 1 0 3 1 4 2"
-    "1 1 1 0 3 2 4 3"
-    "1 1 1 0 3 3 4 1"
-    "volumeelements"
-    "1"
-    "1 4 1 2 3 4"
-    "points"
-    "4"
-    "0 0 0"
-    "1 0 0"
-    "0 1 0"
-    "0 0 1"
-    "pointelements"
-    "0"
-    "materials"
-    "1"
-    "1 air"
-    "bcnames"
-    "1"
-    "1 outer"
-    "endmesh"
-    ];
-file = fopen(path, "w");
-if file < 0
-    error("radia:test:MeshWrite", "Could not create %s", path);
-end
-cleanup = onCleanup(@() fclose(file));
-fprintf(file, "%s\n", lines);
-clear cleanup
 end
