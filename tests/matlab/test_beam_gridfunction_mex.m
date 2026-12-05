@@ -141,8 +141,13 @@ repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
 manifest = jsondecode(fileread(fullfile(repoRoot, "packages", ...
     "radia-simulink", "mex_command_manifest.json")));
 command = "beam.track.grid_function";
-row = manifest.commands(string({manifest.commands.native_command}) == command);
-assertEqual(testCase, numel(row), 1);
+entries = manifest.commands;
+if ~iscell(entries)
+    entries = num2cell(entries);
+end
+matches = cellfun(@(entry) string(entry.native_command) == command, entries);
+assertEqual(testCase, nnz(matches), 1);
+row = entries{matches};
 commands = string(radia.internal.callMex("api.commands"));
 if ~any(commands == command)
     assumeNotEqual(testCase, string(row.status), "pending_decision");
