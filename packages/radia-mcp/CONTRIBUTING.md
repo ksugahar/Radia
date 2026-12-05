@@ -231,11 +231,12 @@ The lab uses **Coreform Cubit as the first-choice CAD and solver-mesh
 backend**, normally through its headless/batch route. Use Cubit Sculpt for
 suitable large, regular HEX domains. **build123d + Netgen** remains an
 explicitly selected alternative, prototype, or independent validation route;
-it is not a required automatic fallback for Cubit. CadQuery, OpenSCAD, and
-FreeCAD adapters are welcome and maintained as **interop / compat** layers —
-they are not first-class authoring targets. FreeCAD specifically is a
-`friendly` source: the lab respects the FreeCAD community and maintains
-first-class interop through `freecad_to_cubit_hex`.
+it is not a required automatic fallback for Cubit. Shapes from other CAD
+tools (Onshape, OpenSCAD, FreeCAD, ...) enter as STEP through
+`cubit_mesh_auto(step_path=...)`; CadQuery scripts also have
+`cadquery_to_cubit_hex`. There are no other per-tool adapters. Interactive
+design and motion checks with mates belong to Onshape; modeling in build123d
+uses the upstream pzfreo/build123d-mcp server.
 
 ## Commercial-solver interchange stays on the commercial side
 
