@@ -38,9 +38,12 @@ end
 pid = feature('getpid');
 beforeContext = observeContext(pid);
 assert(~beforeContext, 'Fresh MATLAB already has a CUDA compute context.');
+wheelPython = string(getenv('RADIA_TOOLBOX_WHEEL_PYTHON'));
+startWheelMatlabRuntime(wheelPython);
 report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
     "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
 output = fileparts(reportPath);
+recordWheelMatlabModules(wheelPython,fullfile(output,"modules-before-" + backend + ".json"));
 validateInstalledFldBlock(getenv('RADIA_TOOLBOX_FLD_ORACLE'),root, ...
     fullfile(output,"fld-" + backend + ".json"),backend);
 if backend == "cpu"
@@ -68,6 +71,7 @@ else
     report.cuda_csr = csr;
 end
 afterContext = observeContext(pid);
+recordWheelMatlabModules(wheelPython,fullfile(output,"modules-after-" + backend + ".json"));
 assert(afterContext == (backend == "gpu"), ...
     'Unexpected CUDA compute context state for %s, PID %d.',backend,pid);
 report.cuda_context = struct('pid',pid,'before',beforeContext,'after',afterContext, ...

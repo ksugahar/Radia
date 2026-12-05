@@ -168,31 +168,6 @@ std::vector<radia::beam::DynamicsSegment6> ParseSegments(
     return segments;
 }
 
-std::vector<radia::beam::Vector3> Rows3(
-        const mxArray* value, std::size_t count, const char* name) {
-    const double* data = RealData(value, name);
-    if (mxGetNumberOfDimensions(value) != 2 ||
-        mxGetM(value) != count || mxGetN(value) != 3)
-        throw std::invalid_argument(
-            std::string(name) + " must have shape (n_segment,3)");
-    std::vector<radia::beam::Vector3> output(count);
-    for (std::size_t row = 0; row < count; ++row)
-        for (std::size_t component = 0; component < 3; ++component)
-            output[row][component] = data[row + count * component];
-    return output;
-}
-
-radia::beam::Vector3 OptionalVector3(
-        const mxArray* value, const char* name,
-        radia::beam::Vector3 fallback) {
-    if (!value) return fallback;
-    const double* data = RealData(value, name);
-    if (mxGetNumberOfElements(value) != 3)
-        throw std::invalid_argument(std::string(name) +
-                                    " must contain three entries");
-    return {data[0], data[1], data[2]};
-}
-
 mxArray* MatrixArray(const radia::beam::Matrix6& value) {
     mxArray* output = mxCreateDoubleMatrix(6, 6, mxREAL);
     double* data = mxGetDoubles(output);
@@ -815,7 +790,7 @@ void ReadRowMajorTensor(const mxArray* value, const char* name, int rank,
                         double* out) {
     RequireLeadingShape(value, name, static_cast<std::size_t>(rank), 1);
     const double* data = mxGetDoubles(value);
-    const int size = Pow6(rank);
+    const int size = static_cast<int>(mxGetNumberOfElements(value));
     int digits[5];
     for (int flat = 0; flat < size; ++flat) {
         int remainder = flat;
@@ -835,7 +810,7 @@ mxArray* RowMajorTensorArray(const double* value, int rank) {
     mxArray* output = mxCreateNumericArray(
         static_cast<mwSize>(rank), dimensions, mxDOUBLE_CLASS, mxREAL);
     double* data = mxGetDoubles(output);
-    const int size = Pow6(rank);
+    const int size = static_cast<int>(mxGetNumberOfElements(output));
     int digits[5];
     for (int flat = 0; flat < size; ++flat) {
         int remainder = flat;
