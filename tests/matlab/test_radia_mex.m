@@ -381,7 +381,7 @@ try
     %#ok<NASGU>
     verifyFail(testCase, "An axis-aligned edge must be rejected.");
 catch exception
-    verifyEqual(testCase, exception.identifier, "radia:mex:Exception");
+    verifyEqual(testCase, string(exception.identifier), "radia:mex:Exception");
     verifyTrue(testCase, contains(exception.message, "edge 4-1"));
     verifyTrue(testCase, contains(exception.message, "SetArcPolygon"));
 end
