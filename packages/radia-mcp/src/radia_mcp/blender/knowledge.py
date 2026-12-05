@@ -36,6 +36,17 @@ Example producer: docs/maglev/demos/rotating_magnet_eddy_animation_export.py
   is written on screen and in the scene properties.
 - Nothing uncomputed is added: no field lines, sparks, levitation or extra motion.
 
+## Text and labels (policy)
+- Never burn text into rendered images in post-processing (PIL, OpenCV,
+  ffmpeg drawtext).  Titles, labels, legends and time stamps are Blender
+  objects (FONT objects, e.g. camera-parented HUD) or Video Sequencer text
+  strips, saved in the .blend, so they can be edited in Blender later and
+  read back for verification (as the time label is).
+- Keep a text-free render of the frames, so wording, language or layout can
+  change by re-encoding the sequencer edit instead of re-rendering.
+- Post-processing may change pixels only uniformly (glow, tone mapping),
+  never add information that is not in the .blend.
+
 ## Caller setup
 - pip install "radia-mcp[blender]" (NumPy and h5py for the MCP process).
 
