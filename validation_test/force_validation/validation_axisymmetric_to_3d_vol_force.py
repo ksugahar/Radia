@@ -30,7 +30,6 @@ import json
 import math
 import os
 import platform
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -104,8 +103,8 @@ def exact_axisymmetric_force_N() -> float:
     return CURRENT_SOURCE_A * CURRENT_TARGET_A * dmdz
 
 
-def write_cubit_journal(path: Path, vol_path: Path) -> None:
-    """Write the equivalent Coreform Cubit Netgen-export journal."""
+def write_cubit_journal(path: Path) -> None:
+    """Write the Coreform Cubit meshing journal; the export worker converts its mesh."""
 
     text = f"""reset
 create torus major radius {LOOP_RADIUS_M:.16g} minor radius {TARGET_TUBE_RADIUS_M:.16g}
@@ -118,8 +117,6 @@ block 1 add tet all
 block 1 name "target"
 block 2 add tri all
 block 2 name "boundary"
-export vol "{_rel(vol_path)}" order 1 overwrite
-exit
 """
     path.write_text(text, encoding="ascii")
 
@@ -153,54 +150,31 @@ def build_netgen_vol(vol_path: Path) -> dict[str, object]:
     }
 
 
-def _latest_cubit_console() -> Path | None:
-    root = Path("C:/Program Files")
-    candidates = sorted(root.glob("Coreform Cubit */bin/coreform_cubit.com"))
-    return candidates[-1] if candidates else None
+def build_cubit_vol(vol_path: Path, journal_path: Path) -> dict[str, object]:
+    """Mesh in headless Cubit and convert with radia.cubit_to_netgen.  Raises on failure."""
 
+    from radia_mcp.cubit import export_runner
 
-def build_cubit_vol(vol_path: Path, journal_path: Path, log_path: Path) -> dict[str, object]:
-    """Try Coreform Cubit headless export.  Raises on failure."""
-
-    cubit = _latest_cubit_console()
-    if cubit is None:
-        raise RuntimeError("Coreform Cubit console launcher was not found")
-    write_cubit_journal(journal_path, vol_path)
-    if vol_path.exists():
-        vol_path.unlink()
+    write_cubit_journal(journal_path)
+    for stale in (vol_path, Path(str(vol_path) + ".json")):
+        if stale.exists():
+            stale.unlink()
     t0 = time.perf_counter()
-    cmd = [
-        str(cubit),
-        "-nographics",
-        "-batch",
-        "-nojournal",
-        "-input",
-        str(journal_path),
-    ]
-    with log_path.open("w", encoding="utf-8", errors="replace") as log:
-        completed = subprocess.run(cmd, cwd=str(REPO), stdout=log, stderr=subprocess.STDOUT, text=True)
-    duration = time.perf_counter() - t0
-    if vol_path.exists() and vol_path.stat().st_size > 0:
-        log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        return {
-            "mesh_source": "coreform_cubit_export_netgen",
-            "mesh_generation_duration_s": round(duration, 6),
-            "generated": True,
-            "cubit_command": "coreform_cubit.com -nographics -batch -nojournal -input <journal>",
-            "cubit_exit_code": completed.returncode,
-            "cubit_log_written_to_temp": True,
-            "cubit_log_had_license_error_line": "License Error" in log_text,
-            "cubit_success_criterion": "exported .vol exists and is non-empty",
-        }
-    else:
-        tail = ""
-        if log_path.exists():
-            tail = "\n".join(log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-20:])
-        raise RuntimeError(f"Cubit export failed with exit_code={completed.returncode}: {tail}")
+    status = export_runner.run_export(journal_path, vol_path, 1)
+    if status.get("status") != "ok":
+        raise RuntimeError(f"Cubit export failed: {status.get('error_type')}: {status.get('error')}")
+    return {
+        "mesh_source": "radia_cubit_to_netgen",
+        "mesh_generation_duration_s": round(time.perf_counter() - t0, 6),
+        "generated": True,
+        "cubit_command": "radia_mcp.cubit.export_runner.run_export(<journal>, <vol>, 1)",
+        "vol_sha256": status.get("sha256"),
+        "cubit_success_criterion": "worker status ok; .vol and companion JSON published and verified",
+    }
 
 
 def ensure_vol(mesh_source: str, rebuild: bool, vol_path: Path, journal_path: Path) -> dict[str, object]:
-    write_cubit_journal(journal_path, vol_path)
+    write_cubit_journal(journal_path)
     if vol_path.exists() and not rebuild:
         return {
             "mesh_source": "existing_vol",
@@ -208,12 +182,11 @@ def ensure_vol(mesh_source: str, rebuild: bool, vol_path: Path, journal_path: Pa
             "generated": False,
         }
 
-    log_path = Path("C:/temp/axisymmetric_to_3d_target_torus_cubit.log")
     if mesh_source == "cubit":
-        return build_cubit_vol(vol_path, journal_path, log_path)
+        return build_cubit_vol(vol_path, journal_path)
     if mesh_source == "auto":
         try:
-            return build_cubit_vol(vol_path, journal_path, log_path)
+            return build_cubit_vol(vol_path, journal_path)
         except Exception as exc:  # noqa: BLE001 - record fallback reason in public-safe artifact
             info = build_netgen_vol(vol_path)
             reason_lines = [line.strip() for line in str(exc).splitlines() if line.strip()]
@@ -223,7 +196,6 @@ def ensure_vol(mesh_source: str, rebuild: bool, vol_path: Path, journal_path: Pa
             info["cubit_attempt"] = {
                 "status": "unavailable",
                 "reason": reason[:300],
-                "log_written_to_temp": log_path.exists(),
             }
             return info
     if mesh_source == "netgen":
@@ -468,7 +440,7 @@ def build_artifacts(args: argparse.Namespace) -> tuple[dict[str, object], dict[s
         "timing_breakdown_s": result["timing_breakdown_s"],
         "learning_lanes": {
             "public": "verified" if pass_ok else "candidate",
-            "source_tool": "verified" if mesh_info["mesh_source"] == "coreform_cubit_export_netgen" else "candidate",
+            "source_tool": "verified" if mesh_info["mesh_source"] == "radia_cubit_to_netgen" else "candidate",
         },
         "verification": {
             "solver_run": _rel(args.out),
