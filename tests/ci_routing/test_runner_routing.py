@@ -96,7 +96,7 @@ def test_final_requires_host_and_exact_capability(tree):
         data=yaml.safe_load(file.read_text(encoding="utf-8-sig"))
         for name,job in data['jobs'].items():
             rule=m['jobs'][f'{file.name}:{name}']
-            if rule['target']!='github-hosted':
+            if rule['target'] not in ('github-hosted', 'reusable'):
                 job['runs-on']=['self-hosted','Windows','X64',rule['target']]
                 if rule['target'] != 'gpu-a100': job['runs-on'].insert(3,'100')
         file.write_text(yaml.safe_dump(data))
@@ -153,6 +153,22 @@ def test_gpu_jobs_cannot_lose_gpu_capability(tree, key):
     document['jobs'][name]['runs-on'].remove('gpu-a100')
     path.write_text(yaml.safe_dump(document), encoding='utf-8')
     with pytest.raises(ValueError, match='capability'):
+        routing.validate(root, manifest)
+
+
+
+@pytest.mark.parametrize('change', ['runs-on', 'external'])
+def test_reusable_call_jobs_cannot_become_runners(tree, change):
+    root, manifest = tree
+    path = root / '.github/workflows/radia-simulink-a100.yml'
+    document = yaml.safe_load(path.read_text(encoding='utf-8'))
+    job = document['jobs']['build-device-checks']
+    if change == 'runs-on':
+        job['runs-on'] = ['self-hosted', 'Windows', 'X64', 'gpu-a100']
+    else:
+        job['uses'] = 'other/repo/.github/workflows/build.yml@main'
+    path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    with pytest.raises(ValueError, match='reusable route changed'):
         routing.validate(root, manifest)
 
 
