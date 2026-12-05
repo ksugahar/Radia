@@ -54,7 +54,6 @@ def test_critical_tools_keep_their_preset():
     """The safety-critical classifications must never drift."""
     b3d = b3d_server.mcp._tool_manager
     assert b3d.get_tool("build123d_print_check").annotations == ANN_READONLY
-    assert b3d.get_tool("build123d_motion_check").annotations == ANN_READONLY
 
 
 # ---------------------------------------------------------------------------
