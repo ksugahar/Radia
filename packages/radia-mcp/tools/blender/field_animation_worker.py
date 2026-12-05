@@ -12,6 +12,9 @@ Modes
            scene summary, timing, magnet pose and the stored J per sample.
   write_lines    draw traced field lines as tubes, one ring per traced point.
   inspect_lines  reopen that .blend and report rings, links, colours and B.
+  render_video   text-free frames of a field-line clip, one fixed camera.
+  build_edit     Video Sequencer edit of those frames with text strips; MP4.
+  inspect_edit   reopen the edit and the MP4; report strips, text, counts.
 
 Fidelity rules: every animated quantity comes from the payload.  Magnet pose
 and the J glyphs change only at solver steps (CONSTANT keyframes, no
@@ -24,6 +27,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+from pathlib import Path
 
 import bpy  # noqa: I001  (bpy must load before bmesh)
 import bmesh
@@ -34,7 +38,7 @@ from mathutils import Matrix, Vector
 # The colormap table arrives in the request (``colormap_rgb``: 256 RGB rows from
 # radia_mcp/blender/colormaps.json); the worker carries no palette of its own.
 _COLORMAP_NAMES = ("viridis", "turbo", "inferno")
-_LUT = None
+_LUT = {}  # colormap name -> 256 RGB rows, set from the request
 _VALID_STYLES = ("standard", "studio")
 _VALID_CAMERAS = ("isometric", "top", "front", "side")
 
@@ -53,10 +57,19 @@ def _validate_spec_options(spec):
 
 
 def _cmap(t, cmap_name="viridis"):
-    if _LUT is None or _LUT[0] != cmap_name:
+    if cmap_name not in _LUT:
         raise RuntimeError(f"no colormap table loaded for {cmap_name!r}")
     t = min(max(t, 0.0), 1.0)
-    return tuple(_LUT[1][min(int(t * 256), 255)])
+    return tuple(_LUT[cmap_name][min(int(t * 256), 255)])
+
+
+def _set_luts(tables):
+    """Load the request's colormap tables (name -> 256 RGB rows); nothing else is drawn."""
+    _LUT.clear()
+    for name, rgb in tables.items():
+        if not (isinstance(rgb, list) and len(rgb) == 256 and all(len(c) == 3 for c in rgb)):
+            raise ValueError("request colormap_rgb must be 256 RGB rows")
+        _LUT[name] = [tuple(float(x) for x in c) for c in rgb]
 
 
 def _material(name, color, alpha=1.0, emission=0.0, metallic=0.0, rough=0.5, attr=None):
@@ -248,11 +261,7 @@ def write(req):
     pay = json.load(open(req["payload_path"], encoding="utf-8"))
     spec = req["spec"]
     style, camera_preset, cmap_name = _validate_spec_options(spec)
-    global _LUT
-    rgb = req.get("colormap_rgb")
-    if not (isinstance(rgb, list) and len(rgb) == 256 and all(len(c) == 3 for c in rgb)):
-        raise ValueError("request colormap_rgb must be 256 RGB rows")
-    _LUT = (cmap_name, [tuple(float(x) for x in c) for c in rgb])
+    _set_luts({cmap_name: req.get("colormap_rgb")})
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     n = len(pay["time_s"])
@@ -577,7 +586,7 @@ def _tube_rings(p, closed, radius, sides):
                                       + np.sin(a)[..., None] * w[:, None, :]))
 
 
-def _unlit(name, attr=None, color=None):
+def _unlit(name, attr=None, color=None, strength=1.0):
     """Material that shows a table colour as is: no lighting, sRGB table to linear by gamma 2.2."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -586,7 +595,7 @@ def _unlit(name, attr=None, color=None):
     bsdf.inputs["Base Color"].default_value = (0, 0, 0, 1)
     bsdf.inputs["Roughness"].default_value = 1.0
     bsdf.inputs["Specular IOR Level"].default_value = 0.0
-    bsdf.inputs["Emission Strength"].default_value = 1.0
+    bsdf.inputs["Emission Strength"].default_value = float(strength)
     if attr is None:
         bsdf.inputs["Emission Color"].default_value = (*(c ** 2.2 for c in color), 1.0)
         return m
@@ -625,21 +634,68 @@ def _line_mesh(pay, spec):
     me.from_pydata(np.concatenate(verts).tolist(), [], faces)
     me.attributes.new("point_row", "INT", "POINT").data.foreach_set(
         "value", np.repeat(np.arange(len(xyz)), sides).tolist())
-    rgba = np.array([(*_cmap(v / scale, spec["colormap"]), 1.0) for v in np.linalg.norm(b, axis=1)])
+    frac = pay["color_t"] if "color_t" in pay else np.linalg.norm(b, axis=1) / scale
+    rgba = np.array([(*_cmap(v, spec["colormap"]), 1.0) for v in frac])
     me.color_attributes.new("line_color", "FLOAT_COLOR", "POINT").data.foreach_set(
         "color", np.repeat(rgba, sides, axis=0).ravel().tolist())
     me.polygons.foreach_set("use_smooth", smooth)
     return me
 
 
+def _add_content(sc, pay, spec):
+    """Tubes, the hidden point/vector carrier, bodies and surface maps of one payload; returns all points."""
+    me = _line_mesh(pay, spec)
+    me.materials.append(_unlit("FieldLines", attr="line_color", strength=spec.get("line_emission", 1.0)))
+    sc.collection.objects.link(bpy.data.objects.new("FieldLines", me))
+    key = pay.get("field", {}).get("key", "B_T")
+    carrier = bpy.data.meshes.new("FieldLineData")  # not rendered: points and the signed traced vector
+    carrier.from_pydata(pay["xyz"], [], [])
+    carrier.attributes.new(key, "FLOAT_VECTOR", "POINT").data.foreach_set(
+        "vector", np.asarray(pay["B"], float).ravel().tolist())
+    holder = bpy.data.objects.new("FieldLineData", carrier)
+    holder.hide_render = True
+    sc.collection.objects.link(holder)
+    sc["radia_field_key"] = key
+    everything = [np.asarray(pay["xyz"], float)]
+    for name, body in pay["bodies"].items():
+        bm = bpy.data.meshes.new(f"Body_{name}")
+        bm.from_pydata(body["vertices"], [], body["triangles"])
+        ob = bpy.data.objects.new(f"Body_{name}", bm)
+        ob["radia_body"] = name
+        look = pay.get("body_looks", {}).get(name, {})
+        bm.materials.append(_material(f"Body_{name}", tuple(look.get("rgb", (0.55, 0.57, 0.60))),
+                                      alpha=float(look.get("alpha", spec["body_alpha"])), metallic=0.2, rough=0.5))
+        sc.collection.objects.link(ob)
+        everything.append(np.asarray(body["vertices"], float))
+    for name, sf in pay.get("surfaces", {}).items():
+        sm = bpy.data.meshes.new(f"Surface_{name}")
+        sm.from_pydata(sf["vertices"], [], sf["triangles"])
+        rgba = np.array([(*_cmap(t, spec["surface_colormap"]), 1.0) for t in sf["t"]])
+        sm.color_attributes.new("surface_color", "FLOAT_COLOR", "POINT").data.foreach_set("color", rgba.ravel().tolist())
+        sm.materials.append(_unlit(f"Surface_{name}", attr="surface_color", strength=spec.get("surface_emission", 1.0)))
+        ob = bpy.data.objects.new(f"Surface_{name}", sm)
+        ob["radia_surface"] = name
+        sc.collection.objects.link(ob)
+        everything.append(np.asarray(sf["vertices"], float))
+    return np.concatenate(everything)
+
+
+def _clear_content():
+    for ob in list(bpy.data.objects):
+        if ob.name in ("FieldLines", "FieldLineData") or "radia_body" in ob or "radia_surface" in ob:
+            data = ob.data
+            bpy.data.objects.remove(ob)
+            if data is not None and data.users == 0:
+                bpy.data.meshes.remove(data)
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+
+
 def write_lines(req):
     pay = json.load(open(req["payload_path"], encoding="utf-8"))
     spec = req["spec"]
-    global _LUT
-    rgb = req.get("colormap_rgb")
-    if not (isinstance(rgb, list) and len(rgb) == 256 and all(len(c) == 3 for c in rgb)):
-        raise ValueError("request colormap_rgb must be 256 RGB rows")
-    _LUT = (spec["colormap"], [tuple(float(x) for x in c) for c in rgb])
+    _set_luts({spec["colormap"]: req.get("colormap_rgb")})
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.unit_settings.system = "METRIC"
@@ -648,28 +704,7 @@ def write_lines(req):
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.012, 0.015, 0.022, 1)
 
-    me = _line_mesh(pay, spec)
-    me.materials.append(_unlit("FieldLines", attr="line_color"))
-    sc.collection.objects.link(bpy.data.objects.new("FieldLines", me))
-    carrier = bpy.data.meshes.new("FieldLineData")  # not rendered: points and signed B
-    carrier.from_pydata(pay["xyz"], [], [])
-    carrier.attributes.new("B_T", "FLOAT_VECTOR", "POINT").data.foreach_set(
-        "vector", np.asarray(pay["B"], float).ravel().tolist())
-    holder = bpy.data.objects.new("FieldLineData", carrier)
-    holder.hide_render = True
-    sc.collection.objects.link(holder)
-
-    everything = [np.asarray(pay["xyz"], float)]
-    for name, body in pay["bodies"].items():
-        bm = bpy.data.meshes.new(f"Body_{name}")
-        bm.from_pydata(body["vertices"], [], body["triangles"])
-        ob = bpy.data.objects.new(f"Body_{name}", bm)
-        ob["radia_body"] = name
-        bm.materials.append(_material(f"Body_{name}", (0.55, 0.57, 0.60), alpha=float(spec["body_alpha"]),
-                                      metallic=0.2, rough=0.5))
-        sc.collection.objects.link(ob)
-        everything.append(np.asarray(body["vertices"], float))
-    everything = np.concatenate(everything)
+    everything = _add_content(sc, pay, spec)
     lo, hi = everything.min(0), everything.max(0)
     centre = Vector((0.5 * (lo + hi)).tolist())
 
@@ -781,11 +816,26 @@ def inspect_lines(req):
     ev.to_mesh_clear()
     data = bpy.data.objects["FieldLineData"].data
     b = np.empty(3 * len(data.vertices), np.float32)
-    data.attributes["B_T"].data.foreach_get("vector", b)
+    data.attributes[sc.get("radia_field_key", "B_T")].data.foreach_get("vector", b)
+
+    def look(o):
+        bsdf = o.data.materials[0].node_tree.nodes["Principled BSDF"]
+        return {"rgb": list(bsdf.inputs["Base Color"].default_value)[:3],
+                "alpha": float(bsdf.inputs["Alpha"].default_value)}
+
     bodies = {o["radia_body"]: {
         "vertices": [list(o.matrix_world @ v.co) for v in o.data.vertices],
-        "triangles": [list(p.vertices) for p in o.data.polygons]}
+        "triangles": [list(p.vertices) for p in o.data.polygons], **look(o)}
         for o in bpy.data.objects if "radia_body" in o}
+    surfaces = {}
+    for o in bpy.data.objects:
+        if "radia_surface" in o:
+            c = np.empty(4 * len(o.data.vertices), np.float32)
+            o.data.color_attributes["surface_color"].data.foreach_get("color", c)
+            surfaces[o["radia_surface"]] = {
+                "vertices": [list(o.matrix_world @ v.co) for v in o.data.vertices],
+                "triangles": [list(p.vertices) for p in o.data.polygons],
+                "color": c.reshape(-1, 4)[:, :3].astype(float).tolist()}
     source = [n.attribute_name for m in ob.data.materials for n in m.node_tree.nodes
               if n.type == "ATTRIBUTE" and any(
                   k.to_node.type == "GAMMA" and any(e.to_socket.name == "Emission Color"
@@ -802,14 +852,125 @@ def inspect_lines(req):
             "ring_rmin": rmin.tolist(), "ring_rmax": rmax.tolist(),
             "ring_color": np.stack([cmin, cmax], axis=1).tolist(),
             "links": [[*k, c] for k, c in sorted(links.items())],
-            "B": b.astype(float).tolist(), "bodies": bodies}
+            "B": b.astype(float).tolist(), "bodies": bodies, "surfaces": surfaces,
+            "field_key": sc.get("radia_field_key", "B_T"),
+            "text_objects": [o.name for o in bpy.data.objects if o.type == "FONT" and not o.hide_render]}
+
+
+def render_video(req):
+    """Text-free frames of a field-line clip seen by one fixed camera; sampled frames also saved as .blend."""
+    spec = req["spec"]
+    _set_luts(req["colormaps"])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    world = bpy.data.worlds.new("World")
+    sc.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*spec["background_rgb"], 1)
+    c = req["camera"]
+    loc, target, up = Vector(c["location_m"]), Vector(c["target_m"]), Vector(c["up"])
+    cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.location, cam.rotation_euler = loc, _look_at(target - loc, up)
+    cam.data.lens, cam.data.sensor_fit = float(c["lens_mm"]), "HORIZONTAL"
+    dist = (target - loc).length
+    cam.data.clip_start, cam.data.clip_end = 1e-3 * dist, 100 * dist
+    sun = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))
+    sun.data.energy = float(spec["sun_energy"])
+    sun.rotation_euler = _look_at((target - loc).normalized() - up.normalized(), up)
+    sc.collection.objects.link(sun)
+    sc.view_settings.view_transform = "Standard"  # colours carry the field: no filmic tone curve
+    r = sc.render
+    r.engine = "CYCLES"
+    sc.cycles.device, sc.cycles.samples, sc.cycles.seed = "CPU", int(spec["samples"]), 0
+    r.threads_mode, r.threads = "FIXED", int(spec["threads"])
+    r.resolution_x, r.resolution_y = spec["resolution"]
+    r.resolution_percentage = 100
+    if hasattr(r.image_settings, "media_type"):
+        r.image_settings.media_type = "IMAGE"
+    r.image_settings.file_format = "PNG"
+    sc["radia_schema"], sc["radia_colormap"] = req["schema"], spec["colormap"]
+    sc["scale_max_T"] = float(req["scale_max"])
+    done = []
+    for k, path in req["frames"]:
+        _clear_content()
+        pay = json.load(open(path, encoding="utf-8"))
+        _add_content(sc, pay, spec)
+        sc["radia_source"] = json.dumps(pay["provenance"])
+        sc["line_offset"], sc["line_closed"] = pay["offset"], [int(v) for v in pay["closed"]]
+        sc["line_seed_index"] = pay["seed_index"]
+        if str(k) in req["check_blends"]:
+            bpy.ops.wm.save_as_mainfile(filepath=req["check_blends"][str(k)], copy=True)
+        r.filepath = str(Path(req["frames_dir"]) / f"{k:04d}.png")
+        bpy.ops.render.render(write_still=True)
+        done.append(r.filepath)
+    return {"frames": done, "blender": bpy.app.version_string}
+
+
+def build_edit(req):
+    """Video Sequencer edit: the rendered frames plus text strips; saves the .blend, then encodes the MP4."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    files = req["frame_files"]
+    n = len(files)
+    r = sc.render
+    r.fps, r.fps_base = int(req["fps"]), 1.0
+    r.resolution_x, r.resolution_y = req["resolution"]
+    r.resolution_percentage = 100
+    sc.frame_start, sc.frame_end = 1, n
+    sc.view_settings.view_transform = "Standard"
+    ed = sc.sequence_editor_create()
+    st = ed.strips.new_image("Frames", files[0], 1, 1)
+    for f in files[1:]:
+        st.elements.append(Path(f).name)
+    st.frame_final_duration = n
+    font = bpy.data.fonts.load(req["font_path"]) if req.get("font_path") else None
+    h = req["resolution"][1]
+    for i, t in enumerate(req["text"]):
+        end = n - 1 if t["end"] < 0 else t["end"]
+        ts = ed.strips.new_effect(t["name"], "TEXT", 2 + i, t["start"] + 1, length=end - t["start"] + 1)
+        ts.text = t["body"]
+        ts.font_size = float(t["size"]) * h
+        ts.location = (float(t["x"]), float(t["y"]))
+        ts.anchor_x, ts.anchor_y = "LEFT", "BOTTOM"
+        ts.color = tuple(t["rgba"])
+        if font is not None:
+            ts.font = font
+    if hasattr(r.image_settings, "media_type"):
+        r.image_settings.media_type = "VIDEO"
+    r.image_settings.file_format = "FFMPEG"
+    r.ffmpeg.format, r.ffmpeg.codec, r.ffmpeg.constant_rate_factor = "MPEG4", "H264", "HIGH"
+    r.threads_mode, r.threads = "FIXED", int(req["threads"])
+    r.filepath = req["mp4_path"]
+    bpy.ops.wm.save_as_mainfile(filepath=req["edit_path"])
+    bpy.ops.render.render(animation=True)
+    return {"edit_path": req["edit_path"], "mp4_path": req["mp4_path"], "blender": bpy.app.version_string}
+
+
+def inspect_edit(req):
+    """Reopen the edit .blend and the MP4 and report strips, text and frame counts."""
+    bpy.ops.wm.open_mainfile(filepath=req["edit_path"])
+    sc = bpy.context.scene
+    strips = list(sc.sequence_editor.strips_all)
+    images = [s for s in strips if s.type == "IMAGE"]
+    texts = [{"name": s.name, "body": s.text, "start": s.frame_final_start - 1, "end": s.frame_final_end - 2,
+              "x": float(s.location[0]), "y": float(s.location[1]),
+              "size": float(s.font_size) / sc.render.resolution_y, "rgba": list(s.color)}
+             for s in strips if s.type == "TEXT"]
+    clip = bpy.data.movieclips.load(req["mp4_path"])
+    return {"fps": sc.render.fps / sc.render.fps_base, "frame_start": sc.frame_start, "frame_end": sc.frame_end,
+            "images": [[e.filename for e in s.elements] for s in images], "texts": texts,
+            "mp4_frames": int(clip.frame_duration), "blender": bpy.app.version_string}
 
 
 def main():
     mode, path = sys.argv[sys.argv.index("--") + 1:]
     req = json.load(open(path, encoding="utf-8"))
     res = {"write": write, "inspect": inspect,
-           "write_lines": write_lines, "inspect_lines": inspect_lines}[mode](req)
+           "write_lines": write_lines, "inspect_lines": inspect_lines, "render_video": render_video,
+           "build_edit": build_edit, "inspect_edit": inspect_edit}[mode](req)
     with open(req["result_path"], "w", encoding="utf-8") as f:
         json.dump(res, f)
 
