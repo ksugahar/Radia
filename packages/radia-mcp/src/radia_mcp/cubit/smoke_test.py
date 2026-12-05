@@ -4,25 +4,24 @@ End-to-end smoke test for the radia-mcp curved ``.vol`` export route.
 Exports the bundled ``samples/solver_ready_sample.jou`` through the same isolated
 worker the MCP server uses (:func:`radia_mcp.cubit.export_runner.run_export`:
 external CPython, fork NGSolve, Cubit's Python API in ``-nographics -batch``
-mode and the native ``export vol`` plugin).  The result must then pass the
+mode and ``radia.cubit_to_netgen`` from the Radia wheel).  The result must then pass the
 production :mod:`radia.vol_check` gate used before solver initialization:
 strict labels, complete DomainIn/DomainOut ownership, NGSolve reload,
 curved-map Jacobian sampling, tetrahedral topology, CAD-sidecar metadata, and
 positive required material / boundary measures.  Run it after
-``build.py`` to prove the route is solver-ready
+installing the Radia wheel to prove the route is solver-ready
 rather than merely file-producing.
 
 Usage::
 
-    python -m radia_mcp.cubit.smoke_test --plugin-dir <dir>   # solver_ready_sample.jou
+    python -m radia_mcp.cubit.smoke_test                      # solver_ready_sample.jou
     python -m radia_mcp.cubit.smoke_test --order 3            # mesh order (default 2)
     python -m radia_mcp.cubit.smoke_test --keep               # keep the work directory
     python -m radia_mcp.cubit.smoke_test --jou X.jou          # override the sample
     python -m radia_mcp.cubit.smoke_test --expect src sink sibc   # required labels
 
-``--plugin-dir``/``--cubit-bin``/``--python`` default to the export runner's
-``RADIA_CUBIT_PLUGIN_DIR``/``RADIA_CUBIT_BIN``/``RADIA_CUBIT_WORKER_PYTHON``
-resolution.
+``--cubit-bin``/``--python`` default to the export runner's
+``RADIA_CUBIT_BIN``/``RADIA_CUBIT_WORKER_PYTHON`` resolution.
 
 Exit codes:
     0 -- the exported .vol passes the complete solver-ready gate
@@ -311,7 +310,6 @@ def run_smoke_test(*, jou: str = "", order: int = 2,
                    expect_materials: list[str] | None = None,
                    keep: bool = False, timeout: float = 600.0,
                    threshold: float = 1.0,
-                   plugin_dir: str | None = None,
                    cubit_bin: str | None = None,
                    python: str | None = None) -> int:
     """Run the round-trip. Returns 0 on success, 1 on any failure.
@@ -347,7 +345,7 @@ def run_smoke_test(*, jou: str = "", order: int = 2,
 
     try:
         status = run_export(sample, vol_path, order, cubit_bin=cubit_bin, python=python,
-                            plugin_dir=plugin_dir, timeout_s=timeout)
+                            timeout_s=timeout)
     except (WorkerRuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"[FAIL] export runtime: {type(e).__name__}: {e}")
         print(f"       workdir retained for diagnosis: {work}")
@@ -463,8 +461,6 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--threshold", type=float, default=1.0,
                         help="maximum CAD/mesh relative error in percent "
                              "(default 1.0)")
-    parser.add_argument("--plugin-dir", default=None,
-                        help="built plugin directory (default $RADIA_CUBIT_PLUGIN_DIR)")
     parser.add_argument("--cubit-bin", default=None,
                         help="Cubit bin directory (default $RADIA_CUBIT_BIN, then discovery)")
     parser.add_argument("--python", default=None,
@@ -482,7 +478,6 @@ def main(argv: list[str] | None = None):
                         keep=args.keep,
                         timeout=args.timeout,
                         threshold=args.threshold,
-                        plugin_dir=args.plugin_dir,
                         cubit_bin=args.cubit_bin,
                         python=args.python)
     raise SystemExit(rc)

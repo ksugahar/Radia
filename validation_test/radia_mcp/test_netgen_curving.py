@@ -1,10 +1,10 @@
 """netgen_curving: GeometricRefit and the periodic coefficient copy outside Netgen.
 
 Both moved from the Radia Netgen fork into
-``native/cubit_to_vol_export/netgen_curving``.  The ``_netgen_curving`` test module
+``src/cubit_to_netgen/netgen_curving``.  The ``_netgen_curving`` test module
 is built from the same sources with the Netgen SDK only (no Cubit):
 
-    cmake -S native/cubit_to_vol_export -B <build> -DCUBIT_TO_VOL_EXPORT_PLUGIN=OFF
+    cmake -S src/cubit_to_netgen -B <build>
           -DNETGEN_CURVING_PYMODULE=ON -DNetgen_DIR=<venv>/Lib/site-packages/netgen/cmake
 
 Point ``RADIA_NETGEN_CURVING_DIR`` at the directory holding the built module.

@@ -1,6 +1,6 @@
-"""Validation: curved .vol export through the native Cubit plugin, end to end.
+"""Validation: curved .vol export through radia.cubit_to_netgen, end to end.
 
-Guards: ``cubit_export_vol`` (isolated worker + ``cubit_to_vol_export.dll``)
+Guards: ``cubit_export_vol`` (isolated worker + ``radia.cubit_to_netgen``)
 on a real Cubit unit cylinder (radius 1, height 1, exact volume pi) with a
 named vertex nodeset: the curved volume error must fall as the geometric order
 rises from 1 to 2 and 3, the nodeset must arrive as CD3 name 1, and the result
@@ -10,9 +10,8 @@ quarter model reduced on x and z: ``kelvin_ext`` must be an exact translation
 of ``kelvin_int`` (same node and triangle counts, a one-to-one point and
 triangle map, every point within 1e-12 R of its translated position).
 
-Assumes: a licensed Cubit (``RADIA_CUBIT_BIN``), the plugin directory
-(``RADIA_CUBIT_PLUGIN_DIR``, built from ``packages/radia-mcp/native/cubit_to_vol_export``)
-and a worker Python with the fork NGSolve the plugin was built against
+Assumes: a licensed Cubit (``RADIA_CUBIT_BIN``) and a worker Python with the
+Radia wheel and the fork NGSolve its ``radia.cubit_to_netgen`` was built against
 (``RADIA_CUBIT_WORKER_PYTHON``).  Without them the tests skip visibly.  No
 acceptance threshold is introduced: the measured errors are reported.
 """
@@ -77,7 +76,7 @@ block 2 name "air"
 
 
 def _runtime():
-    names = ("RADIA_CUBIT_BIN", "RADIA_CUBIT_PLUGIN_DIR", "RADIA_CUBIT_WORKER_PYTHON")
+    names = ("RADIA_CUBIT_BIN", "RADIA_CUBIT_WORKER_PYTHON")
     missing = [name for name in names if not os.environ.get(name)]
     if missing:
         pytest.skip(f"native Cubit export runtime not configured: {missing}")
@@ -91,8 +90,7 @@ def _export(tmp_path, journal_text, name, order, **kwargs):
     vol = tmp_path / f"{name}_p{order}.vol"
     result = json.loads(server.cubit_export_vol(str(journal), str(vol), order,
                                                 cubit_bin=rt["RADIA_CUBIT_BIN"],
-                                                worker_python=rt["RADIA_CUBIT_WORKER_PYTHON"],
-                                                plugin_dir=rt["RADIA_CUBIT_PLUGIN_DIR"], **kwargs))
+                                                worker_python=rt["RADIA_CUBIT_WORKER_PYTHON"], **kwargs))
     assert result["status"] == "ok", result
     assert result["sha256"] == hashlib.sha256(vol.read_bytes()).hexdigest()
     assert Path(result["companion_json"]).is_file(), result

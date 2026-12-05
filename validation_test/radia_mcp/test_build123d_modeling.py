@@ -262,7 +262,7 @@ def test_build123d_lab_policy_routes_tet_to_netgen_and_mixed_to_cubit():
     assert "shape_cubit_meshing_scheme_intent_gate" in doc
     assert "cubit_meshing_scheme_trace_gate" in doc
     assert "hex_region -> map" in doc
-    assert "export vol" in doc
+    assert "cubit_export_vol" in doc
     assert "Slot363 carries the Slot362 export-artifact rule into build123d" in doc
     assert "require_downstream_export_output_artifact=True" in doc
     assert "export_output_artifact_id" in doc
@@ -3320,11 +3320,11 @@ def test_shape_cubit_meshing_scheme_intent_gate_binds_cad_roles_to_downstream_tr
     assert bad_scheme["checks"]["expected_scheme_by_role_matches"] is False
     assert bad_scheme["missing_expected_scheme_roles"] == ["hex_region"]
 
-    missing_export_fragment = [dict(row) for row in rows]
-    for row in missing_export_fragment:
-        row["expected_cubit_command_fragments"] = ["imprint all", "merge all"]
+    missing_merge_fragment = [dict(row) for row in rows]
+    for row in missing_merge_fragment:
+        row["expected_cubit_command_fragments"] = ["imprint all"]
     bad_fragment = shape_cubit_meshing_scheme_intent_gate(
-        missing_export_fragment,
+        missing_merge_fragment,
         scheme_trace_gate=scheme_trace,
         expected_trace_id="slot291_mixed_scheme_trace",
         expected_export_order=2,

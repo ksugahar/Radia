@@ -33,4 +33,4 @@ nodes = cubit.get_connectivity("tet", 1)
 
 # missing-mesh-command + missing-boundary-block + missing-block-names:
 # export without a mesh command, volume block without surface block, no names
-cubit.cmd('export vol "output.vol" order 2 overwrite')
+cubit_to_netgen.build(order=2).Save("output.vol")

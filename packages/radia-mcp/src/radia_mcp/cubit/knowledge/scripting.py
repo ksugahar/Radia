@@ -11,7 +11,7 @@ CUBIT_OVERVIEW = """
 # Cubit Mesh Generation Overview
 
 Coreform Cubit provides structured and unstructured meshing with export to
-Netgen `.vol` through `cubit_export_vol` (native plugin in an isolated worker).
+Netgen `.vol` through `cubit_export_vol` (`radia.cubit_to_netgen` in an isolated worker).
 
 ## Typical Workflow
 
@@ -23,10 +23,9 @@ test-client path. This does not start Cubit or change its licensing requirements
 
 The Cubit MCP server and the export route belong to radia-mcp
 (`radia-mcp serve cubit-mcp`). The server does not import `radia`. `cubit_export_vol` plays the journal in an isolated external Python
-(`-I -B`) that loads the fork NGSolve, then Cubit with the native
-`export vol` command plugin (`cubit_to_vol_export.dll`, built locally from
-`packages/radia-mcp/native/cubit_to_vol_export`; `plugin_dir` or
-`RADIA_CUBIT_PLUGIN_DIR`).
+(`-I -B`) that loads the fork NGSolve, then headless Cubit, and converts the
+mesh with `radia.cubit_to_netgen` from the Radia wheel (saved with Netgen's
+`Mesh.Save`).
 
 ```
 1. Create geometry (Cubit commands or STEP import)
@@ -62,7 +61,7 @@ CUBIT_BLOCKS = """
 
 ## Why Blocks are Required
 
-The export plugin reads mesh data from blocks.
+The converter reads mesh data from blocks.
 **No blocks = no export.** This is the most common mistake.
 
 ## Mesh Element Blocks (Recommended)
@@ -990,11 +989,11 @@ comment so lint can tell it is intentional.
 
 ## Problem: cubit_export_vol reports kind="environment"
 
-**Cause**: the worker interpreter cannot import ngsolve/netgen, the plugin
-DLL is missing, or Cubit was not found.
+**Cause**: the worker interpreter cannot import ngsolve/netgen, its Radia
+wheel has no `radia.cubit_to_netgen`, or Cubit was not found.
 
-**Fix**: pass `worker_python` (or `RADIA_CUBIT_WORKER_PYTHON`), `plugin_dir`
-(or `RADIA_CUBIT_PLUGIN_DIR`) and `cubit_bin` (or `RADIA_CUBIT_BIN`).
+**Fix**: pass `worker_python` (or `RADIA_CUBIT_WORKER_PYTHON`) and
+`cubit_bin` (or `RADIA_CUBIT_BIN`).
 `cubit_doctor` reports the `export_worker` check.
 
 **Fix**: pass `worker_python` (or set `RADIA_CUBIT_WORKER_PYTHON`) to an
@@ -1022,7 +1021,7 @@ CUBIT_DESIGN_PHILOSOPHY = """
 
 ## Core Idea
 
-Curved `.vol` export runs the native `export vol` plugin inside an
+Curved `.vol` export runs `radia.cubit_to_netgen` inside an
 isolated worker Python; the MCP layer starts it and validates its artifacts
 with `check-vol`.
 
@@ -1045,7 +1044,7 @@ from Cubit's mesh data.
 
 ## Exodus II Export
 
-Exodus II uses Cubit's built-in `export mesh` command (not a export plugin):
+Exodus II uses Cubit's built-in `export mesh` command (not the .vol converter):
 ```python
 cubit.cmd('export mesh "filename.exo" overwrite')
 ```
@@ -1113,7 +1112,7 @@ cubit.cmd('block 2 name "boundary"')
 The export route belongs to radia-mcp:
 
 ```bash
-# Worker interpreter: the fork NGSolve; plugin_dir: the built cubit_to_vol_export.dll
+# Worker interpreter: the fork NGSolve and a Radia wheel with radia.cubit_to_netgen
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
 ```
@@ -3637,9 +3636,12 @@ On Windows it calls `MultiByteToWideChar(CP_UTF8, ...)` to produce a
 wide-string path is then passed to the writer's `std::ofstream` / Cubit
 API as-is, bypassing the narrow-API cp932 bottleneck.
 
-## Applied to the native exporter
+## Current route
 
-- `ExportVolCommand.cpp` (.vol + .vol.json)
+The retired native exporter used this helper. `radia.cubit_to_netgen` writes
+no file: the worker saves the `.vol` with Netgen's `Mesh.Save` and writes
+`.vol.json` from Python. Non-ASCII output paths have not been retested on
+this route.
 
 ## Known limitation: cubit -batch <japanese.jou>
 

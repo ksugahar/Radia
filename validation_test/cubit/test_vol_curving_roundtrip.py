@@ -3,7 +3,7 @@ Test: .vol curving round-trip (Save + Load curvedelements).
 
 Workflow:
   1. Cubit: sphere -> tet mesh
-  2. export vol .vol with order=2,3 curving
+  2. radia.cubit_to_netgen .vol with order=2,3 curving
   3. Load .vol -> NGSolve Mesh
   4. Check volume accuracy and curvedelements section presence
 
@@ -32,15 +32,10 @@ from ngsolve import Mesh, Integrate, CF
 from ngsolve import TaskManager
 
 # Then Cubit
-from radia_mcp.cubit.layout import export_plugin_directory
-# $RADIA_CUBIT_PLUGIN_DIR (a build.py output) or the installed plugin directory.
-_plugin_dir = str(export_plugin_directory(_cubit_path)) if _cubit_path else None
-if _plugin_dir:
-    os.environ['CUBIT_PLUGIN_DIR'] = _plugin_dir
-
 import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
+from radia import cubit_to_netgen
 
 # ============================================================
 # Parameters
@@ -69,16 +64,16 @@ cubit.cmd('block 1 name "sphere"')
 print(f"Cubit mesh: {cubit.get_tet_count()} tets")
 
 # ============================================================
-# Step 2: export vol .vol for each order, load and check
+# Step 2: radia.cubit_to_netgen .vol for each order, load and check
 # ============================================================
 results = {}
 
 for order in [2, 3]:
     print(f"\n--- Order {order} ---")
 
-    # Export .vol via C++ plugin
+    # Export .vol via radia.cubit_to_netgen
     vol_path = os.path.join(OUT_DIR, f"sphere_roundtrip_o{order}.vol")
-    cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
+    cubit_to_netgen.build(order=order).Save(vol_path)
     sz = os.path.getsize(vol_path)
     print(f"  Exported: {vol_path} ({sz:,} bytes)")
 

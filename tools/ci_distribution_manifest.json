@@ -771,14 +771,8 @@
     {
       "pattern": "tools/ci_fork_wheels.json",
       "owners": [
-        "radia",
-        "radia-mcp"
-      ],
-      "reason": {
-        "kind": "integration",
-        "detail": "The radia-mcp native Cubit export job installs and verifies the locked Netgen fork wheels with it."
-      },
-      "selection": "all_owners"
+        "radia"
+      ]
     },
     {
       "pattern": "tools/verify_public_fe_sdk.py",
@@ -795,14 +789,8 @@
     {
       "pattern": "tools/ci_fork_wheels.py",
       "owners": [
-        "radia",
-        "radia-mcp"
-      ],
-      "reason": {
-        "kind": "integration",
-        "detail": "The radia-mcp native Cubit export job installs and verifies the locked Netgen fork wheels with it."
-      },
-      "selection": "all_owners"
+        "radia"
+      ]
     },
     {
       "pattern": "tools/patches/**",
@@ -3226,9 +3214,7 @@
             "tools/sparsesolv_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "src/radia/hdiv_gpu.py",
-            "tools/ci_fork_wheels.py",
-            "tools/ci_fork_wheels.json"
+            "src/radia/hdiv_gpu.py"
           ]
         },
         "pull_request": {
@@ -3263,9 +3249,7 @@
             "tools/sparsesolv_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "src/radia/hdiv_gpu.py",
-            "tools/ci_fork_wheels.py",
-            "tools/ci_fork_wheels.json"
+            "src/radia/hdiv_gpu.py"
           ]
         },
         "workflow_dispatch": {}

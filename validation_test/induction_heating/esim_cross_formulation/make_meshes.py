@@ -17,8 +17,8 @@ surface).  Meshes (2) and (3) are INDEPENDENT surface discretisations
 of the same 50 mm cylinder -- comparing P_wp across them isolates the
 outer-field formulation from the mesh.
 
-Cubit runs in-process through its Python API (one cubit.init() session)
-with the radia-mcp command plugin from RADIA_CUBIT_PLUGIN_DIR.
+Cubit runs in-process through its Python API (one cubit.init() session);
+the .vol files are built with radia.cubit_to_netgen.
 
 Usage:
     python make_meshes.py                # regenerate all that are missing
@@ -42,12 +42,8 @@ FEM50_PY = os.path.join(HERE, "make_ih_fem_kelvin_50mm.py")
 FEM50_VOL = os.path.join(HERE, "ih_fem_kelvin_50mm.vol")
 
 def _init_cubit():
-    """Headless Cubit with the cubit_to_vol_export plugin, in the production
-    worker's load order (radia_mcp.cubit.vol_export): Netgen runtime first,
-    then Cubit with CUBIT_PLUGIN_DIR = $RADIA_CUBIT_PLUGIN_DIR."""
-    plugin_dir = os.environ.get("RADIA_CUBIT_PLUGIN_DIR")
-    if not plugin_dir or not os.path.isfile(os.path.join(plugin_dir, "cubit_to_vol_export.dll")):
-        raise SystemExit("set RADIA_CUBIT_PLUGIN_DIR to the directory holding cubit_to_vol_export.dll")
+    """Headless Cubit for radia.cubit_to_netgen, in the production worker's
+    load order (radia_mcp.cubit.vol_export): Netgen runtime first, then Cubit."""
     import ngsolve  # noqa: F401
     import netgen
     from radia.cubit_locator import find_cubit_bin
@@ -59,7 +55,6 @@ def _init_cubit():
     if cubit_bin not in sys.path:
         sys.path.insert(0, cubit_bin)
     os.add_dll_directory(cubit_bin)
-    os.environ["CUBIT_PLUGIN_DIR"] = os.path.abspath(plugin_dir)
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
     return cubit
@@ -95,8 +90,8 @@ def gen_demo(cubit):
 def gen_bem(cubit):
     cubit.cmd("reset")
     cubit.cmd('play "%s"' % BEM_JOU.replace("\\", "/"))
-    cubit.cmd('export vol "%s" order 1 overwrite'
-              % BEM_VOL.replace("\\", "/"))
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=1).Save(BEM_VOL.replace("\\", "/"))
     _require(BEM_VOL, "BEM (dia 50 BIE surface mesh)")
 
 

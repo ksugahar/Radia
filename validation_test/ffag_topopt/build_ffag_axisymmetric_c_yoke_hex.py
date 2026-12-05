@@ -47,11 +47,11 @@ def _load_cubit(cubit_bin: Path):
         for directory in (cubit_bin, cubit_bin / "python3"):
             if directory.is_dir():
                 _DLL_HANDLES.append(os.add_dll_directory(str(directory)))
+    import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, before Cubit
     import cubit
 
     cubit.init([
-        "cubit", "-nojournal", "-batch", "-nographics",
-        "-commandplugindir", str(cubit_bin / "plugins")])
+        "cubit", "-nojournal", "-batch", "-nographics"])
     return cubit
 
 
@@ -112,9 +112,10 @@ def build_mesh(cubit, *, output: Path, step_output: Path | None,
             # Materializing the single material block skin also makes this
             # contract explicit to the Netgen exporter.
             "skin block 1 make sideset 20",
-            'sideset 20 name "yoke_boundary"',
-            f'export vol "{scaled_output.as_posix()}" order 1 overwrite'):
+            'sideset 20 name "yoke_boundary"'):
         cubit.cmd(command)
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=1).Save(scaled_output.as_posix())
     hexes = int(cubit.get_hex_count())
     sidesets = []
     for sideset_id in cubit.get_sideset_id_list():

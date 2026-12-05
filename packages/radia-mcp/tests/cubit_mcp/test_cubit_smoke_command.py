@@ -32,23 +32,23 @@ def test_smoke_exports_through_the_worker_with_the_given_runtime(monkeypatch, tm
     monkeypatch.setattr(export_runner, "run_export", run_export)
     monkeypatch.setattr(smoke_test.tempfile, "mkdtemp", lambda **k: str(tmp_path / "work"))
     (tmp_path / "work").mkdir()
-    code = smoke_test.run_smoke_test(order=3, plugin_dir="P", cubit_bin="B", python="Y", timeout=7)
+    code = smoke_test.run_smoke_test(order=3, cubit_bin="B", python="Y", timeout=7)
     assert code == 1
     assert calls == [("solver_ready_sample.jou", "smoke.vol", 3,
-                      {"cubit_bin": "B", "python": "Y", "plugin_dir": "P", "timeout_s": 7})], calls
+                      {"cubit_bin": "B", "python": "Y", "timeout_s": 7})], calls
     out = capsys.readouterr().out
     assert "[FAIL] export failed: RuntimeError: boom" in out and "worker said no" in out, out
 
 
 def test_missing_runtime_is_a_loud_failure(monkeypatch, tmp_path, capsys):
     def run_export(*args, **kwargs):
-        raise export_runner.WorkerRuntimeError("Native plugin directory not set")
+        raise export_runner.WorkerRuntimeError("Radia's Cubit converter is unavailable")
 
     monkeypatch.setattr(export_runner, "run_export", run_export)
     monkeypatch.setattr(smoke_test.tempfile, "mkdtemp", lambda **k: str(tmp_path / "work"))
     (tmp_path / "work").mkdir()
     assert smoke_test.run_smoke_test() == 1
-    assert "[FAIL] export runtime: WorkerRuntimeError: Native plugin directory not set" in (
+    assert "[FAIL] export runtime: WorkerRuntimeError: Radia's Cubit converter is unavailable" in (
         capsys.readouterr().out)
 
 

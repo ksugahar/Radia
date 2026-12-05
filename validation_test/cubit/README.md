@@ -5,16 +5,18 @@ Coreform engine and license checkout during pytest collection.
 
 ## Public Contract
 
-Use Cubit's APREPRO export command for Netgen/NGSolve meshes:
+Build Netgen/NGSolve meshes with the Radia wheel's `radia.cubit_to_netgen`
+from an external CPython that imported `ngsolve` before `cubit`:
 
 ```python
-cubit.cmd('export vol "model.vol" order 2 overwrite')
+from radia import cubit_to_netgen
+cubit_to_netgen.build(order=2).Save("model.vol")
 ```
 
 The old top-level Python helpers such as `extract_curved_mesh`,
 `extract_mesh_data`, and `export_netgen()` are retired from the public API.
-Curving happens inside the `cubit_to_vol_export.dll` command plugin; there is
-no Python curving module.
+Curving happens inside the `radia.cubit_to_netgen` extension; there is no
+Python curving module.
 
 ## Running Tests
 
@@ -69,8 +71,8 @@ interactive Cubit.
 
 - NGSolve must be imported before Cubit in tests that use both packages, to
   avoid Windows DLL load conflicts.
-- Cubit is initialized in batch/no-graphics mode with the 2025.12 plugin
-  directory passed through `-commandplugindir`.
+- Cubit is initialized in batch/no-graphics mode; the `.vol` files come from
+  `radia.cubit_to_netgen`, so no command-plugin directory is needed.
 - Temporary `.vol` and `.msh` files are written under the system temp directory.
 - Tests should prefer `validation_test/cubit/cubit_202512_helpers.py` over hand-written
   Cubit path setup.

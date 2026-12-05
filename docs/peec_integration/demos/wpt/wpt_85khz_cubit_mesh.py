@@ -11,15 +11,15 @@ Mesh components:
 3. Aluminum shields (hex mesh) - PEEC conductor with eddy currents
 
 Workflow:
-    Cubit geometry -> `export vol` .vol -> NGSolve mesh -> Radia PEEC + HDiv-VIM/reduced FEM
+    Cubit geometry -> radia.cubit_to_netgen .vol -> NGSolve mesh -> Radia PEEC + HDiv-VIM/reduced FEM
 
 Note: Netgen alone cannot create 3D hexahedral meshes.
       Cubit is required for hex mesh generation.
-      The Cubit `export vol` command (cubit_to_vol_export.dll) writes the .vol.
+      radia.cubit_to_netgen (Radia wheel) builds the Netgen mesh and writes the .vol.
 
 Requirements:
     - Coreform Cubit 2025.8+
-    - cubit_to_vol_export.dll built with build.py, its directory in RADIA_CUBIT_PLUGIN_DIR
+    - Radia wheel with radia.cubit_to_netgen and the fork NGSolve it was built against
 
 Author: Radia Development Team
 Date: 2026-01-16
@@ -35,6 +35,9 @@ if _cubit_path and _cubit_path not in sys.path:
 
 # numpy not needed for mesh generation
 
+# radia.cubit_to_netgen needs the fork NGSolve loaded before cubit.
+import ngsolve  # noqa: F401,E402
+
 # Check if Cubit is available
 try:
     import cubit
@@ -45,12 +48,13 @@ except ImportError:
 
 
 def _export_vol_mesh(name, order=1):
-    """Export the current Cubit mesh with `export vol` and load it in NGSolve."""
+    """Build the current Cubit mesh with radia.cubit_to_netgen, save the .vol, load it in NGSolve."""
     import os
     import tempfile
     from ngsolve import Mesh
+    from radia import cubit_to_netgen
     path = os.path.join(tempfile.mkdtemp(prefix="wpt_"), name + ".vol").replace("\\", "/")
-    cubit.cmd(f'export vol "{path}" order {order} overwrite')
+    cubit_to_netgen.build(order=order).Save(path)
     return Mesh(path)
 
 
@@ -60,7 +64,7 @@ def create_wpt_geometry_cubit():
 
     Returns NGSolve Mesh objects directly (no intermediate file format).
 
-    Exports each assembly with `export vol` and loads the .vol in NGSolve.
+    Exports each assembly with radia.cubit_to_netgen and loads the .vol in NGSolve.
     """
     if not CUBIT_AVAILABLE:
         return None
@@ -192,7 +196,7 @@ def load_mesh_to_radia(mesh, material_type='conductor'):
     Load NGSolve mesh and create Radia objects.
 
     Parameters:
-        mesh: NGSolve Mesh object (from an `export vol` .vol)
+        mesh: NGSolve Mesh object (from a radia.cubit_to_netgen .vol)
         material_type: 'conductor', 'ferrite', or 'shield'
 
     Returns:
@@ -254,7 +258,7 @@ def analyze_wpt_system():
         print("This example requires Coreform Cubit for hex mesh generation.")
         print("\nTo run this example:")
         print("  1. Install Coreform Cubit 2025.8+")
-        print("  2. Set RADIA_CUBIT_PLUGIN_DIR to the built cubit_to_vol_export.dll directory")
+        print("  2. Install the Radia wheel (radia.cubit_to_netgen) with the fork NGSolve")
         return
 
     # Load meshes into Radia via Netgen
@@ -320,7 +324,7 @@ def main():
         print("\nCubit not available. Cannot generate hex meshes.")
         print("To generate meshes:")
         print("  1. Install Coreform Cubit 2025.8+")
-        print("  2. Set RADIA_CUBIT_PLUGIN_DIR to the built cubit_to_vol_export.dll directory")
+        print("  2. Install the Radia wheel (radia.cubit_to_netgen) with the fork NGSolve")
         print("\nNote: Netgen alone cannot create 3D hexahedral meshes.")
 
     # Analyze system

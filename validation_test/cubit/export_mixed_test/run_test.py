@@ -1,14 +1,15 @@
-"""Sphere p-sweep: export vol at orders 1-5 and check-vol every .vol.
+"""Sphere p-sweep: build the .vol at orders 1-5 and check-vol every .vol.
 
 Plays sphere_p_convergence.jou through Cubit's Python API (batch,
-nographics) with the Radia command plugin loaded the same way as the
-production export worker, in a child process, then checks each exported
-.vol with radia.vol_check (labels, curved-map quality, CAD gate against the
-companion .vol.json written by the same export). Exit 1 on any missing or
+nographics) in a child process that loads the fork NGSolve before Cubit, the
+same way as the production export worker, and builds each order with
+radia.cubit_to_netgen (the .vol and its companion .vol.json). It then checks
+each .vol with radia.vol_check (labels, curved-map quality, CAD gate against
+the companion .vol.json written by the same build). Exit 1 on any missing or
 stale file, failed check, unevaluated CAD measure or nonfinite error.
 
 Usage:
-    python run_test.py --command-plugin-dir <dir with cubit_to_vol_export.dll> [--cubit-bin <Cubit bin dir>]
+    python run_test.py [--cubit-bin <Cubit bin dir>]
 """
 
 import argparse
@@ -36,20 +37,29 @@ def find_cubit_bin():
     return Path(bin_dir)
 
 
-def play_journal(cubit_bin, plugin_dir, journal):
-    """Child-process body: load the fork nglib, then Cubit, then play the journal."""
-    import ngsolve  # noqa: F401  -- the plugin binds to the already loaded nglib
+def play_journal(cubit_bin, journal, out):
+    """Child-process body: load the fork nglib, then Cubit, play the journal, build orders 1-5."""
+    import ngsolve  # noqa: F401  -- radia.cubit_to_netgen binds to the already loaded nglib
     import netgen
 
     os.add_dll_directory(os.path.dirname(netgen.__file__))
     sys.path.append(str(cubit_bin))
     os.add_dll_directory(str(cubit_bin))
-    os.environ["CUBIT_PLUGIN_DIR"] = str(plugin_dir)
     import cubit
 
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
     if not cubit.cmd(f'playback "{Path(journal).as_posix()}"'):
         raise SystemExit(f"Cubit journal playback failed: {journal}")
+    from radia import cubit_to_netgen
+
+    for order in range(1, 6):
+        vol = Path(out) / f"sphere_o{order}.vol"
+        mesh, companion = cubit_to_netgen.build_with_metadata(order, None, None, None)
+        if mesh.ne <= 0:
+            raise SystemExit(f"cubit_to_netgen built an empty mesh at order {order}")
+        mesh.Save(str(vol))
+        Path(str(vol) + ".json").write_text(json.dumps(companion, allow_nan=False) + "\n",
+                                            encoding="utf-8")
     return 0
 
 
@@ -73,14 +83,12 @@ def exact_volume_error(vol, order):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cubit-bin", type=Path)
-    parser.add_argument("--command-plugin-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=SCRIPT_DIR / "output")
     parser.add_argument("--play", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     cubit_bin = (args.cubit_bin or find_cubit_bin()).resolve()
-    plugin_dir = args.command_plugin_dir.resolve()
     if args.play:
-        return play_journal(cubit_bin, plugin_dir, args.play)
+        return play_journal(cubit_bin, args.play, args.out)
     args.out.mkdir(parents=True, exist_ok=True)
     journal = (SCRIPT_DIR / "sphere_p_convergence.jou").read_text(encoding="utf-8")
     run_jou = args.out / "_sphere_p_convergence.jou"
@@ -92,7 +100,7 @@ def main(argv=None):
     # so a file present after playback was written by this run.
     run = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), "--cubit-bin", str(cubit_bin),
-         "--command-plugin-dir", str(plugin_dir), "--out", str(args.out), "--play", str(run_jou)],
+         "--out", str(args.out), "--play", str(run_jou)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     (args.out / "cubit.log").write_text(run.stdout + run.stderr, encoding="utf-8")
     rows = []

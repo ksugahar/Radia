@@ -146,7 +146,7 @@ for a verified end-to-end test.
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  Cubit headless: build mesh, label "nfs_surface" sideset        │
-│  export vol "model.vol" order 2 overwrite              │
+│  cubit_to_netgen.build(order=2).Save("model.vol")               │
 └──────────────────────────┬──────────────────────────────────────┘
                            │ .vol with bcnames "nfs_surface"
 ┌──────────────────────────┼──────────────────────────────────────┐

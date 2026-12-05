@@ -4,12 +4,12 @@ Tests the full Cubit pipeline:
   1. Cubit: create air sphere (solid) + torus coil (STEP only)
   2. Mesh the air; the coil filament lies inside it
   3. add_kelvin_cubit() → Kelvin sphere with copy mesh
-  4. export vol (with the Kelvin pairs) → .vol, export step → coil.step
+  4. radia.cubit_to_netgen (with the Kelvin pairs) → .vol, export step → coil.step
   5. calc_fem_kelvin.solve_fem(peec_step=...) → L
   6. Verify L vs Grover analytical (±15%)
 
-Requires: Cubit license, NGSolve, the cubit_to_vol_export.dll plugin
-(RADIA_CUBIT_PLUGIN_DIR; skipped visibly when unset).
+Requires: Cubit license, NGSolve, radia.cubit_to_netgen
+(RADIA_RUN_CUBIT_TESTS=1; skipped visibly when unset).
 """
 
 import math
@@ -45,18 +45,14 @@ def _grover_L(R, a):
 
 
 def _setup_cubit():
-    """Start headless Cubit with the cubit_to_vol_export plugin.
+    """Start headless Cubit for radia.cubit_to_netgen.
 
     Same load order as the production export worker
-    (radia_mcp.cubit.vol_export): the Netgen runtime first, then Cubit with
-    CUBIT_PLUGIN_DIR.  Skips visibly without RADIA_CUBIT_PLUGIN_DIR.
+    (radia_mcp.cubit.vol_export): the Netgen runtime first, then Cubit.
+    Skips visibly without RADIA_RUN_CUBIT_TESTS.
     """
-    plugin_dir = os.environ.get("RADIA_CUBIT_PLUGIN_DIR")
-    if not plugin_dir:
-        pytest.skip("RADIA_CUBIT_PLUGIN_DIR (directory holding "
-                    "cubit_to_vol_export.dll) is not set; needs licensed Cubit")
-    if not os.path.isfile(os.path.join(plugin_dir, "cubit_to_vol_export.dll")):
-        raise FileNotFoundError(f"cubit_to_vol_export.dll not found in {plugin_dir}")
+    if not os.environ.get("RADIA_RUN_CUBIT_TESTS"):
+        pytest.skip("RADIA_RUN_CUBIT_TESTS is not set; needs licensed Cubit")
     import ngsolve  # noqa: F401
     import netgen
     from radia.cubit_locator import find_cubit_bin
@@ -73,7 +69,6 @@ def _setup_cubit():
     if not hasattr(sys.modules.get("cubit"), "init"):
         sys.modules.pop("cubit", None)
     os.add_dll_directory(cubit_bin)
-    os.environ["CUBIT_PLUGIN_DIR"] = os.path.abspath(plugin_dir)
     import cubit
 
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
@@ -91,7 +86,7 @@ def peec_cubit_model():
     # --- 1. Solid air sphere; the coil torus is only the STEP source ---
     # calc_fem_kelvin's PEEC route integrates the filament line source over
     # the air elements, so the coil must lie inside the air mesh: no hole.
-    # The torus is not meshed and not in a block, so export vol skips it.
+    # The torus is not meshed and not in a block, so the export skips it.
     cubit.cmd(f"create sphere radius {R_AIR}")
     air = cubit.get_last_id("volume")
     cubit.cmd(f"create torus major radius {R_COIL} minor radius {A_COIL}")
@@ -116,7 +111,7 @@ def peec_cubit_model():
     cubit.cmd('block 1 name "air"')
 
     # --- 5. Add Kelvin sphere via add_kelvin_cubit() ---
-    from radia_mcp.cubit.kelvin import add_kelvin_cubit, export_arguments
+    from radia_mcp.cubit.kelvin import add_kelvin_cubit
     kelvin_info = add_kelvin_cubit(
         R=R_AIR, air_block="air", symmetry=["z"])
 
@@ -124,7 +119,8 @@ def peec_cubit_model():
     vol_path = os.path.join(tmpdir, "model.vol")
     step_path = os.path.join(tmpdir, "coil.step")
 
-    cubit.cmd(f'export vol "{vol_path}" order 1 {export_arguments(kelvin_info)} overwrite')
+    from radia_mcp.cubit import vol_mesh
+    vol_mesh.mesh_from_cubit(1, kelvin=kelvin_info).Save(vol_path)
     cubit.cmd(f'export step "{step_path}" volume {coil} overwrite')
 
     return {

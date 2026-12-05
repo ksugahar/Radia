@@ -1,8 +1,8 @@
 """NGSolve worker for the Cubit high-order volume convergence validation.
 
-Run in a process separate from Cubit.  The Cubit command plugin embeds a
-compact Netgen build, while this worker must use the installed NGSolve mapping
-and quadrature implementation exactly as a solver would.
+Run in a process separate from Cubit.  This worker reads the saved .vol with
+the installed NGSolve mapping and quadrature implementation exactly as a
+solver would, independent of the live Cubit session.
 """
 
 from __future__ import annotations

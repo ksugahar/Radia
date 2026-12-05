@@ -2,14 +2,14 @@
 
 ## Overview
 
-This guide consolidates the mesh generation workflows for Radia. All mesh generation uses Coreform Cubit. The only input format for NGSolve/Radia is Netgen `.vol` (via `export vol`). GMSH is used for visualization only.
+This guide consolidates the mesh generation workflows for Radia. All mesh generation uses Coreform Cubit. The only input format for NGSolve/Radia is Netgen `.vol` (via `radia.cubit_to_netgen`). GMSH is used for visualization only.
 
 ```
 +-----------------------------------------------------------------+
 |                    CAD -> Mesh -> Radia Workflow                 |
 +-----------------------------------------------------------------+
 |                                                                  |
-|  CAD (STEP/IGES) -> Cubit -> export vol -> .vol -> Radia|
+|  CAD (STEP/IGES) -> Cubit -> cubit_to_netgen -> .vol -> Radia|
 |                                                                  |
 |  Mesh types by application:                                      |
 |    - Magnetic materials:        Volume mesh (Tet4, Hex8)         |
@@ -18,7 +18,7 @@ This guide consolidates the mesh generation workflows for Radia. All mesh genera
 |  Mesh file formats:                                              |
 |    - GMSH:   .msh -> NGSolve -> Radia                            |
 |    - Netgen:  .vol -> NGSolve -> Radia                            |
-|    - Cubit:  export vol -> NGSolve -> Radia       |
+|    - Cubit:  cubit_to_netgen -> NGSolve -> Radia  |
 |                                                                  |
 +-----------------------------------------------------------------+
 ```
@@ -76,7 +76,7 @@ In every standard mesh-generation workflow surface elements are created automati
 |----------|-----------------|--------|
 | **Netgen direct** (`geo.GenerateMesh()`) | Auto | Boundary mesh generated automatically |
 | **NGSolve `Mesh()`** | Auto | STEP/OCC import recognises boundaries |
-| **Cubit -> `export vol`** | Auto | Cubit sidesets are converted to boundary elements |
+| **Cubit -> `cubit_to_netgen`** | Auto | Cubit sidesets are converted to boundary elements |
 | **GMSH -> NGSolve** | Auto | `.msh` files include boundary elements |
 
 **In short, normal mesh generation requires no extra steps.**
@@ -119,13 +119,14 @@ GMSH `.msh` is used only for visualization output (not as input to NGSolve).
 #### Cubit -> .vol -> Radia
 
 ```python
+from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
-from ngsolve import Mesh
 from radia.netgen_mesh_import import netgen_mesh_to_radia
 import radia as rad
 
 # Cubit initialization
 cubit.init(['cubit', '-nojournal', '-batch'])
+from radia import cubit_to_netgen
 
 # CAD file loading
 cubit.cmd('import step "core.step" heal')
@@ -140,7 +141,7 @@ cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
 
 # Export to .vol (order 3 curved)
-cubit.cmd('export vol "core.vol" order 3 overwrite')
+cubit_to_netgen.build(order=3).Save("core.vol")
 
 # Load in NGSolve -> Radia
 mesh = Mesh("core.vol")
@@ -176,7 +177,7 @@ cubit.cmd('sideset 1 name "source"')
 cubit.cmd("sideset 2 add surface 5")
 cubit.cmd('sideset 2 name "sink"')
 
-cubit.cmd('export vol "coil.vol" order 2 overwrite')
+cubit_to_netgen.build(order=2).Save("coil.vol")
 ```
 
 For simple coils without surface mesh, use analytical current sources:
@@ -194,9 +195,9 @@ coil = rad.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
 #### Example: Electromagnet (Iron Core + Coil)
 
 ```python
+from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
 import numpy as np
-from ngsolve import Mesh
 from radia.netgen_mesh_import import netgen_mesh_to_radia
 import radia as rad
 
@@ -206,13 +207,14 @@ rad.UtiDelAll()
 # 1. Iron Core (Volume Mesh via Cubit)
 # ===============================
 cubit.init(['cubit', '-nojournal', '-batch'])
+from radia import cubit_to_netgen
 cubit.cmd('import step "core.step" heal')
 cubit.cmd("volume all scheme tetmesh")
 cubit.cmd("volume all size 0.005")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
-cubit.cmd('export vol "core.vol" order 3 overwrite')
+cubit_to_netgen.build(order=3).Save("core.vol")
 
 mesh_core = Mesh("core.vol")
 core_obj = netgen_mesh_to_radia(mesh_core,
@@ -273,10 +275,11 @@ Element2d.SetGeomInfo(vertex_index, u, v, trignum=0)
 ### 3.4 Code Example
 
 ```python
+from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
-from ngsolve import Mesh
 
 cubit.init(['cubit', '-nojournal', '-batch'])
+from radia import cubit_to_netgen
 
 # 1. Import geometry into Cubit
 cubit.cmd('import step "geometry.step" heal')
@@ -288,7 +291,7 @@ cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 
 # 3. Export with high-order curving (NetgenCurver + ACIS projection)
-cubit.cmd('export vol "mesh.vol" order 2 overwrite')
+cubit_to_netgen.build(order=2).Save("mesh.vol")
 
 # 4. Load in NGSolve — high-order nodes embedded in .vol
 mesh = Mesh("mesh.vol")
@@ -296,12 +299,12 @@ mesh = Mesh("mesh.vol")
 
 ### 3.5 Automatic Curving
 
-`export vol` handles all high-order curving automatically via
+`radia.cubit_to_netgen.build` handles all high-order curving automatically via
 NetgenCurver + ACIS CallbackGeometry. No SetGeomInfo, no STEP file, no
 `mesh.Curve()` call needed:
 
 ```python
-cubit.cmd('export vol "mesh.vol" order 3 overwrite')
+cubit_to_netgen.build(order=3).Save("mesh.vol")
 mesh = Mesh("mesh.vol")  # already curved to order 3
 ```
 
@@ -320,7 +323,7 @@ All results achieve **Netgen-native accuracy** (<0.003%).
 
 - NGSolve: Build from `ksugahar/ngsolve` branch `feature/setgeominfo`
 - Coreform Cubit 2025.12+
-- `pip install "radia[cubit]" && cubit-plugin-install`
+- A Radia wheel built with `radia.cubit_to_netgen` (see `src/cubit_to_netgen/README.md`)
 
 ### 3.8 Examples and Links
 
@@ -433,16 +436,16 @@ mesh.ngmesh.Save('with_surface.vol')
 
 ### 4.9 Cubit Meshes and Surface Elements
 
-When you define a **sideset** in Cubit and export via `export vol`, the sideset surfaces become surface elements:
+When you define a **sideset** in Cubit and export via `radia.cubit_to_netgen`, the sideset surfaces become surface elements:
 
 ```python
+from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
-import cubit
-from ngsolve import Mesh
 from netgen.gui import StartGUI
 
 # Cubit mesh generation
 cubit.init(['cubit', '-nojournal', '-batch'])
+from radia import cubit_to_netgen
 cubit.cmd("import step 'model.step'")
 cubit.cmd("volume all scheme tetmesh")
 cubit.cmd("mesh volume all")
@@ -453,7 +456,7 @@ cubit.cmd("sideset 1 surface all")
 cubit.cmd("sideset 1 name 'boundary'")
 
 # Export to Netgen .vol
-cubit.cmd('export vol "model.vol" order 2 overwrite')
+cubit_to_netgen.build(order=2).Save("model.vol")
 mesh = Mesh("model.vol")
 
 # Verify
@@ -564,7 +567,7 @@ mesh.Save('test.vol')
 |------|------|--------|----------------|
 | **CAD Import** | STEP/IGES direct | STEP/OCC | STEP/IGES direct |
 | **License** | Open source | Open source | Commercial |
-| **NGSolve Integration** | Direct .msh import | Native | `export vol` |
+| **NGSolve Integration** | Direct .msh import | Native | `radia.cubit_to_netgen` |
 | **2D/Axisymmetric** | Supported | 3D only recommended | Supported |
 | **Surface Mesh** | `generate(2)` | Auto-generated | Auto via sideset |
 | **Volume Mesh** | Tet/Hex supported | Tet (Hex via external tools) | Tet/Hex supported |
@@ -574,7 +577,7 @@ mesh.Save('test.vol')
 
 **Recommended**:
 - **All mesh generation**: Coreform Cubit (tet, hex, wedge, pyramid, boundary layers)
-- **High-order curving**: `export vol` (order 1-5 via ACIS CallbackGeometry)
+- **High-order curving**: `radia.cubit_to_netgen` (order 1-5 via ACIS CallbackGeometry)
 - **Simple test geometries**: Netgen OCC (code generation, automatic meshing)
 - **GMSH**: Visualization only (not mesh generation); field results via `GmshPostExport`.
 
@@ -609,7 +612,7 @@ GMSH is used **only** for visualization and post-processing:
 
 ### Q4: What if `mesh.Curve(order)` fails on an imported mesh?
 
-**A:** Use `export vol "mesh.vol" order N` which handles high-order curving automatically via NetgenCurver + ACIS CallbackGeometry. No `mesh.Curve()` call or SetGeomInfo API needed.
+**A:** Use `radia.cubit_to_netgen.build(order=N).Save("mesh.vol")` in the Cubit session, which handles high-order curving automatically via NetgenCurver + ACIS CallbackGeometry. No `mesh.Curve()` call or SetGeomInfo API needed.
 
 ---
 
@@ -627,17 +630,17 @@ GMSH is used **only** for visualization and post-processing:
 
 ```
 Magnetic materials (permanent magnets / iron cores):
-  CAD -> Cubit -> export vol "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
+  CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
 
 Conductors (coils / shields):
   Analytical: rad.ObjArcCur(), rad.ObjRaceTrk(), rad.ObjFlmCur()
-  PEEC: CAD -> Cubit -> export vol "coil.vol" -> PEEC solver
+  PEEC: CAD -> Cubit -> cubit_to_netgen -> "coil.vol" -> PEEC solver
 
 Combined model (electromagnets, etc.):
   Iron mesh + Coil source -> rad.ObjCnt() -> rad.Solve()
 
 High-order curving (Cubit):
-  CAD -> Cubit -> export vol "mesh.vol" order N -> Mesh("mesh.vol")
+  CAD -> Cubit -> cubit_to_netgen.build(order=N).Save("mesh.vol") -> Mesh("mesh.vol")
   (NetgenCurver + ACIS projection, no mesh.Curve() needed)
 ```
 
@@ -646,7 +649,7 @@ High-order curving (Cubit):
 1. **Cubit**: All mesh generation (tet, hex, wedge, pyramid, BL)
 2. **Mesh types**: Magnetic material = volume, Conductor = surface (PEEC) or analytical
 3. **Input format**: `.vol` is the only input to NGSolve/Radia
-4. **High-order curving**: Automatic via `export vol` + NetgenCurver + ACIS
+4. **High-order curving**: Automatic via `radia.cubit_to_netgen` + NetgenCurver + ACIS
 5. **GMSH**: Visualization only (view fields via `GmshPostExport`)
 
 ### External Links

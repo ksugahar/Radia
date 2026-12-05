@@ -107,14 +107,15 @@ Import external meshes to Radia:
 
 ```python
 # Hexahedral mesh (via Cubit -> Netgen direct export)
+from ngsolve import Mesh  # the fork NGSolve, imported before cubit
 import cubit
-from ngsolve import Mesh
 from netgen_mesh_import import netgen_mesh_to_radia
 
 cubit.init(['cubit', '-nojournal', '-batch'])
 cubit.cmd("import geometry 'model.step'")
 cubit.cmd("mesh volume all")
-cubit.cmd('export vol "model.vol" order 1 overwrite')
+from radia import cubit_to_netgen
+cubit_to_netgen.build(order=1).Save("model.vol")
 mesh = Mesh("model.vol")
 cube = netgen_mesh_to_radia(mesh, material={'magnetization': [0,0,0]}, units='m')
 
@@ -292,7 +293,7 @@ When adding new examples:
 
 - `src/radia/radia_pybind.cpp` - C++ pybind11 implementation (includes RadiaField)
 - `src/radia/netgen_mesh_import.py` - Mesh importer (tet/hex)
-- `src/cubit_plugin/` - Cubit mesh export plugin (C++ + pybind11)
+- `src/cubit_to_netgen/` - Cubit to Netgen converter (`radia.cubit_to_netgen`, C++ + pybind11)
 - `tests/` - Unit tests for integration features
 
 ---

@@ -21,7 +21,7 @@ not curve anything; it only makes flat elements smaller near curvature.
 `ngsolve.Mesh("x.vol")` applies the `curvedelements` section stored in the file.
 The saved geometry order is in effect immediately; `GetCurveOrder()` reports it.
 A Netgen/OCC `.vol` also embeds its OCC geometry after the `endmesh` line; a
-Cubit `export vol` file does not.
+Cubit `.vol` saved from `radia.cubit_to_netgen` does not.
 
 Calling `Curve(p)` on a loaded mesh rebuilds the curved nodes from the geometry
 Netgen associates with the mesh. Measured outcomes (sphere, `R = 10 mm`,
@@ -64,7 +64,7 @@ Curvature is a property of how the mesh was made, not something added later:
 | Netgen/OCC `.vol` that embeds its CAD | yes, explicitly: `ensure_curve_order` (OCC only, with vertex, box and measure checks) |
 | Netgen CSG `.vol` | no: save it after `Curve(p)` in the producing process |
 | Cubit model, in the Cubit session that meshed it | yes: `radia_mcp.cubit.vol_mesh.mesh_from_cubit` builds the mesh in memory and `vol_mesh.curve(mesh, p)` curves it again at any order 1-5 (model check, geometric refit, periodic copy); never `mesh.Curve(p)` |
-| Cubit `export vol ... order p` file (no CAD in the file) | no: the loaded file keeps order `p`; curve the in-memory mesh or export again at the order needed |
+| Cubit `.vol` saved at order `p` (`cubit_to_netgen.build(order=p).Save(...)`, no CAD in the file) | no: the loaded file keeps order `p`; curve the in-memory mesh or export again at the order needed |
 | structured or hand-built mesh (no CAD) | only a straight map, explicitly: `straight_curve_order(mesh, p)` |
 
 No Radia route curves a mesh. The routes that take a mesh object
@@ -104,8 +104,8 @@ current straight map, which is exact only for flat geometry.
    must be reloaded.
 2. **Curve where the CAD lives.** Call `Curve(p)` right after
    `OCCGeometry(shape).GenerateMesh(...)` in the same process, inside
-   `TaskManager`, then save. For Cubit, export the order:
-   `export vol "<f>.vol" order <p>`.
+   `TaskManager`, then save. For Cubit, build at the order:
+   `radia.cubit_to_netgen.build(order=<p>).Save("<f>.vol")`.
 3. **Mesh in final units.** Scale the shape, not the mesh:
    `shape = shape.Scale(Pnt(0, 0, 0), 1e-3)` before `GenerateMesh`.
    `ngmesh.Scale` after meshing leaves the embedded CAD in the old units

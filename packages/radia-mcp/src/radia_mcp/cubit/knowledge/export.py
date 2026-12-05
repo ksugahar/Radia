@@ -2,7 +2,7 @@
 Export documentation for the radia-mcp Cubit server.
 
 Curved Netgen ``.vol`` export runs through the MCP tool ``cubit_export_vol``:
-an isolated worker loads the fork NGSolve, Cubit and Radia's native converter.
+an isolated worker loads the fork NGSolve, Cubit and Radia's `radia.cubit_to_netgen`.
 """
 
 EXPORT_OVERVIEW = """
@@ -32,13 +32,14 @@ Kelvin open boundary: `add_kelvin=True` (with `kelvin_air`, `kelvin_block`,
 `kelvin_mesh`, `kelvin_sym_x/y/z` = off|bn|ht) adds the exterior sphere before
 export; a missing air block or an invalid symmetry value raises. The export
 then writes the Kelvin pairs (`kelvin_int` -> `kelvin_ext`, translation = the
-Kelvin offset) as the named periodic group `kelvin`, with
-`kelvin_tx/ty/tz <offset> kelvin_match <distance>` from
-`radia_mcp.cubit.kelvin.export_arguments(info)`. The plugin refuses a mesh
-with Kelvin labels but no Kelvin fields (and the reverse), Kelvin together
-with `kt` fields, and an existing output path: the `.vol` is always
-self-contained. A journal that builds its own Kelvin block must pass the
-fields itself (`add_kelvin=True` then raises, because the offset is unknown).
+Kelvin offset) as the named periodic group `kelvin`; the translation and
+matching distance come from `radia_mcp.cubit.kelvin.pair_fields(info)`. The
+converter refuses a mesh with Kelvin labels but no Kelvin pairing (and the
+reverse), and Kelvin together with `kt` fields; the worker refuses an existing
+output path, so the `.vol` is always self-contained. A journal that builds its
+own Kelvin block cannot use `add_kelvin=True` (it raises, because the offset is
+unknown); call `vol_mesh.mesh_from_cubit(order, kelvin=info)` in the worker's
+environment instead.
 
 ## Supported Formats
 
@@ -50,7 +51,7 @@ Order 2+ uses Netgen `Mesh.Curve` with Cubit surface/curve projection callbacks.
 
 ## Other formats, written from the .vol
 
-The plugin writes only `.vol`. Other formats are converted from the checked
+The converter writes only `.vol`. Other formats are converted from the checked
 `.vol`, or from the same mesh in memory (`ngsolve.Mesh` or
 `netgen.meshing.Mesh`), and keep its curved geometry:
 
@@ -89,8 +90,8 @@ The plugin writes only `.vol`. Other formats are converted from the checked
 In an external CPython that imported `cubit` (the export worker's
 environment, never the MCP server or Cubit's embedded Python),
 `radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=..., periodic=...)`
-runs the same export as `export vol` and returns the `netgen.meshing.Mesh`
-instead of writing it. The mesh keeps the Cubit geometry, so
+runs the same conversion as `cubit_export_vol` (`radia.cubit_to_netgen.build`)
+and returns the `netgen.meshing.Mesh` instead of writing it. The mesh keeps the Cubit geometry, so
 `vol_mesh.curve(mesh, p)` curves it again (with the geometric refit and the
 periodic coefficient copy) for a p-convergence study without exporting again.
 It refuses a mesh whose Cubit model changed since it was built; use
@@ -191,11 +192,12 @@ mesh = Mesh(vol_path)
 
 ## How It Works
 
-The plugin (`ExportVolCommand`) extracts blocks/sidesets/nodesets from
-Cubit (`MeshData`), builds the first-order Netgen mesh, curves it with Netgen
-callback geometry projected onto Cubit surfaces and curves (`NetgenCurver`,
-`callbackgeom`, `netgen_curving/geometric_refit` for order >= 3), applies the optional
-named periodic identification and writes the `.vol` plus `.vol.json`.
+`radia.cubit_to_netgen` (Radia source `src/cubit_to_netgen`) extracts
+blocks/sidesets/nodesets from Cubit (`MeshData`), builds the first-order Netgen
+mesh, curves it with Netgen callback geometry projected onto Cubit surfaces and
+curves (`NetgenCurver`, `callbackgeom`, `netgen_curving/geometric_refit` for
+order >= 3), applies the optional named periodic identification and returns the
+mesh in memory. The worker saves it with `Mesh.Save` and writes `.vol.json`.
 
 ## Compatibility and warnings
 
@@ -293,7 +295,7 @@ Netgen `.vol` is the only mesh output of the Cubit export route.
 
 | Use Case | Command | Why |
 |----------|---------|-----|
-| NGSolve FEM (any order) | `cubit_export_vol(journal, "f.vol", order=N)` | Order 1-5 via the native plugin |
+| NGSolve FEM (any order) | `cubit_export_vol(journal, "f.vol", order=N)` | Order 1-5 via radia.cubit_to_netgen |
 | Cubit-native archival | `export mesh "f.exo"` (Cubit built-in) | Exodus II, Cubit's own command |
 
 The checked `.vol` is the only solver input; run `check-vol` before analysis.
@@ -329,15 +331,15 @@ EXPORT_DECISION_GUIDE = """
 
 | Format | Max Order | 2D | 3D | HO Method |
 |--------|-----------|----|----|-----------|
-| netgen (.vol) | 5 | No | Yes | Native plugin: Netgen callback geometry + Cubit projection |
+| netgen (.vol) | 5 | No | Yes | radia.cubit_to_netgen: Netgen callback geometry + Cubit projection |
 
 ## Troubleshooting: High-Order Export
 
 - `kind="environment"` from `cubit_export_vol`: the worker interpreter cannot
-  import ngsolve/netgen, the plugin DLL is missing from `plugin_dir`, or Cubit
-  was not found.  Run `cubit_doctor` (check `export_worker`).
-- `status="error"` with the worker's message: the journal or `export vol`
-  failed in Cubit, or a label/periodic/Kelvin contract was rejected.  Fix the
+  import ngsolve/netgen, its Radia wheel has no `radia.cubit_to_netgen`, or
+  Cubit was not found.  Run `cubit_doctor` (check `export_worker`).
+- `status="error"` with the worker's message: the journal or the conversion
+  failed, or a label/periodic/Kelvin contract was rejected.  Fix the
   model, then export to a new path; existing `.vol` files are never overwritten.
 """
 
@@ -417,7 +419,7 @@ scripting knowledge).
 On a swept wedge cylinder (r 0.5, h 1, size 0.2, 240 wedges) exported at
 order 2, 80 of the 720 element vertical edges are bent by 6.6e-5 in one
 element while the neighbour keeps the same edge straight, so the curved
-mesh has a small gap. The cause is in Netgen, not the plugin: the bubble of
+mesh has a small gap. The cause is in Netgen, not the converter: the bubble of
 a prism quad face in `CalcScaledQuadShapeLambda` (`curvedelems.cpp`) ignores
 the face scaling, so it does not vanish on the vertical edge opposite the
 face, and the face coefficient leaks onto that edge. The same gap appears in

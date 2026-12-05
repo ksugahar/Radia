@@ -25,11 +25,9 @@ GOOD = {"worker": "vol_export.py", "netgen": "6.2", "ngsolve": "6.2", "converter
 
 def _setup(tmp_path):
     (tmp_path / "bin" / "cubit").mkdir(parents=True)
-    (tmp_path / "plugin").mkdir()
-    (tmp_path / "plugin" / vol_export.PLUGIN_DLL).write_bytes(b"")
     journal = tmp_path / "m.jou"
     journal.write_text("reset\n", encoding="utf-8")
-    return journal, {"cubit_bin": tmp_path / "bin", "python": sys.executable, "plugin_dir": tmp_path / "plugin"}
+    return journal, {"cubit_bin": tmp_path / "bin", "python": sys.executable}
 
 
 def _worker(monkeypatch, write_status=None, raise_exc=None):
@@ -55,7 +53,7 @@ def _leftovers(tmp_path):
 
 def _tool(journal, out, kw):
     return json.loads(server.cubit_export_vol(str(journal), str(out), 2, cubit_bin=str(kw["cubit_bin"]),
-                                              worker_python=kw["python"], plugin_dir=str(kw["plugin_dir"])))
+                                              worker_python=kw["python"]))
 
 
 def test_claim_close_failure_releases_own_lock(tmp_path, monkeypatch):

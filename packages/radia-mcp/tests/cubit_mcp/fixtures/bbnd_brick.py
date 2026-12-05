@@ -1,10 +1,14 @@
 """Licensed regeneration input: an independently authored SI unit cube.
 
-Run with the headless Cubit console and the candidate CUBIT_PLUGIN_DIR.
+Run in the export worker's Python (the Radia wheel with radia.cubit_to_netgen).
 BBND_OUTPUT chooses the output path; BBND_CASE optionally selects a negative case.
 """
 import os
+
+import ngsolve  # noqa: F401  -- the matched NGSolve before cubit
 import cubit
+
+cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
 
 for command in (
     "reset", "create brick x 1 y 1 z 1", "volume all scheme tetmesh",
@@ -39,4 +43,6 @@ elif case != "valid":
     raise ValueError(case)
 output = os.environ["BBND_OUTPUT"].replace("\\", "/")
 order = int(os.environ.get("BBND_ORDER", "2"))
-cubit.cmd(f'export vol "{output}" order {order} overwrite')
+from radia_mcp.cubit import vol_mesh  # noqa: E402
+
+vol_mesh.mesh_from_cubit(order=order).Save(output)

@@ -17,12 +17,6 @@ from radia_mcp.cubit.session import find_cubit_bin
 _cubit_path = find_cubit_bin()
 if _cubit_path: sys.path.append(_cubit_path)
 
-from radia_mcp.cubit.layout import export_plugin_directory
-# $RADIA_CUBIT_PLUGIN_DIR (a build.py output) or the installed plugin directory.
-_plugin_dir = str(export_plugin_directory(_cubit_path)) if _cubit_path else None
-if _plugin_dir:
-    os.environ['CUBIT_PLUGIN_DIR'] = _plugin_dir
-
 import netgen.meshing
 from ngsolve import Mesh, Integrate, CF
 from ngsolve import TaskManager
@@ -30,6 +24,7 @@ from ngsolve import TaskManager
 import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
+from radia import cubit_to_netgen
 
 OUT_DIR = os.path.join(_test_dir, 'racetrack_test')
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -122,7 +117,7 @@ for method_name, commands in racetrack_methods:
         vol_path = os.path.join(OUT_DIR, f"{method_name}_order{order}.vol")
 
         try:
-            cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
+            cubit_to_netgen.build(order=order).Save(vol_path)
             mesh = Mesh(vol_path)
             with TaskManager():
                 V_ng = Integrate(CF(1), mesh)

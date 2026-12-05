@@ -1,8 +1,9 @@
-"""Geometry-block export tests for the Coreform Cubit 2025.12 plugin.
+"""Geometry-block export tests for Coreform Cubit 2025.12 and radia.cubit_to_netgen.
 
-The public contract is Cubit's APREPRO command:
+The public contract is the Radia wheel's converter:
 
-    cubit.cmd('export vol "model.vol" order N overwrite')
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=N).Save("model.vol")
 """
 
 from __future__ import annotations

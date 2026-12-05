@@ -2,7 +2,7 @@
 Netgen/NGSolve high-order curving workflow knowledge base.
 
 This is the most important knowledge module. It covers:
-- Export path: APREPRO command (C++) `cubit_export_vol`
+- Export path: `cubit_export_vol` (radia.cubit_to_netgen in an isolated worker)
 - Workflow: Cubit geometry -> mesh -> cubit_export_vol -> NGSolve Mesh()
 - Callback-geometry curving in the radia-mcp worker
 - .vol file as sole interface between Cubit and NGSolve
@@ -24,7 +24,7 @@ and this scalar HEX example does not certify all mixed-element/vector spaces.
 
 ## Two Export Paths (produce identical results)
 
-### Path A: APREPRO Command (recommended, fast)
+### Path A: cubit_export_vol (recommended)
 ```
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
@@ -76,7 +76,7 @@ from p=2 to p=3 and from p=4 to p=5.  This holds for Netgen 6.2.2606, 6.2.2607
 and the 2607 pre-release alike (OCC sphere, maxh=0.8: edge error 5.7e-4 at
 p=2, 6.0e-4 at p=3).  `cubit_export_vol` therefore refits Netgen's edge and face
 coefficients by minimising the distance to the CAD geometry
-(`native/cubit_to_vol_export/netgen_curving/geometric_refit.cpp`), keeping Netgen's basis and `.vol` layout.  A
+(Radia `src/cubit_to_netgen/netgen_curving/geometric_refit.cpp`), keeping Netgen's basis and `.vol` layout.  A
 refit is kept only when the sampled distance decreases and the element
 Jacobian does not degenerate; the export log reports accepted/tried counts and
 the maximum distance before and after.  For the unit sphere the radial
@@ -251,9 +251,9 @@ LLM-driven solver imports reuse the mesh.
 
 Keep the batch process exit status separate from the archived raw JSON.  A
 headless run can produce a valid mesh-quality JSON and still end with a startup
-or plugin freshness warning.  Record that warning explicitly, and do not promote
-plugin-specific export evidence until the export plugin freshness has been
-checked; simple Cubit API quality replay can still be useful when the raw JSON
+or converter version warning.  Record that warning explicitly, and do not promote
+converter-specific export evidence until the Radia wheel that supplied
+`radia.cubit_to_netgen` has been recorded; simple Cubit API quality replay can still be useful when the raw JSON
 and package identity gates pass.
 
 Slot369 adds a mesh-quality ledger identity gate.  After
@@ -668,7 +668,7 @@ at `1.02e-6`.  For webcut annuli, do not select electrodes only by
 `normal[2] == 0`; that also catches the planar material-interface cuts.  Use a
 radial-normal check such as `abs(n dot rhat) > 0.9` before classifying an outer
 or inner cylindrical electrode.  If the export worker probe fails or is out of
-date, record it in the slot artifact and refresh the installed plugin before
+date, record it in the slot artifact and reinstall the Radia wheel before
 using the result as production evidence.
 
 ## Choose Your Workflow
@@ -718,13 +718,13 @@ numeric results in
 ## Key Principle
 
 `cubit_export_vol` uses Cubit's ACIS kernel for surface projection via
-callback geometry in the native plugin. The mesh curving needs no STEP
+callback geometry in `radia.cubit_to_netgen`. The mesh curving needs no STEP
 files and no OCC geometry, no Python
 dependency. The .vol file contains the curved mesh ready for NGSolve.
 """
 
 WORKFLOW_EXPORT_CURVED = """
-# cubit_export_vol APREPRO Command Reference
+# cubit_export_vol Reference
 
 ## Signature
 
@@ -742,7 +742,7 @@ mesh = Mesh(vol_path)
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `order` | int (1-5) | Polynomial order for mesh curving (1=linear, 2=quadratic, ..., 5=quintic) |
-| `overwrite` | flag | Overwrite existing file |
+| `out_path` | str | New `.vol` path; an existing file is never overwritten |
 
 ## Returns
 
@@ -755,7 +755,7 @@ mesh = Mesh(vol_path)
    - Each segment has surfnr1/surfnr2 (0-based FD indices of adjacent surfaces)
    - Arc-length normalized dist parameter for each endpoint
 3. Creates a `netgen.meshing.Mesh` with volume + surface + segment elements
-4. Uses **CallbackGeometry** with ACIS callbacks (C++ static link):
+4. Uses **CallbackGeometry** with ACIS callbacks (C++, in `radia.cubit_to_netgen`):
    - `project_func`: Project point onto Cubit surface (ACIS closest_point_trimmed)
    - `normal_func`: Surface normal at a point (ACIS normal_at)
    - `edge_project_func(edgenr, surfnr1, surfnr2, x, y, z)`: project onto the
@@ -841,7 +841,7 @@ mesh = Mesh(vol_path)
 
 ## Requirements
 
-- Coreform Cubit 2026.8, a worker Python with the fork NGSolve and the built plugin (`RADIA_CUBIT_PLUGIN_DIR`)
+- Coreform Cubit 2026.8, a worker Python with the fork NGSolve and a Radia wheel that ships `radia.cubit_to_netgen`
 - NGSolve 6.2.2608 to load the `.vol` (the snapshot is 6.2.2608); curved
   pyramids need its runtime with the apex clamp and the base-edge blend
   (see "Curved pyramids")
@@ -1068,7 +1068,7 @@ mesh = Mesh("mesh.vol")
 
 ## Advantages
 - No geometry reference needed at compute time
-- Very simple workflow (APREPRO command)
+- Very simple workflow (one MCP tool call)
 - Good accuracy (~0.003%)
 
 ## Limitations
@@ -1333,10 +1333,9 @@ def get_netgen_documentation(workflow: str = "overview") -> str:
 
 ## Overview
 
-Kelvin open-boundary geometry is requested explicitly, before the plain
-`export vol` command, which carries no Kelvin keywords. The MCP tool and the
-Vol Export menu both run `radia_mcp.cubit.kelvin` inside Cubit; LLM
-automation uses APREPRO/journal playback and never depends on a solver GUI.
+Kelvin open-boundary geometry is requested explicitly through the export
+options. The export worker runs `radia_mcp.cubit.kelvin` in its headless Cubit
+session; LLM automation uses journal playback and never depends on a solver GUI.
 
 ## How It Works (`cubit_export_vol`)
 
@@ -1346,7 +1345,8 @@ automation uses APREPRO/journal playback and never depends on a solver GUI.
    `kelvin_sym_x|y|z` (`off|bn|ht`).
 3. The export worker calls `radia_mcp.cubit.kelvin.apply_options` in Cubit,
    which adds Kelvin geometry unless the Kelvin block already exists.
-4. `export vol` writes the `.vol` with Kelvin periodic identification.
+4. `radia.cubit_to_netgen` builds the mesh with the Kelvin periodic identification;
+   the worker saves it as the `.vol`.
 5. Run `check-vol` before handing the artifact to any solver.
 
 ## Auto-Detection Logic

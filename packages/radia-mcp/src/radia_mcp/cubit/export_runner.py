@@ -61,7 +61,7 @@ _PROBE = (
 
 
 class WorkerRuntimeError(RuntimeError):
-    """The worker interpreter, Cubit or the native plugin is not usable."""
+    """The worker interpreter, Cubit or the Radia converter is not usable."""
 
 
 class WorkerProtocolError(RuntimeError):
@@ -119,7 +119,6 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
                python: str | os.PathLike[str] | None = None,
                periodic: dict[str, Any] | None = None,
                timeout_s: float = 1800.0,
-               plugin_dir: str | os.PathLike[str] | None = None,
                kelvin: dict[str, Any] | None = None) -> dict[str, Any]:
     """Export ``journal`` to a curved ``.vol`` through the isolated worker.
 
@@ -127,8 +126,7 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     with the probe and command line added.  Raises
     :class:`WorkerRuntimeError` for a missing runtime; a failed export is
     returned as ``status == "error"`` with the worker's own message.
-    ``plugin_dir`` is accepted for existing callers. The worker uses the converter
-    from its installed Radia wheel.
+    The worker uses the converter from its installed Radia wheel.
     """
     if int(order) != order or order < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")

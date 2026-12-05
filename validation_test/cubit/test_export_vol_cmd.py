@@ -1,5 +1,5 @@
 """
-Test 'export vol' APREPRO command (compact Netgen, static link).
+Test the radia.cubit_to_netgen export (Cubit mesh -> Netgen .vol).
 
 Tests:
 1. Sphere tet mesh (order 1-4)
@@ -28,16 +28,11 @@ _cubit_path = find_cubit_bin()
 if _cubit_path and _cubit_path not in sys.path:
     sys.path.append(_cubit_path)
 
-from radia_mcp.cubit.layout import export_plugin_directory
-# $RADIA_CUBIT_PLUGIN_DIR (a build.py output) or the installed plugin directory.
-_plugin_dir = str(export_plugin_directory(_cubit_path)) if _cubit_path else None
-if _plugin_dir:
-    os.environ['CUBIT_PLUGIN_DIR'] = _plugin_dir
-
-import ngsolve  # noqa: F401  -- the fork nglib the export plugin links, loaded before Cubit
+import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
 import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
+from radia import cubit_to_netgen
 
 # Check if NGSolve is available
 try:
@@ -104,7 +99,7 @@ def test_sphere_tet_orders():
 
     for order in [1, 2, 3, 4]:
         vol_path = os.path.join(OUT_DIR, f"sphere_o{order}.vol")
-        cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
+        cubit_to_netgen.build(order=order).Save(vol_path)
         sz = check_vol_file(vol_path)
         print(f"  order {order}: {sz:,} bytes")
 
@@ -122,7 +117,7 @@ def test_brick_hex():
     cubit.cmd('block 1 name "brick"')
 
     vol_path = os.path.join(OUT_DIR, "brick_hex_o2.vol")
-    cubit.cmd(f'export vol "{vol_path}" order 2 overwrite')
+    cubit_to_netgen.build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  hex order 2: {sz:,} bytes")
 
@@ -145,7 +140,7 @@ def test_multi_block_labels():
     cubit.cmd('block 2 name "air"')
 
     vol_path = os.path.join(OUT_DIR, "multi_block.vol")
-    cubit.cmd(f'export vol "{vol_path}" order 2 overwrite')
+    cubit_to_netgen.build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  multi-block: {sz:,} bytes")
 
@@ -173,7 +168,7 @@ def test_sideset_labels():
     cubit.cmd('sideset 2 name "top"')
 
     vol_path = os.path.join(OUT_DIR, "sideset_labels.vol")
-    cubit.cmd(f'export vol "{vol_path}" order 2 overwrite')
+    cubit_to_netgen.build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  sideset: {sz:,} bytes")
 
@@ -204,7 +199,7 @@ def test_volume_accuracy():
     results = {}
     for order in [1, 2]:
         vol_path = os.path.join(OUT_DIR, f"sphere_vol_o{order}.vol")
-        cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
+        cubit_to_netgen.build(order=order).Save(vol_path)
 
         mesh = Mesh(vol_path)
         vol = Integrate(CF(1), mesh)
@@ -238,7 +233,7 @@ def test_ngsolve_readback():
     cubit.cmd('block 1 name "solid"')
 
     vol_path = os.path.join(OUT_DIR, "fem_test.vol")
-    cubit.cmd(f'export vol "{vol_path}" order 2 overwrite')
+    cubit_to_netgen.build(order=2).Save(vol_path)
 
     mesh = Mesh(vol_path)
     print(f"  Mesh: {mesh.ne} elements, {mesh.nv} vertices")
@@ -266,7 +261,7 @@ def test_ngsolve_readback():
 # ================================================================
 if __name__ == "__main__":
     print("\n" + "=" * 60)
-    print("export vol Command Test Suite (compact Netgen)")
+    print("radia.cubit_to_netgen Export Test Suite")
     print("=" * 60)
 
     run_test("Sphere tet orders 1-4", test_sphere_tet_orders)

@@ -51,14 +51,6 @@ def install_root(path: Path) -> Path:
     return root.parent if root.name.lower() == 'bin' else root
 
 
-def plugin_directory(install_dir: Path) -> Path:
-    """The directory Cubit scans for command plugins."""
-    root = install_root(install_dir)
-    if (root / 'bin/cubitx.exe').is_file():
-        return root / 'plugins'
-    return root / 'bin/plugins'
-
-
 def console_executable(bin_dir: Path) -> Path | None:
     """Cubit's headless console executable under ``bin_dir``, or None."""
     for name in ('cubitx.exe', 'coreform_cubit.com', 'coreform_cubit', 'cubit'):
@@ -66,32 +58,6 @@ def console_executable(bin_dir: Path) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
-
-
-COMMAND_PLUGIN = 'cubit_to_vol_export.dll' if os.name == 'nt' else 'cubit_to_vol_export.so'
-
-
-def command_plugin_path(install_dir: Path) -> Path:
-    """Where the installer deploys the ``export vol`` command plugin."""
-    return plugin_directory(install_dir) / COMMAND_PLUGIN
-
-
-def export_plugin_directory(install_dir: Path) -> Path:
-    """The directory to put in ``CUBIT_PLUGIN_DIR`` for ``export vol``.
-
-    Cubit 2026.8 reads ``CUBIT_PLUGIN_DIR`` at startup; it has no
-    ``-commandplugindir`` option, and ``import ngsolve`` must come before
-    ``import cubit`` so the plugin binds to the fork nglib.
-
-    ``$RADIA_CUBIT_PLUGIN_DIR`` (a ``build.py`` output) when set, else the
-    installed plugin directory; either must hold the command plugin.
-    """
-    chosen = os.environ.get('RADIA_CUBIT_PLUGIN_DIR')
-    directory = Path(chosen).resolve() if chosen else plugin_directory(install_dir)
-    if not (directory / COMMAND_PLUGIN).is_file():
-        raise FileNotFoundError(f'{COMMAND_PLUGIN} not found in {directory}; install it or set '
-                                'RADIA_CUBIT_PLUGIN_DIR to a native/cubit_to_vol_export/build.py output')
-    return directory
 
 
 def runtime_environment(bin_dir: Path) -> dict[str, str]:

@@ -2,7 +2,7 @@
 High-order volume convergence test for mixed element types.
 
 Tests:
-  1. p-convergence: export vol .vol at order 1-5, volume must converge to CAD
+  1. p-convergence: radia.cubit_to_netgen .vol at order 1-5, volume must converge to CAD
   2. mapping validity: every sampled high-order Jacobian must remain finite,
      orientation-consistent within its element, and above the production
      scaled-Jacobian floor
@@ -35,13 +35,7 @@ _cubit_path = find_cubit_bin()
 if _cubit_path and _cubit_path not in sys.path:
     sys.path.append(_cubit_path)
 
-from radia_mcp.cubit.layout import export_plugin_directory
-# $RADIA_CUBIT_PLUGIN_DIR (a build.py output) or the installed plugin directory.
-_plugin_dir = str(export_plugin_directory(_cubit_path)) if _cubit_path else None
-if _plugin_dir:
-    os.environ['CUBIT_PLUGIN_DIR'] = _plugin_dir
-
-import ngsolve  # noqa: F401  -- the fork nglib the export plugin links, loaded before Cubit
+import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
 import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
@@ -412,9 +406,8 @@ def pyramid5_volume(pts):
 def _check_exported_vol(vol_path, order):
     """Check one export in a clean NGSolve process.
 
-    Cubit's command plugin embeds compact Netgen. Loading full NGSolve into
-    that same process risks symbol collisions and does not represent how the
-    solver reads the final .vol file.
+    Reading the saved .vol in a separate process represents how the solver
+    reads the final .vol file, independent of the live Cubit session.
     """
     worker = os.path.join(_test_dir, "_ho_volume_worker.py")
     proc = subprocess.run(
@@ -476,9 +469,8 @@ def test_p_convergence(case_name, cad_volume, cad_area, is_flat, area_warn=False
 
     for order in range(1, 6):
         vol_path = os.path.join(OUT_DIR, f"{case_name}_o{order}.vol")
-        cmd = f'export vol "{vol_path}" order {order} overwrite'
         try:
-            cubit.cmd(cmd)
+            cubit_to_netgen.build(order=order).Save(vol_path)
             checked = _check_exported_vol(vol_path, order)
             vol = checked["ngsolve_volume"]
             area = checked["ngsolve_area"]
@@ -568,15 +560,13 @@ def test_p_convergence(case_name, cad_volume, cad_area, is_flat, area_warn=False
 # ================================================================
 # Main
 # ================================================================
-def _plugin_record():
-    """The export vol plugin that wrote these meshes: its directory and SHA-256."""
+def _converter_record():
+    """The radia.cubit_to_netgen extension that built these meshes: its file and SHA-256."""
     import hashlib
-    from radia_mcp.cubit.layout import COMMAND_PLUGIN
-    dll = os.path.join(_plugin_dir, COMMAND_PLUGIN)
-    with open(dll, "rb") as stream:
+    path = cubit_to_netgen.__file__
+    with open(path, "rb") as stream:
         digest = hashlib.sha256(stream.read()).hexdigest()
-    return {"file": COMMAND_PLUGIN, "sha256": digest,
-            "built": bool(os.environ.get("RADIA_CUBIT_PLUGIN_DIR"))}
+    return {"module": "radia.cubit_to_netgen", "file": os.path.basename(path), "sha256": digest}
 
 
 def main():
@@ -597,11 +587,11 @@ def main():
         "source_sha": subprocess.run(
             ["git", "-C", _repo_root, "rev-parse", "HEAD"],
             capture_output=True, text=True, check=True).stdout.strip(),
-        "export_plugin": _plugin_record(),
+        "converter": _converter_record(),
         "measurement": {
             "volume_integration_order": "3 * curve_order (exact for a polynomial order-p map with a one-signed Jacobian)",
             "area_integration_order": "max(16, 3 * curve_order)",
-            "cad_area": "exterior surfaces plus block interfaces; export vol removes same-block seams",
+            "cad_area": "exterior surfaces plus block interfaces; the export removes same-block seams",
             "earlier_records": (
                 "Records before this field used the default quadrature order for volume and area, "
                 "which stalled the convergence from p = 3, and counted webcut seams in cad_area."
@@ -628,7 +618,7 @@ def main():
 
         vol_ids = cubit.parse_cubit_list("volume", "all")
         cad_volume = sum(cubit.volume(vid).volume() for vid in vol_ids)
-        # export vol removes same-material seams (both neighbours in one
+        # the export removes same-material seams (both neighbours in one
         # block, e.g. a webcut plane) and keeps block interfaces, so count
         # exterior surfaces and surfaces between volumes of different blocks.
         surf_ids = cubit.parse_cubit_list("surface", "all")

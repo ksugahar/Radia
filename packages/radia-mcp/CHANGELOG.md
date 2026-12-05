@@ -7,6 +7,13 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Remove the native `export vol` Cubit plugin (`native/cubit_to_vol_export`),
+  its CI job and the plugin-directory settings (`plugin_dir`,
+  `RADIA_CUBIT_PLUGIN_DIR`, `layout.export_plugin_directory`,
+  `kelvin.export_arguments`).  `cubit_export_vol` and `vol_mesh` use
+  `radia.cubit_to_netgen` from the Radia wheel; scripts call
+  `cubit_to_netgen.build(order=N).Save(path)`.  The Cubit lint flags the
+  removed command (`retired-export-vol-command`).
 - Add `blender_field_lines_video`: render a clip of traced field lines (one
   dataset per frame) with one fixed camera; frames carry no text, text strips
   live in the Video Sequencer edit `.blend` that encodes the MP4, and sampled
