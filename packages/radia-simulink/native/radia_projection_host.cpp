@@ -225,9 +225,16 @@ void dispatchProjection(int nl,mxArray* out[],int nr,const mxArray* in[]){
 
 }
 extern "C" void RadiaProjectionGateway(int nl,mxArray** out,int nr,const mxArray** in){
-
+#ifdef RADIA_MEX_SHARED_GATEWAY
+    try {
+        dispatchProjection(nl,out,nr,in);
+    } catch (const std::exception& error) {
+        throw radia_mex::ProjectionError(error.what());
+    }
+#else
     char errorMessage[2048]={0};
     if(!radia_mex::checked(dispatchProjection,nl,out,nr,in,errorMessage,sizeof(errorMessage))){
         mexErrMsgIdAndTxt("radia:cuda:projection","%s",errorMessage);
     }
+#endif
 }
