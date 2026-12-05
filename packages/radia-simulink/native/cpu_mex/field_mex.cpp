@@ -145,7 +145,7 @@ int create_box(const double* box)
 
 }
 
-void dispatch_fld(int outputs, mxArray** out, int inputs, const mxArray** in)
+void dispatch_cuboid_field(int outputs, mxArray** out, int inputs, const mxArray** in)
 {
     if (outputs != 1 || inputs != 2) {
         throw std::invalid_argument("Fld expects one output, a cuboid matrix and an observation matrix.");

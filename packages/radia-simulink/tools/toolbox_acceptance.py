@@ -122,9 +122,9 @@ def seal(scratch, archive, run_id, attempt):
         n = int(targets)
         row.update(points_sha256=digest(scratch / f"fld-inputs/points-{n}.bin"),
                    comparison_indices_sha256=digest(scratch / f"fld-inputs/indices-{n}.bin"))
-    write(scratch / "fld-block.json", dict(provenance, entry="radia.Fld", status="validated_installed",
+    write(scratch / "fld-block.json", dict(provenance, entry="radia.gpu.cuboidField", status="validated_installed",
           field_criterion=settings, cpu=cpu_fld, gpu=gpu_fld))
-    write(scratch / "fld-scale.json", dict(provenance, entry="radia.Fld", status="measured",
+    write(scratch / "fld-scale.json", dict(provenance, entry="radia.gpu.cuboidField", status="measured",
           comparison_data_sha256=fixture_hash, **raw))
     csr = gpu["cuda_csr"]
     cpu_csr = cpu["cpu_csr"]

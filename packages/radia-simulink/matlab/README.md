@@ -10,7 +10,8 @@ compatible driver.
 | CSR-PCG | `radia.csrPCG` and the library CSR-PCG blocks | CPU or CUDA |
 | Complex filament field | `radia.hFromSegmentsComplex` | CPU |
 | Incomplete Cholesky | `radia.gpu.ICContext` | CUDA |
-| Exterior cuboid magnetic flux density | `radia.Fld` and the library Fld blocks | CPU direct or CUDA FMM |
+| Radia object field | `radia.Fld` | CPU via MEX |
+| Exterior cuboid magnetic flux density | `radia.gpu.cuboidField` and the library Fld blocks | CPU direct or CUDA FMM |
 
 Choose the backend explicitly. The Fld CUDA defaults are order 8,
 separation 3, and leaf capacity 64. Toolbox installation and execution

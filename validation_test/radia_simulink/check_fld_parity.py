@@ -115,7 +115,7 @@ def verify_release(evidence, acceptance):
             ("toolbox_sha256", acceptance["toolbox_sha256"]),
             ("python_oracle_sha256", acceptance["python_oracle_sha256"]),
             ("run_id", acceptance["run_id"]),
-            ("entry", "radia.Fld"),
+            ("entry", "radia.gpu.cuboidField"),
         ):
             if record.get(field) != expected:
                 raise ValueError(f"{name} {field}: got {record.get(field)!r}, expected {expected!r}")
