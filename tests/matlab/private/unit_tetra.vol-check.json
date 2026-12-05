@@ -1,0 +1,14 @@
+{
+  "schema": "radia.vol-check.v1",
+  "passed": true,
+  "mesh_sha256": "fe7d8269472f04539fa97d411fd3b675f4679629efed005799fbf1eae122987f",
+  "labels": {
+    "strict_labels": true,
+    "materials": [
+      "air"
+    ],
+    "boundaries": [
+      "outer"
+    ]
+  }
+}
