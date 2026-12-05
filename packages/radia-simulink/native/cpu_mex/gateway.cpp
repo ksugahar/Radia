@@ -186,7 +186,8 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
 void mexFunction(int nl, mxArray** out, int nr, const mxArray** in)
 {
     char errorMessage[2048] = {0};
-    if (!radia_mex::checked(dispatch, nl, out, nr, in, errorMessage, sizeof(errorMessage))) {
-        mexErrMsgIdAndTxt("radia:mex:Exception", "%s", errorMessage);
+    const char* identifier = "radia:mex:Exception";
+    if (!radia_mex::checked(dispatch, nl, out, nr, in, errorMessage, sizeof(errorMessage), &identifier)) {
+        mexErrMsgIdAndTxt(identifier, "%s", errorMessage);
     }
 }
