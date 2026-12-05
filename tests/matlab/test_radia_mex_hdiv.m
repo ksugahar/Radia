@@ -11,11 +11,9 @@ function testPersistentHDivFieldEvaluators(testCase)
 cloud = radia.HDivFieldEvaluator.fromCloud([0, 0, 0; 1, 0, 0], [1; -0.25]);
 cleanup = onCleanup(@() delete(cloud));
 field = cloud.field([0, 1, 0; 0, 0, 2], Algorithm="direct");
-ref = py.importlib.import_module("radia._radia_pybind");
-factory = py.getattr(ref, "_HDivFieldEvaluator");
-oracle = factory.from_cloud(py.numpy.asarray([0, 0, 0; 1, 0, 0]), ...
-    py.numpy.asarray([1, -0.25]));
-verifyEqual(testCase, field, double(oracle.field(py.numpy.asarray([0, 1, 0; 0, 0, 2]), "direct")));
+oracle = matlabMexOracle();
+verifyEqual(testCase, field, double(oracle.hdiv_cloud_field( ...
+    [0, 0, 0; 1, 0, 0], [1, -0.25], [0, 1, 0; 0, 0, 2])));
 verifySize(testCase, field, [2, 3]);
 verifyTrue(testCase, all(isfinite(field), "all"));
 stats = cloud.stats();
@@ -86,13 +84,9 @@ volume = [reshape(cellVerts.', 1, []), 1, 0, 0, 0];
 reference = radia.HDivFieldEvaluator.fromTet(volume, zeros(0,22));
 referenceCleanup = onCleanup(@() delete(reference));
 observations = [2, 2, 2; -0.5, 0.25, 0.3; 0.3, 0.2, 1.5];
-ref = py.importlib.import_module("radia._radia_pybind");
-pyVolume = py.numpy.asarray(volume).reshape(int32(1), int32(16));
-pySurface = py.numpy.zeros(py.tuple({int32(0), int32(22)}));
-factory = py.getattr(ref, "_HDivFieldEvaluator");
-oracle = factory.from_tet(pyVolume, pySurface);
+oracle = matlabMexOracle();
 verifyEqual(testCase, reference.field(observations, Algorithm="direct"), ...
-    double(oracle.field(py.numpy.asarray(observations), "direct")));
+    double(oracle.hdiv_tet_field(volume, observations)));
 verifyEqual(testCase, configured.field(observations, Algorithm="direct"), ...
     reference.field(observations, Algorithm="direct"), ...
     "RelTol", 3e-13, "AbsTol", 2e-15);

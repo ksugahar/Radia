@@ -21,10 +21,10 @@ verifyTrue(testCase, info.valid);
 verifyEqual(testCase, info.n_dof, 3);
 x = [1; -2; 0.5];
 verifyEqual(testCase, manager.matvec(x), entries * x, "AbsTol", 1e-10);
-ref = py.importlib.import_module("radia._radia_pybind");
-oracle = ref.HACApKBEMManager(py.numpy.asarray(coordinates), py.numpy.asarray(entries));
-verifyTrue(testCase, logical(oracle.BuildHMatrix(1e-10, int32(2), 2.0, int32(20), int32(0))));
-verifyEqual(testCase, manager.matvec(x), reshape(double(oracle.MatVec(py.numpy.asarray(x.'))), [], 1));
+oracle = matlabMexOracle();
+reference = oracle.bem_matvec(coordinates, entries, x.');
+verifyTrue(testCase, logical(reference{1}));
+verifyEqual(testCase, manager.matvec(x), reshape(double(reference{2}), [], 1));
 delete(manager);
 after = radia.apiInfo();
 verifyEqual(testCase, after.handle_count, before.handle_count);
@@ -52,12 +52,11 @@ y = manager.matvec([1; -2; 0.5]);
 verifySize(testCase, y, [3, 1]);
 verifyTrue(testCase, all(isfinite(y)));
 verifyGreaterThan(testCase, norm(y), 0);
-ref = py.importlib.import_module("radia._radia_pybind");
-oracle = ref.HACApKPEECManager(py.numpy.asarray(centers), py.numpy.asarray(directions), ...
-    py.numpy.asarray(lengths.'), py.numpy.asarray(widths.'), ...
-    py.numpy.asarray(heights.'), py.numpy.asarray(sigmas.'));
-verifyTrue(testCase, logical(oracle.BuildHMatrix(1e-10, int32(2), 3.0, int32(20), int32(0))));
-verifyEqual(testCase, y, reshape(double(oracle.MatVec(py.numpy.asarray([1, -2, 0.5]))), [], 1));
+oracle = matlabMexOracle();
+reference = oracle.peec_matvec(centers, directions, lengths.', widths.', ...
+    heights.', sigmas.', [1, -2, 0.5]);
+verifyTrue(testCase, logical(reference{1}));
+verifyEqual(testCase, y, reshape(double(reference{2}), [], 1));
 delete(manager);
 after = radia.apiInfo();
 verifyEqual(testCase, after.handle_count, before.handle_count);
