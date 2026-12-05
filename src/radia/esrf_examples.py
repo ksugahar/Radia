@@ -1226,11 +1226,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
             "mesh volume all",
             "list volume with not is_meshed",
         ])
-        lines.extend([
-            f'export vol "{vol_path.as_posix()}" order {int(order)} overwrite',
-            f'save as "{cub_path.as_posix()}" overwrite',
-            "exit",
-        ])
+        lines.append(f'save as "{cub_path.as_posix()}" overwrite')
     else:
         # Example 2 is source-only.  Preserve its Cubit-readable CAD, but do
         # not invent a volume-current FE mesh: CoilBuilder owns the source.
@@ -1238,10 +1234,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
         for category in sorted(files):
             lines.append(
                 f'import step "{Path(files[category]).as_posix()}" noheal')
-        lines.extend([
-            f'save as "{cub_path.as_posix()}" overwrite',
-            "exit",
-        ])
+        lines.append(f'save as "{cub_path.as_posix()}" overwrite')
     journal = root / "mesh_and_export.jou"
     journal.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -1271,9 +1264,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
             f"volume all scheme {mesh_policy['cad_volume_scheme']}",
             f"volume all size {float(fixed_magnetization_source_mesh_size_m):.12g}",
             "mesh volume all",
-            f'export vol "{source_vol.as_posix()}" order {int(order)} overwrite',
             f'save as "{source_cubit_model.as_posix()}" overwrite',
-            "exit",
         ])
         source_journal = source_root / "mesh_and_export.jou"
         source_journal.write_text(
@@ -1306,6 +1297,11 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
             str(source_journal) if source_journal is not None else None
         ),
         "netgen_order": int(order), "journal": str(journal),
+        # The journals only mesh and save.  The radia-mcp export worker plays
+        # a journal and writes its .vol with radia.cubit_to_netgen.
+        "vol_export": ("radia_mcp.cubit.export_runner.run_export(journal, solver_vol, "
+                       "netgen_order); the same for the fixed-magnetization source "
+                       "journal and vol"),
     }
     manifest_path = root / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")

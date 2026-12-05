@@ -6,7 +6,7 @@ Called as subprocess from Cubit panel:
 
 Workflow:
   1. Open cub5, get CAD areas
-  2. export vol "mesh.vol" order N -> NGSolve Mesh (curved via ACIS kernel)
+  2. radia.cubit_to_netgen.build(order=N) -> NGSolve Mesh (curved on Cubit's geometry)
   3. Integrate(CF(1), mesh, BND) for surface area
 
 IMPORTANT: NGSolve must be imported BEFORE cubit.
@@ -48,10 +48,10 @@ def _setup_cubit():
 
 
 def calculate_surface(cub5_file, order):
-    """Calculate surface area using Cubit mesh + export vol.
+    """Calculate surface area using the Cubit mesh and radia.cubit_to_netgen.
 
-    Uses export vol which works directly with Cubit's ACIS kernel
-    for high-order curving. No STEP files or OCC geometry needed.
+    The converter curves the elements on Cubit's geometry in memory.
+    No STEP files or OCC geometry needed.
     """
     from ngsolve import Mesh as NGMesh, Integrate, CF, BND
     from ngsolve import TaskManager
@@ -84,15 +84,13 @@ def calculate_surface(cub5_file, order):
         return {"volumes": results, "cad_total": cad_total,
                 "error": "Volumes are not meshed."}
 
-    # Export to NGSolve mesh via C++ plugin (ACIS kernel, no STEP needed)
-    import tempfile
+    # Convert to an NGSolve mesh in memory (curved on Cubit's geometry)
     try:
-        vol_path = tempfile.mktemp(suffix='.vol')
-        cubit.cmd(f'export vol "{vol_path}" order {order} overwrite')
-        mesh = NGMesh(vol_path)
+        from radia import cubit_to_netgen
+        mesh = NGMesh(cubit_to_netgen.build(order=int(order)))
     except Exception as e:
         return {"volumes": results, "cad_total": cad_total,
-                "error": f"export vol order={order} failed: {e}"}
+                "error": f"cubit_to_netgen order={order} failed: {e}"}
 
     # Integrate
     with TaskManager():

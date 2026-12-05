@@ -376,8 +376,9 @@ def test_example3_cubit_export_separates_response_and_fixed_pm_source_meshes(tmp
     ).read_text(encoding="utf-8")
     assert 'block 1 name "pm_000"' in source_journal
     assert 'block 24 name "pm_023"' in source_journal
-    assert 'export vol "' in source_journal
-    assert "magnet_source.vol" in source_journal
+    assert "export vol" not in source_journal
+    assert "magnet_source.cub5" in source_journal
+    assert "exit" not in source_journal.split()
 
 
 def test_example3_fixed_pm_source_mesh_size_is_independent_and_recorded(tmp_path):
