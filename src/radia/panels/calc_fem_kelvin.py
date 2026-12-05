@@ -323,7 +323,7 @@ def solve_fem(vol_file="", fes_order=1,
     if fes_order > curve_order:
         return {
             "error": f"fes_order ({fes_order}) > mesh curve_order ({curve_order}). "
-                     f"Re-export .vol with 'export vol ... order {fes_order}' "
+                     f"Re-export .vol at order {fes_order} (radia.cubit_to_netgen) "
                      f"or use --fes-order {curve_order}."
         }
     _log(f"MESH:curve_order={curve_order}, fes_order={fes_order}")
@@ -368,10 +368,10 @@ def solve_fem(vol_file="", fes_order=1,
         except ValueError as exc:
             return {"error":
                     f"Mesh has 'kelvin' material but no usable Kelvin pairs: "
-                    f"{exc}. Export it with the Kelvin pairs: export vol "
-                    f"... kelvin_tx/ty/tz <offset> kelvin_match <distance> "
-                    f"(radia_mcp.cubit.kelvin.export_arguments(info) after "
-                    f"add_kelvin_cubit)."}
+                    f"{exc}. Export it with the Kelvin pairs: radia_mcp "
+                    f"cubit_export_vol with add_kelvin, or "
+                    f"radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, "
+                    f"kelvin=info) after add_kelvin_cubit."}
         kelvin_pairs_source = kelvin_pairs["source"]
         if kelvin_pairs_source == "post_hoc":
             # new point pairs: rebuild the NGSolve topology from the mesh
@@ -1857,8 +1857,9 @@ def main():
                 return {"error":
                         f"--require-kelvin: .vol has 'kelvin' material but "
                         f"no usable Kelvin pairs: {exc}. Export it with the "
-                        f"Kelvin pairs (export vol ... kelvin_tx/ty/tz "
-                        f"kelvin_match)."}
+                        f"Kelvin pairs (radia_mcp cubit_export_vol with add_kelvin, or "
+                        f"radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=info) "
+                        f"after add_kelvin_cubit)."}
         return solve_fem(
             vol_file=args.vol,
             fes_order=args.fes_order,

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import math
-import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -99,13 +99,13 @@ def load_bh_table(path: Path = BH_PATH) -> list[list[float]]:
     return [[float(h), float(b)] for h, b in data]
 
 
-def write_mesh_journal(journal: Path, vol: Path, *, size_m: float, order: int, step: Path = STEP_PATH,
-                       scheme: str = "sweep") -> None:
+def write_mesh_journal(journal: Path, *, size_m: float, step: Path = STEP_PATH, scheme: str = "sweep") -> None:
     """Conforming iron journal: imprint/merge every solid, then either sweep each from its z_min to its
     z_max faces (``scheme="sweep"``, the all-HEX route) or tet-mesh the merged body (``scheme="tet"``,
-    the TET route that the HEX timings are compared against on the same CAD and the same Cubit import)."""
-    if not float(size_m) > 0.0 or int(order) < 1:
-        raise ValueError("size_m must be positive and order >= 1")
+    the TET route that the HEX timings are compared against on the same CAD and the same Cubit import).
+    The journal meshes only; :func:`export_vol` plays it and writes the curved .vol."""
+    if not float(size_m) > 0.0:
+        raise ValueError("size_m must be positive")
     if scheme not in ("sweep", "tet"):
         raise ValueError(f"scheme must be 'sweep' or 'tet' (got {scheme!r})")
     z_lo, z_hi = -30.0 * MM, 30.0 * MM
@@ -137,17 +137,26 @@ def write_mesh_journal(journal: Path, vol: Path, *, size_m: float, order: int, s
     lines += [
         f"volume all size {float(size_m):.12g}",
         "mesh volume all",
-        "list volume with not is_meshed",
-        f'export vol "{Path(vol).resolve().as_posix()}" order {int(order)} overwrite',
-        "exit",
+        "#!python",
+        'assert not cubit.parse_cubit_list("volume", "with not is_meshed"), "Cubit did not mesh every volume"',
+        "#!cubit",
     ]
     Path(journal).write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
-def run_cubit(cubit: Path, journal: Path, log: Path) -> None:
-    command = [str(cubit), "-nographics", "-batch", "-nojournal", "-input", str(journal)]
-    with open(log, "w", encoding="utf-8", errors="replace") as handle:
-        subprocess.run(command, stdout=handle, stderr=subprocess.STDOUT, check=False)
-    text = Path(log).read_text(encoding="utf-8", errors="replace")
-    if "did not mesh" in text or "Exported Netgen Vol" not in text:
-        raise RuntimeError(f"Cubit did not produce the full mesh; see {log}")
+def export_vol(journal: Path, vol: Path, *, order: int, cubit_bin: Path | None = None) -> dict:
+    """Play ``journal`` in the radia-mcp export worker and write ``vol`` with radia.cubit_to_netgen."""
+    if int(order) < 1:
+        raise ValueError("order must be >= 1")
+    mcp_src = Path(__file__).resolve().parents[2] / "packages" / "radia-mcp" / "src"
+    if str(mcp_src) not in sys.path:
+        sys.path.insert(0, str(mcp_src))
+    from radia_mcp.cubit import export_runner
+
+    for stale in (Path(vol), Path(str(vol) + ".json")):
+        if stale.exists():
+            stale.unlink()
+    status = export_runner.run_export(journal, vol, int(order), cubit_bin=cubit_bin)
+    if status.get("status") != "ok":
+        raise RuntimeError(f"Cubit export failed for {journal}: {status.get('error_type')}: {status.get('error')}")
+    return status

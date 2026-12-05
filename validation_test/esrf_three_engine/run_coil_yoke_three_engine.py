@@ -356,7 +356,7 @@ def _require_mesh_contract(path: Path) -> dict[str, object]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     contract = payload.get("contract", {})
     if (
-        payload.get("cubit_returncode") != 0
+        (payload.get("export_status") != "ok" and payload.get("cubit_returncode") != 0)
         or not contract.get("finite_outer_air_box_forbidden", False)
         or set(payload.get("materials", ())) != {"iron", "air", "kelvin"}
         or not {"iron_air_interface", "kelvin_int", "kelvin_ext"}

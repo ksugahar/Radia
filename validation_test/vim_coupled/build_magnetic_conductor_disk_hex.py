@@ -1,7 +1,8 @@
 """Build mapped HEX meshes for the thin magnetic-conductor disk lane.
 
-Run this script with Cubit's bundled Python.  The generated ``.vol`` is a
-validation input and is intentionally not tracked; this generator is the
+Run this script with the Python that holds the Radia wheel and its
+Netgen/NGSolve fork; it drives Cubit in process and converts the mesh with
+radia.cubit_to_netgen.  The generated ``.vol`` is a validation input and is intentionally not tracked; this generator is the
 reproducible source of truth.
 """
 
@@ -45,18 +46,10 @@ def _load_cubit(cubit_bin: Path):
         for directory in (cubit_bin, cubit_bin / "python3"):
             if directory.is_dir():
                 _DLL_HANDLES.append(os.add_dll_directory(str(directory)))
+    import ngsolve  # noqa: F401  -- the fork NGSolve loads before Cubit and the converter
     import cubit
 
-    cubit.init(
-        [
-            "cubit",
-            "-nojournal",
-            "-batch",
-            "-nographics",
-            "-commandplugindir",
-            str(cubit_bin / "plugins"),
-        ]
-    )
+    cubit.init(["cubit", "-nojournal", "-batch", "-nographics"])
     return cubit
 
 
@@ -99,9 +92,11 @@ def build_mesh(
         "block 1 add hex all",
         'block 1 name "conductor"',
         "volume all scale 0.001",
-        f'export vol "{output.as_posix()}" order 1 overwrite',
     ):
         cubit.cmd(command)
+    from radia import cubit_to_netgen
+
+    cubit_to_netgen.build(order=1).Save(str(output))
 
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError(f"Cubit did not create {output}")

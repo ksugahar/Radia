@@ -1,12 +1,17 @@
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from types import SimpleNamespace
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+# The source-only check forbids the compiled Radia and the Netgen/NGSolve fork.
+native = pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+                            reason="needs the compiled Radia and the Netgen/NGSolve fork")
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +120,7 @@ def test_three_engine_runner_has_shared_physics_contract():
     assert "outer_boundary" not in runner
 
 
+@native
 def test_omega_and_hdiv_share_the_nonlinear_bh_interpolation_contract():
     source = (
         ROOT / "src" / "radia" / "scalar_potential_solver.py"
@@ -167,6 +173,7 @@ def test_reduced_a_nonlinear_direct_path_is_symmetric_and_residual_checked():
     assert "interp1d" not in nonlinear
 
 
+@native
 def test_reduced_a_inverts_the_shared_pchip_b_of_h_law():
     from radia.scalar_potential_solver import MU_0, _build_bh_interpolator
     from radia.vector_potential_solver import _build_nu_of_b_interpolator
@@ -201,7 +208,9 @@ def test_mesh_builder_keeps_hdiv_air_mesh_free():
     assert "create sphere radius" in helper
     assert "add_kelvin_cubit" in builder
     assert "outer_boundary" not in builder
-    assert 'export vol "{output.as_posix()}" order 1 overwrite' in builder
+    assert "export vol" not in builder
+    assert 'export = {"order": 1, "kelvin_pairs": None}' in builder
+    assert "export_runner.run_export(" in builder
     assert "_reflection_inventory" in builder
     assert "missing_reflected_volume_elements" in builder
     assert "_kelvin_identification_inventory" in builder
