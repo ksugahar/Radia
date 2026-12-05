@@ -1570,4 +1570,7 @@ block 1 add volume all
 block 1 name "coil"
 
 export step "3turnCoil.stp" overwrite
-export vol "3turnCoil.vol" order 2 overwrite
+# The .vol is written outside Cubit: the radia-mcp export worker plays this journal and
+# converts the mesh with radia.cubit_to_netgen (cubit_export_vol tool, or
+# radia_mcp.cubit.export_runner.run_export(journal, out, order)).
+# Order 2 writes 3turnCoil.vol.
