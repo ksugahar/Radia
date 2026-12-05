@@ -67,6 +67,7 @@ that work and adds what upstream does not have:
 - FEM preparation: build123d_defeature, build123d_heal
 - JSON plans that execute no code, for shape optimization: build123d_build_plan
 - STEP -> Cubit meshing and previews: build123d_to_cubit_hex, cadquery_to_cubit_hex, preview_*
+- PNG pictures through Gmsh (the lab's renderer, no VTK): build123d_render_png
 - volume / mass crosschecks and CAD -> solver handoff records.
 
 LABEL every solid (`part.label = "yoke"`): labels ride the STEP into Cubit
@@ -2092,6 +2093,98 @@ def build123d_to_cubit_hex(script: str,
 
 
 # ============================================================
+# Picture of a part: build123d -> STEP -> gmsh PNG
+# ============================================================
+
+
+@mcp.tool()
+async def build123d_render_png(
+    png_out: str, script: str = "", plan: dict | None = None,
+    values: dict[str, float] | None = None, step_path: str = "",
+    camera_preset: str = "iso", width: int = 1000, height: int = 800,
+    show_edges: bool = True,
+) -> str:
+    """Draw a part as a PNG with Gmsh: build123d -> STEP -> gmsh render.
+
+    Give exactly one source: script (build123d code, the last Shape is
+    drawn), plan (as for build123d_build_plan, with values) or step_path
+    (an existing STEP). A script or plan is built in an isolated process
+    and its STEP is kept in a new folder next to png_out. The STEP is drawn
+    as shaded faces by the Gmsh renderer of gmsh_render; no VTK is used.
+
+    camera_preset: "iso", "+x", "-x", "+y", "-y", "+z", "-z" (the named
+    axis points at the camera). show_edges draws the CAD edges.
+    Returns JSON with status, stage on failure, step, png and png_size.
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(
+        _build123d_render_png_sync, png_out, script, plan, values, step_path,
+        camera_preset, width, height, show_edges)
+
+
+def _build123d_render_png_sync(png_out, script, plan, values, step_path,
+                               camera_preset, width, height, show_edges) -> str:
+    import tempfile
+
+    given = [name for name, value in (("script", script.strip()), ("plan", plan),
+                                       ("step_path", step_path.strip())) if value]
+    if len(given) != 1:
+        return _dumps(_error_payload_common(
+            "input", "Give exactly one of script, plan or step_path; got "
+                     + (", ".join(given) or "none") + "."))
+    if not png_out.strip():
+        return _dumps(_error_payload_common("input", "png_out is required."))
+    out = Path(png_out).resolve()
+    if out.suffix.lower() != ".png":
+        return _dumps(_error_payload_common("input", "png_out must end in .png."))
+
+    built = None
+    if step_path.strip():
+        step = Path(step_path).resolve()
+        if step.suffix.lower() not in (".step", ".stp") or not step.is_file():
+            return _dumps(_error_payload_common("input", f"No STEP file at {step}."))
+    else:
+        try:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            run_dir = tempfile.mkdtemp(prefix=f"{out.stem}-step-", dir=out.parent)
+        except OSError as exc:
+            return _dumps(_error_payload_common("export", str(exc)))
+        if plan:
+            raw = _run_isolated("_build_plan_in_process",
+                                {"plan": plan, "values": values, "expected": {},
+                                 "tolerance": 1e-6, "export_dir": run_dir},
+                                timeout_s=_ISOLATED_TIMEOUT_S, stage="build")
+        else:
+            raw = _execute_build123d_sync(script=script, export_dir=run_dir,
+                                          export_format="step", export_name="model")
+        built = json.loads(raw)
+        if built.get("status") != "ok" or "exported" not in built:
+            return _dumps({"status": "error", "stage": "build123d",
+                           "error": built.get("error") or built.get("export_error")
+                           or "the build gave no STEP", "build123d": built}, indent=2)
+        step = Path(built["exported"])
+
+    from radia_mcp.gmsh.render import render_png
+
+    rendered = render_png(step, out, width=int(width), height=int(height),
+                          camera_preset=camera_preset, geometry_display=True,
+                          options={"Geometry.Curves": 1.0 if show_edges else 0.0})
+    payload = {"status": "ok" if rendered.get("ok") else "error", "step": str(step),
+               "png": str(out) if rendered.get("ok") else None,
+               "png_size": rendered.get("png_size"),
+               "render": {k: v for k, v in rendered.items()
+                          if k not in ("input", "png_size", "runtime")}}
+    if not rendered.get("ok"):
+        payload.update(stage="gmsh_render",
+                       error=rendered.get("error") or "gmsh did not write the PNG")
+    if built is not None:
+        payload["build123d"] = {k: built[k] for k in ("measured", "volume", "bbox", "is_valid")
+                                if k in built}
+    return _dumps(payload, indent=2)
+
+
+# ============================================================
 # STEP inspect + heal (Cubit-side sanity gate)
 # ============================================================
 
@@ -2570,6 +2663,8 @@ _WRITING_TOOLS = {
     "preview_shape_in_cubit", "preview_text", "preview_extrude",
     "preview_boolean", "section_along_path", "generate_helix_coil",
     "build123d_heal",
+    # Writes a STEP folder and a PNG next to png_out (gmsh subprocess).
+    "build123d_render_png",
 }
 _WEB_TOOLS: set[str] = set()
 
