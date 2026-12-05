@@ -48,7 +48,7 @@ __all__ = [
 # Cross-server probe schema contract (mesh MCP <-> build123d <-> external CAD)
 # ---------------------------------------------------------------------------
 # The external mesh-side entity probe and
-# `build123d_probe(query="entities")` (CAD side) MUST both emit these core
+# the CAD-side entity probe MUST both emit these core
 # keys per entity, so an agent can compare per-body numbers across the
 # STEP -> mesh handoff directly.  Servers may ADD keys (e.g. build123d
 # adds `label` -- the named-solid discipline shared with history-based

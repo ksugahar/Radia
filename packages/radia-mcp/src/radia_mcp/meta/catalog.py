@@ -31,10 +31,9 @@ CATALOG: dict[str, dict[str, Any]] = {
     # ============================================================
     "build123d-mcp": {
         "subpackage": "radia_mcp.build123d",
-        "description": "build123d STEP authoring (CAD-as-code) + Cubit interop",
-        "primary_tools": ["build123d_api", "build123d_run", "build123d_build_plan", "execute_build123d",
-                            "build123d_render_views", "build123d_diff_shapes",
-                            "build123d_to_cubit_hex"],
+        "description": "lab CAE tools for build123d STEP parts (print/motion checks, FEM prep, Cubit); modeling itself uses upstream pzfreo/build123d-mcp",
+        "primary_tools": ["build123d_print_check", "build123d_motion_check", "build123d_defeature",
+                            "build123d_build_plan", "build123d_to_cubit_hex"],
         "related": ["cubit-mcp", "gmsh-mcp", "radia-mcp.ngsolve"],
         "tags": ["cad"],
     },

@@ -12,7 +12,7 @@ Design:
   - Cached under `<state_dir>/cache/web/<sha1>.json` with TTL
   - Returns plain-text extract (HTML tags stripped, scripts/styles removed)
 
-Used by `cubit_web_docs` / `build123d_web_docs` MCP tools. Fail-silent:
+Used by the `cubit_web_docs` MCP tool. Fail-silent:
 network errors return a structured error dict rather than raising.
 """
 

@@ -223,8 +223,6 @@ an explicit **probe contract**, not a shared runtime dependency:
 |---|---|---|---|
 | Replayable history | the Python script | Cubit-native `.jou` (`cubit_session_journal`, APREPRO retained) | history list |
 | Named bodies | `part.label` → STEP names | entity names → blocks | component/solid names |
-| Per-body probe | `build123d_probe(path, "entities")` | `cubit_probe("entities")` | volume-evidence rows |
-| Naming audit | `build123d_probe(path, "labels")` | `cubit_probe("labels")` | — |
 
 Both `entities` probes emit the SAME core keys per body —
 `{id, centroid, bbox_min, bbox_max, extent, volume}` (faces:
