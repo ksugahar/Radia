@@ -41,7 +41,7 @@ cubit = [
     "netgen-mesher-radia==6.2.2608.post144; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
     "radia>5.4.6",
 ]
-# CadQuery interop: `execute_cadquery` + `cadquery_to_cubit_hex` let
+# CadQuery interop: `cadquery_to_cubit_hex` lets
 # users author geometry in either sibling OCCT CAD library and route
 # through the same Cubit hex-mesh pipeline. Enables interop with
 # rishigundakaram/cadquery-mcp-server via the STEP boundary.
