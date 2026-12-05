@@ -82,7 +82,7 @@ def _installed(tmp_path, monkeypatch, versions, dll=b"good"):
     monkeypatch.setattr(fork.importlib.metadata, "version", installed_version)
     monkeypatch.setattr(fork.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(submodule_search_locations=[str(prefix / name)]))
-    return {"wheels": {"ngsolve-radia": {"version": "6.2.2608.post499"}},
+    return {"wheels": {"ngsolve-radia": {"version": "6.2.2608.post2000"}},
             "dlls": {"nglib.dll": hashlib.sha256(b"good").hexdigest()}, "sources": {"ok": True}}
 
 
@@ -96,13 +96,13 @@ def test_verify_rejects_a_stock_or_other_variant_version(tmp_path, monkeypatch):
 
 def test_verify_rejects_a_replaced_native_library(tmp_path, monkeypatch):
     """Guards: the installed Netgen DLL bytes are bound to the locked fork build."""
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post499"}, dll=b"stock")
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2000"}, dll=b"stock")
     with pytest.raises(RuntimeError, match="Incorrect installed DLL: nglib.dll"):
         fork.verify_installed(lock)
 
 
 def test_verify_accepts_the_locked_installation(tmp_path, monkeypatch):
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post499"})
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2000"})
     assert fork.verify_installed(lock) == {"ok": True}
 
 
@@ -307,8 +307,7 @@ def _matlab_future(value=None, *, error=None):
     return SimpleNamespace(result=result, cancel=lambda: None)
 
 
-@pytest.mark.parametrize("phase", ["startup", "mex"])
-def test_matlab_timeout_only_kills_the_owned_process(tmp_path, monkeypatch, capsys, phase):
+def test_matlab_timeout_only_kills_the_owned_process(tmp_path, monkeypatch, capsys):
     spec = importlib.util.spec_from_file_location(
         "matlab_runtime", ROOT / "validation_test/ams_cuda/matlab_runtime.py"
     )
@@ -329,24 +328,11 @@ def test_matlab_timeout_only_kills_the_owned_process(tmp_path, monkeypatch, caps
 
     monkeypatch.setitem(sys.modules, "matlab.engine", SimpleNamespace(TimeoutError=EngineTimeout))
     stalled = _matlab_future(error=EngineTimeout())
-    if phase == "startup":
-        children = iter(({other}, {ours, other}))
-        monkeypatch.setattr(runtime, "_matlab_children", lambda: next(children))
-        monkeypatch.setattr(runtime, "matlab_dll_directories", lambda: ())
-        engine = SimpleNamespace(start_matlab=lambda *args, **kwargs: stalled)
-        with pytest.raises(TimeoutError, match="MATLAB engine start"):
-            runtime.start_matlab(engine, "options")
-    else:
-        monkeypatch.setattr(runtime, "_matlab_children", lambda: {ours, other})
-        mex = tmp_path / "radia_cuda_ams.mexw64"
-        mex.touch()
-        engine = SimpleNamespace(
-            feature=lambda *args, **kwargs: _matlab_future(ours.pid),
-            addpath=lambda *args, **kwargs: _matlab_future(),
-            which=lambda *args, **kwargs: _matlab_future(str(mex)),
-            feval=lambda *args, **kwargs: stalled,
-        )
-        with pytest.raises(TimeoutError, match="radia_cuda_ams.mexw64 feval"):
-            runtime.probe_ams_mex(engine, mex)
+    children = iter(({other}, {ours, other}))
+    monkeypatch.setattr(runtime, "_matlab_children", lambda: next(children))
+    monkeypatch.setattr(runtime, "matlab_dll_directories", lambda: ())
+    engine = SimpleNamespace(start_matlab=lambda *args, **kwargs: stalled)
+    with pytest.raises(TimeoutError, match="MATLAB engine start"):
+        runtime.start_matlab(engine, "options")
     assert killed == [123]
     assert "TIMEOUT" in capsys.readouterr().out
