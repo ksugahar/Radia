@@ -27,25 +27,20 @@ def decide(paths, blobs=None, event="pull_request", raw=None):
 
 @pytest.mark.parametrize("path", [
     "packages/radia-simulink/README.md", "docs/gpu/tutorial.md",
-
-
-
-
 ])
 def test_non_gpu_changes_do_not_acquire_gpu_runner(path):
     assert not decide([path])
 
 
 @pytest.mark.parametrize("path", [
-    "packages/radia-simulink/native/radia_ams_cuda.cu",
+    "packages/radia-simulink/native/radia_cuda_ams.cu",
     "packages/radia-simulink/native/shared.cuh",
     "packages/radia-simulink/tests/native/CMakeLists.txt",
     "packages/radia-simulink/matlab/+radia/cudaGateway.m",
-    "packages/radia-simulink/tools/build_ams_cuda.py",
     "packages/radia-simulink/src/radia_simulink/_cuda_runtime.py",
     "packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py",
     "packages/radia-simulink/tests/test_ams_acceptance.py",
-    "validation_test/ams_cuda/run.py", "validation_test/ic_cuda/input.vol",
+    "validation_test/ams_cuda/run_shipped_route.py", "validation_test/ic_cuda/input.vol",
     "validation_test/ngsolve_cuda_mex/run_poisson.py",
     "validation_test/hmatrix_cuda/run.py", "validation_test/fmm_cuda/run.py",
     "validation_test/radia_simulink/run.py",
@@ -147,9 +142,9 @@ def test_unproven_transitive_and_future_inputs_fail_closed(path):
     assert decide([path])
 
 
-def test_simulink_workflow_requires_manual_dispatch():
+def test_simulink_workflow_allows_manual_dispatch_and_reusable_build():
     workflow = yaml.load((ROOT / '.github/workflows/radia-simulink.yml').read_text(), Loader=yaml.BaseLoader)
-    assert set(workflow["on"]) == {"workflow_dispatch"}
+    assert set(workflow["on"]) == {"workflow_dispatch", "workflow_call"}
 
 
 def test_version_only_push_still_produces_release_gpu_artifacts():

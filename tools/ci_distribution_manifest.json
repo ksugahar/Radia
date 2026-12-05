@@ -1407,54 +1407,6 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/ext/sparsesolv/include/sparsesolv/ngsolve/ams_accelerator_snapshot.hpp",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "AMS GPU setup/reference bridge include closure from build_ams_cuda.py seeds."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_amg.hpp",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "AMS GPU setup/reference bridge include closure from build_ams_cuda.py seeds."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "AMS GPU setup/reference bridge include closure from build_ams_cuda.py seeds."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_parallel.hpp",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "AMS GPU setup/reference bridge include closure from build_ams_cuda.py seeds."
-      },
-      "selection": "all_owners"
-    },
-    {
       "pattern": "tools/build_linux.py",
       "owners": [
         "radia"
@@ -2810,23 +2762,7 @@
       ]
     }
   ],
-  "shared_include_closures": [
-    {
-      "prefix": "src/ext/sparsesolv/include",
-      "seeds": [
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_amg.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_parallel.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/ngsolve/ams_accelerator_snapshot.hpp"
-      ],
-      "paths": [
-        "src/ext/sparsesolv/include/sparsesolv/ngsolve/ams_accelerator_snapshot.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_amg.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_parallel.hpp"
-      ]
-    }
-  ],
+  "shared_include_closures": [],
   "lanes": {
     "build-test": {
       "workflow": ".github/workflows/build-test.yml",
@@ -3243,10 +3179,6 @@
         "src/core/rad_hdiv_field_kernel_api.inc",
         "src/core/rad_hdiv_field_math.inc",
         "src/core/rad_hdiv_vim.h",
-        "src/ext/sparsesolv/include/sparsesolv/ngsolve/ams_accelerator_snapshot.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_amg.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp",
-        "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_parallel.hpp",
         "CMakeLists.txt",
         "Build.ps1",
         "pyproject.toml",
