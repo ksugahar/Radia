@@ -4710,7 +4710,7 @@ def cubit_mesh_race_review(recipes: list,
 
 	**Note**: this is the **synchronous** form — it blocks until the
 	race finishes. For background AI iteration prefer
-	`cubit_mesh_race_review_async` (signature workflow per Sugawara
+	`cubit_mesh_race_review_async` (signature workflow per Sugahara
 	Lab: AI thinking should not block the user).
 	"""
 	r = _race_review_core(

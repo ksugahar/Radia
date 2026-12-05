@@ -1,6 +1,6 @@
 # Contributing to radia-mcp
 
-`radia-mcp` is the Sugawara Lab (菅原研究室) MCP suite for the Radia
+`radia-mcp` is the Sugahara Lab (菅原研究室) MCP suite for the Radia
 CAE ecosystem. Contributions are welcome — particularly in the
 directions outlined below — but the lab maintains the architectural
 conventions described in [README.md](README.md), so please skim that

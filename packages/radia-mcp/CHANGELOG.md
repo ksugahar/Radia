@@ -3311,9 +3311,9 @@ which panel mode is asking.
 ## 0.22.x — Universal CAD-MCP mesh backend
 
 - **0.22.4**: lab stance refinement — FreeCAD marked `friendly` /
-  `compat — Sugawara Lab respects the FreeCAD community`; build123d
+  `compat — Sugahara Lab respects the FreeCAD community`; build123d
   + Cubit explicitly tagged `主力 (push)` in `lab_policy` topic.
-- **0.22.3**: Sugawara Lab primary-pair stance reflected in
+- **0.22.3**: Sugahara Lab primary-pair stance reflected in
   `lab_policy` KB topic + `list_cad_mcp_interop` payload (`lab`,
   `primary_pair` fields) + memory.
 - **0.22.2**: build123d marked `PREFERRED` in adapter list, others
