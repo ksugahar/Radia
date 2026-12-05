@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string] $Matlab,
     [Parameter(Mandatory)][string] $Archive,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string] $ExpectedHash,
-    [string] $NativeRuntime
+    [Parameter(Mandatory)][string] $WheelPython,
+    [ValidateSet('cpu','gpu')][string[]] $Backend = @('cpu','gpu')
 )
 $ErrorActionPreference = 'Stop'
 $Scratch = (Resolve-Path -LiteralPath $Scratch).Path
@@ -22,47 +23,52 @@ foreach ($inputFile in @('oracle-identity.json', 'cpu-field-oracle.json', 'ic-or
         throw "Missing stored acceptance input: $inputFile"
     }
 }
-$pathEntries = @($env:PATH)
-if ($NativeRuntime) {
-    $NativeRuntime = (Resolve-Path -LiteralPath $NativeRuntime).Path
-    if (@(Get-ChildItem -LiteralPath $NativeRuntime -Force | Where-Object {
-        $_.PSIsContainer -or $_.Name -notmatch '^(mkl.*|libiomp5md|tbb.*)\.dll$'
-    }).Count -ne 0) { throw 'Native runtime sidecar contains an unexpected member.' }
-    $pathEntries = @($NativeRuntime) + $pathEntries
-}
+$WheelPython = (Resolve-Path -LiteralPath $WheelPython).Path
 $validation = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/radia_simulink')).Path
 $icValidation = (Resolve-Path (Join-Path $PSScriptRoot '../../../validation_test/ic_cuda')).Path
 $consumer = "addpath(getenv('RADIA_TOOLBOX_TOOLS'),getenv('RADIA_TOOLBOX_VALIDATION'),getenv('RADIA_TOOLBOX_IC_VALIDATION')); checkToolboxLifecycle(getenv('RADIA_TOOLBOX_ARCHIVE'),getenv('RADIA_TOOLBOX_STAGE'),getenv('RADIA_TOOLBOX_LIFECYCLE'),getenv('RADIA_TOOLBOX_EXPECTED_HASH'),getenv('RADIA_TOOLBOX_ORACLE'),getenv('RADIA_TOOLBOX_BACKEND'));"
-foreach ($backend in @('cpu', 'gpu')) {
+foreach ($selectedBackend in $Backend) {
+    $preferences = Join-Path $Scratch "prefs-$selectedBackend"
+    $report = Join-Path $Scratch "lifecycle-$selectedBackend.json"
+    if (Test-Path -LiteralPath $report) { throw "Acceptance report already exists: $report" }
+    New-Item -ItemType Directory -Path $preferences -Force | Out-Null
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = $Matlab
+    $info.FileName = $env:ComSpec
     $info.WorkingDirectory = $Scratch
     $info.UseShellExecute = $false
-    $info.ArgumentList.Add('-batch')
-    $info.ArgumentList.Add($consumer)
+    $info.Arguments = '/d /c start "" /b /wait /belownormal /affinity FFFF "' +
+        $Matlab + '" -wait -batch "eval(getenv(''RADIA_TOOLBOX_CONSUMER''))"'
     $values = @{
-        PATH = $pathEntries -join ';'
-        OMP_NUM_THREADS = '1'
-        MKL_NUM_THREADS = '1'
-        OPENBLAS_NUM_THREADS = '1'
+        OMP_NUM_THREADS = '16'
+        MKL_NUM_THREADS = '16'
+        MKL_INTERFACE_LAYER = 'LP64'
+        MKL_THREADING_LAYER = 'SEQUENTIAL'
+        OPENBLAS_NUM_THREADS = '16'
+        CMAKE_BUILD_PARALLEL_LEVEL = '16'
+        MATLAB_PREFDIR = $preferences
+        RADIA_TOOLBOX_CONSUMER = $consumer
+        RADIA_TOOLBOX_WHEEL_PYTHON = $WheelPython
         RADIA_TOOLBOX_TOOLS = $PSScriptRoot
         RADIA_TOOLBOX_VALIDATION = $validation
         RADIA_TOOLBOX_IC_VALIDATION = $icValidation
         RADIA_TOOLBOX_ARCHIVE = $Archive
         RADIA_TOOLBOX_EXPECTED_HASH = $ExpectedHash
-        RADIA_TOOLBOX_BACKEND = $backend
+        RADIA_TOOLBOX_BACKEND = $selectedBackend
         RADIA_TOOLBOX_STAGE = Join-Path $Scratch 'stage'
         RADIA_TOOLBOX_ORACLE = Join-Path $Scratch 'cpu-field-oracle.json'
         RADIA_TOOLBOX_IC_ORACLE = Join-Path $Scratch 'ic-oracle.json'
         RADIA_TOOLBOX_FLD_ORACLE = Join-Path $Scratch 'fld-oracle.json'
         RADIA_TOOLBOX_FLD_INPUTS = Join-Path $Scratch 'fld-inputs'
-        RADIA_TOOLBOX_LIFECYCLE = Join-Path $Scratch "lifecycle-$backend.json"
+        RADIA_TOOLBOX_LIFECYCLE = $report
     }
     foreach ($entry in $values.GetEnumerator()) { $info.Environment[$entry.Key] = $entry.Value }
     $process = [Diagnostics.Process]::Start($info)
     try {
         $process.WaitForExit()
-        if ($process.ExitCode -ne 0) { throw "MATLAB $backend acceptance failed ($($process.ExitCode))." }
+        if ($process.ExitCode -ne 0) { throw "MATLAB $selectedBackend acceptance failed ($($process.ExitCode))." }
+        if (!(Test-Path -LiteralPath $report -PathType Leaf)) {
+            throw "MATLAB $selectedBackend did not produce its acceptance report."
+        }
     } finally {
         $process.Dispose()
     }

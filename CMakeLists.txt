@@ -45,9 +45,13 @@ endif()
 message("Finding pybind11...")
 find_package(pybind11 REQUIRED)
 
+if(RADIA_BUILD_MATLAB_MEX)
+    include("${PROJECT_SOURCE_DIR}/packages/radia-simulink/native/cpu_mex/wheel_configs.cmake")
+endif()
+
 # NGSolve is always required (provides TaskManager for parallelization)
 # Auto-detect via Python import, override with -DNGSolve_DIR=... -DNetgen_DIR=...
-if(NOT NGSolve_DIR)
+if(NOT RADIA_BUILD_MATLAB_MEX AND NOT NGSolve_DIR)
 	# Try to find NGSolve cmake config via Python import
 	execute_process(
 		COMMAND ${Python3_EXECUTABLE} -c "import ngsolve, os; print(os.path.dirname(ngsolve.__file__))"
@@ -77,7 +81,7 @@ if(NOT NGSolve_DIR)
 		set(NGSolve_DIR ${PYTHON_SITE_PACKAGES}/ngsolve/cmake)
 	endif()
 endif()
-if(NOT Netgen_DIR)
+if(NOT RADIA_BUILD_MATLAB_MEX AND NOT Netgen_DIR)
 	# Netgen config is typically in the same directory as NGSolve config
 	if(NOT WIN32 AND EXISTS "${PYTHON_SITE_PACKAGES}/lib/cmake/netgen/NetgenConfig.cmake")
 		set(Netgen_DIR "${PYTHON_SITE_PACKAGES}/lib/cmake/netgen")
@@ -156,10 +160,9 @@ endif()
 # We need to put the netgen include dir AHEAD of pybind11's system
 # include so `#include <pybind11/pybind11.h>` resolves to ngsolve's
 # bundled headers.
-if(RADIA_BUILD_MATLAB_MEX AND NOT NGSOLVE_USE_PYTHON)
-    set(NGSOLVE_BUNDLED_INC "${NETGEN_INCLUDE_DIR}")
-    set(NGSOLVE_COMPAT_INC "${NETGEN_INCLUDE_DIR}/include")
-    message(STATUS "NGSolve native headers: ${NETGEN_INCLUDE_DIR} (SDK only)")
+if(RADIA_BUILD_MATLAB_MEX)
+    set(NGSOLVE_BUNDLED_INC "${PYTHON_SITE_PACKAGES}/netgen/include")
+    set(NGSOLVE_COMPAT_INC "${NGSOLVE_BUNDLED_INC}/include")
 else()
     execute_process(
         COMMAND ${Python3_EXECUTABLE} -c "import netgen, os; print(os.path.dirname(netgen.__file__))"

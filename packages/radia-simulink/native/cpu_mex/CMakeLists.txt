@@ -5,8 +5,8 @@ endif()
 if(NOT WIN32 OR NOT MSVC OR NOT MSVC_VERSION EQUAL 1944)
   message(FATAL_ERROR "The Radia MATLAB gateway requires Windows MSVC 14.44")
 endif()
-if(NGSOLVE_USE_PYTHON OR NOT DEFINED NGSOLVE_USE_PYTHON)
-  message(FATAL_ERROR "Select the hash-verified Python-free NGSolve SDK through NGSolve_DIR")
+if(NOT NGSOLVE_USE_PYTHON)
+  message(FATAL_ERROR "The MATLAB gateway requires the verified Python-enabled NGSolve wheel")
 endif()
 if(NOT RADIA_MATLAB_CUDA)
   find_package(Matlab REQUIRED)
@@ -17,7 +17,9 @@ if(RADIA_MATLAB_CUDA)
     "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
 matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp ngsolve_adapter.cpp beam_adapter.cpp ../state_space.cpp motion_adapter.cpp LINK_TO ${mex_libraries} R2018a)
+target_include_directories(radia_mex BEFORE PRIVATE "${NGSOLVE_BUNDLED_INC}" "${NGSOLVE_COMPAT_INC}")
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core" "${PROJECT_SOURCE_DIR}/src/lib"
+  "${PROJECT_SOURCE_DIR}/src/ext/genmath"
   "${PROJECT_SOURCE_DIR}/src/ext/sparsesolv/include"
   "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
@@ -51,8 +53,10 @@ if(RADIA_MATLAB_CUDA)
   )
   target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>")
   target_include_directories(radia_mex PRIVATE "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
-  set_target_properties(radia_mex PROPERTIES CUDA_ARCHITECTURES 80 CUDA_STANDARD 17
-                        CUDA_RUNTIME_LIBRARY Shared)
+  set_target_properties(radia_mex PROPERTIES
+    CUDA_ARCHITECTURES 80
+    CUDA_STANDARD 17
+    CUDA_RUNTIME_LIBRARY Shared)
   target_compile_definitions(radia_mex PRIVATE RADIA_MEX_SHARED_GATEWAY)
   target_include_directories(radia_mex PRIVATE "${Matlab_ROOT_DIR}/toolbox/parallel/gpu/extern/include")
 endif()
