@@ -108,3 +108,8 @@ def test_plan_is_built_to_a_kept_step(tmp_path, monkeypatch):
     assert result["status"] == "ok", result
     assert Path(result["step"]).is_file()
     assert result["build123d"]["measured"]["volume_mm3"] == pytest.approx(40 * 20 * 5)
+
+
+def test_gmsh_renderer_hides_the_menu_tree_for_exact_width():
+    # The FLTK menu tree (200 px by default) would make the PNG narrower than asked.
+    assert 'gmsh.option.setNumber("General.MenuWidth", 0)' in render._RENDER_SCRIPT
