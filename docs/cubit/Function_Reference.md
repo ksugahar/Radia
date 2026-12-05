@@ -1,61 +1,144 @@
 # Function Reference
 
-Reference documentation for the `radia_mcp.cubit` APREPRO export command and the `check-vol` checker.
+Reference documentation for the `radia.cubit_to_netgen` Cubit-to-Netgen converter and the `check-vol` checker.
 
-## APREPRO Commands (Recommended)
+## Python Extension (Recommended)
 
-Native Cubit command registered by the `cubit_to_vol_export.dll` command plugin. No Python import needed.
-The command is available in journal files (.jou) and the Cubit command line.
+`radia.cubit_to_netgen` is a native extension staged in the Radia wheel
+(source `src/cubit_to_netgen`). It converts the current, meshed Cubit model
+into an in-memory `netgen.meshing.Mesh` and keeps the Cubit block, sideset
+and nodeset labels. It runs in an external CPython that imported the matched
+`ngsolve` before `import cubit; cubit.init([...])`. It is not a Cubit command:
+there is no APREPRO keyword, menu or toolbar entry, and it writes no file
+itself.
 
-### Mesh Export Commands
+### Mesh Conversion Functions
 
-| Command | Format | Orders | HO Method | Doc |
-|---------|--------|--------|-----------|-----|
-| `export vol "f.vol" order N` | Netgen .vol (+ .vol.json) | 1-5 | NetgenCurver + ACIS | [export_NetgenMesh](export_NetgenMesh.md) |
+| Function | Returns | Orders | HO Method | Doc |
+|----------|---------|--------|-----------|-----|
+| `build(order=2, ...)` | `netgen.meshing.Mesh` | 1-5 | NetgenCurver + ACIS | [export_NetgenMesh](export_NetgenMesh.md) |
+| `build_with_metadata(order, ...)` | `(Mesh, dict)` | 1-5 | NetgenCurver + ACIS | [export_NetgenMesh](export_NetgenMesh.md) |
+| `curve(mesh, order)` | None (curves `mesh` in place) | 1-5 | NetgenCurver + ACIS | below |
+| `is_live(mesh)` | `bool` | - | - | below |
 
 ### Build & Installation
 
-The plugin `cubit_to_vol_export.dll` is built from
-`packages/radia-mcp/native/cubit_to_vol_export` against the fork Netgen:
+For a Radia wheel build, set `RADIA_CUBIT_SDK_DIR` to the directory
+containing `CubitConfig.cmake` before running `Build.ps1`; the build stages
+the converter as `radia.cubit_to_netgen`. The selected Netgen SDK must
+provide the fork's mutable curved coefficient views. A standalone build
+uses CMake against the same Python and Netgen SDK used at runtime:
 
 ```bash
-python packages/radia-mcp/native/cubit_to_vol_export/build.py \
-  --cubit-sdk "<Cubit>/cmake" --netgen-dir "<venv>/Lib/site-packages/netgen/cmake" --out <plugin_dir>
+cmake -S src/cubit_to_netgen -B build-cubit \
+  -DCUBIT_TO_NETGEN=ON -DCubit_DIR=/path/to/cubit/cmake \
+  -DNetgen_DIR=/path/to/netgen/cmake
+cmake --build build-cubit --config Release
 ```
 
-The plugin is not installed into Cubit. The external export worker loads
-`<plugin_dir>` through `RADIA_CUBIT_PLUGIN_DIR` (headless `export vol`).
+Nothing is installed into Cubit. MCP agents call
+`cubit_export_vol(journal_path, "mesh.vol", order=N, add_kelvin=...)`, which
+plays the journal in an isolated worker, converts with this extension, and
+writes the `.vol` and its `.vol.json` companion.
 
 ---
 
-## Command Details
+## Function Details
 
-### export vol
+### build
 
+```python
+from radia import cubit_to_netgen
+mesh = cubit_to_netgen.build(order=2, periodic=None,
+                             kelvin_translation=None, kelvin_match=None)
+mesh.Save("model.vol")
 ```
-export vol "filename.vol" [order <1-5>] [overwrite]
-```
 
-Exports mesh with high-order curving (CallbackGeometry + ACIS projection).
-Produces companion JSON (.vol.json) with CAD reference values for consistency checks.
+Converts the current Cubit model to an in-memory Netgen mesh with high-order
+curving (CallbackGeometry + ACIS projection). Raises `RuntimeError` when the
+conversion fails.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | order | 2 | Curve order (1=linear, 2-5=high-order via NetgenCurver) |
-| overwrite | off | Overwrite existing file |
+| periodic | None | A `PeriodicIdentification` for one named translated periodic seam |
+| kelvin_translation | None | Kelvin offset (3 floats) from each `kelvin_int` point to its `kelvin_ext` copy |
+| kelvin_match | None | Kelvin pairing distance; required together with `kelvin_translation` |
+
+`kelvin_translation` and `kelvin_match` must be given together. A mesh
+carries one periodic group, so `periodic` and the Kelvin pair cannot be
+combined. `radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=info)`
+fills the Kelvin pair from the dict `add_kelvin_cubit` returned.
+
+### build_with_metadata
+
+```python
+mesh, info = cubit_to_netgen.build_with_metadata(3)
+```
+
+Same arguments as `build`, but `order` has no default. Returns the mesh and a
+dict with `export_passed`, `n_elements`, `n_points`, `order`, `materials`,
+`boundaries`, `mesh_only_materials`, `edges` and `curving`, plus
+`periodic_identification` when a periodic or Kelvin group was written. The
+`cubit_export_vol` worker writes this dict (with `export_time_s`) as the
+`.vol.json` companion. It raises when the model has `kelvin_int` /
+`kelvin_ext` boundaries but no Kelvin pair was given.
+
+### curve
+
+```python
+cubit_to_netgen.curve(mesh, 4)
+```
+
+Curves a mesh from `build` again at another order (1-5) while the Cubit
+model is unchanged. It refuses a mesh without live Cubit geometry, a mesh
+whose Cubit model changed since it was built, and a mesh whose earlier
+curving failed; a failed curving leaves the mesh unusable, so build it
+again. Periodic curvature is copied again after each curving.
+
+### is_live
+
+```python
+cubit_to_netgen.is_live(mesh)   # True while the mesh carries the live Cubit geometry
+```
+
+### PeriodicIdentification
+
+```python
+p = cubit_to_netgen.PeriodicIdentification()
+p.name = "kt"
+p.master_label, p.slave_label = "master", "slave"
+p.translation = (0.0, 0.0, 0.1)
+p.matching_distance = 1e-9
+p.boundary_pairs = [(1, 2)]
+mesh = cubit_to_netgen.build(order=2, periodic=p)
+```
+
+| Field | Description |
+|-------|-------------|
+| name | Name of the periodic group |
+| master_label, slave_label | Boundary labels of the two sides (must differ) |
+| translation | Translation from master to slave (3 floats) |
+| matching_distance | Point matching distance in the model's units (> 0) |
+| boundary_pairs | One-based boundary patch pairs (non-empty) |
+
+All fields are required. Curved periodic seams require triangular boundary
+elements and support curving orders 1 through 5.
 
 ## Python API
 
 ### In-Memory Curving
 
-Curved meshes come from the Cubit command:
+Curved meshes come from the converter:
 
 ```python
-cubit.cmd('export vol "model.vol" order 3 overwrite')
+mesh = cubit_to_netgen.build(order=3)
 ```
 
-The plugin curves the mesh in-process after Cubit has supplied linear
-mesh arrays and geometry callbacks.
+The extension curves the mesh in-process after Cubit has supplied linear
+mesh arrays and geometry callbacks. Use `curve` to change the order in
+memory; NGSolve's `mesh.Curve(p)` skips the model check and the periodic
+coefficient copy.
 
 ### check_consistency (radia.vol_check)
 
@@ -79,17 +162,10 @@ are not inferred from `.vol` label strings.
 
 ---
 
-## GUI Menu Structure
+## Entry Points
 
-```
-Menu bar: ... Export Vol  Help
-
-Export Vol (PySide6):
-  Export .vol...
-```
-
-- **Export Vol**: PySide6 dialog with settings persistence (`%APPDATA%/radia-mcp/export_settings.json`)
-- Solver orchestration is intentionally outside the Cubit plugin. Downstream
+- There is no Cubit menu, toolbar or command for the export.
+- Solver orchestration is intentionally outside Cubit. Downstream
   applications consume the exported mesh through their own process boundary.
 - **Mesh p-convergence demo**: a saved notebook under `docs/`; it is not an engineering design panel or Cubit menu action.
 
@@ -99,5 +175,6 @@ Export Vol (PySide6):
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| "Interrupt Detected" on AddPoint | ABI mismatch (full Netgen DLL) | Rebuild with compact_netgen |
+| `curve` refuses the mesh | Cubit model changed since `build`, or an earlier curving failed | Build the mesh again |
+| "Kelvin needs both kelvin_translation and kelvin_match" | Only one Kelvin argument given | Pass both, or use `mesh_from_cubit(kelvin=...)` |
 | cp932 UnicodeDecodeError | Non-ASCII in .py | Use ASCII only + encoding='utf-8' |

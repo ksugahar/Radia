@@ -1,6 +1,6 @@
 # export_NetgenMesh — Cubit to Netgen .vol Export
 
-Export mesh to Netgen `.vol` format with high-order curved elements (order 1-5).
+Convert a meshed Cubit model to a Netgen mesh with high-order curved elements (order 1-5) through `radia.cubit_to_netgen`, and save it as `.vol`.
 
 ## Headless Radia workflow
 
@@ -10,53 +10,60 @@ wheel and its matched Netgen/NGSolve dependencies. The worker writes the mesh
 with `Mesh.Save` and a companion JSON record with CAD reference values.
 Check the output against the label contract before initializing a solver.
 
-## Historical Cubit command reference
+## Python reference
 
-```
-export vol "filename.vol" [order <1-5>] [overwrite]
+In an external CPython that imported the matched `ngsolve` before
+`import cubit; cubit.init([...])`:
+
+```python
+from radia import cubit_to_netgen
+mesh = cubit_to_netgen.build(order=2)   # netgen.meshing.Mesh, labels kept
+mesh.Save("filename.vol")
 ```
 
-No block assignment required — all meshed elements are exported automatically.
+No block assignment required — all meshed elements are converted automatically.
 Sidesets become boundary labels. Block names become material labels.
 
-> **NOTE**: `export vol` is provided by the `cubit_to_vol_export.dll` command plugin of `radia_mcp.cubit`.
-> Cubit has no built-in Netgen exporter, so there is no command conflict.
+> **NOTE**: The converter is not a Cubit command and writes no file itself.
+> The caller saves the mesh; `cubit_export_vol` also writes the companion JSON.
+> See [Function_Reference.md](Function_Reference.md) for all arguments.
 
 ### Options
 
-| Option | Default | Description |
-|--------|---------|-------------|
-| `order 1` | | Linear elements |
-| `order 2` | yes | Quadratic — edge mid-nodes via NetgenCurver + ACIS projection |
-| `order 3` | | Cubic — edge + face interior nodes |
-| `order 4` | | Quartic |
-| `order 5` | | Quintic |
-| `overwrite` | off | Overwrite existing file |
+| `order` | Default | Description |
+|---------|---------|-------------|
+| `1` | | Linear elements |
+| `2` | yes | Quadratic — edge mid-nodes via NetgenCurver + ACIS projection |
+| `3` | | Cubic — edge + face interior nodes |
+| `4` | | Quartic |
+| `5` | | Quintic |
 
 ### Output Files
 
-| File | Description |
-|------|-------------|
-| `file.vol` | Netgen mesh with `curvedelements` section (text format) |
-| `file.vol.json` | Companion JSON with CAD reference values for consistency checks |
+| File | Written by | Description |
+|------|------------|-------------|
+| `file.vol` | `mesh.Save` | Netgen mesh with `curvedelements` section (text format) |
+| `file.vol.json` | `cubit_export_vol` worker | Companion JSON with CAD reference values for consistency checks |
+
+The `cubit_export_vol` worker never overwrites an existing `.vol` or `.vol.json`.
 
 ## How It Works
 
-The C++ plugin (`cubit_to_vol_export.dll`) performs the entire export without Python:
+The native extension (`radia.cubit_to_netgen`) performs the conversion in the calling Python process:
 
 1. **Extract** — `MeshData::extract(order)` reads linear mesh from Cubit's `MeshExportInterface`
 2. **Curve** — `NetgenCurver` builds a `netgen.meshing.Mesh` and calls `BuildCurvedElements(order)` using an ACIS `CallbackGeometry` that projects nodes onto the exact CAD surfaces
 3. **Label** — Block names → material labels, sideset names → boundary labels
-4. **Save** — `ng_mesh->Save(filename)` writes `.vol` text format (including `curvedelements` section)
-5. **JSON** — CAD reference volumes, areas, and edge lengths from Cubit geometry kernel
+4. **Return** — the in-memory mesh keeps the live Cubit geometry; `mesh.Save(filename)` writes `.vol` text format (including `curvedelements` section)
+5. **JSON** — `build_with_metadata` returns CAD reference volumes, areas, and edge lengths from the Cubit geometry kernel; the worker writes them as `.vol.json`
 
-No STEP export, no Python subprocess, no intermediate files.
+No STEP export and no intermediate files.
 
 ## Basic Workflow
 
 ```python
+from ngsolve import Mesh   # matched NGSolve first
 import cubit
-from ngsolve import Mesh
 
 cubit.init(['cubit', '-nojournal', '-batch'])
 cubit.cmd("create cylinder height 2 radius 0.5")
@@ -64,8 +71,9 @@ cubit.cmd("volume all scheme tetmesh")
 cubit.cmd("volume all size 0.1")
 cubit.cmd("mesh volume all")
 
-# Export with order 3 curving
-cubit.cmd('export vol "mesh.vol" order 3 overwrite')
+# Convert with order 3 curving and save
+from radia import cubit_to_netgen
+cubit_to_netgen.build(order=3).Save("mesh.vol")
 
 # Load in NGSolve — no STEP file needed
 mesh = Mesh("mesh.vol")
@@ -75,7 +83,7 @@ print(mesh.GetBoundaries())  # Boundary labels from sideset names
 
 ## Volume Accuracy by Curve Order
 
-Measured on a sphere mesh (tet):
+Measured on a sphere mesh (tet) with the retired `export vol` plugin:
 
 | Order | Volume Error |
 |-------|-------------|
@@ -97,7 +105,7 @@ This degenerate parameterization causes the projection callback to produce
 large displacement spikes (~wire diameter) that pollute neighboring
 curved-tet mid-edge nodes.
 
-Observed on a 3-turn coil (382 loft segments, wire ø6.3 mm, mesh size 6):
+Observed on a 3-turn coil (382 loft segments, wire ø6.3 mm, mesh size 6; measured with the retired `export vol` plugin):
 
 | Workflow | p=2 volume error | Projection rejects | max node disp |
 |---|---|---|---|
@@ -150,7 +158,7 @@ cubit.cmd('block 1 name "iron"')
 cubit.cmd("block 2 add tet all in volume 2")
 cubit.cmd('block 2 name "air"')
 
-cubit.cmd('export vol "mesh.vol" order 3 overwrite')
+cubit_to_netgen.build(order=3).Save("mesh.vol")
 # mesh.GetMaterials() -> ('iron', 'air')
 ```
 
@@ -170,14 +178,25 @@ These fallback names are useful diagnostics only. Production meshes must name
 solver-facing sidesets explicitly; `check-vol --strict-labels` rejects
 `surface_N` / `Surface_N` and similar generated material names.
 
-### Kelvin Auto-Detection
+### Kelvin
 
-When blocks named `air` and `kelvin` are present, the plugin automatically:
+`radia_mcp.cubit.kelvin.add_kelvin_cubit` (or `cubit_export_vol(...,
+add_kelvin=True)`) adds the Kelvin sphere, the `kelvin` block and its sidesets
+before conversion. Pass its result to the converter:
+
+```python
+from radia_mcp.cubit import vol_mesh
+mesh = vol_mesh.mesh_from_cubit(order, kelvin=info)   # info from add_kelvin_cubit
+```
+
+The converter then:
 - Labels the shared air|kelvin interface as `kelvin_int`
-- Labels the outer kelvin boundary (DomainOut=0) as `kelvin_ext`
-- Creates periodic identification pairs between inner and outer vertices
+- Labels the outer kelvin boundary as `kelvin_ext`
+- Creates the `kelvin` periodic identification between inner and outer vertices
 
-This enables Kelvin infinite element analysis without manual sideset setup.
+Without the Kelvin translation and matching distance no Kelvin pairs are
+written, and `build_with_metadata` refuses a mesh that has `kelvin_int` /
+`kelvin_ext` boundaries.
 
 ## Companion JSON
 
@@ -185,6 +204,7 @@ The `.vol.json` file contains CAD reference values for mesh quality validation:
 
 ```json
 {
+  "export_passed": true,
   "materials": {"iron": 5.236e-04, "air": 1.047e-03},
   "boundaries": {"dirichlet": 3.142e-02, "neumann": 6.283e-03},
   "edges": {"curve_1": 3.142e-01},
@@ -209,32 +229,34 @@ must be mandatory rather than auto-discovered.
 
 ## DomainIn/DomainOut
 
-The plugin resolves `FaceDescriptor.DomainIn`/`DomainOut` from Cubit's surface-volume topology. This is required for:
+The converter resolves `FaceDescriptor.DomainIn`/`DomainOut` from Cubit's surface-volume topology. This is required for:
 - Multi-material problems (correct material assignment on shared faces)
 - Periodic identification
 - Kelvin boundary conditions
 
 ## In-Memory Curving
 
-Use `export vol`; it handles curving, labels, Kelvin detection, and the
-companion JSON in one Cubit command.  The plugin curves in-process from the
-extracted mesh arrays and Cubit geometry callbacks; there is no separate
-Python curving entry point.
+`build` handles curving and labels in one call; `cubit_export_vol` adds the
+Kelvin options and the companion JSON.  The extension curves in-process from
+the extracted mesh arrays and Cubit geometry callbacks.  While the Cubit model
+is unchanged, `cubit_to_netgen.curve(mesh, order)` curves the same mesh again
+at another order (1-5) and `cubit_to_netgen.is_live(mesh)` reports whether it
+still carries the live geometry.  A saved `.vol` keeps the order it was saved at.
 
 ## Troubleshooting
 
 ### "NetgenCurver not available"
 
-NetgenCurver is compiled into the plugin via `compact_netgen` (static link). Ensure the plugin `.ccm` was built with `-DNETGEN_SRC_DIR` pointing to a valid Netgen source tree.
+NetgenCurver is part of the `radia.cubit_to_netgen` extension. Ensure the extension was built against the same Python and Netgen SDK used at runtime (see `src/cubit_to_netgen/README.md`).
 
 ### "Interrupt Detected" on AddPoint
 
-ABI mismatch between the plugin's Netgen and a separately installed Netgen DLL. Rebuild with `compact_netgen` to eliminate the dependency.
+Netgen mismatch between the extension and the loaded runtime. Import the matched `ngsolve` before `import cubit`, and use the Netgen/NGSolve pair the wheel was built against.
 
 ### Incorrect Boundary Labels
 
-Check that sidesets are defined before export. Surfaces not in any sideset get auto-generated names (`surface_N`).
+Check that sidesets are defined before conversion. Surfaces not in any sideset get auto-generated names (`surface_N`).
 
 ## See Also
 
-- [Function_Reference.md](Function_Reference.md) — Export command and checker reference
+- [Function_Reference.md](Function_Reference.md) — Converter and checker reference

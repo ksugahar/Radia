@@ -6,6 +6,7 @@ then provides correct code and verifies no findings.
 
 import pytest
 from radia_mcp.cubit.rules import (
+    check_retired_export_vol,
     ALL_RULES,
     check_missing_block_registration,
     check_missing_mesh_command,
@@ -35,11 +36,29 @@ def _run(rule_func, code: str, filepath: str = "test_script.py"):
 # Cubit rules
 # ============================================================
 
+class TestRetiredExportVol:
+    def test_detects_the_removed_plugin_command(self):
+        code = (
+            'import cubit\n'
+            'cubit.cmd(f\'export vol "{path}" order 2 overwrite\')\n'
+        )
+        findings = _run(check_retired_export_vol, code)
+        assert [(f['line'], f['severity'], f['rule']) for f in findings] == [
+            (2, 'CRITICAL', 'retired-export-vol-command')]
+
+    def test_allows_the_radia_converter(self):
+        code = (
+            'from radia import cubit_to_netgen\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
+        )
+        assert _run(check_retired_export_vol, code) == []
+
+
 class TestMissingBlockRegistration:
     def test_detects_export_without_block(self):
         code = (
             'import cubit\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         findings = _run(check_missing_block_registration, code)
         assert len(findings) == 1
@@ -49,7 +68,7 @@ class TestMissingBlockRegistration:
         code = (
             'import cubit\n'
             'cubit.cmd("block 1 add tet all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         assert _run(check_missing_block_registration, code) == []
 
@@ -65,7 +84,7 @@ class TestMissingMeshCommand:
     def test_detects_export_without_mesh(self):
         code = (
             'cubit.cmd("block 1 add tet all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         findings = _run(check_missing_mesh_command, code)
         assert len(findings) == 1
@@ -75,7 +94,7 @@ class TestMissingMeshCommand:
         code = (
             'cubit.cmd("mesh volume all")\n'
             'cubit.cmd("block 1 add tet all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         assert _run(check_missing_mesh_command, code) == []
 
@@ -174,7 +193,7 @@ class TestMissingBoundaryBlock:
     def test_detects_missing_surface_block(self):
         code = (
             'cubit.cmd("block 1 add tet all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         findings = _run(check_missing_boundary_block, code)
         assert len(findings) == 1
@@ -183,7 +202,7 @@ class TestMissingBoundaryBlock:
         code = (
             'cubit.cmd("block 1 add tet all")\n'
             'cubit.cmd("block 2 add tri all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         assert _run(check_missing_boundary_block, code) == []
 
@@ -225,7 +244,7 @@ class TestManualCurve:
 
     def test_allows_native_export_vol(self):
         code = (
-            'cubit.cmd("export vol output.vol order 3")\n'
+            'cubit_to_netgen.build(order=3).Save("output.vol")\n'
         )
         assert _run(check_manual_curve, code) == []
 
@@ -238,7 +257,7 @@ class TestManualCurve:
 
     def test_flags_mesh_curve_on_live_cubit_mesh(self):
         code = (
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
             'mesh = Mesh(vol_mesh.mesh_from_cubit(2))\n'
             'mesh.Curve(3)\n'
         )
@@ -381,7 +400,7 @@ class TestMissingBlockNames:
     def test_detects_unnamed_blocks(self):
         code = (
             'cubit.cmd("block 1 add tet all")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         findings = _run(check_missing_block_names, code)
         assert len(findings) == 1
@@ -391,7 +410,7 @@ class TestMissingBlockNames:
         code = (
             'cubit.cmd("block 1 add tet all")\n'
             'cubit.cmd("block 1 name \\"domain\\"")\n'
-            'cubit.cmd("export vol output.vol order 2")\n'
+            'cubit_to_netgen.build(order=2).Save("output.vol")\n'
         )
         assert _run(check_missing_block_names, code) == []
 
@@ -420,7 +439,7 @@ class TestNoPyQt5Imports:
 
 class TestAllRulesList:
     def test_all_rules_count(self):
-        assert len(ALL_RULES) == 17, len(ALL_RULES)
+        assert len(ALL_RULES) == 18, len(ALL_RULES)
 
     def test_all_rules_callable(self):
         for rule in ALL_RULES:

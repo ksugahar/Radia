@@ -382,23 +382,35 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
    block 1 add volume 1; block 1 name "air"
    block 2 add volume 2; block 2 name "kelvin"
    ```
+   Name the inner Kelvin face sideset `kelvin_int` and the outer one
+   `kelvin_ext`.
 
-7. **Export** — `export vol` automatically detects `air`+`kelvin`
-   blocks and creates periodic identification + `kelvin_int`/`kelvin_ext`
-   boundary labels
+7. **Export** — `radia.cubit_to_netgen` writes the `kelvin` periodic
+   identification between `kelvin_int` and `kelvin_ext` when it is given
+   the Kelvin translation and matching distance
+   ```python
+   # external CPython: import the matched ngsolve before `import cubit`
+   from radia import cubit_to_netgen
+   mesh = cubit_to_netgen.build(order=3, kelvin_translation=(0, 0, 0.15),
+                                kelvin_match=1e-6 * 0.06)  # 1e-6 R, the mesh_from_cubit default
+   mesh.Save("model.vol")
    ```
-   export vol "model.vol" order 3 overwrite
-   ```
 
-### 5.2 Auto-Detection in export vol
+### 5.2 Kelvin pairing in the converter
 
-When blocks named `air` and `kelvin` are present, the C++ plugin:
-- Labels the shared air|kelvin interface as `kelvin_int`
-- Labels the outer kelvin boundary as `kelvin_ext`
-- Computes translation offset from vertex centroids
-- Creates periodic identification pairs via `ident.Add()`
+Steps 1-6 can be automated: `radia_mcp.cubit.kelvin.add_kelvin_cubit`
+(or `cubit_export_vol(..., add_kelvin=True)`) adds the Kelvin sphere, the
+`kelvin` block and its sidesets, and
+`radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=info)` passes the
+Kelvin translation and matching distance from its result to the converter.
+The converter then:
+- Uses the `kelvin_int` boundary (shared air|kelvin interface)
+- Uses the `kelvin_ext` boundary (outer kelvin boundary)
+- Pairs each `kelvin_int` point with its translated `kelvin_ext` copy
+- Writes the `kelvin` periodic identification
 
-No manual sideset setup is required for Kelvin boundaries.
+`kelvin_translation` and `kelvin_match` must be given together, and a mesh
+carries one periodic group. Without them no Kelvin pairs are written.
 
 ### 5.3 Copy Mesh Surface: Why It Is Mandatory
 
@@ -409,10 +421,11 @@ or silent inaccuracy.
 
 ### 5.4 PEEC Coil Source (peec block)
 
-When a block named `peec` is present, `export vol` automatically:
-- Exports the peec block's volumes as a STEP file (`model_peec.step`)
-- Records the path in the companion JSON (`"peec_step": "model_peec.step"`)
-- The peec volume is **not meshed** — it is excluded from the .vol
+The Cubit route writes no coil STEP (`radia.cubit_to_netgen` has no `peec`
+handling). Write the coil STEP yourself and pass its path:
+- Export the coil volumes as a STEP file (`model_peec.step`) with Cubit's `export step`
+- Pass the path as `peec_step` to the solver
+- The coil volume is **not meshed** — it is not part of the .vol
 
 The STEP file is used by `calc_fem_kelvin.py` to extract PEEC filaments
 via `filaments_from_step()`, which are then injected as a Biot-Savart
@@ -447,11 +460,13 @@ block 1 add volume 1
 block 1 name "air"
 block 2 add volume 2
 block 2 name "kelvin"
-block 3 add volume 3
-block 3 name "peec"
 
-# Export → model.vol + model_peec.step
-export vol "model.vol" order 2 overwrite
+# Coil STEP (the converter does not write it)
+export step "model_peec.step" volume 3 overwrite
+
+# Name the kelvin_int / kelvin_ext sidesets, then convert in Python:
+#   cubit_to_netgen.build(order=2, kelvin_translation=(0, 0, 0.15),
+#                         kelvin_match=1e-6 * 0.06).Save("model.vol")
 ```
 
 #### Python Solve
@@ -461,7 +476,7 @@ from calc_fem_kelvin import solve_fem
 
 result = solve_fem(
     vol_file="model.vol",
-    peec_step="model_peec.step",  # auto-detected from .vol.json if omitted
+    peec_step="model_peec.step",
     frequency=0,
     I_total=1.0,
 )

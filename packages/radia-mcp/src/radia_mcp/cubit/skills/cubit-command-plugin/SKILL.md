@@ -14,8 +14,8 @@ description: |
 
 # cubit-command-plugin
 
-Distilled from the radia-mcp Netgen `export vol` native plugin
-(`cubit_to_vol_export.dll`, 2026) and verified against the Coreform Cubit
+Distilled from the retired radia-mcp Netgen `export vol` native plugin
+(2026; replaced by `radia.cubit_to_netgen`) and verified against the Coreform Cubit
 2026.8 SDK. The template under `templates/` builds and passes `smoke.ps1`
 on Cubit 2026.8 with MSVC 14.44.35207, so start from it instead of from
 memory.
@@ -187,8 +187,8 @@ if (!iface->initialize_export()) { PRINT_ERROR("initialize_export failed
 - Python `cubit.init([...])` (an external CPython that imported `cubit`)
   loads the plugins in `CUBIT_PLUGIN_DIR` when it is set before
   `import cubit`; `-commandplugindir` is not an option in 2026.8. A plugin
-  that links nglib (the `export vol` plugin) also needs `import ngsolve`
-  before `import cubit`, as in `radia_mcp.cubit.vol_export`. The console
+  that links nglib also needs `import ngsolve` before `import cubit`, as in
+  `radia_mcp.cubit.vol_export`. The console
   launcher route is cubit-mcp's `session.run_headless_journal(commands,
   command_plugin_directory=dir)`.
 - Test a rebuilt plugin from a staged copy, never by overwriting the

@@ -2,7 +2,7 @@
 Cubit MCP server (radia-mcp ``cubit-mcp``).
 
 Provides tools for:
-- Curved Netgen .vol export through the native plugin in an isolated worker
+- Curved Netgen .vol export through radia.cubit_to_netgen in an isolated worker
   (:mod:`radia_mcp.cubit.vol_export`) and the check-vol gate
 - Netgen/NGSolve high-order curving workflows
 - Cubit scripting patterns and best practices
@@ -81,7 +81,8 @@ Distribution owner: radia-mcp, Python namespace radia_mcp.cubit. The server
 does not import radia. Curved Netgen `.vol` export runs only through
 `cubit_export_vol`, which starts the export worker
 (radia_mcp.cubit.vol_export) with an explicit interpreter and -I -B; the
-worker loads the native `export vol` command plugin (cubit_to_vol_export.dll).
+worker converts the mesh with `radia.cubit_to_netgen` from the Radia wheel and
+writes it with Netgen's Mesh.Save.
 
 Driving model (lab policy): APREPRO commands + Python on the
 HEADLESS/batch route are the PRIMARY way agents drive Cubit --
@@ -283,7 +284,7 @@ cubit.cmd("volume all size 0.15")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 
-# Export with curving via C++ APREPRO command
+# Export with curving through cubit_export_vol (radia.cubit_to_netgen)
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
@@ -448,7 +449,7 @@ cubit.cmd("volume all size 0.15")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 
-# Export with curving via C++ APREPRO command
+# Export with curving through cubit_export_vol (radia.cubit_to_netgen)
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
@@ -514,7 +515,7 @@ cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "domain"')
 
-# --- Export with curving via C++ APREPRO command ---
+# --- Export with curving through cubit_export_vol (radia.cubit_to_netgen) ---
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
@@ -839,7 +840,6 @@ def cubit_export_vol(journal_path: str,
                      cubit_bin: str = "",
                      worker_python: str = "",
                      timeout_s: float = 1800.0,
-                     plugin_dir: str = "",
                      periodic: dict | None = None,
                      add_kelvin: bool = False,
                      kelvin_air: str = "air",
@@ -849,7 +849,7 @@ def cubit_export_vol(journal_path: str,
                      kelvin_sym_y: str = "off",
                      kelvin_sym_z: str = "off") -> str:
 	"""
-	Export a Cubit journal to a curved Netgen `.vol` through the native plugin.
+	Export a Cubit journal to a curved Netgen `.vol` through `radia.cubit_to_netgen`.
 
 	Plays `journal_path` in a fresh batch/nographics Cubit inside an isolated
 	Python subprocess (`python -I -B -m radia_mcp.cubit.vol_export`) that has
@@ -866,7 +866,6 @@ def cubit_export_vol(journal_path: str,
 	    worker_python: Absolute worker interpreter (default
 	        $RADIA_CUBIT_WORKER_PYTHON, then this server's interpreter).
 	    timeout_s: Worker wall-clock limit in seconds.
-	    plugin_dir: Legacy argument accepted for existing callers.
 	    periodic: Optional named periodic request with all nine fields
 	        periodic_name/master/slave/unit/patches/tx/ty/tz/match.
 	    add_kelvin: Add the Kelvin open-boundary sphere before export
@@ -893,7 +892,6 @@ def cubit_export_vol(journal_path: str,
 		                            python=worker_python or None,
 		                            periodic=periodic or None,
 		                            timeout_s=float(timeout_s),
-		                            plugin_dir=plugin_dir or None,
 		                            kelvin=kelvin)
 	except _runner.WorkerRuntimeError as exc:
 		return _export_error("start", "environment", exc)
@@ -1793,7 +1791,7 @@ cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "domain"')
 
-# === EXPORT WITH CURVING (C++ APREPRO command) ===
+# === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
@@ -1832,7 +1830,7 @@ cubit.cmd(f"volume all size {MESH_SIZE}")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 
-# === EXPORT WITH CURVING (C++ APREPRO command) ===
+# === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
@@ -1905,7 +1903,7 @@ cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "domain"')
 
-# === EXPORT WITH CURVING (C++ APREPRO command) ===
+# === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
 # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
@@ -2115,9 +2113,9 @@ def get_lint_rules() -> str:
 		{
 			'rule': 'curve-without-export-vol',
 			'severity': 'MODERATE',
-			'description': 'Manual mesh.Curve() is not needed. export vol embeds curving in .vol; an in-memory Cubit mesh changes order with vol_mesh.curve.',
-			'trigger': 'mesh.Curve(3) without export vol',
-			'fix': 'cubit.cmd(\'export vol "mesh.vol" order 3 overwrite\') then mesh = Mesh("mesh.vol"), or vol_mesh.curve(mesh, 3) on a mesh from vol_mesh.mesh_from_cubit',
+			'description': 'Manual mesh.Curve() is not needed. cubit_export_vol embeds curving in .vol; an in-memory Cubit mesh changes order with vol_mesh.curve.',
+			'trigger': 'mesh.Curve(3) without cubit_export_vol or cubit_to_netgen',
+			'fix': 'cubit_export_vol(journal, "mesh.vol", order=3) then mesh = Mesh("mesh.vol"), or vol_mesh.curve(mesh, 3) on a mesh from vol_mesh.mesh_from_cubit',
 		},
 		{
 			'rule': 'missing-block-names',
@@ -2570,7 +2568,7 @@ def cubit_doctor() -> str:
 	no license seat; it runs one short isolated Python probe of the worker.
 
 	Checks: Cubit install discovery -> export worker (ngsolve/netgen
-	importable under -I, plugin DLL in RADIA_CUBIT_PLUGIN_DIR) -> live
+	importable under -I, radia.cubit_to_netgen in the Radia wheel) -> live
 	owned daemon state -> current stderr diagnostics -> check-vol dependency
 	availability.
 
@@ -2600,7 +2598,7 @@ def cubit_doctor() -> str:
 		           "credential caches"),
 	}
 
-	# --- 3. Export worker and native plugin -----------------------------
+	# --- 3. Export worker and Radia converter --------------------------
 	from radia_mcp.cubit import export_runner as _runner
 	try:
 		checks["export_worker"] = {"status": "ok", **_runner.probe_worker()}

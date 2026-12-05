@@ -21,27 +21,26 @@ Geometry (units: meters):
   z = free      (no reduction along z -- preserves uniform Hz physics)
   GND vertex    Dirichlet (Omega = 0 at kelvin centre = "infinity")
 
-Run (Cubit Python API, batch, with the radia-mcp command plugin):
-  python mesh_and_export.py --plugin-dir <dir with cubit_to_vol_export.dll> [--out-dir DIR] [--orders 1,2,3]
+Run (Cubit Python API, batch; the .vol files come from radia.cubit_to_netgen):
+  python mesh_and_export.py [--out-dir DIR] [--orders 1,2,3]
 """
 
 import argparse
 import os
 import sys
-from pathlib import Path
 
-from radia_mcp.cubit.kelvin import add_kelvin_cubit, export_arguments
+from radia_mcp.cubit.kelvin import add_kelvin_cubit
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 cubit = None
 
 
-def init_cubit(plugin_dir, cubit_bin=None):
-    """Start headless Cubit with the cubit_to_vol_export plugin.
+def init_cubit(cubit_bin=None):
+    """Start headless Cubit for radia.cubit_to_netgen.
 
     Same load order as the production export worker
-    (radia_mcp.cubit.vol_export): the Netgen runtime first, so the plugin
-    binds to the already loaded nglib, then Cubit with CUBIT_PLUGIN_DIR.
+    (radia_mcp.cubit.vol_export): the Netgen runtime first, so the converter
+    binds to the already loaded nglib, then Cubit.
     """
     global cubit
     import ngsolve  # noqa: F401
@@ -52,13 +51,9 @@ def init_cubit(plugin_dir, cubit_bin=None):
         cubit_bin = find_cubit_bin()
         if cubit_bin is None:
             raise SystemExit("Cubit not found: set CUBIT_BIN_DIR or pass --cubit-bin")
-    plugin_dir = Path(plugin_dir).resolve()
-    if not (plugin_dir / "cubit_to_vol_export.dll").is_file():
-        raise SystemExit(f"cubit_to_vol_export.dll not found in {plugin_dir}")
     os.add_dll_directory(os.path.dirname(netgen.__file__))
     sys.path.append(str(cubit_bin))
     os.add_dll_directory(str(cubit_bin))
-    os.environ["CUBIT_PLUGIN_DIR"] = str(plugin_dir)
     import cubit as cubit_module
 
     cubit_module.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
@@ -181,11 +176,11 @@ def build_and_export(out_dir, orders=(1, 2, 3),
     for order in orders:
         out_path = os.path.join(out_dir, f"sphere_1_4_p{order}.vol").replace(
             "\\", "/")
-        # The plugin writes the Kelvin pairs; it needs a fresh output path.
-        cubit.cmd(f'export vol "{out_path}" order {order} '
-                  f'{export_arguments(kelvin_info)} overwrite')
+        # The converter writes the Kelvin pairs.
+        from radia_mcp.cubit import vol_mesh
+        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info).Save(out_path)
         if not os.path.isfile(out_path):
-            raise RuntimeError(f"export vol wrote no file: {out_path}")
+            raise RuntimeError(f"cubit_to_netgen wrote no file: {out_path}")
         saved.append(out_path)
         print(f"  Exported order={order}: {out_path}")
     return saved
@@ -196,13 +191,9 @@ if __name__ == "__main__":
     p.add_argument("--out-dir", default=THIS_DIR)
     p.add_argument("--orders", default="1,2,3")
     p.add_argument("--mesh-size", type=float, default=0.025)
-    p.add_argument("--plugin-dir", default=os.environ.get("RADIA_CUBIT_PLUGIN_DIR"),
-                   help="directory holding cubit_to_vol_export.dll (default $RADIA_CUBIT_PLUGIN_DIR)")
     p.add_argument("--cubit-bin", default=None)
     args = p.parse_args()
-    if not args.plugin_dir:
-        raise SystemExit("pass --plugin-dir or set RADIA_CUBIT_PLUGIN_DIR")
-    init_cubit(args.plugin_dir, args.cubit_bin)
+    init_cubit(args.cubit_bin)
     orders = tuple(int(x) for x in args.orders.split(","))
     files = build_and_export(args.out_dir, orders=orders,
                              mesh_size=args.mesh_size)

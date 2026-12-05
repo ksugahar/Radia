@@ -2,18 +2,16 @@
 
 The generated order-2 Netgen ``.vol`` is temporary input for
 ``validate_curved_hex_bdm2_cubit.py``.  Cubit/ACIS owns the cylinder geometry
-and ``export vol`` (``radia_mcp.cubit``) owns the high-order node placement.  No mesh artifact
+and ``radia.cubit_to_netgen`` owns the high-order node placement.  No mesh artifact
 is tracked in Git.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
-from radia_mcp.cubit.layout import export_plugin_directory
 from radia_mcp.cubit.session import find_cubit_bin
 
 DEFAULT_OUTPUT = Path(r"C:\temp\radia_hex_bdm2\curved_cylinder_hex_q2.vol")
@@ -23,11 +21,9 @@ def build(output: Path) -> Path:
     cubit_bin = find_cubit_bin()
     if not cubit_bin:
         raise RuntimeError("Coreform Cubit is required")
-    plugin_dir = export_plugin_directory(Path(cubit_bin))
     sys.path.append(str(cubit_bin))
-    os.environ["CUBIT_PLUGIN_DIR"] = str(plugin_dir)
 
-    import ngsolve  # noqa: F401  -- the fork nglib the export plugin links, loaded before Cubit
+    import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
     import cubit
 
     cubit.init(["cubit", "-nojournal", "-batch", "-noinitfile"])
@@ -47,7 +43,8 @@ def build(output: Path) -> Path:
             "canonical curved-cylinder mesh must contain exactly 4 HEX cells "
             f"(got {cubit.get_hex_count()})"
         )
-    cubit.cmd(f'export vol "{output}" order 2 overwrite')
+    from radia import cubit_to_netgen
+    cubit_to_netgen.build(order=2).Save(str(output))
     if not output.is_file():
         raise RuntimeError(f"Cubit did not create {output}")
     return output

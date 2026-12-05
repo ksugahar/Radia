@@ -2697,9 +2697,9 @@ def test_netgen_workflow_records_mapped_hex_quality_replay_gate():
     assert "headless batch quality package gate" in doc
     assert "cubit_headless_batch_quality_package_gate" in doc
     assert "zero quality count" in doc
-    assert "plugin freshness warning" in doc
+    assert "converter version warning" in doc
     assert "Keep the batch process exit status separate" in doc
-    assert "plugin-specific export evidence" in doc
+    assert "converter-specific export evidence" in doc
     assert "export_inventory" in doc
     assert "slot194 lesson" in doc
     assert "volume-kind" in doc

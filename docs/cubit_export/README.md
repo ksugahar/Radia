@@ -1,7 +1,7 @@
 # Cubit: geometry, mesh and checked solver inputs
 
-Explore the Cubit mesh export of `radia-mcp` (`radia_mcp.cubit`, the
-`export vol` plugin `cubit_to_vol_export.dll`) and the `check-vol` gate of
+Explore the Cubit mesh export of `radia-mcp` (`radia_mcp.cubit`, using the
+`radia.cubit_to_netgen` converter in the Radia wheel) and the `check-vol` gate of
 `radia` (`radia.vol_check`). This page introduces saved demonstrations and
 connects them to executable validation samples.
 
@@ -30,7 +30,8 @@ Checked evidence is stored under
 Mesh-evaluation demo:
 [`docs/cubit_export/netgen/p_convergence_demo.ipynb`](netgen/p_convergence_demo.ipynb)
 is the result-saved p-convergence demonstration. It records a Cubit batch run
-that calls APREPRO export commands through `cubit.cmd(...)` and evaluates the
+that called the retired `export vol` APREPRO command through `cubit.cmd(...)`
+(today: `radia.cubit_to_netgen.build(order=N).Save(...)`) and evaluates the
 exported `.vol` files with `src/radia/panels/calc_mesh_eval.py`. This is a
 documentation demo, not a Cubit menu action or engineering design panel.
 
@@ -84,18 +85,23 @@ python validation_test/radia_mcp/validation_vol_material_interface.py
 python validation_test/radia_mcp/validation_vol_boundary_tet_face_incidence.py
 ```
 
-## Export Command (C++ command plugin)
+## Export (Radia wheel extension)
 
-```
-export vol "file.vol" order {1..5} [overwrite]
+```python
+# external CPython: import the matched ngsolve before `import cubit; cubit.init([...])`
+from radia import cubit_to_netgen
+mesh = cubit_to_netgen.build(order=N)   # N = 1..5, labels kept
+mesh.Save("file.vol")
 ```
 
-The plugin is not installed into Cubit; the external export worker loads it
-through `RADIA_CUBIT_PLUGIN_DIR`.
+Nothing is installed into Cubit. MCP agents use
+`cubit_export_vol(journal_path, "file.vol", order=N, add_kelvin=...)`, which
+plays the journal in an isolated worker and writes the `.vol` and its
+`.vol.json` companion.
 
 ## See Also
 
-- [packages/radia-mcp/native/cubit_to_vol_export/](../../packages/radia-mcp/native/cubit_to_vol_export/) - C++ plugin source
+- [src/cubit_to_netgen/](../../src/cubit_to_netgen/) - converter source (`radia.cubit_to_netgen`)
 - [validation_test/cubit/](../../validation_test/cubit/) - Cubit validation cases; see each case's execution requirements and recorded evidence
 
 The solver-independent analytic examples now live in `validation_test/radia_mcp/`. Saved showcase records retain the source paths from their original revision; their adjacent historical JSON files remain unchanged.

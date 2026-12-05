@@ -7,9 +7,8 @@ examples -> validation_test promotion target.  Runs:
 
   1. `mesh_and_export.py` -- builds a 1/4 sector magnetic-sphere mesh
      (mu_r = 100, R = 0.20 m, Kelvin offset 0.60 m) and exports
-     `.vol` at orders 1, 2, 3 into a temporary directory, with the
-     radia-mcp Cubit plugin (RADIA_CUBIT_PLUGIN_DIR; skipped visibly
-     when unset).
+     `.vol` at orders 1, 2, 3 into a temporary directory with
+     radia.cubit_to_netgen (licensed Cubit; RADIA_RUN_CUBIT_TESTS=1).
 
   2. `solve_p_convergence.py` -- loads each .vol, runs the
      Omega-Reduced Omega + Kelvin solver, probes Hz at the origin.
@@ -68,16 +67,11 @@ import kelvin_pair_oracle  # noqa: E402
 class TestCubitKelvin14PConvergence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        plugin_dir = os.environ.get("RADIA_CUBIT_PLUGIN_DIR")
-        if not plugin_dir:
-            raise unittest.SkipTest(
-                "RADIA_CUBIT_PLUGIN_DIR (directory holding cubit_to_vol_export.dll) "
-                "is not set; this validation needs licensed Cubit and the plugin")
         cls.tmp = tempfile.TemporaryDirectory()
         out = cls.tmp.name
         cls.mesh_log = _run("mesh_and_export.py",
                             ["--orders", "1,2,3", "--mesh-size", "0.025",
-                             "--plugin-dir", plugin_dir, "--out-dir", out])
+                             "--out-dir", out])
         cls.json_path = os.path.join(out, "p_convergence.json")
         cls.solve_log = _run("solve_p_convergence.py",
                              ["--orders", "1,2,3", "--in-dir", out,

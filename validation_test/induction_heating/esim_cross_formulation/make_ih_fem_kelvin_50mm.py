@@ -1,5 +1,5 @@
 """Generate the 50 mm-workpiece FEM-Kelvin mesh for the ESIM
-cross-formulation validation lane (Cubit-embedded Python).
+cross-formulation validation lane (Cubit Python API, external CPython).
 
 This is the SA-26-070 chapter-5 benchmark workpiece size
 (dia. 50 mm x height 25 mm), meshed as a HCurl A + Kelvin domain so
@@ -30,9 +30,11 @@ The Kelvin helper is radia_mcp.cubit.kelvin.add_kelvin_cubit.  Set
 """
 import os
 
+import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, before Cubit
 import cubit
 
-from radia_mcp.cubit.kelvin import add_kelvin_cubit, export_arguments
+from radia_mcp.cubit.kelvin import add_kelvin_cubit
+from radia_mcp.cubit import vol_mesh
 
 # `__file__` is undefined when this script is exec()'d by make_meshes.py
 # inside a single cubit.init session; RADIA_50MM_VOL_OUT then supplies
@@ -118,10 +120,10 @@ cubit.cmd('sideset 3 name "sibc"')
 info = add_kelvin_cubit(R=R_air, symmetry=["z"])
 
 # === 11. Export ===
-# The plugin writes the Kelvin pairs and needs a fresh output path.
-cubit.cmd('export vol "%s" order 1 %s overwrite' % (OUT_VOL, export_arguments(info)))
+# radia.cubit_to_netgen writes the Kelvin pairs.
+vol_mesh.mesh_from_cubit(1, kelvin=info).Save(OUT_VOL)
 if not os.path.isfile(OUT_VOL):
-    raise RuntimeError("export vol wrote no file: %s" % OUT_VOL)
+    raise RuntimeError("cubit_to_netgen wrote no file: %s" % OUT_VOL)
 
 print()
 print("make_ih_fem_kelvin_50mm.py: done")
