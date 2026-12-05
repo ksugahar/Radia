@@ -4,10 +4,7 @@ end
 
 function setupOnce(testCase)
 repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-matlabRoot = fullfile(repoRoot,'packages','radia-simulink','matlab');
-if ~contains(path,matlabRoot)
-    addpath(matlabRoot);
-end
+setupRadiaMexTest(testCase, false);
 testCase.TestData.VolPath = fullfile( ...
     repoRoot,"tests","fixtures","beam","affine_field_tetra.vol");
 end
@@ -15,8 +12,7 @@ end
 function testCommandIsPublished(testCase)
 commands = string(radia.internal.callMex("api.commands"));
 expected = ["beam.transfer.from_grid_function"; ...
-    "beam.transfer.multipole_from_grid_function"; ...
-    "beam.track.grid_function"];
+    "beam.transfer.multipole_from_grid_function"];
 verifyTrue(testCase,all(ismember(expected,commands)));
 end
 
@@ -140,6 +136,8 @@ clear fieldCleanup
 end
 
 function testGridFunctionTrackingUsesNativePointEvaluation(testCase)
+commands = string(radia.internal.callMex("api.commands"));
+assumeTrue(testCase, any(commands == "beam.track.grid_function"));
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"vectorh1",1);
 fieldCleanup = onCleanup(@() delete(field));

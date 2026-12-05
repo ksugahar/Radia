@@ -20,8 +20,7 @@ end
 function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
-radia.setup(Force=true);
+setupRadiaMexTest(testCase, false);
 [path, reference] = loadPythonReference(repoRoot);
 testCase.TestData.referencePath = path;
 testCase.TestData.reference = reference;
@@ -75,7 +74,7 @@ verifyEqual(testCase, actual.sigma_mass, expectedM, ...
 end
 
 function testInvalidGeometryFailsLoudly(testCase)
-call = @() radia_mex('axifem.q1_magnetic_element_matrices', ...
+call = @() radia_mex('axifem.q1_magnetic_element_matrices', 'cpu', ...
     2.0e-3, 1.0e-3, 0.0, 1.0e-3, 4*pi*1e-7, 5.8e7);
 verifyError(testCase, call, "radia:mex:Exception");
 end
@@ -90,7 +89,7 @@ verifyEqual(testCase, actual.sigma_mass, expectedM, ...
 end
 
 function [path, reference] = loadPythonReference(repoRoot)
-path = string(tempname("C:\temp")) + ".mat";
+path = string(tempname) + ".mat";
 pythonExecutable = string(getenv("RADIA_PYTHON_EXECUTABLE"));
 if strlength(pythonExecutable) == 0
     pythonExecutable = "python";
