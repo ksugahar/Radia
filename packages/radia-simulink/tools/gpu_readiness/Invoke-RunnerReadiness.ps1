@@ -56,7 +56,7 @@ try {
     if (@($vs).Count -ne 1 -or -not $vs) { throw 'VS2022 C++ instance missing.' }
     $msvc = (Get-Content -LiteralPath (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
     if ($msvc -ne '14.44.35207') { throw 'Approved MSVC 14.44.35207 required; VS2026 is excluded.' }
-    $summary.toolchain = @{ vs_major=17; msvc=$msvc; root_sha256=(Fingerprint $vs); scope='discovery only, no compiler or mexcuda execution' }
+    $summary.toolchain = @{ vs_major=17; msvc=$msvc; root_sha256=(Fingerprint $vs); scope='discovery only' }
     $env:OMP_NUM_THREADS='2'; $env:MKL_NUM_THREADS='2'; $env:OPENBLAS_NUM_THREADS='2'
     $env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'; $env:PYTHONDONTWRITEBYTECODE='1'
     $batchLog = Join-Path $EvidenceDir 'matlab-batch.log'

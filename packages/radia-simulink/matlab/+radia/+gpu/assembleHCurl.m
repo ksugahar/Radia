@@ -1,5 +1,5 @@
 function [fem,info] = assembleHCurl(volPath,boundaryLabels,options)
-%ASSEMBLEHCURL Build affine tet6 magnetic operators within MATLAB/mexcuda.
+%ASSEMBLEHCURL Build affine tet6 magnetic operators through the shared CUDA MEX.
 % NGSolve owns orientation, geometry, quadrature, shapes and gradient.
 % CUDA assembles nu*curl(u)*curl(v)+MassCoefficient*u*v and J*v in SI.
 % Positive mass fixes the gauge. This is a bounded formulation, not a general

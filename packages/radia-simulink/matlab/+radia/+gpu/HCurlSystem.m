@@ -36,7 +36,7 @@ classdef HCurlSystem < handle
             end
             self.Context=h;self.RHS=fem.rhs;wait(g);
             self.SetupInfo=struct('assembly',assembly,'ams_setup',setup,'total_seconds',toc(timer), ...
-                'backend','MATLAB/mexcuda GPU','geometry_and_coefficients_fixed',true);
+                'backend','MATLAB shared CUDA MEX','geometry_and_coefficients_fixed',true);
         end
         function [x,info]=solve(self,options)
             arguments
@@ -53,7 +53,7 @@ classdef HCurlSystem < handle
             wait(g);self.Solves=self.Solves+1;
             info=struct('linear',linear,'total_seconds',toc(timer),'solve_count',self.Solves, ...
                 'matrix_reused',true,'hierarchy_reused',true,'current_scale',options.CurrentScale, ...
-                'backend','MATLAB/mexcuda GPU');
+                'backend','MATLAB shared CUDA MEX');
         end
         function delete(self)
             if ~self.Released

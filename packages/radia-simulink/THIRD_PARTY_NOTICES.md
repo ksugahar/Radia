@@ -7,7 +7,7 @@ See the component texts in LICENSE.
 | Dependency | License | Use |
 | --- | --- | --- |
 | NGSolve / Netgen | LGPL-2.1 | Dynamically linked, separately installed pip dependencies for finite elements and meshing. |
-| NVIDIA CUDA runtime pip packages | NVIDIA EULA | Optional dependency runtimes (for example through PyTorch); never bundled. MATLAB mexcuda uses MATLAB's supplied toolkit. |
+| NVIDIA CUDA runtime pip packages | NVIDIA EULA | Optional dependency runtimes (for example through PyTorch); never bundled. The shared CUDA MEX uses MATLAB's supplied toolkit. |
 | Intel MKL | Intel Simplified Software License | Separate pip dependency for dense BLAS/LAPACK; never bundled. |
 | Intel compiler runtime | Intel runtime license supplied with the dependency | Separately installed pip runtime for native dependencies; never bundled. |
 
