@@ -86,7 +86,7 @@ def layer_overhang(solids, bridge: float) -> dict:
     levels = np.arange(lo[2] + 0.05 * d, hi[2], h / 2)
     parity = [np.zeros(len(x) * len(y), bool) for _ in solids]
     done = [0] * len(solids)
-    recent, worst, place = [], 0.0, None
+    recent, worst, place, bridged = [], 0.0, None, []
     reach = math.ceil(bridge / d) + 1  # end cells, rounding
     for z in levels:
         layer = np.zeros(len(x) * len(y), bool)
@@ -106,7 +106,10 @@ def layer_overhang(solids, bridge: float) -> dict:
             threshold = max(h * math.tan(math.radians(worst)), d)
             cells = np.argwhere(layer & (distance > threshold + 1e-9))
             if len(cells):
-                cells = cells[~_bridged(below, cells, reach)]
+                carried = _bridged(below, cells, reach)
+                if carried.any():
+                    bridged.append(round(float(z), 2))
+                cells = cells[~carried]
             if len(cells):
                 values = distance[cells[:, 0], cells[:, 1]]
                 k = int(values.argmax())
@@ -118,4 +121,8 @@ def layer_overhang(solids, bridge: float) -> dict:
     result = {"max_deg": round(worst, 1), "step_mm": round(h, 3), "resolution_mm": round(d, 3)}
     if place:
         result["at"] = place
+    if bridged:
+        # overhangs left out of max_deg because a bridge carries them
+        result["bridged_z"] = [bridged[0], bridged[-1]]
+        result["bridged_layers"] = len(bridged)
     return result

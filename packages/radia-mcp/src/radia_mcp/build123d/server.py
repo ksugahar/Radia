@@ -482,6 +482,8 @@ def build123d_repeated_cavity_source_replay_gate(summary_json: str) -> str:
 # ============================================================
 
 _B3D_ERROR_HEURISTICS: list[tuple[str, str]] = [
+    ("to_tuple",                 "build123d 0.13 Vector has no to_tuple: use tuple(v) or (v.X, v.Y, v.Z)."),
+    ("'bool' object is not callable", "is_valid, volume, area and center-like values are properties: write shape.is_valid, not shape.is_valid()."),
     ("must define build(params)", "Wrap the code: def build(params): ... return part. params may be empty."),
     ("nameerror",                "Undefined name — check imports. build123d exposes everything via `from build123d import *` (already prepended)."),
     ("attributeerror",           "Wrong object type. Use `build123d_lookup(query=...)` to find the right method."),
@@ -4984,7 +4986,8 @@ async def build123d_print_check(path: str, limits: dict[str, float] | None = Non
     size at most 200 per axis; no floating part and no closed cavity.
     layer_overhang reports the worst overhang between slices, which also sees
     sharp edges and points that start in mid-air; it fails the part only when
-    limits has layer_deg. Override numbers with limits, e.g. {"wall": 2}. `problems` names each
+    limits has layer_deg; overhangs that a bridge carries are left out of it and
+    reported as bridged_z (first and last height) instead. Override numbers with limits, e.g. {"wall": 2}. `problems` names each
     broken rule and a place. Surfaces are sampled, so features under about
     1 mm can be missed: `printable` means no problem was found.
     """
