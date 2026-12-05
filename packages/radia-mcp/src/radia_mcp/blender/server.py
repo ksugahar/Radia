@@ -92,6 +92,41 @@ def blender_field_lines(dataset_path: str, out_dir: str, spec_json: str = "{}") 
         return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
 
 
+@mcp.tool(meta={"caeai.maturity": "artifact_gate"})
+def blender_field_lines_video(manifest_path: str, out_dir: str, spec_json: str = "{}") -> str:
+    """Render a clip of traced field lines (one dataset per solver step) to frames, an edit .blend and an MP4.
+
+    Input: a `radia.field-lines-video.v1` manifest (JSON): fps, frames (list of
+    `radia.field-lines.v1` HDF5 paths relative to the manifest; each holds
+    points/B_T or points/E_V_per_m, optional bodies with rgb/alpha and optional
+    surfaces/<name> scalar maps), one fixed camera {location_m, target_m, up,
+    lens_mm} and text strips {name, body, x, y, size, start, end, rgba}.
+    Frames are rendered WITHOUT text; the text strips live in <stem>_edit.blend
+    (Video Sequencer), from which <stem>.mp4 is encoded, so wording can change
+    without re-rendering.  Sampled frames are saved as check_NNNN.blend and
+    reopened in a separate process; tubes, colours, the stored vector, bodies
+    and surface colours are compared with that frame's dataset, and the edit
+    and MP4 are reopened to compare strips, text and frame count.
+
+    spec_json (optional keys): colormap, color_scale (linear|log), field_scale
+    ("global" or [lo, hi]), log_decades, surface_colormap, surface_scale,
+    tube_radius_m, tube_sides, line_emission, surface_emission, body_alpha,
+    background_rgb, sun_energy, samples, threads (<= 8), workers (<= 6),
+    resolution [w, h], check_frames, font_path.
+    Requires RADIA_BLENDER_EXE.  status "mismatch" means a check failed.
+    """
+    from .field_animation import BlenderWorkerError
+    from .field_lines_video import field_lines_video
+
+    try:
+        spec = json.loads(spec_json or "{}")
+        if not isinstance(spec, dict):
+            raise ValueError("spec_json must be a JSON object")
+        return json.dumps(field_lines_video(manifest_path, out_dir, spec), indent=1)
+    except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
+        return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
+
+
 @mcp.tool()
 def blender_usage() -> str:
     """Usage, input contract, fidelity rules and headless verification for Blender animation."""

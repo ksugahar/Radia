@@ -87,6 +87,29 @@ Trace with radia.field_lines.trace_field_lines, write with
 radia.field_lines.write_field_lines_h5, then call blender_field_lines.  Gmsh is
 not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 
+## Field-line clips (blender_field_lines_video)
+One `radia.field-lines.v1` dataset per frame, listed in a `radia.field-lines-video.v1`
+manifest (fps, frames relative to the manifest, optional time_s, one fixed camera
+{location_m, target_m, up, lens_mm}, text strips {name, body, x, y, size, start, end, rgba}).
+- A dataset holds exactly one of points/B_T or points/E_V_per_m (the tracer writes
+  B_T; rename it for an E field).  bodies/<name> may carry attrs rgb and alpha;
+  surfaces/<name>/{vertices_m, triangles, values} (values per vertex, finite,
+  >= 0, attrs unit and quantity) draw a scalar map such as |J|.
+- Colour scales are fixed for the whole clip: lines log (default 3 decades below
+  the clip maximum) or linear; each surface linear from 0 to its clip maximum.
+- Frames are rendered by Cycles WITHOUT text; the text strips live in
+  <stem>_edit.blend (Video Sequencer), from which the MP4 is encoded.
+- Check: sampled frames (first, middle, last by default) are saved as
+  check_NNNN.blend and reopened; the edit and the MP4 are reopened for strips,
+  text and frame count.  Up to 6 Blender workers, at most 8 threads each.
+- Producer demos (data only): docs/blender_video/bar_magnets_clip.py (closed-form
+  blocks), rotating_magnet_copper_clip.py (A-phi FEM eddy current, closed-form
+  cube + Biot-Savart, |J| map), microwave_E_lines_clip.py (HCurl, four ports).
+- On Windows never build a frame pattern as Path(dir) / "{:04d}.png": "{:" reads
+  as a drive and the folder is dropped.  Pass the folder and add the name.
+- A port power balance sums the Poynting flux over every port (outgoing waves
+  leave through the unfed ports too); only then does inflow equal the loss.
+
 ## Time-harmonic E-field lines (lessons from a 2.45 GHz microwave-oven video)
 Model: NGSolve HCurl order 2, complex, PEC walls, static condensation, one
 direct factorisation reused for every right-hand side.  Lines show

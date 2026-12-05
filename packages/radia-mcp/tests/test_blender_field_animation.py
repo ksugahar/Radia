@@ -243,7 +243,7 @@ def test_worker_rejects_unknown_spec_options_and_distinguishes_colormaps(monkeyp
     assert set(worker._COLORMAP_NAMES) == set(fa.COLORMAPS)
     # The worker draws exactly the table the wrapper sends, with the same lookup.
     for name, rgb in fa.COLORMAPS.items():
-        worker._LUT = (name, [tuple(c) for c in rgb])
+        worker._LUT.clear(); worker._LUT[name] = [tuple(c) for c in rgb]
         for t in (0.0, 0.1, 0.37, 0.5, 0.8, 1.0):
             assert np.allclose(worker._cmap(t, name), fa.expected_color(t, name), atol=0), (name, t)
     assert worker._VALID_STYLES == fa.STYLES and worker._VALID_CAMERAS == fa.CAMERAS

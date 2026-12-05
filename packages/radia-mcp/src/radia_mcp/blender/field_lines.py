@@ -16,6 +16,8 @@ import numpy as np
 from .field_animation import CAMERAS, COLORMAPS, _run, _sha256, resolve_worker
 
 SCHEMA = "radia.field-lines.v1"
+# Traced vector: exactly one per file; it keeps its own symbol and unit in the scene.
+FIELDS = {"B_T": ("B", "T"), "E_V_per_m": ("E", "V/m")}
 DEFAULT_SPEC = {
     "tube_radius_m": None, "tube_sides": 8, "field_scale": "global", "colormap": "viridis",
     "cameras": ["isometric"], "up_axis": "z", "body_alpha": 0.35, "title": "Magnetic field lines",
@@ -35,9 +37,20 @@ def load_dataset(path):
         closed = f["lines/closed"][()].astype(bool)
         seed = f["lines/seed_index"][()]
         end = [v.decode() if isinstance(v, bytes) else str(v) for v in f["lines/end"][()]]
-        xyz, b = f["points/xyz_m"][()], f["points/B_T"][()]
+        present = [k for k in FIELDS if f"points/{k}" in f]
+        if len(present) != 1:
+            raise ValueError(f"invalid dataset: needs exactly one of {['points/' + k for k in FIELDS]}, "
+                             f"found {present}")
+        key = present[0]
+        xyz, b = f["points/xyz_m"][()], f[f"points/{key}"][()]
         bodies = {name: (g["vertices_m"][()], g["triangles"][()])
                   for name, g in f.get("bodies", {}).items()}
+        looks = {name: {k: np.asarray(g.attrs[k], float) for k in ("rgb", "alpha") if k in g.attrs}
+                 for name, g in f.get("bodies", {}).items()}
+        surfaces = {name: {"vertices": g["vertices_m"][()], "triangles": g["triangles"][()],
+                           "values": g["values"][()],
+                           "unit": _text(g.attrs.get("unit", "")), "quantity": _text(g.attrs.get("quantity", name))}
+                    for name, g in f.get("surfaces", {}).items()}
         prov = {k: (v.decode() if isinstance(v, bytes) else
                     v.tolist() if hasattr(v, "tolist") else v) for k, v in f.attrs.items()}
     n, size = len(closed), np.diff(off)
@@ -50,15 +63,36 @@ def load_dataset(path):
     if not (np.all(np.isfinite(xyz)) and np.all(np.isfinite(b))):
         raise ValueError("invalid dataset: non-finite points or B")
     for name, (v, t) in bodies.items():
-        if (v.ndim != 2 or v.shape[1] != 3 or not np.all(np.isfinite(v)) or t.ndim != 2
-                or t.shape[1] != 3 or not len(t) or t.min() < 0 or t.max() >= len(v)):
-            raise ValueError(f"invalid dataset: body {name!r}")
+        _check_triangles(v, t, f"body {name!r}")
+        rgb, alpha = looks[name].get("rgb"), looks[name].get("alpha")
+        if rgb is not None and (rgb.shape != (3,) or not np.all((rgb >= 0) & (rgb <= 1))):
+            raise ValueError(f"invalid dataset: body {name!r} rgb must be 3 values in [0, 1]")
+        if alpha is not None and not (alpha.shape == () and 0 < float(alpha) <= 1):
+            raise ValueError(f"invalid dataset: body {name!r} alpha must be in (0, 1]")
+    for name, sf in surfaces.items():
+        _check_triangles(sf["vertices"], sf["triangles"], f"surface {name!r}")
+        val = sf["values"]
+        if val.shape != (len(sf["vertices"]),) or not np.all(np.isfinite(val)) or np.any(val < 0):
+            raise ValueError(f"invalid dataset: surface {name!r} values must be finite, >= 0, one per vertex")
     data = {"offset": off, "closed": closed, "seed_index": seed, "end": end,
-            "xyz": xyz, "B": b, "bodies": bodies, "provenance": prov}
+            "xyz": xyz, "B": b, "bodies": bodies, "provenance": prov,
+            "field": {"key": key, "symbol": FIELDS[key][0], "unit": FIELDS[key][1]},
+            "body_looks": {k: {kk: vv.tolist() for kk, vv in v.items()} for k, v in looks.items()},
+            "surfaces": surfaces}
     seg = segments(data)
     if np.any(np.linalg.norm(xyz[seg[:, 1]] - xyz[seg[:, 0]], axis=1) <= 0):
         raise ValueError("invalid dataset: repeated consecutive points")
     return data
+
+
+def _text(v):
+    return v.decode() if isinstance(v, bytes) else str(v)
+
+
+def _check_triangles(v, t, what):
+    if (v.ndim != 2 or v.shape[1] != 3 or not np.all(np.isfinite(v)) or t.ndim != 2
+            or t.shape[1] != 3 or not len(t) or t.min() < 0 or t.max() >= len(v)):
+        raise ValueError(f"invalid dataset: {what}")
 
 
 def segments(data):
@@ -73,7 +107,8 @@ def segments(data):
 
 
 def _diagonal(data):
-    pts = np.concatenate([data["xyz"], *(v for v, _ in data["bodies"].values())])
+    pts = np.concatenate([data["xyz"], *(v for v, _ in data["bodies"].values()),
+                          *(sf["vertices"] for sf in data.get("surfaces", {}).values())])
     return float(np.linalg.norm(pts.max(0) - pts.min(0)))
 
 
@@ -131,8 +166,27 @@ def field_lines(dataset_path, out_dir, spec=None, timeout_s=3600):
             "note": "Rendering readability is not numerical validation; points and B are the tracer's."}
 
 
-def compare(data, back, spec, scale):
-    """Independent comparison of the reopened tubes with the dataset."""
+def color_fraction(values, mode, lo, hi):
+    """Colour-table position in [0, 1] of values on a fixed linear or log scale."""
+    v = np.asarray(values, float)
+    if mode == "log":
+        u = np.log(np.maximum(v, 1e-300) / lo) / np.log(hi / lo)
+    else:
+        u = (v - lo) / (hi - lo)
+    return np.clip(u, 0.0, 1.0)
+
+
+def table_colors(fraction, colormap):
+    """Lookup convention of colormaps.json: 256 equal bins, no interpolation."""
+    table = np.asarray(COLORMAPS[colormap], dtype=float)
+    return table[np.minimum((np.asarray(fraction) * 256).astype(int), 255)]
+
+
+def compare(data, back, spec, scale, color_t=None, surface_t=None):
+    """Independent comparison of the reopened tubes with the dataset.
+
+    color_t / surface_t: expected colour-table positions (lines; {surface: per vertex}) when the
+    caller uses its own fixed scale; otherwise lines use abs field / scale on a linear scale."""
     fails, err = [], {}
     diag, radius = _diagonal(data), float(spec["tube_radius_m"])
     n = len(data["xyz"])
@@ -158,8 +212,7 @@ def compare(data, back, spec, scale):
     err["position_over_diagonal"] = float(np.linalg.norm(centre - data["xyz"], axis=1).max() / diag)
     err["radius_m"] = float(max(np.abs(rmin - radius).max(), np.abs(rmax - radius).max()))
     mag = np.linalg.norm(data["B"], axis=1)
-    table = np.asarray(COLORMAPS[spec["colormap"]], dtype=float)
-    want = table[np.minimum((np.clip(mag / scale, 0.0, 1.0) * 256).astype(int), 255)]
+    want = table_colors(np.clip(mag / scale, 0.0, 1.0) if color_t is None else color_t, spec["colormap"])
     err["color"] = float(np.abs(colour - want[:, None, :]).max())
     stored = np.asarray(back["B"], dtype=float).reshape(-1, 3)
     if stored.shape != data["B"].shape:
@@ -190,6 +243,28 @@ def compare(data, back, spec, scale):
             if (gv.shape != v.shape or np.abs(gv - v).max() > 1e-6 * diag
                     or not np.array_equal(np.asarray(got["triangles"]), t)):
                 fails.append(f"body {name!r} differs")
+    for name, look in data.get("body_looks", {}).items():
+        got = back.get("bodies", {}).get(name, {})
+        for key, value in look.items():
+            if key not in got or np.abs(np.asarray(got[key], float) - np.asarray(value, float)).max() > 1e-6:
+                fails.append(f"body {name!r} {key} differs")
+    surfaces = data.get("surfaces", {})
+    if set(back.get("surfaces", {})) != set(surfaces):
+        fails.append("surface names differ")
+    else:
+        for name, sf in surfaces.items():
+            got = back["surfaces"][name]
+            gv = np.asarray(got["vertices"], dtype=float)
+            if (gv.shape != sf["vertices"].shape or np.abs(gv - sf["vertices"]).max() > 1e-6 * diag
+                    or not np.array_equal(np.asarray(got["triangles"]), sf["triangles"])):
+                fails.append(f"surface {name!r} geometry differs")
+                continue
+            if surface_t is not None:
+                want_s = table_colors(surface_t[name], spec["surface_colormap"])
+                e = float(np.abs(np.asarray(got["color"], float) - want_s).max())
+                err[f"surface_color_{name}"] = e
+                if not e <= 1e-5:
+                    fails.append(f"surface {name!r} color error {e:.2e}")
     return {"passed": not fails, "failures": fails, "errors": err,
             "tolerances": {"position_over_diagonal": 1e-6, "radius_m": radius_tol,
                            "color": 1e-5, "B_rel": 1e-6}}
