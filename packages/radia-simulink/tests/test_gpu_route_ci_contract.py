@@ -36,6 +36,35 @@ def test_shipped_route_is_required(route):
     assert re.findall(r"\b(?:return|break|continue)\b", command) == []
 
 
+@pytest.mark.parametrize(
+    "name, harness, arguments, result, verdict",
+    [
+        ("GPU Poisson precision", "ngsolve_cuda_mex/run_poisson.py",
+         '--binary-dir `"$root/checks/routes`" --maxh 0.24 --threads 1', "poisson", "passed"),
+        ("FMM physics", "ams_cuda/fmm_physics.py",
+         '--binary `"$root/checks/routes`" --matlab `"$matlab`"', "fmm", "accepted"),
+    ],
+    ids=["poisson", "fmm"],
+)
+def test_analytic_device_check_is_required(name, harness, arguments, result, verdict):
+    job = load_workflow("radia-simulink-a100")["validate"]
+    matches = [step for step in job["steps"] if step.get("name") == name]
+    assert len(matches) == 1, f"Expected one mandatory entry for {name}, found {len(matches)}"
+    step = matches[0]
+    assert "if" not in step and "continue-on-error" not in step
+    command = step["run"]
+    assert f"validation_test/{harness} {arguments}" in command
+    assert f"{result}-result/result.json" in command
+    assert f"$result.{verdict} -ne $true" in command
+    assert "$result.build.source_commit -cne $env:GITHUB_SHA" in command
+    assert "exit $LASTEXITCODE" in command
+    assert re.findall(r"\b(?:return|break|continue)\b", command) == []
+    assert any(
+        f"{result}-result/result.json" in step.get("with", {}).get("path", "")
+        for step in job["steps"] if step.get("uses") == "actions/upload-artifact@v4"
+    )
+
+
 def test_qualification_consumes_prebuilt_payload():
     qualification = load_workflow("radia-simulink-a100")
     job = qualification["validate"]
@@ -51,3 +80,5 @@ def test_qualification_consumes_prebuilt_payload():
     assert "cmake --build $cpu --target _radia_pybind radia_mex" in build
     assert "shipped_oracle.py $routes $routes" in build
     assert "real_thermal_fixture.py" in build
+    assert 'WriteAllText("$routes/build.json"' in build
+    assert 'Get-FileHash -LiteralPath "$routes/radia_mex.mexw64"' in build

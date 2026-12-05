@@ -8,7 +8,6 @@ import math
 import os
 from pathlib import Path
 import platform
-import socket
 import statistics
 import subprocess
 import sys
@@ -26,6 +25,10 @@ def run(args):
     out = args.out.resolve(); out.mkdir(parents=True,exist_ok=False)
     if args.threads != 1:
         raise ValueError("The CUDA validation route requires serial NGSolve preprocessing (--threads 1)")
+    build = json.loads((args.binary_dir / "build.json").read_bytes())
+    binary = args.binary_dir / "radia_mex.mexw64"
+    if hashlib.sha256(binary.read_bytes()).hexdigest() != build["binary_sha256"]:
+        raise RuntimeError("Binary hash mismatch")
     ng.SetNumThreads(1)
     cases=[]
     os.environ['RADIA_TOOLBOX_WHEEL_PYTHON'] = sys.executable
@@ -100,12 +103,12 @@ def run(args):
             cases.append(row)
             (case/'result.json').write_text(json.dumps(row,indent=2,default=convert)+'\n')
             print(json.dumps({k:row[k] for k in ('free_dofs','gpu_true_relative_residual','gpu_vs_cpu_direct_relative_l2','gpu_resident_speedup_vs_cpu_cg')}),flush=True)
-        result=dict(schema='radia.ngsolve-cuda-poisson.v1',passed=True,hostname=socket.gethostname(),
-                    platform=platform.platform(),python=sys.executable,versions={n:md.version(n) for n in ('ngsolve-radia','netgen-mesher-radia','numpy','scipy','matlabengine')},
+        result=dict(schema='radia.ngsolve-cuda-poisson.v1',passed=True,
+                    platform=platform.platform(),python_version=platform.python_version(),versions={n:md.version(n) for n in ('ngsolve-radia','netgen-mesher-radia','numpy','scipy','matlabengine')},
                     ngsolve_upstream_cuda_enabled=bool(ng.config.USE_CUDA),cpu_threads=args.threads,taskmanager_used=False,
                     matlab_startup_seconds=startup,gateway_checks=dict(gateway),python_peak_rss_bytes=psutil.Process().memory_info().peak_wset,
                     source_commit=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip(),
-                    build=json.loads((args.binary_dir/'build.json').read_text()),
+                    build=build,
                     limitations=['Assembled CSR bridge, not an upstream NGSolve matrix-free CUDA backend',
                                  'Jacobi PCG only; IC/AMS/HDiv-MMM not implemented by this experiment',
                                  'CPU/GPU CG stopping norms differ; true residual and direct-reference parity are checked',
@@ -131,5 +134,5 @@ if __name__=='__main__':
         args.out.mkdir(parents=True,exist_ok=True)
         (args.out/'failed-result.json').write_text(json.dumps(dict(
             schema='radia.ngsolve-cuda-poisson.v1',passed=False,
-            hostname=socket.gethostname(),error=str(error),python=sys.executable),indent=2)+'\n')
+            error=str(error),python_version=platform.python_version()),indent=2)+'\n')
         raise

@@ -301,6 +301,11 @@ jobs:
           $shipped = @(Get-ChildItem $cpu -Recurse -File -Filter 'radia_mex.mexw64')
           if ($shipped.Count -ne 1) { throw 'Expected one shared CUDA MEX' }
           Copy-Item -LiteralPath $shipped[0].FullName -Destination $routes
+          $sharedReceipt = @{
+            source_commit = $source.source_commit
+            binary_sha256 = (Get-FileHash -LiteralPath "$routes/radia_mex.mexw64").Hash.ToLowerInvariant()
+          }
+          [IO.File]::WriteAllText("$routes/build.json", ($sharedReceipt | ConvertTo-Json) + "`n")
           & $python -B validation_test/ams_cuda/shipped_oracle.py $routes $routes validation_test/ams_cuda/native_hcurl_labels.json prepare all
           & $python -B validation_test/ih_cuda/real_thermal_fixture.py "$routes/ih-thermal-fixture.json"
           $gpu = Join-Path $scratch 'gpu'
