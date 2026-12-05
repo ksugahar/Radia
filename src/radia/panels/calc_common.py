@@ -78,8 +78,8 @@ def setup_cubit(cub5_path=None, load_plugins=False):
 
     Args:
         cub5_path: Optional .cub5 file to open after init.
-        load_plugins: If True, set CUBIT_PLUGIN_DIR so the
-            `export vol` command plugin is available.
+        load_plugins: If True, set CUBIT_PLUGIN_DIR to Cubit's own
+            plugins folder before cubit.init().
 
     Returns:
         cubit module (or None if Cubit unavailable)
@@ -127,23 +127,21 @@ def _clean_cubit_paths():
 
 
 def export_mesh(cubit_mod, order=2, surface_only=False, split_quads=None):
-    """Export Cubit mesh to NGSolve via C++ export vol command.
+    """Convert the Cubit mesh to NGSolve in memory with radia.cubit_to_netgen.
 
     Args:
         cubit_mod: Cubit module (already initialized with model open)
         order: Curve order (1-5)
-        surface_only: True for BEM surface mesh (auto-extracts from volume)
+        surface_only: Unused (kept for API compatibility)
         split_quads: Unused (kept for API compatibility)
 
     Returns:
         ngsolve.Mesh
     """
-    import tempfile
     setup_paths()
-    from ngsolve import Mesh as NGMesh
-    vol_path = tempfile.mktemp(suffix='.vol')
-    cubit_mod.cmd(f'export vol "{vol_path}" order {order} overwrite')
-    return NGMesh(vol_path)
+    from ngsolve import Mesh as NGMesh  # load NGSolve before the converter
+    from radia import cubit_to_netgen
+    return NGMesh(cubit_to_netgen.build(order=int(order)))
 
 
 # ============================================================
