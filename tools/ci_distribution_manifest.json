@@ -142,9 +142,6 @@
         "CudaMexOnly": [
           "radia-simulink"
         ],
-        "AmsCudaOnly": [
-          "radia-simulink"
-        ],
         "ProjectionCudaOnly": [
           "radia-simulink"
         ],
