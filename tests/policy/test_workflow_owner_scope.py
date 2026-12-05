@@ -177,7 +177,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     assert {p for p in shared if p.startswith("src/core/")} == core | {
         "src/core/radia_mex_sparse_symmetry.h", "src/core/gpu/hdiv/cmake/HDivKernels.cmake"}
     lane = MANIFEST["lanes"]["radia-simulink"]
-    assert set(lane["events"]) == {"workflow_dispatch"}
+    assert set(lane["events"]) == {"workflow_dispatch", "workflow_call"}
     assert core - gpu_sources <= set(lane["required_paths"]) | {
         path for path in core if path.startswith("src/core/gpu/")
     } | {"src/core/rad_bem_galerkin.cpp", "src/core/rad_biot_savart_filaments.cpp",

@@ -225,6 +225,7 @@ jobs:
           retention-days: 30
 
   build-device-checks:
+    if: ${{ inputs.device_checks_only }}
     runs-on: [self-hosted, Windows, X64, gpu-a100]
     timeout-minutes: 60
     env:
@@ -250,7 +251,8 @@ jobs:
           $bootstrap = (Get-Command python -CommandType Application).Source
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'VS2022 build tools are required' }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $vs) { throw 'VS2022 build tools are required' }
           $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvarsall.bat'
           $env:RADIA_CHECK_BOOTSTRAP = $bootstrap
           $env:RADIA_CHECK_VENV = $venv

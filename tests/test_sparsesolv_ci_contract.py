@@ -575,6 +575,11 @@ def test_all_distribution_gates_are_hosted_and_preserve_full_manual_release_runs
         assert len(routers)==1 and _router_lane(routers[0])==lane, (lane, routers)
         for name,job in workflow['jobs'].items():
             if name in ('ci-impact', 'nightly-failure'):continue
+            if name == 'build-device-checks':
+                # Built only when the A100 workflow calls this one; ci-impact is skipped then.
+                assert job['if'] == '${{ inputs.device_checks_only }}'
+                assert gate['if'] == '${{ !inputs.device_checks_only }}'
+                continue
             assert 'ci-impact' in job['needs']
             assert "needs.ci-impact.outputs.required == 'true'" in job['if']
         assert IMPACT.required_for_event(lane,'workflow_dispatch',{},None,data)[0]
@@ -730,7 +735,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
         scripts = "\n".join(step.get("run", "") for job in workflow["jobs"].values()
                             for step in job.get("steps", []))
         if lane == "radia-simulink":
-            assert set(workflow["on"]) == set(definition["events"]) == {"workflow_dispatch"}
+            assert set(workflow["on"]) == set(definition["events"]) == {"workflow_dispatch", "workflow_call"}
             assert IMPACT.required_for_event(lane, "workflow_dispatch", {}, None, data)[0]
         for path in paths:
             if lane == "sparsesolv":
