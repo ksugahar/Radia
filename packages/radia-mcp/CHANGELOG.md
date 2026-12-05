@@ -7,6 +7,12 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add `blender_field_lines_video`: render a clip of traced field lines (one
+  dataset per frame) with one fixed camera; frames carry no text, text strips
+  live in the Video Sequencer edit `.blend` that encodes the MP4, and sampled
+  frames, the edit and the MP4 are reopened and checked.  Datasets may now hold
+  an E field (`points/E_V_per_m`), body colours and scalar surface maps.
+  Producer demos: `docs/blender_video/`.
 - Add `blender_field_lines`: draw traced field lines (`radia.field-lines.v1`
   HDF5) as tubes in Blender and check the reopened file against the dataset.
 - Run the Blender worker in the Blender executable (`RADIA_BLENDER_EXE`), which
