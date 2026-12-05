@@ -200,6 +200,15 @@ verifyEqual(testCase, string(h1Boundary.info().form), "boundary_coefficient");
 verifyGreaterThan(testCase, norm(h1BoundaryMatrix.sparse(), "fro"), 0);
 verifyGreaterThan(testCase, norm(hcurlBoundaryMatrix.sparse(), "fro"), 0);
 verifyGreaterThan(testCase, norm(hdivBoundaryMatrix.sparse(), "fro"), 0);
+oracle = matlabMexOracle();
+references = {h1BoundaryMatrix, hcurlBoundaryMatrix, hdivBoundaryMatrix};
+spaces = ["h1", "hcurl", "hdiv"];
+orders = [2, 1, 1];
+for k = 1:numel(spaces)
+    reference = oracle.boundary_forms(char(testCase.TestData.meshPath), ...
+        char(spaces(k)), int32(orders(k)));
+    verifyEqual(testCase, full(references{k}.sparse()), double(reference{1}), "AbsTol", 1e-12);
+end
 
 delete(h1WeightedMatrix);
 delete(h1BaseMatrix);
@@ -539,6 +548,16 @@ verifyGreaterThan(testCase, norm(hdivForm.vector().values()), 0);
 verifyGreaterThan(testCase, norm(h1BoundaryForm.vector().values()), 0);
 verifyGreaterThan(testCase, norm(hcurlBoundaryForm.vector().values()), 0);
 verifyGreaterThan(testCase, norm(hdivBoundaryForm.vector().values()), 0);
+oracle = matlabMexOracle();
+references = {h1BoundaryForm, hcurlBoundaryForm, hdivBoundaryForm};
+spaces = ["h1", "hcurl", "hdiv"];
+orders = [2, 1, 1];
+for k = 1:numel(spaces)
+    reference = oracle.boundary_forms(char(testCase.TestData.meshPath), ...
+        char(spaces(k)), int32(orders(k)));
+    verifyEqual(testCase, references{k}.vector().values(), ...
+        reshape(double(reference{2}), [], 1), "AbsTol", 1e-12);
+end
 
 delete(h1Form);
 delete(hcurlForm);

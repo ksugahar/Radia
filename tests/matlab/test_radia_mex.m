@@ -31,7 +31,8 @@ again = radia.ObjCntStuf(container);
 verifyClass(testCase, borrowed, "uint64");
 verifyNotEqual(testCase, borrowed, again);
 verifyNotEqual(testCase, borrowed, object);
-verifyEqual(testCase, radia.ObjGeoVol(borrowed), 6);
+oracle = matlabMexOracle();
+verifyTrue(testCase, isequal(radia.ObjGeoVol(borrowed), double(oracle.rectangular_current_volume(int32(0)))));
 radia.ObjScaleCur(borrowed, 2);
 field = radia.RadiaField(borrowed, "b");
 verifyEqual(testCase, field.fieldInfo().radia_obj, borrowed);
@@ -52,7 +53,8 @@ radia.UtiDel(object);
 cleanup = onCleanup(@() radia.UtiDel(copy));
 verifyClass(testCase, copy, "uint64");
 verifyNotEqual(testCase, copy, object);
-verifyEqual(testCase, radia.ObjGeoVol(copy), 6);
+oracle = matlabMexOracle();
+verifyTrue(testCase, isequal(radia.ObjGeoVol(copy), double(oracle.rectangular_current_volume(int32(0)))));
 end
 
 function testContainerRejectsCyclesBeforeAddingAnyObjects(testCase)
@@ -69,7 +71,8 @@ verifyError(testCase, @() radia.ObjAddToCnt(child, parent), "radia:mex:Exception
 verifyEqual(testCase, radia.ObjCntSize(child), 0);
 radia.ObjAddToCnt(child, object);
 verifyEqual(testCase, radia.ObjCntSize(child), 1);
-verifyEqual(testCase, radia.ObjGeoVol(parent), 6);
+oracle = matlabMexOracle();
+verifyTrue(testCase, isequal(radia.ObjGeoVol(parent), double(oracle.rectangular_current_volume(int32(2)))));
 end
 
 function deleteContainerFixture(alias, parent, child, object)
