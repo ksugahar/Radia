@@ -2,6 +2,11 @@ name: radia-simulink
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      device_checks_only:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
@@ -15,6 +20,7 @@ concurrency:
 
 jobs:
   ci-impact:
+    if: ${{ !inputs.device_checks_only }}
     runs-on: ubuntu-latest
     outputs:
       required: ${{ steps.route.outputs.required }}
@@ -163,9 +169,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./Build.ps1 -FmmCudaOnly -RequireNativeProvenance
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Test-only IC lifecycle gateway; the A100 run executes it without compiling.
-          python validation_test/ic_cuda/lifecycle_simulation.py --build-only --out build-ic-lifecycle
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $commit = git rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           function Select-ExactBuild($candidates) {
@@ -180,50 +183,13 @@ jobs:
           }
           $projection = Select-ExactBuild (Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory -Filter 'projection-cuda-*' | Where-Object LastWriteTimeUtc -ge $projectionStart)
           $fmm = Select-ExactBuild (Get-ChildItem build-fmm-cuda -Directory -Filter 'job-*')
-          # The plain HDiv MEX links the nvcc kernel object of this exact checkout.
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not $vs) { throw 'VS2022 build tools are required' }
-          $toolset = (Get-Content (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
-          if ($toolset -notmatch '^14[.]44[.]') { throw 'Default MSVC 14.44 is required' }
-          $cl = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
-          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
-          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a'
-          $cuda = Join-Path $matlab 'sys/cuda/win64/cuda'
-          $hdivRoot = Join-Path $env:RUNNER_TEMP "radia-hdiv-device-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          New-Item -ItemType Directory -Path $hdivRoot | Out-Null
-          $approval = Join-Path $hdivRoot 'admission.private.json'
-          @{ source_sha=$commit; owner="radia-simulink-$env:GITHUB_RUN_ID"; gpu_build_approved=$true;
-             scope='compile-only sm80; no GPU execution'; started_utc=[DateTimeOffset]::UtcNow.ToString('o') } |
-            ConvertTo-Json | Set-Content -LiteralPath $approval -Encoding utf8
-          $approvalHash = (Get-FileHash -LiteralPath $approval -Algorithm SHA256).Hash.ToLowerInvariant()
-          $hdivGpu = Join-Path $hdivRoot 'gpu'
-          $hdivDevice = Join-Path $hdivRoot 'mex'
-          $hdivFault = Join-Path $hdivRoot 'fault'
-          $bat = Join-Path $hdivRoot 'build.private.cmd'
-          @('@echo off', "call `"$vcvars`" > nul", 'if errorlevel 1 exit /b %errorlevel%',
-            "python tools/build_python_gpu.py --cuda-root `"$cuda`" --matlab-root `"$matlab`" --host-compiler `"$cl`" --architectures 80 --components _hdiv_cuda --output `"$hdivGpu`" --admission `"$approval`" --admission-sha256 $approvalHash",
-            'if errorlevel 1 exit /b %errorlevel%',
-            "python packages/radia-simulink/tools/build_hdiv_mex.py --gpu-build `"$hdivGpu`" --matlab-root `"$matlab`" --host-compiler `"$cl`" --output `"$hdivDevice`"",
-            'if errorlevel 1 exit /b %errorlevel%',
-            "python validation_test/hmatrix_cuda/device_fault/build_fault_mex.py --gpu-build `"$hdivGpu`" --matlab-root `"$matlab`" --host-compiler `"$cl`" --output `"$hdivFault`"",
-            'exit /b %errorlevel%') | Set-Content -LiteralPath $bat -Encoding utf8
-          & cmd.exe /d /c "`"$bat`""
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "RADIA_HDIV_DEVICE_BUILD=$hdivDevice" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          "RADIA_HDIV_FAULT_BUILD=$hdivFault" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "RADIA_HDIV_PROJECTION_BUILD=$projection" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "RADIA_FMM_BUILD=$fmm" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Build the radia module and stage the HDiv device module
+      - name: Build the Radia CPU module
         shell: pwsh
         run: |
           & ./Build.ps1 -RadiaOnly -RequireNativeProvenance
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Only the module and the receipt radia.gpu reads; the private receipt
-          # stays in the build root so the packaged tree remains clean.
-          $hdivGpu = Join-Path (Split-Path -Parent $env:RADIA_HDIV_DEVICE_BUILD) 'gpu'
-          Copy-Item -Path (Join-Path $hdivGpu '_hdiv_cuda*.pyd'),(Join-Path $hdivGpu '_hdiv_cuda*.pyd.build.json') -Destination src/radia
+          exit $LASTEXITCODE
       - name: Select portable projection build evidence
         if: always()
         shell: pwsh
@@ -259,3 +225,137 @@ jobs:
           path: ${{ runner.temp }}/projection-ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}/*.json
           if-no-files-found: warn
           retention-days: 30
+
+  build-device-checks:
+    runs-on: [self-hosted, Windows, X64, gpu-a100]
+    timeout-minutes: 60
+    env:
+      OMP_NUM_THREADS: '16'
+      MKL_NUM_THREADS: '16'
+      CMAKE_BUILD_PARALLEL_LEVEL: '16'
+      MKL_THREADING_LAYER: SEQUENTIAL
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build exact-source device check inputs in the wheel venv
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP "device-build-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $payload = Join-Path $scratch 'checks'
+          $venv = Join-Path $scratch 'venv'
+          $wheels = Join-Path $payload 'wheels'
+          New-Item -ItemType Directory $scratch,$payload,$wheels | Out-Null
+          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a'
+          $bootstrap = (Get-Command python -CommandType Application).Source
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'VS2022 build tools are required' }
+          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvarsall.bat'
+          $env:RADIA_CHECK_BOOTSTRAP = $bootstrap
+          $env:RADIA_CHECK_VENV = $venv
+          $env:RADIA_CHECK_ROOT = $scratch
+          $env:RADIA_CHECK_PAYLOAD = $payload
+          $env:RADIA_CHECK_WHEELS = $wheels
+          $env:RADIA_CHECK_MATLAB = $matlab
+          $env:RADIA_CHECK_VCVARS = $vcvars
+          $build = Join-Path $scratch 'build.cmd'
+          $command = @'
+          @echo off
+          setlocal
+          call "%RADIA_CHECK_VCVARS%" x64 -vcvars_ver=14.44 || exit /b 1
+          set "CL_EXE=%VCToolsInstallDir%bin\Hostx64\x64\cl.exe"
+          "%RADIA_CHECK_BOOTSTRAP%" -m venv "%RADIA_CHECK_VENV%" || exit /b 1
+          set "PATH=%RADIA_CHECK_VENV%\Scripts;%PATH%"
+          python -m pip wheel --wheel-dir "%RADIA_CHECK_WHEELS%" ".[gpu]" "%RADIA_CHECK_MATLAB%\extern\engines\python" || exit /b 1
+          for %%W in ("%RADIA_CHECK_WHEELS%\*.whl") do python -m pip install --no-deps "%%~fW" || exit /b 1
+          python -m pip install cmake ninja pybind11==3.0.2 "mkl-devel>=2026,<2027" || exit /b 1
+          pwsh -NoProfile -File "%RADIA_CHECK_ROOT%\native.ps1"
+          exit /b %errorlevel%
+          '@
+          [IO.File]::WriteAllText($build,$command)
+          $native = @'
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $scratch = $env:RADIA_CHECK_ROOT
+          $payload = $env:RADIA_CHECK_PAYLOAD
+          $wheels = $env:RADIA_CHECK_WHEELS
+          $matlab = $env:RADIA_CHECK_MATLAB
+          $cuda = Join-Path $matlab 'sys/cuda/win64/cuda'
+          $python = Join-Path $env:RADIA_CHECK_VENV 'Scripts/python.exe'
+          $repo = $PWD.Path
+          . ./tools/native_build_provenance.ps1
+          $source = Get-NativeBuildSourceIdentity -RepoRoot $repo
+          if ($source.source_dirty -or $source.source_commit -cne $env:GITHUB_SHA) { throw 'Expected the exact clean candidate' }
+          $ngsolve = (Get-Item "$wheels/ngsolve_radia-*.whl").FullName
+          $netgen = (Get-Item "$wheels/netgen_mesher_radia-*.whl").FullName
+          $ngsolveHash = (Get-FileHash -LiteralPath $ngsolve).Hash.ToLowerInvariant()
+          $netgenHash = (Get-FileHash -LiteralPath $netgen).Hash.ToLowerInvariant()
+          $cpu = Join-Path $scratch 'cpu'
+          cmake -S $repo -B $cpu -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF "-DCMAKE_CUDA_HOST_COMPILER=$env:CL_EXE" "-DPython3_EXECUTABLE=$python" "-DMatlab_ROOT_DIR=$matlab" -DRADIA_BUILD_MATLAB_MEX=ON -DRADIA_MATLAB_CUDA=ON "-DRADIA_MATLAB_NGSOLVE_WHEEL_SHA256=$ngsolveHash" "-DRADIA_MATLAB_NETGEN_WHEEL_SHA256=$netgenHash"
+          cmake --build $cpu --target _radia_pybind
+          $gpu = Join-Path $scratch 'gpu'
+          $approval = Join-Path $scratch 'admission.json'
+          @{source_sha=$source.source_commit; owner="device-checks-$env:GITHUB_RUN_ID"; gpu_build_approved=$true} |
+            ConvertTo-Json | Set-Content -LiteralPath $approval -Encoding utf8
+          $approvalHash = (Get-FileHash -LiteralPath $approval).Hash.ToLowerInvariant()
+          & $python tools/build_python_gpu.py --cuda-root $cuda --matlab-root $matlab --host-compiler $env:CL_EXE --architectures 80 --components _hdiv_cuda --output $gpu --admission $approval --admission-sha256 $approvalHash
+          & $python packages/radia-simulink/tools/build_hdiv_mex.py --gpu-build $gpu --matlab-root $matlab --host-compiler $env:CL_EXE --output "$scratch/mex"
+          & $python validation_test/hmatrix_cuda/device_fault/build_fault_mex.py --gpu-build $gpu --matlab-root $matlab --host-compiler $env:CL_EXE --output "$scratch/fault"
+          & $python validation_test/ic_cuda/lifecycle_simulation.py --build-only --out "$scratch/ic" --matlab-root $matlab --host-compiler $env:CL_EXE
+          $extension = & $python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))'
+          $bindings = Join-Path $payload 'bindings'
+          New-Item -ItemType Directory $bindings | Out-Null
+          $core = @(Get-ChildItem $cpu -Recurse -File -Filter '_radia_pybind*.pyd')
+          if ($core.Count -ne 1) { throw 'Expected one CPU core binding' }
+          $corePath = Join-Path $bindings "_radia_pybind$extension"
+          Copy-Item -LiteralPath $core[0].FullName -Destination $corePath
+          $end = Get-NativeBuildSourceIdentity -RepoRoot $repo
+          if ($end.source_dirty -or $end.source_commit -cne $source.source_commit) { throw 'Source changed during the device check build' }
+          $coreReceipt = @{
+            schema = 'radia.native-build-provenance.v1'
+            source_commit = $source.source_commit
+            source_dirty = $false
+            binary_name = Split-Path -Leaf $corePath
+            binary_sha256 = (Get-FileHash -LiteralPath $corePath).Hash.ToLowerInvariant()
+          }
+          [IO.File]::WriteAllText("$corePath.build.json", ($coreReceipt | ConvertTo-Json) + "`n")
+          Copy-Item -LiteralPath "$gpu/_hdiv_cuda$extension","$gpu/_hdiv_cuda$extension.build.json" -Destination $bindings
+          foreach ($pair in @(@('mex','radia_hdiv_device'),@('fault','radia_hdiv_device_fault'))) {
+            $directory,$name = $pair
+            $target = Join-Path $payload $directory
+            New-Item -ItemType Directory $target | Out-Null
+            Copy-Item -LiteralPath "$scratch/$directory/$name.mexw64" -Destination $target
+            $receipt = Get-Content -Raw "$scratch/$directory/$name.mexw64.build.json" | ConvertFrom-Json -AsHashtable
+            $receipt.Remove('commands')
+            [IO.File]::WriteAllText("$target/$name.mexw64.build.json", ($receipt | ConvertTo-Json -Depth 8) + "`n")
+          }
+          New-Item -ItemType Directory "$payload/ic" | Out-Null
+          Copy-Item -LiteralPath "$scratch/ic/radia_cuda_ic.mexw64","$scratch/ic/build.json" -Destination "$payload/ic"
+          [IO.File]::WriteAllText("$payload/fe-wheels.json", (@{
+            (Split-Path -Leaf $ngsolve) = $ngsolveHash
+            (Split-Path -Leaf $netgen) = $netgenHash
+          } | ConvertTo-Json) + "`n")
+          # Runtime dependencies are materialized by the consuming job; only
+          # the exact-source Python package and the prebuilt Engine are carried.
+          Get-ChildItem -LiteralPath $wheels -File | Where-Object Name -NotMatch '^(radia-|matlabengine-)' | Remove-Item
+          '@
+          [IO.File]::WriteAllText((Join-Path $scratch 'native.ps1'),$native)
+          & cmd.exe /d /c "start `"`" /b /wait /belownormal /affinity FFFF cmd.exe /d /c `"$build`""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($receipt in @('fe-wheels.json','mex/radia_hdiv_device.mexw64.build.json',
+            'fault/radia_hdiv_device_fault.mexw64.build.json','ic/build.json')) {
+            if (!(Test-Path -LiteralPath (Join-Path $payload $receipt) -PathType Leaf)) {
+              throw "Missing device check build receipt: $receipt"
+            }
+          }
+      - name: Transfer prebuilt device check inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: radia-device-check-inputs
+          path: ${{ runner.temp }}/device-build-${{ github.run_id }}-${{ github.run_attempt }}/checks
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
