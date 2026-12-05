@@ -116,6 +116,32 @@ Re(E e^{jwt}) at one phase per frame; |E| colour is relative, not V/m.
   the post and arm) and label what is not modelled (the feed waveguide);
   never label a point as "where the current is applied" unless it is.
 
+## Moving-magnet B lines over a conductor (lessons from the rotating-magnet demo video)
+Case: docs/maglev/demos/rotating_magnet_eddy.py, T = 2 s, 360 solver steps (one per frame).
+B = B_magnet (closed form) + B_eddy (Biot-Savart of the FEM J); lines with radia.field_lines.
+- Decide Rm first.  At Rm 0.016 B_eddy is ~0.1 % of B on the lines: the lines
+  are the magnet's own field and the conductor shows only through its J map.
+  Making the plate visibly push flux needs Rm >> 1 AND a model with air (the
+  demo FEM solves the plate only).  Say which one the picture is.
+- Seed equal flux on the magnet's body mid-plane (normal = magnetisation);
+  seeds then move with the magnet and lines stay coherent frame to frame.
+- radia.Fld on a point list cost ~1 ms per point, too slow inside a tracer.
+  The uniformly magnetised cube has a closed form (surface charges on the two
+  pole faces); check it against radia.Fld (agreed to 1e-11 at 3000 points,
+  including 0.1 % off the faces) before use.  Tracing: ~55 s per step.
+- Biot-Savart of FEM J: one lumped point per element is within ~1 % of an
+  order-4 rule at air points, but near-singular at points inside the
+  conductor (single points up to ~6 %).  Report the air value separately.
+- Interface vertices on a magnet surface carry the near-side (inside) B; a
+  diagnostic that re-evaluates B there must use the same side.
+- Eddy current display: a continuous colour map of abs J (fine grid of FEM
+  values, e.g. 121 x 121) reads better than arrows, which looked like dots.
+  Fixed linear scale for the clip; dim it so it does not drown the lines.
+- Step 0 is the initial state (no eddy current yet): its dark plate flashes
+  at the start; leave it out of the video.
+- Blender resolves relative output paths against its own working directory
+  (it wrote to C:\\test); pass absolute paths to render scripts.
+
 ## Analytic mapping check
 For a field-mapping test independent of the FEM, export a dataset whose J is
 known in closed form (for example a rigidly rotating uniform field) and
