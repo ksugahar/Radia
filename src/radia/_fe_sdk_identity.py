@@ -4,8 +4,8 @@ import platform
 import sys
 
 FORK_VERSIONS = {
-    "netgen-mesher-radia": "6.2.2608.post144",
-    "ngsolve-radia": "6.2.2608.post499",
+    "netgen-mesher-radia": "6.2.2608.post2000",
+    "ngsolve-radia": "6.2.2608.post2000",
 }
 # Pre-release wheel pair for native compatibility checks. Distribution pins
 # remain with the released pair until the dependency release is adopted.
