@@ -15,6 +15,8 @@ def verify(distribution_name, module, config_name, expected_hash):
         raise ValueError(f"{distribution_name} requires a recorded wheel SHA-256")
     site = Path(sysconfig.get_path("purelib")).resolve()
     distribution = importlib.metadata.distribution(distribution_name)
+    if distribution.version != "6.2.2608.post2000":
+        raise ValueError(f"{distribution_name} requires version 6.2.2608.post2000")
     if distribution.locate_file("").resolve() != site:
         raise ValueError(f"{distribution_name} must be installed in the selected venv")
     provenance = json.loads(distribution.read_text("direct_url.json") or "{}")
