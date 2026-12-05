@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-import radia as rad
-from radia.vim._nonlinear import _bh_table_funcs
+# These contracts import the compiled Radia and the Netgen/NGSolve fork; the
+# source-only check forbids both, so they run only in a native environment.
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("needs the compiled Radia and the Netgen/NGSolve fork", allow_module_level=True)
 
-from radia.esrf_examples import (
+import radia as rad  # noqa: E402
+from radia.vim._nonlinear import _bh_table_funcs  # noqa: E402
+
+from radia.esrf_examples import (  # noqa: E402
     MM,
     MU0,
     build_esrf_coils,
