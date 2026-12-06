@@ -145,7 +145,7 @@ def validate(root, manifest=None, mode=None):
         if mode == 'final' and rule['target'] != 'gpu-a100': expected.add('100')
         if len(caps) != 1 or set(labels) != expected or len(labels) != len(expected):
             raise ValueError(f'capability mismatch: {key}')
-        if rule['target'] == 'ci-light':
+        if rule.get('source_only') or rule['target'] == 'ci-light':
             declaration = manifest['light'].get(key)
             if not declaration: raise ValueError(f'missing light audit: {key}')
             if any(FORBIDDEN.search(x) for x in declaration['requirements']): raise ValueError(f'heavy requirement: {key}')

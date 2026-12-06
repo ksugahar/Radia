@@ -41,7 +41,7 @@ def _preflight_module():
     return module
 
 
-def test_fast_ci_runs_only_on_100_and_native_is_a_named_release_lane():
+def test_fast_ci_uses_validation_runner_and_native_is_a_named_release_lane():
     fast = (ROOT / ".github" / "workflows" / "radia.yml").read_text(encoding="utf-8")
     native = (ROOT / ".github" / "workflows" / "build-test.yml").read_text(encoding="utf-8")
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -49,7 +49,7 @@ def test_fast_ci_runs_only_on_100_and_native_is_a_named_release_lane():
     assert "name: Radia\n" in fast
     import yaml
     labels = yaml.safe_load(fast)['jobs']['fast-contracts']['runs-on']
-    assert labels == ['self-hosted', 'Windows', 'X64', 'ci-light']
+    assert labels == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
     assert '100' not in labels
     assert "Build with MSVC" not in fast
     assert "validation_test/" not in fast.split("jobs:", 1)[1]
