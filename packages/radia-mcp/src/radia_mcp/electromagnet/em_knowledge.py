@@ -144,9 +144,13 @@ studies live under `docs/clebsch_hodograph/`,
 ## Required Packages
 
 ```bash
-pip install radia[cubit]     # Radia + Cubit plugin + NGSolve + MKL
-cubit-plugin-install         # Deploy Cubit plugin + embedded toolbar
+pip install radia radia-mcp
 ```
+
+Nothing is installed into Cubit: no plugin, menu or toolbar. A Cubit mesh
+reaches NGSolve through the radia-mcp tool `cubit_export_vol`, which runs
+`radia.cubit_to_netgen` in a headless worker; `cubit_export_vtu` writes a
+`.vtu` for viewing.
 """
 
 
