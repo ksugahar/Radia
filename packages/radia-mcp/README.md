@@ -14,7 +14,8 @@ The planned VOL exporter will use `radia-mcp.mesh`.
 Cubit MCP belongs to radia-mcp: `radia-mcp serve cubit-mcp` (`radia_mcp.cubit`).
 It does not import `radia`. Curved Netgen `.vol` export runs through the MCP tool
 `cubit_export_vol`, which runs `radia.cubit_to_netgen` (shipped in the Radia
-wheel) in an isolated external Python (`-I -B`).
+wheel) in an isolated external Python (`-I -B`). `cubit_export_vtu` writes the
+same Cubit mesh as ASCII `.vtu` for ParaView/VTK viewers through a like worker.
 `check-vol` is a radia-mcp console script.
 The former `cae-mcp-core` foundation is retired: it is not a dependency or
 shared runtime. radia-mcp owns `radia_mcp.common`/`radia_mcp._shared`.
