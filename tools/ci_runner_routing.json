@@ -84,8 +84,9 @@
     },
     "radia.yml:fast-contracts": {
       "owner": "radia",
-      "target": "ci-light",
-      "legacy_100": false
+      "target": "gpu-a100",
+      "legacy_100": false,
+      "source_only": true
     },
     "release.yml:upload-binaries": {
       "owner": "radia",
@@ -109,8 +110,8 @@
     },
     "sparsesolv.yml:ams-regression": {
       "owner": "radia",
-      "target": "ci-native",
-      "legacy_100": true
+      "target": "gpu-a100",
+      "legacy_100": false
     },
     "sparsesolv.yml:nightly-failure": {
       "target": "github-hosted",
@@ -201,7 +202,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "9c6127e473b70780210bc8580f16a0b50dbc653883a7e5813c55823563732ccd",
+      "audit_sha256": "f351cdfa053128ba70b309be6be821531b1535dacd8039bbe97e6b5b51e906b3",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"

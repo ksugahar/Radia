@@ -139,7 +139,7 @@ def test_solver_workflow_builds_before_testing_on_mdx():
         assert "src/ext/sparsesolv/**" in triggers[event]["paths"]
         assert "pyproject.toml" in triggers[event]["paths"]
     job = workflow["jobs"]["ams-regression"]
-    assert "100" in job["runs-on"]
+    assert job["runs-on"] == ["self-hosted", "Windows", "X64", "gpu-a100"]
     for variable in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         assert job["env"][variable] == "1", "Bound BLAS before subprocess imports"
     assert "head.repo.full_name == github.repository" in job["if"]
