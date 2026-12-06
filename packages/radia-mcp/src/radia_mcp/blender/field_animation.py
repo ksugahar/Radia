@@ -22,6 +22,9 @@ from pathlib import Path
 
 import numpy as np
 
+from . import remote
+from .remote import DEVICES
+
 SCHEMA = "radia.field-animation.v1"
 WORKER_NAME = "field_animation_worker.py"
 DEFAULT_SPEC = {
@@ -30,8 +33,8 @@ DEFAULT_SPEC = {
     "arrow_length_m": None, "arrow_width_m": None, "glyph_stride": 1,
     "preview_steps": None, "video": True, "field_scale": "global",
     "style": "standard", "camera": "isometric", "colormap": "viridis", "device": "CPU",
+    "hosts": ["local"],
 }
-DEVICES = ("CPU", "CUDA", "OPTIX")  # Cycles device; a GPU type must exist on the worker machine
 
 
 # Supported vector fields: dataset key -> (symbol, SI unit, region group, region object).
@@ -205,12 +208,16 @@ def load_dataset(path):
         }
 
 
-def _run(exe, worker, mode, req, workdir, timeout):
+def _run(exe, worker, mode, req, workdir, timeout, host="local"):
+    """Run one worker mode; rendering modes go to `host` when it is a declared remote host."""
     rq = Path(workdir) / f"{mode}_request.json"
     req["result_path"] = str(Path(workdir) / f"{mode}_result.json")
     rq.write_text(json.dumps(req), encoding="utf-8")
     try:
-        p = run_blender(exe, worker, [mode, str(rq)], cwd=workdir, timeout=timeout)
+        if host != "local" and mode in remote.RENDER_MODES:
+            p = remote.run_mode(host, worker, mode, req, workdir, timeout)
+        else:
+            p = run_blender(exe, worker, [mode, str(rq)], cwd=workdir, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise BlenderWorkerError(f"worker {mode} exceeded {timeout} s") from exc
     if p.returncode != 0:
@@ -232,6 +239,7 @@ def field_animation(dataset_path, out_dir, spec=None, timeout_s=3600):
                          ("device", DEVICES)):
         if s[opt] not in allowed:
             raise ValueError(f"unknown {opt} {s[opt]!r}; expected one of {allowed}")
+    remote.check_hosts(s["hosts"])
     exe, worker, blender_version = resolve_worker()
     pay = load_dataset(dataset_path)
     J = np.asarray(pay["vectors"])
@@ -267,7 +275,7 @@ def field_animation(dataset_path, out_dir, spec=None, timeout_s=3600):
                 "blend_path": str(out / f"{stem}.blend"),
                 "preview_pattern": str(out / f"{stem}_step{{step:04d}}.png"),
                 "video_path": str(out / f"{stem}.mp4") if s["video"] else None}
-        written = _run(exe, worker, "write", wreq, wd, timeout_s)
+        written = _run(exe, worker, "write", wreq, wd, timeout_s, s["hosts"][0])
         check = sorted(set([0] + list(s["preview_steps"])))
         back = _run(exe, worker, "inspect", {"blend_path": written["blend_path"], "steps": check},
                     wd, 600)
