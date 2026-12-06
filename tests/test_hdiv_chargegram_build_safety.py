@@ -72,11 +72,10 @@ def test_antisymmetric_fixed_plane_roundoff_remains_buildable():
 
 
 def test_antisymmetric_fixed_plane_negative_roundoff_remains_buildable():
-    # The exact folded self-energy is zero, but floating-point evaluation may
-    # approach zero from either side. Keep a fixture that lands on the negative
-    # side so the image-cancellation guard cannot regress to d == 0 or d >= 0.
-    # The sign is a last-ulp accident of the build; this face lands at -2.8e-17
-    # and -5.6e-17 on the two measured builds.
+    # Bias the low-level image weight by a few ulps so this fixed-plane
+    # cancellation is negative without depending on quadrature roundoff.
+    # The bias stays inside the existing image-cancellation error bound.
+    image_weight = -1.0 - 16.0 * np.finfo(np.float64).eps
     on_plane = np.array(
         [[0.0, 0.3853, -0.6530], [0.0, -0.7347, -0.9476],
          [0.0, 0.6928, 0.7855]],
@@ -90,7 +89,7 @@ def test_antisymmetric_fixed_plane_negative_roundoff_remains_buildable():
     gram = _rb._ChargeGramHMatrix(
         np.empty(0, dtype=np.float64), np.vstack([on_plane, off_plane]).ravel(), 0,
         1e-8, 8, 2.0, 1e30,
-        np.array([1], dtype=np.int32), np.array([-1.0], dtype=np.float64),
+        np.array([1], dtype=np.int32), np.array([image_weight], dtype=np.float64),
         True, 0,
     )
 
