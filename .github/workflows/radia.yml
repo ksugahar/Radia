@@ -258,7 +258,7 @@ jobs:
     # Fork code never executes on laboratory infrastructure. GitHub-hosted
     # package/policy workflows still cover that public contribution path.
     if: ${{ needs.ci-impact.outputs.required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: [self-hosted, Windows, X64, ci-light]
+    runs-on: [self-hosted, Windows, X64, gpu-a100]
     timeout-minutes: 20
     env:
       RADIA_SOURCE_ONLY_CONTRACTS: "1"
