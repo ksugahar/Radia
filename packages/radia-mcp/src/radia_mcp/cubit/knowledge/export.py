@@ -46,10 +46,15 @@ environment instead.
 | Command | Format | Max Order | Notes |
 |---------|--------|-----------|-------|
 | `cubit_export_vol(journal, "f.vol", order=N)` | Netgen .vol (+ .vol.json) | 1-5 | Recommended for NGSolve |
+| `cubit_export_vtu(journal, "f.vtu")` | ASCII VTK XML .vtu | block element type (1-2) | Viewing in ParaView/VTK |
 
 Order 2+ uses Netgen `Mesh.Curve` with Cubit surface/curve projection callbacks.
 
 ## Other formats, written from the .vol
+
+For ParaView and other VTK readers, `cubit_export_vtu(journal, "f.vtu")` writes the
+Cubit mesh itself as ASCII `.vtu` (block elements in their Cubit order, sideset faces
+with `GroupType` 1; no Netgen runtime).
 
 The converter writes only `.vol`. Other formats are converted from the checked
 `.vol`, or from the same mesh in memory (`ngsolve.Mesh` or

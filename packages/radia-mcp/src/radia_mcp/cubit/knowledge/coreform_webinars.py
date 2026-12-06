@@ -367,8 +367,9 @@ regression/CI. Geometry kernel is **ACIS** -> importing native `.sat` avoids a t
   pre-processor on the API.
 
 ### Mesh output
-The radia-mcp export route writes only Netgen `.vol` (`cubit_export_vol`). Other
-solver decks are outside this package.
+The radia-mcp solver export route writes Netgen `.vol` (`cubit_export_vol`);
+`cubit_export_vtu` writes ASCII `.vtu` for viewing. Other solver decks are outside
+this package.
 
 ### Canonical workflow (order matters)
 1. **Import/clean CAD** -- prefer the most direct translator; prefer ACIS `.sat` over STEP
