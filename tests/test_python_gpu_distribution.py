@@ -221,8 +221,18 @@ def test_every_cuda_build_targets_the_a100_floor_or_newer():
     import re
     import subprocess
     root = Path(__file__).resolve().parents[1]
-    tracked = subprocess.check_output(["git", "-C", str(root), "ls-files", "--", "*.py", "*.ps1", "*.m", "*.cmake",
-                                       "CMakeLists.txt", "*/CMakeLists.txt", "*.yml"], text=True).split()
+    # Use Git to prefilter tracked files, then apply the exact diagnostic
+    # regex below. Each branch of that regex contains one of these literals.
+    candidates = subprocess.run(
+        ["git", "-C", str(root), "grep", "-l", "-z", "-F",
+         "-e", "compute_", "-e", "sm_", "-e", "CUDA_ARCHITECTURES", "--",
+         "*.py", "*.ps1", "*.m", "*.cmake", "CMakeLists.txt",
+         "*/CMakeLists.txt", "*.yml"],
+        capture_output=True, encoding="utf-8",
+    )
+    if candidates.returncode != 1:
+        candidates.check_returncode()
+    tracked = candidates.stdout.rstrip("\0").split("\0") if candidates.stdout else []
     older = re.compile(r"(?:compute|sm)_(?:[1-6][0-9]|7[0-9])\b|CUDA_ARCHITECTURES[^\n]*\b(?:[1-6][0-9]|7[0-9])\b")
     found = []
     for name in tracked:
