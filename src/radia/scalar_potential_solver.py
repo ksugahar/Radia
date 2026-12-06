@@ -357,7 +357,11 @@ def _build_bh_spline_law(bh_data, *, tail_factor=1.0e3):
     knots = ([float(breakpoints[0])] * 4
              + [float(value) for value in np.repeat(breakpoints[1:-1], 3)]
              + [float(breakpoints[-1])] * 4)
-    b_spline = BSpline(4, knots, control)
+    # The native constructor requires at least one value per knot interval.
+    # Repeat the endpoint value in the unused coefficient slots at the
+    # clamped final knot. Keep the Bezier controls for the exact integral.
+    padding = len(knots) - 1 - len(control)
+    b_spline = BSpline(4, knots, control + [control[-1]] * padding)
     coenergy_spline = b_spline.Integrate()
     # An NGSolve BSpline is zero at and beyond its last knot, so the value
     # there comes from the Bezier form (integral = width * mean control point)
