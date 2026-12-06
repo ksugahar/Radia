@@ -60,6 +60,9 @@ def _cycles_device(sc, spec):
     if not used:
         raise RuntimeError(f"Cycles finds no {dev} device on this machine")
     sc.cycles.device = "GPU"
+    # The default OpenImageDenoise runs on the CPU even for a GPU render (14 s of a 15 s 1080p frame on an
+    # 8-core desktop); on the GPU it takes about 0.3 s and the frame differs by at most 2/255.
+    sc.cycles.denoising_use_gpu = True
     print("radia cycles device", dev, used, flush=True)
     return used
 
