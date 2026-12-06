@@ -7,7 +7,7 @@ part of the radia-mcp wheel and imports nothing from radia or radia_mcp.
 
 Modes
   write    build the scene from a solver payload, save the .blend, render
-           preview frames and an MP4 (Cycles on the CPU, no GPU).
+           preview frames and an MP4 (Cycles; spec "device" CPU, CUDA or OPTIX).
   inspect  reopen a saved .blend in a fresh process and report what it holds:
            scene summary, timing, magnet pose and the stored J per sample.
   write_lines    draw traced field lines as tubes, one ring per traced point.
@@ -41,6 +41,27 @@ _COLORMAP_NAMES = ("viridis", "turbo", "inferno")
 _LUT = {}  # colormap name -> 256 RGB rows, set from the request
 _VALID_STYLES = ("standard", "studio")
 _VALID_CAMERAS = ("isometric", "top", "front", "side")
+
+
+def _cycles_device(sc, spec):
+    """Select the Cycles device named by spec["device"]; raise if that GPU type has no device."""
+    dev = spec.get("device", "CPU")
+    if dev == "CPU":
+        sc.cycles.device = "CPU"
+        return []
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = dev
+    prefs.get_devices()
+    used = []
+    for d in prefs.devices:
+        d.use = d.type == dev
+        if d.use:
+            used.append(d.name)
+    if not used:
+        raise RuntimeError(f"Cycles finds no {dev} device on this machine")
+    sc.cycles.device = "GPU"
+    print("radia cycles device", dev, used, flush=True)
+    return used
 
 
 def _validate_spec_options(spec):
@@ -425,7 +446,7 @@ def write(req):
 
     r = sc.render
     r.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    _cycles_device(sc, spec)
     sc.cycles.samples = int(spec["samples"])
     sc.cycles.seed = 0
     r.threads_mode = "FIXED"
@@ -757,7 +778,8 @@ def write_lines(req):
     sc["line_seed_index"] = pay["seed_index"]
     r = sc.render
     r.engine = "CYCLES"
-    sc.cycles.device, sc.cycles.samples, sc.cycles.seed = "CPU", int(spec["samples"]), 0
+    _cycles_device(sc, spec)
+    sc.cycles.samples, sc.cycles.seed = int(spec["samples"]), 0
     r.threads_mode, r.threads = "FIXED", int(spec["threads"])
     r.resolution_x, r.resolution_y = spec["resolution"]
     if hasattr(r.image_settings, "media_type"):
@@ -884,7 +906,8 @@ def render_video(req):
     sc.view_settings.view_transform = "Standard"  # colours carry the field: no filmic tone curve
     r = sc.render
     r.engine = "CYCLES"
-    sc.cycles.device, sc.cycles.samples, sc.cycles.seed = "CPU", int(spec["samples"]), 0
+    _cycles_device(sc, spec)
+    sc.cycles.samples, sc.cycles.seed = int(spec["samples"]), 0
     r.threads_mode, r.threads = "FIXED", int(spec["threads"])
     r.resolution_x, r.resolution_y = spec["resolution"]
     r.resolution_percentage = 100

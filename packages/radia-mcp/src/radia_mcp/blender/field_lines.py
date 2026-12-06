@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .field_animation import CAMERAS, COLORMAPS, _run, _sha256, resolve_worker
+from .field_animation import CAMERAS, COLORMAPS, DEVICES, _run, _sha256, resolve_worker
 
 SCHEMA = "radia.field-lines.v1"
 # Traced vector: exactly one per file; it keeps its own symbol and unit in the scene.
@@ -22,6 +22,7 @@ DEFAULT_SPEC = {
     "tube_radius_m": None, "tube_sides": 8, "field_scale": "global", "colormap": "viridis",
     "cameras": ["isometric"], "up_axis": "z", "body_alpha": 0.35, "title": "Magnetic field lines",
     "samples": 32, "threads": 8, "resolution": [1280, 720], "render": True,
+    "device": "CPU",
 }
 
 
@@ -124,6 +125,8 @@ def field_lines(dataset_path, out_dir, spec=None, timeout_s=3600):
         raise ValueError(f"unknown colormap {s['colormap']!r}; expected one of {tuple(COLORMAPS)}")
     if not isinstance(s["cameras"], list) or not s["cameras"] or set(s["cameras"]) - set(CAMERAS):
         raise ValueError(f"cameras {s['cameras']!r} must be a list chosen from {CAMERAS}")
+    if s["device"] not in DEVICES:
+        raise ValueError(f"unknown device {s['device']!r}; expected one of {DEVICES}")
     if s["up_axis"] not in ("y", "z"):
         raise ValueError(f"up_axis {s['up_axis']!r} is not y or z")
     if int(s["tube_sides"]) < 3:
