@@ -138,21 +138,27 @@ _CONTROL_INPUTS = {
 }
 
 
-def _ci_only_lanes(changed, data=None):
+def _ci_only_lanes(changed, data=None, *, affected_owners=()):
+    spec = importlib.util.spec_from_file_location("precheck_lanes", ROOT / "tools/ci_distribution_contract.py")
+    contract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract)
     if data is None:
-        spec = importlib.util.spec_from_file_location("precheck_lanes", ROOT / "tools/ci_distribution_contract.py")
-        contract = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(contract)
         data = contract.load(ROOT)
-    else:
-        spec = importlib.util.spec_from_file_location("precheck_lanes", ROOT / "tools/ci_distribution_contract.py")
-        contract = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(contract)
-    return sorted(lane for lane, rule in data["lanes"].items()
-                  if lane not in {"radia", "radia-mcp-matrix"}
-                  and "pull_request" in rule["events"]
-                  and (changed is None or any(contract.selected(
-                      path, rule["events"]["pull_request"]) for path in changed)))
+
+    lanes = []
+    for lane, rule in data["lanes"].items():
+        if lane in {"radia", "radia-mcp-matrix"}:
+            continue
+        events = rule["events"]
+        if "pull_request" in events:
+            if changed is None or any(contract.selected(path, events["pull_request"]) for path in changed):
+                lanes.append(lane)
+        elif rule["scope"] == "distribution" and {"workflow_dispatch", "workflow_call"}.intersection(events):
+            # Dispatch and reusable inputs have no path filters. Report the
+            # distribution's unexecuted lane using source ownership.
+            if changed is None or set(rule["owners"]).intersection(affected_owners):
+                lanes.append(lane)
+    return sorted(lanes)
 
 
 def build_source_plan(since, *, full=False, git=None):
@@ -177,10 +183,11 @@ def build_source_plan(since, *, full=False, git=None):
     spec.loader.exec_module(contract)
     data = contract.load(ROOT)
     retired_deleted = []
+    affected_owners = set()
     deleted, previous = None, None
     for path in changed:
         try:
-            contract.owner_rule(data, path)
+            affected_owners.update(contract.owner_rule(data, path)["owners"])
         except ValueError:
             # A removed distribution may retire its ownership rules in this
             # same change. Only a Git-proven deletion may use checked-base
@@ -193,7 +200,7 @@ def build_source_plan(since, *, full=False, git=None):
             try:
                 if previous is None:
                     previous = json.loads(git("show", f"{base}:tools/ci_distribution_manifest.json"))
-                contract.owner_rule(previous, path)
+                affected_owners.update(contract.owner_rule(previous, path)["owners"])
             except (ValueError, KeyError, subprocess.CalledProcessError) as error:
                 raise ValueError(f"deleted input has no checked-base ownership: {path}") from error
             retired_deleted.append(path)
@@ -206,7 +213,7 @@ def build_source_plan(since, *, full=False, git=None):
             "retired_deleted_paths": retired_deleted,
             "radia": not changed or selected("radia"),
             "mcp": selected("radia-mcp-matrix"),
-            "ci_only_lanes": _ci_only_lanes(changed, data),
+            "ci_only_lanes": _ci_only_lanes(changed, data, affected_owners=affected_owners),
             "reason": "shared execution control" if control else
                       "verified empty diff: prior source baseline" if not changed else
                       "checked distribution workflow projections"}
