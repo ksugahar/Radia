@@ -31,6 +31,10 @@ volume error of 3.4e-6%. The test now requires both twins to pass the
 structural gate. Should the refit regress, the coarse case is where the fold
 returns first.
 
+The cubit-mesh-export package has since been retired. Its successor is
+`radia.cubit_to_netgen`, which the collector now uses; the figures in this
+paragraph and the previous one were measured with the retired exporter.
+
 The collector deliberately disables the CAD-error threshold while measuring so
 that poor low-order results remain useful observations. Rows therefore report
 the structural/Jacobian gate and the 1% CAD-volume accuracy gate separately.
