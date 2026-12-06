@@ -16,8 +16,8 @@ routing = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(routing)
 
 
-@pytest.fixture
-def tree(tmp_path):
+@pytest.fixture(scope="session")
+def routing_fixture_inputs():
     manifest = json.loads((ROOT/'tools/ci_runner_routing.json').read_text(encoding="utf-8-sig"))
     paths, _ = routing.light_sources(ROOT, manifest['light']['radia.yml:fast-contracts'])
     tier=json.loads((ROOT/"tests/test_tier_manifest.json").read_text(encoding="utf-8"))
@@ -25,11 +25,17 @@ def tree(tmp_path):
     paths.update(p for profile in tier["profiles"].values() for p in profile["paths"])
     paths |= {'tests/test_tier_manifest.json','tools/ci_runner_routing.json'}
     paths |= {p.relative_to(ROOT).as_posix() for p in (ROOT/'.github/workflows').glob('*.y*ml')}
+    return paths, manifest
+
+
+@pytest.fixture
+def tree(tmp_path, routing_fixture_inputs):
+    paths, manifest = routing_fixture_inputs
     for path in paths:
         dst = tmp_path/path
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT/path, dst)
-    return tmp_path, manifest
+    return tmp_path, copy.deepcopy(manifest)
 
 
 def alter_job(root, callback):
