@@ -1,6 +1,7 @@
 """Release-wheel guards for local native backup artifacts."""
 
 from pathlib import Path
+import sys
 import tomllib
 import pytest
 
@@ -192,6 +193,7 @@ def test_mcp_sdk_belongs_to_independent_mcp_distribution():
     assert all(not requirement.lower().startswith("mcp") for requirement in optional["test"])
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="exercises the Windows wheel builder")
 def test_repack_regenerates_record_after_metadata_edits(tmp_path):
     import base64
     import csv

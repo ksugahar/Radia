@@ -4,17 +4,9 @@ Tests basic functionality of the radia.pyd module
 """
 
 import sys
-import os
-import pytest
-
-# Set UTF-8 encoding for output
-if sys.platform == 'win32':
-	import codecs
-
-# Add project root's build directory to path
-import sys
-import os
 from pathlib import Path
+
+import pytest
 
 # Find project root (works from any test subdirectory)
 current_file = Path(__file__).resolve()
@@ -31,8 +23,11 @@ build_dir = project_root / 'build' / 'Release'
 if build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
-sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
-sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
+if sys.platform == 'win32':
+	import codecs
+
+	sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
+	sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
 
 @pytest.mark.basic
 def test_import():
