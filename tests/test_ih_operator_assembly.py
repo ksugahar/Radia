@@ -245,28 +245,31 @@ def test_bema_coil_vol_gz_is_materialized_after_contract_check(monkeypatch, tmp_
     assert config["geometry"]["gzip_materialized"] is True
 
 
-def test_crlf_vol_gz_is_refused_before_solver(monkeypatch, tmp_path):
-    """Guards: a CRLF copy compressed to .vol.gz keeps CR in its names and never reaches a solve."""
+def test_crlf_vol_gz_preserves_workpiece_labels_before_solver(monkeypatch, tmp_path):
+    """Guards: a compressed CRLF mesh passes the normal label gate before the solve."""
     workpiece = _workpiece(tmp_path / "workpiece.vol")
     compressed = tmp_path / "workpiece.vol.gz"
-    lines = workpiece.read_bytes().replace(b"\r\n", b"\n").split(b"\n")
-    with gzip.open(compressed, "wb") as target:
-        target.write(b"\r\n".join(lines))
+    compressed.write_bytes(gzip.compress(b"\r\n".join(workpiece.read_bytes().splitlines()) + b"\r\n"))
     coil = tmp_path / "coil.step"
-    coil.write_text("not reached\n", encoding="ascii")
+    coil.write_text("STEP fixture is not parsed by this focused test\n", encoding="ascii")
 
-    def should_not_run(*args, **kwargs):
-        raise AssertionError("electromagnetic solve must follow check-vol")
+    def solve_checked(workpiece, coil, backend, options, run_dir):
+        report = json.loads((run_dir / "workpiece.vol-check.json").read_text(encoding="utf-8"))
+        assert report["passed"], report["warnings"]
+        assert report["labels"]["materials"] == ["workpiece"]
+        assert report["labels"]["boundaries"] == ["sibc"]
+        return _fake_unit_current(workpiece, coil, backend, options, run_dir)
 
-    monkeypatch.setattr(assembly, "_solve_unit_current", should_not_run)
-    with pytest.raises(RuntimeError, match=r"'workpiece' is stored as 'workpiece\\r'"):
-        assembly.assemble_ih_operators(
-            compressed,
-            coil,
-            output=tmp_path / "native.json",
-            run_dir=tmp_path / "run",
-            options=assembly.IHOperatorAssemblyOptions(peec_proximity=False),
-        )
+    monkeypatch.setattr(assembly, "_solve_unit_current", solve_checked)
+    output = tmp_path / "native.json"
+    assembly.assemble_ih_operators(
+        compressed,
+        coil,
+        output=output,
+        run_dir=tmp_path / "run",
+        options=assembly.IHOperatorAssemblyOptions(peec_proximity=False),
+    )
+    assert output.is_file()
 
 
 def test_strict_workpiece_labels_fail_before_solver(monkeypatch, tmp_path):
