@@ -70,11 +70,22 @@ def _remove_owned(checkout, parent):
         if path.is_symlink() or (os.name == "nt" and os.path.isjunction(path)):
             raise ValueError(f"owned candidate contains a link, not removed: {path}")
 
-    def writable(func, path, _exc):
-        os.chmod(path, stat.S_IWRITE)
-        func(path)
+    def retry_removal(func, path, exc):
+        # Windows can hold a terminated child's working directory briefly.
+        if getattr(exc, "winerror", None) != 32:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+            return
+        for attempt in range(10):
+            time.sleep(0.1)
+            try:
+                func(path)
+                return
+            except OSError as error:
+                if getattr(error, "winerror", None) != 32 or attempt == 9:
+                    raise
 
-    shutil.rmtree(checkout, onexc=writable)
+    shutil.rmtree(checkout, onexc=retry_removal)
 
 
 def effective_base(base, head):
