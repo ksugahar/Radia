@@ -31,7 +31,10 @@ JOB_CONTEXT_KEYS = frozenset({'RADIA_CI_VENV', 'RADIA_CI_OUTPUT_DIR'})
 NATIVE_NAMES = ('_radia_pybind.pyd', 'sparsesolv_ngsolve.pyd', 'peec_matrices.pyd', 'axifem.pyd')
 BUILD_METADATA = frozenset({'CMakeCache.txt', '.ninja_deps', '.ninja_log',
     'build.ninja', 'build_temp_msvc.bat', 'build.log', 'cmake_install.cmake',
-    'CTestTestfile.cmake', 'DartConfiguration.tcl'})
+    'CTestTestfile.cmake', 'DartConfiguration.tcl', 'radia-provider.json',
+    'Testing/Temporary/CTestCostData.txt', 'Testing/Temporary/LastTest.log',
+    'src/cubit_to_netgen/CTestTestfile.cmake', 'src/cubit_to_netgen/cmake_install.cmake',
+    'src/cubit_to_netgen/test_element_connectivity.exe'})
 ROOT_INPUTS = {'CMakeLists.txt','Build.ps1','setup.py','pyproject.toml','MANIFEST.in',
                'tools/run_test_tier.py','tools/native_build_provenance.ps1',
                'tools/validation_source_gate.py','tests/conftest.py','conftest.py','.gitignore'}
@@ -193,7 +196,7 @@ def generated_build_metadata(root, path):
         r'ShowIncludes/(?:foo\.h|main\.c)|CMakeConfigureLog\.yaml|'
         r'CMake(?:Output|Error)\.log|TargetDirectories\.txt|cmake\.check_cache|rules\.ninja)',
         '/'.join(parts[1:]))
-    if not (len(parts)==2 and parts[1] in BUILD_METADATA or cmake_metadata):
+    if '/'.join(parts[1:]) not in BUILD_METADATA and not cmake_metadata:
         return False
     file=root/path
     if not file.is_file() or any(p.is_symlink() or p.is_junction() for p in (file,*file.parents) if p!=root.parent):
