@@ -33,6 +33,14 @@ def test_install_deploy_does_not_publish_retired_binary_copy_routes():
     assert "cubit-plugin-install" not in get_install_deploy_documentation("cubit")
 
 
+def test_electromagnet_overview_names_the_headless_cubit_route():
+    from radia_mcp.electromagnet.em_knowledge import OVERVIEW
+
+    assert "cubit-plugin-install" not in OVERVIEW
+    assert "radia[cubit]" not in OVERVIEW
+    assert "cubit_export_vol" in OVERVIEW
+
+
 def test_build_release_manual_matches_the_isolated_mdx_pipeline():
     text = RADIA_BUILD_AND_RELEASE
 
