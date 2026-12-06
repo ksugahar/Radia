@@ -187,5 +187,6 @@ def _linear_spline(BSpline, x, y):
     # control values at the knots, but its last interval is half-open, so
     # the end point gets one extra knot carrying the end value.
     x = x + [x[-1] + 1.0]
-    y = y + [y[-1]]
+    # The extra value fills the unused slot at the clamped final knot.
+    y = y + [y[-1], y[-1]]
     return BSpline(2, [x[0]] + x + [x[-1]], y)
