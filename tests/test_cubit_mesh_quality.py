@@ -356,23 +356,25 @@ endmesh
     assert "volume domains missing material labels: 2" in ownership["issues"]
 
 
-def test_compressed_crlf_vol_is_refused(tmp_path):
-    """Guards: a CRLF .vol.gz fails the check; Netgen keeps the CR in gzip names, so 'body' selects nothing."""
+def test_compressed_crlf_vol_preserves_lf_labels(tmp_path):
+    """Guards: compressed LF and CRLF versions of the same mesh pass with identical labels."""
     _, vol_path = _save_box(tmp_path)
-    compressed = tmp_path / "box.vol.gz"
-    with vol_path.open("rb") as source, gzip.open(compressed, "wb") as target:
-        for line in source:
-            target.write(line.rstrip(b"\r\n") + b"\r\n")
+    lines = vol_path.read_bytes().splitlines()
+    results = {}
+    for name, ending in (("lf", b"\n"), ("crlf", b"\r\n")):
+        compressed = tmp_path / f"box-{name}.vol.gz"
+        compressed.write_bytes(gzip.compress(ending.join(lines) + ending))
+        result = check_consistency(
+            compressed,
+            required_materials=("body",),
+            required_boundaries=("outer",),
+        )
+        assert result["passed"], (name, result["warnings"])
+        results[name] = result["labels"]
 
-    result = check_consistency(
-        compressed,
-        required_materials=("body",),
-        required_boundaries=("outer",),
-    )
-
-    assert not result["passed"], result["warnings"]
-    assert any("'body' is stored as 'body\\r'" in w for w in result["warnings"]), result["warnings"]
-    assert any("'outer' is stored as 'outer\\r'" in w for w in result["warnings"]), result["warnings"]
+    assert results["crlf"] == results["lf"]
+    assert results["lf"]["materials"] == ["body"]
+    assert results["lf"]["boundaries"] == ["outer"]
 
 
 def test_auto_discovered_cad_sidecar_checks_geometry_and_metadata(tmp_path):
