@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .field_animation import COLORMAPS, _run, _sha256, resolve_worker
+from .field_animation import COLORMAPS, DEVICES, _run, _sha256, resolve_worker
 from .field_lines import _diagonal, color_fraction, compare, load_dataset
 
 MANIFEST_SCHEMA = "radia.field-lines-video.v1"
@@ -25,7 +25,7 @@ DEFAULT_SPEC = {
     "field_scale": "global", "log_decades": 3.0, "line_emission": 1.0, "body_alpha": 1.0,
     "surface_colormap": "inferno", "surface_scale": "global", "surface_emission": 1.0,
     "background_rgb": [0.004, 0.006, 0.012], "sun_energy": 3.0,
-    "samples": 16, "threads": 8, "workers": 1, "resolution": [1280, 720],
+    "samples": 16, "threads": 8, "workers": 1, "resolution": [1280, 720], "device": "CPU",
     "check_frames": None, "font_path": None,
 }
 MAX_WORKERS, MAX_THREADS = 6, 8  # host rule: at most 6 jobs of 8 cores
@@ -95,6 +95,8 @@ def _spec(spec):
     for k in ("colormap", "surface_colormap"):
         if s[k] not in COLORMAPS:
             raise ValueError(f"unknown {k} {s[k]!r}; expected one of {tuple(COLORMAPS)}")
+    if s["device"] not in DEVICES:
+        raise ValueError(f"unknown device {s['device']!r}; expected one of {DEVICES}")
     if s["color_scale"] not in ("linear", "log"):
         raise ValueError("color_scale must be linear or log")
     if int(s["tube_sides"]) < 3:

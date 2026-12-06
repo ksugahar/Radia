@@ -55,7 +55,8 @@ Example producer: docs/maglev/demos/rotating_magnet_eddy_animation_export.py
   NumPy and starts headless with factory settings; no bpy package is needed.
 - RADIA_BLENDER_WORKER = tools/blender/field_animation_worker.py; this may be
   omitted in an editable source checkout.  Missing settings give a clear error.
-- Rendering uses Cycles on the CPU (no GPU); set "threads" in spec_json.
+- Rendering uses Cycles; spec_json "device" is CPU (default), CUDA or OPTIX.
+  A GPU type that the worker machine lacks raises.  "threads" sets CPU threads.
 
 ## Verification performed by the tool
 A second process reopens the .blend without a UI and reports frame range,

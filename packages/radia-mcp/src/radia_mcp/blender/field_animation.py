@@ -29,8 +29,9 @@ DEFAULT_SPEC = {
     "title": None,
     "arrow_length_m": None, "arrow_width_m": None, "glyph_stride": 1,
     "preview_steps": None, "video": True, "field_scale": "global",
-    "style": "standard", "camera": "isometric", "colormap": "viridis",
+    "style": "standard", "camera": "isometric", "colormap": "viridis", "device": "CPU",
 }
+DEVICES = ("CPU", "CUDA", "OPTIX")  # Cycles device; a GPU type must exist on the worker machine
 
 
 # Supported vector fields: dataset key -> (symbol, SI unit, region group, region object).
@@ -227,7 +228,8 @@ def field_animation(dataset_path, out_dir, spec=None, timeout_s=3600):
     if unknown:
         raise ValueError(f"unknown spec keys: {sorted(unknown)}")
     s.update(spec or {})
-    for opt, allowed in (("style", STYLES), ("camera", CAMERAS), ("colormap", tuple(COLORMAPS))):
+    for opt, allowed in (("style", STYLES), ("camera", CAMERAS), ("colormap", tuple(COLORMAPS)),
+                         ("device", DEVICES)):
         if s[opt] not in allowed:
             raise ValueError(f"unknown {opt} {s[opt]!r}; expected one of {allowed}")
     exe, worker, blender_version = resolve_worker()
