@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import remote
 from .field_animation import COLORMAPS, DEVICES, _run, _sha256, resolve_worker
 from .field_lines import _diagonal, color_fraction, compare, load_dataset
 
@@ -26,6 +27,7 @@ DEFAULT_SPEC = {
     "surface_colormap": "inferno", "surface_scale": "global", "surface_emission": 1.0,
     "background_rgb": [0.004, 0.006, 0.012], "sun_energy": 3.0,
     "samples": 16, "threads": 8, "workers": 1, "resolution": [1280, 720], "device": "CPU",
+    "hosts": ["local"],
     "check_frames": None, "font_path": None,
 }
 MAX_WORKERS, MAX_THREADS = 6, 8  # host rule: at most 6 jobs of 8 cores
@@ -97,6 +99,7 @@ def _spec(spec):
             raise ValueError(f"unknown {k} {s[k]!r}; expected one of {tuple(COLORMAPS)}")
     if s["device"] not in DEVICES:
         raise ValueError(f"unknown device {s['device']!r}; expected one of {DEVICES}")
+    remote.check_hosts(s["hosts"])
     if s["color_scale"] not in ("linear", "log"):
         raise ValueError("color_scale must be linear or log")
     if int(s["tube_sides"]) < 3:
@@ -202,7 +205,7 @@ def field_lines_video(manifest_path, out_dir, spec=None, timeout_s=6 * 3600):
                    "scale_max": line_scale[1], "frames": [[k, paths[k]] for k in range(w, n, nw)],
                    "frames_dir": str(out / "frames"),  # Path / "{:04d}.png" drops the folder: "{:" reads as a drive
                    "check_blends": {k: v for k, v in blends.items() if int(k) % nw == w}}
-            return _run(exe, worker, "render_video", req, wd / f"w{w}", timeout_s)
+            return _run(exe, worker, "render_video", req, wd / f"w{w}", timeout_s, s["hosts"][w % len(s["hosts"])])
 
         with ThreadPoolExecutor(nw) as pool:
             list(pool.map(job, range(nw)))

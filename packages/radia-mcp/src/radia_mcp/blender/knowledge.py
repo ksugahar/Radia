@@ -57,6 +57,22 @@ Example producer: docs/maglev/demos/rotating_magnet_eddy_animation_export.py
   omitted in an editable source checkout.  Missing settings give a clear error.
 - Rendering uses Cycles; spec_json "device" is CPU (default), CUDA or OPTIX.
   A GPU type that the worker machine lacks raises.  "threads" sets CPU threads.
+  On a GPU the denoiser runs on the GPU too (same OpenImageDenoise as on the CPU).
+
+## Remote render hosts (optional)
+- spec_json "hosts" lists where rendering runs: "local" (default) or names
+  declared in the JSON file named by RADIA_BLENDER_REMOTE_HOSTS, e.g.
+  {"gpu1": {"ssh": "gpu1", "exe": "C:/.../blender.exe", "device": "OPTIX"}}.
+  Keep that file outside the repository.  blender_field_lines_video spreads
+  its workers over the list (["gpu1", "local"] uses both); the single-render
+  tools use the first entry.  A remote host renders with its own "device".
+- Only rendering goes remote (write, write_lines, render_video).  Reopening,
+  checks, the edit and the MP4 stay on the local Blender, so remote frames
+  are verified by a second machine.
+- The remote host runs Windows with OpenSSH, key login and PowerShell 7 as
+  the SSH shell printing nothing on stdout.  Inputs go up with scp, Blender
+  runs detached on the remote disk (a dropped link does not stop it), the
+  caller polls with retries and fetches the outputs; no shared drive needed.
 
 ## Verification performed by the tool
 A second process reopens the .blend without a UI and reports frame range,

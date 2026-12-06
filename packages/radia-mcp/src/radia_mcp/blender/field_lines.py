@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import remote
 from .field_animation import CAMERAS, COLORMAPS, DEVICES, _run, _sha256, resolve_worker
 
 SCHEMA = "radia.field-lines.v1"
@@ -22,7 +23,7 @@ DEFAULT_SPEC = {
     "tube_radius_m": None, "tube_sides": 8, "field_scale": "global", "colormap": "viridis",
     "cameras": ["isometric"], "up_axis": "z", "body_alpha": 0.35, "title": "Magnetic field lines",
     "samples": 32, "threads": 8, "resolution": [1280, 720], "render": True,
-    "device": "CPU",
+    "device": "CPU", "hosts": ["local"],
 }
 
 
@@ -127,6 +128,7 @@ def field_lines(dataset_path, out_dir, spec=None, timeout_s=3600):
         raise ValueError(f"cameras {s['cameras']!r} must be a list chosen from {CAMERAS}")
     if s["device"] not in DEVICES:
         raise ValueError(f"unknown device {s['device']!r}; expected one of {DEVICES}")
+    remote.check_hosts(s["hosts"])
     if s["up_axis"] not in ("y", "z"):
         raise ValueError(f"up_axis {s['up_axis']!r} is not y or z")
     if int(s["tube_sides"]) < 3:
@@ -154,7 +156,7 @@ def field_lines(dataset_path, out_dir, spec=None, timeout_s=3600):
         req = {"payload_path": str(pp), "spec": s, "colormap_rgb": COLORMAPS[s["colormap"]],
                "blend_path": str(out / f"{stem}.blend"),
                "preview_pattern": str(out / f"{stem}_{{camera}}.png")}
-        written = _run(exe, worker, "write_lines", req, wd, timeout_s)
+        written = _run(exe, worker, "write_lines", req, wd, timeout_s, s["hosts"][0])
         back = _run(exe, worker, "inspect_lines", {"blend_path": written["blend_path"]}, wd, 600)
     check = compare(data, back, s, scale)
     files = [written["blend_path"], *written["previews"]]
