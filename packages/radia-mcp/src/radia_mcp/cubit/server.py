@@ -914,6 +914,68 @@ def cubit_export_vol(journal_path: str,
 	return json.dumps(result, ensure_ascii=False, indent=2, default=str)
 
 
+@mcp.tool()
+def cubit_export_vtu(journal_path: str,
+                     out_path: str,
+                     cubit_bin: str = "",
+                     worker_python: str = "",
+                     timeout_s: float = 600.0) -> str:
+	"""
+	Export a Cubit journal's mesh as ASCII VTK XML UnstructuredGrid (`.vtu`).
+
+	Plays `journal_path` in a fresh batch/nographics Cubit inside an isolated
+	Python subprocess (`python -I -B -m radia_mcp.cubit.vtu_export`) and writes
+	the block elements as Cubit holds them (the block element type sets the
+	order: tet4/10, hex8/20, wedge6/15, pyramid5/13, tri3/6, quad4/8) in VTK
+	node order, then the sideset faces. Cell data `GroupID` is the block or
+	sideset id and `GroupType` is 0 for a block, 1 for a sideset. Coordinates
+	are in Cubit model units. No Netgen runtime is needed. Use it for ParaView
+	or other VTK readers; the solver route stays `cubit_export_vol`.
+
+	Every volume element must be in a block; tri/quad elements must be in a
+	block when the model has no volume elements. Blocks or sidesets holding
+	curves, edges, nodes or vertices are refused.
+
+	Args:
+	    journal_path: Cubit `.jou` that builds, meshes and labels the model.
+	    out_path: New `.vtu` path; an existing file is never overwritten.
+	    cubit_bin: Cubit bin directory (default $RADIA_CUBIT_BIN, then discovery).
+	    worker_python: Absolute worker interpreter (default
+	        $RADIA_CUBIT_WORKER_PYTHON, then this server's interpreter).
+	    timeout_s: Worker wall-clock limit in seconds.
+
+	Returns:
+	    JSON: {"status", "path", "points", "cells", "cell_types", "sha256",
+	    "command", "returncode"}; errors carry "stage" and "kind".
+	"""
+	from radia_mcp.cubit import export_runner as _runner
+	from radia_mcp.cubit import vtu_export as _vtu
+	try:
+		result = _vtu.run_vtu_export(journal_path, out_path,
+		                             cubit_bin=cubit_bin or None,
+		                             python=worker_python or None,
+		                             timeout_s=float(timeout_s))
+	except _runner.WorkerRuntimeError as exc:
+		return _export_error("start", "environment", exc)
+	except _runner.subprocess.TimeoutExpired as exc:
+		return _export_error("worker", "worker_timeout", exc)
+	except _runner.WorkerProtocolError as exc:
+		return _export_error("worker", "worker_protocol", exc)
+	except FileExistsError as exc:
+		return _export_error("claim", "output_exists", exc)
+	except FileNotFoundError as exc:
+		if exc.filename is None:
+			return _export_error("input", "input", exc)
+		return _export_error("filesystem", "filesystem", exc)
+	except ValueError as exc:
+		return _export_error("input", "input", exc)
+	except OSError as exc:
+		return _export_error("filesystem", "filesystem", exc)
+	if result.get("status") == "error" and result.get("error_type") == "WorkerOutputMismatch":
+		result.setdefault("kind", "worker_protocol")
+	return json.dumps(result, ensure_ascii=False, indent=2, default=str)
+
+
 def _export_error(stage: str, kind: str, exc: BaseException) -> str:
 	"""Error JSON for cubit_export_vol: primary message plus any cleanup/rollback notes."""
 	payload = {"status": "error", "stage": stage, "kind": kind,
@@ -5695,7 +5757,7 @@ _WRITING_TOOLS = {
 	"cubit_mesh_auto", "cubit_mesh_race", "cubit_mesh_race_smart",
 	"cubit_mesh_race_smart_async", "cubit_mesh_race_review",
 	"cubit_mesh_race_review_async", "cubit_curate_learned_recipes",
-	"cubit_examples_refresh", "cubit_check_vol", "cubit_export_vol",
+	"cubit_examples_refresh", "cubit_check_vol", "cubit_export_vol", "cubit_export_vtu",
 	"cubit_scaffold_toolbar", "cubit_scaffold_command_plugin",
 	"cubit_session_journal", "cubit_validation_run",
 	"cubit_probe", "cubit_mesh_diagnose", "cubit_suggest_next",
