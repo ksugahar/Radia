@@ -708,12 +708,8 @@ int ObjCnt(py::list objects) {
  * @return Object handle
  */
 int ObjBckg(py::function callback) {
-    // Store callback as PyObject for C API
-    PyObject* py_callback = callback.ptr();
-    Py_INCREF(py_callback);
-
     int handle = 0;
-    int err = RadObjBckgCF(&handle, py_callback);
+    int err = RadObjBckgCF(&handle, callback.ptr());
     check_error(err);
 
     return handle;
@@ -1345,7 +1341,7 @@ int ObjCntSize(int cnt) {
  */
 py::list ObjCntStuf(int cnt) {
     int n = 0;
-    RadObjCntSize(&n, cnt);
+    check_error(RadObjCntSize(&n, cnt));
 
     std::vector<int> objs(n);
     int err = RadObjCntStuf(objs.data(), cnt);
@@ -2275,7 +2271,15 @@ py::array_t<double> PlanarMaxwellForceCircle(
 // Module Definition
 // ============================================================================
 
+std::size_t RadiaRegistrySizeForTests();
+void RadiaRecoverApplicationForTests();
+bool RadiaRegistryReadExcludesWriterForTests(int key);
+
 PYBIND11_MODULE(_radia_pybind, m) {
+    m.def("_test_registry_size", &RadiaRegistrySizeForTests);
+    m.def("_test_recover_application", &RadiaRecoverApplicationForTests);
+    m.def("_test_registry_read_excludes_writer", &RadiaRegistryReadExcludesWriterForTests);
+
     m.def("_blas_provider_identity", []() {
         pybind11::dict result;
         result["provider"] = RADIA_BLAS_NAME;
@@ -6132,13 +6136,17 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<SharedRadiaField,
                std::shared_ptr<SharedRadiaField>,
                ngfem::CoefficientFunction>(m, "RadiaField")
-        .def(py::init<int, const std::string&,
-                      std::optional<std::vector<double>>,
-                      std::optional<std::vector<double>>,
-                      std::optional<std::vector<double>>,
-                      std::optional<std::vector<double>>,
-                      std::optional<double>,
-                      const std::string&>(),
+        .def(py::init([](int object, const std::string& field_type,
+                         std::optional<std::vector<double>> origin,
+                         std::optional<std::vector<double>> u_axis,
+                         std::optional<std::vector<double>> v_axis,
+                         std::optional<std::vector<double>> w_axis,
+                         std::optional<double> precision, const std::string& units) {
+                 return std::make_shared<SharedRadiaField>(
+                     radia::ngsolve_bridge::CoefficientSource::Retain(object), field_type,
+                     std::move(origin), std::move(u_axis), std::move(v_axis), std::move(w_axis),
+                     precision, units);
+             }),
              py::arg("radia_obj"),
              py::arg("field_type") = "b",
              py::arg("origin") = py::none(),
@@ -6247,8 +6255,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaVectorPotential,
                std::shared_ptr<KelvinRadiaVectorPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaVectorPotential")
-        .def(py::init<int, std::array<double, 3>, double,
-                      std::array<double, 3>>(),
+        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+                         double radius, std::array<double, 3> physical_center) {
+                 return std::make_shared<KelvinRadiaVectorPotential>(
+                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     kelvin_center, radius, physical_center);
+             }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
@@ -6274,8 +6286,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaFluxDensity,
                std::shared_ptr<KelvinRadiaFluxDensity>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFluxDensity")
-        .def(py::init<int, std::array<double, 3>, double,
-                      std::array<double, 3>>(),
+        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+                         double radius, std::array<double, 3> physical_center) {
+                 return std::make_shared<KelvinRadiaFluxDensity>(
+                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     kelvin_center, radius, physical_center);
+             }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
@@ -6293,8 +6309,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaFieldStrength,
                std::shared_ptr<KelvinRadiaFieldStrength>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFieldStrength")
-        .def(py::init<int, std::array<double, 3>, double,
-                      std::array<double, 3>>(),
+        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+                         double radius, std::array<double, 3> physical_center) {
+                 return std::make_shared<KelvinRadiaFieldStrength>(
+                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     kelvin_center, radius, physical_center);
+             }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
@@ -6313,8 +6333,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaScalarPotential,
                std::shared_ptr<KelvinRadiaScalarPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaScalarPotential")
-        .def(py::init<int, std::array<double, 3>, double,
-                      std::array<double, 3>>(),
+        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+                         double radius, std::array<double, 3> physical_center) {
+                 return std::make_shared<KelvinRadiaScalarPotential>(
+                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     kelvin_center, radius, physical_center);
+             }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},

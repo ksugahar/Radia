@@ -49,21 +49,19 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double* StObsPo
 		if(!ValidateVector3d(FiObsPoi, lenFiObsPoi, &FiObsPoiVect)) return;
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
-		// CRITICAL: Only set IMA context if ElemKey matches the cached model (m_cached_obj_key)
+		// CRITICAL: Only set IMA context if ElemKey matches the cached source
 		bool imaWasSet = false;
-		if(m_cached_interact_key > 0 && m_cached_obj_key == ElemKey)
+		radThg interactionOwner;
+		if (auto* pIntrc = GetCachedInteraction(ElemKey, interactionOwner);
+		    pIntrc && pIntrc->IsIMAEnabled())
 		{
-			radTInteraction* pIntrc = GetInteractionByKey(m_cached_interact_key);
-			if(pIntrc && pIntrc->IsIMAEnabled())
-			{
-				RadIMAFieldContext::Set(
-					pIntrc->GetIMASymmetry(),
-					pIntrc->GetIMASignX(),
-					pIntrc->GetIMASignY(),
-					pIntrc->GetIMASignZ()
-				);
-				imaWasSet = true;
-			}
+			RadIMAFieldContext::Set(
+				pIntrc->GetIMASymmetry(),
+				pIntrc->GetIMASignX(),
+				pIntrc->GetIMASignY(),
+				pIntrc->GetIMASignZ()
+			);
+			imaWasSet = true;
 		}
 
 		short ArgumentNeeded = 0;
@@ -138,21 +136,19 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, radTVectorOfVec
 		if(!ValidateFieldChar(FieldChar, &FieldKey)) return;
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
-		// CRITICAL: Only set IMA context if ElemKey matches the cached model (m_cached_obj_key)
+		// CRITICAL: Only set IMA context if ElemKey matches the cached source
 		bool imaWasSet = false;
-		if(m_cached_interact_key > 0 && m_cached_obj_key == ElemKey)
+		radThg interactionOwner;
+		if (auto* pIntrc = GetCachedInteraction(ElemKey, interactionOwner);
+		    pIntrc && pIntrc->IsIMAEnabled())
 		{
-			radTInteraction* pIntrc = GetInteractionByKey(m_cached_interact_key);
-			if(pIntrc && pIntrc->IsIMAEnabled())
-			{
-				RadIMAFieldContext::Set(
-					pIntrc->GetIMASymmetry(),
-					pIntrc->GetIMASignX(),
-					pIntrc->GetIMASignY(),
-					pIntrc->GetIMASignZ()
-				);
-				imaWasSet = true;
-			}
+			RadIMAFieldContext::Set(
+				pIntrc->GetIMASymmetry(),
+				pIntrc->GetIMASignX(),
+				pIntrc->GetIMASignY(),
+				pIntrc->GetIMASignZ()
+			);
+			imaWasSet = true;
 		}
 
 		long Np = (long)(VectorOfVector3d.size());
@@ -209,21 +205,19 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double** Points
 		if(!ValidateFieldChar(FieldChar, &FieldKey)) return;
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
-		// CRITICAL: Only set IMA context if ElemKey matches the cached model (m_cached_obj_key)
+		// CRITICAL: Only set IMA context if ElemKey matches the cached source
 		bool imaWasSet = false;
-		if(m_cached_interact_key > 0 && m_cached_obj_key == ElemKey)
+		radThg interactionOwner;
+		if (auto* pIntrc = GetCachedInteraction(ElemKey, interactionOwner);
+		    pIntrc && pIntrc->IsIMAEnabled())
 		{
-			radTInteraction* pIntrc = GetInteractionByKey(m_cached_interact_key);
-			if(pIntrc && pIntrc->IsIMAEnabled())
-			{
-				RadIMAFieldContext::Set(
-					pIntrc->GetIMASymmetry(),
-					pIntrc->GetIMASignX(),
-					pIntrc->GetIMASignY(),
-					pIntrc->GetIMASignZ()
-				);
-				imaWasSet = true;
-			}
+			RadIMAFieldContext::Set(
+				pIntrc->GetIMASymmetry(),
+				pIntrc->GetIMASignX(),
+				pIntrc->GetIMASignY(),
+				pIntrc->GetIMASignZ()
+			);
+			imaWasSet = true;
 		}
 
 		std::vector<radTField> vFieldArray;
@@ -450,10 +444,10 @@ void radTApplication::ComputeShimSignature(int ElemKey, char* FldID, double* Dis
 		TVector3d vTransl = ((Np > 1)? (1./double(Np - 1)) : 1)*(vFiPoi - vStPoi);
 
 		short prevSendingIsRequired = SendingIsRequired;
+		TemporaryKeys temporary(*this, 2);
 		SendingIsRequired = false;
-
-		int indTranslat = SetTranslation(Disp, 3);
-		int indSrcDisp = DuplicateElement_g3d(ElemKey, 0, 0, 0);
+		int indTranslat = temporary.Track(SetTranslation(Disp, 3));
+		int indSrcDisp = temporary.Track(DuplicateElement_g3d(ElemKey, 0, 0, 0));
 		indSrcDisp = ApplySymmetry(indSrcDisp, indTranslat, 1);
 		radThg hgSrcDisp;
 		if(!ValidateElemKey(indSrcDisp, hgSrcDisp)) return;
@@ -489,9 +483,6 @@ void radTApplication::ComputeShimSignature(int ElemKey, char* FldID, double* Dis
 			//vStPoi += vDisp;
 			curSourceDispPtr++;
 		}
-
-		DeleteElement(indSrcDisp);
-		DeleteElement(indTranslat);
 
 		SendingIsRequired = prevSendingIsRequired;
 
@@ -541,6 +532,7 @@ void radTApplication::ReplaceInAllGroups(radThg& OldHandle, radThg& NewHandle)
 
 	try
 	{
+		std::unique_lock lock(RegistryMutex);
 		for(radTmhg::iterator GenIter = GlobalMapOfHandlers.begin(); GenIter != GlobalMapOfHandlers.end(); ++GenIter)
 		{
 			radTg* gP = ((*GenIter).second).rep;
@@ -569,10 +561,14 @@ void radTApplication::ReplaceInGlobalMap(radThg& OldHandle, radThg& NewHandle)
 
 	try
 	{
+		CachedInteraction retired;
+		std::unique_lock lock(RegistryMutex);
 		for(radTmhg::iterator GenIter = GlobalMapOfHandlers.begin(); GenIter != GlobalMapOfHandlers.end(); ++GenIter)
 		{
 			if(((*GenIter).second).rep == g3dOldPtr) 
 			{
+				if (GenIter->first == SolveCache.sourceKey)
+					std::swap(retired, SolveCache);
 				(*GenIter).second = NewHandle;
 			}
 		}
@@ -695,20 +691,17 @@ int radTApplication::DeleteAllElements(int DeletionMethNo)
 {
 	try
 	{
-		if(DeletionMethNo == 1) GlobalMapOfHandlers.erase(GlobalMapOfHandlers.begin(), GlobalMapOfHandlers.end());
-		else if(DeletionMethNo == 2)
-		{
-			radTmhg::iterator IterStartDel = GlobalMapOfHandlers.end(); --IterStartDel;
-			for(radTmhg::iterator iter = IterStartDel; iter != GlobalMapOfHandlers.begin(); --iter)
-				GlobalMapOfHandlers.erase(iter);
-			GlobalMapOfHandlers.erase(GlobalMapOfHandlers.begin());
-		}
-		++m_objectRegistryEpoch;
-		GlobalUniqueMapKey = 1;
-
-		// Reset solve cache - interaction object keys are now invalid
-		m_cached_interact_key = 0;
-		m_cached_obj_key = 0;
+        radTmhg removed;
+        CachedInteraction retired;
+        {
+            std::unique_lock lock(RegistryMutex);
+            removed.swap(GlobalMapOfHandlers);
+            std::swap(retired, SolveCache);
+            ++m_objectRegistryEpoch;
+        }
+        if (DeletionMethNo == 2)
+            while (!removed.empty())
+                removed.erase(std::prev(removed.end()));
 
 		// Clear element caches (stale after element deletion)
 		RadFieldUnified::ClearAllCaches();

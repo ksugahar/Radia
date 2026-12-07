@@ -628,18 +628,17 @@ int radTApplication::ApplyMaterial(int g3dElemKey, int MaterElemKey)
 			if(GroupPtr==0) { Send.ErrorMessage("Radia::Error015"); return 0;}
 		}
 
-		if(!ValidateElemKey(MaterElemKey, hg)) return 0;
-		radTMaterial* MaterPtr = Cast.MaterCast(hg.rep);
+		radThg material;
+		if(!ValidateElemKey(MaterElemKey, material)) return 0;
+		radTMaterial* MaterPtr = Cast.MaterCast(material.rep);
 		if(MaterPtr==0) { Send.ErrorMessage("Radia::Error016"); return 0;}
 
-		char PutNewStuffIntoGenCont = 1;
 		if(!MaterPtr->EasyAxisDefined) 
 		{
-			if(!MaterPtr->DuplicateItself(hg, this, PutNewStuffIntoGenCont)) return 0;
-			AddElementToContainer(hg); // Maybe not necessary
+			if(!MaterPtr->DuplicateItself(material, this, 0)) return 0;
 		}
 
-		if(!g3dPtr->SetMaterial(hg, this)) return 0;
+		if(!g3dPtr->SetMaterial(material, this)) return 0;
 
 		if(SendingIsRequired) Send.Int(g3dElemKey);
 		return g3dElemKey;
@@ -858,6 +857,7 @@ int radTApplication::RetrieveElemKey(const radTg* IngPtr)
 	try
 	{
 		int ElemKey = 0;
+		std::shared_lock lock(RegistryMutex);
 		for(radTmhg::iterator GenIter = GlobalMapOfHandlers.begin();
 			GenIter != GlobalMapOfHandlers.end(); ++GenIter)
 			if(((*GenIter).second).rep == IngPtr) { ElemKey = (*GenIter).first; break;}
@@ -879,19 +879,19 @@ int radTApplication::RetrieveElemKey(const radTg* IngPtr)
 //-------------------------------------------------------------------------
 //-------------------------------------------------------------------------
 
-int radTApplication::PreRelax(int ElemKey, int SrcElemKey, char skipDenseMatrix)
+radThg radTApplication::CreateInteraction(int ElemKey, int SrcElemKey, char skipDenseMatrix)
 {
 	radThg hg;
-	if(!ValidateElemKey(ElemKey, hg)) return 0;
+	if(!ValidateElemKey(ElemKey, hg)) return {};
 	radTg3d* g3dPtr = Cast.g3dCast(hg.rep);
-	if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return 0;}
+	if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return {};}
 
 	radThg hgMoreExtSrc;
 	if(SrcElemKey!=0)
 	{
-		if(!ValidateElemKey(SrcElemKey, hgMoreExtSrc)) return 0;
+		if(!ValidateElemKey(SrcElemKey, hgMoreExtSrc)) return {};
 		radTg3d* g3dPtr = Cast.g3dCast(hgMoreExtSrc.rep);
-		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return 0;}
+		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return {};}
 	}
 
 	radTInteraction* InteractionPtr = nullptr;
@@ -907,23 +907,32 @@ int radTApplication::PreRelax(int ElemKey, int SrcElemKey, char skipDenseMatrix)
 		{
 			delete InteractionPtr;
 			InteractionPtr = nullptr;
-			return 0;
+			return {};
 		} // The message has already been sent
-		else if(!(InteractionPtr->NotEmpty())) { delete InteractionPtr; InteractionPtr = nullptr; Send.ErrorMessage("Radia::Error102"); return 0;}
+		else if(!(InteractionPtr->NotEmpty())) { delete InteractionPtr; InteractionPtr = nullptr; Send.ErrorMessage("Radia::Error102"); return {};}
 		else
 		{
-			radThg InteractHandle(InteractionPtr);
-			InteractionPtr = nullptr;  // Ownership transferred to radThg
-			int InteractElemKey = AddElementToContainer(InteractHandle);
-			if(SendingIsRequired) Send.Int(InteractElemKey);
-			return InteractElemKey;
+            radThg interaction(InteractionPtr);
+            InteractionPtr = nullptr;
+            return interaction;
 		}
 	}
 	catch (...)
 	{
 		if(InteractionPtr) delete InteractionPtr;
-		Initialize(); return 0;
+		Initialize(); return {};
 	}
+}
+
+int radTApplication::PreRelax(int sourceKey, int extraSourceKey, char skipDenseMatrix)
+{
+    auto interaction = CreateInteraction(sourceKey, extraSourceKey, skipDenseMatrix);
+    if (!interaction.rep)
+        return 0;
+    const int key = AddElementToContainer(interaction);
+    if (SendingIsRequired)
+        Send.Int(key);
+    return key;
 }
 
 //-------------------------------------------------------------------------
@@ -1096,6 +1105,15 @@ int radTApplication::MakeManualRelax(int InteractElemKey, int MethNo, int IterNu
 
 int radTApplication::MakeAutoRelax(int InteractElemKey, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, const char** arOptionNames, const char** arOptionValues, int numOptions)
 {
+    radThg interaction;
+    if (!ValidateElemKey(InteractElemKey, interaction))
+        return 0;
+    return MakeAutoRelax(interaction, PrecOnMagnetiz, MaxIterNumber, MethNo,
+                         arOptionNames, arOptionValues, numOptions);
+}
+
+int radTApplication::MakeAutoRelax(const radThg& hg, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, const char** arOptionNames, const char** arOptionValues, int numOptions)
+{
 	// Initialize solve statistics
 	m_solve_stats_valid = false;
 	m_solve_t_matrix_build = 0.0;
@@ -1107,8 +1125,6 @@ int radTApplication::MakeAutoRelax(int InteractElemKey, double PrecOnMagnetiz, i
 
 	try
 	{
-		radThg hg;
-		if(!ValidateElemKey(InteractElemKey, hg)) return 0;
 		radTInteraction* InteractPtr = Cast.InteractCast(hg.rep);
 		if(InteractPtr==0) { Send.ErrorMessage("Radia::Error017"); return 0;}
 
@@ -1269,123 +1285,71 @@ int radTApplication::UpdateSourcesForRelax(int InteractElemKey)
 
 //-------------------------------------------------------------------------
 
-int radTApplication::SolveGen(int ObjKey, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, const char* image)
+radTApplication::CachedInteraction radTApplication::FindCachedInteraction(
+    int sourceKey, const std::string* image) const
 {
-	// Methods 6-7 have been removed (deprecated)
-	// All methods now go through the standard PreRelax + MakeAutoRelax path
-	long ActualIterNum = 0;
-	try
-	{
-		short PrevSendingIsRequired = SendingIsRequired;
-		SendingIsRequired = 0;
+    std::shared_lock lock(RegistryMutex);
+    if (SolveCache.sourceKey != sourceKey ||
+        (image && SolveCache.image != *image))
+        return {};
+    return SolveCache;
+}
 
-		// Legacy non-symmetric H-matrix relaxation is retired; the legacy path always
-		// builds the dense interaction object. Production magnetic-material solves
-		// belong to HDiv-VIM.
-		char skipDenseMatrix = 0;
+void radTApplication::SetCachedInteraction(CachedInteraction cache)
+{
+    std::unique_lock lock(RegistryMutex);
+    if (cache.sourceKey != 0 && GlobalMapOfHandlers.find(cache.sourceKey) == GlobalMapOfHandlers.end())
+        return;
+    std::swap(cache, SolveCache);
+}
 
-		// Check if we can reuse cached interaction matrix
-		// The interaction matrix N only depends on geometry, not on chi (material)
-		// This avoids the expensive O(N^2) matrix construction on repeated Solve() calls
-		int InteractElemKey = 0;
-		double t_matrix_build = 0.0;
+radTInteraction* radTApplication::GetCachedInteraction(int sourceKey, radThg& owner)
+{
+    owner = FindCachedInteraction(sourceKey).interaction;
+    return owner.rep ? Cast.InteractCast(owner.rep) : nullptr;
+}
 
-		// Normalize image string for comparison
-		std::string imageSpec = (image != nullptr) ? image : "";
+int radTApplication::SolveGen(int ObjKey, double precision, int iterations, int method, const char* image)
+{
+    const short previousSending = SendingIsRequired;
+    try
+    {
+        SendingIsRequired = 0;
+        const std::string imageSpec = image ? image : "";
+        auto cache = FindCachedInteraction(ObjKey, &imageSpec);
+        double matrixBuildTime = 0.0;
+        if (cache.interaction.rep)
+        {
+            Cast.InteractCast(cache.interaction.rep)->SetupExternFieldArray();
+        }
+        else
+        {
+            const auto start = std::chrono::high_resolution_clock::now();
+            cache.interaction = CreateInteraction(ObjKey, 0, 0);
+            matrixBuildTime = std::chrono::duration<double>(
+                std::chrono::high_resolution_clock::now() - start).count();
+            if (!cache.interaction.rep)
+            {
+                SendingIsRequired = previousSending;
+                return 0;
+            }
+            if (!imageSpec.empty())
+                ApplyIMASymmetryToInteraction(Cast.InteractCast(cache.interaction.rep), imageSpec.c_str());
+            cache.sourceKey = ObjKey;
+            cache.image = imageSpec;
+            SetCachedInteraction(cache);
+        }
 
-		bool cacheValid = (m_cached_interact_key > 0 && m_cached_obj_key == ObjKey);
-
-		// Invalidate cache if image spec changed
-		if(cacheValid && imageSpec != m_cached_image_spec)
-		{
-			cacheValid = false;
-			m_cached_interact_key = 0;
-			m_cached_obj_key = 0;
-			m_cached_image_spec.clear();
-		}
-
-		if(cacheValid)
-		{
-			// Reuse cached interaction object
-			InteractElemKey = m_cached_interact_key;
-			t_matrix_build = 0.0;  // No rebuild needed
-
-			// Validate the cached key is still valid in GlobalMapOfHandlers
-			radThg hg;
-			if(!ValidateElemKey(InteractElemKey, hg))
-			{
-				// Cache is stale, need to rebuild
-				cacheValid = false;
-				m_cached_interact_key = 0;
-				m_cached_obj_key = 0;
-				m_cached_image_spec.clear();
-			}
-			else
-			{
-				// Re-evaluate external field (ObjBckg callback may have changed)
-				// The interaction matrix N is geometry-only and can be cached,
-				// but external fields must be refreshed for hysteresis stepping
-				radTInteraction* pIntrc = dynamic_cast<radTInteraction*>(hg.rep);
-				if(pIntrc != nullptr)
-					pIntrc->SetupExternFieldArray();
-			}
-		}
-
-		if(!cacheValid)
-		{
-			// Time matrix construction (PreRelax includes SetupInteractMatrix)
-			auto t_prerelax_start = std::chrono::high_resolution_clock::now();
-			InteractElemKey = PreRelax(ObjKey, 0, skipDenseMatrix);
-			auto t_prerelax_end = std::chrono::high_resolution_clock::now();
-			t_matrix_build = std::chrono::duration<double>(t_prerelax_end - t_prerelax_start).count();
-			if(InteractElemKey <= 0) return 0;
-
-			// Apply IMA symmetry if specified
-			if(!imageSpec.empty())
-			{
-				// Get interaction object
-				radThg hg;
-				if(ValidateElemKey(InteractElemKey, hg))
-				{
-					radTInteraction* pIntrc = dynamic_cast<radTInteraction*>(hg.rep);
-					if(pIntrc != nullptr)
-					{
-						// Parse and apply IMA symmetry
-						// For HACApK, skip dense IMA matrix (kernel handles IMA)
-						ApplyIMASymmetryToInteraction(pIntrc, imageSpec.c_str(), skipDenseMatrix != 0);
-					}
-				}
-			}
-
-			// Cache the interaction key for future reuse
-			m_cached_interact_key = InteractElemKey;
-			m_cached_obj_key = ObjKey;
-			m_cached_image_spec = imageSpec;
-		}
-
-		SendingIsRequired = PrevSendingIsRequired;
-
-		try
-		{
-			ActualIterNum = MakeAutoRelax(InteractElemKey, PrecOnMagnetiz, MaxIterNumber, MethNo);
-			// Store matrix build time (MakeAutoRelax resets m_solve_t_matrix_build to 0)
-			m_solve_t_matrix_build = t_matrix_build;
-		}
-		catch(...)
-		{
-			SendingIsRequired = 0;
-			// Don't delete cached interaction on error - keep for potential retry
-			throw 0;
-		}
-
-		// DON'T delete the interaction element - keep it cached for next Solve() call
-		// The cache will be invalidated when geometry changes or UtiDelAll() is called
-		// PrevSendingIsRequired = SendingIsRequired; SendingIsRequired = 0;
-		// DeleteElement(InteractElemKey);
-		// SendingIsRequired = PrevSendingIsRequired;
-	}
-	catch(...) { Initialize(); return 0;}
-	return ActualIterNum;
+        SendingIsRequired = previousSending;
+        const int result = MakeAutoRelax(cache.interaction, precision, iterations, method);
+        m_solve_t_matrix_build = matrixBuildTime;
+        return result;
+    }
+    catch (...)
+    {
+        Initialize();
+        return 0;
+    }
 }
 
 //-------------------------------------------------------------------------
@@ -1409,84 +1373,39 @@ int radTApplication::SolveGenNonl(int ObjKey, double PrecOnMagnetiz, int MaxIter
 
 int radTApplication::BuildMatrix(int ObjKey, const char* image)
 {
-	// Build interaction matrix without solving
-	// This allows users to inspect the matrix before solving
-	int InteractElemKey = 0;
-	try
-	{
-		short PrevSendingIsRequired = SendingIsRequired;
-		SendingIsRequired = 0;
+    const short previousSending = SendingIsRequired;
+    try
+    {
+        SendingIsRequired = 0;
+        const std::string imageSpec = image ? image : "";
+        auto cache = FindCachedInteraction(ObjKey, &imageSpec);
+        if (!cache.interaction.rep)
+        {
+            cache.interaction = CreateInteraction(ObjKey, 0, 0);
+            if (!cache.interaction.rep)
+            {
+                SendingIsRequired = previousSending;
+                return 0;
+            }
+            if (!imageSpec.empty())
+                ApplyIMASymmetryToInteraction(Cast.InteractCast(cache.interaction.rep), imageSpec.c_str());
+            cache.sourceKey = ObjKey;
+            cache.image = imageSpec;
+        }
 
-		// Normalize image string for comparison
-		std::string imageSpec = (image != nullptr) ? image : "";
-
-		// Invalidate cache if object or image spec changed
-		bool cacheValid = (m_cached_interact_key > 0 && m_cached_obj_key == ObjKey);
-		if(cacheValid && imageSpec != m_cached_image_spec)
-		{
-			cacheValid = false;
-			m_cached_interact_key = 0;
-			m_cached_obj_key = 0;
-			m_cached_image_spec.clear();
-		}
-
-		if(cacheValid)
-		{
-			// Reuse cached interaction object
-			InteractElemKey = m_cached_interact_key;
-
-			// Validate the cached key is still valid in GlobalMapOfHandlers
-			radThg hg;
-			if(!ValidateElemKey(InteractElemKey, hg))
-			{
-				// Cache is stale, need to rebuild
-				cacheValid = false;
-				m_cached_interact_key = 0;
-				m_cached_obj_key = 0;
-				m_cached_image_spec.clear();
-			}
-		}
-
-		if(!cacheValid)
-		{
-			// Build interaction matrix (PreRelax includes SetupInteractMatrix)
-			InteractElemKey = PreRelax(ObjKey, 0, 0);
-			if(InteractElemKey <= 0)
-			{
-				SendingIsRequired = PrevSendingIsRequired;
-				return 0;
-			}
-
-			// Apply IMA symmetry if specified
-			if(!imageSpec.empty())
-			{
-				// Get interaction object
-				radThg hg;
-				if(ValidateElemKey(InteractElemKey, hg))
-				{
-					radTInteraction* pIntrc = dynamic_cast<radTInteraction*>(hg.rep);
-					if(pIntrc != nullptr)
-					{
-						// Parse and apply IMA symmetry
-						ApplyIMASymmetryToInteraction(pIntrc, imageSpec.c_str());
-					}
-				}
-			}
-
-			// Cache the interaction key for future reuse
-			m_cached_interact_key = InteractElemKey;
-			m_cached_obj_key = ObjKey;
-			m_cached_image_spec = imageSpec;
-		}
-
-		SendingIsRequired = PrevSendingIsRequired;
-	}
-	catch(...)
-	{
-		Initialize();
-		return 0;
-	}
-	return InteractElemKey;
+        if (cache.publicKey == 0)
+        {
+            cache.publicKey = AddElementToContainer(cache.interaction);
+            SetCachedInteraction(cache);
+        }
+        SendingIsRequired = previousSending;
+        return cache.publicKey;
+    }
+    catch (...)
+    {
+        Initialize();
+        return 0;
+    }
 }
 
 //-------------------------------------------------------------------------
@@ -2114,13 +2033,14 @@ void radTApplication::ClassifyPoints(int* classification, int* nearest_elem, int
 //-------------------------------------------------------------------------
 
 void radTApplication::ComputeFieldBatch(double* B_out, double* H_out, int n_points,
-                                        double* points, int container_handle, bool parallel)
+                                        double* points, int container_handle, bool parallel,
+                                        const radThg* retained)
 {
 	try
 	{
 		// Validate handle and get 3D object pointer
-		radThg hg;
-		if(!ValidateElemKey(container_handle, hg))
+		radThg hg = retained ? *retained : radThg{};
+		if (!retained && !ValidateElemKey(container_handle, hg))
 		{
 			Send.ErrorMessage("Radia::Error003");
 			return;
@@ -2133,23 +2053,21 @@ void radTApplication::ComputeFieldBatch(double* B_out, double* H_out, int n_poin
 		}
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
-		// CRITICAL: Only set IMA context if container_handle matches the cached model (m_cached_obj_key)
+		// CRITICAL: Only set IMA context if container_handle matches the cached source
 		// Otherwise, we'd incorrectly add mirror contributions for models that weren't solved with IMA
 		bool imaWasSet = false;
 
-		if(m_cached_interact_key > 0 && m_cached_obj_key == container_handle)
+		radThg interactionOwner;
+		if (auto* pIntrc = GetCachedInteraction(container_handle, interactionOwner);
+		    pIntrc && pIntrc->IsIMAEnabled())
 		{
-			radTInteraction* pIntrc = GetInteractionByKey(m_cached_interact_key);
-			if(pIntrc && pIntrc->IsIMAEnabled())
-			{
-				RadIMAFieldContext::Set(
-					pIntrc->GetIMASymmetry(),
-					pIntrc->GetIMASignX(),
-					pIntrc->GetIMASignY(),
-					pIntrc->GetIMASignZ()
-				);
-				imaWasSet = true;
-			}
+			RadIMAFieldContext::Set(
+				pIntrc->GetIMASymmetry(),
+				pIntrc->GetIMASignX(),
+				pIntrc->GetIMASignY(),
+				pIntrc->GetIMASignZ()
+			);
+			imaWasSet = true;
 		}
 
 		// Initialize output arrays to zero (if provided)
@@ -2230,13 +2148,14 @@ void radTApplication::ComputeFieldBatch(double* B_out, double* H_out, int n_poin
 //-------------------------------------------------------------------------
 
 void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
-                                                  double* points, int container_handle, bool parallel)
+                                                  double* points, int container_handle, bool parallel,
+                                        const radThg* retained)
 {
 	try
 	{
 		// Validate handle and get 3D object pointer
-		radThg hg;
-		if(!ValidateElemKey(container_handle, hg))
+		radThg hg = retained ? *retained : radThg{};
+		if (!retained && !ValidateElemKey(container_handle, hg))
 		{
 			Send.ErrorMessage("Radia::Error003");
 			return;
@@ -2249,22 +2168,20 @@ void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
 		}
 
 		// Setup IMA context if IMA was used in the last solve AND we're computing field for that model
-		// CRITICAL: Only set IMA context if container_handle matches the cached model (m_cached_obj_key)
+		// CRITICAL: Only set IMA context if container_handle matches the cached source
 		// Otherwise, we'd incorrectly add mirror contributions for models that weren't solved with IMA
 		bool imaWasSet = false;
-		if(m_cached_interact_key > 0 && m_cached_obj_key == container_handle)
+		radThg interactionOwner;
+		if (auto* pIntrc = GetCachedInteraction(container_handle, interactionOwner);
+		    pIntrc && pIntrc->IsIMAEnabled())
 		{
-			radTInteraction* pIntrc = GetInteractionByKey(m_cached_interact_key);
-			if(pIntrc && pIntrc->IsIMAEnabled())
-			{
-				RadIMAFieldContext::Set(
-					pIntrc->GetIMASymmetry(),
-					pIntrc->GetIMASignX(),
-					pIntrc->GetIMASignY(),
-					pIntrc->GetIMASignZ()
-				);
-				imaWasSet = true;
-			}
+			RadIMAFieldContext::Set(
+				pIntrc->GetIMASymmetry(),
+				pIntrc->GetIMASignX(),
+				pIntrc->GetIMASignY(),
+				pIntrc->GetIMASignZ()
+			);
+			imaWasSet = true;
 		}
 
 		// Initialize output array to zero
@@ -2319,13 +2236,14 @@ void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
 //-------------------------------------------------------------------------
 
 void radTApplication::ComputeVectorPotentialBatch(double* A_out, int n_points,
-                                                  double* points, int container_handle, bool parallel)
+                                                  double* points, int container_handle, bool parallel,
+                                        const radThg* retained)
 {
 	try
 	{
 		// Validate handle and get 3D object pointer
-		radThg hg;
-		if(!ValidateElemKey(container_handle, hg))
+		radThg hg = retained ? *retained : radThg{};
+		if (!retained && !ValidateElemKey(container_handle, hg))
 		{
 			Send.ErrorMessage("Radia::Error003");
 			return;
@@ -2385,14 +2303,13 @@ void radTApplication::ComputeVectorPotentialBatch(double* A_out, int n_points,
 
 //-------------------------------------------------------------------------
 
-radTInteraction* radTApplication::GetInteractionByKey(int interactKey)
+radTInteraction* radTApplication::GetInteractionByKey(int interactKey, radThg& owner)
 {
-	radThg hg;
-	if(!ValidateElemKey(interactKey, hg))
+	if(!ValidateElemKey(interactKey, owner))
 	{
 		return nullptr;
 	}
-	return Cast.InteractCast(hg.rep);
+	return Cast.InteractCast(owner.rep);
 }
 
 //=========================================================================

@@ -154,7 +154,7 @@ int radTApplication::SetUpPolyhedronsFromBaseFacePolygons(double zc, const char*
 			if(pCurStepPlhdr == 0) { Send.ErrorMessage("Radia::Error900"); return 0;}
 			if(pCurStepPlhdr->SomethingIsWrong) { delete pCurStepPlhdr; return 0;}
 			radThg hgCurStepPlhdr(pCurStepPlhdr);
-			pGroup->AddElement(AddElementToContainer(hgCurStepPlhdr), hgCurStepPlhdr);
+			pGroup->AddElement(ReserveGroupMemberKey(), hgCurStepPlhdr);
 
 			if(j < NumSteps_mi_1)
 			{
@@ -391,7 +391,7 @@ int radTApplication::SetUpPolyhedronsFromBaseFacePolygonsTri(double zc, const ch
 				if(pCurStepPlhdr->SomethingIsWrong) { delete pCurStepPlhdr; throw 0;}
 
 				radThg hgCurStepPlhdr(pCurStepPlhdr);
-				pGroup->AddElement(AddElementToContainer(hgCurStepPlhdr), hgCurStepPlhdr);
+				pGroup->AddElement(ReserveGroupMemberKey(), hgCurStepPlhdr);
 			}
 
 			//if(j < NumSteps_mi_1)
@@ -845,7 +845,7 @@ CreatingPolyhedronPiece:
 			if(pNewPlhdr == 0) { Send.ErrorMessage("Radia::Error900"); return 0;}
 			if(pNewPlhdr->SomethingIsWrong) { delete pNewPlhdr; return 0;}
 			radThg hgNew(pNewPlhdr);
-			((radTGroup*)(static_cast<radTg3d*>(hgGroup.rep)))->AddElement(AddElementToContainer(hgNew), hgNew);
+			((radTGroup*)(static_cast<radTg3d*>(hgGroup.rep)))->AddElement(ReserveGroupMemberKey(), hgNew);
 		}
 
 		if(CuttingIsNeeded) 
@@ -1028,7 +1028,7 @@ int radTApplication::SetUpTetrahedronBasedOnTwoLinSegm(radTVect2dVect* pFirstVec
 	if(pTetr == 0) { Send.ErrorMessage("Radia::Error900"); return 0;}
 	if(pTetr->SomethingIsWrong) { delete pTetr; return 0;}
 	radThg hgNew(pTetr);
-	((radTGroup*)(static_cast<radTg3d*>(hgGroup.rep)))->AddElement(AddElementToContainer(hgNew), hgNew);
+	((radTGroup*)(static_cast<radTg3d*>(hgGroup.rep)))->AddElement(ReserveGroupMemberKey(), hgNew);
 	return 1;
 }
 

@@ -15,6 +15,9 @@
 -------------------------------------------------------------------------*/
 
 #include "rad_application.h"
+#include <memory>
+#include <thread>
+#include <unordered_map>
 #include "rad_geometry_3d_aux.h"
 #include "rad_rectangular_block.h"
 #include "rad_arc_current.h"
@@ -78,16 +81,45 @@ int radTApplication::ValidateMatrix3d(double* arToCheck, long LenAr, TMatrix3d* 
 
 //-------------------------------------------------------------------------
 
-int radTApplication::ValidateElemKey(long ElemKey, radThg& hg)
+int radTApplication::ValidateElemKey(long ElemKey, radThg& hg, void (*checkpoint)(void*), void* context)
 {
-	radTmhg::const_iterator iter = GlobalMapOfHandlers.find(ElemKey);
-	if(iter == GlobalMapOfHandlers.end())
+	radThg found;
+	{
+		std::shared_lock lock(RegistryMutex);
+		const auto iter = GlobalMapOfHandlers.find(ElemKey);
+		if (iter != GlobalMapOfHandlers.end())
+		{
+			if (checkpoint) checkpoint(context);
+			found = iter->second;
+		}
+	}
+	if (!found.rep)
 	{
 		Send.ErrorMessage("Radia::Error002");
 		return 0;
 	}
-	hg = (*iter).second;
+	hg = found;
 	return 1;
+}
+
+//-------------------------------------------------------------------------
+
+bool radTApplication::RegistryReadExcludesWriter(int key)
+{
+    struct Probe {
+        std::shared_mutex& mutex;
+        bool excluded = false;
+    } probe{RegistryMutex};
+
+    radThg source;
+    return ValidateElemKey(key, source, [](void* context) {
+        auto& probe = *static_cast<Probe*>(context);
+        std::thread writer([&] {
+            std::unique_lock lock(probe.mutex, std::try_to_lock);
+            probe.excluded = !lock.owns_lock();
+        });
+        writer.join();
+    }, &probe) && probe.excluded;
 }
 
 //-------------------------------------------------------------------------
@@ -426,11 +458,12 @@ int radTApplication::SetExtrudedPolygon(double* FirstPoi, long lenFirstPoi, doub
 			return outRes;
 		}
 
+		TemporaryKeys temporary(*this, 2);
 		short PrevSendingIsRequired = SendingIsRequired; SendingIsRequired = 0; //OC301207
 		//double CPoi[] = {FirstPoi[0] + 0.5*Lx, 0, 0};
 		double CPoi[] = {0, 0, 0};
 
-		int IndTr = FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'X', *OrientStr);
+		int IndTr = temporary.Track(FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'X', *OrientStr));
 		if((Magn != 0) && (lenMagn >= 3) && (IndTr != 0)) TransformBackMagnOrCurDensArr(IndTr, Magn, lenMagn);
 		
 		TransformBackPointArr(IndTr, FirstPoi, lenFirstPoi); //OC090106
@@ -454,12 +487,13 @@ int radTApplication::SetExtrudedPolygon(double* FirstPoi, long lenFirstPoi, doub
 			radThg hg(ExtrPgnPtr);
 			if(TreatExtrPgnsAsPolyhedrons) if(!ExtrPgnPtr->ConvertToPolyhedron(hg, this, 1)) return 0;
 
-			int ElemKey = AddElementToContainer(hg);
+			int ElemKey = temporary.Track(AddElementToContainer(hg));
 
 			//short PrevSendingIsRequired = SendingIsRequired; SendingIsRequired = 0; //OC301207
 			if(IndTr != 0) ElemKey = ApplySymmetry(ElemKey, IndTr, 1);
 			SendingIsRequired = PrevSendingIsRequired;
 
+			temporary.Keep(ElemKey);
 			if(SendingIsRequired) Send.Int(ElemKey);
 			return ElemKey;
 		}
@@ -932,10 +966,11 @@ int radTApplication::SetArcMag(double* CPoi, long lenCPoi, double* Radii, long l
 		std::vector<int> vArrayOfKeys(NumberOfSegm);
 		int* ArrayOfKeys = vArrayOfKeys.data();
 
+		TemporaryKeys temporary(*this, static_cast<std::size_t>(NumberOfSegm) + 2);
 		short PrevSendingIsRequired = SendingIsRequired; //OC301207
 		SendingIsRequired = 0;
 
-		int IndTr = FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'X', *Orient);
+		int IndTr = temporary.Track(FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'X', *Orient));
 		if((Magn != 0) && (lenMagn >= 3) && (IndTr != 0)) TransformBackMagnOrCurDensArr(IndTr, Magn, lenMagn);
 
 		//short PrevSendingIsRequired = SendingIsRequired;
@@ -966,7 +1001,7 @@ int radTApplication::SetArcMag(double* CPoi, long lenCPoi, double* Radii, long l
 			}
 
 			SendingIsRequired = 0;
-			ArrayOfKeys[i] = SetExtrudedPolygon(FirstPoi, 3, h, ArrayOfPoints2d, 4, Magn, lenMagn, "x");
+			ArrayOfKeys[i] = temporary.Track(SetExtrudedPolygon(FirstPoi, 3, h, ArrayOfPoints2d, 4, Magn, lenMagn, "x"));
 			SendingIsRequired = PrevSendingIsRequired;
 			if(ArrayOfKeys[i] <= 0)
 			{
@@ -981,7 +1016,7 @@ int radTApplication::SetArcMag(double* CPoi, long lenCPoi, double* Radii, long l
 		}
 
 		SendingIsRequired = 0;
-		int GrpInd = SetGroup(ArrayOfKeys, NumberOfSegm);
+		int GrpInd = temporary.Track(SetGroup(ArrayOfKeys, NumberOfSegm));
 		if(GrpInd <= 0) 
 		{ 
 			//if(SendingIsRequired) Send.Int(0); 
@@ -992,6 +1027,7 @@ int radTApplication::SetArcMag(double* CPoi, long lenCPoi, double* Radii, long l
 
 		// RAII: vArrayOfKeys cleaned up automatically
 
+		temporary.Keep(GrpInd);
 		if(SendingIsRequired) Send.Int(GrpInd); 
 		return GrpInd;
 	}
@@ -1276,24 +1312,24 @@ int radTApplication::SetArcPolygon(double* p2d, const char* OrientStr, TVector2d
 			tBaseInd1++; tBaseInd2++; 
 		}
 
+		TemporaryKeys temporary(*this, 3);
 		short PrevSendingIsRequired = SendingIsRequired; 
 		SendingIsRequired = 0;
-		//int IndPolyhedr = SetPolyhedron1(VertexPointsArr, AmOfVertexPoints, ArrayOfFaces, ArrayOfNumOfPoInFaces, AmOfFaces, Magn, 3);
-		int IndPolyhedr = SetPolyhedron1(VertexPointsArr, AmOfVertexPoints, ArrayOfFaces, ArrayOfNumOfPoInFaces, AmOfFaces, Magn);
+		int IndPolyhedr = temporary.Track(SetPolyhedron1(VertexPointsArr, AmOfVertexPoints, ArrayOfFaces, ArrayOfNumOfPoInFaces, AmOfFaces, Magn));
 
 		if(NumberOfSegm > 1)
 		{
 			radTrans *pRotMlt = new radTrans();
 			pRotMlt->SetupRotation(CPoiVect, AxisVect, SegmAngle);
 			radThg hg(pRotMlt);
-			int IndRotMlt = AddElementToContainer(hg);
+			int IndRotMlt = temporary.Track(AddElementToContainer(hg));
 			if(ApplySymmetry(IndPolyhedr, IndRotMlt, NumberOfSegm) == 0) throw(0);
 
 			if(FreeSym)
 			{
 				const char* OptionNames[] = {"FreeSym"};
 				const char* OptionValues[] = {"True"};
-				IndPolyhedr = DuplicateElement_g3d(IndPolyhedr, OptionNames, OptionValues, 1);
+				IndPolyhedr = temporary.Track(DuplicateElement_g3d(IndPolyhedr, OptionNames, OptionValues, 1));
 
 				if((Magn[0] != 0.) || (Magn[1] != 0.) || (Magn[2] != 0.))
 				{//OC04082010: we need to "set back" magnetizations in former "symmetry childs"
@@ -1332,6 +1368,7 @@ int radTApplication::SetArcPolygon(double* p2d, const char* OrientStr, TVector2d
 
 		// RAII: vVertexPointsArr, vFaceStorage, vArrayOfFaces, vArrayOfNumOfPoInFaces, vArIndBase2 cleaned up automatically
 
+		temporary.Keep(IndPolyhedr);
 		if(SendingIsRequired) Send.Int(IndPolyhedr);
 		return IndPolyhedr;
 	}
@@ -1650,12 +1687,13 @@ int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long l
 		else if((!strcmp(ManOrAuto, "man")) || (!strcmp(ManOrAuto, "Man")) || (!strcmp(ManOrAuto, "MAN"))) InBasedOnPrecFlag = 0;
 		else { Send.ErrorMessage("Radia::Error045"); return 0;}
 
+		TemporaryKeys temporary(*this, 2);
 		short PrevSendingIsRequired = SendingIsRequired; SendingIsRequired = 0; //OC301207
-		int IndTr = FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'Z', *Orient);
+		int IndTr = temporary.Track(FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'Z', *Orient));
 		//if((Magn != 0) && (lenMagn >= 3) && (IndTr != 0)) TransformBackMagnOrCurDensArr(IndTr, Magn, lenMagn);
 
 		radThg hg(new radTArcCur(CPoiVect, Radii, Angles, InHeight, InJ_azim, InNumberOfSegm, InBasedOnPrecFlag));
-		int ElemKey = AddElementToContainer(hg);
+		int ElemKey = temporary.Track(AddElementToContainer(hg));
 
 		if(ElemKey <= 0) { Send.ErrorMessage("Radia::Error000"); return 0;}
 
@@ -1664,6 +1702,7 @@ int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long l
 		SendingIsRequired = PrevSendingIsRequired;
 
 		//ElemKey = OrientObjAlongMainAxis(ElemKey, CPoi, 'Z', *Orient);
+		temporary.Keep(ElemKey);
 		if(SendingIsRequired) Send.Int(ElemKey);
 		return ElemKey;
 	}
@@ -1805,6 +1844,7 @@ int radTApplication::OutGroupSize(int ElemKey)
 
 bool radTApplication::CanAddToGroup(int key, const int* members, int count)
 {
+    std::shared_lock lock(RegistryMutex);
     const auto destination = GlobalMapOfHandlers.find(key);
     if (destination == GlobalMapOfHandlers.end())
         return false;
@@ -1844,6 +1884,7 @@ bool radTApplication::CanAddToGroup(int key, const int* members, int count)
 
 int radTApplication::BorrowGroupMembers(int key, int* aliases, int capacity)
 {
+    std::unique_lock lock(RegistryMutex);
     const auto found = GlobalMapOfHandlers.find(key);
     if (found == GlobalMapOfHandlers.end())
         return -1;
@@ -1862,11 +1903,7 @@ int radTApplication::BorrowGroupMembers(int key, int* aliases, int capacity)
 
     int written = 0;
     const auto append = [&](const radThg& member) {
-        while (GlobalUniqueMapKey < max_key && GlobalMapOfHandlers.count(GlobalUniqueMapKey))
-            ++GlobalUniqueMapKey;
-        if (GlobalUniqueMapKey == max_key)
-            throw std::overflow_error("Radia object key namespace exhausted");
-        const int alias = GlobalUniqueMapKey++;
+        const int alias = NextElementKeyLocked();
         GlobalMapOfHandlers.emplace(alias, member);
         aliases[written++] = alias;
     };
@@ -1895,7 +1932,7 @@ int radTApplication::OutGroupSubObjectKeys(int ElemKey)
 		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return 0;}
 
 		radTGroup* GroupPtr = Cast.GroupCast(g3dPtr); 
-		if(GroupPtr==0) { if(SendingIsRequired) Send.IntList(&ElemKey, 1); return ElemKey;}
+		if(GroupPtr==0) { Send.ErrorMessage("Radia::Error004"); return 0;}
 		else
 		{
 			int lenGroupSubObjArray = (int)(GroupPtr->GroupMapOfHandlers.size());
@@ -1903,9 +1940,36 @@ int radTApplication::OutGroupSubObjectKeys(int ElemKey)
 			int* GroupSubObjArray = vGroupSubObjArray.data();
 
 			int* ArrayTravers = GroupSubObjArray;
-			for(radTmhg::const_iterator iter = GroupPtr->GroupMapOfHandlers.begin();
-				iter != GroupPtr->GroupMapOfHandlers.end(); ++iter)
-				*(ArrayTravers++) = (*iter).first;
+			{
+				std::unique_lock lock(RegistryMutex);
+                std::unordered_map<radTg*, int> publishedKeys;
+                bool indexed = false;
+                radTmhg exports;
+                for (const auto& [key, member] : GroupPtr->GroupMapOfHandlers)
+                {
+                    const auto publicEntry = GlobalMapOfHandlers.find(key);
+                    if (publicEntry != GlobalMapOfHandlers.end() && publicEntry->second.rep == member.rep)
+                    {
+                        *(ArrayTravers++) = key;
+                        continue;
+                    }
+                    if (!indexed)
+                    {
+                        for (const auto& [id, object] : GlobalMapOfHandlers)
+                            publishedKeys.try_emplace(object.rep, id);
+                        indexed = true;
+                    }
+                    auto [alias, created] = publishedKeys.try_emplace(member.rep, 0);
+                    if (created)
+                    {
+                        const int publicKey = NextElementKeyLocked();
+                        exports.emplace(publicKey, member);
+                        alias->second = publicKey;
+                    }
+                    *(ArrayTravers++) = alias->second;
+                }
+                GlobalMapOfHandlers.merge(exports);
+			}
 
 			if(SendingIsRequired) Send.IntList(GroupSubObjArray, lenGroupSubObjArray);
 			// RAII: vGroupSubObjArray cleaned up automatically
@@ -1940,12 +2004,13 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 			Send.ErrorMessage("Radia::Error012"); return 0;
 		}
 
+		TemporaryKeys temporary(*this, 10);
 		short PrevSendingFlag = SendingIsRequired;
 		SendingIsRequired = 0;
 
 		const double Pi = 3.14159265358979324;
 
-		int IndTr = FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'Z', *Orient);
+		int IndTr = temporary.Track(FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'Z', *Orient));
 
 		// Apply radCR.Double perturbation to computed arc center coordinates
 		// This ensures identical perturbation to manually created arcs (fixes singularity bug)
@@ -1956,32 +2021,33 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 			radCR.Double(CPoi[2])
 		};
 		double ArcCurAngles[] = {0., 0.5*Pi};
-		int FirstArcCur = SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z");
+		int FirstArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
 		if(FirstArcCur==0) return 0;
 		// Arc 2: -x, +y corner
 		ArcCurCPoi[0] = radCR.Double(CPoi[0]-0.5*StrPartDims[0]);
 		ArcCurCPoi[1] = radCR.Double(CPoi[1]+0.5*StrPartDims[1]);
 		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
 		ArcCurAngles[0] = 0.5*Pi; ArcCurAngles[1] = Pi;
-		int SecondArcCur = SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z");
+		int SecondArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
 		if(SecondArcCur==0) return 0;
 		// Arc 3: -x, -y corner
 		ArcCurCPoi[0] = radCR.Double(CPoi[0]-0.5*StrPartDims[0]);
 		ArcCurCPoi[1] = radCR.Double(CPoi[1]-0.5*StrPartDims[1]);
 		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
 		ArcCurAngles[0] = Pi; ArcCurAngles[1] = 1.5*Pi;
-		int ThirdArcCur = SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z");
+		int ThirdArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
 		if(ThirdArcCur==0) return 0;
 		// Arc 4: +x, -y corner
 		ArcCurCPoi[0] = radCR.Double(CPoi[0]+0.5*StrPartDims[0]);
 		ArcCurCPoi[1] = radCR.Double(CPoi[1]-0.5*StrPartDims[1]);
 		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
 		ArcCurAngles[0] = 1.5*Pi; ArcCurAngles[1] = 1.999999999999*Pi;
-		int FourthArcCur = SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z");
+		int FourthArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
 		if(FourthArcCur==0) return 0;
 
 		int ArrayOfArcs[] = {FirstArcCur, SecondArcCur, ThirdArcCur, FourthArcCur};
-		int RaceTrack = SetGroup(ArrayOfArcs, 4);
+		int RaceTrack = temporary.Track(SetGroup(ArrayOfArcs, 4));
+		if (RaceTrack <= 0) return 0;
 
 		double ZeroArray[] = {0.,0.,0.};
 		if(StrPartDims[1]!=0.)
@@ -1990,13 +2056,13 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 			double RecCurCPoi[] = {CPoi[0]+EffRad, CPoi[1], CPoi[2]};
 			double RecCurDims[] = {Radii[1]-Radii[0], StrPartDims[1], InHeight};
 			double RecCurCur[] = {0., InJ_azim, 0.};
-			int FirstRecCur = SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1);
+			int FirstRecCur = temporary.Track(SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1));
 			if(FirstRecCur==0) return 0;
 			RecCurCPoi[0] = CPoi[0]-EffRad; RecCurCur[1] = -InJ_azim;
-			int SecondRecCur = SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1);
+			int SecondRecCur = temporary.Track(SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1));
 			if(SecondRecCur==0) return 0;
 			int ArrayOfRecs[] = {FirstRecCur, SecondRecCur};
-			AddToGroup(RaceTrack, ArrayOfRecs, 2);
+			if (!AddToGroup(RaceTrack, ArrayOfRecs, 2)) return 0;
 		}
 		if(StrPartDims[0]!=0.)
 		{
@@ -2004,13 +2070,13 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 			double RecCurCPoi[] = {CPoi[0], CPoi[1]+EffRad, CPoi[2]};
 			double RecCurDims[] = {StrPartDims[0], Radii[1]-Radii[0], InHeight};
 			double RecCurCur[] = {-InJ_azim, 0., 0.};
-			int ThirdRecCur = SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1);
+			int ThirdRecCur = temporary.Track(SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1));
 			if(ThirdRecCur==0) return 0;
 			RecCurCPoi[1] = CPoi[1]-EffRad; RecCurCur[0] = InJ_azim;
-			int FourthRecCur = SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1);
+			int FourthRecCur = temporary.Track(SetRecMag(RecCurCPoi, 3, RecCurDims, 3, ZeroArray, 3, RecCurCur, 3, 1));
 			if(FourthRecCur==0) return 0;
 			int ArrayOfRecs[] = {ThirdRecCur, FourthRecCur};
-			AddToGroup(RaceTrack, ArrayOfRecs, 2);
+			if (!AddToGroup(RaceTrack, ArrayOfRecs, 2)) return 0;
 		}
 
 		//short PrevSendingIsRequired = SendingIsRequired; SendingIsRequired = 0;
@@ -2025,6 +2091,7 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 		//return OrientObjAlongMainAxis(RaceTrack, CPoi, 'Z', *Orient);
 		//RaceTrack = OrientObjAlongMainAxis(RaceTrack, CPoi, 'Z', *Orient);
 
+		temporary.Keep(RaceTrack);
 		if(SendingIsRequired) Send.Int(RaceTrack);
 		return RaceTrack;
 	}
@@ -2049,18 +2116,14 @@ int radTApplication::SetFlmCur(double I, TVector3d* ArrayOfPoints, int lenArrayO
 		}
 		else
 		{
-			int AmOfFlmLinCur = lenArrayOfPoints-1;
-			std::vector<int> vArrayOfFlmLinCur(AmOfFlmLinCur);
-			int* ArrayOfFlmLinCur = vArrayOfFlmLinCur.data();
-			for(int i=0; i<AmOfFlmLinCur; i++)
-			{
-				radThg hg(new radTFlmLinCur(ArrayOfPoints[i], ArrayOfPoints[i+1], I));
-				ArrayOfFlmLinCur[i] = AddElementToContainer(hg);
-			}
-			short PrevSendingFlag = SendingIsRequired;
-			SendingIsRequired = 0;
-			FlmCurKey = SetGroup(ArrayOfFlmLinCur, AmOfFlmLinCur);
-			SendingIsRequired = PrevSendingFlag;
+            auto group = std::make_unique<radTGroup>();
+            for (int i = 0; i < lenArrayOfPoints - 1; ++i)
+            {
+                radThg segment(new radTFlmLinCur(ArrayOfPoints[i], ArrayOfPoints[i + 1], I));
+                group->AddElement(ReserveGroupMemberKey(), segment);
+            }
+            radThg owner(group.release());
+            FlmCurKey = AddElementToContainer(owner);
 		}
 		if(SendingIsRequired) Send.Int(FlmCurKey);
 		return FlmCurKey;
@@ -2361,9 +2424,10 @@ int radTApplication::ApplySymmetry(int g3dElemKey, int TransElemKey, int Multipl
 		radTg3d* g3dPtr = Cast.g3dCast(hg.rep);
 		if(g3dPtr==0) { Send.ErrorMessage("Radia::Error003"); return 0; }
 
-		if(!ValidateElemKey(TransElemKey, hg)) return 0;
-		if(Cast.TransCast(hg.rep)==0) { Send.ErrorMessage("Radia::Error006"); return 0; }
-		g3dPtr->AddTransform(Multiplicity, hg);
+        radThg transform;
+        if (!ValidateElemKey(TransElemKey, transform)) return 0;
+        if (Cast.TransCast(transform.rep) == 0) { Send.ErrorMessage("Radia::Error006"); return 0; }
+        g3dPtr->AddTransform(Multiplicity, transform);
 		if(SendingIsRequired) Send.Int(g3dElemKey);
 		return g3dElemKey;
 	}

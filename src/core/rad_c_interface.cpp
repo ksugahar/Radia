@@ -18,6 +18,7 @@
 #include <array>
 
 #include "rad_application.h"
+#include "rad_coefficient_source.h"
 #include "rad_interaction.h"
 #include "gmvect.h"
 #include "rad_io_buffer.h"
@@ -214,7 +215,58 @@ extern "C" int RadObjCntBorrowMembers(int key, int* aliases, int capacity)
     return rad.BorrowGroupMembers(key, aliases, capacity);
 }
 
+std::size_t RadiaRegistrySizeForTests()
+{
+    return rad.RegisteredElementCount();
+}
+
+void RadiaRecoverApplicationForTests()
+{
+    rad.Initialize();
+}
+
+bool RadiaRegistryReadExcludesWriterForTests(int key)
+{
+    return rad.RegistryReadExcludesWriter(key);
+}
+
 radTIOBuffer ioBuffer;
+
+namespace radia::ngsolve_bridge {
+
+CoefficientSource CoefficientSource::Retain(int key)
+{
+    CoefficientSource source(key);
+    radThg owner;
+    if (!::rad.ValidateElemKey(key, owner))
+    {
+        ioBuffer.OutErrorStatus();
+        throw std::invalid_argument("Radia coefficient source key does not exist");
+    }
+    source.owner_ = std::make_shared<radThg>(owner);
+    return source;
+}
+
+int CoefficientSource::Field(double* flux, double* strength, int count, double* points) const
+{
+    ::rad.ComputeFieldBatch(flux, strength, count, points, key_, false, owner_.get());
+    return ioBuffer.OutErrorStatus();
+}
+
+int CoefficientSource::VectorPotential(double* output, int count, double* points) const
+{
+    ::rad.ComputeVectorPotentialBatch(output, count, points, key_, false, owner_.get());
+    return ioBuffer.OutErrorStatus();
+}
+
+int CoefficientSource::ScalarPotential(double* output, int count, double* points) const
+{
+    ::rad.ComputeScalarPotentialBatch(output, count, points, key_, false, owner_.get());
+    return ioBuffer.OutErrorStatus();
+}
+
+}
+
 radTYield radYield;
 radTConvergRepair& radCR = rad.CnRep;
 
@@ -1574,7 +1626,8 @@ int SetIMASymmetry(int InteractKey, const char* symmetry)
 	}
 
 	// Get interaction object
-	radTInteraction* pIntrc = rad.GetInteractionByKey(InteractKey);
+	radThg interactionOwner;
+	radTInteraction* pIntrc = rad.GetInteractionByKey(InteractKey, interactionOwner);
 	if(pIntrc == nullptr)
 	{
 		rad.Send.ErrorMessage("Radia::Error050"); // Invalid interaction handle
@@ -1589,7 +1642,8 @@ int SetIMASymmetry(int InteractKey, const char* symmetry)
 int BuildIMAMatrix(int InteractKey)
 {
 	// Get interaction object
-	radTInteraction* pIntrc = rad.GetInteractionByKey(InteractKey);
+	radThg interactionOwner;
+	radTInteraction* pIntrc = rad.GetInteractionByKey(InteractKey, interactionOwner);
 	if(pIntrc == nullptr)
 	{
 		rad.Send.ErrorMessage("Radia::Error050"); // Invalid interaction handle

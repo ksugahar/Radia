@@ -3,6 +3,7 @@
 
 #include <coefficient.hpp>
 #include "rad_parallel.h"
+#include "rad_coefficient_source.h"
 #include <mutex>
 #include <shared_mutex>
 
@@ -29,13 +30,6 @@
 #define RADIA_FIELD_C_CALL
 #endif
 extern "C" {
-RADIA_FIELD_C_API int RADIA_FIELD_C_CALL RadFldPhiSerial(
-    double* phi, int n_points, double* points, int object);
-RADIA_FIELD_C_API int RADIA_FIELD_C_CALL RadFldASerial(
-    double* vector_potential, int n_points, double* points, int object);
-RADIA_FIELD_C_API int RADIA_FIELD_C_CALL RadFldBatchSerial(
-    double* flux_density, double* field_strength, int n_points,
-    double* points, int object);
 RADIA_FIELD_C_API int RADIA_FIELD_C_CALL RadFldCmpPrc(
     int* result, char* options);
 }
@@ -148,7 +142,7 @@ class RadiaFieldCoefficient final
     : public ngfem::CoefficientFunctionNoDerivative {
 public:
     RadiaFieldCoefficient(
-        int object, const std::string& field_type = "b",
+        CoefficientSource object, const std::string& field_type = "b",
         std::optional<std::vector<double>> origin = std::nullopt,
         std::optional<std::vector<double>> u_axis = std::nullopt,
         std::optional<std::vector<double>> v_axis = std::nullopt,
@@ -156,9 +150,9 @@ public:
         std::optional<double> precision = std::nullopt,
         const std::string& units = "m")
         : CoefficientFunctionNoDerivative(field_type == "phi" ? 1 : 3),
-          object_(object),
+          object_(std::move(object)),
           field_type_(field_type), precision_(precision) {
-        if (object_ <= 0)
+        if (object_.Key() <= 0)
             throw std::invalid_argument(
                 "RadiaField requires a positive Radia object handle");
         if (field_type_ != "b" && field_type_ != "h" &&
@@ -193,7 +187,7 @@ public:
         }
     }
 
-    int Object() const { return object_; }
+    int Object() const { return object_.Key(); }
     const std::string& FieldType() const { return field_type_; }
     bool UsesTransform() const { return use_transform_; }
     const std::optional<double>& Precision() const { return precision_; }
@@ -444,23 +438,23 @@ private:
         const int native_count = static_cast<int>(count);
         if (field_type_ == "phi") {
             values.assign(count, 0.0);
-            CheckRadiaError(RadFldPhiSerial(
-                values.data(), native_count, points.data(), object_),
+            CheckRadiaError(object_.ScalarPotential(
+                values.data(), native_count, points.data()),
                 "scalar-potential evaluation");
             return;
         }
         if (field_type_ == "a") {
             values.assign(3 * count, 0.0);
-            CheckRadiaError(RadFldASerial(
-                values.data(), native_count, points.data(), object_),
+            CheckRadiaError(object_.VectorPotential(
+                values.data(), native_count, points.data()),
                 "vector-potential evaluation");
             return;
         }
         std::vector<double> flux_density(3 * count, 0.0);
         std::vector<double> field_strength(3 * count, 0.0);
-        CheckRadiaError(RadFldBatchSerial(
+        CheckRadiaError(object_.Field(
             flux_density.data(), field_strength.data(), native_count,
-            points.data(), object_), "field evaluation");
+            points.data()), "field evaluation");
         if (field_type_ == "b") values = std::move(flux_density);
         else if (field_type_ == "h") values = std::move(field_strength);
         else {
@@ -560,7 +554,7 @@ private:
         return true;
     }
 
-    int object_ = 0;
+    CoefficientSource object_;
     std::string field_type_;
     std::array<double, 3> origin_{0.0, 0.0, 0.0};
     std::array<double, 3> u_axis_{1.0, 0.0, 0.0};
@@ -589,12 +583,12 @@ class KelvinRadiaVectorPotentialCoefficient final
     : public ngfem::CoefficientFunctionNoDerivative {
 public:
     KelvinRadiaVectorPotentialCoefficient(
-        int object, std::array<double, 3> kelvin_center, double radius,
+        CoefficientSource object, std::array<double, 3> kelvin_center, double radius,
         std::array<double, 3> physical_center)
-        : CoefficientFunctionNoDerivative(3), object_(object),
+        : CoefficientFunctionNoDerivative(3), object_(std::move(object)),
           kelvin_center_(kelvin_center), radius_(radius),
           physical_center_(physical_center) {
-        if (object_ <= 0)
+        if (object_.Key() <= 0)
             throw std::invalid_argument(
                 "KelvinRadiaVectorPotential requires a positive Radia object handle");
         if (!std::isfinite(radius_) || radius_ <= 0.0)
@@ -653,9 +647,9 @@ public:
 
         std::vector<double> physical_values(3 * active.size(), 0.0);
         if (!active.empty()) {
-            const int error = RadFldASerial(
+            const int error = object_.VectorPotential(
                 physical_values.data(), static_cast<int>(active.size()),
-                physical_points.data(), object_);
+                physical_points.data());
             CheckRadiaError(error, "Kelvin vector-potential evaluation");
         }
         for (std::size_t k = 0; k < active.size(); ++k) {
@@ -715,7 +709,7 @@ private:
         if (!Map(position, physical, normal, factor))
             return;
         double source[3] = {0.0, 0.0, 0.0};
-        CheckRadiaError(RadFldASerial(source, 1, physical.data(), object_),
+        CheckRadiaError(object_.VectorPotential(source, 1, physical.data()),
                         "Kelvin vector-potential evaluation");
         const double dot = source[0] * normal[0] + source[1] * normal[1] +
             source[2] * normal[2];
@@ -724,7 +718,7 @@ private:
                 (source[component] - 2.0 * dot * normal[component]);
     }
 
-    int object_ = 0;
+    CoefficientSource object_;
     std::array<double, 3> kelvin_center_{};
     double radius_ = 0.0;
     std::array<double, 3> physical_center_{};
@@ -739,12 +733,12 @@ class KelvinRadiaFluxDensityCoefficient final
     : public ngfem::CoefficientFunctionNoDerivative {
 public:
     KelvinRadiaFluxDensityCoefficient(
-        int object, std::array<double, 3> kelvin_center, double radius,
+        CoefficientSource object, std::array<double, 3> kelvin_center, double radius,
         std::array<double, 3> physical_center)
-        : CoefficientFunctionNoDerivative(3), object_(object),
+        : CoefficientFunctionNoDerivative(3), object_(std::move(object)),
           kelvin_center_(kelvin_center), radius_(radius),
           physical_center_(physical_center) {
-        if (object_ <= 0)
+        if (object_.Key() <= 0)
             throw std::invalid_argument(
                 "KelvinRadiaFluxDensity requires a positive Radia object handle");
         if (!std::isfinite(radius_) || radius_ <= 0.0)
@@ -801,9 +795,9 @@ public:
         std::vector<double> flux_density(3 * active.size(), 0.0);
         std::vector<double> field_strength(3 * active.size(), 0.0);
         if (!active.empty())
-            CheckRadiaError(RadFldBatchSerial(
+            CheckRadiaError(object_.Field(
                 flux_density.data(), field_strength.data(),
-                static_cast<int>(active.size()), physical_points.data(), object_));
+                static_cast<int>(active.size()), physical_points.data()));
         for (std::size_t k = 0; k < active.size(); ++k) {
             const std::size_t index = active[k];
             const auto& normal = normals[index];
@@ -857,8 +851,8 @@ private:
         if (!Map(position, physical, normal, factor)) return;
         double flux_density[3] = {0.0, 0.0, 0.0};
         double field_strength[3] = {0.0, 0.0, 0.0};
-        CheckRadiaError(RadFldBatchSerial(flux_density, field_strength, 1,
-                                          physical.data(), object_));
+        CheckRadiaError(object_.Field(flux_density, field_strength, 1,
+                                          physical.data()));
         const double dot = flux_density[0] * normal[0] +
             flux_density[1] * normal[1] + flux_density[2] * normal[2];
         for (int component = 0; component < 3; ++component)
@@ -866,7 +860,7 @@ private:
                 (flux_density[component] - 2.0 * dot * normal[component]);
     }
 
-    int object_ = 0;
+    CoefficientSource object_;
     std::array<double, 3> kelvin_center_{};
     double radius_ = 0.0;
     std::array<double, 3> physical_center_{};
@@ -887,12 +881,12 @@ class KelvinRadiaFieldStrengthCoefficient final
     : public ngfem::CoefficientFunctionNoDerivative {
 public:
     KelvinRadiaFieldStrengthCoefficient(
-        int object, std::array<double, 3> kelvin_center, double radius,
+        CoefficientSource object, std::array<double, 3> kelvin_center, double radius,
         std::array<double, 3> physical_center)
-        : CoefficientFunctionNoDerivative(3), object_(object),
+        : CoefficientFunctionNoDerivative(3), object_(std::move(object)),
           kelvin_center_(kelvin_center), radius_(radius),
           physical_center_(physical_center) {
-        if (object_ <= 0)
+        if (object_.Key() <= 0)
             throw std::invalid_argument(
                 "KelvinRadiaFieldStrength requires a positive Radia object handle");
         if (!std::isfinite(radius_) || radius_ <= 0.0)
@@ -949,9 +943,9 @@ public:
         std::vector<double> flux_density(3 * active.size(), 0.0);
         std::vector<double> field_strength(3 * active.size(), 0.0);
         if (!active.empty())
-            CheckRadiaError(RadFldBatchSerial(
+            CheckRadiaError(object_.Field(
                 flux_density.data(), field_strength.data(),
-                static_cast<int>(active.size()), physical_points.data(), object_));
+                static_cast<int>(active.size()), physical_points.data()));
         for (std::size_t k = 0; k < active.size(); ++k) {
             const std::size_t index = active[k];
             const auto& normal = normals[index];
@@ -1005,8 +999,8 @@ private:
         if (!Map(position, physical, normal, factor)) return;
         double flux_density[3] = {0.0, 0.0, 0.0};
         double field_strength[3] = {0.0, 0.0, 0.0};
-        CheckRadiaError(RadFldBatchSerial(flux_density, field_strength, 1,
-                                          physical.data(), object_));
+        CheckRadiaError(object_.Field(flux_density, field_strength, 1,
+                                          physical.data()));
         const double dot = field_strength[0] * normal[0] +
             field_strength[1] * normal[1] + field_strength[2] * normal[2];
         for (int component = 0; component < 3; ++component)
@@ -1014,7 +1008,7 @@ private:
                 (field_strength[component] - 2.0 * dot * normal[component]);
     }
 
-    int object_ = 0;
+    CoefficientSource object_;
     std::array<double, 3> kelvin_center_{};
     double radius_ = 0.0;
     std::array<double, 3> physical_center_{};
@@ -1036,12 +1030,12 @@ class KelvinRadiaScalarPotentialCoefficient final
     : public ngfem::CoefficientFunctionNoDerivative {
 public:
     KelvinRadiaScalarPotentialCoefficient(
-        int object, std::array<double, 3> kelvin_center, double radius,
+        CoefficientSource object, std::array<double, 3> kelvin_center, double radius,
         std::array<double, 3> physical_center)
-        : CoefficientFunctionNoDerivative(1), object_(object),
+        : CoefficientFunctionNoDerivative(1), object_(std::move(object)),
           kelvin_center_(kelvin_center), radius_(radius),
           physical_center_(physical_center) {
-        if (object_ <= 0)
+        if (object_.Key() <= 0)
             throw std::invalid_argument(
                 "KelvinRadiaScalarPotential requires a positive Radia object handle");
         if (!std::isfinite(radius_) || radius_ <= 0.0)
@@ -1067,7 +1061,7 @@ public:
         double physical[3] = {0.0, 0.0, 0.0};
         if (!Map(position, physical)) return 0.0;
         double value = 0.0;
-        CheckRadiaError(RadFldPhiSerial(&value, 1, physical, object_));
+        CheckRadiaError(object_.ScalarPotential(&value, 1, physical));
         return -value;
     }
 
@@ -1096,9 +1090,9 @@ public:
         }
         std::vector<double> values(active.size(), 0.0);
         if (!active.empty())
-            CheckRadiaError(RadFldPhiSerial(values.data(),
+            CheckRadiaError(object_.ScalarPotential(values.data(),
                                              static_cast<int>(active.size()),
-                                             physical_points.data(), object_));
+                                             physical_points.data()));
         for (std::size_t index = 0; index < count; ++index)
             result(index, 0) = 0.0;
         for (std::size_t k = 0; k < active.size(); ++k)
@@ -1127,7 +1121,7 @@ private:
         return true;
     }
 
-    int object_ = 0;
+    CoefficientSource object_;
     std::array<double, 3> kelvin_center_{};
     double radius_ = 0.0;
     std::array<double, 3> physical_center_{};
