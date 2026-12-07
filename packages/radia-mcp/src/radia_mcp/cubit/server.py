@@ -74,11 +74,13 @@ from radia_mcp.cubit import examples as _ex
 _SERVER_INSTRUCTIONS = """\
 Coreform Cubit meshing MCP server: a persistent headless Cubit session,
 isolated mesh dry-runs and variant races, Netgen `.vol` export gates, lint and
-a curated Cubit knowledge corpus. It does not import radia.
+a curated Cubit knowledge corpus.
+Distribution owner: radia-mcp, Python namespace radia_mcp.cubit. The server
+does not import radia.
 
-Every Cubit operation is batch/nographics: APREPRO commands and Python through
-`cubit_batch_try`, `cubit_mesh_auto` and `.jou` playback. Never launch or
-attach to the Cubit GUI. Curved `.vol` export runs only through
+Every LLM/MCP Cubit operation is batch/nographics: APREPRO commands + Python
+through `cubit_batch_try`, `cubit_mesh_auto` and `.jou` playback.
+Never launch or attach to the Cubit GUI. Curved `.vol` export runs only through
 `cubit_export_vol` (an isolated worker running `radia.cubit_to_netgen`).
 
 Session: `cubit_stage`/`cubit_exec` reuse ONE headless daemon owned by this
