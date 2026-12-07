@@ -69,6 +69,7 @@ public:
 			}
 			else
 			{
+				destroy();
 				rep = 0;
 				pcount = 0;
 			}

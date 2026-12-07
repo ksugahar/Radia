@@ -452,7 +452,7 @@ int radTg3d::CreateAndAddToGroupOrNestedFor(radTGroup* pGroup, radTApplication* 
 
 		if(PutNewStuffIntoGenCont)
 		{
-			pGroup->AddElement(radPtr->AddElementToContainer(hgNew), hgNew);
+			pGroup->AddElement(radPtr->ReserveGroupMemberKey(), hgNew);
 		}
 		else
 		{
