@@ -1,7 +1,7 @@
 """A clip of traced field lines: text-free frames, a Video Sequencer edit with text strips, an MP4, all checked.
 
 Input is a ``radia.field-lines-video.v1`` manifest (JSON): fps, a list of ``radia.field-lines.v1``
-HDF5 frames (one solver step each), one fixed camera and the text strips.  Frames are rendered
+HDF5 frames (one solver step each), the camera (one fixed view or a keyframe path) and the text strips.  Frames are rendered
 without any text (policy: text is never burned into images); the text lives as strips in the
 saved edit .blend, from which the MP4 is encoded, so wording changes need no re-render.
 Sampled frames are saved as .blend and reopened in a separate process: tubes, colours, the
@@ -40,6 +40,84 @@ def _positive_pair(v, what):
     return float(v[0]), float(v[1])
 
 
+_CAM_KEYS = {"location_m", "target_m", "up", "lens_mm"}
+
+
+def _check_view(c, what):
+    if not (isinstance(c, dict) and set(c) == _CAM_KEYS):
+        raise ValueError(f"{what} must have exactly {sorted(_CAM_KEYS)}")
+    for k in ("location_m", "target_m", "up"):
+        if not (isinstance(c[k], list) and len(c[k]) == 3 and np.all(np.isfinite(c[k]))):
+            raise ValueError(f"{what} {k} must be 3 finite numbers")
+    if np.linalg.norm(np.subtract(c["target_m"], c["location_m"])) <= 0 or np.linalg.norm(c["up"]) <= 0:
+        raise ValueError(f"{what}: target must differ from the location and up must be nonzero")
+    if not (isinstance(c["lens_mm"], (int, float)) and 1 <= c["lens_mm"] <= 1000):
+        raise ValueError(f"{what} lens_mm must be in 1..1000")
+    return c
+
+
+def _check_camera(cam, n):
+    """One fixed view, or a path: a list of views with "frame", the first at 0 and the last at n - 1."""
+    if isinstance(cam, dict):
+        return _check_view(cam, "camera")
+    if not (isinstance(cam, list) and len(cam) >= 2 and all(isinstance(c, dict) for c in cam)):
+        raise ValueError("camera must be one view or a list of at least two keyframe views with 'frame'")
+    keys = [c.get("frame") for c in cam]
+    if not (all(isinstance(f, int) for f in keys) and keys[0] == 0 and keys[-1] == n - 1
+            and all(b > a for a, b in zip(keys, keys[1:]))):
+        raise ValueError(f"camera keyframes {keys} must be increasing integers from 0 to {n - 1}")
+    for c in cam:
+        _check_view({k: v for k, v in c.items() if k != "frame"}, f"camera keyframe {c['frame']}")
+    return cam
+
+
+def _slerp(a, b, t):
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    w = np.arccos(np.clip(a @ b, -1.0, 1.0))
+    if w < 1e-9:
+        return a
+    return (np.sin((1 - t) * w) * a + np.sin(t * w) * b) / np.sin(w)
+
+
+def camera_views(cam, n):
+    """One view per frame.  Between keyframes (smoothstep in time) the target and lens move linearly and
+    the camera orbits the target: its direction is slerped and its distance interpolated geometrically."""
+    if isinstance(cam, dict):
+        return [cam] * n
+    out = []
+    for a, b in zip(cam, cam[1:]):
+        pa, pb = np.array(a["target_m"], float), np.array(b["target_m"], float)
+        da, db = np.array(a["location_m"], float) - pa, np.array(b["location_m"], float) - pb
+        for f in range(a["frame"], b["frame"]):
+            u = (f - a["frame"]) / (b["frame"] - a["frame"])
+            t = u * u * (3 - 2 * u)
+            target = pa + t * (pb - pa)
+            r = np.linalg.norm(da) ** (1 - t) * np.linalg.norm(db) ** t
+            out.append({"location_m": (target + r * _slerp(da, db, t)).tolist(), "target_m": target.tolist(),
+                        "up": _slerp(np.array(a["up"], float), np.array(b["up"], float), t).tolist(),
+                        "lens_mm": float(a["lens_mm"] + t * (b["lens_mm"] - a["lens_mm"]))})
+    last = cam[-1]
+    out.append({k: last[k] for k in _CAM_KEYS})
+    return out
+
+
+def camera_fails(back, want):
+    """The camera stored in a reopened frame against the view planned for that frame."""
+    if back is None:
+        return ["no camera in the saved frame"]
+    loc, tgt = np.array(want["location_m"], float), np.array(want["target_m"], float)
+    d = np.linalg.norm(tgt - loc)
+    fails = []
+    if np.linalg.norm(np.array(back["location_m"]) - loc) > 1e-5 * d:
+        fails.append(f"camera at {back['location_m']}, planned {want['location_m']}")
+    f = np.array(back["forward"], float)
+    if np.degrees(np.arccos(np.clip(f @ (tgt - loc) / (np.linalg.norm(f) * d), -1, 1))) > 0.01:
+        fails.append(f"camera looks along {back['forward']}, planned toward {want['target_m']}")
+    if abs(back["lens_mm"] - want["lens_mm"]) > 1e-4 * want["lens_mm"]:
+        fails.append(f"camera lens {back['lens_mm']} mm, planned {want['lens_mm']}")
+    return fails
+
+
 def load_manifest(path):
     """Read and check the manifest; return it with absolute frame paths."""
     path = Path(path).resolve()
@@ -62,17 +140,7 @@ def load_manifest(path):
     t = m.get("time_s")
     if t is not None and not (len(t) == len(frames) and np.all(np.diff(t) > 0)):
         raise ValueError("time_s must have one increasing value per frame")
-    cam = m.get("camera")
-    keys = {"location_m", "target_m", "up", "lens_mm"}
-    if not (isinstance(cam, dict) and set(cam) == keys):
-        raise ValueError(f"camera must have exactly {sorted(keys)} (one fixed camera for the clip)")
-    for k in ("location_m", "target_m", "up"):
-        if not (len(cam[k]) == 3 and np.all(np.isfinite(cam[k]))):
-            raise ValueError(f"camera {k} must be 3 finite numbers")
-    if np.linalg.norm(np.subtract(cam["target_m"], cam["location_m"])) <= 0 or np.linalg.norm(cam["up"]) <= 0:
-        raise ValueError("camera target must differ from its location and up must be nonzero")
-    if not (isinstance(cam["lens_mm"], (int, float)) and 1 <= cam["lens_mm"] <= 1000):
-        raise ValueError("camera lens_mm must be in 1..1000")
+    cam = _check_camera(m.get("camera"), len(frames))
     text = []
     for i, s in enumerate(m.get("text", [])):
         need = {"name", "body", "x", "y", "size"}
@@ -199,10 +267,12 @@ def field_lines_video(manifest_path, out_dir, spec=None, timeout_s=6 * 3600):
         blends = {str(k): str(out / f"check_{k:04d}.blend") for k in checks}
         nw = min(int(s["workers"]), n)
 
+        views = camera_views(man["camera"], n)
+
         def job(w):
             (wd / f"w{w}").mkdir()
-            req = {"schema": "radia.field-lines.v1", "spec": s, "colormaps": maps, "camera": man["camera"],
-                   "scale_max": line_scale[1], "frames": [[k, paths[k]] for k in range(w, n, nw)],
+            req = {"schema": "radia.field-lines.v1", "spec": s, "colormaps": maps,
+                   "scale_max": line_scale[1], "frames": [[k, paths[k], views[k]] for k in range(w, n, nw)],
                    "frames_dir": str(out / "frames"),  # Path / "{:04d}.png" drops the folder: "{:" reads as a drive
                    "check_blends": {k: v for k, v in blends.items() if int(k) % nw == w}}
             return _run(exe, worker, "render_video", req, wd / f"w{w}", timeout_s, s["hosts"][w % len(s["hosts"])])
@@ -222,6 +292,7 @@ def field_lines_video(manifest_path, out_dir, spec=None, timeout_s=6 * 3600):
                 res["failures"].append(f"stored field {back.get('field_key')!r} is not {d['field']['key']!r}")
             if back.get("text_objects"):
                 res["failures"].append(f"text objects in the rendered scene: {back['text_objects']}")
+            res["failures"] += camera_fails(back.get("camera"), views[k])
             res["passed"] = not res["failures"]
             frame_check[k] = res
         edit = str(out / f"{stem}_edit.blend")
