@@ -85,4 +85,6 @@ def audit_label_records(blocks, sidesets):
                 f'{label} "{name}"'
             )
         seen.setdefault(key, (label, name))
+    if not blocks and not sidesets:
+        errors.append("no blocks or sidesets to audit")
     return {"errors": errors, "warnings": warnings, "passed": not errors}

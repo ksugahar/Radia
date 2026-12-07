@@ -541,5 +541,5 @@ def validate_axifem_signature_execution(evidence: Mapping[str, Any]) -> dict[str
         "source_faithful_solver_ready_count": faithful_count,
         "validation_surrogate_count": surrogate_count,
         "retirement_ready": retirement_ready if passed else False,
-        "record_failures": failures[:20],
+        "record_failures": failures,
     }

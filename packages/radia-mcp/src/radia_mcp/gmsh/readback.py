@@ -53,8 +53,12 @@ try:
         result["ok"] = True
     log = gmsh.logger.get()
     gmsh.logger.stop()
-    result["errors"] = [m for m in log if m.startswith("Error")][:20]
-    result["warnings"] = [m for m in log if m.startswith("Warning")][:20]
+    for key, prefix in (("errors", "Error"), ("warnings", "Warning")):
+        found = [m for m in log if m.startswith(prefix)]
+        result[key] = found[:20]
+        if len(found) > 20:
+            result[key + "_omitted"] = len(found) - 20
+            result[key + "_rest"] = "open the file with gmsh to read every message"
 finally:
     gmsh.finalize()
 if result["ok"] and (result["errors"] or result["warnings"] or result["unreferenced_nodes"]

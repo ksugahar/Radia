@@ -2247,8 +2247,8 @@ def shape_role_metadata_gate(
     checks = {
         "names_present": missing_name_count == 0,
         "names_unique": not duplicate_names,
-        "all_rows_have_role": not rows_missing_role,
-        "all_rows_have_material": not rows_missing_material,
+        "all_rows_have_role": bool(normalized) and not rows_missing_role,
+        "all_rows_have_material": bool(normalized) and not rows_missing_material,
         "required_names_present": not missing_required_names,
         "required_roles_present": not missing_required_roles,
         "required_materials_present": not missing_required_materials,
@@ -8790,9 +8790,9 @@ def shape_mass_property_crosscheck_summary(
     failed_rows = [row for row in all_rows if not row["passed"]]
     failed_identity_gates = [gate for gate in identity_gates if gate["status"] != "ok"]
     checks = {
-        "all_reference_shapes_valid": inventory["n_valid"] == inventory["n_shapes"],
-        "all_sources_present_and_within_tolerance": not failed_rows,
-        "all_sources_preserve_named_shape_identity": not failed_identity_gates,
+        "all_reference_shapes_valid": inventory["n_shapes"] > 0 and inventory["n_valid"] == inventory["n_shapes"],
+        "all_sources_present_and_within_tolerance": bool(all_rows) and not failed_rows,
+        "all_sources_preserve_named_shape_identity": bool(identity_gates) and not failed_identity_gates,
         "mass_properties_bind_current_brep_revision": revision_identity_ok,
         "assembly_children_match_reference_revision_map": assembly_identity_ok,
         "mass_property_centers_share_reference_frames": frame_identity_ok,
