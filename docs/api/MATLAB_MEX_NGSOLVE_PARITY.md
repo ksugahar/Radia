@@ -53,7 +53,7 @@ stiffness and sigma-mass implementation with `radia.axifem` and the production
 NGSolve bilinear-form integrators. MATLAB receives numeric 4-by-4 element
 matrices; NGSolve retains ownership of finite-element spaces and assembly.
 
-The 22 HLU names use the MATLAB MEX snake-case namespace. Three legacy object
+Three legacy object
 constructors have been removed from both public Python and MATLAB APIs because
 the underlying implementation is process-unsafe or no longer available:
 
