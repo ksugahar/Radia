@@ -22,24 +22,13 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .airgap_element import annular_rotation_phase, planar_translation_phase
+from radia_mcp._shared.numbers import strict_finite as _finite
 
 
 SCHEMA = "radia.circuit-age-application.v1"
 _PROBLEM_KINDS = {"planar_2d", "axisymmetric"}
 _ELEMENT_FAMILIES = {"P1", "P2", "Q1", "Q2", "P2_curved", "Q2_curved"}
 _CONNECTIONS = {"series", "parallel"}
-
-
-def _finite(value: Any, label: str) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{label} must be a finite number")
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be a finite number") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be a finite number")
-    return result
 
 
 def _phasor(value: Any, label: str) -> complex:

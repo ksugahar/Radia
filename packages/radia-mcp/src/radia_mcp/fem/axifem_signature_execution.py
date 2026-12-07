@@ -9,6 +9,7 @@ import re
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
+from radia_mcp._shared.numbers import parses_finite as _finite
 
 
 SCHEMA = "radia.axifem-signature-execution.v1"
@@ -44,20 +45,6 @@ def _timestamp(value: object) -> bool:
     except ValueError:
         return False
     return parsed.tzinfo is not None
-
-
-def _finite(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return False
-    if not math.isfinite(number):
-        return False
-    if positive:
-        return number > 0.0
-    if nonnegative:
-        return number >= 0.0
-    return True
 
 
 def _feature_map(value: object) -> dict[str, bool] | None:

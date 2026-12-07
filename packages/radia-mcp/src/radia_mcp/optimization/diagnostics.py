@@ -3,15 +3,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _number(value, name, positive=False):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a finite real number")
-    result = float(value)
-    if not math.isfinite(result) or (positive and result <= 0):
-        raise ValueError(f"{name} must be finite" + (" and positive" if positive else ""))
-    return result
+from radia_mcp._shared.numbers import real_number as _number
 
 
 def _vector(values, name, positive=False):

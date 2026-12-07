@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
-from ._numbers import finite_number as _finite
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _CASE_ORDER = ("coarse", "medium", "fine", "fine_repeat", "fine_negative")

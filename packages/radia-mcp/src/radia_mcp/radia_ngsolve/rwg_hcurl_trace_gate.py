@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _POLICY_LIMITS = {
@@ -13,16 +14,6 @@ _POLICY_LIMITS = {
     "de_rham": 1.0e-12,
     "reference": 1.0e-10,
 }
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _nonnegative(value: object, name: str) -> float:

@@ -7,16 +7,11 @@ from collections.abc import Mapping, Sequence
 
 from .conservation_identity_v54 import validate_public_v54_identity
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation, result_digest_accepted as _result_identity
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 
 ELECTROTHERMAL = "electrothermal_contact_resistance_power_heat_reciprocity_time_owner_identity"
 FLOQUET = "floquet_phase_wavevector_boundarypair_orientation_owner_identity"
-
-
-def _number(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
-    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)):
-        return False
-    return (not positive or float(value) > 0.0) and (not nonnegative or float(value) >= 0.0)
 
 
 def _close(left: object, right: object) -> bool:

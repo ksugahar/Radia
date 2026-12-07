@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
+from radia_mcp._shared.numbers import finite_number as _number
 
 SCHEMA = "radia-visual-geometry-validation/v1"
 NORMALIZATION = "dimensionless_relative_residuals"
@@ -23,16 +24,6 @@ _PROFILES = {
         "maxwell",
     ),
 }
-
-
-def _number(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _nonnegative(value: object, name: str) -> float:

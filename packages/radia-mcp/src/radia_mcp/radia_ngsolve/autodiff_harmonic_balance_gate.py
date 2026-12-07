@@ -2,11 +2,7 @@
 from __future__ import annotations
 
 import math
-
-
-def _number(mapping: dict, key: str) -> float:
-    value = float(mapping.get(key, math.nan))
-    return value
+from radia_mcp._shared.numbers import finite_or
 
 
 def _four_stage_timing(value: object) -> bool:
@@ -67,26 +63,26 @@ def autodiff_harmonic_balance_convergence_gate(
     harmonic_max = int(problem.get("odd_harmonic_maximum", 0))
     endpoint_duplicated = bool(problem.get("periodic_endpoint_duplicated", True))
 
-    false_mean = _number(false_control, "mean_residual_abs")
-    false_rms = _number(false_control, "rms_residual")
-    mean_threshold = _number(false_control, "mean_criterion_threshold")
+    false_mean = finite_or(false_control.get("mean_residual_abs"))
+    false_rms = finite_or(false_control.get("rms_residual"))
+    mean_threshold = finite_or(false_control.get("mean_criterion_threshold"))
 
-    ad_analytic = _number(jacobian, "ad_analytic_relative_error")
-    ad_complex = _number(jacobian, "ad_complex_step_relative_error")
+    ad_analytic = finite_or(jacobian.get("ad_analytic_relative_error"))
+    ad_complex = finite_or(jacobian.get("ad_complex_step_relative_error"))
     jacobian_rows = int(jacobian.get("rows", 0))
     jacobian_columns = int(jacobian.get("columns", 0))
 
-    ad_coefficient = _number(recovery, "ad_coefficient_relative_error")
-    reference_coefficient = _number(recovery, "reference_coefficient_relative_error")
-    cross_coefficient = _number(recovery, "ad_reference_coefficient_relative_error")
-    replay_coefficient = _number(recovery, "ad_replay_coefficient_relative_error")
-    ad_rms = _number(recovery, "ad_final_rms_residual")
-    reference_rms = _number(recovery, "reference_final_rms_residual")
+    ad_coefficient = finite_or(recovery.get("ad_coefficient_relative_error"))
+    reference_coefficient = finite_or(recovery.get("reference_coefficient_relative_error"))
+    cross_coefficient = finite_or(recovery.get("ad_reference_coefficient_relative_error"))
+    replay_coefficient = finite_or(recovery.get("ad_replay_coefficient_relative_error"))
+    ad_rms = finite_or(recovery.get("ad_final_rms_residual"))
+    reference_rms = finite_or(recovery.get("reference_final_rms_residual"))
     reference_exitflag = int(recovery.get("reference_exitflag", 0))
 
-    initial_rms = _number(target, "initial_rms_residual")
-    final_rms = _number(target, "final_rms_residual")
-    final_gradient = _number(target, "final_gradient_inf_norm")
+    initial_rms = finite_or(target.get("initial_rms_residual"))
+    final_rms = finite_or(target.get("final_rms_residual"))
+    final_gradient = finite_or(target.get("final_gradient_inf_norm"))
 
     finite_values = (
         false_mean,

@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from .vol2d_dynamics import _open_space, _prepare_request, assemble_vol2d_dynamics
-from ._numbers import strict_finite as _finite
+from radia_mcp._shared.numbers import strict_finite as _finite
 
 
 POSTPROCESS_SCHEMA = "radia.vol2d-postprocess-analysis.v1"

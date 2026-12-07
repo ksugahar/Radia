@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 
@@ -22,16 +23,6 @@ def _array(value: object, name: str):
     if result.size < 3 or not np.all(np.isfinite(result)):
         raise ValueError(f"{name} must contain at least three finite values")
     return result
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def coil_self_resonance_sweep_gate(summary: Mapping[str, object]) -> dict[str, Any]:

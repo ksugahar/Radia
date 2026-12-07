@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 def _count(value: object, name: str) -> int:
@@ -15,16 +16,6 @@ def _count(value: object, name: str) -> int:
     if not math.isfinite(parsed) or parsed <= 0.0 or int(parsed) != parsed:
         raise ValueError(f"{name} must be a positive integer")
     return int(parsed)
-
-
-def _finite(value: object, name: str, *, nonnegative: bool = False) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed) or (nonnegative and parsed < 0.0):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _mapping(value: object, name: str) -> Mapping[str, object]:
