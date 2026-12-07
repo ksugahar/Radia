@@ -182,12 +182,9 @@ LEGACY_CALC_EXEMPT = {
     "calc_peec.py",
     "calc_pcb_peec.py",
     "calc_stream_coil.py",
-    "calc_surface.py",
     "calc_verify_vol.py",     # uses different entry
-    "calc_volume.py",         # legacy `def main(): ... calc_main(run, parser)`
     "calc_kelvin_benchmark.py",
     "calc_inductance.py",     # huge multi-mode legacy file
-    "calc_analytic.py",       # ad-hoc analytical formula sandbox
     "calc_axisym_volumetric.py",  # axisym thermal/EM, separate pattern
     "calc_em_table.py",       # passes args via dict-of-dicts, not argparse
     "calc_equivalence_source.py",  # research script, separate pattern
