@@ -40,8 +40,8 @@ def served_server_modules() -> frozenset:
     sys.path.insert(0, str(PACKAGE_SOURCE.parent))
     try:
         catalog = runpy.run_path(
-            str(PACKAGE_SOURCE / "meta" / "catalog.py"),
-            run_name="radia_mcp.meta.catalog",
+            str(PACKAGE_SOURCE / "guide" / "catalog.py"),
+            run_name="radia_mcp.guide.catalog",
         )["CATALOG"]
     finally:
         sys.path.pop(0)

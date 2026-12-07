@@ -264,7 +264,7 @@ operation of Cubit is headless; journals, checkpoints and exported artifacts
 support inspection and handoff.
 
 For capability packs, start with `capability_pack_status`; follow the domain
-status and usage tools it reports. The checked `radia_mcp.meta` catalog provides
+status and usage tools it reports. The checked `radia_mcp.guide` catalog provides
 discovery metadata and each connected server's live `tools/list` gives its
 available tools. Tools may return guidance or prepare scripts as well as execute
 calculations: inspect their contract and returned artifacts rather than assuming

@@ -14,7 +14,7 @@ import sys
 
 import pytest
 
-from radia_mcp.meta.knowledge.tests_design import get_tests_design_guide
+from radia_mcp.guide.knowledge.tests_design import get_tests_design_guide
 
 
 def test_sections_are_complete_and_responses_do_not_share_mutable_state():
@@ -42,8 +42,8 @@ def test_unknown_section_fails_loudly_without_overview_fallback():
 
 
 def test_real_mcp_schema_and_dispatch_expose_the_read_only_guide():
-    from radia_mcp.meta import catalog
-    from radia_mcp.meta.server import mcp
+    from radia_mcp.guide import catalog
+    from radia_mcp.guide.server import mcp
 
     async def exercise():
         tools = await mcp.list_tools()
@@ -56,7 +56,7 @@ def test_real_mcp_schema_and_dispatch_expose_the_read_only_guide():
             assert actual == get_tests_design_guide(section), actual
 
     asyncio.run(exercise())
-    assert "tests_design_guide" in catalog.get("radia-mcp.meta")["primary_tools"]
+    assert "tests_design_guide" in catalog.get("radia-mcp.guide")["primary_tools"]
 
 
 def test_packaged_guide_imports_without_numerical_runtime():
@@ -64,7 +64,7 @@ def test_packaged_guide_imports_without_numerical_runtime():
     # or handwritten numerical-library objects.
     script = """
 import json, sys
-from radia_mcp.meta.knowledge.tests_design import get_tests_design_guide
+from radia_mcp.guide.knowledge.tests_design import get_tests_design_guide
 assert not ({'radia', 'ngsolve', 'torch', 'numpy'} & set(sys.modules))
 print(json.dumps(get_tests_design_guide('checklist')))
 """

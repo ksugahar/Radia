@@ -38,7 +38,7 @@ def mcp(monkeypatch):
         return {"view": view}
 
     register_status_tool(server, server_name="refusal-test",
-                         description="refusal fixture", subpackage="radia_mcp.meta")
+                         description="refusal fixture", subpackage="radia_mcp.guide")
     server.ran = ran
     return server
 

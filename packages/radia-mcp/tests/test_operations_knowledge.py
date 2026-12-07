@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from radia_mcp.meta import operations
+from radia_mcp.guide import operations
 
 
 def test_local_registration_lists_and_reads_provenance(tmp_path, monkeypatch):

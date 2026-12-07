@@ -99,7 +99,7 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
     assert CONTRACT.matches("README.md", "**/*.md")
     with pytest.raises(ValueError, match="unowned"):
         CONTRACT.owner_rule(MANIFEST, "unclassified-root-file")
-    assert CONTRACT.owner_rule(MANIFEST, "packages/radia-mcp/src/radia_mcp/meta/server.py")["owners"] == ["radia-mcp"]
+    assert CONTRACT.owner_rule(MANIFEST, "packages/radia-mcp/src/radia_mcp/guide/server.py")["owners"] == ["radia-mcp"]
 
 
 # Foreign files the radia-mcp-matrix lane really reads, with the reader that

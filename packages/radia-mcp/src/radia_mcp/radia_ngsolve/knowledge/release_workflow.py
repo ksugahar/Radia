@@ -230,7 +230,7 @@ the solver lanes, Simulink, and all-user client restart are not universal MCP
 publication gates.
 
 Fast MCP fleet regressions live under `packages/radia-mcp/tests/`, including
-`test_meta_health.py`; release-specific runtime evidence is emitted by the
+`test_guide_health.py`; release-specific runtime evidence is emitted by the
 release gate rather than tracked as a stale package-local JSON snapshot.
 
 ## ===

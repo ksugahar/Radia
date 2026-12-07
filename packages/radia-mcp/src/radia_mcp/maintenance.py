@@ -18,12 +18,12 @@ from urllib.request import url2pathname
 from . import __version__
 
 BASELINE = {key: key for key in (
-    "radia-mcp.meta", "build123d-mcp", "gmsh-mcp", "radia-mcp.mathematica",
+    "radia-mcp.guide", "build123d-mcp", "gmsh-mcp", "radia-mcp.mathematica",
 )}
 
 
 def server_module(key: str) -> str:
-    from .meta.catalog import CATALOG
+    from .guide.catalog import CATALOG
     if key not in CATALOG or "entry_point" not in CATALOG[key]:
         raise ValueError(f"Unknown catalog server: {key}")
     return CATALOG[key]["subpackage"] + ".server"
