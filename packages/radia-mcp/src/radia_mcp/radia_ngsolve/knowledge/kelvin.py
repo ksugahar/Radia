@@ -1748,9 +1748,7 @@ actually uses (not on "A-form vs Omega-form").
 **In-plane is the common case** (most 2D magnetostatic setups): both
 2D Omega-form with scalar phi (H in-plane) and 2D A-form with
 A = A_z(x, y) z_hat (B in-plane, B_z = 0) land here -- Kelvin factor
-is literally 1. Deprecated aliases `kelvin_mu_factor_2d_Hx_Hy_cf()`,
-`kelvin_nu_factor_2d_Hx_Hy_cf()`, and `kelvin_nu_factor_2d_Az_cf(...)`
-all resolve to `kelvin_factor_2d_inplane_cf()`.
+is literally 1. Use `kelvin_factor_2d_inplane_cf()`.
 
 The axial helpers are for the rare case where B or H genuinely has a
 z-component (e.g. 2D A-form with in-plane A gives B_z z_hat).
