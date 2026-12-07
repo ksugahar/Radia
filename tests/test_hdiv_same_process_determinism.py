@@ -58,7 +58,7 @@ def test_alternating_linear_solves_are_same_process_deterministic():
 @pytest.fixture(params=[1, 2])
 def nonlinear_threads(request):
     from radia import _radia_pybind as native
-    previous = native.HLUMaxThreads()
+    previous = native.HACApKMaxThreads()
     ng.SetNumThreads(request.param)
     try:
         yield request.param
