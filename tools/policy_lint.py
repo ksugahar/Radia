@@ -177,7 +177,6 @@ PUBLIC_RUNTIME_OPERATIONAL_REASONS = {
     'packages/radia-mcp/tools/policy_lint.py': 'Privacy detector implementation and deliberate rejection fixtures.',
     'pyproject.toml': 'Existing operational build/runtime scratch routing; phase 2.',
     'src/core/rad_hacapk_hdiv.cpp': 'Existing executable runtime path/default interop; phase 2, no result writer exemption.',
-    'src/radia/panels/samples/em/em_elf_quarter_xz.jou': 'Existing executable runtime path/default interop; phase 2, no result writer exemption.',
     'tests/axifem/_vol_mesh.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/axifem/test_q2_curved.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/matlab/test_hcurl_topology_optimization.m': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
