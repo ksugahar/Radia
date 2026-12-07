@@ -102,7 +102,10 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             material = rad.MatLin(1.1)
             keys.append(material)
             rad.MatApl(magnet, material)
-            native.Solve(magnet, 1e-6, 200)
+            # The native route caches the interaction before it rejects
+            # mesh-less soft iron. Check ownership on that rejected solve.
+            with pytest.raises(RuntimeError, match="Mesh-less soft iron is not a supported solve path"):
+                native.Solve(magnet, 1e-6, 200)
     finally:
         for key in reversed(keys):
             rad.UtiDel(key)
