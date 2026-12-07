@@ -166,8 +166,8 @@ PUBLIC_RUNTIME_OPERATIONAL_REASONS = {
     'packages/radia-mcp/pyproject.toml': 'Existing operational build/runtime scratch routing; phase 2.',
     'packages/radia-mcp/src/radia_mcp/bem/server.py': 'Existing operational build/runtime scratch routing; phase 2.',
     'packages/radia-mcp/src/radia_mcp/matlab/runtime.py': 'Existing operational build/runtime scratch routing; phase 2.',
-    'packages/radia-mcp/src/radia_mcp/meta/bug_patterns.py': 'Existing operational build/runtime scratch routing; phase 2.',
-    'packages/radia-mcp/src/radia_mcp/meta/catalog.py': 'Existing operational build/runtime scratch routing; phase 2.',
+    'packages/radia-mcp/src/radia_mcp/guide/bug_patterns.py': 'Existing operational build/runtime scratch routing; phase 2.',
+    'packages/radia-mcp/src/radia_mcp/guide/catalog.py': 'Existing operational build/runtime scratch routing; phase 2.',
     'packages/radia-mcp/tests/test_axifem_signature_execution.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'packages/radia-mcp/tests/test_gmsh_knowledge.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'packages/radia-mcp/tests/test_install_deploy_current.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
@@ -616,7 +616,7 @@ def check_all():
     # a public directory entry with their install path and repository URL
     # publishes the servers themselves, which the boundary forbids outright.
     catalog = os.path.join(REPO, "packages", "radia-mcp", "src", "radia_mcp",
-                           "meta", "catalog.py")
+                           "guide", "catalog.py")
     bad = []
     try:
         with open(catalog, encoding="utf-8") as f:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from radia_mcp.meta.catalog import CATALOG, EXTERNAL_PACKAGES
+from radia_mcp.guide.catalog import CATALOG, EXTERNAL_PACKAGES
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "radia_mcp"
 

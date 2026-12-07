@@ -14,7 +14,7 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 def test_node_selection_keeps_only_requested_contract():
     selected = (
-        "tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers"
+        "tests/test_guide_health.py::test_meta_catalog_has_at_least_30_servers"
     )
     env = os.environ.copy()
     env["RADIA_MCP_CI_SELECTION_JSON"] = json.dumps([selected])

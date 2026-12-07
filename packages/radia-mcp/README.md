@@ -235,7 +235,7 @@ Cubit setup and discovery are documented by the exporter.
 not as the final operational claim.  The public MCP surface is healthy
 when the matrix, policy lint, version consistency, live catalog contracts,
 and top-level pytest collection all pass. Tool discovery is verified from
-`radia_mcp.meta` and each server's actual `tools/list`; generated inventory
+`radia_mcp.guide` and each server's actual `tools/list`; generated inventory
 snapshots are not committed or used as a CI oracle.
 
 Operational quality is claimed only after the published wheel is verified,
@@ -364,7 +364,7 @@ Register only the workflows you need — once you have
 **radia-mcp-meta**, `radia_mcp_get(name)` returns the `radia-mcp serve <key>`
 command for any served key and you can register them on demand. The full list of
 catalog-driven server names is in
-`radia_mcp.meta.catalog.CATALOG`.
+`radia_mcp.guide.catalog.CATALOG`.
 
 Cubit configuration (licensed Coreform Cubit is not provided by `radia-mcp`):
 

@@ -1,6 +1,6 @@
 """Per-server --selftest harness for radia-mcp.
 
-Complements `test_meta_health.py` (which import-tests every subpackage):
+Complements `test_guide_health.py` (which import-tests every subpackage):
 this test boots each served key (`radia-mcp serve <key>`) and each pack
 domain module as a subprocess with the `--selftest` flag and verifies it exits 0 within a short budget.
 
@@ -37,7 +37,7 @@ pytestmark = pytest.mark.slow
 
 # Single source of truth for the server list: derive from the meta
 # catalog so this test cannot drift from `radia_mcp_overview()`.
-from radia_mcp.meta import catalog
+from radia_mcp.guide import catalog
 
 
 # Served keys run through the single `radia-mcp serve <key>` command; pack

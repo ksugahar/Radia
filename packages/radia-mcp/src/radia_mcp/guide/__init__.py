@@ -1,4 +1,4 @@
-"""radia_mcp.meta — cross-server catalog + health check.
+"""radia_mcp.guide — cross-server catalog + health check.
 
 Single entry-point for LLMs to discover the live radia_mcp server
 ecosystem. Adopted 2026-05-24 inspired by wjc9011/COMSOL_Multiphysics_MCP

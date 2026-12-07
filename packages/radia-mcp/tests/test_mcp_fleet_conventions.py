@@ -8,6 +8,7 @@ capability packs compose those members and are covered through them.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 
@@ -56,7 +57,7 @@ _SERVER_IMPORTS = {
     "radia-mcp.mathematica": lambda: importlib.import_module("radia_mcp.mathematica.server"),
     "matlab-mcp-lab": lambda: importlib.import_module("radia_mcp.matlab.server"),
     "matrix-solvers": lambda: importlib.import_module("radia_mcp.matrix_solvers.server"),
-    "radia-mcp.meta": lambda: importlib.import_module("radia_mcp.meta.server"),
+    "radia-mcp.guide": lambda: importlib.import_module("radia_mcp.guide.server"),
     "metamaterial": lambda: importlib.import_module("radia_mcp.metamaterial.server"),
     "mor": lambda: importlib.import_module("radia_mcp.mor.server"),
     "motor": lambda: importlib.import_module("radia_mcp.motor.server"),
@@ -72,7 +73,7 @@ _SERVER_IMPORTS = {
 
 
 def test_every_catalog_server_is_checked():
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
 
     served = {e["name"] for e in catalog.list_all() if e.get("kind") != "capability-pack"}
     assert served == set(_SERVER_IMPORTS), served ^ set(_SERVER_IMPORTS)
@@ -85,6 +86,20 @@ def _servers() -> dict[str, object]:
 @pytest.fixture(scope="module")
 def servers():
     return _servers()
+
+
+def test_primary_catalog_tools_exist_in_each_live_server(servers):
+    # The catalog names entry points for agents; a name the server does not
+    # register sends them to a tool that does not exist.
+    from radia_mcp.guide.catalog import CATALOG
+
+    missing = {}
+    for key, mcp in servers.items():
+        live = {tool.name for tool in asyncio.run(mcp.list_tools())}
+        absent = [name for name in CATALOG[key].get("primary_tools", ()) if name not in live]
+        if absent:
+            missing[key] = absent
+    assert missing == {}
 
 
 def _shape(schema: dict) -> str:

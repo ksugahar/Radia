@@ -11,7 +11,7 @@ from the MCP `tools/list` response, so an LLM has to either:
 
   - call the dispatcher with an invalid topic and parse the error
     message (fragile, wastes a turn), or
-  - call radia_mcp.meta.radia_mcp_get(name) to read the natural-
+  - call radia_mcp.guide.radia_mcp_get(name) to read the natural-
     language description (no enum guarantee).
 
 `register_topics_tool` adds an explicit `<server>_topics()` tool that

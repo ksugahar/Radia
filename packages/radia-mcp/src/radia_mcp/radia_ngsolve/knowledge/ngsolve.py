@@ -6926,7 +6926,7 @@ repo.
 | build123d to mesh/CAD checks | `validation_test/build123d_netgen_gmsh_flow/validation_*_summary.json` | CAD face pressure/traction rows, area/volume consistency |
 | Electromagnetic force and torque | `validation_test/electric_machine/validation_*_summary.json` | `force_validation("method_map")`, `force_validation("cross_validation")` |
 | RF/waveguide momentum | `validation_test/rf_waveguide/validation_*_summary.json` | radiation pressure, S-parameter momentum, TE/TM cutoff gates |
-| MCP server fleet quality | `packages/radia-mcp/tests/test_meta_health.py` plus per-server `--selftest` | `radia_mcp_golden_gate()`, catalog and publish-boundary regressions |
+| MCP server fleet quality | `packages/radia-mcp/tests/test_guide_health.py` plus per-server `--selftest` | `radia_mcp_golden_gate()`, catalog and publish-boundary regressions |
 | Readable first-order FEM | `test_p1_*`, `test_surface_triangle_*`, `test_tetrahedron_lorentz_force.py` | P1 triangle/tet energy, flux, HCurl/RWG trace teaching primitives |
 | FEM/BEM open boundary | `test_fem_bem_coupling.py`, `fem_bem_schur("api")` | dense reference Schur coupling and Kelvin/BEM DtN comparisons |
 

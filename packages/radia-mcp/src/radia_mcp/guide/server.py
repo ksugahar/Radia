@@ -1,13 +1,13 @@
 """
-MCP Server: radia_mcp.meta
+MCP Server: radia_mcp.guide
 
 Cross-server catalog + health check for the radia_mcp
 ecosystem. Use this server as the FIRST stop when you don't know
 which other server to call.
 
 Usage:
-    python -m radia_mcp.maintenance serve radia-mcp.meta              # stdio
-    python -m radia_mcp.maintenance serve radia-mcp.meta --selftest   # self-test
+    python -m radia_mcp.maintenance serve radia-mcp.guide              # stdio
+    python -m radia_mcp.maintenance serve radia-mcp.guide --selftest   # self-test
 """
 
 import copy
@@ -25,7 +25,7 @@ from radia_mcp.common.mcp_contract import validate_solver_artifact_identity
 from . import bug_patterns, catalog, operations
 from .knowledge.tests_design import get_tests_design_guide
 
-mcp = FastMCP("radia-mcp.meta")
+mcp = FastMCP("radia-mcp.guide")
 
 _HEALTH_CACHE: dict | None = None
 _HEALTH_CACHE_AT = 0.0
@@ -335,7 +335,7 @@ def radia_mcp_golden_gate(check_path: bool = False) -> dict:
         "checks": checks,
         "full_gate_commands": [
             "python tools/policy_lint.py --tracked-only",
-            "pytest tests/test_meta_health.py tests/test_each_server_selftest.py tests/test_policy_lint.py",
+            "pytest tests/test_guide_health.py tests/test_each_server_selftest.py tests/test_policy_lint.py",
         ],
     }
 
@@ -420,10 +420,10 @@ def bug_patterns_stats() -> dict:
 
 register_status_tool(
     mcp,
-    server_name="radia-mcp.meta", tool_name='radia_meta_status',
+    server_name="radia-mcp.guide", tool_name='radia_mcp_guide_status',
     description="Cross-server catalog of all radia_mcp.* servers "
                 "(★ recommended first call when picking a tool)",
-    subpackage="radia_mcp.meta",
+    subpackage="radia_mcp.guide",
     related_servers=[],
     optional_deps=[],
 )
@@ -435,7 +435,7 @@ register_status_tool(
 
 def main():
     if "--selftest" in sys.argv:
-        print("radia-mcp meta server self-test:")
+        print("radia-mcp guide server self-test:")
         ov = radia_mcp_overview()
         print(f"  servers cataloged: {ov['n_servers']}")
         print(f"  tags available:    {len(ov['tags_available'])}")

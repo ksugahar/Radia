@@ -63,14 +63,14 @@ def test_public_description_and_optional_cubit_ownership():
         PACKAGE_ROOT / "README.md",
         PACKAGE_ROOT / "REGISTRY_SUBMISSION.md",
         PACKAGE_ROOT / "src" / "radia_mcp" / "common" / "status.py",
-        *(PACKAGE_ROOT / "src" / "radia_mcp" / "meta").glob("*.py"),
+        *(PACKAGE_ROOT / "src" / "radia_mcp" / "guide").glob("*.py"),
     ]
     for path in discovery_surfaces:
         if path.exists():
             text = path.read_text(encoding="utf-8")
             assert re.search(r"\b\d+[- ]servers?\b", text, re.IGNORECASE) is None, path
-    from radia_mcp.meta.catalog import CATALOG
-    from radia_mcp.meta.server import radia_mcp_overview
+    from radia_mcp.guide.catalog import CATALOG
+    from radia_mcp.guide.server import radia_mcp_overview
 
     overview = radia_mcp_overview()
     assert overview["n_servers"] == len(CATALOG)

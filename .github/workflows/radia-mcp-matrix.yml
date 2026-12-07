@@ -323,7 +323,7 @@ jobs:
           import importlib
           import json
 
-          from radia_mcp.meta.catalog import CATALOG
+          from radia_mcp.guide.catalog import CATALOG
 
           plan = json.load(open("radia-mcp-ci-selection.json", encoding="utf-8"))
           importlib.import_module("radia_mcp")
@@ -399,7 +399,7 @@ jobs:
           python - <<'PY'
           import json, pathlib, subprocess, sys
           sys.path.insert(0, "src")
-          from radia_mcp.meta import catalog
+          from radia_mcp.guide import catalog
 
           plan = json.loads(
               pathlib.Path("../../radia-mcp-ci-selection.json").read_text(

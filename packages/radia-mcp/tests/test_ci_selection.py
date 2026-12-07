@@ -22,10 +22,10 @@ def test_contract_set_is_always_selected():
     assert plan["mode"] == "targeted"
     assert "tests/test_ci_selection.py" in plan["package_tests"]
     assert any(
-        selector.split("::", 1)[0] == "tests/test_meta_health.py"
+        selector.split("::", 1)[0] == "tests/test_guide_health.py"
         for selector in plan["package_tests"]
     )
-    assert "tests/test_meta_health.py" not in plan["package_tests"]
+    assert "tests/test_guide_health.py" not in plan["package_tests"]
     assert "tests/test_common_mcp_runtime_contract.py" in plan["package_tests"]
     assert plan["server_selftests"] == []
 
@@ -90,9 +90,9 @@ def test_common_change_selftests_every_server_without_selecting_every_test():
         ["packages/radia-mcp/src/radia_mcp/common/status.py"]
     )
     assert plan["server_selftests"] == sorted(k for k, v in SELECTOR._catalog().items() if v.get("entry_point"))
-    assert "radia-mcp.meta" in plan["server_selftests"]
+    assert "radia-mcp.guide" in plan["server_selftests"]
     assert any(
-        selector.split("::", 1)[0] == "tests/test_meta_health.py"
+        selector.split("::", 1)[0] == "tests/test_guide_health.py"
         for selector in plan["package_tests"]
     )
     assert len(plan["package_tests"]) < len(list((PACKAGE_ROOT / "tests").glob("test_*.py")))

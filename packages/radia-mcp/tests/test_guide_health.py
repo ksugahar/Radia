@@ -15,7 +15,7 @@ import pytest
 
 def test_meta_health_all_subpackages_import():
     """All cataloged subpackages must import cleanly."""
-    from radia_mcp.meta.server import radia_mcp_health
+    from radia_mcp.guide.server import radia_mcp_health
     h = radia_mcp_health()
     assert h["all_healthy"], (
         f"{h['n_servers_total'] - h['n_servers_healthy']} subpackages "
@@ -26,7 +26,7 @@ def test_meta_health_all_subpackages_import():
 
 def test_meta_health_caches_repeated_probe_in_process():
     """Repeated MCP health calls should not re-probe the whole fleet."""
-    from radia_mcp.meta.server import radia_mcp_health
+    from radia_mcp.guide.server import radia_mcp_health
 
     fresh = radia_mcp_health(force_refresh=True)
     assert fresh["from_cache"] is False
@@ -66,21 +66,21 @@ def test_status_optional_dep_probe_avoids_runtime_import(monkeypatch):
 
 def test_meta_catalog_has_at_least_30_servers():
     """Sanity floor — catalog should not silently shrink."""
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
     assert len(catalog.CATALOG) >= 30, \
         f"catalog only has {len(catalog.CATALOG)} entries"
 
 
 def test_meta_catalog_does_not_require_local_mcp_client_config():
     """The package catalog must not depend on an ignored workstation file."""
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
 
     assert ".mcp.json" not in (catalog.__doc__ or "")
 
 
 def test_catalog_control_tool_names_are_valid_and_unique():
     from radia_mcp.common.status import control_tool_stem
-    from radia_mcp.meta.catalog import CATALOG
+    from radia_mcp.guide.catalog import CATALOG
 
     names = [
         f"{control_tool_stem(key)}_{suffix}"
@@ -98,7 +98,7 @@ def test_every_cataloged_server_has_register_status_tool():
     Applies uniformly to all servers including `meta` itself — meta has its
     own status tool reporting on the catalog server's runtime state.
     """
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
     repo_root = Path(__file__).resolve().parent.parent
     src_root = repo_root / "src"
 
@@ -124,7 +124,7 @@ def test_meta_overview_returns_expected_shape():
     """The recommended first call stays compact; full details remain opt-in."""
     import json
 
-    from radia_mcp.meta.server import radia_mcp_get, radia_mcp_overview
+    from radia_mcp.guide.server import radia_mcp_get, radia_mcp_overview
 
     ov = radia_mcp_overview()
     full = radia_mcp_overview(full=True)
@@ -153,7 +153,7 @@ def test_meta_overview_mcp_call_defaults_to_compact_entries():
     import asyncio
     import json
 
-    from radia_mcp.meta.server import mcp
+    from radia_mcp.guide.server import mcp
 
     async def exercise():
         tools = await mcp.list_tools()
@@ -171,7 +171,7 @@ def test_meta_overview_mcp_call_defaults_to_compact_entries():
 
 def test_meta_golden_gate_passes_catalog_contracts():
     """Meta server should expose a compact machine-readable golden gate."""
-    from radia_mcp.meta.server import radia_mcp_golden_gate
+    from radia_mcp.guide.server import radia_mcp_golden_gate
 
     gate = radia_mcp_golden_gate()
     assert gate["level"] == "golden", gate
@@ -185,7 +185,7 @@ def test_meta_golden_gate_passes_catalog_contracts():
 
 def test_readme_mcp_entrypoints_are_cataloged_or_external():
     """README discovery snippets must not advertise removed server commands."""
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
 
     pkg_root = Path(__file__).resolve().parents[1]
     readme = (pkg_root / "README.md").read_text(encoding="utf-8")
@@ -203,7 +203,7 @@ def test_readme_mcp_entrypoints_are_cataloged_or_external():
 def test_meta_by_tag_optimization_finds_at_least_4():
     """Sanity: at least 4 optimization servers (bayesian-opt /
     evolutionary / data-assimilation / topology-optimization)."""
-    from radia_mcp.meta.server import radia_mcp_by_tag
+    from radia_mcp.guide.server import radia_mcp_by_tag
     result = radia_mcp_by_tag("optimization")
     assert result["n_matches"] >= 4, \
         f"only {result['n_matches']} optimization servers"
@@ -211,7 +211,7 @@ def test_meta_by_tag_optimization_finds_at_least_4():
 
 def test_meta_related_exposes_external_optuna_mcp_without_catalog_import():
     """Official optuna-mcp is external but should still be discoverable."""
-    from radia_mcp.meta.server import radia_mcp_related
+    from radia_mcp.guide.server import radia_mcp_related
 
     from_optuna = radia_mcp_related("optuna-mcp")
     from_optuna_names = [r["name"] for r in from_optuna["related"]]
@@ -234,8 +234,8 @@ def test_meta_related_exposes_external_optuna_mcp_without_catalog_import():
 
 def test_meta_related_mesh_chain_points_to_radia_ngsolve_registry():
     """CAD/mesh servers should point agents toward radia-ngsolve validation."""
-    from radia_mcp.meta.server import radia_mcp_related
-    from radia_mcp.meta.catalog import CATALOG, EXTERNAL_PACKAGES
+    from radia_mcp.guide.server import radia_mcp_related
+    from radia_mcp.guide.catalog import CATALOG, EXTERNAL_PACKAGES
 
     assert CATALOG["cubit-mcp"]["subpackage"] == "radia_mcp.cubit"
     assert "cubit-mcp" not in EXTERNAL_PACKAGES
@@ -253,7 +253,7 @@ def test_meta_related_mesh_chain_points_to_radia_ngsolve_registry():
 
 def test_meta_catalog_exposes_selftest_and_heavy_audit_commands():
     """Agents should discover lightweight health checks separately from audits."""
-    from radia_mcp.meta.server import radia_mcp_get, radia_mcp_overview
+    from radia_mcp.guide.server import radia_mcp_get, radia_mcp_overview
 
     overview = radia_mcp_overview(full=True)
     by_name = {entry["name"]: entry for entry in overview["servers"]}
@@ -275,7 +275,7 @@ def test_ih_catalog_tools_and_fem_links_match_status():
     import asyncio
 
     from radia_mcp.ih.server import mcp
-    from radia_mcp.meta.catalog import CATALOG
+    from radia_mcp.guide.catalog import CATALOG
 
     expected_tools = ["ih_peec", "ih_esim", "ih_sibc", "induction_heating"]
     fem_keys = {"radia-mcp.ngsolve", "fem"}
@@ -302,7 +302,7 @@ def test_all_related_links_are_bidirectional():
     edges that silently broke navigation (e.g. `fem` -> `bem` but
     `bem` had no `fem` back-link). This test pins the invariant.
     """
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
     adj = {n: set(info.get("related", []))
            for n, info in (catalog.CATALOG | catalog.EXTERNAL_PACKAGES).items()}
     asymmetric = []
@@ -335,7 +335,7 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
     import asyncio
     import importlib
     import inspect
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
 
     server_loaders = {
         "radia_mcp.accelerator": lambda: importlib.import_module("radia_mcp.accelerator.server"),
@@ -361,7 +361,7 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "radia_mcp.mathematica": lambda: importlib.import_module("radia_mcp.mathematica.server"),
         "radia_mcp.matlab": lambda: importlib.import_module("radia_mcp.matlab.server"),
         "radia_mcp.matrix_solvers": lambda: importlib.import_module("radia_mcp.matrix_solvers.server"),
-        "radia_mcp.meta": lambda: importlib.import_module("radia_mcp.meta.server"),
+        "radia_mcp.guide": lambda: importlib.import_module("radia_mcp.guide.server"),
         "radia_mcp.metamaterial": lambda: importlib.import_module("radia_mcp.metamaterial.server"),
         "radia_mcp.mor": lambda: importlib.import_module("radia_mcp.mor.server"),
         "radia_mcp.motor": lambda: importlib.import_module("radia_mcp.motor.server"),
@@ -441,8 +441,8 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "maglev": (
             lambda: importlib.import_module("radia_mcp.maglev.knowledge"),
         ),
-        "radia-mcp.meta": (
-            lambda: importlib.import_module("radia_mcp.meta.knowledge"),
+        "radia-mcp.guide": (
+            lambda: importlib.import_module("radia_mcp.guide.knowledge"),
         ),
     }
     assert server_loaders.keys() == {info["subpackage"] for info in catalog.CATALOG.values()}
@@ -533,7 +533,7 @@ def test_all_tags_in_canonical_keep_set():
     long tail and pins the keep-set so `radia_mcp_by_tag(...)` returns
     meaningful buckets.
     """
-    from radia_mcp.meta import catalog
+    from radia_mcp.guide import catalog
     KEEP = {"application", "optimization", "theory",
             "cad", "mesh", "fem", "solver", "ml", "meta"}
     seen = set()
@@ -558,7 +558,7 @@ def test_all_tags_in_canonical_keep_set():
 
 
 def test_acoustic_catalog_routes_clients_to_the_existing_pack():
-    from radia_mcp.meta.catalog import CATALOG
+    from radia_mcp.guide.catalog import CATALOG
 
     pack = CATALOG["radia-mcp.acoustic"]
     assert {"production", "education"} <= set(pack["profiles"])
@@ -567,7 +567,7 @@ def test_acoustic_catalog_routes_clients_to_the_existing_pack():
 
 
 def test_catalog_has_no_retired_fem_routes():
-    from radia_mcp.meta.catalog import CATALOG
+    from radia_mcp.guide.catalog import CATALOG
 
     retired_prefix = "ngsolve-mcp" + "."
     assert not any(key.startswith(retired_prefix) for key in CATALOG)
