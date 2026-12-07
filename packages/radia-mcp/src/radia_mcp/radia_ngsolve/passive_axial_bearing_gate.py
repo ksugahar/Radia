@@ -5,6 +5,11 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_finite = partial(finite_number, nonnegative=True)
+
 
 
 
@@ -22,16 +27,6 @@ def _array(value: object, name: str):
     if result.size < 5 or result.size % 2 == 0 or not np.all(np.isfinite(result)):
         raise ValueError(f"{name} must contain an odd number of at least five finite values")
     return result
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed) or parsed < 0.0:
-        raise ValueError(f"{name} must be finite and nonnegative")
-    return parsed
 
 
 def passive_axial_bearing_stiffness_gate(

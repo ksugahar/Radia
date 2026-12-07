@@ -4,20 +4,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _EPS0 = 8.8541878128e-12
 _CASE_ORDER = ("coarse", "medium", "fine", "fine_repeat", "fine_negative")
-
-
-def _finite(value: object, *, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _mapping(value: object, *, name: str) -> Mapping[str, object]:

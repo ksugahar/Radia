@@ -4,17 +4,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from radia_mcp._shared.numbers import finite_or as _finite
 
 
 _ROLES = ("plateau_a", "plateau_b", "fine", "fine_repeat")
-
-
-def _finite(value: object, default: float = math.nan) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return default
-    return parsed if math.isfinite(parsed) else default
 
 
 def _mapping(value: object) -> Mapping[str, object]:

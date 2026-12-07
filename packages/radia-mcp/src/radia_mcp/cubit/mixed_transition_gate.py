@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _VOLUME_FAMILIES = ("hex", "pyramid", "tet", "wedge")
@@ -23,16 +24,6 @@ def _rows(value: object, field: str) -> list[Mapping[str, object]]:
     if not all(isinstance(row, Mapping) for row in rows):
         raise ValueError(f"{field} must contain mappings")
     return rows
-
-
-def _finite(value: object, field: str) -> float:
-    try:
-        number = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{field} must be a finite number") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"{field} must be a finite number")
-    return number
 
 
 def _counts(value: object, field: str) -> dict[str, int]:

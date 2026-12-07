@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation, gate_report as _report, result_digest_accepted as _result
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 
 GEAR = "involutegear_module_toothcount_pressureangle_pitchdiameter_volume_owner_identity"
@@ -12,13 +13,6 @@ PIPE = "pipesweep_pathlength_frame_twist_selfintersection_volume_owner_identity"
 STEP = "step_occurrence_transform_unit_product_assemblyframe_owner_identity"
 MESH = "meshformat_watertight_manifold_unit_signedvolume_owner_identity"
 _UNIT_SCALE = {"m": 1.0, "mm": 1.0e-3, "cm": 1.0e-2, "inch": 0.0254}
-
-
-def _number(value: object, *, positive: bool = False) -> bool:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return False
-    number = float(value)
-    return math.isfinite(number) and (not positive or number > 0.0)
 
 
 def _close(left: object, right: object) -> bool:

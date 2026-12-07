@@ -7,6 +7,7 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import parses_finite as _finite
 
 
 POLICY = "radia_ih_team36_axisymmetric_gate_v1"
@@ -33,13 +34,6 @@ REFERENCE_OBSERVABLES = {
     "maximum_temperature_c_at_250_s": "maximum_temperature_c",
     "induced_power_w_at_250_s": "induced_power_w",
 }
-
-
-def _finite(value: object) -> bool:
-    try:
-        return math.isfinite(float(value))
-    except (TypeError, ValueError):
-        return False
 
 
 def _close(value: object, expected: float, *, rel: float = 1.0e-12) -> bool:

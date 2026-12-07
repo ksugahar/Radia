@@ -7,21 +7,11 @@ from collections.abc import Mapping, Sequence
 
 from .electromagnetic_force_heat_identity_v56 import validate_public_identity as validate_public_v56_identity
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generations, result_digest_accepted as _result
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 
 INDUCTION = "induction_skin_depth_jouleloss_complexfield_frequency_conductor_owner_identity"
 CAPACITANCE = "electrostatic_capacitance_charge_voltage_energy_symmetry_owner_identity"
-
-
-def _number(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return False
-    number = float(value)
-    return (
-        math.isfinite(number)
-        and (not positive or number > 0.0)
-        and (not nonnegative or number >= 0.0)
-    )
 
 
 def _close(left: object, right: object) -> bool:

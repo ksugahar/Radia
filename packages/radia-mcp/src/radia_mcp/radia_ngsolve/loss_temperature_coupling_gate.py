@@ -5,16 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 from typing import Any
-
-
-def _finite(row: Mapping[str, Any], name: str) -> float:
-    try:
-        value = float(row[name])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"missing or invalid {name}") from exc
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
+from radia_mcp._shared.numbers import finite_field as _finite
 
 
 def loss_temperature_coupling_gate(

@@ -10,6 +10,7 @@ from .gear_pipe_exchange_identity_v56 import (
     validate_source_identity as validate_source_v56_identity,
 )
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation, public_rows as _public_rows, gate_report as _report, result_digest_accepted as _result
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 
 THREAD = "screwthread_pitch_handedness_start_topology_volume_owner_identity"
@@ -19,17 +20,6 @@ SHEET = (
 PMI = "step_pmi_tolerance_datum_unit_product_owner_identity"
 BREP = "brep_repair_tolerance_sewnshell_orientation_volume_owner_identity"
 _LENGTH_UNITS = {"m", "mm", "cm", "inch"}
-
-
-def _number(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return False
-    number = float(value)
-    return (
-        math.isfinite(number)
-        and (not positive or number > 0.0)
-        and (not nonnegative or number >= 0.0)
-    )
 
 
 def _close(left: object, right: object) -> bool:

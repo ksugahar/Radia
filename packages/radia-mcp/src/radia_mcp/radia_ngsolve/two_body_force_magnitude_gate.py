@@ -5,17 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
-
-
-def _finite(value: object, name: str, *, positive: bool = False) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(result) or (positive and result <= 0.0):
-        qualifier = "positive and finite" if positive else "finite"
-        raise ValueError(f"{name} must be {qualifier}")
-    return result
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 def _relative(left: float, right: float) -> float:

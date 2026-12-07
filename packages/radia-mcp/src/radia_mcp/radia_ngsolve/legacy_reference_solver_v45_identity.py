@@ -3,10 +3,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import generation_closed_stripped as _closed, is_sha256 as _digest
-
-
-def _finite(value: object) -> bool:
-    return isinstance(value, Sequence) and not isinstance(value, (str, bytes)) and bool(value) and all(isinstance(item, (int, float)) and math.isfinite(float(item)) for item in value)
+from radia_mcp._shared.identity_checks import finite_vector as _finite
 
 
 def validate_public_v45_identity(identity: object) -> dict[str, bool]:

@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from functools import partial
+from radia_mcp._shared.numbers import finite_values
 
+_finite = partial(finite_values, name="response values")
 
-def _finite(values: Iterable[float]) -> list[float]:
-    result = [float(value) for value in values]
-    if not result or not all(math.isfinite(value) for value in result):
-        raise ValueError("response values must be finite and nonempty")
-    return result
 
 
 def _relative_l2(left: list[float], right: list[float]) -> float:
