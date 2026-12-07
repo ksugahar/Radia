@@ -13,6 +13,10 @@ SERIES_VERSIONS = {
     "netgen-mesher-radia": "6.2.2608.post140.dev0",
     "ngsolve-radia": "6.2.2608.post523.dev0",
 }
+FLOW2_INTEL_VERSIONS = {
+    "netgen-mesher-radia": "6.2.2608.post2001",
+    "ngsolve-radia": "6.2.2608.post2001",
+}
 FLOW2_NETGEN_VERSION = "6.2.2608+radia.e7309812"
 FLOW2_NGSOLVE_VERSION = "6.2.2608+radia.0e9c9710e"
 UPSTREAM_DISTRIBUTIONS = ("netgen-mesher", "ngsolve")
@@ -36,6 +40,8 @@ def verify_fork_distributions():
         accepted.append(FORK_VERSIONS)
     if x86_64 and sys.platform in {"win32", "linux"}:
         accepted.append(SERIES_VERSIONS)
+    if sys.platform == "linux" and x86_64:
+        accepted.append(FLOW2_INTEL_VERSIONS)
     if sys.platform == "linux" and (x86_64 or architecture == "aarch64"):
         accepted.append({
             "netgen-mesher-radia": FLOW2_NETGEN_VERSION,
