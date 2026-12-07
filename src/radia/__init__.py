@@ -97,34 +97,27 @@ except ImportError as e:
 
 # ESIM (Effective Surface Impedance Method) for induction heating analysis
 # Import convenience functions for ESIM workpiece creation
-try:
-    from .esim_cell_problem import (
-        ESIMCellProblemSolver,
-        BHCurveInterpolator,
-        ComplexPermeabilityInterpolator,
-        ESITable,
-        generate_esi_table_from_bh_curve,
-    )
-    from .esim_workpiece import (
-        ESIMWorkpiece,
-        SurfacePanel,
-        create_esim_block,
-        create_esim_cylinder,
-    )
-    from .esim_coupled_solver import (
-        InductionHeatingCoil,
-        ESIMCoupledSolver,
-        solve_induction_heating,
-        # WPT (Wireless Power Transfer) analysis
-        WPTCoupledSolver,
-        compute_mutual_inductance,
-        compute_coupling_coefficient,
-        analyze_coil_coupling,
-    )
-    ESIM_AVAILABLE = True
-except ImportError:
-    # ESIM requires scipy, which may not be installed
-    ESIM_AVAILABLE = False
+from .esim_cell_problem import (
+    ESIMCellProblemSolver,
+    BHCurveInterpolator,
+    ComplexPermeabilityInterpolator,
+    ESITable,
+    generate_esi_table_from_bh_curve,
+)
+from .esim_workpiece import (
+    ESIMWorkpiece,
+    SurfacePanel,
+    create_esim_block,
+    create_esim_cylinder,
+)
+from .esim_coupled_solver import (
+    InductionHeatingCoil,
+    ESIMCoupledSolver,
+    # WPT (Wireless Power Transfer) analysis
+    WPTCoupledSolver,
+    compute_mutual_inductance,
+    compute_coupling_coefficient,
+)
 
 # NOTE: Old conductor API (CndLoop, CndRecBlock, CplMag*, Rwg*) removed (2026-02-13).
 # Use the PEEC topology solver for conductor-only PEEC. Magnetic-material
@@ -136,43 +129,27 @@ except ImportError:
 
 # Analysis Framework: Static, Frequency Response, Transient (PRIMA)
 # Unified interface for electromagnetic analysis
-try:
-    from .analysis import (
-        # Analysis types
-        AnalysisType,
-        SolverType,
-        # Result classes
-        AnalysisResult,
-        StaticResult,
-        FrequencyResult,
-        TransientResult,
-        # PEEC solver classes
-        PEECAnalysisSolver,
-        UnifiedAnalysis,
-        # Convenience waveform generators
-        step_voltage,
-        pulse_voltage,
-        sinusoidal_voltage,
-        ramp_voltage,
-    )
-    ANALYSIS_AVAILABLE = True
-except ImportError:
-    # Analysis requires numpy
-    ANALYSIS_AVAILABLE = False
+from .analysis import (
+    # Analysis types
+    AnalysisType,
+    SolverType,
+    # Result classes
+    AnalysisResult,
+    StaticResult,
+    FrequencyResult,
+    TransientResult,
+    # PEEC solver classes
+    PEECAnalysisSolver,
+    UnifiedAnalysis,
+)
 
 # Post-hoc Kelvin Periodic identification on an NGSolve mesh (no Cubit /
 # OCC needed).  See `radia.kelvin_identify_ngsolve` for full docs.
-try:
-    from .kelvin_identify_ngsolve import (
-        add_kelvin_identification,
-        detect_kelvin_offset,
-        has_kelvin_identification,
-    )
-    KELVIN_IDENTIFY_AVAILABLE = True
-except ImportError:
-    # Requires ngsolve + scipy (greedy fallback) -- both should be
-    # present in any Radia install, so this is just defensive.
-    KELVIN_IDENTIFY_AVAILABLE = False
+from .kelvin_identify_ngsolve import (
+    add_kelvin_identification,
+    detect_kelvin_offset,
+    has_kelvin_identification,
+)
 
 
 # ---------------------------------------------------------------------------

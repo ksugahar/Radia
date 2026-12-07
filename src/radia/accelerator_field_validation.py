@@ -135,20 +135,6 @@ def circular_transverse_offsets(radius_m: float, sample_count: int = 48) -> np.n
     return np.column_stack((radius * np.cos(angles), radius * np.sin(angles)))
 
 
-def rectangular_transverse_offsets(
-    x_offsets_m: Sequence[float], y_offsets_m: Sequence[float]
-) -> np.ndarray:
-    """Return the Cartesian product of physical x and y aperture offsets."""
-    x = np.asarray(x_offsets_m, dtype=float).reshape(-1)
-    y = np.asarray(y_offsets_m, dtype=float).reshape(-1)
-    if x.size == 0 or y.size == 0 or not np.all(np.isfinite(x)) or not np.all(
-        np.isfinite(y)
-    ):
-        raise ValueError("x_offsets_m and y_offsets_m must be finite and non-empty")
-    xx, yy = np.meshgrid(x, y, indexing="ij")
-    return np.column_stack((xx.ravel(), yy.ravel()))
-
-
 @dataclass(frozen=True)
 class MagnetFieldEngine:
     """Named batch evaluators supplied by one independent field formulation."""

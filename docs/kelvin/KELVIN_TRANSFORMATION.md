@@ -982,7 +982,7 @@ solver is direct SparseCholesky with a checked true residual; it is not incorrec
 
 `Phi_s` is **not** reconstructed from an HDiv-projected `B`.  For source
 types whose native scalar potential has been independently verified,
-`make_kelvin_aware_radia_scalar_potential_cf` provides the exact twisted
+`radia.KelvinRadiaScalarPotential` provides the exact twisted
 0-form Kelvin pullback.  For a general closed CoilBuilder loop,
 `project_source_interface_potential` instead solves the surface Poisson
 problem on the named source/total interface.  This creates the trace from

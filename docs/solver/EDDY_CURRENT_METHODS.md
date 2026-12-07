@@ -42,30 +42,6 @@ Interior FEM for the conductor volume + exterior BEM using Maxwell SLP. No air m
 | Class | Formulation | Unknowns | BEM Operators |
 |---|---|---|---|
 | `EddyCurrentFEMBEM` | Scalar Hz (Costabel) | Hz, dHz/dn | V, K, D |
-| `VectorEddyCurrentFEMBEM` | Vector A (Johnson-Nedelec + Weggler) | A, j_surf, rho_surf | HelmholtzSL only |
-
-### Usage (Vector A-formulation)
-
-```python
-from radia.ngsbem_eddy import VectorEddyCurrentFEMBEM, create_conductor_mesh
-
-# Create conductor volume mesh
-mesh = create_conductor_mesh(0.02, 0.02, 0.01, maxh=0.005)  # 20x20x10 mm
-
-# Create solver (arbitrary mu_r)
-solver = VectorEddyCurrentFEMBEM(mesh, sigma=3.7e7, mu_r=100.0, order=1)
-
-# Assemble (expensive, done once)
-solver.assemble(kappa=0.01, intorder=4)
-
-# Solve at frequency
-result = solver.solve(freq=100e3, B_ext=[0, 0, 1.0])
-print(f"Condition number: {result['cond']:.2e}")
-
-# Compute loss
-P = solver.compute_loss()
-print(f"Eddy current loss: {P:.4e} W")
-```
 
 ### Usage (Scalar Hz formulation)
 
@@ -534,7 +510,7 @@ The scalar potential BIE avoids all three failure modes because:
 
 | Method | Assembly | Per-Frequency Solve | Notes |
 |---|---|---|---|
-| VectorEddyCurrentFEMBEM | ~6 s | 0.02 s | BEM assembly is the bottleneck |
+| Historical vector A FEM-BEM | ~6 s | 0.02 s | BEM assembly is the bottleneck |
 | EddyCurrentFEMBEM | ~3 s | 0.01 s | Fewer BEM DOFs (scalar) |
 | ShieldBEMSIBC | ~60 s | 0.01 s | Larger surface mesh (plate geometry) |
 | EddyCurrentBEMSIBC | ~3 s | 0.001 s | Fastest per-freq (gamma only) |
@@ -546,7 +522,7 @@ The scalar potential BIE avoids all three failure modes because:
 | Method | Typical DOFs | Breakdown |
 |---|---|---|
 | **Scalar BIE + SIBC** | **~128** | **H1 vertices on surface** |
-| VectorEddyCurrentFEMBEM | ~164 | 94 H(curl) + 42 HDivSurf + 28 SurfL2 |
+| Historical vector A FEM-BEM | ~164 | 94 H(curl) + 42 HDivSurf + 28 SurfL2 |
 | EddyCurrentFEMBEM | ~100 | H1 interior + H1/2 boundary |
 | ShieldBEMSIBC | ~174 loops | From V-1 (genus-0 surface) |
 | FEM + Kelvin (A-Phi) | ~5000+ | HCurl(all) + H1(conductor) |
@@ -558,7 +534,7 @@ The scalar potential BIE avoids all three failure modes because:
 |---|---|---|
 | **Scalar BIE + SIBC** | **LaplaceSL, LaplaceDL (scalar H1)** | **ngsolve.bem** |
 | EddyCurrentFEMBEM | V (SLP), K (DLP), D (Hypersingular) | ngbem or ngsolve.bem |
-| VectorEddyCurrentFEMBEM | HelmholtzSL only | ngsolve.bem |
+| Historical vector A FEM-BEM | HelmholtzSL only | ngsolve.bem |
 | EddyCurrentBEMSIBC | V, K, D (cached) | ngbem or ngsolve.bem |
 | ShieldBEMSIBC | HelmholtzSL vector and surface-divergence terms | ngsolve.bem (2607) |
 | FEM + Kelvin | (none -- pure FEM) | NGSolve only |
@@ -588,7 +564,7 @@ Each method has two validity parameters:
 - **delta/D_min** (skin depth / minimum conductor dimension): controls SIBC validity
 - **maxh/delta** (mesh size / skin depth): controls FEM mesh resolution
 
-**VectorEddyCurrentFEMBEM** (FEM interior + BEM exterior):
+**Historical vector A FEM-BEM** (FEM interior + BEM exterior):
 - Valid when mesh resolves skin depth: **maxh/delta < 3**
 - At maxh=5mm: accurate up to ~10 kHz (delta=0.83mm, maxh/delta=6)
 - Saturates at high freq because volume mesh cannot resolve thin skin layer
@@ -643,7 +619,7 @@ At 100 kHz for the thin block:
 - Analytical (ALL 6 faces, half-space): 39,247 W
 - ShieldSIBC exceeds even the all-faces upper bound by 1.77x
 
-**ShieldBEMSIBC is valid ONLY when delta << ALL dimensions** (not just D_min). For thin plates, use VectorEddyCurrentFEMBEM with a fine mesh, or FEM+Kelvin.
+**ShieldBEMSIBC is valid ONLY when delta << ALL dimensions** (not just D_min). For thin plates, use FEM+Kelvin with a mesh that resolves the skin depth.
 
 ### Scalar Hz Limitations: Quantitative
 
@@ -677,7 +653,7 @@ Thin body    VectorFEMBEM          VectorFEMBEM ONLY           VectorFEMBEM ONLY
 
 ## VectorFEMBEM Cross-Validation Analysis
 
-Detailed analysis of VectorEddyCurrentFEMBEM accuracy and bugs discovered during cross-validation against ShieldBEMSIBC on the same 20x20x10 mm aluminum block test case (see Cross-Method Validation above for setup).
+Detailed analysis of Historical vector A FEM-BEM accuracy and bugs discovered during cross-validation against ShieldBEMSIBC on the same 20x20x10 mm aluminum block test case (see Cross-Method Validation above for setup).
 
 ### Observation: Frequency-Independent Loss
 
@@ -687,7 +663,7 @@ Coarse mesh parameters used for diagnosis: maxh = 12 mm (18 volume elements, 94 
 
 ### Bug 1: Missing curl-curl RHS Term
 
-**File**: `src/radia/ngsbem_eddy.py`, `VectorEddyCurrentFEMBEM.solve()`
+**File**: `src/radia/ngsbem_eddy.py`, `the historical vector A solver`
 
 The interior FEM equation for the scattered field A_s is:
 

@@ -67,14 +67,6 @@ class InductionHeatingCoil:
         self._rad = None
         self._create_analytical_model()
 
-    def _create_coil(self):
-        """Legacy stub — CndSpiral/CndLoop APIs have been removed.
-
-        Coil field is computed via the analytical model (_create_analytical_model).
-        This method is never called (self._rad is always None).
-        """
-        pass
-
     def _create_analytical_model(self):
         """Create analytical coil model for testing without radia."""
         # Store coil geometry for analytical field calculation
@@ -660,65 +652,6 @@ class ESIMCoupledSolver:
         }
 
         return summary
-
-
-def solve_induction_heating(coil_params, workpiece_params, frequency,
-                            bh_curve, sigma, tol=1e-4, max_iter=50, verbose=True):
-    """
-    High-level function to solve induction heating problem.
-
-    Parameters:
-        coil_params: Dict with coil parameters (see InductionHeatingCoil)
-        workpiece_params: Dict with workpiece parameters (geometry, panels)
-        frequency: Operating frequency [Hz]
-        bh_curve: BH curve data [[H, B], ...]
-        sigma: Workpiece conductivity [S/m]
-        tol: Convergence tolerance
-        max_iter: Maximum iterations
-        verbose: Print progress
-
-    Returns:
-        result: Solution result dict
-    """
-    # Create coil
-    coil_type = coil_params.pop('type', 'spiral')
-    coil = InductionHeatingCoil(coil_type=coil_type, **coil_params)
-
-    # Create workpiece
-    geometry = workpiece_params.get('geometry', 'block')
-
-    if geometry == 'block':
-        workpiece = create_esim_block(
-            center=workpiece_params.get('center', [0, 0, -0.01]),
-            dimensions=workpiece_params.get('dimensions', [0.1, 0.1, 0.02]),
-            bh_curve=bh_curve,
-            sigma=sigma,
-            frequency=frequency,
-            panels_per_side=workpiece_params.get('panels_per_side', 5)
-        )
-    elif geometry == 'cylinder':
-        workpiece = create_esim_cylinder(
-            center=workpiece_params.get('center', [0, 0, 0]),
-            radius=workpiece_params.get('radius', 0.05),
-            height=workpiece_params.get('height', 0.02),
-            bh_curve=bh_curve,
-            sigma=sigma,
-            frequency=frequency,
-            panels_radial=workpiece_params.get('panels_radial', 8),
-            panels_axial=workpiece_params.get('panels_axial', 5)
-        )
-    else:
-        raise ValueError(f"Unknown workpiece geometry: {geometry}")
-
-    # Create and run solver
-    solver = ESIMCoupledSolver(coil, workpiece, frequency)
-    result = solver.solve(tol=tol, max_iter=max_iter, verbose=verbose)
-
-    # Add additional data
-    result['power_distribution'] = solver.get_power_distribution()
-    result['field_distribution'] = solver.get_field_distribution()
-
-    return result
 
 
 def compute_mutual_inductance(coil1, coil2, n_segments=100):
@@ -1468,24 +1401,6 @@ class WPTCoupledSolver:
             print()
 
         return result
-
-
-def analyze_coil_coupling(coil1, coil2, frequency, n_segments=100, verbose=True):
-    """
-    Convenience function to analyze coupling between two coils.
-
-    Parameters:
-        coil1: First InductionHeatingCoil
-        coil2: Second InductionHeatingCoil
-        frequency: Operating frequency [Hz]
-        n_segments: Segments for Neumann integral
-        verbose: Print results
-
-    Returns:
-        result: Dict with coupling analysis results
-    """
-    solver = WPTCoupledSolver(coil1, coil2, frequency)
-    return solver.analyze(n_segments=n_segments, verbose=verbose)
 
 
 # Example usage and test

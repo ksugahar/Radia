@@ -45,11 +45,6 @@ def safe_power(base: torch.Tensor, exp: torch.Tensor) -> torch.Tensor:
     return (mag ** exp) * torch.exp(1j * exp * phase)
 
 
-def safe_divide(num: torch.Tensor, den: torch.Tensor, eps: float = 1e-15) -> torch.Tensor:
-    """Safe division avoiding divide by zero."""
-    return num / (den + eps * torch.sign(den.real + 1e-30))
-
-
 # =============================================================================
 # CATEGORY 1: DEBYE FAMILY (RC Parallel Networks)
 # =============================================================================

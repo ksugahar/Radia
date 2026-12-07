@@ -1087,7 +1087,7 @@ HDiv-VIM / reduced-FEM workflow, with field exchange at the application layer.
 
 The ESIM module provides specialized tools for **induction heating analysis** with nonlinear magnetic materials. It implements the Effective Surface Impedance Method for computing eddy current losses and coil-workpiece coupled impedance.
 
-**Availability**: Requires `scipy` package. Check `radia.ESIM_AVAILABLE` to verify.
+ESIM uses SciPy, a Radia runtime dependency.
 
 ### Overview
 

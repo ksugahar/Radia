@@ -828,30 +828,6 @@ class NGBEMPEECSolver:
 # Visualization functions (netgen.webgui)
 # ============================================================
 
-def draw_peec_model(mesh, solver=None, conductor_label="conductor"):
-    """Draw PEEC model in netgen.webgui: surface mesh with edges and DOF counts.
-
-    Renders the surface mesh (triangles) with wireframe overlay.
-    If a solver is provided, prints the Loop/Star DOF counts.
-
-    Args:
-        mesh: NGSolve Mesh (surface mesh)
-        solver: NGBEMPEECSolver instance (optional, for DOF info)
-        conductor_label: Boundary label
-
-    Returns:
-        scene: webgui scene object
-    """
-    from ngsolve.webgui import Draw
-
-    if solver is not None:
-        print(f"PEEC model: {solver.n_loop} Loop DOFs (edges), "
-              f"{solver.n_star} Star DOFs (cells)")
-
-    scene = Draw(mesh)
-    return scene
-
-
 def draw_loop_current(solver, freq, mesh):
     """Visualize Loop current magnitude |I| on the mesh.
 
@@ -925,40 +901,6 @@ def draw_star_charge(solver, freq, mesh):
 
     scene = Draw(gf_charge, mesh, name="Q_star")
     return gf_charge, scene
-
-
-def draw_loop_star(solver, freq, mesh):
-    """Visualize both Loop currents and Star charges side by side.
-
-    Convenience wrapper that calls draw_loop_current() and
-    draw_star_charge() and returns both results.
-
-    Args:
-        solver: NGBEMPEECSolver instance (must be assembled)
-        freq: Frequency [Hz]
-        mesh: NGSolve Mesh
-
-    Returns:
-        (gf_current, gf_charge): Tuple of GridFunctions
-    """
-    print(f"Loop-Star decomposition at f = {freq:.2e} Hz:")
-
-    gf_current, _ = draw_loop_current(solver, freq, mesh)
-    gf_charge, _ = draw_star_charge(solver, freq, mesh)
-
-    # Print statistics
-    I_loop, Q_star = solver.solve_loop_star(freq)
-    Z_port = solver.solve_frequency(np.array([freq]), mode='full')[0]
-    L_nH = np.imag(Z_port) / (2 * np.pi * freq) * 1e9
-
-    print(f"  |I_loop| range: [{np.min(np.abs(I_loop)):.4e}, "
-          f"{np.max(np.abs(I_loop)):.4e}]")
-    print(f"  |Q_star| range: [{np.min(np.abs(Q_star)):.4e}, "
-          f"{np.max(np.abs(Q_star)):.4e}]")
-    print(f"  Z_port = {Z_port.real:.4e} + j{Z_port.imag:.4e} Ohm")
-    print(f"  L_eff = {L_nH:.2f} nH")
-
-    return gf_current, gf_charge
 
 
 def compute_vector_potential(solver, I_loop, obs_points):

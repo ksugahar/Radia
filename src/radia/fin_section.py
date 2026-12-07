@@ -508,13 +508,6 @@ def graded_lane_arclengths(analysis, n_lanes, *, tip_lanes=8, taper=None,
     return np.interp(np.arange(n_lanes) + 0.5, density, s_nodes)
 
 
-def graded_lanes(outline, n_lanes, **kwargs):
-    """Convenience: analyse ``outline`` and return (lanes_xy, analysis)."""
-    analysis = analyze_section(outline)
-    s_l = graded_lane_arclengths(analysis, n_lanes, **kwargs)
-    return outline_points_at(analysis.outline, s_l), analysis
-
-
 def feature_panel_weights(analysis, fin, lane_xy, *, tip=False):
     """Fraction of each perimeter lane's dual cell inside a fin feature.
 
