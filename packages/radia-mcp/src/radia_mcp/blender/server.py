@@ -99,8 +99,8 @@ def blender_field_lines_video(manifest_path: str, out_dir: str, spec_json: str =
     Input: a `radia.field-lines-video.v1` manifest (JSON): fps, frames (list of
     `radia.field-lines.v1` HDF5 paths relative to the manifest; each holds
     points/B_T or points/E_V_per_m, optional bodies with rgb/alpha and optional
-    surfaces/<name> scalar maps), one fixed camera {location_m, target_m, up,
-    lens_mm} and text strips {name, body, x, y, size, start, end, rgba}.
+    surfaces/<name> scalar maps), the camera (one view {location_m, target_m, up,
+    lens_mm}, or a list of such views with "frame" keys interpolated per frame) and text strips {name, body, x, y, size, start, end, rgba}.
     Frames are rendered WITHOUT text; the text strips live in <stem>_edit.blend
     (Video Sequencer), from which <stem>.mp4 is encoded, so wording can change
     without re-rendering.  Sampled frames are saved as check_NNNN.blend and

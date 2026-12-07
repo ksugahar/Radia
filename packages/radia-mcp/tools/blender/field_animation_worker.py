@@ -12,7 +12,7 @@ Modes
            scene summary, timing, magnet pose and the stored J per sample.
   write_lines    draw traced field lines as tubes, one ring per traced point.
   inspect_lines  reopen that .blend and report rings, links, colours and B.
-  render_video   text-free frames of a field-line clip, one fixed camera.
+  render_video   text-free frames of a field-line clip, one camera view per frame.
   build_edit     Video Sequencer edit of those frames with text strips; MP4.
   inspect_edit   reopen the edit and the MP4; report strips, text, counts.
 
@@ -879,11 +879,14 @@ def inspect_lines(req):
             "links": [[*k, c] for k, c in sorted(links.items())],
             "B": b.astype(float).tolist(), "bodies": bodies, "surfaces": surfaces,
             "field_key": sc.get("radia_field_key", "B_T"),
-            "text_objects": [o.name for o in bpy.data.objects if o.type == "FONT" and not o.hide_render]}
+            "text_objects": [o.name for o in bpy.data.objects if o.type == "FONT" and not o.hide_render],
+            "camera": None if sc.camera is None else
+            {"location_m": list(sc.camera.matrix_world.translation),
+             "forward": list(sc.camera.matrix_world.to_3x3() @ Vector((0, 0, -1))), "lens_mm": sc.camera.data.lens}}
 
 
 def render_video(req):
-    """Text-free frames of a field-line clip seen by one fixed camera; sampled frames also saved as .blend."""
+    """Text-free frames of a field-line clip, each with its own camera view; sampled frames also saved as .blend."""
     spec = req["spec"]
     _set_luts(req["colormaps"])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -893,19 +896,21 @@ def render_video(req):
     sc.world = world
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (*spec["background_rgb"], 1)
-    c = req["camera"]
-    loc, target, up = Vector(c["location_m"]), Vector(c["target_m"]), Vector(c["up"])
     cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
     sc.collection.objects.link(cam)
     sc.camera = cam
-    cam.location, cam.rotation_euler = loc, _look_at(target - loc, up)
-    cam.data.lens, cam.data.sensor_fit = float(c["lens_mm"]), "HORIZONTAL"
-    dist = (target - loc).length
-    cam.data.clip_start, cam.data.clip_end = 1e-3 * dist, 100 * dist
+    cam.data.sensor_fit = "HORIZONTAL"
     sun = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))
     sun.data.energy = float(spec["sun_energy"])
-    sun.rotation_euler = _look_at((target - loc).normalized() - up.normalized(), up)
     sc.collection.objects.link(sun)
+
+    def view(c):  # the camera of one frame; the key light follows it
+        loc, target, up = Vector(c["location_m"]), Vector(c["target_m"]), Vector(c["up"])
+        cam.location, cam.rotation_euler = loc, _look_at(target - loc, up)
+        cam.data.lens = float(c["lens_mm"])
+        dist = (target - loc).length
+        cam.data.clip_start, cam.data.clip_end = 1e-3 * dist, 100 * dist
+        sun.rotation_euler = _look_at((target - loc).normalized() - up.normalized(), up)
     sc.view_settings.view_transform = "Standard"  # colours carry the field: no filmic tone curve
     r = sc.render
     r.engine = "CYCLES"
@@ -920,7 +925,8 @@ def render_video(req):
     sc["radia_schema"], sc["radia_colormap"] = req["schema"], spec["colormap"]
     sc["scale_max_T"] = float(req["scale_max"])
     done = []
-    for k, path in req["frames"]:
+    for k, path, c in req["frames"]:
+        view(c)
         _clear_content()
         pay = json.load(open(path, encoding="utf-8"))
         _add_content(sc, pay, spec)

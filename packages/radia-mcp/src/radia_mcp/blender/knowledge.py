@@ -106,8 +106,12 @@ not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 
 ## Field-line clips (blender_field_lines_video)
 One `radia.field-lines.v1` dataset per frame, listed in a `radia.field-lines-video.v1`
-manifest (fps, frames relative to the manifest, optional time_s, one fixed camera
-{location_m, target_m, up, lens_mm}, text strips {name, body, x, y, size, start, end, rgba}).
+manifest (fps, frames relative to the manifest, optional time_s, camera, text strips
+{name, body, x, y, size, start, end, rgba}).  camera is one fixed view {location_m, target_m,
+up, lens_mm} or a path: a list of such views each with "frame" (0 first, last frame last,
+increasing).  Between keyframes (smoothstep) target and lens move linearly and the camera
+orbits the target (direction slerped, distance geometric).  Hold a view by repeating it on
+two keyframes.  Keep moves slow when a body could look as if it turned.
 - A dataset holds exactly one of points/B_T or points/E_V_per_m (the tracer writes
   B_T; rename it for an E field).  bodies/<name> may carry attrs rgb and alpha;
   surfaces/<name>/{vertices_m, triangles, values} (values per vertex, finite,
