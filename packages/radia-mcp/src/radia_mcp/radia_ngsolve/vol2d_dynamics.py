@@ -28,8 +28,9 @@ from .vol2d_circuit import (
     assemble_vol2d_field,
     parse_netgen_2d_vol,
 )
-from ._numbers import finite_complex as _complex_value
-from ._numbers import time_axis as _time_axis
+from radia_mcp._shared.numbers import finite_complex as _complex_value
+from radia_mcp._shared.numbers import time_axis as _time_axis
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 MATERIAL_SCHEMA = "radia.vol2d-material-contract.v1"
@@ -48,16 +49,6 @@ def _package_version() -> str:
         return metadata.version("radia-mcp")
     except metadata.PackageNotFoundError:
         return "unknown"
-
-
-def _finite(value: Any, label: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _positive(value: Any, label: str) -> float:

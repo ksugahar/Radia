@@ -4,14 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _finite(value: Any, name: str, *, positive: bool = False) -> float:
-    result = float(value)
-    if not math.isfinite(result) or (positive and result <= 0.0):
-        qualifier = "finite and positive" if positive else "finite"
-        raise ValueError(f"{name} must be {qualifier}")
-    return result
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 def _relative_error(actual: float, expected: float) -> float:

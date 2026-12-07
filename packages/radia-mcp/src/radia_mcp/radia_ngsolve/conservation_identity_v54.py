@@ -7,19 +7,11 @@ from collections.abc import Mapping
 
 from .dissipation_reaction_identity_v55 import validate_public_v55_identity
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation, result_digest_accepted as _result_identity
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 
 PIEZO = "piezoelectric_energy_reciprocity_voltage_charge_work_phase_owner_identity"
 SPECIES = "reactingflow_species_massfraction_rate_flux_time_solution_owner_identity"
-
-
-def _number(value: object, *, nonnegative: bool = False) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-        and (not nonnegative or float(value) >= 0.0)
-    )
 
 
 def _close(left: object, right: object) -> bool:

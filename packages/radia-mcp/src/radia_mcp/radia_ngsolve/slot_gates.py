@@ -27,6 +27,7 @@ from .air_gap import (
     slotted_air_gap_permeance_factor,
 )
 from ._metadata_values import _parse_utc_like_datetime, _timing_duration, _timing_rows
+from radia_mcp._shared.numbers import parses_finite as _finite
 
 
 MU0 = 4.0e-7 * math.pi
@@ -12839,9 +12840,6 @@ def motor_fem_airgap_flux_sample_metadata_gate(
         if value in (None, ""):
             return None
         return float(value)
-
-    def _finite(value):
-        return value is not None and math.isfinite(float(value))
 
     def _positive(value):
         return value is not None and math.isfinite(float(value)) and float(value) > 0.0

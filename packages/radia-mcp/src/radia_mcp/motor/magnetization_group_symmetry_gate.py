@@ -5,16 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 def _rows(value: object, name: str, minimum: int) -> list[Mapping[str, object]]:

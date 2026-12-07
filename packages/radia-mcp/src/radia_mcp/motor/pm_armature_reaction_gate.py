@@ -6,6 +6,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -17,13 +18,6 @@ _SPACE = {
     "strict_name": "tensor_product_hdiv_order1",
     "simplex_analogue": "BDM1",
 }
-
-
-def _finite(value: Any, name: str) -> float:
-    parsed = float(value)
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _nonnegative(value: Any, name: str) -> float:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
-from ._numbers import finite_number as _finite
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 def _array(value: object, name: str, expected: int | None = None) -> list[float]:

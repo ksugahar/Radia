@@ -123,7 +123,7 @@ composition point, the rest are checked over the whole package source:
 | A reply that shows part of a list says how many it left out and how to read the rest (`<name>_omitted`, `<name>_rest`); a short list is reported whole. Only message strings may be cut bare, and that list may only shrink | `common/capped.py` | `tests/test_reply_lists_say_what_was_cut.py` |
 | A verdict over nothing is not a pass: `clean`, `passed`, `ok` and `all_*` need at least one thing examined, and a partly scanned directory is not clean | `common/lint_report.py`, the audits and gates | `tests/test_nothing_checked_is_not_a_pass.py` |
 | Readers of solver output are tested against a file the real program wrote, with its provenance and digest | `tests/fixtures/netgen/two_box_tet.vol` (Netgen `Mesh.Save`) | `tests/test_vol_readers_agree_on_real_netgen_output.py` |
-| One function answers one question: no two functions with the same arguments and body of 8 or more lines | `common/`, `_shared/`, `radia_ngsolve/_numbers.py` | `tests/test_one_function_per_question.py` |
+| One function answers one question: no two functions with the same arguments and body of 8 or more lines | `common/`, `_shared/` (number readers in `_shared/numbers.py`) | `tests/test_one_function_per_question.py`, `tests/test_shared_number_readers.py` |
 
 Before this, FastMCP dropped an unknown argument without a word, so an agent
 could believe a setting was applied when it was not; directory audits called
@@ -131,6 +131,6 @@ an empty directory clean; and the three `.vol` readers had only been tested on
 hand-written text, which lacks the `surfaceelementsuv` section and CRLF line
 ends Netgen writes.
 
-Still open: near-copies that differ in a message or a bool check (53
-local `_finite`/`_number` readers) are not yet merged;
-the copy test sees only exact copies.
+The 53 local `_finite`/`_number` readers, which had drifted in their
+messages and in whether a bool or text counts as a number, now import one of
+the readers in `_shared/numbers.py`; a test forbids defining them again.

@@ -4,13 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _finite(row: dict[str, Any], key: str) -> float:
-    value = float(row[key])
-    if not math.isfinite(value):
-        raise ValueError(f"{key} must be finite")
-    return value
+from radia_mcp._shared.numbers import finite_field as _finite
 
 
 def _trapz(values: list[float], dt: float) -> float:

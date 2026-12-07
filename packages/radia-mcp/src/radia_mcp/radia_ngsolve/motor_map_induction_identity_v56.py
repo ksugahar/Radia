@@ -5,16 +5,10 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generations, result_digest_accepted as _result
+from radia_mcp._shared.numbers import is_finite_real as _number
 
 MAP = "motormap_speed_torque_input_output_loss_efficiency_owner_identity"
 INDUCTION = "inductionmotor_slip_synchronousspeed_rotorfrequency_torque_owner_identity"
-
-
-def _number(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return False
-    number = float(value)
-    return math.isfinite(number) and (not positive or number > 0.0) and (not nonnegative or number >= 0.0)
 
 
 def _close(left: object, right: object) -> bool:

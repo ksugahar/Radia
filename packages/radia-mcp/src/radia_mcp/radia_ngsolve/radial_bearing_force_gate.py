@@ -5,20 +5,11 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _ROLES = ("balanced", "positive_y", "negative_y")
 _EXCITATION_ORDER = ("positive_x", "positive_y", "negative_x", "negative_y")
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{name} must be finite")
-    return result
 
 
 def _vector(value: object, name: str, size: int) -> list[float]:

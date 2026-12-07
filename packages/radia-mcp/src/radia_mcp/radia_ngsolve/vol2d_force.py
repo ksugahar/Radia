@@ -27,6 +27,7 @@ from .vol2d_dynamics import (
     assemble_vol2d_dynamics,
     solve_vol2d_nonlinear_static,
 )
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 FORCE_SCHEMA = "radia.vol2d-force-analysis.v1"
@@ -46,16 +47,6 @@ def _sha(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-
-
-def _finite(value: Any, label: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _positive(value: Any, label: str) -> float:

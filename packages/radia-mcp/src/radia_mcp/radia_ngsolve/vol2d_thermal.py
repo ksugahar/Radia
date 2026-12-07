@@ -23,7 +23,7 @@ from .vol2d_scalar import (
     _gmsh_export,
     _prepare,
 )
-from ._numbers import time_axis as _time_axis
+from radia_mcp._shared.numbers import time_axis as _time_axis
 
 
 TRANSIENT_HEAT_SCHEMA = "radia.vol2d-transient-heat.v1"

@@ -45,12 +45,9 @@ def cq_grid_gate(*, num_time: int, time_step: float, sound_speed: float = 1.0,
     s = [value / time_step for value in delta]
     kappa = [1j * value / sound_speed for value in s]
 
-    def _finite(value: complex) -> bool:
-        return math.isfinite(value.real) and math.isfinite(value.imag)
-
     checks = {
         "laplace_nodes_right_half_plane": all(value.real > 0 for value in s),
-        "finite_nodes": all(_finite(value) for value in (*s, *kappa)),
+        "finite_nodes": all(cmath.isfinite(value) for value in (*s, *kappa)),
         "conjugate_pair_symmetry": max(
             abs(s[index] - s[-index].conjugate())
             for index in range(1, num_time)

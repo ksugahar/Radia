@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 _POLICY_MAXIMA = {
@@ -16,16 +17,6 @@ _POLICY_MAXIMA = {
     "field_scaling": 1.0e-10,
 }
 _POLICY_MIN_SAMPLES = 101
-
-
-def _finite(value: object, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _array(value: object, name: str, count: int | None = None) -> list[float]:

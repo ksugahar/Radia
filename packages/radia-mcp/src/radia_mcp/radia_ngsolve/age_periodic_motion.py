@@ -21,6 +21,7 @@ from .airgap_machine import (
 )
 from .solve import machine_symmetry_sector
 from .vol2d_circuit import MU0, _runtime_vol_path, parse_netgen_2d_vol
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 SCHEMA = "radia.age-periodic-motion-analysis.v1"
@@ -38,16 +39,6 @@ def _sha(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-
-
-def _finite(value: Any, label: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _positive(value: Any, label: str) -> float:

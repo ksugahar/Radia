@@ -4,16 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _number(row: dict[str, Any], snake: str, camel: str) -> float:
-    value = row[snake] if snake in row else row.get(camel)
-    if value is None:
-        raise ValueError(f"row is missing {snake}")
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError(f"{snake} must be finite")
-    return result
+from radia_mcp._shared.numbers import finite_field as _number
 
 
 def hmatrix_compression_scaling_gate(

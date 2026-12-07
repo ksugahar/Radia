@@ -4,19 +4,10 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 MU0 = 4.0e-7 * math.pi
-
-
-def _finite(value: Any, name: str) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _rows(

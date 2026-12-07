@@ -7,6 +7,11 @@ import json
 import math
 from collections.abc import Mapping
 from typing import Any
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_finite = partial(finite_number, name="numeric evidence")
+
 
 
 SCHEMA = "radia.axifem-element-evidence.v2"
@@ -35,13 +40,6 @@ def _digest(value: Any) -> bool:
 def _git_sha(value: Any) -> bool:
     text = str(value)
     return len(text) == 40 and all(char in "0123456789abcdef" for char in text)
-
-
-def _finite(value: Any) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError("numeric evidence must be finite")
-    return result
 
 
 def validate_axifem_element_evidence(evidence: Mapping[str, Any]) -> dict[str, Any]:

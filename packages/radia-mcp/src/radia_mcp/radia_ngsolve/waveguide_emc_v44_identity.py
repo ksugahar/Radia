@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import is_sha256 as _digest
+from radia_mcp._shared.identity_checks import finite_vector as _finite
 
 
 _WAVEGUIDE = "waveguide_modal_cutoff_impedance_groupdelay_power_orthogonality_mesh_result_identity"
@@ -17,10 +18,6 @@ def _same(row: Mapping[str, object], left: str, right: str) -> bool:
 
 def _seq(value: object) -> bool:
     return isinstance(value, Sequence) and not isinstance(value, (str, bytes)) and bool(value)
-
-
-def _finite(value: object) -> bool:
-    return _seq(value) and all(isinstance(item, (int, float)) and math.isfinite(float(item)) for item in value)
 
 
 def _waveguide_ok(row: Mapping[str, object]) -> bool:

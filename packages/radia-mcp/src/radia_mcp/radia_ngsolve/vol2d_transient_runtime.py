@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
+from radia_mcp._shared.numbers import finite_number as _finite
 
 
 MODEL_SCHEMA = "radia.vol2d-transient-model.v1"
@@ -28,16 +29,6 @@ _OPERATIONS = {"initialize", "step", "reset", "terminate"}
 def _sha(value: Any) -> str:
     payload = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-def _finite(value: Any, label: str) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _positive(value: Any, label: str) -> float:

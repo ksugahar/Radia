@@ -9,6 +9,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from radia_mcp._shared.numbers import is_finite_real as is_finite_number
+
 
 def is_sha256(value: object) -> bool:
     """A 64-character hexadecimal digest (either case)."""
@@ -22,9 +24,6 @@ def result_digest_accepted(row: Mapping[str, object]) -> bool:
     """The row's result digest is well formed and equals the accepted one."""
     return is_sha256(row.get("result_sha256")) and row.get("accepted_result_sha256") == row.get("result_sha256")
 
-
-def is_finite_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
 
 def generation_closed(row: Mapping[str, object], *names: str) -> bool:

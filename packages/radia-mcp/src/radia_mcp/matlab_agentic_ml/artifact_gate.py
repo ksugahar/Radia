@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
+from radia_mcp._shared.numbers import parses_finite as _number
 
 
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -631,9 +632,3 @@ def _valid_timings(value: object) -> bool:
         return False
     return all(_number(item) and float(item) >= 0.0 for item in value.values())
 
-
-def _number(value: object) -> bool:
-    try:
-        return math.isfinite(float(value))
-    except (TypeError, ValueError):
-        return False

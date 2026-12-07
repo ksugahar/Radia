@@ -33,8 +33,8 @@ from .vol2d_postprocess import (
     _package_version,
     _sha,
 )
-from ._numbers import strict_finite as _finite
-from ._numbers import finite_complex as _complex
+from radia_mcp._shared.numbers import strict_finite as _finite
+from radia_mcp._shared.numbers import finite_complex as _complex
 
 
 SCALAR_SCHEMA = "radia.vol2d-scalar-analysis.v1"

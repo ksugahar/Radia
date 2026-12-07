@@ -4,20 +4,9 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 from typing import Any, Mapping, Sequence
+from radia_mcp._shared.numbers import finite_number as _finite
 
 MU0 = 4.0e-7 * math.pi
-
-
-def _finite(value: object, name: str, *, positive: bool = False) -> float:
-    try:
-        number = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be finite")
-    if positive and number <= 0.0:
-        raise ValueError(f"{name} must be positive")
-    return number
 
 
 def _vector(values: object, name: str, count: int) -> list[float]:

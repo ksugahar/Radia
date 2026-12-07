@@ -9,7 +9,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
-from ._numbers import strict_finite as _finite
+from radia_mcp._shared.numbers import strict_finite as _finite
 
 
 PROFILE_SCHEMA = "radia.profile2d-handoff.v1"

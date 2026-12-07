@@ -4,13 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _finite(summary: dict[str, Any], name: str) -> float:
-    value = float(summary.get(name, math.nan))
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
+from radia_mcp._shared.numbers import finite_field as _finite
 
 
 def acoustic_duct_band_gap_gate(
