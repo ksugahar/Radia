@@ -46,7 +46,7 @@ int radTGroup::DuplicateGroupStuff(radTGroup* NewGroupPtr, radThg& hg, radTAppli
 
 		if(PutNewStuffIntoGenCont)
 		{
-			NewElemKey = radPtr->AddElementToContainer(hgSubLoc);
+			NewElemKey = radPtr->ReserveGroupMemberKey();
 			NewGroupPtr->AddElement(NewElemKey, hgSubLoc);
 		}
 		else NewGroupPtr->AddElement(++NewStuffCounter, hgSubLoc);
@@ -59,7 +59,6 @@ int radTGroup::DuplicateGroupStuff(radTGroup* NewGroupPtr, radThg& hg, radTAppli
 
 int radTGroup::SetMaterial(radThg& InMatHandle, radTApplication* ApPtr)
 {
-	char PutNewStuffIntoGenCont = 1; // For Material: Maybe not necessary?
 	radTMaterial* pMat = static_cast<radTMaterial*>(InMatHandle.rep);
 	char EasyAxisDefinedInMat = pMat->EasyAxisDefined;
 
@@ -68,8 +67,7 @@ int radTGroup::SetMaterial(radThg& InMatHandle, radTApplication* ApPtr)
 		radThg hgMat = InMatHandle;
 		if(!EasyAxisDefinedInMat) 
 		{
-			if(!pMat->DuplicateItself(hgMat, ApPtr, PutNewStuffIntoGenCont)) return 0;
-			if(PutNewStuffIntoGenCont) ApPtr->AddElementToContainer(hgMat); // Maybe not necessary
+			if(!pMat->DuplicateItself(hgMat, ApPtr, 0)) return 0;
 		}
 		if(!((radTg3d*)(((*iter).second).rep))->SetMaterial(hgMat, ApPtr)) return 0;
 	}
@@ -231,7 +229,7 @@ int radTGroup::CreateFromSym(radThg& In_hg, radTApplication* radPtr, char PutNew
 
 		if(PutNewStuffIntoGenCont)
 		{
-			int NewElemKey = radPtr->AddElementToContainer(hgNew);
+			int NewElemKey = radPtr->ReserveGroupMemberKey();
 			pGroupDpl->AddElement(NewElemKey, hgNew);
 		}
 		else pGroupDpl->AddElement(++NewStuffCounter, hgNew);

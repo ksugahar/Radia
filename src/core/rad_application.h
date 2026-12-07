@@ -29,7 +29,15 @@ using PyObject = _object;
 #include "rad_geom_types.h"
 #include "rad_auxiliary_structures.h"
 
+#include <algorithm>
+#include <atomic>
+#include <vector>
 #include <cstdint>
+#include <limits>
+#include <mutex>
+#include <shared_mutex>
+#include <stdexcept>
+#include <utility>
 #include <sstream> // Porting
 
 //-------------------------------------------------------------------------
@@ -41,9 +49,11 @@ struct TVector2d;
 
 class radTApplication {
 
+	mutable std::shared_mutex RegistryMutex;
 	radTmhg GlobalMapOfHandlers;
-	int GlobalUniqueMapKey;
-	std::uint64_t m_objectRegistryEpoch = 0;
+	int NextElementKeyLocked();
+	int GlobalUniqueMapKey = 1;
+	std::atomic<std::uint64_t> m_objectRegistryEpoch{0};
 	radTCast Cast;
 	radTCompCriterium CompCriterium;
 
@@ -117,9 +127,56 @@ public:
 	// Interaction matrix cache for avoiding rebuild on repeated Solve() calls
 	// The interaction matrix N only depends on geometry, not on material properties (chi)
 	// Caching avoids the expensive O(N^2) matrix construction on every Solve()
-	int m_cached_interact_key;       // Key of cached interaction object (0 = no cache)
-	int m_cached_obj_key;            // Geometry key that the cache is valid for
-	std::string m_cached_image_spec; // Image symmetry string that the cache is valid for
+private:
+    struct CachedInteraction {
+        radThg interaction;
+        int publicKey = 0;
+        int sourceKey = 0;
+        std::string image;
+    };
+
+    class TemporaryKeys {
+    public:
+        TemporaryKeys(radTApplication& application, std::size_t capacity)
+            : application_(application), previousSending_(application.SendingIsRequired)
+        {
+            keys_.reserve(capacity);
+        }
+        ~TemporaryKeys()
+        {
+            for (auto it = keys_.rbegin(); it != keys_.rend(); ++it)
+                application_.DeleteElement(*it, false);
+            application_.SendingIsRequired = previousSending_;
+        }
+        TemporaryKeys(const TemporaryKeys&) = delete;
+        TemporaryKeys& operator=(const TemporaryKeys&) = delete;
+
+        int Track(int key)
+        {
+            if (key > 0)
+                keys_.push_back(key);
+            return key;
+        }
+        void Keep(int key)
+        {
+            const auto it = std::find(keys_.begin(), keys_.end(), key);
+            if (it != keys_.end())
+                keys_.erase(it);
+        }
+
+    private:
+        radTApplication& application_;
+        short previousSending_;
+        std::vector<int> keys_;
+    };
+
+    CachedInteraction SolveCache;
+    CachedInteraction FindCachedInteraction(int sourceKey, const std::string* image = nullptr) const;
+    void SetCachedInteraction(CachedInteraction cache);
+    radThg CreateInteraction(int sourceKey, int extraSourceKey, char skipDenseMatrix);
+    radTInteraction* GetCachedInteraction(int sourceKey, radThg& owner);
+
+public:
 
 	radTApplication()
 	{
@@ -132,7 +189,6 @@ public:
 	void Initialize()
 	{
 		++m_objectRegistryEpoch;
-		GlobalUniqueMapKey = 1;
 		CompCriterium.BasedOnPrecLevel = 0;
 		SendingIsRequired = 1;
 		TreatRecMagsAsExtrPolygons = TreatExtrPgnsAsPolyhedrons = 0;
@@ -167,9 +223,7 @@ public:
 		m_solve_stats_valid = false;
 
 		// Interaction matrix cache init
-		m_cached_interact_key = 0;
-		m_cached_obj_key = 0;
-		m_cached_image_spec.clear();
+		SetCachedInteraction({});
 
 		m_nProcMPI = 0; m_rankMPI = -1; //OC01012020
 
@@ -179,7 +233,13 @@ public:
 	int ValidateVector2d(double* ArrayToCheck, long LenArray, TVector2d* VectorPtr);
 	int ValidateMatrix3d(double* arToCheck, long LenAr, TMatrix3d* MatrixPtr);
 
-	int ValidateElemKey(long ElemKey, radThg& hg);
+	int ValidateElemKey(long ElemKey, radThg& hg, void (*checkpoint)(void*) = nullptr, void* context = nullptr);
+    std::size_t RegisteredElementCount() const
+    {
+        std::shared_lock lock(RegistryMutex);
+        return GlobalMapOfHandlers.size();
+    }
+    bool RegistryReadExcludesWriter(int key);
 	int ValidateFieldChar(char* FieldChar, radTFieldKey* FieldKeyPtr, bool LocSendRequired = true);
 	int ValidateFieldIntChar(char* FieldIntChar, char* FinOrInfChar, radTFieldKey* FieldKeyPtr, bool LocSendRequired = true);
 	// ValidateFieldEnergyForceChar REMOVED (Phase C, 2026-04-16, energy-based API gone)
@@ -188,6 +248,7 @@ public:
 	int ValidateIsotropMaterDescrByPoints(TVector2d* ArrayHB, int LenArrayArrayHB);
 
 	inline int AddElementToContainer(radThg& hg);
+	inline int ReserveGroupMemberKey();
 
 	int SetRecMag(double* CPoi, long lenCPoi, double* Dims, long lenDims, double* Magn, long lenMagn, double* J, long lenJ, short J_IsZero);
 	int SetArcCur(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient);
@@ -303,6 +364,9 @@ public:
 	void ShowInteractVector(int InteractElemKey, char* FieldVectID);
 	int MakeManualRelax(int InteractElemKey, int MethNo, int IterNumber, double RelaxParam);
 	int MakeAutoRelax(int InteractElemKey, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, const char** arOptionNames=0, const char** arOptionValues=0, int numOptions=0);
+    int MakeAutoRelax(const radThg& interaction, double precision, int iterations, int method,
+                      const char** optionNames = nullptr, const char** optionValues = nullptr,
+                      int optionCount = 0);
 	int UpdateSourcesForRelax(int InteractElemKey);
 	int SolveGen(int ObjKey, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, const char* image = nullptr);
 	int SolveGenNonl(int ObjKey, double PrecOnMagnetiz, int MaxIterNumber, int MethNo, int NonlMethod, const char* image = nullptr);
@@ -325,11 +389,14 @@ public:
 	void ClassifyPoints(int* classification, int* nearest_elem, int n_points,
 	                    double* points, int container_handle, double near_threshold);
 	void ComputeFieldBatch(double* B_out, double* H_out, int n_points,
-	                       double* points, int container_handle, bool parallel = true);
+	                       double* points, int container_handle, bool parallel = true,
+                               const radThg* retained = nullptr);
 	void ComputeScalarPotentialBatch(double* phi_out, int n_points,
-	                                 double* points, int container_handle, bool parallel = true);
+	                                 double* points, int container_handle, bool parallel = true,
+                               const radThg* retained = nullptr);
 	void ComputeVectorPotentialBatch(double* A_out, int n_points,
-	                                 double* points, int container_handle, bool parallel = true);
+	                                 double* points, int container_handle, bool parallel = true,
+                               const radThg* retained = nullptr);
 
 	void ComputeField(int ElemKey, char* FieldChar, double* StObsPoi, long lenStObsPoi, double* FiObsPoi, long lenFiObsPoi, int Np, char* ShowArgFlag, double StrtArg);
 	void ComputeField(int ElemKey, char* FieldChar, radTVectorOfVector3d& VectorOfVector3d, radTVectInputCell& VectInputCell);
@@ -374,7 +441,7 @@ public:
 	int DuplicateElement_g3d(int ElemKey, const char** OptionNames, const char** OptionValues, int OptionCount);
 
 	int CreateFromObj_g3dWithSym(int ElemKey);
-	inline int DeleteElement(int ElemKey);
+	inline int DeleteElement(int ElemKey, bool send = true);
 	int DeleteAllElements(int DeletionMethNo);
 
 	void ReplaceInAllGroups(radThg& OldHandle, radThg& NewHandle);
@@ -386,7 +453,7 @@ public:
 
 	// Get interaction pointer by key (for CplMag solver)
 	// Returns nullptr if not found or not an interaction
-	radTInteraction* GetInteractionByKey(int interactKey);
+	radTInteraction* GetInteractionByKey(int interactKey, radThg& owner);
 };
 
 //-------------------------------------------------------------------------
@@ -405,33 +472,47 @@ inline double radTApplication::ReturnVersionID()
 
 //-------------------------------------------------------------------------
 
+inline int radTApplication::NextElementKeyLocked()
+{
+	if (GlobalUniqueMapKey == std::numeric_limits<int>::max())
+		throw std::overflow_error("Radia object key namespace exhausted");
+	return GlobalUniqueMapKey++;
+}
+
+inline int radTApplication::ReserveGroupMemberKey()
+{
+	std::unique_lock lock(RegistryMutex);
+	return NextElementKeyLocked();
+}
+
 inline int radTApplication::AddElementToContainer(radThg& hg)
 {
-	//CheckMemoryAvailable();
-	GlobalMapOfHandlers[GlobalUniqueMapKey++] = hg;
-	return GlobalUniqueMapKey - 1;
+	std::unique_lock lock(RegistryMutex);
+	const int key = NextElementKeyLocked();
+	GlobalMapOfHandlers.emplace(key, hg);
+	return key;
 }
 
 //-------------------------------------------------------------------------
 
-inline int radTApplication::DeleteElement(int ElemKey)
+inline int radTApplication::DeleteElement(int ElemKey, bool send)
 {
-	radTmhg::iterator iter = GlobalMapOfHandlers.find(ElemKey);
-	if(iter == GlobalMapOfHandlers.end())
+	radTmhg::node_type removed;
+    CachedInteraction retired;
 	{
-		if(SendingIsRequired) Send.ErrorMessage("Radia::Error002");
+		std::unique_lock lock(RegistryMutex);
+		removed = GlobalMapOfHandlers.extract(ElemKey);
+        if (!removed.empty() &&
+            (ElemKey == SolveCache.sourceKey || ElemKey == SolveCache.publicKey))
+            std::swap(retired, SolveCache);
+	}
+	if(removed.empty())
+	{
+		if(send && SendingIsRequired) Send.ErrorMessage("Radia::Error002");
 		return 0;
 	}
-	GlobalMapOfHandlers.erase(iter);
 
-	// Invalidate solve cache if the deleted element is the cached geometry or interaction
-	if(ElemKey == m_cached_obj_key || ElemKey == m_cached_interact_key)
-	{
-		m_cached_interact_key = 0;
-		m_cached_obj_key = 0;
-	}
-
-	if(SendingIsRequired) Send.Int(0);
+	if(send && SendingIsRequired) Send.Int(0);
 	return 1;
 }
 
