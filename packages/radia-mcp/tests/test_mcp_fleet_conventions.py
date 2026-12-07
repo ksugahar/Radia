@@ -3,8 +3,7 @@
 Guards: the instructions an MCP client keeps, one meaning per argument name,
 and that every tool refuses a misnamed or missing argument by name.
 Assumes: each catalog server module exposes its FastMCP instance as ``mcp``;
-capability packs that compose members have no instance of their own and are
-covered through their members.
+capability packs compose those members and are covered through them.
 """
 
 from __future__ import annotations
@@ -31,15 +30,56 @@ KNOWN_DIFFERENCES = {
 }
 
 
-def _servers() -> dict[str, object]:
+# Literal imports keep each server statically resolvable for the impact
+# selection; the coverage test fails when the catalog gains a server.
+_SERVER_IMPORTS = {
+    "accelerator": lambda: importlib.import_module("radia_mcp.accelerator.server"),
+    "acoustic-fembem": lambda: importlib.import_module("radia_mcp.acoustic_fembem.server"),
+    "bayesian-opt": lambda: importlib.import_module("radia_mcp.bayesian_opt.server"),
+    "bem": lambda: importlib.import_module("radia_mcp.bem.server"),
+    "blender-mcp": lambda: importlib.import_module("radia_mcp.blender.server"),
+    "build123d-mcp": lambda: importlib.import_module("radia_mcp.build123d.server"),
+    "cubit-mcp": lambda: importlib.import_module("radia_mcp.cubit.server"),
+    "data-assimilation": lambda: importlib.import_module("radia_mcp.data_assimilation.server"),
+    "differential-forms": lambda: importlib.import_module("radia_mcp.differential_forms.server"),
+    "electromagnet": lambda: importlib.import_module("radia_mcp.electromagnet.server"),
+    "evolutionary": lambda: importlib.import_module("radia_mcp.evolutionary.server"),
+    "fem": lambda: importlib.import_module("radia_mcp.fem.server"),
+    "force": lambda: importlib.import_module("radia_mcp.force.server"),
+    "fusion-reactor": lambda: importlib.import_module("radia_mcp.fusion_reactor.server"),
+    "gmsh-mcp": lambda: importlib.import_module("radia_mcp.gmsh.server"),
+    "gnn": lambda: importlib.import_module("radia_mcp.gnn.server"),
+    "ih": lambda: importlib.import_module("radia_mcp.ih.server"),
+    "litz-transmission": lambda: importlib.import_module("radia_mcp.litz_transmission.server"),
+    "maglev": lambda: importlib.import_module("radia_mcp.maglev.server"),
+    "magnetic-materials": lambda: importlib.import_module("radia_mcp.magnetic_materials.server"),
+    "radia-mcp.mathematica": lambda: importlib.import_module("radia_mcp.mathematica.server"),
+    "matlab-mcp-lab": lambda: importlib.import_module("radia_mcp.matlab.server"),
+    "matrix-solvers": lambda: importlib.import_module("radia_mcp.matrix_solvers.server"),
+    "radia-mcp.meta": lambda: importlib.import_module("radia_mcp.meta.server"),
+    "metamaterial": lambda: importlib.import_module("radia_mcp.metamaterial.server"),
+    "mor": lambda: importlib.import_module("radia_mcp.mor.server"),
+    "motor": lambda: importlib.import_module("radia_mcp.motor.server"),
+    "pcb": lambda: importlib.import_module("radia_mcp.pcb.server"),
+    "peec": lambda: importlib.import_module("radia_mcp.peec.server"),
+    "pinn": lambda: importlib.import_module("radia_mcp.pinn.server"),
+    "radia-mcp.ngsolve": lambda: importlib.import_module("radia_mcp.radia_ngsolve.server"),
+    "rna-mec": lambda: importlib.import_module("radia_mcp.rna_mec.server"),
+    "streamfunction": lambda: importlib.import_module("radia_mcp.streamfunction.server"),
+    "team-benchmark": lambda: importlib.import_module("radia_mcp.team_benchmark.server"),
+    "topology-optimization": lambda: importlib.import_module("radia_mcp.topology_optimization.server"),
+}
+
+
+def test_every_catalog_server_is_checked():
     from radia_mcp.meta import catalog
 
-    found = {}
-    for entry in catalog.list_all():
-        module = importlib.import_module(entry["subpackage"] + ".server")
-        if getattr(module, "mcp", None) is not None:
-            found[entry["name"]] = module.mcp
-    return found
+    served = {e["name"] for e in catalog.list_all() if e.get("kind") != "capability-pack"}
+    assert served == set(_SERVER_IMPORTS), served ^ set(_SERVER_IMPORTS)
+
+
+def _servers() -> dict[str, object]:
+    return {name: load().mcp for name, load in _SERVER_IMPORTS.items()}
 
 
 @pytest.fixture(scope="module")
