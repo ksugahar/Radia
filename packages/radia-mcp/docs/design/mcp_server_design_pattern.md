@@ -106,3 +106,33 @@ The public MCP API becomes easier to review when each tool has the same shape:
 thin handler, tested helper, explicit adapter boundary, and a small stable
 result contract.  That is the part of the official MCP server construction
 worth copying across `radia-mcp`.
+
+## Practices From ltspice-mcp
+
+[cognitohazard/ltspice-mcp](https://github.com/cognitohazard/ltspice-mcp) is
+built around one idea: a mistake should cost the agent one turn, and a reply
+should never claim more than was checked. Three of its practices now hold for
+every radia-mcp server, through the same `register_status_tool` composition
+point:
+
+| Practice | Where | Test |
+|---|---|---|
+| A malformed call is refused before the tool runs, naming the fix: an unknown argument with the closest real one and the other tools that take it, every missing required argument, a wrong type without repeating the value; capped at 600 characters | `common/argument_check.py` | `tests/test_refusals_name_the_fix.py`, and every tool of every server in `tests/test_mcp_fleet_conventions.py` |
+| Server instructions fit the 2048 characters a client keeps, with the rule that costs a wrong answer last | each server's `instructions` | `tests/test_mcp_fleet_conventions.py` |
+| One argument name has one type across the fleet; a name that means different things is listed with its reason, and the list may only shrink | `KNOWN_DIFFERENCES` | `tests/test_mcp_fleet_conventions.py` |
+
+Before this, FastMCP dropped an unknown argument without a word, so an agent
+could believe a setting was applied when it was not.
+
+Worth adopting next, server by server, when a tool is touched:
+
+- Report facts, not verdicts. A reply lists what was measured (residuals,
+  mesh quality, energy balance) and what was not checked; it carries no
+  blanket `ok`, because the absence of findings means "nothing tripped a
+  check", never "verified".
+- A capped list says what it left out and how to read the rest (a file, a
+  cursor or the next call), never a silent cut.
+- Readers of solver output files are tested against recorded files that the
+  real program wrote, so CI needs no licensed solver.
+- One function answers one question; when a wrong answer is fixed, every
+  other place that answers the same question is found and removed.

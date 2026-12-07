@@ -1929,7 +1929,7 @@ def cadquery_to_cubit_hex(script: str,
                           target_size: float = 1.0,
                           prefer: str = "hex",
                           apply_to_session: bool = True,
-                          timeout_s: int = 600) -> str:
+                          timeout_s: float = 600.0) -> str:
     """End-to-end: cadquery script → STEP → Cubit `cubit_mesh_auto`
     (batch-validated ladder → winner replayed in a headless session).
 
@@ -2022,7 +2022,7 @@ def build123d_to_cubit_hex(script: str,
                            target_size: float = 1.0,
                            prefer: str = "hex",
                            apply_to_session: bool = True,
-                           timeout_s: int = 600) -> str:
+                           timeout_s: float = 600.0) -> str:
     """End-to-end: build123d script → STEP → `cubit_mesh_auto` (batch-
     validated ladder → winner replayed in a persistent headless session).
 

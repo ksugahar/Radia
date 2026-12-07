@@ -72,53 +72,33 @@ from radia_mcp.cubit import examples as _ex
 # `initialize` time (MathWorks MATLAB MCP server pattern: a short embedded
 # operating doctrine, not per-tool docs -- those live in tool descriptions).
 _SERVER_INSTRUCTIONS = """\
-Coreform Cubit meshing MCP server (Sugahara lab). Capabilities: drive a
-persistent headless Cubit session, isolated mesh dry-runs and
-mesh-variant races, Netgen `.vol` export gates, lint, and a curated Cubit
-knowledge corpus.
+Coreform Cubit meshing MCP server: a persistent headless Cubit session,
+isolated mesh dry-runs and variant races, Netgen `.vol` export gates, lint and
+a curated Cubit knowledge corpus. It does not import radia.
 
-Distribution owner: radia-mcp, Python namespace radia_mcp.cubit. The server
-does not import radia. Curved Netgen `.vol` export runs only through
-`cubit_export_vol`, which starts the export worker
-(radia_mcp.cubit.vol_export) with an explicit interpreter and -I -B; the
-worker converts the mesh with `radia.cubit_to_netgen` from the Radia wheel and
-writes it with Netgen's Mesh.Save.
+Every Cubit operation is batch/nographics: APREPRO commands and Python through
+`cubit_batch_try`, `cubit_mesh_auto` and `.jou` playback. Never launch or
+attach to the Cubit GUI. Curved `.vol` export runs only through
+`cubit_export_vol` (an isolated worker running `radia.cubit_to_netgen`).
 
-Driving model (lab policy): APREPRO commands + Python on the
-HEADLESS/batch route are the PRIMARY way agents drive Cubit --
-`cubit_batch_try` / `cubit_mesh_auto` / `.jou` playback for mesh
-generation and validation, `cubit_export_vol` for curved `.vol` export. Every LLM/MCP Cubit operation is
-batch/nographics. Never launch or attach to the Cubit GUI.
+Session: `cubit_stage`/`cubit_exec` reuse ONE headless daemon owned by this
+server (first call 30+ s, later calls sub-second); inspect it with
+`cubit_session_status`. A human-saved `.jou` is read by `cubit_import_journal`
+without running it; `cubit_session_journal` exports this session's record.
+Imported differences are candidate commands: review before replaying.
 
-Human handoff: cubit_import_journal reads a human-saved .jou without
-execution or GUI attachment; cubit_session_journal exports Cubit's native
-`record "file"` artifact for the AI session, including APREPRO definitions.
-Imported differences are candidate commands, not proven authorship or a
-standalone replay script. Review both sources before explicit headless replay.
-
-Session model: `cubit_stage`/`cubit_exec` reuse ONE headless Cubit daemon
-(first call may take 30+ s for license + startup; later calls are
-sub-second). The MCP server owns that daemon for its lifetime. Use
-`cubit_session_status` to inspect it; do not launch Cubit executables outside
-the checked headless tools.
-
-Operating rules (lab doctrine -- follow these):
-1. Probe, don't guess: before writing entity-classification predicates,
-   run `cubit_probe(query="entities")` and derive predicates from the
-   printed centroids/bboxes/measures. Never hardcode entity IDs.
-2. Verify labels: after every block/sideset command run
-   `cubit_probe(query="labels")` -- Cubit silently no-ops wrong-kind adds,
-   so intended-but-absent membership only shows up there.
-3. Gate every solver-bound `.vol`: run `cubit_check_vol` after export and
-   before any solver use. A failed gate means stop, not proceed.
-4. Checkpoint before risky operations (`cubit_checkpoint` /
-   `cubit_restore`).
-5. Errors return JSON {"status":"error","kind":...}: kind="input" means
-   fix your commands and retry; kind="environment" means a
-   license/install problem -- report it to the user instead of retrying;
-   kind="internal" means a server bug -- do not retry with new inputs.
-Always inspect tool outputs before acting on them; on repeated failure ask
-the user rather than looping.
+Rules:
+1. Probe, don't guess: derive entity predicates from
+   `cubit_probe(query="entities")`; never hardcode entity IDs.
+2. After every block/sideset command run `cubit_probe(query="labels")`:
+   Cubit silently ignores a wrong-kind add.
+3. Checkpoint before risky operations (`cubit_checkpoint`/`cubit_restore`).
+4. Errors are JSON {"status":"error","kind":...}: "input" means fix the
+   commands and retry; "environment" (license/install) means report to the
+   user; "internal" is a server bug, do not retry with new inputs. On repeated
+   failure ask the user instead of looping.
+5. Run `cubit_check_vol` on every solver-bound `.vol` after export and before
+   any solver use. A failed gate means stop.
 """
 
 # Create MCP server
@@ -3563,7 +3543,7 @@ def cubit_examples_refresh(limit_per_query: int = 5,
 # ============================================================
 
 def _run_batch(step_path: str | None, commands: list[str],
-               timeout_s: int = 300,
+               timeout_s: float = 300.0,
                cub5_path: str | None = None) -> dict:
 	"""Launch a FRESH, disposable batch Cubit (no GUI / no journal).
 
@@ -3642,7 +3622,7 @@ def _run_batch(step_path: str | None, commands: list[str],
 
 @mcp.tool()
 def cubit_batch_try(commands: list, step_path: str = "",
-                     timeout_s: int = 300) -> str:
+                     timeout_s: float = 300.0) -> str:
 	"""Dry-run a recipe in a fresh headless Cubit subprocess.
 
 	Launches `coreform_cubit.com` in batch / nographics / nojournal
@@ -3751,7 +3731,7 @@ def cubit_mesh_auto(step_path: str = "",
                     target_size: float = 1.0,
                     prefer: str = "hex",
                     apply_to_session: bool = True,
-                    timeout_s: int = 600) -> str:
+                    timeout_s: float = 600.0) -> str:
 	"""Find a working mesh recipe by trying a scheme ladder in batch,
 	then optionally replay the winner in the persistent headless session.
 
@@ -3987,7 +3967,7 @@ def cubit_mesh_race(step_path: str,
                      prefer: str = "hex",
                      max_concurrent: int = 1,
                      apply_to_session: bool = True,
-                     timeout_s: int = 600) -> str:
+                     timeout_s: float = 600.0) -> str:
 	"""Race N recipes in parallel batch Cubits, then optionally apply the
 	first acceptable winner to the persistent headless session.
 
@@ -4403,7 +4383,7 @@ def cubit_curate_learned_recipes(out_module_path: str = "",
 
 
 def _run_batch_with_quality(step_path: str | None, commands: list[str],
-                              timeout_s: int,
+                              timeout_s: float,
                               cub5_path: str | None = None) -> dict:
 	"""Like `_run_batch` but also probes `quality_summary` after meshing.
 
@@ -4785,7 +4765,7 @@ def cubit_mesh_race_review(recipes: list,
 
 @mcp.tool()
 def cubit_mesh_apply_choice(race_id: str, variant_name: str,
-                              timeout_s: int = 600) -> str:
+                              timeout_s: float = 600.0) -> str:
 	"""Apply a chosen AI variant from a previous
 	`cubit_mesh_race_review`.
 
@@ -5171,7 +5151,7 @@ def _auto_checkpoint_live(sess) -> tuple[str, str] | tuple[None, str]:
 
 
 @mcp.tool()
-def cubit_exec_safely(commands: list, timeout_s: int = 600) -> str:
+def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 	"""Execute commands against the persistent headless session with a
 	checkpoint and an isolated batch dry-run as safety gates.
 
