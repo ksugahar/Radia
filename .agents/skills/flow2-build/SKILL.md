@@ -77,8 +77,10 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
 
 ## Type II (aarch64 Grace + GB200)
 
-- Build on `t2-debug` (full GB200, 1 h, one running job per user); `t2-dev`
-  (`-l gpu=1`; 1 MIG slice, 4 CPUs, 31 GB, 1 h) is the fallback. `select`/`ncpus` options are rejected. Run GPU acceptance on a
+- Build on `t2-debug` (full GB200, 1 h, one running job per user) or
+  `t2-mig` (1 MIG slice, up to 48 h, many jobs per user; set the walltime,
+  the default is 1 h). `t2-dev` (1 MIG slice, 4 CPUs, 31 GB, 1 h) is the
+  fallback. GPU acceptance and timing need a full GB200, never a MIG slice. `select`/`ncpus` options are rejected. Run GPU acceptance on a
   full GB200 queue (`-l gpu=1`), never on the MIG slice.
 - Toolchain: GCC 14 and its libstdc++,
   `CFLAGS=CXXFLAGS=-march=armv8.3-a` for the CPU build only, NVPL from the site
