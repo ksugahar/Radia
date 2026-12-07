@@ -168,7 +168,7 @@ def pick_a_bem_method(problem_class: str) -> str:
             "1. FEM-SIBC inside workpiece + Kelvin transform for open BC\n"
             "   -> calc_fem_kelvin.py (NOT pure BEM)\n"
             "2. SIBC Robin BC theory\n"
-            "   -> radia_mcp.ih (sibc topic)\n"
+            "   -> radia_mcp.induction_heating (sibc topic)\n"
             "3. If switching to pure surface BEM: use Weggler ST (ngsolve.bem)\n"
             "   -> bem_low_freq('single_trace')\n"
         ),

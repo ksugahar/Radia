@@ -27,7 +27,7 @@ LANDSCAPE = r"""
 ## Cross-references
 
 - `radia_mcp.peec` — coil inductance via PEEC filaments (kQ product)
-- `radia_mcp.ih` — analogous SIBC / eddy current (workpiece = receiver coil)
+- `radia_mcp.induction_heating` — analogous SIBC / eddy current (workpiece = receiver coil)
 - `radia_mcp.bem` — open-boundary BEM for coil field evaluation
 - `radia_mcp.matrix_solvers` — coupled coil + receiver system solvers
 - `radia_mcp.mor` — model order reduction for transient WPT simulation
@@ -75,7 +75,7 @@ DECISION_TREE = r"""
 2. Implementation
    ├── Coil inductance / mutual L → radia_mcp.peec MCP
    ├── Field evaluation → radia_mcp.bem / radia_mcp.radia_ngsolve
-   ├── Eddy current in metal load → radia_mcp.ih (SIBC)
+   ├── Eddy current in metal load → radia_mcp.induction_heating (SIBC)
    └── Loss in Litz wire → radia_mcp.peec.carstensen_ac_copper_loss
 ```
 
@@ -124,7 +124,7 @@ HISTORY = r"""
 ## Cross-references
 
 - `radia_mcp.peec` — Tanaka-Hane PEEC + RNA coupling lineage
-- `radia_mcp.ih` — Daifuku conveyor lineage (induction heating sibling)
+- `radia_mcp.induction_heating` — Daifuku conveyor lineage (induction heating sibling)
 - `radia_mcp.motor` — bearingless motor MCP (lab specialty)
 """
 

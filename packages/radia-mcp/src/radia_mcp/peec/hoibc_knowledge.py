@@ -348,7 +348,7 @@ Problem: surface impedance on a conductor surface in MQS regime
 │        (Multi-filament approach in PEECBuilder, already implemented)
 │
 └── Saturating magnetic conductor (nonlinear iron)?
-    └── ESIM cell problem (radia_mcp.ih.esim_cell_problem)
+    └── ESIM cell problem (radia_mcp.induction_heating.esim_cell_problem)
         → NOT HOIBC; uses 1D radial PDE per cell of lamination stack
 ```
 
@@ -528,7 +528,7 @@ Two approaches:
 1. **ESIM (Effective Surface Impedance Method)**: solve 1D cell
    problem `d/dz[(1/μ(z)) dH/dz] = jωσH` per surface point with
    spatially-varying μ(z) reflecting saturation.
-   → Already in Radia via `esim_cell_problem.py` (radia_mcp.ih.esim).
+   → Already in Radia via `esim_cell_problem.py` (radia_mcp.induction_heating.esim).
 2. **Nonlinear effective Z_s in scalar potential** (lab paper:
    `Nonlinear Effective Surface Impedance in Magnetic Scalar Potential
    formulation`) — extends Dong-Di Rienzo HOIBC to nonlinear μ.

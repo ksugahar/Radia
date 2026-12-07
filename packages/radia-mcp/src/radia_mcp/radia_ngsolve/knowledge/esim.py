@@ -7,9 +7,9 @@ impedance boundary conditions (SIBC).
 This module documents the GENERAL technique (cell problem mathematics,
 Karl iteration, module API) without coupling to any specific application.
 For application-specific use of ESIM (induction heating workpieces with
-steel BH curves), see `radia_mcp.ih.ih_sibc(topic="esim")`.
+steel BH curves), see `radia_mcp.induction_heating.induction_heating_sibc(topic="esim")`.
 
-Promoted from `radia_mcp.ih.sibc_knowledge.IH_ESIM` on 2026-04-24 — the
+Promoted from `radia_mcp.induction_heating.sibc_knowledge.IH_ESIM` on 2026-04-24 — the
 underlying technique is generally applicable to any nonlinear-magnetic
 SIBC problem (induction heating, eddy-current brakes, magnetic shielding,
 nonlinear core losses).
@@ -212,7 +212,7 @@ dicts), plus the final converged `Z_s_wp_real` / `Z_s_wp_imag`.
 
 For application-specific guidance on choosing the right script (PEEC+BEM
 vs Full FEM, half_thickness for non-cylindrical workpieces, etc.) call
-`radia_mcp.ih.ih_sibc(topic='esim')`.
+`radia_mcp.induction_heating.induction_heating_sibc(topic='esim')`.
 """
 
 

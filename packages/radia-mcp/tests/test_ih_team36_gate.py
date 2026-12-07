@@ -1,7 +1,7 @@
 import json
 
-from radia_mcp.ih.server import ih_team36_contract, ih_team36_validate
-from radia_mcp.ih.team36_gate import (
+from radia_mcp.induction_heating.server import induction_heating_team36_contract, induction_heating_team36_validate
+from radia_mcp.induction_heating.team36_gate import (
     EXPECTED_EXCITATION,
     EXPECTED_GEOMETRY_M,
     SCHEMA,
@@ -171,9 +171,9 @@ def test_coincident_mesh_and_nonconservative_map_are_rejected():
 
 
 def test_mcp_boundary_accepts_json_not_paths():
-    contract = ih_team36_contract()
+    contract = induction_heating_team36_contract()
     assert contract["artifact_schema"] == SCHEMA
-    result = ih_team36_validate(json.dumps(artifact()), json.dumps(reference()))
+    result = induction_heating_team36_validate(json.dumps(artifact()), json.dumps(reference()))
     assert result["accepted_for_cross_validation"]
 
 

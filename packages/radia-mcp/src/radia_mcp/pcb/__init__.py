@@ -14,7 +14,7 @@ reports 2010-2019, FOD literature, lab Sugahara group papers).
 
 Cross-references:
 - `radia_mcp.peec` — PEEC for coil inductance (kQ, coupling)
-- `radia_mcp.ih` — analogous SIBC / eddy current physics
+- `radia_mcp.induction_heating` — analogous SIBC / eddy current physics
 - `radia_mcp.bem` — BEM for open-boundary coil field
 - `radia_mcp.matrix_solvers` — solvers for coupled WPT system
 """

@@ -754,7 +754,7 @@ hallmark of Kameari's methodology.
 - NGSolve has eddy-current solvers but doesn't natively handle
   conductor motion.  Kameari's trick gives a clean implementation
   path: stationary mesh + moving B source.
-- For Radia: the PEEC coil + workpiece SIBC framework (in `ih`
+- For Radia: the PEEC coil + workpiece SIBC framework (in the `induction_heating`
   subpackage) can be extended with moving-source via Biot-Savart
   re-evaluation at each time step.
 

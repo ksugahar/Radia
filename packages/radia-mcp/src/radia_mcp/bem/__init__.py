@@ -17,7 +17,7 @@ Theory/genealogy layer.  For code usage:
 - Radia HDiv-VIM: see `radia_mcp.radia_ngsolve` (hdiv_vim)
 - PEEC + filaments: see `radia_mcp.peec`
 - ngsolve.bem: see `radia_mcp.radia_ngsolve` (ngsbem_inductance)
-- IH workpiece SIBC: see `radia_mcp.ih` (sibc)
+- IH workpiece SIBC: see `radia_mcp.induction_heating` (sibc)
 """
 
 from .overview_knowledge import get_overview_knowledge

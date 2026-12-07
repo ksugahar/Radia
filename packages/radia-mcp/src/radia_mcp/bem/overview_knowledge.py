@@ -180,7 +180,7 @@ HISTORY = r"""
 
 - `radia_mcp.radia_ngsolve` — radia code usage, ngsolve.bem integration
 - `radia_mcp.peec` — PEEC filament/panel + Carstensen + HOIBC
-- `radia_mcp.ih` — IH-specific SIBC + ESIM
+- `radia_mcp.induction_heating` — IH-specific SIBC + ESIM
 - `radia_mcp.matrix_solvers` — solver layer (CG/COCR/HACApK)
 - `radia_mcp.motor` — Hollaus effective material (uses BEM-like cell problem)
 """

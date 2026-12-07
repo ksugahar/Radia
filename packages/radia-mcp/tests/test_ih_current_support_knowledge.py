@@ -1,6 +1,6 @@
-from radia_mcp.ih.ih_knowledge import get_induction_heating_documentation
-from radia_mcp.ih.esim_knowledge import ESIM_USAGE_OVERVIEW
-from radia_mcp.ih.peec_knowledge import get_ih_peec_documentation
+from radia_mcp.induction_heating.ih_knowledge import get_induction_heating_documentation
+from radia_mcp.induction_heating.esim_knowledge import ESIM_USAGE_OVERVIEW
+from radia_mcp.induction_heating.peec_knowledge import get_ih_peec_documentation
 
 
 def test_current_sibc_and_heat_contracts_are_explicit():
@@ -26,7 +26,7 @@ def test_per_panel_support_and_simultaneous_nonlinear_gates_are_explicit():
 
 
 def test_sibc_default_is_current_architecture_not_redirect_stub():
-    from radia_mcp.ih.sibc_knowledge import get_ih_sibc_documentation
+    from radia_mcp.induction_heating.sibc_knowledge import get_ih_sibc_documentation
     text = get_ih_sibc_documentation('peec_fem')
     assert 'BDDC_AMS_COARSE_CYCLES = 3' in text
     assert 'edge-only wirebasket' in text
@@ -36,7 +36,7 @@ def test_sibc_default_is_current_architecture_not_redirect_stub():
     assert text in get_ih_sibc_documentation()
 
 def test_esim_is_not_described_as_unimplemented():
-    from radia_mcp.ih.esim_knowledge import get_ih_esim_documentation
+    from radia_mcp.induction_heating.esim_knowledge import get_ih_esim_documentation
     text = (get_induction_heating_documentation('all') + get_ih_peec_documentation('all')
             + get_ih_esim_documentation('all'))
     assert 'ESIM WIP' not in text

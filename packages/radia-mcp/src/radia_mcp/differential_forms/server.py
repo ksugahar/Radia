@@ -28,7 +28,7 @@ This server is read-only: tools return documentation or diagnostic JSON and
 never write project data.  No solver, no symbolic computation.  Companion knowledge:
 - `radia_mcp.radia_ngsolve` — concrete FEM examples
 - `radia_mcp.electromagnet` — accelerator-magnet workflow
-- `radia_mcp.ih` — induction heating with edge/face element coupling
+- `radia_mcp.induction_heating` — induction heating with edge/face element coupling
 """
 
 import sys

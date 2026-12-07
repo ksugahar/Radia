@@ -365,7 +365,7 @@ register_status_tool(
     server_name='magnetic-materials',
     description='Magnetic materials: hysteresis (Play/Energy lab core), iron loss (Bertotti/Steinmetz/iGSE), JIS silicon steel, PM datasheets, Osborn...',
     subpackage='radia_mcp.magnetic_materials',
-    related_servers=["ih", "motor", "electromagnet"],
+    related_servers=["induction-heating", "motor", "electromagnet"],
 )
 
 

@@ -228,7 +228,7 @@ register_status_tool(
     server_name='peec',
     description='PEEC filament/panel, FastHenry parser, HOIBC, Carstensen AC copper loss',
     subpackage='radia_mcp.peec',
-    related_servers=["radia-mcp.ngsolve", "ih", "litz-transmission"],
+    related_servers=["radia-mcp.ngsolve", "induction-heating", "litz-wire"],
     optional_deps=["radia", "scipy"],
 )
 

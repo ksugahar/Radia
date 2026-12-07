@@ -980,7 +980,7 @@ Equilibrium height: ~5 mm
 ## Lab usage
 
 - Cross-link to `radia_mcp.maglev` (future MCP) for maglev physics
-- Cross-link to `radia_mcp.ih` for eddy current in similar config
+- Cross-link to `radia_mcp.induction_heating` for eddy current in similar config
 
 ## Reference
 
@@ -991,7 +991,7 @@ Equilibrium height: ~5 mm
 ## Cross-references
 
 - `radia_mcp.differential_forms.forces.lorentz` — Lorentz force
-- `radia_mcp.ih.sibc` — analogous eddy + force physics
+- `radia_mcp.induction_heating.sibc` — analogous eddy + force physics
 """
 
 

@@ -14,7 +14,7 @@ public-safe curated corpus
 
 Cross-references:
 - `radia_mcp.peec` — PEEC for coil L, M, k computation
-- `radia_mcp.ih` — analogous SIBC / eddy current physics
+- `radia_mcp.induction_heating` — analogous SIBC / eddy current physics
 - `radia_mcp.bem` — open-boundary BEM for coil field
 - `radia_mcp.motor` — bearingless motor design
 
@@ -222,7 +222,7 @@ register_status_tool(
     server_name='pcb',
     description='Wireless Power Transfer: coil + compensation (SS/LCC/LCL), efficiency, IEC 61980 / SAE J2954, FOD, dynamic EV / robot / bearingless...',
     subpackage='radia_mcp.pcb',
-    related_servers=["peec", "litz-transmission", "maglev"],
+    related_servers=["peec", "litz-wire", "maglev"],
 )
 
 

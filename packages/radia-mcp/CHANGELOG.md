@@ -7,6 +7,14 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Rename three servers whose names did not say what they hold:
+  `ih` -> `induction-heating` (module `radia_mcp.induction_heating`, tools
+  `induction_heating_peec` / `_sibc` / `_esim` / `_team36_contract` /
+  `_team36_validate`), `rna-mec` -> `reluctance-network` (tool
+  `reluctance_network`), and `litz-transmission` -> `litz-wire` (tool
+  `litz_wire`; its transmission-line sections stay in the same server).
+  No aliases are kept.
+
 - Rename the catalog server `radia-mcp.meta` to `radia-mcp.guide` (module
   `radia_mcp.guide`, status tool `radia_mcp_guide_status`, reload tool
   `radia_mcp_guide_reload_code`; its catalog tag stays `meta`).  "meta" did not say what the

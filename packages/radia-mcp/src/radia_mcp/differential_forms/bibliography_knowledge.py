@@ -461,7 +461,7 @@ are Radia's computational synthesis and are not attributed to this book.
   elements via NGSolve (H1, HCurl, HDiv).
 - `radia_mcp.electromagnet` — accelerator magnet workflow using the
   Whitney complex for omega-reduced formulations.
-- `radia_mcp.ih` — induction heating with edge / face element coupling.
+- `radia_mcp.induction_heating` — induction heating with edge / face element coupling.
 """
 
 

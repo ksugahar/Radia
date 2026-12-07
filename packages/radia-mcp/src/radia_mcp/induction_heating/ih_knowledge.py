@@ -1863,7 +1863,7 @@ with the free degrees of freedom of the formulation.
 
 For the spanning-tree gauge, the separate port nodes, gap voltage
 convention, and SIBC trace constraints, see
-`ih_sibc(topic="ngsolve_recipes")`. A unit scaled-potential lift has
+`induction_heating_sibc(topic="ngsolve_recipes")`. A unit scaled-potential lift has
 voltage magnitude `abs(s)` when the A line integral across the designated
 gap path is fixed to zero.
 

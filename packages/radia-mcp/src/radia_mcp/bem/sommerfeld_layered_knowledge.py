@@ -666,7 +666,7 @@ LAB_USAGE_NOTES = r"""
     sits above a half-space conductor.
   * Underground HF / VLF transmission line over earth: a sibling of
     the lab's litz / transmission topic, see
-    `radia_mcp.litz_transmission`.
+    `radia_mcp.litz_wire`.
   * GPR (ground-penetrating radar) surface response: cited but not
     implemented in lab code.
 

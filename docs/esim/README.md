@@ -66,11 +66,11 @@ Reproduces from `radia >= 4.67.0` via `calc_inductance.py
 ### MCP access
 
 The `radia-mcp-ih` pack exposes this knowledge via the
-`ih_esim(topic="...")` tool.  Topics include `overview`, `bh_file`,
+`induction_heating_esim(topic="...")` tool.  Topics include `overview`, `bh_file`,
 `inductance_cli`, `fem_kelvin_cli`, `fem_coilmesh_cli`, `per_element`,
 `convergence`, `json_output`, `troubleshooting`,
 `scalar_vs_vector_bem`, `headline_numbers`.  Implementation:
-[`packages/radia-mcp/src/radia_mcp/ih/esim_knowledge.py`](../../packages/radia-mcp/src/radia_mcp/ih/esim_knowledge.py).
+[`packages/radia-mcp/src/radia_mcp/induction_heating/esim_knowledge.py`](../../packages/radia-mcp/src/radia_mcp/induction_heating/esim_knowledge.py).
 
 ## Cross-references outside docs/esim/
 

@@ -14,7 +14,7 @@ Cross-references:
 - `radia_mcp.electromagnet` -- Kelvin transform (same coordinate-
   transformation family as transformation optics cloaks/lenses)
 - `radia_mcp.peec` -- CRLH unit cell as PEEC ladder
-- `radia_mcp.ih` -- ESIM and effective surface impedance
+- `radia_mcp.induction_heating` -- ESIM and effective surface impedance
 - `radia_mcp.radia_ngsolve` -- periodic FES, BEM, analytical formulas
 
 Usage:
@@ -73,10 +73,10 @@ register_status_tool(
     related_servers=[
         "electromagnet",        # Kelvin transform
         "peec",                 # CRLH as PEEC ladder
-        "ih",                   # ESIM surface impedance
+        "induction-heating",                   # ESIM surface impedance
         "radia-mcp.ngsolve",        # periodic FES + BEM
         "pcb",                  # WPT-side ladder networks
-        "litz-transmission",    # adjacent TL topic
+        "litz-wire",    # adjacent TL topic
     ],
 )
 

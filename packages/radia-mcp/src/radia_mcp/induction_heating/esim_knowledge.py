@@ -445,7 +445,7 @@ For converged cases the per-element vs scalar gap reaches:
 
 Reproducing the full sweep: validation_test/ih_esim_benchmark/sweep_f_I.py
 (restart-safe after 1795e078 -- transient NAS-import flickers
-auto-recover; see ih_esim "troubleshooting" topic).
+auto-recover; see induction_heating_esim "troubleshooting" topic).
 
 Source-of-truth data: validation_test/ih_esim_benchmark/sweep_data_dense/*.json
 (108 per-case JSONs + sweep_results.json, committed `847259d2`).

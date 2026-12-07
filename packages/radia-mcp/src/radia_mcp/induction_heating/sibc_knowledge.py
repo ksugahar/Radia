@@ -208,10 +208,10 @@ Steel always needs two-way. Copper/aluminum OK with one-way at low frequencies.
 """
 
 
-IH_MATHEMATICA_VERIFICATION = load_prompt("radia_mcp.ih", "mathematica_verification")
+IH_MATHEMATICA_VERIFICATION = load_prompt("radia_mcp.induction_heating", "mathematica_verification")
 
 IH_NGSOLVE_RECIPES = (
-    load_prompt("radia_mcp.ih", "ngsolve_recipes")
+    load_prompt("radia_mcp.induction_heating", "ngsolve_recipes")
     .replace("<!-- IH_COIL_AV_TREE -->", '###' + GAUGING_TOPICS["coil_av_tree"])
     .replace("<!-- IH_EDDY_CURRENT -->", '###' + WEAK_FORM_TOPICS["eddy_current"])
     .replace("<!-- IH_SIBC_ROBIN -->", '###' + WEAK_FORM_TOPICS["sibc_robin"])

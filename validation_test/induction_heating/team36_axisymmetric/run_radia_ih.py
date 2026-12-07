@@ -38,7 +38,7 @@ from ngsolve import (
 )
 
 from radia.axifem import H1Henrotte
-from radia_mcp.ih.team36_gate import (
+from radia_mcp.induction_heating.team36_gate import (
     EXPECTED_EXCITATION,
     EXPECTED_GEOMETRY_M,
     SCHEMA,

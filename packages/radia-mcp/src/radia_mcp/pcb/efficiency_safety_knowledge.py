@@ -72,7 +72,7 @@ public-safe curated corpus
 
 - `radia_mcp.peec` — k, L computation via PEEC filaments
 - `radia_mcp.peec.carstensen_ac_copper_loss` — AC R for Q
-- `radia_mcp.ih` — analogous loss in workpiece (= bad-Q metal load)
+- `radia_mcp.induction_heating` — analogous loss in workpiece (= bad-Q metal load)
 """
 
 

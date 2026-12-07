@@ -568,7 +568,7 @@ def motor_hollaus_eddy(topic: str = "intro") -> str:
             "error_estimator"   - Equilibrated error estimator (Prager-Synge)
             "msfem_3d"          - Full 3D MSFEM for end-region asymmetric cases
             "nonlinear_esi"     - Nonlinear ESI in magnetic scalar potential
-                                  (cross-references radia_mcp.ih.esim_cell_problem)
+                                  (cross-references radia_mcp.induction_heating.esim_cell_problem)
             "msfem_plus_mor"    - Cascade with POD/snapshots for transient PWM
             "nonasymptotic_homogenization" - Schobinger-Hollaus-Tsukerman 2020:
                                              two mu_eff definitions, resonance

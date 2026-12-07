@@ -92,7 +92,7 @@ CATALOG: dict[str, dict[str, Any]] = {
             "mor",
             "peec",
             "streamfunction",
-            "ih",
+            "induction-heating",
             "radia-mcp.acoustic",
         ],
         "tags": ["fem", "solver"],
@@ -178,7 +178,7 @@ CATALOG: dict[str, dict[str, Any]] = {
             "radia-mcp.ngsolve",
             "team-benchmark",
             "acoustic-fembem",
-            "ih",
+            "induction-heating",
         ],
         "tags": ["fem", "theory"],
     },
@@ -211,22 +211,22 @@ CATALOG: dict[str, dict[str, Any]] = {
         "description": "Model Order Reduction: POD, PRIMA/Krylov, "
                        "hyperreduction (DEIM)",
         "primary_tools": ["mor_systematic"],
-        "related": ["data-assimilation", "radia-mcp.ngsolve", "rna-mec"],
+        "related": ["data-assimilation", "radia-mcp.ngsolve", "reluctance-network"],
         "tags": ["solver"],
     },
     # ============================================================
     # Physics applications
     # ============================================================
-    "ih": {
-        "subpackage": "radia_mcp.ih",
+    "induction-heating": {
+        "subpackage": "radia_mcp.induction_heating",
         "description": "Induction heating: PEEC and ESIM routes (main), SIBC, Karl iteration, "
                        "workpiece coupling; FEM cross-checks via radia-mcp.ngsolve",
-        "primary_tools": ["ih_peec", "ih_esim", "ih_sibc", "induction_heating"],
+        "primary_tools": ["induction_heating_peec", "induction_heating_esim", "induction_heating_sibc", "induction_heating"],
         "related": [
-            "litz-transmission",
+            "litz-wire",
             "magnetic-materials",
             "peec",
-            "rna-mec",
+            "reluctance-network",
             "radia-mcp.ngsolve",
             "fem",
         ],
@@ -239,8 +239,8 @@ CATALOG: dict[str, dict[str, Any]] = {
         "primary_tools": ["peec_usage", "peec_hoibc", "peec_carstensen_ac_loss"],
         "related": [
             "bem",
-            "ih",
-            "litz-transmission",
+            "induction-heating",
+            "litz-wire",
             "radia-mcp.ngsolve",
             "streamfunction",
             "pcb",
@@ -304,31 +304,31 @@ CATALOG: dict[str, dict[str, Any]] = {
         "primary_tools": ["magnetic_materials_hysteresis", "magnetic_materials_iron_loss"],
         "related": [
             "electromagnet",
-            "ih",
+            "induction-heating",
             "motor",
-            "rna-mec",
+            "reluctance-network",
         ],
         "tags": ["application"],
     },
-    "litz-transmission": {
-        "subpackage": "radia_mcp.litz_transmission",
+    "litz-wire": {
+        "subpackage": "radia_mcp.litz_wire",
         "description": "Litz wire AC loss (Dowell, homogenization, magnetic-"
                        "plated wire) + multiconductor transmission line theory",
-        "primary_tools": ["litz_transmission"],
+        "primary_tools": ["litz_wire"],
         "related": [
-            "ih",
+            "induction-heating",
             "metamaterial",
             "peec",
             "pcb",
         ],
         "tags": ["application"],
     },
-    "rna-mec": {
-        "subpackage": "radia_mcp.rna_mec",
+    "reluctance-network": {
+        "subpackage": "radia_mcp.reluctance_network",
         "description": "RNA / Magnetic Equivalent Circuit. ★ Lab specialty: "
                        "Play-model hysteresis MEC",
-        "primary_tools": ["rna_mec"],
-        "related": ["magnetic-materials", "mor", "ih"],
+        "primary_tools": ["reluctance_network"],
+        "related": ["magnetic-materials", "mor", "induction-heating"],
         "tags": ["application"],
     },
     # ============================================================
@@ -396,7 +396,7 @@ CATALOG: dict[str, dict[str, Any]] = {
                        "robot / bearingless motor, capacitive / microwave / metamaterial",
         "primary_tools": ["pcb_overview"],
         "related": [
-            "litz-transmission",
+            "litz-wire",
             "maglev",
             "metamaterial",
             "peec",
@@ -408,7 +408,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "description": "Metamaterials: homogenization, effective medium, "
                        "periodic structures",
         "primary_tools": ["metamaterial"],
-        "related": ["pcb", "litz-transmission"],
+        "related": ["pcb", "litz-wire"],
         "tags": ["application"],
     },
     "maglev": {

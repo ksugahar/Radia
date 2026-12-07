@@ -849,7 +849,7 @@ def esim(topic: str = "all") -> str:
     This tool documents the GENERAL technique (cell problem mathematics,
     Karl iteration, module API) without coupling to any specific
     application.  For application-specific use of ESIM (induction heating
-    workpieces with steel BH curves), see `ih.ih_sibc(topic="esim")`.
+    workpieces with steel BH curves), see `induction_heating_sibc(topic="esim")` in induction-heating.
 
     Args:
         topic: Documentation topic. Options:
@@ -1820,7 +1820,7 @@ def ngsolve_eddy_current(geometry: str) -> str:
     """Set up an NGSolve eddy current / induction heating simulation."""
     return (
         f"Set up an NGSolve eddy current simulation for: {geometry}\n\n"
-        "Use the ih ih_sibc tool for SIBC method selection.\n"
+        "Use the induction-heating server's induction_heating_sibc tool for SIBC method selection.\n"
         "Key points:\n"
         "1. A-Phi formulation: HCurl(complex=True) * H1(complex=True)\n"
         "2. P_total: use BEM (ScalarBIESIBCSolver), not FEM BND integral\n"

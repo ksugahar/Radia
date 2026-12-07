@@ -124,7 +124,7 @@ r = Integrate(gfu*gfu, mesh, definedon=mesh.Boundaries("kelvin_ext")) \
 ## Cross-references
 
 - `radia_mcp.radia_ngsolve.kelvin_transformation` — concrete code recipe
-- `radia_mcp.ih` — Kelvin in IH workpiece SIBC
+- `radia_mcp.induction_heating` — Kelvin in IH workpiece SIBC
 - `radia_mcp.mathematica.recipes.KELVIN_TRANSFORM` — symbolic derivation
 """
 
@@ -199,7 +199,7 @@ In one air-coil check, the final tree-gauge L agreed within 1% with
 Radia implementation: src/radia/panels/calc_fem_coilmesh.py.
 
 See also `fem_gauge_open_boundary(topic="gauge")` and
-`ih_sibc(topic="ngsolve_recipes")` for the IH voltage convention.
+`induction_heating_sibc(topic="ngsolve_recipes")` for the IH voltage convention.
 """
 
 
