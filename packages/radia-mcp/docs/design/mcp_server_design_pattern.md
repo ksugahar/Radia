@@ -111,28 +111,26 @@ worth copying across `radia-mcp`.
 
 [cognitohazard/ltspice-mcp](https://github.com/cognitohazard/ltspice-mcp) is
 built around one idea: a mistake should cost the agent one turn, and a reply
-should never claim more than was checked. Three of its practices now hold for
-every radia-mcp server, through the same `register_status_tool` composition
-point:
+should never claim more than was checked. These practices now hold across
+radia-mcp; the first three run through the `register_status_tool`
+composition point, the rest are checked over the whole package source:
 
 | Practice | Where | Test |
 |---|---|---|
 | A malformed call is refused before the tool runs, naming the fix: an unknown argument with the closest real one and the other tools that take it, every missing required argument, a wrong type without repeating the value; capped at 600 characters | `common/argument_check.py` | `tests/test_refusals_name_the_fix.py`, and every tool of every server in `tests/test_mcp_fleet_conventions.py` |
 | Server instructions fit the 2048 characters a client keeps, with the rule that costs a wrong answer last | each server's `instructions` | `tests/test_mcp_fleet_conventions.py` |
 | One argument name has one type across the fleet; a name that means different things is listed with its reason, and the list may only shrink | `KNOWN_DIFFERENCES` | `tests/test_mcp_fleet_conventions.py` |
+| A reply that shows part of a list says how many it left out and how to read the rest (`<name>_omitted`, `<name>_rest`); a short list is reported whole. Only message strings may be cut bare, and that list may only shrink | `common/capped.py` | `tests/test_reply_lists_say_what_was_cut.py` |
+| A verdict over nothing is not a pass: `clean`, `passed`, `ok` and `all_*` need at least one thing examined, and a partly scanned directory is not clean | `common/lint_report.py`, the audits and gates | `tests/test_nothing_checked_is_not_a_pass.py` |
+| Readers of solver output are tested against a file the real program wrote, with its provenance and digest | `tests/fixtures/netgen/two_box_tet.vol` (Netgen `Mesh.Save`) | `tests/test_vol_readers_agree_on_real_netgen_output.py` |
+| One function answers one question: no two functions with the same arguments and body of 8 or more lines | `common/`, `_shared/`, `radia_ngsolve/_numbers.py` | `tests/test_one_function_per_question.py` |
 
 Before this, FastMCP dropped an unknown argument without a word, so an agent
-could believe a setting was applied when it was not.
+could believe a setting was applied when it was not; directory audits called
+an empty directory clean; and the three `.vol` readers had only been tested on
+hand-written text, which lacks the `surfaceelementsuv` section and CRLF line
+ends Netgen writes.
 
-Worth adopting next, server by server, when a tool is touched:
-
-- Report facts, not verdicts. A reply lists what was measured (residuals,
-  mesh quality, energy balance) and what was not checked; it carries no
-  blanket `ok`, because the absence of findings means "nothing tripped a
-  check", never "verified".
-- A capped list says what it left out and how to read the rest (a file, a
-  cursor or the next call), never a silent cut.
-- Readers of solver output files are tested against recorded files that the
-  real program wrote, so CI needs no licensed solver.
-- One function answers one question; when a wrong answer is fixed, every
-  other place that answers the same question is found and removed.
+Still open: near-copies that differ in a message or a bool check (53
+local `_finite`/`_number` readers) are not yet merged;
+the copy test sees only exact copies.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from ._numbers import finite_number as _finite
 
 
 _CASE_ORDER = ("coarse", "medium", "fine", "fine_repeat", "fine_negative")
@@ -19,18 +20,6 @@ _DEFAULT_LIMITS = {
     "exact_replay_relative": 1.0e-12,
     "sign_covariance_relative": 1.0e-10,
 }
-
-
-def _finite(value: object, name: str, *, positive: bool = False) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    if positive and parsed <= 0.0:
-        raise ValueError(f"{name} must be positive")
-    return parsed
 
 
 def _integer(value: object, name: str, *, positive: bool = False) -> int:

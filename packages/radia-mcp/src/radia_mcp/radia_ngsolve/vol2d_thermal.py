@@ -23,20 +23,10 @@ from .vol2d_scalar import (
     _gmsh_export,
     _prepare,
 )
+from ._numbers import time_axis as _time_axis
 
 
 TRANSIENT_HEAT_SCHEMA = "radia.vol2d-transient-heat.v1"
-
-
-def _time_axis(value: Any) -> np.ndarray:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or len(value) < 2:
-        raise ValueError("time_s must contain at least two samples")
-    times = np.asarray([_finite(item, "time_s") for item in value], dtype=float)
-    if times[0] < 0.0 or np.any(np.diff(times) <= 0.0):
-        raise ValueError("time_s must be nonnegative and strictly increasing")
-    if times.size > 2000:
-        raise ValueError("time_s is limited to 2000 samples")
-    return times
 
 
 def _history(

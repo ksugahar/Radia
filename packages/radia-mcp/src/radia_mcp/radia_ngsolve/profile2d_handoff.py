@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
+from ._numbers import strict_finite as _finite
 
 
 PROFILE_SCHEMA = "radia.profile2d-handoff.v1"
@@ -26,18 +27,6 @@ def _canonical(value: Any) -> str:
 def _sha(value: Any) -> str:
     payload = value if isinstance(value, bytes) else _canonical(value).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
-
-
-def _finite(value: Any, label: str) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{label} must be finite")
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _identifier(value: Any, label: str, *, allow_empty: bool = False) -> str:
