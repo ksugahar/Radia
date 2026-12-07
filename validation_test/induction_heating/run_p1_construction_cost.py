@@ -72,7 +72,7 @@ def main():
             solver_source_sha256=hashlib.sha256(Path(__import__('radia.bem_sibc_solver',fromlist=['__file__']).__file__).read_bytes()).hexdigest(),
             os=platform.system(),ngsolve_version=ng.__version__,numpy_version=np.__version__,
             faces=len(triangles),vertices=len(points),threads_requested=args.threads,
-            native_pool_max_threads=native.HLUMaxThreads(),construction_route=route,
+            native_pool_max_threads=native.HACApKMaxThreads(),construction_route=route,
             regular_degree=7,singular_order=6,aca_eps=1e-10,leaf=64,eta=2.,
             requested_cache_bytes=args.cache_bytes if route=='p1-entry-on-demand' else None,
             shared_provider=solver._entry_provider.GetStats() if hasattr(solver,'_entry_provider') else None,

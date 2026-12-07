@@ -653,9 +653,7 @@ int HACApK_build_hmatrix_wrapper(
                leafmtxp->nlf, leafmtxp->nlfkt, leafmtxp->ktmax);
     }
 
-    /* Phase 4: keep the cluster-tree root alive for downstream block-tree
-     * builders (cHACApK_build_block_tree -> cHACApK_hlu_decomp). The cluster
-     * tree is owned by leafmtxp from here on, freed in HACApK_free_leafmtxp. */
+    /* Retain the cluster tree for HDiv hierarchical operations. */
     leafmtxp->st_clt_root = st_clt;
 
     /* Cleanup temporary arrays (st_clt now owned by leafmtxp). */
