@@ -1,0 +1,24 @@
+{
+  "schema": "radia.test-fixture-provenance.v1",
+  "generator": "import sys, netgen, ngsolve\nfrom netgen.occ import Box, Pnt, Glue, OCCGeometry\na = Box(Pnt(0,0,0), Pnt(1,1,1)); a.mat(\"iron\")\nb = Box(Pnt(1,0,0), Pnt(2,1,1)); b.mat(\"air\")\na.faces.Min(netgen.occ.X).name = \"inlet\"\nb.faces.Max(netgen.occ.X).name = \"outlet\"\ng = Glue([a, b])\nm = OCCGeometry(g).GenerateMesh(maxh=0.8)\nm.Save('two_box_tet.vol')\nprint(netgen.__version__, ngsolve.__version__, len(m.Points()), len(m.Elements3D()), len(m.Elements2D()))",
+  "generator_command": "OMP_NUM_THREADS=1 python gen.py two_box_tet.vol (official netgen-mesher/ngsolve wheels, Windows)",
+  "fixture_sha256": "a72c5fbde0f8a1c647fcce8d39ceb6e593e3a9a182f628e0aedb4aab0cdaaf72",
+  "netgen_version": "6.2.2608",
+  "ngsolve_version": "6.2.2608",
+  "writer": "netgen Mesh.Save",
+  "points": 12,
+  "tetrahedra": 12,
+  "surface_triangles": 22,
+  "face_descriptors": 11,
+  "materials": [
+    "iron",
+    "air"
+  ],
+  "named_boundaries": [
+    "inlet",
+    "outlet"
+  ],
+  "surface_section": "surfaceelementsuv",
+  "text_storage": "Stored as written by Netgen on Windows (CRLF); marked binary so the bytes and digest stay as written.",
+  "purpose": "Real Netgen output for the .vol readers to agree on; no solver results or acceptance baseline"
+}

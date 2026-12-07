@@ -28,6 +28,8 @@ from .vol2d_circuit import (
     assemble_vol2d_field,
     parse_netgen_2d_vol,
 )
+from ._numbers import finite_complex as _complex_value
+from ._numbers import time_axis as _time_axis
 
 
 MATERIAL_SCHEMA = "radia.vol2d-material-contract.v1"
@@ -62,18 +64,6 @@ def _positive(value: Any, label: str) -> float:
     result = _finite(value, label)
     if result <= 0.0:
         raise ValueError(f"{label} must be positive")
-    return result
-
-
-def _complex_value(value: Any, label: str) -> complex:
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        if len(value) != 2:
-            raise ValueError(f"{label} complex pair must contain [real, imag]")
-        result = complex(_finite(value[0], label), _finite(value[1], label))
-    else:
-        result = complex(_finite(value, label), 0.0)
-    if not (math.isfinite(result.real) and math.isfinite(result.imag)):
-        raise ValueError(f"{label} must be finite")
     return result
 
 
@@ -866,17 +856,6 @@ def solve_vol2d_harmonic(request: Mapping[str, Any]) -> dict[str, Any]:
         result["material_model"] = "linear_permeability"
         result["magnetic_energy_j"] = magnetic_energy
     return result
-
-
-def _time_axis(value: Any) -> np.ndarray:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or len(value) < 2:
-        raise ValueError("time_s must contain at least two samples")
-    times = np.asarray([_finite(item, "time_s") for item in value], dtype=float)
-    if times[0] < 0.0 or np.any(np.diff(times) <= 0.0):
-        raise ValueError("time_s must be nonnegative and strictly increasing")
-    if times.size > 2000:
-        raise ValueError("time_s is limited to 2000 samples")
-    return times
 
 
 def solve_vol2d_transient(request: Mapping[str, Any]) -> dict[str, Any]:

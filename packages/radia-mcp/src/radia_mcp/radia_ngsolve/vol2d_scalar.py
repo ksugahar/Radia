@@ -33,6 +33,8 @@ from .vol2d_postprocess import (
     _package_version,
     _sha,
 )
+from ._numbers import strict_finite as _finite
+from ._numbers import finite_complex as _complex
 
 
 SCALAR_SCHEMA = "radia.vol2d-scalar-analysis.v1"
@@ -42,34 +44,10 @@ _FORMULATIONS = {"planar", "axisymmetric"}
 _EPS0 = 8.8541878128e-12
 
 
-def _finite(value: Any, label: str) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{label} must be finite")
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
-
-
 def _positive(value: Any, label: str) -> float:
     result = _finite(value, label)
     if result <= 0.0:
         raise ValueError(f"{label} must be positive")
-    return result
-
-
-def _complex(value: Any, label: str) -> complex:
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        if len(value) != 2:
-            raise ValueError(f"{label} complex pair must contain [real, imag]")
-        result = complex(_finite(value[0], label), _finite(value[1], label))
-    else:
-        result = complex(_finite(value, label), 0.0)
-    if not (math.isfinite(result.real) and math.isfinite(result.imag)):
-        raise ValueError(f"{label} must be finite")
     return result
 
 
