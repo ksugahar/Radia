@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+from radia_mcp.common.capped import capped
 from radia_mcp.gmsh._gmsh_subprocess import run_gmsh_json_subprocess
 
 # MSH element type registry: code -> (name, nodes_per_element, dim, order).
@@ -2108,7 +2109,8 @@ def probe_options(names: list[str],
             options[original] = {**entry, "normalized": norm}
             if not entry.get("exists"):
                 missing.append(original)
-    return {"ok": not missing, "ran": True, "options": options,
+    return {"ok": bool(requested) and not missing, "ran": True, "n_checked": len(requested),
+            "options": options,
             "missing": sorted(missing)}
 
 
@@ -2136,7 +2138,8 @@ def audit_msh_directory(directory: str | Path,
         return {"ok": False, "directory": str(root),
                 "error": f"directory not found: {root}"}
 
-    files = sorted(root.glob(pattern))[: max(1, int(limit))]
+    matched = sorted(root.glob(pattern))
+    files = matched[: max(1, int(limit))]
     entries: list[dict[str, Any]] = []
     issues: list[dict[str, Any]] = []
     by_status: Counter[str] = Counter()
@@ -2168,7 +2171,8 @@ def audit_msh_directory(directory: str | Path,
                 "path": rel,
                 "failed_checks": [k for k, v in result.get("checks", {}).items()
                                   if not v],
-                "errors": result.get("errors", [])[:3],
+                **capped("errors", result.get("errors", []), 3,
+                         rest="call gmsh_validate_msh on this path for every error"),
             })
 
     return {
@@ -2176,7 +2180,11 @@ def audit_msh_directory(directory: str | Path,
         "directory": str(root),
         "pattern": pattern,
         "files_scanned": len(files),
-        "clean": not issues,
+        # Clean only when every matched file was scanned and none had issues.
+        "clean": bool(files) and len(files) == len(matched) and not issues,
+        **({"files_not_scanned": len(matched) - len(files),
+            "files_not_scanned_rest": "call gmsh_audit_msh_directory again with a larger limit"}
+           if len(matched) > len(files) else {}),
         "by_status": dict(by_status),
         "issues": issues,
         "files": entries,

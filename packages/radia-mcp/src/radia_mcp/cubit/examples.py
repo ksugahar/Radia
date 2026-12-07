@@ -32,6 +32,8 @@ import urllib.request
 
 from pathlib import Path
 
+from radia_mcp.common.capped import capped
+
 
 from typing import Any
 
@@ -398,14 +400,15 @@ def refresh_jou_github_code_search(extra_query: str = "cubit",
 		json.dumps({"fetched_at": time.time(),
 		             "source": "cubit_jou_github",
 		             "items": index,
-		             "query": extra_query},
+		             "query": extra_query,
+		             "failed": failed},
 		            ensure_ascii=False, indent=2),
 		encoding="utf-8",
 	)
 	return {
 		"status": "ok",
 		"fetched": len(index),
-		"failed": failed[:10],
+		**capped("failed", failed, 10, rest=f"all failures are under 'failed' in {_index_path('cubit_jou_github')}"),
 		"index_path": str(_index_path("cubit_jou_github")),
 	}
 
@@ -723,14 +726,14 @@ def _refresh_cubit_forum_full(max_topics: int = 300,
 			fetched += 1
 	_index_path("cubit").write_text(
 		json.dumps({"fetched_at": time.time(), "source": "cubit",
-		            "items": index, "topics_walked": len(tids)},
+		            "items": index, "topics_walked": len(tids), "failed": failed},
 		           ensure_ascii=False, indent=2),
 		encoding="utf-8",
 	)
 	return {
 		"status": "ok",
 		"fetched": fetched,
-		"failed": failed[:10],
+		**capped("failed", failed, 10, rest=f"all failures are under 'failed' in {_index_path('cubit')}"),
 		"topics_walked": len(tids),
 		"posts_seen": len(seen_post_ids),
 		"concurrency": concurrency,

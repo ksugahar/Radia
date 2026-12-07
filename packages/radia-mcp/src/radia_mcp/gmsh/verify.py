@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from radia_mcp.common.capped import capped
 from radia_mcp.gmsh.msh_inspect import validate_geo, validate_msh
 
 
@@ -32,7 +33,8 @@ def verify_artifact(path: str | Path,
             "status": result.get("status", "needs_attention"),
             "failed_checks": [k for k, v in result.get("checks", {}).items()
                               if not v],
-            "errors": result.get("errors", [])[:3],
+            **capped("errors", result.get("errors", []), 3,
+                     rest="call gmsh_validate_geo or gmsh_validate_msh on that file for every error"),
         })
         return result
 

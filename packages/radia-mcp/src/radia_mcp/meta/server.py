@@ -262,19 +262,19 @@ def radia_mcp_golden_gate(check_path: bool = False) -> dict:
         "catalog_required_fields",
         not missing_required,
         "Every catalog entry declares subpackage, description, tools and tags; served keys also declare their command.",
-        {"missing": missing_required[:10], "n_missing": len(missing_required)},
+        {"missing": missing_required, "n_missing": len(missing_required)},
     )
     add(
         "entrypoint_naming",
         not bad_entrypoints,
         "Every served key runs as `radia-mcp serve <key>`.",
-        {"bad": bad_entrypoints[:10], "n_bad": len(bad_entrypoints)},
+        {"bad": bad_entrypoints, "n_bad": len(bad_entrypoints)},
     )
     add(
         "selftest_command_coverage",
         not missing_selftest,
         "Every served key exposes a lightweight --selftest command.",
-        {"bad": missing_selftest[:10], "n_bad": len(missing_selftest)},
+        {"bad": missing_selftest, "n_bad": len(missing_selftest)},
     )
 
     missing_related = []
@@ -290,13 +290,13 @@ def radia_mcp_golden_gate(check_path: bool = False) -> dict:
         "related_links_resolve",
         not missing_related,
         "All related links point to a cataloged server or declared external MCP package.",
-        {"missing": missing_related[:10], "n_missing": len(missing_related)},
+        {"missing": missing_related, "n_missing": len(missing_related)},
     )
     add(
         "internal_related_links_bidirectional",
         not asymmetric,
         "Internal related links are bidirectional for reliable agent navigation.",
-        {"asymmetric": asymmetric[:10], "n_asymmetric": len(asymmetric)},
+        {"asymmetric": asymmetric, "n_asymmetric": len(asymmetric)},
     )
 
     external_entrypoints = {
@@ -316,7 +316,7 @@ def radia_mcp_golden_gate(check_path: bool = False) -> dict:
             "entrypoints_on_path",
             not missing_cli,
             "The radia-mcp console script is visible on PATH in this environment.",
-            {"missing": missing_cli[:10], "n_missing": len(missing_cli)},
+            {"missing": missing_cli, "n_missing": len(missing_cli)},
         )
     else:
         add(
