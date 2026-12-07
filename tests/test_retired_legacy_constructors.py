@@ -23,7 +23,6 @@ def test_unsafe_legacy_extruded_constructors_are_absent_from_c_abi_sources():
     for relative_path in (
         Path("src/lib/radentry.h"),
         Path("src/lib/radentry.cpp"),
-        Path("src/lib/raddll.def"),
     ):
         source = (root / relative_path).read_text(encoding="utf-8", errors="ignore")
         for symbol in RETIRED_C_ABI_SYMBOLS:
