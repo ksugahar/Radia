@@ -122,10 +122,7 @@ the problem uses**, not on whether it's "A-form" vs "Ω-form":
   * 2D Ω-form with scalar `φ(x,y)` (H in-plane), and
   * 2D A-form with `A = A_z(x,y) ẑ` (B in-plane, `B_z = 0`).
   
-  Use `kelvin_factor_2d_inplane_cf()`. Deprecated aliases
-  `kelvin_mu_factor_2d_Hx_Hy_cf()`, `kelvin_nu_factor_2d_Hx_Hy_cf()`, and
-  `kelvin_nu_factor_2d_Az_cf(...)` all resolve to this (the `Az` name
-  was misleading — the A_z scalar case still has in-plane B, factor = 1).
+  Use `kelvin_factor_2d_inplane_cf()`.
 
 - **Axial case** — Kelvin factor = `(ρ'/R)⁴` (for `ν_zz`) or `(R/ρ')⁴`
   (for `μ_zz`). Covers the rare situation where B or H genuinely has a
