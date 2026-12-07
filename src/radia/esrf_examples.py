@@ -1309,30 +1309,6 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
     return manifest
 
 
-def export_esrf_cubit_suite(output_dir: str | Path,
-                            numbers: tuple[int, ...] = tuple(range(1, 8)),
-                            *, order: int = 1) -> dict[str, Any]:
-    """Generate examples and one license-efficient Cubit batch journal."""
-
-    manifests = [export_esrf_cubit_assets(n, output_dir, order=order)
-                 for n in numbers]
-    chunks: list[str] = []
-    for manifest in manifests:
-        journals = [manifest["journal"]]
-        source_journal = manifest.get("fixed_magnetization_source_journal")
-        if source_journal:
-            journals.append(source_journal)
-        for journal in journals:
-            lines = Path(journal).read_text(encoding="utf-8").splitlines()
-            if lines and lines[-1].strip().lower() == "exit":
-                lines.pop()
-            chunks.extend(lines)
-    chunks.append("exit")
-    suite_path = Path(output_dir).resolve() / "mesh_all_examples.jou"
-    suite_path.write_text("\n".join(chunks) + "\n", encoding="utf-8")
-    return {"journal": str(suite_path), "manifests": manifests}
-
-
 def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[str, Any]:
     """Run lightweight source-level checks against the original Radia model.
 

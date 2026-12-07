@@ -1146,10 +1146,6 @@ def kelvin_factor_2d_inplane_cf():
     helpers, so ``build_material_cf(mesh, mu0, kelvin_factor_2d_inplane_cf())``
     composes without special-casing. Kelvin factor IS 1 here, not absent.
 
-    The deprecated names kelvin_{mu,nu}_factor_2d_Hx_Hy_cf and
-    kelvin_nu_factor_2d_Az_cf are aliases of this helper (the A_z name
-    was misleading: A_z scalar formulations ALSO land in the in-plane
-    case above, so the factor is 1, not (rho'/R)^4).
     """
     from ngsolve import CoefficientFunction
     return CoefficientFunction(1.0)
@@ -1205,32 +1201,6 @@ def kelvin_mu_factor_2d_axial_cf(offset, R, x_coord=None, y_coord=None):
     return (R / rho_safe) ** 4
 
 
-# Deprecated aliases -- keep callers working while the ecosystem migrates.
-# Previous misleading signatures (especially kelvin_nu_factor_2d_Az_cf taking
-# (offset, R) and returning (rho'/R)^4) are corrected to the in-plane factor
-# of 1, matching the actual physics of the A_z scalar formulation.
-def kelvin_mu_factor_2d_Hx_Hy_cf():
-    """DEPRECATED alias. Use kelvin_factor_2d_inplane_cf()."""
-    return kelvin_factor_2d_inplane_cf()
-
-
-def kelvin_nu_factor_2d_Hx_Hy_cf():
-    """DEPRECATED alias. Use kelvin_factor_2d_inplane_cf()."""
-    return kelvin_factor_2d_inplane_cf()
-
-
-def kelvin_nu_factor_2d_Az_cf(offset=None, R=None, x_coord=None, y_coord=None):
-    """DEPRECATED. A_z scalar formulation has in-plane B, so factor = 1.
-
-    The original implementation returned (rho'/R)^4, but that is the
-    nu_zz slot (for axial B_z, e.g. in-plane A) and does NOT enter the
-    bilinear form when A = A_z z_hat. Use kelvin_factor_2d_inplane_cf()
-    (returns 1) for the standard A_z scalar case, or
-    kelvin_nu_factor_2d_axial_cf(offset, R) if you actually have B_z.
-    """
-    return kelvin_factor_2d_inplane_cf()
-
-
 def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
                       overrides=None,
                       outer_keyword="outer"):
@@ -1284,25 +1254,6 @@ def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
 
 
 # ---------- HCurl projection of the Biot-Savart source ---------------------
-
-
-def curl_of_vector_cf(A_cf):
-    """Build curl(A) as a symbolic CF via component Diff.
-
-    NGSolve does not overload ``curl()`` for an arbitrary
-    ``VectorialCoefficientFunction``, so we assemble it manually:
-
-        curl(A) = (dA_z/dy - dA_y/dz, dA_x/dz - dA_z/dx, dA_y/dx - dA_x/dy)
-
-    This is the natural formula when A is a smooth vector field built
-    from symbolic expressions in (x, y, z). NGSolve's symbolic
-    differentiation handles sqrt / log terms via the chain rule.
-    """
-    from ngsolve import x, y, z, CF
-    cx = A_cf[2].Diff(y) - A_cf[1].Diff(z)
-    cy = A_cf[0].Diff(z) - A_cf[2].Diff(x)
-    cz = A_cf[1].Diff(x) - A_cf[0].Diff(y)
-    return CF((cx, cy, cz))
 
 
 def biot_savart_A_cf(filament_paths, fil_currents):

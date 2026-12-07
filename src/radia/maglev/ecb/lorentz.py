@@ -56,27 +56,6 @@ _SCALAR_MODEL_WARNING = (
 )
 
 
-def pm_field_z_dipole(x, y, z, m, x_pm=0.0, y_pm=0.0, z_pm=0.0):
-    """B_z(x,y,z) from a magnetic dipole m at (x_pm, y_pm, z_pm) aligned with z."""
-    dx = x - x_pm
-    dy = y - y_pm
-    dz = z - z_pm
-    r2 = dx*dx + dy*dy + dz*dz
-    r = np.sqrt(r2 + 1e-30)
-    r5 = r**5
-    return (MU_0 / (4*math.pi)) * (3*m*dz*dz/r5 - m/(r**3))
-
-
-def pm_field_xz_dipole(x, y, z, m, x_pm=0.0, y_pm=0.0, z_pm=0.0):
-    """B_x(x,y,z) component from z-aligned dipole (for force in x direction)."""
-    dx = x - x_pm
-    dy = y - y_pm
-    dz = z - z_pm
-    r2 = dx*dx + dy*dy + dz*dz
-    r5 = (r2 + 1e-30)**(5/2.0)
-    return (MU_0 / (4*math.pi)) * 3*m*dx*dz/r5
-
-
 def _dipole_source_field(m_pm, z_pm_center, x_pm):
     """(B_x, B_y, B_z) CoefficientFunctions of a z dipole at (x_pm, 0, z_pm)."""
     from ngsolve import x as xC

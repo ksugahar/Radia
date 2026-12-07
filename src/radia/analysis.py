@@ -1453,32 +1453,3 @@ class UnifiedAnalysis:
 
 
 # Convenience functions for common waveforms
-def step_voltage(amplitude: float = 1.0, t_start: float = 0.0) -> Callable[[float], float]:
-    """Create step voltage excitation."""
-    return lambda t: amplitude if t >= t_start else 0.0
-
-
-def pulse_voltage(amplitude: float = 1.0, t_start: float = 0.0,
-                  duration: float = 1e-3) -> Callable[[float], float]:
-    """Create pulse voltage excitation."""
-    return lambda t: amplitude if t_start <= t < t_start + duration else 0.0
-
-
-def sinusoidal_voltage(amplitude: float = 1.0, frequency: float = 1000.0,
-                       phase: float = 0.0) -> Callable[[float], float]:
-    """Create sinusoidal voltage excitation."""
-    omega = 2.0 * np.pi * frequency
-    return lambda t: amplitude * np.sin(omega * t + phase)
-
-
-def ramp_voltage(slope: float = 1.0, t_start: float = 0.0,
-                 max_value: Optional[float] = None) -> Callable[[float], float]:
-    """Create ramp voltage excitation."""
-    def ramp(t):
-        if t < t_start:
-            return 0.0
-        v = slope * (t - t_start)
-        if max_value is not None:
-            v = min(v, max_value)
-        return v
-    return ramp

@@ -54,7 +54,6 @@ MNA solver handles both as connected components:
 | `add_shield_mesh()` | Add rectangular conducting shield grid to PEECBuilder |
 | `add_coil_from_segments()` | Add coil segments to PEECBuilder with connectivity |
 | `compute_shield_effect()` | 1-port: compute shield effect on single coil Z(f) |
-| `compute_shield_effect_2port()` | 2-port: compute shield effect on TX/RX coupling |
 
 ### Basic Usage (1-port)
 
@@ -77,26 +76,6 @@ result = compute_shield_effect(
 # Results
 print(f"Delta_L = {result['Delta_L'][-1]*1e9:.1f} nH")  # Negative (screening)
 print(f"Delta_R = {result['Delta_R'][-1]*1e3:.1f} mOhm")  # Positive (eddy loss)
-```
-
-### 2-Port Usage (TX/RX with shield)
-
-```python
-from peec_shield import compute_shield_effect_2port
-
-result = compute_shield_effect_2port(
-    tx_p1, tx_p2, tx_wire_w, tx_wire_h,
-    rx_p1, rx_p2, rx_wire_w, rx_wire_h,
-    shield_center=[0, 0, -0.005],
-    shield_size_x=0.10, shield_size_y=0.10,
-    shield_thickness=1e-3, shield_sigma=3.5e7,
-    shield_nx=8, shield_ny=8,
-    freq=100e3)
-
-print(f"k without shield: {result['k_no']:.4f}")
-print(f"k with shield:    {result['k_with']:.4f}")
-print(f"Delta_R_tx: {result['Delta_R1']*1e3:.1f} mOhm")
-print(f"Delta_R_rx: {result['Delta_R2']*1e3:.1f} mOhm")
 ```
 
 ---

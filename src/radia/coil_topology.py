@@ -11,8 +11,6 @@ handling in ``_spine_from_rotation_axis_z`` (full-360deg fallback that
 clipped 14deg of conductor on the rect_torus_lofted_united fixture --
 visually confirmed in GMSH against the BEM-A surface mesh).
 
-Note: not to be confused with ``coil_geometry.py`` (which builds OCC
-shapes for Radia coil objects, a separate concern).
 
 API
 ===

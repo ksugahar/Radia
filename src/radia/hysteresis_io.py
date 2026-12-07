@@ -399,30 +399,6 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
             'f_k_tables': p['f_k_tables'], 'eps': eps}
 
 
-def hdf5_to_radia(filepath, eps=1e-8):
-    """Convert HDF5 branches (Potter-Schmulian) to energy-based params.
-
-    Returns a dict of parameters ready for rad.MatEnergyHysteresis().
-
-    Parameters
-    ----------
-    filepath : str or Path
-        Path to B_input.hdf5.
-
-    Returns
-    -------
-    params : dict
-        Keys: 'K', 'chi', 'f_k_tables', 'eps'.
-        Usage: rad.MatEnergyHysteresis(**params)
-    """
-    loops, dB, BMax = load_hdf5(filepath)
-    eta, f_k_tables, Bplay = build_shape_functions(loops, dB=dB)
-
-    p = convert_play_to_energy(eta, f_k_tables)
-    return {'K': p['K'], 'chi': p['chi'],
-            'f_k_tables': p['f_k_tables'], 'eps': eps}
-
-
 # =====================================================================
 # Convenience: one-step file -> Play model params
 # =====================================================================
@@ -456,28 +432,4 @@ def hys_to_play_radia(filepath, K=None):
         f_k_tables = [f_k_tables[i] for i in indices]
         eta = eta[indices]
 
-    return len(f_k_tables), eta, f_k_tables
-
-
-def hdf5_to_play_radia(filepath):
-    """Convert HDF5 branches (Potter-Schmulian) to Play model parameters.
-
-    Returns (K, eta, f_k_tables) ready for rad.MatPlayHysteresis().
-
-    Parameters
-    ----------
-    filepath : str or Path
-        Path to B_input.hdf5.
-
-    Returns
-    -------
-    K : int
-        Number of play operators.
-    eta : ndarray
-        Play thresholds in Tesla.
-    f_k_tables : list of (r_array, f_array) tuples
-        Shape function tables.
-    """
-    loops, dB, BMax = load_hdf5(filepath)
-    eta, f_k_tables, Bplay = build_shape_functions(loops, dB=dB)
     return len(f_k_tables), eta, f_k_tables
