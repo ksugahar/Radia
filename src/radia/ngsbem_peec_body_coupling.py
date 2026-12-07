@@ -54,41 +54,6 @@ def _apply_dirichlet_inverse(matrix, inverse, fes, field):
 # Biot-Savart functions removed. Use ngsolve.bem MaxwellDL(J*dC) instead.
 
 
-def create_circular_loop_segments(center, radius, axis, n_segments=36):
-    """Create wire segments approximating a circular loop.
-
-    Args:
-        center: Loop center [x, y, z]
-        radius: Loop radius [m]
-        axis: Loop axis direction [ax, ay, az]
-        n_segments: Number of straight segments
-
-    Returns:
-        segments: List of (p1, p2) tuples
-    """
-    center = np.asarray(center, dtype=float)
-    axis = np.asarray(axis, dtype=float)
-    axis = axis / np.linalg.norm(axis)
-
-    if abs(axis[0]) < 0.9:
-        t1 = np.cross(axis, [1, 0, 0])
-    else:
-        t1 = np.cross(axis, [0, 1, 0])
-    t1 = t1 / np.linalg.norm(t1)
-    t2 = np.cross(axis, t1)
-
-    segments = []
-    angles = np.linspace(0, 2 * np.pi, n_segments + 1)
-    for k in range(n_segments):
-        theta1 = angles[k]
-        theta2 = angles[k + 1]
-        p1 = center + radius * (np.cos(theta1) * t1 + np.sin(theta1) * t2)
-        p2 = center + radius * (np.cos(theta2) * t1 + np.sin(theta2) * t2)
-        segments.append((p1.tolist(), p2.tolist()))
-
-    return segments
-
-
 def create_rectangular_loop_segments(center, width, height, axis='z'):
     """Create wire segments for a rectangular loop.
 

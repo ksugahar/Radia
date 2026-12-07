@@ -312,42 +312,6 @@ class PEECHACApKSolver:
         )
 
 
-def solve_peec_hacapk(centers: np.ndarray,
-                      directions: np.ndarray,
-                      lengths: np.ndarray,
-                      widths: np.ndarray,
-                      heights: np.ndarray,
-                      sigmas: np.ndarray,
-                      freq_hz: float,
-                      rhs: np.ndarray,
-                      *,
-                      Zs: Optional[np.ndarray] = None,
-                      R: Optional[np.ndarray] = None,
-                      rtol: float = 1e-6,
-                      maxiter: Optional[int] = None,
-                      x0: Optional[np.ndarray] = None,
-                      hacapk_params: Optional[dict] = None,
-                      print_level: int = 0,
-                      ) -> PEECHACApKSolveResult:
-    """
-    Convenience one-shot: build HACApK H-matrix and solve at a single
-    frequency.  Use :class:`PEECHACApKSolver` directly for frequency
-    sweeps (the H-matrix build is reused).
-    """
-    hp = hacapk_params or {}
-    solver = PEECHACApKSolver(
-        centers, directions, lengths, widths, heights, sigmas,
-        aca_eps=hp.get("aca_eps", -1.0),
-        leaf_size=hp.get("leaf_size", -1),
-        eta=hp.get("eta", -1.0),
-        max_rank=hp.get("max_rank", -1),
-        print_level=print_level,
-    )
-    return solver.solve(
-        freq_hz, rhs, Zs=Zs, R=R, rtol=rtol, maxiter=maxiter, x0=x0,
-    )
-
-
 # ---------------------------------------------------------------------------
 # Self-test: helical coil, compare complex BiCGSTAB vs dense LU
 # ---------------------------------------------------------------------------

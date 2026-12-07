@@ -319,34 +319,6 @@ def make_kelvin_aware_radia_A_s_cf(mesh, radia_obj, R_K, offset,
     return CF(tuple(select(component) for component in range(3)))
 
 
-def make_kelvin_aware_radia_B_s_cf(mesh, radia_obj, R_K, offset,
-                                    phys_center=(0.0, 0.0, 0.0),
-                                    kelvin_mats=("kelvin",)):
-    """Return the exact 2-form Kelvin pullback of a Radia source ``B`` field.
-
-    This is suitable for direct field comparisons and HDiv diagnostics.  It
-    is deliberately *not* a source input to the scalar reduced-Omega solver:
-    an HDiv projection preserves the normal trace/divergence of ``B`` but not
-    the curl-free twisted-1-form contract of the ``H`` source used by that
-    weak form.  Use :func:`make_kelvin_aware_radia_H_s_cf` for Omega.
-    """
-    import radia as rad
-    from ngsolve import CoefficientFunction as CF
-
-    physical = rad.RadiaField(radia_obj, "b")
-    kelvin = rad.KelvinRadiaFluxDensity(
-        radia_obj, tuple(offset), float(R_K), tuple(phys_center))
-
-    def select(component):
-        values = {}
-        for material in mesh.GetMaterials():
-            is_kelvin = any(key in material.lower() for key in kelvin_mats)
-            values[material] = kelvin[component] if is_kelvin else physical[component]
-        return mesh.MaterialCF(values, default=physical[component])
-
-    return CF(tuple(select(component) for component in range(3)))
-
-
 def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
                                     phys_center=(0.0, 0.0, 0.0),
                                     kelvin_mats=("kelvin",)):
@@ -381,36 +353,6 @@ def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
         return mesh.MaterialCF(values, default=physical[component])
 
     return CF(tuple(select(component) for component in range(3)))
-
-
-def make_kelvin_aware_radia_scalar_potential_cf(
-        mesh, radia_obj, R_K, offset, *,
-        phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",)):
-    """Return the Kelvin-aware scalar-potential trace of a Radia source.
-
-    The physical materials use ``RadiaField(obj, "phi")``.  The translated
-    Kelvin material uses the native twisted-0-form pullback,
-    ``phi' = -phi(T(r'))``.  This is the source-potential datum for
-    :func:`radia.kelvin_solver.solve_magnetostatic_mixed_total_reduced_omega_kelvin`.
-
-    ``RadiaField(obj, "phi")`` is not automatically valid for every compound
-    current object.  In particular, a linked filament loop needs a branch cut
-    (or an equivalent cohomology representative) before it has a single-valued
-    scalar trace.  Call this helper only after independently checking
-    ``H = -grad(phi)`` in the current-free source/total interface
-    neighbourhood.  The mixed solver deliberately requires this datum rather
-    than reconstructing it from ``B`` or an HDiv projection.
-    """
-    import radia as rad
-
-    physical = rad.RadiaField(radia_obj, "phi")
-    kelvin = rad.KelvinRadiaScalarPotential(
-        radia_obj, tuple(offset), float(R_K), tuple(phys_center))
-    values = {}
-    for material in mesh.GetMaterials():
-        is_kelvin = any(key in material.lower() for key in kelvin_mats)
-        values[material] = kelvin if is_kelvin else physical
-    return mesh.MaterialCF(values, default=physical)
 
 
 def make_reduced_potential_background_cf(mesh, F_inner_factory, R_K, offset,
