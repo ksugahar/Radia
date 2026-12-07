@@ -289,7 +289,6 @@ _GMSH_TYPE_BY_ORDER = {
 }
 
 # Backward compat alias
-_TRIG_GMSH_TYPE_BY_ORDER = _GMSH_TYPE_BY_ORDER['TRIG']
 
 _GMSH_NODES_PER_TYPE = {
     2: 3, 3: 4, 4: 4, 5: 8, 6: 6, 7: 5,
@@ -1075,7 +1074,7 @@ def _extract_mesh_data_grouped(mesh, is_surface):
             et_name = str(el.type).split('.')[-1]
 
             if use_highorder and et_name == 'TRIG':
-                gmsh_type = _TRIG_GMSH_TYPE_BY_ORDER.get(
+                gmsh_type = _GMSH_TYPE_BY_ORDER['TRIG'].get(
                     curve_order, _NGSOLVE_TO_GMSH_1ST.get(et_name))
             elif use_highorder and et_name in _NGSOLVE_TO_GMSH_2ND:
                 gmsh_type = _NGSOLVE_TO_GMSH_2ND[et_name]
@@ -1092,7 +1091,7 @@ def _extract_mesh_data_grouped(mesh, is_surface):
             if use_highorder:
                 reordered = _build_highorder_connectivity(
                     el, reordered, et_name, curve_order,
-                    elem_ho_nodes, None, nodes)
+                    elem_ho_nodes, nodes)
 
             mat_name = _get_element_material(mesh, el, is_surface)
             elem_data.append((mat_name, gmsh_type, reordered, idx))
@@ -1707,11 +1706,6 @@ def write_combined_msh_v42(filename, mesh_surf, J_nodes,
     return filename
 
 
-def _write_companion_geo(msh_filename):
-    """Backward-compatible alias that now writes .geo and exact .opt twins."""
-    return write_companion_opt(msh_filename)
-
-
 def _detect_curve_order(mesh):
     """Detect the curve order of the mesh."""
     try:
@@ -1872,7 +1866,7 @@ def _compute_highorder_nodes(mesh, nodes, curve_order, is_surface):
 
 
 def _build_highorder_connectivity(el, corner_nodes, et_name, curve_order,
-                                  elem_ho_nodes, _unused, nodes):
+                                  elem_ho_nodes, nodes):
     """Build GMSH high-order element connectivity.
 
     Args:
@@ -1881,7 +1875,6 @@ def _build_highorder_connectivity(el, corner_nodes, et_name, curve_order,
         et_name: 'TRIG' or 'QUAD'
         curve_order: p
         elem_ho_nodes: from _compute_highorder_nodes
-        _unused: kept for API compatibility
         nodes: master node list
 
     Returns:

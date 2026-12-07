@@ -1749,7 +1749,6 @@ def _centerline_from_revolution_sweep(solid, n_segments: int,
 
 
 # Backward-compat alias for the torus-specific name used in tests.
-_centerline_from_torus_sweep = _centerline_from_revolution_sweep
 
 
 def _centerline_from_topology_spine(solid, n_segments: int,
