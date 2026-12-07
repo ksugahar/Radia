@@ -26,25 +26,11 @@ from .air_gap import (
     effective_air_gap,
     slotted_air_gap_permeance_factor,
 )
+from ._metadata_values import _parse_utc_like_datetime, _timing_duration, _timing_rows
 
 
 MU0 = 4.0e-7 * math.pi
 EPS0 = 8.8541878128e-12
-
-
-def _parse_utc_like_datetime(value):
-    if value in (None, ""):
-        return None
-    text = str(value).strip()
-    if not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
 
 
 def parallel_wire_force_per_length(i1, i2, separation_m, mu0=MU0):
@@ -13310,43 +13296,6 @@ def motor_fem_airgap_torque_integration_package_gate(
         if value in (None, ""):
             return None
         return float(value)
-
-    def _timing_duration(value):
-        if isinstance(value, dict):
-            for key in ("duration_s", "elapsed_s", "runtime_s", "seconds", "s"):
-                if value.get(key) not in (None, ""):
-                    return float(value[key])
-            return None
-        if value in (None, ""):
-            return None
-        return float(value)
-
-    def _timing_rows(value):
-        if value in (None, ""):
-            return []
-        rows = []
-        if isinstance(value, dict):
-            iterable = value.items()
-        else:
-            iterable = enumerate(value)
-        for key, entry in iterable:
-            if isinstance(entry, dict):
-                name = str(
-                    entry.get(
-                        "name",
-                        entry.get("stage", entry.get("phase", entry.get("label", key))),
-                    )
-                ).strip()
-                duration = _timing_duration(entry)
-            elif isinstance(entry, (list, tuple)) and len(entry) >= 2:
-                name = str(entry[0]).strip()
-                duration = _timing_duration(entry[1])
-            else:
-                name = str(key).strip()
-                duration = _timing_duration(entry)
-            if name and duration is not None:
-                rows.append({"name": name, "duration_s": duration})
-        return rows
 
     def _truthy(value):
         if isinstance(value, bool):

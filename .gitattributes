@@ -77,3 +77,4 @@ validation_test/gmsh_post/fixtures/*.json text eol=lf
 
 # Preserve the original mixed-Omega solver mesh bytes.
 docs/hdiv_vim/c_type_three_formulation_mixed_omega_iron.vol binary
+packages/radia-mcp/tests/fixtures/netgen/*.vol binary

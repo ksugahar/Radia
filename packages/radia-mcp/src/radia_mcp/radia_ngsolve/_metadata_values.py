@@ -5,6 +5,7 @@ Keep distinct list conventions separate instead of silently broadening inputs.
 """
 
 import re
+from datetime import datetime, timezone
 
 
 def _norm(value):
@@ -95,3 +96,51 @@ def _phase_list(value):
         return [str(part).strip() for part in value if str(part).strip()]
     except TypeError:
         return [str(value).strip()]
+
+
+def _parse_utc_like_datetime(value):
+    if value in (None, ""):
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _timing_duration(value):
+    if isinstance(value, dict):
+        for key in ("duration_s", "elapsed_s", "runtime_s", "seconds", "s"):
+            if value.get(key) not in (None, ""):
+                return float(value[key])
+        return None
+    if value in (None, ""):
+        return None
+    return float(value)
+
+
+def _timing_rows(value):
+    if value in (None, ""):
+        return []
+    rows = []
+    iterable = value.items() if isinstance(value, dict) else enumerate(value)
+    for key, entry in iterable:
+        if isinstance(entry, dict):
+            name = str(
+                entry.get("name", entry.get("stage", entry.get("phase", entry.get("label", key))))
+            ).strip()
+            duration = _timing_duration(entry)
+        elif isinstance(entry, (list, tuple)) and len(entry) >= 2:
+            name = str(entry[0]).strip()
+            duration = _timing_duration(entry[1])
+        else:
+            name = str(key).strip()
+            duration = _timing_duration(entry)
+        if name and duration is not None:
+            rows.append({"name": name, "duration_s": duration})
+    return rows

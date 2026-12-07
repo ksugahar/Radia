@@ -125,3 +125,18 @@ def register_topics_tool(
         set_server_metadata=False,
     )
     return tool_name
+
+
+def overview_topic(topic: str, *, lab_stack: str, decision_tree: str, history: str) -> str:
+    """One overview text by topic for the three-part overview knowledge modules."""
+    topic = topic.lower().strip()
+    if topic in ("lab_stack", "stack", "production"):
+        return lab_stack
+    if topic in ("decision_tree", "decision", "choose", "tree"):
+        return decision_tree
+    if topic in ("history", "genealogy", "lineage"):
+        return history
+    if topic == "all":
+        return "\n\n".join([lab_stack, decision_tree, history])
+    return (f"Unknown topic '{topic}'. Available: lab_stack, decision_tree, "
+            "history, all.")

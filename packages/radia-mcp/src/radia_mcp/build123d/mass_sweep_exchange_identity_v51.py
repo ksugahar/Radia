@@ -11,6 +11,7 @@ from .selector_exchange_identity_v52 import (
     validate_source_identity as validate_source_v52_identity,
 )
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, gate_report as _report, result_digest_accepted as _result
+from radia_mcp._shared.identity_checks import public_rows as _public_rows
 
 
 MASS = "mass_properties_frame_inertia_parallel_axis_density_shape_owner_identity"
@@ -116,18 +117,6 @@ def _sweep_ok(row: Mapping[str, object]) -> bool:
         and row.get("result_shape_owner") == row.get("shape_owner")
         and _result(row)
     )
-
-
-def _public_rows(payload: Mapping[str, object]) -> list[Mapping[str, object]]:
-    rows: list[Mapping[str, object]] = []
-    if isinstance(payload.get("reference"), list):
-        rows.extend(row for row in payload["reference"] if isinstance(row, Mapping))
-    measured = payload.get("measured")
-    if isinstance(measured, Mapping):
-        for values in measured.values():
-            if isinstance(values, list):
-                rows.extend(row for row in values if isinstance(row, Mapping))
-    return rows
 
 
 def _string_map(value: object, prefix: str) -> bool:

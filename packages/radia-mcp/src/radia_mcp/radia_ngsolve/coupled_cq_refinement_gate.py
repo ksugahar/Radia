@@ -7,23 +7,13 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .cq_urn import bdf_delta
+from ._numbers import finite_number as _finite
 
 
 def _numpy():
     import numpy as np
 
     return np
-
-
-def _finite(value: object, name: str, *, positive: bool = False) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed) or (positive and parsed <= 0.0):
-        requirement = "positive and finite" if positive else "finite"
-        raise ValueError(f"{name} must be {requirement}")
-    return parsed
 
 
 def _array(value: object, name: str, count: int):

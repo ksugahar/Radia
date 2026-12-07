@@ -1,5 +1,7 @@
 """FEM formulations overview, decision tree, lab stack."""
 
+from radia_mcp.common.topics import overview_topic
+
 LAB_STACK = r"""
 # Sugahara Lab FEM stack (production, 2026-05)
 
@@ -164,14 +166,4 @@ def get_overview_knowledge(topic: str = "decision_tree") -> str:
         history         - Genealogy 1980 Nedelec -> 2025
         all             - Everything
     """
-    topic = topic.lower().strip()
-    if topic in ("lab_stack", "stack", "production"):
-        return LAB_STACK
-    if topic in ("decision_tree", "decision", "choose", "tree"):
-        return DECISION_TREE
-    if topic in ("history", "genealogy", "lineage"):
-        return HISTORY
-    if topic == "all":
-        return "\n\n".join([LAB_STACK, DECISION_TREE, HISTORY])
-    return (f"Unknown topic '{topic}'. Available: lab_stack, decision_tree, "
-            "history, all.")
+    return overview_topic(topic, lab_stack=LAB_STACK, decision_tree=DECISION_TREE, history=HISTORY)

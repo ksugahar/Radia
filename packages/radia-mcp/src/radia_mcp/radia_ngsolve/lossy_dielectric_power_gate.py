@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
+from ._numbers import finite_number as _finite
 
 
 _DEFAULT_LIMITS = {
@@ -17,18 +18,6 @@ _DEFAULT_LIMITS = {
     "last_pair_convergence_relative": 2.0e-3,
     "voltage_drop_span_relative": 1.0e-8,
 }
-
-
-def _finite(value: object, name: str, *, positive: bool = False) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    if positive and parsed <= 0.0:
-        raise ValueError(f"{name} must be positive")
-    return parsed
 
 
 def _complex(value: object, name: str) -> tuple[complex, float]:

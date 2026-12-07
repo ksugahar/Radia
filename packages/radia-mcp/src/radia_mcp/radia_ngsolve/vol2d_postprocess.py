@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 
 from .vol2d_dynamics import _open_space, _prepare_request, assemble_vol2d_dynamics
+from ._numbers import strict_finite as _finite
 
 
 POSTPROCESS_SCHEMA = "radia.vol2d-postprocess-analysis.v1"
@@ -54,18 +55,6 @@ def _sha(value: Any) -> str:
             value, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
-
-
-def _finite(value: Any, label: str) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"{label} must be finite")
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be finite") from exc
-    if not math.isfinite(result):
-        raise ValueError(f"{label} must be finite")
-    return result
 
 
 def _positive(value: Any, label: str) -> float:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generations, gate_report as _report, result_digest_accepted as _result
+from radia_mcp._shared.identity_checks import public_rows as _public_rows
 
 
 MATE = "assembly_mate_constraint_dof_frame_occurrence_transform_owner_identity"
@@ -216,18 +217,6 @@ def _stl_ok(row: Mapping[str, object]) -> bool:
         and row.get("result_mesh_owner") == row.get("mesh_owner")
         and _result(row)
     )
-
-
-def _public_rows(payload: Mapping[str, object]) -> list[Mapping[str, object]]:
-    rows: list[Mapping[str, object]] = []
-    if isinstance(payload.get("reference"), list):
-        rows.extend(row for row in payload["reference"] if isinstance(row, Mapping))
-    measured = payload.get("measured")
-    if isinstance(measured, Mapping):
-        for values in measured.values():
-            if isinstance(values, list):
-                rows.extend(row for row in values if isinstance(row, Mapping))
-    return rows
 
 
 def validate_public_identity(payload: object) -> dict[str, object]:
