@@ -8,7 +8,7 @@ Layout:
   radia_mcp.force         — Shared electromagnetic-force method selection,
                             solver-independent sample integration, and validation;
                             common to Motor and MagLev
-  radia_mcp.ih            — Induction Heating workflow (workpiece SIBC, ESIM,
+  radia_mcp.induction_heating            — Induction Heating workflow (workpiece SIBC, ESIM,
                             Karl iteration, screening physics) — promoted from
                             legacy private source tree on 2026-04-24
   radia_mcp.peec          — validation runtime PEEC workflow (Loop-Star, FastHenry, PEECBuilder,

@@ -79,7 +79,7 @@ N_sheets · N_thickness).  For typical motor parameters, this is a
 
 ### Status in radia / radia-mcp
 
-- `radia_mcp.ih` already knows about a related effective-surface-
+- `radia_mcp.induction_heating` already knows about a related effective-surface-
   impedance scalar-potential formulation (Hollaus-Hanser-Schöbinger).
 - NGSolve has the underlying multiscale primitives (NumberSpace,
   composite FESpace) needed for MSFEM.
@@ -487,7 +487,7 @@ Hollaus et al. recipe:
    the same complex power in the equivalent linear problem.
 
 This is structurally identical to **ESIM** (Effective Surface
-Impedance Method, in `radia_mcp.ih.esim_cell_problem`) which the
+Impedance Method, in `radia_mcp.induction_heating.esim_cell_problem`) which the
 Sugahara lab already implements in Radia for induction-heating
 workpieces!
 
@@ -509,7 +509,7 @@ problems.  Same physics, different application.
 
 ### Cross-reference
 
-- `radia_mcp.ih.esim_cell_problem` — Radia's implementation
+- `radia_mcp.induction_heating.esim_cell_problem` — Radia's implementation
 - `radia_mcp.motor.hollaus_eddy_knowledge.nonlinear_esi` — this section
 - The Sugahara lab is already producing this kind of work.  This is a
   natural place to cite Hollaus 2024 as the related TU Wien

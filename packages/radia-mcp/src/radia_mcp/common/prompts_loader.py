@@ -13,7 +13,7 @@ Convention adopted for radia_mcp:
 
 Usage:
     from radia_mcp.common import load_prompt
-    text = load_prompt(\"radia_mcp.ih\", \"karl_overview\")   # → str
+    text = load_prompt(\"radia_mcp.induction_heating\", \"karl_overview\")   # → str
 
 Migration order recommended (highest pain first):
   1. ih  — historical r-string bug example
@@ -37,7 +37,7 @@ def load_prompt(subpackage: str, name: str) -> str:
     """Load a markdown prompt from <subpackage>.prompts.
 
     Args:
-        subpackage: fully qualified package name (e.g. "radia_mcp.ih"
+        subpackage: fully qualified package name (e.g. "radia_mcp.induction_heating"
                     — dots OK for nested).
         name: prompt file basename WITHOUT the .md extension
               (e.g. "hayaho_pm_motor" → loads hayaho_pm_motor.md).

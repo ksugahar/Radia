@@ -167,7 +167,7 @@ design:
 - `radia_mcp.electromagnet` -- Kelvin transform, CoilBuilder
 - `radia_mcp.radia_ngsolve` -- Periodic FES, BEM, analytical formulas
 - `radia_mcp.peec` -- PEEC ladder networks (CRLH cell)
-- `radia_mcp.ih` -- ESIM cell problem (effective surface impedance)
+- `radia_mcp.induction_heating` -- ESIM cell problem (effective surface impedance)
 - `radia_mcp.fem` -- Periodic and Floquet conditions
 """
 
@@ -312,7 +312,7 @@ DNG, three orthogonal SRR orientations per unit cell are needed.
 ## Lab connection: surface impedance
 
 The SRR resonance produces an effective frequency-dependent surface
-impedance similar to what `radia_mcp.ih` ESIM computes for
+impedance similar to what `radia_mcp.induction_heating` ESIM computes for
 nonlinear iron workpieces.  The skin-depth + susceptibility
 formalism is the same:
 
@@ -345,7 +345,7 @@ in a prism geometry.
 ## Cross-references
 
 - `crlh_transmission_line` -- non-resonant alternative to SRR
-- `radia_mcp.ih` -- ESIM cell problem (related surface impedance)
+- `radia_mcp.induction_heating` -- ESIM cell problem (related surface impedance)
 - `radia_mcp.peec` -- PEEC ladder + equivalent circuit
 """
 
@@ -770,7 +770,7 @@ The same density-method TO machinery applies to:
    the LU-factored-once forward solve that TO needs (~100x speedup
    over Picard).
 2. **PM placement** for IH coil array design
-   (`radia_mcp.ih`) -- FOM = uniform workpiece heating.
+   (`radia_mcp.induction_heating`) -- FOM = uniform workpiece heating.
 3. **Cubit hex mesh + density variable** -- the hex-mesh sweep
    topology in `radia_mcp.cubit` provides exactly the structured
    unit-cell grid that TO requires.
@@ -1141,7 +1141,7 @@ metamaterial application.  Concept:
 - TO-designed lamination patterns
 
 This overlaps directly with the lab's IH (induction-heating) and
-ESIM workflow (`radia_mcp.ih`):
+ESIM workflow (`radia_mcp.induction_heating`):
 
 - IH uses ESIM to compute the *effective surface impedance* of a
   nonlinear iron workpiece
@@ -1168,7 +1168,7 @@ patches.
 
 ## Lab connection
 
-- `radia_mcp.ih` ESIM is the closed-form workpiece-side analogue
+- `radia_mcp.induction_heating` ESIM is the closed-form workpiece-side analogue
   of the EV-motor metamaterial homogenization
 - `radia_mcp.peec` directly synthesizes the CRLH cell as a 2-port
   PEEC ladder (model-order-reducible to a SPICE-friendly netlist
@@ -1308,7 +1308,7 @@ itself, never assume the model.
 - `effective_medium` - the EM homogenization sibling (same cell-problem
   mathematics).
 - `radia_mcp.radia_ngsolve` - periodic FE spaces (Bloch phases), BEM.
-- `radia_mcp.ih` - ESIM 1D cell problems (effective surface impedance:
+- `radia_mcp.induction_heating` - ESIM 1D cell problems (effective surface impedance:
   the same "solve a cell, extract an effective parameter" pattern).
 - `radia_mcp.motor` - Hollaus lamination homogenization.
 

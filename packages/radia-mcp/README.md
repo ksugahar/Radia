@@ -3,7 +3,7 @@
 For NGSolve FEM guidance use `radia-mcp.ngsolve` (`ngsolve_usage`,
 `kelvin_transformation`, `dtn_coarse_mesh`) and the Radia FEM gauge tool
 `fem_gauge_open_boundary`. IH recipes are available directly through
-`ih_sibc(topic="ngsolve_recipes")`. AGE guidance is in `radia-mcp.motor`.
+`induction_heating_sibc(topic="ngsolve_recipes")`. AGE guidance is in `radia-mcp.motor`.
 Find AMS MCP guidance through `sparsesolv` and the matrix-solver guide.
 
 Use `radia-mcp serve radia-mcp.acoustic --profile production` for production
@@ -327,7 +327,7 @@ calculation writes no file.
 | Server | Catalog key | Highlights |
 |---|---|---|
 | **radia-ngsolve** | `radia-ngsolve` | NGSolve FEM/BEM, Whitney elements via H1/HCurl/HDiv, PEEC inductance, **closed-form formulas** (Wakao-Igarashi Part 1-9, cuboid average B, Bessel impedance, etc.) |
-| **ih** | `ih` | Induction heating workflow: workpiece SIBC, ESIM nonlinear cell problem, Karl iteration, screening physics |
+| **induction-heating** | `induction-heating` | Induction heating workflow: workpiece SIBC, ESIM nonlinear cell problem, Karl iteration, screening physics |
 | **peec** | `peec` | PEEC: Loop-Star, FastHenry, PyPEECBuilder, Bessel/Dowell/ESIM SIBC, PRIMA model-order reduction, SPICE extraction |
 | **electromagnet** | `electromagnet` | Accelerator magnets: magnetic rigidity and beam-optics handoff, normal/ramped/superconducting design, field measurement, curated textbook guide, CoilBuilder, Hantila, hysteresis, IMA, and multipoles |
 

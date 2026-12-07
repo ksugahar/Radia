@@ -132,7 +132,7 @@ def test_bem_inductance_guidance_requires_physical_current_constraints():
 def test_capacity_is_retrievable_through_existing_public_tools():
     from radia_mcp.matrix_solvers.server import matrix_solvers_direct, pick_a_solver
     from radia_mcp.radia_ngsolve.server import ngsolve_usage, sparsesolv, ngsolve_solvers_reference
-    from radia_mcp.ih.server import induction_heating
+    from radia_mcp.induction_heating.server import induction_heating
 
     for tool in (matrix_solvers_direct, ngsolve_usage, sparsesolv, induction_heating):
         for topic in ("memory", "capacity", "diagnostics", "bddc"):

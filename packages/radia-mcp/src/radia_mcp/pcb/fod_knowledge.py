@@ -190,7 +190,7 @@ Lab is targeting IEC 61980-3 compliance for production WPT systems.
 
 - `pcb_efficiency_safety('safety_human_exposure')` — LOD aspect
 - `radia_mcp.peec` — search coil L computation
-- `radia_mcp.ih` — analogous metal heating physics
+- `radia_mcp.induction_heating` — analogous metal heating physics
 """
 
 

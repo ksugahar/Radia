@@ -1125,7 +1125,7 @@ Identical to RNA.  Different communities use different names:
     Ostovic, Sudhoff, Pekarek, Derbas).
   - "Permeance network" preferred in classical Roters 1941 framing.
 
-In radia_mcp the topic name `rna_mec` captures both.
+In radia_mcp the topic name `reluctance_network` captures both.
 
 ## PEC -- Partial Element Equivalent Circuit (DEPRECATED ALIAS)
 

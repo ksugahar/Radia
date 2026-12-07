@@ -1,5 +1,5 @@
 """
-Induction Heating MCP Server (radia_mcp.ih)
+Induction Heating MCP Server (radia_mcp.induction_heating)
 
 The main IH knowledge is the PEEC and ESIM routes; the NGSolve FEM recipes
 in this pack serve mainly as their independent validation.
@@ -39,7 +39,7 @@ team36_contract = lazy_callable(".team36_gate", "team36_contract", __package__)
 from radia_mcp.common import register_status_tool
 from radia_mcp.guide.catalog import CATALOG
 
-mcp = FastMCP("ih")
+mcp = FastMCP("induction-heating")
 
 
 # ============================================================
@@ -77,13 +77,13 @@ def induction_heating(topic: str = "all") -> str:
 
 
 @mcp.tool()
-def ih_peec(topic: str = "all") -> str:
+def induction_heating_peec(topic: str = "all") -> str:
     """
     Get the PEEC coil routes of the induction heating workflow.
 
     PEEC and ESIM are the main Radia routes of this pack. Independent FEM
     cross-checks use `induction_heating(topic="av_coil_sigma")` and
-    the IH NGSolve recipes (`ih_sibc(topic="ngsolve_recipes")`); general PEEC formulation is in the
+    the IH NGSolve recipes (`induction_heating_sibc(topic="ngsolve_recipes")`); general PEEC formulation is in the
     `peec` pack.
 
     Args:
@@ -97,7 +97,7 @@ def ih_peec(topic: str = "all") -> str:
 
 
 @mcp.tool()
-def ih_sibc(topic: str = "all") -> str:
+def induction_heating_sibc(topic: str = "all") -> str:
     """
     Get IH solver architecture and SIBC documentation.
 
@@ -130,12 +130,12 @@ def ih_sibc(topic: str = "all") -> str:
 
 
 @mcp.tool()
-def ih_esim(topic: str = "all") -> str:
+def induction_heating_esim(topic: str = "all") -> str:
     """
     Induction-heating ESIM (Effective Surface Impedance Method) usage.
 
     Practical how-to-use guide for the nonlinear ESIM cell-problem
-    solver in the IH workflow.  Sibling to `ih_sibc` (which covers
+    solver in the IH workflow.  Sibling to `induction_heating_sibc` (which covers
     linear SIBC + general IH-solver architecture).
 
     Covers the three production CLIs (calc_inductance.py,
@@ -183,14 +183,14 @@ def ih_esim(topic: str = "all") -> str:
 
 
 @mcp.tool()
-def ih_team36_contract() -> dict:
+def induction_heating_team36_contract() -> dict:
     """Return the strict public TEAM 36 magneto-thermal benchmark contract."""
 
     return team36_contract()
 
 
 @mcp.tool()
-def ih_team36_validate(artifact_json: str, reference_json: str = "") -> dict:
+def induction_heating_team36_validate(artifact_json: str, reference_json: str = "") -> dict:
     """Validate a saved radia-ih TEAM 36 artifact and optional reference.
 
     Inputs are JSON objects, not local paths.  A complete 250 s radia-ih run can
@@ -211,7 +211,7 @@ def new_ih_simulation(geometry: str, material: str = "steel") -> str:
     return (
         f"Set up an induction heating simulation for: {geometry}\n"
         f"Material: {material}\n\n"
-        "Use the ih_peec, ih_esim and ih_sibc tools.\n"
+        "Use the induction_heating_peec, induction_heating_esim and induction_heating_sibc tools.\n"
         "Key points (Simulink application plus headless solver contracts):\n"
         "1. L + P_wp via weak coupling (PEEC coil, Telegen ΔL):\n"
         "     calc_inductance.py --coil-solver peec --coil-step <coil.step>\n"
@@ -230,12 +230,12 @@ def new_ih_simulation(geometry: str, material: str = "steel") -> str:
 
 register_status_tool(
     mcp,
-    server_name="ih",
+    server_name="induction-heating",
     description=("Induction heating: SIBC + ESIM + Karl iteration "
                   "+ workpiece coupling. Production calc scripts: "
                   "calc_inductance.py / calc_fem_kelvin.py / calc_fem_coilmesh.py."),
-    subpackage="radia_mcp.ih",
-    related_servers=CATALOG["ih"]["related"],
+    subpackage="radia_mcp.induction_heating",
+    related_servers=CATALOG["induction-heating"]["related"],
     optional_deps=["radia", "ngsolve"],
 )
 
@@ -243,14 +243,14 @@ register_status_tool(
 def main():
     if "--selftest" in sys.argv:
         print("IH MCP server self-test:")
-        sibc_text = ih_sibc("peec_fem")
+        sibc_text = induction_heating_sibc("peec_fem")
         if "BDDC_AMS_COARSE_CYCLES = 3" not in sibc_text:
             raise RuntimeError("IH SIBC production documentation is unavailable")
-        print(f"  ih_sibc('peec_fem'): {len(sibc_text)} chars")
+        print(f"  induction_heating_sibc('peec_fem'): {len(sibc_text)} chars")
         print(f"  induction_heating('overview'): "
               f"{len(induction_heating('overview'))} chars")
-        print(f"  ih_esim('overview'): "
-              f"{len(ih_esim('overview'))} chars")
+        print(f"  induction_heating_esim('overview'): "
+              f"{len(induction_heating_esim('overview'))} chars")
         print("  PASSED")
         return
 

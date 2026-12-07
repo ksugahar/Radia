@@ -1,4 +1,4 @@
-"""PEEC route knowledge for induction heating (radia_mcp.ih).
+"""PEEC route knowledge for induction heating (radia_mcp.induction_heating).
 
 PEEC and ESIM are the main Radia routes of the IH pack. Independent FEM
 cross-checks of these routes use the IH NGSolve recipes; general
@@ -22,12 +22,12 @@ two production couplings:
   HCurl FEM-SIBC workpiece, `python -m radia.panels.calc_fem_kelvin`.
 
 Nonlinear steel or ferrite workpieces use ESIM with Karl iteration
-(`ih_esim`). Linear SIBC architecture and solver boundaries are in `ih_sibc`.
+(`induction_heating_esim`). Linear SIBC architecture and solver boundaries are in `induction_heating_sibc`.
 General PEEC formulation, bundles and AC loss are in the `peec` pack.
 
 Independent check: compare against a FEM route (volume coil A-V with
 resolved skin, `induction_heating(topic="av_coil_sigma")`, and
-the IH NGSolve recipes (`ih_sibc(topic="ngsolve_recipes")`)). A PEEC result is not validated by its own
+the IH NGSolve recipes (`induction_heating_sibc(topic="ngsolve_recipes")`)). A PEEC result is not validated by its own
 approximation.
 """
 

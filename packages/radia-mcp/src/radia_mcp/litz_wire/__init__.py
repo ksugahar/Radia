@@ -1,4 +1,4 @@
-"""radia_mcp.litz_transmission: Litz wire + transmission line knowledge.
+"""radia_mcp.litz_wire: Litz wire + transmission line knowledge.
 
 Covers high-frequency conductor analysis:
 - Litz wire AC loss (skin/proximity, homogenization)

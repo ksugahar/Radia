@@ -103,7 +103,7 @@ def radia_mcp_naming_conventions() -> dict:
 
 @mcp.tool()
 def radia_mcp_get(name: str) -> dict:
-    """Look up one server by short name (e.g. 'bayesian-opt', 'ih', 'kelvin')."""
+    """Look up one server by short name (e.g. 'bayesian-opt', 'induction-heating', 'kelvin')."""
     info = catalog.get(name)
     if info is None:
         info = next(({"external": True, **entry} for entry in catalog.list_external()
