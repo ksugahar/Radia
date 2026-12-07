@@ -1,6 +1,6 @@
 ---
 name: flow2-build
-description: Build and test Radia from a release tag on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, GCC 14 + oneMKL) or Type II (aarch64 Grace + GB200, GCC + NVPL + CUDA). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
+description: Build and test Radia and its Netgen/NGSolve fork SDK on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, Intel icx/icpx + pip MKL) or Type II (aarch64 Grace + GB200, GCC + nvcc + NVPL). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
 ---
 
 # Build Radia on Flow2
@@ -38,6 +38,33 @@ gate. Flow2 is not a CI or release-gate host.
   Type I use `t1-debug`, and `t1-single` only for long independent runs.
 - Build trials and recipe experiments go to `t2-mig` first (many jobs,
   long walltime); keep `t2-debug` for GB200 GPU tests.
+- Compilers per type: Type I builds use Intel icx/icpx with pip MKL; Type II
+  builds use GCC with nvcc and NVPL. GCC 14/15 and Clang builds on Type I are
+  compatibility tests only, not shipped.
+- Source transfer to offline compute nodes: a `git bundle` made from a shallow
+  clone can omit parents that a regular clone needs. Stage either a full
+  bundle or an archive of the shallow clone that keeps its `.git/shallow`
+  boundary, and check connectivity (`git fsck --connectivity-only`) before
+  submitting. Check the tree out fresh on Linux: a worktree first written on
+  Windows keeps CRLF and fails exact version checks. Put a submodule checkout
+  at the gitlink path itself (not inside a placeholder directory), then check
+  its SHA against the parent's gitlink.
+
+## Fork SDK pair (Netgen + NGSolve)
+
+- Netgen and NGSolve wheels ship as a matched pair with the same version
+  (for example both `6.2.2608.post2001`). The NGSolve wheel pins the exact
+  Netgen version in `Requires-Dist`, and Radia's SDK guard accepts only listed
+  pairs. When NGSolve's version advances, move Netgen's version and the
+  NGSolve gitlink with it; never rebuild one side alone or widen the guard to a
+  mixed pair.
+- Netgen reads its version from `pyproject.toml`; NGSolve derives the Netgen
+  requirement from the installed Netgen wheel. Check the built NGSolve
+  wheel's `Requires-Dist` before installing it anywhere.
+- After installing the wheels in a fresh venv, NGSolve's JIT launcher finds
+  the C++ compiler by name. With Intel, set `NGSOLVE_JIT_CXX` to the icpx path
+  and `NGSOLVE_JIT_GCC_TOOLCHAIN` to the GCC toolset root used for the build,
+  then run a JIT smoke test.
 
 ## Type I (x86_64 CPU)
 
@@ -109,6 +136,16 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
   `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
   `CMAKE_PREFIX_PATH`/`LD_LIBRARY_PATH`, and the pinned `nvidia-*-cu12` runtime
   wheels. Pass the same pair to `build_python_gpu.py --linux-fork-lock`.
+- Request a full node on `t2-debug` with `-l node=1`; it rejects `gpu=4`.
+- Two host compilers in one GPU build: nvcc keeps its approved GCC 11.5 host
+  compiler, but the NGSolve-linked host wrapper must use the SDK's GCC 14,
+  because the SDK exports GCC 14-only flags (for example `-mearly-ra=none`)
+  that GCC 11.5 rejects. Select GCC 14 for that wrapper only, in a job-local
+  CMake toolchain file, and record both compiler versions.
+- `build_python_gpu.py` reads the pinned CUDA runtime from
+  `importlib.metadata.requires("radia")`. Install Radia's package metadata in
+  the job venv (an editable install of the unchanged checkout, after the CPU
+  build) before the GPU build; an importable source tree alone has none.
 - Build: `build_linux.py --profile t2-gb200
   --jobs 2`, then `build_python_gpu.py --architectures 100`, verify the GPU
   payload with `tools/python_gpu_payload.py`, then `python -m build --wheel`.

@@ -17,6 +17,12 @@ modules at the same commit using the [Linux CPU build guide](../../../docs/compi
   procedure's CMake and Ninja prerequisites. Unset the compiler environment
   variables listed in the builder's toolchain check, including NVCC_CCBIN,
   CFLAGS and CUDAFLAGS. The builder rejects any nonempty value.
+- GCC 11.5 is nvcc's host compiler only. If the NGSolve SDK was built with a
+  newer GCC, its exported compile flags can be unknown to GCC 11.5; build the
+  NGSolve-linked host wrapper with the SDK's GCC in a job-local CMake
+  toolchain file and record both compiler versions.
+- The builder reads the pinned CUDA runtime from Radia's installed package
+  metadata. Install the checkout's metadata in the job environment first.
 - Resolve the toolkit and compiler paths, scheduler allocation, and scratch
   directory on the target system. Keep build output outside the checkout.
   Match NGSolve/Netgen and the pip CUDA runtime to the selected checkout's
