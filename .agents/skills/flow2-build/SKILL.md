@@ -34,8 +34,10 @@ gate. Flow2 is not a CI or release-gate host.
   a job for many hours (seen 2026-12-07: a forecast start moved overnight, so
   queued share jobs were withdrawn and resubmitted to the debug queue). Split
   work that cannot finish in 1 h (build, then suite) into chained jobs.
-- Do not use `t1-share` for builds or correctness suites; on Type I use
-  `t1-debug`, and `t1-single` only for long independent runs.
+- `t1-share` is usually too crowded for builds or correctness suites; on
+  Type I use `t1-debug`, and `t1-single` only for long independent runs.
+- Build trials and recipe experiments go to `t2-mig` first (many jobs,
+  long walltime); keep `t2-debug` for GB200 GPU tests.
 
 ## Type I (x86_64 CPU)
 
