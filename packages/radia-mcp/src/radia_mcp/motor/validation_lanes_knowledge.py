@@ -20,6 +20,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+from radia_mcp._shared.values import json_object as _as_artifact
 
 
 @dataclass(frozen=True)
@@ -405,16 +406,6 @@ def lane_template(lane_id: str = "all") -> dict[str, Any]:
             "public_lesson": "state the generalized engineering lesson here",
         },
     }
-
-
-def _as_artifact(value: Mapping[str, Any] | str) -> Mapping[str, Any]:
-    if isinstance(value, Mapping):
-        return value
-    parsed = json.loads(value)
-    if not isinstance(parsed, Mapping):
-        msg = "artifact JSON must decode to an object"
-        raise TypeError(msg)
-    return parsed
 
 
 def _valid_solver_ready_verification(value: Any) -> bool:

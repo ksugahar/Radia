@@ -31,6 +31,7 @@ For the 2004 EM force-density paper that bridges to forces, see
 """
 
 from __future__ import annotations
+from radia_mcp.common.topics import section_text
 
 
 AXISYM_1993 = """\
@@ -539,10 +540,4 @@ def get_henrotte_lineage_knowledge(topic: str = "research_arc") -> str:
     Args:
         topic: section name; "all" returns everything.
     """
-    t = topic.strip().lower()
-    if t == "all":
-        return "\n\n---\n\n".join(SECTIONS[k] for k in SECTIONS)
-    if t not in SECTIONS:
-        valid = ", ".join(sorted(SECTIONS))
-        return f"Unknown topic {t!r}. Valid topics: {valid}\n"
-    return SECTIONS[t]
+    return section_text(topic, SECTIONS)

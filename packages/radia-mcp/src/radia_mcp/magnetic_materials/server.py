@@ -22,6 +22,7 @@ from .permanent_magnet_knowledge import get_permanent_magnet_knowledge
 from .demagnetization_knowledge import get_demagnetization_knowledge
 from .radia_status_knowledge import get_radia_status_knowledge
 from radia_mcp.common.lazy_call import lazy_callable
+from radia_mcp.common.selftest import serve_or_selftest
 _periodic_hysteresis_loss_energy_gate = lazy_callable(".periodic_hysteresis_loss_gate", "periodic_hysteresis_loss_energy_gate", __package__)
 
 
@@ -371,17 +372,7 @@ register_status_tool(
 
 def main():
     """Entry point for magnetic-materials."""
-    if "--selftest" in sys.argv:
-        print("magnetic_materials MCP server self-test:")
-        print(f"  hysteresis: {len(get_hysteresis_models_knowledge('all'))} chars")
-        print(f"  iron_loss: {len(get_iron_loss_knowledge('all'))} chars")
-        print(f"  silicon_steel: {len(get_silicon_steel_knowledge('all'))} chars")
-        print(f"  permanent_magnet: {len(get_permanent_magnet_knowledge('all'))} chars")
-        print(f"  demagnetization: {len(get_demagnetization_knowledge('all'))} chars")
-        print(f"  radia_status: {len(get_radia_status_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "magnetic_materials", {"hysteresis": get_hysteresis_models_knowledge, "iron_loss": get_iron_loss_knowledge, "silicon_steel": get_silicon_steel_knowledge, "permanent_magnet": get_permanent_magnet_knowledge, "demagnetization": get_demagnetization_knowledge, "radia_status": get_radia_status_knowledge})
 
 
 if __name__ == "__main__":

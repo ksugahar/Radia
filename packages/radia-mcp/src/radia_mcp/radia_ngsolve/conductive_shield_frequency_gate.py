@@ -4,15 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _complex_pair(value: object, name: str) -> complex:
-    if not isinstance(value, list) or len(value) != 2:
-        raise ValueError(f"{name} must contain [real, imag]")
-    parsed = complex(float(value[0]), float(value[1]))
-    if not math.isfinite(parsed.real) or not math.isfinite(parsed.imag):
-        raise ValueError(f"{name} must be finite")
-    return parsed
+from radia_mcp._shared.numbers import complex_pair as _complex_pair
 
 
 def _relative_error(left: complex | float, right: complex | float) -> float:

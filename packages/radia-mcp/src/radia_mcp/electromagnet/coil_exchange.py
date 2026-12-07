@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from typing import Any
+from radia_mcp._shared.values import nonempty_text as _nonempty_text
 
 
 SCHEMA = "cae-ai-lab.shared-pole-coil.v1"
@@ -30,13 +31,6 @@ def _canonical_sha256(payload: dict[str, Any]) -> str:
         payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("ascii")
     return hashlib.sha256(encoded).hexdigest()
-
-
-def _nonempty_text(value: Any, name: str) -> str:
-    text = str(value or "").strip()
-    if not text:
-        raise ValueError(f"{name} must be nonempty")
-    return text
 
 
 def _vector3(value: Any, name: str) -> list[float]:

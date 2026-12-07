@@ -8,6 +8,12 @@ import re
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
+from radia_mcp._shared.identity_checks import is_aware_timestamp as _timestamp_is_parseable
+from functools import partial
+from radia_mcp._shared.values import payload_sha256
+
+_sha = partial(payload_sha256, exclude="evidence_payload_sha256")
+
 
 
 SCHEMA = "radia.legacy-solver-corpus-evidence.v1"
@@ -58,15 +64,6 @@ _SURFACE_KEYS = {
 }
 
 
-def _sha(value: Mapping[str, Any]) -> str:
-    payload = dict(value)
-    payload.pop("evidence_payload_sha256", None)
-    raw = json.dumps(
-        payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
-
-
 def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
@@ -87,14 +84,6 @@ def _surface_hashes(evidence: Mapping[str, Any]) -> bool:
         bool(_SHA256_RE.fullmatch(str(_mapping(evidence.get(name)).get("catalog_sha256", "")).lower()))
         for name in _SURFACE_KEYS
     )
-
-
-def _timestamp_is_parseable(value: object) -> bool:
-    try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return parsed.tzinfo is not None
 
 
 def validate_legacy_corpus_evidence(evidence: Mapping[str, Any]) -> dict[str, Any]:

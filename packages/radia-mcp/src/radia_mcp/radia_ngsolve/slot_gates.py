@@ -28,6 +28,8 @@ from .air_gap import (
 )
 from ._metadata_values import _parse_utc_like_datetime, _timing_duration, _timing_rows
 from radia_mcp._shared.numbers import parses_finite as _finite
+from radia_mcp._shared.values import as_list as _as_list, first_present, float_or_none as as_float, int_or_none as as_int, name_list as normalize_columns, name_list as normalize_ports, parse_iso_datetime as parse_datetime
+from radia_mcp._shared.numbers import values_agree as _consistent
 
 
 MU0 = 4.0e-7 * math.pi
@@ -448,12 +450,6 @@ def acoustic_interface_result_package_gate(
             return None
         return float(value)
 
-    def _consistent(values, rtol):
-        if len(values) <= 1:
-            return True
-        scale = max([1.0] + [abs(value) for value in values])
-        return (max(values) - min(values)) <= rtol * scale
-
     required = tuple(_norm(kind) for kind in required_kinds)
     if not required:
         raise ValueError("required_kinds must not be empty")
@@ -739,12 +735,6 @@ def acoustic_impedance_power_result_package_gate(
             if real is not None or imag is not None:
                 return complex(float(real or 0.0), float(imag or 0.0))
         return None
-
-    def _consistent(values, rtol):
-        if len(values) <= 1:
-            return True
-        scale = max([1.0] + [abs(value) for value in values])
-        return (max(values) - min(values)) <= rtol * scale
 
     required = tuple(_norm(kind) for kind in required_kinds)
     if not required:
@@ -1288,27 +1278,7 @@ def touchstone_port_metadata_gate(
     if tolerance < 0.0:
         raise ValueError("tol must be non-negative")
 
-    def pick(*keys, default=None):
-        for key in keys:
-            if key in metadata and metadata[key] is not None:
-                return metadata[key]
-        return default
-
-    def normalize_ports(value):
-        if value is None:
-            return []
-        if isinstance(value, str):
-            return [part.strip() for part in value.replace(";", ",").split(",") if part.strip()]
-        ports = []
-        for item in value:
-            if isinstance(item, dict):
-                raw = item.get("name", item.get("label", item.get("id", "")))
-            else:
-                raw = item
-            text = str(raw).strip()
-            if text:
-                ports.append(text)
-        return ports
+    pick = lambda *keys, default=None: first_present(metadata, *keys, default=default)
 
     def normalize_unit(value):
         if value is None:
@@ -1448,11 +1418,7 @@ def farfield_pattern_metadata_gate(
     if tolerance < 0.0:
         raise ValueError("tol must be non-negative")
 
-    def pick(*keys, default=None):
-        for key in keys:
-            if key in metadata and metadata[key] is not None:
-                return metadata[key]
-        return default
+    pick = lambda *keys, default=None: first_present(metadata, *keys, default=default)
 
     def as_list(value):
         if value is None:
@@ -1630,11 +1596,7 @@ def farfield_lobe_notebook_handoff_gate(
 
     meta_gate = farfield_pattern_metadata_gate(metadata, tol=tolerance)
 
-    def pick(*keys, default=None):
-        for key in keys:
-            if key in row and row[key] is not None:
-                return row[key]
-        return default
+    pick = lambda *keys, default=None: first_present(row, *keys, default=default)
 
     def normalize_token(value):
         if value is None:
@@ -5557,15 +5519,6 @@ def solver_result_artifact_provenance_timing_gate(
     if not isinstance(artifact, dict):
         raise ValueError("artifact must be a mapping")
 
-    def parse_datetime(value):
-        text = str(value or "").strip()
-        if not text:
-            return None
-        try:
-            return datetime.fromisoformat(text.replace("Z", "+00:00"))
-        except ValueError:
-            return None
-
     def parse_time(value):
         return parse_datetime(value) is not None
 
@@ -5935,12 +5888,6 @@ def source_native_seed_queue_gate(
     if not isinstance(queue_artifact, dict):
         raise ValueError("queue_artifact must be a mapping")
 
-    def as_int(value):
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return None
-
     def clean_text(value):
         return str(value or "").strip()
 
@@ -6216,12 +6163,6 @@ def computed_reference_rows_gate(
         rows = []
     if not isinstance(rows, list):
         raise ValueError("rows must be a list")
-
-    def as_float(value):
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
 
     def calc_rel(value, reference):
         return abs(value - reference) / max(abs(reference), 1.0e-300)
@@ -6727,27 +6668,7 @@ def solver_result_table_metadata_gate(
     if not isinstance(metadata, dict):
         raise ValueError("metadata must be a mapping")
 
-    def pick(*keys, default=None):
-        for key in keys:
-            if key in metadata and metadata[key] is not None:
-                return metadata[key]
-        return default
-
-    def normalize_columns(value):
-        if value is None:
-            return []
-        if isinstance(value, str):
-            return [part.strip() for part in value.replace(";", ",").split(",") if part.strip()]
-        out = []
-        for item in value:
-            if isinstance(item, dict):
-                raw = item.get("name", item.get("label", item.get("id", "")))
-            else:
-                raw = item
-            text = str(raw).strip()
-            if text:
-                out.append(text)
-        return out
+    pick = lambda *keys, default=None: first_present(metadata, *keys, default=default)
 
     def normalize_string_list(value):
         if value is None:
@@ -6801,15 +6722,6 @@ def solver_result_table_metadata_gate(
 
     def normalize_label(value):
         return str(value).strip().lower().replace("-", "_").replace(" ", "_")
-
-    def parse_datetime(value):
-        text = str(value or "").strip()
-        if not text:
-            return None
-        try:
-            return datetime.fromisoformat(text.replace("Z", "+00:00"))
-        except ValueError:
-            return None
 
     def parse_time(value):
         return parse_datetime(value) is not None
@@ -9049,13 +8961,6 @@ def netgen_vol_first_order_fem_bem_trace_package_handoff(
     if not isinstance(package, dict):
         raise ValueError("package must be a dictionary")
 
-    def _as_list(value):
-        if value is None:
-            return []
-        if isinstance(value, (list, tuple)):
-            return list(value)
-        return [value]
-
     def _int_list(value):
         return [int(item) for item in _as_list(value)]
 
@@ -10615,13 +10520,6 @@ def netgen_vol_boundary_orientation_trace_package_gate(
     if not isinstance(package, dict):
         raise ValueError("package must be a dictionary")
 
-    def _as_list(value):
-        if value is None:
-            return []
-        if isinstance(value, (list, tuple)):
-            return list(value)
-        return [value]
-
     trace = package.get("trace") or {}
     orientation = package.get("boundary_orientation") or package.get("orientation") or {}
     gypsilab = package.get("gypsilab") or {}
@@ -10704,13 +10602,6 @@ def netgen_vol_fem_bem_normal_flux_sign_package_gate(
 
     if not isinstance(package, dict):
         raise ValueError("package must be a dictionary")
-
-    def _as_list(value):
-        if value is None:
-            return []
-        if isinstance(value, (list, tuple)):
-            return list(value)
-        return [value]
 
     def _float_list(value):
         return [float(item) for item in _as_list(value)]

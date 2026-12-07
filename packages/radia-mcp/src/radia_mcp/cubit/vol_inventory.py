@@ -4381,7 +4381,7 @@ def summarize_netgen_vol_inventory(text: str, source: str | None = None) -> dict
 
     surface_kind_counts = _count_by_np(surface_rows, 4, SURFACE_KIND_BY_NP)
     volume_kind_counts = _count_by_np(volume_rows, 1, VOLUME_KIND_BY_NP)
-    materials = _parse_materials(material_rows)
+    materials = _parse_named_rows(material_rows, "material")
     boundary_names = _parse_named_rows(boundary_rows)
     boundary_domain_ownership = _summarize_vol_boundary_domain_ownership(
         surface_rows, volume_rows, materials
@@ -4496,25 +4496,15 @@ def _count_by_np(rows: Iterable[str], np_column: int, kind_by_np: dict[int, str]
     return dict(sorted(counts.items()))
 
 
-def _parse_materials(rows: Iterable[str]) -> dict[int, str]:
-    materials: dict[int, str] = {}
-    for row in rows:
-        parts = row.split(maxsplit=1)
-        if not parts:
-            continue
-        material_id = int(parts[0])
-        materials[material_id] = parts[1] if len(parts) > 1 else f"material_{material_id}"
-    return materials
-
-
-def _parse_named_rows(rows: Iterable[str]) -> dict[int, str]:
+def _parse_named_rows(rows: Iterable[str], unnamed: str = "name") -> dict[int, str]:
+    """``id name`` rows; a row without a name reads as ``<unnamed>_<id>``."""
     names: dict[int, str] = {}
     for row in rows:
         parts = row.split(maxsplit=1)
         if not parts:
             continue
         item_id = int(parts[0])
-        names[item_id] = parts[1] if len(parts) > 1 else f"name_{item_id}"
+        names[item_id] = parts[1] if len(parts) > 1 else f"{unnamed}_{item_id}"
     return names
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from radia_mcp.gmsh._gmsh_subprocess import run_gmsh_json_subprocess
+from radia_mcp._shared.values import file_sha256 as _sha256
 
 _SCRIPT = r'''
 import json, sys
@@ -92,14 +93,6 @@ def native_readback(path: str | Path, *, timeout_s: float = 120.0) -> dict[str, 
         result = run_gmsh_json_subprocess(_SCRIPT, [str(isolated)], timeout_s=timeout_s,
                                           prefix="radia_mcp_gmsh_readback_")
     return {**result, "path": str(resolved), "sha256": digest}
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def require_native_readback(path: str | Path, *, expected_groups=None, expected_elements=None,

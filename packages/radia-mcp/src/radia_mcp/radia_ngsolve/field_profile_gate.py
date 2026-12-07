@@ -6,6 +6,7 @@ import math
 import hashlib
 import json
 from typing import Any
+from radia_mcp._shared.numbers import finite_or
 
 
 # Version suffixes identify distinct evidence contracts, not a replacement
@@ -302,12 +303,7 @@ def nonlinear_magnetic_refinement_energy_gate(
         if not isinstance(raw, dict):
             raise ValueError(f"levels[{index}] must be a mapping")
 
-        def number(name: str) -> float | None:
-            try:
-                value = float(raw.get(name))
-            except (TypeError, ValueError):
-                return None
-            return value if math.isfinite(value) else None
+        number = lambda name: finite_or(raw.get(name), None)
 
         average_raw = raw.get("average_field_T")
         try:
@@ -576,12 +572,7 @@ def nonlinear_magnetic_field_energy_parity_gate(
         if len(average) != 3 or not all(math.isfinite(value) for value in average):
             average = []
 
-        def number(key: str) -> float | None:
-            try:
-                value = float(raw.get(key))
-            except (TypeError, ValueError):
-                return None
-            return value if math.isfinite(value) else None
+        number = lambda key: finite_or(raw.get(key), None)
 
         return {
             "identity": identity,

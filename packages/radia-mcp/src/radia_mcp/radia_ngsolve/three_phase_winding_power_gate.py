@@ -5,6 +5,11 @@ from __future__ import annotations
 import cmath
 import math
 from typing import Any
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_positive_resistance = partial(finite_number, positive=True)
+
 
 
 def _phasor(value: Any, name: str) -> complex:
@@ -44,13 +49,6 @@ def _phase_step_error_deg(values: list[complex], expected_step_deg: float) -> fl
         actual = math.degrees(cmath.phase(right / left))
         errors.append(abs((actual - expected_step_deg + 180.0) % 360.0 - 180.0))
     return max(errors, default=math.inf)
-
-
-def _positive_resistance(value: Any, name: str) -> float:
-    resistance = float(value)
-    if not math.isfinite(resistance) or resistance <= 0.0:
-        raise ValueError(f"{name} must be finite and positive")
-    return resistance
 
 
 def three_phase_winding_power_balance_gate(

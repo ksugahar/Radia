@@ -123,7 +123,7 @@ composition point, the rest are checked over the whole package source:
 | A reply that shows part of a list says how many it left out and how to read the rest (`<name>_omitted`, `<name>_rest`); a short list is reported whole. Only message strings may be cut bare, and that list may only shrink | `common/capped.py` | `tests/test_reply_lists_say_what_was_cut.py` |
 | A verdict over nothing is not a pass: `clean`, `passed`, `ok` and `all_*` need at least one thing examined, and a partly scanned directory is not clean | `common/lint_report.py`, the audits and gates | `tests/test_nothing_checked_is_not_a_pass.py` |
 | Readers of solver output are tested against a file the real program wrote, with its provenance and digest | `tests/fixtures/netgen/two_box_tet.vol` (Netgen `Mesh.Save`) | `tests/test_vol_readers_agree_on_real_netgen_output.py` |
-| One function answers one question: no two functions with the same arguments and body of 8 or more lines | `common/`, `_shared/` (number readers in `_shared/numbers.py`) | `tests/test_one_function_per_question.py`, `tests/test_shared_number_readers.py` |
+| One function answers one question: no two functions share a body of 4 or more lines after renaming their variables and blanking their strings; repeated lint rules come from a factory; the list of groups kept on purpose is empty and may only shrink | `common/` (`topics.section_text`, `selftest.serve_or_selftest`), `_shared/` (`numbers.py`, `values.py`, `identity_checks.py`) | `tests/test_one_function_per_question.py`, `tests/test_shared_number_readers.py` |
 
 Before this, FastMCP dropped an unknown argument without a word, so an agent
 could believe a setting was applied when it was not; directory audits called
@@ -133,4 +133,10 @@ ends Netgen writes.
 
 The 53 local `_finite`/`_number` readers, which had drifted in their
 messages and in whether a bool or text counts as a number, now import one of
-the readers in `_shared/numbers.py`; a test forbids defining them again.
+the readers in `_shared/numbers.py`; a test forbids defining them again. The
+near-copy scan then merged 42 more groups: knowledge-section dispatch, worker
+launchers, server entry points, row, list and pair readers, digests,
+timestamp and flag readers, and helpers repeated inside one module. The
+last five groups went too: line-pattern lint rules are built by one factory
+per module, the two radiation formulas share one momentum-flux helper, and the
+`.vol` readers share one end-of-file check. No same-shape group remains.

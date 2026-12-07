@@ -36,35 +36,34 @@ def check_retired_export_vol(filepath: str, lines: List[str]) -> List[Dict]:
 	return []
 
 
-def check_missing_block_registration(filepath: str, lines: List[str]) -> List[Dict]:
-	"""CRITICAL: Export called without any block registration."""
-	findings = []
-	export_pattern = _VOL_EXPORT
-	block_pattern = re.compile(r'cubit\.cmd\s*\(\s*["\'].*\bblock\b', re.IGNORECASE)
+def _required_before_export(name: str, doc: str, required: re.Pattern, rule: str, message: str):
+	"""A rule that reports the first export line when no line matches ``required``."""
 
-	export_line = None
-	has_block = False
+	def check(filepath: str, lines: List[str]) -> List[Dict]:
+		export_line = None
+		found = False
+		for i, line in enumerate(lines, 1):
+			stripped = line.strip()
+			if stripped.startswith('#'):
+				continue
+			if export_line is None and _VOL_EXPORT.search(stripped):
+				export_line = i
+			if required.search(stripped):
+				found = True
+		if export_line is None or found:
+			return []
+		return [{'line': export_line, 'severity': 'CRITICAL', 'rule': rule, 'message': message}]
 
-	for i, line in enumerate(lines, 1):
-		stripped = line.strip()
-		if stripped.startswith('#'):
-			continue
-		if export_pattern.search(stripped) and export_line is None:
-			export_line = i
-		if block_pattern.search(stripped):
-			has_block = True
+	check.__name__ = check.__qualname__ = name
+	check.__doc__ = doc
+	return check
 
-	if export_line is not None and not has_block:
-		findings.append({
-			'line': export_line,
-			'severity': 'CRITICAL',
-			'rule': 'missing-block-registration',
-			'message': (
-				'Export function called but no block registration found. '
-				'Add: cubit.cmd("block 1 add tet all") before export.'
-			),
-		})
-	return findings
+
+check_missing_block_registration = _required_before_export(
+	"check_missing_block_registration", "CRITICAL: Export called without any block registration.",
+	re.compile(r'cubit\.cmd\s*\(\s*["\'].*\bblock\b', re.IGNORECASE), 'missing-block-registration',
+	'Export function called but no block registration found. '
+	'Add: cubit.cmd("block 1 add tet all") before export.')
 
 
 def check_geometry_block_for_2nd_order(filepath: str, lines: List[str]) -> List[Dict]:
@@ -320,38 +319,12 @@ def check_ambiguous_face_block(filepath: str, lines: List[str]) -> List[Dict]:
 	return findings
 
 
-def check_missing_mesh_command(filepath: str, lines: List[str]) -> List[Dict]:
-	"""CRITICAL: Export called but no mesh command found."""
-	findings = []
-	export_pattern = _VOL_EXPORT
-	mesh_pattern = re.compile(
-		r'cubit\.cmd\s*\(\s*["\'].*\b(?:mesh\s+(?:volume|surface|curve)|tetmesh|trimesh)\b',
-		re.IGNORECASE
-	)
-
-	export_line = None
-	has_mesh = False
-
-	for i, line in enumerate(lines, 1):
-		stripped = line.strip()
-		if stripped.startswith('#'):
-			continue
-		if export_pattern.search(stripped) and export_line is None:
-			export_line = i
-		if mesh_pattern.search(stripped):
-			has_mesh = True
-
-	if export_line is not None and not has_mesh:
-		findings.append({
-			'line': export_line,
-			'severity': 'CRITICAL',
-			'rule': 'missing-mesh-command',
-			'message': (
-				'Export function called but no mesh command found. '
-				'Add: cubit.cmd("mesh volume all") before export.'
-			),
-		})
-	return findings
+check_missing_mesh_command = _required_before_export(
+	"check_missing_mesh_command", "CRITICAL: Export called but no mesh command found.",
+	re.compile(r'cubit\.cmd\s*\(\s*["\'].*\b(?:mesh\s+(?:volume|surface|curve)|tetmesh|trimesh)\b', re.IGNORECASE),
+	'missing-mesh-command',
+	'Export function called but no mesh command found. '
+	'Add: cubit.cmd("mesh volume all") before export.')
 
 
 class _LiveMeshCurveVisitor(ast.NodeVisitor):

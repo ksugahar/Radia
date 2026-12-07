@@ -5,6 +5,7 @@ from __future__ import annotations
 import bisect
 import math
 from typing import Any
+from radia_mcp._shared.numbers import finite_field_values as _series
 
 
 _UNITS = {
@@ -15,16 +16,6 @@ _UNITS = {
     "force": "N",
     "mass": "kg",
 }
-
-
-def _series(row: dict[str, Any], key: str) -> list[float]:
-    value = row.get(key)
-    if not isinstance(value, list):
-        raise ValueError(f"{key} must be a list")
-    parsed = [float(item) for item in value]
-    if not parsed or not all(math.isfinite(item) for item in parsed):
-        raise ValueError(f"{key} must contain finite values")
-    return parsed
 
 
 def _strictly_increasing(values: list[float]) -> bool:

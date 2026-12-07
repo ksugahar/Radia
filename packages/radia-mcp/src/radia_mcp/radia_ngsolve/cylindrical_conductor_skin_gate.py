@@ -4,18 +4,10 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from radia_mcp._shared.numbers import complex_pair as _pair
 
 
 MU0 = 4.0 * math.pi * 1.0e-7
-
-
-def _pair(value: object, name: str) -> complex:
-    if not isinstance(value, list) or len(value) != 2:
-        raise ValueError(f"{name} must contain [real, imag]")
-    parsed = complex(float(value[0]), float(value[1]))
-    if not math.isfinite(parsed.real) or not math.isfinite(parsed.imag):
-        raise ValueError(f"{name} must be finite")
-    return parsed
 
 
 def _relative(left: complex | float, right: complex | float) -> float:

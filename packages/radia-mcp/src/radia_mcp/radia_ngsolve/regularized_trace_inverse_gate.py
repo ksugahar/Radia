@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .slot_gates import lcurve_corner_choice, morozov_discrepancy_choice
+from radia_mcp._shared.numbers import finite_field as _finite_float
 
 
 def regularized_trace_inverse_path_gate(
@@ -633,13 +634,6 @@ def _float_list(parent: Mapping[str, Any], key: str) -> list[float]:
     if not all(math.isfinite(item) for item in out):
         raise ValueError(f"{key} must contain only finite values")
     return out
-
-
-def _finite_float(parent: Mapping[str, Any], key: str) -> float:
-    value = float(parent[key])
-    if not math.isfinite(value):
-        raise ValueError(f"{key} must be finite")
-    return value
 
 
 def _optional_row_identity_is_aligned(
