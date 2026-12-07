@@ -11,6 +11,7 @@ from .multiphysics_v44_gates import (
     microwave_boundaryport_v44_ok,
 )
 from .multiphysics_v45_identity import multiphysics_v45_ok
+from radia_mcp._shared.numbers import finite_field_values as _series
 
 
 _UNITS = {
@@ -23,16 +24,6 @@ _UNITS = {
     "density": "kg/m^3",
     "length": "m",
 }
-
-
-def _series(row: dict[str, Any], key: str) -> list[float]:
-    value = row.get(key)
-    if not isinstance(value, list):
-        raise ValueError(f"{key} must be a list")
-    result = [float(item) for item in value]
-    if not result or not all(math.isfinite(item) for item in result):
-        raise ValueError(f"{key} must contain finite values")
-    return result
 
 
 def _increasing(values: list[float]) -> bool:

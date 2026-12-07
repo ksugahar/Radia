@@ -5,20 +5,11 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation_closed, result_digest_accepted as _result_identity_ok
+from radia_mcp._shared.numbers import parse_finite_values as _finite_numbers
 
 
 _FREQUENCY = "frequency_sweep_complex_branch_phase_unit_dataset_interpolation_owner_identity"
 _CONTACT = "contact_pair_augmented_lagrange_penalty_gap_pressure_frame_owner_identity"
-
-
-def _finite_numbers(value: object) -> list[float] | None:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or not value:
-        return None
-    try:
-        values = [float(item) for item in value]
-    except (TypeError, ValueError):
-        return None
-    return values if all(math.isfinite(item) for item in values) else None
 
 
 def _strictly_increasing(values: Sequence[float]) -> bool:

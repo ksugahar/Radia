@@ -28,6 +28,12 @@ from .vol2d_dynamics import (
     solve_vol2d_nonlinear_static,
 )
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+from radia_mcp._shared.values import package_version as _package_version
+
+_positive = partial(finite_number, positive=True)
+
 
 
 FORCE_SCHEMA = "radia.vol2d-force-analysis.v1"
@@ -36,24 +42,10 @@ FORCE_REFINEMENT_SCHEMA = "radia.vol2d-force-refinement.v1"
 VIRTUAL_WORK_SCHEMA = "radia.vol2d-force-virtual-work.v1"
 
 
-def _package_version() -> str:
-    try:
-        return version("radia-mcp")
-    except PackageNotFoundError:
-        return "source-tree"
-
-
 def _sha(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _vector2(value: Any, label: str) -> tuple[float, float]:

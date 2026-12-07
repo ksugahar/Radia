@@ -7,17 +7,11 @@ from collections.abc import Mapping, Sequence
 
 from .wave_energy_identity_v52 import validate_public_v52_identity
 from radia_mcp._shared.identity_checks import is_finite_number as _finite, generation_closed_fields as _generation
+from radia_mcp._shared.identity_checks import is_sha256 as _sha
 
 
 S_PARAMETER = "sparameter_renormalization_complex_zref_modal_impedance_wavebasis_port_owner_identity"
 GROUP_DELAY = "group_delay_unwrap_frequency_derivative_smoothing_window_trace_owner_identity"
-
-
-def _sha(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    text = value.lower()
-    return len(text) == 64 and all(character in "0123456789abcdef" for character in text)
 
 
 def _result(row: Mapping[str, object]) -> bool:

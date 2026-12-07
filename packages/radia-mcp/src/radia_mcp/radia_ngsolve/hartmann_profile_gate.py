@@ -6,6 +6,11 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_values
+
+_array = partial(finite_values, nonempty=False)
+
 
 
 _POLICY_MAXIMA = {
@@ -17,15 +22,6 @@ _POLICY_MAXIMA = {
     "field_scaling": 1.0e-10,
 }
 _POLICY_MIN_SAMPLES = 101
-
-
-def _array(value: object, name: str, count: int | None = None) -> list[float]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be an array")
-    parsed = [_finite(item, f"{name}[{index}]") for index, item in enumerate(value)]
-    if count is not None and len(parsed) != count:
-        raise ValueError(f"{name} must contain {count} values")
-    return parsed
 
 
 def _limit(source: Mapping[str, object], name: str) -> float:

@@ -4,16 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-
-
-def _finite_series(values: Iterable[float], name: str) -> list[float]:
-    try:
-        series = [float(value) for value in values]
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a numeric sequence") from exc
-    if not series or not all(math.isfinite(value) for value in series):
-        raise ValueError(f"{name} must contain only finite values")
-    return series
+from radia_mcp._shared.numbers import finite_values as _finite_series
 
 
 def _fit_first_order_response(primary: list[float], secondary: list[float]) -> tuple[float, float, list[float]]:

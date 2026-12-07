@@ -28,6 +28,7 @@ from .surface_ie_knowledge import get_surface_ie_knowledge
 from .low_freq_knowledge import get_low_freq_knowledge
 from .h_matrix_knowledge import get_h_matrix_knowledge
 from .fem_bem_hybrid_knowledge import get_fem_bem_hybrid_knowledge
+from radia_mcp.common.selftest import serve_or_selftest
 
 
 mcp = FastMCP("bem")
@@ -224,17 +225,7 @@ register_status_tool(
 
 def main():
     """Entry point for bem."""
-    if "--selftest" in sys.argv:
-        print("bem MCP server self-test:")
-        print(f"  overview: {len(get_overview_knowledge('all'))} chars")
-        print(f"  mom_foundations: {len(get_mom_foundations_knowledge('all'))} chars")
-        print(f"  surface_ie: {len(get_surface_ie_knowledge('all'))} chars")
-        print(f"  low_freq: {len(get_low_freq_knowledge('all'))} chars")
-        print(f"  h_matrix: {len(get_h_matrix_knowledge('all'))} chars")
-        print(f"  fem_bem_hybrid: {len(get_fem_bem_hybrid_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "bem", {"overview": get_overview_knowledge, "mom_foundations": get_mom_foundations_knowledge, "surface_ie": get_surface_ie_knowledge, "low_freq": get_low_freq_knowledge, "h_matrix": get_h_matrix_knowledge, "fem_bem_hybrid": get_fem_bem_hybrid_knowledge})
 
 
 if __name__ == "__main__":

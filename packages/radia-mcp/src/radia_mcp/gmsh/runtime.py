@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import tempfile
 import zipfile
+from radia_mcp._shared.values import file_sha256 as _sha
 
 _INSTALL_GUIDANCE = (
     'Install Gmsh first: pip install --pre --upgrade -i '
@@ -21,14 +22,6 @@ _INSTALL_GUIDANCE = (
     'then pip install "radia-mcp[gmsh]". '
     'See docs/operations/gmsh-development-runtime.md.'
 )
-
-
-def _sha(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def require_msh42(path, _seen=None) -> None:

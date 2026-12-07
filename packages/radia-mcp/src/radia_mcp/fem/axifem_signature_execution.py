@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 from radia_mcp._shared.numbers import parses_finite as _finite
+from radia_mcp._shared.identity_checks import is_aware_timestamp as _timestamp
 
 
 SCHEMA = "radia.axifem-signature-execution.v1"
@@ -37,14 +38,6 @@ def _sha(value: Mapping[str, Any]) -> str:
             payload, ensure_ascii=True, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
     ).hexdigest()
-
-
-def _timestamp(value: object) -> bool:
-    try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return parsed.tzinfo is not None
 
 
 def _feature_map(value: object) -> dict[str, bool] | None:

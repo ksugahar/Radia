@@ -4,17 +4,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from radia_mcp._shared.identity_checks import is_sha256 as _sha
 
 
 def _same(identity: Mapping[str, object], *names: str) -> bool:
     return all(identity.get(f"result_{name}") == identity.get(name) for name in names)
-
-
-def _sha(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    text = value
-    return len(text) == 64 and all(char in "0123456789abcdef" for char in text.lower())
 
 
 def microwave_v45_ok(summary: Mapping[str, object]) -> bool:

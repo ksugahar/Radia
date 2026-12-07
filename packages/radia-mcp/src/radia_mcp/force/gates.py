@@ -249,3 +249,28 @@ def force_weight_equilibrium_gate(
         "relative_residual": relative,
         "checks": checks,
     }
+
+
+def force_torque_method_agreement_report(
+    primary: dict,
+    independent: dict,
+    maximum_force_relative_difference: float = 5.0e-2,
+    maximum_torque_relative_difference: float = 5.0e-2,
+) -> str:
+    """:func:`force_torque_method_agreement_gate` as JSON; bad input is a status, not a raise."""
+    import json
+
+    try:
+        result = force_torque_method_agreement_gate(
+            primary,
+            independent,
+            maximum_force_relative_difference=maximum_force_relative_difference,
+            maximum_torque_relative_difference=maximum_torque_relative_difference,
+        )
+    except (TypeError, ValueError) as exc:
+        result = {
+            "policy": "radia.force-torque-method-agreement/v1",
+            "status": "invalid_input",
+            "error": str(exc),
+        }
+    return json.dumps(result, indent=2, sort_keys=True)

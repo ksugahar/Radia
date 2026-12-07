@@ -17,6 +17,7 @@ import sys
 from mcp.server.fastmcp import FastMCP
 from radia_mcp.common import register_status_tool, register_topics_tool
 from .knowledge import get_knowledge, TOPICS
+from radia_mcp.common.selftest import serve_or_selftest
 
 mcp = FastMCP("fusion-reactor")
 
@@ -52,12 +53,7 @@ register_topics_tool(
 
 
 def main():
-    if "--selftest" in sys.argv:
-        print("fusion-reactor MCP server self-test:")
-        print(f"  knowledge: {len(get_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "fusion-reactor", {"knowledge": get_knowledge})
 
 
 if __name__ == "__main__":

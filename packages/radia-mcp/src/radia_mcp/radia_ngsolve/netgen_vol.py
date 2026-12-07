@@ -9,6 +9,8 @@ not silently split by a downstream solver adapter.
 
 from __future__ import annotations
 
+from radia_mcp._shared.values import require_vol_line
+
 from dataclasses import dataclass
 import math
 from pathlib import Path
@@ -1915,10 +1917,7 @@ def parse_netgen_tri_tet_vol(text: str, source: str | None = None) -> NetgenTriT
         return None
 
     def next_required_line(context: str) -> str:
-        line = next_data_line()
-        if line is None:
-            raise ValueError(f"unexpected end of .vol while reading {context}")
-        return line
+        return require_vol_line(next_data_line(), context)
 
     def next_count(context: str) -> int:
         return int(next_required_line(context).split()[0])

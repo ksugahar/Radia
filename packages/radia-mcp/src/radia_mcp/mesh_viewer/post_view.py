@@ -10,14 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 from ._worker_process import run_worker, transaction_deadline
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    return digest.hexdigest()
+from radia_mcp._shared.values import file_sha256 as sha256
 
 
 def retained_context(data: dict, *, verified: bool = True) -> str:

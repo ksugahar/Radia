@@ -140,3 +140,14 @@ def overview_topic(topic: str, *, lab_stack: str, decision_tree: str, history: s
         return "\n\n".join([lab_stack, decision_tree, history])
     return (f"Unknown topic '{topic}'. Available: lab_stack, decision_tree, "
             "history, all.")
+
+
+def section_text(topic: str, sections: Mapping[str, str]) -> str:
+    """One section of a knowledge module by name; ``all`` joins every section."""
+    name = topic.strip().lower()
+    if name == "all":
+        return "\n\n---\n\n".join(sections[key] for key in sections)
+    if name not in sections:
+        valid = ", ".join(sorted(sections))
+        return f"Unknown topic {name!r}. Valid topics: {valid}\n"
+    return sections[name]

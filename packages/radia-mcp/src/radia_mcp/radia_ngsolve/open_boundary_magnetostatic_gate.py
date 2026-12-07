@@ -4,16 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _finite_list(value: Any, name: str) -> list[float]:
-    try:
-        parsed = [float(item) for item in value]
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a numeric sequence") from exc
-    if not parsed or not all(math.isfinite(item) for item in parsed):
-        raise ValueError(f"{name} must contain finite values")
-    return parsed
+from radia_mcp._shared.numbers import finite_values as _finite_list
 
 
 def _relative_error(left: float, right: float, floor: float = 1.0e-30) -> float:

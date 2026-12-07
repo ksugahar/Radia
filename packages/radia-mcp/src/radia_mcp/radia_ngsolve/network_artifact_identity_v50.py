@@ -5,17 +5,11 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from radia_mcp._shared.identity_checks import is_finite_number as _finite, generation_closed_fields as _generation
+from radia_mcp._shared.identity_checks import is_sha256 as _sha
 
 
 FLOQUET = "periodic_floquet_phase_lattice_vector_mode_normalization_boundary_owner_identity"
 TD_PORT = "time_domain_port_pulse_bandwidth_deembedding_reference_plane_owner_identity"
-
-
-def _sha(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    text = value.lower()
-    return len(text) == 64 and all(character in "0123456789abcdef" for character in text)
 
 
 def _digest(row: Mapping[str, object]) -> bool:

@@ -29,7 +29,7 @@ def finite_number(value: object, name: str, *, positive: bool = False, nonnegati
     return parsed
 
 
-def strict_finite(value: Any, name: str) -> float:
+def strict_finite(value: Any, name: str, *, positive: bool = False) -> float:
     """``value`` as a finite float; a bool is refused, not read as 0/1."""
     if isinstance(value, bool):
         raise ValueError(f"{name} must be finite")
@@ -39,6 +39,8 @@ def strict_finite(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite") from exc
     if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
+    if positive and result <= 0.0:
+        raise ValueError(f"{name} must be positive")
     return result
 
 
@@ -59,12 +61,30 @@ def finite_field(mapping: Mapping[str, Any], key: str, alias: str | None = None)
     return finite_number(value, key)
 
 
-def finite_values(values: Iterable[object], name: str) -> list[float]:
-    """A nonempty list of finite floats."""
-    result = [finite_number(value, name) for value in values]
-    if not result:
+def finite_values(values: object, name: str, count: int | None = None, *,
+                  nonempty: bool = True) -> list[float]:
+    """A sequence of finite floats; item ``i`` is reported as ``name[i]``."""
+    if isinstance(values, (str, bytes, Mapping)) or not isinstance(values, Iterable):
+        raise ValueError(f"{name} must be an array")
+    result = [finite_number(item, f"{name}[{index}]") for index, item in enumerate(values)]
+    if nonempty and not result:
         raise ValueError(f"{name} must be nonempty")
+    if count is not None and len(result) != count:
+        raise ValueError(f"{name} must contain {count} values")
     return result
+
+
+def finite_field_values(mapping: Mapping[str, Any], key: str) -> list[float]:
+    """``mapping[key]`` as a nonempty sequence of finite floats."""
+    return finite_values(mapping.get(key), key)
+
+
+def parse_finite_values(value: object) -> list[float] | None:
+    """A nonempty sequence of finite floats, or ``None`` when it is not one."""
+    try:
+        return finite_values(value, "value")
+    except ValueError:
+        return None
 
 
 def finite_or(value: object, default: float = math.nan) -> float:
@@ -74,6 +94,14 @@ def finite_or(value: object, default: float = math.nan) -> float:
     except (TypeError, ValueError):
         return default
     return parsed if math.isfinite(parsed) else default
+
+
+def values_agree(values: Sequence[float], rtol: float) -> bool:
+    """The spread of ``values`` is within ``rtol`` of their largest magnitude (at least 1)."""
+    if len(values) <= 1:
+        return True
+    scale = max([1.0] + [abs(value) for value in values])
+    return (max(values) - min(values)) <= rtol * scale
 
 
 def is_finite_real(value: object, *, positive: bool = False, nonnegative: bool = False) -> bool:
@@ -90,12 +118,17 @@ def parses_finite(value: object, *, positive: bool = False, nonnegative: bool = 
     return math.isfinite(number) and (not positive or number > 0.0) and (not nonnegative or number >= 0.0)
 
 
+def complex_pair(value: Any, name: str) -> complex:
+    """A ``[real, imag]`` pair as a finite complex."""
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or len(value) != 2:
+        raise ValueError(f"{name} must contain [real, imag]")
+    return complex(strict_finite(value[0], name), strict_finite(value[1], name))
+
+
 def finite_complex(value: Any, name: str) -> complex:
     """A real number or a ``[real, imag]`` pair as a finite complex."""
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        if len(value) != 2:
-            raise ValueError(f"{name} complex pair must contain [real, imag]")
-        return complex(strict_finite(value[0], name), strict_finite(value[1], name))
+        return complex_pair(value, f"{name} complex pair")
     return complex(strict_finite(value, name), 0.0)
 
 
