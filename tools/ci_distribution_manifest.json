@@ -1206,6 +1206,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_coefficient_source.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Included by the field evaluator shared by the Radia core and the MATLAB MEX gateway."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_parallel.h",
       "owners": [
         "radia",
@@ -3161,6 +3173,7 @@
         "src/core/rad_ngsolve_field_coefficients.h",
         "src/core/rad_ngsolve_operators.h",
         "src/core/rad_ngsolve_radia_field.h",
+        "src/core/rad_coefficient_source.h",
         "src/core/rad_parallel.h",
         "src/core/rad_planar_charges.h",
         "src/core/rad_biot_savart_filaments.h",
@@ -3448,6 +3461,7 @@
             "src/core/rad_arc_section.h",
             "src/core/rad_arc_current.cpp",
             "src/core/rad_ngsolve_radia_field.h",
+            "src/core/rad_coefficient_source.h",
             "src/core/rad_parallel.h",
             "tests/test_arc_far_rule.py",
             "tests/test_radiafield_cache_parallel.py",
@@ -3772,6 +3786,7 @@
             "src/core/rad_arc_section.h",
             "src/core/rad_arc_current.cpp",
             "src/core/rad_ngsolve_radia_field.h",
+            "src/core/rad_coefficient_source.h",
             "src/core/rad_parallel.h",
             "tests/test_arc_far_rule.py",
             "tests/test_radiafield_cache_parallel.py",
