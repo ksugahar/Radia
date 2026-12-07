@@ -10,7 +10,6 @@ Sources:
   - src/radia/panels/samples/em/c_type_dipole/ (rescued panel-only STEP fixtures)
   - src/radia/panels/samples/em/ (legacy packaged EM panel samples)
   - src/radia/coil_builder.py
-  - src/radia/coil_geometry.py
 """
 
 from .accelerator_fundamentals_knowledge import (

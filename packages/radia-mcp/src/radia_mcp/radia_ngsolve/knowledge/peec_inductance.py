@@ -378,7 +378,7 @@ diagnostic and a HINT pointing at CAD regeneration or BEM-A switch.
 
 UV-map (Tier 1) falls through on 4-TORUS gapped torus because both U
 and V are closed AND ``len(candidates) > 3`` — the existing
-``_centerline_from_torus_sweep`` analytical path takes over.  No
+``_centerline_from_revolution_sweep`` analytical path takes over.  No
 regression for shipped golden cases.
 
 ## Why the 3-tier order matters

@@ -2234,8 +2234,7 @@ B = rad.Fld(combined, 'b', [0, 0, 0])           # single point
 B_batch = rad.Fld(combined, 'b', points_Nx3)     # batch (N,3)
 
 # 4. VoxelCoefficientFunction for fast trajectory integration
-from radia.radia_ngsolve import create_voxel_cf
-B_voxel = create_voxel_cf(combined, 'b', mesh=mesh, resolution=61)
+B_voxel = rad.RadiaField(combined, 'b').as_voxel_cf(mesh, resolution=61)
 ```
 
 **Why this is better than FEM direct evaluation**:
