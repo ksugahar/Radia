@@ -175,7 +175,7 @@ def _load_meta_catalog():
     source_root = os.path.join(MCP, "src")
     sys.path.insert(0, source_root)
     try:
-        return importlib.import_module("radia_mcp.meta.catalog").CATALOG
+        return importlib.import_module("radia_mcp.guide.catalog").CATALOG
     finally:
         sys.path.remove(source_root)
 
@@ -211,7 +211,7 @@ def gate_radia_mcp_matrix():
 
     # The compact health probe catches shared import/registration regressions.
     probe = ("import sys; sys.path.insert(0, r'%s');"
-             "from radia_mcp.meta.server import radia_mcp_health as h;"
+             "from radia_mcp.guide.server import radia_mcp_health as h;"
              "r=h(); print('HEALTH', r['n_servers_healthy'], r['n_servers_total']);"
              "sys.exit(0 if r['all_healthy'] else 7)"
              % os.path.join(MCP, "src"))

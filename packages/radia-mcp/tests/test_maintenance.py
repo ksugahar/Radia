@@ -56,7 +56,7 @@ def test_custom_launch_arguments_block_the_entire_plan(tmp_path, args):
 def test_toml_preserves_comments_permissions_bom_and_newlines(tmp_path):
     tomlkit = pytest.importorskip("tomlkit")
     path = tmp_path / "config.toml"
-    path.write_bytes(b'\xef\xbb\xbf# secret comment\r\nmodel = "kept"\r\n[mcp_servers.radia-meta]\r\ncommand = "python" # launcher\r\nargs = ["-m", "radia_mcp.meta.server"]\r\nenabled = false\r\n[mcp_servers.radia-meta.tools.x]\r\napproval_policy = "always"\r\n')
+    path.write_bytes(b'\xef\xbb\xbf# secret comment\r\nmodel = "kept"\r\n[mcp_servers.radia-meta]\r\ncommand = "python" # launcher\r\nargs = ["-m", "radia_mcp.guide.server"]\r\nenabled = false\r\n[mcp_servers.radia-meta.tools.x]\r\napproval_policy = "always"\r\n')
     before, after, report = m.plan_config(path, sys.executable)
     assert report["changed"] and not report["conflicts"]
     assert after.startswith(b'\xef\xbb\xbf# secret comment\r\n')
@@ -124,7 +124,7 @@ def test_every_baseline_launcher_is_a_catalog_module():
 
 def test_versioned_python_executable_is_migratable():
     expected = {"args": ["-s", "-m", "radia_mcp.maintenance", "serve", "radia-mcp-meta"]}
-    assert m._migratable({"command": "/usr/bin/python3.12", **expected}, "radia-mcp.meta", expected)
+    assert m._migratable({"command": "/usr/bin/python3.12", **expected}, "radia-mcp.guide", expected)
 
 
 def test_duplicate_json_keys_are_rejected(tmp_path):

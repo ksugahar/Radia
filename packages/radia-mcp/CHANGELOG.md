@@ -7,6 +7,14 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Rename the catalog server `radia-mcp.meta` to `radia-mcp.guide` (module
+  `radia_mcp.guide`, status tool `radia_mcp_guide_status`, reload tool
+  `radia_mcp_guide_reload_code`; its catalog tag stays `meta`).  "meta" did not say what the
+  server is for: it is the first stop that says which server to use, whether
+  the fleet is healthy, and which bugs and test designs to learn from.  No
+  alias is kept; `radia-mcp serve radia-mcp.meta` now fails as an unknown key.
+  Client configurations serve `radia-mcp.guide` instead.
+
 - Remove the native `export vol` Cubit plugin (`native/cubit_to_vol_export`),
   its CI job and the plugin-directory settings (`plugin_dir`,
   `RADIA_CUBIT_PLUGIN_DIR`, `layout.export_plugin_directory`,

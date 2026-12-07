@@ -76,7 +76,7 @@ def _probe_dep(module_name: str) -> dict:
 
 def _selftest_command(server_name: str, subpackage: str) -> str:
     """Served keys run through `radia-mcp serve`; pack domains run their module."""
-    from radia_mcp.meta.catalog import CATALOG
+    from radia_mcp.guide.catalog import CATALOG
     if "entry_point" in CATALOG.get(server_name, {}):
         return f"radia-mcp serve {server_name} --selftest"
     return f"python -m {subpackage}.server --selftest"

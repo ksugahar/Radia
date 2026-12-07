@@ -479,7 +479,7 @@ def test_workflow_discovers_directory_and_preserves_exact_selectors(monkeypatch,
     workflow = (ROOT / '.github/workflows/radia-mcp-matrix.yml').read_text(encoding='utf-8')
     step = workflow.split('      - name: Pytest (compact contracts plus affected package tests)', 1)[1]
     script = textwrap.dedent(step.split("          python - <<'PY'\n", 1)[1].split('          PY\n', 1)[0])
-    selectors = ['tests/test_ac_internal_inductance.py', 'tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers']
+    selectors = ['tests/test_ac_internal_inductance.py', 'tests/test_guide_health.py::test_meta_catalog_has_at_least_30_servers']
     (tmp_path / 'radia-mcp-ci-selection.json').write_text(json.dumps({'package_tests': selectors}), encoding='utf-8')
     monkeypatch.chdir(tmp_path)
     calls = []

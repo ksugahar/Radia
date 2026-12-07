@@ -120,7 +120,7 @@ def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
     root_tests, package_tests, unmapped = _select([path], symbols={path: {'laminated_mu_eff'}})
     assert root_tests == ['tests/mcp_integration/test_inverse_solver_contract.py']
     assert 'tests/test_lamination_adapter.py' in package_tests
-    assert 'tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers' not in package_tests
+    assert 'tests/test_guide_health.py::test_meta_catalog_has_at_least_30_servers' not in package_tests
     assert unmapped == {}
 
 

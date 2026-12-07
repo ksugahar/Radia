@@ -107,7 +107,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
 
 
 def test_host_roles_agree_across_package_guidance_and_recovery():
-    from radia_mcp.meta.bug_patterns import PATTERNS
+    from radia_mcp.guide.bug_patterns import PATTERNS
 
     install = " ".join(INSTALL_DEPLOY.split())
     completion = " ".join(get_release_workflow_documentation("mcp_quality_review").split())

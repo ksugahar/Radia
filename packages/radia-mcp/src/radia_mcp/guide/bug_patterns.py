@@ -868,7 +868,7 @@ PATTERNS: list[dict] = [
         "prevention": "Do not commit generated tool inventories. Generate the "
                       "ignored local snapshot only for offline inspection.",
         "related": ["packages/radia-mcp/scripts/gen_tools_doc.py",
-                    "packages/radia-mcp/src/radia_mcp/meta/server.py"],
+                    "packages/radia-mcp/src/radia_mcp/guide/server.py"],
     },
     {
         "id": "new-src-module-unclassified-in-parity-manifest",

@@ -4,8 +4,8 @@ Source of truth: this dict together with the package entry points. Generated
 documentation may project this catalog, but no workstation-local MCP client
 configuration is part of the repository contract.
 
-The catalog includes the `meta` server itself (self-referential entry)
-so that `radia_mcp_overview` reports a complete picture and
+The catalog includes the `radia-mcp.guide` server itself (self-referential
+entry) so that `radia_mcp_overview` reports a complete picture and
 `radia_mcp_by_tag("meta")` finds the entry-point.
 
 Each entry:
@@ -463,10 +463,10 @@ CATALOG: dict[str, dict[str, Any]] = {
     },
 
     # ============================================================
-    # Meta (the catalog itself — recommended first call)
+    # Guide (the catalog itself — recommended first call)
     # ============================================================
-    "radia-mcp.meta": {
-        "subpackage": "radia_mcp.meta",
+    "radia-mcp.guide": {
+        "subpackage": "radia_mcp.guide",
         "description": "★ RECOMMENDED FIRST CALL. Cross-server catalog "
                        "of all radia_mcp.* servers — answers \"which "
                        "tool covers concept X?\" without trial-and-error.",

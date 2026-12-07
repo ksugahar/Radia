@@ -32,9 +32,9 @@ ALWAYS_TESTS = (
     "tests/test_common_mcp_runtime_contract.py",
     "tests/test_mcp_naming_contract.py",
     "tests/test_mcp_sdk_dependency_contract.py",
-    "tests/test_meta_health.py::test_meta_catalog_has_at_least_30_servers",
-    "tests/test_meta_health.py::test_every_cataloged_server_has_register_status_tool",
-    "tests/test_meta_health.py::test_meta_overview_returns_expected_shape",
+    "tests/test_guide_health.py::test_meta_catalog_has_at_least_30_servers",
+    "tests/test_guide_health.py::test_every_cataloged_server_has_register_status_tool",
+    "tests/test_guide_health.py::test_meta_overview_returns_expected_shape",
 )
 
 
@@ -56,8 +56,8 @@ def _catalog() -> dict[str, dict]:
     sys.path.insert(0, str(PACKAGE_ROOT / "src"))
     try:
         namespace = runpy.run_path(
-            str(PACKAGE_ROOT / "src" / "radia_mcp" / "meta" / "catalog.py"),
-            run_name="radia_mcp.meta.catalog",
+            str(PACKAGE_ROOT / "src" / "radia_mcp" / "guide" / "catalog.py"),
+            run_name="radia_mcp.guide.catalog",
         )
     finally:
         sys.path.pop(0)
@@ -318,7 +318,7 @@ def build_plan(
                 {
                     "tests/test_mcp_sdk_dependency_contract.py",
                     "tests/test_optional_dependency_imports.py",
-                    "tests/test_meta_health.py::test_readme_mcp_entrypoints_are_cataloged_or_external",
+                    "tests/test_guide_health.py::test_readme_mcp_entrypoints_are_cataloged_or_external",
                 }
             )
             continue

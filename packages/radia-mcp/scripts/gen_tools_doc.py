@@ -1,12 +1,12 @@
 """Generate a local snapshot of all radia-mcp tools on demand.
 
 radia-mcp ships one MCP server per subpackage listed in
-radia_mcp.meta.catalog (cubit / build123d / radia-ngsolve / gmsh / ih /
+radia_mcp.guide.catalog (cubit / build123d / radia-ngsolve / gmsh / ih /
 peec / electromagnet / ... -- the count grows over time and is derived
 dynamically below, never hardcoded).  Each has its own FastMCP instance
 and console-script entry point.  This script imports each server module,
 enumerates its tools, and writes a unified Markdown snapshot for offline
-inspection. The live MCP ``tools/list`` response and ``radia_mcp.meta`` catalog
+inspection. The live MCP ``tools/list`` response and ``radia_mcp.guide`` catalog
 are authoritative; the generated file is intentionally not version-controlled.
 
 Usage:
@@ -24,7 +24,7 @@ from pathlib import Path
 PKG_ROOT = Path(__file__).resolve().parent.parent
 DOC_PATH = PKG_ROOT / "docs" / "TOOLS.md"
 
-# Auto-derive the server list from radia_mcp.meta.catalog so this
+# Auto-derive the server list from radia_mcp.guide.catalog so this
 # script stays in sync with the canonical catalog. Previously this
 # was a hardcoded list of 9 entries and silently fell behind the
 # 27-subpackage batch additions (caught by the 2026-05-24 review).
@@ -33,7 +33,7 @@ sys.path.insert(0, str(PKG_ROOT / "src"))
 # debugging may expose legacy individual gates with the ``full`` profile, but
 # that deliberately larger list is not a public API catalog.
 os.environ["RADIA_MCP_TOOL_PROFILE"] = "core"
-from radia_mcp.meta.catalog import CATALOG  # noqa: E402
+from radia_mcp.guide.catalog import CATALOG  # noqa: E402
 
 # (subpackage_name, console_script, header_blurb)
 SERVERS = [
@@ -77,7 +77,7 @@ def render() -> str:
         "Local snapshot generated from each server's production `core` "
         "`mcp.list_tools()` via "
         "`scripts/gen_tools_doc.py`. The live `tools/list` response and "
-        "`radia_mcp.meta` catalog are authoritative."
+        "`radia_mcp.guide` catalog are authoritative."
     )
     out.append("")
     out.append(

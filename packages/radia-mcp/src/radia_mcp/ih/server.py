@@ -37,7 +37,7 @@ from radia_mcp.common.lazy_call import lazy_callable
 evaluate_team36_json = lazy_callable(".team36_gate", "evaluate_team36_json", __package__)
 team36_contract = lazy_callable(".team36_gate", "team36_contract", __package__)
 from radia_mcp.common import register_status_tool
-from radia_mcp.meta.catalog import CATALOG
+from radia_mcp.guide.catalog import CATALOG
 
 mcp = FastMCP("ih")
 
