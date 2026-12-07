@@ -34,6 +34,7 @@ from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 from .knowledge import TOPICS, get_knowledge
 from radia_mcp.common.lazy_call import lazy_callable
+from radia_mcp.common.selftest import serve_or_selftest
 _rotating_conductor_periodic_settling_gate = lazy_callable(".periodic_settling_gate", "rotating_conductor_periodic_settling_gate", __package__)
 _team28_cycle_averaged_motion_gate = lazy_callable(".team28_dynamic_gate", "team28_cycle_averaged_motion_gate", __package__)
 
@@ -136,22 +137,11 @@ def maglev_force_torque_method_agreement_gate(
 ) -> str:
     """Apply the shared Force agreement gate to MagLev force/torque results."""
 
-    from ..force.gates import force_torque_method_agreement_gate
+    from ..force.gates import force_torque_method_agreement_report
 
-    try:
-        result = force_torque_method_agreement_gate(
-            primary,
-            independent,
-            maximum_force_relative_difference=maximum_force_relative_difference,
-            maximum_torque_relative_difference=maximum_torque_relative_difference,
-        )
-    except (TypeError, ValueError) as exc:
-        result = {
-            "policy": "radia.force-torque-method-agreement/v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return force_torque_method_agreement_report(
+        primary, independent, maximum_force_relative_difference, maximum_torque_relative_difference
+    )
 
 
 @_validation.tool()
@@ -248,12 +238,7 @@ register_topics_tool(
 
 
 def main():
-    if "--selftest" in sys.argv:
-        print("maglev MCP server self-test:")
-        print(f"  knowledge: {len(get_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "maglev", {"knowledge": get_knowledge})
 
 
 if __name__ == "__main__":

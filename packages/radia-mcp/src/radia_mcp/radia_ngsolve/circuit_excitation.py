@@ -23,6 +23,7 @@ from typing import Any
 
 from .airgap_element import annular_rotation_phase, planar_translation_phase
 from radia_mcp._shared.numbers import strict_finite as _finite
+from radia_mcp._shared.values import nonempty_text as _name
 
 
 SCHEMA = "radia.circuit-age-application.v1"
@@ -50,13 +51,6 @@ def _phasor(value: Any, label: str) -> complex:
 
 def _pair(value: complex) -> list[float]:
     return [float(value.real), float(value.imag)]
-
-
-def _name(value: Any, label: str) -> str:
-    result = str(value or "").strip()
-    if not result:
-        raise ValueError(f"{label} must be a non-empty string")
-    return result
 
 
 def _compile_motion(motion: Any, problem_kind: str) -> dict[str, Any] | None:

@@ -18,6 +18,11 @@ from typing import Any
 
 import numpy as np
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_positive = partial(finite_number, positive=True)
+
 
 
 MODEL_SCHEMA = "radia.vol2d-transient-model.v1"
@@ -29,13 +34,6 @@ _OPERATIONS = {"initialize", "step", "reset", "terminate"}
 def _sha(value: Any) -> str:
     payload = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _matrix(value: Any, label: str) -> np.ndarray:

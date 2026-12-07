@@ -6,6 +6,7 @@ private paths, product-run numeric references, or provenance.
 """
 
 from __future__ import annotations
+from radia_mcp.common.topics import section_text
 
 
 OVERVIEW = """\
@@ -227,10 +228,4 @@ SECTIONS = {
 
 def get_deck_bridge(topic: str = "overview") -> str:
     """Return public-safe motor deck bridge knowledge for radia-motor."""
-    t = topic.strip().lower()
-    if t == "all":
-        return "\n\n---\n\n".join(SECTIONS[key] for key in SECTIONS)
-    if t not in SECTIONS:
-        valid = ", ".join(sorted(SECTIONS))
-        return f"Unknown topic {t!r}. Valid topics: {valid}\n"
-    return SECTIONS[t]
+    return section_text(topic, SECTIONS)

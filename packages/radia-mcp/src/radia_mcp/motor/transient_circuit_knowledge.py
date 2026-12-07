@@ -45,6 +45,7 @@ fewer time steps than the circuit-level resolution.
 """
 
 from __future__ import annotations
+from radia_mcp.common.topics import section_text
 
 
 LANGE_2009 = """\
@@ -612,10 +613,4 @@ def get_transient_circuit_knowledge(topic: str = "lange_2009") -> str:
     Args:
         topic: section name; "all" returns everything.
     """
-    t = topic.strip().lower()
-    if t == "all":
-        return "\n\n---\n\n".join(SECTIONS[k] for k in SECTIONS)
-    if t not in SECTIONS:
-        valid = ", ".join(sorted(SECTIONS))
-        return f"Unknown topic {t!r}. Valid topics: {valid}\n"
-    return SECTIONS[t]
+    return section_text(topic, SECTIONS)

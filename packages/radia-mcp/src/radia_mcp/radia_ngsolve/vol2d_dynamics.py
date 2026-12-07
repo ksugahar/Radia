@@ -31,6 +31,11 @@ from .vol2d_circuit import (
 from radia_mcp._shared.numbers import finite_complex as _complex_value
 from radia_mcp._shared.numbers import time_axis as _time_axis
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_positive = partial(finite_number, positive=True)
+
 
 
 MATERIAL_SCHEMA = "radia.vol2d-material-contract.v1"
@@ -49,13 +54,6 @@ def _package_version() -> str:
         return metadata.version("radia-mcp")
     except metadata.PackageNotFoundError:
         return "unknown"
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _complex_pair(value: complex | float) -> list[float]:

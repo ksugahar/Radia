@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from .circuit_system import analyze_circuit_field
+from radia_mcp._shared.values import package_version as _package_version, require_vol_line
 
 
 MESH_SCHEMA = "radia.netgen-vol-2d.v1"
@@ -31,13 +32,6 @@ MU0 = 4.0e-7 * math.pi
 _FAMILIES = {"P1", "Q1", "P2", "Q2", "P2_curved", "Q2_curved"}
 _MAX_MCP_POINTS = 4096
 _MAX_MCP_CELLS = 8192
-
-
-def _package_version() -> str:
-    try:
-        return version("radia-mcp")
-    except PackageNotFoundError:
-        return "source-tree"
 
 
 @dataclass(frozen=True)
@@ -160,10 +154,7 @@ def parse_netgen_2d_vol(text: str, *, source_name: str | None = None) -> Netgen2
         return None
 
     def required(context: str) -> str:
-        value = next_data_line()
-        if value is None:
-            raise ValueError(f"unexpected end of .vol while reading {context}")
-        return value
+        return require_vol_line(next_data_line(), context)
 
     def count(context: str) -> int:
         value = int(required(context).split()[0])

@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from radia_mcp.common import register_status_tool, register_topics_tool
 
 from .knowledge import get_pinn_documentation, TOPICS
+from radia_mcp.common.selftest import serve_or_selftest
 
 mcp = FastMCP("pinn")
 
@@ -48,12 +49,7 @@ register_topics_tool(
 
 
 def main():
-    if "--selftest" in sys.argv:
-        print("PINN MCP server self-test:")
-        print(f"  pinn('all'): {len(pinn('all'))} chars")
-        print("  PASSED")
-        return
-    mcp.run(transport="stdio")
+    serve_or_selftest(mcp, "PINN", {"pinn": pinn})
 
 
 if __name__ == "__main__":

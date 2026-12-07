@@ -25,6 +25,8 @@ from __future__ import annotations
 from collections import Counter
 from .build123d_v45_identity import boolean_v45_ok, loft_v45_ok
 import math
+from radia_mcp._shared.values import float_or_none as as_float, int_or_none as as_int
+from radia_mcp._shared.values import name_list as as_list
 
 try:
     from build123d import (Axis, Box, BuildLine, BuildSketch, CenterArc, Circle, Compound, Cylinder,
@@ -2299,13 +2301,6 @@ def shape_transition_role_metadata_gate(
     which downstream Cubit material/block labels should appear in sidecars.
     """
 
-    def as_list(value):
-        if value is None:
-            return []
-        if isinstance(value, str):
-            return [part.strip() for part in value.replace(";", ",").split(",") if part.strip()]
-        return [str(item).strip() for item in value if str(item).strip()]
-
     normalized = []
     for row in list(rows):
         item = dict(row)
@@ -2539,13 +2534,6 @@ def shape_cubit_meshing_scheme_intent_gate(
 
     def text(value):
         return str(value or "").strip()
-
-    def as_list(value):
-        if value is None:
-            return []
-        if isinstance(value, str):
-            return [part.strip() for part in value.replace(";", ",").split(",") if part.strip()]
-        return [str(item).strip() for item in value if str(item).strip()]
 
     def norm_scheme(value):
         value = text(value).lower()
@@ -9391,18 +9379,6 @@ def shape_cubit_quality_ledger_handoff_gate(
 
     def as_text(value):
         return str(value or "").strip()
-
-    def as_float(value):
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return None
-
-    def as_int(value):
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return None
 
     def has_bbox(row):
         bbox = row.get("bounding_box") or row.get("bbox")

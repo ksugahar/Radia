@@ -28,6 +28,7 @@ Section map:
 """
 
 from __future__ import annotations
+from radia_mcp.common.topics import section_text
 
 # -----------------------------------------------------------------
 # Section content
@@ -832,10 +833,4 @@ def get_onelab_knowledge(topic: str = "overview") -> str:
     Args:
         topic: section name (see SECTIONS keys) or "all" for everything.
     """
-    t = topic.strip().lower()
-    if t == "all":
-        return "\n\n---\n\n".join(SECTIONS[k] for k in SECTIONS)
-    if t not in SECTIONS:
-        valid = ", ".join(sorted(SECTIONS))
-        return f"Unknown topic {t!r}. Valid topics: {valid}\n"
-    return SECTIONS[t]
+    return section_text(topic, SECTIONS)

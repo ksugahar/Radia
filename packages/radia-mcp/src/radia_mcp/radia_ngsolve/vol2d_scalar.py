@@ -35,6 +35,11 @@ from .vol2d_postprocess import (
 )
 from radia_mcp._shared.numbers import strict_finite as _finite
 from radia_mcp._shared.numbers import finite_complex as _complex
+from functools import partial
+from radia_mcp._shared.numbers import strict_finite
+
+_positive = partial(strict_finite, positive=True)
+
 
 
 SCALAR_SCHEMA = "radia.vol2d-scalar-analysis.v1"
@@ -42,13 +47,6 @@ REPLAY_SCHEMA = "radia.vol2d-scalar-replay.v1"
 _PHYSICS = {"electrostatic", "current_flow", "steady_heat", "transient_heat"}
 _FORMULATIONS = {"planar", "axisymmetric"}
 _EPS0 = 8.8541878128e-12
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _pair(value: complex | float) -> list[float]:

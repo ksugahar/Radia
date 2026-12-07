@@ -19,6 +19,7 @@ from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 from .knowledge import get_knowledge, TOPICS
 from radia_mcp.common.lazy_call import lazy_callable
+from radia_mcp.common.selftest import serve_or_selftest
 _proximity_pair_gate = lazy_callable(".proximity_pair_gate", "litz_proximity_approximation_pair_gate", __package__)
 
 mcp = FastMCP("litz-wire")
@@ -68,12 +69,7 @@ register_topics_tool(
 
 
 def main():
-    if "--selftest" in sys.argv:
-        print("litz_wire MCP server self-test:")
-        print(f"  knowledge: {len(get_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "litz_wire", {"knowledge": get_knowledge})
 
 
 if __name__ == "__main__":

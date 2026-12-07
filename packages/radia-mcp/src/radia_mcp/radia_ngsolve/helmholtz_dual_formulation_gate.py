@@ -6,15 +6,11 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_values
 
+_array = partial(finite_values, nonempty=False)
 
-def _array(value: object, name: str, expected: int | None = None) -> list[float]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be an array")
-    parsed = [_finite(item, f"{name}[{index}]") for index, item in enumerate(value)]
-    if expected is not None and len(parsed) != expected:
-        raise ValueError(f"{name} must contain {expected} values")
-    return parsed
 
 
 def helmholtz_dual_formulation_axis_gate(summary: Mapping[str, object]) -> dict[str, Any]:

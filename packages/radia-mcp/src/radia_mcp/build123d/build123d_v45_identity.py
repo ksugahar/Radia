@@ -3,13 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-
-
-def _sha(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    text = value
-    return len(text) == 64 and all(char in "0123456789abcdef" for char in text.lower())
+from radia_mcp._shared.identity_checks import is_sha256 as _sha
 
 
 def _same(identity: Mapping[str, object], *names: str) -> bool:

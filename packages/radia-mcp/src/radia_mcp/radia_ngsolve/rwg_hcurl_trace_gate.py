@@ -6,6 +6,10 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+
+_nonnegative = partial(_finite, nonnegative=True)
+
 
 
 _POLICY_LIMITS = {
@@ -14,13 +18,6 @@ _POLICY_LIMITS = {
     "de_rham": 1.0e-12,
     "reference": 1.0e-10,
 }
-
-
-def _nonnegative(value: object, name: str) -> float:
-    parsed = _finite(value, name)
-    if parsed < 0.0:
-        raise ValueError(f"{name} must be nonnegative")
-    return parsed
 
 
 def _integer(value: object, name: str) -> int:

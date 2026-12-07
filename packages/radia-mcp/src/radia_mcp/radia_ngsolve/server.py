@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.lint_report import format_findings as _format_findings
 from mcp.types import ToolAnnotations
 from .. import __version__
 from radia_mcp.common import register_status_tool
@@ -336,19 +337,6 @@ def _lint_file(filepath: str) -> list[dict]:
     severity_order = {'CRITICAL': 0, 'HIGH': 1, 'MODERATE': 2, 'LOW': 3, 'INFO': 4, 'ERROR': -1}
     findings.sort(key=lambda f: (severity_order.get(f['severity'], 9), f['line']))
     return findings
-
-
-def _format_findings(filepath: str, findings: list[dict]) -> str:
-    """Format findings for display."""
-    if not findings:
-        return f"[OK] {filepath}: No issues found."
-
-    lines = [f"[{len(findings)} issue(s)] {filepath}:"]
-    for f in findings:
-        lines.append(
-            f"  L{f['line']:>4d} [{f['severity']}] {f['rule']}: {f['message']}"
-        )
-    return '\n'.join(lines)
 
 
 @mcp.tool()

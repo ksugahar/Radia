@@ -26,6 +26,12 @@ import numpy as np
 
 from .vol2d_dynamics import _open_space, _prepare_request, assemble_vol2d_dynamics
 from radia_mcp._shared.numbers import strict_finite as _finite
+from functools import partial
+from radia_mcp._shared.numbers import strict_finite
+from radia_mcp._shared.values import package_version as _package_version
+
+_positive = partial(strict_finite, positive=True)
+
 
 
 POSTPROCESS_SCHEMA = "radia.vol2d-postprocess-analysis.v1"
@@ -34,13 +40,6 @@ _MAX_SWEEP_ROWS = 32
 _MAX_POINT_PROBES = 128
 _MAX_PATH_SAMPLES = 2048
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-
-
-def _package_version() -> str:
-    try:
-        return version("radia-mcp")
-    except PackageNotFoundError:
-        return "source-tree"
 
 
 def _canonical(value: Any) -> str:
@@ -55,13 +54,6 @@ def _sha(value: Any) -> str:
             value, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _sequence(value: Any, label: str, *, nonempty: bool = True) -> Sequence[Any]:

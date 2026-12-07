@@ -6,15 +6,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
-
-
-def _rows(value: object, name: str, minimum: int) -> list[Mapping[str, object]]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be an array")
-    rows = list(value)
-    if len(rows) < minimum or any(not isinstance(row, Mapping) for row in rows):
-        raise ValueError(f"{name} must contain at least {minimum} objects")
-    return rows
+from radia_mcp._shared.values import object_rows as _rows
 
 
 def _relative_l2(left: list[float], right: list[float]) -> float:

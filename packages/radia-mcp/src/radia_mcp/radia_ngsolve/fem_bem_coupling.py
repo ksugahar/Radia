@@ -43,19 +43,7 @@ from ngsolve import (
 from ._direct import solve_symmetric
 from netgen.occ import Sphere, Pnt, OCCGeometry
 
-from .bem_integral import laplace_exterior_dtn
-
-
-def _dense_ng(mat, ndof):
-    """Densify an NGSolve operator into a numpy array (ndof × ndof)."""
-    e = mat.CreateColVector()
-    y = mat.CreateColVector()
-    D = np.zeros((ndof, ndof), dtype=complex)
-    for j in range(ndof):
-        e[:] = 0.0; e[j] = 1.0
-        y.data = mat * e
-        D[:, j] = y.FV().NumPy()[:]
-    return D
+from .bem_integral import _dense_mat as _dense_ng, laplace_exterior_dtn
 
 
 def _coupling_matrix(fes_vol, fes_bnd, intorder, bnd_outer):

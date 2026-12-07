@@ -6,6 +6,7 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
+from radia_mcp._shared.values import object_rows as _rows
 
 
 def _count(value: object, name: str) -> int:
@@ -14,15 +15,6 @@ def _count(value: object, name: str) -> int:
     if parsed != integer:
         raise ValueError(f"{name} must be an integer")
     return integer
-
-
-def _rows(value: object, name: str, minimum: int) -> list[Mapping[str, object]]:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-        raise ValueError(f"{name} must be an array")
-    rows = list(value)
-    if len(rows) < minimum or any(not isinstance(row, Mapping) for row in rows):
-        raise ValueError(f"{name} must contain at least {minimum} objects")
-    return rows
 
 
 def _relative(actual: float, reference: float) -> float:

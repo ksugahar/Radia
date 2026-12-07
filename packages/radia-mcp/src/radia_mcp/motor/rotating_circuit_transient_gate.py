@@ -4,13 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
-
-
-def _finite_float(value: Any, name: str) -> float:
-    parsed = float(value)
-    if not math.isfinite(parsed):
-        raise ValueError(f"{name} must be finite")
-    return parsed
+from radia_mcp._shared.numbers import finite_number as _finite_float
 
 
 def _finite_vector(value: Any, name: str, expected: int | None = None) -> list[float]:

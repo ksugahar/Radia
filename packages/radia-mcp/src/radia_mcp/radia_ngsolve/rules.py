@@ -847,19 +847,28 @@ def check_efie_sibc_use_scalar_bie(filepath: str, lines: List[str]) -> List[Dict
 # ============================================================
 
 
-def check_objbckg_no_lambda(filepath: str, lines: List[str]) -> List[Dict]:
-    """CRITICAL: rad.ObjBckg() must receive a callable, not a list."""
-    findings = []
-    pattern = re.compile(r'rad\.ObjBckg\s*\(\s*\[')
-    for i, line in enumerate(lines, 1):
-        if pattern.search(line):
-            findings.append({
-                'line': i, 'severity': 'CRITICAL',
-                'rule': 'objbckg-needs-callable',
-                'message': 'rad.ObjBckg() requires a callable, not a list. '
-                           'Use: rad.ObjBckg(lambda p: [Bx, By, Bz])',
-            })
-    return findings
+def _line_pattern_rule(name: str, doc: str, pattern: str, severity: str, rule: str, message: str,
+                       *, skip_comments: bool):
+    """A rule that reports every line matching ``pattern`` (comment lines skipped if asked)."""
+    compiled = re.compile(pattern)
+
+    def check(filepath: str, lines: List[str]) -> List[Dict]:
+        return [
+            {'line': i, 'severity': severity, 'rule': rule, 'message': message}
+            for i, line in enumerate(lines, 1)
+            if not (skip_comments and line.strip().startswith('#')) and compiled.search(line)
+        ]
+
+    check.__name__ = check.__qualname__ = name
+    check.__doc__ = doc
+    return check
+
+
+check_objbckg_no_lambda = _line_pattern_rule(
+    "check_objbckg_no_lambda", "CRITICAL: rad.ObjBckg() must receive a callable, not a list.",
+    r'rad\.ObjBckg\s*\(\s*\[', 'CRITICAL', 'objbckg-needs-callable',
+    'rad.ObjBckg() requires a callable, not a list. Use: rad.ObjBckg(lambda p: [Bx, By, Bz])',
+    skip_comments=False)
 
 
 def check_missing_utidelall(filepath: str, lines: List[str]) -> List[Dict]:
@@ -904,30 +913,16 @@ def check_hardcoded_absolute_paths(filepath: str, lines: List[str]) -> List[Dict
     return findings
 
 
-def check_removed_fldunits(filepath: str, lines: List[str]) -> List[Dict]:
-    """HIGH: rad.FldUnits() has been removed."""
-    findings = []
-    pattern = re.compile(r'(?:rad\.)?FldUnits\s*\(')
-    for i, line in enumerate(lines, 1):
-        if not line.strip().startswith('#') and pattern.search(line):
-            findings.append({
-                'line': i, 'severity': 'HIGH', 'rule': 'removed-fldunits',
-                'message': 'rad.FldUnits() removed. Radia always uses meters.',
-            })
-    return findings
+check_removed_fldunits = _line_pattern_rule(
+    "check_removed_fldunits", "HIGH: rad.FldUnits() has been removed.",
+    r'(?:rad\.)?FldUnits\s*\(', 'HIGH', 'removed-fldunits',
+    'rad.FldUnits() removed. Radia always uses meters.', skip_comments=True)
 
 
-def check_removed_fldbatch(filepath: str, lines: List[str]) -> List[Dict]:
-    """HIGH: FldBatch/FldA/FldPhi removed."""
-    findings = []
-    pattern = re.compile(r'(?:rad\.)?(?:FldBatch|FldA|FldPhi)\s*\(')
-    for i, line in enumerate(lines, 1):
-        if not line.strip().startswith('#') and pattern.search(line):
-            findings.append({
-                'line': i, 'severity': 'HIGH', 'rule': 'removed-fldbatch',
-                'message': 'Use rad.Fld(obj, field_type, points) with (N,3) for batch.',
-            })
-    return findings
+check_removed_fldbatch = _line_pattern_rule(
+    "check_removed_fldbatch", "HIGH: FldBatch/FldA/FldPhi removed.",
+    r'(?:rad\.)?(?:FldBatch|FldA|FldPhi)\s*\(', 'HIGH', 'removed-fldbatch',
+    'Use rad.Fld(obj, field_type, points) with (N,3) for batch.', skip_comments=True)
 
 
 def check_removed_solver_apis(filepath: str, lines: List[str]) -> List[Dict]:
@@ -988,17 +983,10 @@ def check_docstring_hardcoded_mm(filepath: str, lines: List[str]) -> List[Dict]:
     return findings
 
 
-def check_build_release_path(filepath: str, lines: List[str]) -> List[Dict]:
-    """LOW: build/Release path import may be outdated."""
-    findings = []
-    pattern = re.compile(r"sys\.path\.insert.*['\"].*build/Release['\"]")
-    for i, line in enumerate(lines, 1):
-        if pattern.search(line):
-            findings.append({
-                'line': i, 'severity': 'LOW', 'rule': 'build-release-path',
-                'message': 'Prefer src/radia which has the latest binaries.',
-            })
-    return findings
+check_build_release_path = _line_pattern_rule(
+    "check_build_release_path", "LOW: build/Release path import may be outdated.",
+    r"sys\.path\.insert.*['\"].*build/Release['\"]", 'LOW', 'build-release-path',
+    'Prefer src/radia which has the latest binaries.', skip_comments=False)
 
 
 def check_scattered_eddy_missing_a0(filepath: str, lines: List[str]) -> List[Dict]:
@@ -1578,21 +1566,11 @@ def check_objarccur_missing_axis(filepath: str, lines: List[str]) -> List[Dict]:
     return findings
 
 
-def check_matsatisofrm_multiple_lists(filepath: str, lines: List[str]) -> List[Dict]:
-    """HIGH: MatSatIsoFrm takes ONE nested list, not 3 positional lists."""
-    findings = []
-    pat = re.compile(r'MatSatIsoFrm\(\s*\[[^\[\]]*\]\s*,\s*\[')
-    for i, line in enumerate(lines, 1):
-        if not line.strip().startswith('#') and pat.search(line):
-            findings.append({
-                'line': i, 'severity': 'HIGH', 'rule': 'matsatisofrm-multiple-lists',
-                'message': (
-                    'MatSatIsoFrm takes a SINGLE nested list '
-                    '[[ksi1,ms1],[ksi2,ms2],...], not 3 positional lists -> '
-                    'TypeError. Wrap them: MatSatIsoFrm([[..],[..],[..]]).'
-                ),
-            })
-    return findings
+check_matsatisofrm_multiple_lists = _line_pattern_rule(
+    "check_matsatisofrm_multiple_lists", "HIGH: MatSatIsoFrm takes ONE nested list, not 3 positional lists.",
+    r'MatSatIsoFrm\(\s*\[[^\[\]]*\]\s*,\s*\[', 'HIGH', 'matsatisofrm-multiple-lists',
+    'MatSatIsoFrm takes a SINGLE nested list [[ksi1,ms1],[ksi2,ms2],...], not 3 positional lists -> '
+    'TypeError. Wrap them: MatSatIsoFrm([[..],[..],[..]]).', skip_comments=True)
 
 
 def check_magnetization_looks_tesla(filepath: str, lines: List[str]) -> List[Dict]:

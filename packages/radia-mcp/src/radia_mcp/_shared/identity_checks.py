@@ -7,6 +7,7 @@ copied verbatim into every module.
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from collections.abc import Mapping, Sequence
 
 from radia_mcp._shared.numbers import is_finite_real as is_finite_number
@@ -18,6 +19,15 @@ def is_sha256(value: object) -> bool:
         return False
     text = value.lower()
     return len(text) == 64 and all(character in "0123456789abcdef" for character in text)
+
+
+def is_aware_timestamp(value: object) -> bool:
+    """An ISO-8601 timestamp (``Z`` allowed) that carries a time zone."""
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None
 
 
 def result_digest_accepted(row: Mapping[str, object]) -> bool:

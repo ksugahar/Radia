@@ -27,6 +27,7 @@ from .validation_lanes_knowledge import (
     lane_template,
     validate_motor_validation_artifact,
 )
+from radia_mcp._shared.values import json_object as _loads_object
 
 
 PRIMARY_COMPARISON_LANES = ("ngsolve_age", "hdiv_mmm_hcurl_eddy_bubble")
@@ -286,16 +287,6 @@ def format_motor_triple_check_plan(plan: Mapping[str, Any]) -> str:
     lines.append("")
     lines.append(plan["closure"]["learning_rule"])
     return "\n".join(lines).rstrip()
-
-
-def _loads_object(value: Mapping[str, Any] | str) -> Mapping[str, Any]:
-    if isinstance(value, Mapping):
-        return value
-    parsed = json.loads(value)
-    if not isinstance(parsed, Mapping):
-        msg = "artifact JSON must decode to an object"
-        raise TypeError(msg)
-    return parsed
 
 
 def _identity_digests(artifact: Any) -> tuple[str, ...] | None:

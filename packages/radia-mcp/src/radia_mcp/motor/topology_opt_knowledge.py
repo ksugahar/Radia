@@ -16,6 +16,7 @@ warm-up.
 """
 
 from __future__ import annotations
+from radia_mcp.common.topics import section_text
 
 
 WAKAO_AUTOENCODER_LS = """\
@@ -455,10 +456,4 @@ def get_topology_opt_knowledge(topic: str = "wakao_ae_ls") -> str:
     Args:
         topic: section name; "all" returns everything.
     """
-    t = topic.strip().lower()
-    if t == "all":
-        return "\n\n---\n\n".join(SECTIONS[k] for k in SECTIONS)
-    if t not in SECTIONS:
-        valid = ", ".join(sorted(SECTIONS))
-        return f"Unknown topic {t!r}. Valid topics: {valid}\n"
-    return SECTIONS[t]
+    return section_text(topic, SECTIONS)

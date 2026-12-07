@@ -7,20 +7,11 @@ from collections.abc import Mapping, Sequence
 
 from .adjoint_weakform_identity_v52 import validate_public_v52_identity
 from radia_mcp._shared.identity_checks import is_sha256 as _digest, generation_closed as _generation_closed, result_digest_accepted as _result_identity_ok
+from radia_mcp._shared.numbers import parse_finite_values as _finite_sequence
 
 
 _EIGENMODE = "eigenmode_frequency_normalization_phase_subspace_mesh_owner_identity"
 _CONTINUATION = "continuation_branch_predictor_corrector_loadpath_turningpoint_owner_identity"
-
-
-def _finite_sequence(value: object) -> list[float] | None:
-    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or not value:
-        return None
-    try:
-        values = [float(item) for item in value]
-    except (TypeError, ValueError):
-        return None
-    return values if all(math.isfinite(item) for item in values) else None
 
 
 def _eigenmode_ok(row: Mapping[str, object]) -> bool:

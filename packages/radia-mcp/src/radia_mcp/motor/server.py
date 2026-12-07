@@ -786,6 +786,46 @@ def motor_circuit_field_analysis(analysis_json: str) -> str:
     return json.dumps(result, indent=2, sort_keys=True)
 
 
+async def _run_owned_worker(analysis_json: str, *, module: str, label: str, schema: str,
+                            timeout_s: float) -> str:
+    """Run one analysis in its own worker process; a timeout kills only that worker."""
+    process = None
+    try:
+        json.loads(analysis_json)
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-m",
+            module,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await asyncio.wait_for(
+            process.communicate(analysis_json.encode("utf-8")),
+            timeout=timeout_s,
+        )
+        if process.returncode != 0:
+            message = stderr.decode("utf-8", errors="replace").strip()
+            raise _WorkerFailed(message[-1000:] or f"{label} failed")
+        result = _decode_owned_worker_json(stdout)
+    except asyncio.TimeoutError:
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.wait()
+        result = {"schema": schema, "status": "timeout",
+                  "error": f"{label} exceeded {timeout_s:g} seconds"}
+    except asyncio.CancelledError:
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.wait()
+        raise
+    except _WorkerFailed as exc:
+        result = {"schema": schema, "status": "worker_failed", "error": str(exc)}
+    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
+        result = {"schema": schema, "status": "invalid_input", "error": str(exc)}
+    return json.dumps(result, indent=2, sort_keys=True)
+
+
 @mcp.tool()
 async def motor_vol2d_circuit_analysis(analysis_json: str) -> str:
     """Analyze a Netgen dimension-2 ``.vol`` and its coupled field circuit.
@@ -799,52 +839,8 @@ async def motor_vol2d_circuit_analysis(analysis_json: str) -> str:
     before the v2 series/parallel circuit kernel is evaluated.
     """
 
-    process = None
-    try:
-        json.loads(analysis_json)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "radia_mcp.radia_ngsolve.vol2d_worker",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(analysis_json.encode("utf-8")),
-            timeout=120.0,
-        )
-        if process.returncode != 0:
-            message = stderr.decode("utf-8", errors="replace").strip()
-            raise _WorkerFailed(message[-1000:] or "vol2d worker failed")
-        result = _decode_owned_worker_json(stdout)
-    except asyncio.TimeoutError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        result = {
-            "schema": "radia.vol2d-circuit-analysis.v1",
-            "status": "timeout",
-            "error": "vol2d worker exceeded 120 seconds",
-        }
-    except asyncio.CancelledError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        raise
-    except _WorkerFailed as exc:
-        result = {
-            "schema": "radia.vol2d-circuit-analysis.v1",
-            "status": "worker_failed",
-            "error": str(exc),
-        }
-    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        result = {
-            "schema": "radia.vol2d-circuit-analysis.v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return await _run_owned_worker(analysis_json, module="radia_mcp.radia_ngsolve.vol2d_worker",
+                                   label="vol2d worker", schema="radia.vol2d-circuit-analysis.v1", timeout_s=120.0)
 
 
 @mcp.tool()
@@ -857,52 +853,8 @@ async def motor_vol2d_dynamic_analysis(analysis_json: str) -> str:
     worker so timeout or cancellation never terminates a shared solver session.
     """
 
-    process = None
-    try:
-        json.loads(analysis_json)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "radia_mcp.radia_ngsolve.vol2d_dynamics_worker",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(analysis_json.encode("utf-8")),
-            timeout=120.0,
-        )
-        if process.returncode != 0:
-            message = stderr.decode("utf-8", errors="replace").strip()
-            raise _WorkerFailed(message[-1000:] or "vol2d dynamics worker failed")
-        result = _decode_owned_worker_json(stdout)
-    except asyncio.TimeoutError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        result = {
-            "schema": "radia.vol2d-dynamic-analysis.v1",
-            "status": "timeout",
-            "error": "vol2d dynamics worker exceeded 120 seconds",
-        }
-    except asyncio.CancelledError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        raise
-    except _WorkerFailed as exc:
-        result = {
-            "schema": "radia.vol2d-dynamic-analysis.v1",
-            "status": "worker_failed",
-            "error": str(exc),
-        }
-    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        result = {
-            "schema": "radia.vol2d-dynamic-analysis.v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return await _run_owned_worker(analysis_json, module="radia_mcp.radia_ngsolve.vol2d_dynamics_worker",
+                                   label="vol2d dynamics worker", schema="radia.vol2d-dynamic-analysis.v1", timeout_s=120.0)
 
 
 _PERIODIC_STEP_REUSE_SCHEMA = "radia-mcp.motor.periodic-step-reuse.v1"
@@ -999,52 +951,8 @@ async def motor_vol2d_force_analysis(analysis_json: str) -> str:
     owned worker that can be cancelled without touching shared solver sessions.
     """
 
-    process = None
-    try:
-        json.loads(analysis_json)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "radia_mcp.radia_ngsolve.vol2d_force_worker",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(analysis_json.encode("utf-8")),
-            timeout=120.0,
-        )
-        if process.returncode != 0:
-            message = stderr.decode("utf-8", errors="replace").strip()
-            raise _WorkerFailed(message[-1000:] or "vol2d force worker failed")
-        result = _decode_owned_worker_json(stdout)
-    except asyncio.TimeoutError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        result = {
-            "schema": "radia.vol2d-force-analysis.v1",
-            "status": "timeout",
-            "error": "vol2d force worker exceeded 120 seconds",
-        }
-    except asyncio.CancelledError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        raise
-    except _WorkerFailed as exc:
-        result = {
-            "schema": "radia.vol2d-force-analysis.v1",
-            "status": "worker_failed",
-            "error": str(exc),
-        }
-    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        result = {
-            "schema": "radia.vol2d-force-analysis.v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return await _run_owned_worker(analysis_json, module="radia_mcp.radia_ngsolve.vol2d_force_worker",
+                                   label="vol2d force worker", schema="radia.vol2d-force-analysis.v1", timeout_s=120.0)
 
 
 @mcp.tool(
@@ -1066,52 +974,8 @@ async def motor_age_periodic_motion_analysis(analysis_json: str) -> str:
     sessions.
     """
 
-    process = None
-    try:
-        json.loads(analysis_json)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "radia_mcp.radia_ngsolve.age_periodic_motion_worker",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(analysis_json.encode("utf-8")),
-            timeout=180.0,
-        )
-        if process.returncode != 0:
-            message = stderr.decode("utf-8", errors="replace").strip()
-            raise _WorkerFailed(message[-1000:] or "AGE periodic-motion worker failed")
-        result = _decode_owned_worker_json(stdout)
-    except asyncio.TimeoutError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        result = {
-            "schema": "radia.age-periodic-motion-analysis.v1",
-            "status": "timeout",
-            "error": "AGE periodic-motion worker exceeded 180 seconds",
-        }
-    except asyncio.CancelledError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        raise
-    except _WorkerFailed as exc:
-        result = {
-            "schema": "radia.age-periodic-motion-analysis.v1",
-            "status": "worker_failed",
-            "error": str(exc),
-        }
-    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        result = {
-            "schema": "radia.age-periodic-motion-analysis.v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return await _run_owned_worker(analysis_json, module="radia_mcp.radia_ngsolve.age_periodic_motion_worker",
+                                   label="AGE periodic-motion worker", schema="radia.age-periodic-motion-analysis.v1", timeout_s=180.0)
 
 
 @mcp.tool(
@@ -1179,52 +1043,8 @@ async def motor_vol2d_postprocess_analysis(analysis_json: str) -> str:
     terminate a shared CAE session.
     """
 
-    process = None
-    try:
-        json.loads(analysis_json)
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "radia_mcp.radia_ngsolve.vol2d_postprocess_worker",
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(
-            process.communicate(analysis_json.encode("utf-8")),
-            timeout=180.0,
-        )
-        if process.returncode != 0:
-            message = stderr.decode("utf-8", errors="replace").strip()
-            raise _WorkerFailed(message[-1000:] or "vol2d postprocess worker failed")
-        result = _decode_owned_worker_json(stdout)
-    except asyncio.TimeoutError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        result = {
-            "schema": "radia.vol2d-postprocess-analysis.v1",
-            "status": "timeout",
-            "error": "vol2d postprocess worker exceeded 180 seconds",
-        }
-    except asyncio.CancelledError:
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.wait()
-        raise
-    except _WorkerFailed as exc:
-        result = {
-            "schema": "radia.vol2d-postprocess-analysis.v1",
-            "status": "worker_failed",
-            "error": str(exc),
-        }
-    except (json.JSONDecodeError, OSError, TypeError, ValueError, RuntimeError) as exc:
-        result = {
-            "schema": "radia.vol2d-postprocess-analysis.v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return await _run_owned_worker(analysis_json, module="radia_mcp.radia_ngsolve.vol2d_postprocess_worker",
+                                   label="vol2d postprocess worker", schema="radia.vol2d-postprocess-analysis.v1", timeout_s=180.0)
 
 
 @mcp.tool()
@@ -1506,22 +1326,11 @@ def motor_force_torque_method_agreement_gate(
     frame, pivot, force, and torque, is owned by the common Force layer.
     """
 
-    from ..force.gates import force_torque_method_agreement_gate
+    from ..force.gates import force_torque_method_agreement_report
 
-    try:
-        result = force_torque_method_agreement_gate(
-            primary,
-            independent,
-            maximum_force_relative_difference=maximum_force_relative_difference,
-            maximum_torque_relative_difference=maximum_torque_relative_difference,
-        )
-    except (TypeError, ValueError) as exc:
-        result = {
-            "policy": "radia.force-torque-method-agreement/v1",
-            "status": "invalid_input",
-            "error": str(exc),
-        }
-    return json.dumps(result, indent=2, sort_keys=True)
+    return force_torque_method_agreement_report(
+        primary, independent, maximum_force_relative_difference, maximum_torque_relative_difference
+    )
 
 
 @_validation.tool()

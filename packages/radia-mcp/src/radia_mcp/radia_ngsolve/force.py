@@ -3876,6 +3876,22 @@ def plane_wave_intensity_from_electric_field(
     raise ValueError("amplitude must be 'rms' or 'peak'")
 
 
+def _normal_momentum_flux(flux, name, absorptance, reflectance, speed):
+    """``(absorptance + 2 reflectance) flux / c`` for a normally incident wave.
+
+    With ``flux`` an intensity [W/m^2] this is a pressure [Pa]; with a power
+    [W] it is a force [N].
+    """
+    flux = float(flux)
+    speed = float(speed)
+    if flux < 0.0:
+        raise ValueError(f"{name} must be >= 0")
+    if speed <= 0.0:
+        raise ValueError("speed must be > 0")
+    absorptance, reflectance = _validate_optical_coefficients(absorptance, reflectance)
+    return (absorptance + 2.0 * reflectance) * flux / speed
+
+
 def radiation_pressure_from_intensity(
     intensity_W_per_m2,
     absorptance=1.0,
@@ -3895,14 +3911,7 @@ def radiation_pressure_from_intensity(
     stress helpers above.
     """
 
-    intensity = float(intensity_W_per_m2)
-    speed = float(speed)
-    if intensity < 0.0:
-        raise ValueError("intensity_W_per_m2 must be >= 0")
-    if speed <= 0.0:
-        raise ValueError("speed must be > 0")
-    absorptance, reflectance = _validate_optical_coefficients(absorptance, reflectance)
-    return (absorptance + 2.0 * reflectance) * intensity / speed
+    return _normal_momentum_flux(intensity_W_per_m2, "intensity_W_per_m2", absorptance, reflectance, speed)
 
 
 def radiation_force_from_power(
@@ -3913,14 +3922,7 @@ def radiation_force_from_power(
 ):
     """Normal force [N] from normally incident time-average RF/optical power."""
 
-    power = float(power_W)
-    speed = float(speed)
-    if power < 0.0:
-        raise ValueError("power_W must be >= 0")
-    if speed <= 0.0:
-        raise ValueError("speed must be > 0")
-    absorptance, reflectance = _validate_optical_coefficients(absorptance, reflectance)
-    return (absorptance + 2.0 * reflectance) * power / speed
+    return _normal_momentum_flux(power_W, "power_W", absorptance, reflectance, speed)
 
 
 def radiation_force_from_normal_scattering(

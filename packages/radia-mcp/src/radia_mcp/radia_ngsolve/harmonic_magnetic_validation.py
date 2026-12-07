@@ -13,6 +13,11 @@ import ngsolve as ng
 import numpy as np
 from netgen.geom2d import unit_square
 from ._direct import solve_symmetric
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_positive = partial(finite_number, positive=True)
+
 
 
 SCHEMA = "radia.harmonic-magnetic-validation.v1"
@@ -33,13 +38,6 @@ def _csr_sha256(matrix: Any) -> str:
         digest.update(np.asarray(contiguous.shape, dtype=np.int64).tobytes())
         digest.update(contiguous.tobytes())
     return digest.hexdigest()
-
-
-def _positive(value: object, name: str) -> float:
-    parsed = float(value)
-    if not math.isfinite(parsed) or parsed <= 0.0:
-        raise ValueError(f"{name} must be finite and positive")
-    return parsed
 
 
 def _solve_case(

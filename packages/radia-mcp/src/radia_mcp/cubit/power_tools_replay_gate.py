@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping, Sequence
+from radia_mcp._shared.values import contains_in_order as _subsequence
 
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -34,14 +35,6 @@ def _ids(value: object, name: str) -> list[int]:
 
 def _normalized(value: object) -> str:
     return " ".join(str(value).strip().lower().split())
-
-
-def _subsequence(commands: Sequence[str], required: Sequence[str]) -> bool:
-    cursor = 0
-    for command in commands:
-        if cursor < len(required) and required[cursor] in command:
-            cursor += 1
-    return cursor == len(required)
 
 
 def cubit_partial_volume_hex_diagnosis_gate(

@@ -22,30 +22,22 @@ from .airgap_machine import (
 from .solve import machine_symmetry_sector
 from .vol2d_circuit import MU0, _runtime_vol_path, parse_netgen_2d_vol
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+from radia_mcp._shared.values import package_version as _package_version
+
+_positive = partial(finite_number, positive=True)
+
 
 
 SCHEMA = "radia.age-periodic-motion-analysis.v1"
 SECTOR_SCHEMA = "radia.age-periodic-sector.v1"
 
 
-def _package_version() -> str:
-    try:
-        return version("radia-mcp")
-    except PackageNotFoundError:
-        return "source-tree"
-
-
 def _sha(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-
-
-def _positive(value: Any, label: str) -> float:
-    result = _finite(value, label)
-    if result <= 0.0:
-        raise ValueError(f"{label} must be positive")
-    return result
 
 
 def _positive_int(value: Any, label: str, *, maximum: int | None = None) -> int:

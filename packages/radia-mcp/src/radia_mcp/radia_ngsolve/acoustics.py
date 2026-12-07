@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import cmath
 import math
+from radia_mcp._shared.values import first_present, truthy
 
 
 _NONBOUNDARY_PROBLEM_FAMILIES = {
@@ -254,17 +255,9 @@ def acoustic_method_selection_manifest_gate(manifest, expected_problem_family=No
     if not isinstance(manifest, dict):
         raise ValueError("manifest must be a dictionary")
 
-    def get(*names, default=None):
-        for name in names:
-            if name in manifest and manifest[name] is not None:
-                return manifest[name]
-        return default
+    get = lambda *names, default=None: first_present(manifest, *names, default=default)
 
-    def as_bool(*names):
-        value = get(*names, default=False)
-        if isinstance(value, str):
-            return value.strip().lower() in {"1", "true", "yes", "y", "on"}
-        return bool(value)
+    as_bool = lambda *names: truthy(get(*names, default=False))
 
     def has_text(*names):
         value = get(*names)
@@ -397,11 +390,7 @@ def acoustic_fembem_gmsh_artifact_manifest_gate(manifest):
     if not isinstance(manifest, dict):
         raise ValueError("manifest must be a dictionary")
 
-    def get(*names, default=None):
-        for name in names:
-            if name in manifest and manifest[name] is not None:
-                return manifest[name]
-        return default
+    get = lambda *names, default=None: first_present(manifest, *names, default=default)
 
     def lower(*names):
         return str(get(*names, default="")).strip().lower()
@@ -410,11 +399,7 @@ def acoustic_fembem_gmsh_artifact_manifest_gate(manifest):
         value = get(*names)
         return value is not None and str(value).strip() != ""
 
-    def as_bool(*names):
-        value = get(*names, default=False)
-        if isinstance(value, str):
-            return value.strip().lower() in {"1", "true", "yes", "y", "on"}
-        return bool(value)
+    as_bool = lambda *names: truthy(get(*names, default=False))
 
     checks = {
         "schema_recorded": has_text("schema"),

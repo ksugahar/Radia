@@ -37,6 +37,7 @@ from .eddy_current_knowledge import get_eddy_current_knowledge
 from .force_motion_knowledge import get_force_motion_knowledge
 from .ndt_inverse_knowledge import get_ndt_inverse_knowledge
 from .special_knowledge import get_special_knowledge
+from radia_mcp.common.selftest import serve_or_selftest
 
 
 mcp = FastMCP("team-benchmark")
@@ -228,17 +229,7 @@ register_status_tool(
 
 def main():
     """Entry point for team-benchmark."""
-    if "--selftest" in sys.argv:
-        print("team_benchmark MCP server self-test:")
-        print(f"  catalog: {len(get_catalog_knowledge('all'))} chars")
-        print(f"  magnetostatic: {len(get_magnetostatic_knowledge('all'))} chars")
-        print(f"  eddy_current: {len(get_eddy_current_knowledge('all'))} chars")
-        print(f"  force_motion: {len(get_force_motion_knowledge('all'))} chars")
-        print(f"  ndt_inverse: {len(get_ndt_inverse_knowledge('all'))} chars")
-        print(f"  special: {len(get_special_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "team_benchmark", {"catalog": get_catalog_knowledge, "magnetostatic": get_magnetostatic_knowledge, "eddy_current": get_eddy_current_knowledge, "force_motion": get_force_motion_knowledge, "ndt_inverse": get_ndt_inverse_knowledge, "special": get_special_knowledge})
 
 
 if __name__ == "__main__":

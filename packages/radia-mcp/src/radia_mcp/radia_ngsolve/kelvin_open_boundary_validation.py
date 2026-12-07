@@ -8,6 +8,11 @@ import math
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
+from functools import partial
+from radia_mcp._shared.numbers import finite_number
+
+_finite_positive = partial(finite_number, positive=True)
+
 
 SCHEMA = "radia.kelvin-open-boundary-validation.v1"
 
@@ -17,13 +22,6 @@ def _sha256(value: object) -> str:
         value, ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("ascii")
     return hashlib.sha256(raw).hexdigest()
-
-
-def _finite_positive(value: object, name: str) -> float:
-    parsed = float(value)
-    if not math.isfinite(parsed) or parsed <= 0.0:
-        raise ValueError(f"{name} must be finite and positive")
-    return parsed
 
 
 def run_kelvin_open_boundary_validation(request: Mapping[str, Any]) -> dict[str, Any]:

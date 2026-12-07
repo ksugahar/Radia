@@ -7,6 +7,10 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 from radia_mcp._shared.numbers import finite_number as _finite
+from functools import partial
+
+_nonnegative = partial(_finite, nonnegative=True)
+
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -18,13 +22,6 @@ _SPACE = {
     "strict_name": "tensor_product_hdiv_order1",
     "simplex_analogue": "BDM1",
 }
-
-
-def _nonnegative(value: Any, name: str) -> float:
-    parsed = _finite(value, name)
-    if parsed < 0.0:
-        raise ValueError(f"{name} must be nonnegative")
-    return parsed
 
 
 def _correlation(value: Any, name: str) -> float:

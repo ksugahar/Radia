@@ -11,6 +11,7 @@ from radia_mcp.common.tool_group import CoarseToolRegistry
 
 from .knowledge import get_accelerator_documentation, TOPICS
 from radia_mcp.common.lazy_call import lazy_callable
+from radia_mcp.common.selftest import serve_or_selftest
 build_magnetic_trajectory_pair_gate = lazy_callable(".magnetic_trajectory_gate", "magnetic_trajectory_pair_gate", __package__)
 
 mcp = FastMCP("accelerator")
@@ -67,12 +68,7 @@ register_topics_tool(
 
 
 def main():
-    if "--selftest" in sys.argv:
-        print("Accelerator MCP server self-test:")
-        print(f"  accelerator('all'): {len(accelerator('all'))} chars")
-        print("  PASSED")
-        return
-    mcp.run(transport="stdio")
+    serve_or_selftest(mcp, "Accelerator", {"accelerator": accelerator})
 
 
 if __name__ == "__main__":

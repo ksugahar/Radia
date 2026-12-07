@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from radia_mcp._shared.numbers import finite_field_values as _series
 
 
 _SERIES_KEYS = (
@@ -16,16 +17,6 @@ _SERIES_KEYS = (
     "inductance_h",
 )
 _OBSERVABLE_KEYS = _SERIES_KEYS[1:]
-
-
-def _series(row: dict[str, Any], key: str) -> list[float]:
-    value = row.get(key)
-    if not isinstance(value, list):
-        raise ValueError(f"{key} must be a list")
-    parsed = [float(item) for item in value]
-    if not parsed or not all(math.isfinite(item) for item in parsed):
-        raise ValueError(f"{key} must contain finite values")
-    return parsed
 
 
 def _relative_error(left: float, right: float) -> float:

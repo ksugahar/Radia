@@ -34,6 +34,7 @@ from .efficiency_safety_knowledge import get_efficiency_safety_knowledge
 from .fod_knowledge import get_fod_knowledge
 from .applications_knowledge import get_applications_knowledge
 from .alternatives_knowledge import get_alternatives_knowledge
+from radia_mcp.common.selftest import serve_or_selftest
 
 
 mcp = FastMCP("pcb")
@@ -228,17 +229,7 @@ register_status_tool(
 
 def main():
     """Entry point for pcb."""
-    if "--selftest" in sys.argv:
-        print("wpt MCP server self-test:")
-        print(f"  overview: {len(get_overview_knowledge('all'))} chars")
-        print(f"  coil_compensation: {len(get_coil_compensation_knowledge('all'))} chars")
-        print(f"  efficiency_safety: {len(get_efficiency_safety_knowledge('all'))} chars")
-        print(f"  fod: {len(get_fod_knowledge('all'))} chars")
-        print(f"  applications: {len(get_applications_knowledge('all'))} chars")
-        print(f"  alternatives: {len(get_alternatives_knowledge('all'))} chars")
-        print("OK")
-        return
-    mcp.run()
+    serve_or_selftest(mcp, "wpt", {"overview": get_overview_knowledge, "coil_compensation": get_coil_compensation_knowledge, "efficiency_safety": get_efficiency_safety_knowledge, "fod": get_fod_knowledge, "applications": get_applications_knowledge, "alternatives": get_alternatives_knowledge})
 
 
 if __name__ == "__main__":
