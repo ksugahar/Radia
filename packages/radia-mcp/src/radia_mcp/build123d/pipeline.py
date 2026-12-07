@@ -130,7 +130,7 @@ def _stage_cad_multi(regions, out_dir: Path, label: str, *, units: str) -> dict:
 
     stats = {
         "stage": "cad",
-        "ok": all(p.is_valid for p in parts),
+        "ok": bool(parts) and all(p.is_valid for p in parts),
         "step": str(step),
         "regions": [
             {"index": i, "name": names[i],

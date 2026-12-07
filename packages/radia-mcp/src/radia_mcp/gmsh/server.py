@@ -22,12 +22,12 @@ Usage:
 
 import errno
 import sys
-from collections import Counter
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
 from radia_mcp.common import register_status_tool
+from radia_mcp.common.lint_report import format_findings, lint_directory, lint_directory_summary
 from radia_mcp.common.tool_group import CoarseToolRegistry
 from .detect import detect_capabilities
 from .gmsh_examples import get_gmsh_examples
@@ -144,84 +144,9 @@ def _lint_file(filepath: str) -> list[dict]:
     return findings
 
 
-def _format_findings(filepath: str, findings: list[dict]) -> str:
-    """Format findings for display."""
-    if not findings:
-        return f"[OK] {filepath}: No issues found."
-
-    lines = [f"[{len(findings)} issue(s)] {filepath}:"]
-    for f in findings:
-        lines.append(
-            f"  L{f['line']:>4d} [{f['severity']}] {f['rule']}: {f['message']}"
-        )
-    return '\n'.join(lines)
-
-
 def _lint_directory_summary(directory: str = "docs", top_n: int = 10) -> dict:
-    """Machine-readable directory lint summary for loop/audit bookkeeping."""
-    d = Path(directory)
-    if not d.is_absolute():
-        d = PROJECT_ROOT / d
-    if not d.exists():
-        return {
-            "ok": False,
-            "error": f"Directory not found: {d}",
-            "directory": str(d),
-        }
-
-    py_files = sorted(d.rglob("*.py"))
-    limit = max(0, min(int(top_n), 50))
-    by_severity = Counter({"CRITICAL": 0, "HIGH": 0, "MODERATE": 0, "LOW": 0})
-    by_rule: Counter[str] = Counter()
-    top_files = []
-    total_findings = 0
-
-    for py_file in py_files:
-        findings = _lint_file(str(py_file))
-        if not findings:
-            continue
-        total_findings += len(findings)
-        try:
-            rel_path = py_file.relative_to(PROJECT_ROOT).as_posix()
-        except ValueError:
-            rel_path = str(py_file)
-        top_files.append({"path": rel_path, "findings": len(findings)})
-        for finding in findings:
-            by_severity[str(finding.get("severity", "UNKNOWN"))] += 1
-            by_rule[str(finding.get("rule", "unknown"))] += 1
-
-    top_rules = [
-        {
-            "rule": rule,
-            "count": count,
-            "action": _RULE_REMEDIATIONS.get(
-                rule,
-                "Inspect representative findings and add a specific remediation note.",
-            ),
-        }
-        for rule, count in sorted(by_rule.items(), key=lambda item: (-item[1], item[0]))[:limit]
-    ]
-
-    return {
-        "ok": True,
-        "directory": str(d),
-        "files_scanned": len(py_files),
-        "files_with_findings": len(top_files),
-        "total_findings": total_findings,
-        "clean": total_findings == 0,
-        "by_severity": dict(by_severity),
-        "top_rules": top_rules,
-        "dominant_rule": top_rules[0] if top_rules else None,
-        "top_files": sorted(top_files, key=lambda item: (-item["findings"], item["path"]))[:limit],
-    }
-
-
-
-
-
-
-
-
+    return lint_directory_summary(directory, lint_file=_lint_file, project_root=PROJECT_ROOT, top_n=top_n,
+                                  remediations=_RULE_REMEDIATIONS, summary_tool="gmsh_audit_summary")
 
 
 # ============================================================
@@ -253,7 +178,7 @@ def lint_gmsh_script(filepath: str) -> str:
         return f"Error: Not a Python file: {p}"
 
     findings = _lint_file(str(p))
-    return _format_findings(str(p), findings)
+    return format_findings(str(p), findings)
 
 
 @mcp.tool()
@@ -264,41 +189,7 @@ def lint_gmsh_directory(directory: str = "docs") -> str:
     Args:
         directory: Directory path relative to project root (default: "docs").
     """
-    d = Path(directory)
-    if not d.is_absolute():
-        d = PROJECT_ROOT / d
-    if not d.exists():
-        return f"Error: Directory not found: {d}"
-
-    py_files = sorted(d.rglob("*.py"))
-    if not py_files:
-        return f"No Python files found in {directory}."
-
-    total_findings = 0
-    file_results = []
-    summary = {'CRITICAL': 0, 'HIGH': 0, 'MODERATE': 0, 'LOW': 0}
-
-    for py_file in py_files:
-        findings = _lint_file(str(py_file))
-        if findings:
-            total_findings += len(findings)
-            file_results.append(_format_findings(str(py_file), findings))
-            for f in findings:
-                sev = f['severity']
-                if sev in summary:
-                    summary[sev] += 1
-
-    if total_findings == 0:
-        return f"[OK] All {len(py_files)} files clean."
-
-    header = (
-        f"GMSH Lint: {total_findings} issue(s) in "
-        f"{len(file_results)}/{len(py_files)} files\n"
-        f"  CRITICAL: {summary['CRITICAL']}  HIGH: {summary['HIGH']}  "
-        f"MODERATE: {summary['MODERATE']}  LOW: {summary['LOW']}\n"
-    )
-    return header + "\n".join(file_results)
-
+    return lint_directory(directory, lint_file=_lint_file, project_root=PROJECT_ROOT, title="GMSH Lint")
 
 @mcp.tool()
 def gmsh_audit_summary(directory: str = "docs", top_n: int = 10) -> dict:
@@ -2289,7 +2180,7 @@ $EndNodeData
                                                   'numsubedges', 'gmsh-builder'))]
         if gmsh_findings:
             issues += len(gmsh_findings)
-            print(_format_findings(str(py_file), gmsh_findings))
+            print(format_findings(str(py_file), gmsh_findings))
 
     # Structural .msh audit over the same durable lanes (no Jacobians:
     # keep the repo audit light and gmsh-free).

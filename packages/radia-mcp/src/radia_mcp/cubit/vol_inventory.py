@@ -4329,6 +4329,10 @@ def _summarize_vol_boundary_domain_ownership(
         issues.append("surface rows reference unknown volume domains")
     if unreferenced_volume_domains:
         issues.append("volume domains are absent from all boundary/interface descriptors")
+    if not volume_rows:
+        issues.append("no volume-domain rows: ownership not checked")
+    if not surface_rows:
+        issues.append("no surface rows: ownership not checked")
 
     return {
         "status": "ok" if not issues else "needs_attention",

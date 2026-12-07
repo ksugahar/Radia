@@ -48,6 +48,8 @@ from radia_mcp.cubit.knowledge.format_routing import get_format_routing_document
 from radia_mcp.cubit.knowledge.coreform_webinars import get_coreform_webinar_documentation
 from radia_mcp.cubit.vol_inventory import cubit_hex_geometry_refinement_gate, cubit_live_mixed_mesh_python_gate as _cubit_live_mixed_mesh_python_gate, cubit_mapped_boundary_layer_shell_gate as _cubit_mapped_boundary_layer_shell_gate, cubit_sweep_along_curve_gate as _cubit_sweep_along_curve_gate, cubit_partitioned_sweep_compatibility_gate as _cubit_partitioned_sweep_compatibility_gate, cubit_pyramid_degenerate_hex_export_gate as _cubit_pyramid_degenerate_hex_export_gate, cubit_webcut_conformal_hex_gate as _cubit_webcut_conformal_hex_gate, cubit_webcut_journal_execution_gate as _cubit_webcut_journal_execution_gate, cubit_helical_partition_mesh_gate as _cubit_helical_partition_mesh_gate, cubit_source_journal_replay_gate as _cubit_source_journal_replay_gate, cubit_boundary_layer_candidate_gate as _cubit_boundary_layer_candidate_gate, cubit_boundary_layer_journal_recovery_gate as _cubit_boundary_layer_journal_recovery_gate, cubit_embedded_region_mixed_transition_gate as _cubit_embedded_region_mixed_transition_gate, cubit_embedded_pipe_source_recovery_gate as _cubit_embedded_pipe_source_recovery_gate, cubit_mixed_order_series_inventory_gate, summarize_netgen_vol_inventory
 from radia_mcp.common.lazy_call import lazy_callable
+from radia_mcp.common.lint_report import format_findings, lint_directory, lint_directory_summary
+from radia_mcp.common.capped import capped
 _cubit_loft_high_order_vol_series_gate = lazy_callable(".high_order_export_gate", "cubit_loft_high_order_vol_series_gate", __package__)
 _cubit_helical_conductor_source_gate = lazy_callable(".helical_conductor_gate", "cubit_helical_conductor_source_gate", __package__)
 _cubit_region_owned_mixed_mesh_gate = lazy_callable(".helical_conductor_gate", "cubit_region_owned_mixed_mesh_gate", __package__)
@@ -165,77 +167,9 @@ def _lint_file(filepath: str) -> list[dict]:
 	return findings
 
 
-def _format_findings(filepath: str, findings: list[dict]) -> str:
-	"""Format findings for display."""
-	if not findings:
-		return f"[OK] {filepath}: No issues found."
-
-	lines = [f"[{len(findings)} issue(s)] {filepath}:"]
-	for f in findings:
-		lines.append(
-			f"  L{f['line']:>4d} [{f['severity']}] {f['rule']}: {f['message']}"
-		)
-	return '\n'.join(lines)
-
-
 def _lint_directory_summary(directory: str = "examples", top_n: int = 10) -> dict:
-	"""Machine-readable directory lint summary for loop/audit bookkeeping."""
-	d = Path(directory)
-	if not d.is_absolute():
-		d = PROJECT_ROOT / d
-
-	if not d.exists():
-		return {
-			"ok": False,
-			"error": f"Directory not found: {d}",
-			"directory": str(d),
-		}
-
-	py_files = sorted(d.rglob("*.py"))
-	limit = max(0, min(int(top_n), 50))
-	by_severity = Counter({"CRITICAL": 0, "HIGH": 0, "MODERATE": 0, "LOW": 0})
-	by_rule: Counter[str] = Counter()
-	top_files = []
-	total_findings = 0
-
-	for py_file in py_files:
-		findings = _lint_file(str(py_file))
-		if not findings:
-			continue
-		total_findings += len(findings)
-		try:
-			rel_path = py_file.relative_to(PROJECT_ROOT).as_posix()
-		except ValueError:
-			rel_path = str(py_file)
-		top_files.append({"path": rel_path, "findings": len(findings)})
-		for finding in findings:
-			by_severity[str(finding.get("severity", "UNKNOWN"))] += 1
-			by_rule[str(finding.get("rule", "unknown"))] += 1
-
-	top_rules = [
-		{
-			"rule": rule,
-			"count": count,
-			"action": _RULE_REMEDIATIONS.get(
-				rule,
-				"Inspect representative findings and add a specific remediation note.",
-			),
-		}
-		for rule, count in sorted(by_rule.items(), key=lambda item: (-item[1], item[0]))[:limit]
-	]
-
-	return {
-		"ok": True,
-		"directory": str(d),
-		"files_scanned": len(py_files),
-		"files_with_findings": len(top_files),
-		"total_findings": total_findings,
-		"clean": total_findings == 0,
-		"by_severity": dict(by_severity),
-		"top_rules": top_rules,
-		"dominant_rule": top_rules[0] if top_rules else None,
-		"top_files": sorted(top_files, key=lambda item: (-item["findings"], item["path"]))[:limit],
-	}
+	return lint_directory_summary(directory, lint_file=_lint_file, project_root=PROJECT_ROOT, top_n=top_n,
+	                              remediations=_RULE_REMEDIATIONS, summary_tool="cubit_audit_summary")
 
 
 # ============================================================
@@ -1726,7 +1660,7 @@ def lint_cubit_script(filepath: str) -> str:
 		return f"Error: Not a Python file: {p}"
 
 	findings = _lint_file(str(p))
-	return _format_findings(str(p), findings)
+	return format_findings(str(p), findings)
 
 
 @mcp.tool()
@@ -1739,54 +1673,7 @@ def lint_cubit_directory(directory: str = "examples") -> str:
 	Args:
 	    directory: Directory path relative to project root (default: "examples").
 	"""
-	d = Path(directory)
-	if not d.is_absolute():
-		d = PROJECT_ROOT / d
-
-	if not d.exists():
-		return f"Error: Directory not found: {d}"
-
-	# Collect all .py files
-	py_files = sorted(d.rglob("*.py"))
-
-	if not py_files:
-		return f"No Python files found in {directory}."
-
-	# Lint all files
-	total_findings = 0
-	file_results = []
-	summary_by_severity = {'CRITICAL': 0, 'HIGH': 0, 'MODERATE': 0, 'LOW': 0}
-
-	for py_file in py_files:
-		findings = _lint_file(str(py_file))
-		if findings:
-			total_findings += len(findings)
-			rel_path = py_file.relative_to(PROJECT_ROOT) if py_file.is_relative_to(PROJECT_ROOT) else py_file
-			file_results.append(_format_findings(str(rel_path), findings))
-			for f in findings:
-				sev = f['severity']
-				if sev in summary_by_severity:
-					summary_by_severity[sev] += 1
-
-	# Build output
-	output_parts = [
-		f"Cubit Export Lint Report: {len(py_files)} files scanned, {total_findings} issues found.",
-		"",
-		f"Summary: {summary_by_severity['CRITICAL']} CRITICAL, "
-		f"{summary_by_severity['HIGH']} HIGH, "
-		f"{summary_by_severity['MODERATE']} MODERATE, "
-		f"{summary_by_severity['LOW']} LOW",
-		"",
-	]
-
-	if file_results:
-		output_parts.append("=" * 70)
-		output_parts.extend(file_results)
-	else:
-		output_parts.append("All files passed!")
-
-	return '\n'.join(output_parts)
-
+	return lint_directory(directory, lint_file=_lint_file, project_root=PROJECT_ROOT, title="Cubit Export Lint Report")
 
 @mcp.tool()
 def cubit_audit_summary(directory: str = "examples", top_n: int = 10) -> dict:
@@ -3955,7 +3842,7 @@ def cubit_ask(query: str, limit: int = 6,
 		"status": "ok",
 		"query": q,
 		"total": len(results),
-		"results": results[: max(1, int(limit))],
+		**capped("results", results, max(1, int(limit)), rest="call cubit_ask again with a larger limit"),
 	}, indent=2, ensure_ascii=False)
 
 

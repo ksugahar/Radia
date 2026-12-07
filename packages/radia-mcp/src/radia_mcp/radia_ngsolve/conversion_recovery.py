@@ -94,7 +94,7 @@ def converted_model_recovery_summary(records, require_source_slots=()):
         "policy": "converted_model_recovery_requires_stub_and_lane_checks",
         "n_records": len(rows),
         "by_tool": dict(by_tool),
-        "all_passed": all(row["pass"] for row in rows),
+        "all_passed": bool(rows) and all(row["pass"] for row in rows),
         "stub_geometry_tools": stub_tools,
         "open_learning_lane_tools": open_lanes,
         "ready_for_reuse_count": sum(1 for row in rows if row["ready_for_reuse"]),
