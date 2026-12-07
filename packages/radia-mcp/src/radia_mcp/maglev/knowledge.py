@@ -78,7 +78,7 @@ TOPICS: dict[str, str] = {
     "halbach_arrays": "Halbach array maglev / Inductrack: passive track coils, threshold-velocity self-stability",
     # -- levitation FORCE physics (force that lifts + stationary/industrial uses) --
     "induction_levitation": "Eddy-current (AC) lift force: jumping/Thomson ring, mutual-inductance circuit model, force vs frequency, perfect-conductor image limit",
-    "eml_melting": "Electromagnetic levitation MELTING (EML): containerless molten metal, lift-vs-heat coupling, conical coils, microgravity TEMPUS/ISS-EML (ties to radia_mcp.ih)",
+    "eml_melting": "Electromagnetic levitation MELTING (EML): containerless molten metal, lift-vs-heat coupling, conical coils, microgravity TEMPUS/ISS-EML (ties to radia_mcp.induction_heating)",
     "magnetic_bearings": "Active magnetic bearings (AMB): F = k_i*i + k_x*x linearization, negative position stiffness, bias current, radial/axial, flywheels; passive PM + SC bearings",
     "superconducting": "Superconducting levitation: Meissner (unstable) vs flux pinning (stable 3D), HTS bulk YBCO, field-cooled vs ZFC, frozen-image force model, hysteresis",
     "diamagnetic": "Diamagnetic levitation: f = (chi/2mu0)*grad(B^2), pyrolytic graphite over PM array, Geim water/frog, the passive+static Earnshaw loophole",
@@ -1562,12 +1562,12 @@ oscillation, droplet ejection at high power).
 ## Relation to induction heating
 
 EML is "induction heating where the workpiece is the levitated sample".
-Everything in `radia_mcp.ih` about skin depth, SIBC, surface power
+Everything in `radia_mcp.induction_heating` about skin depth, SIBC, surface power
 density, and Karl/ESIM nonlinear surface impedance applies to the
 heating side; this server's `induction_levitation` + `force_computation`
 topics supply the lift side.  A full EML model couples:
 
-    PEEC / FEM-SIBC eddy currents  ->  P_heat (radia_mcp.ih)
+    PEEC / FEM-SIBC eddy currents  ->  P_heat (radia_mcp.induction_heating)
                                    \->  <J x B> lift (force_computation)
 
 ## Computing it in Radia
@@ -1578,13 +1578,13 @@ topics supply the lift side.  A full EML model couples:
    `force_computation`); compare against sample weight m*g to find the
    levitation gap and the minimum coil current.
 3. Heat = SIBC surface Joule loss; cross-check sample temperature vs the
-   melting point using `radia_mcp.ih` workpiece-power recipes.
+   melting point using `radia_mcp.induction_heating` workpiece-power recipes.
 4. The conical-coil field minimum is a geometry-optimisation target --
    pair with `radia_mcp.optuna` / `radia_mcp.bayesian_opt` to trade lift
    margin against overheating.
 
 ## Cross-references
-- `radia_mcp.ih` -- the heating side (skin depth, SIBC, P_wp)
+- `radia_mcp.induction_heating` -- the heating side (skin depth, SIBC, P_wp)
 - topic `induction_levitation` -- the lift physics
 - topic `force_computation` -- the <J x B> integral
 - `radia_mcp.peec` -- coil + sample eddy-current solver
@@ -1931,7 +1931,7 @@ EML), the cycle-average body force is
     F_z = integral_V  <f>_z  dV
 
 - This is the natural output of a PEEC + SIBC or FEM-SIBC eddy-current
-  solve (`radia_mcp.peec`, `radia_mcp.ih`): you already have the complex
+  solve (`radia_mcp.peec`, `radia_mcp.induction_heating`): you already have the complex
   surface/volume current J and field B at the drive frequency.
 - The same <J x conj(B)> field that gives lift also gives the MHD stir in
   an EML melt -- integrate the vertical component for lift, the full
@@ -1987,12 +1987,12 @@ number.
   (em_force_recipe, em_force_extras) -- the differential-forms derivation
   and the sign/gauge pitfalls.
 - Eddy-current J, B at frequency: `radia_mcp.peec` (PEEC+SIBC),
-  `radia_mcp.ih` (FEM-SIBC workpiece).
+  `radia_mcp.induction_heating` (FEM-SIBC workpiece).
 - Benchmark the result: topic `benchmarks` (TEAM 28).
 
 ## Cross-references
 - `radia_mcp.differential_forms` -- rigorous EM force (stress vs Lorentz)
-- `radia_mcp.peec` / `radia_mcp.ih` -- where <J x B> comes from
+- `radia_mcp.peec` / `radia_mcp.induction_heating` -- where <J x B> comes from
 - topic `benchmarks` -- numbers to check against
 """
 

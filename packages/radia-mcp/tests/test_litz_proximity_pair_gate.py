@@ -1,7 +1,7 @@
 import copy
 import json
 
-from radia_mcp.litz_transmission.proximity_pair_gate import (
+from radia_mcp.litz_wire.proximity_pair_gate import (
     litz_proximity_approximation_pair_gate,
 )
 

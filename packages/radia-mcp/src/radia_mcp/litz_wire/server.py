@@ -1,4 +1,4 @@
-"""MCP Server: radia_mcp.litz_transmission
+"""MCP Server: radia_mcp.litz_wire
 
 Litz wire + transmission line knowledge for high-frequency conductor analysis.
 
@@ -10,8 +10,8 @@ Cross-references:
 - `radia_mcp.pcb.coil_compensation` — Litz wire in WPT coils
 
 Usage:
-    litz-transmission              # stdio
-    litz-transmission --selftest   # self-test
+    litz-wire              # stdio
+    litz-wire --selftest   # self-test
 """
 import sys
 from mcp.server.fastmcp import FastMCP
@@ -21,12 +21,12 @@ from .knowledge import get_knowledge, TOPICS
 from radia_mcp.common.lazy_call import lazy_callable
 _proximity_pair_gate = lazy_callable(".proximity_pair_gate", "litz_proximity_approximation_pair_gate", __package__)
 
-mcp = FastMCP("litz-transmission")
-_validation = CoarseToolRegistry(mcp, namespace="litz_transmission")
+mcp = FastMCP("litz-wire")
+_validation = CoarseToolRegistry(mcp, namespace="litz_wire")
 
 
 @mcp.tool()
-def litz_transmission(topic: str = "overview") -> str:
+def litz_wire(topic: str = "overview") -> str:
     """
     Litz wire + transmission line knowledge.
 
@@ -53,23 +53,23 @@ _validation.install()
 
 register_status_tool(
     mcp,
-    server_name='litz-transmission',
+    server_name='litz-wire',
     description='Litz wire AC loss (Dowell, homogenization, magnetic-plated wire) + multiconductor transmission line theory',
-    subpackage='radia_mcp.litz_transmission',
-    related_servers=["peec", "ih", "pcb"],
+    subpackage='radia_mcp.litz_wire',
+    related_servers=["peec", "induction-heating", "pcb"],
 )
 
 
 register_topics_tool(
     mcp,
-    server_name='litz-transmission',
+    server_name='litz-wire',
     topics=TOPICS,
 )
 
 
 def main():
     if "--selftest" in sys.argv:
-        print("litz_transmission MCP server self-test:")
+        print("litz_wire MCP server self-test:")
         print(f"  knowledge: {len(get_knowledge('all'))} chars")
         print("OK")
         return

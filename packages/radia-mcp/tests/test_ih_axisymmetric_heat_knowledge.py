@@ -1,5 +1,5 @@
-from radia_mcp.ih.ih_knowledge import get_induction_heating_documentation
-from radia_mcp.ih.peec_knowledge import get_ih_peec_documentation
+from radia_mcp.induction_heating.ih_knowledge import get_induction_heating_documentation
+from radia_mcp.induction_heating.peec_knowledge import get_ih_peec_documentation
 from radia_mcp.radia_ngsolve.knowledge.axifem import get_axifem_documentation
 
 
@@ -136,13 +136,13 @@ def test_ih_peec_tool_leads_with_peec_routes_and_names_fem_check():
     """Guards: ih exposes PEEC as a main route and points to an independent FEM check."""
     import asyncio
 
-    from radia_mcp.ih.server import mcp
+    from radia_mcp.induction_heating.server import mcp
 
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert {"ih_peec", "ih_esim", "ih_sibc"} <= names, sorted(names)
+    assert {"induction_heating_peec", "induction_heating_esim", "induction_heating_sibc"} <= names, sorted(names)
     routes = get_ih_peec_documentation("routes")
     assert "PEEC + BEM-SIBC" in routes
-    assert 'ih_sibc(topic="ngsolve_recipes")' in routes
+    assert 'induction_heating_sibc(topic="ngsolve_recipes")' in routes
     assert "ngsolve-mcp" not in routes
     assert "av_coil_sigma" in routes
     assert get_induction_heating_documentation("peec_bem_sibc").startswith("Unknown topic")

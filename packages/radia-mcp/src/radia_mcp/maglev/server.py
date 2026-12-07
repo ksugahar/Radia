@@ -15,7 +15,7 @@ Foster modal form; topic team28_dynamic_scope).  The former linear-drive materia
 radia_mcp.levitation server was consolidated into this one.
 
 Cross-references:
-- `radia_mcp.ih` — induction heating (EML = levitation + IH together)
+- `radia_mcp.induction_heating` — induction heating (EML = levitation + IH together)
 - `radia_mcp.fem` (potential_formulations) — A-phi / T-Omega / A-T gauges
 - `radia_mcp.team_benchmark.force_motion.problem_28` — TEAM 28 levitation benchmark
 - `radia_mcp.force` — shared force methods, sample integration, validation
@@ -236,7 +236,7 @@ register_status_tool(
     server_name='maglev',
     description='Magnetic levitation, UNIFIED: maglev systems (EMS/EDS/PM/SC/Halbach) + levitation FORCE physics (induction/EML/AMB/superconducting/diamagnetic/Earnshaw/force-computation). Lab research line: Radia IEM<->FEM weak coupling + Krylov/Foster reduced models for control-coupled maglev (Yano, CAE-AI).',
     subpackage='radia_mcp.maglev',
-    related_servers=["force", "mor", "motor", "ih"],
+    related_servers=["force", "mor", "motor", "induction-heating"],
 )
 
 

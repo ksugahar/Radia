@@ -274,20 +274,20 @@ def test_meta_catalog_exposes_selftest_and_heavy_audit_commands():
 def test_ih_catalog_tools_and_fem_links_match_status():
     import asyncio
 
-    from radia_mcp.ih.server import mcp
+    from radia_mcp.induction_heating.server import mcp
     from radia_mcp.guide.catalog import CATALOG
 
-    expected_tools = ["ih_peec", "ih_esim", "ih_sibc", "induction_heating"]
+    expected_tools = ["induction_heating_peec", "induction_heating_esim", "induction_heating_sibc", "induction_heating"]
     fem_keys = {"radia-mcp.ngsolve", "fem"}
-    entry = CATALOG["ih"]
+    entry = CATALOG["induction-heating"]
     assert entry["primary_tools"] == expected_tools
     assert fem_keys <= set(entry["related"])
-    assert all("ih" in CATALOG[key]["related"] for key in fem_keys)
+    assert all("induction-heating" in CATALOG[key]["related"] for key in fem_keys)
 
     async def check_tools():
         names = {tool.name for tool in await mcp.list_tools()}
         assert set(expected_tools) <= names
-        _, status = await mcp.call_tool("ih_status", {})
+        _, status = await mcp.call_tool("induction_heating_status", {})
         assert status["related_servers"] == entry["related"]
 
 
@@ -354,8 +354,8 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "radia_mcp.fusion_reactor": lambda: importlib.import_module("radia_mcp.fusion_reactor.server"),
         "radia_mcp.gmsh": lambda: importlib.import_module("radia_mcp.gmsh.server"),
         "radia_mcp.gnn": lambda: importlib.import_module("radia_mcp.gnn.server"),
-        "radia_mcp.ih": lambda: importlib.import_module("radia_mcp.ih.server"),
-        "radia_mcp.litz_transmission": lambda: importlib.import_module("radia_mcp.litz_transmission.server"),
+        "radia_mcp.induction_heating": lambda: importlib.import_module("radia_mcp.induction_heating.server"),
+        "radia_mcp.litz_wire": lambda: importlib.import_module("radia_mcp.litz_wire.server"),
         "radia_mcp.maglev": lambda: importlib.import_module("radia_mcp.maglev.server"),
         "radia_mcp.magnetic_materials": lambda: importlib.import_module("radia_mcp.magnetic_materials.server"),
         "radia_mcp.mathematica": lambda: importlib.import_module("radia_mcp.mathematica.server"),
@@ -380,7 +380,7 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "radia_mcp.radia_pcb": lambda: importlib.import_module("radia_mcp.radia_pcb.server"),
         "radia_mcp.radia_postprocess": lambda: importlib.import_module("radia_mcp.radia_postprocess.server"),
         "radia_mcp.radia_rna": lambda: importlib.import_module("radia_mcp.radia_rna.server"),
-        "radia_mcp.rna_mec": lambda: importlib.import_module("radia_mcp.rna_mec.server"),
+        "radia_mcp.reluctance_network": lambda: importlib.import_module("radia_mcp.reluctance_network.server"),
         "radia_mcp.streamfunction": lambda: importlib.import_module("radia_mcp.streamfunction.server"),
         "radia_mcp.team_benchmark": lambda: importlib.import_module("radia_mcp.team_benchmark.server"),
         "radia_mcp.topology_optimization": lambda: importlib.import_module("radia_mcp.topology_optimization.server"),
@@ -399,8 +399,8 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
             lambda: importlib.import_module("radia_mcp.streamfunction.knowledge"),
             lambda: importlib.import_module("radia_mcp.streamfunction.streamfunction_knowledge"),
         ),
-        "ih": (
-            lambda: importlib.import_module("radia_mcp.ih.ih_knowledge"),
+        "induction-heating": (
+            lambda: importlib.import_module("radia_mcp.induction_heating.ih_knowledge"),
         ),
         "peec": (
             lambda: importlib.import_module("radia_mcp.peec.peec_knowledge"),
@@ -414,11 +414,11 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "fusion-reactor": (
             lambda: importlib.import_module("radia_mcp.fusion_reactor.knowledge"),
         ),
-        "litz-transmission": (
-            lambda: importlib.import_module("radia_mcp.litz_transmission.knowledge"),
+        "litz-wire": (
+            lambda: importlib.import_module("radia_mcp.litz_wire.knowledge"),
         ),
-        "rna-mec": (
-            lambda: importlib.import_module("radia_mcp.rna_mec.knowledge"),
+        "reluctance-network": (
+            lambda: importlib.import_module("radia_mcp.reluctance_network.knowledge"),
         ),
         "bayesian-opt": (
             lambda: importlib.import_module("radia_mcp.bayesian_opt.knowledge"),

@@ -11,7 +11,7 @@ conductors (Litz wire) and multiconductor transmission lines (MTL).
 The primary cross-references are:
   - radia_mcp.peec.carstensen_ac_copper_loss
   - radia_mcp.motor.hollaus_eddy
-  - radia_mcp.ih (workpiece SIBC + ESIM)
+  - radia_mcp.induction_heating (workpiece SIBC + ESIM)
   - radia_mcp.pcb (compensation network selection)
 
 All formulas are written in cp932-safe ASCII (no Unicode math).
@@ -130,7 +130,7 @@ measurement disagrees by > 50 %.
   with Carstensen / Ferreira per-strand loss formula
 - `radia_mcp.motor.hollaus_eddy` -- MSFEM for laminated cores
   (analogous eddy-current PDE in laminations)
-- `radia_mcp.ih` -- workpiece SIBC + ESIM
+- `radia_mcp.induction_heating` -- workpiece SIBC + ESIM
 - `radia_mcp.pcb.coil_compensation` -- Litz wire in WPT coils
 """
 

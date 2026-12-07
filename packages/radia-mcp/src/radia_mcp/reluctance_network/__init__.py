@@ -1,4 +1,4 @@
-"""radia_mcp.rna_mec: Reluctance Network Analysis + Magnetic Equivalent Circuit.
+"""radia_mcp.reluctance_network: Reluctance Network Analysis + Magnetic Equivalent Circuit.
 
 Covers RNA/MEC techniques + lab Sugahara group (田中/羽根) lineage:
 - RNA fundamentals (nodal / mesh-based MEC)

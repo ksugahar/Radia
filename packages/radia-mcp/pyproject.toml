@@ -117,7 +117,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "radia_mcp.blender" = ["colormaps.json"]
-"radia_mcp.ih" = ["prompts/*.md"]
+"radia_mcp.induction_heating" = ["prompts/*.md"]
 "radia_mcp.peec" = ["prompts/*.md"]
 "radia_mcp.cubit" = [
     "README.md",

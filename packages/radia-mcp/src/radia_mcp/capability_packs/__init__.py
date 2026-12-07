@@ -30,7 +30,7 @@ PACKS = {
         "subpackage": "radia_mcp.radia_ih",
         "description": "Induction heating: SIBC, ESIM, Karl iteration and screening physics",
         "profiles": {
-            "all": ("ih", "force", "mor"),
+            "all": ("induction_heating", "force", "mor"),
         },
     },
     "radia-mcp.maglev": {
@@ -58,7 +58,7 @@ PACKS = {
         "subpackage": "radia_mcp.radia_pcb",
         "description": "PCB coils, wireless power, PEEC and conductor losses",
         "profiles": {
-            "all": ("pcb", "peec", "litz_transmission"),
+            "all": ("pcb", "peec", "litz_wire"),
         },
     },
     "radia-mcp.acoustic": {
@@ -81,7 +81,7 @@ PACKS = {
         "subpackage": "radia_mcp.radia_rna",
         "description": "Reluctance network analysis / magnetic equivalent circuits and hysteresis modeling",
         "profiles": {
-            "all": ("rna_mec", "magnetic_materials"),
+            "all": ("reluctance_network", "magnetic_materials"),
         },
     },
 }

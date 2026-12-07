@@ -53,10 +53,10 @@ def test_consolidated_fem_usage_and_inline_ih_recipe():
     from radia_mcp.fem.fem_reference_topics import KELVIN_TOPICS
     from radia_mcp.fem.fem_reference_topics import WEAK_FORM_TOPICS
     from radia_mcp.fem.server import fem_gauge_open_boundary
-    from radia_mcp.ih.server import ih_sibc
+    from radia_mcp.induction_heating.server import induction_heating_sibc
     from radia_mcp.radia_ngsolve.server import dtn_coarse_mesh, kelvin_transformation
 
-    recipe = ih_sibc("ngsolve_recipes")
+    recipe = induction_heating_sibc("ngsolve_recipes")
     for topic in ("eddy_current", "sibc_robin", "ih_reference",
                   "magnetostatics_a", "symbolic_bfi", "hdiv_flux"):
         assert ngsolve_usage(topic) == WEAK_FORM_TOPICS[topic]

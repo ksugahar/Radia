@@ -60,7 +60,7 @@ from Compumag/Cefc proceedings.
 
 ## Cross-references
 
-- `radia_mcp.ih.sibc` — SIBC formulation tested against problem 7
+- `radia_mcp.induction_heating.sibc` — SIBC formulation tested against problem 7
 - `radia_mcp.bem.surface_ie` — ngbem against problem 7
 - `radia_mcp.fem.potential_formulations.a_omega` — A-V formulation tested
 """

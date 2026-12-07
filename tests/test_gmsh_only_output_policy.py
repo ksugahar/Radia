@@ -13,7 +13,7 @@ SCANNED_ROOTS = (
     ROOT / "src" / "ext",
     ROOT / "packages/radia-simulink/matlab",
     ROOT / "validation_test",
-    ROOT / "packages" / "radia-mcp" / "src" / "radia_mcp" / "ih",
+    ROOT / "packages" / "radia-mcp" / "src" / "radia_mcp" / "induction_heating",
     ROOT / "packages" / "radia-mcp" / "src" / "radia_mcp" / "mor",
 )
 
