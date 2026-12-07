@@ -28,6 +28,12 @@ gate. Flow2 is not a CI or release-gate host.
   `EXIT` trap. Write that file with an absolute path, because later steps `cd`.
 - Run `qstat -Q` first and prefer an idle short queue for correctness runs.
   Do not tune performance in a crowded queue.
+- Builds and correctness suites go to the debug queues first: `t1-debug`
+  (Type I, up to a full node, 1 h) and `t2-debug` (Type II, up to 4 GB200
+  GPUs, 1 h). Both allow one running job per user. The share queues can hold
+  a job for many hours (seen 2026-12-07: a forecast start moved overnight, so
+  queued share jobs were withdrawn and resubmitted to the debug queue). Split
+  work that cannot finish in 1 h (build, then suite) into chained jobs.
 
 ## Type I (x86_64 CPU)
 
@@ -71,8 +77,8 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
 
 ## Type II (aarch64 Grace + GB200)
 
-- Build on `t2-dev` (`-l gpu=1`; 1 MIG slice, 4 CPUs, 31 GB, 1 h, one running
-  job per user). `select`/`ncpus` options are rejected. Run GPU acceptance on a
+- Build on `t2-debug` (full GB200, 1 h, one running job per user); `t2-dev`
+  (`-l gpu=1`; 1 MIG slice, 4 CPUs, 31 GB, 1 h) is the fallback. `select`/`ncpus` options are rejected. Run GPU acceptance on a
   full GB200 queue (`-l gpu=1`), never on the MIG slice.
 - Toolchain: GCC 14 and its libstdc++,
   `CFLAGS=CXXFLAGS=-march=armv8.3-a` for the CPU build only, NVPL from the site
