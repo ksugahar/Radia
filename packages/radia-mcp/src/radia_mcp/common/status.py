@@ -318,6 +318,10 @@ def register_status_tool(
         server_name=server_name,
         version=str(distribution.get("version", "unknown")),
     )
+    from radia_mcp.common.argument_check import install_argument_check
+
+    # Inside the call log, so a refused call is logged as refused.
+    install_argument_check(mcp)
     short = server_name.replace("-", "_")
     install_call_log(
         mcp,
