@@ -40,10 +40,14 @@ def _frame(path, k=0, field="points/B_T", values=None, rgb=(0.9, 0.1, 0.1)):
     return path
 
 
-def _manifest(tmp, n=3, text=None, **frame_kw):
+VIEW = {"location_m": [0.3, -0.5, 0.4], "target_m": [0, 0, 0], "up": [0, 0, 1], "lens_mm": 35}
+PATH = [{"frame": 0, **VIEW}, {"frame": 2, "location_m": [0.0, -0.2, 0.05], "target_m": [0, 0, 0.01],
+                               "up": [0, 0, 1], "lens_mm": 50}]
+
+
+def _manifest(tmp, n=3, text=None, camera=VIEW, **frame_kw):
     frames = [_frame(tmp / f"f{k}.h5", k, **frame_kw).name for k in range(n)]
-    m = {"schema": fv.MANIFEST_SCHEMA, "fps": 30, "frames": frames,
-         "camera": {"location_m": [0.3, -0.5, 0.4], "target_m": [0, 0, 0], "up": [0, 0, 1], "lens_mm": 35},
+    m = {"schema": fv.MANIFEST_SCHEMA, "fps": 30, "frames": frames, "camera": camera,
          "text": text if text is not None else [{"name": "title", "body": "Circles", "x": 0.05, "y": 0.9, "size": 0.05}]}
     p = tmp / "clip.json"
     p.write_text(json.dumps(m), encoding="utf-8")
@@ -57,6 +61,11 @@ def _manifest(tmp, n=3, text=None, **frame_kw):
     (lambda t: _manifest(t, values=np.array([0.0, -1.0, 2.0, 4.0])), "values"),
     (lambda t: _manifest(t, rgb=(1.5, 0, 0)), "rgb"),
     (lambda t: _manifest(t, text=[{"name": "a", "body": "x", "x": .1, "y": .1, "size": .05, "end": 3}]), "outside"),
+    (lambda t: _manifest(t, camera=PATH[:1]), "at least two"),
+    (lambda t: _manifest(t, camera=[PATH[0], {**PATH[1], "frame": 1}]), "from 0 to 2"),
+    (lambda t: _manifest(t, camera=[PATH[0], {**PATH[0], "frame": 0}, PATH[1]]), "increasing"),
+    (lambda t: _manifest(t, camera=[PATH[0], {**PATH[1], "lens_mm": 0}]), "keyframe 2 lens_mm"),
+    (lambda t: _manifest(t, camera={**VIEW, "frame": 0}), "exactly"),
 ])
 def test_bad_input_fails_before_blender_starts(tmp_path, monkeypatch, make, message):
     monkeypatch.setattr(fv, "resolve_worker", lambda: pytest.fail("worker was started"))
@@ -147,9 +156,27 @@ def test_edit_compare_accepts_faithful_and_rejects_altered_edit(tmp_path):
         assert any(needle in f for f in fails), (needle, fails)
 
 
+def test_camera_path_orbits_the_target_and_readback_is_compared():
+    a = {"frame": 0, "location_m": [1.0, 0, 0], "target_m": [0, 0, 0], "up": [0, 0, 1], "lens_mm": 20}
+    b = {"frame": 4, "location_m": [0, 4.0, 0], "target_m": [0, 0, 0], "up": [0, 0, 1], "lens_mm": 60}
+    v = fv.camera_views([a, b], 5)
+    assert len(v) == 5 and v[0]["location_m"] == [1.0, 0, 0] and v[4]["location_m"] == [0, 4.0, 0]
+    assert np.allclose(v[2]["location_m"], [np.sqrt(2), np.sqrt(2), 0], atol=1e-12), v[2]   # 45 deg, distance 2
+    assert v[2]["lens_mm"] == pytest.approx(40) and v[1]["lens_mm"] == pytest.approx(20 + 40 * 0.15625)
+    assert fv.camera_views(VIEW, 3) == [VIEW] * 3
+    want = v[1]
+    loc, tgt = np.array(want["location_m"]), np.array(want["target_m"])
+    good = {"location_m": loc.tolist(), "forward": (tgt - loc).tolist(), "lens_mm": want["lens_mm"]}
+    assert fv.camera_fails(good, want) == []
+    for k, val, needle in (("location_m", (loc + [0, 0, 0.01]).tolist(), "camera at"),
+                           ("forward", [0, 0, 1], "looks along"), ("lens_mm", want["lens_mm"] + 1, "lens")):
+        assert any(needle in f for f in fv.camera_fails({**good, k: val}, want)), needle
+    assert fv.camera_fails(None, want) == ["no camera in the saved frame"]
+
+
 @live
 def test_live_clip_renders_without_text_and_reopens(tmp_path):
-    res = fv.field_lines_video(_manifest(tmp_path), tmp_path / "out", SPEC)
+    res = fv.field_lines_video(_manifest(tmp_path, camera=PATH), tmp_path / "out", SPEC)
     assert res["status"] == "ok", json.dumps({k: res[k] for k in ("frame_checks", "edit_check")}, indent=1, default=str)
     assert res["edit_check"]["readback"]["texts"][0]["body"] == "Circles"
     assert len(res["frames_sha256"]) == 3 and Path(res["artifacts"]["mp4"]).stat().st_size > 0
