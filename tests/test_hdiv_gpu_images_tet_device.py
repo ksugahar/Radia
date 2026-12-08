@@ -686,7 +686,7 @@ def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, nam
 
 def test_device_affine_field_mixes_exact_and_far_pairs(tmp_path, request, cuda, prepared):
     from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
-    from test_hdiv_field_multipole import _PROBES, _TETRAHEDRON
+    from .test_hdiv_field_multipole import _PROBES, _TETRAHEDRON
 
     mesh = Mesh(dim=3)
     mesh.SetMaterial(1, "yoke")
