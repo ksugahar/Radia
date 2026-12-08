@@ -6,7 +6,7 @@
 #pragma once
 #include "hdiv_hex_field.cuh"
 namespace radia_hmatrix_cuda {
-// One row per host: affine cell 20 cubic coefficients, affine face constant, slope and hessian, curved reference modes.
+// One row per host: affine polynomials in graded monomial order, or curved reference modes.
 constexpr std::size_t flatFieldStride=20;
 __device__ inline int flatCurvedCellMode(const int* e){return e[0]?1:e[1]?2:e[2]?3:0;}
 __device__ inline int flatCurvedFaceMode(const int* e){
@@ -21,6 +21,12 @@ __global__ void flatFieldPolynomials(FlatDevice d,std::size_t cellCount,std::siz
         if(d.curved)out[cell?flatCurvedCellMode(c.expo):flatCurvedFaceMode(c.expo)]+=q;
         else if(cell){out[hexPolyIdx(0,0,0)]+=q*c.a;out[hexPolyIdx(1,0,0)]+=q*c.b[0];out[hexPolyIdx(0,1,0)]+=q*c.b[1];out[hexPolyIdx(0,0,1)]+=q*c.b[2];}
         else{out[0]+=q*c.a;for(int i=0;i<3;++i)out[1+i]+=q*c.b[i];for(int i=0;i<9;++i)out[4+i]+=q*c.c[i];}}
+    if(!d.curved&&!cell){
+        double quadratic[10]={};
+        rad_hdiv::FieldQuadraticPolynomial(out[0],out+1,out+4,quadratic);
+        for(int i=0;i<10;++i)out[i]=quadratic[i];
+        for(std::size_t i=10;i<flatFieldStride;++i)out[i]=0.0;
+    }
     for(std::size_t i=0;i<flatFieldStride;++i)if(!isfinite(out[i]))atomicExch(invalid,1);
 }
 __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,std::size_t g,const double* poly,const double* r,double* out){
@@ -42,10 +48,10 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
     if(cell){const double* X=d.cellNodes+12*g;double c[3],V[4][3],lr[3];
         for(int k=0;k<3;++k){c[k]=0.25*(X[k]+X[3+k]+X[6+k]+X[9+k]);lr[k]=r[k]-c[k];for(int i=0;i<4;++i)V[i][k]=X[3*i+k]-c[k];}
         rad_hdiv_cuda::TetVolFieldCubic(V,lr,p,value);
-    }else{const double* X=d.faceNodes+9*(g-cellCount);double c[3],V[3][3],lr[3],hessian[3][3];
+    }else{const double* X=d.faceNodes+9*(g-cellCount);double c[3],V[3][3],lr[3],basis[10][3];
         for(int k=0;k<3;++k){c[k]=(X[k]+X[3+k]+X[6+k])/3.0;lr[k]=r[k]-c[k];for(int i=0;i<3;++i)V[i][k]=X[3*i+k]-c[k];}
-        for(int i=0;i<3;++i)for(int k=0;k<3;++k)hessian[i][k]=p[4+3*i+k];
-        rad_hdiv_cuda::QuadTriField(V,lr,p[0],p+1,hessian,value);}
+        rad_hdiv_cuda::QuadTriFieldBasis(V,lr,basis);
+        for(int k=0;k<3;++k)for(int i=0;i<10;++i)value[k]+=p[i]*basis[i][k];}
     for(int k=0;k<3;++k)out[k]+=value[k];
 }
 __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t count,
@@ -70,10 +76,9 @@ __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t 
         for(int i=0;i<4;++i)for(int axis=0;axis<3;++axis)v[i][axis]=nodes[3*i+axis];
         rad_hdiv::IntegrateFarHostSimplex(host,v,host.center,p,3);
     }else{
-        double v[3][3], polynomial[10]={};
+        double v[3][3];
         for(int i=0;i<3;++i)for(int axis=0;axis<3;++axis)v[i][axis]=nodes[3*i+axis];
-        rad_hdiv::FieldQuadraticPolynomial(p[0],p+1,p+4,polynomial);
-        rad_hdiv::IntegrateFarHostSimplex(host,v,host.center,polynomial,2);
+        rad_hdiv::IntegrateFarHostSimplex(host,v,host.center,p,2);
     }
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
