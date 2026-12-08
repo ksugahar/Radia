@@ -113,9 +113,6 @@
           "test_hdiv_device_reserve": [
             "radia"
           ],
-          "radia_stage_cubit_converter": [
-            "radia"
-          ],
           "radia_motor_rom": [
             "radia"
           ],
