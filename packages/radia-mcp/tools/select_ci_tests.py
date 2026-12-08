@@ -427,7 +427,15 @@ def _integration_tests(changed: list[str]) -> list[str]:
     """
     root = REPO_ROOT / "tests/mcp_integration"
     if not root.is_dir():
-        return []  # A standalone package has no repository integration lane.
+        # Explicit repository-relative example changes are enough to plan the
+        # inverse contract. Only discovery of a checkout's test files needs
+        # the integration directory.
+        return [INVERSE_CONTRACT] if any(
+            path.startswith(("docs/", "samples/", "examples/"))
+            and path.endswith((".py", ".ipynb"))
+            and needs_inverse_contract(path)
+            for path in changed
+        ) else []
     broad = (
         "tests/mcp_integration/", "tests/mcp_server/fixtures/", "matlab/",
         # Foreign inputs this lane genuinely reads (see the radia-mcp-matrix
