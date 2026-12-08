@@ -163,7 +163,7 @@ def _materialize_field_evaluator(res, tree_options=None):
     return evaluator
 
 
-def field_from_solution(res, points, algorithm="auto", *, tree_options=None):
+def field_from_solution(res, points, algorithm="multipole", *, tree_options=None):
     """Demagnetizing field H_demag (A/m) of a solved HDiv-VIM magnetization at
     ``points`` (N,3), evaluated from the BDM1/BDM2 solution directly -- no per-element
     constant-M collapse, hence none of the near-surface piecewise-constant ripple of
@@ -177,8 +177,8 @@ def field_from_solution(res, points, algorithm="auto", *, tree_options=None):
         B outside the iron = MU0 * (H_ext + H_demag)
         B inside  the iron = MU0 * (H_ext + H_demag + M)
 
-    ``algorithm="direct"`` is the exact discrete source sum.  The default
-    ``"auto"`` uses direct evaluation for ordinary batches and considers the
+    ``algorithm="direct"`` is the exact discrete source sum.  The default ``"multipole"`` expands admissible affine hosts and uses exact
+    evaluation for the remaining pairs. The explicit ``"auto"`` route uses direct evaluation for ordinary batches and considers the
     quadrupole tree only above the large-work threshold; representative points
     must satisfy the configured direct-reference tolerance and show a measured
     speed benefit before the full batch uses the tree."""

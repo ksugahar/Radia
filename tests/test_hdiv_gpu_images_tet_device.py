@@ -677,8 +677,49 @@ def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, nam
     field_cpu = np.asarray(vim.FieldFromSolution(cpu, _PROBES, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", curve_order=curve_order,
                                      **_RECEIPT, **images) as device:
-        same_state = device.field(x_cpu, _PROBES)
+        same_state = device.field(x_cpu, _PROBES, algorithm="direct")
     relative = np.linalg.norm(same_state["field"] - field_cpu)/np.linalg.norm(field_cpu)
     request.node.user_properties += [("field_relative", float(relative)), ("field_route", same_state["route"])]
     assert relative <= FIELD_REL, (f"{name} order={order} curve={curve_order} {images} field relative={relative:.3e} "
                                    f"actual={same_state['field'].tolist()} expected={field_cpu.tolist()}")
+
+
+def test_device_affine_field_mixes_exact_and_far_pairs(tmp_path, request, cuda, prepared):
+    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
+    from test_hdiv_field_multipole import _PROBES, _TETRAHEDRON
+
+    mesh = Mesh(dim=3)
+    mesh.SetMaterial(1, "yoke")
+    skin = mesh.Add(FaceDescriptor(surfnr=1, domin=1, domout=0, bc=1))
+    mesh.SetBCName(0, "skin")
+    vertices = [mesh.Add(MeshPoint(Pnt(*point))) for point in _TETRAHEDRON]
+    mesh.Add(Element3D(1, vertices))
+    for face in ((0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)):
+        mesh.Add(Element2D(skin, [vertices[index] for index in face]))
+    path = tmp_path / "unit-tetrahedron.vol"
+    mesh.Save(str(path))
+
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense",
+                                     **_RECEIPT) as device:
+        state = np.linspace(0.1, 0.9, device.dofs)
+        direct = device.field(state, _PROBES, algorithm="direct")
+        default = device.field(state, _PROBES)
+
+    assert default["field_rule"] == "multipole"
+    assert default["far_pairs"] > 0 and default["exact_pairs"] > 0, default
+    assert direct["far_pairs"] == 0
+    assert default["far_pairs"] + default["exact_pairs"] == direct["exact_pairs"]
+    delta = default["field"] - direct["field"]
+    reference = np.linalg.norm(direct["field"], axis=1)
+    error = np.linalg.norm(delta, axis=1)
+    relative_rms = np.linalg.norm(error) / np.linalg.norm(reference)
+    relative_max = float(np.max(error[reference != 0] / reference[reference != 0]))
+    zero_absolute = float(np.max(error[reference == 0], initial=0))
+    for label, value in (
+        ("field_rule", default["field_rule"]), ("far_pairs", default["far_pairs"]),
+        ("exact_pairs", default["exact_pairs"]), ("relative_rms", float(relative_rms)),
+        ("relative_max", relative_max), ("zero_reference_absolute_error", zero_absolute),
+    ):
+        request.node.user_properties.append((label, value))
+    assert relative_rms <= 1e-7, relative_rms
+    assert relative_max <= 1e-6, relative_max

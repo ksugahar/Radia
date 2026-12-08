@@ -3063,6 +3063,23 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return output;
         }, py::arg("observations"),
            "Exact flat-TET/TRI spatial Jacobian dH_i/dx_j; returns NO 1/(4pi).")
+        .def("field_pair_counts", [](const FieldEvaluator& evaluator,
+                py::array_t<double, py::array::c_style | py::array::forcecast> observations,
+                const std::string& algorithm) {
+            if (observations.ndim()!=2 || observations.shape(1)!=3)
+                throw std::invalid_argument("Field probes must have shape (n,3)");
+            const auto selected=FieldEvaluator::ParseAlgorithm(algorithm);
+            if (selected!=FieldEvaluator::Algorithm::Direct && selected!=FieldEvaluator::Algorithm::Multipole)
+                throw std::invalid_argument("Field pair counts require 'direct' or 'multipole'");
+            const auto count=static_cast<std::size_t>(observations.shape(0));
+            const auto total=count*evaluator.FieldHostCount();
+            std::size_t far=0;
+            if (selected==FieldEvaluator::Algorithm::Multipole) {
+                py::gil_scoped_release release;
+                far=evaluator.FarFieldPairCount(observations.data(),count);
+            }
+            return py::dict("field_rule"_a=algorithm,"far_pairs"_a=far,"exact_pairs"_a=total-far);
+        }, py::arg("observations"), py::arg("algorithm")="multipole")
         .def("candidate_algorithm_for", [](const FieldEvaluator& evaluator, std::size_t n_observations) {
             return std::string(FieldEvaluator::AlgorithmName(evaluator.AlgorithmFor(n_observations)));
         }, "Return the work-threshold candidate; auto still probes accuracy and measured cost.")
