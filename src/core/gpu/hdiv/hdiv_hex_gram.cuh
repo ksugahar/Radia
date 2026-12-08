@@ -23,6 +23,8 @@
 // symmetrized blocks, and an entry folds the direct term with sign * 0.5 (G_T(a,b) + G_T(b,a)).
 #pragma once
 #include <chrono>
+#include <cstdlib>
+#include <cub/device/device_select.cuh>
 #include <climits>
 #include <cmath>
 #include <cub/device/device_radix_sort.cuh>
@@ -621,11 +623,120 @@ __device__ inline void hexDuffyBlock(const HexDevice& d,int t,int s,int img,cons
 // One directed host-pair block per work item; t < 0 marks the absent second
 // direction of a self pair. Codes: 3 sub-simplex pair rule, 4 failed composite anchor, 5 failed closest point.
 struct HexWork {int t,s,img;std::size_t raw;};
+// Scratch-only canonicalization of direct order-one blocks on a uniform axis-aligned lattice.
+// Each candidate revalidates its reference lattice and charge exponents before sharing a block.
+__device__ inline int hexReuseHost(HexDevice d,int h,double spacing){
+    if(!d.affine[h]||!(spacing>0))return -1;
+    const bool cell=hexCell(d,h);
+    const int dimensions=cell?3:2, reference=cell?0:d.cells;
+    const int count=d.count[h];
+    if(count!=(1<<dimensions)||count!=d.count[reference])return -1;
+    for(int charge=0;charge<3*count;++charge)
+        if(d.exponents[3*d.first[h]+charge]!=d.exponents[3*d.first[reference]+charge])return -1;
+    const double* p=hexNodes(d,h);
+    int orientation=cell?1:0,axes=0;
+    double edge[3][3]={};
+    constexpr int end[3]={2,6,18};
+    constexpr double tolerance=2e-11;
+    for(int a=0;a<dimensions;++a){
+        int direction=-1;
+        for(int k=0;k<3;++k){
+            const double u=(p[3*end[a]+k]-p[k])/spacing;
+            if(fabs(fabs(u)-1)<tolerance){
+                if(direction!=-1||(axes&(1<<k)))return -1;
+                axes|=1<<k;
+                direction=2*k+(u<0);
+                edge[a][k]=u>0?1:-1;
+            }else if(fabs(u)>tolerance)return -1;
+        }
+        if(direction<0)return -1;
+        orientation=orientation*6+direction;
+    }
+    for(int i=0;i<(cell?27:9);++i)
+        for(int k=0;k<3;++k){
+            const double predicted=.5*((i%3)*edge[0][k]+((i/3)%3)*edge[1][k]+(i/9)*edge[2][k]);
+            const double actual=(p[3*i+k]-p[k])/spacing;
+            if(fabs(actual-predicted)>tolerance)return -1;
+        }
+    return orientation;
+}
+
+__global__ void hexReuseHostKeys(HexDevice d,int* shapes){
+    const auto h=int(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(h>=d.hosts)return;
+    const auto* p=hexNodes(d,0);
+    const double spacing=fmax(fabs(p[6]-p[0]),fmax(fabs(p[7]-p[1]),fabs(p[8]-p[2])));
+    shapes[h]=hexReuseHost(d,h,spacing);
+}
+
+__global__ void hexReusePairKeys(HexDevice d,const HexWork* work,const int* shapes,
+                                 std::size_t items,unsigned long long* keys,unsigned* indices){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i>=items)return;
+    const auto w=work[i];
+    indices[i]=unsigned(i);
+    keys[i]=(1ULL<<63)+i;
+    // Preserve the original per-host diagonal and therefore the scale used by ACA.
+    if(w.t<0||w.t==w.s||w.img||shapes[w.t]<0||shapes[w.s]<0)return;
+    const auto* p=hexNodes(d,0);
+    const double spacing=fmax(fabs(p[6]-p[0]),fmax(fabs(p[7]-p[1]),fabs(p[8]-p[2])));
+    const auto* t=hexNodes(d,w.t);
+    const auto* s=hexNodes(d,w.s);
+    unsigned long long key=std::size_t(shapes[w.t])*512+shapes[w.s];
+    for(int axis=0;axis<3;++axis){
+        const double offset=(t[axis]-s[axis])/spacing;
+        const double integer=nearbyint(offset);
+        if(fabs(offset-integer)>2e-11||fabs(integer)>4)return;
+        key=key*9+int(integer)+4;
+    }
+    HexAdjacency adjacency;
+    const int family=hexClassify(d,w.t,w.s,adjacency);
+    if(family!=hexDuffyClass&&family!=hexProductClass)return;
+    keys[i]=(key*2+(family==hexProductClass))*5+(adjacency.dim+1);
+}
+
+__global__ void hexReuseRepresentative(const unsigned long long* sorted,const unsigned* ids,
+                                       std::size_t items,unsigned* representatives){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i>=items)return;
+    const auto key=sorted[i];
+    if(i==0||sorted[i-1]!=key){
+        representatives[ids[i]]=ids[i];
+        return;
+    }
+    std::size_t first=0,last=i;
+    while(first<last){
+        const auto mid=first+(last-first)/2;
+        if(sorted[mid]<key)first=mid+1;
+        else last=mid;
+    }
+    representatives[ids[i]]=ids[first];
+}
+
+__global__ void hexCopyReused(HexDevice d,const HexWork* work,const unsigned* reps,
+                              std::size_t items,double* raw){
+    const auto i=std::size_t(blockIdx.x);
+    if(i>=items||i==reps[i])return;
+    const auto w=work[i];
+    const auto from=work[reps[i]].raw;
+    for(int j=threadIdx.x;j<d.count[w.t]*d.count[w.s];j+=blockDim.x)
+        raw[w.raw+j]=raw[from+j];
+}
+
+// Compact the representative work before launching expensive integration.
+// Keeping unused lanes in the original sorted grid leaves many self blocks
+// isolated in otherwise empty synchronized launches.
+__global__ void hexReuseCompactFlags(const HexWork* work,const unsigned* reps,std::size_t items,
+                                     unsigned char* keep){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i<items)keep[i]=reps[i]==i&&work[i].t>=0;
+}
+
 __global__ void __launch_bounds__(hexThreads) hexBlocks(HexDevice d,const HexWork* work,std::size_t first,std::size_t count,
-        double* scratch,std::size_t stride,double* raw,int* invalid){
+        double* scratch,std::size_t stride,double* raw,int* invalid,const unsigned* representatives){
     __shared__ double red[hexThreads],acc[64],cmp[64];__shared__ int cls;__shared__ HexAdjacency adj;
     for(std::size_t item=first+blockIdx.x;item<first+count;item+=gridDim.x){
-        const HexWork w=work[item];if(w.t<0)continue;
+        const HexWork w=work[item];if(w.t<0||(representatives&&representatives[item]!=item))continue;
         if(threadIdx.x==0){HexAdjacency a;cls=hexClassify(d,w.t,w.s,a,w.img);adj=a;}
         __syncthreads();
         const int nT=d.count[w.t],nS=d.count[w.s];
@@ -704,8 +815,10 @@ __global__ void hexWorkCost(HexDevice d,const HexWork* work,std::size_t items,un
     double lin[3][4],scaleInv=0.0;
     cost[i]=d.type[w.s]==pyramidHost&&!affineForms(d.type[w.s],hexNodes(d,w.s),lin,scaleInv)?5:4;
 }
-__global__ void hexCostCount(const unsigned char* cost,std::size_t items,unsigned long long* counts){
-    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i<items)atomicAdd(counts+cost[i],1ULL);
+__global__ void hexCostCount(const unsigned char* cost,std::size_t items,unsigned long long* counts,
+                             const unsigned char* keep){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i<items&&(!keep||keep[i]))atomicAdd(counts+cost[i],1ULL);
 }
 // Host-side launch size. A launch runs one block per processor; a block takes more items while
 // kernels stay short, so a slow item is shared out instead of holding every other processor.
@@ -882,20 +995,56 @@ struct HexPrepared {
         const unsigned pairBlocks=unsigned((pairs+127)/128);
         hexPairWork<<<pairBlocks,128,0,stream>>>(d,keys.data,offsets.data,pairs,unordered.data);check(cudaGetLastError());++launches;
         // A launch waits for its slowest item, so costly near pairs run together, not one per launch among cheap ones.
-        {Buffer<unsigned char> cost,sorted,temporary;cost.allocate(items);sorted.allocate(items);
+        Buffer<unsigned> representatives;
+        const HexWork* scheduledWork=work.data;
+        {Buffer<unsigned char> sorted;sorted.allocate(items);
+        {Buffer<unsigned char> cost,temporary;cost.allocate(items);
             hexWorkCost<<<unsigned((items+127)/128),128,0,stream>>>(d,unordered.data,items,cost.data);check(cudaGetLastError());++launches;
             std::size_t sortBytes=0;check(cub::DeviceRadixSort::SortPairs(nullptr,sortBytes,cost.data,sorted.data,unordered.data,work.data,int(items),0,8,stream));
             temporary.allocate(std::max<std::size_t>(1,sortBytes));
             check(cub::DeviceRadixSort::SortPairs(temporary.data,sortBytes,cost.data,sorted.data,unordered.data,work.data,int(items),0,8,stream));++launches;
-            Buffer<unsigned long long> classes;classes.allocate(costClasses);check(cudaMemsetAsync(classes.data,0,sizeof(classItems),stream));
-            hexCostCount<<<unsigned((items+127)/128),128,0,stream>>>(sorted.data,items,classes.data);check(cudaGetLastError());++launches;
-            check(cudaMemcpyAsync(classItems,classes.data,sizeof(classItems),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
-            record("hex_cost_classes","D2H",sizeof(classItems));}
+        }
+        Buffer<unsigned char> keep;
+        if(!dense&&!typed&&order==1&&d.imageCount==0&&std::getenv("RADIA_HEX_STRUCTURED_REUSE")){
+            Buffer<int> shapes,selectedCount;
+            Buffer<unsigned long long> keysIn,keysOut;
+            Buffer<unsigned> idsIn,idsOut;
+            std::size_t sortBytes=0,selectBytes=0,free=0,totalMemory=0;
+            check(cub::DeviceRadixSort::SortPairs(nullptr,sortBytes,keysIn.data,keysOut.data,idsIn.data,idsOut.data,int(items),0,64,stream));
+            check(cub::DeviceSelect::Flagged(nullptr,selectBytes,work.data,keep.data,unordered.data,selectedCount.data,int(items),stream));
+            const auto bytes=checkedSum({checkedProduct(hosts,sizeof(int)),
+                checkedProduct(items,2*sizeof(unsigned long long)+3*sizeof(unsigned)+sizeof(unsigned char)),
+                std::max(sortBytes,selectBytes),sizeof(int)});
+            check(cudaMemGetInfo(&free,&totalMemory));
+            if(!fitsAboveReserve(free,totalMemory,bytes))throw std::runtime_error("Structured HEX reuse exceeds the GPU reserve");
+            shapes.allocate(hosts);keysIn.allocate(items);keysOut.allocate(items);idsIn.allocate(items);idsOut.allocate(items);
+            representatives.allocate(items);keep.allocate(items);selectedCount.allocate(1);
+            Buffer<unsigned char> temporary;temporary.allocate(std::max<std::size_t>(1,std::max(sortBytes,selectBytes)));
+            const unsigned itemBlocks=unsigned((items+127)/128);
+            hexReuseHostKeys<<<unsigned((hosts+127)/128),128,0,stream>>>(d,shapes.data);check(cudaGetLastError());++launches;
+            hexReusePairKeys<<<itemBlocks,128,0,stream>>>(d,work.data,shapes.data,items,keysIn.data,idsIn.data);check(cudaGetLastError());++launches;
+            check(cub::DeviceRadixSort::SortPairs(temporary.data,sortBytes,keysIn.data,keysOut.data,idsIn.data,idsOut.data,int(items),0,64,stream));++launches;
+            hexReuseRepresentative<<<itemBlocks,128,0,stream>>>(keysOut.data,idsOut.data,items,representatives.data);
+            check(cudaGetLastError());++launches;
+            hexReuseCompactFlags<<<itemBlocks,128,0,stream>>>(work.data,representatives.data,items,keep.data);
+            check(cudaGetLastError());++launches;
+            check(cub::DeviceSelect::Flagged(temporary.data,selectBytes,work.data,keep.data,unordered.data,selectedCount.data,int(items),stream));
+            ++launches;
+            scheduledWork=unordered.data;
+        }
+        Buffer<unsigned long long> classes;classes.allocate(costClasses);
+        check(cudaMemsetAsync(classes.data,0,sizeof(classItems),stream));
+        // Count the work that the launch schedule actually executes.
+        hexCostCount<<<unsigned((items+127)/128),128,0,stream>>>(sorted.data,items,classes.data,keep.data);
+        check(cudaGetLastError());++launches;
+        check(cudaMemcpyAsync(classItems,classes.data,sizeof(classItems),cudaMemcpyDeviceToHost,stream));
+        check(cudaStreamSynchronize(stream));
+        record("hex_cost_classes","D2H",sizeof(classItems));}
         // Bounded launches keep every kernel short on display-attached GPUs. Class 0 holds the absent directions; the pace restarts where the cost jumps.
         std::size_t item=classItems[0];
         for(std::size_t c=1;c<costClasses;++c){HexLaunchPace pace(launchItems);const std::size_t end=item+classItems[c];const auto classStarted=std::chrono::steady_clock::now();
             while(item<end){const auto here=pace.begin(end-item);
-                hexBlocks<<<unsigned(std::min(launchItems,here)),hexThreads,0,stream>>>(d,work.data,item,here,scratch.data,stride,raw.data,invalid.data);
+                hexBlocks<<<unsigned(std::min(launchItems,here)),hexThreads,0,stream>>>(d,scheduledWork,item,here,scratch.data,stride,raw.data,invalid.data,nullptr);
                 check(cudaGetLastError());check(cudaStreamSynchronize(stream));++launches;pace.end();item+=here;}
             classMicroseconds[c]=std::size_t(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-classStarted).count());}
         if((invalidCode=flag(stream,record,"hex_block_flag"))!=0)
@@ -906,6 +1055,10 @@ struct HexPrepared {
                                     :invalidCode==6?"Mixed charge Gram has a degenerate tet or triangle source"
                                     :invalidCode==7?"Mixed charge Gram has a degenerate tangent of a warped source"
                                     :"HEX pair-domain Duffy block exceeds 8 x 8 charges");
+        if(representatives.data){
+            hexCopyReused<<<unsigned(items),hexThreads,0,stream>>>(d,work.data,representatives.data,items,raw.data);
+            check(cudaGetLastError());++launches;
+        }
         hexSymmetrize<<<pairBlocks,128,0,stream>>>(d,keys.data,offsets.data,pairs,raw.data,values.data,invalid.data);check(cudaGetLastError());++launches;
         if((invalidCode=flag(stream,record,"hex_symmetrize_flag"))!=0)throw std::runtime_error("HEX device Gram produced a nonfinite block entry");
         d.keys=keys.data;d.offsets=offsets.data;d.values=values.data;d.pairs=pairs;
