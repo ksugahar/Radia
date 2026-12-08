@@ -1242,7 +1242,7 @@ order.
 )raw_string");
 
   m.def("LowestOrderCurlSystem",
-    [](shared_ptr<ngcomp::FESpace> fes, py::object coefficient) -> py::dict
+    [](shared_ptr<ngcomp::FESpace> fes, py::object coefficient, bool geometry_only) -> py::dict
     {
       // One pass over the volume elements of a lowest-order HCurl space on
       // straight tetrahedra: element dofs, the element-constant curl of the
@@ -1293,6 +1293,16 @@ order.
         throw py::value_error("LowestOrderCurlSystem: needs straight tetrahedra with six regular "
                               "HCurl dofs each (HCurl(order=1, nograds=True)); "
                               + std::to_string(rejected.load()) + " elements differ");
+      py::dict result;
+      result["dofs"] = dofs;
+      result["curl"] = curl;
+      result["volume"] = volume;
+      if (geometry_only) {
+        if (!coefficient.is_none())
+          throw py::value_error("LowestOrderCurlSystem geometry_only excludes a matrix coefficient");
+        return result;
+      }
+
       Array<int> sizes(ne);
       sizes = 6;
       Table<int> elements(sizes);
@@ -1346,15 +1356,11 @@ order.
           }
         });
       }
-      py::dict result;
-      result["dofs"] = dofs;
-      result["curl"] = curl;
-      result["volume"] = volume;
       result["matrix"] = shared_ptr<BaseMatrix>(matrix);
       result["positions"] = positions;
       return result;
     },
-    py::arg("fes"), py::arg("coefficient") = py::none(),
+    py::arg("fes"), py::arg("coefficient") = py::none(), py::arg("geometry_only") = false,
     R"raw_string(
 Element data of a lowest-order HCurl space on straight tetrahedra, in one pass.
 

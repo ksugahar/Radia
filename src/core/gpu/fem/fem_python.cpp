@@ -101,7 +101,7 @@ public:
         }
         return amg_dict(report);
     }
-    py::list setup_ams(int nedge, int nv, const py::array& edges, const py::array& coordinates, int min_coarse, double theta) {
+    py::list setup_ams(int nedge, int nv, const py::array& edges, const py::array& coordinates, int min_coarse, double theta, bool beta_zero) {
         Arrays arrays;
         const int* edge_vertices = arrays.get<int>(edges, (long long)(nedge) * 2, "edge_vertices");
         const double* coords = arrays.get<double>(coordinates, (long long)(nv) * 3, "coordinates");
@@ -109,7 +109,9 @@ public:
         std::vector<AmgReport> reports;
         {
             py::gil_scoped_release release;
-            reports = system_->setup_ams(nedge, nv, edge_vertices, coords, min_coarse, theta, AmsOptions{});
+            AmsOptions options;
+            options.beta_zero = beta_zero;
+            reports = system_->setup_ams(nedge, nv, edge_vertices, coords, min_coarse, theta, options);
         }
         py::list out;
         for (const AmgReport& report : reports) out.append(amg_dict(report));
@@ -140,7 +142,7 @@ public:
         for (const AmgReport& report : reports) out.append(amg_dict(report));
         return out;
     }
-    void update_tensors(const py::list& tensors) {
+    void update_tensors(const py::list& tensors, bool reuse_ams) {
         if (py::len(tensors) != tensor_values_.size()) throw py::value_error("one tensor entry per element group is required");
         Arrays arrays;
         std::vector<const double*> pointers;
@@ -149,7 +151,7 @@ public:
             pointers.push_back(arrays.get<double>(tensors[g], tensor_values_[g], "tensor"));
         }
         py::gil_scoped_release release;
-        system_->update_tensors(pointers);
+        system_->update_tensors(pointers, reuse_ams);
     }
     py::array_t<double> probe_action(int which, const py::array& x) {
         Arrays arrays;
@@ -254,9 +256,10 @@ PYBIND11_MODULE(_fem_cuda, m) {
     py::class_<PySystem>(m, "System")
         .def(py::init<int, bool, const py::list&, const py::array&>())
         .def("setup_amg", &PySystem::setup_amg)
-        .def("setup_ams", &PySystem::setup_ams)
+        .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("nv"), py::arg("edges"),
+             py::arg("coordinates"), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
         .def("setup_bddc", &PySystem::setup_bddc)
-        .def("update_tensors", &PySystem::update_tensors)
+        .def("update_tensors", &PySystem::update_tensors, py::arg("tensors"), py::arg("reuse_ams") = false)
         .def("probe_action", &PySystem::probe_action)
         .def("probe_preconditioner", &PySystem::probe_preconditioner)
         .def("probe_ams_transfer", &PySystem::probe_ams_transfer)
