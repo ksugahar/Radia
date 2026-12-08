@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 # Per-command budgets in seconds.  The shared precheck measured 255.76 s for the
@@ -235,7 +236,36 @@ def mcp_commands(root, base, paths, env):
                 if not line.startswith('python '):
                     raise ValueError(f'unsupported MCP selftest command in {name}: {line}')
                 commands.append((name, [sys.executable, *line.split()[1:]], cwd, env))
+    if not any(name == 'Compatibility import check' for name, *_ in commands):
+        raise ValueError('MCP compatibility check missing from selftest')
     return commands
+
+
+def verify_mcp_wheel(root):
+    """Build and probe the wheel in a temporary environment with no editable source."""
+    env = dict(os.environ)
+    env.pop('PYTHONPATH', None)
+    with tempfile.TemporaryDirectory(prefix='mcp-wheel-', dir=root.parent) as temporary:
+        scratch = Path(temporary)
+        subprocess.run([sys.executable, '-m', 'pip', 'wheel', '--no-deps',
+                        '--wheel-dir', str(scratch), MCP_PREFIX],
+                       cwd=root, env=env, check=True)
+        wheel, = scratch.glob('radia_mcp-*.whl')
+        subprocess.run([sys.executable, MCP_PREFIX + 'tools/verify_wheel_contents.py', str(wheel)],
+                       cwd=root, env=env, check=True)
+        runtime = scratch / 'runtime'
+        subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(runtime)],
+                       cwd=scratch, env=env, check=True)
+        python = runtime / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+        subprocess.run([sys.executable, '-m', 'pip', '--python', str(python), 'install',
+                        f'{wheel}[maintenance]'], cwd=scratch, env=env, check=True)
+        site = subprocess.check_output(
+            [str(python), '-I', '-c', 'import sysconfig; print(sysconfig.get_path("purelib"))'],
+            cwd=scratch, env=env, text=True,
+        ).strip()
+        subprocess.run([str(python), '-I', str(root / MCP_PREFIX / 'tools/smoke_mcp_stdio.py'),
+                        '--all', '--selftest', '--installed-wheel', '--timeout', '120',
+                        '--expect-module-root', site], cwd=scratch, env=env, check=True)
 
 
 def run(root, base, candidate):
@@ -285,6 +315,8 @@ def run(root, base, candidate):
         mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1')
         mcp_env['PYTHONPATH'] = str(root / MCP_PREFIX / 'src')
         commands.extend((*command, None) for command in mcp_commands(root, base, paths, mcp_env))
+        wheel_check = 'from local_push_checks import verify_mcp_wheel; from pathlib import Path; verify_mcp_wheel(Path.cwd())'
+        commands.append(('MCP installed-wheel checks', [sys.executable, '-c', wheel_check], root, env, None))
     deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
     for name, command, cwd, environment, input_text in commands:
         print(f'pre-push: running {name}', flush=True)

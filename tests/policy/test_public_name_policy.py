@@ -99,7 +99,7 @@ def test_source_scan_and_report_are_executed(guard, tmp_path, monkeypatch):
 def test_policy_workflow_does_not_expose_rules_to_forks_or_target_events():
     path = ROOT / ".github/workflows/policy-lint.yml"
     data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    assert set(data["on"]) == {"push", "pull_request"}
+    assert set(data["on"]) == {"workflow_dispatch"}
     step = next(s for s in data["jobs"]["policy-checks"]["steps"]
                 if "python tools/policy_lint.py" in s.get("run", ""))
     env = step["env"]["RADIA_PUBLIC_NAME_RULES_JSON"]

@@ -122,16 +122,16 @@ def test_lamination_native_coverage_is_retained(changed):
     impact=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(impact)
     manifest=impact.manifest()
-    workflow=yaml.safe_load((ROOT/'.github/workflows/sparsesolv.yml').read_text(encoding='utf-8'))
+    local_routes = manifest['lanes']['sparsesolv']['local_events']
     for event in ('push','pull_request'):
-        assert changed in workflow[True][event]['paths']
+        assert changed in local_routes[event]['paths']
     assert impact.lane_required('sparsesolv',{changed},lambda p:(None,None),manifest)[0]
     assert 'tests/test_lamination_api.py' in json.loads((ROOT/'tests/test_tier_manifest.json').read_text(encoding='utf-8'))['profiles']['solver-numerics']['paths']
     # Removing the trigger from the projection actually loses native admission.
     mutant=copy.deepcopy(manifest)
     for event in ('push','pull_request'):
-        mutant['lanes']['sparsesolv']['events'][event]['paths'].remove(changed)
-        mutant['lanes']['sparsesolv']['events'][event]['paths'].append('!' + changed)
+        mutant['lanes']['sparsesolv']['local_events'][event]['paths'].remove(changed)
+        mutant['lanes']['sparsesolv']['local_events'][event]['paths'].append('!' + changed)
     assert not impact.lane_required('sparsesolv',{changed},lambda p:(None,None),mutant)[0]
 
 
