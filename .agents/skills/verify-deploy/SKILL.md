@@ -1,13 +1,13 @@
 ---
 name: verify-deploy
-description: Verify that the Radia validation runtime holds the exact verified release wheel.
+description: Verify that a Radia deployment runtime holds the exact verified release wheel.
 ---
 
 # Verify deployed Radia
 
-The validation role runs verified wheels only; editable installs exist only on
+Deployment runtimes run verified wheels only; editable installs exist only on
 the build host. Follow
-[validation-role verified-wheel deployment](../../../docs/operations/validation-wheel-deployment.md).
+[verified-wheel deployment](../../../docs/operations/validation-wheel-deployment.md).
 
 Use the reviewed `tools/release_quad.py phase9` with explicit private host,
 hostname and absolute interpreter bindings. In a fresh selected interpreter it

@@ -303,17 +303,24 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert policy == section(claude)
     normalized = " ".join(policy.split())
     mcp_policy = " ".join(_package_policy("radia-mcp").split())
-    assert "all CI runners, CPU and GPU builds, CI and the release decision live on the validation host (A100)" in normalized
-    assert "a distribution whose A100 CI passes is accepted for release" in normalized
+    assert "the A100 validation host is retired" in normalized
+    assert "Windows CPU wheels are built and tested by GitHub-hosted CI on `windows-2022`" in normalized
+    assert ("a distribution is released when its exact Windows CPU wheel, built by hosted CI at the candidate SHA, "
+            "passes its suite and every adopted validation case passes") in normalized
+    assert "Release notes claim the GPU route only with a passing GB200 run at that SHA" in normalized
+    assert "There is no Windows GPU distribution" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
-    assert ("Deployment follows release: radia and radia-mcp use editable development installs on the build role "
-            "and verified wheels on the validation role, never an editable install there") in normalized
+    assert ("Deployment follows release: radia and radia-mcp use editable development installs on the build host "
+            "and verified wheels everywhere else, never an editable install there") in normalized
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
-    assert "The build host (100) is development only, with no Radia CI runner: no CUDA compile, NVIDIA/cuDSS libraries or GPU execution" in normalized
-    assert "Supercomputer work is outside CI; GPU acceptance never gates a push" in normalized
+    assert "runs CUDA compile checks only (MATLAB-bundled nvcc 12.8, sm_80)" in normalized
+    assert "no GPU execution, CUDA context, or NVIDIA runtime/cuDSS libraries" in normalized
+    assert "it hosts no CI runner" in normalized
+    assert "The supercomputer (Flow2, PBS, outside CI)" in normalized
+    assert "GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
-    assert "validation runs Cubit headless only." in normalized
+    assert "Cubit runs headless only." in normalized
     assert "NGSolve starts from checked .vol files (`Mesh.Save`)" in normalized
     assert "CI scope begins at the independently released distribution boundary" in mcp_policy
     assert "each server's live `tools/list` response are the tool-discovery source of truth" in mcp_policy
@@ -349,11 +356,13 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert policy == routing_policy(claude)
     normalized = " ".join(policy.split())
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
-    assert "Develop CPU on build (pybind11), Python GPU on Flow2 (PBS, outside CI), MATLAB/MEX on validation" in normalized
+    assert ("Develop CPU on the build host (pybind11), Linux CPU on Flow2 Type I, Python GPU on Flow2 Type II GB200 "
+            "(PBS, outside CI") in normalized
     assert "Build owns CI/formal artifacts" not in normalized
-    assert "Validation isolates jobs from QA/runtime." in normalized
+    assert "validation host" not in normalized
     assert "JMAG runs no Radia" in normalized
-    assert "Compare CPU/GPU on the same host" in normalized
+    assert "GPU speed bar: the x86 16-thread CPU build (Intel + MKL, Flow2 Type I) on the same inputs" in normalized
+    assert "including matrix build and transfers" in normalized
     assert "Timings are diagnostic" in normalized
     assert "one heavy job at a time" in normalized.lower()
     assert "running jobs and available memory" in normalized
@@ -361,7 +370,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional" in normalized
     assert "no admission, owner-pool, idle-core or load gates" in normalized
     assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
-    assert "GPU jobs run only on the validation host (<=1 at a time), never on the build host" in normalized
+    assert "GPU jobs run only on Flow2 GB200 (one timing job at a time), never on the build host (CUDA compile only)" in normalized
     assert "record host CPU use, avoid oversubscription" in normalized
     assert "overflow to a free build GPU slot" not in normalized
     assert "Keep artifact/architecture/ABI/runtime/owner scope" in normalized
@@ -447,7 +456,13 @@ def test_agent_policies_stay_compact_and_share_one_policy_body():
         assert required in contract
 
 
-def test_ngsolve_install_guidance_matches_native_dependency_pin():
+def test_ngsolve_install_guidance_installs_the_fork_pair_through_radia():
+    """Guards: radia-mcp's NGSolve install guidance never names its own fork version.
+
+    A separate version number in the guidance went stale and made the extras
+    uninstallable; the exact fork pair comes from Radia's own pin.
+    Assumes: the root pyproject pins each fork distribution exactly once.
+    """
     knowledge = (
         ROOT
         / "packages"
@@ -463,8 +478,11 @@ def test_ngsolve_install_guidance_matches_native_dependency_pin():
     for distribution in ("ngsolve-radia", "netgen-mesher-radia"):
         pins = re.findall(rf'"{distribution}==([^;"\s]+)', metadata)
         assert len(pins) == 1, (distribution, pins)
-        assert f"{distribution}=={pins[0]}" in knowledge
-    assert "r18 x86_64 wheels use the MKL 2026 runtime" in knowledge
+        assert f"{distribution}==" not in knowledge, (
+            f"guidance pins {distribution} itself; expected installation through radia "
+            f"(Radia pins {distribution}=={pins[0]})"
+        )
+    assert "pip install radia" in knowledge
     assert "ngsolve-openblas" not in knowledge
 
 
