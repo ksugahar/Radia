@@ -238,12 +238,11 @@ and top-level pytest collection all pass. Tool discovery is verified from
 `radia_mcp.guide` and each server's actual `tools/list`; generated inventory
 snapshots are not committed or used as a CI oracle.
 
-Operational quality is claimed only after the published wheel is verified,
-a non-editable wheel install and fresh import pass on validation host, an editable
-development import passes on 100, and validation host confirms the affected live source
-and a harmless tool call. Existing 100 clients may
-adopt the update on their next normal launch; they do not block the release.
-The numerical solver's four-host release-quad is a separate workflow.
+Operational quality requires a verified published wheel, a fresh import in
+the wheel runtime, an editable import on the development host, and live
+verification of the affected source and a harmless tool call. Development
+clients can pick up the update on their next normal launch. Radia solver
+qualification is a separate workflow.
 Public-safe quality records live in
 [`validation/mcp_quality/`](validation/mcp_quality/).
 
