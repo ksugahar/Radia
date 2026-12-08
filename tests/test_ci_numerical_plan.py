@@ -310,8 +310,28 @@ def test_workflow_uses_distinct_plan_outputs_and_verified_execution():
         step = next(step for step in steps if step.get('name') == name)
         assert output in step['if'] and '--numerical-plan' in step['run']
     heavy = next(step for step in steps if step.get('id') == 'heavy-validation')
-    # Solver-heavy validation is never a pull-request gate; main, schedule and dispatch run it.
-    assert heavy['if'].startswith("github.event_name != 'pull_request' && "), heavy['if']
+    # Evaluate admission across events and impact outputs. Keep the expression
+    # grammar limited to conjunctions of explicit event/output comparisons.
+    import re
+    from itertools import product
+
+    condition = heavy['if'].strip().removeprefix('${{').removesuffix('}}').strip()
+    comparisons = []
+    for clause in condition.split('&&'):
+        match = re.fullmatch(r"\s*([\w.-]+)\s*(==|!=)\s*'([^']+)'\s*", clause)
+        assert match, condition
+        comparisons.append(match.groups())
+    for event, required, heavy_required in product(
+        ('workflow_dispatch', 'pull_request', 'push', 'schedule'), ('true', 'false'), ('true', 'false')
+    ):
+        context = {
+            'github.event_name': event,
+            'steps.native-impact.outputs.required': required,
+            'steps.native-impact.outputs.heavy_required': heavy_required,
+        }
+        admitted = all((context[name] == value) == (operator == '==')
+                       for name, operator, value in comparisons)
+        assert admitted == (event == 'workflow_dispatch' and required == heavy_required == 'true'), context
     assert 'pull_request' not in heavy['run']
     assert 'force_validation' in heavy['run']
     timeout = workflow['jobs']['ams-regression']['timeout-minutes']
