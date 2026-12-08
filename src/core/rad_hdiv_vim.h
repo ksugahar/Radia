@@ -19,8 +19,9 @@
 
 namespace rad_hdiv {
 
-constexpr int field_multipole_order = 6;
-constexpr int field_multipole_terms = 84;
+constexpr int field_multipole_order = 8;
+constexpr int field_multipole_terms =
+    (field_multipole_order+1)*(field_multipole_order+2)*(field_multipole_order+3)/6;
 constexpr double field_multipole_ratio = 6.0;
 
 struct FieldMultipole {
@@ -101,15 +102,18 @@ RADIA_MULTIPOLE_FUNCTION bool AddFarHostField(const FieldMultipole& host, const 
     return true;
 }
 
-// Integrate monomials times the physical polynomial on a simplex. Eight
-// Gauss nodes integrate degree 6+6+2 in each Duffy coordinate exactly.
+// Ten Gauss nodes integrate the degree-eight moments of a polynomial of
+// degree up to six, including the degree-two Duffy Jacobian.
 template<int N>
 RADIA_MULTIPOLE_FUNCTION void IntegrateFarHostSimplex(FieldMultipole& host, const double (&vertices)[N][3],
                                                      const double* origin, const double* polynomial, int degree) {
-    const double nodes[8] = {.0198550717512319,.1016667612931866,.2372337950418355,.4082826787521751,
-                             .5917173212478249,.7627662049581645,.8983332387068134,.9801449282487681};
-    const double weights[8] = {.0506142681451881,.1111905172266872,.1568533229389436,.1813418916891810,
-                               .1813418916891810,.1568533229389436,.1111905172266872,.0506142681451881};
+    constexpr int quadrature = 10;
+    const double nodes[quadrature] = {
+        .013046735741414128,.06746831665550773,.16029521585048778,.2833023029353764,.4255628305091844,
+        .5744371694908156,.7166976970646236,.8397047841495122,.9325316833444923,.9869532642585859};
+    const double weights[quadrature] = {
+        .03333567215434407,.0747256745752903,.109543181257991,.1346333596549982,.14776211235737645,
+        .14776211235737645,.1346333596549982,.109543181257991,.0747256745752903,.03333567215434407};
     double edges[N-1][3];
     for (int i=0;i<N-1;++i)
         for (int k=0;k<3;++k) edges[i][k] = vertices[i+1][k]-vertices[0][k];
@@ -120,9 +124,9 @@ RADIA_MULTIPOLE_FUNCTION void IntegrateFarHostSimplex(FieldMultipole& host, cons
     if constexpr (N==4) jacobian=std::fabs(normal[0]*edges[2][0]+normal[1]*edges[2][1]+normal[2]*edges[2][2]);
     else jacobian=std::sqrt(normal[0]*normal[0]+normal[1]*normal[1]+normal[2]*normal[2]);
     const double inv_radius = 1/std::sqrt(host.radius2);
-    for (int i=0;i<8;++i)
-        for (int j=0;j<8;++j)
-            for (int l=0;l<(N==4?8:1);++l) {
+    for (int i=0;i<quadrature;++i)
+        for (int j=0;j<quadrature;++j)
+            for (int l=0;l<(N==4?quadrature:1);++l) {
                 const double u=nodes[i], v=nodes[j], w=nodes[l];
                 double point[3], powers[3][7];
                 for (int k=0;k<3;++k) {
