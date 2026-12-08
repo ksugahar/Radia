@@ -23,23 +23,20 @@ dependencies = [
 
 [project.optional-dependencies]
 maintenance = ["tomlkit>=0.13,<1"]
-# build123d analysis uses check-vol (radia.vol_check, first released after
-# 5.4.6; no Cubit licence), Netgen and the post-migration Radia serializer.
+# build123d analysis uses check-vol (radia.vol_check; no Cubit licence), Netgen and the
+# post-migration Radia serializer. Radia pins the matched Netgen/NGSolve fork pair
+# (r21 and later); radia-mcp never pins the fork itself.
 build123d = [
     "build123d>=0.6",
     "Pillow>=10.0",
-    "ngsolve-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "netgen-mesher-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "radia>5.4.6",
+    "radia>5.5.0",
 ]
 # Cubit MCP. Licensed Cubit is found at run time; check-vol comes from radia
-# (radia.vol_check, first released after 5.4.6); the curved .vol export
+# (radia.vol_check); the curved .vol export
 # additionally needs the Radia wheel's Cubit converter.
 cubit = [
     "numpy>=1.24",
-    "ngsolve-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "netgen-mesher-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "radia>5.4.6",
+    "radia>5.5.0",
 ]
 # CadQuery interop: `cadquery_to_cubit_hex` lets
 # users author geometry in either sibling OCCT CAD library and route
@@ -76,7 +73,7 @@ numeric = [
 # The STL/marching-cubes stack belongs to radia's own `topopt-cad` extra.
 shape-regeneration = [
     "numpy>=1.24",
-    "radia[topopt-cad]>=4.95.51",
+    "radia[topopt-cad]>5.5.0",
     "scipy>=1.10",
     "gmsh>=5.0.0.dev0",
 ]
@@ -92,12 +89,12 @@ youtube = [
 # radia for tools that embed radia computation. Install with:
 #   pip install radia-mcp[radia]
 radia = [
-    "radia>=4.6.1",
+    "radia>5.5.0",
     "scipy>=1.10",
 ]
 # Universal response network fitting (radia_ngsolve urn tools).
 urn = [
-    "radia[urn]>=4.6.1",
+    "radia[urn]>5.5.0",
 ]
 # All MCP servers including the radia-coupled knowledge base.
 full = [
