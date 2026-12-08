@@ -6251,11 +6251,16 @@ PYBIND11_MODULE(_radia_pybind, m) {
              )pbdoc");
 
     const auto retain_kelvin_source = [](
-        int object, const std::array<double, 3>& kelvin_center, const char* binding_name) {
-        if (!std::all_of(kelvin_center.begin(), kelvin_center.end(),
-                         [](double coordinate) { return std::isfinite(coordinate); })) {
+        int object, const std::array<double, 3>& kelvin_center,
+        const std::array<double, 3>& physical_center, const char* binding_name) {
+        const auto is_finite = [](double coordinate) { return std::isfinite(coordinate); };
+        if (!std::all_of(kelvin_center.begin(), kelvin_center.end(), is_finite)) {
             throw std::invalid_argument(std::string(binding_name) +
                                         " kelvin_center must be finite");
+        }
+        if (!std::all_of(physical_center.begin(), physical_center.end(), is_finite)) {
+            throw std::invalid_argument(std::string(binding_name) +
+                                        " physical_center must be finite");
         }
         return radia::ngsolve_bridge::CoefficientSource::Retain(object);
     };
@@ -6269,7 +6274,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaVectorPotential>(
-                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaVectorPotential"),
+                     retain_kelvin_source(object, kelvin_center, physical_center,
+                                          "KelvinRadiaVectorPotential"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6301,7 +6307,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFluxDensity>(
-                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaFluxDensity"),
+                     retain_kelvin_source(object, kelvin_center, physical_center,
+                                          "KelvinRadiaFluxDensity"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6325,7 +6332,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFieldStrength>(
-                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaFieldStrength"),
+                     retain_kelvin_source(object, kelvin_center, physical_center,
+                                          "KelvinRadiaFieldStrength"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6350,7 +6358,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                          int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaScalarPotential>(
-                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaScalarPotential"),
+                     retain_kelvin_source(object, kelvin_center, physical_center,
+                                          "KelvinRadiaScalarPotential"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
