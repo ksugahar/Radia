@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 
 from netgen.meshing import Mesh
 
-sys.path.insert(0, sys.argv[1])
-import _netgen_curving
+sys.path.insert(0, str(Path(__file__).parent / "refit_repro"))
+from analytic_sphere import bind_unit_sphere
 
 
 def reject(mesh, diagnostic):
@@ -15,7 +15,7 @@ def reject(mesh, diagnostic):
         mesh.Save(str(archive))
         before = archive.read_bytes()
         try:
-            _netgen_curving.bind_unit_sphere(mesh)
+            bind_unit_sphere(mesh)
         except ValueError as exc:
             assert diagnostic in str(exc), str(exc)
         else:
@@ -40,7 +40,7 @@ if occ is not None:
             mesh = Mesh(dim=3)
             mesh.Load(str(archive))
             if radius == 1:
-                _netgen_curving.bind_unit_sphere(mesh)
+                bind_unit_sphere(mesh)
                 mesh.Curve(3)
                 assert mesh.GetCurveOrder() == 3
             else:

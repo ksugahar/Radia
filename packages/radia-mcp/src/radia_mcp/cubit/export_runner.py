@@ -41,7 +41,6 @@ _PROBE = (
     "import json, sys\n"
     "sys.path.insert(0, %r)\n"
     "import importlib.util as u\n"
-    "from importlib.machinery import EXTENSION_SUFFIXES\n"
     "from pathlib import Path\n"
     "spec = u.find_spec('radia_mcp.cubit.vol_export')\n"
     "out = {'worker': spec.origin if spec else None}\n"
@@ -53,9 +52,7 @@ _PROBE = (
     "    out['netgen_error'] = f'{type(e).__name__}: {e}'\n"
     "radia = u.find_spec('radia')\n"
     "roots = radia.submodule_search_locations or () if radia else ()\n"
-    "out['converter'] = next((str(Path(root) / ('cubit_to_netgen' + suffix))\n"
-    "    for root in roots for suffix in EXTENSION_SUFFIXES\n"
-    "    if (Path(root) / ('cubit_to_netgen' + suffix)).is_file()), None)\n"
+    "out['converter'] = next((str(Path(root) / 'cubit_to_netgen.py') for root in roots if (Path(root) / 'cubit_to_netgen.py').is_file()), None)\n"
     "print(json.dumps(out))\n"
 ) % SOURCE_ROOT
 

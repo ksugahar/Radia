@@ -29,7 +29,7 @@ every later :func:`curve` refuses it: build it again.  Do not call NGSolve's ``m
 Cubit geometry but skips the model check, the geometric refit (order >= 3) and
 the periodic coefficient copy.  A saved ``.vol`` keeps the order it was saved at.
 
-The worker uses the wheel's ``radia.cubit_to_netgen`` extension.
+The worker uses the wheel's ``radia.cubit_to_netgen`` module.
 """
 from __future__ import annotations
 
