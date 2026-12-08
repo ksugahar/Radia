@@ -311,8 +311,17 @@ inline void assemble_values(Assembled& out, bool complex_values) {
     ck_kernels("assembly");
 }
 
+__global__ void k_gather_nodes(size_t count, const int* vertices, const double* coordinates, double* nodes) {
+    const size_t i = size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i < count) {
+        const size_t source = size_t(vertices[i]) * 3;
+        for (int d = 0; d < 3; ++d) nodes[3 * i + d] = coordinates[source + d];
+    }
+}
+
 inline void assemble(Ledger& ledger, Assembled& out, int ndof, bool complex_values,
-                     const std::vector<GroupInput>& inputs, const int* free_dofs) {
+                     const std::vector<GroupInput>& inputs, const int* free_dofs,
+                     int nv, const Dev<double>& coordinates) {
     if (inputs.empty() || int(inputs.size()) > MAX_GROUPS)
         throw std::runtime_error("FEM device assembly: unsupported number of element groups " + std::to_string(inputs.size()));
     if (ndof <= 0) throw std::runtime_error("FEM device assembly: empty space");
@@ -353,7 +362,18 @@ inline void assemble(Ledger& ledger, Assembled& out, int ndof, bool complex_valu
         view.ne = input.ne; view.nl = input.nl; view.first_triple = int(total_triples);
         view.dofs = store.dofs.p; view.cls = store.cls.p; view.coef = store.coef.p;
         Dev<double> nodes;
-        if (input.nodes) nodes = upload(ledger, "mesh.nodes", input.nodes, size_t(input.ne) * input.ngeo * 3);
+        if (input.vertices) {
+            if (input.ngeo <= 0 || !coordinates.p)
+                throw std::runtime_error("FEM device assembly: missing mesh geometry");
+            const size_t corners = size_t(input.ne) * input.ngeo;
+            for (size_t i = 0; i < corners; ++i)
+                if (input.vertices[i] < 0 || input.vertices[i] >= nv)
+                    throw std::runtime_error("FEM device assembly: vertex number outside the mesh");
+            auto vertices = upload(ledger, "mesh.vertices", input.vertices, corners);
+            nodes.allocate(corners * 3, "gathered mesh nodes");
+            k_gather_nodes<<<blocks_of(corners), TH>>>(corners, vertices.p, coordinates.p, nodes.p);
+            ck_kernels("gather mesh nodes");
+        }
         build_form(ledger, input, nodes, input.stiff, "stiff", store.stiff, view.stiff);
         build_form(ledger, input, nodes, input.mass, "mass", store.mass, view.mass);
         total_triples += triples;
