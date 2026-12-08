@@ -1444,8 +1444,12 @@ def design_achromatic_gradient_profile(*, length, bend_angle,
     bounds=[((None if not np.isfinite(lo) else float(lo)),
              (None if not np.isfinite(hi) else float(hi)))
             for lo,hi in zip(lower,upper)]
-    result=minimize(objective,seed,jac=objective_jacobian,method="SLSQP",
-        bounds=bounds,constraints=(
+    # Keep the starting objective at most one so the line search can
+    # resolve small improvements near the active trace constraints.
+    objective_scale = max(1.0, objective(seed))
+    result=minimize(lambda values: objective(values) / objective_scale, seed,
+        jac=lambda values: objective_jacobian(values) / objective_scale,
+        method="SLSQP", bounds=bounds, constraints=(
             {"type":"eq","fun":equality,"jac":equality_jacobian},
             {"type":"ineq","fun":stability,"jac":stability_jacobian}),
         options={"ftol":1e-12,"maxiter":int(max_iterations),"disp":False})
@@ -1457,7 +1461,7 @@ def design_achromatic_gradient_profile(*, length, bend_angle,
             "achromatic gradient design failed: %s; |eta_out|=%.3e, traces=(%.6g,%.6g)"
             %(result.message,residual,optics.radial_trace,optics.vertical_trace))
     return AchromaticGradientDesign(ds,h,np.asarray(result.x),optics,
-        float(result.fun),int(result.nit),str(result.message))
+        objective(result.x),int(result.nit),str(result.message))
 
 
 def isochronous_profile_metrics(radii, bz, gamma):
