@@ -28,7 +28,7 @@ def manifest():
 
 # Checked against both workflow trigger lists by the lightweight contract suite.
 try:
-    NATIVE_PATHS = tuple(p for p in manifest()['lanes']['sparsesolv']['events']['push']['paths']
+    NATIVE_PATHS = tuple(p for p in manifest()['lanes']['sparsesolv']['local_events']['push']['paths']
                          if not p.startswith('!') and p not in ('pyproject.toml','tests/test_tier_manifest.json'))
 except (OSError, ValueError, KeyError, TypeError, AttributeError):
     NATIVE_PATHS = ()  # compatibility export; never used to exempt runtime work
@@ -480,7 +480,7 @@ def lane_required(lane,changed,blobs,data):
         else:
             try: CONTRACT.owner_rule(data,path)
             except ValueError: return True,'unowned input; fail closed'
-            events=[p for e,p in definition['events'].items() if e in ('push','pull_request')]
+            events=[p for e,p in definition.get('local_events', definition['events']).items() if e in ('push','pull_request')]
             if any(CONTRACT.selected(path,p) for p in events):
                 if lane=='sparsesolv' and path.endswith('.md'): continue
                 return True,'existing non-root lane input: '+path

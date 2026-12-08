@@ -128,7 +128,7 @@ def test_every_declared_existing_input_selects_its_lane(lane):
             assert set(impact.CONTRACT.owner_rule(data, path)['owners']) & set(definition['owners']), path
         assert impact.required_for_event(lane, 'workflow_dispatch', {}, None, data)[0]
         return
-    projection = definition['events']['pull_request']
+    projection = definition['local_events']['pull_request']
     for path in impact.CONTRACT.tracked(ROOT):
         if path not in impact.CONTRACT.ROOT_CONFIGS and impact.CONTRACT.selected(path, projection):
             assert impact.lane_required(lane, {path}, None, data)[0], path
@@ -192,7 +192,7 @@ def test_numerical_tests_are_retained_and_full_release_is_mandatory():
     assert_retained_routes(ledger, set(tiers['solver-numerics']['paths']))
     assert 'solver-pr' not in tiers
     workflow = yaml.load((ROOT / '.github/workflows/sparsesolv.yml').read_text(), Loader=yaml.BaseLoader)
-    assert workflow['on']['schedule'] and 'workflow_dispatch' in workflow['on']
+    assert set(workflow['on']) == {'workflow_dispatch'}
     full = next(s for s in workflow['jobs']['ams-regression']['steps'] if s.get('name') == 'Run required NGSolve numerical contracts')
     assert "github.event_name" not in full['if']
     native = (ROOT / '.github/workflows/build-test.yml').read_text()
@@ -251,7 +251,7 @@ def test_python_closure_and_all_native_inputs_have_workflow_admission():
     for pattern in lane['pr_heavy_inputs']:
         paths.update(p for p in impact.CONTRACT.tracked(ROOT) if not p.endswith('.md') and impact.CONTRACT.matches(p, pattern))
     for path in paths:
-        assert impact.CONTRACT.selected(path, lane['events']['pull_request']), path
+        assert impact.CONTRACT.selected(path, lane['local_events']['pull_request']), path
 
 
 def test_full_profile_changes_cannot_be_exempted_as_unrelated():

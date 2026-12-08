@@ -195,6 +195,49 @@ def plan(root, base, candidate):
     }
 
 
+def mcp_commands(root, base, paths, env):
+    """Replay the Python checks from the hosted selftest on the local interpreter."""
+    import yaml
+
+    workflow = root / '.github/workflows/radia-mcp-matrix.yml'
+    steps = yaml.load(workflow.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+    steps = steps['jobs']['selftest']['steps']
+    selection = root / 'radia-mcp-ci-selection.json'
+    command = [sys.executable, MCP_PREFIX + 'tools/select_ci_tests.py',
+               '--changed-files-json', json.dumps(paths), '--base', base,
+               '--output', str(selection)]
+    commands = [
+        ('MCP test dependencies',
+         [sys.executable, '-c', 'import h5py, mcp, numpy, psutil, pytest, scipy'], root, env),
+        ('MCP selection', command, root, env),
+    ]
+    first_check = False
+    for step in steps:
+        name = step.get('name', '')
+        if name.startswith('Compile check'):
+            first_check = True
+        if name == 'Upload impact-scoped test plan':
+            break
+        if not first_check:
+            continue
+        if name == 'Install Times New Roman for figure-standard renders':
+            continue  # The Windows build host supplies the font.
+        script = step['run'].strip()
+        cwd = root
+        if script.startswith('cd packages/radia-mcp\n'):
+            cwd = root / MCP_PREFIX
+            script = script.split('\n', 1)[1]
+        if script.startswith("python - <<'PY'\n") and script.endswith('\nPY'):
+            body = script.split('\n', 1)[1].rsplit('\n', 1)[0]
+            commands.append((name, [sys.executable, '-c', body], cwd, env))
+        else:
+            for line in script.splitlines():
+                if not line.startswith('python '):
+                    raise ValueError(f'unsupported MCP selftest command in {name}: {line}')
+                commands.append((name, [sys.executable, *line.split()[1:]], cwd, env))
+    return commands
+
+
 def run(root, base, candidate):
     started = time.monotonic()
     result = plan(root, base, candidate)
@@ -219,18 +262,32 @@ def run(root, base, candidate):
     env['PYTHONPATH'] = os.pathsep.join(
         str(root / path) for path in ('tools', 'packages/radia-simulink/src', MCP_PREFIX + 'src')
     )
-    commands = [('policy_lint', lint, root, env, lint_input)]
+    full_policy = any(not documentation(path) or path in {'README.md', 'AGENTS.md', 'CLAUDE.md'}
+                      for path in paths)
+    if full_policy:
+        precheck = load(root / 'tools/ci_precheck.py', 'local_precheck')
+        commands = [(name, [sys.executable, *arguments], root, env, None)
+                    for name, arguments in precheck.POLICY_COMMANDS + precheck.REPOSITORY_COMMANDS]
+        tier = load(root / 'tools/run_test_tier.py', 'local_policy_tier')
+        repository_tests, _ = tier.load_profile('repo-contracts')
+        tests = [test for test in tests if test not in repository_tests
+                 and not test.startswith('tests/policy') and test != 'tests/test_sparsesolv_ci_contract.py']
+    else:
+        commands = [('policy_lint', lint, root, env, lint_input)]
     if tests:
         if result['repo_contract_plugin']:
             tests = ['-p', 'repository_contract_scratch', *tests]
         commands.append(('compact_tests', [*test_cmd, *tests], root, env, None))
-    if result['mcp_tests']:
-        mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1',
-                       RADIA_MCP_CI_SELECTION_JSON=json.dumps(result['mcp_tests']))
-        commands.append(('compact_tests', [*test_cmd, 'tests/', '-m', 'not slow'],
-                         root / MCP_PREFIX, mcp_env, None))
+    mcp_docs_only = paths and all(path.startswith(MCP_PREFIX + 'docs/')
+                                  or path in {MCP_PREFIX + 'README.md', MCP_PREFIX + 'CHANGELOG.md'}
+                                  for path in paths)
+    if not mcp_docs_only and (result['mcp_tests'] or result['lanes']['radia-mcp-matrix']['required']):
+        mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1')
+        mcp_env['PYTHONPATH'] = str(root / MCP_PREFIX / 'src')
+        commands.extend((*command, None) for command in mcp_commands(root, base, paths, mcp_env))
     deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
     for name, command, cwd, environment, input_text in commands:
+        print(f'pre-push: running {name}', flush=True)
         budget = (COMMAND_BUDGETS_S[name] if name == 'policy_lint'
                   else max(0, deadline - time.monotonic()))
         started = time.monotonic()

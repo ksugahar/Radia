@@ -42,9 +42,7 @@ def test_pypi_distributions_have_independent_ci_boundaries():
     assert "compileall -q src/radia" in fast
     assert "compileall -q src/radia packages/radia-mcp/src" not in fast
     assert "workflow_dispatch:" in native
-    assert "tags: ['v*', '!v*-promote-*']" in native
-    trigger = native[:native.index("workflow_dispatch:")]
-    assert "paths-ignore:" not in trigger
+    assert set(yaml.load(native, Loader=yaml.BaseLoader)["on"]) == {"workflow_dispatch"}
     assert "radia-mcp-wheel" not in native
     assert "optuna-matlab" not in native
     assert "tools/run_test_tier.py --profile native-smoke" in native
@@ -61,7 +59,7 @@ def test_pypi_distributions_have_independent_ci_boundaries():
     assert "packages/radia-mcp/tools/policy_lint.py" not in policy
     assert "packages/radia-mcp/tools/policy_lint.py" in texts["radia-mcp"]
 
-    assert "tags: ['radia-mcp-v*']" in texts["radia-mcp"]
+    assert set(yaml.load(texts["radia-mcp"], Loader=yaml.BaseLoader)["on"]) == {"workflow_dispatch"}
 
 
 def test_ci_records_exact_ref_context_before_release():
