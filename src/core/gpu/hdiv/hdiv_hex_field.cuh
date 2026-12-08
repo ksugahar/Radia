@@ -107,11 +107,11 @@ __global__ void hexFieldRows(HexDevice d,const double* charges,const double* pol
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];hexImagePoint(d,img,probes+3*probe,rm);double sum[3]={0.0,0.0,0.0};
-    double far=0;
+    double farCount=0;
     for(int g=int(threadIdx.x);g<d.hosts;g+=hexFieldThreads){
-        if(moments&&rad_hdiv::AddFarHostField(moments[g],rm,sum)){++far;continue;}
+        if(moments&&rad_hdiv::AddFarHostField(moments[g],rm,sum)){++farCount;continue;}
         if(affine)hexFieldAffineHost(d,g,poly,rm,sum);else hexFieldCloudHost(d,g,charges,rm,sum);}
-    if(moments){far=hexFieldBlockSum(far,shared);if(threadIdx.x==0&&far>0)atomicAdd(farPairs,static_cast<unsigned long long>(far));}
+    if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
     if(threadIdx.x==0){double image[3];hexImageVector(d,img,sum,image);const double sign=img?d.images[img-1].sign:1.0;
         for(int k=0;k<3;++k)rows[3*row+k]=sign*image[k];}

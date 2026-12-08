@@ -83,12 +83,12 @@ __global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hos
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];if(img)hexImagePoint(d.images[img-1],probes+3*probe,rm);else for(int k=0;k<3;++k)rm[k]=probes[3*probe+k];
     double sum[3]={0.0,0.0,0.0};
-    double far=0;
+    double farCount=0;
     for(std::size_t g=threadIdx.x;g<hosts;g+=hexFieldThreads){
-        if(moments&&rad_hdiv::AddFarHostField(moments[g],rm,sum)){++far;continue;}
+        if(moments&&rad_hdiv::AddFarHostField(moments[g],rm,sum)){++farCount;continue;}
         flatFieldHost(d,cellCount,g,poly,rm,sum);
     }
-    if(moments){far=hexFieldBlockSum(far,shared);if(threadIdx.x==0&&far>0)atomicAdd(farPairs,static_cast<unsigned long long>(far));}
+    if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
     if(threadIdx.x==0){double image[3];
         if(img)hexImageVector(d.images[img-1],sum,image);else for(int k=0;k<3;++k)image[k]=sum[k];
