@@ -127,7 +127,7 @@ def validate_schema(manifest):
             raise ValueError(f"invalid lane owners: {name}")
         if lane["workflow"] != f".github/workflows/{name}.yml":
             raise ValueError(f"invalid workflow: {name}")
-        for event, projection in lane["events"].items():
+        for event, projection in {**lane["events"], **lane.get("local_events", {})}.items():
             if event == "schedule":
                 if not isinstance(projection, list) or not all(set(x) == {"cron"} for x in projection):
                     raise ValueError("invalid schedule")
@@ -177,7 +177,7 @@ def issues(manifest, files):
     """Target-contract violations as (lane, kind, path), with no runtime routing."""
     result = set()
     for name, lane in manifest["lanes"].items():
-        branch_events = [v for k, v in lane["events"].items() if k in ("push", "pull_request")
+        branch_events = [v for k, v in lane.get("local_events", lane["events"]).items() if k in ("push", "pull_request")
                          and ("branches" in v or k == "pull_request")]
         if not branch_events:
             continue  # Tag-only/manual/release completion is a separate contract.
