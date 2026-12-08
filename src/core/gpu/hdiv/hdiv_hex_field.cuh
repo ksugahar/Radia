@@ -7,6 +7,13 @@
 #include "hdiv_flat_gram.cuh"
 namespace radia_hmatrix_cuda {
 constexpr int hexFieldThreads=64;
+inline std::size_t fieldLaunchRows(std::size_t rowCount){
+    int device=0,watchdog=0;
+    check(cudaGetDevice(&device));
+    check(cudaDeviceGetAttribute(&watchdog,cudaDevAttrKernelExecTimeout,device));
+    // Preserve the previous grid cap on watchdog devices.
+    return watchdog?std::min(rowCount,std::size_t(64)):rowCount;
+}
 // CPU GaussLegendreTable of the far field rules; the unused row zero and columns stay zero.
 inline void uploadHexFieldFarGauss(){
     rad_hdiv_cuda::GaussLegendreTable table{};
@@ -107,10 +114,10 @@ inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,c
     if(result.affine){hexFieldPolynomials<<<unsigned((hosts+127)/128),128,0,stream>>>(d,charges.data,poly.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
         if(prepared.flag(stream,record,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite or its host stopped being affine");}
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
-    constexpr std::size_t launchRows=64;
+    const std::size_t launchRows=fieldLaunchRows(rowCount);
     for(std::size_t first=0;first<rowCount;first+=launchRows){const auto here=std::min(launchRows,rowCount-first);
         hexFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,charges.data,poly.data,result.affine,probe.data,first,rows.data);
-        check(cudaGetLastError());check(cudaStreamSynchronize(stream));++result.launches;}
+        check(cudaGetLastError());++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     if(prepared.flag(stream,record,"field_flag")!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
