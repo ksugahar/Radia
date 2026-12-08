@@ -163,11 +163,18 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
                         for kind, ids in element_ids.items()):
         raise ValueError("All supported volume elements need a block assignment")
     surfaces = [(sid, cubit.surface(sid), cubit.get_entity_name("surface",sid),
-                 sorted({volumes[v] for v in cubit.get_relatives("surface",sid,"volume")}),
+                 [volumes[v] for v in cubit.get_relatives("surface",sid,"volume")],
                  [cubit.get_connectivity(kind, elem) for kind in ("tri", "face")
                   for elem in query(cubit, kind, f"in surface {sid}")
                   if len(cubit.get_connectivity(kind, elem)) == (3 if kind == "tri" else 4)])
                 for sid in cubit.get_entities("surface")]
+    cad_faces = {tuple(sorted(face)) for _,_,_,_,faces in surfaces for face in faces}
+    for group in query(cubit, "sideset", "all"):
+        for kind in ("tri", "face"):
+            for element in query(cubit, kind, f"in sideset {group}"):
+                face = tuple(sorted(cubit.get_connectivity(kind, element)))
+                if face not in cad_faces:
+                    raise ValueError(f"Cubit sideset {group} has a face without CAD ownership")
     sides = {sid: cubit.get_exodus_entity_name("sideset", group)
              for group in query(cubit, "sideset","all") for sid in cubit.get_sideset_surfaces(group)}
     nodesets = [(cubit.get_exodus_entity_name("nodeset", group), cubit.get_nodeset_nodes_inclusive(group))
@@ -190,6 +197,11 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
     boundaries = defaultdict(float)
     for sid,surface,name,domains,faces in surfaces:
         if not faces:
+            continue
+        if len(domains) == 2 and domains[0] == domains[1]:
+            generated = {f"Surface {sid}", f"Surface_{sid}", f"surface_{sid}"}
+            if sid in sides or name and name not in generated:
+                raise ValueError(f"Same-material internal Cubit surface {sid} has an explicit label")
             continue
         if len(domains) not in (1, 2):
             raise ValueError(f"Cubit surface {sid} has an unsupported domain adjacency")
@@ -215,6 +227,7 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
     edges, edge_contract = {}, {}
     segment_index = 0
     for cid,curve,parents,segments in curves:
+        parents = [sid for sid in parents if sid in by_id]
         if len(parents) < 2:
             continue
         face1, face2 = (by_id[s] for s in parents[:2])
