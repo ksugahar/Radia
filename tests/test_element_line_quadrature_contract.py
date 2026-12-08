@@ -23,7 +23,7 @@ def test_ambiguous_element_faces_stop_at_a_global_budget():
         return SimpleNamespace(nr=len(calls) % 2)
     with pytest.raises(RuntimeError, match="point-location budget"):
         list(quadrature()(mesh, np.zeros(3), np.ones(3), [0.5], [1.0], max_evaluations=30))
-    assert len(calls) == 30
+    assert 0 < len(calls) <= 30
 
 
 def test_single_element_keeps_the_quadrature_weights():

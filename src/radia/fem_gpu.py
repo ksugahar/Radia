@@ -15,6 +15,7 @@ crossing outside the permitted payload families raises.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from threading import Lock
 import time
 
 import numpy as np
@@ -25,6 +26,8 @@ PERMITTED_PAYLOADS = ("mesh.", "table.", "coef.", "rhs.", "lift.", "result.", "s
 AMS_MIN_COARSE = 500
 AMG_MIN_COARSE = 50
 AMG_THETA = 0.25
+_native_lock = Lock()
+_native_module = None
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,12 @@ class Coefficients:
 
 def _native():
     from .gpu import _native as load
-    return load("_fem_cuda")
+
+    global _native_module
+    with _native_lock:
+        if _native_module is None:
+            _native_module = load("_fem_cuda")
+        return _native_module
 
 
 def _check_backend(Backend):
@@ -92,18 +100,46 @@ def _element_rows(fes, mesh, coefficients):
                   _region_value(coefficients.mass_im, m), _region_value(coefficients.mass_aux, m)) for m in set(materials)}
     surface = {b: (0.0, 0.0, 0.0, _region_value(coefficients.trace, b), _region_value(coefficients.trace_im, b),
                    _region_value(coefficients.trace_aux, b)) for b in set(boundaries)}
+    from .sparsesolv_ngsolve import _fem_device_element_regions
+
     groups = {}
-    for vb, table in ((ng.VOL, volume), (ng.BND, surface)):
-        for element in fes.Elements(vb):
-            columns = table[element.mat]
-            if vb == ng.BND and not any(columns):
-                continue
-            row = groups.setdefault((vb, element.type), {"numbers": [], "dofs": [], "vertices": [], "coef": []})
-            row["numbers"].append(element.nr)
-            row["dofs"].append(element.dofs)
-            row["vertices"].append([v.nr for v in element.vertices])
-            row["coef"].append(columns)
+    for vb, names, table in ((ng.VOL, materials, volume), (ng.BND, boundaries, surface)):
+        if not names:
+            continue
+        coefficients_by_region = np.array([table[name] for name in names], dtype=np.float64)
+        if vb == ng.BND and not np.any(coefficients_by_region):
+            continue
+        entries, active = _fem_device_element_regions(fes, vb)
+        entries = entries[:active]
+        region = entries[:, 2]
+        if np.any((region < 0) | (region >= len(names))):
+            raise ValueError("FEM device element region does not match its mesh labels")
+        if vb == ng.BND:
+            entries = entries[np.any(coefficients_by_region[region], axis=1)]
+        types, first = np.unique(entries[:, 1], return_index=True)
+        for et in types[np.argsort(first)]:
+            rows = entries[entries[:, 1] == et]
+            groups[(vb, ng.ET(int(et)))] = {
+                "numbers": rows[:, 0].astype(np.int64),
+                "coef": coefficients_by_region[rows[:, 2]],
+            }
     return groups
+
+
+def _element_topology(mesh, vb, numbers):
+    """Gather the vertex order without constructing a Python object per vertex."""
+    import ngsolve as ng
+
+    element = mesh[ng.ElementId(vb, int(numbers[0]))]
+    width = len(element.vertices)
+    records = mesh.ngmesh.Elements3D() if vb == ng.VOL else mesh.ngmesh.Elements2D()
+    nodes = records.NumPy()["nodes"]
+    if nodes.shape[1] >= width:
+        # Netgen stores one-based vertices; NGSolve ElementId uses zero-based rows.
+        return nodes[numbers, :width] - 1
+    # The NumPy view on a mixed mesh can be narrower than a later element type.
+    return np.array([[v.nr for v in mesh[ng.ElementId(vb, int(n))].vertices]
+                     for n in numbers], dtype=np.int32)
 
 
 def _derivative_rule_order(fe_order, et, bonus):
@@ -166,7 +202,7 @@ def _curved_jacobians(mesh, vb, rule_by_type, numbers):
     counts = np.array([len(rules[et].points) for et in all_types], dtype=np.int64)
     starts = np.concatenate(([0], np.cumsum(counts)))
     nq = int(counts[numbers[0]])
-    picks = np.concatenate([np.arange(starts[n], starts[n] + nq) for n in numbers])
+    picks = starts[numbers, None] + np.arange(nq)
     return flat[picks].reshape(len(numbers) * nq * 3 * dim)
 
 
@@ -210,21 +246,25 @@ def _point_tensor(tangent, points):
 
 def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None):
     import ngsolve as ng
+    from .sparsesolv_ngsolve import _fem_device_element_dofs
 
     if mesh.dim != 3:
         raise ValueError(f"the FEM device route needs a three-dimensional mesh, got dimension {mesh.dim}")
     curved = mesh.GetCurveOrder() > 1
-    vertices = np.array([v.point for v in mesh.vertices], dtype=np.float64)
+    vertices = np.ascontiguousarray(mesh.ngmesh.Coordinates()[:mesh.nv], dtype=np.float64)
     inputs = []
     rows = _element_rows(fes, mesh, coefficients)
     for (vb, et), row in rows.items():
-        dofs = np.array(row["dofs"], dtype=np.int32)
+        numbers = row["numbers"]
+        dofs = _fem_device_element_dofs(fes, vb, numbers)
         if dofs.min() < 0:
             raise ValueError("an element holds an inactive DOF; the device route does not support it")
-        numbers = np.array(row["numbers"], dtype=np.int64)
-        topology = np.array(row["vertices"], dtype=np.int32)
+        topology = _element_topology(mesh, vb, numbers)
         ordering = np.argsort(topology, axis=1)
-        unique, first, inverse = np.unique(ordering, axis=0, return_index=True, return_inverse=True)
+        # A mixed-radix code retains the lexicographic order of each permutation.
+        shape = (topology.shape[1],) * topology.shape[1]
+        codes = np.ravel_multi_index(ordering.T, shape)
+        unique, first, inverse = np.unique(codes, return_index=True, return_inverse=True)
         representatives = numbers[first]
         nl = dofs.shape[1]
         dim = 3 if vb == ng.VOL else 2
@@ -234,7 +274,7 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None):
                  "dofs": np.ascontiguousarray(dofs, dtype=np.int32),
                  "cls": np.ascontiguousarray(inverse.ravel(), dtype=np.int32),
                  "nodes": None if curved else np.ascontiguousarray(vertices[topology], dtype=np.float64),
-                 "coef": np.ascontiguousarray(np.array(row["coef"], dtype=np.float64)), "stiff": None, "mass": None}
+                 "coef": np.ascontiguousarray(row["coef"]), "stiff": None, "mass": None}
         if vb == ng.VOL:
             quantity, law = ("grad", native.LAW_GRAD) if kind == "H1" else ("curl", native.LAW_CURL)
             rule = ng.IntegrationRule(et, _derivative_rule_order(fe_order, et, bonus[0]))
@@ -254,14 +294,9 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None):
 
 def _edge_arrays(fes, mesh):
     """Mesh edges with their low-order DOF numbering checked against the space."""
-    import ngsolve as ng
+    from .sparsesolv_ngsolve import _fem_device_edge_vertices
 
-    edges = np.array([[v.nr for v in e.vertices] for e in mesh.edges], dtype=np.int32)
-    for number in range(mesh.nedge):
-        dofs = fes.GetDofNrs(ng.NodeId(ng.EDGE, number))
-        if not dofs or dofs[0] != number:
-            raise ValueError(f"the lowest-order DOF of edge {number} is {dofs}; AMS needs DOF number equal to edge number")
-    return np.ascontiguousarray(edges)
+    return _fem_device_edge_vertices(fes)
 
 
 def _bddc_split(fes, mesh, kind, groups):
