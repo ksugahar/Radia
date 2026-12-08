@@ -29,10 +29,10 @@ Key features relevant to electromagnetic simulation:
 ## Installation
 
 ```bash
-pip install ngsolve-radia==6.2.2608.post2000 netgen-mesher-radia==6.2.2608.post2000
-# Radia pins both packages together because its native extensions use their C++ ABI.
-# The r18 x86_64 wheels use the MKL 2026 runtime. Do not reuse Radia binaries built
-# against an earlier NGSolve release.
+pip install radia   # brings the matched ngsolve-radia / netgen-mesher-radia pair
+# Radia pins both fork packages to one exact version because its native extensions use
+# their C++ ABI. Install them through Radia, never by a separate version number, and do
+# not reuse Radia binaries built against another fork pair.
 # The Periodic BC regression in 6.2.2406--6.2.2501 is fixed in this release.
 # See: https://forum.ngsolve.org/t/3805
 # Compact AMS / COCR ships inside Radia: import radia.sparsesolv_ngsolve as ssn
