@@ -1142,6 +1142,71 @@ print_level : int
   m.def("TaskManagerActive", []() { return ngcore::GetTaskManager() != nullptr; },
     "True inside an ngsolve.TaskManager context: AMS construction and Update refuse to run there.");
 
+  m.def("_fem_device_edge_vertices",
+    [](shared_ptr<ngcomp::FESpace> fes) {
+      auto mesh = fes->GetMeshAccess();
+      const auto count = mesh->GetNEdges();
+      py::array_t<int32_t> vertices({py::ssize_t(count), py::ssize_t(2)});
+      auto* output = vertices.mutable_data();
+      Array<ngcomp::DofId> dofs;
+      for (size_t edge = 0; edge < count; ++edge) {
+        fes->GetDofNrs(ngfem::NodeId(ngfem::NT_EDGE, edge), dofs);
+        if (!dofs.Size() || dofs[0] != int(edge))
+          throw py::value_error("AMS needs the lowest-order DOF number equal to edge number "
+                                + std::to_string(edge));
+        auto points = mesh->GetEdgePNums(edge);
+        output[2 * edge] = points[0];
+        output[2 * edge + 1] = points[1];
+      }
+      return vertices;
+    });
+
+  m.def("_fem_device_element_regions",
+    [](shared_ptr<ngcomp::FESpace> fes, ngfem::VorB vb) {
+      auto mesh = fes->GetMeshAccess();
+      const auto count = mesh->GetNE(vb);
+      py::array_t<int32_t> entries({py::ssize_t(count), py::ssize_t(3)});
+      auto* output = entries.mutable_data();
+      py::ssize_t active = 0;
+      for (size_t number = 0; number < count; ++number) {
+        const ngfem::ElementId id(vb, number);
+        if (!fes->DefinedOn(id)) continue;
+        output[3 * active] = int32_t(number);
+        output[3 * active + 1] = mesh->GetElType(id);
+        output[3 * active + 2] = mesh->GetElIndex(id);
+        ++active;
+      }
+      return py::make_tuple(entries, active);
+    });
+
+  m.def("_fem_device_element_dofs",
+    [](shared_ptr<ngcomp::FESpace> fes, ngfem::VorB vb,
+       py::array_t<int64_t, py::array::c_style> numbers) {
+      auto ids = numbers.unchecked<1>();
+      if (!ids.shape(0))
+        throw py::value_error("FEM device element group is empty");
+      const auto count = fes->GetMeshAccess()->GetNE(vb);
+      Array<ngcomp::DofId> dofs;
+      auto get_dofs = [&](py::ssize_t row) {
+        const auto number = ids(row);
+        if (number < 0 || size_t(number) >= count)
+          throw py::value_error("FEM device element number out of range");
+        fes->GetDofNrs(ngfem::ElementId(vb, number), dofs);
+      };
+      get_dofs(0);
+      const auto width = dofs.Size();
+      py::array_t<int32_t> packed({ids.shape(0), py::ssize_t(width)});
+      auto* output = packed.mutable_data();
+      for (py::ssize_t row = 0; row < ids.shape(0); ++row) {
+        get_dofs(row);
+        if (dofs.Size() != width)
+          throw py::value_error("FEM device element group must have uniform local DOF counts");
+        for (size_t k = 0; k < width; ++k)
+          output[size_t(row) * width + k] = dofs[k];
+      }
+      return packed;
+    });
+
   m.def("LowestOrderGradient",
     [](shared_ptr<ngcomp::FESpace> fes) -> shared_ptr<BaseMatrix>
     {
