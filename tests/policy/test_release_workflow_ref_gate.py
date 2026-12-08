@@ -89,7 +89,7 @@ def test_pypi_release_jobs_require_the_triggering_ci_to_be_a_tag_run():
         assert "run-id: ${{ inputs.ci_run_id }}" in workflow
         gate=(ROOT/"tools/verify_radia_promotion.py").read_text(encoding="utf-8")
         assert 'context.get("ref_type") == "tag"' in gate
-        assert 'run.get("event") == "push"' in gate
+        assert 'run.get("event") == "workflow_dispatch"' in gate
         assert 'git/ref/tags/' in gate
 
 
@@ -100,6 +100,16 @@ def test_radia_mcp_publishes_only_from_its_successful_tag_ci():
     assert "workflow_run:" not in workflow
     assert "release-radia-mcp.yml" not in workflow
     assert "radia-mcp-ci-release-context" not in workflow
+    import yaml
+
+    jobs = yaml.load(workflow, Loader=yaml.BaseLoader)["jobs"]
+    for name in ("release-evidence", "publish"):
+        condition = jobs[name]["if"]
+        assert "github.event_name == 'workflow_dispatch'" in condition
+        assert "startsWith(github.ref, 'refs/tags/')" in condition
+        assert "github.ref_type == 'tag'" in condition
+        assert "startsWith(github.ref_name, 'radia-mcp-v')" in condition
+    assert jobs["publish"]["environment"] == "pypi"
     assert "needs: [ci-impact, scope, selftest, minimum-sdk, release-evidence]" in workflow
     assert "Require a successful full audit on the tagged commit" in workflow
     assert "head_sha=${GITHUB_SHA}&event=workflow_dispatch&status=success" in workflow

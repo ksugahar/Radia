@@ -228,14 +228,14 @@ class FakeAPI:
         self.records = {
             "": {"id": 42},
             "actions/workflows/build-test.yml": {"id": 8},
-            "actions/runs/9": {"id": 9, "repository": {"id": 42}, "head_repository": {"id": 42}, "workflow_id": 8, "event": "push", "status": "completed", "conclusion": "success", "head_sha": "a" * 40},
+            "actions/runs/9": {"id": 9, "repository": {"id": 42}, "head_repository": {"id": 42}, "workflow_id": 8, "event": "workflow_dispatch", "status": "completed", "conclusion": "success", "head_sha": "a" * 40},
             "compare/main..." + "b" * 40: {"status": "behind", "ahead_by": 0},
             "git/ref/tags/v5.0.0": {"object": {"type": "tag", "sha": "c" * 40}},
             "git/tags/" + "c" * 40: {"object": {"type": "commit", "sha": "a" * 40}},
         }
 
         for workflow in ("radia.yml", "policy-lint.yml"):
-            self.records[f"actions/workflows/{workflow}/runs?head_sha={'b' * 40}&event=push&per_page=100"] = {
+            self.records[f"actions/workflows/{workflow}/runs?head_sha={'b' * 40}&event=workflow_dispatch&per_page=100"] = {
                 "workflow_runs": [{"head_sha": "b" * 40, "head_branch": "main",
                                    "run_number": 1, "run_attempt": 1,
                                    "status": "completed", "conclusion": "success"}]}
@@ -244,7 +244,7 @@ class FakeAPI:
         return copy.deepcopy(self.records[path])
 
 
-@pytest.mark.parametrize("key,value", [("event", "workflow_dispatch"), ("conclusion", "failure"), ("status", "in_progress"), ("workflow_id", 10), ("head_sha", "main"), ("repository", {"id": 1}), ("head_repository", {"id": 1})])
+@pytest.mark.parametrize("key,value", [("event", "push"), ("conclusion", "failure"), ("status", "in_progress"), ("workflow_id", 10), ("head_sha", "main"), ("repository", {"id": 1}), ("head_repository", {"id": 1})])
 def test_run_api_rejection(key, value):
     api = FakeAPI()
     api.records["actions/runs/9"][key] = value
@@ -418,7 +418,7 @@ def test_new_releases_require_the_strengthened_focused_suite():
                                                ("completed", "cancelled"), ("completed", "skipped")])
 def test_publication_waits_for_acceptance_commit_ci(status, conclusion):
     api = FakeAPI()
-    key = f"actions/workflows/radia.yml/runs?head_sha={'b' * 40}&event=push&per_page=100"
+    key = f"actions/workflows/radia.yml/runs?head_sha={'b' * 40}&event=workflow_dispatch&per_page=100"
     api.records[key]["workflow_runs"][0].update(status=status, conclusion=conclusion)
     with pytest.raises(ValueError, match="Acceptance CI not successful"):
         gate.verify_run(api, 9, "b" * 40)
@@ -426,7 +426,7 @@ def test_publication_waits_for_acceptance_commit_ci(status, conclusion):
 
 def test_old_success_cannot_hide_a_failed_ci_rerun():
     api = FakeAPI()
-    key = f"actions/workflows/radia.yml/runs?head_sha={'b' * 40}&event=push&per_page=100"
+    key = f"actions/workflows/radia.yml/runs?head_sha={'b' * 40}&event=workflow_dispatch&per_page=100"
     failed = dict(api.records[key]["workflow_runs"][0], run_attempt=2, conclusion="failure")
     api.records[key]["workflow_runs"].append(failed)
     with pytest.raises(ValueError, match="Acceptance CI not successful"):
