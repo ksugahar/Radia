@@ -116,3 +116,41 @@ def test_periodic_kelvin_ams_matches_direct(kelvin_mesh):
     assert solver._select_solver(fes.ndof, "ams") == "ams"
     assert cg.iterations < 60
     assert math.sqrt(abs(error)/scale) < 1e-8
+
+
+def test_linear_ams_enters_caller_context_after_setup(kelvin_mesh, monkeypatch):
+    """Guards: the public AMS entry constructs its hierarchy before the solve region."""
+    from contextlib import contextmanager
+    import ngsolve.krylovspace as krylov
+
+    pytest.importorskip("radia.sparsesolv_ngsolve")
+    solver = _solver(kelvin_mesh)
+    solver.set_source_cf(ng.CF((0, 0, 0.2)))
+    events = []
+    setup = solver._setup_ams_preconditioner
+    cg = krylov.CGSolver
+
+    def setup_checked(*args):
+        assert events == []
+        result = setup(*args)
+        events.append("setup")
+        return result
+
+    @contextmanager
+    def solve_context():
+        with ng.TaskManager():
+            events.append("enter")
+            yield
+        events.append("leave")
+
+    def cg_checked(*args, **kwargs):
+        assert events == ["setup", "enter"]
+        events.append("cg")
+        return cg(*args, **kwargs)
+
+    monkeypatch.setattr(solver, "_setup_ams_preconditioner", setup_checked)
+    monkeypatch.setattr(krylov, "CGSolver", cg_checked)
+    solver.solve_linear(solver="ams", ams_solve_context=solve_context)
+    assert events == ["setup", "enter", "cg", "leave"]
+    stats = solver._last_linear_stats
+    assert stats["relative_residual"] <= stats["relative_residual_limit"]

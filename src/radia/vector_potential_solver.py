@@ -29,6 +29,7 @@ Comparison with ScalarPotentialSolver (Simkin):
     VectorPotentialSolver: B = B_s + curl(A_r),   source = B_s
 """
 
+from contextlib import nullcontext
 import numpy as np
 from math import sqrt as msqrt
 
@@ -223,14 +224,8 @@ class VectorPotentialSolver:
     kelvin_center : list/tuple, optional
         Center of Kelvin exterior domain [x, y, z] in meters.
     ams_options : dict, optional
-        AMS preconditioner options. Keys:
-        - 'chebyshev_degree' (int, default 3): Chebyshev smoother degree.
-        - 'num_smooth' (int, default 2): Pre/post smoothing steps.
-        - 'h1_solver' (str, default 'auto'): H1 subspace solver.
-          'auto' selects direct (sparsecholesky) for ndof_h1 < 100k,
-          h1amg otherwise. Can be 'direct' or 'h1amg'.
-        - 'eigenratio' (float, default 30.0): Chebyshev smoothing
-          interval [lambda_max/eigenratio, lambda_max].
+        Set ``num_smooth`` to select the number of l1-Jacobi pre/post smoothing
+        steps (default: 2).
     """
 
     def __init__(self, mesh, iron_domains='iron', mu_r=1000.0, order=2,
@@ -260,10 +255,7 @@ class VectorPotentialSolver:
 
         # AMS preconditioner options
         self._ams_options = {
-            'chebyshev_degree': 3,
             'num_smooth': 2,
-            'h1_solver': 'auto',
-            'eigenratio': 30.0,
         }
         if ams_options:
             self._ams_options.update(ams_options)
@@ -605,8 +597,13 @@ class VectorPotentialSolver:
 
     def solve_linear(self, dirichlet='default',
                      eps=DEFAULT_GAUGE_EPSILON, solver='auto',
-                     kelvin_eps=None, *, bonus_intorder=0):
+                     kelvin_eps=None, *, bonus_intorder=0,
+                     ams_solve_context=nullcontext):
         """Solve the linear A_r formulation.
+
+        For AMS, call this method outside TaskManager.
+        Pass ``ams_solve_context=ngsolve.TaskManager`` to enter a
+        caller-selected region for each Krylov solve. The default is serial.
 
         Finds A_r in HCurl satisfying:
             int(nu * curl(A_r) . curl(v)) = int((nu_0 - nu) * B_s . curl(v))
@@ -621,7 +618,7 @@ class VectorPotentialSolver:
             Dimensionless gauge regularization strength in physical regions.
         solver : str
             'auto' (AMS if available, else BDDC for large, direct for small),
-            'ams' (Chebyshev AMS + TaskManager), 'bddc', 'sparsecholesky',
+            'ams' (l1-Jacobi AMS), 'bddc', 'sparsecholesky',
             or 'direct'. Kelvin
             systems use direct below 200,001 DOFs and BDDC above that limit;
             their Periodic high-order space does not support the current AMS
@@ -690,15 +687,14 @@ class VectorPotentialSolver:
 
         self._A_gf = GridFunction(fes, name='A_reduced')
 
-        # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
-        # "Caller Wraps, Helper Does NOT" (2026-05-27).
         iterations = None
         if solver == 'ams':
             pre = self._setup_ams_preconditioner(
                 a.mat, fes, physical_gauge_coeff)
-            inv = CGSolver(mat=a.mat, pre=pre, maxiter=2000,
-                           tol=1e-10, printrates=False)
-            self._A_gf.vec.data = inv * f.vec
+            with ams_solve_context():
+                inv = CGSolver(mat=a.mat, pre=pre, maxiter=2000,
+                               tol=1e-10, printrates=False)
+                self._A_gf.vec.data = inv * f.vec
             iterations = getattr(inv, 'iterations', None)
         elif solver == 'bddc':
             inv = CGSolver(mat=a.mat, pre=pre_bddc.mat, maxiter=2000,
@@ -751,8 +747,12 @@ class VectorPotentialSolver:
     def solve_nonlinear_newton(self, bh_data, tol=1e-4, maxiter=50,
                                dirichlet='default', verbose=True,
                                solver='auto', eps=DEFAULT_GAUGE_EPSILON,
-                               *, bonus_intorder=0):
+                               *, bonus_intorder=0, ams_solve_context=nullcontext):
         """Newton iteration with SymbolicEnergy for nonlinear B-H curve.
+
+        For AMS, call this method outside TaskManager.
+        Pass ``ams_solve_context=ngsolve.TaskManager`` to enter a
+        caller-selected region for each Krylov solve. The default is serial.
 
         Uses magnetic coenergy w*(B) = integral_0^B H(B') dB' and NGSolve
         automatic differentiation for the Jacobian. Energy-based line
@@ -894,8 +894,6 @@ class VectorPotentialSolver:
                                       inverse='sparsecholesky')
 
         converged = False
-        # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
-        # "Caller Wraps, Helper Does NOT" (2026-05-27).
         for it in range(maxiter):
             E0 = a.Energy(sol.vec)
 
@@ -906,10 +904,11 @@ class VectorPotentialSolver:
             if solver == 'ams':
                 pre = self._setup_ams_preconditioner(
                     a.mat, fes, gauge_coeff)
-                inv = CGSolver(mat=a.mat, pre=pre,
-                               maxiter=2000, tol=1e-10,
-                               printrates=False)
-                w.data = inv * r
+                with ams_solve_context():
+                    inv = CGSolver(mat=a.mat, pre=pre,
+                                   maxiter=2000, tol=1e-10,
+                                   printrates=False)
+                    w.data = inv * r
             elif solver == 'bddc':
                 inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
                                maxiter=2000, tol=1e-10,
@@ -1017,8 +1016,13 @@ class VectorPotentialSolver:
                         dirichlet='default', verbose=True, solver='auto',
                         eps=DEFAULT_GAUGE_EPSILON, kelvin_eps=None, *,
                         anderson_depth=0, anderson_transform="log",
-                        nu_initial=None, observation_points=None):
+                        nu_initial=None, observation_points=None,
+                        ams_solve_context=nullcontext):
         """Picard iteration for nonlinear A_r formulation.
+
+        For AMS, call this method outside TaskManager.
+        Pass ``ams_solve_context=ngsolve.TaskManager`` to enter a
+        caller-selected region for each Krylov solve. The default is serial.
 
         Each iteration: solve linear -> evaluate |B| -> update nu -> repeat.
 
@@ -1191,8 +1195,6 @@ class VectorPotentialSolver:
             if solver == 'bddc':
                 pre_bddc = Preconditioner(a, 'bddc')
 
-            # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
-            # "Caller Wraps, Helper Does NOT" (2026-05-27).
             a.Assemble()
             f.Assemble()
 
@@ -1200,9 +1202,10 @@ class VectorPotentialSolver:
                 from ngsolve.krylovspace import CGSolver
                 pre = self._setup_ams_preconditioner(
                     a.mat, fes, physical_gauge_coeff)
-                inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-8,
-                               printrates=False)
-                A_gf.vec.data = inv * f.vec
+                with ams_solve_context():
+                    inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-8,
+                                   printrates=False)
+                    A_gf.vec.data = inv * f.vec
             elif solver == 'bddc':
                 from ngsolve.krylovspace import CGSolver
                 inv = CGSolver(a.mat, pre_bddc.mat, maxiter=2000,
@@ -1348,8 +1351,12 @@ class VectorPotentialSolver:
 
     def solve_hysteresis(self, mat_factory, tol=1e-4, maxiter=50, alpha=500.0,
                          dirichlet='default', verbose=True, solver='auto',
-                         relax=0.0):
+                         relax=0.0, *, ams_solve_context=nullcontext):
         """Hantila polarization iteration for A_r with energy hysteresis.
+
+        For AMS, call this method outside TaskManager.
+        Pass ``ams_solve_context=ngsolve.TaskManager`` to enter a
+        caller-selected region for each Krylov solve. The default is serial.
 
         Uses the Hantila (1975) polarization method adapted for the
         vector potential formulation. The LHS is assembled once (constant
@@ -1469,14 +1476,13 @@ class VectorPotentialSolver:
             f.Assemble()
 
             # Solve (LHS pre-assembled).
-            # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
-            # "Caller Wraps, Helper Does NOT" (2026-05-27).
             if solver_type == 'ams':
                 from ngsolve.krylovspace import CGSolver
                 pre = self._setup_ams_preconditioner(a.mat, fes, eps)
-                inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-10,
-                               printrates=False)
-                A_gf.vec.data = inv * f.vec
+                with ams_solve_context():
+                    inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-10,
+                                   printrates=False)
+                    A_gf.vec.data = inv * f.vec
             elif solver_type == 'bddc':
                 from ngsolve.krylovspace import CGSolver
                 inv = CGSolver(a.mat, pre_bddc.mat, maxiter=2000,
@@ -1783,7 +1789,7 @@ class VectorPotentialSolver:
         return matrix, int(h1.ndof)
 
     def _setup_ams_preconditioner(self, a_mat, fes, h1_mass_coeff):
-        """Set up AMS preconditioner with Chebyshev smoother.
+        """Set up the l1-Jacobi AMS preconditioner outside TaskManager.
 
         Parameters
         ----------
