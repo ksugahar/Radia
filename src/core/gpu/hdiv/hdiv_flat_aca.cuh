@@ -359,6 +359,94 @@ __global__ void acaDenseFill(FlatDevice d,const std::size_t* perm,const double* 
     const double value=acaEntry(d,perm,sigma,s.row+i,s.column+j);if(!isfinite(value))atomicExch(invalid,1);
     coefficients[s.offset+i*s.columns+j]=value;
 }
+
+// The regular affine route and the graded route keep separate register footprints.
+// A work item is only an index into the resident coefficient array.
+struct AcaTouchItem {std::size_t a,b,offset;};
+__global__ void acaDenseAffineRegular(FlatDevice d,const std::size_t* perm,const double* sigma,
+        const AcaDenseSpan* spans,std::size_t count,std::size_t first,std::size_t entries,
+        AcaTouchItem* touching,unsigned* touchCount,double* coefficients,int* invalid){
+    const auto g=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(g>=first+entries)return;
+    std::size_t lo=0,hi=count;
+    while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].first<=g)lo=mid;else hi=mid;}
+    const auto& s=spans[lo];
+    const auto local=g-s.first,a=perm[s.row+local/s.columns],b=perm[s.column+local%s.columns];
+    const auto& qa=d.charges[a];const auto& qb=d.charges[b];
+    const double dx=qa.center[0]-qb.center[0],dy=qa.center[1]-qb.center[1],dz=qa.center[2]-qb.center[2];
+    const bool farPair=a!=b&&d.farFactor<1e29&&sqrt(dx*dx+dy*dy+dz*dz)>d.farFactor*(qa.size+qb.size);
+    if(!farPair&&flatP1Touch(d,qa,qb)){
+        touching[atomicAdd(touchCount,1u)]={a,b,s.offset+local};
+        return;
+    }
+    const double raw=farPair?0.5*(flatQuadDotFar(d,a,b)+flatQuadDotFar(d,b,a)):
+        a==b?flatQuadDot(d,a,a):0.5*(flatQuadDot(d,a,b)+flatQuadDot(d,b,a));
+    const double value=raw*((1./sigma[a])*(1./sigma[b]));
+    if(!isfinite(value))atomicExch(invalid,1);
+    coefficients[s.offset+local]=value;
+}
+
+template<int N,bool Face>
+__device__ double acaDenseTouchDirection(const radia_hdiv_python::P1ChargeSource& target,
+        const radia_hdiv_python::P1ChargeSource& source,const double* x,const double* w,
+        double* factors,double* potentials,int lane){
+    double edges[3][3]={};
+    for(int v=0;v<(Face?2:3);++v)
+        for(int k=0;k<3;++k)edges[v][k]=target.vertices[3*(v+1)+k]-target.vertices[k];
+    const double cross[3]={edges[0][1]*edges[1][2]-edges[0][2]*edges[1][1],
+        edges[0][2]*edges[1][0]-edges[0][0]*edges[1][2],
+        edges[0][0]*edges[1][1]-edges[0][1]*edges[1][0]};
+    const double measure=Face?sqrt(cross[0]*cross[0]+cross[1]*cross[1]+cross[2]*cross[2]):
+        fabs(cross[0]*edges[2][0]+cross[1]*edges[2][1]+cross[2]*edges[2][2]);
+    constexpr int depth=Face?1:N;
+    constexpr int points=N*N*depth;
+    static_assert(points%32==0);
+    double total=0.;
+    for(int first=0;first<points;first+=32){
+        const int pointIndex=first+lane;
+        const int i=pointIndex/(N*depth),j=(pointIndex/depth)%N,l=pointIndex%depth;
+        const double u=x[i],v=(1-u)*x[j],r=Face?0.:(1-u)*(1-x[j])*x[l];
+        double point[3],mono=target.constant;
+        for(int k=0;k<3;++k){
+            point[k]=target.vertices[k]+u*edges[0][k]+v*edges[1][k]+r*edges[2][k];
+            if(target.linear)mono+=target.gradient[k]*(point[k]-target.center[k]);
+        }
+        const double weight=w[i]*w[j]*(1-u)*(Face?1.:w[l]*(1-u)*(1-x[j]));
+        factors[lane]=weight*mono;
+        potentials[lane]=radia_hdiv_p1_diagonal::potentialAt(source,point);
+        __syncwarp();
+        // Keep the same fused multiply-add and the same lexicographic order as the scalar rule.
+        if(lane==0)for(int k=0;k<32;++k)total+=factors[k]*potentials[k];
+        __syncwarp();
+    }
+    return total*measure*0.07957747154594766788;
+}
+
+__global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,const double* sigma,
+        const AcaTouchItem* items,const unsigned* count,double* coefficients,int* invalid){
+    __shared__ double x16[16],w16[16],x24[24],w24[24];
+    __shared__ double factors[128],potentials[128];
+    if(threadIdx.x==0)radia_hdiv_p1_diagonal::gradedRule(x16,w16);
+    if(threadIdx.x==32)radia_hdiv_p1_diagonal::gradedRule(x24,w24);
+    __syncthreads();
+    const int lane=threadIdx.x%32,warp=threadIdx.x/32;
+    const auto direction=[&](std::size_t a,std::size_t b){
+        const auto& target=p1[a];const auto& source=p1[b];
+        return target.kind?acaDenseTouchDirection<24,true>(target,source,x24,w24,factors+32*warp,potentials+32*warp,lane):
+            acaDenseTouchDirection<16,false>(target,source,x16,w16,factors+32*warp,potentials+32*warp,lane);
+    };
+    for(unsigned item=4*blockIdx.x+warp;item<*count;item+=4*gridDim.x){
+        const auto work=items[item];
+        const double ab=direction(work.a,work.b);
+        const double raw=work.a==work.b?ab:0.5*(ab+direction(work.b,work.a));
+        if(lane==0){
+            const double value=raw*((1./sigma[work.a])*(1./sigma[work.b]));
+            if(!isfinite(value))atomicExch(invalid,1);
+            coefficients[work.offset]=value;
+        }
+    }
+}
+
 // A dense leaf as a grid of directed host pairs.
 struct AcaPairSpan {std::size_t row,column,columns,offset,firstPair,rowHost,columnHost,columnHosts;};
 // All terms of one directed host pair. Each term, direct or image, reads the table when near; a far one evaluates its
@@ -583,6 +671,27 @@ class FlatAcaOracle {
         flatReserve(checkedProduct(spans.size(),sizeof(AcaDenseSpan)),"Flat ACA dense-span upload would exceed the GPU reserve");
         Buffer<AcaDenseSpan> deviceSpans;deviceSpans.upload(spans);transfers.push_back({"aca_dense_spans","H2D",checkedProduct(spans.size(),sizeof(AcaDenseSpan))});
         const FlatDevice device=prepared.device();constexpr std::size_t batch=std::size_t(1)<<16;
+        if(!device.curved&&!device.imageCount){
+            const auto capacity=std::min(batch,entries);
+            const auto queueBytes=checkedProduct(capacity,sizeof(AcaTouchItem))+sizeof(unsigned);
+            flatReserve(queueBytes,"Affine ACA dense work queue would exceed the GPU reserve");
+            ownedBytes=std::max(ownedBytes,flatSum(activeBytes,
+                flatSum(queueBytes,checkedProduct(spans.size(),sizeof(AcaDenseSpan)))));
+            Buffer<AcaTouchItem> touching;Buffer<unsigned> touchCount;
+            touching.allocate(capacity);touchCount.allocate(1);
+            const auto touchGrid=unsigned(4*processors());
+            for(std::size_t first=0;first<entries;first+=batch){
+                const auto here=std::min(batch,entries-first);
+                check(cudaMemsetAsync(touchCount.data,0,sizeof(unsigned),residentStream));
+                acaDenseAffineRegular<<<unsigned((here+127)/128),128,0,residentStream>>>(device,devicePermutation,sigma.data,
+                    deviceSpans.data,spans.size(),first,here,touching.data,touchCount.data,coefficients,prepared.invalid.data);
+                check(cudaGetLastError());
+                acaDenseAffineTouch<<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
+                    touchCount.data,coefficients,prepared.invalid.data);
+                check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));launches+=2;
+            }
+            return;
+        }
         for(std::size_t first=0;first<entries;first+=batch){const auto here=std::min(batch,entries-first);
             acaDenseFill<<<unsigned((here+127)/128),128,0,residentStream>>>(device,devicePermutation,sigma.data,deviceSpans.data,spans.size(),first,here,coefficients,prepared.invalid.data);
             check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));++launches;}
