@@ -229,10 +229,10 @@ class PreparedHDivNonlinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def field(self, x, points):
+    def field(self, x, points, *, algorithm="multipole"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
-        The device route of ``vim.FieldFromSolution(..., algorithm="direct")``: the charges
+        Use ``algorithm="direct"`` for the exact rule. The charges
         are the resident charge map's product and only the state, geometry and probes cross.
         """
         import numpy as np
@@ -244,7 +244,7 @@ class PreparedHDivNonlinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            return _checked_device_field(self._operator.field(state, probes), self._gram_arguments, state, probes)
+            return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
 
     def stats(self):
         with self._lock:
@@ -361,10 +361,10 @@ class PreparedHDivLinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def field(self, x, points):
+    def field(self, x, points, *, algorithm="multipole"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
-        The device route of ``vim.FieldFromSolution(..., algorithm="direct")``: the charges
+        Use ``algorithm="direct"`` for the exact rule. The charges
         are the resident charge map's product and only the state, geometry and probes cross.
         """
         import numpy as np
@@ -376,7 +376,7 @@ class PreparedHDivLinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            return _checked_device_field(self._operator.field(state, probes), self._gram_arguments, state, probes)
+            return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
 
     def stats(self):
         with self._lock:
@@ -833,6 +833,9 @@ def _checked_device_field(result, arguments, state, probes):
     expected.update({("field_far_gauss", "H2D"): None, ("field_state", "H2D"): state.nbytes, ("field_probes", "H2D"): probes.nbytes,
                      ("prepare_flag", "D2H"): 4, ("field_flag", "D2H"): 4,
                      ("field_values", "D2H"): probes.nbytes})
+    affine_routes = {"device-flat-tet-polynomial", "device-hex-polynomial"}
+    if result.get("field_rule") == "multipole" and result["route"] in affine_routes:
+        expected.update({("field_multipole_flag", "D2H"): 4, ("field_far_pairs", "D2H"): 8})
     seen = {}
     for row in result["transfer_ledger"]:
         key, size = (row["payload"], row["direction"]), row["bytes"]

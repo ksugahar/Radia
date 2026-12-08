@@ -1,6 +1,7 @@
 #include "rad_hdiv_field_evaluator.h"
 
 #include "rad_hdiv_vim.h"
+#include <type_traits>
 
 #ifndef RADIA_FIELD_SERIAL_ONLY
 #include <core/taskmanager.hpp>
@@ -326,7 +327,60 @@ struct HDivFieldEvaluator::Impl {
     std::vector<TreeNode> nodes;
     Vec lower{};
     Vec upper{};
-    mutable std::atomic<int> last_algorithm{0};
+    mutable std::atomic<Algorithm> last_algorithm{Algorithm::Direct};
+
+
+    struct FarHost {
+        FieldMultipole data{};
+        std::size_t begin=0, end=0;
+    };
+    std::vector<FarHost> far_hosts;
+
+    template<class Source>
+    void AppendFarHosts(const std::vector<Source>& sources, std::size_t offset, std::size_t width) {
+        if (sources.size()%width != 0)
+            throw std::logic_error("Invalid affine field host decomposition");
+        for (std::size_t i=0;i<sources.size();i+=width) {
+            FarHost host;
+            host.begin=offset+i;
+            host.end=host.begin+width;
+            const auto& first=sources[i];
+            if (width > 1) {
+                std::copy_n(first.origin,3,host.data.center);
+            } else {
+                const double count=sizeof(first.v)/sizeof(first.v[0]);
+                for (const auto& vertex : first.v)
+                    for (int axis=0;axis<3;++axis) host.data.center[axis]+=vertex[axis]/count;
+            }
+            for (std::size_t j=i;j<i+width;++j)
+                for (const auto& vertex : sources[j].v)
+                    host.data.radius2=std::max(host.data.radius2,FieldSquaredDistance(vertex,host.data.center));
+            if (!(host.data.radius2>0 && std::isfinite(host.data.radius2)))
+                throw std::runtime_error("Invalid affine field host radius");
+            for (std::size_t j=i;j<i+width;++j) {
+                const auto& source=sources[j];
+                if constexpr (std::is_same_v<Source,TriSource>) {
+                    double polynomial[10]={};
+                    const double hessian[9]={source.hessian[0][0],source.hessian[0][1],source.hessian[0][2],
+                                             source.hessian[1][0],source.hessian[1][1],source.hessian[1][2],
+                                             source.hessian[2][0],source.hessian[2][1],source.hessian[2][2]};
+                    FieldQuadraticPolynomial(source.sigma0,source.slope,hessian,polynomial);
+                    IntegrateFarHostSimplex(host.data,source.v,source.origin,polynomial,2);
+                } else {
+                    IntegrateFarHostSimplex(host.data,source.v,source.origin,source.coefficient,source.degree);
+                }
+            }
+            for (double value : host.data.moments)
+                if (!std::isfinite(value)) throw std::runtime_error("Nonfinite affine field moment");
+            far_hosts.push_back(host);
+        }
+    }
+
+    void BuildFarHosts(std::size_t tet_width, std::size_t tri_width) {
+        AppendFarHosts(tets,0,tet_width);
+        AppendFarHosts(triangles,tets.size(),tri_width);
+        AppendFarHosts(cubic_triangles,tets.size()+triangles.size(),tri_width);
+    }
 
     void ValidateOptions() {
         if (options.leaf_size < 1) throw std::invalid_argument("HDivFieldEvaluator: leaf_size must be >= 1");
@@ -622,6 +676,21 @@ struct HDivFieldEvaluator::Impl {
         out[0] = out[1] = out[2] = 0.0;
         if (algorithm == HDivFieldEvaluator::Algorithm::Tree) {
             AddTree(0, r, out);
+        } else if (algorithm == HDivFieldEvaluator::Algorithm::Multipole && !far_hosts.empty()) {
+            CompensatedVec3 accumulated;
+            for (const FarHost& host : far_hosts) {
+                double value[3] = {};
+                if (AddFarHostField(host.data,r,value)) {
+                    accumulated.Add(value);
+                    continue;
+                }
+                for (std::size_t i=host.begin;i<host.end;++i) {
+                    double exact[3] = {};
+                    AddExact(atoms[i],r,exact);
+                    accumulated.Add(exact);
+                }
+            }
+            accumulated.Store(out);
         } else {
             // Every source owns exactly one atom, and AddExact dispatches on
             // the source degree.  Summing per source kind here once called
@@ -691,7 +760,8 @@ struct HDivFieldEvaluator::Impl {
 
     void EvaluatePhysicalParallel(const double r[3], double out[3],
                                   HDivFieldEvaluator::Algorithm algorithm) const {
-        if (algorithm == HDivFieldEvaluator::Algorithm::Tree) {
+        if (algorithm == HDivFieldEvaluator::Algorithm::Tree ||
+            (algorithm == HDivFieldEvaluator::Algorithm::Multipole && !far_hosts.empty())) {
             // Tree traversal per point is already cheap; no inner region.
             EvaluatePhysical(r, out, algorithm);
             return;
@@ -843,6 +913,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromTet(
         CopyOrigin(surface_origins, e, source.origin);
         impl->atoms.push_back(MakeTriAtom(source, e));
     }
+    impl->BuildFarHosts(1,1);
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
 }
@@ -885,6 +956,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromPolynomialTet(
         CopyOrigin(surface_origins, e, source.origin);
         impl->atoms.push_back(MakeTriAtom(source,e));
     }
+    impl->BuildFarHosts(6,2);
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
 }
@@ -925,6 +997,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCubicPolynomialTet(
         CopyOrigin(surface_origins, e, source.origin);
         impl->atoms.push_back(MakeCubicTriAtom(source,e));
     }
+    impl->BuildFarHosts(1,1);
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
 }
@@ -969,6 +1042,7 @@ HDivFieldEvaluator::FromSexticQuarticPolynomialTet(
         CopyOrigin(surface_origins, e, source.origin);
         impl->atoms.push_back(MakeCubicTriAtom(source,e));
     }
+    impl->BuildFarHosts(6,2);
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(
         new HDivFieldEvaluator(std::move(impl)));
@@ -1044,7 +1118,7 @@ void HDivFieldEvaluator::Evaluate(const double* observations, std::size_t n_obse
     if (automatic) algorithm = AlgorithmFor(n_observations);
     if (automatic && algorithm == Algorithm::Tree && !m_impl->TreePassesProbe(observations, n_observations))
         algorithm = Algorithm::Direct;
-    m_impl->last_algorithm.store(algorithm == Algorithm::Tree ? 1 : 0, std::memory_order_relaxed);
+    m_impl->last_algorithm.store(algorithm, std::memory_order_relaxed);
 
     // HEX/WEDGE are retained as a point cloud.  For a small target batch, the
     // point-source loop is cheaper than opening a fresh TaskManager region,
@@ -1063,7 +1137,8 @@ void HDivFieldEvaluator::Evaluate(const double* observations, std::size_t n_obse
     // below the ordinary field-map threshold, so use the deterministic
     // atom-parallel direct path once the point cloud can occupy the pool.
     const bool parallel_single_target_direct =
-        algorithm == Algorithm::Direct
+        (algorithm == Algorithm::Direct ||
+         (algorithm == Algorithm::Multipole && m_impl->far_hosts.empty()))
         && n_observations < worker_count
         && m_impl->points.size() >= kSingleTargetParallelCloudSources;
     if (!m_impl->points.empty()
@@ -1115,7 +1190,7 @@ void HDivFieldEvaluator::EvaluateSerial(const double* observations, std::size_t 
     if (automatic) algorithm = AlgorithmFor(n_observations);
     if (automatic && algorithm == Algorithm::Tree && !m_impl->TreePassesProbe(observations, n_observations))
         algorithm = Algorithm::Direct;
-    m_impl->last_algorithm.store(algorithm == Algorithm::Tree ? 1 : 0, std::memory_order_relaxed);
+    m_impl->last_algorithm.store(algorithm, std::memory_order_relaxed);
     for (std::size_t index = 0; index < n_observations; ++index) {
         const double* r = observations+3*index;
         double total[3];
@@ -1177,12 +1252,14 @@ HDivFieldEvaluator::Algorithm HDivFieldEvaluator::ParseAlgorithm(const std::stri
     if (name == "auto") return Algorithm::Auto;
     if (name == "direct") return Algorithm::Direct;
     if (name == "tree") return Algorithm::Tree;
-    throw std::invalid_argument("HDivFieldEvaluator.field: algorithm must be 'auto', 'direct', or 'tree'");
+    if (name == "multipole") return Algorithm::Multipole;
+    throw std::invalid_argument("HDivFieldEvaluator.field: algorithm must be 'auto', 'direct', 'tree', or 'multipole'");
 }
 
 const char* HDivFieldEvaluator::AlgorithmName(Algorithm algorithm) {
     if (algorithm == Algorithm::Auto) return "auto";
     if (algorithm == Algorithm::Direct) return "direct";
+    if (algorithm == Algorithm::Multipole) return "multipole";
     return "tree";
 }
 
@@ -1242,8 +1319,30 @@ const char* HDivFieldEvaluator::SourceRepresentation() const {
     return "element-cloud";
 }
 HDivFieldEvaluator::Algorithm HDivFieldEvaluator::LastAlgorithm() const {
-    return m_impl->last_algorithm.load(std::memory_order_relaxed) == 1 ? Algorithm::Tree : Algorithm::Direct;
+    return m_impl->last_algorithm.load(std::memory_order_relaxed);
 }
+std::size_t HDivFieldEvaluator::FieldHostCount() const {
+    const auto hosts = m_impl->far_hosts.empty() ? m_impl->atoms.size() : m_impl->far_hosts.size();
+    return hosts*(1+m_impl->images.size());
+}
+
+std::size_t HDivFieldEvaluator::FarFieldPairCount(const double* observations, std::size_t count) const {
+    std::size_t accepted=0;
+    auto add=[&](const double* point) {
+        for (const auto& host : m_impl->far_hosts)
+            accepted+=FieldHostAdmissible(host.data,FieldSquaredDistance(point,host.data.center));
+    };
+    for (std::size_t i=0;i<count;++i) {
+        add(observations+3*i);
+        for (const auto& image : m_impl->images) {
+            double reflected[3];
+            m_impl->ImageInversePoint(image,observations+3*i,reflected);
+            add(reflected);
+        }
+    }
+    return accepted;
+}
+
 void HDivFieldEvaluator::Bounds(double lower[3], double upper[3]) const {
     for (int k = 0; k < 3; ++k) { lower[k] = m_impl->lower[k]; upper[k] = m_impl->upper[k]; }
 }

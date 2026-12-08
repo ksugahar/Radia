@@ -26,7 +26,7 @@ struct FieldEvaluatorOptions {
 
 class HDivFieldEvaluator {
 public:
-    enum class Algorithm { Auto, Direct, Tree };
+    enum class Algorithm { Auto, Direct, Tree, Multipole };
 
     // Polynomial sources (this and the factories below) may carry one
     // expansion origin per volume/surface record, 3 values each.  Their
@@ -148,6 +148,8 @@ public:
     int ProbeCount() const;
     const char* SourceRepresentation() const;
     Algorithm LastAlgorithm() const;
+    std::size_t FieldHostCount() const;
+    std::size_t FarFieldPairCount(const double* observations, std::size_t count) const;
     void Bounds(double lower[3], double upper[3]) const;
 
 private:

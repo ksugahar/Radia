@@ -367,17 +367,18 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           {py::gil_scoped_release release;output=self.apply(input);}
           py::array_t<double> result(output.size());std::copy(output.begin(),output.end(),result.mutable_data());return result;
       },py::arg("x").noconvert())
-      .def("field",[](DeviceOperator& self,Array<double> x,Array<double> points){
+      .def("field",[](DeviceOperator& self,Array<double> x,Array<double> points,const std::string& algorithm){
+          if(algorithm!="direct"&&algorithm!="multipole")throw py::value_error("Device field algorithm must be direct or multipole");
           if(x.ndim()!=1||points.ndim()!=2||points.shape(1)!=3)throw py::value_error("Device field requires a state vector and (points,3) probes");
           std::size_t bytes=0;const auto state=snapshot(x,bytes);
           if(std::size_t(points.size())>(hostSnapshotBudget-bytes)/sizeof(double))throw py::value_error("Resident host snapshot budget exceeded");
           radia_hmatrix_cuda::HostVector<double> probes(points.data(),points.data()+points.size());FieldResult result;
-          {py::gil_scoped_release release;result=self.field(state,probes);}
+          {py::gil_scoped_release release;result=self.field(state,probes,algorithm=="multipole");}
           py::array_t<double> values({py::ssize_t(result.field.size()/3),py::ssize_t(3)});std::copy(result.field.begin(),result.field.end(),values.mutable_data());
           py::list ledger;for(const auto& t:result.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
           py::dict out;out["field"]=values;out["transfer_ledger"]=ledger;out["kernel_launches"]=result.launches;out["transient_device_bytes"]=result.ownedBytes;
-          out["route"]=result.route;return out;
-      },py::arg("x").noconvert(),py::arg("points").noconvert(),"H in A/m of the resident solution at the probes, images folded; only the state, geometry and probes cross H2D and the values D2H.")
+          out["route"]=result.route;out["field_rule"]=result.fieldRule;out["far_pairs"]=result.farPairs;out["exact_pairs"]=result.exactPairs;return out;
+      },py::arg("x").noconvert(),py::arg("points").noconvert(),py::arg("algorithm")="multipole","H in A/m of the resident solution at the probes, images folded; only the state, geometry and probes cross H2D and the values D2H.")
       .def("solve_nonlinear_material",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,Array<double> rhs,Array<double> initial,double tolerance,double linearTolerance,int maximumIterations,int maximumLinearIterations,const std::string& preconditioner,int degree,double lower){
           const auto n=self.stats().dimension;
           if(rhs.ndim()!=1||std::size_t(rhs.size())!=n||initial.ndim()!=1||std::size_t(initial.size())!=n)throw py::value_error("Newton payload dimensions exceeded");

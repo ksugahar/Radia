@@ -9,8 +9,151 @@
 
 #include <vector>
 #include <array>
+#include <cmath>
+
+#ifdef __CUDACC__
+#define RADIA_MULTIPOLE_FUNCTION __host__ __device__ inline
+#else
+#define RADIA_MULTIPOLE_FUNCTION inline
+#endif
 
 namespace rad_hdiv {
+
+constexpr int field_multipole_order = 6;
+constexpr int field_multipole_terms = 84;
+constexpr double field_multipole_ratio = 6.0;
+
+struct FieldMultipole {
+    double center[3];
+    double radius2;
+    double moments[field_multipole_terms];
+};
+
+RADIA_MULTIPOLE_FUNCTION constexpr int FieldMomentIndex(int degree, int x, int y) {
+    return degree*(degree+1)*(degree+2)/6 + x*(degree+1)-x*(x-1)/2+y;
+}
+
+RADIA_MULTIPOLE_FUNCTION double FieldSquaredDistance(const double* a, const double* b) {
+    const double x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2];
+    return x*x+y*y+z*z;
+}
+
+RADIA_MULTIPOLE_FUNCTION void AddFieldMoment(FieldMultipole& host, const double* point,
+                                            double inv_radius, double charge) {
+    double powers[3][field_multipole_order+1];
+    for (int axis = 0; axis < 3; ++axis) {
+        powers[axis][0] = 1;
+        const double x = (point[axis]-host.center[axis])*inv_radius;
+        for (int degree = 1; degree <= field_multipole_order; ++degree)
+            powers[axis][degree] = powers[axis][degree-1]*x;
+    }
+    int index = 0;
+    for (int n = 0; n <= field_multipole_order; ++n)
+        for (int x = 0; x <= n; ++x)
+            for (int y = 0; y <= n-x; ++y)
+                host.moments[index++] += charge*powers[0][x]*powers[1][y]*powers[2][n-x-y];
+}
+
+// Gradient of the truncated Laplace potential series. The scalar recurrence is
+// from (1-2tA+t²B)^(-3/2); the field numerator contributes the lower-degree term.
+RADIA_MULTIPOLE_FUNCTION bool FieldHostAdmissible(const FieldMultipole& host, double distance2) {
+    return host.radius2 > 0 && distance2 >= field_multipole_ratio*field_multipole_ratio*host.radius2;
+}
+
+RADIA_MULTIPOLE_FUNCTION bool AddFarHostField(const FieldMultipole& host, const double* probe, double* output) {
+    const double distance2 = FieldSquaredDistance(probe, host.center);
+    if (!FieldHostAdmissible(host,distance2))
+        return false;
+    const double inv_distance = 1/std::sqrt(distance2);
+    const double q2 = host.radius2/distance2;
+    const double q = std::sqrt(q2);
+    const double e[3] = {(probe[0]-host.center[0])*inv_distance,
+                         (probe[1]-host.center[1])*inv_distance,
+                         (probe[2]-host.center[2])*inv_distance};
+    double c[field_multipole_terms];
+    c[0] = 1;
+    double total = host.moments[0];
+    double correction[3] = {};
+    for (int n = 1; n <= field_multipole_order; ++n) {
+        const double a = (2*n+1.0)*q/n, b = (n+1.0)*q2/n;
+        const int degree_start = FieldMomentIndex(n, 0, 0);
+        for (int x = 0; x <= n; ++x) {
+            for (int y = 0; y <= n-x; ++y) {
+                const int index = degree_start+x*(n+1)-x*(x-1)/2+y;
+                const int exponent[3] = {x,y,n-x-y};
+                double linear = 0, quadratic = 0;
+                for (int axis = 0; axis < 3; ++axis) {
+                    if (exponent[axis] > 0) {
+                        const double lower = c[FieldMomentIndex(n-1,x-(axis==0),y-(axis==1))];
+                        linear += e[axis]*lower;
+                        correction[axis] += host.moments[index]*lower;
+                    }
+                    if (exponent[axis] > 1)
+                        quadratic += c[FieldMomentIndex(n-2,x-2*(axis==0),y-2*(axis==1))];
+                }
+                c[index] = a*linear-b*quadratic;
+                total += host.moments[index]*c[index];
+            }
+        }
+    }
+    for (int axis = 0; axis < 3; ++axis)
+        output[axis] += (e[axis]*total-q*correction[axis])/distance2;
+    return true;
+}
+
+// Integrate monomials times the physical polynomial on a simplex. Eight
+// Gauss nodes integrate degree 6+6+2 in each Duffy coordinate exactly.
+template<int N>
+RADIA_MULTIPOLE_FUNCTION void IntegrateFarHostSimplex(FieldMultipole& host, const double (&vertices)[N][3],
+                                                     const double* origin, const double* polynomial, int degree) {
+    const double nodes[8] = {.0198550717512319,.1016667612931866,.2372337950418355,.4082826787521751,
+                             .5917173212478249,.7627662049581645,.8983332387068134,.9801449282487681};
+    const double weights[8] = {.0506142681451881,.1111905172266872,.1568533229389436,.1813418916891810,
+                               .1813418916891810,.1568533229389436,.1111905172266872,.0506142681451881};
+    double edges[N-1][3];
+    for (int i=0;i<N-1;++i)
+        for (int k=0;k<3;++k) edges[i][k] = vertices[i+1][k]-vertices[0][k];
+    const double normal[3] = {edges[0][1]*edges[1][2]-edges[0][2]*edges[1][1],
+                              edges[0][2]*edges[1][0]-edges[0][0]*edges[1][2],
+                              edges[0][0]*edges[1][1]-edges[0][1]*edges[1][0]};
+    double jacobian;
+    if constexpr (N==4) jacobian=std::fabs(normal[0]*edges[2][0]+normal[1]*edges[2][1]+normal[2]*edges[2][2]);
+    else jacobian=std::sqrt(normal[0]*normal[0]+normal[1]*normal[1]+normal[2]*normal[2]);
+    const double inv_radius = 1/std::sqrt(host.radius2);
+    for (int i=0;i<8;++i)
+        for (int j=0;j<8;++j)
+            for (int l=0;l<(N==4?8:1);++l) {
+                const double u=nodes[i], v=nodes[j], w=nodes[l];
+                double point[3], powers[3][7];
+                for (int k=0;k<3;++k) {
+                    point[k]=vertices[0][k]+u*edges[0][k]+(1-u)*v*edges[1][k];
+                    if constexpr (N==4) point[k]+=(1-u)*(1-v)*w*edges[2][k];
+                    powers[k][0]=1;
+                    for (int a=1;a<=degree;++a) powers[k][a]=powers[k][a-1]*(point[k]-origin[k]);
+                }
+                double density=0;
+                int index=0;
+                for (int a=0;a<=degree;++a)
+                    for (int x=0;x<=a;++x)
+                        for (int y=0;y<=a-x;++y)
+                            density+=polynomial[index++]*powers[0][x]*powers[1][y]*powers[2][a-x-y];
+                double weight=weights[i]*weights[j]*jacobian*(1-u);
+                if constexpr (N==4) weight*=weights[l]*(1-u)*(1-v);
+                AddFieldMoment(host,point,inv_radius,weight*density);
+            }
+}
+
+RADIA_MULTIPOLE_FUNCTION void FieldQuadraticPolynomial(double constant, const double* slope,
+                                                       const double* hessian, double* polynomial) {
+    polynomial[0]=constant;
+    for (int a=0;a<3;++a)
+        polynomial[FieldMomentIndex(1,a==0,a==1)]=slope[a];
+    for (int a=0;a<3;++a)
+        for (int b=0;b<3;++b)
+            polynomial[FieldMomentIndex(2,(a==0)+(b==0),(a==1)+(b==1))]+=hessian[3*a+b];
+}
+#undef RADIA_MULTIPOLE_FUNCTION
+
 
 // Copy the CPU-generated far-field Gauss table for device constant upload.
 void CopyFieldFarGauss(double* x, double* w);
