@@ -28,7 +28,8 @@ def test_wheel_installer_verifies_the_locked_fork_pair_after_install(monkeypatch
     import json
     lock = json.loads((TOOL.parent / "ci_fork_wheels.json").read_text(encoding="utf-8"))
     code = module._solver_pin_check_code(lock)
-    assert "def verify_installed" in code and "from radia._cuda_runtime import _pins" in code
+    assert "def verify_installed" in code
+    assert "radia._cuda_runtime" not in code
     assert lock["wheels"]["ngsolve-radia"]["version"] in code
     monkeypatch.setattr(module, "_radia_version", lambda: "9.9.9")
     program = module._wheel_install_program(
