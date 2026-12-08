@@ -81,9 +81,9 @@ def run(scratch, output, bind_unit_sphere, refit):
 
 
 if __name__ == "__main__":
-    extension, scratch, output = map(Path, sys.argv[1:])
-    sys.path.insert(0, str(extension))
-    from _netgen_curving import bind_unit_sphere, geometric_refit
+    scratch, output = map(Path, sys.argv[1:])
+    from analytic_sphere import bind_unit_sphere
+    geometric_refit = Mesh.GeometricRefit
     ng.SetNumThreads(1)
     scratch.mkdir(parents=True, exist_ok=True)
     with ng.TaskManager():

@@ -61,12 +61,10 @@ def run(scratch, refit):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--extension", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    sys.path.insert(0, str(args.extension))
-    from _netgen_curving import geometric_refit
+    geometric_refit = Mesh.GeometricRefit
     ng.SetNumThreads(1)
     args.scratch.mkdir(parents=True, exist_ok=True)
     with ng.TaskManager():

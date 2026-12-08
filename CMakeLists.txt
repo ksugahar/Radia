@@ -1039,16 +1039,3 @@ set_source_files_properties(${CORE_DIR}/rad_peec_volume.cpp ${CORE_DIR}/rad_peec
 if(RADIA_BUILD_MATLAB_MEX)
     add_subdirectory(packages/radia-simulink/native/cpu_mex)
 endif()
-
-option(CUBIT_TO_NETGEN "Ship the headless Cubit converter in the Radia wheel" OFF)
-if(CUBIT_TO_NETGEN OR BUILD_TESTING)
-    add_subdirectory(src/cubit_to_netgen)
-endif()
-if(CUBIT_TO_NETGEN)
-    add_custom_target(radia_stage_cubit_converter
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:cubit_to_netgen>"
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/radia/$<TARGET_FILE_NAME:cubit_to_netgen>"
-        DEPENDS cubit_to_netgen
-    )
-endif()

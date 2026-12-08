@@ -9,7 +9,7 @@ from netgen.meshing import Mesh
 app, extension, scratch, report = map(Path, sys.argv[1:])
 sys.path[:0] = [str(extension), str(app / "bin")]
 import cubit
-import cubit_to_netgen
+from radia import cubit_to_netgen
 
 cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
 fixture = scratch / "fixed-cylinder.cub5"
@@ -34,7 +34,7 @@ counts = {kind: getattr(cubit, f"get_{kind}_count")()
           for kind in ("node", "tet", "tri")}
 assert all(count > 0 for count in counts.values()), counts
 orders = {}
-for order in (1, 2):
+for order in (1, 2, 3, 4):
     mesh = cubit_to_netgen.build(order=order)
     assert isinstance(mesh, Mesh) and mesh.GetCurveOrder() == order
     assert len(mesh.Elements3D()) == counts["tet"]
