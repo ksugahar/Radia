@@ -122,7 +122,7 @@ class GitHub:
 def verify_acceptance_ci(api, commit):
     """Require successful main CI on the commit containing acceptance records."""
     for workflow in ("radia.yml", "policy-lint.yml"):
-        query = f"actions/workflows/{workflow}/runs?head_sha={commit}&event=push&per_page=100"
+        query = f"actions/workflows/{workflow}/runs?head_sha={commit}&event=workflow_dispatch&per_page=100"
         runs = api.get(query).get("workflow_runs", [])
         matching = [run for run in runs if run.get("head_sha") == commit
                     and run.get("head_branch") == "main"]
@@ -141,8 +141,8 @@ def verify_run(api, run_id, commit):
     require(run.get("repository", {}).get("id") == repo["id"], "Foreign repository")
     require(run.get("head_repository", {}).get("id") == repo["id"], "Foreign head repository")
     require(run.get("workflow_id") == workflow["id"], "Wrong build workflow")
-    require(run.get("event") == "push" and run.get("status") == "completed"
-            and run.get("conclusion") == "success", "Not a successful tag push build")
+    require(run.get("event") == "workflow_dispatch" and run.get("status") == "completed"
+            and run.get("conclusion") == "success", "Not a successful dispatched tag build")
     require(SHA.fullmatch(run.get("head_sha", "")), "Invalid source SHA")
     reachable = api.get(f"compare/main...{commit}")
     require(reachable.get("status") in ("behind", "identical")
