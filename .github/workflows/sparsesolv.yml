@@ -692,7 +692,7 @@ jobs:
   ams-regression:
     needs: [ci-impact]
     if: ${{ needs.ci-impact.outputs.required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: [self-hosted, Windows, X64, gpu-a100]
+    runs-on: windows-2022
     # CPU Python/pybind11 build and numerical contracts. GPU mexcuda has its own workflow.
     # Pull requests stop after the numerical contracts; other events add solver-heavy validation.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 120 }}
@@ -710,11 +710,9 @@ jobs:
           # Receipt trust requires ancestry against fetched origin/main.
           fetch-depth: 0
 
-      - name: Restore LF text in the reused runner workspace
-        shell: pwsh
-        run: |
-          python tools/check_text_line_endings.py --worktree --repair
-          exit $LASTEXITCODE
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Select native AMS impact
         id: native-impact
@@ -816,7 +814,9 @@ jobs:
           $toolset = (Get-Content -LiteralPath (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
           if ($toolset -notmatch '^14\.44\.[0-9]+$') { throw "MSVC 14.44 required, found $toolset" }
           $compiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
-          if ((Get-Item -LiteralPath $compiler).VersionInfo.FileVersion -notmatch '^19\.44\.') { throw 'cl.exe 19.44 required' }
+          $version = (Get-Item -LiteralPath $compiler).VersionInfo.FileVersion
+          if ($version -notmatch '^19\.44\.') { throw "cl.exe 19.44 required, found $version" }
+          "MSVC toolset $toolset, cl.exe $version" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
           & cmd.exe /d /c "call `"$vcvars`" && cmake --build build-msvc --config Release --target sparsesolv_ngsolve peec_matrices --parallel 2"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -868,11 +868,10 @@ jobs:
           python -c "import os, pathlib, xml.etree.ElementTree as ET; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'solver-numerics.xml'; cases=list(ET.parse(p).iter('testcase')); assert cases and all(c.find('skipped') is None for c in cases), 'required numerical tests must execute without skips'; print('Executed numerical cases:', len(cases))"
           exit $LASTEXITCODE
 
-      # Solver-heavy validation runs on main pushes, the nightly schedule and dispatch,
-      # never as a pull-request gate; the merged source is validated on main.
+      # Dispatch separately for a release candidate. Push and nightly runs retain CPU regression tests.
       - name: Validate solver-heavy source or verify trusted prior evidence
         id: heavy-validation
-        if: github.event_name != 'pull_request' && steps.native-impact.outputs.required == 'true' && steps.native-impact.outputs.heavy_required == 'true'
+        if: github.event_name == 'workflow_dispatch' && steps.native-impact.outputs.required == 'true' && steps.native-impact.outputs.heavy_required == 'true'
         shell: pwsh
         env:
           PYTHONPATH: '${{ github.workspace }}\src;${{ github.workspace }}\packages\radia-simulink\src'

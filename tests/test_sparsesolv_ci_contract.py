@@ -132,14 +132,14 @@ def test_sparsesolv_is_in_native_release_and_focused_tiers_only():
     assert SUITE not in profiles["fast-contracts"]["paths"]
 
 
-def test_solver_workflow_builds_before_testing_on_mdx():
+def test_solver_workflow_builds_before_testing_on_hosted_windows():
     workflow = yaml.safe_load((ROOT / ".github/workflows/sparsesolv.yml").read_text(encoding="utf-8"))
     triggers = workflow.get("on", workflow.get(True))
     for event in ("push", "pull_request"):
         assert "src/ext/sparsesolv/**" in triggers[event]["paths"]
         assert "pyproject.toml" in triggers[event]["paths"]
     job = workflow["jobs"]["ams-regression"]
-    assert job["runs-on"] == ["self-hosted", "Windows", "X64", "gpu-a100"]
+    assert job["runs-on"] == "windows-2022"
     for variable in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         assert job["env"][variable] == "1", "Bound BLAS before subprocess imports"
     assert "head.repo.full_name == github.repository" in job["if"]
@@ -575,11 +575,6 @@ def test_all_distribution_gates_are_hosted_and_preserve_full_manual_release_runs
         assert len(routers)==1 and _router_lane(routers[0])==lane, (lane, routers)
         for name,job in workflow['jobs'].items():
             if name in ('ci-impact', 'nightly-failure'):continue
-            if name == 'build-device-checks':
-                # Built only when the A100 workflow calls this one; ci-impact is skipped then.
-                assert job['if'] == '${{ inputs.device_checks_only }}'
-                assert gate['if'] == '${{ !inputs.device_checks_only }}'
-                continue
             assert 'ci-impact' in job['needs']
             assert "needs.ci-impact.outputs.required == 'true'" in job['if']
         assert IMPACT.required_for_event(lane,'workflow_dispatch',{},None,data)[0]
@@ -735,7 +730,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
         scripts = "\n".join(step.get("run", "") for job in workflow["jobs"].values()
                             for step in job.get("steps", []))
         if lane == "radia-simulink":
-            assert set(workflow["on"]) == set(definition["events"]) == {"workflow_dispatch", "workflow_call"}
+            assert set(workflow["on"]) == set(definition["events"]) == {"workflow_dispatch"}
             assert IMPACT.required_for_event(lane, "workflow_dispatch", {}, None, data)[0]
         for path in paths:
             if lane == "sparsesolv":
@@ -757,14 +752,10 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
             elif lane == "radia-simulink":
                 project = (ROOT / "packages/radia-simulink/tests/native/CMakeLists.txt").read_text(encoding="utf-8")
                 assert path in project
-                assert Path(path).stem in scripts
-                assert "ctest --test-dir" in scripts and "--no-tests=error" in scripts
+                assert "pytest tests/test_simulink_release_package.py" in scripts
                 assert Path(path).stem not in (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
                 assert "target_compile_options(test_radia_mex_sparse_symmetry PRIVATE /W4 /permissive-)" in project
                 assert "target_compile_options(test_radia_mex_sparse_symmetry PRIVATE -Wall -Wextra -Wpedantic)" in project
-                assert '-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl' in scripts
-                assert 'vcvars64.bat' in scripts and 'call `"$vcvars`" && cmake' in scripts
-                assert '-G "Visual Studio' not in scripts
     inputs = {
         "sparsesolv": ["packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py",
                        "packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py",

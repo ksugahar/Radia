@@ -31,48 +31,14 @@ def record(name, data, source="a" * 40):
                 pybind_header_hashes={"pybind11/header.h": "c" * 64})
 
 
-@pytest.mark.parametrize("mutation", ["none", "missing", "missing_sidecar", "source", "hash", "architecture", "ptx", "diagnostic", "private"])
-def test_formal_wheel_requires_complete_same_source_gpu_payload(tmp_path, mutation):
-    payload = load("python_gpu_payload")
-    verifier = load("verify_cpu_wheel")
+@pytest.mark.parametrize("module", load("python_gpu_payload").MODULES)
+def test_windows_cpu_wheel_rejects_gpu_extensions(tmp_path, module):
     wheel = tmp_path / "radia-5.4.1-cp312-cp312-win_amd64.whl"
     with zipfile.ZipFile(wheel, "w") as z:
         z.writestr("radia-5.4.1.dist-info/METADATA", "Name: radia\nVersion: 5.4.1\n")
-        core = b"synthetic CPU"
-        z.writestr("radia/_radia_pybind.pyd", core)
-        z.writestr("radia/_radia_pybind.pyd.build.json", json.dumps(record("_radia_pybind.pyd", core)))
-        for module in payload.MODULES:
-            if module == "_peec_fin_cuda" and mutation == "missing":
-                continue
-            name = module + ".cp312-win_amd64.pyd"
-            data = b"synthetic non-executable GPU"
-            receipt = record(name, data)
-            if module == "_hdiv_cuda":
-                if mutation == "source": receipt["source_commit"] = "d" * 40
-                if mutation == "hash": receipt["binary_sha256"] = "0" * 64
-                if mutation == "architecture": receipt["architectures"] = ["75"]
-                if mutation == "ptx": receipt["ptx_architectures"] = []
-                if mutation == "diagnostic": receipt["fault_injection"] = True
-            z.writestr("radia/" + name, data)
-            if module != "_peec_fin_cuda" or mutation != "missing_sidecar":
-                z.writestr("radia/" + name + ".build.json", json.dumps(receipt))
-        if mutation == "private": z.writestr("radia/commands.json", "private original")
-    if mutation == "none":
-        result = verifier.verify(wheel, require_python_gpu=True)
-        assert len(result["python_gpu_binaries"]) == len(payload.MODULES), result
-        assert "radia/_peec_fin_cuda.cp312-win_amd64.pyd" in result["python_gpu_binaries"], result
-        assert result["runtime_qualified"] is False, result
-    else:
-        with pytest.raises((ValueError, KeyError)):
-            verifier.verify(wheel, require_python_gpu=True)
-
-
-def test_cpu_only_wheel_cannot_satisfy_gpu_release(tmp_path):
-    wheel = tmp_path / "radia-5.4.1-cp312-cp312-win_amd64.whl"
-    with zipfile.ZipFile(wheel, "w") as z:
-        z.writestr("radia-5.4.1.dist-info/METADATA", "Name: radia\nVersion: 5.4.1\n")
-    with pytest.raises((ValueError, KeyError)):
-        load("verify_cpu_wheel").verify(wheel, require_python_gpu=True)
+        z.writestr(f"radia/{module}.cp312-win_amd64.pyd", b"synthetic GPU")
+    with pytest.raises(ValueError, match="CPU wheel contains GPU payload"):
+        load("verify_cpu_wheel").verify(wheel)
 
 
 @pytest.mark.parametrize("bad_source", [False, True])

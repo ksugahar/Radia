@@ -37,8 +37,7 @@ def test_pypi_distributions_have_independent_ci_boundaries():
     assert "workflow_dispatch:" in fast
     import yaml
     labels = yaml.safe_load(fast)['jobs']['fast-contracts']['runs-on']
-    assert labels == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
-    assert '100' not in labels
+    assert labels == 'windows-2022'
     assert "Build with MSVC" not in fast
     assert "compileall -q src/radia" in fast
     assert "compileall -q src/radia packages/radia-mcp/src" not in fast

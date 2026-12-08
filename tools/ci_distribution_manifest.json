@@ -2116,24 +2116,6 @@
       "selection": "all_owners"
     },
     {
-      "pattern": ".github/workflows/hdiv-a100-validation.yml",
-      "owners": [
-        "radia"
-      ]
-    },
-    {
-      "pattern": ".github/workflows/radia-simulink-a100.yml",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
-      "pattern": ".github/workflows/gpu-runner-readiness.yml",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
       "pattern": "src/core/rad_blas.h",
       "owners": [
         "radia",
@@ -3095,7 +3077,7 @@
         "workflow_dispatch": {
           "inputs": {
             "acceptance_run_id": {
-              "description": "Successful radia-simulink A100 toolbox acceptance run",
+              "description": "Successful CPU toolbox acceptance run",
               "required": "true",
               "type": "string"
             },
@@ -3115,7 +3097,8 @@
       "selector_refs": [],
       "markdown_inputs": [],
       "content_diff_active": [],
-      "required_paths": []
+      "required_paths": [],
+      "status": "paused"
     },
     "radia-simulink": {
       "workflow": ".github/workflows/radia-simulink.yml",
@@ -3123,17 +3106,9 @@
         "radia-simulink"
       ],
       "scope": "distribution",
-      "native": true,
+      "native": false,
       "events": {
-        "workflow_dispatch": {},
-        "workflow_call": {
-          "inputs": {
-            "device_checks_only": {
-              "type": "boolean",
-              "required": "true"
-            }
-          }
-        }
+        "workflow_dispatch": {}
       },
       "selector_refs": [
         "tools/sparsesolv_ci_impact.py:required_for_event"
@@ -3312,7 +3287,7 @@
               "type": "string"
             },
             "wheel_sha256": {
-              "description": "SHA-256 of the published wheel, the validated Windows Python GPU lane artifact",
+              "description": "SHA-256 of the published wheel, the validated hosted Windows CPU lane artifact",
               "required": "true",
               "type": "string"
             },
@@ -4043,70 +4018,6 @@
         "tests/validation_gate/**",
         "validation_test/panels/fixtures/**"
       ]
-    },
-    "hdiv-a100-validation": {
-      "workflow": ".github/workflows/hdiv-a100-validation.yml",
-      "owners": [
-        "radia"
-      ],
-      "scope": "distribution",
-      "native": false,
-      "events": {
-        "workflow_dispatch": {}
-      },
-      "selector_refs": [],
-      "markdown_inputs": [],
-      "content_diff_active": [],
-      "required_paths": []
-    },
-    "radia-simulink-a100": {
-      "workflow": ".github/workflows/radia-simulink-a100.yml",
-      "owners": [
-        "radia-simulink"
-      ],
-      "scope": "distribution",
-      "native": false,
-      "events": {
-        "workflow_dispatch": {
-          "inputs": {
-            "candidate_sha": {
-              "description": "Frozen main commit for the A100 toolbox acceptance",
-              "required": "true",
-              "type": "string"
-            }
-          }
-        }
-      },
-      "selector_refs": [],
-      "markdown_inputs": [],
-      "content_diff_active": [],
-      "required_paths": []
-    },
-    "gpu-runner-readiness": {
-      "workflow": ".github/workflows/gpu-runner-readiness.yml",
-      "owners": [
-        "radia-simulink"
-      ],
-      "scope": "distribution",
-      "native": false,
-      "events": {
-        "workflow_dispatch": {
-          "inputs": {
-            "target": {
-              "type": "choice",
-              "options": [
-                "gpu-a100"
-              ],
-              "default": "gpu-a100",
-              "required": "true"
-            }
-          }
-        }
-      },
-      "selector_refs": [],
-      "markdown_inputs": [],
-      "content_diff_active": [],
-      "required_paths": []
     }
   },
   "migration_exceptions": []
