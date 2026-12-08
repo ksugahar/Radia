@@ -372,7 +372,7 @@ def test_cpu_lane_excludes_foreign_runtime_and_integration_gates():
     ]
     for event in ("push", "pull_request"):
         for path in excluded:
-            assert not IMPACT.CONTRACT.selected(path, IMPACT.manifest()["lanes"]["radia"]["local_events"][event]), path
+            assert not IMPACT.CONTRACT.selected(path, IMPACT.manifest()["lanes"]["sparsesolv"]["local_events"][event]), path
     profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(encoding="utf-8"))["profiles"]
     for name in ("solver-numerics", "solver-heavy", "native-build-contracts"):
         assert set(excluded).isdisjoint(profiles[name]["paths"])
@@ -784,7 +784,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
                                                profile_name="fast-contracts")
     assert router_test not in selected
     assert router_test not in tier["repo-contracts"]["paths"]
-    assert all(IMPACT.CONTRACT.selected(router_test, data["lanes"]["policy-lint"]["events"][event])
+    assert all(IMPACT.CONTRACT.selected(router_test, data["lanes"]["policy-lint"]["local_events"][event])
                for event in ("push", "pull_request"))
 
 
