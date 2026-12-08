@@ -24,7 +24,7 @@ import shutil
 import subprocess
 import time
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 HOSTS_ENV = "RADIA_BLENDER_REMOTE_HOSTS"
 RENDER_MODES = ("write", "write_lines", "render_video")
@@ -75,6 +75,12 @@ def check_hosts(names):
     return names
 
 
+def _request_path(value):
+    if _ABS.match(value):
+        return PureWindowsPath(value)
+    return PurePosixPath(value)
+
+
 def plan(req, job):
     """Rewrite absolute local paths in a request for the remote job folder.
 
@@ -86,15 +92,15 @@ def plan(req, job):
     inputs, outputs = {}, {}
 
     def walk(v):
-        if isinstance(v, str) and _ABS.match(v):
-            p = Path(v)
-            if p.is_file():
-                key = str(p.resolve())
+        if isinstance(v, str) and (p := _request_path(v)).is_absolute():
+            local = Path(v)
+            if local.is_file():
+                key = str(local.resolve())
                 if key not in inputs:
                     inputs[key] = f"{job}/in/{len(inputs):04d}_{p.name}"
                 return inputs[key]
             r = f"{job}/out/{len(outputs):04d}"
-            is_file = bool(p.suffix) and not p.is_dir()
+            is_file = bool(p.suffix) and not local.is_dir()
             outputs[r] = str(p.parent if is_file else p)
             return f"{r}/{p.name}" if is_file else r
         if isinstance(v, list):
@@ -115,7 +121,7 @@ def unmap(value, outputs):
                 if s == r:
                     return local
                 if s.startswith(r + "/"):
-                    return str(Path(local) / s[len(r) + 1:])
+                    return str(_request_path(local) / s[len(r) + 1:])
             return v
         if isinstance(v, list):
             return [walk(x) for x in v]
