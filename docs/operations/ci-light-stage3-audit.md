@@ -1,5 +1,7 @@
 # Stage 3 lightweight runner audit
 
+> Historical record. Current runner routing is described in [CPU CI and GPU validation](ci-gpu-topology.md).
+
 The migrated `Radia / fast-contracts` job selects exactly
 `[self-hosted, Windows, X64, ci-light]`. It intentionally omits `100` while
 legacy local jobs still select generic `100`. Check names are unchanged.
