@@ -28,6 +28,8 @@ def test_every_workflow_has_an_explicit_owner():
     for name, lane in MANIFEST["lanes"].items():
         document = yaml.load((ROOT / lane["workflow"]).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         assert CONTRACT.workflow_events(document) == lane["events"], name
+        if name in {"build-test", "policy-lint", "radia-mcp-matrix", "radia", "sparsesolv"}:
+            assert set(CONTRACT.workflow_events(document)) == {"workflow_dispatch"}, name
         assert lane["scope"] == ("repository_contract" if name == "policy-lint" else "distribution")
         assert CONTRACT.owner_rule(MANIFEST, lane["workflow"])["owners"] == lane["owners"]
         for reference in lane["selector_refs"]:
@@ -122,7 +124,7 @@ MCP_LANE_READS = {
 
 
 def test_mcp_lane_shared_reads_are_real_and_triggered():
-    lane = MANIFEST["lanes"]["radia-mcp-matrix"]["events"]
+    lane = MANIFEST["lanes"]["radia-mcp-matrix"]["local_events"]
     for pattern, (reader, text) in MCP_LANE_READS.items():
         assert text in (ROOT / reader).read_text(encoding="utf-8"), (pattern, reader)
         rule = next(r for r in MANIFEST["rules"] if r["pattern"] == pattern)
@@ -237,7 +239,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     spec.loader.exec_module(inputs)
     assert initializers <= inputs.python_inputs(ROOT)
     for path in initializers:
-        assert all(CONTRACT.selected(path, MANIFEST['lanes']['sparsesolv']['events'][event])
+        assert all(CONTRACT.selected(path, MANIFEST['lanes']['sparsesolv']['local_events'][event])
                    for event in ('push', 'pull_request'))
     expected |= initializers
     expected.add("tools/regression_lock.py")
@@ -254,22 +256,20 @@ def test_shared_ams_closure_and_native_consumers_are_real():
 
 def test_root_prose_and_release_events_do_not_become_native_path_gates():
     for lane in MANIFEST["lanes"].values():
-        for event, value in lane["events"].items():
+        for event, value in (lane["events"] | lane.get("local_events", {})).items():
             if event not in ("push", "pull_request"):
                 assert "paths" not in value and "paths-ignore" not in value
             elif lane["native"] and ("branches" in value or event == "pull_request"):
                 assert not CONTRACT.selected("README.md", value)
                 assert not CONTRACT.selected("AGENTS.md", value)
     native = MANIFEST["lanes"]["build-test"]["events"]
-    assert "pull_request" not in native and native["push"]["tags"] == ["v*", "!v*-promote-*"]
+    assert set(native) == {"workflow_dispatch"}
     assert MANIFEST["root_content_diff"]["unknown"] == "all_owners"
     assert MANIFEST["root_content_diff"]["prose"] == "no_native_build"
 
 
 def test_solver_triggers_only_cpu_inputs_and_declared_consumers():
-    workflow = yaml.load((ROOT / ".github/workflows/radia.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    for event in ("push", "pull_request"):
-        projection = CONTRACT.workflow_events(workflow)[event]
+    for projection in MANIFEST["lanes"]["radia"]["local_events"].values():
         assert "paths-ignore" not in projection
         for path in ("src/radia/__init__.py", "Build.ps1", "tests/test_wheel_package_policy.py", "tools/run_test_tier.py"):
             assert CONTRACT.selected(path, projection), path
@@ -286,10 +286,9 @@ def test_policy_contracts_run_in_policy_lane():
 
 
 def test_policy_lane_runs_for_every_distribution():
-    workflow = yaml.load((ROOT / ".github/workflows/policy-lint.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    for event in ("push", "pull_request"):
-        assert "paths-ignore" not in workflow["on"][event]
-        assert "paths" not in workflow["on"][event]
+    for projection in MANIFEST["lanes"]["policy-lint"]["local_events"].values():
+        assert "paths-ignore" not in projection
+        assert "paths" not in projection
 
 
 # Approved PR1 exception ceiling. Never regenerate this to make a failure pass.
@@ -414,7 +413,7 @@ def test_radia_shared_inputs_have_readers_and_start_both_events():
         assert text in (ROOT / reader).read_text(encoding="utf-8"), (path, reader)
         rule = CONTRACT.owner_rule(MANIFEST, path)
         assert "radia" in rule["owners"] and rule["reason"]["kind"] == "integration"
-        assert all(CONTRACT.selected(path, MANIFEST["lanes"]["radia"]["events"][event])
+        assert all(CONTRACT.selected(path, MANIFEST["lanes"]["radia"]["local_events"][event])
                    for event in ("push", "pull_request")), path
 
 

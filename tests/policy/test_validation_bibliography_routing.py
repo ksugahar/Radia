@@ -1,6 +1,6 @@
 """Guards: either validation-record reference input must run repository record checks.
 
-Assumes: main PR/push events, the actual unfiltered policy workflow, and the
+Assumes: local push routing, the manual policy workflow, and the
 repo-contracts runner contract. These are source gates, not numerical validation.
 """
 import importlib.util
@@ -32,7 +32,7 @@ def workflow(name):
 
 def require_record_route(document, paths, changed):
     for event in ('push', 'pull_request'):
-        projection = contract.workflow_events(document)[event]
+        projection = contract.load(ROOT)["lanes"]["policy-lint"]["local_events"][event]
         assert 'main' in projection.get('branches', ['main'])
         assert 'branches-ignore' not in projection
         assert contract.selected(changed, projection), (event, changed)

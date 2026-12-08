@@ -149,7 +149,7 @@ def _ci_only_lanes(changed, data=None, *, affected_owners=()):
     for lane, rule in data["lanes"].items():
         if lane in {"radia", "radia-mcp-matrix"}:
             continue
-        events = rule["events"]
+        events = {**rule["events"], **rule.get("local_events", {})}
         if "pull_request" in events:
             if changed is None or any(contract.selected(path, events["pull_request"]) for path in changed):
                 lanes.append(lane)
@@ -207,7 +207,7 @@ def build_source_plan(since, *, full=False, git=None):
     control = bool(retired_deleted) or any(path in _CONTROL_INPUTS or path.startswith(".github/workflows/")
                   for path in changed)
     def selected(lane):
-        return control or any(contract.selected(path, data["lanes"][lane]["events"]["pull_request"])
+        return control or any(contract.selected(path, data["lanes"][lane]["local_events"]["pull_request"])
                               for path in changed)
     return {"mode": "affected", "base": base, "changed_paths": changed,
             "retired_deleted_paths": retired_deleted,

@@ -134,7 +134,7 @@ def test_sparsesolv_is_in_native_release_and_focused_tiers_only():
 
 def test_solver_workflow_builds_before_testing_on_hosted_windows():
     workflow = yaml.safe_load((ROOT / ".github/workflows/sparsesolv.yml").read_text(encoding="utf-8"))
-    triggers = workflow.get("on", workflow.get(True))
+    triggers = IMPACT.manifest()["lanes"]["sparsesolv"]["local_events"]
     for event in ("push", "pull_request"):
         assert "src/ext/sparsesolv/**" in triggers[event]["paths"]
         assert "pyproject.toml" in triggers[event]["paths"]
@@ -221,7 +221,7 @@ def test_unknown_native_impact_fails_closed(tmp_path, monkeypatch, error):
 
 def test_native_impact_gates_expensive_steps_and_watches_itself():
     workflow = yaml.safe_load((ROOT / ".github/workflows/sparsesolv.yml").read_text(encoding="utf-8"))
-    triggers = workflow.get("on", workflow.get(True))
+    triggers = IMPACT.manifest()["lanes"]["sparsesolv"]["local_events"]
     for event in ("push", "pull_request"):
         assert "tools/sparsesolv_ci_impact.py" in triggers[event]["paths"]
         assert set(triggers[event]["paths"]) == set(IMPACT.NATIVE_PATHS) | {
@@ -372,7 +372,7 @@ def test_cpu_lane_excludes_foreign_runtime_and_integration_gates():
     ]
     for event in ("push", "pull_request"):
         for path in excluded:
-            assert not IMPACT.CONTRACT.selected(path, workflow["on"][event]), path
+            assert not IMPACT.CONTRACT.selected(path, IMPACT.manifest()["lanes"]["radia"]["local_events"][event]), path
     profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(encoding="utf-8"))["profiles"]
     for name in ("solver-numerics", "solver-heavy", "native-build-contracts"):
         assert set(excluded).isdisjoint(profiles[name]["paths"])
@@ -421,8 +421,7 @@ def test_p1_linear_routes_to_solver_numerics_and_native_ci(changed):
     assert IMPACT.native_required(
         "push", {"before": "a" * 40}, lambda *args: changed + "\0"
     )[0]
-    workflow = yaml.safe_load((ROOT / ".github/workflows/sparsesolv.yml").read_text(encoding="utf-8"))
-    triggers = workflow.get("on", workflow.get(True))
+    triggers = IMPACT.manifest()["lanes"]["sparsesolv"]["local_events"]
     for event in ("push", "pull_request"):
         assert changed in triggers[event]["paths"]
 
@@ -734,7 +733,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
             assert IMPACT.required_for_event(lane, "workflow_dispatch", {}, None, data)[0]
         for path in paths:
             if lane == "sparsesolv":
-                assert all(IMPACT.CONTRACT.selected(path, definition["events"][e])
+                assert all(IMPACT.CONTRACT.selected(path, definition["local_events"][e])
                            for e in ("push", "pull_request")), (lane, path)
             assert set(IMPACT.CONTRACT.owner_rule(data, path)["owners"]) & set(definition["owners"])
             if lane == "sparsesolv":
@@ -772,7 +771,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
             if lane == "radia-simulink":
                 assert set(IMPACT.CONTRACT.owner_rule(data, path)["owners"]) & set(definition["owners"]), path
             else:
-                assert all(IMPACT.CONTRACT.selected(path, definition["events"][e])
+                assert all(IMPACT.CONTRACT.selected(path, definition["local_events"][e])
                            for e in ("push", "pull_request")), (lane, path)
     mcp_workflow = yaml.load((ROOT / ".github/workflows/radia-mcp-matrix.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
     assert "numerical-validation" not in mcp_workflow["jobs"]

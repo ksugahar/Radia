@@ -19,69 +19,6 @@ name: radia-mcp
 #   - Independent of the self-hosted runner availability
 
 on:
-  push:
-    branches: [main]
-    tags: ['radia-mcp-v*']
-    paths:
-      - "packages/radia-mcp/**"
-      - "tests/mcp_server/**"
-      - "tests/mcp_integration/**"
-      - "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m"
-      - "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m"
-      - "packages/radia-simulink/matlab/+radia/+acoustic/**"
-      - "packages/radia-simulink/native/radia_cuda_csr_pcg.cu"
-      - "validation_test/radia_mcp/**"
-      - "validation_test/vim_coupled/results_*.json"
-      - "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json"
-      - "docs/**/*.msh"
-      - "validation_test/**/*.msh"
-      - "src/radia/panels/samples/**/*.msh"
-      - "src/lib/radia_pybind.cpp"
-      - "src/radia/panels/calc_fem_kelvin.py"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - "README.md"
-      - ".github/workflows/radia-mcp-matrix.yml"
-      - 'CMakeLists.txt'
-      - 'Build.ps1'
-      - 'pyproject.toml'
-      - 'MANIFEST.in'
-      - 'tests/test_tier_manifest.json'
-      - 'tools/sparsesolv_ci_impact.py'
-      - 'tools/ci_distribution_contract.py'
-      - 'tools/ci_distribution_manifest.json'
-      - 'src/radia/hdiv_gpu.py'
-  pull_request:
-    branches: [main]
-    paths:
-      - "packages/radia-mcp/**"
-      - "tests/mcp_server/**"
-      - "tests/mcp_integration/**"
-      - "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m"
-      - "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m"
-      - "packages/radia-simulink/matlab/+radia/+acoustic/**"
-      - "packages/radia-simulink/native/radia_cuda_csr_pcg.cu"
-      - "validation_test/radia_mcp/**"
-      - "validation_test/vim_coupled/results_*.json"
-      - "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json"
-      - "docs/**/*.msh"
-      - "validation_test/**/*.msh"
-      - "src/radia/panels/samples/**/*.msh"
-      - "src/lib/radia_pybind.cpp"
-      - "src/radia/panels/calc_fem_kelvin.py"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - "README.md"
-      - ".github/workflows/radia-mcp-matrix.yml"
-      - 'CMakeLists.txt'
-      - 'Build.ps1'
-      - 'pyproject.toml'
-      - 'MANIFEST.in'
-      - 'tests/test_tier_manifest.json'
-      - 'tools/sparsesolv_ci_impact.py'
-      - 'tools/ci_distribution_contract.py'
-      - 'tools/ci_distribution_manifest.json'
-      - 'src/radia/hdiv_gpu.py'
   workflow_dispatch:
 
 concurrency:
