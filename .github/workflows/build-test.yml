@@ -64,12 +64,15 @@ jobs:
 
       - name: Check Cubit converter release prerequisite
         shell: pwsh
+        env:
+          RADIA_CUBIT_MANIFEST_URL: ${{ secrets.RADIA_CUBIT_MANIFEST_URL }}
+          RADIA_CUBIT_MANIFEST_SHA256: ${{ vars.RADIA_CUBIT_MANIFEST_SHA256 }}
         run: |
-          $converter = @(Get-ChildItem -LiteralPath src/radia -Filter 'cubit_to_netgen*.pyd' -File)
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $converter.Count -ne 1) {
-            'Release blocked. The exact-source Cubit converter artifact is required.' |
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and
+              (-not $env:RADIA_CUBIT_MANIFEST_URL -or $env:RADIA_CUBIT_MANIFEST_SHA256 -cnotmatch '^[0-9a-f]{64}$')) {
+            'Release blocked. The exact-source Cubit converter manifest URL and SHA-256 are required.' |
               Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-            throw 'Missing or ambiguous Cubit converter artifact. Release packaging is blocked pending the approved handoff.'
+            throw 'Missing exact-source Cubit converter handoff.'
           }
           if ($env:GITHUB_REF_TYPE -ne 'tag') {
             'CPU build and test evidence only. A release wheel requires the exact-source Cubit converter artifact.' |
@@ -146,10 +149,6 @@ jobs:
       # persistent system Python. The static audit keeps the source checkout
       # isolated from the development/build host service host.
       # ----------------------------------------------------------------
-      - name: Audit -- no Radia installs into persistent system Python
-        shell: pwsh
-        run: python tools/audit_ci_no_system_install.py
-
       # ----------------------------------------------------------------
       # Isolate NGSolve/Netgen from the development/build host service Python. Other development
       # tasks may legitimately install an older Radia release and therefore
@@ -172,7 +171,7 @@ jobs:
           # the run-local venv. Do not assume a developer-machine install.
           & $ciPython -I tools/verify_public_fe_sdk.py install
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir mkl-devel pybind11==3.0.2 ninja
+          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir mkl-devel pybind11==3.0.2 ninja pyyaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $ngsolveRoot = (& $ciPython -c "import ngsolve,pathlib; print(pathlib.Path(ngsolve.__file__).parent)").Trim()
@@ -198,6 +197,10 @@ jobs:
       # Install dependencies for the Radia distribution tests. Package-level
       # dependencies and tests live in their own workflows.
       # ----------------------------------------------------------------
+      - name: Audit -- no Radia installs into persistent system Python
+        shell: pwsh
+        run: python tools/audit_ci_no_system_install.py
+
       - name: Install test dependencies
         shell: pwsh
         run: |
@@ -370,6 +373,20 @@ jobs:
       # ----------------------------------------------------------------
       # Build wheel (DryRun: build + verify only, no upload)
       # ----------------------------------------------------------------
+      - name: Verify and stage the licensed Cubit converter
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          RADIA_CUBIT_MANIFEST_URL: ${{ secrets.RADIA_CUBIT_MANIFEST_URL }}
+          RADIA_CUBIT_MANIFEST_SHA256: ${{ vars.RADIA_CUBIT_MANIFEST_SHA256 }}
+        run: |
+          python tools/cubit_converter_release.py stage $env:GITHUB_SHA src/radia
+          if ($LASTEXITCODE -ne 0) {
+            'Release blocked. The Cubit converter handoff failed verification.' |
+              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit $LASTEXITCODE
+          }
+
       - name: Build wheel
         if: success()
         shell: pwsh
