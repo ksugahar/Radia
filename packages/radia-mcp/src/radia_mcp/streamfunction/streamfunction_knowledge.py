@@ -168,6 +168,11 @@ as ``--eval-vol``.
 
   design       target -> A psi = B (folded-Tikhonov RegularizedTSVD) -> psi,
                field homogeneity over the eval region, peak surface current.
+               MATRIX STORAGE: a single coil without iron and with the
+               regularized inverse does NOT store the Biot-Savart matrix;
+               ACA+ evaluates only the rows and columns it asks for.  Iron
+               (--iron-vol), the ABE inverse (--inverse-method abe) and active
+               shielding (--shield-vol) still assemble and store it in full.
   pareto       (homogeneity, peak current density) front via --pareto-lever:
                  alpha     Tikhonov L-curve (one factorisation, swept alpha)
                  linf      minimax IRLS trajectory (peak down at ~const homo)
