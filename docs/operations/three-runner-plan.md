@@ -1,5 +1,7 @@
 # Three-runner CI plan (review draft, 2026-10-16)
 
+> Historical record. Current runner routing is described in [CPU CI and GPU validation](ci-gpu-topology.md).
+
 > **Superseded (2026-11-20).** This dated draft is kept as history. Its `gpu-rtx`
 > lane is retired: the build host is CPU-only and runs no GPU builds or GPU
 > jobs. Current runner roles are in [ci-gpu-topology.md](ci-gpu-topology.md).

@@ -48,18 +48,9 @@ implementations, tests, and fixtures.
 
 ## Build and release
 
-The 0.1.5 release artifact is one Windows MATLAB toolbox (`.mltbx`) built
-on A100 from a fixed source commit. It contains the shared CPU/CUDA MEX,
-MATLAB entry points, and the Simulink library. The release scope is CSR-PCG,
-complex filament fields, CUDA IC, and exterior cuboid Fld (CPU direct and
-CUDA FMM).
-
-The candidate uses the approved Python-free fork SDK and MATLAB's bundled
-CUDA runtime. The A100 acceptance workflow verifies the toolbox SHA-256,
-installs the toolbox in fresh MATLAB sessions, checks both backends, and
-uninstalls it. The isolated public Radia Python wheel supplies CI comparison
-results. The release workflow promotes the same verified toolbox to GitHub
-Release after independent verification and approval.
+Hosted CI runs the Python ownership and toolbox contracts. CPU MEX
+qualification and toolbox publication wait for the Simulink phase.
+The CUDA MEX build is paused.
 
 See [the toolbox acceptance inputs](../../validation_test/radia_simulink/releases/README.md).
 

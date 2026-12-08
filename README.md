@@ -284,8 +284,8 @@ flowchart TB
     AI["AI / LLM"] --> MCP["radia-mcp"]
     Human["Human engineer"] --> Python
     Human --> Simulink["MATLAB / Simulink<br/>radia-simulink: separately validated workflows"]
-    Simulink --> GPU["radia-simulink MATLAB / mexcuda kernels"]
-    GPU --> Results
+    Simulink --> MEX["radia-simulink MATLAB / MEX kernels"]
+    MEX --> Results
     Python["Python API"] --> Contract["DesignSpec + typed artifacts"]
     MCP --> Contract
 
@@ -451,23 +451,18 @@ keep field-projection error separate from Lie truncation error.
 ### Related distributions
 
 This repository releases `radia`, `radia-mcp`, and `radia-simulink`.
-Cubit mesh export, MATLAB Optuna, and EqnEdit64 have their own repositories.
+The Cubit-to-Netgen converter belongs to Radia. MATLAB Optuna and EqnEdit64
+are released independently.
 
-CPU execution belongs to `radia` through Python/pybind11 and NGSolve.
-GPU kernels belong to `radia-simulink`, are compiled with MATLAB mexcuda, and
-may be called from MATLAB or Python within each validated route.
+The Windows Radia wheel provides Python CPU execution through pybind11 and
+NGSolve. The Python GPU route is developed and validated on Linux GB200.
+Release notes qualify that route when same-source GPU validation passes.
+See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
 
-[`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink integration. GPU support is under development;
-consult that package for validated capabilities. It does not yet provide a GPU
-equivalent of the full Python CPU feature set.
-An explicitly selected CPU route compiled with mexcuda is permitted after API
-tracing proves that it creates no CUDA context, with and without a device.
-One MEX carries the CPU and CUDA routes; CPU routes create no CUDA context
-and are never removed. There is no separate CPU-only MEX build. CPU and GPU selection is explicit,
-with no implicit fallback. Python CPU accuracy checks remain independent of
-the shared CUDA kernels and are not a GPU-user prerequisite.
-The GPU toolchain uses MATLAB-bundled CUDA 12.8 and Visual Studio Build Tools
-2022 / MSVC 14.44; see the package guide for build and validation requirements.
+[`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink
+integration. Hosted CI runs Python contracts. CPU MEX qualification and
+toolbox publication are scheduled for the Simulink phase. The CUDA MEX build
+is paused.
 
 ### Eqnedit64
 
