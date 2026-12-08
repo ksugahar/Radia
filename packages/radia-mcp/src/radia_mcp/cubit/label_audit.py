@@ -1,8 +1,8 @@
 """
 label_audit.py — pure block/sideset convention audit (no cubit dependency).
 
-Shared between the Cubit daemon (`probe("labels")`, running under Cubit's
-bundled Python 3.10) and cubit-free tests / callers in the MCP server's
+Shared between the Cubit daemon (`probe("labels")`, running under
+ABI-matched external Python) and cubit-free tests / callers in the MCP server's
 Python 3.12.  Keep this module free of any import beyond the stdlib and
 free of side effects: the daemon imports it by path, pytest imports it as
 ``radia_mcp.cubit.label_audit``.
