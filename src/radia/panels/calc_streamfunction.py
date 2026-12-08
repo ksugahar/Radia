@@ -567,8 +567,9 @@ def _build_abe_R(coil, fes, order):
 
     Each PHYSICAL boundary edge component of the coil patch is tied to ONE
     free constant (A-1: no current crosses the edge -> the contours close);
-    one component (or one node, on a closed surface) is grounded (A-3: only
-    grad(T) carries current, so the overall additive constant is fixed).
+    Ground the boundary loop containing the lowest-numbered boundary vertex
+    of each connected surface (A-3). A closed component uses its first
+    vertex as the reference, as in the single closed-surface case.
     Higher-order DOFs ON the physical boundary are zeroed (T constant along
     the edge).  A 'seam' edge of a periodic CAD face is NOT a physical
     boundary -- it is excluded by the element-adjacency test (a physical
@@ -577,52 +578,47 @@ def _build_abe_R(coil, fes, order):
     Returns (R, n_components)."""
     from collections import defaultdict
     from ngsolve import BND
+    import scipy.sparse as sp
+    from scipy.sparse.csgraph import connected_components
+
     nv, ndof = coil.nv, fes.ndof
     ecount = defaultdict(int)
     for el in coil.Elements(BND):
-        vs = [v.nr for v in el.vertices]
-        m = len(vs)
-        for a in range(m):
-            i, j = vs[a], vs[(a + 1) % m]
-            ecount[(min(i, j), max(i, j))] += 1
-    bnd_edges = [e for e, c in ecount.items() if c == 1]   # physical boundary
-    adj = defaultdict(list)
-    bverts = set()
-    for i, j in bnd_edges:
-        adj[i].append(j); adj[j].append(i); bverts |= {i, j}
-    comp = {}
-    cid = 0
-    for v in bverts:
-        if v in comp:
-            continue
-        stack = [v]; comp[v] = cid
-        while stack:
-            u_ = stack.pop()
-            for w in adj[u_]:
-                if w not in comp:
-                    comp[w] = cid; stack.append(w)
-        cid += 1
-    ncomp = cid
+        vertices = [v.nr for v in el.vertices]
+        for i, j in zip(vertices, vertices[1:] + vertices[:1]):
+            ecount[min(i, j), max(i, j)] += 1
+    if not ecount:
+        raise ValueError("Abe grounding requires a nonempty surface mesh")
 
-    cols = []
-    comp_col = {}
-    # one free constant per boundary component, grounding component 0
-    for c in range(ncomp):
-        comp_col[c] = None if c == 0 else len(cols)
-        if c != 0:
-            cols.append([])
-    grounded_vertex = None
-    for vtx in range(nv):
-        if vtx in comp:
-            cc = comp_col[comp[vtx]]
-            if cc is not None:
-                cols[cc].append(vtx)
-            # else: grounded boundary component -> psi = 0 there (no column)
-        else:
-            cols.append([vtx])                       # interior vertex
-    if ncomp == 0:        # closed surface (no boundary): ground one node
-        grounded_vertex = 0
-        cols = [c for c in cols if c != [0]]
+    def components(edges):
+        i, j = zip(*edges)
+        adjacency = sp.csr_matrix((np.ones(len(i)), (i, j)), shape=(nv, nv))
+        return connected_components(adjacency, directed=False)[1]
+
+    surface = components(ecount)
+    boundary_edges = [edge for edge, count in ecount.items() if count == 1]
+    boundary_vertices = sorted({v for edge in boundary_edges for v in edge})
+    boundary = components(boundary_edges) if boundary_edges else None
+    loops = {}
+    references = {}
+    for vertex in boundary_vertices:
+        loop = boundary[vertex]
+        loops.setdefault(loop, []).append(vertex)
+        references.setdefault(surface[vertex], loop)
+
+    # For a closed component retain the established vertex-reference rule.
+    grounded_vertices = set()
+    seen = set(references)
+    for vertex, component in enumerate(surface):
+        if component not in seen:
+            grounded_vertices.add(vertex)
+            seen.add(component)
+
+    grounded_loops = set(references.values())
+    cols = [vertices for loop, vertices in loops.items() if loop not in grounded_loops]
+    boundary_set = set(boundary_vertices)
+    cols.extend([v] for v in range(nv) if v not in boundary_set and v not in grounded_vertices)
+    ncomp = len(loops)
     # higher-order DOFs: interior keep, physical-boundary zero
     if order > 1:
         from ngsolve import H1
@@ -633,7 +629,6 @@ def _build_abe_R(coil, fes, order):
             if not bmask[d]:
                 cols.append([d])                     # interior higher-order
             # else: boundary higher-order -> zeroed (no column)
-    import scipy.sparse as sp
     rows = [d for ds_ in cols for d in ds_]
     cidx = [k for k, ds_ in enumerate(cols) for _ in ds_]
     R = sp.csr_matrix((np.ones(len(rows)), (rows, cidx)),
