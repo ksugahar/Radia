@@ -106,7 +106,7 @@ def validate_pmsm_characterization_age():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
 
         def lk_age(gfu, weight):
             return Integrate(win_a*weight*gfu*dx, ma).real

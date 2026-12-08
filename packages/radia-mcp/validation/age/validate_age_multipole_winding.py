@@ -112,7 +112,7 @@ def validate_multipole_age_matches_brute():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
         gapdx = dx(definedon=mb.Materials("gap"))
         r_eval = Rm - 0.05*mm                          # rotor surface (meshed in both)
         gb = GridFunction(fb); gb.vec.data = Kb*_src(fb, mb, 0.0, 0.0).vec

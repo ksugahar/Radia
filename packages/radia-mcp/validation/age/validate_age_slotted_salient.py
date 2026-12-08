@@ -102,7 +102,7 @@ def validate_slotted_salient_age_matches_brute():
             ga = airgap_solve(fac, fa, source_lf=_cur(fa, ma, tm))
             Ta.append(airgap_torque(coup, ga, axial_length=LSTK).real)
             ab = BilinearForm(fb); ab += _nu(mb, tm)*grad(ub)*grad(wb)*dx; ab.Assemble()
-            Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")   # re-invert per angle
+            Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")   # re-invert per angle
             gb = GridFunction(fb); gb.vec.data = Kb*_cur(fb, mb, tm).vec
             B = CoefficientFunction((grad(gb)[1], -grad(gb)[0]))
             Br_ = (B[0]*x+B[1]*y)/r_cf; Bth = (-B[0]*y+B[1]*x)/r_cf
