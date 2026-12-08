@@ -1,13 +1,21 @@
+"""Guards: field-scored sheet grouping improves the delivered two-sheet wire."""
+
+import os
+
 import numpy as np
+import pytest
 
-from radia.panels.calc_streamfunction import (
-    _best_fit_current,
-    _field_aware_chain,
-    _wire_field_flat,
-)
 
+@pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+                    reason="the panel import requires the Radia native runtime")
 
 def test_sheet_grouped_chain_beats_global_orders():
+    from radia.panels.calc_streamfunction import (
+        _best_fit_current,
+        _field_aware_chain,
+        _wire_field_flat,
+    )
+
     theta = np.linspace(0, 2 * np.pi, 9)
     ring = np.column_stack((0.08 * np.cos(theta), 0.08 * np.sin(theta),
                             np.zeros(len(theta))))
