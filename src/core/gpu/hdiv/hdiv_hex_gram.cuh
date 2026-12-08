@@ -857,16 +857,19 @@ __device__ inline double hexFarEntry(const HexDevice& d,std::size_t a,std::size_
     return sum*hexInvFourPi;
 }
 // The symmetrized entry of one term: 0 direct, img an image.
-__device__ inline double hexTermEntry(const HexDevice& d,std::size_t a,std::size_t b,int img){
+template<bool CandidateOnly=false>__device__ inline double hexTermEntry(const HexDevice& d,std::size_t a,std::size_t b,int img){
     const int ga=d.chargeHost[a],gb=d.chargeHost[b],lo=ga<gb?ga:gb,hi=ga<gb?gb:ga;
     const unsigned long long key=hexKey(d,img,lo,hi);
     std::size_t L=0,H=d.pairs;while(L<H){const std::size_t m=(L+H)/2;if(d.keys[m]<key)L=m+1;else H=m;}
     if(L<d.pairs&&d.keys[L]==key){const double* v=d.values+d.offsets[L];const int la=int(a)-d.first[ga],lb=int(b)-d.first[gb];
         return ga<=gb?v[la*d.count[gb]+lb]:v[lb*d.count[ga]+la];}
-    // A pair missing from the table must be a far pair by the same test.
-    if(hexCandidate(d,ga,gb,img))return NAN;
-    // The direct far product is symmetric; an image pair folds both directed blocks like the CPU GetHexSymBlock.
-    return img==0?hexFarEntry(d,a,b):0.5*(hexFarEntry(d,a,b,img)+hexFarEntry(d,b,a,img));
+    if constexpr(CandidateOnly)return NAN;
+    else{
+        // A pair missing from the table must be a far pair by the same test.
+        if(hexCandidate(d,ga,gb,img))return NAN;
+        // An image pair folds both directed blocks like the CPU GetHexSymBlock.
+        return img==0?hexFarEntry(d,a,b):0.5*(hexFarEntry(d,a,b,img)+hexFarEntry(d,b,a,img));
+    }
 }
 __device__ inline double hexEntry(const HexDevice& d,std::size_t a,std::size_t b){
     double value=hexTermEntry(d,a,b,0);
