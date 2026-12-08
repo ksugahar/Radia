@@ -60,23 +60,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Check Cubit converter release prerequisite
-        shell: pwsh
-        env:
-          RADIA_CUBIT_MANIFEST_URL: ${{ secrets.RADIA_CUBIT_MANIFEST_URL }}
-          RADIA_CUBIT_MANIFEST_SHA256: ${{ vars.RADIA_CUBIT_MANIFEST_SHA256 }}
-        run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and
-              (-not $env:RADIA_CUBIT_MANIFEST_URL -or $env:RADIA_CUBIT_MANIFEST_SHA256 -cnotmatch '^[0-9a-f]{64}$')) {
-            'Release blocked. The exact-source Cubit converter manifest URL and SHA-256 are required.' |
-              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-            throw 'Missing exact-source Cubit converter handoff.'
-          }
-          if ($env:GITHUB_REF_TYPE -ne 'tag') {
-            'CPU build and test evidence only. A release wheel requires the exact-source Cubit converter artifact.' |
-              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          }
-
       - name: Record the MSVC 14.44 compiler
         shell: pwsh
         run: |
@@ -382,19 +365,19 @@ jobs:
       # ----------------------------------------------------------------
       # Build wheel (DryRun: build + verify only, no upload)
       # ----------------------------------------------------------------
-      - name: Verify and stage the licensed Cubit converter
-        if: github.ref_type == 'tag'
+      - name: Cache the public Cubit installer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cubit-evaluator/Coreform-Cubit-2026.8-Win64.exe
+          key: cubit-windows-4bd3ef8e6940c0aa63e462c56633fc9c2fc812361c316bf9c51e824a3bc82093
+
+      - name: Build the Cubit CAD evaluator
         shell: pwsh
-        env:
-          RADIA_CUBIT_MANIFEST_URL: ${{ secrets.RADIA_CUBIT_MANIFEST_URL }}
-          RADIA_CUBIT_MANIFEST_SHA256: ${{ vars.RADIA_CUBIT_MANIFEST_SHA256 }}
         run: |
-          python tools/cubit_converter_release.py stage $env:GITHUB_SHA src/radia
-          if ($LASTEXITCODE -ne 0) {
-            'Release blocked. The Cubit converter handoff failed verification.' |
-              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-            exit $LASTEXITCODE
-          }
+          $python = Join-Path $env:RADIA_CI_VENV 'Scripts/python.exe'
+          $sdkWork = Join-Path $env:RUNNER_TEMP 'cubit-evaluator'
+          $destination = Join-Path $env:GITHUB_WORKSPACE 'src/radia'
+          ./tools/build_cubit_evaluator.ps1 -Python $python -WorkDirectory $sdkWork -Destination $destination
 
       - name: Build wheel
         if: success()

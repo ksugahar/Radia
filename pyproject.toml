@@ -126,7 +126,7 @@ exclude = ["cubit_to_netgen", "cubit_to_netgen.*"]
 # Note (2026-06): standalone PySide desktop adapters are retired.  The Cubit
 # embedded Export Mesh toolbar remains package data; normal Radia Python uses
 # headless workflows and does not depend on PySide6.
-# The "*.pyd" glob includes the headless converter when staged by the Radia build.
+# The "*.pyd" glob includes the Cubit CAD evaluator built by the Windows wheel job.
 radia = [
     "*.pyd", "*.dll", "*.so", "*.dylib", "*.pyd.build.json", "*.so.build.json", "*.pyi", "*.png", "*.ico",
     "resources/*.png", "resources/*.ico",
