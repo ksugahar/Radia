@@ -18,9 +18,10 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
    first, then port CUDA through the same `radia_mex(command, backend, ...)`
-   gateway. Use the Windows GPU validation host's Python GPU implementation
-   as the CUDA MEX port source and GPU oracle. Use Flow2 Type II as a
-   supplementary reference and feed portable lessons back to its skills.
+   gateway. The CUDA MEX stage is paused (2026-12-08) until an affordable
+   GPU host exists; when it resumes, the Python GPU route validated on GB200
+   is its port source and GPU oracle. Feed portable lessons back to the
+   Flow2 skills.
    An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.
    Apply the same timing rule to FOM construction and forms. Reuse existing
@@ -30,8 +31,8 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
    `.vol` or `.sol` for NGSolve data. NGSolve owns FE semantics and native
    state. CPU calls use the approved thread policy and create no CUDA context.
    CUDA calls run explicitly and never fall back to CPU or Python.
-3. Build the release MEX and toolbox on the Windows GPU validation host with
-   the approved Python-free fork SDK. Link the shared core objects once per
+3. Build the release CPU MEX and toolbox on the build host with the approved
+   Python-free fork SDK (no CUDA MEX build while it is paused). Link the shared core objects once per
    build; if both adapters are built together, verify their linker inputs.
    Record source, SDK, artifact and loaded DLL paths and hashes in private
    receipts. Scan for private paths.
