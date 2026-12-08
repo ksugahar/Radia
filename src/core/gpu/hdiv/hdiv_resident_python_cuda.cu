@@ -104,11 +104,11 @@ public:
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
         return linearBridge(*resident,mass,rhs,options);
     }
-    FieldResult field(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& points)override{
+    FieldResult field(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& points,bool multipole)override{
         std::lock_guard<std::mutex> lock(mutex);if(!resident)throw std::invalid_argument("HDiv resident has been closed");
         if(!fieldBlock)throw std::invalid_argument("Device field evaluation has no route for this geometry family");
-        auto computed=fieldBlock->hex?radia_hmatrix_cuda::hexDeviceField(*fieldBlock,*resident,x,points):radia_hmatrix_cuda::flatDeviceField(*fieldBlock,*resident,x,points);
-        FieldResult out;out.field.assign(computed.field.begin(),computed.field.end());out.launches=computed.launches;out.ownedBytes=computed.ownedBytes;out.route=computed.route;
+        auto computed=fieldBlock->hex?radia_hmatrix_cuda::hexDeviceField(*fieldBlock,*resident,x,points,multipole):radia_hmatrix_cuda::flatDeviceField(*fieldBlock,*resident,x,points,multipole);
+        FieldResult out;out.field.assign(computed.field.begin(),computed.field.end());out.launches=computed.launches;out.ownedBytes=computed.ownedBytes;out.route=computed.route;out.farPairs=computed.farPairs;out.exactPairs=computed.exactPairs;out.fieldRule=computed.fieldRule;
         for(const auto& t:computed.transfers)out.transfers.push_back({t.payload,t.direction,t.bytes});
         return out;
     }
