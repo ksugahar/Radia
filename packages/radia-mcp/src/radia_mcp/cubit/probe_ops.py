@@ -1,6 +1,6 @@
 """Cubit-side queries used by the headless stdio daemon.
 
-Loaded by path in Cubit's bundled Python; stdlib only. The daemon passes
+Loaded by path in the external Cubit daemon; stdlib only. The daemon passes
 the Cubit module explicitly, so importing these helpers never starts Cubit.
 """
 

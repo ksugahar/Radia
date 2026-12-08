@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from radia_mcp.cubit.export_runner import ISOLATED_FLAGS, WorkerRuntimeError, resolve_python
 from radia_mcp.cubit.layout import (
     has_python_binding, is_supported_cubit_root, runtime_environment,
 )
@@ -229,23 +230,6 @@ def find_cubit_install(explicit: str | None = None) -> Path | None:
     return None
 
 
-def _cubit_python_exe(bin_dir: Path) -> Path:
-    """Locate Cubit's bundled Python interpreter under `bin_dir`."""
-    candidates = [
-        bin_dir / "python3" / "python.exe",
-        bin_dir / "python3" / "python3.exe",
-        bin_dir / "python3" / "bin" / "python3",
-        bin_dir / "python3" / "bin" / "python",
-    ]
-    for c in candidates:
-        if c.exists():
-            return c.resolve()
-    raise FileNotFoundError(
-        f"Cubit bundled Python not found under {bin_dir}/python3/. "
-        "Expected python.exe (Windows) or bin/python3 (Linux)."
-    )
-
-
 # ---------------------------------------------------------------------------
 # Session (singleton per mcp-server process)
 # ---------------------------------------------------------------------------
@@ -348,7 +332,7 @@ class CubitSession:
                 "Restore a checkpoint explicitly before continuing.")
         try:
             return self._start_stdio_daemon()
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, WorkerRuntimeError) as exc:
             self._force_reset()
             raise CubitSessionError(f"Daemon startup failed: {exc}") from exc
         except Exception:
@@ -524,7 +508,7 @@ class CubitSession:
     # ---- mode: batch (stdio JSON-RPC) ----
 
     def _start_stdio_daemon(self) -> dict:
-        python_exe = _cubit_python_exe(self._bin_dir)
+        python_exe = resolve_python()
         daemon_path = Path(__file__).with_name("daemon.py")
         if not daemon_path.exists():
             raise CubitSessionError(
@@ -536,12 +520,13 @@ class CubitSession:
         env["CUBIT_BIN_DIR"] = str(self._bin_dir)
 
         self._proc = subprocess.Popen(
-            [str(python_exe), str(daemon_path)],
+            [str(python_exe), *ISOLATED_FLAGS, str(daemon_path)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=env,
             bufsize=0,
+            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
         )
         self._owned = True
         if sys.platform == "win32":

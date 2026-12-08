@@ -1,13 +1,13 @@
 """
 daemon.py — JSON-RPC server exposing a persistent Cubit session.
 
-Runs under the selected Cubit's bundled Python (Python 3.12 in Cubit 2026.8).
+Runs under external Python matching the selected Cubit installation's Python ABI.
 The compiled `cubit` binding must use that installation's Python ABI.
 
 Role in the lab stack:
     LLM client
         → cubit-mcp (Python 3.12)
-            → THIS DAEMON (Cubit Python, subprocess)
+            → THIS DAEMON (external Python subprocess)
                 → cubit.cmd(...) in batch/nographics mode
 
 Design follows the OCP CAD Viewer philosophy transposed to Cubit:
@@ -86,16 +86,29 @@ def _log(msg):
     sys.stderr.flush()
 
 
+def _check_python_abi(cubit_bin):
+    layout = _load_layout()
+    required = layout.bundled_python_version(cubit_bin)
+    if sys.version_info[:2] != required:
+        expected = ".".join(map(str, required))
+        actual = ".".join(map(str, sys.version_info[:2]))
+        raise RuntimeError(
+            f"Cubit requires external Python {expected}, got {actual} at "
+            f"{sys.executable}. Set RADIA_CUBIT_WORKER_PYTHON to a matching interpreter."
+        )
+
+
 def _init_cubit():
     """Import cubit and initialize. Returns the imported module."""
     cubit_bin = _discover_cubit_bin()
+    _check_python_abi(cubit_bin)
     if cubit_bin not in sys.path:
         sys.path.insert(0, cubit_bin)
     import cubit  # noqa: E402  (deferred until CLI validation)
 
     # -nojournal: we don't need automatic .jou journaling.
     # -noecho:    don't re-echo commands to stdout (we'd corrupt JSON-RPC).
-    argv = ["cubit", "-nojournal", "-noecho", "-batch", "-nographics"]
+    argv = ["cubit", "-nojournal", "-noinitfile", "-noecho", "-batch", "-nographics"]
     cubit.init(argv)
     return cubit
 

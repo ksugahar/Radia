@@ -2094,7 +2094,7 @@ def get_lint_rules() -> str:
 # ============================================================
 #
 # These tools drive a long-lived batch/nographics Cubit process via a
-# JSON-RPC daemon running under Cubit's bundled Python.
+# JSON-RPC daemon running under external Python.
 # Launch cost is paid once (~0.7s init); subsequent commands are
 # <1 ms. The daemon is auto-discovered via `find_cubit_install()`
 # (env > registry > glob), so there is no hardcoded version path.

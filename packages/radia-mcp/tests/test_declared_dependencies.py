@@ -25,7 +25,7 @@ PROVIDED_BY = {
     "torch": "radia[urn]",
     "youtube_transcript_api": "youtube-transcript-api",
     "edge_tts": "edge-tts",
-    # Cubit-embedded runtime: the daemon runs under Cubit's bundled Python and
+    # Cubit-embedded runtime: the daemon runs under ABI-matched external Python and
     # imports its sibling files by path, so these are not distributions.
     "cubit": None, "probe_ops": None, "label_audit": None,
 }

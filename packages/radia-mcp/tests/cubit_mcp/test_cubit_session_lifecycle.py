@@ -156,7 +156,7 @@ def test_failed_startup_reaps_child(tmp_path, monkeypatch, startup):
         proc = real_popen([sys.executable, '-c', code], **kwargs)
         children.append(proc)
         return proc
-    monkeypatch.setattr(session, '_cubit_python_exe', lambda root: Path(sys.executable))
+    monkeypatch.setenv('RADIA_CUBIT_WORKER_PYTHON', sys.executable)
     monkeypatch.setattr(session.subprocess, 'Popen', fake_daemon)
     monkeypatch.setattr(session, 'CUBIT_READY_TIMEOUT_S', 0.2)
     try:
