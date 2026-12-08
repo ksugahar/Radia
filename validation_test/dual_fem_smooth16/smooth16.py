@@ -138,7 +138,7 @@ def solve_a(ng, mesh, dim, t, p, bonus):
                 fd.Clear(offset + i)
                 break
         gf = ng.GridFunction(space)
-        gf.vec.data = a.mat.Inverse(fd, inverse="umfpack") * f.vec
+        gf.vec.data = a.mat.Inverse(fd, inverse="sparsecholesky") * f.vec
         b = ng.curl(gf.components[0])
         ndof = vspace.ndof
     seconds = perf_counter() - started

@@ -116,7 +116,7 @@ def validate_opencircuit_field_age_matches_brute():
     ab = _stiff(mb, fb)
     Lb = _source(fb, mb, 0.0, 0.0)
     gb = GridFunction(fb)
-    gb.vec.data = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack") * Lb.vec
+    gb.vec.data = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky") * Lb.vec
     Bb = CoefficientFunction((grad(gb)[1], -grad(gb)[0]))
     b_mag, b_gap = _br1(Bb, mb, Rm - 0.05 * mm), _br1(Bb, mb, RGAP)
 
@@ -144,7 +144,7 @@ def validate_loaded_torque_age_matches_brute():
     mb = _geo(True)
     fb = H1(mb, order=3, dirichlet="outer|rotor_inner", complex=False)
     ab = _stiff(mb, fb)
-    Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+    Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
     r_cf = sqrt(x * x + y * y)
     gap = dx(definedon=mb.Materials("gap"))
 

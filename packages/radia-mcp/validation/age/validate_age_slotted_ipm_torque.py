@@ -106,7 +106,7 @@ def validate_slotted_ipm_absolute_torque_age_matches_brute():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())          # ONE factorization (rotor fixed)
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
         gapdx = dx(definedon=mb.Materials("gap"))
 
         def t_age(d, **kw):

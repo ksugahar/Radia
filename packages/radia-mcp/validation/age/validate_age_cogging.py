@@ -86,7 +86,7 @@ def validate_cogging_age_matches_brute():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
         r_cf = sqrt(x*x+y*y); gapdx = dx(definedon=mb.Materials("gap"))
         angs = np.linspace(0, PERIOD, 7)
         Ta, Tb = [], []

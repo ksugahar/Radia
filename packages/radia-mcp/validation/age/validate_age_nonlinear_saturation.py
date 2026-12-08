@@ -111,7 +111,7 @@ def validate_nonlinear_saturation_age_matches_brute():
         gp = GridFunction(fb); gc = GridFunction(fb); conv_b = False; nit_b = NITER
         for k in range(NITER):
             a = BilinearForm(fb); a += nu*grad(ub)*grad(wb)*dx; a.Assemble()
-            sol = a.mat.Inverse(fb.FreeDofs(), inverse="umfpack")*Lb.vec
+            sol = a.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")*Lb.vec
             gc.vec.data = RELAX*sol + (1.0-RELAX)*gp.vec
             d = gc.vec.CreateVector(); d.data = gc.vec - gp.vec
             nd = np.linalg.norm(d.FV().NumPy()); nc = np.linalg.norm(gc.vec.FV().NumPy())

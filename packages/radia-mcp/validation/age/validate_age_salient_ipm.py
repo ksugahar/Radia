@@ -105,7 +105,7 @@ def validate_salient_ipm_synrm_age_matches_brute():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
         gapdx = dx(definedon=mb.Materials("gap"))
 
         def t_age(d, pm=False):

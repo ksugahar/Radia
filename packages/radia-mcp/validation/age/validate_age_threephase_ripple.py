@@ -92,7 +92,7 @@ def validate_threephase_torque_ripple_age_matches_brute():
         aa.Assemble(); ab.Assemble()
         coup = airgap_coupling(fa, Rm, Rs, "rotor_ring", "stator_ring", HARM)
         fac = airgap_factorize(aa.mat, coup, fa.FreeDofs())          # ONE factorization
-        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="umfpack")
+        Kb = ab.mat.Inverse(fb.FreeDofs(), inverse="sparsecholesky")
         gapdx = dx(definedon=mb.Materials("gap"))
         wts = np.linspace(0, 2*math.pi, NT, endpoint=False)
         Ta, Tb = [], []
