@@ -314,6 +314,8 @@ jobs:
           Get-CimInstance Win32_OperatingSystem |
             Select-Object TotalVisibleMemorySize,FreePhysicalMemory,TotalVirtualMemorySize,FreeVirtualMemory |
             ConvertTo-Json | Set-Content (Join-Path $env:RADIA_CI_OUTPUT_DIR 'memory-before-build.json')
+          . ./tools/native_build_provenance.ps1
+          $buildSource = Get-NativeBuildSourceIdentity -RepoRoot $PWD.Path
           & "${{ github.workspace }}\Build.ps1" -Rebuild -RequireNativeProvenance *>&1 | Tee-Object -FilePath $buildLog
           $rc = $LASTEXITCODE
           Get-CimInstance Win32_OperatingSystem |
@@ -329,6 +331,11 @@ jobs:
               ForEach-Object { Write-Host "  $($_.LineNumber): $($_.Line)" }
             exit $rc
           }
+          foreach ($name in @('sparsesolv_ngsolve.pyd', 'peec_matrices.pyd', 'axifem.pyd')) {
+            Write-NativeBuildProvenance -BinaryPath (Join-Path $PWD.Path "src/radia/$name") -RepoRoot $PWD.Path -StartIdentity $buildSource -BuildDirectory 'build-msvc'
+          }
+          python -c "from pathlib import Path; from tools.validation_source_gate import validated_native_inputs; validated_native_inputs(Path.cwd())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "Build completed successfully."
 
       - name: Upload build memory diagnostics
@@ -418,7 +425,10 @@ jobs:
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
           if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
-          python -m pip install --only-binary=:all: --no-deps $wheels[0].FullName
+          # Resolve the exact wheel's declared runtime requirements in the suite venv.
+          python -m pip install --only-binary=:all: $wheels[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -I -c "import pathlib, radia, sys; p=pathlib.Path(radia.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -487,6 +497,7 @@ jobs:
         env:
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
+          OMP_NUM_THREADS: '1'
           GH_TOKEN: ${{ github.token }}
         run: |
           python tools/validation_source_gate.py --force --output "$env:RADIA_CI_OUTPUT_DIR/solver-heavy-validation" `
