@@ -98,10 +98,10 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     if(prepared.flag(stream,result.transfers,"field_polynomial_flag")!=0)throw std::runtime_error("Device field polynomial is nonfinite");
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
     // A curved host integrates its map at every probe, so its launches stay one row long.
-    const std::size_t launchRows=block.curved?1:64;
+    const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);
     for(std::size_t begin=0;begin<rowCount;begin+=launchRows){const auto here=std::min(launchRows,rowCount-begin);
         flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data);
-        check(cudaGetLastError());check(cudaStreamSynchronize(stream));++result.launches;}
+        check(cudaGetLastError());if(block.curved)check(cudaStreamSynchronize(stream));++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     if(prepared.flag(stream,result.transfers,"field_flag")!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
