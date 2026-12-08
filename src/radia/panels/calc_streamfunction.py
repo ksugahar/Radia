@@ -329,6 +329,113 @@ def _assemble_biot_savart(fes, n, pts, comps):
     return A
 
 
+class _BiotSavartOperator:
+    """Biot-Savart map reduced to the independent DOFs, without storing A.
+
+    NGSolve supplies the quadrature weights times the surface current of each
+    basis function as sparse matrices; the 1/r^3 kernel is evaluated only for
+    the rows and columns ACA+ asks for, and in blocks for ``A @ psi``.  The
+    integration rule is the one ``_assemble_biot_savart`` uses (order = FE
+    order), so both give the same matrix."""
+
+    _BLOCK = 32
+
+    def __init__(self, fes, n, pts, comps, R):
+        import scipy.sparse as sp
+        from ngsolve import (BilinearForm, Cross, GridFunction, ds, grad,
+                             x, y, z)
+        from ngsolve.comp import IntegrationRuleSpaceSurface
+        mesh = fes.mesh
+        irs = IntegrationRuleSpaceSurface(mesh, order=fes.globalorder)
+        rules = irs.GetIntegrationRules()
+        u, v = fes.TrialFunction(), irs.TestFunction()
+        Ku = Cross(n, grad(u).Trace())
+        self._W = []
+        for c in range(3):
+            a = BilinearForm(trialspace=fes, testspace=irs)
+            a += Ku[c] * v * ds(intrules=rules)
+            a.Assemble()
+            r, q, val = a.mat.COO()
+            full = sp.csr_matrix((np.array(val), (np.array(r), np.array(q))),
+                                 shape=(irs.ndof, fes.ndof))
+            self._W.append((full @ R).tocsc())
+        g = GridFunction(irs)
+        xyz = []
+        for cf in (x, y, z):
+            g.Interpolate(cf, mesh.Boundaries(".*"))
+            xyz.append(g.vec.FV().NumPy().copy())
+        self._x = np.array(xyz).T
+        self._pts = np.asarray(pts, dtype=float)
+        self._comps = list(comps)
+        self.shape = (len(self._pts) * len(self._comps), R.shape[1])
+        self._rows, self._cols, self._last = {}, {}, (-1, -1)
+
+    def _kernel(self, pts, q=slice(None)):
+        d = pts[:, None, :] - self._x[None, q, :]
+        r2 = np.einsum("ijk,ijk->ij", d, d)
+        return d * (_MU0_4PI / (r2 * np.sqrt(r2)))[..., None]
+
+    def _row(self, i):
+        if i not in self._rows:
+            k, c = divmod(i, len(self._comps))
+            c = self._comps[c]
+            a, b = (c + 1) % 3, (c + 2) % 3
+            g = self._kernel(self._pts[k:k + 1])[0]
+            self._rows[i] = (self._W[a].T @ g[:, b] - self._W[b].T @ g[:, a])
+        return self._rows[i]
+
+    def _col(self, j):
+        if j not in self._cols:
+            K = []
+            for c in range(3):
+                W = self._W[c]
+                s = slice(W.indptr[j], W.indptr[j + 1])
+                K.append((W.indices[s], W.data[s]))
+            q = np.unique(np.concatenate([idx for idx, _ in K]))
+            w = np.zeros((3, len(q)))
+            for c, (idx, val) in enumerate(K):
+                w[c, np.searchsorted(q, idx)] = val
+            g = self._kernel(self._pts, q)
+            col = [g[..., (c + 2) % 3] @ w[(c + 1) % 3]
+                   - g[..., (c + 1) % 3] @ w[(c + 2) % 3]
+                   for c in self._comps]
+            self._cols[j] = np.stack(col, 1).ravel()
+        return self._cols[j]
+
+    def entry(self, i, j):
+        """A[i, j] for ``aca_tsvd``, which scans whole rows and columns.  The
+        first entry of a scan reveals its direction only at the second one, so
+        a new (i, j) costs one column (cheap: local support of basis j)."""
+        if i in self._rows:
+            value = self._rows[i][j]
+        elif j in self._cols:
+            value = self._cols[j][i]
+        else:
+            value = (self._row(i)[j] if i == self._last[0]
+                     else self._col(j)[i])
+        self._last = (i, j)
+        return float(value)
+
+    def release(self):
+        """Drop the cached rows and columns after the factorisation.  Returns
+        the fraction of the matrix entries that was evaluated."""
+        M, N = self.shape
+        r, c = len(self._rows), len(self._cols)
+        self._rows, self._cols = {}, {}
+        return (r * N + c * M - r * c) / (M * N)
+
+    def __matmul__(self, psi):
+        w = [W @ np.asarray(psi, dtype=float) for W in self._W]
+        out = []
+        for s in range(0, len(self._pts), self._BLOCK):
+            g = self._kernel(self._pts[s:s + self._BLOCK])
+            out.append(np.stack(
+                [g[..., (c + 2) % 3] @ w[(c + 1) % 3]
+                 - g[..., (c + 1) % 3] @ w[(c + 2) % 3]
+                 for c in self._comps], 1))
+        return np.concatenate(out).ravel()
+
+
 def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
                             iron_mat="iron", fem_order=2, ndof_cap=20000,
                             exact_source=False, quad_order=None):
@@ -728,8 +835,13 @@ def _build_problem(args, eval_scale=1.0):
 
     Bc = _eval_target_np(args.target_cf, cpts, vector_b)
     Bm = _eval_target_np(args.target_cf, mpts, vector_b)
-    Ac = _assemble_biot_savart(fes, n, cpts, comps)
-    Am = _assemble_biot_savart(fes, n, mpts, comps)
+    # The iron reaction and the ABE inverse need the whole matrix; the other
+    # designs never store it.
+    stored = bool(getattr(args, "iron_vol", None)
+                  or getattr(args, "inverse_method", "regularized") == "abe")
+    if stored:
+        Ac = _assemble_biot_savart(fes, n, cpts, comps)
+        Am = _assemble_biot_savart(fes, n, mpts, comps)
     if getattr(args, "iron_vol", None):
         # MATERIAL-AWARE kernel: add the iron reaction field (reduced scalar
         # potential on a Kelvin open-boundary FE mesh) to the free-space Biot-
@@ -765,20 +877,25 @@ def _build_problem(args, eval_scale=1.0):
     else:
         Sf = _seminorm(fes, args.regularize)    # full-DOF SPARSE seminorm
         S = (R.T @ Sf @ R).tocsr()              # reduce to independent (sparse)
-    # Ac is dense (M x N, M small); R is sparse (N x n_free).  (R^T Ac^T)^T
-    # keeps R sparse and yields the dense M x n_free design matrix.
-    Af = np.asarray((R.T @ Ac.T).T)             # rows x n_independent (dense)
-    Am_R = np.asarray((R.T @ Am.T).T)
     n_free = R.shape[1]
-    base = aca_tsvd(Ac.shape[0], n_free, lambda i, j: float(Af[i, j]),
-                    modes=Ac.shape[0], kmax=min(Ac.shape[0], n_free),
+    if stored:
+        # (R^T Ac^T)^T keeps R sparse and yields the dense M x n_free matrix.
+        Af = np.asarray((R.T @ Ac.T).T)         # rows x n_independent (dense)
+        Am_R = np.asarray((R.T @ Am.T).T)
+        entry = lambda i, j: float(Af[i, j])    # noqa: E731
+    else:
+        Af = _BiotSavartOperator(fes, n, cpts, comps, R)
+        Am_R = _BiotSavartOperator(fes, n, mpts, comps, R)
+        entry = Af.entry
+    M = Af.shape[0]
+    base = aca_tsvd(M, n_free, entry, modes=M, kmax=min(M, n_free),
                     aca_eps=_aca_tolerance(args))
+    evaluated = 1.0 if stored else Af.release()
     reg = RegularizedTSVD.from_stiffness(base, S)
-    # mean diag(Af^T Af) = mean of column norms^2 -- WITHOUT forming the
-    # n_free x n_free dense Af^T Af (the other O(N^2) wall).
-    md = float(np.mean(np.sum(Af * Af, axis=0)))
+    # mean diag(Af^T Af) = ||Af||_F^2 / n_free = sum(sigma^2) / n_free
+    md = float(np.sum(base.S ** 2) / n_free)
     return dict(coil=coil, fes=fes, R=R, n_free=n_free, n=n, vector_b=vector_b,
-                comps=comps, Ac=Ac, Af=Af, Am=Am_R, Bc=Bc, Bm=Bm, reg=reg,
+                comps=comps, Af=Af, Am=Am_R, entries_evaluated=evaluated, Bc=Bc, Bm=Bm, reg=reg,
                 base=base, target_cf=target_cf, evalm=evalm, cpts=cpts,
                 mpts=mpts, eval_scale=eval_scale, confine=confine, S=S,
                 md=md, n_constraint=len(cpts), n_measure=len(mpts),
@@ -2687,7 +2804,7 @@ def run_design(args):
             "n_constraint": int(P["n_constraint"]),
             "n_measure": int(P["n_measure"]),
             "n_constraints": int(P["Ac_f"].shape[0]
-                                 if P.get("is_shielded") else P["Ac"].shape[0]),
+                                 if P.get("is_shielded") else P["Af"].shape[0]),
             "fit_residual_rms": fit_rms,
             "homogeneity_rms": homo,
             "rms": homo,                       # primary metric = true homogeneity
