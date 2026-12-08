@@ -63,7 +63,7 @@ std::vector<GroupInput> group_inputs(Arrays& arrays, const py::list& groups) {
         group.ngeo = py::cast<int>(d["ngeo"]);
         group.dofs = arrays.get<int>(d["dofs"], (long long)(group.ne) * group.nl, "dofs");
         group.cls = arrays.get<int>(d["cls"], group.ne, "cls");
-        group.nodes = arrays.get<double>(d["nodes"], (long long)(group.ne) * group.ngeo * 3, "nodes");
+        group.vertices = arrays.get<int>(d["vertices"], (long long)(group.ne) * group.ngeo, "vertices");
         group.coef = arrays.get<double>(d["coef"], (long long)(group.ne) * COLUMNS, "coef");
         group.stiff = form_input(arrays, d["stiff"], group, "stiff form");
         group.mass = form_input(arrays, d["mass"], group, "mass form");
@@ -85,13 +85,16 @@ py::array_t<double> vector_of(int n) { return py::array_t<double>(py::ssize_t(n)
 
 class PySystem {
 public:
-    PySystem(int ndof, bool complex_values, const py::list& groups, const py::array& free_dofs) : n_(ndof), complex_(complex_values) {
+    PySystem(int ndof, bool complex_values, const py::list& groups, const py::array& free_dofs,
+             int nv, const py::object& coordinates) : n_(ndof), complex_(complex_values) {
         Arrays arrays;
         std::vector<GroupInput> inputs = group_inputs(arrays, groups);
         for (const GroupInput& input : inputs) tensor_values_.push_back(input.stiff.tensor ? (long long)(input.ne) * input.stiff.nq * 6 : 0);
         const int* mask = arrays.get<int>(free_dofs, ndof, "free_dofs");
+        const double* coords = arrays.get<double>(coordinates, (long long)(nv) * 3, "coordinates");
+        if (nv < 0 || (nv > 0) != (coords != nullptr)) throw py::value_error("invalid mesh coordinates");
         py::gil_scoped_release release;
-        system_ = std::make_unique<System>(ndof, complex_values, inputs, mask);
+        system_ = std::make_unique<System>(ndof, complex_values, inputs, mask, nv, coords);
     }
     py::dict setup_amg(int min_coarse, double theta) {
         AmgReport report;
@@ -101,24 +104,22 @@ public:
         }
         return amg_dict(report);
     }
-    py::list setup_ams(int nedge, int nv, const py::array& edges, const py::array& coordinates, int min_coarse, double theta, bool beta_zero) {
+    py::list setup_ams(int nedge, const py::array& edges, int min_coarse, double theta, bool beta_zero) {
         Arrays arrays;
         const int* edge_vertices = arrays.get<int>(edges, (long long)(nedge) * 2, "edge_vertices");
-        const double* coords = arrays.get<double>(coordinates, (long long)(nv) * 3, "coordinates");
-        if (!edge_vertices || !coords) throw py::value_error("AMS needs the mesh edges and coordinates");
         std::vector<AmgReport> reports;
         {
             py::gil_scoped_release release;
             AmsOptions options;
             options.beta_zero = beta_zero;
-            reports = system_->setup_ams(nedge, nv, edge_vertices, coords, min_coarse, theta, options);
+            reports = system_->setup_ams(nedge, edge_vertices, min_coarse, theta, options);
         }
         py::list out;
         for (const AmgReport& report : reports) out.append(amg_dict(report));
         return out;
     }
-    py::list setup_bddc(const py::list& split, const py::array& wb_of_dof, int nw, int nedge, int nv, const py::object& edges,
-                        const py::object& coordinates, int cycles, int min_coarse, double theta) {
+    py::list setup_bddc(const py::list& split, const py::array& wb_of_dof, int nw, int nedge, const py::object& edges,
+                        int cycles, int min_coarse, double theta) {
         Arrays arrays;
         std::vector<BddcGroupInput> inputs;
         for (py::handle item : split) {
@@ -132,11 +133,10 @@ public:
         }
         const int* wb = arrays.get<int>(wb_of_dof, n_, "wb_of_dof");
         const int* edge_vertices = arrays.get<int>(edges, (long long)(nedge) * 2, "edge_vertices");
-        const double* coords = arrays.get<double>(coordinates, (long long)(nv) * 3, "coordinates");
         std::vector<AmgReport> reports;
         {
             py::gil_scoped_release release;
-            reports = system_->setup_bddc(inputs, wb, nw, nedge, nv, edge_vertices, coords, cycles, min_coarse, theta);
+            reports = system_->setup_bddc(inputs, wb, nw, nedge, edge_vertices, cycles, min_coarse, theta);
         }
         py::list out;
         for (const AmgReport& report : reports) out.append(amg_dict(report));
@@ -254,10 +254,9 @@ PYBIND11_MODULE(_fem_cuda, m) {
     m.attr("LAW_CURL") = int(LAW_CURL);
     m.attr("LAW_COVARIANT") = int(LAW_COVARIANT);
     py::class_<PySystem>(m, "System")
-        .def(py::init<int, bool, const py::list&, const py::array&>())
+        .def(py::init<int, bool, const py::list&, const py::array&, int, const py::object&>())
         .def("setup_amg", &PySystem::setup_amg)
-        .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("nv"), py::arg("edges"),
-             py::arg("coordinates"), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
+        .def("setup_ams", &PySystem::setup_ams, py::arg("nedge"), py::arg("edges"), py::arg("min_coarse"), py::arg("theta"), py::arg("beta_zero") = false)
         .def("setup_bddc", &PySystem::setup_bddc)
         .def("update_tensors", &PySystem::update_tensors, py::arg("tensors"), py::arg("reuse_ams") = false)
         .def("probe_action", &PySystem::probe_action)

@@ -273,7 +273,7 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, el
         group = {"dim": dim, "ne": len(numbers), "nl": nl, "ncls": len(unique), "ngeo": topology.shape[1],
                  "dofs": np.ascontiguousarray(dofs, dtype=np.int32),
                  "cls": np.ascontiguousarray(inverse.ravel(), dtype=np.int32),
-                 "nodes": None if curved else np.ascontiguousarray(vertices[topology], dtype=np.float64),
+                 "vertices": None if curved else np.ascontiguousarray(topology, dtype=np.int32),
                  "coef": np.ascontiguousarray(row["coef"]), "stiff": None, "mass": None}
         if vb == ng.VOL:
             quantity, law = ("grad", native.LAW_GRAD) if kind == "H1" else ("curl", native.LAW_CURL)
@@ -372,7 +372,12 @@ class DeviceSystem:
                                                    tangent, element_tensors)
         self.free_dofs = np.array(list(fes.FreeDofs()), dtype=np.int32)
         self._times["host_setup_seconds"] = time.perf_counter() - start
-        self.native = native.System(int(fes.ndof), self.complex_values, self.groups, self.free_dofs)
+        coordinates = self.vertices if self.kind == "HCurl" or any(
+            group["vertices"] is not None for group in self.groups
+        ) else None
+        nv = int(self.mesh.nv) if coordinates is not None else 0
+        self.native = native.System(int(fes.ndof), self.complex_values, self.groups,
+                                    self.free_dofs, nv, coordinates)
         self.hierarchy = None
         self.preconditioner = None
 
@@ -409,8 +414,8 @@ class DeviceSystem:
                 raise ValueError("AMS needs a lowest-order HCurl space with one DOF per mesh edge, "
                                  f"got {self.fes.ndof} DOFs and {self.mesh.nedge} edges")
             edges = _edge_arrays(self.fes, self.mesh)
-            self.hierarchy = self.native.setup_ams(int(self.mesh.nedge), int(self.mesh.nv), edges,
-                                                   np.ascontiguousarray(self.vertices), AMS_MIN_COARSE if min_coarse is None else min_coarse,
+            self.hierarchy = self.native.setup_ams(int(self.mesh.nedge), edges,
+                                                   AMS_MIN_COARSE if min_coarse is None else min_coarse,
                                                    theta, bool(beta_zero))
         elif preconditioner == "bddc":
             split, wb_of_dof, nw = _bddc_split(self.fes, self.mesh, self.kind, self.groups)
@@ -419,11 +424,11 @@ class DeviceSystem:
                                  f"lowest-order space, got {self.fes.ndof} DOFs and {nw} wirebasket DOFs")
             if self.kind == "HCurl":
                 edges = _edge_arrays(self.fes, self.mesh)
-                self.hierarchy = self.native.setup_bddc(split, wb_of_dof, nw, int(self.mesh.nedge), int(self.mesh.nv), edges,
-                                                        np.ascontiguousarray(self.vertices), 3 if cycles is None else int(cycles),
+                self.hierarchy = self.native.setup_bddc(split, wb_of_dof, nw, int(self.mesh.nedge), edges,
+                                                        3 if cycles is None else int(cycles),
                                                         AMS_MIN_COARSE if min_coarse is None else min_coarse, theta)
             else:
-                self.hierarchy = self.native.setup_bddc(split, wb_of_dof, nw, 0, 0, None, None, 1 if cycles is None else int(cycles),
+                self.hierarchy = self.native.setup_bddc(split, wb_of_dof, nw, 0, None, 1 if cycles is None else int(cycles),
                                                         AMG_MIN_COARSE if min_coarse is None else min_coarse, theta)
         else:
             raise ValueError(f"unknown device preconditioner {preconditioner!r}")

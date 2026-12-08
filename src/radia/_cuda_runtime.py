@@ -40,8 +40,8 @@ def _maps():
     for line in Path("/proc/self/maps").read_text().splitlines():
         parts = line.split(maxsplit=5)
         if len(parts) == 6 and parts[5].startswith("/"):
-            paths.add(Path(parts[5]).resolve())
-    return paths
+            paths.add(parts[5])
+    return {Path(path).resolve() for path in paths}
 
 
 def _record_digest(path):
