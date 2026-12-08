@@ -26,7 +26,7 @@ HDIV = CORE / "hdiv"
 SHARED_SOURCES = ("csr_pcg_host.hpp", "csr_pcg_cuda.cuh", "csr_pcg_python.cpp",
            "csr_pcg_python_cuda.cu", "ams_amg_kernels.cuh", "resident_amg_host.hpp",
            "resident_amg_cuda.cu", "resident_amg_python.cpp", "snapshot.hpp",
-           "ams_core.cuh", "ams_refresh.cuh")
+           "ams_core.cuh")
 # Radia-only GPU inputs: not shared with the radia-simulink MEX builds.
 SOURCES = SHARED_SOURCES + ("ams_python.cpp", "ams_python_cuda.cu", "peec_fin_host.hpp",
                             "peec_fin_python.cpp", "peec_fin_cuda.cu", "../peec_oriented_box.hpp")

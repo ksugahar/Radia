@@ -242,6 +242,22 @@ fes = HCurl(mesh, order=1, nograds=True, dirichlet="outer")
 
 ## パラメータ
 
+`HypreBasedAMSPreconditioner` の実数系オプション：
+
+| Parameter | Default | Description |
+|---|---|---|
+| `beta_zero` | False | 勾配補正を省略する。適合条件を満たす純粋な curl-curl 系向け |
+| `reuse_hierarchy` | False | 同じ疎構造の更新で粗視化を再利用する |
+| `mixed_precision` | False | 補助空間の演算に単精度の行列値を使用する |
+| `auto_line_smoothing` | False | 線平滑化の候補を自動検出する |
+| `pmis_rank` | [] | PMIS の順位指定。空の場合は既定順位を使う |
+| `line_min_length`, `line_max_length` | 16, 256 | 線ブロックの長さの範囲 |
+| `line_rank_ties` | False | 線の候補が同順位の場合に節点順位を使う |
+
+`VectorPotentialSolver` の AMS 呼び出しは TaskManager の外側で行う。
+`ams_solve_context=ngsolve.TaskManager` を渡すと、階層を構築した後で Krylov 反復に並列領域を適用する。
+
+
 **ComplexCompactAMSPreconditioner**:
 
 | Parameter | Default | Description |
@@ -270,12 +286,12 @@ fes = HCurl(mesh, order=1, nograds=True, dirichlet="outer")
 
 ## ソースファイル
 
-| File | Lines | Description |
-|------|-------|-------------|
-| `compact_amg.hpp` | ~900 | 古典的AMG: PMIS粗視化、l1-Jacobi、V-cycle、DualMult |
-| `compact_ams.hpp` | ~750 | AMS前処理: Hiptmair-Xu補助空間法 |
-| `complex_compact_ams.hpp` | ~340 | 複素系向けRe/Im融合ComplexCompactAMS |
-| `sparsesolv_solvers.hpp` | ~300 | 融合ベクトル演算付きCOCRSolverNGS |
+| File | Description |
+|------|-------------|
+| `compact_amg.hpp` | 古典的AMG: PMIS粗視化、l1-Jacobi、V-cycle、DualMult |
+| `compact_ams.hpp` | AMS前処理: Hiptmair-Xu補助空間法 |
+| `complex_compact_ams.hpp` | 複素系向けRe/Im融合ComplexCompactAMS |
+| `sparsesolv_solvers.hpp` | 融合ベクトル演算付きCOCRSolverNGS |
 
 すべてのファイルは `include/sparsesolv/preconditioners/`（AMG/AMS）および
 `include/sparsesolv/ngsolve/`（COCRソルバー、Pythonエクスポート）に配置されている。
@@ -515,7 +531,26 @@ Pix、Piy、Piz補正はすべて同一の細レベル残差を使用し、1回�
 これにより乗法的アプローチ（各Pi補正の間で残差を再計算する）と比較して、
 AMSサイクル当たり2回の細レベルSpMV評価が節約される。
 
-## ベンチマーク結果
+## 現行 FEM 経路のベンチマーク
+
+低次 HCurl の実数 hex/tet 問題と複素スラブ問題の新規解法を比較した。
+測定範囲は空間と右辺の作成後から、行列組立・AMS 設定・反復解法・解の取得まで。
+GPU 時間はホスト側での要素データ準備と CUDA ランタイム検証を含む。
+
+| Problem | HCurl DOFs | x86 Intel LLVM/MKL, 16 threads [s] | GB200 [s] |
+|---|---:|---:|---:|
+| hex | 1,014,300 | 5.471 | 10.197 |
+| tet | 1,008,748 | 4.002 | 12.345 |
+| complex slab | 1,081,269 | 5.383 | 13.354 |
+| hex | 3,060,300 | 19.157 | 22.478 |
+| tet | 2,886,074 | 12.530 | 28.146 |
+| complex slab | 3,113,640 | 16.574 | 30.289 |
+
+約 10 万から 310 万自由度までの線形 9 ケースで真の相対残差は 1e-10 以下、
+CPU/GPU の最大相対係数差は 1.748e-9 だった。この範囲では GPU の新規解法は
+x86 の 16 スレッドより長くかかった。
+
+## 履歴ベンチマーク
 
 **テスト問題**: Hiruma渦電流モデル (SA-26-001)。
 銅導体 (sigma = 5.96e7 S/m) と強磁性鉄心 (mu_r = 1000)。
