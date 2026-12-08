@@ -334,9 +334,11 @@ jobs:
           foreach ($name in @('sparsesolv_ngsolve.pyd', 'peec_matrices.pyd', 'axifem.pyd')) {
             Write-NativeBuildProvenance -BinaryPath (Join-Path $PWD.Path "src/radia/$name") -RepoRoot $PWD.Path -StartIdentity $buildSource -BuildDirectory 'build-msvc'
           }
-          python -c "from pathlib import Path; from tools.validation_source_gate import validated_native_inputs; validated_native_inputs(Path.cwd())"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "Build completed successfully."
+
+      - name: Verify required native build provenance
+        shell: pwsh
+        run: python -c "from pathlib import Path; from tools.validation_source_gate import validated_native_inputs; validated_native_inputs(Path.cwd())"
 
       - name: Upload build memory diagnostics
         if: always()
