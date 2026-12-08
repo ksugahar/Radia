@@ -8,11 +8,10 @@ Netgen wheel. Radia changes its pins only after both releases are available.
 ## Standalone lifecycle
 
 1. Develop and run scoped CPU checks on the CPU development host.
-2. Develop CUDA on the Windows GPU validation host. Netgen reuses its CPU
-   native artifact for NGSolve CUDA when the compiler, architecture and ABI
-   match. Only builds with CUDA code require a separate CUDA build.
-3. Run CPU and applicable GPU CI on the validation host at the exact fork
-   source commit. Record build, test and artifact identity.
+2. Develop and validate CUDA on the GB200 partition outside CI, using a
+   source- and ABI-matched Linux SDK.
+3. Build and test CPU wheels on GitHub-hosted `windows-2022` with MSVC 14.44
+   and record build, test and artifact identity at the exact fork commit.
 4. Independently verify the receipts before publishing the standalone
    `netgen-mesher-radia` and `ngsolve-radia` distributions and release assets.
 5. Deploy the released dependencies to the CPU development host. Build Flow2
@@ -47,7 +46,3 @@ checking the final link.
 - **win-cpu-dev**: MSVC 14.44 and the MSVC C++ runtime, oneMKL LP64 for
   Radia, sequential MKL with one thread, wheel-selected SIMD, no CUDA target,
   matching CPU fork wheels, and the native CPU test tier.
-- **win-gpu**: MSVC 14.44 for host code and CUDA 12.8 for device code, oneMKL
-  LP64 for Radia's CPU operations, sequential MKL for CPU validation,
-  wheel-selected host SIMD, explicitly selected CUDA architecture, matching
-  CUDA fork wheels, and CPU plus GPU validation tiers.

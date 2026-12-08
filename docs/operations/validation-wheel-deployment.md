@@ -1,63 +1,33 @@
-# Validation-role verified-wheel deployment
+# Release wheel validation
 
-A Radia release waits for four lane receipts of one source SHA: `cpu` (built
-on the CPU-only build host), `linux-python-gpu` (built and validated on the
-supercomputer), `windows-python-gpu` and `matlab` (both built and validated on
-the Windows GPU validation host). The `release-quad` skill coordinates them;
-build-only evidence does not certify numerical execution. Host-specific skills
-and host maps remain private.
+Run Radia Native Release on GitHub-hosted `windows-2022` at the fixed
+candidate SHA. The workflow builds, installs and tests the CPU wheel using
+Python 3.12, MSVC 14.44 and pip MKL. Use the exact wheel and its SHA-256 for
+every adopted validation case. Failed or incomplete adopted validation
+blocks publication.
 
-Editable development installs exist only on the build host. The validation
-role runs verified wheels only: its normal Windows solver runtime holds the
-exact `windows-python-gpu` lane wheel with the `[gpu]` extra, which the
-CPU-only build host never installs. There is no editable route, source
-binding or separate QA interpreter on the validation role. MCP, Cubit and
-Simulink keep independent release and runtime ownership.
+Use `release-quad` to verify the CPU receipt, native CI identity and
+validated artifact hashes at that SHA. Deployment consumes the exact verified
+wheel. Linux wheels remain lab-internal.
 
-The reviewed controller resolves private configuration for the suffix
-`VALIDATION`:
+A passing same-SHA Linux GB200 receipt, including CPU/GPU parity evidence,
+qualifies the GPU route for release notes. Without that receipt, mark the
+route experimental. Simulink publication is paused pending CPU MEX
+qualification in its own phase.
 
-| Setting prefix | Meaning |
-| --- | --- |
-| `RADIA_RELEASE_SSH_` | One configured SSH alias |
-| `RADIA_RELEASE_HOSTNAME_` | Actual target hostname |
-| `RADIA_RELEASE_PYTHON_` | Absolute normal-runtime Python executable |
+## Exact-wheel deployment
 
-No PATH, WindowsApps or hostname substitution is accepted. The actual remote
-host and interpreter are verified before any staging or installation.
+Editable development installs are confined to the build host. Runtime
+maintenance uses a verified wheel and the private settings
+`RADIA_RELEASE_SSH_VALIDATION`, `RADIA_RELEASE_HOSTNAME_VALIDATION` and
+`RADIA_RELEASE_PYTHON_VALIDATION` for the configured SSH alias, expected
+hostname and absolute Python path.
 
 `python tools/release_quad.py phase8 --source-sha SHA --manifest FILE`
-deploys one release:
-
-1. The source SHA must be the exact release tag commit, and the four lane
-   receipts must verify against it.
-2. The published lane must hold exactly one `radia-<version>-*.whl`; its
-   SHA-256 is re-checked locally and again after it is staged on the target.
-   A mismatch fails before pip runs.
-3. The NGSolve/Netgen pair comes from the public fork wheel lock
-   (`tools/ci_fork_wheels.json`) at the release source commit; each fork wheel
-   is downloaded, SHA-256 checked and staged with the Radia wheel. pip resolves
-   the `[gpu]` extra with the fork wheels supplied, then force-reinstalls the
-   exact fork and Radia wheels without dependencies. Staging uses a
-   job-owned, exclusively created directory; only the files this run placed
-   are removed, and a cleanup failure fails the run.
-4. A fresh target interpreter refuses an editable `direct_url.json`, checks
-   version, import origin under site-packages, every installed RECORD hash,
-   that the installed hashes equal the candidate wheel's own RECORD, the exact
-   locked fork versions, their location and DLL hashes, the GPU runtime pins,
-   and `pip check`.
-5. The staged wheel copy is removed and its removal verified.
-
-`phase9` re-probes the runtime read-only: non-editable registration, unshadowed
-import, the release version, ABI pins and native payload digest.
-
-An import or successful installation alone is not qualification. Retain wheel
-and RECORD hashes, native source/ABI provenance, required adopted numerical
-cases and explicit CPU/GPU acceptance. Never relabel branch-wheel preparation
-as final tag-wheel acceptance. Publication also requires exact-release native
-CI and the original scientific gates; preserve experimental labels and
-user-owned criteria.
-
-The controller candidate must be independently reviewed and pass affected tests
-and the shared precheck before use. A missing lane receipt keeps the release
-incomplete even when the installed runtime is healthy.
+verifies the release tag commit, checks the CPU wheel hash before and after
+staging, and installs the exact pinned fork wheels from
+`tools/ci_fork_wheels.json` together with Radia. A fresh interpreter checks
+the import origin, installed RECORD against the candidate wheel, fork SDK
+identity and `pip check`. The controller removes its staged files and
+verifies cleanup. `phase9` checks the installed version, import and ABI
+without installing packages.
