@@ -6,7 +6,7 @@ hand on a configured host (the host file stays outside the repository).
 """
 import json
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -40,11 +40,17 @@ def test_host_file_is_checked(tmp_path, monkeypatch):
             remote.load_hosts()
 
 
-def test_paths_are_rewritten_and_mapped_back(tmp_path):
-    payload = tmp_path / "payload.json"
-    payload.write_text("{}", encoding="utf-8")
-    out = tmp_path / "out"
-    out.mkdir()
+@pytest.mark.parametrize("root", [None, PurePosixPath("/tmp/request"), PureWindowsPath("C:/request")])
+def test_paths_are_rewritten_and_mapped_back(tmp_path, monkeypatch, root):
+    existing = tmp_path / "payload.json"
+    existing.write_text("{}", encoding="utf-8")
+    if root is None:
+        root = tmp_path
+    else:
+        local_paths = {str(root / existing.name): existing}
+        monkeypatch.setattr(remote, "Path", lambda value: local_paths.get(value, tmp_path / "missing"))
+    payload = root / existing.name
+    out = root / "out"
     req = {"payload_path": str(payload), "frames": [[0, str(payload)], [1, str(payload)]],
            "frames_dir": str(out / "frames"), "blend_path": str(out / "a.blend"),
            "preview_pattern": str(out / "a_{step:04d}.png"), "title": "B lines", "video_path": None}
