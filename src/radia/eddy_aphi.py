@@ -78,7 +78,7 @@ class EddyAPhiResult:
 
 def solve_eddy_aphi(mesh, *, conductor, source, sink, frequency_hz, sigma,
                     order=2, mu_r=1.0, outer="outer", condense=True,
-                    solver="umfpack", air_sigma_ratio=1e-8,
+                    solver="sparsecholesky", air_sigma_ratio=1e-8,
                     print_dofs=False):
     """Solve one terminal-driven eddy-current operating point.
 
@@ -101,6 +101,8 @@ def solve_eddy_aphi(mesh, *, conductor, source, sink, frequency_hz, sigma,
     """
     import ngsolve as ng
 
+    if solver.lower() == "umfpack":
+        raise ValueError("the UMFPACK solver is no longer supported; use sparsecholesky")
     if frequency_hz <= 0:
         raise ValueError("frequency_hz must be positive; "
                          "this is a time-harmonic formulation")

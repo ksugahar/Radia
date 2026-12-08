@@ -213,7 +213,7 @@ def _check_exterior_arc(mesh, radius, center_z):
 def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
                       exterior_radius, exterior_center_z=0.0,
                       exterior_modes=30, order=2, mu_r=1.0,
-                      solver="umfpack", curved_quads=False):
+                      solver="sparsecholesky", curved_quads=False):
     """Solve one voltage-driven axisymmetric eddy operating point.
 
     Args:
@@ -239,6 +239,8 @@ def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
     from radia.axifem import (AxiHenrotteSigmaMassBFI,
                               AxiHenrotteStiffnessBFI, H1Henrotte)
 
+    if solver.lower() == "umfpack":
+        raise ValueError("the UMFPACK solver is no longer supported; use sparsecholesky")
     if frequency_hz <= 0:
         raise ValueError("frequency_hz must be positive; "
                          "this is a time-harmonic formulation")
