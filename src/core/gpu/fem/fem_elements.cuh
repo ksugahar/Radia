@@ -92,11 +92,11 @@ __global__ void k_metric(int ne, int points, int ngeo, int dim, int law, const d
     }
 }
 
-// With a point tensor the metric is J^-1 T J^-T times the measure and the weight;
-// the Jacobian inverse stays on the device so that a new tensor needs no new geometry.
+// Store the Piola factors and scaled quadrature weight on the device.
+// The tensor metric is F T F^T, with F = J^-1 for grad and F = J^T for curl.
 constexpr int GEOMETRY_VALUES = 10;
 
-__global__ void k_tensor_geometry(int ne, int points, int ngeo, const double* nodes, const double* dgeo, const double* jacobian,
+__global__ void k_tensor_geometry(int ne, int points, int ngeo, int law, const double* nodes, const double* dgeo, const double* jacobian,
                                   const double* weights, double* geometry, int* bad) {
     const int e = blockIdx.x * blockDim.x + threadIdx.x;
     if (e >= ne) return;
@@ -118,6 +118,13 @@ __global__ void k_tensor_geometry(int ne, int points, int ngeo, const double* no
         if (det == 0. || !isfinite(det)) atomicExch(bad, 1);
         const double scale = 1. / det;
         double* out = geometry + (size_t(e) * points + q) * GEOMETRY_VALUES;
+        if (law == LAW_CURL) {
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    out[3 * i + j] = J[3 * j + i];
+            out[9] = weights[q] / fabs(det);
+            continue;
+        }
         out[0] = c00 * scale; out[1] = (J[2] * J[7] - J[1] * J[8]) * scale; out[2] = (J[1] * J[5] - J[2] * J[4]) * scale;
         out[3] = c01 * scale; out[4] = (J[0] * J[8] - J[2] * J[6]) * scale; out[5] = (J[2] * J[3] - J[0] * J[5]) * scale;
         out[6] = c02 * scale; out[7] = (J[1] * J[6] - J[0] * J[7]) * scale; out[8] = (J[0] * J[4] - J[1] * J[3]) * scale;
@@ -133,7 +140,7 @@ __global__ void k_tensor_metric(int ne, int points, const double* geometry, cons
         const double* I = geometry + at * GEOMETRY_VALUES;
         const double* T = tensor + at * 6;
         const double full[9] = {T[0], T[1], T[2], T[1], T[3], T[4], T[2], T[4], T[5]};
-        double product[9];  // J^-1 T
+        double product[9];  // F T
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j) product[i * 3 + j] = I[i * 3] * full[j] + I[i * 3 + 1] * full[3 + j] + I[i * 3 + 2] * full[6 + j];
         double* g = metric + at * 6;
@@ -259,11 +266,11 @@ inline void build_form(Ledger& ledger, const GroupInput& input, const Dev<double
     Dev<int> bad(1, "metric flag");
     bad.zero();
     if (form.tensor) {
-        if (input.dim != 3 || form.law != LAW_GRAD || form.affine)
-            throw std::runtime_error("FEM device form: a point tensor needs a volume gradient form on the point rule");
+        if (input.dim != 3 || (form.law != LAW_GRAD && form.law != LAW_CURL) || form.affine)
+            throw std::runtime_error("FEM device form: a point tensor needs a volume gradient or curl form on the point rule");
         Dev<double> tensor = upload(ledger, ("coef.tensor." + tag).c_str(), form.tensor, size_t(input.ne) * points * 6);
         out.geometry.allocate(size_t(input.ne) * points * GEOMETRY_VALUES, "tensor geometry");
-        k_tensor_geometry<<<blocks_of(input.ne), TH>>>(input.ne, points, input.ngeo, nodes.p, dgeo.p, jacobian.p, weights.p, out.geometry.p, bad.p);
+        k_tensor_geometry<<<blocks_of(input.ne), TH>>>(input.ne, points, input.ngeo, form.law, nodes.p, dgeo.p, jacobian.p, weights.p, out.geometry.p, bad.p);
         k_tensor_metric<<<blocks_of(input.ne), TH>>>(input.ne, points, out.geometry.p, tensor.p, out.metric.p);
     } else {
         k_metric<<<blocks_of(input.ne), TH>>>(input.ne, points, input.ngeo, input.dim, form.law, nodes.p, dgeo.p,

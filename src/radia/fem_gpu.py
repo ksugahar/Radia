@@ -244,7 +244,7 @@ def _point_tensor(tangent, points):
     return np.ascontiguousarray(values.reshape(-1))
 
 
-def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None):
+def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, element_tensors=None):
     import ngsolve as ng
     from .sparsesolv_ngsolve import _fem_device_element_dofs
 
@@ -278,12 +278,14 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None):
         if vb == ng.VOL:
             quantity, law = ("grad", native.LAW_GRAD) if kind == "H1" else ("curl", native.LAW_CURL)
             rule = ng.IntegrationRule(et, _derivative_rule_order(fe_order, et, bonus[0]))
-            group["stiff"] = _form_input(fes, mesh, vb, et, rule, representatives, numbers, nl, quantity, law, curved, tensor=tangent is not None)
+            tensor = tangent is not None or element_tensors is not None
+            group["stiff"] = _form_input(fes, mesh, vb, et, rule, representatives, numbers, nl, quantity, law, curved, tensor=tensor)
             if tangent is not None:
-                if kind != "H1":
-                    raise ValueError("a point tensor applies to a gradient form on H1")
                 group["_points"] = _group_points(mesh, rule, et, numbers)
                 group["stiff"]["tensor"] = _point_tensor(tangent, group["_points"])
+            if element_tensors is not None:
+                group["_element_numbers"] = numbers
+                group["stiff"]["tensor"] = _expand_element_tensors(element_tensors, group)
         trace_bonus = bonus[2] if vb == ng.BND else bonus[1]
         mass_rule = ng.IntegrationRule(et, 2 * fe_order + trace_bonus)
         quantity, law = ("scalar", native.LAW_VALUE) if kind == "H1" else ("covariant", native.LAW_COVARIANT)
@@ -333,40 +335,73 @@ def _complex_parts(value, ndof, name, complex_values):
     return np.ascontiguousarray(array.real, dtype=np.float64), np.ascontiguousarray(array.imag, dtype=np.float64)
 
 
+def _validated_element_tensors(values, mesh):
+    values = np.asarray(values, dtype=np.float64)
+    if values.shape != (mesh.ne, 6) or not np.all(np.isfinite(values)):
+        raise ValueError("element_tensors must have six finite symmetric tensor entries per volume element")
+    return values
+
+
+def _expand_element_tensors(values, group):
+    numbers = group["_element_numbers"]
+    point_shape = (len(numbers), group["stiff"]["nq"], 6)
+    return np.ascontiguousarray(np.broadcast_to(values[numbers, None, :], point_shape))
+
+
 class DeviceSystem:
     """Operators of one space on the device. Mesh arrays cross; matrices never do."""
 
-    def __init__(self, fes, coefficients, *, bonus=(0, 0, 0), complex_values=None, tangent=None):
-        """``tangent(points)`` returns the symmetric tensor xx xy xz yy yz zz at mapped integration
-        points, evaluated on the host; the stiffness column then scales that tensor."""
+    def __init__(self, fes, coefficients, *, bonus=(0, 0, 0), complex_values=None, tangent=None,
+                 element_tensors=None):
+        """``tangent(points)`` supplies the symmetric tensor xx xy xz yy yz zz at mapped integration
+        points for the gradient or curl stiffness. The material stiffness scales that tensor."""
         native = _native()
         self.tangent = tangent
         self.fes, self.mesh = fes, fes.mesh
+        self.has_element_tensors = element_tensors is not None
+        if self.has_element_tensors:
+            if tangent is not None:
+                raise ValueError("use either point tangents or element tensors")
+            element_tensors = _validated_element_tensors(element_tensors, self.mesh)
         self.kind = _space_kind(fes)
         self.order = int(fes.globalorder)
         self.complex_values = bool(fes.is_complex) if complex_values is None else bool(complex_values)
         self._times = {}
         start = time.perf_counter()
-        self.groups, self.vertices = _group_inputs(fes, self.mesh, coefficients, self.kind, bonus, native, tangent)
+        self.groups, self.vertices = _group_inputs(fes, self.mesh, coefficients, self.kind, bonus, native,
+                                                   tangent, element_tensors)
         self.free_dofs = np.array(list(fes.FreeDofs()), dtype=np.int32)
         self._times["host_setup_seconds"] = time.perf_counter() - start
         self.native = native.System(int(fes.ndof), self.complex_values, self.groups, self.free_dofs)
         self.hierarchy = None
         self.preconditioner = None
 
-    def update_tangent(self):
+    def update_tangent(self, *, reuse_ams=False, element_tensors=None):
         """Evaluate the point tensors again and rebuild the operators on the device.
 
-        The preconditioner is dropped; call ``setup`` before the next solve.
+        Call ``setup`` before solving again, or request values-only refresh of an existing AMS.
         """
-        if self.tangent is None:
-            raise ValueError("this system was built without a point tensor")
-        tensors = [_point_tensor(self.tangent, group["_points"]) if group["stiff"] is not None else None for group in self.groups]
-        self.native.update_tensors(tensors)
-        self.preconditioner = None
-        self.hierarchy = None
+        if self.has_element_tensors:
+            values = _validated_element_tensors(element_tensors, self.mesh)
+            tensors = [_expand_element_tensors(values, group) if group["stiff"] is not None else None
+                       for group in self.groups]
+        elif self.tangent is not None and element_tensors is None:
+            tensors = [_point_tensor(self.tangent, group["_points"]) if group["stiff"] is not None else None
+                       for group in self.groups]
+        else:
+            raise ValueError("the tensor update must use the representation selected at construction")
+        if reuse_ams and self.preconditioner != "ams":
+            raise ValueError("hierarchy reuse requires an existing device AMS")
+        preconditioner, hierarchy = self.preconditioner, self.hierarchy
+        self.preconditioner = self.hierarchy = None
+        self.native.update_tensors(tensors, bool(reuse_ams))
+        if reuse_ams:
+            self.preconditioner, self.hierarchy = preconditioner, hierarchy
 
-    def setup(self, preconditioner, *, cycles=None, min_coarse=None, theta=AMG_THETA):
+    def setup(self, preconditioner, *, cycles=None, min_coarse=None, theta=AMG_THETA, beta_zero=False):
+        if beta_zero and (preconditioner != "ams" or self.complex_values or
+                          any(np.any(group["coef"][:, 3:]) for group in self.groups)):
+            raise ValueError("beta_zero requires real curl-curl AMS without mass or boundary terms")
         if preconditioner == "amg":
             self.hierarchy = [self.native.setup_amg(AMG_MIN_COARSE if min_coarse is None else min_coarse, theta)]
         elif preconditioner == "ams":
@@ -375,7 +410,8 @@ class DeviceSystem:
                                  f"got {self.fes.ndof} DOFs and {self.mesh.nedge} edges")
             edges = _edge_arrays(self.fes, self.mesh)
             self.hierarchy = self.native.setup_ams(int(self.mesh.nedge), int(self.mesh.nv), edges,
-                                                   np.ascontiguousarray(self.vertices), AMS_MIN_COARSE if min_coarse is None else min_coarse, theta)
+                                                   np.ascontiguousarray(self.vertices), AMS_MIN_COARSE if min_coarse is None else min_coarse,
+                                                   theta, bool(beta_zero))
         elif preconditioner == "bddc":
             split, wb_of_dof, nw = _bddc_split(self.fes, self.mesh, self.kind, self.groups)
             if nw >= self.fes.ndof:
@@ -414,13 +450,14 @@ class DeviceSystem:
             raise RuntimeError(f"a payload outside the permitted families crossed: {forbidden}")
         return rows
 
-    def solve(self, rhs, *, lift=None, tolerance=1e-10, max_iterations=500):
+    def solve(self, rhs, *, lift=None, tolerance=1e-10, max_iterations=500,
+              _relative_residual_limit=RELATIVE_LIMIT):
         ndof = int(self.fes.ndof)
         rhs_re, rhs_im = _complex_parts(rhs, ndof, "rhs", self.complex_values)
         lift_re, lift_im = _complex_parts(lift, ndof, "lift", self.complex_values)
         if rhs_re is None:
             raise ValueError("a right-hand side is required")
-        result = self.native.solve(rhs_re, rhs_im, lift_re, lift_im, float(tolerance), int(max_iterations), RELATIVE_LIMIT)
+        result = self.native.solve(rhs_re, rhs_im, lift_re, lift_im, float(tolerance), int(max_iterations), _relative_residual_limit)
         x_re, x_im = result.pop("x_re"), result.pop("x_im")
         result["solution"] = x_re + 1j * x_im if self.complex_values else x_re
         result["backend"] = "gpu"

@@ -141,14 +141,16 @@ AmgReport System::setup_amg(int min_coarse, double theta) {
 }
 
 std::vector<AmgReport> System::setup_ams(int nedge, int nv, const int* edges, const double* coords, int min_coarse, double theta,
-                                         const AmsOptions&) {
+                                         const AmsOptions& options) {
     Impl& m = *impl_;
     m.require_one_preconditioner();
+    if (options.beta_zero && m.complex_values)
+        throw std::runtime_error("FEM device AMS beta-zero requires a real system");
     Stage stage(m.timing, "preconditioner_seconds");
     m.upload_edges(nedge, nv, edges, coords);
     auto route = std::make_unique<Ams>();
     std::vector<AmgReport> reports = route->build(m.ledger, m.op.view(m.op.aux.p), m.op.plan.nnz, m.op.free_dofs.p, m.op.aux.p, nedge, nv,
-                                                  m.edge_vertices.p, m.coordinates.p, min_coarse, theta);
+                                                  m.edge_vertices.p, m.coordinates.p, min_coarse, theta, options.beta_zero);
     m.ams = std::move(route);
     return reports;
 }
@@ -166,11 +168,14 @@ std::vector<AmgReport> System::setup_bddc(const std::vector<BddcGroupInput>& spl
     return reports;
 }
 
-void System::update_tensors(const std::vector<const double*>& tensors) {
+void System::update_tensors(const std::vector<const double*>& tensors, bool reuse_ams) {
     Impl& m = *impl_;
     if (tensors.size() != m.op.storage.size())
         throw std::runtime_error("FEM device route: one tensor entry per element group is required");
+    if (reuse_ams && !m.ams)
+        throw std::runtime_error("FEM device route: build AMS before requesting hierarchy reuse");
     m.amg.reset();
+    auto ams = reuse_ams ? std::move(m.ams) : nullptr;
     m.ams.reset();
     m.bddc.reset();
     Stage stage(m.timing, "tensor_update_seconds");
@@ -184,6 +189,10 @@ void System::update_tensors(const std::vector<const double*>& tensors) {
         ck_kernels("tensor metric");
     }
     assemble_values(m.op, m.complex_values);
+    if (reuse_ams) {
+        ams->refresh_values(m.ledger, m.op.aux.p);
+        m.ams = std::move(ams);
+    }
 }
 
 int System::nonzeros() const { return impl_->op.plan.nnz; }
@@ -226,7 +235,8 @@ std::pair<int, int> System::ams_transfer_shape() const {
 void System::probe_ams_transfer(int space, bool transpose, const double* x, double* y) {
     Impl& m = *impl_;
     if (!m.ams) throw std::runtime_error("FEM device route: the AMS transfers exist after setup_ams");
-    if (space < 0 || space > 3) throw std::runtime_error("FEM device route: no AMS space " + std::to_string(space));
+    if (space < 0 || space > 3 || (space == 0 && !m.ams->has_gradient()))
+        throw std::runtime_error("FEM device route: no AMS space " + std::to_string(space));
     const size_t in_size = size_t(transpose ? m.ams->rows() : m.ams->columns()), out_size = size_t(transpose ? m.ams->columns() : m.ams->rows());
     Dev<double> in = upload(m.ledger, "probe.input", x, in_size);
     Dev<double> out(out_size, "probe");

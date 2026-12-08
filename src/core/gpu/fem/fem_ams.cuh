@@ -58,12 +58,13 @@ public:
     // Takes the real operator, sets identity rows on the constrained DOFs and
     // builds the four auxiliary spaces from it.
     std::vector<AmgReport> build(Ledger& ledger, const CsrView& source, int nnz, const int* free_dofs, const double* values,
-                                 int nedge, int nv, const int* edge_vertices, const double* coordinates, int min_coarse, double theta) {
+                                 int nedge, int nv, const int* edge_vertices, const double* coordinates, int min_coarse, double theta, bool beta_zero = false) {
         if (source.n != nedge)
             throw std::runtime_error("device AMS: the operator must have one row per mesh edge, rows " + std::to_string(source.n)
                                      + " edges " + std::to_string(nedge));
         const char* name = "AMS setup";
         n_ = source.n;
+        beta_zero_ = beta_zero;
         free_ = free_dofs;
         a_.n = a_.m = n_;
         a_.nnz = nnz;
@@ -85,7 +86,7 @@ public:
         options.min_coarse = min_coarse;
         options.stall = 0.8;
         std::vector<AmgReport> reports;
-        for (int s = 0; s < 4; ++s) {
+        for (int s = beta_zero_ ? 1 : 0; s < 4; ++s) {
             AmsSpace& space = spaces_[s];
             Csr& p = space.p;
             p.n = nedge;
@@ -114,7 +115,8 @@ public:
         k_constrain_values<<<blocks_of(n_), TH>>>(n_, a_.rowptr.p, a_.columns.p, free_, values, a_.values.p);
         k_l1_norms<<<blocks_of(n_), TH>>>(n_, a_.rowptr.p, a_.values.p, l1_.p);
         ck_kernels(name);
-        for (auto& space : spaces_) {
+        for (int s = beta_zero_ ? 1 : 0; s < 4; ++s) {
+            auto& space = spaces_[s];
             Csr ap = multiply_csr(ledger, a_.view(), space.p.view(), name);
             Csr galerkin = multiply_csr(ledger, space.pt.view(), ap.view(), name);
             k_fix_zero_rows<<<blocks_of(galerkin.n), TH>>>(galerkin.n, galerkin.rowptr.p, galerkin.columns.p, galerkin.values.p);
@@ -141,7 +143,8 @@ public:
     }
 
     int rows() const { return n_; }
-    int columns() const { return spaces_[0].p.m; }
+    int columns() const { return spaces_[1].p.m; }
+    bool has_gradient() const { return !beta_zero_; }
     // The gradient (space 0) or an interpolation (space 1 to 3) or its transpose on a device vector.
     void transfer(int space, bool transpose, const double* x, double* y) const {
         const Csr& p = transpose ? spaces_[space].pt : spaces_[space].p;
@@ -153,10 +156,12 @@ private:
         multiply_residual<<<blocks_of(n_), TH>>>(n_, a_.rowptr.p, a_.columns.p, a_.values.p, x_.p, b_.p, r_.p);
     }
     void gradient() {
+        if (beta_zero_) return;
         residual();
         spaces_[0].add(r_.p, 1., x_.p);
     }
     int n_ = 0;
+    bool beta_zero_ = false;
     const int* free_ = nullptr;
     Csr a_;
     Dev<double> l1_, x_, b_, r_, tmp_;
