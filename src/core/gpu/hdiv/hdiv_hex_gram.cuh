@@ -856,16 +856,29 @@ struct HexPrepared {
         const std::size_t nearPoints=d.nearCell.n?std::max(nNear*nNear,nNearCell*nNearCell*nNearCell):nNear*nNear*nNear;
         const std::size_t stride=std::max({nOut*3*maxCount,order==1&&!typed?nPair3*(4+maxCount)+nPair3*2*maxCount:std::size_t(0),
                                            order==1||typed?std::size_t(hexGradedCoeff(order))+(d.innerSwitch>0.0?nOut*maxCount:std::size_t(0))+nearPoints*2*maxCount:std::size_t(0)});
-        // One block per processor: more would only share processors and lengthen each kernel.
+        // Each resident block has private scratch and processes independent pairs.
+        // Use the kernel's residency limit, while keeping the previous one-block
+        // floor available when extra scratch would cross the device reserve.
         int gpu=0;check(cudaGetDevice(&gpu));cudaDeviceProp properties;check(cudaGetDeviceProperties(&properties,gpu));
-        const std::size_t launchItems=std::size_t(std::max(properties.multiProcessorCount,1));
+        const std::size_t processors=std::size_t(std::max(properties.multiProcessorCount,1));
+        int residentBlocks=1;
+        check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&residentBlocks,hexBlocks,hexThreads,0));
+        std::size_t launchItems=checkedProduct(processors,std::size_t(std::clamp(residentBlocks,1,4)));
         const std::size_t items=checkedProduct(2,pairs);
         if(items>std::size_t(INT_MAX))throw std::runtime_error("HEX pair table exceeds the work sort");
         constexpr std::size_t costClasses=6;
-        const std::size_t bytes=checkedProduct(3*total,sizeof(double))+checkedProduct(items,2*sizeof(HexWork)+2)+checkedProduct(launchItems*stride,sizeof(double))+costClasses*sizeof(unsigned long long);
+        const std::size_t tableBytes=checkedSum({checkedProduct(checkedProduct(3,total),sizeof(double)),
+            checkedProduct(items,2*sizeof(HexWork)+2),costClasses*sizeof(unsigned long long)});
+        const auto bytesFor=[&](std::size_t blocks){
+            return checkedSum({tableBytes,checkedProduct(checkedProduct(blocks,stride),sizeof(double))});};
         {std::size_t free,totalMemory;check(cudaMemGetInfo(&free,&totalMemory));
-            if(!fitsAboveReserve(free,totalMemory,bytes))throw std::runtime_error("HEX Gram pair table would exceed the GPU reserve");}
-        values.allocate(total);Buffer<double> raw,scratch;Buffer<HexWork> unordered,work;raw.allocate(2*total);unordered.allocate(items);work.allocate(items);scratch.allocate(launchItems*stride);
+            while(launchItems>processors&&!fitsAboveReserve(free,totalMemory,bytesFor(launchItems)))
+                launchItems-=processors;
+            if(!fitsAboveReserve(free,totalMemory,bytesFor(launchItems)))
+                throw std::runtime_error("HEX Gram pair table would exceed the GPU reserve");}
+        values.allocate(total);Buffer<double> raw,scratch;Buffer<HexWork> unordered,work;
+        raw.allocate(2*total);unordered.allocate(items);work.allocate(items);
+        scratch.allocate(checkedProduct(launchItems,stride));
         const unsigned pairBlocks=unsigned((pairs+127)/128);
         hexPairWork<<<pairBlocks,128,0,stream>>>(d,keys.data,offsets.data,pairs,unordered.data);check(cudaGetLastError());++launches;
         // A launch waits for its slowest item, so costly near pairs run together, not one per launch among cheap ones.

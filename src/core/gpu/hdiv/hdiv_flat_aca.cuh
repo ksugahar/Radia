@@ -144,6 +144,8 @@ struct AcaLeafState {
 };
 enum AcaStatus:int {acaActive=0,acaConverged=1,acaRankCap=2,acaNonfinite=3,acaDenseSmaller=4};
 constexpr int acaThreads=128;
+constexpr int acaHostLanes=32,acaHostWarps=acaThreads/acaHostLanes;
+static_assert(acaThreads%acaHostLanes==0);
 // Rows that must agree with the factors before a leaf with a small last term stops.
 constexpr int acaProbes=8;
 constexpr std::size_t acaNone=~std::size_t(0);  // device-safe "no index"
@@ -201,16 +203,19 @@ struct AcaHostStart {std::size_t start;int host;};
 // fixed charge at the quadrature points of each host once and contract it with that host's densities, so the double
 // sum runs per host, where entry by entry it runs per charge of that host. Every term keeps the rule, the fold and the
 // near test of hexTermEntry, so a value differs from hexEntry only by the order of the sum. Scaled like acaEntry.
-__device__ inline void acaHostRow(const HexDevice& d,const double* sigma,std::size_t fixed,const AcaHostStart* hosts,int firstHost,int hostCount,std::size_t start,double* work,double* out){
+__device__ inline void acaHostRow(const HexDevice& d,const double* sigma,std::size_t fixed,const AcaHostStart* hosts,int firstHost,int hostCount,std::size_t start,double* work,std::size_t hostStride,double* out){
     const int t=d.chargeHost[fixed];const bool cellT=hexCell(d,t);const int* ea=d.exponents+3*fixed;
     const int maxCount=d.order==2?27:8,levels=d.type?hexFarLevels+1:1;
-    double* sum=work;double* charge=sum+maxCount;
-    for(int index=firstHost;index<firstHost+hostCount;++index){
+    // A warp owns one host and writes its disjoint section of the row.
+    // The point and charge sums within that host retain their original order.
+    const int lane=int(threadIdx.x)%acaHostLanes,warp=int(threadIdx.x)/acaHostLanes;
+    double* sum=work+std::size_t(warp)*hostStride;double* charge=sum+maxCount;
+    for(int index=firstHost+warp;index<firstHost+hostCount;index+=acaHostWarps){
         const AcaHostStart source=hosts[index];const int h=source.host,nS=d.count[h];const bool cellS=hexCell(d,h);
-        for(int l=threadIdx.x;l<nS;l+=blockDim.x){const auto b=std::size_t(d.first[h]+l);double value=0.0;
+        for(int l=lane;l<nS;l+=acaHostLanes){const auto b=std::size_t(d.first[h]+l);double value=0.0;
             for(int img=0;img<=d.imageCount;++img)if(hexCandidate(d,t,h,img))value+=(img?d.images[img-1].sign:1.0)*hexTermEntry(d,fixed,b,img);
             sum[l]=value;}
-        __syncthreads();
+        __syncwarp();
         for(int level=0;level<levels;++level){
             bool used=false;
             for(int img=0;img<=d.imageCount&&!used;++img)if(!hexCandidate(d,t,h,img))
@@ -220,10 +225,10 @@ __device__ inline void acaHostRow(const HexDevice& d,const double* sigma,std::si
             const double* XT=hexFarPoints(d,level,t);const double* WT=hexFarWeights(d,level,t);
             const double* XS=hexFarPoints(d,level,h);const double* WS=hexFarWeights(d,level,h);
             double* potential=charge+npT;
-            for(int qt=threadIdx.x;qt<npT;qt+=blockDim.x){const double xt[3]={R.x[qt%n1],R.x[(qt/n1)%n1],cellT?R.x[qt/(n1*n1)]:0.0};
+            for(int qt=lane;qt<npT;qt+=acaHostLanes){const double xt[3]={R.x[qt%n1],R.x[(qt/n1)%n1],cellT?R.x[qt/(n1*n1)]:0.0};
                 charge[qt]=WT[qt]*hexDensity(d,t,ea,xt);}
-            __syncthreads();
-            for(int qs=threadIdx.x;qs<npS;qs+=blockDim.x){double value=0.0;double reverse[3];
+            __syncwarp();
+            for(int qs=lane;qs<npS;qs+=acaHostLanes){double value=0.0;double reverse[3];
                 for(int img=0;img<=d.imageCount;++img){if(hexCandidate(d,t,h,img))continue;
                     const double sign=img?d.images[img-1].sign:1.0;
                     if((d.type?hexFarLevel(d,t,h,img):0)==level){double part=0.0;
@@ -237,23 +242,24 @@ __device__ inline void acaHostRow(const HexDevice& d,const double* sigma,std::si
                         value+=0.5*sign*part;}
                 }
                 potential[qs]=value*WS[qs];}
-            __syncthreads();
-            for(int l=threadIdx.x;l<nS;l+=blockDim.x){const int* eb=d.exponents+3*(std::size_t(d.first[h])+l);double value=0.0;
+            __syncwarp();
+            for(int l=lane;l<nS;l+=acaHostLanes){const int* eb=d.exponents+3*(std::size_t(d.first[h])+l);double value=0.0;
                 for(int qs=0;qs<npS;++qs){const double xs[3]={R.x[qs%n1],R.x[(qs/n1)%n1],cellS?R.x[qs/(n1*n1)]:0.0};value+=potential[qs]*hexDensity(d,h,eb,xs);}
                 sum[l]+=value*hexInvFourPi;}
-            __syncthreads();
+            __syncwarp();
         }
-        for(int l=threadIdx.x;l<nS;l+=blockDim.x){const auto b=std::size_t(d.first[h]+l);
+        for(int l=lane;l<nS;l+=acaHostLanes){const auto b=std::size_t(d.first[h]+l);
             out[source.start-start+l]=sum[l]*((1./sigma[fixed])*(1./sigma[b]));}
-        __syncthreads();
+        __syncwarp();
     }
+    __syncthreads(); // Subsequent ACA steps read entries written by every warp.
 }
 // What one ACA step reads on HEX and mixed hosts. The Gram is symmetric, so a column is the row of its fixed charge.
-struct AcaHostEntry {HexDevice d;const std::size_t* perm;const double* sigma;const AcaHostStart* hosts;};
+struct AcaHostEntry {HexDevice d;const std::size_t* perm;const double* sigma;const AcaHostStart* hosts;std::size_t hostStride;};
 __device__ inline void acaReadRow(const AcaHostEntry& e,const AcaLeafState& L,std::size_t i,double* scratch,double* out){
-    acaHostRow(e.d,e.sigma,e.perm[L.row+i],e.hosts,L.columnHost,L.columnHosts,L.column,scratch+L.hostWork,out);}
+    acaHostRow(e.d,e.sigma,e.perm[L.row+i],e.hosts,L.columnHost,L.columnHosts,L.column,scratch+L.hostWork,e.hostStride,out);}
 __device__ inline void acaReadColumn(const AcaHostEntry& e,const AcaLeafState& L,std::size_t j,double* scratch,double* out){
-    acaHostRow(e.d,e.sigma,e.perm[L.column+j],e.hosts,L.rowHost,L.rowHosts,L.row,scratch+L.hostWork,out);}
+    acaHostRow(e.d,e.sigma,e.perm[L.column+j],e.hosts,L.rowHost,L.rowHosts,L.row,scratch+L.hostWork,e.hostStride,out);}
 // One ACA step for every active leaf of the batch (one block per leaf). A
 // negligible pivot row is marked used and the next unused row is tried; the
 // leaf converges by row exhaustion only after every row was tried. A small last
@@ -657,8 +663,9 @@ public:
         else{
         Buffer<std::size_t> perm;perm.upload(partition.permutation);
         transfers.push_back({"aca_permutation","H2D",checkedProduct(n,sizeof(std::size_t))});
-        std::size_t hostWork=0;
-        if(prepared.hex&&!admissible.empty()){uploadHosts(live);hostWork=hostRowWork();}
+        const std::size_t hostStride=prepared.hex&&!admissible.empty()?hostRowWork():0;
+        const auto hostWork=checkedProduct(hostStride,acaHostWarps);
+        if(hostWork)uploadHosts(live);
         for(std::size_t first=0;first<admissible.size();){
             // Bounded batch: U, V, residual row and used flags per leaf.
             HostVector<AcaLeafState> states{HostFaultAllocator<AcaLeafState>("aca.states")};std::size_t scratch=0;
@@ -676,7 +683,7 @@ public:
             const auto batchBytes=checkedProduct(scratch,sizeof(double))+checkedProduct(states.size(),sizeof(AcaLeafState)+2*sizeof(int));
             flatReserve(batchBytes,"Flat ACA batch scratch would exceed the GPU reserve");peakScratch=std::max(peakScratch,batchBytes);
             Buffer<double> work;work.allocate(scratch);
-            const auto ranks=prepared.hex?runLeaves(AcaHostEntry{prepared.hexPrepared.d,perm.data,sigma.data,deviceHosts.data},states,options.eps,work,scratch)
+            const auto ranks=prepared.hex?runLeaves(AcaHostEntry{prepared.hexPrepared.d,perm.data,sigma.data,deviceHosts.data,hostStride},states,options.eps,work,scratch)
                 :runLeaves(AcaGramEntry{device,perm.data,sigma.data},states,options.eps,work,scratch);
             const auto firstLeaf=first-states.size();std::size_t chunkCount=0;
             HostVector<Kept> batchKept{HostFaultAllocator<Kept>("aca.batch-kept")};
