@@ -508,6 +508,8 @@ def main():
     report["release_lanes"] = verify_release_lanes(
         api, run, args.acceptance_commit, args.wheel_sha256,
         promote_55=bool(PROMOTE_55_REF.fullmatch(os.environ["GITHUB_REF"])))
+    report["gpu_qualification"] = ("qualified" if "linux-python-gpu" in report["release_lanes"]
+                                   else "experimental")
     report["native_bundle"] = native_bundle(args.wheel_dir, args.native_dir)
     verify_publication(api, report, os.environ, args.wheel_dir, args.native_dir,
                        args.run_id, args.acceptance_commit, args.wheel_sha256)

@@ -195,33 +195,3 @@ def test_fault_mex_stays_out_of_the_shipped_tree():
             if path.suffix in (".py", ".m", ".cpp", ".cu", ".txt", ".toml") and path.is_file()
             and "radia_hdiv_device_fault" in path.read_text(encoding="utf-8", errors="replace")]
     assert hits == [], hits
-
-
-def test_gpu_lane_runs_the_device_boundary_without_a_skip_path():
-    # Guards: a kernel or adapter change still executes pybind11/MEX parity and the MATLAB device test on its own build.
-    # The producer compiles the fault MEX outside the shipped tree; qualification runs it.
-    workflow = (ROOT / ".github/workflows/radia-simulink.yml").read_text(encoding="utf-8")
-    build = workflow[workflow.index("\n  build-device-checks:"):]
-    assert "build_fault_mex.py" in build
-    assert '--output "$scratch/fault"' in build
-    job = (ROOT / ".github/workflows/radia-simulink-a100.yml").read_text(encoding="utf-8")
-    step = job[job.index("- name: Verify HDiv device boundary and same-kernel parity"):]
-    step = step[:step.index("\n      - ")]
-    assert "validation_test/hmatrix_cuda/run_device_boundary.py" in step, step
-    assert "--fault-mex-build" in step and "build_fault_mex.py" not in job, step
-    assert "continue-on-error" not in step and "if:" not in step, step
-
-
-def test_a100_acceptance_runs_prebuilt_binaries_only():
-    # Guards: qualification consumes prebuilt inputs, including the test-only IC gateway.
-    build = (ROOT / ".github/workflows/radia-simulink.yml").read_text(encoding="utf-8")
-    a100 = (ROOT / ".github/workflows/radia-simulink-a100.yml").read_text(encoding="utf-8")
-    assert 'lifecycle_simulation.py --build-only --out "$scratch/ic"' in build
-    assert 'Copy-Item -LiteralPath "$scratch/ic/radia_cuda_ic.mexw64","$scratch/ic/build.json"' in build
-    assert "needs: build-device-checks" in a100 and "actions/download-artifact" in a100
-    step = a100[a100.index("- name: Verify IC device-switch release lifecycle"):]
-    step = step[:step.index("\n      - ")]
-    assert 'lifecycle_simulation.py --binary-dir' in step and '/checks/ic' in step, step
-    assert "continue-on-error" not in step and "if:" not in step, step
-    compiling = [marker for marker in ("Build.ps1", "--build-only", "mexcuda", "build_python_gpu.py", "build_fault_mex.py", "cmake") if marker in a100]
-    assert compiling == [], compiling

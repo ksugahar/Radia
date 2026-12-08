@@ -21,8 +21,7 @@
 
 param(
     [switch]$DryRun,       # Build and verify only, skip upload
-    [switch]$SkipBuild,    # Skip build, use existing wheel in dist/
-    [switch]$RequirePythonGpu # Formal solver release includes all Python GPU modules
+    [switch]$SkipBuild     # Skip build, use existing wheel in dist/
 )
 
 Set-StrictMode -Version Latest
@@ -208,7 +207,6 @@ if (-not $SkipBuild) {
 Write-Host "[5/6] Verifying wheel..." -ForegroundColor Cyan
 
  $verifyArgs = @("$PSScriptRoot/tools/verify_cpu_wheel.py", $NewWheelPath)
-if ($RequirePythonGpu) { $verifyArgs += "--require-python-gpu" }
 python @verifyArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Radia wheel verification failed; MATLAB/MEX/Simulink integrations belong to radia-simulink."

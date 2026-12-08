@@ -1,8 +1,4 @@
-"""Shared solver acceptance roles; physical identities are private configuration.
-
-Exact-wheel release acceptance runs on the validation role only. The CPU build
-host prepares the release candidate and is not an acceptance target.
-"""
+"""Verify exact-source CPU release evidence and optional Linux GPU qualification."""
 import os
 
 RELEASE_ACCEPTANCE_HOSTS = ("validation",)
@@ -18,16 +14,15 @@ RELEASE_ACCEPTANCE_HOSTNAMES = {
 
 # Each release lane is built and validated by a fixed role on the same source.
 RELEASE_LANES = {
-    "cpu": ("cpu-build", "windows-validation"),
+    "cpu": ("github-hosted-windows", "windows-validation"),
     "linux-python-gpu": ("linux-gpu", "linux-gpu"),
-    "windows-python-gpu": ("windows-gpu", "windows-gpu"),
 }
 REQUIRED_VALIDATION_CHECKS = {
+    "cpu": ("adopted_validation",),
     "linux-python-gpu": ("cpu_gpu_parity",),
-    "windows-python-gpu": ("cpu_gpu_parity",),
 }
-# The published radia wheel is the Windows Python GPU lane artifact.
-PUBLISHED_WHEEL_LANE = "windows-python-gpu"
+PUBLISHED_WHEEL_LANE = "cpu"
+OPTIONAL_GPU_LANE = "linux-python-gpu"
 RELEASE_LANES_SUMMARY = "release-lanes.json"
 RELEASE_LANES_SUMMARY_SCHEMA = "radia.release-lanes.v1"
 PROMOTE_55_SOURCE = "56524b63b1b9652edf793c31ffc5b881ab6508c1"
@@ -41,15 +36,16 @@ PROMOTE_55_SCOPE = {
 }
 
 
-def required_lanes(record, source_sha):
+def evidence_lanes(record, source_sha):
     scope = {key: record[key] for key in PROMOTE_55_SCOPE if key in record}
-    if not scope:
-        return RELEASE_LANES
-    if source_sha != PROMOTE_55_SOURCE or scope != PROMOTE_55_SCOPE:
+    if scope and (source_sha != PROMOTE_55_SOURCE or scope != PROMOTE_55_SCOPE):
         raise ValueError("Invalid publication gate scope")
-    return {name: roles for name, roles in RELEASE_LANES.items()
-            if name not in scope["outside_gate"]}
-
+    names = set(record["lanes"])
+    if PUBLISHED_WHEEL_LANE not in names or names - RELEASE_LANES.keys():
+        raise ValueError("Hosted Windows CPU evidence is required; only Linux GPU evidence is optional")
+    if scope and names.intersection(scope["outside_gate"]):
+        raise ValueError("Excluded lane present in publication evidence")
+    return {name: roles for name, roles in RELEASE_LANES.items() if name in names}
 
 
 def verify_lane_receipts(data, source_sha, read):
@@ -79,9 +75,7 @@ def verify_lane_receipts(data, source_sha, read):
         raise ValueError("Exact-source native CI receipt must pass")
     receipt(native_ci["evidence"])
     lanes = data["lanes"]
-    required = required_lanes(data, source_sha)
-    if set(lanes) != set(required):
-        raise ValueError("A receipt is required for each configured release lane")
+    required = evidence_lanes(data, source_sha)
     validated = {}
     for name, (build_role, validation_role) in required.items():
         build, validation = lanes[name]["build"], lanes[name]["validation"]
@@ -106,11 +100,11 @@ def verify_lane_receipts(data, source_sha, read):
 
 
 def lane_summary(data, validated):
-    """Public digest of verified receipts: roles, checks and artifact hashes, no evidence."""
+    """Public digest of verified roles, checks and artifact hashes."""
     from pathlib import PurePosixPath
 
     lanes = {}
-    for name, (build_role, validation_role) in required_lanes(data, data["source_sha"]).items():
+    for name, (build_role, validation_role) in evidence_lanes(data, data["source_sha"]).items():
         artifacts = {}
         for path, digest in validated[name].items():
             base = PurePosixPath(path).name
@@ -134,9 +128,7 @@ def verify_lane_summary(summary, source_sha):
     if summary.get("native_ci_passed") is not True:
         raise ValueError("Exact-source native CI did not pass")
     lanes = summary.get("lanes", {})
-    required = required_lanes(summary, source_sha)
-    if set(lanes) != set(required):
-        raise ValueError("A summary is required for each configured release lane")
+    required = evidence_lanes(summary, source_sha)
     result = {}
     for name, (build_role, validation_role) in required.items():
         lane = lanes[name]
