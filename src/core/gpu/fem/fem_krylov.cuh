@@ -48,11 +48,45 @@ public:
         ledger_.add("scalar.krylov", "D2H", sizeof(double));
         return value;
     }
+    double complex_norm_squared(int n, const double* xr, const double* xi) {
+        begin_batch();
+        dot_to_batch(0, n, xr, xr);
+        dot_to_batch(1, n, xi, xi);
+        double values[2];
+        end_batch(values, 2);
+        return values[0] + values[1];
+    }
     std::complex<double> dot(int n, const double* xr, const double* xi, const double* yr, const double* yi) {
-        return {dot(n, xr, yr) - dot(n, xi, yi), dot(n, xr, yi) + dot(n, xi, yr)};
+        begin_batch();
+        dot_to_batch(0, n, xr, yr);
+        dot_to_batch(1, n, xi, yi);
+        dot_to_batch(2, n, xr, yi);
+        dot_to_batch(3, n, xi, yr);
+        double values[4];
+        end_batch(values, 4);
+        return {values[0] - values[1], values[2] + values[3]};
     }
 
 private:
+    void begin_batch() {
+        if (!batch_.p) batch_.allocate(4, "Krylov dot products");
+        ck_kernels("dot");
+        if (cublasSetPointerMode(handle_, CUBLAS_POINTER_MODE_DEVICE) != CUBLAS_STATUS_SUCCESS)
+            throw std::runtime_error("cuBLAS device pointer mode failed");
+    }
+    void dot_to_batch(int slot, int n, const double* x, const double* y) {
+        if (cublasDdot(handle_, n, x, 1, y, 1, batch_.p + slot) != CUBLAS_STATUS_SUCCESS)
+            throw std::runtime_error("cuBLAS batched dot failed");
+    }
+    void end_batch(double* values, size_t count) {
+        const size_t bytes = count * sizeof(double);
+        ck(cudaMemcpy(values, batch_.p, bytes, cudaMemcpyDeviceToHost), "Krylov dot products");
+        ledger_.add("scalar.krylov", "D2H", bytes);
+        if (cublasSetPointerMode(handle_, CUBLAS_POINTER_MODE_HOST) != CUBLAS_STATUS_SUCCESS)
+            throw std::runtime_error("cuBLAS host pointer mode failed");
+    }
+
+    Dev<double> batch_;
     Ledger& ledger_;
     cublasHandle_t handle_ = nullptr;
 };
@@ -114,7 +148,7 @@ inline SolveReport cocr(Ledger& ledger, int n, const ComplexAction& A, const Com
     SolveReport report;
     k_copy<<<blocks, TH>>>(n, br, rr.p);
     k_copy<<<blocks, TH>>>(n, bi, ri.p);
-    const double b_norm = std::sqrt(blas.dot(n, br, br) + blas.dot(n, bi, bi));
+    const double b_norm = std::sqrt(blas.complex_norm_squared(n, br, bi));
     report.initial_norm = b_norm;
     if (!(b_norm > 0) || !std::isfinite(b_norm))
         throw std::runtime_error("device COCR: the right-hand side is zero or nonfinite on the free DOFs");
@@ -132,7 +166,7 @@ inline SolveReport cocr(Ledger& ledger, int n, const ComplexAction& A, const Com
         k_caxpy<<<blocks, TH>>>(n, alpha.real(), alpha.imag(), pr.p, pi.p, xr, xi);
         k_caxpy<<<blocks, TH>>>(n, -alpha.real(), -alpha.imag(), qr.p, qi.p, rr.p, ri.p);
         k_caxpy<<<blocks, TH>>>(n, -alpha.real(), -alpha.imag(), ur.p, ui.p, tr.p, ti.p);
-        const double r_norm = std::sqrt(blas.dot(n, rr.p, rr.p) + blas.dot(n, ri.p, ri.p));
+        const double r_norm = std::sqrt(blas.complex_norm_squared(n, rr.p, ri.p));
         report.history.push_back(r_norm / b_norm);
         report.iterations = iteration;
         report.final_norm = r_norm;

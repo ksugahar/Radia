@@ -202,6 +202,7 @@ def _element_line_quadrature(mesh, start, direction, nodes, weights, *, max_eval
     A global point-location budget prevents exponential work on ambiguous faces.
     """
     intervals = []
+    sampled_cells = {}
     evaluations = 0
     stack = [(0.0, 1.0, 0)]
     while stack:
@@ -211,13 +212,17 @@ def _element_line_quadrature(mesh, start, direction, nodes, weights, *, max_eval
             raise RuntimeError("Filament element partition exceeded its point-location budget; "
                                "check a filament lying on an element boundary")
         evaluations += 5
-        samples = [mesh(*(start + (lo + width*t)*direction), tol=1e-12)
-                   for t in (1e-10, .25, .5, .75, 1-1e-10)]
-        if len({point.nr for point in samples}) > 1 and depth < 40:
+        cells = []
+        for t in (1e-10, .25, .5, .75, 1-1e-10):
+            parameter = lo + width*t
+            if parameter not in sampled_cells:
+                sampled_cells[parameter] = mesh(*(start + parameter*direction), tol=1e-12).nr
+            cells.append(sampled_cells[parameter])
+        if len(set(cells)) > 1 and depth < 40:
             mid = (lo+hi)*.5
             stack.extend(((mid, hi, depth+1), (lo, mid, depth+1)))
             continue
-        cell = samples[2].nr
+        cell = cells[2]
         if intervals and intervals[-1][2] == cell:
             intervals[-1] = (intervals[-1][0], hi, cell)
         else:
@@ -702,6 +707,7 @@ def solve_fem(vol_file="", fes_order=1,
         gf_scratch.vec[:] = 0
         n_skip = 0
         n_quad_total = 0
+        element_dofs = {}
 
         for k, path in enumerate(fil_paths):
             Ik = complex(fil_currents[k])
@@ -717,11 +723,10 @@ def solve_fem(vol_file="", fes_order=1,
                     if mp.nr < 0:
                         n_skip += 1
                         continue
-                    el = mesh[ElementId(VOL, mp.nr)]
-                    dofs = fes.GetDofNrs(el)
-                    for d in dofs:
-                        if d < 0:
-                            continue  # constrained DOF
+                    if mp.nr not in element_dofs:
+                        el = mesh[ElementId(VOL, mp.nr)]
+                        element_dofs[mp.nr] = tuple(d for d in fes.GetDofNrs(el) if d >= 0)
+                    for d in element_dofs[mp.nr]:
                         gf_scratch.vec[d] = 1.0
                         val = gf_scratch(mp)
                         gf_scratch.vec[d] = 0.0

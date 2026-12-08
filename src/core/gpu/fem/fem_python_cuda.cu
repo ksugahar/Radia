@@ -292,7 +292,7 @@ SolveReport System::solve(const double* rhs_re, const double* rhs_im, const doub
     k_axpy<<<blocks, TH>>>(n, -1., br.p, yr.p);
     k_axpy<<<blocks, TH>>>(n, -1., bi.p, yi.p);
     Blas blas(m.ledger);
-    report.true_residual = std::sqrt(blas.dot(n, yr.p, yr.p) + blas.dot(n, yi.p, yi.p)) / report.initial_norm;
+    report.true_residual = std::sqrt(blas.complex_norm_squared(n, yr.p, yi.p)) / report.initial_norm;
     if (!(report.true_residual <= relative_limit))
         throw std::runtime_error("FEM device solve: true relative residual " + std::to_string(report.true_residual)
                                  + " exceeds the limit " + std::to_string(relative_limit));
