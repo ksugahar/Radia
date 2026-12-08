@@ -441,10 +441,10 @@ def test_deployment_plan_excludes_matlab_and_preserves_validation_runtime(monkey
     plan=json.loads(capsys.readouterr().out)
     lanes={row['lane']:(row['build_role'],row['validation_role']) for row in plan['lanes']}
     assert lanes==release_quad.RELEASE_LANES
-    assert set(lanes)=={'cpu','linux-python-gpu','windows-python-gpu'}
+    assert set(lanes)=={'cpu','linux-python-gpu'}
     assert all(lanes[name][0]!='cpu-build' for name in lanes if name!='cpu'),lanes
     assert plan['solver_runtime_roles']==['validation'] and plan['acceptance_roles']==['validation']
-    assert plan['published_wheel_lane']=='windows-python-gpu'
+    assert plan['published_wheel_lane']=='cpu'
 
 
 # ---------------------------------------------------------------------------
@@ -586,25 +586,25 @@ def test_phase8_rejects_the_build_host_and_unbound_candidates_before_mutation(mo
 def test_release_wheel_is_the_one_hash_verified_published_lane_wheel(monkeypatch, tmp_path, defect):
     """Guards: phase8 installs only the receipt-hashed published wheel. Assumes: receipts are mocked."""
     monkeypatch.setattr(release_quad, "_radia_version", lambda: "9.9.9")
-    lane = tmp_path / "windows-python-gpu"
+    lane = tmp_path / "cpu"
     lane.mkdir()
     names = {"two": ["radia-9.9.9-cp312-cp312-win_amd64.whl", "radia-9.9.9-cp313-cp313-win_amd64.whl"],
              "none": [], "wrong-version": ["radia-9.9.8-cp312-cp312-win_amd64.whl"]}.get(
         defect, ["radia-9.9.9-cp312-cp312-win_amd64.whl"])
-    validated = {"windows-python-gpu/receipt.json": hashlib.sha256(b"{}").hexdigest()}
+    validated = {"cpu/receipt.json": hashlib.sha256(b"{}").hexdigest()}
     (lane / "receipt.json").write_bytes(b"{}")
     for name in names:
         (lane / name).write_bytes(name.encode())
-        validated["windows-python-gpu/" + name] = hashlib.sha256(name.encode()).hexdigest()
+        validated["cpu/" + name] = hashlib.sha256(name.encode()).hexdigest()
     if defect == "changed":
         (lane / names[0]).write_bytes(b"replaced after receipt verification")
     seen = []
     monkeypatch.setattr(release_quad, "_verify_candidate_receipts",
-                        lambda manifest, sha: seen.append(sha) or {"windows-python-gpu": validated})
+                        lambda manifest, sha: seen.append(sha) or {"cpu": validated})
     manifest = tmp_path / "manifest.json"
     if defect is None:
         path, digest = release_quad._release_wheel(manifest, "a" * 40)
-        assert path == (lane / names[0]).resolve() and digest == validated["windows-python-gpu/" + names[0]]
+        assert path == (lane / names[0]).resolve() and digest == validated["cpu/" + names[0]]
     else:
         with pytest.raises(ValueError, match="SHA-256 mismatch" if defect == "changed" else "exactly one"):
             release_quad._release_wheel(manifest, "a" * 40)
@@ -647,7 +647,7 @@ def test_installer_hash_checks_staged_wheels_and_never_installs_editable(monkeyp
     assert seen == [
         "identity", "lock",
         [python, "-I", "-m", "pip", "install", "--no-cache-dir", "--only-binary=:all:",
-         str(wheel) + "[gpu]", str(fork)],
+         str(wheel), str(fork)],
         [python, "-I", "-m", "pip", "install", "--no-cache-dir", "--only-binary=:all:",
          "--force-reinstall", "--no-deps", str(fork), str(wheel)],
         ("fresh", python, True),

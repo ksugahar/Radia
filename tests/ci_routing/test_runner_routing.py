@@ -45,7 +45,7 @@ def alter_job(root, callback):
     path.write_text(yaml.safe_dump(data))
 
 
-def test_stage3_real_inventory(tree):
+def test_hosted_runner_inventory(tree):
     root, m = tree
     assert routing.validate(root,m)['jobs'] == len(m['jobs'])
 
@@ -59,7 +59,7 @@ def test_stage3_real_inventory(tree):
 def test_wrong_light_route(tree,labels):
     root,m=tree
     alter_job(root,lambda jobs:jobs['fast-contracts'].update({'runs-on':labels}))
-    with pytest.raises(ValueError,match='capability'):routing.validate(root,m)
+    with pytest.raises(ValueError,match='hosted route changed'):routing.validate(root,m)
 
 
 def test_unknown_actual_job_rejected(tree):
@@ -95,22 +95,6 @@ def test_heavy_requirement_rejected(tree):
     with pytest.raises(ValueError,match='requirement'):routing.validate(root,m)
 
 
-def test_final_requires_host_and_exact_capability(tree):
-    root,m=tree
-    with pytest.raises(ValueError,match='capability'):routing.validate(root,m,'final')
-    for file in (root/'.github/workflows').glob('*.y*ml'):
-        data=yaml.safe_load(file.read_text(encoding="utf-8-sig"))
-        for name,job in data['jobs'].items():
-            rule=m['jobs'][f'{file.name}:{name}']
-            if rule['target'] not in ('github-hosted', 'reusable'):
-                job['runs-on']=['self-hosted','Windows','X64',rule['target']]
-                if rule['target'] != 'gpu-a100': job['runs-on'].insert(3,'100')
-        file.write_text(yaml.safe_dump(data))
-    # A deliberate mode/runner promotion re-audits the changed job definition.
-    declaration = m['light']['radia.yml:fast-contracts']
-    paths, _ = routing.light_sources(root, declaration)
-    declaration['audit_sha256'] = routing.audit_digest(root, routing.workflows(root)['radia.yml:fast-contracts'], paths, declaration)
-    assert routing.validate(root,m,'final')['mode']=='final'
 
 
 def test_source_only_conftest_does_not_probe_and_rejects_native():
@@ -150,77 +134,13 @@ def test_lamination_native_coverage_is_retained(changed):
         mutant['lanes']['sparsesolv']['events'][event]['paths'].append('!' + changed)
     assert not impact.lane_required('sparsesolv',{changed},lambda p:(None,None),mutant)[0]
 
-@pytest.mark.parametrize('key', ['radia-simulink-a100.yml:validate'])
-def test_gpu_jobs_cannot_lose_gpu_capability(tree, key):
-    root, manifest = tree
-    filename, name = key.split(':')
-    path = root / '.github/workflows' / filename
-    document = yaml.safe_load(path.read_text(encoding='utf-8'))
-    document['jobs'][name]['runs-on'].remove('gpu-a100')
-    path.write_text(yaml.safe_dump(document), encoding='utf-8')
-    with pytest.raises(ValueError, match='capability'):
-        routing.validate(root, manifest)
 
 
 
-@pytest.mark.parametrize('change', ['runs-on', 'external'])
-def test_reusable_call_jobs_cannot_become_runners(tree, change):
-    root, manifest = tree
-    path = root / '.github/workflows/radia-simulink-a100.yml'
-    document = yaml.safe_load(path.read_text(encoding='utf-8'))
-    job = document['jobs']['build-device-checks']
-    if change == 'runs-on':
-        job['runs-on'] = ['self-hosted', 'Windows', 'X64', 'gpu-a100']
-    else:
-        job['uses'] = 'other/repo/.github/workflows/build.yml@main'
-    path.write_text(yaml.safe_dump(document), encoding='utf-8')
-    with pytest.raises(ValueError, match='reusable route changed'):
-        routing.validate(root, manifest)
 
 
-def test_simulink_cuda_build_compiles_only_and_the_acceptance_job_executes():
-    build = yaml.safe_load((ROOT / '.github/workflows/radia-simulink.yml').read_text(encoding='utf-8'))['jobs']['cuda-mex']
-    assert build['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100'], build['runs-on']
-    built = chr(10).join(step.get('run', '') for step in build['steps'])
-    for executed in ('run_device_boundary.py', 'run_poisson.py', 'ams_cuda/run.py', 'fmm_physics.py', 'ic_cuda/run.py', 'run_installed.py', 'nonlinear_resident.py'):
-        assert executed not in built, executed
-    assert 'gpuDevice' not in (ROOT / 'packages/radia-simulink/tools/build_cuda_mex.py').read_text(encoding='utf-8')
-    assert not any(token in built for token in ('--wheel', 'ci_gpu_artifact.py bundle', 'ci_gpu_artifact.py seal'))
-    workflow = yaml.safe_load((ROOT / '.github/workflows/radia-simulink-a100.yml').read_text(encoding='utf-8'))
-    assert set(workflow[True]) == {'workflow_dispatch'}
-    job = workflow['jobs']['validate']
-    assert job['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
-    commands = chr(10).join(step.get('run', '') for step in job['steps'])
-    assert '$env:GITHUB_SHA/native-toolbox.json' in commands
-    assert 'stage_toolbox.py --native-receipt $receipt' in commands
-    assert '--source-sha $env:GITHUB_SHA' in commands
-    assert 'run_toolbox_preflight.ps1' in commands
-    assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'python -m build'])
-    evidence = next(step for step in job['steps'] if step.get('uses') == 'actions/upload-artifact@v4')
-    assert '$env:RADIA_TOOLBOX_CANDIDATE_SHA -cne $env:GITHUB_SHA' in commands
-    assert 'Evidence digest mismatch' in commands
-    assert evidence['with']['name'] == 'radia-simulink-toolbox-acceptance'
-    assert '/toolbox-acceptance.json' in evidence['with']['path']
-    assert evidence['with']['if-no-files-found'] == 'error'
 
 
-def test_hdiv_a100_lane_is_compute_only_on_the_sealed_radia_wheel():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/hdiv-a100-validation.yml').read_text(encoding='utf-8'))
-    assert set(workflow[True]) == {'workflow_dispatch'}
-    job = workflow['jobs']['validate']
-    assert job['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100']
-    commands = chr(10).join(step.get('run', '') for step in job['steps'])
-    assert 'ci_gpu_artifact.py fetch gpu-input --radia --sha ${{ github.sha }}' in commands
-    assert 'run_installed.py --source-commit ${{ github.sha }}' in commands
-    assert '--require-gpu A100' in commands
-    assert 'verify_public_fe_sdk.py verify' in commands
-    assert 'ci_fork_wheels.py' not in commands
-    assert 'netgen_overlay.py' not in commands
-    assert not any(token in commands.lower() for token in ['build.ps1', 'mexcuda', 'cmake', 'pip install build'])
-    native = yaml.safe_load((ROOT / '.github/workflows/build-test.yml').read_text(encoding='utf-8'))
-    gpu_steps = native['jobs']['windows-gpu-wheel']['steps']
-    upload = next(i for i, step in enumerate(gpu_steps) if step.get('with', {}).get('name') == 'gpu-radia-wheel')
-    assert 'ci_gpu_artifact.py seal' in gpu_steps[upload - 1]['run']
 
 
 @pytest.mark.parametrize('workflow, job', [('build-test.yml', 'build-test'), ('sparsesolv.yml', 'ams-regression')])
@@ -239,7 +159,7 @@ def _hdiv_lane():
     return module
 
 
-def test_hdiv_a100_lane_discovers_every_gated_test():
+def test_hdiv_installed_lane_discovers_every_gated_test():
     tests = _hdiv_lane().lane_tests()
     assert {'tests/test_hdiv_gpu_hex_device.py', 'tests/test_hdiv_gpu_curved_device.py',
             'tests/test_hdiv_gpu_linear_material.py', 'tests/test_hdiv_gpu_p1_touching_parity.py',
@@ -252,14 +172,14 @@ def test_hdiv_a100_lane_discovers_every_gated_test():
     (1, 'failure', ['pytest returned 1', 'failure: tests.test_a::case']),
     (1, 'error', ['pytest returned 1', 'error: tests.test_a::case']),
 ])
-def test_hdiv_a100_lane_rejects_a_skipped_or_failed_case(returncode, tag, expected):
+def test_hdiv_installed_lane_rejects_a_skipped_or_failed_case(returncode, tag, expected):
     case = dict(module='tests.test_a', name='case')
     if tag:
         case[tag] = 'message'
     assert _hdiv_lane().lane_failures(returncode, ['tests/test_a.py'], [case]) == expected
 
 
-def test_hdiv_a100_lane_rejects_a_module_that_ran_nothing():
+def test_hdiv_installed_lane_rejects_a_module_that_ran_nothing():
     assert _hdiv_lane().lane_failures(0, ['tests/test_a.py'], []) == ['no case ran from tests/test_a.py']
 
 
@@ -362,35 +282,3 @@ def test_other_json_inputs_are_not_blanket_exempted(tree):
     path.write_text('{"value":2}', encoding="utf-8")
     with pytest.raises(ValueError, match="closure changed"):
         routing.validate(root, manifest)
-
-
-def test_cuda_compilation_runs_only_on_the_windows_gpu_host():
-    """Guards: the CPU build host compiles no CUDA. The native release job builds CPU
-    natives on the build host; the Python GPU payload, the published wheel and the
-    MATLAB CUDA MEX are produced on the Windows GPU host from the same commit."""
-    workflows = ROOT / '.github/workflows'
-    native = yaml.safe_load((workflows / 'build-test.yml').read_text(encoding='utf-8'))['jobs']
-    cpu, gpu = native['build-test'], native['windows-gpu-wheel']
-    assert cpu['runs-on'] == ['self-hosted', 'Windows', 'X64', '100'], cpu['runs-on']
-    assert gpu['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100'], gpu['runs-on']
-    assert gpu['needs'] == ['build-test'], gpu['needs']
-    cpu_runs = chr(10).join(step.get('run', '') for step in cpu['steps'])
-    gpu_runs = chr(10).join(step.get('run', '') for step in gpu['steps'])
-    for token in ('build_python_gpu.py', 'nvcc', '-RequirePythonGpu', 'ci_gpu_artifact.py seal $sealed'):
-        assert token not in cpu_runs, token
-    for token in ('build_python_gpu.py', '-RequirePythonGpu', 'check_python_gpu_coexistence.py'):
-        assert token in gpu_runs, token
-    cpu_uploads = {step['with']['name'] for step in cpu['steps'] if step.get('uses', '').startswith('actions/upload-artifact@')}
-    gpu_uploads = {step['with']['name'] for step in gpu['steps'] if step.get('uses', '').startswith('actions/upload-artifact@')}
-    assert {'radia-cpu-pyd', 'radia-cpu-wheel'} <= cpu_uploads and not {'radia-pyd', 'radia-wheel', 'gpu-radia-wheel'} & cpu_uploads
-    assert {'radia-pyd', 'radia-wheel', 'gpu-radia-wheel'} <= gpu_uploads, gpu_uploads
-    fetch = next(step for step in gpu['steps'] if step.get('uses', '').startswith('actions/download-artifact@'))
-    assert fetch['with']['name'] == 'radia-cpu-pyd', fetch
-    simulink = yaml.safe_load((workflows / 'radia-simulink.yml').read_text(encoding='utf-8'))['jobs']['cuda-mex']
-    assert simulink['runs-on'] == ['self-hosted', 'Windows', 'X64', 'gpu-a100'], simulink['runs-on']
-    for path in workflows.glob('*.yml'):
-        for name, job in (yaml.safe_load(path.read_text(encoding='utf-8')).get('jobs') or {}).items():
-            labels = job.get('runs-on')
-            if isinstance(labels, list) and '100' in labels:
-                runs = chr(10).join(step.get('run', '') for step in job.get('steps', []))
-                assert not any(t in runs for t in ('nvcc', 'build_python_gpu.py', '-CudaMexOnly', 'mexcuda(')), f'{path.name}:{name}'

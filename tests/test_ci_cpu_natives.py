@@ -99,12 +99,8 @@ def test_record_requires_a_clean_core_receipt_and_required_members(tmp_path, def
 def test_native_release_uses_the_recorded_handoff_on_both_sides():
     jobs = yaml.safe_load((ROOT / ".github/workflows/build-test.yml").read_text(encoding="utf-8"))["jobs"]
     cpu = "\n".join(step.get("run", "") for step in jobs["build-test"]["steps"])
-    gpu = "\n".join(step.get("run", "") for step in jobs["windows-gpu-wheel"]["steps"])
+    assert set(jobs) == {"build-test"}
     assert "ci_cpu_natives.py record" in cpu
-    assert "ci_cpu_natives.py stage" in gpu
-    assert "Copy-Item" not in "\n".join(
-        step.get("run", "") for step in jobs["windows-gpu-wheel"]["steps"]
-        if "radia-cpu-pyd" in step.get("run", ""))
     upload = next(step for step in jobs["build-test"]["steps"]
                   if step.get("with", {}).get("name") == "radia-cpu-pyd")
     assert upload["with"]["path"] == "${{ env.RADIA_CPU_NATIVES_DIR }}"

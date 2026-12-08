@@ -96,9 +96,7 @@ if GIT_EXE is None:
     raise RuntimeError("Git is required by tools/release_quad.py")
 
 REPO = Path(__file__).resolve().parent.parent
-# The solver runtime installs the "[gpu]" extra and verifies GPU payloads, so
-# it runs only on the validation role. The CPU-only build host prepares CPU
-# candidates; it is neither a deployment nor an acceptance target.
+# Exact published CPU wheels use the validation runtime role.
 _KNOWN_SOLVER_TARGETS = {
     "validation": ("validation", None, None),
 }
@@ -236,6 +234,7 @@ def cmd_deployment_plan(args):
     plan = dict(
         lanes=[dict(lane=name, build_role=build, validation_role=validation)
                for name, (build, validation) in _release_acceptance.RELEASE_LANES.items()],
+        optional_gpu_lane=_release_acceptance.OPTIONAL_GPU_LANE,
         published_wheel_lane=_release_acceptance.PUBLISHED_WHEEL_LANE,
         solver_runtime_roles=list(SOLVER_TARGETS),
         acceptance_roles=list(RELEASE_ACCEPTANCE_HOSTS),
@@ -499,11 +498,7 @@ def _solver_pin_check_code(lock):
             "from pathlib import Path\n"
             + inspect.getsource(_fork_wheels.digest) + "\n"
             + inspect.getsource(_fork_wheels.verify_installed) + "\n"
-            + f"verify_installed(json.loads({json.dumps(lock)!r}))\n"
-            + """from radia._cuda_runtime import _pins
-for name, pin in _pins().items():
-    assert importlib.metadata.version(name) == pin, 'GPU runtime metadata pin mismatch: ' + name
-""")
+            + f"verify_installed(json.loads({json.dumps(lock)!r}))\n")
 
 
 def _release_wheel(manifest, source_sha):
@@ -531,10 +526,9 @@ def _wheel_install_program(target, staged, lock):
     python = target["python"]
     paths = list(staged)
     wheel, forks = paths[0], paths[1:]
-    # Resolve the [gpu] extra with the fork wheels supplied, so stock NGSolve/Netgen
-    # are never selected; then force the exact files without dependency resolution.
+    # Resolve dependencies against the supplied fork wheels before the exact reinstall.
     dependencies = [python, "-I", "-m", "pip", "install", "--no-cache-dir", "--only-binary=:all:",
-                    wheel + "[gpu]", *forks]
+                    wheel, *forks]
     exact = [python, "-I", "-m", "pip", "install", "--no-cache-dir", "--only-binary=:all:",
              "--force-reinstall", "--no-deps", *forks, wheel]
     # This process may predate the install; only a fresh target interpreter certifies it.
@@ -1056,7 +1050,6 @@ RELEASE_CHECK_RUN = "radia-native-release-build"
 INDEPENDENT_DISTRIBUTION_WORKFLOWS = frozenset({
     ".github/workflows/gpu-validation.yml",
     ".github/workflows/radia-simulink.yml",
-    ".github/workflows/radia-simulink-a100.yml",
     ".github/workflows/radia-simulink-release.yml",
     ".github/workflows/radia-mcp-matrix.yml",
 })

@@ -181,15 +181,6 @@ def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, mo
         builder.verify_linux_fork(path)
 
 
-def test_matlab_cuda_build_verifies_the_locked_fork_before_building():
-    workflow = ROOT / ".github/workflows/radia-simulink.yml"
-    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["cuda-mex"]["steps"]
-    commands = "\n".join(step.get("run", "") for step in steps)
-    assert (commands.index("verify_public_fe_sdk.py install")
-            < commands.index("verify_public_fe_sdk.py verify")
-            < commands.index("./Build.ps1 -CudaMexOnly -RequireNativeProvenance"))
-
-
 def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)
@@ -287,14 +278,12 @@ def test_fork_wheel_gate_rejects_upstream_distribution(tmp_path, monkeypatch):
 def test_release_wheels_exercise_pip_resolution_in_fresh_venvs():
     workflow = ROOT / ".github/workflows/build-test.yml"
     jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
-    for job, gpu in (("build-test", False), ("windows-gpu-wheel", True)):
-        commands = "\n".join(step.get("run", "") for step in jobs[job]["steps"])
-        assert "ci_fork_wheels.py" not in commands
-        gate = next(step["run"] for step in jobs[job]["steps"]
-                    if step.get("name") == "Verify exact wheel through clean public pip resolution")
-        assert "Expected a fresh acceptance path" in gate
-        assert "verify_public_fe_sdk.py smoke --wheel" in gate
-        assert ("--gpu" in gate) == gpu
+    steps = jobs["build-test"]["steps"]
+    gate = next(step["run"] for step in steps
+                if step.get("name") == "Verify exact wheel through clean public pip resolution")
+    assert "Expected a fresh acceptance path" in gate
+    assert "verify_public_fe_sdk.py smoke --wheel" in gate
+    assert "--gpu" not in gate
 
 
 def _matlab_future(value=None, *, error=None):

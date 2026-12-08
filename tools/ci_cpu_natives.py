@@ -1,10 +1,9 @@
-"""Hand the CPU natives from the CPU build job to the Windows GPU wheel job.
+"""Record exact-source native binaries from the CPU build.
 
 ``record`` runs on the CPU build host. It copies the top-level native files of
 ``src/radia`` into a fresh directory and writes ``cpu-natives.manifest.json``
-with the source commit and the size and SHA-256 of every file. ``stage`` runs on
-the Windows GPU host before any file is copied into the checkout. It accepts the
-artifact only when its file set equals the manifest exactly, every hash
+with the source commit and the size and SHA-256 of every file. Artifact
+recovery accepts the bundle only when its file set equals the manifest exactly, every hash
 matches, the required core members are present with a clean receipt for this
 commit, and no CUDA module or private build record is included.
 """

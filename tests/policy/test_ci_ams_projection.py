@@ -127,7 +127,7 @@ def test_records_exemption_keeps_all_executable_projections_and_unknown_data_clo
         after['lanes']['sparsesolv']['events']['pull_request']['paths'].append('src/new_solver/**')
     elif mutation == 'other-lane':
         events = after['lanes']['radia-simulink']['events']
-        assert set(events) == {'workflow_dispatch', 'workflow_call'}
+        assert set(events) == {'workflow_dispatch'}
         events['pull_request'] = {'paths': ['src/new_solver/**']}
     elif mutation == 'attribution':
         after['root_content_diff']['unknown'] = 'ignore'

@@ -97,17 +97,15 @@ def test_bad_event_and_comparison_fail_closed():
     assert decide([], raw="R100\0truncated\0")
 
 
-def test_workflow_keeps_python_contracts_for_every_selected_pr():
+def test_simulink_workflow_runs_hosted_python_contracts():
     workflow = yaml.load((ROOT / ".github/workflows/radia-simulink.yml").read_text(), Loader=yaml.BaseLoader)
-    assert workflow["jobs"]["ci-impact"]["outputs"]["gpu_required"] == "${{ steps.route.outputs.gpu_required }}"
-    assert "outputs.gpu_required == 'true'" in workflow["jobs"]["cuda-mex"]["if"]
-    cpu = workflow['jobs']['python-contracts']
-    assert "outputs.required == 'true'" in cpu['if']
-    assert "outputs.gpu_required != 'true'" in cpu['if']
-    assert any('tests/test_simulink_release_package.py' in step.get('run', '') for step in cpu['steps'])
-    for job in (cpu, workflow['jobs']['cuda-mex']):
-        assert all('check_wheel_metadata.py' not in step.get('run', '') for step in job['steps'])
-        assert all('python -m build --wheel' not in step.get('run', '') for step in job['steps'])
+    assert set(workflow["jobs"]) == {"ci-impact", "python-contracts"}
+    cpu = workflow["jobs"]["python-contracts"]
+    assert cpu["runs-on"] == "windows-2022"
+    assert "needs.ci-impact.outputs.required == 'true'" in cpu["if"]
+    commands = "\n".join(step.get("run", "") for step in cpu["steps"])
+    assert "tests/test_simulink_release_package.py" in commands
+    assert "python -m build --wheel" not in commands
 
 
 def test_cli_emits_separate_gpu_output(tmp_path, monkeypatch):
@@ -142,9 +140,9 @@ def test_unproven_transitive_and_future_inputs_fail_closed(path):
     assert decide([path])
 
 
-def test_simulink_workflow_allows_manual_dispatch_and_reusable_build():
+def test_simulink_contract_workflow_allows_manual_dispatch():
     workflow = yaml.load((ROOT / '.github/workflows/radia-simulink.yml').read_text(), Loader=yaml.BaseLoader)
-    assert set(workflow["on"]) == {"workflow_dispatch", "workflow_call"}
+    assert set(workflow["on"]) == {"workflow_dispatch"}
 
 
 def test_version_only_push_still_produces_release_gpu_artifacts():

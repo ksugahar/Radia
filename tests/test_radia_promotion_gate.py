@@ -613,8 +613,8 @@ def test_publication_requires_the_release_lane_summary_for_the_published_wheel(d
     summary = _lane_summary(source, wheel_hash)
     lanes = summary["lanes"]
     if defect == "other-source": summary["source_sha"] = "c" * 40
-    if defect == "missing-lane": del lanes["linux-python-gpu"]
-    if defect == "role": lanes["windows-python-gpu"]["build_role"] = "cpu-build"
+    if defect == "missing-lane": del lanes["cpu"]
+    if defect == "role": lanes["cpu"]["build_role"] = "cpu-build"
     if defect == "failed": lanes["cpu"]["passed"] = False
     if defect == "missing-check": lanes["linux-python-gpu"]["checks"] = []
     if defect == "ci": summary["native_ci_passed"] = False

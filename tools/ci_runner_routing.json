@@ -1,147 +1,91 @@
 {
   "schema": 1,
-  "mode": "stage3",
+  "mode": "hosted",
   "jobs": {
-    "gpu-runner-readiness.yml:a100": {
-      "owner": "radia-simulink",
-      "target": "gpu-a100",
-      "legacy_100": false
-    },
     "build-test.yml:build-test": {
       "owner": "radia",
-      "target": "ci-native",
-      "legacy_100": true
+      "target": "github-hosted"
     },
     "policy-lint.yml:policy-checks": {
       "owner": "shared",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "policy-lint.yml:repository-contracts": {
       "owner": "shared",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-simulink-release.yml:qualify": {
       "owner": "radia-simulink",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-simulink-release.yml:publish": {
       "owner": "radia-simulink",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-simulink.yml:ci-impact": {
       "owner": "radia-simulink",
-      "target": "github-hosted",
-      "legacy_100": false
-    },
-    "radia-simulink.yml:cuda-mex": {
-      "owner": "radia-simulink",
-      "target": "gpu-a100",
-      "legacy_100": false
-    },
-    "build-test.yml:windows-gpu-wheel": {
-      "owner": "radia",
-      "target": "gpu-a100",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:ci-impact": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:scope": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:minimum-sdk": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:selftest": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:release-evidence": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-mcp-matrix.yml:publish": {
       "owner": "radia-mcp",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia.yml:ci-impact": {
       "owner": "radia",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia.yml:fast-contracts": {
       "owner": "radia",
-      "target": "gpu-a100",
-      "legacy_100": false,
+      "target": "github-hosted",
       "source_only": true
     },
     "release.yml:upload-binaries": {
       "owner": "radia",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "release.yml:verify-promotion": {
       "owner": "radia",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "release.yml:publish-pypi": {
       "owner": "radia",
-      "target": "github-hosted",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "sparsesolv.yml:ci-impact": {
       "owner": "radia",
-      "target": "github-hosted",
-      "legacy_100": false
-    },
-    "sparsesolv.yml:ams-regression": {
-      "owner": "radia",
-      "target": "gpu-a100",
-      "legacy_100": false
-    },
-    "sparsesolv.yml:nightly-failure": {
-      "target": "github-hosted",
-      "owner": "radia",
-      "legacy_100": false
-    },
-    "hdiv-a100-validation.yml:validate": {
-      "target": "gpu-a100",
-      "owner": "radia",
-      "legacy_100": false
+      "target": "github-hosted"
     },
     "radia-simulink.yml:python-contracts": {
       "owner": "radia-simulink",
+      "target": "github-hosted"
+    },
+    "sparsesolv.yml:ams-regression": {
+      "owner": "radia",
+      "target": "github-hosted"
+    },
+    "sparsesolv.yml:nightly-failure": {
       "target": "github-hosted",
-      "legacy_100": false
-    },
-    "radia-simulink-a100.yml:build-device-checks": {
-      "owner": "radia-simulink",
-      "target": "reusable",
-      "legacy_100": false
-    },
-    "radia-simulink.yml:build-device-checks": {
-      "owner": "radia-simulink",
-      "target": "gpu-a100",
-      "legacy_100": false
-    },
-    "radia-simulink-a100.yml:validate": {
-      "owner": "radia-simulink",
-      "target": "gpu-a100",
-      "legacy_100": false
+      "owner": "radia"
     }
   },
   "light": {
@@ -202,7 +146,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "b744737438860ea8e2b616901da49a9b51ddd444297a1274fa34f61779461c65",
+      "audit_sha256": "e1c2cd505b64b5f9d7b03bee1b40082caf054f8c0eda28e7cc91cfb919554769",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"

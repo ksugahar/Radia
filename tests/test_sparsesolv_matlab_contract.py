@@ -92,9 +92,4 @@ def test_gpu_ci_build_is_separate_from_cpu_ams():
     steps = cpu["jobs"]["ams-regression"]["steps"]
     assert all(step.get("id") != "matlab-impact" for step in steps)
     assert "MatlabMexOnly" not in str(steps)
-    job = gpu["jobs"]["cuda-mex"]
-    assert job["runs-on"] == ["self-hosted", "Windows", "X64", "gpu-a100"], job["runs-on"]
-    build = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "-CudaMexOnly -RequireNativeProvenance" in build
-    # The CUDA build job compiles only; the true-residual acceptance job executes.
-    assert "run_poisson.py" not in build
+    assert set(gpu["jobs"]) == {"ci-impact", "python-contracts"}

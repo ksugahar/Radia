@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       acceptance_run_id:
-        description: Successful radia-simulink A100 toolbox acceptance run
+        description: Successful CPU toolbox acceptance run
         required: true
         type: string
       version:
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ false }} # Publication is paused until the Simulink phase.
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -99,7 +99,7 @@ jobs:
           actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
           test "$actual" = "$REVISION"
           gh release create "$tag" --verify-tag dist/*.mltbx dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-            --title "$tag" --notes "A100-accepted Radia Simulink toolbox."
+            --title "$tag" --notes "Accepted Radia Simulink toolbox."
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.mltbx' --dir readback
           cp dist/SHA256SUMS readback/
           (cd readback && sha256sum -c SHA256SUMS)

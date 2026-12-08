@@ -79,7 +79,7 @@ def test_release_all_is_read_only_candidate_verification(monkeypatch):
 
 
 @pytest.mark.parametrize("defect", [None, "source", "role", "artifact", "acceptance", "ci",
-                                    "extra-matlab", "linux-parity", "windows-parity"])
+                                    "extra-matlab", "linux-parity", "cpu-only"])
 def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, monkeypatch, defect):
     from argparse import Namespace
     import hashlib
@@ -112,17 +112,18 @@ def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, 
     elif defect == "extra-matlab":
         receipts["matlab"] = receipts["cpu"]
     elif defect == "role":
-        receipts["windows-python-gpu"]["build"]["role"] = "cpu-build"
+        receipts["cpu"]["build"]["role"] = "cpu-build"
     elif defect == "artifact":
         (tmp_path / "linux-python-gpu.whl").write_bytes(b"changed")
     elif defect == "acceptance":
         del receipts["cpu"]
+    elif defect == "cpu-only":
+        del receipts["linux-python-gpu"]
     elif defect == "ci":
         data["native_ci"]["passed"] = False
 
     required = {
         "linux-parity": ("linux-python-gpu", "cpu_gpu_parity"),
-        "windows-parity": ("windows-python-gpu", "cpu_gpu_parity"),
     }
     if defect in required:
         lane, check = required[defect]
@@ -134,9 +135,9 @@ def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, 
                         lambda path, sha: 0 if path == str(tmp_path.resolve()) and sha == source else 4)
     summary = tmp_path / "release-lanes.json"
     args = Namespace(source_sha=source, manifest=manifest, release_source=tmp_path, public_summary=summary)
-    assert quad.cmd_done(args) == (0 if defect is None else 4)
-    if defect is None:
+    assert quad.cmd_done(args) == (0 if defect in (None, "cpu-only") else 4)
+    if defect in (None, "cpu-only"):
         written = json.loads(summary.read_text(encoding="utf-8"))
         lanes = quad._release_acceptance.verify_lane_summary(written, source)
-        assert set(lanes) == set(quad.RELEASE_LANES)
+        assert set(lanes) == set(receipts)
         assert "evidence" not in summary.read_text(encoding="utf-8")

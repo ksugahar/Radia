@@ -255,10 +255,8 @@ jobs:
 
   fast-contracts:
     needs: [ci-impact]
-    # Fork code never executes on laboratory infrastructure. GitHub-hosted
-    # package/policy workflows still cover that public contribution path.
-    if: ${{ needs.ci-impact.outputs.required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: [self-hosted, Windows, X64, gpu-a100]
+    if: needs.ci-impact.outputs.required == 'true'
+    runs-on: windows-2022
     timeout-minutes: 20
     env:
       RADIA_SOURCE_ONLY_CONTRACTS: "1"
@@ -279,6 +277,10 @@ jobs:
           # A push may contain several commits; github.event.before must exist
           # for the impact selector to compare the complete pushed range.
           fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Create isolated fast-CI environment
         shell: pwsh

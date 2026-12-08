@@ -36,7 +36,7 @@ def setup_radia_path():
         project_root = Path(__file__).resolve().parent.parent
 
     src_path = project_root / 'src'
-    if src_path.exists():
+    if src_path.exists() and os.environ.get('RADIA_TEST_INSTALLED_WHEEL') != '1':
         sys.path.insert(0, str(src_path))
 
     # Note: `sys.path.insert(0, src/radia)` used to be added here so bare

@@ -29,14 +29,8 @@ concurrency:
 jobs:
   build-test:
     name: radia-native-release-build
-    runs-on: [self-hosted, Windows, X64, "100"]
-    # No timeout-minutes -- per 2026-05-25 user decision after
-    # 45-min cap (sha 357da370 cancelled) and 70-min cap (sha
-    # c1ed3dc9 in flight) kept slicing different steps. Self-
-    # hosted runner has no hard limit; GitHub Actions default
-    # is 6h, far more than needed. Letting every step complete
-    # to its natural end is the only way to capture full stderr
-    # for diagnosis without chasing the next cliff.
+    runs-on: windows-2022
+    timeout-minutes: 360
 
     env:
       RADIA_STANDALONE_TESTS: '1'
@@ -64,6 +58,37 @@ jobs:
           New-Item -ItemType Directory -Force -Path $output | Out-Null
           "RADIA_CI_OUTPUT_DIR=$output" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check Cubit converter release prerequisite
+        shell: pwsh
+        run: |
+          $converter = @(Get-ChildItem -LiteralPath src/radia -Filter 'cubit_to_netgen*.pyd' -File)
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $converter.Count -ne 1) {
+            'Release blocked. The exact-source Cubit converter artifact is required.' |
+              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            throw 'Missing or ambiguous Cubit converter artifact. Release packaging is blocked pending the approved handoff.'
+          }
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            'CPU build and test evidence only. A release wheel requires the exact-source Cubit converter artifact.' |
+              Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      - name: Record the MSVC 14.44 compiler
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual Studio 2022 x64 tools are required' }
+          $toolset = (Get-Content -LiteralPath (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+          $cl = Get-Item -LiteralPath (Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe")
+          $version = $cl.VersionInfo.FileVersion
+          if ($toolset -notmatch '^14\.44\.' -or $version -notmatch '^19\.44\.') {
+            throw "Expected MSVC 14.44 / cl.exe 19.44, found $toolset / $version"
+          }
+          "MSVC toolset $toolset, cl.exe $version" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       # Release workflows consume this artifact from the exact triggering CI
       # run.  Looking up tags by SHA alone is racy: a successful main CI can
@@ -235,10 +260,6 @@ jobs:
       # ----------------------------------------------------------------
       - name: Build with MSVC + MKL
         shell: pwsh
-        # No step-level timeout-minutes -- see job-level note above.
-        # Build.ps1 cold-cache on the self-hosted runner has been
-        # observed at 20:04 (sha 0c0ef5d), 26 min (sha 357da370),
-        # and the natural full rebuild on the native runner is ~25-35 min.
         run: |
           Write-Host "Starting Radia build..."
           # 2026-05-25: capture full stdout+stderr to file so we can upload
@@ -347,13 +368,51 @@ jobs:
           Write-Host "radia_motor_rom.dll: ${motorSz} KB"
 
       # ----------------------------------------------------------------
+      # Build wheel (DryRun: build + verify only, no upload)
+      # ----------------------------------------------------------------
+      - name: Build wheel
+        if: success()
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          & "${{ github.workspace }}\Build_Wheel.ps1" -DryRun
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Wheel build failed"
+            exit $LASTEXITCODE
+          }
+
+      # ----------------------------------------------------------------
+      # Upload native binaries as an artifact for the CD workflow to consume
+      # ----------------------------------------------------------------
+      - name: Verify exact wheel through clean public pip resolution
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
+          $venv = Join-Path $env:RUNNER_TEMP "public-wheel-acceptance-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (Test-Path -LiteralPath $venv) { throw 'Expected a fresh acceptance path' }
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $venv 'Scripts/python.exe') -I tools/verify_public_fe_sdk.py smoke --wheel $wheels[0].FullName
+          exit $LASTEXITCODE
+
+      - name: Install the exact wheel into the suite environment
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
+          python -m pip install --only-binary=:all: --no-deps $wheels[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -c "import pathlib, radia, sys; p=pathlib.Path(radia.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'RADIA_TEST_INSTALLED_WHEEL=1' | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      # ----------------------------------------------------------------
       # Test: Run the bounded native Windows smoke tier.
       # ----------------------------------------------------------------
       - name: Run native smoke tests
         shell: pwsh
         working-directory: ${{ github.workspace }}
-        env:
-          PYTHONPATH: '${{ github.workspace }}\src;${{ github.workspace }}\src\radia'
         run: |
           if (-not $env:RADIA_CI_GIT_DIR -or
               -not (Test-Path (Join-Path $env:RADIA_CI_GIT_DIR 'git.exe'))) {
@@ -388,7 +447,6 @@ jobs:
       - name: Run full release numerical contracts
         shell: pwsh
         env:
-          PYTHONPATH: '${{ github.workspace }}\src'
           PYTEST_ADDOPTS: '--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter'
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
@@ -410,7 +468,6 @@ jobs:
       - name: Execute full release solver-heavy contracts
         shell: pwsh
         env:
-          PYTHONPATH: '${{ github.workspace }}\src'
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
           GH_TOKEN: ${{ github.token }}
@@ -440,8 +497,6 @@ jobs:
         if: success() && env.RUN_VALIDATION_TESTS == 'true'
         shell: pwsh
         working-directory: ${{ github.workspace }}
-        env:
-          PYTHONPATH: '${{ github.workspace }}\src;${{ github.workspace }}\src\radia'
         run: |
           Write-Host "Running validation_test pytest gate..."
           Write-Host "Solver distribution only; MCP and Cubit validation belong to their independent release lanes."
@@ -544,34 +599,6 @@ jobs:
           path: ${{ env.RADIA_CI_OUTPUT_DIR }}
           retention-days: 30
 
-      # ----------------------------------------------------------------
-      # Build wheel (DryRun: build + verify only, no upload)
-      # ----------------------------------------------------------------
-      - name: Build wheel
-        if: success()
-        shell: pwsh
-        working-directory: ${{ github.workspace }}
-        run: |
-          & "${{ github.workspace }}\Build_Wheel.ps1" -DryRun
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::Wheel build failed"
-            exit $LASTEXITCODE
-          }
-
-      # ----------------------------------------------------------------
-      # Upload native binaries as an artifact for the CD workflow to consume
-      # ----------------------------------------------------------------
-      - name: Verify exact wheel through clean public pip resolution
-        shell: pwsh
-        run: |
-          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
-          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
-          $venv = Join-Path $env:RUNNER_TEMP "public-wheel-acceptance-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          if (Test-Path -LiteralPath $venv) { throw 'Expected a fresh acceptance path' }
-          python -m venv $venv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $venv 'Scripts/python.exe') -I tools/verify_public_fe_sdk.py smoke --wheel $wheels[0].FullName
-          exit $LASTEXITCODE
       - name: Record the CPU natives with their hashes
         if: success()
         shell: pwsh
@@ -596,217 +623,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: radia-cpu-wheel
+          name: ${{ github.ref_type == 'tag' && 'radia-cpu-wheel' || 'radia-cpu-check-wheel' }}
           path: dist/*.whl
           retention-days: 7
-
-  # The build host stops at CPU natives. CUDA compilation and the published
-  # Windows wheel (CPU natives from build-test plus the Python GPU payload) are
-  # produced on the Windows GPU host from the same commit. Compile only: no
-  # CUDA context, no numerical solve; exact-wheel acceptance stays separate.
-  windows-gpu-wheel:
-    name: radia-native-release-gpu-wheel
-    needs: [build-test]
-    runs-on: [self-hosted, Windows, X64, gpu-a100]
-    timeout-minutes: 120
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - name: Initialize runner-owned CI scratch
-        run: |
-          if (-not $env:RUNNER_TEMP -or -not (Test-Path -LiteralPath $env:RUNNER_TEMP -PathType Container)) { throw 'RUNNER_TEMP is required for CI scratch.' }
-          foreach ($key in @('TMP','TEMP','TMPDIR')) {
-            "$key=$env:RUNNER_TEMP" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          }
-          $output = Join-Path $env:RUNNER_TEMP "radia-gpu-output-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          New-Item -ItemType Directory -Path $output | Out-Null
-          "RADIA_CI_OUTPUT_DIR=$output" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - uses: actions/checkout@v4
-      - name: Require the exact commit and a clean tracked tree
-        run: |
-          python tools/check_text_line_endings.py --worktree --repair
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Checkout is not the triggering commit' }
-          if (git status --porcelain --untracked-files=no) { throw 'Tracked tree is not clean' }
-      - name: Create the isolated wheel environment
-        run: |
-          $venv = Join-Path $env:RUNNER_TEMP "radia-gpu-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          python -m venv $venv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $ciPython = Join-Path $venv 'Scripts/python.exe'
-          # All declared runtime dependencies: the coexistence check imports radia
-          # from this checkout next to the exact NGSolve/Netgen pins.
-          $deps = @(& $ciPython -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*d['project']['dependencies'], sep='\n')")
-          if ($LASTEXITCODE -ne 0 -or @($deps | Where-Object { $_ -match '^(ngsolve-radia|netgen-mesher-radia)==' }).Count -ne 2) { throw 'Expected exact Radia fork SDK pins' }
-          & $ciPython -I tools/verify_public_fe_sdk.py install
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install @deps build wheel twine==6.2.0 "setuptools>=77"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Append -Encoding utf8
-          "RADIA_CI_VENV=$venv" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Fetch the CPU natives built from this commit
-        uses: actions/download-artifact@v4
-        with:
-          name: radia-cpu-pyd
-          path: ${{ runner.temp }}/radia-cpu-pyd-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Stage exactly the recorded CPU natives
-        run: |
-          $source = "$env:RUNNER_TEMP/radia-cpu-pyd-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          python tools/ci_cpu_natives.py stage --artifact $source --dest src/radia --sha $env:GITHUB_SHA --evidence (Join-Path $env:RADIA_CI_OUTPUT_DIR 'cpu-natives.manifest.json')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build and stage Radia Python GPU payload
-        run: |
-          # Compile and import-only coexistence for this exact checkout. No resident
-          # objects or numerical solves are requested; exact-wheel acceptance is separate.
-          $ciPython = Join-Path $env:RADIA_CI_VENV 'Scripts/python.exe'
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not $vs) { throw 'VS2022 build tools are required' }
-          $toolset = (Get-Content (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
-          if ($toolset -notmatch '^14[.]44[.]') { throw 'Default MSVC 14.44 is required' }
-          $cl = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
-          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
-          $matlab = Join-Path $env:ProgramFiles 'MATLAB/R2026a'
-          $cuda = Join-Path $matlab 'sys/cuda/win64/cuda'
-          foreach ($file in @($ciPython, $cl, $vcvars, (Join-Path $cuda 'bin/nvcc.exe'))) {
-            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required build input missing: $file" }
-          }
-          & $ciPython -m pip install ninja
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $approval = Join-Path $env:RADIA_CI_OUTPUT_DIR 'python-gpu-build-admission.private.json'
-          @{ source_sha=$env:GITHUB_SHA; owner="native-release-$env:GITHUB_RUN_ID"; gpu_build_approved=$true;
-             scope='compile-only sm80; no GPU execution'; started_utc=[DateTimeOffset]::UtcNow.ToString('o') } |
-            ConvertTo-Json | Set-Content -LiteralPath $approval -Encoding utf8
-          $approvalHash = (Get-FileHash -LiteralPath $approval -Algorithm SHA256).Hash.ToLowerInvariant()
-          $gpuOutput = Join-Path $env:RUNNER_TEMP "radia-python-gpu-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $bat = Join-Path $env:RADIA_CI_OUTPUT_DIR 'build-python-gpu.private.cmd'
-          @('@echo off', "call `"$vcvars`" > nul", 'if errorlevel 1 exit /b %errorlevel%',
-            "`"$ciPython`" tools/build_python_gpu.py --cuda-root `"$cuda`" --matlab-root `"$matlab`" --host-compiler `"$cl`" --architectures 80 --output `"$gpuOutput`" --admission `"$approval`" --admission-sha256 $approvalHash",
-            'exit /b %errorlevel%') | Set-Content -LiteralPath $bat -Encoding utf8
-          & cmd.exe /d /c "`"$bat`""
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython tools/python_gpu_payload.py --output $gpuOutput --package src/radia --source-commit $env:GITHUB_SHA
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          # Source metadata comes from the same checkout, without installing
-          # Radia into a persistent runtime. setup.py declares prebuilt payloads.
-          & $ciPython setup.py egg_info
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $gpuPins = @(& $ciPython -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*d['project']['optional-dependencies']['gpu'], sep='\n')")
-          if ($LASTEXITCODE -ne 0 -or $gpuPins.Count -eq 0) { throw 'Expected exact GPU runtime metadata pins' }
-          & $ciPython -m pip install --only-binary=:all: @gpuPins
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The GPU runtime pins are the last dependency install of this job.
-          & $ciPython -I tools/verify_public_fe_sdk.py verify
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython tools/check_python_gpu_coexistence.py --source-commit $env:GITHUB_SHA --report (Join-Path $env:RADIA_CI_OUTPUT_DIR 'python-gpu-coexistence.json')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Upload Python GPU coexistence evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-gpu-coexistence
-          path: ${{ env.RADIA_CI_OUTPUT_DIR }}/python-gpu-coexistence*.json
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Build and check the licensed Cubit converter
-        if: github.ref_type == 'tag' || vars.RADIA_CUBIT_SDK_DIR != ''
-        env:
-          RADIA_CUBIT_SDK_DIR: ${{ vars.RADIA_CUBIT_SDK_DIR }}
-          OMP_NUM_THREADS: '16'
-          MKL_NUM_THREADS: '16'
-          CMAKE_BUILD_PARALLEL_LEVEL: '16'
-        run: |
-          if (!$env:RADIA_CUBIT_SDK_DIR) { throw 'Set RADIA_CUBIT_SDK_DIR to the licensed Cubit SDK for the Radia release wheel.' }
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          $vs = & $vswhere -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!$vs) { throw 'MSVC 14.44 is required for the Cubit converter' }
-          $dev = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
-          $settings = & cmd.exe /d /c ('call "{0}" -arch=amd64 -host_arch=amd64 -vcvars_ver=14.44 >nul && set' -f $dev)
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($setting in $settings) {
-              if ($setting -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
-          }
-          function Invoke-Affine($program, [string[]]$arguments) {
-              $quoted = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
-              & cmd.exe /d /c ('start "" /b /wait /belownormal /affinity FFFF "{0}" {1}' -f $program, $quoted)
-              if ($LASTEXITCODE -ne 0) { throw "$program failed with exit code $LASTEXITCODE" }
-          }
-          $python = Join-Path $env:RADIA_CI_VENV 'Scripts/python.exe'
-          $netgen = Get-ChildItem (Join-Path $env:RADIA_CI_VENV 'Lib/site-packages') -Filter NetgenConfig.cmake -Recurse | Select-Object -First 1
-          if (!$netgen) { throw 'The matched Netgen SDK configuration is missing' }
-          $cubit = Split-Path -Parent (Resolve-Path -LiteralPath $env:RADIA_CUBIT_SDK_DIR).Path
-          $work = Join-Path $env:RUNNER_TEMP "radia-cubit-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $env:PATH = "$cubit/bin;$(Split-Path -Parent $netgen.DirectoryName);$env:PATH"
-          Invoke-Affine (Get-Command cmake -ErrorAction Stop).Source @('-S', 'src/cubit_to_netgen', '-B', $work,
-              '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCUBIT_TO_NETGEN=ON', '-DNETGEN_CURVING_PYMODULE=ON',
-              "-DNetgen_DIR=$($netgen.DirectoryName)", "-DCubit_DIR=$env:RADIA_CUBIT_SDK_DIR", "-DPython3_EXECUTABLE=$python")
-          Invoke-Affine (Get-Command cmake -ErrorAction Stop).Source @('--build', $work)
-          Invoke-Affine (Get-Command ctest -ErrorAction Stop).Source @('--test-dir', $work, '--output-on-failure', '--no-tests=error')
-          Invoke-Affine $python @('-B', 'src/cubit_to_netgen/tests/cubit-cylinder.py', $cubit, $work, $work,
-              (Join-Path $env:RADIA_CI_OUTPUT_DIR 'cubit-cylinder.json')) *> (Join-Path $work 'cubit-private.log')
-          $converter = @(Get-ChildItem -LiteralPath $work -Filter 'cubit_to_netgen*.pyd')
-          if ($converter.Count -ne 1) { throw 'Expected one native Cubit converter' }
-          Copy-Item -LiteralPath $converter[0].FullName -Destination src/radia
-
-      - name: Build the published wheel
-        env:
-          RADIA_CUBIT_SDK_DIR: ${{ vars.RADIA_CUBIT_SDK_DIR }}
-        run: |
-          & "${{ github.workspace }}\Build_Wheel.ps1" -DryRun -RequirePythonGpu
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::Wheel build failed"
-            exit $LASTEXITCODE
-          }
-      - name: Verify exact wheel through clean public pip resolution
-        shell: pwsh
-        run: |
-          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
-          if ($wheels.Count -ne 1) { throw 'Expected one exact release wheel' }
-          $venv = Join-Path $env:RUNNER_TEMP "public-wheel-acceptance-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          if (Test-Path -LiteralPath $venv) { throw 'Expected a fresh acceptance path' }
-          python -m venv $venv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & (Join-Path $venv 'Scripts/python.exe') -I tools/verify_public_fe_sdk.py smoke --wheel $wheels[0].FullName --gpu
-          exit $LASTEXITCODE
-      - name: Upload native binary artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: radia-pyd
-          path: |
-            src/radia/*.pyd
-            src/radia/*.pyd.build.json
-            src/radia/*.dll
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload wheel artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: radia-wheel
-          path: dist/*.whl
-          if-no-files-found: error
-          retention-days: 7
-      - name: Seal exact-SHA GPU wheel
-        run: |
-          $sealed = Join-Path $env:RUNNER_TEMP "radia-gpu-wheel-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          New-Item -ItemType Directory -Path $sealed | Out-Null
-          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
-          if ($wheels.Count -ne 1) { throw 'Expected exactly one radia wheel' }
-          Copy-Item -LiteralPath $wheels[0].FullName -Destination $sealed
-          python tools/ci_gpu_artifact.py seal $sealed --sha $env:GITHUB_SHA
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "RADIA_GPU_WHEEL_DIR=$sealed" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Upload sealed GPU wheel
-        uses: actions/upload-artifact@v4
-        with:
-          name: gpu-radia-wheel
-          path: |
-            ${{ env.RADIA_GPU_WHEEL_DIR }}/*.whl
-            ${{ env.RADIA_GPU_WHEEL_DIR }}/gpu-artifact.json
-          if-no-files-found: error
-          retention-days: 30

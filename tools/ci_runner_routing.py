@@ -1,4 +1,4 @@
-"""Fail-closed workflow capability routing; stage3 exceptions are explicit debt."""
+"""Verify hosted runner selection and the source-only execution closure."""
 from __future__ import annotations
 import argparse
 import ast
@@ -10,7 +10,6 @@ from pathlib import Path
 import re
 import yaml
 
-CAPABILITIES = {'ci-light', 'ci-native', 'gpu-a100'}
 FORBIDDEN = re.compile(r'(?i)(?:matlab(?:engine)?|mexcuda|nvcc|simulink|cuda|cmake|msbuild|cl\.exe|build\.ps1)')
 OWNERS = {'radia', 'radia-simulink', 'radia-mcp', 'shared'}
 DENIED_IMPORTS = {'matlab', 'cupy', 'torch', 'ngsolve', 'netgen', 'cubit', '_radia_pybind'}
@@ -117,35 +116,19 @@ def audit_digest(root, job, paths, declaration):
 def validate(root, manifest=None, mode=None):
     manifest = manifest or json.loads((root / 'tools/ci_runner_routing.json').read_text(encoding='utf-8'))
     mode = mode or manifest['mode']
-    if mode not in ('stage3', 'final'): raise ValueError('unknown routing mode')
+    if mode != 'hosted':
+        raise ValueError('unknown routing mode')
     actual = workflows(root)
     if actual.keys() != manifest['jobs'].keys():
         raise ValueError(f'unclassified or removed jobs: {actual.keys() ^ manifest["jobs"].keys()}')
     for key, job in actual.items():
         rule = manifest['jobs'][key]
-        if rule.get('owner') not in OWNERS: raise ValueError(f'missing owner: {key}')
-        if rule['target'] == 'reusable':
-            # A job that only calls a workflow of this repository; the called
-            # workflow's own jobs are routed under their own keys.
-            called = job.get('uses', '')
-            if 'runs-on' in job or 'steps' in job or not called.startswith('./.github/workflows/')                     or not (root / called[2:]).is_file():
-                raise ValueError(f'reusable route changed: {key}')
-            continue
+        if rule.get('owner') not in OWNERS:
+            raise ValueError(f'missing owner: {key}')
         labels = job.get('runs-on')
-        local = isinstance(labels, list) and 'self-hosted' in labels
-        if rule['target'] == 'github-hosted':
-            if local or not isinstance(labels, str) or '${{' in labels: raise ValueError(f'hosted route changed: {key}')
-            continue
-        if not local: raise ValueError(f'local route changed: {key}')
-        caps = CAPABILITIES.intersection(labels)
-        if mode == 'stage3' and rule.get('legacy_100'):
-            if labels != ['self-hosted', 'Windows', 'X64', '100']: raise ValueError(f'legacy exception mismatch: {key}')
-            continue
-        expected = {'self-hosted', 'Windows', 'X64', rule['target']}
-        if mode == 'final' and rule['target'] != 'gpu-a100': expected.add('100')
-        if len(caps) != 1 or set(labels) != expected or len(labels) != len(expected):
-            raise ValueError(f'capability mismatch: {key}')
-        if rule.get('source_only') or rule['target'] == 'ci-light':
+        if labels not in ('ubuntu-latest', 'windows-2022') or rule['target'] != 'github-hosted':
+            raise ValueError(f'hosted route changed: {key}')
+        if rule.get('source_only'):
             declaration = manifest['light'].get(key)
             if not declaration: raise ValueError(f'missing light audit: {key}')
             if any(FORBIDDEN.search(x) for x in declaration['requirements']): raise ValueError(f'heavy requirement: {key}')
@@ -153,7 +136,7 @@ def validate(root, manifest=None, mode=None):
                 run = step.get('run', '')
                 if FORBIDDEN.search(run): raise ValueError(f'heavy light command: {key}')
                 uses = step.get('uses', '')
-                if uses and not uses.startswith(('actions/checkout@', 'actions/upload-artifact@')):
+                if uses and not uses.startswith(('actions/checkout@', 'actions/upload-artifact@', 'actions/setup-python@')):
                     raise ValueError(f'unaudited light action: {uses}')
             paths, imports = light_sources(root, declaration)
             denied = [(path, module) for path, module in imports if module.split('.')[0] in DENIED_IMPORTS]
@@ -171,7 +154,7 @@ def validate(root, manifest=None, mode=None):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=['stage3', 'final'])
+    parser.add_argument('--mode', choices=['hosted'])
     args = parser.parse_args()
     try: print(json.dumps(validate(Path(__file__).resolve().parents[1], mode=args.mode)))
     except (ValueError, KeyError) as error: parser.exit(1, str(error) + '\n')
