@@ -1,10 +1,11 @@
 """Installed Cubit layout for the package-based 2026.8 runtime.
 
-``daemon.py`` loads this file by path inside Cubit's bundled Python, so it
+``daemon.py`` loads this file by path inside the external daemon interpreter, so it
 must stay standard-library only and import nothing from ``radia_mcp``.
 """
 from pathlib import Path
 import os
+import re
 
 
 SUPPORTED_CUBIT_RELEASE = "2026.8"
@@ -60,10 +61,27 @@ def console_executable(bin_dir: Path) -> Path | None:
     return None
 
 
+def bundled_python_version(bin_dir: str | Path) -> tuple[int, int]:
+    '''Read the bundled interpreter ABI without launching it.'''
+    bundled = Path(bin_dir) / "python3"
+    versions = set()
+    for pattern in ("python*.dll", "lib/libpython*.so*"):
+        for library in bundled.glob(pattern):
+            match = re.fullmatch(r"python([0-9])([0-9]+)\.dll|libpython([0-9]+)\.([0-9]+)\.so(?:\.[0-9.]+)?", library.name)
+            if match:
+                versions.add(tuple(int(part) for part in match.groups() if part))
+    if len(versions) != 1:
+        raise RuntimeError(f"Cannot determine a unique Cubit Python ABI under {bundled}: {sorted(versions)}")
+    return versions.pop()
+
+
 def runtime_environment(bin_dir: Path) -> dict[str, str]:
-    """Process environment for Cubit's bundled Python (ACIS DLLs on PATH)."""
+    """Process environment for the external Cubit daemon (ACIS DLLs on PATH)."""
     env = os.environ.copy()
     acis = Path(bin_dir).parent / 'acis/code/bin'
-    if acis.is_dir():
-        env['PATH'] = str(acis) + os.pathsep + env.get('PATH', '')
+    env['PATH'] = os.pathsep.join((str(bin_dir), str(acis), env.get('PATH', '')))
+    if os.name != "nt":
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(
+            path for path in (str(bin_dir), str(acis), env.get('LD_LIBRARY_PATH')) if path
+        )
     return env

@@ -119,7 +119,7 @@ Missing process-inspection support fails rather than reporting a clean session.
 ```
 Claude Code (MCP client)
     → cubit-mcp (system Python 3.12)
-        → batch: daemon.py (Cubit bundled Python, stdio JSON-RPC)
+        → batch: daemon.py (external Python, stdio JSON-RPC)
             → probe_ops.py (SHARED probe queries — no transport drift)
                 → cubit.cmd(...) / cubit API
 ```
