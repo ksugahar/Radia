@@ -6250,15 +6250,26 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      NGSolve CoefficientFunction (VoxelCoefficient-based)
              )pbdoc");
 
+    const auto retain_kelvin_source = [](
+        int object, const std::array<double, 3>& kelvin_center, const char* binding_name) {
+        if (!std::all_of(kelvin_center.begin(), kelvin_center.end(),
+                         [](double coordinate) { return std::isfinite(coordinate); })) {
+            throw std::invalid_argument(std::string(binding_name) +
+                                        " kelvin_center must be finite");
+        }
+        return radia::ngsolve_bridge::CoefficientSource::Retain(object);
+    };
+
     using KelvinRadiaVectorPotential =
         radia::ngsolve_bridge::KelvinRadiaVectorPotentialCoefficient;
     py::class_<KelvinRadiaVectorPotential,
                std::shared_ptr<KelvinRadiaVectorPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaVectorPotential")
-        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+        .def(py::init([retain_kelvin_source](
+                         int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaVectorPotential>(
-                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaVectorPotential"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6286,10 +6297,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaFluxDensity,
                std::shared_ptr<KelvinRadiaFluxDensity>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFluxDensity")
-        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+        .def(py::init([retain_kelvin_source](
+                         int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFluxDensity>(
-                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaFluxDensity"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6309,10 +6321,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaFieldStrength,
                std::shared_ptr<KelvinRadiaFieldStrength>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFieldStrength")
-        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+        .def(py::init([retain_kelvin_source](
+                         int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFieldStrength>(
-                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaFieldStrength"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
@@ -6333,10 +6346,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<KelvinRadiaScalarPotential,
                std::shared_ptr<KelvinRadiaScalarPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaScalarPotential")
-        .def(py::init([](int object, std::array<double, 3> kelvin_center,
+        .def(py::init([retain_kelvin_source](
+                         int object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaScalarPotential>(
-                     radia::ngsolve_bridge::CoefficientSource::Retain(object),
+                     retain_kelvin_source(object, kelvin_center, "KelvinRadiaScalarPotential"),
                      kelvin_center, radius, physical_center);
              }),
              py::arg("radia_obj"), py::arg("kelvin_center"),
