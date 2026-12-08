@@ -7,12 +7,14 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
 
 ## Select the source and environment
 
-- The build host is CPU-only: CPU builds, CPU CI, early debugging and CPU
-  release-candidate preparation. It compiles no CUDA/nvcc/mexcuda, installs no
-  NVIDIA/cuDSS packages and runs no GPU work. Windows GPU builds (Python GPU
-  wheel, CUDA MEX) and their CI and qualification run on the Windows GPU
-  validation host; Linux GPU build debugging runs on the supercomputer outside
-  CI. Transfer reviewed source to an isolated checkout; recover
+- The build host builds and tests the Python CPU route (pybind11) as the
+  pre-push check, and the MEX CPU route in the Simulink phase. CUDA is a
+  compile check only (MATLAB-bundled nvcc 12.8, sm_80): no GPU execution, no
+  CUDA context, no NVIDIA runtime/cuDSS packages. Windows CPU release wheels
+  are built by hosted CI (`windows-2022`); GPU development and validation run
+  on the supercomputer's GB200 nodes outside CI (see `linux-gpu-build`,
+  `flow2-build`). There is no Windows GPU distribution and the CUDA MEX build
+  is paused. Transfer reviewed source to an isolated checkout; recover
   artifacts/provenance to durable storage; never replace user runtimes.
 - Read the selected checkout's AGENTS.md, Build.ps1 parameters, and relevant
   CMake targets. Do not redirect a clean worktree build into the shared WIP tree.
@@ -37,11 +39,11 @@ Run from the selected repository root:
 ```powershell
 pwsh -NoProfile -File ./Build.ps1 -RadiaOnly
 pwsh -NoProfile -File ./Build.ps1 -AxiFemOnly
-# Windows GPU validation host only:
-pwsh -NoProfile -File ./Build.ps1 -CudaMexOnly
+# CUDA MEX: paused (no GPU build until an affordable GPU host exists)
 ```
 
-Radia CPU execution uses Python/pybind11; GPU execution uses MATLAB mexcuda.
+Radia CPU execution uses Python/pybind11; the Python GPU route is built and run
+on Linux GB200 only.
 These switches are mutually exclusive. Use the one needed by the change.
 Omitting them invokes the full build. Read current implementation before using
 `-Rebuild` or `-Test`; neither is the default for a focused maintenance fix.
@@ -60,8 +62,8 @@ Use Build.ps1's current propagation paths, not historical .ccl/plugin recipes.
   performance evidence belongs in validation_test with result JSON; do not
   launch the entire suite merely because compilation finished.
 - Record source SHA, interpreter/runtime versions, target and artifact hashes.
-  Follow release-quad for deployment; the build host keeps a CPU-only editable
-  development install, and the validation host consumes verified artifacts.
+  Follow release-quad for deployment; the build host keeps an editable
+  development install, and every other runtime consumes verified artifacts.
   MCP client reconnection is separate from file installation.
 
 ## Other distributions

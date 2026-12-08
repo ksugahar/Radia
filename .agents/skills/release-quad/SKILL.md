@@ -12,18 +12,20 @@ the release owner for publication.
 | Order | Role | Work and evidence |
 | --- | --- | --- |
 | 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Freeze the source and build the CPU release candidate. Record its artifact hashes. |
-| 2 | Linux GPU host | Build Linux Python GPU artifacts from the frozen source. Verify the artifacts on the intended device architecture. |
-| 2 | Windows GPU host | Build Windows Python GPU artifacts from the frozen source. Use the reviewed Windows CUDA and compiler configuration. |
-| 3 | Designated validation roles | Verify the exact hashes before execution. Run the applicable native, numerical, and package acceptance checks on the verified-wheel runtimes. |
+| 2 | Hosted Windows CI | Build the Windows CPU wheel from the frozen source (`windows-2022`, MSVC 14.44 checked) and run its suite and the adopted validation cases on that exact wheel. |
+| 2 | Linux GPU host (lab) | Optional: build and run the GPU route on GB200 from the frozen source. A pass backs a GPU claim in the release notes; without it the GPU route is marked experimental. |
+| 3 | Release owner's check | Verify that every receipt and the wheel to publish belong to the frozen SHA (recomputed hashes). |
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
-Resolve the machine mapping privately. The CPU build host stops at CPU
-candidate preparation. Schedule CUDA compilation, GPU CI, and GPU execution
-on the assigned GPU hosts. The validation host runs verified wheels only:
-`phase8 --source-sha SHA --manifest FILE` installs the hash-verified published
-lane wheel into its runtime, never an editable source. After freezing the CPU candidate source and dependency identities, the Linux and
-Windows GPU builds may proceed in parallel. The coordinated handoff requires all
-three lane receipts for the same source SHA.
+Resolve the machine mapping privately. The build host stops at CPU candidate
+preparation and runs CUDA as a compile check only; GPU execution happens only
+on GB200 (lab, outside CI). The A100 validation host and the Windows GPU
+distribution are retired (2026-12-08). Deployment runtimes take verified
+wheels only: `phase8 --source-sha SHA --manifest FILE` installs the
+hash-verified published wheel, never an editable source. The release needs the
+hosted Windows CPU receipt for the frozen SHA; a GB200 receipt for the same SHA
+is needed only for a GPU claim. The controller's lane table below is being
+reduced to this gate.
 
 ## Acceptance and handoff
 
