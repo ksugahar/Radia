@@ -24,7 +24,7 @@ struct FormInput {
     const double* table = nullptr;     // ncls * nq * nl * 3
     const double* dgeo = nullptr;      // nq * ngeo * dim, with nodes
     const double* jacobian = nullptr;  // ne * nq * 3 * dim, on curved elements
-    const double* tensor = nullptr;    // ne * nq * 6: symmetric xx xy xz yy yz zz, LAW_GRAD in a volume only
+    const double* tensor = nullptr;    // ne * nq * 6: symmetric xx xy xz yy yz zz, LAW_GRAD or LAW_CURL in a volume
 };
 
 struct GroupInput {
@@ -57,6 +57,7 @@ struct AmgReport {
 struct AmsOptions {
     int cycles = 1;
     double omega = 1.;
+    bool beta_zero = false;
 };
 
 // Element split of the BDDC preconditioner. Local positions are uniform across a
@@ -85,7 +86,7 @@ public:
     // New point tensors of the stiffness forms, one array per group or null. The
     // operator values are rebuilt on the device on the same pattern, and any
     // preconditioner is dropped: build it again before the next solve.
-    void update_tensors(const std::vector<const double*>& tensors);
+    void update_tensors(const std::vector<const double*>& tensors, bool reuse_ams = false);
 
     // Action of an assembled operator on a host probe vector. Which is 0 for the
     // real part, 1 for the imaginary part and 2 for the auxiliary real operator.

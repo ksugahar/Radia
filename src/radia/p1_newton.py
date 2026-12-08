@@ -131,8 +131,9 @@ class ElementCurl:
     integral of the order-zero L2 function).
     """
 
-    def __init__(self, fes, *, constant_reluctivity=None):
-        system = _sparsesolv().LowestOrderCurlSystem(fes, coefficient=constant_reluctivity)
+    def __init__(self, fes, *, constant_reluctivity=None, geometry_only=False):
+        options = {"geometry_only": True} if geometry_only else {}
+        system = _sparsesolv().LowestOrderCurlSystem(fes, coefficient=constant_reluctivity, **options)
         self.ndof = int(fes.ndof)
         self.dofs = system["dofs"]
         self.coefficients = system["curl"]
@@ -140,8 +141,8 @@ class ElementCurl:
         self.weight = self.volume
         if np.any(self.volume <= 0.0):
             raise RuntimeError("non-positive element volumes")
-        self.matrix = system["matrix"]
-        self.positions = system["positions"]
+        self.matrix = system.get("matrix")
+        self.positions = system.get("positions")
         self.constant_reluctivity = (None if constant_reluctivity is None
                                      else np.asarray(constant_reluctivity, dtype=float).copy())
 
@@ -217,7 +218,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
                     newton_tolerance=1e-3, field_tolerance=None, max_iterations=40,
                     max_halvings=6, cg_tolerance=1e-8, cg_max_iterations=2000, inexact=True,
                     linear_floor=True, ic_shift=1.05, source_projection_order=2,
-                    observation_points=None, progress=None):
+                    observation_points=None, progress=None, Backend="cpu"):
     """Nonlinear magnetostatics with lowest-order Nedelec A and Newton.
 
     Exactly one of ``source_cf`` (reduced A, vacuum source flux density B_s)
@@ -244,6 +245,9 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
     phase timings) and, with ``observation_points``, ``observation_B_T``.
     """
     ssn = _sparsesolv()
+    if Backend not in ("cpu", "gpu"):
+        raise ValueError("Backend must be cpu or gpu")
+    device_route = Backend == "gpu"
     if ssn.TaskManagerActive():
         raise RuntimeError("solve_p1_newton must be called outside ngsolve.TaskManager: the native "
                            "AMS setup refuses to run inside one; the solver owns its parallel regions")
@@ -267,7 +271,9 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
     if beta_zero is None:
         beta_zero = linear_solver == "ams" and gauge_epsilon == 0.0
     if mixed_precision is None:
-        mixed_precision = bool(beta_zero)
+        mixed_precision = bool(beta_zero) and not device_route
+    if device_route and (not beta_zero or linear_solver != "ams" or current_cf is not None or mixed_precision):
+        raise ValueError("device P1 Newton requires real double-precision beta-zero AMS and a reduced-A source")
     if beta_zero and (linear_solver != "ams" or gauge_epsilon != 0.0):
         raise ValueError("beta_zero requires linear_solver='ams' and gauge_epsilon=0")
     if linear_solver == "ams" and gauge_epsilon == 0.0 and not beta_zero:
@@ -286,10 +292,11 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
     free = np.fromiter(fes.FreeDofs(), dtype=bool, count=fes.ndof)
     with ng.TaskManager():
         t0 = time.perf_counter()
-        curl = ElementCurl(fes, constant_reluctivity=constant_reluctivity(mesh.ne, iron_numbers))
+        curl = ElementCurl(fes, geometry_only=True) if device_route else ElementCurl(
+            fes, constant_reluctivity=constant_reluctivity(mesh.ne, iron_numbers))
         timing["element_system_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
-        gradient = lowest_order_gradient(fes)
+        gradient = None if device_route else lowest_order_gradient(fes)
         timing["gradient_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         load = np.zeros(fes.ndof)
@@ -333,7 +340,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
                                      "divergence-free current (radia.meshed_current) or gauge_epsilon > 0")
         timing["source_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
-        jacobian = IronJacobian(fes, curl, iron_numbers, gauge_epsilon * NU0)
+        jacobian = None if device_route else IronJacobian(fes, curl, iron_numbers, gauge_epsilon * NU0)
         timing["jacobian_setup_s"] = time.perf_counter() - t0
         mass = None
         if gauge_epsilon > 0.0:
@@ -369,14 +376,29 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
     rhs = solution.vec.CreateVector()
     update = solution.vec.CreateVector()
     ams = None
+    device = None
+    if device_route:
+        from radia import fem_gpu
+        coefficients = fem_gpu.Coefficients(stiff=1.0, stiff_aux=1.0)
+        tensor = np.zeros((mesh.ne, 6))
+        tensor[:, [0, 3, 5]] = NU0
     history, converged, change = [], r0 == 0.0, 0.0
     for iteration in range(1, int(max_iterations) + 1):
         if converged:
             break
         row = {"iteration": iteration, "residual_relative": r_norm / r0}
         t0 = time.perf_counter()
-        with ng.TaskManager():
-            jacobian.refresh(nu, q, b)
+        if device_route:
+            for column, (i, j) in enumerate(((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))):
+                values = q * b[:, i] * b[:, j]
+                tensor[iron_numbers, column] = values + nu if i == j else values
+            if device is None:
+                device = fem_gpu.DeviceSystem(fes, coefficients, element_tensors=tensor)
+            else:
+                device.update_tangent(element_tensors=tensor, reuse_ams=reuse_hierarchy)
+        else:
+            with ng.TaskManager():
+                jacobian.refresh(nu, q, b)
         row["assembly_s"] = time.perf_counter() - t0
         tolerance = float(cg_tolerance)
         if inexact:
@@ -394,7 +416,17 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
         rhs.FV().NumPy()[:] = np.where(free, -r, 0.0)
         update[:] = 0.0
         t0 = time.perf_counter()
-        if linear_solver == "ams":
+        if device_route:
+            if device.preconditioner is None:
+                device.setup("ams", beta_zero=True)
+            row["preconditioner_s"] = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            device_result = device.solve(rhs.FV().NumPy(), tolerance=tolerance,
+                                         max_iterations=int(cg_max_iterations),
+                                         _relative_residual_limit=tolerance * (1.0 + 1e-9))
+            update.FV().NumPy()[:] = device_result["solution"]
+            row["cg_iterations"] = int(device_result["iterations"])
+        elif linear_solver == "ams":
             if ams is None:
                 ams = ssn.HypreBasedAMSPreconditioner(
                     mat=jacobian.matrix, grad_mat=gradient, freedofs=fes.FreeDofs(),
@@ -446,13 +478,17 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
                 update.data = copy.Inverse(fes.FreeDofs(), inverse=direct_inverse_type()) * rhs
             row["cg_iterations"] = None
         row["solve_s"] = time.perf_counter() - t0
-        check = rhs.CreateVector()
-        with ng.TaskManager():
-            check.data = rhs - jacobian.matrix * update
         rhs_norm = max(float(np.linalg.norm(rhs.FV().NumPy()[free])), 1e-300)
-        linear = float(np.linalg.norm(check.FV().NumPy()[free]) / rhs_norm)
+        if device_route:
+            check_norm = device_result["true_residual"] * rhs_norm
+        else:
+            check = rhs.CreateVector()
+            with ng.TaskManager():
+                check.data = rhs - jacobian.matrix * update
+            check_norm = float(np.linalg.norm(check.FV().NumPy()[free]))
+        linear = check_norm / rhs_norm
         row["linear_relative_residual"] = linear
-        scaled_linear = float(np.linalg.norm(check.FV().NumPy()[free]) / linear_scale)
+        scaled_linear = check_norm / linear_scale
         row["linear_scaled_relative_residual"] = scaled_linear
         if (not math.isfinite(linear) or scaled_linear > RELATIVE_LIMIT
                 or linear > tolerance * (1.0 + 1e-9)):
@@ -492,7 +528,9 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
              "reuse_hierarchy": bool(reuse_hierarchy), "mixed_precision": bool(mixed_precision),
              "inexact": bool(inexact), "linear_floor": bool(linear_floor), "ndof": int(fes.ndof),
              "iron_elements": int(len(iron_numbers)), "history": history, "setup_s": timing,
-             "total_s": time.perf_counter() - started}
+             "total_s": time.perf_counter() - started, "backend": Backend}
+    if device is not None:
+        stats["transfer_ledger"] = device.ledger()
     if not converged:
         raise RuntimeError(f"first-order Newton did not converge in {max_iterations} iterations "
                            f"(relative residual {r_norm / r0:.2e}, B change {change:.2e})")
