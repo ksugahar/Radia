@@ -41,6 +41,7 @@ public:
     std::unique_ptr<Bddc> bddc;
     Dev<int> edge_vertices;
     Dev<double> coordinates;
+    int nv = 0;
     std::vector<std::pair<std::string, double>> timing;
 
     const double* values(int which) const {
@@ -93,25 +94,32 @@ public:
     void require_one_preconditioner() const {
         if (amg || ams || bddc) throw std::runtime_error("FEM device route: a preconditioner was already built");
     }
-    void upload_edges(int nedge, int nv, const int* edges, const double* coords) {
+    void upload_edges(int nedge, const int* edges) {
+        if (!coordinates.p || !edges || nedge <= 0)
+            throw std::runtime_error("FEM device route: AMS needs mesh edges and coordinates");
         for (int e = 0; e < nedge; ++e)
             if (edges[2 * e] < 0 || edges[2 * e + 1] >= nv || edges[2 * e] >= edges[2 * e + 1])
                 throw std::runtime_error("FEM device route: edge " + std::to_string(e) + " is not ordered low to high within the vertices");
-        for (int i = 0; i < 3 * nv; ++i)
-            if (!std::isfinite(coords[i])) throw std::runtime_error("FEM device route: nonfinite vertex coordinate");
         edge_vertices = upload(ledger, "mesh.edge_vertices", edges, size_t(nedge) * 2);
-        coordinates = upload(ledger, "mesh.coordinates", coords, size_t(nv) * 3);
     }
 };
 
-System::System(int ndof, bool complex_values, const std::vector<GroupInput>& groups, const int* free_dofs)
+System::System(int ndof, bool complex_values, const std::vector<GroupInput>& groups, const int* free_dofs,
+               int nv, const double* coordinates)
     : impl_(new Impl) {
     for (int i = 0; i < ndof; ++i)
         if (free_dofs[i] != 0 && free_dofs[i] != 1) throw std::runtime_error("FEM device route: the free DOF mask must hold 0 or 1");
     impl_->complex_values = complex_values;
     device_memory().peak = device_memory().live;
     Stage stage(impl_->timing, "assembly_seconds");
-    assemble(impl_->ledger, impl_->op, ndof, complex_values, groups, free_dofs);
+    impl_->nv = nv;
+    if (coordinates) {
+        for (size_t i = 0; i < size_t(nv) * 3; ++i)
+            if (!std::isfinite(coordinates[i]))
+                throw std::runtime_error("FEM device route: nonfinite vertex coordinate");
+        impl_->coordinates = upload(impl_->ledger, "mesh.coordinates", coordinates, size_t(nv) * 3);
+    }
+    assemble(impl_->ledger, impl_->op, ndof, complex_values, groups, free_dofs, nv, impl_->coordinates);
 }
 System::~System() = default;
 
@@ -140,29 +148,29 @@ AmgReport System::setup_amg(int min_coarse, double theta) {
     return report;
 }
 
-std::vector<AmgReport> System::setup_ams(int nedge, int nv, const int* edges, const double* coords, int min_coarse, double theta,
+std::vector<AmgReport> System::setup_ams(int nedge, const int* edges, int min_coarse, double theta,
                                          const AmsOptions& options) {
     Impl& m = *impl_;
     m.require_one_preconditioner();
     if (options.beta_zero && m.complex_values)
         throw std::runtime_error("FEM device AMS beta-zero requires a real system");
     Stage stage(m.timing, "preconditioner_seconds");
-    m.upload_edges(nedge, nv, edges, coords);
+    m.upload_edges(nedge, edges);
     auto route = std::make_unique<Ams>();
-    std::vector<AmgReport> reports = route->build(m.ledger, m.op.view(m.op.aux.p), m.op.plan.nnz, m.op.free_dofs.p, m.op.aux.p, nedge, nv,
+    std::vector<AmgReport> reports = route->build(m.ledger, m.op.view(m.op.aux.p), m.op.plan.nnz, m.op.free_dofs.p, m.op.aux.p, nedge, m.nv,
                                                   m.edge_vertices.p, m.coordinates.p, min_coarse, theta, options.beta_zero);
     m.ams = std::move(route);
     return reports;
 }
 
-std::vector<AmgReport> System::setup_bddc(const std::vector<BddcGroupInput>& split, const int* wb_of_dof, int nw, int nedge, int nv,
-                                          const int* edges, const double* coords, int cycles, int min_coarse, double theta) {
+std::vector<AmgReport> System::setup_bddc(const std::vector<BddcGroupInput>& split, const int* wb_of_dof, int nw, int nedge,
+                                          const int* edges, int cycles, int min_coarse, double theta) {
     Impl& m = *impl_;
     m.require_one_preconditioner();
     Stage stage(m.timing, "preconditioner_seconds");
-    if (nedge > 0) m.upload_edges(nedge, nv, edges, coords);
+    if (nedge > 0) m.upload_edges(nedge, edges);
     auto route = std::make_unique<Bddc>();
-    std::vector<AmgReport> reports = route->build(m.ledger, m.op, m.complex_values, split, wb_of_dof, nw, nedge, nv,
+    std::vector<AmgReport> reports = route->build(m.ledger, m.op, m.complex_values, split, wb_of_dof, nw, nedge, m.nv,
                                                   m.edge_vertices.p, m.coordinates.p, cycles, min_coarse, theta);
     m.bddc = std::move(route);
     return reports;

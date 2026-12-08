@@ -31,7 +31,7 @@ struct GroupInput {
     int dim = 3, ne = 0, nl = 0, ncls = 0, ngeo = 0;
     const int* dofs = nullptr;      // ne * nl
     const int* cls = nullptr;       // ne
-    const double* nodes = nullptr;  // ne * ngeo * 3
+    const int* vertices = nullptr;  // ne * ngeo; curved groups use Jacobians
     const double* coef = nullptr;   // ne * COLUMNS
     FormInput stiff, mass;
 };
@@ -70,18 +70,18 @@ struct BddcGroupInput {
 
 class System {
 public:
-    System(int ndof, bool complex_values, const std::vector<GroupInput>& groups, const int* free_dofs);
+    System(int ndof, bool complex_values, const std::vector<GroupInput>& groups, const int* free_dofs,
+           int nv, const double* coordinates);
     ~System();
     System(const System&) = delete;
     System& operator=(const System&) = delete;
 
     // Each preconditioner is built on the device from the assembled operators.
     AmgReport setup_amg(int min_coarse, double theta);
-    std::vector<AmgReport> setup_ams(int nedge, int nv, const int* edge_vertices, const double* coordinates,
+    std::vector<AmgReport> setup_ams(int nedge, const int* edge_vertices,
                                      int min_coarse, double theta, const AmsOptions& options);
     std::vector<AmgReport> setup_bddc(const std::vector<BddcGroupInput>& split, const int* wb_of_dof, int nw,
-                                      int nedge, int nv, const int* edge_vertices, const double* coordinates,
-                                      int cycles, int min_coarse, double theta);
+                                      int nedge, const int* edge_vertices, int cycles, int min_coarse, double theta);
 
     // New point tensors of the stiffness forms, one array per group or null. The
     // operator values are rebuilt on the device on the same pattern, and any
