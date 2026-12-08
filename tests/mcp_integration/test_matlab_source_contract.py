@@ -44,9 +44,25 @@ def test_acoustic_validation_references_stay_out_of_native_gateways(monkeypatch)
 def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     root = Path(__file__).resolve().parents[2]
     readme = (root / "README.md").read_text(encoding="utf-8")
-    assert "CPU execution belongs to `radia`" in readme
-    assert "GPU kernels belong to `radia-simulink`" in readme
-    assert "explicitly selected CPU route compiled with mexcuda" in readme
-    assert "creates no CUDA context" in readme
-    assert "no implicit fallback" in readme
+    distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
+    paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]
+    assert any(all(term in paragraph for term in (
+        "Windows", "Radia wheel", "Python CPU", "pybind11", "NGSolve", "Python GPU", "Linux GB200",
+    )) for paragraph in paragraphs)
+    assert any(all(term in paragraph for term in (
+        "packages/radia-simulink/README.md", "MATLAB and Simulink", "CUDA MEX", "paused",
+    )) for paragraph in paragraphs)
+
+    from packaging.requirements import Requirement
+    import tomllib
+
+    metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    gpu_requirements = [Requirement(value) for value in metadata["project"]["optional-dependencies"]["gpu"]]
+    assert gpu_requirements
+    for requirement in gpu_requirements:
+        assert requirement.marker is not None, requirement
+        assert requirement.marker.evaluate({"sys_platform": "linux"}), requirement
+        assert not requirement.marker.evaluate({"sys_platform": "win32"}), requirement
+    distribution_ci = json.loads((root / "tools/ci_distribution_manifest.json").read_text(encoding="utf-8"))
+    assert distribution_ci["lanes"]["radia-simulink-release"]["status"] == "paused"
     assert "Build.ps1 -MatlabMexOnly" not in readme
