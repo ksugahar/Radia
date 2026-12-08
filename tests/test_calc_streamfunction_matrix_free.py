@@ -11,6 +11,9 @@ ng = pytest.importorskip("ngsolve")
 from radia.panels import calc_streamfunction as cs  # noqa: E402
 from radia.stream_function import RegularizedTSVD, aca_tsvd  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
+
+
 PTS = np.array([[x, y, z] for x in (-0.01, 0.0, 0.01)
                 for y in (-0.008, 0.012) for z in (-0.02, 0.0, 0.015)])
 
