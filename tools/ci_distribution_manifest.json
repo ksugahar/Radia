@@ -2248,18 +2248,6 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/ams_refresh.cuh",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Device AMS hierarchy refresh consumed by the Python and MEX builders."
-      },
-      "selection": "all_owners"
-    },
-    {
       "pattern": "src/core/gpu/fem/fem_amg.cuh",
       "owners": [
         "radia",
