@@ -1345,7 +1345,20 @@ def _contour_levels(psi_v, n):
     return list(np.linspace(lo, hi, n + 2)[1:-1])
 
 
-def _contour_segments(verts, fv, tris, level):
+def _surface_sheet_labels(tris, n_vertices):
+    """Label vertices by connected surface triangles, ignoring unused vertices."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    a, b, c = np.asarray(tris).T
+    starts, ends = np.r_[a, b, c], np.r_[b, c, a]
+    adjacency = coo_matrix((np.ones(len(starts)), (starts, ends)),
+                           shape=(n_vertices, n_vertices))
+    _, labels = connected_components(adjacency, directed=False)
+    return labels if np.unique(labels[a]).size > 1 else None
+
+
+def _contour_segments(verts, fv, tris, level, *, sheets=None, segment_sheets=None):
     """Marching-triangles iso-segments of (fv - level) == 0 on the surface."""
     segs = []
     for (a, b, c) in tris:
@@ -1357,6 +1370,8 @@ def _contour_segments(verts, fv, tris, level):
                 pts.append(verts[i] + t * (verts[j] - verts[i]))
         if len(pts) == 2:
             segs.append((pts[0], pts[1]))
+            if segment_sheets is not None:
+                segment_sheets.append(sheets[a])
     return segs
 
 
@@ -1378,7 +1393,7 @@ def _ref_subtriangulation(sub):
     return refpts, subtris
 
 
-def _contour_segments_hp(coil, gfu, levels, sub):
+def _contour_segments_hp(coil, gfu, levels, sub, *, sheets=None, segment_sheets=None):
     """Order-p ('high-p') iso-contours: subdivide each surface triangle into
     sub^2 micro-triangles in reference coordinates and evaluate the FULL-order
     psi GridFunction at every micro-vertex via ``GetTrafo`` (so the contour
@@ -1412,6 +1427,8 @@ def _contour_segments_hp(coil, gfu, levels, sub):
                         pts.append(P[i] + t * (P[j] - P[i]))
                 if len(pts) == 2:
                     out[L].append((pts[0], pts[1]))
+                    if segment_sheets is not None:
+                        segment_sheets[L].append(sheets[el.vertices[0].nr])
     if n_nontri:                             # No-Fallback: do not silently drop
         raise ValueError(
             f"--contour-sub > 1 (high-order contour) needs a TRIANGULAR surface "
@@ -1421,7 +1438,7 @@ def _contour_segments_hp(coil, gfu, levels, sub):
     return out
 
 
-def _segs_to_polylines(segs, tol):
+def _segs_to_polylines(segs, tol, *, segment_sheets=None, loop_sheets=None):
     """Chain iso-segments into polylines (loops/arcs) by snapping shared
     endpoints (adjacent triangles emit identical crossing points on a shared
     edge, so exact-match snapping is robust)."""
@@ -1436,12 +1453,16 @@ def _segs_to_polylines(segs, tol):
         return idx[key]
 
     adj = {}
-    for a, b in segs:
+    vertex_sheets = {}
+    for i, (a, b) in enumerate(segs):
         ia, ib = gid(a), gid(b)
         if ia == ib:
             continue
         adj.setdefault(ia, []).append(ib)
         adj.setdefault(ib, []).append(ia)
+        if segment_sheets is not None:
+            for vertex in (ia, ib):
+                vertex_sheets.setdefault(vertex, set()).add(segment_sheets[i])
     coords = np.array(coords) if coords else np.zeros((0, 3))
     visited = set()
     polylines = []
@@ -1465,6 +1486,9 @@ def _segs_to_polylines(segs, tol):
                     break
             if len(poly) >= 2:
                 polylines.append(coords[poly])
+                if loop_sheets is not None:
+                    labels = set().union(*(vertex_sheets[i] for i in poly))
+                    loop_sheets.append(labels.pop() if len(labels) == 1 else None)
     return polylines
 
 
@@ -1567,8 +1591,78 @@ def _dedupe(path, tol=1e-10):
     return np.array(keep)
 
 
+def _nested_order(loops, indices, axes):
+    # Confirm that each inner polygon is contained by the next larger one.
+    polygons = {i: loops[i][:-1, axes] for i in indices}
+    order = sorted(indices, key=lambda i: abs(np.sum(
+        np.cross(np.c_[polygons[i], np.zeros(len(polygons[i]))],
+                 np.c_[np.roll(polygons[i], -1, axis=0), np.zeros(len(polygons[i]))])[:, 2])),
+                   reverse=True)
+    for outer, inner in zip(order, order[1:]):
+        x, y = polygons[outer].T
+        xx, yy = np.roll(x, -1), np.roll(y, -1)
+        px, py = polygons[inner].T[:, :, None]
+        rises = (y > py) != (yy > py)
+        # Compare intersection x without dividing by horizontal-edge slopes.
+        dx, dy = xx - x, yy - y
+        side = (px - x) * dy < (py - y) * dx
+        inside = np.count_nonzero(rises & (side == (dy > 0)), axis=1) % 2
+        if not np.all(inside):
+            return None
+    return order
+
+
+def _sheet_chain_orders(loops, sheets, gaps, seed):
+    """Group visits by sheet, retaining the winding of each oriented loop."""
+    if sheets is None or None in sheets or len(set(sheets)) < 2:
+        return
+
+    from itertools import product
+
+    groups = {}
+    for i in seed:
+        groups.setdefault(sheets[i], []).append(i)
+    options = []
+    for members in groups.values():
+        xyz = np.vstack([loops[i] for i in members])
+        _, singular, axes = np.linalg.svd(xyz - xyz.mean(axis=0), full_matrices=False)
+        if singular[-1] > 1e-8 * singular[0]:
+            # A planar orientation test cannot distinguish lobes on a curved sheet.
+            options.append([members])
+            continue
+
+        normal = axes[-1]
+        projection = np.delete(np.arange(3), np.argmax(np.abs(normal)))
+        polarity = {}
+        for i in members:
+            p = loops[i] - loops[i][0]
+            area = np.cross(p[:-1], p[1:]).sum(axis=0) @ normal
+            polarity.setdefault(area >= 0, []).append(i)
+
+        local_orders = [[], [], [], []]
+        for lobe in polarity.values():
+            nn = _nn_order([loops[i].mean(axis=0) for i in lobe])
+            two = _two_opt_order(gaps[np.ix_(lobe, lobe)], nn)
+            nn = [lobe[j] for j in nn]
+            two = [lobe[j] for j in two]
+            nested = _nested_order(loops, lobe, projection)
+            for order, part in zip(local_orders, (nn, two, nested or two,
+                                                   nested[::-1] if nested else two)):
+                order.extend(part)
+        options.append(list(dict.fromkeys(map(tuple, local_orders))))
+
+    # Explore the local combinations for two sheets. For larger stacks keep
+    # the search linear in the available local orders.
+    choices = (product(*options) if len(options) == 2 else
+               ([group[i % len(group)] for group in options]
+                for i in range(max(map(len, options)))))
+    for choice in choices:
+        yield [i for group in choice for i in group]
+        yield [i for group in reversed(choice) for i in group]
+
+
 def _field_aware_chain(loops, signs, mpts, target_flat, vector_b,
-                       n_cut=None, passes=None):
+                       n_cut=None, passes=None, *, sheets=None):
     """Field-aware single-stroke chain (geometry-independent): visit the
     sign-aligned contour loops in a good order, then choose each loop's
     ENTRY/EXIT point (the cut) by coordinate descent to minimise the full
@@ -1683,7 +1777,8 @@ def _field_aware_chain(loops, signs, mpts, target_flat, vector_b,
 
     nn = _nn_order([p.mean(axis=0) for p in L0])
     cands = [nn]
-    two = _two_opt_order(_loop_gap_matrix(L0), list(nn))
+    gaps = _loop_gap_matrix(L0)
+    two = _two_opt_order(gaps, list(nn))
     if two != nn:
         cands.append(two)
     # (A lobe-aware order -- group loops by current sense, cross at the saddle --
@@ -1691,6 +1786,9 @@ def _field_aware_chain(loops, signs, mpts, target_flat, vector_b,
     # sits at the DSV centre, so a SHORT crossover there contaminates the target
     # MORE than a long one routed away from it.  The "shorter rungs != better
     # field" trap; the cut-opt already finds the field-best of {nn, 2-opt}.)
+    for order in _sheet_chain_orders(L0, sheets, gaps, two):
+        if order not in cands:
+            cands.append(order)
     best = None
     for order in cands:
         chain, clen, err = optimize(order)
@@ -2994,6 +3092,7 @@ def run_manufacture(args):
         clen = _char_len(verts, tris)
         tol = max(1e-12, 1e-6 * clen)
 
+        loop_sheets = None
         # IH-resonance design: pick the turn count (nlevels) whose single-stroke
         # coil inductance resonates -- L_target = 1/(omega^2 C).  Unlike the
         # gradient-coil min-inductance objective, IH wants a SPECIFIC L (so the
@@ -3094,16 +3193,24 @@ def run_manufacture(args):
                 levels = _contour_levels(psi_v, args.nlevels)
                 lvl_rms0 = lvl_rms = None
             sub = max(1, int(getattr(args, "contour_sub", 1)))
+            sheets = _surface_sheet_labels(tris, len(verts)) if args.chain != "nn" else None
+            loop_sheets = [] if sheets is not None else None
+            loops = []
             if sub > 1:                              # order-p curved contour
-                hp = _contour_segments_hp(coil, gfu, levels, sub)
-                loops = []
-                for lev in levels:
-                    loops.extend(_segs_to_polylines(hp[lev], tol))
-            else:                                    # vertex-linear (fast default)
-                loops = []
+                provenance = {lev: [] for lev in levels} if sheets is not None else None
+                hp = _contour_segments_hp(coil, gfu, levels, sub, sheets=sheets,
+                                          segment_sheets=provenance)
                 for lev in levels:
                     loops.extend(_segs_to_polylines(
-                        _contour_segments(verts, psi_v, tris, lev), tol))
+                        hp[lev], tol, segment_sheets=provenance[lev] if provenance else None,
+                        loop_sheets=loop_sheets))
+            else:                                    # vertex-linear (fast default)
+                for lev in levels:
+                    provenance = [] if sheets is not None else None
+                    segments = _contour_segments(verts, psi_v, tris, lev, sheets=sheets,
+                                                 segment_sheets=provenance)
+                    loops.extend(_segs_to_polylines(segments, tol, segment_sheets=provenance,
+                                                    loop_sheets=loop_sheets))
             if not loops:
                 return {"method": "manufacture",
                         "error": "psi has no iso-contours at the requested levels "
@@ -3145,7 +3252,7 @@ def run_manufacture(args):
             chain, n_conn, conn_len = _field_aware_chain(
                 loops, signs, P["mpts"], target_flat, vector_b,
                 n_cut=(int(args.chain_ncut) or None),
-                passes=(int(args.chain_passes) or None))
+                passes=(int(args.chain_passes) or None), sheets=loop_sheets)
         chain = _dedupe(chain)
         t2 = time.perf_counter()
 
