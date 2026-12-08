@@ -7,9 +7,13 @@ validation runtime (NGSolve 6.2.2606): 23/27/31 CG iterations for 4k/12k/48k tet
 within 3e-10 of SparseCholesky.
 """
 import math
+import os
 
 import numpy as np
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("native AMS tests require NGSolve", allow_module_level=True)
 
 ng = pytest.importorskip("ngsolve")
 
