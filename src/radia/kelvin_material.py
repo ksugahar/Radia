@@ -232,7 +232,7 @@ def make_kelvin_aware_A_s_cf(mesh, A_phys_factory, R_K, offset,
         A_phys_factory: callable ``(x_cf, y_cf, z_cf) -> VectorCF``
             returning a 3-vector CF for A_phys evaluated at the
             given (x, y, z) CFs. Lets the caller plug in a symbolic
-            Biot-Savart sum, a wrapper around Radia.Fld, or any other
+            Biot-Savart sum, a wrapper around Radia.Field, or any other
             analytical formula.
         R_K, offset: Kelvin sphere parameters.
         phys_center: centre of the physical inversion sphere. The canonical
@@ -291,8 +291,8 @@ def make_kelvin_aware_radia_A_s_cf(mesh, radia_obj, R_K, offset,
                                     kelvin_mats=("kelvin",)):
     """Return an exact Kelvin-aware Radia vector-potential source CF.
 
-    The physical region evaluates ``rad.Fld(obj, "a")`` through the native
-    :class:`radia.RadiaField` coefficient. The Kelvin material evaluates the
+    The physical region evaluates ``radia.Field(obj, "a")`` through the native
+    :class:`radia.FieldCoefficient` coefficient. The Kelvin material evaluates the
     same source at the inverted physical coordinate and applies the covariant
     1-form pullback in C++. This avoids a VoxelCoefficient approximation at
     the source/outer-boundary interface.
@@ -302,11 +302,11 @@ def make_kelvin_aware_radia_A_s_cf(mesh, radia_obj, R_K, offset,
     translated computational Kelvin sphere, not the physical inversion
     centre.
     """
-    import radia as rad
+    import radia
     from ngsolve import CoefficientFunction as CF
 
-    physical = rad.RadiaField(radia_obj, "a")
-    kelvin = rad.KelvinRadiaVectorPotential(
+    physical = radia.FieldCoefficient(radia_obj, "a")
+    kelvin = radia.KelvinRadiaVectorPotential(
         radia_obj, tuple(offset), float(R_K), tuple(phys_center))
 
     def select(component):
@@ -328,7 +328,7 @@ def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
     potential interface contract. The plain reduced-Omega Kelvin solver is
     retired; the total/reduced solver requires explicit interface traces and
     material partitions in addition to source fields.
-    The physical region uses ``RadiaField(obj, "h")``.  In the translated
+    The physical region uses ``FieldCoefficient(obj, "h")``.  In the translated
     Kelvin sphere the native coefficient evaluates at the inverted physical
     point and returns
 
@@ -338,11 +338,11 @@ def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
     Kelvin inversion reverses orientation.  With ``mu' = mu_0 (R/rho')^2``
     this obeys ``B' = mu' H'`` for the matching 2-form flux pullback.
     """
-    import radia as rad
+    import radia
     from ngsolve import CoefficientFunction as CF
 
-    physical = rad.RadiaField(radia_obj, "h")
-    kelvin = rad.KelvinRadiaFieldStrength(
+    physical = radia.FieldCoefficient(radia_obj, "h")
+    kelvin = radia.KelvinRadiaFieldStrength(
         radia_obj, tuple(offset), float(R_K), tuple(phys_center))
 
     def select(component):

@@ -35,7 +35,7 @@ python test_hex_mesh_import.py
 
 ### 2. Field Evaluation
 
-Test rad.RadiaField functionality:
+Test radia.FieldCoefficient functionality:
 
 ```bash
 cd field_evaluation
@@ -77,17 +77,17 @@ python demo_field_types.py
 
 ## Features
 
-### RadiaField (integrated into main radia module since v2.5.0)
+### FieldCoefficient (integrated into main radia module since v2.5.0)
 
-`RadiaField` is accessed as `rad.RadiaField()` from the main radia module:
+`FieldCoefficient` is accessed as `radia.FieldCoefficient()` from the main radia module:
 
 ```python
 import radia as rad
 
 # Create CoefficientFunction from Radia object
-B_cf = rad.RadiaField(radia_obj, 'b')  # Magnetic field
-A_cf = rad.RadiaField(radia_obj, 'a')  # Vector potential
-H_cf = rad.RadiaField(radia_obj, 'h')  # Magnetic field intensity
+B_cf = radia.FieldCoefficient(radia_obj, 'b')  # Magnetic field
+A_cf = radia.FieldCoefficient(radia_obj, 'a')  # Vector potential
+H_cf = radia.FieldCoefficient(radia_obj, 'h')  # Magnetic field intensity
 
 # Use in NGSolve
 from ngsolve import *
@@ -159,7 +159,7 @@ For large problems (N > 200 elements):
 import radia as rad
 
 # Batch field evaluation (auto-detected from input shape)
-H_values = rad.Fld(obj, 'h', points)  # points shape (N, 3) -> batch
+H_values = radia.Field(obj, 'h', points)  # points shape (N, 3) -> batch
 ```
 
 **Performance:**
@@ -173,7 +173,7 @@ H_values = rad.Fld(obj, 'h', points)  # points shape (N, 3) -> batch
 
 ```python
 # Efficient field projection
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 gf.Set(B_cf)  # Optimized batch evaluation
 ```
 
@@ -195,12 +195,12 @@ from ngsolve import *
 # Vector potential (A) → HCurl
 A_space = HCurl(mesh, order=2)
 A_gf = GridFunction(A_space)
-A_gf.Set(rad.RadiaField(magnet, 'a'))
+A_gf.Set(radia.FieldCoefficient(magnet, 'a'))
 
 # Magnetic field (B) → HDiv
 B_space = HDiv(mesh, order=2)
 B_gf = GridFunction(B_space)
-B_gf.Set(rad.RadiaField(magnet, 'b'))
+B_gf.Set(radia.FieldCoefficient(magnet, 'b'))
 ```
 
 **Why:**
@@ -231,14 +231,14 @@ B_gf.Set(rad.RadiaField(magnet, 'b'))
 3. Evaluation points: >1 mesh cell from boundaries?
 4. FE space: HCurl for A, HDiv for B?
 
-### RadiaField not found
+### FieldCoefficient not found
 
 **Cause:** Radia module not built with NGSolve support, or outdated version.
 
-**Solution:** Since v2.5.0, `RadiaField` is integrated into the main `radia` module:
+**Solution:** Since v2.5.0, `FieldCoefficient` is integrated into the main `radia` module:
 ```python
 import radia as rad
-B_cf = rad.RadiaField(magnet, 'b')  # No separate module needed
+B_cf = radia.FieldCoefficient(magnet, 'b')  # No separate module needed
 ```
 
 If using an older version, rebuild:
@@ -291,7 +291,7 @@ When adding new examples:
 
 ## Related
 
-- `src/radia/radia_pybind.cpp` - C++ pybind11 implementation (includes RadiaField)
+- `src/radia/radia_pybind.cpp` - C++ pybind11 implementation (includes FieldCoefficient)
 - `src/radia/netgen_mesh_import.py` - Mesh importer (tet/hex)
 - `src/cubit_to_netgen/` - Cubit to Netgen converter (`radia.cubit_to_netgen`, C++ + pybind11)
 - `tests/` - Unit tests for integration features

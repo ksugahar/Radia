@@ -96,9 +96,9 @@ def _build_coil_L(L):
     """Racetrack coil pair (CoilBuilder) -> Radia, with the straight section made
     longer than the iron (end-turns OUTSIDE the iron ends so the body sees a
     uniform source).  Adapted from accel_pole_ends_fem.build_coil."""
-    import radia as rad
+    import radia
     from radia.coil_builder import CoilBuilder
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     straight = max(COIL_STRAIGHT, 1.6 * L)
     z_coil = GAP / 2 + COIL_H / 2
     upper = (CoilBuilder(current=NI)
@@ -109,26 +109,26 @@ def _build_coil_L(L):
              .add_straight(straight)
              .add_arc(radius=COIL_R, arc_angle=180))
     lower = upper.mirror("xy")
-    return rad.ObjCnt(upper.to_radia() + lower.to_radia())
+    return radia.ObjCnt(upper.to_radia() + lower.to_radia())
 
 
 def _solve_field(L, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025):
     """Reduced-Omega forward solve of the length-L finite dipole; returns
-    (mesh, B, rad) with B = mu (H_s - grad Omega).  RadiaField source LinearForm
+    (mesh, B, rad) with B = mu (H_s - grad Omega).  FieldCoefficient source LinearForm
     + field readout are SERIAL (Radia is not thread-safe); only the stiffness
     solve is wrapped in TaskManager (the accel_pole_ends_fem.solve pattern)."""
     from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, grad, dx,
                          TaskManager)
-    import radia as rad
+    import radia
     mesh = _build_mesh_L(L, maxh_air, maxh_iron)
     coils = _build_coil_L(L)
-    Hs = rad.RadiaField(coils, "h")
+    Hs = radia.FieldCoefficient(coils, "h")
     mu = mesh.MaterialCF({"iron": mu_r * MU0}, default=MU0)
     fes = H1(mesh, order=order, dirichlet="outer")
     u, v = fes.TnT()
     f = LinearForm(fes)
     f += mu * Hs * grad(v) * dx
-    f.Assemble()                                     # serial (RadiaField source)
+    f.Assemble()                                     # serial (FieldCoefficient source)
     with TaskManager():
         a = BilinearForm(fes)
         a += mu * grad(u) * grad(v) * dx
@@ -137,7 +137,7 @@ def _solve_field(L, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025):
         gfu.vec.data = a.mat.Inverse(fes.FreeDofs(),
                                      inverse="sparsecholesky") * f.vec
     B = mu * (Hs - grad(gfu))
-    return mesh, B, rad
+    return mesh, B, radia
 
 
 def run(L=L_BEAM, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025,
@@ -159,7 +159,7 @@ def run(L=L_BEAM, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025,
     n_body = float(np.linalg.norm(g_body))
     delta = np.array([np.linalg.norm(bz_grid(yv) - g_body) / n_body for yv in ys])
     bz_axis = np.array([float(B(mesh(0.0, float(yv), 0.0))[2]) for yv in ys])
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     body = np.abs(ys) < 0.30 * L
     bz_body = float(np.mean(bz_axis[body]))

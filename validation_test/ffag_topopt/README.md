@@ -160,7 +160,7 @@ EarlyTimes error triangle before any Lie map is built.  It solves a compact
 C-type magnet and first evaluates three representations at identical global
 aperture points: the `HDiv(order=4)` B GridFunction, NGSolve-native
 `curl(HCurl(order=5) A)`, and the independent axial-reflection-symmetrised
-HDiv-MMM plus `rad.Fld` B source.  `curl(A)` is a boundary-consistency
+HDiv-MMM plus `radia.Field` B source.  `curl(A)` is a boundary-consistency
 diagnostic only; it is not substituted into either the canonical A Hamiltonian
 or the independent B-RK route.  Only after this three-way field comparison is
 acceptable may the script proceed to A-RK/B-RK or optional A-RK/Lie studies.

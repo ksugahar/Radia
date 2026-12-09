@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import numpy as np
 import ngsolve as ng
-import radia as rad
+import radia
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset
 
 def create_case(mesh_path):
@@ -23,12 +23,12 @@ def create_case(mesh_path):
                .add_straight(straight_x).add_arc(radius, 90.0)
                .add_straight(straight_y).add_arc(radius, 90.0)
                .add_straight(straight_x).add_arc(radius, 90.0))
-    rad.UtiDelAll()
-    coil = rad.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
+    radia.UtiDelAll()
+    coil = radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
     center = tuple((physical + offset).tolist())
     radius = float(report["kelvin_radius_m"])
-    return {"mesh": mesh, "H_s": rad.RadiaField(coil, "h"),
-            "H_ext": rad.KelvinRadiaFieldStrength(coil, center, radius, tuple(physical)),
+    return {"mesh": mesh, "H_s": radia.FieldCoefficient(coil, "h"),
+            "H_ext": radia.KelvinRadiaFieldStrength(coil, center, radius, tuple(physical)),
             "radius": radius, "center": center, "mu_r": 1000.0,
             "controls": {"case": "ctype", "current_A": -2000.0, "mu_r": 1000.0,
                          "physical_center": physical.tolist(), "kelvin_center": center,

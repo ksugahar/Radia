@@ -27,7 +27,7 @@ extraction still defines the wire rigorously, but CHOOSING the multivalued
 potential whose single level-set covers an arbitrary contour family is the
 routing problem (F1-like: rigorous parameterisation, non-convex routing).
 
-Verified with Radia Biot-Savart (rad.ObjFlmCur).  Run:
+Verified with Radia Biot-Savart (radia.ObjFlmCur).  Run:
     python validation_test/feec/vim_legacy/single_stroke_clebsch.py
 """
 from __future__ import annotations
@@ -47,45 +47,45 @@ I = 100.0       # current per turn [A]
 MU0 = 4e-7 * math.pi
 
 
-def _rings(rad, n):
+def _rings(radia, n):
     """n separate closed rings = the ideal multi-turn design (N components)."""
     o = []
     for z in np.linspace(-L / 2, L / 2, n):
         th = np.linspace(0, 2 * math.pi, 72, endpoint=True)
-        o.append(rad.ObjFlmCur(
+        o.append(radia.ObjFlmCur(
             [[R * math.cos(a), R * math.sin(a), float(z)] for a in th], I))
-    return rad.ObjCnt(o)
+    return radia.ObjCnt(o)
 
 
-def _helix(rad, n, ns=72):
+def _helix(radia, n, ns=72):
     """ONE continuous helix = the Clebsch single-stroke {Psi=c} (1 component)."""
     th = np.linspace(0, 2 * math.pi * n, n * ns + 1)
     z = -L / 2 + (th / (2 * math.pi * n)) * L
-    return rad.ObjFlmCur(
+    return radia.ObjFlmCur(
         [[R * math.cos(a), R * math.sin(a), float(zz)]
          for a, zz in zip(th, z)], I)
 
 
-def _rings_rungs(rad, n):
+def _rings_rungs(radia, n):
     """n rings + (n-1) straight axial rungs at theta=0 = the HEURISTIC stroke."""
     zs = np.linspace(-L / 2, L / 2, n)
     o = []
     for z in zs:
         th = np.linspace(0, 2 * math.pi, 72, endpoint=True)
-        o.append(rad.ObjFlmCur(
+        o.append(radia.ObjFlmCur(
             [[R * math.cos(a), R * math.sin(a), float(z)] for a in th], I))
     for k in range(n - 1):
-        o.append(rad.ObjFlmCur(
+        o.append(radia.ObjFlmCur(
             [[R, 0.0, float(zs[k])], [R, 0.0, float(zs[k + 1])]], I))
-    return rad.ObjCnt(o)
+    return radia.ObjCnt(o)
 
 
-def _fld(rad, obj, pts):
-    return np.array([rad.Fld(obj, "b", list(p)) for p in pts])
+def _fld(radia, obj, pts):
+    return np.array([radia.Field(obj, "b", list(p)) for p in pts])
 
 
 def main(n_turns=20):
-    import radia as rad
+    import radia
 
     print("=== rigorous single-stroke via the Clebsch/cohomology-secular term ===")
     n = int(n_turns)
@@ -99,15 +99,15 @@ def main(n_turns=20):
             near.append([1.3 * R * math.cos(a), 1.3 * R * math.sin(a), float(z)])
     near = np.array(near)
 
-    rad.UtiDelAll()
-    rings, helix, rungs = _rings(rad, n), _helix(rad, n), _rings_rungs(rad, n)
-    Bz_rings = _fld(rad, rings, axis)[:, 2]
-    Bz_helix = _fld(rad, helix, axis)[:, 2]
-    Bz_rungs = _fld(rad, rungs, axis)[:, 2]
-    Bn_rings = _fld(rad, rings, near)
-    Bn_helix = _fld(rad, helix, near)
-    Bn_rungs = _fld(rad, rungs, near)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
+    rings, helix, rungs = _rings(radia, n), _helix(radia, n), _rings_rungs(radia, n)
+    Bz_rings = _fld(radia, rings, axis)[:, 2]
+    Bz_helix = _fld(radia, helix, axis)[:, 2]
+    Bz_rungs = _fld(radia, rungs, axis)[:, 2]
+    Bn_rings = _fld(radia, rings, near)
+    Bn_helix = _fld(radia, helix, near)
+    Bn_rungs = _fld(radia, rungs, near)
+    radia.UtiDelAll()
 
     # valid coils: on-axis Bz of the single-stroke wires ~ the ideal rings
     bz_ref = float(np.mean(Bz_rings))

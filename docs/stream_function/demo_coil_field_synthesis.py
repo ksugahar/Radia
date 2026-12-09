@@ -6,7 +6,7 @@ region matches a desired profile `B`.  The field-coupling matrix
 
     A(i, j) = Bz at observation point i  from unit-current loop j
 
-is built from Radia's OWN Biot-Savart (radia.ObjFlmCur + radia.Fld) via
+is built from Radia's OWN Biot-Savart (radia.ObjFlmCur + radia.Field) via
 `radia_field_kernel` -- no coil-specific field code here.  The underdetermined
 system `A phi = B` (M < N) is regularised with the truncated-SVD pseudo-inverse,
 accelerated by ACA+ recompression (HACApK) so only the small factors are SVD'd.
@@ -20,7 +20,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-import radia as rad
+import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
 
@@ -37,12 +37,12 @@ def build_loops(n_side, half_extent, loop_half_side, z_plane, current=1.0):
                    [cx + a, cy + a, z_plane],
                    [cx - a, cy + a, z_plane],
                    [cx - a, cy - a, z_plane]]
-            handles.append(rad.ObjFlmCur(pts, current))
+            handles.append(radia.ObjFlmCur(pts, current))
     return handles
 
 
 def main():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         # --- geometry --------------------------------------------------------
         n_side = 8                                   # N = 64 basis loops
@@ -114,7 +114,7 @@ def main():
         except ImportError:
             print("\n(matplotlib not installed; skipped plot)")
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 if __name__ == "__main__":

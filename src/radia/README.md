@@ -141,11 +141,11 @@ M_avg_z = np.mean([m[2] for m in M_list])
 
 ### NGSolve Integration
 
-#### RadiaField (integrated into _radia_pybind.pyd since v2.5.0)
+#### FieldCoefficient (integrated into _radia_pybind.pyd since v2.5.0)
 
 **C++ CoefficientFunction integration for NGSolve.**
 
-High-performance NGSolve CoefficientFunction wrappers for Radia magnetostatics fields. Since v2.5.0, `RadiaField` is integrated into the main `_radia_pybind.pyd` module and accessed as `rad.RadiaField()`. No separate module is needed.
+High-performance NGSolve CoefficientFunction wrappers for Radia magnetostatics fields. Since v2.5.0, `FieldCoefficient` is integrated into the main `_radia_pybind.pyd` module and accessed as `radia.FieldCoefficient()`. No separate module is needed.
 
 **Features:**
 - Exact Radia field evaluation in NGSolve
@@ -170,7 +170,7 @@ magnet = rad.ObjHexahedron(vertices, [0, 0, Mr])
 mesh = Mesh(...)
 
 # CoefficientFunction (exact)
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 B = B_cf(mesh(0, 0, 0.02))
 ```
 
@@ -216,7 +216,7 @@ import radia as rad
 from radia.gmsh_post_export import GmshPostExport
 
 # `mesh` is the NGSolve mesh on which the Radia coil field is evaluated.
-B = rad.RadiaField(coil, "b")
+B = radia.FieldCoefficient(coil, "b")
 post = GmshPostExport(mesh)
 post.add_vector_field("B", B)
 post.write("magnetic_field.msh")
@@ -226,7 +226,7 @@ post.write("magnetic_field.msh")
 For coupled FEM simulations.
 ```python
 import radia as rad
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 ```
 
 ## References

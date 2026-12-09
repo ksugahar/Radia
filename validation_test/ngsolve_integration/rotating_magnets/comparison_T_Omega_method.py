@@ -40,7 +40,7 @@ from pathlib import Path
 import traceback
 
 # Import radia and ngsolve
-import radia as rad
+import radia
 import ngsolve
 from ngsolve import Mesh, H1, HDiv, HCurl, L2, GridFunction, Integrate
 from ngsolve import SetHeapSize  # ヒープサイズ設定用
@@ -354,10 +354,10 @@ for step in range(0, time_steps + 1):  # 0から180まで
 	# ------------------------------------------------------------------
 	# 2.1: Radia変換APIを使用して磁石を作成・配置
 	# ------------------------------------------------------------------
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	# 磁石を原点で作成（初期磁化方向: Y方向）
-	magnet = rad.magnet_box([0, 0, 0], [magnet_size, magnet_size, magnet_size], [0, M, 0])
+	magnet = radia.magnet_box([0, 0, 0], [magnet_size, magnet_size, magnet_size], [0, M, 0])
 
 	print(f"    初期磁化ベクトル: [0, {M:.0f}, 0] A/m (Br相当: [0, {Br:.6f}, 0] T)")
 	print(f"    最終位置: ({x_pos*1000:.2f}, {y_fixed*1000:.2f}, {z_fixed*1000:.2f}) mm")
@@ -371,8 +371,8 @@ for step in range(0, time_steps + 1):  # 0から180まで
 	v_axis = [-sin_theta, cos_theta, 0]  # 回転後のY軸
 	w_axis = [0, 0, 1]                    # 回転後のZ軸（変化なし）
 
-	# RadiaField CoefficientFunctionを作成（座標変換を指定）
-	B_cf = rad.RadiaField(magnet, 'b',
+	# FieldCoefficient CoefficientFunctionを作成（座標変換を指定）
+	B_cf = radia.FieldCoefficient(magnet, 'b',
 	                                origin=origin,
 	                                u_axis=u_axis,
 	                                v_axis=v_axis,
@@ -435,7 +435,7 @@ for step in range(0, time_steps + 1):  # 0から180まで
 		print(f"\n  [検証] curl(A_ext) vs B_ext の比較（Radia内部検証）...")
 
 		# RadiaからA_ext（ベクトルポテンシャル）を取得
-		A_cf = rad.RadiaField(magnet, 'a',
+		A_cf = radia.FieldCoefficient(magnet, 'a',
 		                                origin=origin,
 		                                u_axis=u_axis,
 		                                v_axis=v_axis,
@@ -939,6 +939,6 @@ print("=" * 80)
 # Cleanup: Radia objects
 # ========================================================================
 print("\n[Cleanup] Radiaオブジェクトのクリーンアップ...")
-rad.UtiDelAll()
+radia.UtiDelAll()
 print("  完了")
 print("=" * 80)

@@ -95,7 +95,7 @@ fixed and adaptive paths.
 Before either RK route is compared, `compare_earlytimes_b_representations`
 evaluates three fields at identical global aperture points: the projected
 HDiv B GridFunction, NGSolve-native `curl` of the projected HCurl A
-GridFunction, and the independent HDiv-MMM plus `rad.Fld` source B.  The three
+GridFunction, and the independent HDiv-MMM plus `radia.Field` source B.  The three
 pairwise discrepancies separate B projection error from A source/projection
 error.  This use of `curl(A)` is diagnostic only and does not broaden the Lie
 input contract.  A-RK/Lie validation is deferred whenever this upstream field

@@ -1,8 +1,8 @@
-"""HDiv-VIM production contract: ``rad.Solve`` write-back makes ``rad.Fld`` quantitative.
+"""HDiv-VIM production contract: ``radia.Solve`` write-back makes ``radia.Field`` quantitative.
 
 These tests sit above the pure VIM math tests.  They lock the Radia-facing
 contract that matters to applications: solve the mesh-backed soft iron and
-evaluate the full RT1 charge field through ``rad.Fld``.  Per-element constant-M
+evaluate the full RT1 charge field through ``radia.Field``.  Per-element constant-M
 write-back remains metadata/visualization only and is not a field oracle.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 from radia import vim  # noqa: E402
 
 MU0 = 4.0e-7 * math.pi
@@ -41,7 +41,7 @@ def _hexbox(x0, x1, y0, y1, z0, z1, nx, ny, nz):
 
 
 def _field(obj, pts=PROBES):
-    return np.array([rad.Fld(obj, "b", p.tolist()) for p in pts], float)
+    return np.array([radia.Field(obj, "b", p.tolist()) for p in pts], float)
 
 
 def _radia_container_from_mesh_M(mesh, M):
@@ -50,52 +50,52 @@ def _radia_container_from_mesh_M(mesh, M):
         verts = [[float(c) for c in mesh.vertices[v.nr].point] for v in el.vertices]
         mag = [float(c) for c in m]
         if len(verts) == 4:
-            objs.append(rad.ObjTetrahedron(verts, mag))
+            objs.append(radia.ObjTetrahedron(verts, mag))
         elif len(verts) == 6:
-            objs.append(rad.ObjWedge(verts, mag))
+            objs.append(radia.ObjWedge(verts, mag))
         elif len(verts) == 8:
-            objs.append(rad.ObjHexahedron(verts, mag))
+            objs.append(radia.ObjHexahedron(verts, mag))
         else:
             raise AssertionError(f"unsupported element with {len(verts)} vertices")
-    return rad.ObjCnt(objs)
+    return radia.ObjCnt(objs)
 
 
 def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
-    """rad.Fld on a solved MeshSoftIron is exactly vim.FieldFromSolution, not constant-M write-back."""
-    rad.UtiDelAll()
+    """radia.Field on a solved MeshSoftIron is exactly vim.FieldFromSolution, not constant-M write-back."""
+    radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():
         mesh = _hexbox(-A, A, -A, A, -A, A, 3, 3, 3)
         iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
-        top = rad.ObjCnt([iron, rad.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
-        res = rad.Solve(top, 1e-6, 2000, 0)
+        top = radia.ObjCnt([iron, radia.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
+        res = radia.Solve(top, 1e-6, 2000, 0)
         bcollapsed = _field(_radia_container_from_mesh_M(mesh, res["M"]))
         bgot = _field(iron)
         bref = MU0 * vim.FieldFromSolution(res, PROBES)
         m_from_cells = np.mean(np.asarray(res["M"], float), axis=0)
     rel = np.linalg.norm(bgot - bref) / max(np.linalg.norm(bref), 1e-30)
-    assert rel < 1e-13, f"rad.Fld(HDiv) != C++ RT1 field (rel {rel:.2e})"
+    assert rel < 1e-13, f"radia.Field(HDiv) != C++ RT1 field (rel {rel:.2e})"
     assert np.all(np.isfinite(bcollapsed))
     assert np.allclose(m_from_cells, res["M_avg"], rtol=1e-13, atol=1e-9)
     assert "field_contract" in res
-    rad.UtiDelAll(); _radsolve.clear_registry()
+    radia.UtiDelAll(); _radsolve.clear_registry()
 
 
 def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
     """An image solve evaluates the reflected RT1 solution and is repeatable to roundoff."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():
         half_mesh = _hexbox(-A, A, -A, A, 0.0, A, 2, 2, 1)
         half_iron = vim.MeshSoftIron(half_mesh, mu_r=MU_R)
-        top = rad.ObjCnt([half_iron, rad.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
-        half_res = rad.Solve(top,
+        top = radia.ObjCnt([half_iron, radia.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
+        half_res = radia.Solve(top,
                              1e-6, 2000, 0, image="-z")
         b_half = _field(half_iron)
         b_direct = MU0 * vim.FieldFromSolution(half_res, PROBES)
-        again = rad.Solve(top, 1e-6, 2000, 0, image="-z")
+        again = radia.Solve(top, 1e-6, 2000, 0, image="-z")
         b_again = _field(half_iron)
     assert np.array_equal(b_half, b_direct) or np.allclose(b_half, b_direct, rtol=1e-14, atol=1e-18)
     assert np.array_equal(b_half, b_again) or np.allclose(b_half, b_again, rtol=1e-14, atol=1e-18)
@@ -103,7 +103,7 @@ def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
     assert "M_avg_reduced" in half_res
     assert np.allclose(np.mean(np.asarray(half_res["M"], float), axis=0), half_res["M_avg_reduced"],
                        rtol=1e-13, atol=1e-9)
-    rad.UtiDelAll(); _radsolve.clear_registry()
+    radia.UtiDelAll(); _radsolve.clear_registry()
 
 
 def test_hdiv_image_demag_matches_explicit_full_to_roundoff():
@@ -137,20 +137,20 @@ def test_hdiv_image_radfld_matches_unconstrained_explicit_full_to_roundoff():
     The matching full and half meshes use the same affine hex reference rule.  The energy contract
     (10 eps) is locked separately; this is the application-level field contract.
     """
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():
         full_mesh = _hexbox(-A, A, -A, A, -A, A, 1, 1, 2)
         full_iron = vim.MeshSoftIron(full_mesh, mu_r=MU_R)
-        full_top = rad.ObjCnt([full_iron, rad.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
-        rad.Solve(full_top, 1e-6, 2000, 0)
+        full_top = radia.ObjCnt([full_iron, radia.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
+        radia.Solve(full_top, 1e-6, 2000, 0)
         b_full = _field(full_iron)
 
         half_mesh = _hexbox(-A, A, -A, A, 0.0, A, 1, 1, 1)
         half_iron = vim.MeshSoftIron(half_mesh, mu_r=MU_R)
-        half_top = rad.ObjCnt([half_iron, rad.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
-        rad.Solve(half_top, 1e-6, 2000, 0, image="-z")
+        half_top = radia.ObjCnt([half_iron, radia.ObjBckg(lambda _p: [0.0, 0.0, MU0 * H0])])
+        radia.Solve(half_top, 1e-6, 2000, 0, image="-z")
         b_half = _field(half_iron)
 
     rel = np.linalg.norm(b_half - b_full) / max(np.linalg.norm(b_full), 1e-30)

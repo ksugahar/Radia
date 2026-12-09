@@ -181,11 +181,11 @@ Python process at runtime.
 
 | Python numerical contract | MATLAB equivalent |
 |---|---|
-| `test_ngsolve_integration.py`: RadiaField API, field types, and metadata | `testRadiaFieldApiAndAllFieldTypes` |
+| `test_ngsolve_integration.py`: FieldCoefficient API, field types, and metadata | `testRadiaFieldApiAndAllFieldTypes` |
 | `test_ngsolve_integration.py`: HDiv projection and field accuracy | `testHDivGridFunctionProjectionAndFieldAccuracy` |
 | `test_ngsolve_integration.py`: voxel CoefficientFunction | `testRadiaFieldVoxelCoefficient` |
 | `test_ngsolve_integration.py`: H1, HCurl, and HDiv GridFunction creation | `testNGSolveSpaceGridFunctionCreation` |
-| `test_rad_ngsolve.py`: RadiaField integration | `testRadiaFieldApiAndAllFieldTypes` |
+| `test_rad_ngsolve.py`: FieldCoefficient integration | `testRadiaFieldApiAndAllFieldTypes` |
 | `test_radia_ngsolve_fields.py`: coil and magnet field relations | `testCurrentAndMagnetFieldRelations` |
 | `test_radiafield_transformed_container.py`: transformed batch field | `testTransformedContainerBatchField` |
 | `test_radiafield_transformed_container.py`: transformed field assembly | `testTransformedContainerLinearFormAssembly` |

@@ -69,7 +69,7 @@ def test_uniform_box_matches_radia_cpp():
     box = rad.ObjRecMag(center.tolist(), dims.tolist(), M0.tolist())
     pts = np.array([[0.10, 0.03, 0.02], [-0.05, 0.02, 0.04],
                     [0.02, 0.12, -0.04], [0.08, -0.04, 0.09]])
-    H_rad = np.asarray(rad.Fld(box, "h", pts))
+    H_rad = np.asarray(rad.Field(box, "h", pts))
     solution = {
         "gfM": gfM,
         "order": 1,
@@ -80,7 +80,7 @@ def test_uniform_box_matches_radia_cpp():
     H_rt = vim.FieldFromSolution(solution, pts)
     rel = (np.linalg.norm(H_rt - H_rad, axis=1)
            / np.maximum(np.linalg.norm(H_rad, axis=1), 1e-30))
-    A_rad = np.asarray(rad.Fld(box, "a", pts))
+    A_rad = np.asarray(rad.Field(box, "a", pts))
     with ng.TaskManager():
         A_coefficient = vim.VectorPotentialCoefficientFromSolution(
             solution, construction="quadrature", integration_order=8
@@ -413,7 +413,7 @@ def test_sphere_end_to_end_and_fail_loud():
     H_an = (3.0 * (rh @ mz)[:, None] * rh - mz[None, :]) / (4.0 * np.pi * r ** 3)[:, None]
     H_lin = vim.FieldFromSolution(res, far)
     assert res["_field_evaluator"] is evaluator
-    H_col = np.asarray(rad.Fld(iron, "h", far))
+    H_col = np.asarray(rad.Field(iron, "h", far))
     scale = np.linalg.norm(H_an, axis=1).mean()
     assert np.linalg.norm(H_lin - H_an, axis=1).max() / scale < 2e-2   # facet multipole tail
     assert np.linalg.norm(H_lin - H_col, axis=1).max() / scale < 2e-3  # same solution

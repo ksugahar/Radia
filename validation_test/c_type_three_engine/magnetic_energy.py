@@ -181,7 +181,7 @@ class PhysicalVolumeEnergy:
 
     def reduced_a(self, solver, coil):
         import ngsolve as ng
-        import radia as rad
+        import radia
         mapped = solver.mesh(*self.computational_points.T)
         b = np.asarray(solver.get_B()(mapped)).copy()
         h = np.asarray(solver.get_H()(mapped)).copy()
@@ -190,19 +190,19 @@ class PhysicalVolumeEnergy:
             # source at physical exterior points after transforming it.
             reaction = np.asarray(ng.curl(solver.get_A())(mapped))[self.exterior]
             b[self.exterior] = self._exterior_form(reaction, "flux_density")
-            b[self.exterior] += np.asarray(rad.Fld(coil, "b", self.points[self.exterior]))
+            b[self.exterior] += np.asarray(radia.Field(coil, "b", self.points[self.exterior]))
             h[self.exterior] = b[self.exterior] / MU0
         return self._record(b, h)
 
     def hdiv(self, result, coil):
         import ngsolve as ng
-        import radia as rad
+        import radia
         from radia import vim
         if result.get("image") is not None:
             raise ValueError("energy observation of image-reduced iron needs explicit material mapping")
         with ng.TaskManager():
             H = np.asarray(vim.FieldFromSolution(result, self.points, algorithm="direct"))
-        H += np.asarray(rad.Fld(coil, "h", self.points))
+        H += np.asarray(radia.Field(coil, "h", self.points))
         B = MU0 * H
         selected = self.regions == self.iron
         gf = result["gfM"]

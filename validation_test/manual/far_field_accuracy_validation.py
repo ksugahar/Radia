@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 from ngsolve import *
 from ngsolve import TaskManager
 from netgen.occ import *
-import radia as rad
+import radia
 import numpy as np
 
 print("="*70)
@@ -15,9 +15,9 @@ print("Magnet: center=[0,0,0], size=[40,40,60] mm")
 print("="*70)
 
 # Create magnet at origin
-rad.UtiDelAll()
+radia.UtiDelAll()
 
-magnet = rad.magnet_box([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 1.2])
+magnet = radia.magnet_box([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 1.2])
 
 # Magnet boundaries: x=[-20,20], y=[-20,20], z=[-30,30] mm
 print("\nMagnet boundaries:")
@@ -27,11 +27,11 @@ print("  z: [-30, 30] mm")
 
 def radia_field_with_A(coords):
     x, y, z = coords
-    B = rad.Fld(magnet, 'b', [x, y, z])
-    A = rad.Fld(magnet, 'a', [x, y, z])
+    B = radia.Field(magnet, 'b', [x, y, z])
+    A = radia.Field(magnet, 'a', [x, y, z])
     return {'B': list(B), 'A': list(A)}
 
-bg_field = rad.ObjBckg(radia_field_with_A)
+bg_field = radia.ObjBckg(radia_field_with_A)
 
 # Create larger mesh to include far-field region
 # Domain: x,y,z = [-50, 50] mm = [-0.05, 0.05] m
@@ -64,7 +64,7 @@ regions = [
 
 # Test HDiv order=2 (best from previous tests)
 fes = HDiv(mesh, order=2)
-B_cf = rad.RadiaField(bg_field, 'b')
+B_cf = radia.FieldCoefficient(bg_field, 'b')
 B_gf = GridFunction(fes)
 with TaskManager():
     B_gf.Set(B_cf)

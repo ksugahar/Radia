@@ -54,10 +54,10 @@ Permanent-magnet levels are canonical: (1) MagnetizationSource fixed/given M,
   MeshSoftIron(mesh, mu_r=/bh_table=, order=1|2) / VolSoftIron(path, mu_r=/bh_table=, order=1|2)
       -> method-layer constructors for mesh-backed Radia soft iron.  For ordinary user code prefer the
          user-intent API `rad.SoftIron(geometry, mu_r=...).solve(...)`.  When `rad.Solve(..., image=...)`
-          is used on a MeshSoftIron, `rad.Fld(iron, ...)` evaluates the solved BDM field and its reflected
+          is used on a MeshSoftIron, `rad.Field(iron, ...)` evaluates the solved BDM field and its reflected
           IMA contributions directly; `M_avg_reduced` is the
          reduced-domain diagnostic and `M_avg` is the physical full-domain average.  Unconstrained explicit
-         full-solve `rad.Fld` parity is a separate 10-eps validation target, not a percent-level tolerance.
+         full-solve `rad.Field` parity is a separate 10-eps validation target, not a percent-level tolerance.
   PlanarSolve(...) and PlanarDemagBody(...)
       -> the 2D planar tri/quad layer.
 

@@ -14,21 +14,21 @@ OVERVIEW = r"""
 
 | Material class | Status | Use case | Code path |
 |----------------|--------|----------|-----------|
-| `rad.MatLin(mu_r)` | ◎ production | Linear isotropic | C++ |
-| `rad.MatLin([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
-| `rad.MatSatIsoTab(BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
-| `rad.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
-| **`rad.MatEnergyHysteresis(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
-| `rad.MatPM(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
+| `radia.MatLin(mu_r)` | ◎ production | Linear isotropic | C++ |
+| `radia.MatLin([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
+| `radia.MatSatIsoTab(BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
+| `radia.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
+| **`radia.MatEnergyHysteresis(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
+| `radia.MatPM(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
 
 ## State management (Play / Energy)
 
 ```python
-rad.MatApl(iron_obj, hysteresis_mat)
+radia.MatApl(iron_obj, hysteresis_mat)
 # ... solve quasi-static step ...
-state = rad.MatHysSaveState(hysteresis_mat)   # save (n_elem × K × 9 array)
-rad.MatHysRestoreState(hysteresis_mat, state)  # restore
-rad.MatHysCommitState(hysteresis_mat)          # commit converged step
+state = radia.MatHysSaveState(hysteresis_mat)   # save (n_elem × K × 9 array)
+radia.MatHysRestoreState(hysteresis_mat, state)  # restore
+radia.MatHysCommitState(hysteresis_mat)          # commit converged step
 ```
 
 ## .hys file format (Radia native)
@@ -54,24 +54,24 @@ K, eta, f_k_tables = load_hys_file('material.hys')
 
 For NdFeB N42 (Br = 1.28 T → M = Br/mu_0 ≈ 1.02 MA/m):
 ```python
-import radia as rad
+import radia
 # Rectangular PM, magnetized in +x
 verts = [(0,0,0), (0.01,0,0), (0.01,0.01,0), (0,0.01,0),
          (0,0,0.005), (0.01,0,0.005), (0.01,0.01,0.005), (0,0.01,0.005)]
 M_x = 1.28 / (4 * 3.14159 * 1e-7)  # ~1018592 A/m
-pm = rad.ObjHexahedron(verts, [M_x, 0, 0])
-B = rad.Fld(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
+pm = radia.ObjHexahedron(verts, [M_x, 0, 0])
+B = radia.Field(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
 ```
 
 ## PM + soft iron interaction (use Solve)
 
 ```python
-pm = rad.ObjHexahedron(pm_verts, [0, 0, 954930])
-iron = rad.ObjHexahedron(iron_verts, [0, 0, 0])
-rad.MatApl(iron, rad.MatLin(1000))   # linear soft iron
-assembly = rad.ObjCnt([pm, iron])
-result = rad.Solve(assembly, 1e-4, 1000, 0)  # LU solver
-B = rad.Fld(assembly, 'b', [0, 0, 0.05])
+pm = radia.ObjHexahedron(pm_verts, [0, 0, 954930])
+iron = radia.ObjHexahedron(iron_verts, [0, 0, 0])
+radia.MatApl(iron, radia.MatLin(1000))   # linear soft iron
+assembly = radia.ObjCnt([pm, iron])
+result = radia.Solve(assembly, 1e-4, 1000, 0)  # LU solver
+B = radia.Field(assembly, 'b', [0, 0, 0.05])
 ```
 """
 
@@ -83,30 +83,30 @@ HOW_TO_CHOOSE = r"""
 Scenario
 │
 ├── Linear isotropic (μ_r constant)
-│   └── rad.MatLin(mu_r)
+│   └── radia.MatLin(mu_r)
 │
 ├── Linear anisotropic (GO steel, oriented permeability)
-│   └── rad.MatLin([mu_par, mu_perp], axis_unit_vec)
+│   └── radia.MatLin([mu_par, mu_perp], axis_unit_vec)
 │
 ├── Nonlinear BH curve (DC analysis only)
-│   └── rad.MatSatIsoTab(BH_data)
+│   └── radia.MatSatIsoTab(BH_data)
 │        where BH_data = [[H1,B1], [H2,B2], ...] in (A/m, T)
 │
 ├── AC analysis with hysteresis loss
 │   ├── B-input (A-formulation, FE-friendly)
-│   │   └── rad.MatPlayHysteresis(K, eta, f_k_tables)
+│   │   └── radia.MatPlayHysteresis(K, eta, f_k_tables)
 │   ├── Vector hysteresis / rotational losses
-│   │   └── rad.MatEnergyHysteresis(K, eta, f_k_tables)
+│   │   └── radia.MatEnergyHysteresis(K, eta, f_k_tables)
 │   │        (energy-consistent; better for 2D / 3D)
 │   └── H-input (Omega-formulation)
 │       └── Stop model (TODO; not yet in Radia)
 │
 ├── Permanent magnet (fixed M)
-│   └── rad.ObjHexahedron(verts, [Mx, My, Mz])  -- no Mat needed
+│   └── radia.ObjHexahedron(verts, [Mx, My, Mz])  -- no Mat needed
 │        M in A/m, convert from Br via M = Br/mu_0
 │
 ├── Permanent magnet + demagnetization knee
-│   ├── Approximation: rad.MatLin(mu_recoil) + offset M
+│   ├── Approximation: radia.MatLin(mu_recoil) + offset M
 │   └── Full: TODO (planned via MatPM; the MatMagCurve skeleton was removed 2026-06-26)
 │
 ├── Effective material for laminated stack (μ_eff complex per freq)
@@ -114,7 +114,7 @@ Scenario
 │        Not via Mat class — via panel script
 │
 └── Time-domain transient with hysteresis (Picard / Newton)
-    └── radia.calc_motor_transient + rad.MatPlayHysteresis state mgmt
+    └── radia.calc_motor_transient + radia.MatPlayHysteresis state mgmt
         (commit_state after each converged time step)
 ```
 
@@ -124,9 +124,9 @@ Scenario
 |---------|---------|-----|
 | MatLin called with anisotropic [μ_par, μ_perp] but axis missing | crash | Pass axis as 2nd arg |
 | MatSatIsoTab missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
-| Play hysteresis without committed state | state ≠ closed loop | rad.MatHysCommitState after each step |
+| Play hysteresis without committed state | state ≠ closed loop | radia.MatHysCommitState after each step |
 | Permanent magnet specified as [Br_x, Br_y, Br_z] in Tesla | wrong M (off by μ_0) | Use M in A/m, NOT Br in T |
-| Wrong material assigned to body (rad.MatApl missed) | linear default mu_r=1 | Verify rad.MatGetMat() returns expected handle |
+| Wrong material assigned to body (radia.MatApl missed) | linear default mu_r=1 | Verify radia.MatGetMat() returns expected handle |
 """
 
 

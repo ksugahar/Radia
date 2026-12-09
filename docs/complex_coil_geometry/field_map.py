@@ -9,7 +9,7 @@ import numpy as np
 # Import coil model (defines mm = 1e-3)
 from coil_model import create_beam_steering_coil, mm
 
-import radia as rad
+import radia
 
 print("=" * 70)
 print("MAGNETIC FIELD MAP CALCULATION")
@@ -66,7 +66,7 @@ def calculate_field_grid(coil_obj, grid_params):
 		i = np.unravel_index(idx, X.shape)
 		point = [X[i], Y[i], Z[i]]
 
-		B = rad.Fld(coil_obj, 'b', point)
+		B = radia.Field(coil_obj, 'b', point)
 		Bx[i] = B[0] * 1000  # T to mT
 		By[i] = B[1] * 1000
 		Bz[i] = B[2] * 1000
@@ -119,7 +119,7 @@ def export_field_to_gmsh(coil_obj, grid_params, filename):
 	)
 	mesh = Mesh(geometry.GenerateMesh(maxh=spacing))
 	points = [[float(value) for value in vertex.point] for vertex in mesh.vertices]
-	B_mT = np.asarray(rad.Fld(coil_obj, 'b', points), dtype=float) * 1000.0
+	B_mT = np.asarray(radia.Field(coil_obj, 'b', points), dtype=float) * 1000.0
 
 	output = f"{filename}.msh"
 	post = GmshPostExport(mesh)
@@ -190,7 +190,7 @@ def main():
 		export_field_to_gmsh(coil, grid_params, 'field_map')
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("FIELD MAP CALCULATION COMPLETE")

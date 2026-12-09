@@ -2,7 +2,7 @@
 
 The eddy current is the A-phi FEM of docs/maglev/demos/rotating_magnet_eddy.py (same plate, magnet, path and
 T = 2 s period, Rm about 0.016), stepped with one implicit Euler step per frame.  B = B_magnet + B_eddy:
-B_magnet is the closed form of the uniformly magnetised cube (checked against radia.Fld at start-up) and
+B_magnet is the closed form of the uniformly magnetised cube (checked against radia.Field at start-up) and
 B_eddy is Biot-Savart of the FEM J, lumped to one point per element (the element's order-2 quadrature
 moment).  Seeds sit on the magnet's mid-plane with equal flux (radia.flux_seeding) and move with it.
 
@@ -62,14 +62,14 @@ def b_cube_local(p):
 
 
 def check_closed_form():
-    import radia as rad
-    mag = rad.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
+    import radia
+    mag = radia.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
     P = np.random.default_rng(0).uniform(-4 * HALF, 4 * HALF, (40, 3))
-    ref = np.asarray(rad.Fld(mag, "b", P.tolist()), float).reshape(-1, 3)
-    rad.UtiDelAll()
+    ref = np.asarray(radia.Field(mag, "b", P.tolist()), float).reshape(-1, 3)
+    radia.UtiDelAll()
     err = np.abs(b_cube_local(P) - ref).max() / np.abs(ref).max()
     if err > 1e-9:
-        raise RuntimeError(f"closed-form cube differs from radia.Fld by {err:.2e} (relative)")
+        raise RuntimeError(f"closed-form cube differs from radia.Field by {err:.2e} (relative)")
     return err
 
 
@@ -90,20 +90,20 @@ def b_eddy(pts, Jw, pc, chunk=256):
 
 def solve(frames, maxh, n_grid):
     """Implicit Euler over one period; returns per frame the lumped J moments, the mid-plane |J| grid and the pose."""
-    import radia as rad
+    import radia
     from ngsolve import (CF, BilinearForm, Det, GridFunction, InnerProduct, IntegrationRule, LinearForm,
                          TaskManager, TET, VOL, dx, grad, specialcf, x, y, z)
     mesh, fes, fesA, fesP, fesS, (A, phi, W, psi), Mbf, msig, Kterm = rme.build(maxh)
     nf = frames + 1
     S = np.arange(nf) * rme.NSTEP / nf
     dt = T / nf
-    mag = rad.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
+    mag = radia.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
     As = []
     for s in S:
         g = GridFunction(fesS)
-        g.Set(rad.RadiaField(mag, "a", **rme._pose(s)))
+        g.Set(radia.FieldCoefficient(mag, "a", **rme._pose(s)))
         As.append(g)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with TaskManager():
         Abf = BilinearForm(fes, symmetric=True)
         Abf += (msig + dt * Kterm) * dx
@@ -190,7 +190,7 @@ def main():
         raise SystemExit("--workers must be 1..6")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    print(f"closed-form cube vs radia.Fld: {check_closed_form():.1e}", flush=True)
+    print(f"closed-form cube vs radia.Field: {check_closed_form():.1e}", flush=True)
     frames, pc, grid, rec = solve(a.frames, a.maxh, a.grid)
     print(rec, flush=True)
     paths = [out / f"frame_{k:04d}.h5" for k in range(a.frames)]

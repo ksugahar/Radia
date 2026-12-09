@@ -169,9 +169,9 @@ B = B_magnet (closed form) + B_eddy (Biot-Savart of the FEM J); lines with radia
   demo FEM solves the plate only).  Say which one the picture is.
 - Seed equal flux on the magnet's body mid-plane (normal = magnetisation);
   seeds then move with the magnet and lines stay coherent frame to frame.
-- radia.Fld on a point list cost ~1 ms per point, too slow inside a tracer.
+- radia.Field on a point list cost ~1 ms per point, too slow inside a tracer.
   The uniformly magnetised cube has a closed form (surface charges on the two
-  pole faces); check it against radia.Fld (agreed to 1e-11 at 3000 points,
+  pole faces); check it against radia.Field (agreed to 1e-11 at 3000 points,
   including 0.1 % off the faces) before use.  Tracing: ~55 s per step.
 - Biot-Savart of FEM J: one lumped point per element is within ~1 % of an
   order-4 rule at air points, but near-singular at points inside the

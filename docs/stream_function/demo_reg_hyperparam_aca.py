@@ -12,7 +12,7 @@ This is the complement to ``demo_planar_uniform_fem_psi_advanced.py --deform``:
 That is exactly the amortisation ``RegularizedTSVD`` was designed for.  At
 the FE-direct scale (cheap matrix entries) the ACA+ base is only ~30 ms, so
 the wall-clock win is modest; the POINT is the pattern: when each A(i, j) is
-expensive (material kernel = Radia rad.Solve() + rad.Fld() per entry), the
+expensive (material kernel = Radia rad.Solve() + rad.Field() per entry), the
 ACA+ base dominates and reusing it across an Optuna sweep is the whole game.
 
 What is optimised: a parameterised conductivity feature
@@ -236,7 +236,7 @@ def main():
     print(f"  ACA+TSVD base: {t_aca*1000:.1f} ms ONCE"
           f" (would be {t_aca*1000*args.trials/1000:.1f} s if rebuilt per trial)")
     print(f"  At FE scale the entry is cheap so the saving is small; with a")
-    print(f"  MATERIAL kernel (rad.Solve()+rad.Fld() per entry, ~100x slower)")
+    print(f"  MATERIAL kernel (rad.Solve()+rad.Field() per entry, ~100x slower)")
     print(f"  the ACA+ base would dominate and this reuse is the whole point.")
 
     # ------- JSON dump --------------------------------------------------

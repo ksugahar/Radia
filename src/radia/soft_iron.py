@@ -8,15 +8,15 @@ This is the user-facing layer of the 2-layer API (see CLAUDE.md "Reduce Propriet
 
 Example::
 
-    import radia as rad
-    iron = rad.SoftIron("yoke.vol", mu_r=1000)          # or bh_table=[[H,B],...]
-    coil = rad.ObjCnt(my_coilbuilder.to_radia())        # a mesh-free Biot-Savart source
+    import radia
+    iron = radia.SoftIron("yoke.vol", mu_r=1000)          # or bh_table=[[H,B],...]
+    coil = radia.ObjCnt(my_coilbuilder.to_radia())        # a mesh-free Biot-Savart source
     iron.solve(source=coil)                             # mesh-backed -> HDiv-VIM
     B = iron.field("b", [[0, 0, 0.05]])                 # total (iron + source) field, exact open bdry
 """
 import os
 
-import radia as rad
+import radia
 
 
 class SoftIron:
@@ -57,7 +57,7 @@ class SoftIron:
         Parameters
         ----------
         source : Radia handle | sequence of handles, optional
-            The applied-field object(s) -- a coil container, ``rad.ObjBckg``, a permanent magnet, ...
+            The applied-field object(s) -- a coil container, ``radia.ObjBckg``, a permanent magnet, ...
             Combined with the iron for the solve.  ``None`` = self-demag only (M stays 0 without a source).
         backend : {"auto", "hdiv"}
             ``"auto"`` dispatches to the HDiv-VIM for supported mesh-backed soft iron;
@@ -67,25 +67,25 @@ class SoftIron:
         """
         self._source = (list(source) if isinstance(source, (list, tuple))
                         else ([source] if source is not None else []))
-        rad.set_demag_backend(backend)
+        radia.set_demag_backend(backend)
         try:
-            top = rad.ObjCnt([self.container] + self._source) if self._source else self.container
+            top = radia.ObjCnt([self.container] + self._source) if self._source else self.container
             kw = {} if image is None else {"image": image}
-            self.result = rad.Solve(top, prec, maxiter, method, **kw)
+            self.result = radia.Solve(top, prec, maxiter, method, **kw)
             return self.result
         finally:
-            rad.set_demag_backend("auto")
+            radia.set_demag_backend("auto")
 
     def field(self, kind, points, include_source=True):
         """Field of the solved system (analytic open boundary).  ``kind`` = 'b'|'h'|'a'|'m'.
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
-        obj = (rad.ObjCnt([self.container] + self._source)
+        obj = (radia.ObjCnt([self.container] + self._source)
                if include_source and self._source else self.container)
-        return rad.Fld(obj, kind, points)
+        return radia.Field(obj, kind, points)
 
     def magnetization(self):
-        """Per-element magnetization ``[(center, [Mx,My,Mz]), ...]`` via ``rad.ObjM``."""
-        return rad.ObjM(self.container)
+        """Per-element magnetization ``[(center, [Mx,My,Mz]), ...]`` via ``radia.ObjM``."""
+        return radia.ObjM(self.container)
 
     def __repr__(self):
         mat = f"mu_r={self.mu_r}" if self.mu_r is not None else "bh_table=<%d pts>" % len(self.bh_table or [])

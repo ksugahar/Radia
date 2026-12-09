@@ -5,7 +5,7 @@
 The first experimental CUDA backend implements **the existing retained point
 cloud representation** of the HDiv RadFld evaluator. It does not replace
 analytic polynomial or curved-element sources with sampled points, implement
-generic `rad.Fld` object dispatch, or claim that all RadFld source families are
+generic `radia.Field` object dispatch, or claim that all RadFld source families are
 accelerated. Analytic/curved evaluators reject cloud export explicitly.
 
 Both CPU and CUDA share the point-source, compensated-sum and quadrupole

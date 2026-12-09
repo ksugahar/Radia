@@ -185,10 +185,10 @@ def build_mesh(maxh_air=0.05, maxh_iron=0.025, chamfer_depth=0.0, chamfer_len=0.
 
 def build_coil():
     """Racetrack coil pair (CoilBuilder) -> Radia container.  Biot-Savart only."""
-    import radia as rad
+    import radia
     from radia.coil_builder import CoilBuilder
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     z_coil = GAP / 2 + COIL_H / 2
     # the 180 arcs curve toward -x, so start at x = +COIL_R -> the two straights
     # land at x = +-COIL_R, i.e. the racetrack is centred on x = 0 (verified: Hs_x=0
@@ -201,7 +201,7 @@ def build_coil():
              .add_straight(COIL_STRAIGHT)
              .add_arc(radius=COIL_R, arc_angle=180))
     lower = upper.mirror("xy")                       # true mirror at -z (same current)
-    coils = rad.ObjCnt(upper.to_radia() + lower.to_radia())
+    coils = radia.ObjCnt(upper.to_radia() + lower.to_radia())
     return coils
 
 
@@ -218,7 +218,7 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
     import ngsolve as ng
     from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, grad, dx,
                          TaskManager)
-    import radia as rad
+    import radia
 
     if curved_shape is not None:
         mesh = build_mesh_curved(chamfer_depth, chamfer_len, curved_shape,
@@ -227,19 +227,19 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
         mesh = build_mesh(maxh_air, maxh_iron, chamfer_depth, chamfer_len,
                           air_half=air_half)
     coils = build_coil()
-    Hs = rad.RadiaField(coils, "h")                  # Biot-Savart source CF
+    Hs = radia.FieldCoefficient(coils, "h")                  # Biot-Savart source CF
     mu = mesh.MaterialCF({"iron": mu_r * MU0}, default=MU0)
 
     fes = H1(mesh, order=order, dirichlet="outer")
     u, v = fes.TnT()
 
-    # The RadiaField (Biot-Savart) CF is NOT thread-safe: assembling the source
+    # The FieldCoefficient (Biot-Savart) CF is NOT thread-safe: assembling the source
     # LinearForm (and the field readout below) must run SERIALLY -- under
     # TaskManager the parallel element loop deadlocks on Radia's global state.
     # Only the pure-NGSolve stiffness assemble + solve are wrapped in TaskManager.
     f = LinearForm(fes)
     f += mu * Hs * grad(v) * dx
-    f.Assemble()                                     # serial (RadiaField source)
+    f.Assemble()                                     # serial (FieldCoefficient source)
 
     with TaskManager():
         a = BilinearForm(fes)
@@ -250,7 +250,7 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
 
     B = mu * (Hs - grad(gfu))                        # B = mu (Hs - grad Omega)
 
-    # ---- field readout: SERIAL (RadiaField eval) ----
+    # ---- field readout: SERIAL (FieldCoefficient eval) ----
     bx_centre = float(B(mesh(0.0, 0.0, 0.0))[0])
     bz_centre = float(B(mesh(0.0, 0.0, 0.0))[2])
 
@@ -289,7 +289,7 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
     z_pole = np.array([float(np.interp(-psi_pole, -psi[i], zc)) for i in range(len(yc))])
     end_lift = float(np.max(z_pole) - GAP / 2)        # how far the equipotential lifts
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     main = abs(complex(*mp[1]))                       # integrated dipole bbar_1
     allowed = (1, 3, 5)                               # dipole-allowed normals

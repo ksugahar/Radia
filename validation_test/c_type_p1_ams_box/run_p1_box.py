@@ -52,7 +52,7 @@ if (SOURCE_ROOT / "radia" / "__init__.py").is_file():
 
 import ngsolve as ng  # noqa: E402
 import numpy as np  # noqa: E402
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 from ngsolve.krylovspace import CGSolver  # noqa: E402
 
 from radia.kelvin_solver import (  # noqa: E402
@@ -79,7 +79,7 @@ MU0 = 4.0e-7 * math.pi
 NU0 = 1.0 / MU0
 GAUGE_EPSILON = 1.0e-6
 THREE_ENGINE_RUNNER = HERE.parent / "c_type_three_engine" / "run_three_engine.py"
-DEFAULT_BH = Path(rad.__file__).resolve().parent / "panels" / "samples" / "em_sample_bh.txt"
+DEFAULT_BH = Path(radia.__file__).resolve().parent / "panels" / "samples" / "em_sample_bh.txt"
 REQUIRED_MATERIALS = ("iron", "coil", "air")
 CENTRE_INDEX = 40  # (x, y, z) = (0, 0, 0) in the shared 9 x 3 x 3 stencil
 
@@ -1002,7 +1002,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
                           tolerance: float, max_iterations: int, observation: np.ndarray,
                           bonus_intorder: int, order: int = 1) -> tuple:
     started = time.perf_counter()
-    source_h = rad.RadiaField(coil, "h")
+    source_h = radia.FieldCoefficient(coil, "h")
     timing = {}
     t0 = time.perf_counter()
     with ng.TaskManager():
@@ -1203,7 +1203,7 @@ def run(options) -> dict:
     mesh = ng.Mesh(str(options.vol.resolve()))
     mesh_load_s = time.perf_counter() - t0
     contract = check_mesh_contract(options.vol.resolve(), mesh)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = adapters.build_coil()
     points = adapters.observation_points()
     for point in points:
@@ -1267,7 +1267,7 @@ def run(options) -> dict:
 
     if "reduced_a" in engines:
         progress("engine_start", engine="reduced_a", mesh_elements=int(mesh.ne))
-        engine = ReducedAP1Box(mesh, rad.RadiaField(coil, "b"), **potential_settings)
+        engine = ReducedAP1Box(mesh, radia.FieldCoefficient(coil, "b"), **potential_settings)
         run_potential_engine("reduced_a", engine)
     if "total_a" in engines:
         progress("engine_start", engine="total_a", mesh_elements=int(mesh.ne))

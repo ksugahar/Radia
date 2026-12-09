@@ -10,13 +10,13 @@ A Gz gradient (target Bz = Gz*z) is axisymmetric, so the surface current on
 the cylinder (radius a) is purely azimuthal and the stream function reduces to
 psi(z).  The natural basis is a set of full azimuthal current RINGS at
 z_1..z_N (radius a).  The coupling A(i,j) = Bz at field point i from unit ring
-j is Radia's Biot-Savart (rad.ObjFlmCur ring + radia.Fld via
+j is Radia's Biot-Savart (radia.ObjFlmCur ring + radia.Field via
 radia_field_kernel).  We solve the underdetermined system  A I = Gz*z  with the
 TSVD-regularised pseudo-inverse (ACA+ accelerated) for the continuous ring
 current density I(z); the stream function psi(z) = cumulative integral of I.
 
 Contouring psi(z) at equal current spacing gives discrete equal-current wire
-rings (a generalised Maxwell pair); we build them as rad.ObjFlmCur rings and
+rings (a generalised Maxwell pair); we build them as radia.ObjFlmCur rings and
 verify the on-axis gradient linearity.
 
 Off-axis volume target: an on-axis-only target leaves the off-axis (volume)
@@ -27,7 +27,7 @@ Bz = Gz*z over the whole DSV cylinder without breaking symmetry.
 
 Using full rings (the correct reduced model for the axisymmetric Gz problem)
 also keeps every field evaluation in Radia's reliable full-ring path; the known
-rad.ObjFlmCur orientation bug only affects small TILTED loops, not full rings.
+radia.ObjFlmCur orientation bug only affects small TILTED loops, not full rings.
 
 Called as a subprocess (Layer 3 panel / test) -- prints a JSON object as the
 last stdout line.  Example::
@@ -47,11 +47,11 @@ import numpy as np
 NSEG = 120  # polygon segments per ring (>=72 keeps polygon error < 1e-3)
 
 
-def _ring(rad, a, z0, current):
-    """Build a full azimuthal current ring (rad.ObjFlmCur) at z=z0, radius a."""
+def _ring(radia, a, z0, current):
+    """Build a full azimuthal current ring (radia.ObjFlmCur) at z=z0, radius a."""
     t = np.linspace(0.0, 2.0 * np.pi, NSEG + 1)
     pts = [[a * np.cos(tt), a * np.sin(tt), z0] for tt in t]
-    return rad.ObjFlmCur(pts, current)
+    return radia.ObjFlmCur(pts, current)
 
 
 def _contour(psi, z, n_wires):
@@ -93,7 +93,7 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
         dict with keys k_aca, modes, n_wires, fitted_dBdz,
         gradient_nonlinearity, continuous_residual, wire_z, wire_I.
     """
-    import radia as rad
+    import radia
     from radia.stream_function import (
         aca_tsvd, pseudo_inverse_solve, radia_field_kernel,
     )
@@ -103,11 +103,11 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
     Gz = float(gradient)
     dsv_h = float(dsv)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         # --- ring basis -----------------------------------------------------
         z_ring = np.linspace(-L / 2, L / 2, n_rings)
-        basis = [_ring(rad, a, zr, 1.0) for zr in z_ring]
+        basis = [_ring(radia, a, zr, 1.0) for zr in z_ring]
         N = len(basis)
 
         # --- on-axis + OFF-AXIS volume target -------------------------------
@@ -133,14 +133,14 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
 
         # continuous-coil residual (sanity: A I should match Gz*z over the
         # full on-axis + off-axis target set)
-        rad.UtiDelAll()
-        cont = rad.ObjCnt([_ring(rad, a, zr, ii)
+        radia.UtiDelAll()
+        cont = radia.ObjCnt([_ring(radia, a, zr, ii)
                            for zr, ii in zip(z_ring, I)])
-        Bc = np.asarray(rad.Fld(cont, "b", obs.tolist()),
+        Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
                         dtype=float).reshape(-1, 3)[:, 2]
         cont_res = float(np.linalg.norm(Bc - B_target)
                          / np.linalg.norm(B_target))
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         # --- contour psi(z) = cumulative current -> equal-current wires -----
         psi = np.concatenate([[0.0],
@@ -148,16 +148,16 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
         wires = _contour(psi, z_ring, n_wires)
 
         # --- verify the DISCRETE wire coil on the axis ----------------------
-        rad.UtiDelAll()
-        coil = rad.ObjCnt([_ring(rad, a, zc, cur) for zc, cur in wires])
+        radia.UtiDelAll()
+        coil = radia.ObjCnt([_ring(radia, a, zc, cur) for zc, cur in wires])
         zc = np.linspace(-dsv_h, dsv_h, 41)
         axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
-        Bz = np.asarray(rad.Fld(coil, "b", axis.tolist()),
+        Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
                         dtype=float).reshape(-1, 3)[:, 2]
         G_fit = float(np.dot(zc, Bz) / np.dot(zc, zc))
         nonlin = float(np.max(np.abs(Bz - G_fit * zc))
                        / (np.max(np.abs(Bz)) + 1e-30))
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         return {
             "k_aca": int(res.k_aca),
@@ -170,7 +170,7 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
             "wire_I": [float(cur) for _, cur in wires],
         }
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def main():

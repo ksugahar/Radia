@@ -3,7 +3,7 @@
 Layer 4 of the Kelvin helper API (api_plan.md): end-to-end validation
 harness. Runs a full-A FEM self-inductance computation on a Sugahara
 two-sphere Kelvin mesh and compares it against a Radia analytical
-reference (via rad.Fld 'a' energy integral) and, optionally, against a
+reference (via radia.Field 'a' energy integral) and, optionally, against a
 user-supplied closed-form L_analytical.
 
 Initial M3 cut (2026-04-15): single-coil self-inductance only. The
@@ -37,13 +37,13 @@ def _per_vertex_A_from_radia(mesh, radia_handle):
     only the coil region contributes and the coil lives in the inner
     physical domain (no Kelvin map needed for those vertices).
     """
-    import radia as rad
+    import radia
 
     nv = mesh.nv
     arr = np.zeros((nv, 3), dtype=float)
     for vi in range(nv):
         p = mesh.vertices[vi].point
-        arr[vi] = rad.Fld(radia_handle, 'a', [p[0], p[1], p[2]])
+        arr[vi] = radia.Field(radia_handle, 'a', [p[0], p[1], p[2]])
     return arr
 
 
@@ -91,7 +91,7 @@ def compare_against_radia_self_inductance(
             domain (must include a face named ``"kelvin_int"`` on the
             outward sphere). The source region must carry material
             name ``source_material``.
-        radia_handle: Radia object whose ``rad.Fld(., 'a', pt)`` yields
+        radia_handle: Radia object whose ``radia.Field(., 'a', pt)`` yields
             the physical A of the coil (same physical current as
             ``J_source_cf``).
         J_source_cf: NGSolve vector CF for J_src (A/m^2), supported on

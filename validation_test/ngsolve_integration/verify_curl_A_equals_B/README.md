@@ -7,11 +7,11 @@ Verification script for the Maxwell relation B = curl(A) using Radia and NGSolve
 This script verifies that:
 1. Vector potential A is correctly computed by Radia for ObjHexahedron permanent magnets
 2. The Maxwell relation B = curl(A) holds with proper unit handling
-3. The RadiaField integration (now in the main radia module) correctly handles coordinate unit conversion
+3. The FieldCoefficient integration (now in the main radia module) correctly handles coordinate unit conversion
 
-## Unit Handling in RadiaField
+## Unit Handling in FieldCoefficient
 
-The RadiaField implementation (integrated into `_radia_pybind.pyd` since v2.5.0) handles unit conversion as follows:
+The FieldCoefficient implementation (integrated into `_radia_pybind.pyd` since v2.5.0) handles unit conversion as follows:
 
 ### Coordinate Conversion
 
@@ -34,7 +34,7 @@ All field types (B, H, A, M, phi) are returned **without additional scaling**:
 
 ### Why No A-field Scaling is Needed
 
-The RadiaField implementation explicitly states:
+The FieldCoefficient implementation explicitly states:
 
 ```cpp
 // Vector potential A: No additional scaling needed
@@ -59,9 +59,9 @@ python verify_curl_A_equals_B.py
 
 1. Create hexahedral permanent magnet using ObjHexahedron
 2. Create NGSolve mesh in air region outside magnet
-3. Project A onto HCurl space using RadiaField
+3. Project A onto HCurl space using FieldCoefficient
 4. Compute curl(A) using NGSolve curl() operator
-5. Project B onto HDiv space using RadiaField
+5. Project B onto HDiv space using FieldCoefficient
 6. Compare |curl(A)| with |B| at test points
 7. Verify ratio is approximately 1.0
 

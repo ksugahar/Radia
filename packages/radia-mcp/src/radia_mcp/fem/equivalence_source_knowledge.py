@@ -72,7 +72,7 @@ GridFunction, a set of basis coefficients, whatever.  Now you want to:
 2. **Hand off**:  use the FEM result as a SOURCE in a downstream
    simulation -- typical examples are
        - Feed it into ngsolve.bem for far-field radiation
-       - Convert it into a Radia ObjCnt for `rad.Fld()` queries
+       - Convert it into a Radia ObjCnt for `radia.Field()` queries
        - Export as a Nastran-style `Near_Field_Area_*.dat` for an
          external MoM tool.
 
@@ -178,7 +178,7 @@ label and writes the NFS artifact + an external probe CSV.
   vs Biot-Savart on a 0.9 m sphere with 14000 faces.
 
 - **to_radia_objects() is NotImplementedError**: re-radiating an NFS
-  back into a `rad.Fld()`-queryable Radia container is a planned
+  back into a `radia.Field()`-queryable Radia container is a planned
   capability but not yet implemented.  Use `evaluate()` /
   `evaluate_static_H()` for direct external probes.
 """
@@ -423,7 +423,7 @@ evaluate() takes the magnetostatic-reduction code path automatically.
    tangential continuity but the NORMAL component can be discontinuous
    across mesh element boundaries -- when sampling H = (1/mu) curl(A)
    at face centroids, you may sample a discontinuous value.  Use
-   `gf.Set(rad.curl(gf_A))` to project into an HDiv or H1^3 space
+   `gf.Set(radia.curl(gf_A))` to project into an HDiv or H1^3 space
    first when you need smoother surface values.
 
 4. **omega sign convention**.  This module uses exp(+jwt) so that
@@ -434,12 +434,12 @@ evaluate() takes the magnetostatic-reduction code path automatically.
 
 
 _RADIA_RECIPE = r"""
-# Radia recipe -- extracting an NFS from rad.Fld() and re-radiating
+# Radia recipe -- extracting an NFS from radia.Field() and re-radiating
 
 For pure-Radia (HDiv-VIM) problems where you've solved magnetostatics
-with `rad.Solve()` and have a Radia container handle, the workflow
-mirrors the NGSolve recipe but uses `rad.Fld()` for surface sampling
-and `rad.ObjCnt` for re-radiation.
+with `radia.Solve()` and have a Radia container handle, the workflow
+mirrors the NGSolve recipe but uses `radia.Field()` for surface sampling
+and `radia.ObjCnt` for re-radiation.
 
 ## Extracting an NFS from a Radia container
 
@@ -448,12 +448,12 @@ choice: a sphere of radius R larger than the source bounding box,
 discretised as a Netgen / GMSH triangle mesh.
 
     import numpy as np
-    import radia as rad
+    import radia
     from radia.equivalence_source import NearFieldSource
 
     # Solved Radia model
-    container = rad.ObjCnt([magnet, iron, coil])
-    rad.Solve(container, 1e-4, 1000, 0)
+    container = radia.ObjCnt([magnet, iron, coil])
+    radia.Solve(container, 1e-4, 1000, 0)
 
     # Define extraction sphere
     R_sphere = 0.9       # meters, must be larger than sources
@@ -463,7 +463,7 @@ discretised as a Netgen / GMSH triangle mesh.
 
     # Sample H at each face centroid
     centroids = surf["centroid"]
-    H_values = rad.Fld(container, "b", centroids) / rad.MU_0   # T / mu_0 = A/m
+    H_values = radia.Field(container, "b", centroids) / radia.MU_0   # T / mu_0 = A/m
 
     # Build NFS (static, E = 0)
     nfs = NearFieldSource(surface=surf, E_phasors=None,
@@ -484,7 +484,7 @@ is a post-processing output, not a NearFieldSource mesh input.
 ## Re-radiating an NFS as a Radia source
 
 You can turn a saved NFS back into an equivalent set of Radia objects
-suitable for `rad.Fld()` queries:
+suitable for `radia.Field()` queries:
 
     nfs = NearFieldSource.load("magnet.nfs.json")
     radia_handle = nfs.to_radia_objects()
@@ -492,16 +492,16 @@ suitable for `rad.Fld()` queries:
     # exterior field as the original FEM solution.  You can use it as
     # a SUBSTITUTE for the heavy FEM solution in downstream
     # calculations:
-    B_external = rad.Fld(radia_handle, "b", [0, 0, 10.0])
+    B_external = radia.Field(radia_handle, "b", [0, 0, 10.0])
 
 The conversion strategy is:
 
   - For each face, the J_s = n x H contribution is registered as a
-    rad.ObjCurrentLoop or an equivalent ObjArcRack approximation
+    radia.ObjCurrentLoop or an equivalent ObjArcRack approximation
     (small triangle treated as a planar current loop with effective
     moment J_s * dS).
   - For each face, the rho_m = mu_0 n . H contribution is registered
-    as a rad.ObjBckg point source with the appropriate analytical
+    as a radia.ObjBckg point source with the appropriate analytical
     monopole potential 1/(4 pi R).  In Radia's current API the
     monopole source is approximated as an ObjRecMag of vanishing
     thickness with M chosen to reproduce the field of a 1/(4 pi R)
@@ -509,7 +509,7 @@ The conversion strategy is:
     radia.equivalence_source._radia_monopole_proxy for the exact
     expression.
 
-In practice the re-radiated `rad.Fld()` matches the original FEM
+In practice the re-radiated `radia.Field()` matches the original FEM
 field to within the discretisation tolerance of the NFS surface
 (typically 0.1 % at 2 surface diameters away, improving as 1/R).
 

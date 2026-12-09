@@ -12,22 +12,22 @@ shape as ``ObjRecMag``, the fixed-M surface-charge representation, and an extern
 against ``ObjRecMag`` (off-axis, far field, and on the magnetization axis just above a face).
 
 A permanent magnet needs **no** ``Solve`` -- the magnetization is fixed in the constructor and
-``rad.Fld`` evaluates the exact open-boundary field analytically (the unsolved element has ``sigma == 0``
+``radia.Field`` evaluates the exact open-boundary field analytically (the unsolved element has ``sigma == 0``
 so ``B_comp_frM`` takes the analytic magnetization-based branch).  Call ``Solve`` only when soft iron is
 present alongside the magnet.
 
 Example::
 
-    import radia as rad
-    pm = rad.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])  # Br=1.2 T along +z, M = Br/mu_0
-    B  = rad.Fld(pm, 'b', [0, 0, 0.03])                                 # no Solve needed
+    import radia
+    pm = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])  # Br=1.2 T along +z, M = Br/mu_0
+    B  = radia.Field(pm, 'b', [0, 0, 0.03])                                 # no Solve needed
 
 General (non-box) permanent magnets do not need a helper -- build the element directly with the
-magnetization in the constructor: ``rad.ObjHexahedron(verts, M)`` / ``rad.ObjTetrahedron(verts, M)`` /
-``rad.ObjWedge(verts, M)`` (fixed-M surface-charge elements; all evaluate the exact open
+magnetization in the constructor: ``radia.ObjHexahedron(verts, M)`` / ``radia.ObjTetrahedron(verts, M)`` /
+``radia.ObjWedge(verts, M)`` (fixed-M surface-charge elements; all evaluate the exact open
 boundary field with no Solve).
 """
-import radia as rad
+import radia
 
 
 def magnet_box(center, dimensions, magnetization):
@@ -48,7 +48,7 @@ def magnet_box(center, dimensions, magnetization):
     -------
     int
         A Radia ``ObjHexahedron`` handle holding the fixed magnetization -- a permanent magnet.
-        No ``Solve`` is required; pass it to ``rad.Fld`` directly, or into an ``ObjCnt`` alongside
+        No ``Solve`` is required; pass it to ``radia.Field`` directly, or into an ``ObjCnt`` alongside
         soft iron (then ``Solve`` the container).
     """
     cx, cy, cz = (float(v) for v in center)
@@ -61,7 +61,7 @@ def magnet_box(center, dimensions, magnetization):
         [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz],
         [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz],
     ]
-    return rad.ObjHexahedron(verts, [float(m) for m in magnetization])
+    return radia.ObjHexahedron(verts, [float(m) for m in magnetization])
 
 
 def ObjRecMag(center, dimensions, magnetization):
@@ -70,13 +70,13 @@ def ObjRecMag(center, dimensions, magnetization):
     ``ObjRecMag`` (surface-current ``radTRecMag``).
 
     The C++ ``ObjRecMag`` is being demoted from the user API (CLAUDE.md "Reduce Proprietary API
-    Surface"); other solvers / examples / tests that call ``rad.ObjRecMag(center, dimensions,
+    Surface"); other solvers / examples / tests that call ``radia.ObjRecMag(center, dimensions,
     magnetization)`` keep working through this script-side wrapper, now backed by the fixed-M
     element.  For a uniformly magnetized block the surface-charge field IS the exact analytic
     (K&J) cuboid field -- verified to machine precision on-axis (1e-16) and ~1e-7 vs the old
     surface-current ``ObjRecMag`` off-axis -- so this is a faithful drop-in.
 
     Returns a Radia ``ObjHexahedron`` handle (permanent magnet for fixed ``magnetization``; apply a
-    soft material with ``rad.MatApl`` for soft iron, then ``rad.Solve`` the container).
+    soft material with ``radia.MatApl`` for soft iron, then ``radia.Solve`` the container).
     """
     return magnet_box(center, dimensions, magnetization)

@@ -11,7 +11,7 @@ uniform transverse field.
 
 This is the "+ CMA-ES" half of the "ACA stream function + CMA-ES" workflow
 (IEEJ SA-25-020): the linear inner design uses (ACA+)+TSVD; the nonlinear outer
-design uses CMA-ES.  Forward field is Radia's fixed-magnet field (`ObjRecMag` + `radia.Fld`).
+design uses CMA-ES.  Forward field is Radia's fixed-magnet field (`ObjRecMag` + `radia.Field`).
 
 Run:  python demo_cmaes_magnet_design.py [--trials N]
 """
@@ -22,7 +22,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-import radia as rad
+import radia
 
 # ----------------------------------------------------------------------------
 # Fixed geometry: planar array of magnet pixels with FREE in-plane magnetization
@@ -48,16 +48,16 @@ TARGET_PTS = np.column_stack([_tx.ravel(), _ty.ravel(),
 
 def field_at_target(angles):
     """Bx,By,Bz over the target region for per-pixel in-plane angles [rad]."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     handles = []
     for k in range(N):
         th = float(angles[k])
         mag = [M0 * np.cos(th), M0 * np.sin(th), 0.0]
-        handles.append(rad.magnet_box(POS[k].tolist(), [CUBE, CUBE, CUBE], mag))
-    cont = rad.ObjCnt(handles)
-    B = np.asarray(rad.Fld(cont, "b", TARGET_PTS.tolist()),
+        handles.append(radia.magnet_box(POS[k].tolist(), [CUBE, CUBE, CUBE], mag))
+    cont = radia.ObjCnt(handles)
+    B = np.asarray(radia.Field(cont, "b", TARGET_PTS.tolist()),
                    dtype=float).reshape(-1, 3)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return B
 
 

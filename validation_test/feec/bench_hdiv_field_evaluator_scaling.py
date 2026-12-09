@@ -1,4 +1,4 @@
-"""Compute-host scaling benchmark for solved HDiv ``rad.Fld``.
+"""Compute-host scaling benchmark for solved HDiv ``radia.Field``.
 
 Run on the development/build host after a normal package release, in an isolated job. The driver measures the
 public field call and checks the forced tree against the exact direct source
@@ -21,7 +21,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 import numpy as np
-import radia as rad
+import radia
 from radia import vim
 
 
@@ -55,18 +55,18 @@ def main():
     args = parser.parse_args()
 
     ng.SetNumThreads(args.threads)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     mesh = MakeStructured3DMesh(
         hexes=True, nx=args.n, ny=args.n, nz=args.n,
         mapping=lambda x, y, z: (x-0.5, y-0.5, z-0.5))
     iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
-    source = rad.ObjBckg(lambda _point: [0.0, 0.0, 4.0e-7*np.pi*1.0e4])
-    model = rad.ObjCnt([iron, source])
+    source = radia.ObjBckg(lambda _point: [0.0, 0.0, 4.0e-7*np.pi*1.0e4])
+    model = radia.ObjCnt([iron, source])
     solve_started = time.perf_counter()
     with ng.TaskManager():
-        result = rad.Solve(model, 1.0e-6, 2000, 0)
+        result = radia.Solve(model, 1.0e-6, 2000, 0)
     solve_wall = time.perf_counter()-solve_started
     evaluator = result["_field_evaluator"]
 
@@ -83,15 +83,15 @@ def main():
     tree_ref_s, tree_ref = _best(lambda: evaluator.field(reference, "tree"))
     reference_scale = max(np.linalg.norm(direct_ref, axis=1).max(), 1e-300)
     tree_error = np.linalg.norm(tree_ref-direct_ref, axis=1)
-    h_wall_s, h_value = _best(lambda: rad.Fld(iron, "h", observations))
+    h_wall_s, h_value = _best(lambda: radia.Field(iron, "h", observations))
     selected = evaluator.last_algorithm()
-    b_wall_s, b_value = _best(lambda: rad.Fld(iron, "b", observations))
+    b_wall_s, b_value = _best(lambda: radia.Field(iron, "b", observations))
 
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "platform_class": platform.system(),
         "git_sha": _git_sha(),
-        "radia_version": rad.__version__,
+        "radia_version": radia.__version__,
         "python_version": platform.python_version(),
         "platform": platform.platform(),
         "threads": args.threads,
@@ -125,7 +125,7 @@ def main():
     args.output.write_text(json.dumps(payload, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     print("saved:", args.output)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     _radsolve.clear_registry()
 
 

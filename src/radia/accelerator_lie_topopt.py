@@ -3375,7 +3375,7 @@ class EarlyTimesBRepresentationComparison:
     """Pointwise HDiv-B, curl(HCurl-A), and source-B comparison.
 
     All arrays use global Cartesian components in tesla at the identical
-    ``global_points_m``.  ``source_b_t`` is the independent HDiv-MMM/rad.Fld
+    ``global_points_m``.  ``source_b_t`` is the independent HDiv-MMM/rad.Field
     source truth.  ``curl_a_t`` is a consistency diagnostic only; neither the
     Lie route nor production B-RK substitutes it for their declared inputs.
     """
@@ -4096,11 +4096,11 @@ def compare_earlytimes_b_representations(
     *,
     source_field_mesh=None,
 ) -> EarlyTimesBRepresentationComparison:
-    """Compare HDiv B, ``curl(HCurl A)``, and HDiv-MMM/rad.Fld B.
+    """Compare HDiv B, ``curl(HCurl A)``, and HDiv-MMM/rad.Field B.
 
     The two GridFunctions must share one loft-chain mesh.  Each field is
     evaluated at exactly the supplied global Cartesian points.  A source
-    provider may accept the whole ``(n,3)`` array (the preferred rad.Fld batch
+    provider may accept the whole ``(n,3)`` array (the preferred rad.Field batch
     path), accept one point at a time, or be an NGSolve CoefficientFunction
     paired with ``source_field_mesh``.
 
@@ -4424,7 +4424,7 @@ def track_hdiv_b_map_cartesian_s(
 ) -> BCoefficientCartesianRKResult:
     """Track Cartesian Lorentz motion from an HDiv B ``GridFunction``.
 
-    The B map must already have been projected from the accepted HDiv-MMM/rad.Fld
+    The B map must already have been projected from the accepted HDiv-MMM/rad.Field
     source field onto the same loft-chain mesh used by the HCurl A map.  A raw
     CoefficientFunction or Python callable is rejected so that production B-RK
     cannot silently bypass the declared conforming map boundary.
@@ -5531,7 +5531,7 @@ def certify_p5_lie_aperture_against_b_map(
 
     ``result`` is the direct-HCurl A-map-only fourth-order Lie map.  The
     independent ``magnetic_flux_density`` must be an HDiv GridFunction
-    projected from the HDiv-MMM/rad.Fld source onto the same loft mesh.
+    projected from the HDiv-MMM/rad.Field source onto the same loft mesh.
     Cartesian Lorentz RK never reconstructs B from the vector potential.
 
     For every requested transverse radius the entrance samples cover a polar

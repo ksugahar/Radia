@@ -1,7 +1,7 @@
 """Independent volume-current checks for the explicit loft filament model."""
 import numpy as np
 import pytest
-import radia as rad
+import radia
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile
 
@@ -28,7 +28,7 @@ def test_tapered_volume_reference_and_section_convergence(point):
     np.testing.assert_allclose(exact, reference(point, 32), rtol=1e-10, atol=1e-16)
     errors = []
     for n in (4, 8, 16, 32):
-        value = rad.Fld(rad.ObjCnt(coil().to_radia_loft_filaments(n, n)), 'b', point)
+        value = radia.Field(radia.ObjCnt(coil().to_radia_loft_filaments(n, n)), 'b', point)
         errors.append(np.linalg.norm(value - exact) / np.linalg.norm(exact))
     assert all(b < a / 3 for a, b in zip(errors, errors[1:]))
     assert errors[-1] < 1e-4
@@ -37,15 +37,15 @@ def test_tapered_volume_reference_and_section_convergence(point):
 def test_zero_taper_matches_solid_limit():
     c = CoilBuilder(100).set_cross_section(4, 6).add_straight(20)
     point = [20, 10, 15]
-    exact = rad.Fld(rad.ObjCnt(c.to_radia()), 'b', point)
-    value = rad.Fld(rad.ObjCnt(c.to_radia_loft_filaments(32, 32)), 'b', point)
+    exact = radia.Field(radia.ObjCnt(c.to_radia()), 'b', point)
+    value = radia.Field(radia.ObjCnt(c.to_radia_loft_filaments(32, 32)), 'b', point)
     np.testing.assert_allclose(value, exact, rtol=1e-4, atol=1e-16)
 
 
 def test_current_is_conserved_and_junction_is_shared(monkeypatch):
     c = coil().add_straight(10)
     calls = []
-    monkeypatch.setattr(rad, 'ObjFlmCur', lambda p, i: calls.append((p, i)) or len(calls))
+    monkeypatch.setattr(radia, 'ObjFlmCur', lambda p, i: calls.append((p, i)) or len(calls))
     assert len(c.to_radia_loft_filaments(3, 4)) == 12
     assert sum(i for p, i in calls) == pytest.approx(100)
     assert all(len(p) == 3 for p, i in calls)
@@ -53,8 +53,8 @@ def test_current_is_conserved_and_junction_is_shared(monkeypatch):
 
 def test_reversed_current():
     p = [30, 10, 20]
-    plus = rad.Fld(rad.ObjCnt(coil().to_radia_loft_filaments(8, 8)), 'b', p)
-    minus = rad.Fld(rad.ObjCnt(coil(-100).to_radia_loft_filaments(8, 8)), 'b', p)
+    plus = radia.Field(radia.ObjCnt(coil().to_radia_loft_filaments(8, 8)), 'b', p)
+    minus = radia.Field(radia.ObjCnt(coil(-100).to_radia_loft_filaments(8, 8)), 'b', p)
     np.testing.assert_allclose(minus, -np.asarray(plus), rtol=1e-13, atol=1e-16)
 
 
@@ -72,6 +72,6 @@ def test_invalid_geometry_does_not_allocate(monkeypatch, invalid, n):
         c.segments[0].current = 99
     def fail(*args):
         pytest.fail('allocation before validation')
-    monkeypatch.setattr(rad, 'ObjFlmCur', fail)
+    monkeypatch.setattr(radia, 'ObjFlmCur', fail)
     with pytest.raises((ValueError, NotImplementedError)):
         c.to_radia_loft_filaments(n, n)

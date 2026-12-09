@@ -49,7 +49,7 @@ from validation_earlytimes_ctype_ab import (
     track_reference_orbit,
 )
 
-import radia as rad
+import radia
 from radia import vim
 from radia.accelerator_lie_topopt import (
     _fourth_order_lie_map_from_vector_potential_polynomials,
@@ -284,15 +284,15 @@ def track_chain_a_rk(chain, curvature_of_s, rigidity, state, s_span,
 
 def main(argv=None):
     options = parser().parse_args(argv)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     started = time.perf_counter()
     with ng.TaskManager():
         iron_mesh = build_iron(float(options.iron_maxh))
         coil = build_coil(float(options.current))
         iron = vim.MeshSoftIron(iron_mesh, bh_table=load_bh_table(), order=1)
-        model = rad.ObjCnt([iron, coil])
-        solution = rad.Solve(model)
+        model = radia.ObjCnt([iron, coil])
+        solution = radia.Solve(model)
     solve_wall = time.perf_counter() - started
     print(f"solve {solve_wall:.1f} s ({iron_mesh.ne} elements)")
 
@@ -439,8 +439,8 @@ def main(argv=None):
             demag_a = vim.VectorPotentialCoefficientFromSolution(
                 solution, construction="exact",
                 reflection_normal=orbit.bend_axis)
-            coil_a = rad.RadiaField(coil, "a")
-            reflected_coil_a = rad.RadiaField(
+            coil_a = radia.FieldCoefficient(coil, "a")
+            reflected_coil_a = radia.FieldCoefficient(
                 coil, "a", origin=[0.0, 0.0, 0.0],
                 u_axis=[1.0, 0.0, 0.0], v_axis=[0.0, 1.0, 0.0],
                 w_axis=[0.0, 0.0, -1.0])
@@ -550,7 +550,7 @@ def main(argv=None):
         Path(options.output).write_text(
             json.dumps(result, indent=2), encoding="utf-8")
         print(f"result written to {options.output}")
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return result
 
 

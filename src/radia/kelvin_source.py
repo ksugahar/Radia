@@ -533,7 +533,7 @@ def eval_B_physical_from_gf(gf_B_comp, mesh, r_phys, center, R):
 def eval_H_from_radia_at_physical(radia_obj, r_phys):
     """Evaluate H_s from a Radia object at a physical-frame point.
 
-    Simply calls ``rad.Fld(radia_obj, 'h', r_phys)``.  Provided for
+    Simply calls ``radia.Field(radia_obj, 'h', r_phys)``.  Provided for
     symmetry with the Kelvin-aware variants below.
 
     Args:
@@ -543,15 +543,15 @@ def eval_H_from_radia_at_physical(radia_obj, r_phys):
     Returns:
         (3,) or (N, 3) H field in A/m.
     """
-    import radia as rad
-    return np.asarray(rad.Fld(radia_obj, 'h', np.asarray(r_phys).tolist()),
+    import radia
+    return np.asarray(radia.Field(radia_obj, 'h', np.asarray(r_phys).tolist()),
                       dtype=float)
 
 
 def eval_B_from_radia_at_physical(radia_obj, r_phys):
     """Evaluate B_s from a Radia object at a physical-frame point.
 
-    Simply calls ``rad.Fld(radia_obj, 'b', r_phys)``.
+    Simply calls ``radia.Field(radia_obj, 'b', r_phys)``.
 
     Args:
         radia_obj: Radia object handle.
@@ -560,8 +560,8 @@ def eval_B_from_radia_at_physical(radia_obj, r_phys):
     Returns:
         (3,) or (N, 3) B field in Tesla.
     """
-    import radia as rad
-    return np.asarray(rad.Fld(radia_obj, 'b', np.asarray(r_phys).tolist()),
+    import radia
+    return np.asarray(radia.Field(radia_obj, 'b', np.asarray(r_phys).tolist()),
                       dtype=float)
 
 
@@ -574,7 +574,7 @@ def eval_H_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
 
     Steps:
         1. r_phys = kelvin_map_3d(r_kelvin, center, R)  # inverse map
-        2. H_phys = rad.Fld(radia_obj, 'h', r_phys)
+        2. H_phys = radia.Field(radia_obj, 'h', r_phys)
         3. H_comp = kelvin_pullback_vector(H_phys, r_kelvin, center, R)
 
     The returned H_comp is what the Kelvin mesh "sees" — use this when
@@ -595,10 +595,10 @@ def eval_H_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
         H_kelvin = eval_H_from_radia_in_kelvin(coil, [0.4, 0, 0],
                                                 center=[0.5, 0, 0], R=0.18)
     """
-    import radia as rad
+    import radia
     r_kelvin = np.asarray(r_kelvin, dtype=float)
     r_phys = kelvin_map_3d(r_kelvin, center, R)
-    H_phys = np.asarray(rad.Fld(radia_obj, 'h',
+    H_phys = np.asarray(radia.Field(radia_obj, 'h',
                                  r_phys.tolist()), dtype=float)
     return kelvin_pullback_vector(H_phys, r_kelvin, center, R)
 
@@ -611,7 +611,7 @@ def eval_B_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
 
     Steps:
         1. r_phys = kelvin_map_3d(r_kelvin, center, R)
-        2. B_phys = rad.Fld(radia_obj, 'b', r_phys)
+        2. B_phys = radia.Field(radia_obj, 'b', r_phys)
         3. B_comp = kelvin_pullback_B_pseudovector(B_phys, r_kelvin, center, R)
 
     Args:
@@ -623,10 +623,10 @@ def eval_B_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
     Returns:
         (3,) or (N, 3) B field in Kelvin computational frame (Tesla).
     """
-    import radia as rad
+    import radia
     r_kelvin = np.asarray(r_kelvin, dtype=float)
     r_phys = kelvin_map_3d(r_kelvin, center, R)
-    B_phys = np.asarray(rad.Fld(radia_obj, 'b',
+    B_phys = np.asarray(radia.Field(radia_obj, 'b',
                                  r_phys.tolist()), dtype=float)
     return kelvin_pullback_B_pseudovector(B_phys, r_kelvin, center, R)
 
@@ -640,7 +640,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
     - If ``|p - center| < R`` (inside Kelvin mesh region): evaluate
       at the physical exterior point (Kelvin inverse map) and apply
       the appropriate pullback.
-    - Otherwise (physical region): evaluate directly via rad.Fld.
+    - Otherwise (physical region): evaluate directly via radia.Field.
 
     This is the student-friendly "just give me the field" function.
 
@@ -660,7 +660,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
         pts = np.array([[0, 0, 0], [0.4, 0, 0], [0, 0, 0.5]])
         B = eval_field_from_radia_with_kelvin(coil, pts, [0.5,0,0], 0.18)
     """
-    import radia as rad
+    import radia
     points = np.asarray(points, dtype=float)
     single = points.ndim == 1
     if single:
@@ -674,7 +674,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
     if np.any(phys_mask):
         pts_phys = points[phys_mask]
         result[phys_mask] = np.asarray(
-            rad.Fld(radia_obj, field_type, pts_phys.tolist()),
+            radia.Field(radia_obj, field_type, pts_phys.tolist()),
             dtype=float).reshape(-1, 3)
 
     # Kelvin-region points: inverse map + evaluate + pullback
@@ -682,7 +682,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
         pts_kelvin = points[in_kelvin]
         pts_phys_mapped = kelvin_map_3d(pts_kelvin, center, R)
         field_phys = np.asarray(
-            rad.Fld(radia_obj, field_type, pts_phys_mapped.tolist()),
+            radia.Field(radia_obj, field_type, pts_phys_mapped.tolist()),
             dtype=float).reshape(-1, 3)
         if field_type == 'h':
             result[in_kelvin] = kelvin_pullback_vector(

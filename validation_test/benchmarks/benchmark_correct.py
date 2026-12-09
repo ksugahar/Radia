@@ -52,13 +52,13 @@ if build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
 
-import radia as rad
+import radia
 
 def benchmark_batch_calculation(grid_size, test_name):
 	"""Benchmark using batch point calculation (leverages OpenMP)"""
 	# Create magnet
-	magnet = rad.magnet_box([0, 0, 0], [20, 20, 20], [0, 0, 0])
-	rad.ObjSetM(magnet, [0, 0, 1200])
+	magnet = radia.magnet_box([0, 0, 0], [20, 20, 20], [0, 0, 0])
+	radia.ObjSetM(magnet, [0, 0, 1200])
 
 	# Create grid of points
 	points = []
@@ -71,11 +71,11 @@ def benchmark_batch_calculation(grid_size, test_name):
 
 	# Benchmark - single batch call (this uses OpenMP internally)
 	start = time.perf_counter()
-	fields = rad.Fld(magnet, 'b', points)
+	fields = radia.Field(magnet, 'b', points)
 	end = time.perf_counter()
 
 	elapsed = end - start
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed, len(points)
@@ -83,8 +83,8 @@ def benchmark_batch_calculation(grid_size, test_name):
 def benchmark_3d_volume(nx, ny, nz, test_name):
 	"""Benchmark 3D volume calculation"""
 	# Create magnet
-	magnet = rad.magnet_box([0, 0, 0], [15, 15, 15], [0, 0, 0])
-	rad.ObjSetM(magnet, [0, 0, 1500])
+	magnet = radia.magnet_box([0, 0, 0], [15, 15, 15], [0, 0, 0])
+	radia.ObjSetM(magnet, [0, 0, 1500])
 
 	# Create 3D grid
 	points = []
@@ -98,11 +98,11 @@ def benchmark_3d_volume(nx, ny, nz, test_name):
 
 	# Benchmark
 	start = time.perf_counter()
-	fields = rad.Fld(magnet, 'b', points)
+	fields = radia.Field(magnet, 'b', points)
 	end = time.perf_counter()
 
 	elapsed = end - start
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed, len(points)

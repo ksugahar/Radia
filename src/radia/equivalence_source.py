@@ -7,7 +7,7 @@ region, persist it, replay it later as either
   (a) a probe of the EXTERIOR field at any external observation point
       via the Stratton-Chu surface integral, or
 
-  (b) a re-radiation source for downstream tools (Radia rad.Fld, or
+  (b) a re-radiation source for downstream tools (Radia radia.Field, or
       external MoM via Nastran Near_Field_Area_*.dat export).
 
 See radia_mcp.fem.equivalence_source_knowledge for the theory.
@@ -362,28 +362,28 @@ class NearFieldSource:
     @classmethod
     def extract_radia(cls, rad_container, surface_skeleton: tuple,
                        omega: float = 0.0):
-        """Extract NFS from a Radia container via rad.Fld() sampling.
+        """Extract NFS from a Radia container via radia.Field() sampling.
 
         Args:
             rad_container: Radia container handle (return value of
-                rad.ObjCnt or rad.ObjHexahedron etc.)
+                radia.ObjCnt or radia.ObjHexahedron etc.)
             surface_skeleton: (centroids, normals, areas) tuple, e.g.
                 from `spherical_surface_mesh()`.
             omega: Static = 0.  (Radia is magnetostatic, so omega is
                    tagged in metadata only; the produced NFS is static.)
 
         Returns:
-            NearFieldSource (static, E = None, H from rad.Fld).
+            NearFieldSource (static, E = None, H from radia.Field).
         """
         try:
-            import radia as rad
+            import radia
         except ImportError as e:
             raise ImportError(
                 "extract_radia requires the radia package") from e
 
         centroids, normals, areas = surface_skeleton
-        # rad.Fld returns B [T] in batch; convert to H [A/m]
-        B = np.asarray(rad.Fld(rad_container, "b", centroids))
+        # radia.Field returns B [T] in batch; convert to H [A/m]
+        B = np.asarray(radia.Field(rad_container, "b", centroids))
         if B.ndim == 1:
             B = B.reshape(1, 3)
         H = B / MU_0
@@ -840,7 +840,7 @@ class NearFieldSource:
     # -----------------------------------------------------------------
 
     def to_radia_objects(self):
-        """Convert NFS into a Radia container suitable for rad.Fld().
+        """Convert NFS into a Radia container suitable for radia.Field().
 
         Planned for the static case.  Current implementation is a
         thin proof-of-concept: each face is treated as a magnetic
@@ -848,7 +848,7 @@ class NearFieldSource:
         (placeholder).
 
         Use evaluate_static_H() directly for production code at the
-        moment; full re-radiation via rad.ObjCnt is a roadmap item.
+        moment; full re-radiation via radia.ObjCnt is a roadmap item.
         """
         raise NotImplementedError(
             "to_radia_objects() is a planned roadmap item.  For now, "

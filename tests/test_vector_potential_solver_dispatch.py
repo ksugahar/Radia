@@ -45,7 +45,7 @@ def test_switching_source_discards_previous_kelvin_source(monkeypatch, source_ki
     ng.CF = tuple
     monkeypatch.setitem(sys.modules, "ngsolve", ng)
     rad = types.ModuleType("radia")
-    rad.Fld = lambda obj, component, points: np.ones_like(points)
+    rad.Field = lambda obj, component, points: np.ones_like(points)
     monkeypatch.setitem(sys.modules, "radia", rad)
     value = selector(1)
     value.mesh = types.SimpleNamespace(ngmesh=types.SimpleNamespace(

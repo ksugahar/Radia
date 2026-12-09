@@ -112,7 +112,7 @@ def main():
     ng.SetNumThreads(args.threads)
     ng.SetHeapSize(200 * 1000 * 1000)  # a level-2 composite rule has 8000 points per element
 
-    import radia as rad
+    import radia
     from radia import kelvin_solver as ks
     from radia.kelvin_identify_ngsolve import detect_kelvin_offset
 
@@ -129,7 +129,7 @@ def main():
     if reference["mesh_result_sha256"] != sha256(report_path):
         raise RuntimeError("reference was produced on a different mesh contract")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = rte.build_coil()
     builder = helpers.build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
@@ -137,7 +137,7 @@ def main():
     physical = np.asarray(report["kelvin_physical_center_m"], dtype=float)
     kelvin_center = tuple((physical + offset).tolist())
     kelvin_radius = float(report["kelvin_radius_m"])
-    h_s = rad.RadiaField(coil, "h")
+    h_s = radia.FieldCoefficient(coil, "h")
     order, bonus = 2, 4
 
     gap_points = rte.observation_points()
@@ -150,8 +150,8 @@ def main():
         line_info[name] = {"points_m": pts.tolist(), "signed_distance_to_conductor_m": d.tolist()}
 
     payload = {"schema": "radia.validation.ctype-near-coil-subdivision.v1",
-               "platform_class": platform.system(), "radia_version": getattr(rad, "__version__", None),
-               "radia_module": rad.__file__, "ngsolve": ng.__version__, "threads": args.threads,
+               "platform_class": platform.system(), "radia_version": getattr(radia, "__version__", None),
+               "radia_module": radia.__file__, "ngsolve": ng.__version__, "threads": args.threads,
                "script_sha256": sha256(__file__),
                "helpers_sha256": sha256(staging / "ctype_rhs_quadrature.py"),
                "three_engine_sha256": sha256(staging / "run_three_engine.py"),

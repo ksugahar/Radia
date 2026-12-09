@@ -57,13 +57,13 @@ sys.path.insert(0, str(HERE))
 
 import ngsolve as ng  # noqa: E402
 import numpy as np  # noqa: E402
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 
 from qmag_source import require_radia_source as _require_radia_source  # noqa: E402
 
 # Reject stale/editable installations before newer submodule APIs are imported.
 # Otherwise their ImportError hides the source-provenance diagnostic.
-_require_radia_source(RADIA_SOURCE, rad.__file__, REPO / "src")
+_require_radia_source(RADIA_SOURCE, radia.__file__, REPO / "src")
 
 import qmag_case as Q  # noqa: E402
 from radia.vim import mesh_conformity_report  # noqa: E402
@@ -78,7 +78,7 @@ def _sha256(path: Path) -> str:
 
 def require_radia_source(source: str) -> dict:
     """Fail loud when the loaded radia is not the one the run claims to test."""
-    return _require_radia_source(source, rad.__file__, REPO / "src")
+    return _require_radia_source(source, radia.__file__, REPO / "src")
 
 
 def implementation_identity() -> dict:
@@ -90,10 +90,10 @@ def implementation_identity() -> dict:
     """
     import subprocess
 
-    module = Path(rad.__file__).resolve()
+    module = Path(radia.__file__).resolve()
     native = module.parent / "_radia_pybind.pyd"
     identity = {
-        "radia_version": getattr(rad, "__version__", None),
+        "radia_version": getattr(radia, "__version__", None),
         "radia_module": str(module),
         "native_extension": str(native) if native.is_file() else None,
         "native_sha256": _sha256(native) if native.is_file() else None,
@@ -176,10 +176,10 @@ def main(argv=None) -> int:
     if set(mesh.GetMaterials()) != {"iron"}:
         raise RuntimeError(f"expected the single material 'iron', got {list(mesh.GetMaterials())}")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(case["current_density_A_per_mm2"])
     points = Q.observation_points()
-    coil_field = np.asarray(rad.Fld(coil, "b", points), dtype=float)
+    coil_field = np.asarray(radia.Field(coil, "b", points), dtype=float)
     if not np.isfinite(coil_field).all():
         raise RuntimeError("coil field is non-finite at an observation point")
     engines = _load_engines()
@@ -206,7 +206,7 @@ def main(argv=None) -> int:
         "schema": SCHEMA, "generated_at_utc": datetime.now(timezone.utc).isoformat(), "platform_class": platform.system(),
         "implementation": implementation_identity(),
         "radia_source": radia_source,
-        "radia_version": getattr(rad, "__version__", None), "radia_file": rad.__file__,
+        "radia_version": getattr(radia, "__version__", None), "radia_file": radia.__file__,
         "case": case,
         "mesh": {"path": str(mesh_path), "sha256": _sha256(mesh_path), "ne": int(mesh.ne), "nv": int(mesh.nv),
                  "nbnd": int(mesh.GetNE(ng.BND)), "conformity": conformity},

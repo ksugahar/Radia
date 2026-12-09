@@ -342,7 +342,7 @@ height = 1.0  # 1mm height
 j_azim = 1000.0  # A/mm^2 (equivalent to 1000A total current)
 
 coil = rad.ObjArcCur(center, radii, angles, height, 100, j_azim)
-B = rad.Fld(coil, 'b', [0, 0, 50])  # Field on axis at z=50mm
+B = radia.Field(coil, 'b', [0, 0, 50])  # Field on axis at z=50mm
 ```
 
 **Analytical Method**: Uses elliptic integral formulas for high accuracy.
@@ -610,7 +610,7 @@ Returns a dictionary after `rad.Solve()`:
 | Operation | Parallelization |
 |-----------|-----------------|
 | Interaction matrix build | `ParallelFor` |
-| Field computation (`Fld`, `FldLst`) | `ParallelFor` |
+| Field computation (`Field`, `FldLst`) | `ParallelFor` |
 | Analytical polygon integrals | `ParallelFor` |
 
 ### NGSolve Compatibility
@@ -630,10 +630,10 @@ with TaskManager():
 
 ## Field Computation
 
-### Fld - Field at Point(s)
+### Field - Field at Point(s)
 
 ```python
-field = rad.Fld(obj, component, point)
+field = radia.Field(obj, component, point)
 ```
 
 | Component | Description |
@@ -645,11 +645,11 @@ field = rad.Fld(obj, component, point)
 | `'mx'`, `'my'`, `'mz'`, `'m'` | Magnetization M |
 
 ```python
-B = rad.Fld(magnet, 'b', [0, 0, 0.1])    # B vector at point
-Bz = rad.Fld(magnet, 'bz', [0, 0, 0.1])  # Bz component
-H = rad.Fld(magnet, 'h', [0, 0, 0.1])    # H vector at point
-A = rad.Fld(magnet, 'a', [0, 0, 0.1])    # Vector potential A
-Phi = rad.Fld(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
+B = radia.Field(magnet, 'b', [0, 0, 0.1])    # B vector at point
+Bz = radia.Field(magnet, 'bz', [0, 0, 0.1])  # Bz component
+H = radia.Field(magnet, 'h', [0, 0, 0.1])    # H vector at point
+A = radia.Field(magnet, 'a', [0, 0, 0.1])    # Vector potential A
+Phi = radia.Field(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 ```
 
 **Potential Field Notes (v1.4.2+)**:
@@ -658,20 +658,20 @@ Phi = rad.Fld(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 - Both A and Phi are computed accurately for ObjHexahedron/ObjTetrahedron
 - Maxwell relations verified: `curl(A) ∝ B`, `-grad(Phi) ∝ H`
 
-### Fld - Unified Field Computation (Batch)
+### Field - Unified Field Computation (Batch)
 
-`rad.Fld()` auto-detects single-point vs batch from input shape:
+`radia.Field()` auto-detects single-point vs batch from input shape:
 
 ```python
 # Single point: shape (3,) -> returns array
-B = rad.Fld(obj, 'b', np.array([0, 0, 0.1]))
+B = radia.Field(obj, 'b', np.array([0, 0, 0.1]))
 
 # Batch: shape (N, 3) -> returns (N, 3) array
 points = np.array([[0, 0, 0.1], [0, 0, 0.2], [0, 0, 0.3]])
-B_batch = rad.Fld(obj, 'b', points)   # (3, 3) array of B values
-H_batch = rad.Fld(obj, 'h', points)   # (3, 3) array of H values
-A_batch = rad.Fld(obj, 'a', points)   # (3, 3) array of A values
-phi_batch = rad.Fld(obj, 'phi', points)  # (3,) array of scalar potential
+B_batch = radia.Field(obj, 'b', points)   # (3, 3) array of B values
+H_batch = radia.Field(obj, 'h', points)   # (3, 3) array of H values
+A_batch = radia.Field(obj, 'a', points)   # (3, 3) array of A values
+phi_batch = radia.Field(obj, 'phi', points)  # (3,) array of scalar potential
 ```
 
 | Field type | Returns | Units |
@@ -682,7 +682,7 @@ phi_batch = rad.Fld(obj, 'phi', points)  # (3,) array of scalar potential
 | `'phi'` | Scalar potential | A |
 | `'m'` | Magnetization | A/m |
 
-**Note**: `FldBatch`, `FldA`, `FldPhi` are removed. Use `Fld()` with appropriate field type and batch points.
+**Note**: `FldBatch`, `FldA`, `FldPhi` are removed. Use `Field()` with appropriate field type and batch points.
 
 ### ClassifyPoints - Point Classification (v1.3.16+)
 
@@ -802,14 +802,14 @@ for el in elements:
 ### Import Order (CRITICAL)
 
 ```python
-# 1. Import radia (includes RadiaField CoefficientFunction)
+# 1. Import radia (includes FieldCoefficient CoefficientFunction)
 import radia as rad
 
 # 2. Import ngsolve
 import ngsolve
 from ngsolve import *
 
-# RadiaField is available as rad.RadiaField (no separate module needed since v2.5.0)
+# FieldCoefficient is available as radia.FieldCoefficient (no separate module needed since v2.5.0)
 ```
 
 ### NGSolve Version Requirement
@@ -820,12 +820,12 @@ from ngsolve import *
 pip install ngsolve>=6.2.2603
 ```
 
-### RadiaField - CoefficientFunction (v2.5.0+)
+### FieldCoefficient - CoefficientFunction (v2.5.0+)
 
-`RadiaField` is an NGSolve `CoefficientFunction` subclass that evaluates Radia fields at arbitrary points. It is now part of `_radia_pybind.pyd` (no separate `radia_ngsolve.pyd` needed).
+`FieldCoefficient` is an NGSolve `CoefficientFunction` subclass that evaluates Radia fields at arbitrary points. It is now part of `_radia_pybind.pyd` (no separate `radia_ngsolve.pyd` needed).
 
 ```python
-cf = rad.RadiaField(radia_obj, field_type='b', origin=None, u=None, v=None, w=None,
+cf = radia.FieldCoefficient(radia_obj, field_type='b', origin=None, u=None, v=None, w=None,
                     precision=None, units='m')
 ```
 
@@ -840,23 +840,23 @@ cf = rad.RadiaField(radia_obj, field_type='b', origin=None, u=None, v=None, w=No
 
 **Dimensions**: `dim=3` for B/H/A/M (vector), `dim=1` for phi (scalar).
 
-**Batch evaluation**: When NGSolve calls `gf.Set(cf)`, the batch `Evaluate(mir, result)` is used internally. This calls `rad.Fld(obj, field_type, points)` with batch points (shape N x 3), which is TaskManager-parallelized in C++.
+**Batch evaluation**: When NGSolve calls `gf.Set(cf)`, the batch `Evaluate(mir, result)` is used internally. This calls `radia.Field(obj, field_type, points)` with batch points (shape N x 3), which is TaskManager-parallelized in C++.
 
 ```python
 # Basic usage
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 fes = HDiv(mesh, order=2)  # BDM2; use RT=True for Raviart--Thomas
 gf = GridFunction(fes)
 gf.Set(B_cf)
 
 # Scalar potential
-phi_cf = rad.RadiaField(magnet, 'phi')
+phi_cf = radia.FieldCoefficient(magnet, 'phi')
 fes_h1 = H1(mesh, order=2)
 gf_phi = GridFunction(fes_h1)
 gf_phi.Set(phi_cf)
 
 # With coordinate transform (rotated magnet)
-B_rotated = rad.RadiaField(magnet, 'b',
+B_rotated = radia.FieldCoefficient(magnet, 'b',
     origin=[0.1, 0, 0],
     u=[cos_a, sin_a, 0], v=[-sin_a, cos_a, 0])
 ```
@@ -1623,7 +1623,7 @@ planes; do not use the retired tetrahedral moment path as an exception.
 
 **Cause**: Wrong import order or missing MKL DLLs
 
-**Solution**: Import ngsolve before radia. Since v2.5.0, RadiaField is in the main radia module (no separate radia_ngsolve needed).
+**Solution**: Import ngsolve before radia. Since v2.5.0, FieldCoefficient is in the main radia module (no separate radia_ngsolve needed).
 
 ### 3. ObjPolyhdr Face Error (Internal API)
 
@@ -1676,13 +1676,13 @@ magnet = rad.ObjRecMag([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
 
 # Get fields
 point = [0.05, 0.03, 0.04]
-B = rad.Fld(magnet, 'b', point)  # Tesla
-A = rad.Fld(magnet, 'a', point)  # T*m
+B = radia.Field(magnet, 'b', point)  # Tesla
+A = radia.Field(magnet, 'a', point)  # T*m
 
 # Numerical curl
 h = 1e-6
-A_xp = rad.Fld(magnet, 'a', [point[0]+h, point[1], point[2]])
-A_xm = rad.Fld(magnet, 'a', [point[0]-h, point[1], point[2]])
+A_xp = radia.Field(magnet, 'a', [point[0]+h, point[1], point[2]])
+A_xm = radia.Field(magnet, 'a', [point[0]-h, point[1], point[2]])
 # ... (compute full curl)
 # Result: |curl(A)| / |B| should be approximately 1.0
 ```

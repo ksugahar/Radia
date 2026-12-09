@@ -199,7 +199,7 @@ def _ghat_callable(sy):
 
 
 # ============================================================
-# the 3-D REFLECTION: upper-half equipotential-pole drive (NO coil/RadiaField)
+# the 3-D REFLECTION: upper-half equipotential-pole drive (NO coil/FieldCoefficient)
 # ============================================================
 
 def _build_3d_endpack(chamfer_depth=0.0, chamfer_len=0.030, curved_shape=None,
@@ -207,7 +207,7 @@ def _build_3d_endpack(chamfer_depth=0.0, chamfer_len=0.030, curved_shape=None,
     """Upper-half 3-D dipole END: a top pole that TERMINATES at the beam ends
     (gap face follows z=g/2+depth*ghat(s) at the end), driven as an EQUIPOTENTIAL
     (Psi=mmf on the whole pole surface), midplane z=0 the dipole antisymmetry plane
-    (Psi=0).  Pure Laplace -- NO coil / RadiaField (same drive as the FFAG rung-2,
+    (Psi=0).  Pure Laplace -- NO coil / FieldCoefficient (same drive as the FFAG rung-2,
     and the high-mu limit of the iron pole).  Cheap: B = -grad(Psi) is a plain CF."""
     import ngsolve as ng
     from netgen.occ import Box, Pnt, WorkPlane, Axes, X, Y, OCCGeometry

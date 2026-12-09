@@ -32,7 +32,7 @@ def test_dipole_magnet():
 	print("TEST: Dipole Magnet")
 	print("=" * 60)
 
-	import radia as rad
+	import radia
 
 	# Create two blocks with opposite magnetization (dipole)
 	print("\n1. Creating dipole magnet...")
@@ -40,17 +40,17 @@ def test_dipole_magnet():
 	block_size = [0.050, 0.050, 0.020]  # 50x50x20 mm in meters
 
 	# Upper pole (magnetized downward)
-	upper = rad.magnet_box([0, 0, gap/2 + block_size[2]/2], block_size, [0, 0, 0])
-	rad.ObjSetM(upper, [0, 0, -1000])
+	upper = radia.magnet_box([0, 0, gap/2 + block_size[2]/2], block_size, [0, 0, 0])
+	radia.ObjSetM(upper, [0, 0, -1000])
 	print(f"   Upper pole created: ID={upper}")
 
 	# Lower pole (magnetized upward)
-	lower = rad.magnet_box([0, 0, -(gap/2 + block_size[2]/2)], block_size, [0, 0, 0])
-	rad.ObjSetM(lower, [0, 0, 1000])
+	lower = radia.magnet_box([0, 0, -(gap/2 + block_size[2]/2)], block_size, [0, 0, 0])
+	radia.ObjSetM(lower, [0, 0, 1000])
 	print(f"   Lower pole created: ID={lower}")
 
 	# Create container
-	container = rad.ObjCnt([upper, lower])
+	container = radia.ObjCnt([upper, lower])
 	print(f"   Container created: ID={container}")
 
 	# Calculate field in the gap
@@ -60,15 +60,15 @@ def test_dipole_magnet():
 	print(f"   {'-'*10} {'-'*12} {'-'*12} {'-'*12}")
 
 	for z in z_points:
-		field = rad.Fld(container, 'b', [0, 0, z])
+		field = radia.Field(container, 'b', [0, 0, z])
 		print(f"   {z:10.4f} {field[0]:12.6f} {field[1]:12.6f} {field[2]:12.6f}")
 
 	# Check field uniformity
-	center_field = rad.Fld(container, 'b', [0, 0, 0])
+	center_field = radia.Field(container, 'b', [0, 0, 0])
 	print(f"\n   [OK] Center field (Bz): {center_field[2]:.6f} T")
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 	print(f"\n   [OK] Test completed")
 
 def test_quadrupole():
@@ -77,7 +77,7 @@ def test_quadrupole():
 	print("TEST: Quadrupole Magnet")
 	print("=" * 60)
 
-	import radia as rad
+	import radia
 
 	print("\n1. Creating quadrupole magnet (4 poles)...")
 	size = [0.020, 0.020, 0.100]  # 20x20x100 mm in meters
@@ -88,26 +88,26 @@ def test_quadrupole():
 	poles = []
 
 	# Pole 1: +X position, magnetized in +Y
-	p1 = rad.magnet_box([offset, 0, 0], size, [0, 0, 0])
-	rad.ObjSetM(p1, [0, 1000, 0])
+	p1 = radia.magnet_box([offset, 0, 0], size, [0, 0, 0])
+	radia.ObjSetM(p1, [0, 1000, 0])
 	poles.append(p1)
 
 	# Pole 2: +Y position, magnetized in -X
-	p2 = rad.magnet_box([0, offset, 0], size, [0, 0, 0])
-	rad.ObjSetM(p2, [-1000, 0, 0])
+	p2 = radia.magnet_box([0, offset, 0], size, [0, 0, 0])
+	radia.ObjSetM(p2, [-1000, 0, 0])
 	poles.append(p2)
 
 	# Pole 3: -X position, magnetized in -Y
-	p3 = rad.magnet_box([-offset, 0, 0], size, [0, 0, 0])
-	rad.ObjSetM(p3, [0, -1000, 0])
+	p3 = radia.magnet_box([-offset, 0, 0], size, [0, 0, 0])
+	radia.ObjSetM(p3, [0, -1000, 0])
 	poles.append(p3)
 
 	# Pole 4: -Y position, magnetized in +X
-	p4 = rad.magnet_box([0, -offset, 0], size, [0, 0, 0])
-	rad.ObjSetM(p4, [1000, 0, 0])
+	p4 = radia.magnet_box([0, -offset, 0], size, [0, 0, 0])
+	radia.ObjSetM(p4, [1000, 0, 0])
 	poles.append(p4)
 
-	container = rad.ObjCnt(poles)
+	container = radia.ObjCnt(poles)
 	print(f"   Quadrupole created with 4 poles")
 
 	# Calculate field along X-axis
@@ -118,7 +118,7 @@ def test_quadrupole():
 
 	prev_bx = None
 	for x in x_points:
-		field = rad.Fld(container, 'b', [x, 0, 0])
+		field = radia.Field(container, 'b', [x, 0, 0])
 		if prev_bx is not None and x > 0:
 			gradient = (field[0] - prev_bx) / 0.002  # T/m
 		else:
@@ -127,7 +127,7 @@ def test_quadrupole():
 		prev_bx = field[0]
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 	print(f"\n   [OK] Test completed")
 
 def test_meshless_iron_core_rejected():
@@ -136,31 +136,31 @@ def test_meshless_iron_core_rejected():
 	print("TEST: Iron Core Magnet")
 	print("=" * 60)
 
-	import radia as rad
+	import radia
 
 	print("\n1. Creating iron core with coil...")
 
 	# Create iron core (40x40x100 mm in meters)
-	core = rad.magnet_box([0, 0, 0], [0.040, 0.040, 0.100], [0, 0, 0])
+	core = radia.magnet_box([0, 0, 0], [0.040, 0.040, 0.100], [0, 0, 0])
 	print(f"   Core created: ID={core}")
 
 	# Create iron material (Steel37 equivalent)
-	mat_iron = rad.MatSatIsoFrm([[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
-	rad.MatApl(core, mat_iron)
+	mat_iron = radia.MatSatIsoFrm([[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
+	radia.MatApl(core, mat_iron)
 	print(f"   Iron material applied")
 
 	# Set external field (simulating coil)
-	rad.ObjSetM(core, [0, 0, 500])
+	radia.ObjSetM(core, [0, 0, 500])
 	print(f"   External field applied")
 
 	print("\n2. Verifying mesh-less relaxation is rejected...")
 	precision = 0.001
 	max_iter = 1000
 	with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
-		rad.Solve(core, precision, max_iter, 0)
+		radia.Solve(core, precision, max_iter, 0)
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 	print(f"\n   [OK] Test completed")
 
 def test_field_integral():
@@ -169,12 +169,12 @@ def test_field_integral():
 	print("TEST: Field Integral")
 	print("=" * 60)
 
-	import radia as rad
+	import radia
 
 	print("\n1. Creating simple magnet...")
 	# 20x20x50 mm in meters
-	magnet = rad.magnet_box([0, 0, 0], [0.020, 0.020, 0.050], [0, 0, 0])
-	rad.ObjSetM(magnet, [0, 0, 1000])
+	magnet = radia.magnet_box([0, 0, 0], [0.020, 0.020, 0.050], [0, 0, 0])
+	radia.ObjSetM(magnet, [0, 0, 1000])
 
 	print("\n2. Calculating field integrals...")
 
@@ -190,13 +190,13 @@ def test_field_integral():
 
 	for i in range(n_points):
 		z = z_start + i * dz
-		field = rad.Fld(magnet, 'b', [0, 0, z])
+		field = radia.Field(magnet, 'b', [0, 0, z])
 		integral_bz += field[2] * dz
 
 	print(f"   Int(Bz*dz) = {integral_bz:.6f} T*m")
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 	print(f"\n   [OK] Test completed")
 
 def main():
@@ -207,8 +207,8 @@ def main():
 	print("+" + "=" * 58 + "+")
 
 	try:
-		import radia as rad
-		print(f"\nRadia version: {rad.UtiVer()}")
+		import radia
+		print(f"\nRadia version: {radia.UtiVer()}")
 
 		tests = [
 			test_dipole_magnet,

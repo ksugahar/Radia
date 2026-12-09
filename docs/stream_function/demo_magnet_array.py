@@ -3,7 +3,7 @@
 This is the SAME solver as `demo_coil_field_synthesis.py`, but the basis
 sources are permanent-magnet cubes (`radia.ObjRecMag`) instead of current
 loops.  The matrix entry now comes from Radia's fixed-magnet field -- again via
-`radia_field_kernel` + `radia.Fld`, with zero
+`radia_field_kernel` + `radia.Field`, with zero
 changes to the solver.  This demonstrates that the (ACA+)+TSVD machinery is
 kernel-agnostic: it serves coils and magnetic materials alike.
 
@@ -16,12 +16,12 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-import radia as rad
+import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
 
 def main():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         # --- N permanent-magnet cubes on a plane -----------------------------
         n_side = 7                                   # N = 49 magnets
@@ -31,7 +31,7 @@ def main():
         for cx in xs:
             for cy in ys:
                 # 10 mm cube, Br ~ 1.2 T  (M = Br/mu0 ~ 954930 A/m), +z.
-                sources.append(rad.magnet_box([float(cx), float(cy), 0.0],
+                sources.append(radia.magnet_box([float(cx), float(cy), 0.0],
                                              [0.01, 0.01, 0.01],
                                              [0.0, 0.0, 954930.0]))
         N = len(sources)
@@ -87,7 +87,7 @@ def main():
         except ImportError:
             print("(matplotlib not installed; skipped plot)")
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 if __name__ == "__main__":

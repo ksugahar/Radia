@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 """
-Verify that curl(A) = B using RadiaField with HCurl and HDiv spaces
+Verify that curl(A) = B using FieldCoefficient with HCurl and HDiv spaces
 
 This script verifies the Maxwell relation B = curl(A) by:
 1. Creating a Radia magnet
-2. Using RadiaField to project A onto HCurl space
+2. Using FieldCoefficient to project A onto HCurl space
 3. Computing curl(A) in NGSolve
-4. Using RadiaField to project B onto HDiv space
+4. Using FieldCoefficient to project B onto HDiv space
 5. Comparing curl(A) with B
 
-This demonstrates the correct usage of rad.RadiaField for vector potential
+This demonstrates the correct usage of radia.FieldCoefficient for vector potential
 and magnetic field evaluation in NGSolve finite element spaces.
 
 IMPLEMENTATION STATUS (2025-12-31):
@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.join(_script_dir, '..', '..', '..', 'src', 'radia'))
 os.chdir(_script_dir)
 
 import numpy as np
-import radia as rad
+import radia
 
 try:
     from ngsolve import *
@@ -63,7 +63,7 @@ except ImportError as e:
     sys.exit(1)
 
 print('=' * 70)
-print('Verify curl(A) = B using RadiaField with HCurl and HDiv')
+print('Verify curl(A) = B using FieldCoefficient with HCurl and HDiv')
 print('=' * 70)
 
 # =============================================================================
@@ -73,7 +73,7 @@ print()
 print('[Step 1] Creating Radia rectangular magnet')
 print('-' * 70)
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Define hexahedral magnet using ObjHexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
@@ -95,7 +95,7 @@ MU_0 = 4 * np.pi * 1e-7
 Br = 1.2  # T
 Mr = Br / MU_0  # A/m
 
-magnet = rad.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
 print('  Magnet ID: %d' % magnet)
 print('  Center: [0, 0, 0] m')
@@ -104,8 +104,8 @@ print('  Magnetization: [0, 0, %.0f] A/m (Br = 1.2 T)' % Mr)
 
 # Reference field at a test point
 ref_point = [0.03, 0.02, 0.05]
-B_ref = rad.Fld(magnet, 'b', ref_point)
-A_ref = rad.Fld(magnet, 'a', ref_point)
+B_ref = radia.Field(magnet, 'b', ref_point)
+A_ref = radia.Field(magnet, 'a', ref_point)
 
 print('  Reference point: %s m' % ref_point)
 print('  B = [%.6f, %.6f, %.6f] T' % tuple(B_ref))
@@ -137,18 +137,18 @@ print('  Elements: %d' % mesh.ne)
 print('  Vertices: %d' % mesh.nv)
 
 # =============================================================================
-# Step 3: Create RadiaField CoefficientFunctions
+# Step 3: Create FieldCoefficient CoefficientFunctions
 # =============================================================================
 print()
-print('[Step 3] Creating RadiaField CoefficientFunctions')
+print('[Step 3] Creating FieldCoefficient CoefficientFunctions')
 print('-' * 70)
 
 # Vector potential A from Radia
-A_cf = rad.RadiaField(magnet, 'a')
+A_cf = radia.FieldCoefficient(magnet, 'a')
 print('  A_cf created (vector potential)')
 
 # Magnetic field B from Radia
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 print('  B_cf created (magnetic field)')
 
 # =============================================================================
@@ -315,8 +315,8 @@ with TaskManager():
     print('=' * 70)
     print()
     print('This script verifies the Maxwell relation B = curl(A) using:')
-    print('  - RadiaField to get A (vector potential) as CoefficientFunction')
-    print('  - RadiaField to get B (magnetic field) as CoefficientFunction')
+    print('  - FieldCoefficient to get A (vector potential) as CoefficientFunction')
+    print('  - FieldCoefficient to get B (magnetic field) as CoefficientFunction')
     print('  - HCurl space projection for A')
     print('  - HDiv space projection for B')
     print('  - NGSolve curl() operator to compute curl(A)')
@@ -333,4 +333,4 @@ with TaskManager():
     print()
     print('=' * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()

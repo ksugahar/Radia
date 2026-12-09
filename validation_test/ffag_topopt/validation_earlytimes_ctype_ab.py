@@ -28,7 +28,7 @@ import numpy as np
 from netgen.occ import Face, OCCGeometry, Pnt, Segment, Vec, Wire
 from scipy.integrate import solve_ivp
 
-import radia as rad
+import radia
 from radia import vim
 from radia.accelerator_lie_topopt import (
     HCurlAMapBCoefficientRKBatchComparison,
@@ -97,12 +97,12 @@ def build_coil(current_ampere_turns: float):
         [-half_x, 0.1775, 0.0],
         [-half_x, 0.085, 0.0],
     ]
-    return rad.ObjFlmCur(points, float(current_ampere_turns))
+    return radia.ObjFlmCur(points, float(current_ampere_turns))
 
 
 def load_bh_table():
     path = (
-        Path(rad.__file__).resolve().parent
+        Path(radia.__file__).resolve().parent
         / "panels"
         / "samples"
         / "em_sample_bh.txt"
@@ -121,7 +121,7 @@ def make_symmetric_b_field(solution, coil):
 
         def raw(sample_points):
             demag = vim.FieldFromSolution(solution, sample_points)
-            coil_b = np.asarray(rad.Fld(coil, "b", sample_points))
+            coil_b = np.asarray(radia.Field(coil, "b", sample_points))
             return MU0 * demag + coil_b
 
         direct = raw(values)
@@ -412,7 +412,7 @@ def _comparison_record(comparison, source_b_map=None):
 
 
 def run_case(options, iron_maxh):
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     started = time.perf_counter()
     ng.SetNumThreads(int(options.threads))
     ng.SetHeapSize(int(options.ngsolve_heap_size))
@@ -430,8 +430,8 @@ def run_case(options, iron_maxh):
                 bh_table=load_bh_table(),
                 order=1,
             )
-            model = rad.ObjCnt([iron, coil])
-            solution = rad.Solve(model)
+            model = radia.ObjCnt([iron, coil])
+            solution = radia.Solve(model)
         solve_wall = time.perf_counter() - solve_started
         b_point, b_batch = make_symmetric_b_field(solution, coil)
         # Track past both certified planes so the loft tube extends beyond the
@@ -473,9 +473,9 @@ def run_case(options, iron_maxh):
                 vertical_layers=options.vertical_layers,
                 curve_order=options.curve_order,
             )
-            coil_b = rad.RadiaField(coil, "b")
+            coil_b = radia.FieldCoefficient(coil, "b")
             u_axis, v_axis, w_axis = reflection_axes(orbit.bend_axis)
-            reflected_coil_b = rad.RadiaField(
+            reflected_coil_b = radia.FieldCoefficient(
                 coil,
                 "b",
                 origin=[0.0, 0.0, 0.0],
@@ -492,7 +492,7 @@ def run_case(options, iron_maxh):
                 * vim.FieldCoefficientFromSolution(
                     solution, reflection_normal=orbit.bend_axis
                 )
-                # RadiaField's coordinate transform is polar.  Magnetic B is
+                # FieldCoefficient's coordinate transform is polar.  Magnetic B is
                 # axial, hence the reflected contribution is -R B(R r).
                 + 0.5 * (coil_b - reflected_coil_b)
             )
@@ -518,8 +518,8 @@ def run_case(options, iron_maxh):
                     target_points_m=np.asarray(tube.vertices_m).reshape(-1, 3),
                     maximum_integration_order=options.a_maximum_integration_order,
                 )
-            coil_a = rad.RadiaField(coil, "a")
-            reflected_coil_a = rad.RadiaField(
+            coil_a = radia.FieldCoefficient(coil, "a")
+            reflected_coil_a = radia.FieldCoefficient(
                 coil,
                 "a",
                 origin=[0.0, 0.0, 0.0],
@@ -668,7 +668,7 @@ def run_case(options, iron_maxh):
                         "GridFunction"
                     ),
                     "rad_fld_source_b_t": (
-                        "independent HDiv-MMM plus rad.Fld source truth"
+                        "independent HDiv-MMM plus radia.Field source truth"
                     ),
                 },
             }
@@ -1191,7 +1191,7 @@ def run_case(options, iron_maxh):
             "gauge_invariance_triangle": gauge_triangle_record,
         }
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def write_result(path, result):

@@ -81,7 +81,7 @@ def main():
                                 root/'packages/radia-simulink/matlab/+radia/+simulink/updateIHGeometry.m',
                                 root/'tests/matlab/test_ih_python_selection.m',
                                 root/'tests/matlab/test_ih_geometry_update.m',
-                                root/"packages/radia-simulink/matlab/+radia/RadiaField.m",
+                                root/"packages/radia-simulink/matlab/+radia/FieldCoefficient.m",
                                 root/"src/core/rad_ngsolve_radia_field.h",
                                 root/"src/ext/HACApK/cHACApK_base.c",
                                 root/"src/core/rad_hacapk_hdiv.cpp",
