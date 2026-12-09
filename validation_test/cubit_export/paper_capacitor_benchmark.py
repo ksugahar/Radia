@@ -18,7 +18,7 @@ import platform
 import time
 from pathlib import Path
 
-from radia.vol_check import check_consistency
+from radia.vol_check import LoadCheckedMesh
 from radia_mcp.cubit import export_runner
 from netgen.occ import Pnt, Sphere
 from ngsolve import (
@@ -88,10 +88,10 @@ def cubit_run(cubit_bin: Path | None, run_dir: Path, timeout: int) -> list[dict]
     for order in ORDERS:
         vol = run_dir / f"capacitor_o{order}.vol"
         export = _export(driver, vol, order, cubit_bin, timeout)
-        gate = check_consistency(vol, strict_labels=True,
+        mesh, gate = LoadCheckedMesh(vol, strict_labels=True,
                                  required_boundaries=("inner", "outer"),
                                  required_materials=("dielectric",))
-        row = solve(Mesh(str(vol)), order)
+        row = solve(mesh, order)
         row.update(route="cubit_export_netgen", run_dir=str(run_dir),
                    export_status=export["export_status"], mesh_seconds=export["export_seconds"],
                    vol_check_passed=gate["passed"],

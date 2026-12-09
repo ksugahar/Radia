@@ -17,7 +17,7 @@ parser.add_argument('route', choices=['ams', 'projection', 'all'])
 a=parser.parse_args()
 if a.stage=="prepare":
     checker=a.contract.parents[2]/"src/radia/vol_check.py"
-    check_consistency=runpy.run_path(str(checker))["check_consistency"]
+    LoadCheckedMesh=runpy.run_path(str(checker))["LoadCheckedMesh"]
 ng.SetNumThreads(1)
 rows=[]
 for h in ((0.5,0.35) if a.stage == 'prepare' or a.route == 'ams' else ()):
@@ -26,7 +26,7 @@ for h in ((0.5,0.35) if a.stage == 'prepare' or a.route == 'ams' else ()):
         mesh=ng.Mesh(unit_cube.GenerateMesh(maxh=h))
         mesh.ngmesh.SetMaterial(1,"domain")
         mesh.ngmesh.Save(str(vol))
-        checked=check_consistency(vol,contract=a.contract,strict_labels=True)
+        checked=LoadCheckedMesh(vol,contract=a.contract,strict_labels=True)[1]
         (a.evidence/f"cube-{h}-check.json").write_text(json.dumps(checked,indent=2)+"\n",encoding="utf-8")
         if not checked["passed"]:
             raise RuntimeError("Mesh failed existing check-vol contract")

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from radia.vol_check import check_consistency as _required_check_consistency
+from radia.vol_check import LoadCheckedMesh as _required_load_checked_mesh
 
 from runpy import run_path
 _producer = run_path(str(Path(__file__).resolve().parents[1] /

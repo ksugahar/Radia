@@ -4,7 +4,7 @@ from pathlib import Path
 import ngsolve as ng
 import pytest
 
-from radia.vol_check import check_consistency
+from radia.vol_check import LoadCheckedMesh
 
 
 FIXTURES = Path(__file__).resolve().parents[2] / "packages" / "radia-mcp" / "tests" / "cubit_mcp" / "fixtures"
@@ -28,7 +28,7 @@ def test_named_curve_sideset_roundtrips_on_the_declared_cube_edge():
             assert -0.5-1e-12 <= point[2] <= 0.5+1e-12
         length += abs(a[2]-b[2])
     assert length == pytest.approx(1.0, abs=1e-12)
-    report = check_consistency(
+    report = LoadCheckedMesh(
         path, contract=FIXTURES / "bbnd_brick.contract.json",
-        quality=True, require_tetrahedra=True, min_curve_order=2)
+        quality=True, require_tetrahedra=True, min_curve_order=2)[1]
     assert report["passed"], report

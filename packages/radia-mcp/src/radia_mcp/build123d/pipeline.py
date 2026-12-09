@@ -152,17 +152,16 @@ def _load_checked_vol(vol_path: Path):
     if contract.get("units") != "m":
         raise ValueError("Netgen solver label contract must declare SI units 'm'")
     try:
-        from radia.vol_check import check_consistency
-        from ngsolve import Mesh
+        from radia.vol_check import LoadCheckedMesh
     except ImportError as exc:
         raise RuntimeError(_DEPENDENCY_HELP) from exc
 
-    report = check_consistency(vol_path, contract=contract)
+    mesh, report = LoadCheckedMesh(vol_path, contract=contract)
     check_path = vol_path.with_suffix(".vol-check.json")
     check_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if not report["passed"]:
         raise ValueError(f"check-vol rejected solver input: {report['warnings']}")
-    return Mesh(str(vol_path)), check_path
+    return mesh, check_path
 
 
 def _save_solver_mesh(ng_mesh, out_dir: Path, label: str, region_names=None, *, units: str) -> dict:

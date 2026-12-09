@@ -45,7 +45,7 @@ failure.
 
 For every case, the same Cubit mesh is exported at curve orders 1, 2, and 3.
 The exporter companion `.vol.json` supplies Cubit's ACIS volume for the named material.
-Normal Python then runs the production `check_consistency` path, which reloads
+Normal Python then runs the production `LoadCheckedMesh` path, which reloads
 the `.vol` with NGSolve and evaluates
 `Integrate(CF(1), mesh, definedon=mesh.Materials(name))`. Each learning row
 contains both raw volumes, signed and absolute percentage error, mesh size,

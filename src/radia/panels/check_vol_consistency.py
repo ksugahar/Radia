@@ -14,9 +14,9 @@ Exit code: 0 = all checks pass, 1 = validation finding, 2 = input error.
 from radia.vol_check import (
     LABEL_CONTRACT_SCHEMA,
     REPORT_SCHEMA,
-    check_consistency,
+    LoadCheckedMesh,
     check_label_contract,
-    check_mesh_quality,
+    CheckMeshQuality,
     print_table,
     main,
 )
@@ -24,9 +24,9 @@ from radia.vol_check import (
 __all__ = [
     "LABEL_CONTRACT_SCHEMA",
     "REPORT_SCHEMA",
-    "check_consistency",
+    "LoadCheckedMesh",
     "check_label_contract",
-    "check_mesh_quality",
+    "CheckMeshQuality",
     "print_table",
     "main",
 ]
