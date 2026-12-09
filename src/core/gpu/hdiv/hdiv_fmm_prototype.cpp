@@ -25,7 +25,7 @@ constexpr double kappa = 1e-16;
 
 struct Node {
     Point center;
-    double radius;
+    double radius, extent;
     int depth, slot, first, end;
     std::vector<int> children;
 };
@@ -116,6 +116,7 @@ class Schedule {
     std::vector<int> leafIds;
     std::vector<FMMExcludedPair> near;
     std::vector<int> hostOfPoint;
+    std::vector<Point> hostCenters;
     std::vector<Runs> hostNear;
     std::vector<Mask> masks;
     std::map<LevelPair, std::map<Shape, std::vector<Lane>>> far;
@@ -125,15 +126,21 @@ class Schedule {
 
     int build(int first, int end, int depth, const Point& center, double radius) {
         const int id = int(nodes.size());
-        nodes.push_back({center, radius, depth, slots[depth]++, first, end, {}});
+        double extent=0;
+        for(int j=first;j<end;++j){
+            const auto& point=positions[permutation[j]];
+            for(int k=0;k<3;++k)extent=std::max(extent,std::abs(point(k)-center(k)));
+        }
+        nodes.push_back({center, radius, extent, depth, slots[depth]++, first, end, {}});
         if (depth == maxDepth) {
             leafIds.push_back(id);
             return id;
         }
         const auto octant = [&](int point) {
+            const Point& centerOfHost=hostCenters.empty()?positions[point]:hostCenters[hostOfPoint[point]];
             int oct = 0;
             for (int axis = 0; axis < 3; ++axis)
-                if (positions[point](axis) >= center(axis)) oct |= 1 << axis;
+                if (centerOfHost(axis) >= center(axis)) oct |= 1 << axis;
             return oct;
         };
         auto begin = permutation.begin();
@@ -224,7 +231,7 @@ class Schedule {
         const auto& tm = masks[target];
         if (covers(tm.allNear, sm.hosts)) return;
         const bool mixed = overlaps(sm.hosts, tm.anyNear);
-        if (!mixed && ngbla::L2Norm(t.center - s.center) > 4 * std::max(t.radius, s.radius)) {
+        if (!mixed && ngbla::L2Norm(t.center - s.center) > 4 * std::max(t.extent, s.extent)) {
             far[{s.depth, t.depth}][displacement(s, t)].push_back({source, target});
             translatedPairs += std::size_t(s.end - s.first) * (t.end - t.first);
         } else if (s.depth==t.depth&&!s.children.empty()&&!t.children.empty()) {
@@ -340,6 +347,17 @@ public:
             hostNear[h] = merge(std::move(hostNear[h]));
             if (!covers(hostNear[h], {{h, h + 1}}))
                 throw std::invalid_argument("Missing host diagonal");
+        }
+        hostCenters.assign(hostCount,Point(0.,0.,0.));
+        std::vector<int> hostPointCounts(hostCount,0);
+        for(std::size_t j=0;j<positions.size();++j){
+            const int host=hostOfPoint[j];
+            hostCenters[host]+=positions[j];
+            ++hostPointCounts[host];
+        }
+        for(int h=0;h<hostCount;++h){
+            if(!hostPointCounts[h])throw std::invalid_argument("Missing quadrature sites for a charge host");
+            hostCenters[h]*=1./hostPointCounts[h];
         }
         std::iota(permutation.begin(), permutation.end(), 0);
         Point lower = positions.front(), upper = lower;

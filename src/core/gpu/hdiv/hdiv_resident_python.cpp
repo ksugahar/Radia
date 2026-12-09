@@ -410,6 +410,25 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           {py::gil_scoped_release release;result=self.solve_nonlinear(material,b,x,options);}
           return publishNewton(result);
       },py::arg("material"),py::arg("rhs").noconvert(),py::arg("initial").noconvert(),py::arg("nonlinear_tolerance"),py::arg("linear_tolerance"),py::arg("maximum_iterations"),py::arg("maximum_linear_iterations"),py::arg("preconditioner"),py::arg("degree")=32,py::arg("lower_fraction")=.01)
+      .def("solve_adjoint",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,
+          Array<double> state,Array<double> rhs,double tolerance,int maximumIterations,
+          const std::string& preconditioner,int degree,double lower){
+          const auto n=self.stats().dimension;
+          if(state.ndim()!=1||rhs.ndim()!=1||std::size_t(state.size())!=n||std::size_t(rhs.size())!=n)
+              throw py::value_error("Adjoint payload dimensions differ from the state");
+          std::size_t bytes=0;
+          const auto x=snapshot(state,bytes),b=snapshot(rhs,bytes);
+          LinearOptions options{1.,tolerance,maximumIterations,newtonMode(preconditioner),degree,lower};
+          LinearResult result;
+          {py::gil_scoped_release release;result=self.solve_adjoint(material,x,b,options);}
+          py::array_t<double> solution(result.x.size());
+          std::copy(result.x.begin(),result.x.end(),solution.mutable_data());
+          py::dict out;out["x"]=solution;out["iterations"]=result.iterations;
+          out["relative_residual"]=result.relativeResidual;out["preconditioner_graph_launches"]=result.graphLaunches;
+          return out;
+      },py::arg("material"),py::arg("state").noconvert(),py::arg("rhs").noconvert(),
+        py::arg("tolerance"),py::arg("maximum_iterations"),py::arg("preconditioner"),
+        py::arg("degree")=32,py::arg("lower_fraction")=.01)
       .def("solve_linear",[](DeviceOperator& self,radia_hdiv_bh::MassOperator& mass,Array<double> rhs,double invChi,double tolerance,int maximumIterations,const std::string& preconditioner,py::object degree,py::object lower){
           const auto n=self.stats().dimension;
           if(rhs.ndim()!=1||std::size_t(rhs.size())!=n)throw py::value_error("Linear material RHS dimension mismatch");
