@@ -1,7 +1,8 @@
 """Nonlinear von Mises inverse with rectangle height as a global unknown.
 
-The tapered run raises if the mass-shifted Newton step cannot satisfy
-the existing line search.
+Newton uses directional Armijo decrease on the unshifted energy. A
+positive least-squares floor can converge when the unshifted Newton decrease
+is below the energy's floating-point resolution.
 
 This closes the open wall left by chaplygin_inverse_vonmises_2d.py.  That file
 solved the LINEAR (mu=1) inverse to ~1e-9 by taking the potential Phi and the
@@ -84,12 +85,19 @@ def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
     res = gfu.vec.CreateVector()
     du = gfu.vec.CreateVector()
     u0 = gfu.vec.CreateVector()
+    linear_residual = gfu.vec.CreateVector()
     free = fes.FreeDofs()
+    mask = np.array(list(free))
     energy = a.Energy(gfu.vec)
     for iteration in range(maxit):
         if energy < tol:
-            break
+            return energy
         a.Apply(gfu.vec, res)
+        rhs_norm = np.linalg.norm(res.FV().NumPy()[mask])
+        if not np.isfinite(rhs_norm):
+            raise RuntimeError("Chaplygin Newton gradient is non-finite")
+        if rhs_norm == 0.0:
+            return energy
         u0.data = gfu.vec
         for raises in range(21):
             mu = shift.Get()
@@ -98,7 +106,14 @@ def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
                 model.AssembleLinearization(u0)
                 inverse = model.mat.Inverse(free, inverse="sparsecholesky")
                 du.data = inverse * res
-                descent = res.InnerProduct(du) > 0
+                linear_residual.data = model.mat * du - res
+                relative = np.linalg.norm(linear_residual.FV().NumPy()[mask]) / rhs_norm
+                slope = res.InnerProduct(du)
+                descent = np.isfinite(relative) and relative <= 1e-6 and np.isfinite(slope) and slope > 0
+                # Test stationarity with the unshifted model. A large shift can
+                # make any direction tiny even when the gradient is appreciable.
+                if descent and mu == 0 and slope <= np.spacing(energy):
+                    return energy
             except RuntimeError:
                 descent = False
             if descent:
@@ -106,14 +121,14 @@ def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
                 for _ in range(25):
                     gfu.vec.data = u0 - t * du
                     trial_energy = a.Energy(gfu.vec)
-                    if trial_energy < energy * (1 - 1e-4 * t):
+                    if trial_energy < energy and trial_energy <= energy - 1e-4 * t * slope:
                         break
                     t *= 0.5
                 else:
                     descent = False
             if descent:
                 energy = trial_energy
-                shift.Set(mu / 10)
+                shift.Set(mu / 10 if mu > 1e-6 else 0)
                 break
             gfu.vec.data = u0
             if raises == 20:
@@ -121,7 +136,7 @@ def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
                     f"Chaplygin Newton exhausted 20 shift raises at energy {energy:.12g}"
                 )
             shift.Set(10 * mu if mu else 1e-6)
-    return energy
+    raise RuntimeError(f"Chaplygin Newton exhausted {maxit} steps at energy {energy:.12g}")
 
 
 def solve_inverse(taper=0.0, Ms_target=20.0, Hs=0.2, r_in=0.5, r_out0=1.0,
