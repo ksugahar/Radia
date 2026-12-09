@@ -131,11 +131,11 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
   Before using a newer approved host GCC, compile an sm_100 probe with CUDA
   12.8 and that exact compiler. Record both versions and keep the toolkit's
   normal compiler-version check enabled.
-- SDK: the aarch64 fork wheels from the fork GitHub release
-  (`netgen_mesher_radia ... manylinux_2_34_aarch64`,
-  `ngsolve_radia ... .cuda ... manylinux_2_34_aarch64`), an OpenCascade prefix on
-  `CMAKE_PREFIX_PATH`/`LD_LIBRARY_PATH`, and the pinned `nvidia-*-cu12` runtime
-  wheels. Pass the same pair to `build_python_gpu.py --linux-fork-lock`.
+- SDK: use the matched aarch64 Netgen and NGSolve fork wheels built from
+  the released fork SHAs. These wheels are for internal lab use only.
+  Set the OpenCascade prefix on `CMAKE_PREFIX_PATH` and `LD_LIBRARY_PATH`,
+  and install the pinned `nvidia-*-cu12` runtime wheels. Pass the wheel lock
+  for the matched pair to `build_python_gpu.py --linux-fork-lock`.
 - Request a full node on `t2-debug` with `-l node=1`; it rejects `gpu=4`.
 - Two host compilers in one GPU build: nvcc keeps its approved GCC 11.5 host
   compiler, but the NGSolve-linked host wrapper must use the SDK's GCC 14,
