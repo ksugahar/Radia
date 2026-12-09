@@ -1553,7 +1553,7 @@ the far field (inverse Kelvin) to max rel 2.6e-3 (order 3, IfPos interface, maxh
 CRUCIAL GOTCHAS (each a ~1e7x blow-up if missed): (1) the open Kelvin compactification has a CONSTANT
 near-null mode (the non-decaying gauge); a single ground POINT has ZERO capacity in 3D H1 and cannot
 hold it -> use a mean-zero NumberSpace constraint (int_Omega u dx=0; gauge offset then ~1e-3, well
-conditioned, umfpack) OR a finite ground ball; a bare point ground leaves the gauge ~1e4x the signal
+conditioned in the historical UMFPACK run) OR a finite ground ball; a bare point ground leaves the gauge ~1e4x the signal
 (usable only if the source is exactly neutral, then subtract the offset). (2) the SOURCE must be EXACTLY
 discretely neutral -- normalise by the MESHED ball volumes (net charge ~1e-15), else a tiny net-charge
 residual excites the n=0 mode ~1e7x. (3) keep the truncation sphere as ONE face (single periodic

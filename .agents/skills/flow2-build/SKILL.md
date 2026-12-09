@@ -173,7 +173,7 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
 - Known Linux-only failures at v5.5.0 (Type I, fixed forward on `main`, not in
   the tag): `tests/test_radia.py` imports `codecs` only on Windows; the
   `prolate_named.vol` fixture is stored with CRLF line endings; the A-phi eddy
-  route defaults to `umfpack`, which the Linux fork SDK lacks; axisymmetric
+  route at that tag requested an inverse absent from the fork SDK; axisymmetric
   eddy meshes come out curved; several exact or near-round-off contracts differ
   from Windows. Expect these, report new ones, and never loosen a tolerance
   to pass.

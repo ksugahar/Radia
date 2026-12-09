@@ -236,7 +236,7 @@ isomorphic H-matrix.
 
 | File | What |
 |---|---|
-| `team28_axisym_fem.py` | Repo-clean port of the lab full-FEM axisymmetric TEAM 28 solve (mixed phi-B + anisotropic-nu infinite shell). Reproduces the lab `.mat` force to **0.01%** at dZ=0. The ground-truth baseline. |
+| `team28_axisym_fem.py` | Repo-clean port of the lab full-FEM axisymmetric TEAM 28 solve (mixed phi-B + anisotropic-nu infinite shell). The old solver reproduced the reference force to **0.01%** at dZ=0. The solve is disabled pending an axis-regular formulation. |
 | `team28_arnoldi_force.py`  | Arnoldi-Galerkin projection at one height: builds K, N, F, shows the reduced force converging to full-FEM (golden). |
 | `validation_test/maglev/team28_hcurl_eddy_bubble.py` | Recomputes the p=6 face/cycle/SIBC policy for the 3-D HCurl-VIM route. |
 | `validation_test/maglev/team28_hcurl_vim_force.py` | Builds the p=6 3-D HCurl parent, applies topology-aware Eddy Bubble reduction, assembles the epsilon-free analytic tetrahedron VIM interaction, and verifies Lorentz force on three meshes plus an outer-quadrature check. |
@@ -360,7 +360,7 @@ re-discovered):**
    cause -- *not* the order, *not* the formulation (an A-phi variant gave the
    identical wrong answer, because a sphere needs no scalar potential).
 2. **CompactAMS + COCR** (`radia.sparsesolv_ngsolve`) to afford the resulting
-   ~100k-element graded mesh -- umfpack 3D HCurl fill-in OOMs there.  order-1
+   ~100k-element graded mesh -- fill-in exhausted memory in the historical 3D HCurl direct solve.  order-1
    already gives 2-3% (order-2 the same), confirming air resolution, not
    order, was the lever.
 
@@ -448,8 +448,10 @@ is `~6e-6`, negligible) -- a pure convention factor, not the dipole error.
 ## Run
 
 ```bash
-python team28_axisym_fem.py      # full-FEM baseline  -> -2.1925 N @ dZ=0
+# Historical full-FEM baseline from the old solver: -2.1925 N at dZ=0.
 python team28_arnoldi_force.py       # Arnoldi convergence -> full-order force comparison
 python validation_test/maglev/team28_hcurl_eddy_bubble.py  # run from repo root
 python maglev_sphere_force.py  # isotropic levitation force, coeff pinned
 ```
+
+The archived full-FEM result at zero displacement was −2.1928 N with the old solver.

@@ -257,7 +257,7 @@ handed, and that ordering fills far more than METIS on three-dimensional
 HCurl systems.  Peak process memory of the order-1 reduced-A solve, same
 field to 1e-11 (`probe_n24_direct.py`, a research probe kept in `C:/temp`):
 
-| unknowns | shipped default | METIS (+SPD) | sparsecholesky | umfpack |
+| unknowns | shipped default | METIS (+SPD) | sparsecholesky | UMFPACK (historical measurement) |
 |---|---|---|---|---|
 | 124 k (N=6) | 1.40 GB | 0.81 (0.88) GB | 1.56 GB | 6.7 GB, 47 s |
 | 618 k (N=12) | 12.7 GB, 62 s | 5.0 (5.1) GB, 20 s | 16.5 GB, 79 s | fails at 29 GB |

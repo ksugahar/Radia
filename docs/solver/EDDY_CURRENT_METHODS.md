@@ -283,17 +283,21 @@ Jfield = -Sigma * s * (gfA + grad(gfPhi))
 # loopField_k: topological loop basis from genus computation
 
 fesT = HCurl(mesh, order=1, nograds=True, definedon="conductor",
-             dirichlet="conductorBND", complex=False)
-fesOmega = H1(mesh, order=1, dirichlet="outer_boundary", complex=False)
+             dirichlet="conductorBND", complex=True)
+fesOmega = H1(mesh, order=1, dirichlet="outer_boundary", complex=True)
 fesTOmega = fesT * fesOmega
-(T, omega), (W, psi) = fesTOmega.TnT()
 
-# System matrix
-a = BilinearForm(fesTOmega)
-a += (1.0 / Sigma) * curl(T) * curl(W) * dx("conductor")
-a += s * Mu * T * (W + grad(psi)) * dx("conductor")
-a += s * Mu * grad(omega) * grad(psi) * dx
-a.Assemble()
+# Diagonal blocks and one-way T-to-Omega coupling
+t_block = BilinearForm(fesT, symmetric=True)
+T, W = fesT.TnT()
+t_block += ((1.0 / Sigma) * curl(T) * curl(W) + s * Mu * T * W) * dx("conductor")
+
+omega_block = BilinearForm(fesOmega, symmetric=True)
+omega, psi = fesOmega.TnT()
+omega_block += s * Mu * grad(omega) * grad(psi) * dx
+
+coupling = BilinearForm(trialspace=fesT, testspace=fesOmega)
+coupling += s * Mu * T * grad(psi) * dx("conductor")
 
 # Set Omega boundary value for external Bz
 gfTOmega = GridFunction(fesTOmega)
@@ -301,10 +305,41 @@ gfT, gfOmega = gfTOmega.components
 Omega0 = Bz0 * box_half_height * 2 / mu0
 gfOmega.Set(Omega0, definedon=mesh.Boundaries("outer_boundary"))
 
-# Solve (simplified: single-loop case without loop field coupling)
-source = -a.mat * gfTOmega.vec
-# The T-to-Omega coupling has no transpose term, so the system is nonsymmetric.
-gfTOmega.vec.data += a.mat.Inverse(fesTOmega.FreeDofs(), inverse="umfpack") * source
+# Simplified single-loop case without loop fields. The T equation is
+# homogeneous, with zero prescribed T. Supply rhs_T and rhs_Omega here
+# when the equations have explicit sources.
+with TaskManager():
+    t_block.Assemble()
+    omega_block.Assemble()
+    coupling.Assemble()
+    t_free = fesT.FreeDofs()
+    omega_free = fesOmega.FreeDofs()
+    t_project = Projector(t_free, True)
+    omega_project = Projector(omega_free, True)
+
+    rhs_T = gfT.vec.CreateVector()
+    rhs_T[:] = 0
+    rhs_Omega = gfOmega.vec.CreateVector()
+    rhs_Omega.data = omega_project * (-omega_block.mat * gfOmega.vec)
+    delta_T = rhs_T.CreateVector()
+    delta_T.data = t_block.mat.Inverse(t_free, inverse="sparsecholesky") * rhs_T
+    delta_Omega = rhs_Omega.CreateVector()
+    delta_Omega.data = omega_block.mat.Inverse(omega_free, inverse="sparsecholesky") * (
+        rhs_Omega - coupling.mat * delta_T
+    )
+
+    defect_T = rhs_T.CreateVector()
+    defect_T.data = rhs_T - t_project * (t_block.mat * delta_T)
+    defect_Omega = rhs_Omega.CreateVector()
+    defect_Omega.data = rhs_Omega - omega_project * (
+        coupling.mat * delta_T + omega_block.mat * delta_Omega
+    )
+    rhs_norm = sqrt(Norm(rhs_T)**2 + Norm(rhs_Omega)**2)
+    relative_residual = sqrt(Norm(defect_T)**2 + Norm(defect_Omega)**2) / (rhs_norm or 1.0)
+    if not relative_residual <= 1e-6:
+        raise RuntimeError(f"T-Omega true relative residual {relative_residual:.3g} exceeds 1e-6")
+    gfT.vec.data += delta_T
+    gfOmega.vec.data += delta_Omega
 
 # Direct R, L extraction
 R = Integrate((1.0 / Sigma) * curl(gfT)**2 * dx("conductor"), mesh)
