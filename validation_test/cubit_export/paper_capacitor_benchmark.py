@@ -91,6 +91,8 @@ def cubit_run(cubit_bin: Path | None, run_dir: Path, timeout: int) -> list[dict]
         mesh, gate = LoadCheckedMesh(vol, strict_labels=True,
                                  required_boundaries=("inner", "outer"),
                                  required_materials=("dielectric",))
+        if not gate["passed"]:
+            raise RuntimeError(f"check-vol rejected solver input: {gate['warnings']}")
         row = solve(mesh, order)
         row.update(route="cubit_export_netgen", run_dir=str(run_dir),
                    export_status=export["export_status"], mesh_seconds=export["export_seconds"],
