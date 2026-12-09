@@ -1042,6 +1042,16 @@ jump, high-`mu_r` source exclusion and scalar-trace residual gate;
 `tests/test_mixed_omega_newton.py` locks the Newton driver. `tests/test_kelvin_radia_source_contract.py` locks
 the native Kelvin 0-form and twisted-1-form transforms.
 
+#### Reduced vector potential with a B-H curve
+
+`VectorPotentialSolver.solve_nonlinear_newton` uses periodic HCurl on the
+identified Kelvin mesh. In physical air, the source cross term cancels the
+source work, leaving the vacuum energy of the reaction curl. The Kelvin
+exterior uses that same reaction energy with the Kelvin reluctivity metric.
+Only iron uses the total field in the B-H coenergy and includes source work.
+The solve needs the physical source in iron. Supply a pulled-back source
+through `set_source_cf` to evaluate the exterior total field.
+
 #### Analytical solutions for benchmark cases
 
 For a magnetic sphere of radius `a` and relative permeability `μ_r`:

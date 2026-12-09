@@ -756,7 +756,9 @@ class VectorPotentialSolver:
 
         Uses magnetic coenergy w*(B) = integral_0^B H(B') dB' and NGSolve
         automatic differentiation for the Jacobian. Energy-based line
-        search guarantees monotone convergence.
+        search guarantees monotone convergence. With Kelvin configured, the
+        exterior energy uses the metric-weighted reaction curl alone. A
+        pulled-back source is needed only for the exterior total field.
 
         Parameters
         ----------
@@ -786,18 +788,13 @@ class VectorPotentialSolver:
         bonus_intorder = int(bonus_intorder)
         if bonus_intorder < 0:
             raise ValueError(f"bonus_intorder must be >= 0, got {bonus_intorder}")
-        from ngsolve import (HCurl, GridFunction, BilinearForm, BSpline,
-                             SymbolicEnergy, InnerProduct, curl, dx,
-                             sqrt, Preconditioner, TaskManager)
+        from ngsolve import (GridFunction, BilinearForm,
+                             SymbolicEnergy, InnerProduct, curl,
+                             sqrt, Preconditioner)
         from ngsolve.krylovspace import CGSolver
 
         if self._B_source_cf is None:
             raise RuntimeError("Set source field first")
-        if self._kelvin_region:
-            raise NotImplementedError(
-                "Kelvin reduced-A uses solve_nonlinear() (Picard). "
-                "The Newton energy path requires a Kelvin-pulled-back source."
-            )
 
         # Build H(B) BSpline and coenergy w*(B) = integral_0^B H(B') dB'
         # Same pattern as ScalarPotentialSolver but with inverted curve.
@@ -820,13 +817,7 @@ class VectorPotentialSolver:
         # its last knot during Newton trial steps and post-processing.
         h_of_b, w_star, _ = _coercive_bh_law(B_unique, H_unique)
 
-        # FE space: HCurl with nograds gauge
-        if dirichlet == 'default':
-            fes = HCurl(self.mesh, order=self.order, dirichlet='.*',
-                        nograds=True)
-        else:
-            fes = HCurl(self.mesh, order=self.order, dirichlet=dirichlet,
-                        nograds=True)
+        fes = self._make_hcurl_space(dirichlet)
 
         if verbose:
             print(f"  HCurl DOFs: {fes.ndof}")
@@ -834,7 +825,8 @@ class VectorPotentialSolver:
         A = fes.TrialFunction()
 
         # B_total = B_s + curl(A_r)
-        B_total = self._B_source_cf + curl(A)
+        reaction = curl(A)
+        B_total = self._B_source_cf + reaction
         B2 = InnerProduct(B_total, B_total)
         B_mag_safe = sqrt(B2 + 1e-12)
 
@@ -847,29 +839,28 @@ class VectorPotentialSolver:
         # Energy functional (symmetric for Newton)
         a = BilinearForm(fes, symmetric=True)
 
-        # Air: w*(B) = B^2 / (2*mu_0)
+        nu_0 = 1.0 / MU_0
+        reaction_squared = InnerProduct(reaction, reaction)
+        # The vacuum source cross term cancels the source work in air.
+        # The compactified exterior therefore needs only the reaction energy.
         for mat in air_mats:
             a += _match_linear_form_quadrature(SymbolicEnergy(
-                (1.0 / (2.0 * MU_0)) * InnerProduct(B_total, B_total),
+                nu_0 / 2 * reaction_squared,
                 definedon=self.mesh.Materials(mat),
                 bonus_intorder=bonus_intorder), fes, bonus_intorder)
+        if self._kelvin_region:
+            # Use the curl-curl quadrature of the linear exterior form.
+            a += SymbolicEnergy(
+                self._build_nu_cf() / 2 * reaction_squared,
+                definedon=self.mesh.Materials(self._kelvin_region),
+                bonus_intorder=bonus_intorder)
 
-        # Iron: w*(|B|) from BSpline
+        # In iron the source work makes the residual curl(H - H_s).
         for mat in iron_mats:
             a += _match_linear_form_quadrature(SymbolicEnergy(
-                w_star(B_mag_safe),
+                w_star(B_mag_safe) - nu_0 * InnerProduct(self._B_source_cf, reaction),
                 definedon=self.mesh.Materials(mat),
                 bonus_intorder=bonus_intorder), fes, bonus_intorder)
-
-        # Source coupling: -nu_0 * B_s . curl(A_r)
-        # Without this, the energy stationarity gives curl(H) = 0 (wrong).
-        # With it, stationarity gives curl(H - H_s) = 0, i.e. curl(H_r) = 0 (correct).
-        # Derivation: E_total = int w*(|curl A|) - J.A;  A = A_s + A_r;
-        #   J.A_r = (1/mu_0)*curl(B_s).A_r = (1/mu_0)*B_s.curl(A_r) + boundary
-        nu_0 = 1.0 / MU_0
-        a += _match_linear_form_quadrature(SymbolicEnergy(
-            -nu_0 * InnerProduct(self._B_source_cf, curl(A)),
-            bonus_intorder=bonus_intorder), fes, bonus_intorder)
 
         # Gauge regularization: eps * |A|^2 / 2
         eps, _ = self._resolve_gauge_epsilons(eps, None)
@@ -950,15 +941,17 @@ class VectorPotentialSolver:
 
         # Store results
         self._A_gf = sol
-        B_cf = self._B_source_cf + curl(sol)
+        B_cf = self._total_flux_density(curl(sol))
         self._B_cf = B_cf
 
         # H from inverted B-H: H = nu_eff * B where nu_eff = H(|B|) / |B|
         B_mag_post = sqrt(InnerProduct(B_cf, B_cf) + 1e-30)
         nu_eff = h_of_b(B_mag_post) / B_mag_post
         iron_indicator = self._build_domain_indicator()
-        from ngsolve import CF
         nu_total = iron_indicator * nu_eff + (1 - iron_indicator) * (1.0 / MU_0)
+        if self._kelvin_region:
+            nu_total = self.mesh.MaterialCF(
+                {self._kelvin_region: self._build_nu_cf()}, default=nu_total)
         self._H_cf = nu_total * B_cf
 
         return sol
