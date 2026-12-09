@@ -34,8 +34,8 @@ exact source revision being tested.
 Verify the release tag's commit and tree and retain a bundle with the original
 tag. Before building a wheel, check that Git's description comes from the
 numeric version tag. Some NGSolve revisions call unfiltered
-`git describe --tags` in the wheel metadata provider. A release label such as
-`radia-r19` can then produce an invalid PEP 440 version before compilation.
+`git describe --tags` in the wheel metadata provider. A nonnumeric release label
+can then produce an invalid PEP 440 version before compilation.
 With the exact commit checked out in an isolated build copy, keep the numeric
 tag history and remove the release label from that copy's refs so the metadata
 provider uses the numeric version. Recheck the commit, tree and description

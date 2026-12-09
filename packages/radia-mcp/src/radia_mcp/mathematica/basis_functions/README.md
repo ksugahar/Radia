@@ -67,10 +67,12 @@ Zaglmayr, COMPEL 24 (2005).  See `../notes_fem_hcurl.md`.
 
 - **Hex / Quad** vector spaces: tensor de Rham construction (`Q`=Legendre/L2,
   `W`=integrated-Legendre/H1, `d: W→Q`) — spans NGSolve's order-`p`
-  `H(curl)`/`H(div)` exactly; clean explicit polynomials for the VIM `1/r`
-  integral.  NGSolve's `RT` selector does not change the Hex/Quad local space,
-  so `HDivHexRT[p]`/`HDivHexBDM[p]` and
-  `HDivQuadRT[p]`/`HDivQuadBDM[p]` are intentional aliases.
+  `H(curl)` and the full Raviart–Thomas `H(div)` space used for the VIM
+  `1/r` integral. NGSolve selects the full tensor-product space for Hex and
+  Quad when `RT=True` or when the flag is omitted. Explicit `RT=False`
+  lowers the degree of the divergence space while preserving the facet and
+  divergence-free counts. The symbolic `HDivHexBDM[p]` and `HDivQuadBDM[p]`
+  aliases still return the full tensor-product space.
 - **Tet / Trig** vector spaces (`simplex_ho.wls`): the classical
   `BDM_p = [P_p]^d`, `RT_p = [P_p]^d ⊕ x̃·P̃_p`, and
   `N_k = [P_k]^d ⊕ {p∈[P̃_{k+1}]^d : p·x̃=0}`.
@@ -85,12 +87,12 @@ Zaglmayr, COMPEL 24 (2005).  See `../notes_fem_hcurl.md`.
 
 The local dimension contract shared with NGSolve is:
 
-| element | BDM p=1/2/3 | RT p=1/2/3 |
-|---------|-------------|------------|
-| Trig | 6 / 12 / 20 | 8 / 15 / 24 |
-| Tet | 12 / 30 / 60 | 15 / 36 / 70 |
-| Quad | 12 / 24 / 40 | 12 / 24 / 40 |
-| Hex | 36 / 108 / 240 | 36 / 108 / 240 |
+| Element | Explicit RT=False, p=1/2/3 | Explicit RT=True, p=1/2/3 | Omitted RT, p=1/2/3 |
+|---------|-------------|------------|------------|
+| Trig | 6 / 12 / 20 | 8 / 15 / 24 | 6 / 12 / 20 |
+| Tet | 12 / 30 / 60 | 15 / 36 / 70 | 12 / 30 / 60 |
+| Quad | 9 / 19 / 33 | 12 / 24 / 40 | 12 / 24 / 40 |
+| Hex | 29 / 89 / 203 | 36 / 108 / 240 | 36 / 108 / 240 |
 
 `tests/test_hdiv_family_dimensions.py` locks this family/order mapping against
 the installed NGSolve API; the `.wls` self-tests independently prove the
