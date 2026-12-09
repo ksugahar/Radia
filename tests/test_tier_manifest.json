@@ -599,6 +599,11 @@
       "description": "Field evaluation and integration tests requiring the compiled Radia and NGSolve runtime.",
       "paths": [
         "tests/test_a_field.py",
+        "tests/test_advanced.py",
+        "tests/test_kelvin_mixed_omega_exterior.py",
+        "tests/test_kelvin_radia_source_contract.py",
+        "tests/test_magpylib_comparison.py",
+        "tests/test_square_coil_analytical.py",
         "tests/test_accelerator_magnet_topopt.py",
         "tests/test_arc_axis_regression.py",
         "tests/test_arc_boundary_continuity.py",

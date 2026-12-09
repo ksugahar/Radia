@@ -171,6 +171,9 @@
         "fast-contracts": [
           "radia"
         ],
+        "native-field": [
+          "radia"
+        ],
         "native-smoke": [
           "radia"
         ],
