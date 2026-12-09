@@ -188,7 +188,7 @@ def matlab_radia_mex_contract(topic="all"):
         "limitations": {"items": ["No CPU Radia MEX support or implicit CPU/Python solver fallback.",
                                    "Poisson acceptance does not certify GPU AMS, ICCG or HDiv-MMM.",
                                    "External MATLAB, Simulink and NVIDIA products are not bundled.",
-                                   "Deploy radia-simulink to 100 and A100, never 102; unavailable A100 remains pending."]},
+                                   "Deploy the radia-simulink CPU MEX on the build host only, during the Simulink phase."]},
     }
     return {"schema": "radia-mcp.matlab-radia-mex/v2", "topic": topic,
             "status": "source_available" if source and source.is_file() else "source_unavailable",
