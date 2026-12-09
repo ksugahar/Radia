@@ -177,7 +177,7 @@ class PreparedHDivNonlinear:
             return _PreparedExcitation(self._excitation_owner, source.tobytes())
 
     def solve(self, applied_field, *, excitation_scale=1.0, initial=None, tolerance=1e-11,
-              linear_tolerance=1e-6, max_iterations=40, max_linear_iterations=30000,
+              linear_tolerance=1e-4, max_iterations=40, max_linear_iterations=30000,
               preconditioner="reference-diagonal", degree=32, lower_fraction=.01):
         """Solve an applied H (A/m) and return coefficients, history and mean magnetization.
 
@@ -195,9 +195,9 @@ class PreparedHDivNonlinear:
             raise ValueError("excitation_scale requires prepare_excitation")
         if preconditioner not in ("reference-diagonal", "reference-chebyshev", "reference-chebyshev-graph"):
             raise ValueError("Unsupported explicit shared Newton preconditioner")
-        for value in (tolerance, linear_tolerance):
-            if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) or not 0 < value <= 1e-6:
-                raise ValueError("Solve tolerances must be finite in (0,1e-6]")
+        for value, limit in ((tolerance, 1e-6), (linear_tolerance, 1e-4)):
+            if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value) or not 0 < value <= limit:
+                raise ValueError("Nonlinear and inner tolerances must be finite and at most 1e-6 and 1e-4, respectively")
         for value in (degree, max_iterations, max_linear_iterations):
             if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 1:
                 raise ValueError("Iteration limits and degree must be positive integers")

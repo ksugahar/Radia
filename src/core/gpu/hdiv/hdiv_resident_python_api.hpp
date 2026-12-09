@@ -16,7 +16,7 @@ struct LeafInput {
     radia_hmatrix_cuda::HostVector<double> a1,a2;
     bool deferred=false;
 };
-struct NewtonOptions {double tolerance=1e-11,linearTolerance=5e-14;int maximumIterations=40,maximumLinearIterations=10000,preconditioner=0,degree=32;double lowerFraction=.01;};
+struct NewtonOptions {double tolerance=1e-11,linearTolerance=1e-4;int maximumIterations=40,maximumLinearIterations=10000,preconditioner=0,degree=32;double lowerFraction=.01;};
 struct NewtonStep {double residual=0,energy=0,alpha=0,linearResidual=0;int linearIterations=0,backtracks=0;bool residualCertified=false;};
 struct NewtonResult {radia_hdiv_bh::BoundaryVector<double> x;radia_hdiv_bh::BoundaryVector<NewtonStep> history;double residual=0,energy=0;std::size_t graphLaunches=0,inputBytes=0,outputBytes=0,scalarResultBytes=0;};
 // Linear material solve A=B^T G B+inv_chi M over a device-built mass context.
