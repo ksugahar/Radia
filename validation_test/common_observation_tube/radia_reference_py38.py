@@ -81,7 +81,7 @@ def solve_reference(points_m, mu_r, applied_b_t, segmentation):
     degrees_of_freedom = int(rad.ObjDegFre(model))
     solve_result = list(rad.Solve(model, 1.0e-8, 5000))
     points_mm = [[1000.0 * value for value in point] for point in points_m]
-    field = rad.Field(model, "b", points_mm)
+    field = rad.Fld(model, "b", points_mm)
     if points_mm and not isinstance(field[0], (list, tuple)):
         field = [field]
     result = {
