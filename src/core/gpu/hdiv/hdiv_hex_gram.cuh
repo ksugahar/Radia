@@ -23,7 +23,6 @@
 // symmetrized blocks, and an entry folds the direct term with sign * 0.5 (G_T(a,b) + G_T(b,a)).
 #pragma once
 #include <chrono>
-#include <cstdlib>
 #include <cub/device/device_select.cuh>
 #include <climits>
 #include <cmath>
@@ -886,6 +885,8 @@ struct HexPrepared {
     HexDevice d{};int order=1;
     // Work items and wall time per cost class, for the setup record.
     unsigned long long classItems[6]={};std::size_t classMicroseconds[6]={};
+    bool structuredReuse=false;
+    std::size_t reusedDirections=0;
     static HexRule rule(const HostVector<double>& x,const HostVector<double>& w){
         HexRule r{};r.n=int(x.size());for(int k=0;k<r.n;++k){r.x[k]=x[k];r.w[k]=w[k];}return r;}
     // CPU HexGradedTensorCloud: the C2 smootherstep clusters the 1D near rule at both ends of every axis.
@@ -1008,7 +1009,8 @@ struct HexPrepared {
             check(cub::DeviceRadixSort::SortPairs(temporary.data,sortBytes,cost.data,sorted.data,unordered.data,work.data,int(items),0,8,stream));++launches;
         }
         Buffer<unsigned char> keep;
-        if(!dense&&!typed&&order==1&&d.imageCount==0&&std::getenv("RADIA_HEX_STRUCTURED_REUSE")){
+        structuredReuse=!dense&&!typed&&order==1&&d.imageCount==0;
+        if(structuredReuse){
             Buffer<int> shapes,selectedCount;
             Buffer<unsigned long long> keysIn,keysOut;
             Buffer<unsigned> idsIn,idsOut;
@@ -1043,6 +1045,12 @@ struct HexPrepared {
         check(cudaMemcpyAsync(classItems,classes.data,sizeof(classItems),cudaMemcpyDeviceToHost,stream));
         check(cudaStreamSynchronize(stream));
         record("hex_cost_classes","D2H",sizeof(classItems));}
+        if(structuredReuse){
+            std::size_t evaluatedDirections=0;
+            for(std::size_t c=1;c<costClasses;++c)evaluatedDirections+=classItems[c];
+            // Direct, untyped self pairs have one absent reverse direction.
+            reusedDirections=items-hosts-evaluatedDirections;
+        }
         // Bounded launches keep every kernel short on display-attached GPUs. Class 0 holds the absent directions; the pace restarts where the cost jumps.
         std::size_t item=classItems[0];
         for(std::size_t c=1;c<costClasses;++c){HexLaunchPace pace(launchItems);const std::size_t end=item+classItems[c];const auto classStarted=std::chrono::steady_clock::now();
