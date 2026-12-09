@@ -181,11 +181,8 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         if(!PyCapsule_IsValid(handle.ptr(),pointFmmCapsuleName))throw py::value_error("Invalid native point FMM capsule");
         auto* ptr=static_cast<std::shared_ptr<PointFmmPlan>*>(PyCapsule_GetPointer(handle.ptr(),pointFmmCapsuleName));
         spec.plan=*ptr;
-        const auto rawOffsets=snapshot(typed(d["offsets"],"point_fmm offsets",std::uint64_t{}),bytes);
-        const auto rawIndices=snapshot(typed(d["indices"],"point_fmm indices",std::uint64_t{}),bytes);
-        spec.offsets.assign(rawOffsets.begin(),rawOffsets.end());
-        spec.indices.assign(rawIndices.begin(),rawIndices.end());
-        spec.weights=flat(typed(d["weights"],"point_fmm weights",double{}));
+        spec.cellWeights=flat(typed(d["cell_weights"],"point_fmm cell_weights",double{}));
+        spec.faceWeights=flat(typed(d["face_weights"],"point_fmm face_weights",double{}));
     }
     py::gil_scoped_release release;
     return createFlat(input,charges,spec.plan?&spec:nullptr);

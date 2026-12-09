@@ -9,8 +9,7 @@
 namespace radia_hdiv_python {
 struct PointFmmActionInput {
     std::shared_ptr<PointFmmPlan> plan;
-    radia_hmatrix_cuda::HostVector<std::size_t> offsets,indices;
-    radia_hmatrix_cuda::HostVector<double> weights;
+    radia_hmatrix_cuda::HostVector<double> cellWeights,faceWeights;
 };
 struct LeafInput {
     std::size_t row,column,rows,columns,rank;
