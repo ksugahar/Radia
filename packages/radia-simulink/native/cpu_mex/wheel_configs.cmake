@@ -12,11 +12,11 @@ foreach(package IN ITEMS NGSolve Netgen)
   set(${package}_DIR "${expected_dir}")
 endforeach()
 
-set(expected_ngsolve_hash "a89cd2381af16adeda03dec2b28b9e63e1440d039960424017ef25cda1d3618b")
-set(expected_netgen_hash "f00dd06037559c4665619a766bf551b3ce00d8ca3a4e9d528d65df1e973bae91")
+set(expected_ngsolve_hash "831a239cdb7629716464fc738f7caabb6c5388583649361cd39c019914aa7147")
+set(expected_netgen_hash "69f34367690d9913cd4277133af13819e67776e5a1a8f3bc3cb9613ffb20f388")
 if(NOT RADIA_MATLAB_NGSOLVE_WHEEL_SHA256 STREQUAL expected_ngsolve_hash OR
    NOT RADIA_MATLAB_NETGEN_WHEEL_SHA256 STREQUAL expected_netgen_hash)
-  message(FATAL_ERROR "MATLAB wheel hashes must match the qualified post2000 pair")
+  message(FATAL_ERROR "MATLAB wheel hashes must match the qualified post2003 pair")
 endif()
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_LIST_DIR}/verify_wheel_configs.py"

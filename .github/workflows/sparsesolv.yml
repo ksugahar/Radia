@@ -90,7 +90,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $testPins.Count -eq 0) { throw 'Expected declared test dependencies' }
           & $ciPython -I tools/ci_fork_wheels.py install
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install @cadPins @testPins mkl-devel pybind11==3.0.2 ninja cmake scipy pyyaml
+          $mklVersion = & $ciPython -I -c "from importlib.metadata import version; print(version('mkl'))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $ciPython -m pip install @cadPins @testPins "mkl-devel==$mklVersion" pybind11==3.0.2 ninja cmake scipy pyyaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "RADIA_CI_VENV=$venv" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
