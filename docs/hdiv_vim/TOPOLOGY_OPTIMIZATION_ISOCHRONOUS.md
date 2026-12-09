@@ -272,15 +272,12 @@ Remaining levers, in order:
    residual iteration count.
 4. **CUDA lane** (staged): the hot kernel is the HACApK H-matrix
    matvec (batched low-rank GEMM -- higher arithmetic intensity than FEM
-   SpMV, i.e. GPU-friendlier than the FEM alternative). Measured GPU facts
-   (2026-07-28): validation host Quadro RTX 5000 FP64 0.15 / FP32 2.49 TFLOPS (dev box
-   only); gpu evaluation worker/compute-host have no GPU; an A100 exists dormant (FP64-native ~65x
-   the Quadro). Phase 0 = development/build host baseline + `RadHACApKBase::MatVec` backend
-   interface design; Phase 1 = CuPy block-matvec prototype on real ACA block
-   distributions -> the "CG seconds on A100" prediction table that decides
-   waking the A100; Phase 2 = opt-in C++ CUDA build (PyPI wheel stays
-   CPU-only); Phase 3 = production on the woken A100. CPU levers compose
-   multiplicatively with the GPU and stay in the plan.
+   SpMV, i.e. GPU-friendlier than the FEM alternative). Start with a CPU baseline
+   and a backend interface for `RadHACApKBase::MatVec`. Prototype the batched
+   block matvec on the lab GB200 with real ACA block distributions, then
+   measure end-to-end performance against the Linux x86 16-thread CPU reference.
+   GPU builds and validation run outside CI. The published Windows wheel is CPU.
+   The CPU optimizations remain part of the plan.
 
 ## 9. Known limits and recorded negatives (do not re-walk)
 

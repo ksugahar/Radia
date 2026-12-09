@@ -17,7 +17,7 @@ EXACT_SHA_EVENTS = ('&event=push', '&event=workflow_dispatch')
 COMPUTE_WHEELS = [('radia-simulink.yml', 'gpu-simulink-wheel', EXACT_SHA_EVENTS)]
 # The compute bundle of one radia-simulink push run: its wheel and every native build output
 # the GPU acceptance executes. A pull-request run builds and seals the merge commit, which is
-# not its head SHA, so only push and dispatch runs are fetched. The build host compiles; the A100 only runs it.
+# not its head SHA, so only push and dispatch runs are fetched. The CUDA MEX route is paused.
 SIMULINK_BUNDLE = [('radia-simulink.yml', 'gpu-simulink-validation-bundle', EXACT_SHA_EVENTS)]
 BUNDLE = 'radia-simulink-gpu-bundle.zip'
 # Native Release runs only for a release tag or a dispatch at the exact SHA, never for a PR.

@@ -69,7 +69,7 @@
 
 - Windows GPU modules now contain sm_80 code and compute_80 PTX. GPUs
   older than Ampere are no longer supported by the Windows GPU modules.
-  CPU features are unaffected. FP64 GPU validation runs on A100.
+  CPU features are unaffected. FP64 GPU validation for this release used the former Windows GPU route.
 
 HDiv-MMM remains experimental across all element families. Linux GPU
 qualification is pending for 5.4.3.

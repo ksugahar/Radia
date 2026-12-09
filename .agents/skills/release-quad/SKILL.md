@@ -19,13 +19,9 @@ the release owner for publication.
 
 Resolve the machine mapping privately. The build host stops at CPU candidate
 preparation and runs CUDA as a compile check only; GPU execution happens only
-on GB200 (lab, outside CI). The A100 validation host and the Windows GPU
-distribution are retired (2026-12-08). Deployment runtimes take verified
-wheels only: `phase8 --source-sha SHA --manifest FILE` installs the
-hash-verified published wheel, never an editable source. The release needs the
-hosted Windows CPU receipt for the frozen SHA; a GB200 receipt for the same SHA
-is needed only for a GPU claim. The controller's lane table below is being
-reduced to this gate.
+on GB200 (lab, outside CI). Deployment runtimes take verified wheels only.
+The release requires the hosted Windows CPU receipt for the frozen SHA.
+A GB200 receipt for the same SHA supports a GPU claim.
 
 ## Acceptance and handoff
 
@@ -56,9 +52,10 @@ The manifest uses `schema: 1`, the full `source_sha`, an exact-source
 
 | Lane | Build role | Validation role |
 | --- | --- | --- |
-| cpu | cpu-build | windows-validation |
+| cpu | github-hosted-windows | windows-validation |
 | linux-python-gpu | linux-gpu | linux-gpu |
-| windows-python-gpu | windows-gpu | windows-gpu |
+
+The CPU lane requires the `adopted_validation` check. The lab GPU lane is optional.
 
 Each lane has a `build` and `validation` record with `role`, `source_sha`,
 and `evidence`. The build lists `artifacts`. Validation declares `passed: true`
@@ -70,5 +67,5 @@ Pass `--public-summary FILE` to write `release-lanes.json`: the lane roles,
 pass status, check names and artifact hashes, with no evidence or paths.
 Commit it under the candidate's validation results next to the acceptance
 record. The publish workflow requires it at the acceptance commit and requires
-the published wheel to be the `windows-python-gpu` lane artifact.
+the published wheel to be the `cpu` lane artifact.
 Use explicit deployment tools only as part of a separately authorized operation.
