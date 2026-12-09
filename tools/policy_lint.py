@@ -197,7 +197,6 @@ PUBLIC_RUNTIME_OPERATIONAL_REASONS = {
     'tests/test_docs_notebook_contract.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/test_filaments_from_shape.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/test_hysteresis.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
-    'tests/test_mdx_runner_pool.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/test_public_runtime_privacy.py': 'Privacy detector implementation and deliberate rejection fixtures.',
     'tests/test_radia_promotion_gate.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
     'tests/test_release_acceptance_hosts_shared.py': 'Existing operational scratch/route fixtures; phase 2, no result publication.',
