@@ -104,7 +104,7 @@ def test_shared_hdiv_runner_checks_actual_residual(residual, mode, exhausted, ex
         'nonlinear_line_search_exhausted': exhausted, 'nonlinear_final_relative_residual': residual}}
     ns = dict(np=np, time=time, MU0=4e-7*np.pi,
               ng=SimpleNamespace(Mesh=object, TaskManager=contextlib.nullcontext),
-              rad=SimpleNamespace(FieldCoefficient=lambda *a: None, Field=lambda *a: np.zeros((1, 3))),
+              radia=SimpleNamespace(FieldCoefficient=lambda *a: None, Field=lambda *a: np.zeros((1, 3))),
               vim=SimpleNamespace(Solve=lambda *a, **kw: result,
                                   FieldFromSolution=lambda *a, **kw: np.zeros((1, 3))))
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), 'exec'), ns)

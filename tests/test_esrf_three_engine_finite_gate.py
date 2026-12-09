@@ -233,7 +233,7 @@ def test_runtime_identity_handles_missing_editable_distribution_path(tmp_path, i
     distribution_path = module if installed else tmp_path / "missing" / "__init__.py"
     distribution = SimpleNamespace(version="test", locate_file=lambda name: distribution_path,
         read_text=lambda name: json.dumps({"dir_info": {"editable": not installed}}))
-    ns = dict(Path=Path, json=json, rad=SimpleNamespace(__file__=str(module)),
+    ns = dict(Path=Path, json=json, radia=SimpleNamespace(__file__=str(module)),
               SOURCE_PACKAGE=tmp_path / "not-a-checkout",
               importlib=SimpleNamespace(metadata=SimpleNamespace(distribution=lambda name: distribution)))
     function = next(n for n in ast.parse(RUNNER.read_text(encoding="utf-8")).body

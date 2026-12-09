@@ -78,7 +78,7 @@ def test_actual_adapter_arguments_and_diagnostics(exact, source_order, bonus, mi
                 "fes": SimpleNamespace(ndof=10), "nonlinear_stats": {"converged": True}}
     ns = {"np": np, "ng": SimpleNamespace(TaskManager=nullcontext),
           "time": SimpleNamespace(perf_counter=lambda: 0),
-          "rad": SimpleNamespace(FieldCoefficient=lambda *args: "source", KelvinRadiaFieldStrength=kelvin),
+          "radia": SimpleNamespace(FieldCoefficient=lambda *args: "source", KelvinRadiaFieldStrength=kelvin),
           "MIXED_DOMAIN": object(), "solve_static_electromagnet_mixed_total_reduced_omega": solve,
           "evaluate_cf": lambda *args: np.ones((2, 3))}
     node = next(n for n in ast.parse(ADAPTER.read_text(encoding="utf-8")).body

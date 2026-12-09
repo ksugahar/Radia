@@ -114,7 +114,7 @@ def _build_coil_L(L):
 
 def _solve_field(L, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025):
     """Reduced-Omega forward solve of the length-L finite dipole; returns
-    (mesh, B, rad) with B = mu (H_s - grad Omega).  FieldCoefficient source LinearForm
+    (mesh, B, radia) with B = mu (H_s - grad Omega).  FieldCoefficient source LinearForm
     + field readout are SERIAL (Radia is not thread-safe); only the stiffness
     solve is wrapped in TaskManager (the accel_pole_ends_fem.solve pattern)."""
     from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, grad, dx,
@@ -145,7 +145,7 @@ def run(L=L_BEAM, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025,
     """Leaf-stacking diagnostic for the dipole of iron length L: delta(y), the
     perturbation parameter eps(y), and the integrated fringe excess; returns the
     per-magnet record (with the L/gap aspect ratio)."""
-    mesh, B, rad = _solve_field(L, mu_r, order, maxh_air, maxh_iron)
+    mesh, B, radia = _solve_field(L, mu_r, order, maxh_air, maxh_iron)
     y_max = min(0.5 * L + 5 * GAP, 0.95 * _air_half(L))
     ys = np.linspace(-y_max, y_max, n_y)
     xs = np.linspace(-r_ap, r_ap, n_ap)
