@@ -19,7 +19,7 @@ COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/tes
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
                     'tests/test_matlab_python_parity_manifest.py')
 MCP_PREFIX = 'packages/radia-mcp/'
-HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'sparsesolv')
+HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'sparsesolv')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
 
 def load(path, name):
