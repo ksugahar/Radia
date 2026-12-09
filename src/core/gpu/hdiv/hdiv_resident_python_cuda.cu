@@ -44,6 +44,115 @@ ChargeBudget chargeBudget(const radia_hmatrix_cuda::FlatBlock& block,const FlatI
     return b;
 }
 radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input);
+__global__ void pointFmmScatter(std::size_t points,const std::size_t* offsets,const std::size_t* indices,
+    const double* weights,const double* charges,double* output){
+    const auto row=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(row>=points)return;
+    radia_hmatrix_cuda::CompensatedDeviceSum value;
+    for(auto k=offsets[row];k<offsets[row+1];++k)value.addProduct(weights[k],charges[indices[k]]);
+    output[2*row]=value.get();
+    output[2*row+1]=0.;
+}
+__global__ void pointFmmGather(std::size_t charges,const std::size_t* offsets,const std::size_t* indices,
+    const double* weights,const double* potential,double* output){
+    const auto row=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(row>=charges)return;
+    radia_hmatrix_cuda::CompensatedDeviceSum value;
+    for(auto k=offsets[row];k<offsets[row+1];++k)value.addProduct(weights[k],potential[2*indices[k]]);
+    output[row]+=value.get();
+}
+class PointFmmAction final : public radia_hmatrix_cuda::ResidentChargeAction {
+    using IndexBuffer=radia_hmatrix_cuda::Buffer<std::size_t>;
+    using ValueBuffer=radia_hmatrix_cuda::Buffer<double>;
+    std::shared_ptr<PointFmmPlan> plan;
+    IndexBuffer pointOffsets,pointIndices,chargeOffsets,chargeIndices;
+    ValueBuffer pointWeights,chargeWeights;
+    std::size_t points,charges,bytes;
+    cudaEvent_t inputReady=nullptr,outputReady=nullptr;
+    int device=0;
+public:
+    PointFmmAction(const PointFmmActionInput& input,std::size_t n)
+      :plan(input.plan),points(plan->size()),charges(n),bytes(0){
+        using namespace radia_hmatrix_cuda;
+        if(!points||points>std::size_t(INT_MAX)||input.offsets.size()!=points+1||
+           input.offsets.front()!=0||input.offsets.back()!=input.indices.size()||
+           input.indices.size()!=input.weights.size())
+            throw std::invalid_argument("Invalid point FMM charge map");
+        check(cudaGetDevice(&device));
+        for(auto pointer:{plan->sourcePointer(),plan->targetPointer()}){
+            cudaPointerAttributes attr{};
+            check(cudaPointerGetAttributes(&attr,reinterpret_cast<const void*>(pointer)));
+            if(attr.type!=cudaMemoryTypeDevice||attr.device!=device)
+                throw std::invalid_argument("Point FMM buffer belongs to another device");
+        }
+        HostVector<std::size_t> po(points+1),pi,co(charges+1),ci(input.indices.size());
+        HostVector<double> pv,cv(input.indices.size());
+        pi.reserve(input.indices.size());pv.reserve(input.weights.size());
+        HostVector<bool> seen(points,false);
+        for(std::size_t p=0;p<points;++p){
+            const auto original=std::size_t(plan->leafOrder()[p]);
+            if(original>=points||seen[original])throw std::invalid_argument("Invalid point FMM leaf permutation");
+            seen[original]=true;
+            if(input.offsets[original]>input.offsets[original+1]||input.offsets[original+1]>input.indices.size())
+                throw std::invalid_argument("Invalid point FMM map offsets");
+            for(auto k=input.offsets[original];k<input.offsets[original+1];++k){
+                const auto c=input.indices[k];
+                if(c>=charges||!std::isfinite(input.weights[k]))
+                    throw std::invalid_argument("Invalid point FMM map entry");
+                pi.push_back(c);pv.push_back(input.weights[k]);++co[c+1];
+            }
+            po[p+1]=pi.size();
+        }
+        for(std::size_t i=0;i<charges;++i)co[i+1]+=co[i];
+        auto next=co;
+        for(std::size_t p=0;p<points;++p)for(auto k=po[p];k<po[p+1];++k){
+            const auto dest=next[pi[k]]++;
+            ci[dest]=p;cv[dest]=pv[k];
+        }
+        bytes=flatSum(checkedProduct(po.size()+co.size()+pi.size()+ci.size(),sizeof(std::size_t)),
+                      checkedProduct(pv.size()+cv.size(),sizeof(double)));
+        flatReserve(bytes,"Point FMM scatter/gather exceeds the GPU reserve");
+        pointOffsets.upload(po);pointIndices.upload(pi);pointWeights.upload(pv);
+        chargeOffsets.upload(co);chargeIndices.upload(ci);chargeWeights.upload(cv);
+        check(cudaEventCreateWithFlags(&inputReady,cudaEventDisableTiming));
+        try {check(cudaEventCreateWithFlags(&outputReady,cudaEventDisableTiming));}
+        catch(...){cudaEventDestroy(inputReady);throw;}
+    }
+    ~PointFmmAction()override{
+        if(outputReady)cudaEventDestroy(outputReady);
+        if(inputReady)cudaEventDestroy(inputReady);
+    }
+    std::size_t deviceBytes()const override{return bytes+plan->exposedBufferBytes();}
+    std::size_t geometryUploadBytes()const{return bytes;}
+    void add(const double* q,double* gram,cudaStream_t stream)override{
+        using namespace radia_hmatrix_cuda;
+        auto* source=reinterpret_cast<double*>(plan->sourcePointer());
+        auto* result=reinterpret_cast<const double*>(plan->targetPointer());
+        pointFmmScatter<<<unsigned((points+255)/256),256,0,stream>>>(
+            points,pointOffsets.data,pointIndices.data,pointWeights.data,q,source);
+        check(cudaGetLastError());
+        {
+            // The r22 backend has one CUDA default queue and mutable replay setup.
+            static std::mutex queueGuard;
+            std::lock_guard<std::mutex> guard(queueGuard);
+            auto fmmStream=reinterpret_cast<cudaStream_t>(plan->streamToken());
+            if(fmmStream!=stream){
+                check(cudaEventRecord(inputReady,stream));
+                check(cudaStreamWaitEvent(fmmStream,inputReady,0));
+            }
+            plan->enqueue();
+            if(fmmStream!=reinterpret_cast<cudaStream_t>(plan->streamToken()))
+                throw std::runtime_error("Fork CUDA stream changed during point FMM replay");
+            if(fmmStream!=stream){
+                check(cudaEventRecord(outputReady,fmmStream));
+                check(cudaStreamWaitEvent(stream,outputReady,0));
+            }
+        }
+        pointFmmGather<<<unsigned((charges+255)/256),256,0,stream>>>(
+            charges,chargeOffsets.data,chargeIndices.data,chargeWeights.data,result,gram);
+        check(cudaGetLastError());
+    }
+};
 class Operator final:public DeviceOperator {
     std::mutex mutex;
     radia_hmatrix_cuda::HostUnique<radia_hmatrix_cuda::Resident> resident;
@@ -81,6 +190,13 @@ public:
         planTransfer(plan);
         for(const auto& t:builder.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});
         for(const auto& t:oracle.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});
+    }
+    void setPointFmm(const PointFmmActionInput& spec,std::size_t charges){
+        auto action=std::make_shared<PointFmmAction>(spec,charges);
+        const auto uploads=action->geometryUploadBytes();
+        resident->setChargeAction(std::move(action));
+        record.transfers.push_back({"fmm_scatter_gather_geometry","H2D",uploads});
+        record.setupBytes=std::max(record.setupBytes,resident->setupPeakOwnedBytes);
     }
     // Resident construction uploads O(n) plan indices and any host-held coefficients; device-built plans hold none.
     void planTransfer(const radia_hmatrix_cuda::Plan& plan){
@@ -168,11 +284,14 @@ radia_hmatrix_cuda::HostVector<double> flatDiagnosticEntries(const FlatInput& in
     if(input.host.empty())throw std::invalid_argument("Flat diagnostic entries require charges");
     return radia_hmatrix_cuda::flatDiagnosticEntries(flatBlock(input),rows,cols);
 }
-std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMapInput& charges) {
+std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMapInput& charges,const PointFmmActionInput* fmm) {
     const auto n=input.host.size();
     if(!n||!charges.dofs)throw std::invalid_argument("Unsupported bounded flat HDiv resident dimensions");
     const auto block=flatBlock(input);radia_hdiv_bh::validateFlatChargeMap(input,charges);
-    const auto budget=chargeBudget(block,input,charges,input.compression=="aca"||input.compression=="hca");
+    const bool useFmm=input.compression=="fmm";
+    if(useFmm!=(fmm&&fmm->plan)|| (useFmm&&(!block.hex||!block.hostTypes.empty()||!block.images.empty()||charges.periodicTrace)))
+        throw std::invalid_argument("The experimental point FMM requires an explicit prepared direct HEX plan");
+    const auto budget=chargeBudget(block,input,charges,input.compression=="aca"||input.compression=="hca"||useFmm);
     const auto owner=radia_hmatrix_cuda::HostFaultAllocator<Operator>("python.operator-owner");
     if(input.compression=="dense"){
         if(input.acaEps!=0||input.acaEta!=0||input.acaLeafSize||input.acaMaxRank||input.acaRankCapDense)
@@ -184,13 +303,14 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         radia_hmatrix_cuda::FlatGramOracle oracle(block);
         return std::allocate_shared<Operator>(owner,plan,oracle,false,input,charges,budget);
     }
-    if(input.compression=="aca"||input.compression=="hca"){
+    if(input.compression=="aca"||input.compression=="hca"||useFmm){
         radia_hmatrix_cuda::FlatAcaOptions options;options.eps=input.acaEps;options.eta=input.acaEta;
         options.leafSize=input.acaLeafSize;options.maxRank=input.acaMaxRank;options.rankCapDense=input.acaRankCapDense;options.expansionOrder=input.acaExpansionOrder;
         // Ranks are known only after device compression; they size the plan.
-        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options);oracle.compress();
+        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options);oracle.compress(useFmm);
         auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
+        if(useFmm)result->setPointFmm(*fmm,n);
         const auto& s=oracle.stats;
         result->record.structuredHexReuse=s.structuredHexReuse;
         result->record.hexReusedDirections=s.hexReusedDirections;

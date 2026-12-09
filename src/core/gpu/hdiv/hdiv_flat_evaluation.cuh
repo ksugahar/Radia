@@ -183,11 +183,11 @@ struct FlatEvaluationGroup {
             incidenceOffsets.data,incidence.data,y,g);
         radia_hmatrix_cuda::check(cudaGetLastError());
     }
-    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid){
+    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream){
         // One launch per row batch: a row costs local*rule products per incident slot.
         constexpr std::size_t batch=8192;
         for(std::size_t first=0;first<nd;first+=batch){const auto rows=std::min(batch,nd-first);
-            flatTangentRows<<<unsigned((rows+63)/64),64>>>(first,rows,local,rule,nq,nodes,vertices.data,maps.data,classes.data,dofs.data,points.data,shapes.data,
+            flatTangentRows<<<unsigned((rows+63)/64),64,0,stream>>>(first,rows,local,rule,nq,nodes,vertices.data,maps.data,classes.data,dofs.data,points.data,shapes.data,
                 incidenceOffsets.data,incidence.data,pattern.offsets.data,pattern.indices.data,v,amplitude,law,weights,values,invalid);
             radia_hmatrix_cuda::check(cudaGetLastError());}
     }
@@ -198,8 +198,8 @@ struct FlatEvaluationOperator {
     FlatEvaluationGroup groups[maxGroups];std::size_t count=0;radia_hmatrix_cuda::Buffer<double> partial;
     std::size_t bytes()const{std::size_t sum=partial.size*sizeof(double);for(std::size_t i=0;i<count;++i)sum+=groups[i].bytes();return sum;}
     void apply(const double* x,double* v,cudaStream_t stream){for(std::size_t i=0;i<count;++i)groups[i].apply(x,v,stream);}
-    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid){
-        for(std::size_t i=0;i<count;++i)groups[i].addFrozenTangent(pattern,v,amplitude,law,weights,values,invalid);
+    void addFrozenTangent(const radia_hmatrix_cuda::DeviceMap& pattern,const double* v,const double* amplitude,const double* law,const double* weights,double* values,int* invalid,cudaStream_t stream){
+        for(std::size_t i=0;i<count;++i)groups[i].addFrozenTangent(pattern,v,amplitude,law,weights,values,invalid,stream);
     }
     void applyTranspose(const double* y,double* g,cudaStream_t stream){
         groups[0].applyTranspose(y,g,stream);

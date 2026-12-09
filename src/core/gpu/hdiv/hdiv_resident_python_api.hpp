@@ -5,7 +5,13 @@
 #include <string>
 #include <vector>
 #include "hdiv_inverse_bh.hpp"
+#include "hdiv_fmm_plan.hpp"
 namespace radia_hdiv_python {
+struct PointFmmActionInput {
+    std::shared_ptr<PointFmmPlan> plan;
+    radia_hmatrix_cuda::HostVector<std::size_t> offsets,indices;
+    radia_hmatrix_cuda::HostVector<double> weights;
+};
 struct LeafInput {
     std::size_t row,column,rows,columns,rank;
     radia_hmatrix_cuda::HostVector<double> a1,a2;
@@ -13,7 +19,7 @@ struct LeafInput {
 };
 struct NewtonOptions {double tolerance=1e-11,linearTolerance=5e-14;int maximumIterations=40,maximumLinearIterations=10000,preconditioner=0,degree=32;double lowerFraction=.01;};
 struct NewtonStep {double residual=0,energy=0,alpha=0,linearResidual=0;int linearIterations=0,backtracks=0;bool residualCertified=false;};
-struct NewtonResult {radia_hdiv_bh::BoundaryVector<double> x;radia_hdiv_bh::BoundaryVector<NewtonStep> history;double residual=0,energy=0;std::size_t graphLaunches=0;};
+struct NewtonResult {radia_hdiv_bh::BoundaryVector<double> x;radia_hdiv_bh::BoundaryVector<NewtonStep> history;double residual=0,energy=0;std::size_t graphLaunches=0,inputBytes=0,outputBytes=0,scalarResultBytes=0;};
 // Linear material solve A=B^T G B+inv_chi M over a device-built mass context.
 // preconditioner: 0 mass-diagonal, 1 mass-cholesky, 2 mass-polynomial, 3 mass-polynomial-graph,
 // 4 mass-chebyshev, 5 mass-chebyshev-graph.
@@ -91,7 +97,7 @@ public:
     virtual void close()=0;
 };
 // The charge Gram, B and B^T are generated on the device; no Gram or B value crosses.
-std::shared_ptr<DeviceOperator> createFlat(const FlatInput&,const ChargeMapInput&);
+std::shared_ptr<DeviceOperator> createFlat(const FlatInput&,const ChargeMapInput&,const PointFmmActionInput* fmm=nullptr);
 // Gram-only constant-density block filled on the device from flat row-major linear
 // tetrahedra (12 coordinates) and triangles (9); no charge map, no material solve.
 std::shared_ptr<DeviceOperator> createAnalyticGram(const radia_hmatrix_cuda::HostVector<double>& cells,const radia_hmatrix_cuda::HostVector<double>& faces);

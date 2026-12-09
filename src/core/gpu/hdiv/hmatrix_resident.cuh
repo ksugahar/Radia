@@ -245,10 +245,17 @@ struct MassOperand {DeviceMap* map=nullptr;const double* diagonal=nullptr;double
 #include "analytic_matrix_build.cuh"
 #include "hdiv_curved_gram.cuh"
 namespace radia_hmatrix_cuda {
+struct ResidentChargeAction {
+    virtual ~ResidentChargeAction()=default;
+    virtual void add(const double* charges,double* gram,cudaStream_t stream)=0;
+    virtual std::size_t deviceBytes()const=0;
+};
 class Resident {
     Buffer<Direction> directions;Buffer<double> coefficients,scale,input,tmp,partial,state;
     Buffer<std::size_t> permutation,rowOffsets,partialIndices;
     DeviceMap chargeMap,chargeTranspose;Buffer<double> dofState;std::size_t dofs=0;
+    Buffer<double> compositeChargeOutput;
+    std::shared_ptr<ResidentChargeAction> addedChargeAction;
     cudaStream_t stream=nullptr;std::size_t n,count;bool initialized=false,materialized=true;int device=0;
     void valid(bool incomplete=false){if(!materialized&&!incomplete)throw std::runtime_error("Deferred matrix is not materialized");int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("H-matrix context belongs to another GPU");auto status=cudaStreamQuery(stream);if(status!=cudaSuccess&&status!=cudaErrorNotReady)check(status);}
 public:
@@ -425,7 +432,7 @@ public:
     ~Resident(){if(stream){int previous=device;cudaGetDevice(&previous);if(previous!=device)cudaSetDevice(device);
         auto status=cudaStreamQuery(stream);
         if(status!=cudaSuccess&&status!=cudaErrorNotReady){directions.data=nullptr;coefficients.data=nullptr;scale.data=nullptr;input.data=nullptr;tmp.data=nullptr;partial.data=nullptr;state.data=nullptr;permutation.data=nullptr;rowOffsets.data=nullptr;partialIndices.data=nullptr;chargeMap.abandon();chargeTranspose.abandon();dofState.data=nullptr;}
-        else{cudaStreamSynchronize(stream);resourceReleased(cudaStreamDestroy(stream)==cudaSuccess);}if(previous!=device)cudaSetDevice(previous);}}
+        else{cudaStreamSynchronize(stream);addedChargeAction.reset();resourceReleased(cudaStreamDestroy(stream)==cudaSuccess);}if(previous!=device)cudaSetDevice(previous);}}
     template<class Allocator>void upload(const std::vector<double,Allocator>& values){
         valid();const auto dimension=dofs?dofs:n;if(values.size()!=dimension)throw std::invalid_argument("State dimension mismatch");
         for(double v:values)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite state");
@@ -440,6 +447,23 @@ public:
     void chargeProducts(const double* x,double* q){valid();if(!dofs)throw std::invalid_argument("This resident has no charge map");chargeMap.apply(x,q,stream);check(cudaGetLastError());check(cudaStreamSynchronize(stream));}
     // Internal device-to-device application for Krylov vectors. No host
     // vector transfer or synchronization; accepted uploaded state is untouched.
+    void setChargeAction(std::shared_ptr<ResidentChargeAction> action){
+        valid();
+        if(!dofs||!action||addedChargeAction)throw std::invalid_argument("Charge action requires an unbound demag owner");
+        const auto bytes=checkedProduct(n,sizeof(double));
+        std::size_t free,total;
+        check(cudaMemGetInfo(&free,&total));
+        const auto reserve=std::max(std::size_t(2)<<30,total/5);
+        if(free<=reserve||bytes>free-reserve)throw std::runtime_error("Composite charge action budget exceeded");
+        const auto farBytes=action->deviceBytes();
+        if(bytes>std::numeric_limits<std::size_t>::max()-ownedBytes||
+           farBytes>std::numeric_limits<std::size_t>::max()-ownedBytes-bytes)
+            throw std::overflow_error("Composite charge action byte count overflow");
+        compositeChargeOutput.allocate(n);
+        addedChargeAction=std::move(action);
+        ownedBytes+=bytes+farBytes;
+        setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes);
+    }
     void applyDevice(const double* x,double* y){
         valid();
         if(dofs)chargeMap.apply(x,state.data,stream);
@@ -447,21 +471,16 @@ public:
         gatherInput<<<unsigned((n+255)/256),256,0,stream>>>(n,permutation.data,scale.data,source,input.data);check(cudaGetLastError());
         projectRanks<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data);check(cudaGetLastError());
         applyLeaves<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data,partial.data);check(cudaGetLastError());
-        double* target=dofs?state.data:y;
+        double* target=addedChargeAction?compositeChargeOutput.data:(dofs?state.data:y);
         reduceOutput<<<unsigned((n+255)/256),256,0,stream>>>(n,rowOffsets.data,partialIndices.data,permutation.data,scale.data,partial.data,target);check(cudaGetLastError());
-        if(dofs)chargeTranspose.apply(state.data,y,stream);
+        if(addedChargeAction)addedChargeAction->add(source,target,stream);
+        if(dofs)chargeTranspose.apply(target,y,stream);
     }
     void apply(std::size_t repeats){
         valid();if(!initialized)throw std::runtime_error("Upload initial state before apply");
         if(!repeats||repeats>10000)throw std::invalid_argument("Invalid repetition count");
-        for(std::size_t k=0;k<repeats;++k){
-            if(dofs)chargeMap.apply(dofState.data,state.data,stream);
-            gatherInput<<<unsigned((n+255)/256),256,0,stream>>>(n,permutation.data,scale.data,state.data,input.data);check(cudaGetLastError());
-            projectRanks<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data);check(cudaGetLastError());
-            applyLeaves<<<unsigned(count),128,0,stream>>>(directions.data,count,coefficients.data,input.data,tmp.data,partial.data);check(cudaGetLastError());
-            reduceOutput<<<unsigned((n+255)/256),256,0,stream>>>(n,rowOffsets.data,partialIndices.data,permutation.data,scale.data,partial.data,state.data);check(cudaGetLastError());
-            if(dofs)chargeTranspose.apply(state.data,dofState.data,stream);
-        }
+        double* values=dofs?dofState.data:state.data;
+        for(std::size_t k=0;k<repeats;++k)applyDevice(values,values);
         applications+=repeats;
     }
     HostVector<double> download(){

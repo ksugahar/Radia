@@ -145,43 +145,70 @@ public:
     const radia_hmatrix_cuda::HostVector<LedgerRow>& transfers()const{return ledger;}
     std::size_t dofs()const{return nd;}
     MaterialStats stats()const{return {nq,nd,payloadBound,setupBytes,stateBytes,calls,1,stateEpoch,tangentCalls,false,frozen};}
-    template<class StateAllocator,class DirectionAllocator=std::allocator<double>>
-    MaterialEvaluation evaluate(const std::vector<double,StateAllocator>& state,const std::vector<double,DirectionAllocator>& direction){
+    MaterialEvaluation evaluateDevice(const double* state,const double* direction,cudaStream_t stream){
         using namespace radia_hmatrix_cuda;
         if(calls==std::numeric_limits<std::size_t>::max())throw std::overflow_error("Material evaluation counter exhausted");
         frozen=false;if(stateEpoch==std::numeric_limits<std::size_t>::max())throw std::overflow_error("Material state epoch exhausted");++stateEpoch;
         int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
+        if(!state)throw std::invalid_argument("Missing device material state");
+        const bool hasDirection=direction!=nullptr;
+        check(cudaMemsetAsync(invalid.data,0,sizeof(int),stream));
+        applyE(state,v.data,stream);
+        if(hasDirection)applyE(direction,dv.data,stream);
+        const unsigned blocks=unsigned((nq+127)/128);materialAmplitudes<<<blocks,128,0,stream>>>(nq,v.data,amplitude.data);check(cudaGetLastError());
+        inverseLawKernel<<<blocks,128,0,stream>>>(amplitude.data,nq,knots.data,nk,c.data,base.data,cap,barrier,last,initial,samples.data);check(cudaGetLastError());
+        materialPointFields<<<blocks,128,0,stream>>>(nq,v.data,hasDirection?dv.data:nullptr,amplitude.data,samples.data,weights.data,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
+        int failed=0;check(cudaMemcpyAsync(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));if(failed)throw std::runtime_error("Invalid mapped inverse BH tangent or energy");
+        applyET(field.data,gradient.data,stream);if(hasDirection)applyET(action.data,tangent.data,stream);
+        launchMaterialEnergyReduction(nq,pointEnergy.data,amplitude.data,energyPartials.data,totals.data,stream);
+        MaterialEvaluation out;
+        double scalar[2];
+        check(cudaMemcpyAsync(scalar,totals.data,2*sizeof(double),cudaMemcpyDeviceToHost,stream));
+        check(cudaStreamSynchronize(stream));
+        out.energy=scalar[0];out.maximumMagnetization=scalar[1];out.ownedDeviceBytes=payloadBound;
+        if(!std::isfinite(out.energy)||!std::isfinite(out.maximumMagnetization))throw std::runtime_error("Nonfinite mapped material energy");++calls;return out;
+    }
+    const double* gradientDevice()const{return gradient.data;}
+    std::size_t frozenTangentScalarBytes()const{return matrixFree?sizeof(int):0;}
+    template<class StateAllocator,class DirectionAllocator=std::allocator<double>>
+    MaterialEvaluation evaluate(const std::vector<double,StateAllocator>& state,const std::vector<double,DirectionAllocator>& direction){
+        using namespace radia_hmatrix_cuda;
         if(state.size()!=nd||(!direction.empty()&&direction.size()!=nd))throw std::invalid_argument("Material state or direction dimension mismatch");
         for(double x:state)if(!std::isfinite(x))throw std::invalid_argument("Nonfinite material state");
         for(double x:direction)if(!std::isfinite(x))throw std::invalid_argument("Nonfinite material direction");
-        const bool hasDirection=!direction.empty();check(cudaMemcpy(m.data,state.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
-        if(hasDirection)check(cudaMemcpy(delta.data,direction.data(),nd*sizeof(double),cudaMemcpyHostToDevice));check(cudaStreamSynchronize(nullptr));const auto uploaded=(state.size()+direction.size())*sizeof(double);
-        if(uploaded>std::numeric_limits<std::size_t>::max()-stateBytes)throw std::overflow_error("Material upload counter exhausted");stateBytes+=uploaded;
-        check(cudaMemset(invalid.data,0,sizeof(int)));applyE(m.data,v.data,nullptr);if(hasDirection)applyE(delta.data,dv.data,nullptr);
-        const unsigned blocks=unsigned((nq+127)/128);materialAmplitudes<<<blocks,128>>>(nq,v.data,amplitude.data);check(cudaGetLastError());
-        inverseLawKernel<<<blocks,128>>>(amplitude.data,nq,knots.data,nk,c.data,base.data,cap,barrier,last,initial,samples.data);check(cudaGetLastError());
-        materialPointFields<<<blocks,128>>>(nq,v.data,hasDirection?dv.data:nullptr,amplitude.data,samples.data,weights.data,field.data,action.data,pointEnergy.data,invalid.data);check(cudaGetLastError());
-        int failed=0;check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));if(failed)throw std::runtime_error("Invalid mapped inverse BH tangent or energy");
-        applyET(field.data,gradient.data,nullptr);if(hasDirection)applyET(action.data,tangent.data,nullptr);
-        launchMaterialEnergyReduction(nq,pointEnergy.data,amplitude.data,energyPartials.data,totals.data,nullptr);
-        MaterialEvaluation out;out.gradient.resize(nd);check(cudaMemcpy(out.gradient.data(),gradient.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
-        if(hasDirection){out.tangentAction.resize(nd);check(cudaMemcpy(out.tangentAction.data(),tangent.data,nd*sizeof(double),cudaMemcpyDeviceToHost));}
-        double scalar[2];check(cudaMemcpy(scalar,totals.data,2*sizeof(double),cudaMemcpyDeviceToHost));out.energy=scalar[0];out.maximumMagnetization=scalar[1];out.ownedDeviceBytes=payloadBound;
+        int current;check(cudaGetDevice(&current));
+        if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
+        const auto uploaded=(state.size()+direction.size())*sizeof(double);
+        if(uploaded>std::numeric_limits<std::size_t>::max()-stateBytes)throw std::overflow_error("Material upload counter exhausted");
+        check(cudaMemcpy(m.data,state.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
+        if(!direction.empty())check(cudaMemcpy(delta.data,direction.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
+        stateBytes+=uploaded;
+        auto out=evaluateDevice(m.data,direction.empty()?nullptr:delta.data,nullptr);
+        out.gradient.resize(nd);
+        check(cudaMemcpy(out.gradient.data(),gradient.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
+        if(!direction.empty()){
+            out.tangentAction.resize(nd);
+            check(cudaMemcpy(out.tangentAction.data(),tangent.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
+        }
         for(double x:out.gradient)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material gradient");
         for(double x:out.tangentAction)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material tangent action");
-        if(!std::isfinite(out.energy)||!std::isfinite(out.maximumMagnetization))throw std::runtime_error("Nonfinite mapped material energy");++calls;return out;
+        return out;
     }
     // Device-built on the reference mass pattern: an inner iteration then costs one sparse product, not E and E^T.
-    template<class Allocator>MaterialEvaluation linearize(const std::vector<double,Allocator>& state){
+    std::size_t freezeDevice(cudaStream_t stream){
         using namespace radia_hmatrix_cuda;
-        auto out=evaluate(state,{});
         if(matrixFree){
-            check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));check(cudaMemset(invalid.data,0,sizeof(int)));
-            flat.addFrozenTangent(M,v.data,amplitude.data,samples.data,weights.data,frozenValues.data,invalid.data);
-            int failed=0;check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));check(cudaStreamSynchronize(nullptr));
+            check(cudaMemsetAsync(frozenValues.data,0,frozenValues.size*sizeof(double),stream));check(cudaMemsetAsync(invalid.data,0,sizeof(int),stream));
+            flat.addFrozenTangent(M,v.data,amplitude.data,samples.data,weights.data,frozenValues.data,invalid.data,stream);
+            int failed=0;check(cudaMemcpyAsync(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
             if(failed)throw std::runtime_error("Frozen material tangent leaves the reference mass pattern");
         }
-        frozen=true;out.linearizationEpoch=stateEpoch;return out;
+        frozen=true;return stateEpoch;
+    }
+    template<class Allocator>MaterialEvaluation linearize(const std::vector<double,Allocator>& state){
+        auto out=evaluate(state,{});
+        out.linearizationEpoch=freezeDevice(nullptr);
+        return out;
     }
     void applyFrozenDevice(const double* direction,double* output,cudaStream_t stream,std::size_t expectedEpoch){
         using namespace radia_hmatrix_cuda;
