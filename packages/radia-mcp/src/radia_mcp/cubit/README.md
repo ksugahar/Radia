@@ -239,7 +239,7 @@ build123d volume-crosscheck tools with mandatory units.
 
 - `mcp-server-build123d` — Pythonic OCCT front-end → STEP → Cubit
 - `mcp-server-fem` — FEM formulations consuming the resulting `.vol`
-- `check-vol` (radia-mcp console script) - strict `.vol` label and runtime gate
+- `check-vol` (Radia console script) - strict `.vol` label and runtime gate
 
 ## Source
 
@@ -250,5 +250,5 @@ build123d volume-crosscheck tools with mandatory units.
 - `probe_ops.py` - shared probe queries (summary/quality/per_volume/entities/labels)
 - `label_audit.py` - Cubit-free block/sideset convention audit
 - `knowledge/` - sub-modules (export, netgen_workflow, scripting, ...)
-- `check.py` - `check-vol`; `vol_inventory.py`, `*_gate.py`
+- `vol_inventory.py`, `*_gate.py`
   — export gates
