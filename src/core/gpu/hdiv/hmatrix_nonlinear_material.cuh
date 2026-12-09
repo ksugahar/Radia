@@ -3,12 +3,17 @@
 #include "hmatrix_bh_material.cuh"
 #include "hmatrix_material_solver.cuh"
 #include "hdiv_resident_python_api.hpp"
+#include <tuple>
 namespace radia_hmatrix_cuda {
-template<class A,class B>inline double newtonDot(const std::vector<double,A>& a,const std::vector<double,B>& b){
-    double sum=0,correction=0;for(std::size_t i=0;i<a.size();++i){const double product=a[i]*b[i],value=sum+product;
-        correction+=(std::abs(sum)>=std::abs(product)?(sum-value)+product:(product-value)+sum)+std::fma(a[i],b[i],-product);sum=value;}return sum+correction;
+__global__ void newtonResidualVector(std::size_t n,const double* gradient,const double* demag,
+    const double* rhs,double* negativeResidual){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i<n)negativeResidual[i]=-(gradient[i]+demag[i]-rhs[i]);
 }
-template<class A>inline double newtonNorm(const std::vector<double,A>& a){double norm=0;for(double x:a)norm=std::hypot(norm,x);return norm;}
+__global__ void newtonTrialState(std::size_t n,const double* state,const double* step,double alpha,double* trial){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i<n)trial[i]=state[i]+alpha*step[i];
+}
 template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::NewtonResult solveNonlinearMaterialOperand(Resident& op,radia_hdiv_bh::MappedMaterial& material,
     const MassOperand& referenceMass,const std::vector<double,RhsAllocator>& rhs,const std::vector<double,StateAllocator>& initial,const radia_hdiv_python::NewtonOptions& options){
     const auto n=op.dimension();
@@ -19,37 +24,93 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     if(options.preconditioner!=0&&!referenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
     for(double v:rhs)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton RHS");
     for(double v:initial)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton initial state");
-    radia_hdiv_python::NewtonResult result;result.x.assign(initial.begin(),initial.end());
-    const double sourceNorm=std::max(newtonNorm(rhs),std::numeric_limits<double>::min());
-    auto demag=[&](const auto& x){op.upload(x);op.apply(1);return op.download();};
-    auto residual=[&](const auto& mat,const auto& nm){HostVector<double> r(n,HostFaultAllocator<double>("newton.residual"));for(std::size_t i=0;i<n;++i)r[i]=mat.gradient[i]+nm[i]-rhs[i];return r;};
-    auto energy=[&](const auto& mat,const auto& x,const auto& nm){return mat.energy+.5*newtonDot(x,nm)-newtonDot(rhs,x);};
+    const std::size_t bytes=checkedProduct(n,sizeof(double)),workBytes=checkedProduct(bytes,6);
+    std::size_t free,total;
+    check(cudaMemGetInfo(&free,&total));
+    const auto reserve=std::max(std::size_t(2)<<30,total/5);
+    if(free<=reserve||workBytes>free-reserve)throw std::runtime_error("Newton GPU memory reserve exceeded");
+    const auto stream=op.executionStream();
+    const unsigned grid=unsigned((n+255)/256);
+    BlasHandle blas(stream);
+    Buffer<double> b,x,nm,r,delta,trial;
+    for(auto* vector:{&b,&x,&nm,&r,&delta,&trial})vector->allocate(n);
+    check(cudaMemcpyAsync(b.data,rhs.data(),bytes,cudaMemcpyHostToDevice,stream));
+    check(cudaMemcpyAsync(x.data,initial.data(),bytes,cudaMemcpyHostToDevice,stream));
+    radia_hdiv_python::NewtonResult result;
+    result.inputBytes=checkedProduct(bytes,2);
+    auto norm=[&](const double* v){
+        double value;
+        blasCheck(cublasDnrm2(blas.value,int(n),v,1,&value));
+        result.scalarResultBytes+=sizeof(double);
+        return value;
+    };
+    auto dot=[&](const double* a,const double* b){
+        double value;
+        blasCheck(cublasDdot(blas.value,int(n),a,1,b,1,&value));
+        result.scalarResultBytes+=sizeof(double);
+        return value;
+    };
+    const double sourceNorm=std::max(norm(b.data),std::numeric_limits<double>::min());
+    double* acceptedState=x.data;
+    double* trialState=trial.data;
+    auto evaluate=[&](const double* state,bool freeze){
+        auto mat=material.evaluateDevice(state,nullptr,stream);
+        result.scalarResultBytes+=sizeof(int)+2*sizeof(double);
+        if(freeze){
+            mat.linearizationEpoch=material.freezeDevice(stream);
+            result.scalarResultBytes+=material.frozenTangentScalarBytes();
+        }
+        op.applyDevice(state,nm.data);
+        newtonResidualVector<<<grid,256,0,stream>>>(n,material.gradientDevice(),nm.data,b.data,r.data);
+        check(cudaGetLastError());
+        const double residual=norm(r.data)/sourceNorm;
+        const double energy=mat.energy+.5*dot(state,nm.data)-dot(b.data,state);
+        return std::make_tuple(residual,energy,mat.linearizationEpoch);
+    };
     for(int iteration=0;iteration<=options.maximumIterations;++iteration){
-        const auto mat=material.linearize(result.x);const auto nm=demag(result.x);auto r=residual(mat,nm);
-        result.residual=newtonNorm(r)/sourceNorm;result.energy=energy(mat,result.x,nm);
-        if(!std::isfinite(result.residual)||!std::isfinite(result.energy))throw std::runtime_error("Nonfinite Newton original residual or energy");
-        // Re-evaluate the original equation at every accepted state; no trial certificate substitutes for this check.
-        if(result.residual<=options.tolerance)return result;
+        const auto [residual,energy,epoch]=evaluate(acceptedState,true);
+        result.residual=residual;
+        result.energy=energy;
+        if(!std::isfinite(residual)||!std::isfinite(energy))throw std::runtime_error("Nonfinite Newton original residual or energy");
+        // Re-evaluate the original equation at every accepted state.
+        if(residual<=options.tolerance){
+            result.x.resize(n);
+            check(cudaMemcpyAsync(result.x.data(),acceptedState,bytes,cudaMemcpyDeviceToHost,stream));
+            check(cudaStreamSynchronize(stream));
+            result.outputBytes=bytes;
+            return result;
+        }
         if(iteration==options.maximumIterations)throw std::runtime_error("Shared Newton failed original residual convergence");
-        for(double& v:r)v=-v;
-        const auto epoch=mat.linearizationEpoch;
-        auto action=[&](const double* x,double* y,cudaStream_t stream){material.applyFrozenDevice(x,y,stream,epoch);};
+        const auto action=[&](const double* direction,double* output,cudaStream_t actionStream){
+            material.applyFrozenDevice(direction,output,actionStream,epoch);
+        };
         const bool chebyshev=options.preconditioner!=0,graph=options.preconditioner==2;
-        // referenceMass is an explicitly chosen SPD preconditioner, never the nonlinear Jacobian.
-        const auto linear=solveMaterialOperand(op,referenceMass,r,1.,options.linearTolerance,options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action);
-        result.graphLaunches+=linear.preconditionerGraphLaunches;HostVector<double> delta(linear.x.begin(),linear.x.end(),HostFaultAllocator<double>("newton.direction"));
-        const double decrement=newtonDot(r,delta);if(!std::isfinite(decrement)||decrement<=0)throw std::runtime_error("Newton direction is not descending");
-        double alpha=1;int backtracks=0;bool accepted=false,certified=false;HostVector<double> candidate(n,HostFaultAllocator<double>("newton.trial"));
+        // The reference mass is the preconditioner, not the nonlinear Jacobian.
+        const auto linear=solveMaterialOperand(op,referenceMass,HostVector<double>{},1.,options.linearTolerance,
+            options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action,r.data,delta.data);
+        result.graphLaunches+=linear.preconditionerGraphLaunches;
+        result.scalarResultBytes+=linear.scalarResultBytes;
+        const double decrement=dot(r.data,delta.data);
+        if(!std::isfinite(decrement)||decrement<=0)throw std::runtime_error("Newton direction is not descending");
+        double alpha=1;
+        int backtracks=0;
+        bool accepted=false,certified=false;
         while(alpha>1e-10){
-            for(std::size_t i=0;i<n;++i)candidate[i]=result.x[i]+alpha*delta[i];
-            const auto trial=material.evaluate(candidate,{});const auto trialN=demag(candidate);const double trialEnergy=energy(trial,candidate,trialN);
-            const double trialResidual=newtonNorm(residual(trial,trialN))/sourceNorm;
-            if(std::isfinite(trialEnergy)&&std::isfinite(trialResidual)&&trialResidual<=options.tolerance){accepted=true;certified=true;break;}
-            if(std::isfinite(trialEnergy)&&trialEnergy<=result.energy-1e-4*alpha*decrement){accepted=true;break;}
-            alpha*=.5;++backtracks;
+            newtonTrialState<<<grid,256,0,stream>>>(n,acceptedState,delta.data,alpha,trialState);
+            check(cudaGetLastError());
+            const auto [trialResidual,trialEnergy,trialEpoch]=evaluate(trialState,false);
+            if(std::isfinite(trialEnergy)&&std::isfinite(trialResidual)&&trialResidual<=options.tolerance){
+                accepted=true;certified=true;break;
+            }
+            if(std::isfinite(trialEnergy)&&trialEnergy<=energy-1e-4*alpha*decrement){
+                accepted=true;break;
+            }
+            alpha*=.5;
+            ++backtracks;
         }
         if(!accepted)throw std::runtime_error("Shared Newton Armijo line search failed; last accepted state unchanged");
-        result.history.push_back({result.residual,result.energy,alpha,linear.relativeResidual,linear.iterations,backtracks,certified});result.x=std::move(candidate);
+        result.history.push_back({residual,energy,alpha,linear.relativeResidual,linear.iterations,backtracks,certified});
+        std::swap(acceptedState,trialState);
     }
     throw std::runtime_error("Shared Newton unreachable convergence state");
 }

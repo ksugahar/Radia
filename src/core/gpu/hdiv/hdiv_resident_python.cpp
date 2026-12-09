@@ -97,9 +97,12 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     Array<double> faceTables,Array<std::int32_t> faceExponents,const std::string& compression,py::object aca,const std::string& backend,
     const std::string& family,py::object cellNumbers,py::object faceNumbers,py::object curveGl,py::object curveGw,
     py::object cellMassRule,py::object faceMassRule,py::object hexRules,py::object hexBands,py::object hostTypes,py::object mixedCharges,
-    py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace) {
+    py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace,py::object pointFmm) {
     if(backend!="gpu")throw py::value_error("The device charge Gram requires explicit backend='gpu'");
-    if(compression!="dense"&&compression!="aca"&&compression!="hca")throw py::value_error("compression must be explicit 'dense', 'aca' or 'hca'");
+    if(compression!="dense"&&compression!="aca"&&compression!="hca"&&compression!="fmm")
+        throw py::value_error("compression must be explicit dense, aca, hca or experimental fmm");
+    if((compression=="fmm")==pointFmm.is_none())
+        throw py::value_error("A point FMM plan is required only for compression='fmm'");
     if((compression=="dense")!=aca.is_none())throw py::value_error("ACA parameters are required for compression='aca' or 'hca' and rejected for 'dense'");
     const auto n=std::size_t(host.size());
     if(host.ndim()!=1||n<1||n>std::size_t(INT_MAX)||!dofs||dofs>std::size_t(INT_MAX)||kind.ndim()!=1||std::size_t(kind.size())!=n||
@@ -171,7 +174,21 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         auto rule=[&](const py::object& value,const char* what){auto a=typed(value,what,double{});
             if(a.ndim()!=2||a.shape(1)!=4)throw py::value_error(std::string(what)+" requires (points,4) float64 rows");return flat(a);};
         charges.cellRule=rule(cellMassRule,"cell_mass_rule");charges.faceRule=rule(faceMassRule,"face_mass_rule");}
-    py::gil_scoped_release release;auto owner=createFlat(input,charges);return owner;
+    PointFmmActionInput spec;
+    if(!pointFmm.is_none()){
+        const auto d=py::cast<py::dict>(pointFmm);
+        auto handle=d["plan"];
+        if(!PyCapsule_IsValid(handle.ptr(),pointFmmCapsuleName))throw py::value_error("Invalid native point FMM capsule");
+        auto* ptr=static_cast<std::shared_ptr<PointFmmPlan>*>(PyCapsule_GetPointer(handle.ptr(),pointFmmCapsuleName));
+        spec.plan=*ptr;
+        const auto rawOffsets=snapshot(typed(d["offsets"],"point_fmm offsets",std::uint64_t{}),bytes);
+        const auto rawIndices=snapshot(typed(d["indices"],"point_fmm indices",std::uint64_t{}),bytes);
+        spec.offsets.assign(rawOffsets.begin(),rawOffsets.end());
+        spec.indices.assign(rawIndices.begin(),rawIndices.end());
+        spec.weights=flat(typed(d["weights"],"point_fmm weights",double{}));
+    }
+    py::gil_scoped_release release;
+    return createFlat(input,charges,spec.plan?&spec:nullptr);
 }
 }
 void registerMaterialStaging(py::module_&);
@@ -186,6 +203,7 @@ static int massMode(const std::string& preconditioner){
 }
 static py::dict publishNewton(const NewtonResult& result){
     py::array_t<double> solution(result.x.size());std::copy(result.x.begin(),result.x.end(),solution.mutable_data());py::dict out;out["x"]=solution;out["relative_residual"]=result.residual;out["energy"]=result.energy;out["newton_iterations"]=result.history.size();out["preconditioner_graph_launches"]=result.graphLaunches;
+    py::dict transfers;transfers["input_h2d_bytes"]=result.inputBytes;transfers["requested_output_d2h_bytes"]=result.outputBytes;transfers["scalar_result_d2h_bytes"]=result.scalarResultBytes;out["solver_transfers"]=transfers;
     py::list history;for(const auto& s:result.history){py::dict row;row["relative_residual"]=s.residual;row["energy"]=s.energy;row["alpha"]=s.alpha;row["linear_relative_residual"]=s.linearResidual;row["linear_iterations"]=s.linearIterations;row["backtracks"]=s.backtracks;row["original_residual_certified"]=s.residualCertified;history.append(row);}out["history"]=history;return out;
 }
 PYBIND11_MODULE(_hdiv_cuda,m) {
@@ -349,7 +367,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
            py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("cell_mass_rule")=py::none(),
            py::arg("face_mass_rule")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
            py::arg("host_types")=py::none(),py::arg("mixed_charges")=py::none(),
-           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,
+           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),
            "Generate the flat-TET BDM1/BDM2 charge Gram (explicit 'dense' block or device 'aca' leaves), B and B^T on the device; only geometry, monomials, rules, NGSolve tables and the geometric partition cross.")
       .def("assembly",[](DeviceOperator& self){Assembly a;{py::gil_scoped_release release;a=self.assembly();}
           py::dict d;d["route"]=a.route;d["charges"]=a.charges;d["setup_peak_device_bytes"]=a.setupBytes;
