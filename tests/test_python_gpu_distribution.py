@@ -179,8 +179,8 @@ def test_coexistence_rejects_colliding_or_missing_public_types(failure):
         checker.resident_types(modules)
 
 
-def test_every_cuda_build_targets_the_a100_floor_or_newer():
-    """Guards: GPU development starts at the A100 (sm_80); no build script compiles an older native target.
+def test_every_cuda_build_targets_sm80_or_newer():
+    """Guards: CUDA builds target sm_80 or newer architectures.
 
     Assumes: build commands are written as nvcc -gencode/arch literals or CMake architecture lists.
     """

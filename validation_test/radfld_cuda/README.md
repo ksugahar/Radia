@@ -1,5 +1,7 @@
 # RadFld CUDA validation and next acceleration boundaries
 
+> This is a historical CUDA projection campaign. The CUDA MEX route is paused.
+
 The first experimental CUDA backend implements **the existing retained point
 cloud representation** of the HDiv RadFld evaluator. It does not replace
 analytic polynomial or curved-element sources with sampled points, implement

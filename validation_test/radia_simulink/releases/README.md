@@ -1,5 +1,7 @@
 # Stable GPU release qualification
 
+> This directory documents historical release gates. Current Simulink work uses CPU MEX on the build host during the Simulink phase. The CUDA MEX route is paused.
+
 The release publisher uses the wheel from one successful `main` GPU CI run;
 it does not rebuild it. CPU `radia`, `radia-mcp`, and `radia-optuna` releases
 remain independent. Every release, prerelease or stable, requires one installed
