@@ -525,7 +525,7 @@ std::shared_ptr<netgen::Mesh> build(const Request & request, BuildMetadata *meta
       }
     }
     for (const auto &entry : edge_labels)
-      ng_mesh->SetCD2Name(entry.first, entry.second);
+      ng_mesh->EnsureEdgeDescriptor(entry.first).SetName(entry.second);
   }
 
   // ---- Cubit nodesets -> Netgen CD3 (BBBND vertex) names ----
