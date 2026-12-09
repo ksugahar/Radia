@@ -34,8 +34,9 @@ def run(case):
         from coil_model import create_beam_steering_coil
         coil, parameters = create_beam_steering_coil()
         xs, ys = np.linspace(-0.40, 0.80, 55), np.linspace(-0.80, 0.80, 70)
-        field = np.array([[radia.Field(coil, "b", [float(x), float(y), 0.0])
-                           for x in xs] for y in ys])
+        xx, yy = np.meshgrid(xs, ys)
+        points = np.column_stack((xx.ravel(), yy.ravel(), np.zeros(xx.size)))
+        field = radia.Field(coil, "b", points).reshape((*xx.shape, 3))
         probes = np.array([[-0.3, 0.1, 0.0], [0.0, 0.0, 0.0], [0.7, -0.1, 0.0]])
         base = radia.Field(coil, "b", probes)
         radia.ObjScaleCur(coil, -1.0)
