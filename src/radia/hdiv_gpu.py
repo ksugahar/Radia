@@ -12,7 +12,6 @@ from __future__ import annotations
 __all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "prepare_hdiv_device_setup"]
 
 import base64
-import os
 from importlib import metadata
 from pathlib import PureWindowsPath
 import re
@@ -773,8 +772,6 @@ def _checked_device_assembly(assembly, arguments):
     expected = _expected_device_ledger(arguments)
     optional = (set(_ACA_OPTIONAL_ROWS) if arguments["compression"] == "aca"
                 else set(_ACA_OPTIONAL_ROWS + _HCA_OPTIONAL_ROWS) if arguments["compression"] == _GRAM_EXPANSION else set())
-    if arguments["compression"] == "aca" and arguments["family"] == _HEX and os.environ.get("RADIA_HEX_STRUCTURED_REUSE"):
-        optional.update({("hex_reuse_classes", "D2H"), ("hex_reuse_work_counts", "D2H")})
     seen = {}
     for row in assembly["transfer_ledger"]:
         key, size = (row["payload"], row["direction"]), row["bytes"]
