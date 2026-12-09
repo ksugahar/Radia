@@ -15,7 +15,7 @@ from radia_mcp.radia_ngsolve.knowledge.radia import get_radia_documentation
 
 
 _RETIRED_SOLVE_CALL = re.compile(
-    r"rad\.Solve\([^\n]*,\s*[12](?:\s*[,)]|\s*#)"
+    r"\brad(?:ia)?\.Solve\([^\n]*,\s*[12](?:\s*[,)]|\s*#)"
 )
 
 
@@ -60,8 +60,8 @@ def test_mcp_hysteresis_guidance_uses_mesh_backed_history_solver():
 
     assert "vim.SolveHysteresis" in guidance
     assert "vim.HDivSolver" in guidance
-    assert "Mesh-less soft-iron `rad.Solve` is retired" in guidance
-    assert "rad.MatApl(" not in guidance
+    assert "Mesh-less soft-iron `radia.Solve` is retired" in guidance
+    assert not re.search(r"\brad(?:ia)?\.MatApl\(", guidance)
 
 
 def test_mcp_result_ownership_distinguishes_docs_from_validation():
