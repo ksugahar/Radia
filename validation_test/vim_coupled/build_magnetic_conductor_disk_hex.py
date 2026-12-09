@@ -34,7 +34,7 @@ def _find_cubit_bin(explicit: Path | None) -> Path:
             )
         )
     for candidate in candidates:
-        if (candidate / "coreform_cubit.exe").is_file():
+        if (candidate / "cubit_python.dll").is_file():
             return candidate.resolve()
     raise RuntimeError("Coreform Cubit 2025.12+ was not found; set CUBIT_PATH")
 
