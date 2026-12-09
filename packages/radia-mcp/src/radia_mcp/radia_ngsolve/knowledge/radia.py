@@ -2720,21 +2720,19 @@ radia CPU: Build.ps1 / CMake (supported MSVC + MKL + NGSolve)
   |-> axifem.pyd               (axisymmetric FE, optional)
   +-> cubit_to_netgen          (Cubit -> Netgen mesh, radia.cubit_to_netgen)
 
-radia-gpu: independent package-owned MATLAB mexcuda targets
+radia-simulink: independent package-owned CPU MEX and Simulink targets
 radia-mcp: `cubit_export_vol` worker (uses radia.cubit_to_netgen)
 ```
 
-CPU `radia` contains Python/pybind11 artifacts only. CPU MEX is unsupported;
-MATLAB/Simulink artifacts belong to `radia-simulink`. Selecting a package target does not make
-its artifacts part of another distribution or satisfy another release gate.
+The `radia` CPU wheel contains Python/pybind11 artifacts. CPU MEX and Simulink
+artifacts belong to `radia-simulink` and follow its own release gate.
 
 ### Prerequisites
 
-- **Visual Studio Build Tools / MSVC** selected by supported MATLAB mexcuda
-  compatibility and the canonical CPU/GPU execution policy in `AGENTS.md`.
+- **Visual Studio Build Tools / MSVC** selected by the supported Windows compiler baseline and the canonical CPU/GPU execution policy in `AGENTS.md`.
   Use the current Build.ps1/CMake selectors and package metadata; do not select
   a newer installed compiler merely because it is available.
-- **MATLAB-bundled CUDA only** for mexcuda targets. Follow the supported MATLAB
+- **MATLAB-bundled CUDA only** for Windows CUDA compile checks. Follow the supported MATLAB
   release and toolchain policy, not an external CUDA Toolkit installation.
   Unsupported compiler XML edits or environment overrides are not permitted.
 - **Intel MKL** from `python -m pip install mkl-devel`
@@ -2764,13 +2762,16 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -RadiaOnly
 pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AxiFemOnly
 ```
 
-For `radia-gpu`, select the current package-owned target and its independent
-build/validation lane. A compiler smoke pass does not authorize a production
-solver build or waive its declared artifact and numerical gates.
+On the Windows build host, use MATLAB-bundled nvcc 12.8 for CUDA compile and
+link checks targeting sm_80. This host runs no GPU work, creates no CUDA context
+and loads no NVIDIA runtime libraries. Develop and validate Python GPU on the
+lab GB200 partition outside CI. Run Linux x86 CPU checks and the 16-thread CPU
+reference on the lab x86 partition. Simulink CPU MEX work follows in its own
+phase on the build host. The CUDA MEX build is paused.
 
-### NGSolve for CI Runner
+### NGSolve for hosted Windows CI
 
-The development/build host native runner creates a run-local virtual environment and installs the
+The hosted Windows native job creates a run-local virtual environment and installs the
 exact `ngsolve`, `netgen-mesher`, `mkl-devel`, pybind11, and Ninja versions for
 that job. It derives `NGSOLVE_DIR`, `Netgen_DIR`, and `MKLROOT` from that venv.
 Do not maintain a copied `C:\\NGSolve` tree and do not build against shared
@@ -2782,10 +2783,10 @@ Routine source CI and native release CI are deliberately separate:
 
 | Lane | Trigger | Scope |
 |------|---------|-------|
-| `radia.yml` | affected pushes/PRs | development/build host fast policy and regression gates |
+| `radia.yml` | affected pushes/PRs | fast hosted policy and regression gates |
 | `policy-lint.yml` | non-MCP pushes/PRs | portable source-policy checks |
 | `radia-mcp-matrix.yml` | MCP changes | impact-selected MCP tests/selftests |
-| `build-test.yml` | `v*` tag or manual dispatch | isolated native build, bounded tests, wheel candidate |
+| `build-test.yml` | `v*` tag or manual dispatch | isolated Windows CPU wheel build and tests on `windows-2022` |
 | package workflows | package-specific paths/tags | independent distribution checks/releases |
 
 `validation_test/` is not part of routine CI. Run it manually when numerical,
@@ -2805,13 +2806,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build_Wheel.ps1 -DryRun
 python tools/release_quad.py done --source-sha <full-sha> --manifest <candidate-json> --release-source <clean-checkout>
 ```
 
-Freeze the CPU candidate source and dependencies before starting the Linux
-Python GPU and Windows Python GPU/MATLAB builds. The GPU builds may run in
-parallel. Collect each lane's acceptance receipts before handoff. Use `ci-monitor` or `gh run view` to inspect the exact source CI.
-The candidate manifest binds all four lanes to the same commit and verified
-artifacts. A successful receipt check is required for handoff. The release owner
-publishes through each distribution's workflow after approval; deployment is
-separate.
+Freeze the candidate SHA and dependencies. The `cpu` lane supplies the hosted
+Windows CPU wheel built on `windows-2022`, with its suite and every adopted
+validation case passing on that wheel. The optional `linux-python-gpu` lane
+supports a GPU claim only with passing GB200 evidence at the same SHA. Otherwise
+the release notes mark the GPU route experimental. The manifest binds submitted
+receipts to that SHA and the verified artifacts. The independent release owner
+checks the evidence before publication. Simulink follows its own package gate.
 
 ## Wheel Build Details (Build_Wheel.ps1)
 
