@@ -127,7 +127,7 @@
       "notebook": null,
       "adapter": null,
       "headless": [
-        "src/radia/panels/check_vol_consistency.py"
+        "src/radia/vol_check.py"
       ]
     }
   ],

@@ -16,7 +16,7 @@ It does not import `radia`. Curved Netgen `.vol` export runs through the MCP too
 `cubit_export_vol`, which runs `radia.cubit_to_netgen` (shipped in the Radia
 wheel) in an isolated external Python (`-I -B`). `cubit_export_vtu` writes the
 same Cubit mesh as ASCII `.vtu` for ParaView/VTK viewers through a like worker.
-`check-vol` is a radia-mcp console script.
+The Radia wheel provides the `check-vol` console script.
 The former `cae-mcp-core` foundation is retired: it is not a dependency or
 shared runtime. radia-mcp owns `radia_mcp.common`/`radia_mcp._shared`.
 
@@ -432,7 +432,7 @@ Cubit execution, journals, meshing and process lifetime are owned by
 The build123d analysis pipeline connects to Netgen and returns a checked
 `.vol` with its versioned label contract and `check-vol` report. Its MSH 4.2
 file is a derived post-processing result, never an analysis input. This path
-uses the `check-vol` checker API (`radia.vol_check`) without running or
+uses `radia.vol_check.LoadCheckedMesh` without running or
 licensing Cubit, and the current Radia `GmshPostExport` writer. A writer that
 does not produce valid MSH 4.2 fails explicitly. Coordinates and mesh sizes
 for analysis are supplied in meters; physical boundary conditions are not

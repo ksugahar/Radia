@@ -182,7 +182,6 @@ LEGACY_CALC_EXEMPT = {
     "calc_peec.py",
     "calc_pcb_peec.py",
     "calc_stream_coil.py",
-    "calc_verify_vol.py",     # uses different entry
     "calc_kelvin_benchmark.py",
     "calc_inductance.py",     # huge multi-mode legacy file
     "calc_axisym_volumetric.py",  # axisym thermal/EM, separate pattern

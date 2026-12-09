@@ -693,8 +693,7 @@ def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
                        min_curve_order=1, require_tetrahedra=False,
                        required_materials=(), required_boundaries=(),
                        conductive_materials=(), air_materials=("air", "vacuum"),
-                       sibc_boundaries=(), require_all_sibc_labeled=False,
-                       conductors=None, tet_only=None):
+                       sibc_boundaries=(), require_all_sibc_labeled=False):
     """Check curved-element mappings, labels, and conductor-face adjacency.
 
     Unlike a corner-only tetrahedron metric, this gate samples the actual
@@ -706,29 +705,30 @@ def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
     """
     import ngsolve as ng
 
-    if conductors is not None:
-        alias_labels = _labels(conductors)
-        canonical_labels = _labels(conductive_materials)
-        if canonical_labels and alias_labels != canonical_labels:
-            raise ValueError(
-                "conductors and conductive_materials specify different labels"
-            )
-        conductive_materials = alias_labels
-    if tet_only is not None:
-        if not isinstance(tet_only, bool):
-            raise ValueError("tet_only must be boolean when provided")
-        alias_value = tet_only
-        if require_tetrahedra and not alias_value:
-            raise ValueError(
-                "tet_only=False conflicts with require_tetrahedra=True"
-            )
-        require_tetrahedra = alias_value
-
     mesh = (
         ng.Mesh(str(mesh_or_path))
         if isinstance(mesh_or_path, (str, os.PathLike))
         else mesh_or_path
     )
+    return _measure_mesh_quality(
+        mesh, check_pyramid_runtime(mesh),
+        min_scaled_jacobian=min_scaled_jacobian, jacobian_tolerance=jacobian_tolerance,
+        integration_order=integration_order, min_curve_order=min_curve_order,
+        require_tetrahedra=require_tetrahedra, required_materials=required_materials,
+        required_boundaries=required_boundaries, conductive_materials=conductive_materials,
+        air_materials=air_materials, sibc_boundaries=sibc_boundaries,
+        require_all_sibc_labeled=require_all_sibc_labeled,
+    )
+
+
+def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-6,
+                       jacobian_tolerance=0.0, integration_order=None,
+                       min_curve_order=1, require_tetrahedra=False,
+                       required_materials=(), required_boundaries=(),
+                       conductive_materials=(), air_materials=("air", "vacuum"),
+                       sibc_boundaries=(), require_all_sibc_labeled=False):
+    import ngsolve as ng
+
     curve_order = int(mesh.GetCurveOrder())
     min_scaled_jacobian = float(min_scaled_jacobian)
     jacobian_tolerance = float(jacobian_tolerance)
@@ -778,7 +778,6 @@ def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
     # evaluator. Scalar transformation Jacobians can leave curved-HEX
     # derivative rows uninitialised.
     jacobian_cf = ng.specialcf.JacobianMatrix(3)
-    curved_pyramid_map = check_pyramid_runtime(mesh)
     native_elements = mesh.ngmesh.Elements3D() if mesh.dim == 3 else mesh.ngmesh.Elements2D()
     native_types = native_elements.NumPy()["type"]
     if len(native_types) != mesh.ne:
@@ -1176,7 +1175,7 @@ def LoadCheckedMesh(
         required_bbboundaries=required_bbboundaries,
     )
     quality_result = (
-        CheckMeshQuality(mesh, **quality_options) if quality else None
+        _measure_mesh_quality(mesh, pyramid_runtime, **quality_options) if quality else None
     )
 
     warnings = list(labels["warnings"])
@@ -1543,7 +1542,7 @@ def main(argv=None):
                         ))
     parser.add_argument("--min-curve-order", type=int, default=1)
     parser.add_argument(
-        "--tet-only", "--require-tet", dest="require_tet",
+        "--require-tet", dest="require_tet",
         action="store_true", help="Require every volume element to be a tetrahedron")
     parser.add_argument(
         "--contract", default=None,
