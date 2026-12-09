@@ -15,6 +15,80 @@ using namespace ngcomp;
 
 namespace {
 
+// GridFunction.Set projects locally before averaging shared coefficients.
+// Axis V-DOFs have identically zero basis functions. Set their coefficients
+// to zero in this projection by filling only the corresponding zero pivots;
+// the physical basis and all assembled physics operators stay unchanged.
+class HenrotteProjectionMass final : public BilinearFormIntegrator {
+    shared_ptr<MeshAccess> mesh;
+    VorB region;
+
+    template <class T>
+    void Matrix(const FiniteElement & fel, const ElementTransformation & trafo,
+                FlatMatrix<T> mat, LocalHeap & lh) const
+    {
+        const auto & element = static_cast<const AxiHenrotteBaseFE &>(fel);
+        // Match GridFunction.Set's default projection quadrature.
+        IntegrationRule ir(fel.ElementType(), 2 * fel.Order());
+        const auto & mir = trafo(ir, lh);
+        mat = T(0);
+        for (int q = 0; q < ir.GetNIP(); ++q) {
+            const auto & mip = mir[q];
+            RequireMeshMap(*mesh, mip, lh);
+            double shape[AxiHenrotteBaseFE::kMaxDof];
+            element.CalcVdof(mip.IP(), shape, nullptr);
+            for (int i = 0; i < fel.GetNDof(); ++i)
+                for (int j = 0; j < fel.GetNDof(); ++j)
+                    mat(i, j) += mip.GetWeight() * shape[i] * shape[j];
+        }
+        for (int i = 0; i < fel.GetNDof(); ++i)
+            if (mat(i, i) == T(0))
+                mat(i, i) = T(1);
+    }
+
+    template <class T>
+    void RightHandSide(const FiniteElement & fel, const BaseMappedIntegrationRule & mir,
+                       FlatMatrix<T> values, FlatVector<T> rhs, LocalHeap & lh) const
+    {
+        const auto & element = static_cast<const AxiHenrotteBaseFE &>(fel);
+        rhs = T(0);
+        for (size_t q = 0; q < mir.Size(); ++q) {
+            const auto & mip = mir[q];
+            RequireMeshMap(*mesh, mip, lh);
+            double shape[AxiHenrotteBaseFE::kMaxDof];
+            element.CalcVdof(mip.IP(), shape, nullptr);
+            for (int i = 0; i < fel.GetNDof(); ++i)
+                rhs(i) += shape[i] * values(q, 0);
+        }
+    }
+
+public:
+    HenrotteProjectionMass(shared_ptr<MeshAccess> mesh_, VorB region_)
+        : mesh(std::move(mesh_)), region(region_) {}
+
+    VorB VB() const override { return region; }
+    int DimElement() const override { return region == VOL ? 2 : 1; }
+    int DimSpace() const override { return 2; }
+    int DimFlux() const override { return 1; }
+    xbool IsSymmetric() const override { return true; }
+
+    void CalcElementMatrix(const FiniteElement & fel, const ElementTransformation & trafo,
+                           FlatMatrix<double> mat, LocalHeap & lh) const override
+    { Matrix(fel, trafo, mat, lh); }
+
+    void CalcElementMatrix(const FiniteElement & fel, const ElementTransformation & trafo,
+                           FlatMatrix<Complex> mat, LocalHeap & lh) const override
+    { Matrix(fel, trafo, mat, lh); }
+
+    void ApplyBTrans(const FiniteElement & fel, const BaseMappedIntegrationRule & mir,
+                     FlatMatrix<double> values, FlatVector<double> rhs, LocalHeap & lh) const override
+    { RightHandSide(fel, mir, values, rhs, lh); }
+
+    void ApplyBTrans(const FiniteElement & fel, const BaseMappedIntegrationRule & mir,
+                     FlatMatrix<Complex> values, FlatVector<Complex> rhs, LocalHeap & lh) const override
+    { RightHandSide(fel, mir, values, rhs, lh); }
+};
+
 struct AxisAlignedQuadBounds {
     double r_min;
     double r_max;
@@ -219,6 +293,8 @@ AxiHenrotteFESpace::AxiHenrotteFESpace(shared_ptr<MeshAccess> ma, const Flags & 
     // (2026-05-10: added to enable full migration of axisymmetric
     // solvers to Henrotte per the NGSolve-H1-not-for-axisym policy.)
     evaluator[BND]      = make_shared<AxiHenrotteDiffOpIdBnd>(ma);
+    integrator[VOL]     = make_shared<HenrotteProjectionMass>(ma, VOL);
+    integrator[BND]     = make_shared<HenrotteProjectionMass>(ma, BND);
 }
 
 void AxiHenrotteFESpace::Update() {

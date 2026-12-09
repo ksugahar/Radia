@@ -307,6 +307,12 @@ void AxiHenrotteFE_Edge::CalcVdof(const IntegrationPoint & ip, double * n,
     if (dn)
         throw Exception("AxiHenrotteFE_Edge: boundary gradient evaluation is not "
                         "supported (the boundary trace has values only)");
+    // The whole trace on an axis segment is zero. There is no radial
+    // coordinate to invert or basis coefficient to recover on this edge.
+    if (r0 == 0.0 && r1 == 0.0 && rm == 0.0) {
+        std::fill_n(n, GetNDof(), 0.0);
+        return;
+    }
     // NGSolve's ET_SEGM reference has vertex 0 at x = 1 and vertex 1 at x = 0;
     // t runs from vertex 0 (t = 0) to vertex 1 (t = 1).
     const double t = 1.0 - ip(0);
