@@ -81,7 +81,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
     const bool residentVectors=externalRhs!=nullptr;
     if(residentVectors!=(externalSolution!=nullptr)||(residentVectors&&!rhs.empty()))
         throw std::invalid_argument("Resident PCG requires paired device vectors");
-    if(!op.isDemag()||!mass.map||!mass.diagonal||mass.n!=n||(!residentVectors&&rhs.size()!=n)||n>2147483647u||!std::isfinite(invChi)||invChi<=0||!std::isfinite(tolerance)||tolerance<=0||tolerance>1.e-6||maxIterations<1||maxIterations>100000)
+    if(!op.isDemag()||!mass.map||!mass.diagonal||mass.n!=n||(!residentVectors&&rhs.size()!=n)||n>2147483647u||!std::isfinite(invChi)||invChi<=0||!std::isfinite(tolerance)||tolerance<=0||tolerance>(residentVectors?1.e-4:1.e-6)||maxIterations<1||maxIterations>100000)
         throw std::invalid_argument("Invalid linear material PCG configuration");
     if(polynomialGraph&&!massPolynomial&&!massChebyshev)throw std::invalid_argument("Material graph requires fixed polynomial preconditioner");
     if(chebyshevDegree<1||chebyshevDegree>64||!std::isfinite(chebyshevLowerFraction)||chebyshevLowerFraction<=0||chebyshevLowerFraction>=1)throw std::invalid_argument("Invalid fixed Chebyshev configuration");
