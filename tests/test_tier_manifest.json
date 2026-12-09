@@ -595,8 +595,8 @@
         "tests/test_hdiv_p1_touching_routing.py"
       ]
     },
-    "solver-numerics": {
-      "description": "Required native numerical contracts including field evaluation, mixed Omega, HDiv/topology, eddy currents, SIBC and IH thermal coupling.",
+    "native-field": {
+      "description": "Field evaluation and integration tests requiring the compiled Radia and NGSolve runtime.",
       "paths": [
         "tests/test_a_field.py",
         "tests/test_accelerator_magnet_topopt.py",
@@ -639,7 +639,12 @@
         "tests/test_tetrahedron_hexahedron.py",
         "tests/test_transformations.py",
         "tests/test_vector_potential.py",
-        "tests/test_vim_field_from_solution.py",
+        "tests/test_vim_field_from_solution.py"
+      ]
+    },
+    "solver-numerics": {
+      "description": "Required NGSolve contracts for mixed Omega, HDiv/topology, eddy currents, SIBC and IH thermal coupling; no partial dependency run.",
+      "paths": [
         "tests/test_flux_seeding.py",
         "tests/test_periodic_step_reuse.py",
         "tests/test_curve_order_contract.py",
