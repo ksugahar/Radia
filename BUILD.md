@@ -95,10 +95,11 @@ and versioned GitHub Release packages are the distribution boundary.
 
 ## CI Build
 
-Routine native CI runs on the self-hosted `development/build host` runner. Each job creates an
+Windows CPU wheel CI runs on GitHub-hosted `windows-2022`. Each job creates an
 isolated virtual environment, installs the repository pins and `mkl-devel`, and
-builds from the checked commit. development host is the editable development host; validation host
-uses fixed wheels as a test site. Neither is a routine CI runner.
+builds from the checked commit. The Windows build host runs scoped CPU builds
+and tests before push. Its CUDA checks compile and link with MATLAB-bundled
+nvcc 12.8 targeting sm_80.
 
 Normal source CI runs only compact regression tests affected by changed paths.
 Solver benchmarks, machine comparisons, convergence studies, and publication
