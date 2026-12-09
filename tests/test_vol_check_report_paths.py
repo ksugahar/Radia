@@ -9,6 +9,9 @@ from pathlib import Path
 
 import pytest
 
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the NGSolve runtime", allow_module_level=True)
+
 ng = pytest.importorskip("ngsolve")
 from radia.vol_check import LoadCheckedMesh  # noqa: E402
 

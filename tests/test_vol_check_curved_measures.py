@@ -8,9 +8,13 @@ order 30, converged to about 1e-14.
 
 Assumes: NGSolve with netgen.occ is importable.
 """
+import os
 import math
 
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
 pytest.importorskip("ngsolve")
 from netgen.occ import Axes, Cylinder, OCCGeometry, Pnt, X, Z  # noqa: E402
