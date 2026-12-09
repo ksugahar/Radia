@@ -31,7 +31,7 @@ function Invoke-OwnedChild {
 
 if ($Scratch -notmatch '^[A-Za-z]:[\\/]' -or
     (Get-PSDrive -Name $Scratch.Substring(0,1)).DisplayRoot) {
-    throw 'The A100 pytest base and child working directory must be on local disk.'
+    throw 'The pytest base and child working directory must be on local disk.'
 }
 $inputRoot = Split-Path -Parent $Receipt
 $lock = Join-Path $inputRoot 'oracle-requirements.txt'

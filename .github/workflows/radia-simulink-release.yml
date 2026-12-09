@@ -26,7 +26,9 @@ concurrency:
 
 jobs:
   qualify:
-    if: ${{ false }} # Publication is paused until the Simulink phase.
+    # Publication is paused. This gate requires the retired GPU host and will
+    # be redefined in the Simulink phase using CPU MEX on the build host.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
