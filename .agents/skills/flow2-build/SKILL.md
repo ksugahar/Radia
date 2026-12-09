@@ -39,8 +39,9 @@ gate. Flow2 is not a CI or release-gate host.
 - Build trials and recipe experiments go to `t2-mig` first (many jobs,
   long walltime); keep `t2-debug` for GB200 GPU tests.
 - Compilers per type: Type I builds use Intel icx/icpx with pip MKL; Type II
-  builds use GCC with nvcc and NVPL. GCC 14/15 and Clang builds on Type I are
-  compatibility tests only, not shipped.
+  builds use GCC with nvcc and NVPL. Windows product builds use MSVC. For
+  user-ordered large upstream changes, use GCC on Type I or Clang on Type II
+  for compatibility builds only. These builds are excluded from distribution.
 - Source transfer to offline compute nodes: a `git bundle` made from a shallow
   clone can omit parents that a regular clone needs. Stage either a full
   bundle or an archive of the shallow clone that keeps its `.git/shallow`
@@ -68,11 +69,12 @@ gate. Flow2 is not a CI or release-gate host.
 
 ## Type I (x86_64 CPU)
 
-For the series-wheel route select `--profile t1-upstream-gcc` with GCC 14 and
-its libstdc++, the installed matching fork wheels, the baseline x86_64 target
-and no CUDA architecture. Set `MKLROOT`, `MKL_THREADING_LAYER=SEQUENTIAL` and
-`MKL_INTERFACE_LAYER=LP64`. Run the CPU tiers below. The following Intel
-deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
+The Intel product recipe uses `--profile t1-deploy-intel`, the x86_64 default,
+with the released matching fork wheels. For a user-ordered compatibility
+build, explicitly select `--profile t1-gcc-test` with GCC 14 and its libstdc++,
+a separate build directory, matching fork wheels, the baseline x86_64 target
+and no CUDA architecture. Use the same LP64 oneMKL settings and run the
+CPU tiers below.
 
 - Queue `t1-debug`: a whole node (384 CPUs), 1 h, one running job per user.
   Request `-l node=1`. Chain build and test with `-W depend=afterok:<build>`.
@@ -116,8 +118,8 @@ deployment recipe uses `--profile t1-deploy-intel` with the released wheels.
 - Toolchain: GCC 14 and its libstdc++,
   `CFLAGS=CXXFLAGS=-march=armv8.3-a` for the CPU build only, NVPL from the site
   NVHPC 26.5 (`NVPL_ROOT=.../math_libs/nvpl`), and CUDA 12.8 from the site
-  (`CUDAToolkit_ROOT`, every nested CMake configure needs it). No other
-  compiler or CUDA version.
+  (`CUDAToolkit_ROOT`, every nested CMake configure needs it). Use this
+  toolchain for the GB200 product build.
   When rebuilding the fork SDK from source, pass -march=armv8.3-a to the
   host C++ compiler in both Netgen and NGSolve. The installed Netgen SIMD
   headers use ARMv8.3 complex intrinsics, so an NGSolve build that omits the

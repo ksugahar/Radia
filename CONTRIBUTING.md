@@ -28,8 +28,8 @@ pip install -e ".[dev]"
 - Target: Python 3.12
 
 ### C++
-- Compiler: MSVC only (no GCC/Clang support currently)
-- BLAS/LAPACK: Intel MKL only
+- Windows development uses MSVC and Intel MKL. See [BUILD.md](BUILD.md)
+  for the Linux compiler and BLAS/LAPACK routes.
 - Matrix storage: **Row-major** `[target][source]` convention
 - Green's function: **Laplace kernel only** (no Helmholtz)
 
