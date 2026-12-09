@@ -87,6 +87,7 @@ public:
 
 	virtual void B_genComp(radTField*);
 	virtual void B_comp(radTField*) {}
+	virtual bool RequiresSerialFieldEvaluation() const { return false; }
 	void NestedFor_B(radTField*, const radTlphg::iterator&);
 	inline void B_comp_Or_NestedFor(radTField*, const radTlphg::iterator&);
 

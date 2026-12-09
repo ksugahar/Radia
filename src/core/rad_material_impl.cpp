@@ -2118,7 +2118,7 @@ void radTApplication::ComputeFieldBatch(double* B_out, double* H_out, int n_poin
 			}
 		};
 
-		if(parallel)
+		if(parallel && !g3dPtr->RequiresSerialFieldEvaluation())
 		{
 			// Self-wrap a TaskManager region so a bare rad.Fld (no caller `with TaskManager()`) still runs
 			// parallel; RegionTaskManager reuses the caller's pool when one is already active (nested = no-op).
@@ -2210,7 +2210,7 @@ void radTApplication::ComputeScalarPotentialBatch(double* phi_out, int n_points,
 			phi_out[i] = Field.Phi;
 		};
 
-		if(parallel)
+		if(parallel && !g3dPtr->RequiresSerialFieldEvaluation())
 		{
 			// Self-wrap so a bare rad.Fld runs parallel without a caller `with TaskManager()`;
 			// nested inside one = no-op.  Callers inside a running job use parallel=false
@@ -2283,7 +2283,7 @@ void radTApplication::ComputeVectorPotentialBatch(double* A_out, int n_points,
 			A_out[i * 3 + 2] = Field.A.z;
 		};
 
-		if(parallel)
+		if(parallel && !g3dPtr->RequiresSerialFieldEvaluation())
 		{
 			// Self-wrap so a bare rad.Fld runs parallel without a caller `with TaskManager()`;
 			// nested inside one = no-op.  Callers inside a running job use parallel=false

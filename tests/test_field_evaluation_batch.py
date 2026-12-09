@@ -3,6 +3,11 @@
 Assumes: a magnet and filament provide regular interior and exterior probes.
 """
 
+import os
+from pathlib import Path
+import subprocess
+import sys
+
 import ngsolve as ng
 import numpy as np
 import pytest
@@ -27,3 +32,34 @@ def test_batch_matches_scalar(selector):
         f"{selector}: difference {difference:.3e}, reference norm {reference:.3e}"
     )
     assert radia.Field(source, selector, points[:0]).shape == expected[:0].shape
+
+
+def test_background_callback_batch_with_task_manager():
+    """A subprocess bounds the failure if worker threads deadlock on Python's GIL."""
+    code = """
+import threading
+import ngsolve as ng
+import numpy as np
+import radia
+
+ng.SetNumThreads(4)
+caller = threading.get_ident()
+threads = []
+
+def background(point):
+    threads.append(threading.get_ident())
+    return [point[0], 0., 0.]
+
+source = radia.ObjCnt([radia.ObjCnt([radia.ObjBckg(background)])])
+points = np.column_stack((np.linspace(-.2, .2, 128), np.zeros((128, 2))))
+with ng.TaskManager():
+    result = radia.Field(source, 'b', points)
+np.testing.assert_allclose(result[:, 0], points[:, 0], rtol=1e-12)
+np.testing.assert_array_equal(result[:, 1:], 0)
+assert len(threads) == len(points) and set(threads) == {caller}, set(threads)
+"""
+    package_root = str(Path(radia.__file__).resolve().parents[1])
+    env = dict(os.environ, PYTHONPATH=package_root)
+    completed = subprocess.run([sys.executable, "-c", code], env=env,
+                               text=True, capture_output=True, timeout=30)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
