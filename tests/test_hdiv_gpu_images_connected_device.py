@@ -22,6 +22,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="requires native mesh and field dependencies",
+)
+
 OPERATOR_REL = 1e-9
 # On a straight BDM2 sector the device and the CPU part inside a rule band: operators 7.6e-8, 6.6e-8 and 9.1e-8 apart on the
 # three numberings, solves up to 7.3e-8. The forward rotated map did not move these, and the pair behind them is not isolated.
