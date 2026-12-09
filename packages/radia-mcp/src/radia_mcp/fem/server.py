@@ -369,6 +369,9 @@ async def fem_kelvin_open_boundary_validation(request_json: str = "{}") -> str:
     attempt to infer a wave-radiation boundary from static Kelvin evidence.
     The genuine 3-D two-sphere periodic solve returns mesh, operator, residual,
     and result identities together with analytic multipole errors.
+    Set formulation to "reduced_a_newton" to exercise Radia's periodic HCurl
+    Newton route against the analytic permeable sphere in its linear B-H
+    range. Requires Radia 5.5.1 with the Kelvin Newton change.
     """
 
     process = None

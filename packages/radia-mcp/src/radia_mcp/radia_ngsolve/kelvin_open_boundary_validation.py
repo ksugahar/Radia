@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -40,6 +41,14 @@ def run_kelvin_open_boundary_validation(request: Mapping[str, Any]) -> dict[str,
         raise ValueError("Kelvin validation is static-only and cannot validate wave radiation")
     if str(request.get("wave_boundary_inference", "forbidden")).lower() != "forbidden":
         raise ValueError("wave-boundary inference from static Kelvin evidence is forbidden")
+
+    formulation = request.get("formulation", "scalar")
+    if formulation == "reduced_a_newton":
+        if str(request.get("physics_regime", "magnetostatic")).lower() != "magnetostatic":
+            raise ValueError("reduced_a_newton requires magnetostatics")
+        return _validate_reduced_a_newton(request)
+    if formulation != "scalar":
+        raise ValueError("formulation must be scalar or reduced_a_newton")
 
     degrees_raw = request.get("degrees_2d", [1, 2, 3])
     if not isinstance(degrees_raw, Sequence) or isinstance(degrees_raw, (str, bytes)):
@@ -173,4 +182,106 @@ def run_kelvin_open_boundary_validation(request: Mapping[str, Any]) -> dict[str,
             "validation_and_hash": time.perf_counter() - solved,
             "total": time.perf_counter() - started,
         },
+    }
+
+
+def _validate_reduced_a_newton(request):
+    """Compare production HCurl Newton to the uniform-field sphere solution."""
+    radius = _finite_positive(request.get("outer_radius", 1.0), "outer_radius")
+    inner = _finite_positive(request.get("inner_radius", 0.35), "inner_radius")
+    offset = _finite_positive(request.get("offset", 3.0), "offset")
+    maxh = _finite_positive(request.get("maxh_3d", 0.32), "maxh_3d")
+    order = int(request.get("order_3d", 2))
+    curve_order = int(request.get("curve_order_3d", 2))
+    limit = _finite_positive(request.get("max_three_dimensional_relative_error", 0.025),
+                             "max_three_dimensional_relative_error")
+    if inner >= radius or offset <= 2 * radius:
+        raise ValueError("inner radius must be smaller and the Kelvin spheres disjoint")
+    if not 1 <= order <= 3 or not 1 <= curve_order <= 3:
+        raise ValueError("field and curve orders must be in [1, 3]")
+
+    import radia
+
+    required = "Radia >= 5.5.1 with Kelvin reduced-A Newton (commit 9e16dc212)"
+    release = re.match(r"^(\d+)\.(\d+)\.(\d+)", radia.__version__)
+    if release is None or tuple(map(int, release.groups())) < (5, 5, 1):
+        raise ValueError(f"reduced_a_newton requires {required}; found {radia.__version__}")
+
+    import ngsolve as ng
+    from netgen import occ
+    from radia.vector_potential_solver import MU_0, VectorPotentialSolver
+
+    iron = occ.Sphere(occ.Pnt(0, 0, 0), inner)
+    iron.mat("iron")
+    iron.maxh = maxh / 2
+    physical = occ.Sphere(occ.Pnt(0, 0, 0), radius)
+    physical.faces.name = "kelvin_int"
+    air = physical - iron
+    air.mat("air")
+    center = (offset, 0, 0)
+    exterior = occ.Sphere(occ.Pnt(*center), radius)
+    exterior.mat("kelvin")
+    exterior.faces.name = "kelvin_ext"
+    geometry = occ.Glue([air, iron, exterior])
+    faces = {face.name: face for solid in geometry.solids for face in solid.faces}
+    faces["kelvin_int"].Identify(
+        faces["kelvin_ext"], "periodic", occ.IdentificationType.PERIODIC)
+
+    mu_r, background = 5.0, 0.01
+    bh = [(b / (MU_0 * mu_r), b) for b in (0.0, 0.5, 1.0, 1.5)]
+    exact = 3 * mu_r / (mu_r + 2) * background
+    started = time.perf_counter()
+    with ng.TaskManager():
+        mesh = ng.Mesh(occ.OCCGeometry(geometry).GenerateMesh(maxh=maxh, grading=0.6))
+        mesh.Curve(curve_order)
+        solver = VectorPotentialSolver(
+            mesh, iron_domains="iron", order=order, kelvin_region="kelvin",
+            kelvin_radius=radius, kelvin_center=center,
+        )
+        solver.set_source_cf(ng.CF((0.0, 0.0, background)))
+        try:
+            solution = solver.solve_nonlinear_newton(
+                bh, solver="sparsecholesky", tol=1e-12, verbose=False
+            )
+        except NotImplementedError as exc:
+            raise ValueError(f"reduced_a_newton requires {required}; found {radia.__version__}") from exc
+        region = mesh.Materials("iron")
+        volume = ng.Integrate(ng.CF(1.0), mesh, definedon=region)
+        delta = solver.get_B() - ng.CF((0.0, 0.0, exact))
+        relative_error = math.sqrt(
+            ng.Integrate(ng.InnerProduct(delta, delta), mesh, definedon=region,
+                         order=2 * order + 4) / volume
+        ) / exact
+
+    normalized = {
+        "formulation": "reduced_a_newton", "inner_radius": inner, "outer_radius": radius,
+        "offset": offset, "maxh_3d": maxh, "order_3d": order, "curve_order_3d": curve_order,
+        "max_three_dimensional_relative_error": limit,
+    }
+    core = {
+        "schema": SCHEMA,
+        "request": normalized,
+        "request_sha256": _sha256(normalized),
+        "three_dimensional": {
+            "route": "VectorPotentialSolver.solve_nonlinear_newton",
+            "linear_solver": "sparsecholesky", "radia_version": radia.__version__,
+            "ndof": solution.space.ndof, "volume_elements": mesh.ne,
+            "exact_iron_Bz_T": exact, "relative_iron_field_l2": relative_error,
+        },
+        "validated_capabilities": ["kelvin_reduced_a_linear_constitutive_limit"],
+        "wave_boundary_policy": "not_applicable_do_not_infer_from_static_kelvin",
+    }
+    result_sha = _sha256(core)
+    expected_sha = str(request.get("expected_result_sha256", "")).lower()
+    checks = {
+        "sphere_matches_analytic_field": math.isfinite(relative_error) and relative_error <= limit,
+        "expected_result_identity_matches": not expected_sha or expected_sha == result_sha,
+    }
+    passed = all(checks.values())
+    return {
+        **core, "result_sha256": result_sha, "checks": checks, "pass": passed,
+        "status": "verified" if passed else "needs_attention",
+        "issues": [name for name, ok in checks.items() if not ok],
+        "solver_launched": True, "owned_worker_required": True,
+        "timing_seconds": {"total": time.perf_counter() - started},
     }

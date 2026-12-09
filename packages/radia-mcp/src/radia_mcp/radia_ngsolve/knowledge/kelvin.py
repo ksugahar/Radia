@@ -515,6 +515,52 @@ KELVIN_A_FORMULATION = """
 
 Vector potential formulation, particularly useful for coil problems.
 
+## 3D Magnetostatic Reduced-A Newton
+
+Use `radia.vector_potential_solver.VectorPotentialSolver.solve_nonlinear_newton`
+with Radia 5.5.1 containing commit `9e16dc212` or a later release. Start
+from a checked mesh with persisted Kelvin point pairs, the `kelvin`
+material, the inversion radius and the exterior chart center.
+
+```python
+import ngsolve
+from radia.vector_potential_solver import VectorPotentialSolver
+
+solver = VectorPotentialSolver(
+    mesh, iron_domains="iron", order=2, kelvin_region="kelvin",
+    kelvin_radius=radius, kelvin_center=exterior_center,
+)
+solver.set_source_cf(B_source)
+with ngsolve.TaskManager():
+    solver.solve_nonlinear_newton(bh_data, solver="sparsecholesky")
+B = solver.get_B()
+```
+
+The exterior uses vacuum reluctivity times `(rho_prime/R)**2`.
+The source enters the iron energy only. If you need total B in the
+compactified exterior, supply its pulled-back source in
+`set_source_cf(..., kelvin_source_cf=...)`.
+
+The historical accelerator magnet driver used `--formulation a --newton`
+with a periodic HCurl space and an element-sampled tangent (commit
+`3dfb6a2e2`). The maintained API assembles the reduced coenergy at
+quadrature points with the HCurl Kelvin metric. The historical C-yoke
+refinement certificate reports 0.27714% finest cross-formulation gap-core
+RMS including Kelvin reduced-A Picard. The separate finite-box P1 Newton
+study reached 0.045% RMS against that Kelvin lane. See
+`validation_test/c_type_three_engine/README.md` and
+`validation_test/c_type_p1_ams_box/README.md`. Those receipts identify their
+original solver routes. The same-mesh Kelvin Newton/Picard parity regression
+is `tests/test_vector_potential_kelvin_newton.py`.
+
+Call `fem_kelvin_open_boundary_validation` with
+`request_json='{"formulation":"reduced_a_newton"}'` to check the maintained
+route against the analytic permeable sphere in the linear range of the
+B-H table. With field and geometry order 2, the measured relative iron
+field L2 errors at maxh 0.32, 0.24, and 0.18 m were 1.65%, 0.78%, and
+0.38%. The native P1 Newton fast path requires a finite domain.
+Harmonic A-phi/SIBC has its own IH route and material model.
+
 ## Axisymmetric Coil Example (Z-offset Kelvin)
 
 In axisymmetric problems, the z-offset strategy keeps the r-coordinate

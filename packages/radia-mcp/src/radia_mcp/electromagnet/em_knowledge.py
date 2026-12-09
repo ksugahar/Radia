@@ -121,7 +121,7 @@ five Method choices. The non-IH notebook workbench is retired:
 | Method | Layer-4 script | Purpose |
 |--------|----------------|---------|
 | Omega | `calc_accel_magnet.py --formulation omega` | Reduced scalar-potential FEM with Kelvin open boundary |
-| A-Phi | `calc_accel_magnet.py --formulation a` | Vector-potential FEM path |
+| Reduced A | `VectorPotentialSolver.solve_nonlinear_newton` | Periodic HCurl magnetostatics with Kelvin |
 | HDiv-VIM | `calc_accel_hdiv.py` | Mesh-backed HDiv-VIM path for iron-yoke magnets |
 | Kelvin Benchmark | `calc_kelvin_benchmark.py` | Analytical sphere-in-uniform-field check for the Kelvin pipeline |
 | Clebsch hodograph | `calc_clebsch_hodograph.py` | Self-meshed reduced-potential demonstration; forward field quality and Clebsch potentials |
@@ -458,6 +458,16 @@ sideset 2 name "kelvin_ext"
 # 6. Export: cubit_export_vol(journal, "magnet.vol", order=2)
 #    (in Python: cubit_to_netgen.build(order=2).Save("magnet.vol"))
 ```
+
+## 3D Reduced-A Newton
+
+For a checked Kelvin mesh and a coil source, use
+`VectorPotentialSolver.solve_nonlinear_newton` with
+`kelvin_region="kelvin"`, the inversion radius, and the exterior center.
+The previous accelerator driver supported `--formulation a --newton`
+with an element tangent. Use
+`kelvin_transformation(topic="a_formulation")` for the maintained API
+example and its C-yoke and analytic sphere evidence.
 
 ## NGSolve FEM Solve (Omega-Reduced Scalar Potential)
 

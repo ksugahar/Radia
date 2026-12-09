@@ -2112,17 +2112,18 @@ B = B_s + curl(A_r)
 
 ### Nonlinear Newton (SymbolicEnergy + Coenergy)
 
-Minimize reduced energy:
+Minimize the reduced coenergy on each material:
 
-    E(A_r) = int w*(|B_s + curl(A_r)|) dOmega - nu_0 * int B_s . curl(A_r) dOmega
+- Physical air: `nu_0 * |curl(A_r)|^2 / 2`.
+- Kelvin exterior: `nu_0 * (rho_prime/R)^2 * |curl(A_r)|^2 / 2`.
+- Iron: `w*(|B_s + curl(A_r)|) - nu_0 * B_s . curl(A_r)`, with
+  `w*(B) = integral_0^B H(B') dB'`.
+- Keep the mass gauge. Kelvin meshes use periodic HCurl.
 
-- w*(B) = integral_0^B H(B') dB' (magnetic coenergy)
-- Air: w*(B) = B^2/(2*mu_0)
-- Iron: w*(B) from inverted B-H curve via BSpline.Integrate()
-- Source coupling term -nu_0 * B_s . curl(A_r) is CRITICAL (ensures curl(H_r)=0)
-
-Without the source coupling term, the energy stationarity gives curl(H)=0 (wrong).
-With it, stationarity gives curl(H - H_s) = 0, i.e. curl(H_r) = 0 (correct).
+The source-work cross term cancels in vacuum. The iron term gives
+`curl(H - H_s) = 0`. Call `kelvin_transformation(topic="a_formulation")`
+for the checked mesh and source setup, the earlier accelerator implementation,
+and the numerical evidence for Kelvin reduced-A Newton.
 
 ## Comparison with ScalarPotentialSolver (Simkin)
 
