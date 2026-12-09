@@ -6,7 +6,7 @@
 
 the production FEEC/HDiv soft-iron demag path used by `rad.Solve`.
 Both modes take an ARBITRARY applied field `H_ext` (any NGSolve CoefficientFunction -- e.g. a coil's
-Biot-Savart field `rad.RadiaField(coil,'h')`, the C-type electromagnet driver) and return per-element M.
+Biot-Savart field `rad.FieldCoefficient(coil,'h')`, the C-type electromagnet driver) and return per-element M.
 
 ## Formulation (verified-first, 2026-06-15)
 ONE projected weak form everywhere -- the magnetization M is the BDM1/BDM2 primary, the constitutive law
@@ -520,7 +520,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                   separate PM and iron spaces preserve their physical normal jump, including touching
                   interfaces.
     H_ext      : NGSolve CoefficientFunction, the applied field (A/m) -- uniform, analytic, or a coil's
-                 Biot-Savart field rad.RadiaField(coil,'h').  Required unless ``B_r``, a magnetization
+                 Biot-Savart field rad.FieldCoefficient(coil,'h').  Required unless ``B_r``, a magnetization
                   source, or the planar magnets path supplies the drive.
     nl_tol     : for 3D energy-Newton, the norm of the assembled nonlinear
                  residual divided by the fixed stage source-load norm (the
@@ -1205,7 +1205,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     if hmat_stats is not None:
         out["hmat_stats"] = hmat_stats
     if int(order) in (1, 2):
-        # rad.Fld is part of the solved-object contract.  Materialize its
+        # rad.Field is part of the solved-object contract.  Materialize its
         # immutable C++ charge source and source tree now, while gfM/mesh are
         # hot, instead of charging the first observation request and repeating
         # Python source packing on every subsequent request.

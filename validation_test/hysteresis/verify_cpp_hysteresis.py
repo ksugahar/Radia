@@ -37,7 +37,7 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.dirname(os.path.dirname(script_dir))
 sys.path.insert(0, os.path.join(repo_root, 'src', 'radia'))
 
-import radia as rad
+import radia
 from hysteresis_io import play_hysteron
 from scipy.interpolate import interp1d
 
@@ -106,12 +106,12 @@ def test_material_creation():
 
     all_pass = True
     for H in H_tests:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         tables = _to_tables_arg(f_k_tables)
-        cpp_mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+        cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
 
         # MatMvsH: H -> M (Inverse direction in B-input convention)
-        M_cpp = np.array(rad.MatMvsH(cpp_mat, 'm', list(H)))
+        M_cpp = np.array(radia.MatMvsH(cpp_mat, 'm', list(H)))
         B_cpp = MU_0 * (H + M_cpp)
 
         H_mag = np.linalg.norm(H)
@@ -141,9 +141,9 @@ def test_bh_loop():
     K, chi, f_k_tables = load_fixture(use_subset=True)
     eps = 1e-8
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
 
     Hmax = 3000.0
     n_steps = 200
@@ -153,7 +153,7 @@ def test_bh_loop():
     B_values = np.zeros(n_steps)
     for i, H_val in enumerate(H_drive):
         # MatMvsH: H -> M (Inverse direction)
-        M = rad.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+        M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
         B_values[i] = MU_0 * (H_val + M[0])
 
     # Check hysteresis: ascending vs descending at H~0
@@ -233,13 +233,13 @@ def test_cpp_vs_python_play():
         H_py[i] = Hx
 
     # --- C++ energy model: Inverse H -> M -> B ---
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
 
     B_cpp = np.zeros(n_steps)
     for i, H_val in enumerate(H_py):
-        M = rad.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+        M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
         B_cpp[i] = MU_0 * (H_val + M[0])
 
     # Report
@@ -264,23 +264,23 @@ def test_solver_integration():
     print("Test 4: Solver integration (MatApl + Solve)")
     print("=" * 60)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     K, chi, f_k_tables = load_fixture(use_subset=True)
     tables = _to_tables_arg(f_k_tables)
 
-    iron = rad.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
-    mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, 1e-8)
-    rad.MatApl(iron, mat)
+    iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
+    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, 1e-8)
+    radia.MatApl(iron, mat)
 
-    bkg = rad.ObjBckg(lambda p: [0, 0, 0.1])
-    container = rad.ObjCnt([iron, bkg])
+    bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+    container = radia.ObjCnt([iron, bkg])
 
     try:
-        result = rad.Solve(container, 0.001, 100, 1)
+        result = radia.Solve(container, 0.001, 100, 1)
         print(f"  Solve result: {result}")
 
-        B = rad.Fld(container, 'b', [0.02, 0, 0])
+        B = radia.Field(container, 'b', [0.02, 0, 0])
         print(f"  B at (20mm, 0, 0) = [{B[0]:.6f}, {B[1]:.6f}, {B[2]:.6f}] T")
         print(f"  PASS")
         return True
@@ -301,16 +301,16 @@ def test_performance():
     H = [500.0, 200.0, 0.0]
     n_eval = 100
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
 
     # Warm up
-    rad.MatMvsH(cpp_mat, 'm', H)
+    radia.MatMvsH(cpp_mat, 'm', H)
 
     t0 = time.perf_counter()
     for _ in range(n_eval):
-        rad.MatMvsH(cpp_mat, 'm', H)
+        radia.MatMvsH(cpp_mat, 'm', H)
     t_cpp = (time.perf_counter() - t0) / n_eval * 1000
 
     print(f"  K = {K}, n_eval = {n_eval}")

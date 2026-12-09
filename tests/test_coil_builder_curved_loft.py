@@ -1,7 +1,7 @@
 """Curved stream-tube volume oracle, independent of native line segments."""
 import numpy as np
 import pytest
-import radia as rad
+import radia
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile
 
@@ -29,8 +29,8 @@ def test_joint_path_and_section_convergence():
     np.testing.assert_allclose(exact, reference(32), rtol=1e-11, atol=1e-16)
     errors=[]
     for n in [8,16,32,64]:
-        obj=rad.ObjCnt(coil().to_radia_loft_filaments(n,n,n_arc=n))
-        value=np.array(rad.Fld(obj,'b',[30,10,20]))
+        obj=radia.ObjCnt(coil().to_radia_loft_filaments(n,n,n_arc=n))
+        value=np.array(radia.Field(obj,'b',[30,10,20]))
         errors.append(np.linalg.norm(value-exact)/np.linalg.norm(exact))
     assert all(y<x/3 for x,y in zip(errors,errors[1:]))
     assert errors[-1]<1e-4
@@ -39,7 +39,7 @@ def test_joint_path_and_section_convergence():
 def test_bend_exit_and_next_straight_are_continuous(monkeypatch):
     c=coil().add_straight(10)
     calls=[]
-    monkeypatch.setattr(rad,'ObjFlmCur',lambda p,i: calls.append((p,i)) or len(calls))
+    monkeypatch.setattr(radia,'ObjFlmCur',lambda p,i: calls.append((p,i)) or len(calls))
     c.to_radia_loft_filaments(2,3,n_arc=8)
     assert len(calls)==6
     assert all(len(p)==10 for p,i in calls)
@@ -49,8 +49,8 @@ def test_bend_exit_and_next_straight_are_continuous(monkeypatch):
 def test_path_refinement_with_fixed_section():
     values=[]
     for n in [8,16,32,64]:
-        obj=rad.ObjCnt(coil().to_radia_loft_filaments(4,4,n_arc=n))
-        values.append(np.array(rad.Fld(obj,'b',[30,10,20])))
+        obj=radia.ObjCnt(coil().to_radia_loft_filaments(4,4,n_arc=n))
+        values.append(np.array(radia.Field(obj,'b',[30,10,20])))
     increments=[np.linalg.norm(b-a) for a,b in zip(values,values[1:])]
     assert all(b<a/3 for a,b in zip(increments,increments[1:]))
 
@@ -62,10 +62,10 @@ def test_rigid_transform_covariance():
     point=np.array([30,10,20])
     moved=CoilBuilder(100).set_start(shift,rotation.T).set_cross_section(4,6)
     moved.add_loft_arc(RectProfile(8,10),20,90)
-    a=rad.ObjCnt(coil().to_radia_loft_filaments(8,8,16))
-    b=rad.ObjCnt(moved.to_radia_loft_filaments(8,8,16))
-    expected=rotation@np.array(rad.Fld(a,'b',point))
-    actual=rad.Fld(b,'b',rotation@point+shift)
+    a=radia.ObjCnt(coil().to_radia_loft_filaments(8,8,16))
+    b=radia.ObjCnt(moved.to_radia_loft_filaments(8,8,16))
+    expected=rotation@np.array(radia.Field(a,'b',point))
+    actual=radia.Field(b,'b',rotation@point+shift)
     np.testing.assert_allclose(actual,expected,rtol=1e-10,atol=1e-16)
 
 
@@ -73,6 +73,6 @@ def test_rigid_transform_covariance():
 def test_unsupported_or_degenerate_arc_rejected_before_allocation(monkeypatch,angle,radius):
     def fail(*args):
         pytest.fail('allocated invalid conductor')
-    monkeypatch.setattr(rad,'ObjFlmCur',fail)
+    monkeypatch.setattr(radia,'ObjFlmCur',fail)
     with pytest.raises(ValueError):
         coil(angle,radius).to_radia_loft_filaments(2,2)

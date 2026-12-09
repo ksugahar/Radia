@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(_script_dir, '..', '..', '..', 'src', 'radia'))
 
 os.chdir(_script_dir)
 
-import radia as rad
+import radia
 
 # Netgen imports
 from netgen.occ import Sphere, Pnt, OCCGeometry
@@ -129,7 +129,7 @@ with TaskManager():
     print("[Step 2] Creating Radia tetrahedral mesh")
     print("-" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # Use netgen_mesh_import for correct mesh transfer
     radia_container = netgen_mesh_to_radia(
@@ -141,7 +141,7 @@ with TaskManager():
     )
 
     # Verify magnetization
-    all_M_radia = rad.ObjM(radia_container)
+    all_M_radia = radia.ObjM(radia_container)
     M_radia_list = [m[1] for m in all_M_radia]
     M_radia_avg_z = np.mean([m[2] for m in M_radia_list])
     print("  Radia M_avg_z: %.2f A/m (expected: %.2f A/m)" % (M_radia_avg_z, M_z))
@@ -185,7 +185,7 @@ with TaskManager():
 
         # Radia B field
         try:
-            B_radia = rad.Fld(radia_container, 'b', pt)
+            B_radia = radia.Field(radia_container, 'b', pt)
             B_radia_mag = np.linalg.norm(B_radia)
         except:
             B_radia = [np.nan, np.nan, np.nan]
@@ -280,4 +280,4 @@ with TaskManager():
     print()
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()

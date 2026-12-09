@@ -7,23 +7,23 @@ import os
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../src/radia'))
-import radia as rad
+import radia
 
 
 def main():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # Create magnet (meters, A/m)
-    pm = rad.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+    pm = radia.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
     # Background field with callable
-    bkg = rad.ObjBckg(lambda p: [0, 0, 0.1])
+    bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
 
     # Compute field
-    B = rad.Fld(pm, "b", [0.02, 0, 0])
+    B = radia.Field(pm, "b", [0.02, 0, 0])
     print(f"B = {B}")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 if __name__ == "__main__":

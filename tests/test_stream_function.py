@@ -13,7 +13,7 @@ Two kernels are exercised:
   1. a coil Biot-Savart kernel (mirrored rectangular current loops) implemented
      in numpy HERE, to cross-check against the validated Fortran reference
      coil_solver.f90 (the recompression gives the same SVD by either route);
-  2. Radia's OWN field computation (radia.Fld over permanent-magnet objects via
+  2. Radia's OWN field computation (radia.Field over permanent-magnet objects via
      radia_field_kernel), to prove the same machinery serves magnetic materials,
      not just coils.
 """
@@ -682,10 +682,10 @@ def test_tikhonov_lcurve_monotone():
 # --------------------------------------------------------------------------
 def test_radia_field_kernel_magnets():
     """The same (ACA+)+TSVD machinery works with Radia's fixed-magnet field over
-    permanent-magnet objects (not coils), via radia_field_kernel + radia.Fld.
+    permanent-magnet objects (not coils), via radia_field_kernel + radia.Field.
     Proves the solver is kernel-agnostic and reuses Radia's existing kernels."""
-    import radia as rad
-    rad.UtiDelAll()
+    import radia
+    radia.UtiDelAll()
     try:
         # N small permanent-magnet cubes on a plane, M observation points above.
         xs = np.linspace(-0.04, 0.04, 6)
@@ -693,7 +693,7 @@ def test_radia_field_kernel_magnets():
         gx, gy = np.meshgrid(xs, ys, indexing="ij")
         centers = np.column_stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)])
         N = centers.shape[0]
-        sources = [rad.magnet_box(c.tolist(), [0.01, 0.01, 0.01], [0.0, 0.0, 954930.0])
+        sources = [radia.magnet_box(c.tolist(), [0.01, 0.01, 0.01], [0.0, 0.0, 954930.0])
                    for c in centers]
 
         oxs = np.linspace(-0.03, 0.03, 4)
@@ -710,7 +710,7 @@ def test_radia_field_kernel_magnets():
         assert 1 <= res.k_aca <= min(M, N)
         assert _recon_err(A, res) < 1.0e-5
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 # --------------------------------------------------------------------------

@@ -34,7 +34,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../src/radia'))
 
-import radia as rad
+import radia
 
 
 def build_radia_coil(N=100, I=1.0, h=0.020,
@@ -63,7 +63,7 @@ def build_radia_coil(N=100, I=1.0, h=0.020,
     int
         Radia container object handle.
     """
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     M_z = N * I / h  # Equivalent magnetization (A/m)
     mag = [0, 0, M_z]
@@ -74,19 +74,19 @@ def build_radia_coil(N=100, I=1.0, h=0.020,
 
     # Decompose hollow rectangular prism into 4 wall blocks
     # Left wall: x in [-a_out, -a_in], y in [-a_out, a_out]
-    left = rad.magnet_box([-(a_in + a_out) / 2, 0, 0],
+    left = radia.magnet_box([-(a_in + a_out) / 2, 0, 0],
                          [a_out - a_in, outer_xy, h], mag)
     # Right wall: x in [a_in, a_out], y in [-a_out, a_out]
-    right = rad.magnet_box([(a_in + a_out) / 2, 0, 0],
+    right = radia.magnet_box([(a_in + a_out) / 2, 0, 0],
                           [a_out - a_in, outer_xy, h], mag)
     # Front wall: x in [-a_in, a_in], y in [a_in, a_out]
-    front = rad.magnet_box([0, (a_in + a_out) / 2, 0],
+    front = radia.magnet_box([0, (a_in + a_out) / 2, 0],
                           [bore_xy, a_out - a_in, h], mag)
     # Back wall: x in [-a_in, a_in], y in [-a_out, -a_in]
-    back = rad.magnet_box([0, -(a_in + a_out) / 2, 0],
+    back = radia.magnet_box([0, -(a_in + a_out) / 2, 0],
                          [bore_xy, a_out - a_in, h], mag)
 
-    coil = rad.ObjCnt([left, right, front, back])
+    coil = radia.ObjCnt([left, right, front, back])
     return coil
 
 
@@ -186,8 +186,8 @@ def main():
     ]
     print("   Coil field H_s (no iron):")
     for pt in test_pts:
-        B = rad.Fld(coil, 'b', pt)
-        H = rad.Fld(coil, 'h', pt)
+        B = radia.Field(coil, 'b', pt)
+        H = radia.Field(coil, 'h', pt)
         B_mag = np.sqrt(sum(b ** 2 for b in B[:3]))
         H_mag = np.sqrt(sum(v ** 2 for v in H[:3]))
         label = f"({pt[0]*1000:5.1f},{pt[1]*1000:5.1f},{pt[2]*1000:5.1f}) mm"
@@ -237,7 +237,7 @@ def main():
     ]
 
     for pt, desc in compare_pts:
-        B_radia = rad.Fld(coil, 'b', pt)
+        B_radia = radia.Field(coil, 'b', pt)
         B_r_mag = np.sqrt(sum(b ** 2 for b in B_radia[:3]))
 
         try:
@@ -278,7 +278,7 @@ def main():
     print("(roughly mu_r / (mu_r + demagnetization) times the coil-only field).")
     print("Outside the core, the field is also modified by the iron.")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 if __name__ == '__main__':

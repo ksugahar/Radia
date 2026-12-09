@@ -10,7 +10,7 @@ import math
 import numpy as np
 import pytest
 
-import radia as rad
+import radia
 from ngsolve import Mesh, TaskManager
 from netgen.occ import (Cylinder, Sphere, Pnt, Z, Glue,
                          OCCGeometry, IdentificationType)
@@ -41,7 +41,7 @@ def _build_coil(gap_deg=0.0):
     """Build ObjArcCur coil (no UtiDelAll)."""
     arc = math.radians(360.0 - gap_deg)
     J0 = I_TOTAL / (2 * A_COIL) ** 2
-    return rad.ObjArcCur(
+    return radia.ObjArcCur(
         [0, 0, Z_COIL],
         [R_COIL - A_COIL, R_COIL + A_COIL],
         [0, arc], 2 * A_COIL, 200, 'man', 'z', J0)
@@ -104,17 +104,17 @@ class TestOmegaReducedOmegaKelvin:
 
     def test_phi_convention(self):
         """Verify H = -grad(Phi) for full-circle coil."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         coil = _build_coil(gap_deg=0.0)
         pt = np.array([0.0, 0.0, 0.0])
         eps = 1e-5
-        H = np.array(rad.Fld(coil, 'h', pt.tolist()))
+        H = np.array(radia.Field(coil, 'h', pt.tolist()))
         grad_phi = np.zeros(3)
         for i in range(3):
             pp = pt.copy(); pp[i] += eps
             pm = pt.copy(); pm[i] -= eps
-            grad_phi[i] = (rad.Fld(coil, 'phi', pp.tolist())
-                          - rad.Fld(coil, 'phi', pm.tolist())) / (2*eps)
+            grad_phi[i] = (radia.Field(coil, 'phi', pp.tolist())
+                          - radia.Field(coil, 'phi', pm.tolist())) / (2*eps)
         # H = -grad(Phi) → H + grad(Phi) ≈ 0
         residual = np.linalg.norm(H + grad_phi) / np.linalg.norm(H)
         assert residual < 0.01, f"H + grad(Phi) residual = {residual:.4f}"

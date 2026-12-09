@@ -284,11 +284,11 @@ import radia as rad
 mm = 1e-3
 
 # Single point
-B = rad.Fld(obj, 'b', [0, 0, 100*mm])  # Returns [Bx, By, Bz] in Tesla
+B = radia.Field(obj, 'b', [0, 0, 100*mm])  # Returns [Bx, By, Bz] in Tesla
 
 # Multiple points
 for z_mm in [0, 100, 500]:
-	B = rad.Fld(obj, 'b', [0, 0, z_mm * mm])
+	B = radia.Field(obj, 'b', [0, 0, z_mm * mm])
 	print(f"At z={z_mm} mm: B={B}")
 ```
 

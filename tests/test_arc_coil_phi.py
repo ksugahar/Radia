@@ -1,7 +1,7 @@
-"""test_arc_coil_phi.py — verify H = -grad(Phi) for rad.Fld('phi').
+"""test_arc_coil_phi.py — verify H = -grad(Phi) for radia.Field('phi').
 
-Tests the magnetic scalar potential Phi returned by rad.Fld(obj, 'phi')
-against the H field from rad.Fld(obj, 'h') via finite differences:
+Tests the magnetic scalar potential Phi returned by radia.Field(obj, 'phi')
+against the H field from radia.Field(obj, 'h') via finite differences:
 
     H_i = -d(Phi)/d(x_i)  (i = x, y, z)
 
@@ -16,17 +16,17 @@ Test matrix:
 """
 import math
 import numpy as np
-import radia as rad
+import radia
 
 MU_0 = 4 * math.pi * 1e-7
 
 
 def build_coil(gap_deg, R=0.08, a=0.008, z=0.10, I=1000.0, nsec=200):
     """Build an ObjArcCur coil with given gap angle."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     arc_deg = 360.0 - gap_deg
     J0 = I / (2 * a) ** 2
-    return rad.ObjArcCur(
+    return radia.ObjArcCur(
         [0, 0, z],
         [R - a, R + a],
         [0, math.radians(arc_deg)],
@@ -44,15 +44,15 @@ def check_grad_phi(coil, points, eps=1e-5, label=""):
     results = []
     for pt in points:
         pt = np.asarray(pt, dtype=float)
-        H = np.array(rad.Fld(coil, 'h', pt.tolist()), dtype=float)
+        H = np.array(radia.Field(coil, 'h', pt.tolist()), dtype=float)
 
         # Finite-difference gradient of Phi
         grad_phi = np.zeros(3)
         for i in range(3):
             pt_p = pt.copy(); pt_p[i] += eps
             pt_m = pt.copy(); pt_m[i] -= eps
-            phi_p = float(rad.Fld(coil, 'phi', pt_p.tolist()))
-            phi_m = float(rad.Fld(coil, 'phi', pt_m.tolist()))
+            phi_p = float(radia.Field(coil, 'phi', pt_p.tolist()))
+            phi_m = float(radia.Field(coil, 'phi', pt_m.tolist()))
             grad_phi[i] = (phi_p - phi_m) / (2 * eps)
 
         mag_H = np.linalg.norm(H)

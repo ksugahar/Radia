@@ -396,7 +396,7 @@ Same value across:
   - **Path-A iteration**: factorise once, fire `solve(B)` per outer
     iter at zero marginal cost.
   - **Material kernels** (Radia HDiv-VIM, shielded coil):  each `A(i, j)`
-    is a `rad.Solve()` + `rad.Fld()` call, so the **ACA+ amortisation
+    is a `rad.Solve()` + `radia.Field()` call, so the **ACA+ amortisation
     matters most** — and once it has run, all regularisation choices
     plug into the same cache.
 
@@ -469,7 +469,7 @@ per trial:  build S(sigma)  ->  S^-1 V  ->  W = V^T S^-1 V  ->  solve
 At FE-direct scale (cheap `A(i, j)`) the ~33 ms ACA+ base is small, so
 the wall-clock win is modest.  The pattern is what matters: when each
 `A(i, j)` is a **material-kernel** evaluation (Radia `rad.Solve()` +
-`rad.Fld()`, ~100× slower per entry), the ACA+ base dominates and
+`radia.Field()`, ~100× slower per entry), the ACA+ base dominates and
 reusing it across a 30-trial Optuna sweep is the entire performance
 argument for the folded form.
 

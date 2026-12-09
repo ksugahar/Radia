@@ -1,6 +1,6 @@
 """Validation-class Radia field solve to Xsuite magnetic tracking bridge.
 
-The case uses a fixed-magnet Radia model and sends its batched ``rad.Fld``
+The case uses a fixed-magnet Radia model and sends its batched ``radia.Field``
 values directly to Xsuite's spatial Boris integrator.  A zero-field control,
 step-refinement check, momentum invariant, and tracking-boundary accounting
 keep the demonstration independent of any commercial trajectory solver.
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-import radia as rad
+import radia
 import xtrack as xt
 
 from radia.xsuite_bridge import (
@@ -64,8 +64,8 @@ def _run(fieldmap, n_steps: int):
 
 
 def main() -> int:
-    rad.UtiDelAll()
-    magnet = rad.magnet_box(
+    radia.UtiDelAll()
+    magnet = radia.magnet_box(
         center=[0.0, 0.0, 0.0],
         dimensions=[0.04, 0.04, 0.08],
         magnetization=[0.0, 9.5e5, 0.0],
@@ -84,7 +84,7 @@ def main() -> int:
     delta_before = np.asarray(on_fine["relative_momentum_deviation_before"])
     delta_after = np.asarray(on_fine["relative_momentum_deviation_after"])
     momentum_drift = float(np.max(np.abs(delta_after - delta_before)))
-    field_probe = np.asarray(rad.Fld(magnet, "b", [0.0, 0.05, 0.0]), dtype=float)
+    field_probe = np.asarray(radia.Field(magnet, "b", [0.0, 0.05, 0.0]), dtype=float)
 
     checks = {
         "radia_field_nonzero": float(np.linalg.norm(field_probe)) > 0.05,
@@ -101,7 +101,7 @@ def main() -> int:
         "executed_at_utc": datetime.now(timezone.utc).isoformat(),
         "execution_version": {
             "producer": "validation_radia_xsuite_dipole.py",
-            "radia": rad.__version__,
+            "radia": radia.__version__,
             "radia_git_head": _git_head(),
             "xtrack": xt.__version__,
         },
@@ -123,7 +123,7 @@ def main() -> int:
         "pass": all(checks.values()),
     }
     OUTPUT.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     print(json.dumps(summary, indent=2))
     return 0 if summary["pass"] else 1
 

@@ -533,8 +533,8 @@ class CoilBuilder:
 		...	 .add_straight(length=1018.5*mm, tilt=90)
 		...	 .to_radia())
 		>>>
-		>>> import radia as rad
-		>>> coils = rad.ObjCnt(coil_radia_objects)
+		>>> import radia
+		>>> coils = radia.ObjCnt(coil_radia_objects)
 	"""
 
 	def __init__(self, current):
@@ -967,7 +967,7 @@ class CoilBuilder:
 		closed current paths. No implicit return wire is added.
 		"""
 		import operator
-		import radia as rad
+		import radia
 		from radia.coil_profile import RectProfile, CircleProfile
 
 		for count in (nw, nh, n_arc):
@@ -1061,7 +1061,7 @@ class CoilBuilder:
 				if not np.allclose(path[-1], path[0], rtol=0, atol=1e-12 * scale):
 					raise ValueError("Closed coil requires closed current paths")
 				path[-1] = path[0].copy()
-		return [rad.ObjFlmCur(path, float(self.current) / (nw * nh)) for path in paths]
+		return [radia.ObjFlmCur(path, float(self.current) / (nw * nh)) for path in paths]
 
 	def to_radia(self, arc_max_segment_length=None):
 		"""
@@ -1080,14 +1080,14 @@ class CoilBuilder:
 				``max(segment.width, segment.height)``.
 
 		Returns:
-			list: List of Radia object IDs (can be combined with rad.ObjCnt)
+			list: List of Radia object IDs (can be combined with radia.ObjCnt)
 
 		Raises:
 			NotImplementedError: A segment is not a constant rectangular
 				straight or arc. Validation precedes native object allocation.
 			ValueError: Profile dimensions disagree with native dimensions.
 		"""
-		import radia as rad
+		import radia
 		from radia.coil_profile import RectProfile
 
 		# Native primitives cannot represent lofts or arbitrary profiles.
@@ -1125,15 +1125,15 @@ class CoilBuilder:
 			if isinstance(seg, StraightSegment):
 				# Create straight current segment
 				J = [0, seg.current_density, 0]  # Current density in Y-direction
-				coil = rad.ObjRecCur([0, 0, 0], [seg.width, seg.length, seg.height], J)
+				coil = radia.ObjRecCur([0, 0, 0], [seg.width, seg.length, seg.height], J)
 
 				# Build transformation (ZXZ Euler angles + translation)
-				trf = rad.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
-				trf = rad.TrfCmbR(trf, rad.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
-				trf = rad.TrfCmbR(trf, rad.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[0])))
-				trf = rad.TrfCmbL(trf, rad.TrfTrsl(seg.center.tolist()))
+				trf = radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
+				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
+				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[0])))
+				trf = radia.TrfCmbL(trf, radia.TrfTrsl(seg.center.tolist()))
 
-				radia_objects.append(rad.TrfOrnt(coil, trf))
+				radia_objects.append(radia.TrfOrnt(coil, trf))
 
 			elif isinstance(seg, ArcSegment):
 				# Create arc current segment
@@ -1166,7 +1166,7 @@ class CoilBuilder:
 						"arc_max_segment_length must be positive and finite")
 				arc_length=abs(np.deg2rad(seg.arc_angle))*seg.radius
 				n_arc_segments=max(10,int(np.ceil(arc_length/max_length)))
-				coil = rad.ObjArcCur(
+				coil = radia.ObjArcCur(
 					[0, 0, 0],       # center
 					r_range,          # radii [r_min, r_max]
 					[phi1, phi2],     # phi range
@@ -1178,11 +1178,11 @@ class CoilBuilder:
 				)
 
 				# Build transformation (ZX Euler angles + translation to arc center)
-				trf = rad.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
-				trf = rad.TrfCmbR(trf, rad.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
-				trf = rad.TrfCmbL(trf, rad.TrfTrsl(seg.arc_center.tolist()))
+				trf = radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
+				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
+				trf = radia.TrfCmbL(trf, radia.TrfTrsl(seg.arc_center.tolist()))
 
-				radia_objects.append(rad.TrfOrnt(coil, trf))
+				radia_objects.append(radia.TrfOrnt(coil, trf))
 
 		return radia_objects
 
@@ -2254,7 +2254,7 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 		raise ValueError("audit tolerances must be finite and nonnegative")
 
 	from .biot_savart import MU0,h_segments_batch
-	import radia as rad
+	import radia
 
 	wire_field=np.zeros((len(points),3),dtype=float)
 	solid_objects=[]
@@ -2266,16 +2266,16 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 				segments,points,current=float(current))
 			solid_objects.extend(builder.to_radia(
 				arc_max_segment_length=arc_max_segment_length))
-		solid_container=rad.ObjCnt(solid_objects)
-		solid_field=np.asarray(rad.Fld(solid_container,"b",points),dtype=float)
+		solid_container=radia.ObjCnt(solid_objects)
+		solid_field=np.asarray(radia.Field(solid_container,"b",points),dtype=float)
 	finally:
 		# The audit owns only the temporary Radia source objects it creates.
 		# Never clear the caller's global Radia registry with UtiDelAll().
 		if solid_container is not None:
-			rad.UtiDel(solid_container)
+			radia.UtiDel(solid_container)
 		else:
 			for obj in reversed(solid_objects):
-				rad.UtiDel(obj)
+				radia.UtiDel(obj)
 	if solid_field.shape!=(len(points),3) or not np.all(np.isfinite(solid_field)):
 		raise RuntimeError("Radia solid-current field returned invalid values")
 	difference=solid_field-wire_field

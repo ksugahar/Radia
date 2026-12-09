@@ -949,7 +949,7 @@ def hdiv_vim(topic: str = "overview") -> str:
     follow caller-wraps `with ng.TaskManager():`.  The C++ HDiv CG/MINRES/Picard kernels use
     ParallelFor/ParallelForRange for charge gather, dot products, preconditioner/vector updates,
     and AtomicAdd for sparse face-vector scatters.  Solved BDM1 objects also own a persistent C++
-    rad.Fld evaluator with NumPy target buffers, one-pass IMA, analytic tet near kernels, and a
+    rad.Field evaluator with NumPy target buffers, one-pass IMA, analytic tet near kernels, and a
     direct-probed large-map source tree; IMA automatic evaluation stays exact-direct.
 
     Args:
@@ -959,7 +959,7 @@ def hdiv_vim(topic: str = "overview") -> str:
             "eddy_bubble"    - BDM-MMM + HCurl eddy-bubble coupling, topology blocks,
                                response-basis completeness, and port-residue modal selection
             "implementation" - C++/pybind/Python files + APIs (rad_hdiv_vim, _ChargeGramHMatrix, ...)
-            "scaling"        - charge-Gram H-matrix + persistent rad.Fld direct/tree scaling
+            "scaling"        - charge-Gram H-matrix + persistent rad.Field direct/tree scaling
             "verification"   - golden tests (tests/feec/) + the verify-first bug catches
             "nonlinear"      - damped Newton on the exact C++ charge Gram; C-yoke vs Radia;
                                fail-loud on non-convergence; the honest reference distinctions
@@ -1368,7 +1368,7 @@ def radia_usage(topic: str = "all") -> str:
 
     Covers: field computation, fixed-magnet materials, HDiv-backed soft iron,
     hysteresis, background fields, solver configuration (LU/BiCGSTAB/HACApK),
-    NGSolve integration (RadiaField CF), memory management, IMA.
+    NGSolve integration (FieldCoefficient CF), memory management, IMA.
 
     Args:
         topic: Documentation topic. Options:
@@ -1377,9 +1377,9 @@ def radia_usage(topic: str = "all") -> str:
             "elements"       - ObjRecMag, ObjHexahedron, ObjTetrahedron, ObjWedge, ObjPyramid
             "materials"      - MatLin, MatSatIsoTab, hysteresis, permanent magnets
             "solver"         - rad.Solve, SolverConfig, LU/BiCGSTAB/HACApK
-            "field"          - rad.Fld, batch evaluation, A field
+            "field"          - rad.Field, batch evaluation, A field
             "removed_apis"   - Removed APIs reference (FldEnr/ObjDivMag/UtiDmp/...)
-            "ngsolve"        - RadiaField CF, netgen_mesh_to_radia
+            "ngsolve"        - FieldCoefficient CF, netgen_mesh_to_radia
             "background"     - ObjBckg, Biot-Savart source
             "ima"            - Image Method of Analysis
             "best_practices" - lab best practices, incl. #11 storing

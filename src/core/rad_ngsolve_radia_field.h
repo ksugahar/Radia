@@ -436,17 +436,18 @@ private:
                            std::size_t count,
                            std::vector<double>& values) const {
         const int native_count = static_cast<int>(count);
+        const bool parallel = count >= 32 && ngcore::GetTaskManager() != nullptr;
         if (field_type_ == "phi") {
             values.assign(count, 0.0);
             CheckRadiaError(object_.ScalarPotential(
-                values.data(), native_count, points.data()),
+                values.data(), native_count, points.data(), parallel),
                 "scalar-potential evaluation");
             return;
         }
         if (field_type_ == "a") {
             values.assign(3 * count, 0.0);
             CheckRadiaError(object_.VectorPotential(
-                values.data(), native_count, points.data()),
+                values.data(), native_count, points.data(), parallel),
                 "vector-potential evaluation");
             return;
         }
@@ -466,42 +467,13 @@ private:
         }
     }
 
-    // Same values as ComputeLocalField, split into fixed blocks over the
-    // TaskManager.  Each block is one serial Radia batch, the call NGSolve
-    // assembly workers already make concurrently.  Only for callers outside a
-    // TaskManager job (PrepareCache is called from Python, not from assembly).
+    // PrepareCache is a Python entry point, outside assembly.
     void ComputeLocalFieldParallel(std::vector<double>& points,
                                    std::size_t count,
                                    std::vector<double>& values) const {
-        constexpr std::size_t block = 256;
-        const std::size_t width = field_type_ == "phi" ? 1 : 3;
-        const std::size_t blocks = (count + block - 1) / block;
-        values.assign(width * count, 0.0);
-        std::atomic<bool> failed{false};
-        std::string failure;
-        std::mutex failure_mutex;
-        {
-            ngcore::RegionTaskManager region(radia::GetMaxThreads());
-            ngcore::ParallelFor(ngcore::IntRange(blocks), [&](std::size_t index) {
-                if (failed.load()) return;
-                const std::size_t begin = index * block;
-                const std::size_t n = std::min(block, count - begin);
-                std::vector<double> local(points.begin() + 3 * begin,
-                                          points.begin() + 3 * (begin + n));
-                std::vector<double> out;
-                try {
-                    ComputeLocalField(local, n, out);
-                } catch (const std::exception& error) {
-                    std::lock_guard<std::mutex> lock(failure_mutex);
-                    if (!failed.exchange(true)) failure = error.what();
-                    return;
-                }
-                std::copy(out.begin(), out.end(), values.begin() + width * begin);
-            });
-        }
-        if (failed.load()) throw std::runtime_error(failure);
+        ngcore::RegionTaskManager region(radia::GetMaxThreads());
+        ComputeLocalField(points, count, values);
     }
-
     void EvaluateGlobalPoints(const std::vector<double>& global_points,
                               std::vector<double>& global_values) const {
         const std::size_t count = global_points.size() / 3;

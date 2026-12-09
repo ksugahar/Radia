@@ -113,10 +113,10 @@ def coilbuilder_fields(
             )
         container = radia.ObjCnt(owned_objects)
         vector_potential = np.asarray(
-            radia.Fld(container, "a", evaluation_points.tolist()), dtype=float
+            radia.Field(container, "a", evaluation_points.tolist()), dtype=float
         )
         flux_density = np.asarray(
-            radia.Fld(container, "b", evaluation_points.tolist()), dtype=float
+            radia.Field(container, "b", evaluation_points.tolist()), dtype=float
         )
     finally:
         if container is not None:

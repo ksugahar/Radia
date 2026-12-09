@@ -1,12 +1,12 @@
-"""rad.Fld batch parallel scaling -- regression guard for the allocation-free per-triangle field.
+"""radia.Field batch parallel scaling -- regression guard for the allocation-free per-triangle field.
 
-Background (2026-07-04): rad.Fld's obs-point batch (radTApplication::ComputeFieldBatch, an
+Background (2026-07-04): radia.Field's obs-point batch (radTApplication::ComputeFieldBatch, an
 ngcore::ParallelFor over points) used to SLOW DOWN with threads (0.4x at 38 cores on idle historical_cpu_worker) because
 the per-triangle field RadFieldFromTriangleFaceGlobal allocated EIGHT std::vectors + ran a NESTED
 ngcore::ParallelFor per call (thousands of calls per observation point) -> Windows CRT heap-lock
 contention.  Delegating it to the allocation-free RadFieldFromTriangleFaceWithBasis (the closed form the
 HACApK path already used, which scales) fixed it: single-thread ~3x faster AND ~20x thread scaling.
-A RegionTaskManager self-wrap in the batch entry makes a BARE rad.Fld (no caller `with TaskManager()`)
+A RegionTaskManager self-wrap in the batch entry makes a BARE radia.Field (no caller `with TaskManager()`)
 run parallel too.
 
 RUN ON the development/build host with isolated workloads; local timings are diagnostic.
@@ -22,12 +22,12 @@ os.environ["OMP_NUM_THREADS"] = "1"
 import json, time, platform
 from datetime import datetime
 import numpy as np
-import radia as rad
+import radia
 from ngsolve import SetNumThreads, TaskManager
 
 
 def build(nsrc_side=6):
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     d = 1.0 / nsrc_side
     h = 0.40 * d
     M = [0.0, 0.0, 954930.0]
@@ -42,8 +42,8 @@ def build(nsrc_side=6):
                      [cx + h, cy + h, cz - h], [cx - h, cy + h, cz - h],
                      [cx - h, cy - h, cz + h], [cx + h, cy - h, cz + h],
                      [cx + h, cy + h, cz + h], [cx - h, cy + h, cz + h]]
-                objs.append(rad.ObjHexahedron(v, M))
-    return rad.ObjCnt(objs)
+                objs.append(radia.ObjHexahedron(v, M))
+    return radia.ObjCnt(objs)
 
 
 def main():
@@ -58,16 +58,16 @@ def main():
         SetNumThreads(nt)
         if wrapped:
             with TaskManager():
-                rad.Fld(cont, "b", warm)
+                radia.Field(cont, "b", warm)
             best = 1e9
             for _ in range(3):
                 with TaskManager():
-                    t = time.perf_counter(); rad.Fld(cont, "b", pts); best = min(best, time.perf_counter() - t)
+                    t = time.perf_counter(); radia.Field(cont, "b", pts); best = min(best, time.perf_counter() - t)
         else:
-            rad.Fld(cont, "b", warm)                 # BARE -- no caller TaskManager (self-wrap must parallelise)
+            radia.Field(cont, "b", warm)                 # BARE -- no caller TaskManager (self-wrap must parallelise)
             best = 1e9
             for _ in range(3):
-                t = time.perf_counter(); rad.Fld(cont, "b", pts); best = min(best, time.perf_counter() - t)
+                t = time.perf_counter(); radia.Field(cont, "b", pts); best = min(best, time.perf_counter() - t)
         return best
 
     results = []
@@ -84,7 +84,7 @@ def main():
                benchmark="radfld_batch_parallel_scaling",
                problem=dict(cores=cores, N_src=216, N_obs=N, field="b",
                             geometry="216 ObjHexahedron sources, 8000 far obs points",
-                            radia_version=rad.__version__, python_version=platform.python_version(),
+                            radia_version=radia.__version__, python_version=platform.python_version(),
                             platform=platform.platform(),
                             note="bare = no caller TaskManager (exercises the RegionTaskManager self-wrap)"),
                results=results)
@@ -92,7 +92,7 @@ def main():
     with open(fn, "w") as f:
         json.dump(out, f, indent=2, ensure_ascii=False)
     print("Results saved to", fn, flush=True)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 if __name__ == "__main__":

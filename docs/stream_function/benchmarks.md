@@ -130,7 +130,7 @@ can access before claiming originality.
   2. Build Radia container with the iron yoke as `ObjRecMag` + BH
      curve via `MatSatIsoTab`.
   3. Replace the entry function with one that calls `rad.Solve()` +
-     `rad.Fld()` for each (target, basis) pair.
+     `radia.Field()` for each (target, basis) pair.
   4. Per entry now ~100× slower than free-space → ACA+ saves the
      `M/k_aca` ratio (~25× at our M).
   5. Compare uniformity with vs without iron back plate.

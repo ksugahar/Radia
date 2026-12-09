@@ -34,15 +34,15 @@ build_dir = project_root / 'build' / 'lib' / 'Release'
 if build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
-import radia as rad
+import radia
 
 def create_complex_magnet():
 	"""Create a more complex magnet assembly"""
 	magnets = []
 
 	# Central magnet
-	mag1 = rad.magnet_box([0, 0, 0], [30, 30, 30], [0, 0, 0])
-	rad.ObjSetM(mag1, [0, 0, 1500])
+	mag1 = radia.magnet_box([0, 0, 0], [30, 30, 30], [0, 0, 0])
+	radia.ObjSetM(mag1, [0, 0, 1500])
 	magnets.append(mag1)
 
 	# Surrounding magnets
@@ -51,12 +51,12 @@ def create_complex_magnet():
 		x = 40 * (1 if i % 2 == 0 else 0) * (1 if i < 2 else -1)
 		y = 40 * (1 if i % 2 == 1 else 0) * (1 if (i==1 or i==2) else -1)
 
-		mag = rad.magnet_box([x, y, 0], [15, 15, 30], [0, 0, 0])
-		rad.ObjSetM(mag, [0, 0, 1200])
+		mag = radia.magnet_box([x, y, 0], [15, 15, 30], [0, 0, 0])
+		radia.ObjSetM(mag, [0, 0, 1200])
 		magnets.append(mag)
 
 	# Create container
-	return rad.ObjCnt(magnets)
+	return radia.ObjCnt(magnets)
 
 def benchmark_large_grid(grid_size, z_plane, test_name):
 	"""Benchmark with complex magnet and large grid"""
@@ -73,11 +73,11 @@ def benchmark_large_grid(grid_size, z_plane, test_name):
 
 	# Benchmark
 	start = time.perf_counter()
-	fields = rad.Fld(magnet, 'b', points)
+	fields = radia.Field(magnet, 'b', points)
 	end = time.perf_counter()
 
 	elapsed = end - start
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed

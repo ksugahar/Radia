@@ -215,7 +215,7 @@ on an air-gap circle r = R:
 The design objective is to shape the magnet arrangement so the spectrum {a_k,
 b_k} matches a target (e.g. a pure fundamental for low cogging / clean
 back-EMF, or a prescribed gradient/shim profile).  The forward A_z(R,theta)
-comes from Radia (rad.Fld) or the analytic multipole sum above; the harmonic
+comes from Radia (rad.Field) or the analytic multipole sum above; the harmonic
 decomposition is a 1-D quadrature.  This pairs the analytic inverse (pick the
 modes you want) with a Radia forward check (confirm the realised spectrum).
 Cross-validation against an independent magnetostatic solver is kept as an

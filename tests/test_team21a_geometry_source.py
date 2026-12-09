@@ -52,7 +52,7 @@ def test_team21a_radia_mother_source_has_expected_opposed_coil_field():
     )
     try:
         assert len(ports) == 2
-        center = np.asarray(radia.Fld(source, "b", [0.0, 0.0, 0.0]))
+        center = np.asarray(radia.Field(source, "b", [0.0, 0.0, 0.0]))
         assert center[0] == pytest.approx(-1.0e-2, rel=0.08)
         assert abs(center[1]) < 1.0e-4
         assert abs(center[2]) < 1.0e-7

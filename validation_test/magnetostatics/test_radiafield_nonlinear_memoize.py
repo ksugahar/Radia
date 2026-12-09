@@ -10,14 +10,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 import ngsolve as ng
-import radia as rad
+import radia
 
 
 def _coil():
-    rad.UtiDelAll()
-    arc = rad.ObjArcCur([-2.5, 0.0, 0.0], [.3, .6], [0.0, 1.2], .5, 40, 'man', 'z', 2.0e5)
-    bar = rad.ObjRecCur([-2.2, 0.8, 0.0], [0.3, 0.8, 0.4], [0, 2.0e5, 0])
-    return rad.ObjCnt([arc, bar])
+    radia.UtiDelAll()
+    arc = radia.ObjArcCur([-2.5, 0.0, 0.0], [.3, .6], [0.0, 1.2], .5, 40, 'man', 'z', 2.0e5)
+    bar = radia.ObjRecCur([-2.2, 0.8, 0.0], [0.3, 0.8, 0.4], [0, 2.0e5, 0])
+    return radia.ObjCnt([arc, bar])
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +42,7 @@ def _nonlinear_case_data():
     mesh.ngmesh.SetCD3Name(gauge, "GND")
     mesh = ng.Mesh(mesh.ngmesh)
     coil = _coil()
-    source = rad.RadiaField(coil, "h")
+    source = radia.FieldCoefficient(coil, "h")
     mu0 = 4.0e-7 * np.pi
     table = ((0.0, 0.0), (500.0, 500.0 * mu0 * 2000.0), (2.0e3, 1.4), (8.0e3, 2.0), (4.0e4, 2.4))
     with ng.TaskManager():

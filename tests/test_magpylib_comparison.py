@@ -44,7 +44,7 @@ def test_cylindrical_magnet_comparison():
 
 	# Import libraries
 	try:
-		import radia as rad
+		import radia
 		print("[OK] Radia imported successfully")
 	except ImportError as e:
 		print(f"[ERROR] Failed to import Radia: {e}")
@@ -95,7 +95,7 @@ def test_cylindrical_magnet_comparison():
 	# Magnetization in A/m, geometry in meters
 	n_phi = 32  # azimuthal subdivisions (32->0.5% error, 64->0.1%, 128->0.03%)
 
-	radia_mag = rad.ObjCylMag([0, 0, 0], radius, height, n_phi, 'z', [0, 0, M_Am])
+	radia_mag = radia.ObjCylMag([0, 0, 0], radius, height, n_phi, 'z', [0, 0, M_Am])
 	print(f"[OK] Radia cylindrical magnet created (ID: {radia_mag})")
 	print(f"     Subdivisions: {n_phi} segments (azimuthal)")
 	print(f"     Magnetization: {M_Am:.0f} A/m")
@@ -156,7 +156,7 @@ def test_cylindrical_magnet_comparison():
 
 	for i, pt_m in enumerate(test_points_m):
 		# Radia field calculation (coordinates in meters, returns field in Tesla)
-		b_radia = rad.Fld(radia_mag, 'b', pt_m)
+		b_radia = radia.Field(radia_mag, 'b', pt_m)
 		bx_rad, by_rad, bz_rad = b_radia[0] * 1000, b_radia[1] * 1000, b_radia[2] * 1000  # Convert T to mT
 
 		# magpylib field calculation (coordinates in mm, returns field in T)
@@ -222,7 +222,7 @@ def test_cylindrical_magnet_comparison():
 		passed = False
 
 	# Cleanup Radia
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	if passed:

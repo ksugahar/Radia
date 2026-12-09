@@ -731,7 +731,7 @@ def fem_equivalence_source(topic: str = "overview") -> str:
     and "replay" it via the Stratton-Chu surface integral to
         (a) probe the exterior field at any external point, or
         (b) re-radiate as a source in a downstream simulation
-            (ngsolve.bem, Radia rad.Fld, external MoM via Nastran
+            (ngsolve.bem, Radia rad.Field, external MoM via Nastran
             Near_Field_Area_*.dat).
 
     Production: ``radia.equivalence_source.NearFieldSource`` with C++
@@ -767,7 +767,7 @@ def fem_equivalence_source(topic: str = "overview") -> str:
                                        (the rho_m = mu_0 n.H trap explained)
             "ngsolve_recipe"         - NGSolve extraction pattern
                                        (mesh.Boundaries + per-face sampling)
-            "radia_recipe"           - Radia extract from rad.Fld + how to
+            "radia_recipe"           - Radia extract from rad.Field + how to
                                        re-radiate via rad.ObjCnt
             "validation_use_cases"   - Golden tests + reference datasets
             "all"                    - Everything concatenated

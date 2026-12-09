@@ -88,7 +88,7 @@ Returns: `list[int]` — Radia object handles. Pass to `rad.ObjCnt(...)`.
 ```python
 coil_objects = coil.to_radia()
 container = rad.ObjCnt(coil_objects)
-B = rad.Fld(container, 'b', [0, 0, 0.1])
+B = radia.Field(container, 'b', [0, 0, 0.1])
 ```
 
 ### write_step(filename)

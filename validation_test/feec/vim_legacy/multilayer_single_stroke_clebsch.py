@@ -58,28 +58,28 @@ def _layer_pts(Rm, updown, ns=60):
             for a, zz in zip(th, z)]
 
 
-def _boustrophedon(rad):
+def _boustrophedon(radia):
     """ONE continuous wire: layer m alternates axial dir; the consecutive-point
     polyline makes the radial crossovers automatically (alternating top/bottom)."""
     pts = []
     for m in range(M):
         pts.extend(_layer_pts(R0 + m * DR, +1 if m % 2 == 0 else -1))
-    return rad.ObjFlmCur(pts, I)
+    return radia.ObjFlmCur(pts, I)
 
 
-def _same_handed_stack(rad):
+def _same_handed_stack(radia):
     """M SAME-handed helices (the naive multi-layer; each carries axial lead I
     -> net M*I, uncancelled)."""
-    return rad.ObjCnt([rad.ObjFlmCur(_layer_pts(R0 + m * DR, +1), I)
+    return radia.ObjCnt([radia.ObjFlmCur(_layer_pts(R0 + m * DR, +1), I)
                        for m in range(M)])
 
 
-def _single_layer(rad):
-    return rad.ObjFlmCur(_layer_pts(R0, +1), I)
+def _single_layer(radia):
+    return radia.ObjFlmCur(_layer_pts(R0, +1), I)
 
 
-def _fld(rad, obj, pts):
-    return np.array([rad.Fld(obj, "b", list(p)) for p in pts])
+def _fld(radia, obj, pts):
+    return np.array([radia.Field(obj, "b", list(p)) for p in pts])
 
 
 def _Btheta(B, pts):
@@ -91,7 +91,7 @@ def _Btheta(B, pts):
 
 
 def main():
-    import radia as rad
+    import radia
 
     print("=== multi-layer single-stroke via the foliated Clebsch (lambda,mu) ===")
     axis = np.array([[0.0, 0.0, z] for z in np.linspace(-0.15 * L, 0.15 * L, 5)])
@@ -101,14 +101,14 @@ def main():
             far.append([8 * R0 * math.cos(a), 8 * R0 * math.sin(a), float(z)])
     far = np.array(far)
 
-    rad.UtiDelAll()
-    Bz1 = float(np.mean(_fld(rad, _single_layer(rad), axis)[:, 2]))
-    bous, samh = _boustrophedon(rad), _same_handed_stack(rad)
-    Bz_b = float(np.mean(_fld(rad, bous, axis)[:, 2]))
-    Bz_s = float(np.mean(_fld(rad, samh, axis)[:, 2]))
-    Bf_b = _fld(rad, bous, far)
-    Bf_s = _fld(rad, samh, far)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
+    Bz1 = float(np.mean(_fld(radia, _single_layer(radia), axis)[:, 2]))
+    bous, samh = _boustrophedon(radia), _same_handed_stack(radia)
+    Bz_b = float(np.mean(_fld(radia, bous, axis)[:, 2]))
+    Bz_s = float(np.mean(_fld(radia, samh, axis)[:, 2]))
+    Bf_b = _fld(radia, bous, far)
+    Bf_s = _fld(radia, samh, far)
+    radia.UtiDelAll()
 
     bz_ratio = Bz_b / (M * Bz1)                       # valid M-layer solenoid?
     stray_b = float(np.linalg.norm(_Btheta(Bf_b, far)))   # net-axial-lead secular

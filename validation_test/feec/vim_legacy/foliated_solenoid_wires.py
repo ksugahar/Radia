@@ -12,7 +12,7 @@ Pipeline (per the Stage-B design):
             GLOBAL equal-Delta-lambda -> (phi,z) wires; each carries
             I = Delta-lambda * Delta-mu  (signed flux = Jacobian, verified).
   [STAGE 4] Biot-Savart of the wires vs B0, cross-checked against Radia
-            (rad.ObjFlmCur + rad.Fld) -- the two-codebase agreement invariant.
+            (radia.ObjFlmCur + radia.Field) -- the two-codebase agreement invariant.
 
 For the solenoid lambda is monotone in z (J_phi = d lambda/dz) so the contours
 are RINGS (the b1=1 net-azimuthal-current case); chaining them is the already-
@@ -127,16 +127,16 @@ def _bz_segments(wires, currents, obs):
 
 
 def _bz_radia(wires, currents, obs):
-    """Cross-check: Bz from Radia rad.ObjFlmCur + rad.Fld (independent codebase)."""
-    import radia as rad
-    rad.UtiDelAll()
+    """Cross-check: Bz from Radia radia.ObjFlmCur + radia.Field (independent codebase)."""
+    import radia
+    radia.UtiDelAll()
     objs = []
     for W, I in zip(wires, currents):
         pts = [[float(x), float(y), float(z)] for (x, y, z) in W]
-        objs.append(rad.ObjFlmCur(pts, float(I)))
-    cnt = rad.ObjCnt(objs)
-    out = [float(rad.Fld(cnt, "b", list(p))[2]) for p in obs]
-    rad.UtiDelAll()
+        objs.append(radia.ObjFlmCur(pts, float(I)))
+    cnt = radia.ObjCnt(objs)
+    out = [float(radia.Field(cnt, "b", list(p))[2]) for p in obs]
+    radia.UtiDelAll()
     return np.array(out)
 
 
@@ -172,7 +172,7 @@ def main():
     print(f"   n_wires                    = {len(wires)}  (I = dlam*dmu = {currents[0]:.3e} A each)")
     print(f"   equal-current spread       = {equal_cur:.2e}   (wires equal by construction)")
     print(f"   field residual vs B0       = {field_res:.2e}")
-    print(f"   two-codebase (mine-Radia)  = {twocode:.2e}   (straight-seg vs rad.ObjFlmCur+Fld)")
+    print(f"   two-codebase (mine-Radia)  = {twocode:.2e}   (straight-seg vs radia.ObjFlmCur+Field)")
     print(f"   mean Bz_wire               = {Bz_wire.mean():.4e} T   (target {B0:.1e})")
 
     ok = (h_rel < 5e-2 and field_res < 8e-2 and twocode < 1e-3 and equal_cur < 1e-9

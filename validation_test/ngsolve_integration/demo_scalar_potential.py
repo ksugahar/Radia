@@ -25,18 +25,18 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../src/radia'))
 
-import radia as rad
+import radia
 
 
 def build_radia_magnet():
     """Create a permanent magnet in Radia."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # NdFeB magnet: 10mm x 10mm x 10mm, Br = 1.2 T -> M = 954930 A/m
     center = [0, 0, 0]
     size = [0.01, 0.01, 0.01]
     magnetization = [0, 0, 954930]  # A/m, z-directed
-    mag = rad.magnet_box(center, size, magnetization)
+    mag = radia.magnet_box(center, size, magnetization)
 
     return mag
 
@@ -81,7 +81,7 @@ def main():
     mag = build_radia_magnet()
 
     # Verify Radia field at a test point
-    B_radia = rad.Fld(mag, 'b', [0, 0, 0.02])
+    B_radia = radia.Field(mag, 'b', [0, 0, 0.02])
     print(f"   Radia B at (0,0,20mm): [{B_radia[0]:.6f}, "
           f"{B_radia[1]:.6f}, {B_radia[2]:.6f}] T")
 
@@ -123,7 +123,7 @@ def main():
     print("   " + "-" * 65)
 
     for pt in test_points:
-        B_r = rad.Fld(mag, 'b', pt)
+        B_r = radia.Field(mag, 'b', pt)
         B_r_mag = np.sqrt(sum(b**2 for b in B_r[:3]))
 
         # Evaluate FEM field at point using mesh
@@ -165,7 +165,7 @@ def main():
     print("B field near the iron should be enhanced compared to")
     print("the bare magnet (Radia-only) result.")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 if __name__ == '__main__':

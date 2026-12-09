@@ -21,9 +21,9 @@ MU_0 = 4.0e-7 * math.pi
     ),
 )
 def test_native_kelvin_sources_reject_nonfinite_centres(factory_name):
-    import radia as rad
+    import radia
 
-    factory = getattr(rad, factory_name)
+    factory = getattr(radia, factory_name)
     with pytest.raises(ValueError, match="kelvin_center must be finite"):
         factory(1, (math.nan, 0.0, 0.0), 1.0, (0.0, 0.0, 0.0))
     with pytest.raises(ValueError, match="physical_center must be finite"):
@@ -44,7 +44,7 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
     """The C++ H source has the twisted 1-form sign and matches B = mu H."""
     import ngsolve as ng
     from netgen.csg import unit_cube
-    import radia as rad
+    import radia
 
     kelvin_center = np.array([0.5, 0.5, 0.5])
     physical_center = np.zeros(3)
@@ -56,21 +56,21 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
     ])
     mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=0.5))
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
-        coil = rad.ObjRecCur([0.0, 0.0, 0.0], [0.02, 0.20, 0.02],
+        coil = radia.ObjRecCur([0.0, 0.0, 0.0], [0.02, 0.20, 0.02],
                               [0.0, 2.0e6, 0.0])
-        h_kelvin = rad.KelvinRadiaFieldStrength(
+        h_kelvin = radia.KelvinRadiaFieldStrength(
             coil, tuple(kelvin_center), radius, tuple(physical_center))
-        b_kelvin = rad.KelvinRadiaFluxDensity(
+        b_kelvin = radia.KelvinRadiaFluxDensity(
             coil, tuple(kelvin_center), radius, tuple(physical_center))
 
         for point in points:
             delta = point - kelvin_center
             rho2 = float(np.dot(delta, delta))
             mapped = physical_center + radius * radius / rho2 * delta
-            h_physical = np.asarray(rad.Fld(coil, "h", [mapped.tolist()])[0])
-            b_physical = np.asarray(rad.Fld(coil, "b", [mapped.tolist()])[0])
+            h_physical = np.asarray(radia.Field(coil, "h", [mapped.tolist()])[0])
+            b_physical = np.asarray(radia.Field(coil, "b", [mapped.tolist()])[0])
             expected_h, scale = _pullback(
                 h_physical, point, kelvin_center, radius, twisted=True)
             expected_b, _ = _pullback(
@@ -99,14 +99,14 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
             source.Set(h_kelvin)
         assert np.isfinite(source.vec.FV().NumPy()).all()
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
     """A valid Radia scalar trace keeps H' = -grad(phi') after Kelvin inversion."""
     import ngsolve as ng
     from netgen.csg import unit_cube
-    import radia as rad
+    import radia
 
     kelvin_center = np.array([0.5, 0.5, 0.5])
     physical_center = np.zeros(3)
@@ -114,21 +114,21 @@ def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
     point = np.array([0.64, 0.54, 0.47])
     mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=0.5))
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         # A full annular arc is one of the native Radia source types whose
         # scalar potential is locally single-valued away from its current body.
-        coil = rad.ObjArcCur(
+        coil = radia.ObjArcCur(
             [0.0, 0.0, 0.0], [0.08, 0.10], [0.0, 2.0 * math.pi], 0.02,
             24, "man", "z", 2.0e6)
-        phi_kelvin = rad.KelvinRadiaScalarPotential(
+        phi_kelvin = radia.KelvinRadiaScalarPotential(
             coil, tuple(kelvin_center), radius, tuple(physical_center))
-        h_kelvin = rad.KelvinRadiaFieldStrength(
+        h_kelvin = radia.KelvinRadiaFieldStrength(
             coil, tuple(kelvin_center), radius, tuple(physical_center))
 
         delta = point - kelvin_center
         mapped = physical_center + radius * radius / np.dot(delta, delta) * delta
-        expected = -float(rad.Fld(coil, "phi", [mapped.tolist()])[0])
+        expected = -float(radia.Field(coil, "phi", [mapped.tolist()])[0])
         assert math.isclose(float(phi_kelvin(mesh(*point))), expected,
                             rel_tol=2.0e-11, abs_tol=2.0e-14)
 
@@ -147,4 +147,4 @@ def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
         expected_h = np.asarray(h_kelvin(mesh(*point)), dtype=float)
         assert np.linalg.norm(-numerical_gradient - expected_h) / np.linalg.norm(expected_h) < 5.0e-4
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()

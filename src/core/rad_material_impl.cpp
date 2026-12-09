@@ -1608,7 +1608,8 @@ void radTApplication::OutFieldCompRes(char* FieldChar, radTField* FieldArray, lo
 	char* ActualInitCharPtr = BufChar;
 
 	// RAII: Use std::vector for automatic cleanup
-	std::vector<double> vTotOutArray(Np*12);
+	std::vector<double> vTotOutArray(static_cast<std::size_t>(Np) *
+        (*FieldChar == '\0' ? 15 : 9 * std::strlen(FieldChar)));
 	double *TotOutArray = vTotOutArray.data();
 
 	int InnerCount=0;

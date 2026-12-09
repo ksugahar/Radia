@@ -40,7 +40,7 @@ if (SOURCE_PACKAGE / "__init__.py").is_file():
 
 import ngsolve as ng
 import numpy as np
-import radia as rad
+import radia
 
 from radia import vim
 from radia import _radia_pybind as radia_native
@@ -61,7 +61,7 @@ from radia.vector_potential_solver import VectorPotentialSolver
 
 MU0 = 4.0e-7 * math.pi
 DEFAULT_BH = (
-    Path(rad.__file__).resolve().parent
+    Path(radia.__file__).resolve().parent
     / "panels"
     / "samples"
     / "em_sample_bh.txt"
@@ -136,7 +136,7 @@ def build_coil() -> tuple[int, dict[str, object]]:
     objects = builder.to_radia(arc_max_segment_length=0.004)
     if not objects:
         raise RuntimeError("C-type CoilBuilder produced no Radia current objects")
-    return rad.ObjCnt(objects), {
+    return radia.ObjCnt(objects), {
         "authority": "ESRF Example 5 rounded rectangular solid current",
         "current_A": -2000.0,
         "radius_m": radius,
@@ -282,7 +282,7 @@ def solve_hdiv(
     energy_observer=None,
 ) -> tuple[np.ndarray, dict[str, object]]:
     started = time.perf_counter()
-    source_h = rad.RadiaField(coil, "h")
+    source_h = radia.FieldCoefficient(coil, "h")
     kwargs = {"bh_table": material} if nonlinear else {"mu_r": float(material)}
     with ng.TaskManager():
         result = vim.Solve(
@@ -299,7 +299,7 @@ def solve_hdiv(
             **kwargs,
         )
         demag_h = vim.FieldFromSolution(result, points, algorithm="direct")
-    coil_h = np.asarray(rad.Fld(coil, "h", points), dtype=float)
+    coil_h = np.asarray(radia.Field(coil, "h", points), dtype=float)
     field = MU0 * (np.asarray(demag_h, dtype=float) + coil_h)
     nonlinear_stats = dict(result.get("nonlinear_solve_stats", {}))
     if nonlinear:
@@ -390,7 +390,7 @@ def solve_reduced_a(
         kelvin_radius=kelvin_radius,
         kelvin_center=kelvin_center,
     )
-    solver.set_source_cf(rad.RadiaField(coil, "b"))
+    solver.set_source_cf(radia.FieldCoefficient(coil, "b"))
     with ng.TaskManager():
         if nonlinear:
             solution = solver.solve_nonlinear(
@@ -480,8 +480,8 @@ def solve_omega(
         raise ValueError("bonus_intorder must be a nonnegative integer")
     if type(exact_exterior_source) is not bool:
         raise ValueError("exact_exterior_source must be boolean")
-    source_h = rad.RadiaField(coil, "h")
-    exterior_source = (rad.KelvinRadiaFieldStrength(
+    source_h = radia.FieldCoefficient(coil, "h")
+    exterior_source = (radia.KelvinRadiaFieldStrength(
         coil, kelvin_center, kelvin_radius, (0.0, 0.0, 0.0))
         if exact_exterior_source else None)
     if exact_exterior_source and exterior_source is None:
@@ -648,7 +648,7 @@ def main() -> None:
 
     nonlinear = options.mode == "nonlinear"
     material = np.loadtxt(options.bh_table, dtype=float)[:, :2].tolist() if nonlinear else options.mu_r
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = build_coil()
     points = observation_points()
     iron_mesh = ng.Mesh(str(iron_vol))
@@ -864,7 +864,7 @@ def main() -> None:
         "python": sys.version,
         "peak_process_memory_mb": _process_peak_memory_mb(),
         "radia_version": radia_version,
-        "radia_module": str(rad.__file__),
+        "radia_module": str(radia.__file__),
         "mode": options.mode,
         "nonlinear_converged": nonlinear_converged,
         "hdiv_mixed_accuracy_passed": hdiv_mixed_accuracy_passed,

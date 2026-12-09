@@ -120,7 +120,7 @@ ACA_TSVD_API = r"""
 
 ## radia_field_kernel(obs_points, sources, component=2, field="b") -> entry
   Builds entry(i,j) = (component of field) at obs_points[i] from Radia object
-  sources[j] via radia.Fld.  Reuses Radia's existing field for ANY source
+  sources[j] via radia.Field.  Reuses Radia's existing field for ANY source
   (coils, permanent magnets, soft iron).  component 0/1/2 = x/y/z.
 
 ## Example
@@ -181,7 +181,7 @@ Takeaways:
 - Speedup GROWS with N (~ N/(5 k_aca) for M=N/4): dense is O(N M^2); ACA is
   O(k_aca(M+N)) evals + tiny factor SVDs.
 - The win is largest when the kernel is EXPENSIVE (Biot-Savart / HDiv-VIM / face-charge /
-  radia.Fld) -- every avoided A(i,j) is an avoided field evaluation.
+  radia.Field) -- every avoided A(i,j) is an avoided field evaluation.
 - The matrix entry is a Python callback (per-call overhead).  Both methods pay
   it equally, so the RATIO is eval-count-driven; a C++ kernel lowers both
   absolute times by the same factor without changing the speedup.
@@ -1672,7 +1672,7 @@ matter before trusting an L-curve.
      H1 / sigma-weighted H1 / inductance-diagonal / Lawson-IRLS L_inf
      each costs only one ``Sinv_V`` build + one k x k inverse.
   4. Material-kernel lift -- when each A(i, j) is a Radia ``rad.Solve()``
-     + ``rad.Fld()`` (= HDiv-VIM iron yoke, shielded coil), the ACA+
+     + ``rad.Field()`` (= HDiv-VIM iron yoke, shielded coil), the ACA+
      amortisation is the dominant cost; the regularisation-folded
      form means all design choices share that cost.
 
@@ -1815,7 +1815,7 @@ regularisation penalty.  Comparable to the surface deformation loop
                 ACA+ base NOT recomputed
 
 At FE scale the ~33 ms base is small, but with a MATERIAL kernel
-(rad.Solve()+rad.Fld() per entry, ~100x slower) the ACA+ base would
+(rad.Solve()+rad.Field() per entry, ~100x slower) the ACA+ base would
 dominate and reusing it across the 30-trial sweep is the entire
 performance argument.
 

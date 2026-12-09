@@ -1,11 +1,11 @@
 # Radia Unified Field API Design
 
 **Date**: 2026-01-08 (updated 2026-02-22)
-**Status**: Production — `rad.Fld()` dispatches to fixed sources, solved HDiv, and PEEC
+**Status**: Production — `radia.Field()` dispatches to fixed sources, solved HDiv, and PEEC
 
 ## Overview
 
-All field computations use a **single unified API**: `rad.Fld(obj, field_type, point)`.
+All field computations use a **single unified API**: `radia.Field(obj, field_type, point)`.
 The function automatically detects the object type and dispatches to the appropriate solver.
 
 For surface BEM (low-frequency EFIE, eddy currents), ngbem is used externally via Python.
@@ -16,13 +16,13 @@ Radia does **not** implement its own RWG-EFIE; ngbem's product space provides th
 ```python
 import numpy as np
 
-# Unified API — rad.Fld() handles everything in Radia core
+# Unified API — radia.Field() handles everything in Radia core
 # Single point: shape (3,)
-B = rad.Fld(obj, 'b', np.array([0, 0, 0.1]))
+B = radia.Field(obj, 'b', np.array([0, 0, 0.1]))
 
 # Batch: shape (N, 3) — auto-detected, parallelized
 points = np.array([[0, 0, 0.1], [0, 0, 0.2], [0, 0, 0.3]])
-B_batch = rad.Fld(obj, 'b', points)   # returns (N, 3) array
+B_batch = radia.Field(obj, 'b', points)   # returns (N, 3) array
 ```
 
 ## Architecture
@@ -31,7 +31,7 @@ B_batch = rad.Fld(obj, 'b', points)   # returns (N, 3) array
                          User API
     ┌─────────────────────────────────────────────────────────┐
     │                                                         │
-    │     rad.Fld(obj, field_type, point)                    │
+    │     radia.Field(obj, field_type, point)                    │
     │                                                         │
     │     - Detects object type automatically                │
     │     - Returns real for DC, complex for AC              │
@@ -79,7 +79,7 @@ B_batch = rad.Fld(obj, 'b', points)   # returns (N, 3) array
 
 ### Completed
 
-- **CndFld() removed**: All conductor field computation uses `rad.Fld()`
+- **CndFld() removed**: All conductor field computation uses `radia.Field()`
 - **Unified RadFld()**: Detects conductor handles (>= 10000) and dispatches
 - **IsConductorHandle()**: Helper function for object type detection
 - **ComputeConductorField()**: PEEC conductor field with complex return values
@@ -118,9 +118,9 @@ Radia field providers. Field computation uses ngbem's `GridFunction.Evaluate()`.
 
 | Domain | Solver | Language | API |
 |--------|--------|----------|-----|
-| Static magnets | Radia fixed-magnet field | C++ | `rad.Fld()` |
-| Solved soft iron | Radia HDiv-VIM BDM1 field evaluator | C++/NGSolve | `rad.Fld()` |
-| PEEC conductors | Radia PEEC | C++ | `rad.Fld()` |
+| Static magnets | Radia fixed-magnet field | C++ | `radia.Field()` |
+| Solved soft iron | Radia HDiv-VIM BDM1 field evaluator | C++/NGSolve | `radia.Field()` |
+| PEEC conductors | Radia PEEC | C++ | `radia.Field()` |
 | Surface BEM | ngbem | Python | `ngbem_peec.py` |
 | Coupled (all) | Python glue | Python | application-specific coupling |
 
@@ -130,11 +130,11 @@ Radia field providers. Field computation uses ngbem's `GridFunction.Evaluate()`.
 
 | Function | Description |
 |----------|-------------|
-| `Fld(obj, 'b', point)` | Single point — shape (3,) |
-| `Fld(obj, 'b', points)` | Batch — shape (N, 3), auto-detected |
-| `Fld(obj, 'h', ...)` | H field (A/m) |
-| `Fld(obj, 'a', ...)` | Vector potential A (T*m) |
-| `Fld(obj, 'phi', ...)` | Scalar potential (A) |
+| `Field(obj, 'b', point)` | Single point — shape (3,) |
+| `Field(obj, 'b', points)` | Batch — shape (N, 3), auto-detected |
+| `Field(obj, 'h', ...)` | H field (A/m) |
+| `Field(obj, 'a', ...)` | Vector potential A (T*m) |
+| `Field(obj, 'phi', ...)` | Scalar potential (A) |
 
 ### PEEC Conductors (Python API)
 
@@ -149,13 +149,13 @@ import numpy as np
 
 # 1. Static magnetostatics — single point
 magnet = rad.ObjRecMag([0, 0, 0], [0.1, 0.1, 0.1], [0, 0, 1e6])
-B_static = rad.Fld(magnet, 'b', np.array([0, 0, 0.15]))
+B_static = radia.Field(magnet, 'b', np.array([0, 0, 0.15]))
 
 # 2. Batch evaluation — shape (N, 3) auto-detected
 points = np.array([[0, 0, 0.1], [0, 0, 0.2], [0, 0, 0.3]])
-B_batch = np.asarray(rad.Fld(magnet, 'b', points))  # (3, 3) array
+B_batch = np.asarray(radia.Field(magnet, 'b', points))  # (3, 3) array
 
-# 3. Surface BEM (via ngbem, not rad.Fld)
+# 3. Surface BEM (via ngbem, not radia.Field)
 # See docs/peec_integration/demos/ngsbem_peec_demo/
 ```
 

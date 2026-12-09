@@ -1,6 +1,6 @@
-"""Bridge: dispatch ``rad.Solve`` with ``demag_backend='hdiv'`` to the FEEC HDiv-VIM.
+"""Bridge: dispatch ``radia.Solve`` with ``demag_backend='hdiv'`` to the FEEC HDiv-VIM.
 
-``rad.Solve`` operates on a Radia CONTAINER of polyhedra; the HDiv-VIM
+``radia.Solve`` operates on a Radia CONTAINER of polyhedra; the HDiv-VIM
 (:func:`radia.vim.Solve`) operates on an NGSolve MESH.  A soft-iron
 container's ``mu_r`` (applied via ``MatApl``) and its source NGSolve mesh are NOT
 recoverable from a Radia container handle (Radia exposes no per-element vertex /
@@ -9,15 +9,15 @@ material getter), so this bridge keeps a registry populated at build time by
 
     {iron_container -> dict(mesh, mu_r, bh_table, handles)}
 
-``rad.Solve(cont, demag_backend='hdiv')`` then looks up every registered iron in
+``radia.Solve(cont, demag_backend='hdiv')`` then looks up every registered iron in
 ``cont``, builds the applied field ``H_ext`` from the remaining source members
-(``rad.RadiaField(.., 'h')``), and runs ``radia.vim.Solve`` for one body or
+(``radia.FieldCoefficient(.., 'h')``), and runs ``radia.vim.Solve`` for one body or
 ``radia.vim.SolveCoupled`` for several.  It writes each element magnetization
 back through ``ObjSetM`` and registers the persistent BDM field evaluators so
-that ``rad.Fld`` / ``rad.ObjM`` reflect the coupled HDiv-VIM solution.
+that ``radia.Field`` / ``radia.ObjM`` reflect the coupled HDiv-VIM solution.
 
 Element types: HDiv-VIM is BDM1/BDM2 on a pure-TET, pure-HEX, or pure-WEDGE mesh, and is
-radia's soft-iron demag route.  rad.Solve's 'auto' split
+radia's soft-iron demag route.  radia.Solve's 'auto' split
 (:func:`is_hdiv_eligible`) dispatches a mesh-backed TET / HEX / WEDGE iron to the HDiv-VIM
 (:func:`radia.vim.Solve`, order=1 or 2), INCLUDING IMA image symmetry (the tet QuadDotRefl + the hex/wedge
 reflected-block QuadBlockHex/Wedge(mask)).  On a genuinely reflection-matched full/reduced mesh, the
@@ -25,11 +25,11 @@ material solve and reconstructed field obey the roundoff contract; ordinary non-
 also contain discretization error.  A MIXED / pyramid mesh-backed iron is not yet HDiv-covered and fails loud
 instead of falling back.  The per-element write-back container is ObjTetrahedron / ObjHexahedron / ObjWedge,
 so all three round-trip ``ObjSetM`` /
-``rad.Fld``.  If ``image=`` is used, dispatch also materializes the mirror-image polyhedra after the
-HDiv solve.  The solved Radia container therefore redirects ``rad.Fld`` to the full field object of that
+``radia.Field``.  If ``image=`` is used, dispatch also materializes the mirror-image polyhedra after the
+HDiv solve.  The solved Radia container therefore redirects ``radia.Field`` to the full field object of that
 reduced solution, while the HDiv solve itself still runs on the reduced mesh.
 """
-import radia as rad
+import radia
 
 _DEMAG_REGISTRY = {}   # iron container handle -> dict(mesh, mu_r, bh_table, handles)
 _KNOWN_CONTAINER_MEMBERS = {}  # container handle -> member handles known to be safe for ObjCntStuf-free lookup
@@ -80,7 +80,7 @@ def _delete_handles(handles):
     """Best-effort cleanup for explicit IMA field images from a previous solve."""
     for h in list(handles or []):
         try:
-            rad.UtiDel(h)
+            radia.UtiDel(h)
         except Exception:
             pass
 
@@ -104,7 +104,7 @@ def field_solution_for(handle):
 def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, verbose=False,
                         order=1):
     """Build a soft-iron Radia container from an NGSolve ``mesh`` AND register it so
-    ``rad.Solve`` can dispatch the FEEC HDiv-VIM backend.
+    ``radia.Solve`` can dispatch the FEEC HDiv-VIM backend.
 
     The returned container is registered for the FEEC HDiv-VIM backend.  Exactly one of ``mu_r`` (linear) or
     ``bh_table`` (nonlinear ``[[H,B],...]``) must be given.
@@ -112,15 +112,15 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     TET, HEX, and WEDGE meshes all build a container.  The 'auto' backend routes pure
     TET / HEX / WEDGE meshes to HDiv-VIM (order=1 or 2); mixed / pyramid meshes fail loud until
     HDiv coverage is added.  The per-element ObjTetrahedron / ObjHexahedron / ObjWedge
-    round-trips ``ObjSetM`` + ``rad.Fld``.
+    round-trips ``ObjSetM`` + ``radia.Field``.
     """
     from radia.netgen_mesh_import import netgen_mesh_to_radia
     if (mu_r is None) == (bh_table is None):
         raise ValueError("vim.MeshSoftIron: give exactly one of mu_r (linear) or bh_table (nonlinear)")
     vertices = _mesh_element_vertices(mesh, material_filter=material_filter)
-    # rad.Solve dispatches vim.Solve on the whole registered mesh, so a filter
+    # radia.Solve dispatches vim.Solve on the whole registered mesh, so a filter
     # that drops elements could never be solved (and would fail only at
-    # rad.Solve with an element-count mismatch).  Reject it here.
+    # radia.Solve with an element-count mismatch).  Reject it here.
     if material_filter is not None and len(vertices) != int(mesh.ne):
         raise NotImplementedError(
             "vim.MeshSoftIron: material_filter selected %d of %d volume elements; the HDiv "
@@ -138,11 +138,11 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
             f"vim.MeshSoftIron: mesh import produced {len(handles)} Radia handles but "
             f"{len(vertices)} element vertex records; material_filter/order drift?"
         )
-    # Apply the soft-iron material to keep ObjM/Fld material metadata meaningful.
-    mat = rad.MatLin(float(mu_r)) if mu_r is not None else rad.MatSatIsoTab(bh_table)
+    # Apply the soft-iron material to keep ObjM/Field material metadata meaningful.
+    mat = radia.MatLin(float(mu_r)) if mu_r is not None else radia.MatSatIsoTab(bh_table)
     for h in handles:
-        rad.MatApl(h, mat)
-    cont = rad.ObjCnt(handles)
+        radia.MatApl(h, mat)
+    cont = radia.ObjCnt(handles)
     register_container(cont, handles)
     _DEMAG_REGISTRY[cont] = dict(mesh=mesh, mu_r=mu_r, bh_table=bh_table, order=order,
                                   handles=list(handles), vertices=vertices, image_handles=[],
@@ -170,7 +170,7 @@ def soft_iron_from_vol(vol_path, mu_r=None, bh_table=None, material_filter=None,
 
 
 def is_registered(top):
-    """True if ``top`` (a rad.Solve object handle) IS, or CONTAINS, a soft-iron body registered via
+    """True if ``top`` (a radia.Solve object handle) IS, or CONTAINS, a soft-iron body registered via
     ``vim.MeshSoftIron``.  Used by radia.Solve to find a mesh-backed soft iron, route the default
     'auto' split (pure TET/HEX/WEDGE -> HDiv-VIM; unsupported meshes fail loud), and leave everything else
     (mesh-less soft iron / fixed-M PM) on the C++ solve.  Read-only, never raises."""
@@ -185,7 +185,7 @@ def is_hdiv_eligible(top):
 
     This is the ``auto`` eligibility for the FEEC HDiv-VIM, Radia's soft-iron
     demag route.  Multiple eligible bodies dispatch through ``vim.SolveCoupled``.
-    A MIXED / pyramid mesh-backed iron is NOT yet HDiv-covered, so rad.Solve's 'auto' split rejects it.
+    A MIXED / pyramid mesh-backed iron is NOT yet HDiv-covered, so radia.Solve's 'auto' split rejects it.
     Mesh-less surface-charge soft iron is retired in Radia.  Read-only, never raises."""
     import ngsolve as ng
     irons = ([top] if top in _DEMAG_REGISTRY else [
@@ -220,8 +220,8 @@ def _find_registered_irons(top):
         return irons, [member for member in members if member not in iron_set]
     else:
         raise NotImplementedError(
-            "demag_backend='hdiv': rad.Solve received no HDiv-registered soft-iron body.  Build the "
-            "iron via radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=) so rad.Solve can dispatch "
+            "demag_backend='hdiv': radia.Solve received no HDiv-registered soft-iron body.  Build the "
+            "iron via radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=) so radia.Solve can dispatch "
             "the FEEC HDiv-VIM, or call radia.vim.Solve(mesh, ...) directly.")
 
 
@@ -243,7 +243,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
     if image is None and len(solve_args) >= 4 and solve_args[3]:
         image = solve_args[3]
     if solve_kwargs:
-        raise TypeError(f"unsupported rad.Solve keyword(s) for HDiv-VIM dispatch: {sorted(solve_kwargs)}")
+        raise TypeError(f"unsupported radia.Solve keyword(s) for HDiv-VIM dispatch: {sorted(solve_kwargs)}")
 
     irons, sources = _find_registered_irons(top)
     registrations = [_DEMAG_REGISTRY[iron] for iron in irons]
@@ -252,7 +252,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
 
     # applied field H_ext = the source members' H field (coils / ObjBckg), as an NGSolve CF
     if sources:
-        H_ext = rad.RadiaField(rad.ObjCnt(list(sources)), 'h')
+        H_ext = radia.FieldCoefficient(radia.ObjCnt(list(sources)), 'h')
     else:
         H_ext = ngsolve.CoefficientFunction((0.0, 0.0, 0.0))
 
@@ -283,8 +283,8 @@ def dispatch(top, *solve_args, **solve_kwargs):
                 f"demag_backend='hdiv': element/M count mismatch ({len(handles)} Radia handles vs "
                 f"{len(M)} HDiv elements) -- mesh and registered handles are out of sync.")
         for handle, magnetization in zip(handles, M):
-            rad.ObjSetM(handle, [float(value) for value in magnetization])
-    # Register the full HDiv solution for rad.Fld.  The iron handle contributes
+            radia.ObjSetM(handle, [float(value) for value in magnetization])
+    # Register the full HDiv solution for radia.Field.  The iron handle contributes
     # only its solved magnetization; the top handle also includes its Radia
     # source objects.  IMA is evaluated from the C++ BDM1/BDM2 field itself.
         _FIELD_SOLUTIONS[iron] = {
@@ -296,7 +296,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
     else:
         source_object = None
         if sources:
-            source_object = sources[0] if len(sources) == 1 else rad.ObjCnt(list(sources))
+            source_object = sources[0] if len(sources) == 1 else radia.ObjCnt(list(sources))
         record = {"results": tuple(body_results), "source_object": source_object}
         if len(body_results) == 1:
             record["result"] = body_results[0]
@@ -306,7 +306,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
             reg["field_solution_keys"].append(top)
 
     returned["field_contract"] = (
-        "rad.Fld evaluates the persistent C++ HDiv charge field; IMA reflects the solution without "
+        "radia.Field evaluates the persistent C++ HDiv charge field; IMA reflects the solution without "
         "piecewise-constant image objects"
     )
     returned["hdiv_body_count"] = len(body_results)

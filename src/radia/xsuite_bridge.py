@@ -40,11 +40,11 @@ class AxisAlignedBox:
 
 
 class RadiaBatchFieldMap:
-    """Vectorized Xsuite field-map callable backed by ``radia.Fld``.
+    """Vectorized Xsuite field-map callable backed by ``radia.Field``.
 
     ``evaluator`` is injectable so the adapter and its unit contract can be
     tested without constructing a native Radia object.  Production callers
-    normally leave it unset, in which case ``radia.Fld`` is imported lazily.
+    normally leave it unset, in which case ``radia.Field`` is imported lazily.
     """
 
     def __init__(self, radia_object: int, evaluator: FieldEvaluator | None = None):
@@ -56,7 +56,7 @@ class RadiaBatchFieldMap:
             return self._evaluator
         import radia
 
-        return radia.Fld
+        return radia.Field
 
     def __call__(self, x: object, y: object, z: object) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         x_arr, y_arr, z_arr = np.broadcast_arrays(

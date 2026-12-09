@@ -26,7 +26,7 @@ import math
 import numpy as np
 import pytest
 
-import radia as rad
+import radia
 from radia.biot_savart import h_filament, h_segments
 
 MU0 = 4.0e-7 * math.pi
@@ -75,10 +75,10 @@ def test_filament_loop_onaxis_bz_phi_independent():
     vals = []
     for pd in PHIS_DEG:
         pts = _quad_loop_pts(math.radians(pd))
-        rad.UtiDelAll()
-        h = rad.ObjFlmCur(pts, 1.0)
-        vals.append(rad.Fld(h, 'b', obs)[2])
-    rad.UtiDelAll()
+        radia.UtiDelAll()
+        h = radia.ObjFlmCur(pts, 1.0)
+        vals.append(radia.Field(h, 'b', obs)[2])
+    radia.UtiDelAll()
 
     vals = np.array(vals)
     mean = vals.mean()
@@ -101,10 +101,10 @@ def test_filament_negx_segment_matches_reference():
     start = [0.057402, 0.138582, -0.0125]
     end = [-0.057402, 0.138582, -0.0125]
 
-    rad.UtiDelAll()
-    h = rad.ObjFlmCur([start, end], 1.0)
-    Bz = rad.Fld(h, 'b', obs)[2]
-    rad.UtiDelAll()
+    radia.UtiDelAll()
+    h = radia.ObjFlmCur([start, end], 1.0)
+    Bz = radia.Field(h, 'b', obs)[2]
+    radia.UtiDelAll()
 
     Bz_ref = MU0 * h_filament(start, end, obs, 1.0)[2]
     assert Bz_ref != 0.0
@@ -113,10 +113,10 @@ def test_filament_negx_segment_matches_reference():
     )
 
     # The same wire traversed +x with reversed current must give the same field.
-    rad.UtiDelAll()
-    h_rev = rad.ObjFlmCur([end, start], -1.0)
-    Bz_rev = rad.Fld(h_rev, 'b', obs)[2]
-    rad.UtiDelAll()
+    radia.UtiDelAll()
+    h_rev = radia.ObjFlmCur([end, start], -1.0)
+    Bz_rev = radia.Field(h_rev, 'b', obs)[2]
+    radia.UtiDelAll()
     assert abs(Bz - Bz_rev) <= RTOL * abs(Bz_ref)
 
 
@@ -135,10 +135,10 @@ def test_filament_axis_aligned_all_six_directions():
     for name, d in axes.items():
         start = [c[i] - d[i] / 2 for i in range(3)]
         end = [c[i] + d[i] / 2 for i in range(3)]
-        rad.UtiDelAll()
-        h = rad.ObjFlmCur([start, end], 1.0)
-        B = np.array(rad.Fld(h, 'b', obs))
-        rad.UtiDelAll()
+        radia.UtiDelAll()
+        h = radia.ObjFlmCur([start, end], 1.0)
+        B = np.array(radia.Field(h, 'b', obs))
+        radia.UtiDelAll()
         B_ref = MU0 * h_filament(start, end, obs, 1.0)
         err = np.linalg.norm(B - B_ref)
         assert err <= RTOL * (np.linalg.norm(B_ref) + 1e-30), (
@@ -162,10 +162,10 @@ def test_filament_full_circle_matches_loop_formula():
            for k in range(nseg + 1)]
     obs = [0.0, 0.0, d]
 
-    rad.UtiDelAll()
-    h = rad.ObjFlmCur(pts, I)
-    Bz = rad.Fld(h, 'b', obs)[2]
-    rad.UtiDelAll()
+    radia.UtiDelAll()
+    h = radia.ObjFlmCur(pts, I)
+    Bz = radia.Field(h, 'b', obs)[2]
+    radia.UtiDelAll()
 
     Bz_analytic = MU0 * I * a ** 2 / (2.0 * (a ** 2 + d ** 2) ** 1.5)
     assert abs(Bz - Bz_analytic) <= 1e-4 * abs(Bz_analytic), (

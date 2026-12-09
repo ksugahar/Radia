@@ -22,7 +22,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 try:
-	import radia as rad
+	import radia
 except ImportError as e:
 	print(f"Error: Could not import radia module: {e}")
 	print("Make sure Radia is built with: Build.ps1")
@@ -53,11 +53,11 @@ for i in range(n_magnets):
 	size = [20, 20, 20]  # mm
 	magnetization = [0, 0, 1.0]  # T
 
-	mag = rad.magnet_box(center, size, magnetization)
+	mag = radia.magnet_box(center, size, magnetization)
 	magnets.append(mag)
 
 # Create group
-group = rad.ObjCnt(magnets)
+group = radia.ObjCnt(magnets)
 
 print(f"Created group with {len(magnets)} magnets")
 print("[PASS] Test 1")
@@ -73,7 +73,7 @@ print("-"*70)
 
 try:
 	# Try to access HMatrix function (if Python binding exists)
-	if hasattr(rad, 'ObjHMatrix'):
+	if hasattr(radia, 'ObjHMatrix'):
 		print("ObjHMatrix function found in radia module")
 		print("[PASS] Test 2")
 		hmatrix_available = True
@@ -111,7 +111,7 @@ t_start = time.time()
 
 fields_direct = []
 for point in test_points:
-	B = rad.Fld(group, 'b', point)
+	B = radia.Field(group, 'b', point)
 	fields_direct.append(B)
 
 t_direct = time.time() - t_start
@@ -155,7 +155,7 @@ print(f"Evaluating field at {n_points} grid points...")
 t_start = time.time()
 
 for point in grid_points:
-	B = rad.Fld(group, 'b', point)
+	B = radia.Field(group, 'b', point)
 
 t_grid = time.time() - t_start
 
@@ -182,9 +182,9 @@ print("    - Kernel function (Biot-Savart law)")
 print("    - Field evaluation infrastructure")
 print()
 print("  [*] Python Binding Pending (Phase 4):")
-print("    - rad.ObjHMatrix() function")
+print("    - radia.ObjHMatrix() function")
 print("    - Configuration parameter passing")
-print("    - Integration with rad.Fld()")
+print("    - Integration with radia.Field()")
 print()
 print("Next Steps:")
 print("  1. Implement Python bindings in radpy.cpp (Phase 4)")

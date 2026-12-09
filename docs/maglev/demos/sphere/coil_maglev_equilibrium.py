@@ -43,7 +43,7 @@ import sys
 
 import numpy as np
 
-import radia as rad
+import radia
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -81,12 +81,12 @@ def build_coil():
     of the on-axis analytic formula (turns are co-located, thin coil)."""
     phis = np.linspace(0.0, 2.0 * np.pi, NSEG + 1)
     pts = [[R_COIL * np.cos(p), R_COIL * np.sin(p), 0.0] for p in phis]
-    return rad.ObjFlmCur(pts, NI)
+    return radia.ObjFlmCur(pts, NI)
 
 
 def field_on_axis(coil, z):
     """Peak field amplitude vector B0(z) [Tesla] on the coil axis."""
-    return np.asarray(rad.Fld(coil, "b", [0.0, 0.0, float(z)]), dtype=float)
+    return np.asarray(radia.Field(coil, "b", [0.0, 0.0, float(z)]), dtype=float)
 
 
 def b2_on_axis(coil, zs):
@@ -116,7 +116,7 @@ def main():
           f"I0 = {I_PEAK:.1f} A (peak)  ->  NI = {NI:.0f} At")
     print(f"freq:    f = {F_HZ/1e3:.1f} kHz")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         coil = build_coil()
 
@@ -335,7 +335,7 @@ def main():
         plot(zs, Fz, WEIGHT, z_star, F_peak, z_peak)
 
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def plot(zs, Fz, weight, z_star, F_peak, z_peak):

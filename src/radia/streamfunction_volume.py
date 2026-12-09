@@ -225,16 +225,16 @@ def bz_segments(wires, currents, obs):
 
 
 def bz_radia(wires, currents, obs):
-    """Independent cross-check: Bz from Radia rad.ObjFlmCur + rad.Fld."""
-    import radia as rad
-    rad.UtiDelAll()
+    """Independent cross-check: Bz from Radia radia.ObjFlmCur + radia.Field."""
+    import radia
+    radia.UtiDelAll()
     objs = []
     for W, I in zip(wires, currents):
         pts = [[float(px), float(py), float(pz)] for (px, py, pz) in W]
-        objs.append(rad.ObjFlmCur(pts, float(I)))
-    cnt = rad.ObjCnt(objs)
-    out = [float(rad.Fld(cnt, "b", list(p))[2]) for p in obs]
-    rad.UtiDelAll()
+        objs.append(radia.ObjFlmCur(pts, float(I)))
+    cnt = radia.ObjCnt(objs)
+    out = [float(radia.Field(cnt, "b", list(p))[2]) for p in obs]
+    radia.UtiDelAll()
     return np.array(out)
 
 

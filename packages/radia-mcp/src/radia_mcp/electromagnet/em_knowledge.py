@@ -473,7 +473,7 @@ example and its C-yoke and analytic sphere evidence.
 
 ```python
 from ngsolve import *
-import radia as rad
+import radia
 
 mesh = Mesh("magnet.vol")
 
@@ -496,9 +496,9 @@ mu_cf = mesh.MaterialCF({
 coeff = mu_cf * kelvin_weight
 
 # Coil source field (Biot-Savart, no mesh needed)
-rad.UtiDelAll()
+radia.UtiDelAll()
 coil_objs = coil_builder.to_radia()
-Hs = rad.RadiaField(rad.ObjCnt(coil_objs), 'h')
+Hs = radia.FieldCoefficient(radia.ObjCnt(coil_objs), 'h')
 
 # Omega-reduced formulation
 fes = Periodic(H1(mesh, order=2, dirichlet="kelvin_ext"))
@@ -585,7 +585,7 @@ This means:
 
 ## Comparison with Standard Methods
 
-| Feature | Picard (rad.Solve) | Newton | Hantila |
+| Feature | Picard (radia.Solve) | Newton | Hantila |
 |---------|-------------------|--------|---------|
 | Matrix factorization | Every iteration | Every iteration | **Once** |
 | Jacobian needed | No | Yes (dM/dH) | **No** |
@@ -618,7 +618,7 @@ result = solve_hantila(
 M = result['M']       # (n_elem, 3) in A/m
 H = result['H']       # (n_elem, 3) in A/m
 iters = result['iterations']
-B = rad.Fld(iron_container, 'b', [0, 0, 0.05])
+B = radia.Field(iron_container, 'b', [0, 0, 0.05])
 ```
 
 ## Alpha Selection
@@ -657,7 +657,7 @@ simulation. The Play model is recommended (faster, no sign constraints).
 from radia.hysteresis_io import load_hys_file
 
 K, eta, f_k_tables = load_hys_file('material.hys')
-mat = rad.MatPlayHysteresis(K, eta, f_k_tables)
+mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
 # K: number of play operators
 # eta: ndarray[K], play thresholds in Tesla
 # f_k_tables: list of (r_array, f_array) tuples (shape functions)
@@ -666,7 +666,7 @@ mat = rad.MatPlayHysteresis(K, eta, f_k_tables)
 ## Energy Model
 
 ```python
-mat = rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
+mat = radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
 # Same parameters + eps convergence tolerance
 # Requires non-negative, monotonically increasing shape functions
 ```
@@ -685,14 +685,14 @@ mat = rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
 Both models support state save/restore for quasi-static stepping:
 
 ```python
-rad.MatApl(iron, mat)
+radia.MatApl(iron, mat)
 
 # After each converged time step:
-rad.MatHysCommitState(mat)           # Commit state for next step
+radia.MatHysCommitState(mat)           # Commit state for next step
 
 # Save/restore for branching or checkpointing:
-state = rad.MatHysSaveState(mat)     # Save (ndarray, length K*9)
-rad.MatHysRestoreState(mat, state)   # Restore
+state = radia.MatHysSaveState(mat)     # Save (ndarray, length K*9)
+radia.MatHysRestoreState(mat, state)   # Restore
 ```
 
 ## Integration with Hantila Solver
@@ -712,10 +712,10 @@ for step, H_ext in enumerate(excitation_sequence):
 
     # Commit converged state
     for h in handles:
-        rad.MatHysCommitState(h)
+        radia.MatHysCommitState(h)
 
     # Extract B at gap center
-    B_gap = rad.Fld(iron, 'b', [0, 0, 0])
+    B_gap = radia.Field(iron, 'b', [0, 0, 0])
     print(f"Step {step}: B_gap = {B_gap[2]:.4f} T")
 ```
 """
@@ -744,11 +744,11 @@ of a C-type dipole, IMA replaces 3/4 of the elements with image contributions.
 ```python
 # Dipole: Bz field, X-Z quarter model
 # Bz is parallel to X-mirror, perpendicular to Z-mirror
-rad.Solve(container, 0.0001, 100, 0, image='+x-z')
+radia.Solve(container, 0.0001, 100, 0, image='+x-z')
 
 # Quadrupole: Bx field, X-Z quarter model
 # Bx is perpendicular to X-mirror, parallel to Z-mirror
-rad.Solve(container, 0.0001, 100, 0, image='-x+z')
+radia.Solve(container, 0.0001, 100, 0, image='-x+z')
 ```
 
 ## How to Determine Signs
@@ -788,7 +788,7 @@ Mesh-backed HDiv-VIM accepts the image contract on its supported geometry and
 material routes:
 
 ```python
-rad.Solve(container, image='+x-z')
+radia.Solve(container, image='+x-z')
 ```
 
 Do not select retired legacy BiCGSTAB/HACApK relaxation methods. Check the
@@ -915,7 +915,7 @@ Where:
 
 ```python
 import numpy as np
-import radia as rad
+import radia
 
 # Sample field on a circle at z=0 (mid-plane)
 R_ref = 0.010  # 10 mm reference radius
@@ -926,8 +926,7 @@ pts = np.column_stack([R_ref * np.cos(theta),
                        np.zeros(N_pts)])
 
 # Get field at sample points
-B = np.array([rad.Fld(container, 'b', p.tolist()) for p in pts])
-# or use batch: B = rad.Fld(container, 'b', pts.tolist())
+B = radia.Field(container, 'b', pts)
 
 # Complex field: By + i*Bx
 B_complex = B[:, 1] + 1j * B[:, 0]

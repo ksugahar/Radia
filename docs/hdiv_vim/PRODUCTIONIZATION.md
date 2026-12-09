@@ -16,13 +16,13 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   not expose or transport geometry-cache dictionaries.
 - TET/HEX/WEDGE and 2D planar paths have validation coverage under
   `validation_test/feec/`.
-- `rad.Fld` is part of the public contract after HDiv write-back.
+- `radia.Field` is part of the public contract after HDiv write-back.
 - BDM1/BDM2 solve results own a persistent C++ field evaluator: NumPy target buffers,
   one-pass IMA, TaskManager observation parallelism, analytic tet near kernels,
   and a guarded large-map quadrupole tree.  IMA auto evaluation remains direct
   to preserve the reduced/full roundoff contract.
 - On geometrically and topologically symmetric full/reduced hex meshes, the
-  persistent `rad.Fld` evaluator is locked at the roundoff-level contract
+  persistent `radia.Field` evaluator is locked at the roundoff-level contract
   (`< 10 eps` relative error).  The mapped BDM2 prescribed-source gate is
   `2.75 eps` on historical_cpu_worker.  Independent material solves retain their separately
   reported Krylov/reduction error budget.
@@ -141,7 +141,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   path for normal-discontinuous `B_r`.
 - A `rad.Solve` container with multiple eligible `vim.MeshSoftIron` bodies
   dispatches to the same coupled solve.  Per-body magnetization is written back
-  independently, while top-level `rad.Fld` sums every persistent BDM1/BDM2 field
+  independently, while top-level `radia.Field` sums every persistent BDM1/BDM2 field
   and the ordinary Radia source objects.
 - `vim.CoupledHistoryBody` and `vim.SolveCoupledHysteresis` couple one or more
   stateful EnergyStop/Play PMs to independent linear/nonlinear HDiv bodies.
@@ -163,7 +163,7 @@ Before release or `development/build host`/`compute-host` deployment:
 - record charge count, HDiv DoF, H-matrix compression, build time, solve time,
   iteration count, and machine label;
 - record field source count, evaluator build time, selected direct/tree route,
-  observation count, direct-reference error, and public `rad.Fld` wall time;
+  observation count, direct-reference error, and public `radia.Field` wall time;
 - for prescribed magnetization, record its L2 projection residual, confirm no
   Gram H-matrix was built, compare native-CF and direct fields, and verify the
   source coefficients are unchanged after the iron solve;

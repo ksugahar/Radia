@@ -34,12 +34,12 @@ def run(case):
         from coil_model import create_beam_steering_coil
         coil, parameters = create_beam_steering_coil()
         xs, ys = np.linspace(-0.40, 0.80, 55), np.linspace(-0.80, 0.80, 70)
-        field = np.array([[radia.Fld(coil, "b", [float(x), float(y), 0.0])
+        field = np.array([[radia.Field(coil, "b", [float(x), float(y), 0.0])
                            for x in xs] for y in ys])
         probes = np.array([[-0.3, 0.1, 0.0], [0.0, 0.0, 0.0], [0.7, -0.1, 0.0]])
-        base = np.array([radia.Fld(coil, "b", p.tolist()) for p in probes])
+        base = radia.Field(coil, "b", probes)
         radia.ObjScaleCur(coil, -1.0)
-        reverse = np.array([radia.Fld(coil, "b", p.tolist()) for p in probes])
+        reverse = radia.Field(coil, "b", probes)
         error = float(np.linalg.norm(reverse + base) / np.linalg.norm(base))
         checks = {"finite_field": bool(np.isfinite(field).all()),
                   "nonzero_field": bool(np.linalg.norm(field) > 0),

@@ -84,7 +84,7 @@ def test_dims_and_center_not_flagged_as_mag():
 
 
 def test_non_constructor_vector_ok():
-    assert _h(check_magnetization_looks_tesla, "B = rad.Fld(c,'b',[0,0,0.1])") == []
+    assert _h(check_magnetization_looks_tesla, "B = rad.Field(c,'b',[0,0,0.1])") == []
 
 
 # ── cp932 stdout rewrap (breaks Jupyter) ──

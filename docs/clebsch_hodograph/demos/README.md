@@ -710,7 +710,7 @@ iron pole face is a scalar-potential **equipotential**, and *deviation from it
   T·m`, integrated spurious (n=3,5) ≈ 8 % (the ends + finite pole width — the
   part the next rung's re-shaping targets). Figure left: the on-axis `B_z(y)`
   (flat body + fringe).
-  Two engineering notes baked in: **RadiaField (Biot-Savart) is not thread-safe
+  Two engineering notes baked in: **FieldCoefficient (Biot-Savart) is not thread-safe
   under TaskManager** — the source LinearForm + field readout assemble serially,
   only the stiffness+solve are wrapped; and the CoilBuilder racetrack arcs curve
   toward −x (start at +R to centre it). It also **reads the equipotential as the

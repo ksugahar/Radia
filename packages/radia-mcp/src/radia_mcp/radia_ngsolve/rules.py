@@ -865,9 +865,9 @@ def _line_pattern_rule(name: str, doc: str, pattern: str, severity: str, rule: s
 
 
 check_objbckg_no_lambda = _line_pattern_rule(
-    "check_objbckg_no_lambda", "CRITICAL: rad.ObjBckg() must receive a callable, not a list.",
-    r'rad\.ObjBckg\s*\(\s*\[', 'CRITICAL', 'objbckg-needs-callable',
-    'rad.ObjBckg() requires a callable, not a list. Use: rad.ObjBckg(lambda p: [Bx, By, Bz])',
+    "check_objbckg_no_lambda", "CRITICAL: radia.ObjBckg() must receive a callable, not a list.",
+    r'\brad(?:ia)?\.ObjBckg\s*\(\s*\[', 'CRITICAL', 'objbckg-needs-callable',
+    'radia.ObjBckg() requires a callable, not a list. Use: radia.ObjBckg(lambda p: [Bx, By, Bz])',
     skip_comments=False)
 
 
@@ -922,7 +922,7 @@ check_removed_fldunits = _line_pattern_rule(
 check_removed_fldbatch = _line_pattern_rule(
     "check_removed_fldbatch", "HIGH: FldBatch/FldA/FldPhi removed.",
     r'(?:rad\.)?(?:FldBatch|FldA|FldPhi)\s*\(', 'HIGH', 'removed-fldbatch',
-    'Use rad.Fld(obj, field_type, points) with (N,3) for batch.', skip_comments=True)
+    'Use radia.Field(obj, field_type, points) with (N,3) for batch.', skip_comments=True)
 
 
 def check_removed_solver_apis(filepath: str, lines: List[str]) -> List[Dict]:
@@ -1376,7 +1376,7 @@ def check_netgen_scale_after_generate(filepath: str, lines: List[str]) -> List[D
 def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List[Dict]:
     """CRITICAL: a coil's magnetic SCALAR potential must not drive a reduced-Omega FEM.
 
-    A current loop's magnetic scalar potential Omega_s (= -rad.Fld(coil, 'phi'),
+    A current loop's magnetic scalar potential Omega_s (= -radia.Field(coil, 'phi'),
     the solid-angle potential) is MULTIVALUED -- it jumps by the ampere-turns NI
     across the loop's spanning surface.  For a coil that links the iron magnetic
     circuit (any real electromagnet), using Omega_s as a Dirichlet LIFT on the
@@ -1387,7 +1387,7 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
 
     The production accelerator-magnet pipeline (``calc_accel_magnet.py``) does it
     correctly: the source enters as the single-valued VECTOR field
-    ``H_s = rad.RadiaField(coil, 'h')`` in a VOLUME integral,
+    ``H_s = radia.FieldCoefficient(coil, 'h')`` in a VOLUME integral,
 
         a += mu * grad(u) * grad(v) * dx
         f += mu * H_s * grad(v) * dx          # H = H_s - grad(Omega)
@@ -1402,14 +1402,14 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
     if os.path.basename(filepath) == 'scalar_potential_solver.py':
         return findings
     text = '\n'.join(lines)
-    has_phi = bool(re.search(r"(?:RadiaField|rad\.Fld)\s*\([^)]*['\"]phi['\"]", text))
+    has_phi = bool(re.search(r"(?:FieldCoefficient|\brad(?:ia)?\.Field)\s*\([^)]*['\"]phi['\"]", text))
     calls_total_reduced = 'solve_total_reduced_potential' in text
     if not (has_phi or calls_total_reduced):
         return findings
 
     # Track variables bound to a coil scalar potential: direct + one-level aliases.
     phi_assign = re.compile(
-        r"^(\w+)\s*=\s*[^#\n]*(?:RadiaField|rad\.Fld)\s*\([^)]*['\"]phi['\"]")
+        r"^(\w+)\s*=\s*[^#\n]*(?:FieldCoefficient|\brad(?:ia)?\.Field)\s*\([^)]*['\"]phi['\"]")
     phi_vars = set()
     in_doc = False
     for line in lines:
@@ -1456,7 +1456,7 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
         m = set_from_phi.search(code)
         if m and 'BND' not in code and 'Boundaries(' not in code:
             arg = m.group(2)
-            if re.search(r"(?:RadiaField|rad\.Fld)\s*\([^)]*['\"]phi['\"]", arg) \
+            if re.search(r"(?:FieldCoefficient|\brad(?:ia)?\.Field)\s*\([^)]*['\"]phi['\"]", arg) \
                     or any(re.search(r'\b' + re.escape(pv) + r'\b', arg) for pv in phi_vars):
                 phi_vars.add(m.group(1))
 
@@ -1472,7 +1472,7 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
         # (a) a coil scalar potential used as a boundary Dirichlet lift
         is_bnd_set = ('.Set(' in code and ('BND' in code or 'Boundaries(' in code))
         if is_bnd_set:
-            uses_phi = bool(re.search(r"(?:RadiaField|rad\.Fld)\s*\([^)]*['\"]phi['\"]", code)) \
+            uses_phi = bool(re.search(r"(?:FieldCoefficient|\brad(?:ia)?\.Field)\s*\([^)]*['\"]phi['\"]", code)) \
                 or any(re.search(r'\b' + re.escape(pv) + r'\b', code) for pv in phi_vars)
             if uses_phi:
                 findings.append({
@@ -1480,12 +1480,12 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
                     'severity': 'CRITICAL',
                     'rule': 'coil-scalar-potential-as-lift',
                     'message': (
-                        "A coil magnetic SCALAR potential (rad.Fld/RadiaField 'phi') is "
+                        "A coil magnetic SCALAR potential (radia.Field/FieldCoefficient 'phi') is "
                         "used as a Dirichlet boundary LIFT (.Set(..., BND, ...)). The "
                         "coil scalar potential is MULTIVALUED (solid angle, jumps by NI) "
                         "for any current loop linking iron, so this lift is ill-posed -> "
                         "~100% wrong air/gap field (mesh-independent). Drive the reduced-"
-                        "Omega FEM with the VECTOR source H_s = rad.RadiaField(coil,'h') in "
+                        "Omega FEM with the VECTOR source H_s = radia.FieldCoefficient(coil,'h') in "
                         "a VOLUME integral (H = H_s - grad(Omega)), as calc_accel_magnet.py "
                         "does: f += mu * H_s * grad(v) * dx."
                     ),
@@ -1501,7 +1501,7 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
                     "for coil sources: it couples the coil via its MULTIVALUED scalar "
                     "potential Omega_s on the iron boundary -> ~100% wrong gap field "
                     "(validated only on uniform sources). Use solve_single_potential / "
-                    "solve_nonlinear_newton, which use the vector H_s = RadiaField(coil,'h')."
+                    "solve_nonlinear_newton, which use the vector H_s = FieldCoefficient(coil,'h')."
                 ),
             })
     return findings

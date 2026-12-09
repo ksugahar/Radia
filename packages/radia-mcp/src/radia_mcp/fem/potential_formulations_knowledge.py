@@ -316,12 +316,12 @@ regime the reduced-Omega cannot reach.
 
 ```python
 from ngsolve import *
-import radia as rad
+import radia
 NU0 = 1.0 / mu0
 def mur_B(Bm):                                  # Froehlich (or any monotone nu)
     return 1.0 + (mur0 - 1.0) / (1.0 + (Bm / Bk)**2)
 Bs = GridFunction(VectorL2(mesh, order=1))
-Bs.Set(mu0 * rad.RadiaField(coils, "h"))        # Biot-Savart, project ONCE
+Bs.Set(mu0 * radia.FieldCoefficient(coils, "h"))        # Biot-Savart, project ONCE
 fes = HCurl(mesh, order=1, dirichlet="outer"); u, v = fes.TnT()
 Ar = GridFunction(fes); eps = 1e-6 * NU0
 for it in range(niter):                          # B-input Picard

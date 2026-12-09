@@ -1,17 +1,17 @@
 #!/usr/bin/env python
 """
-Verify RadiaField batch evaluation performance
+Verify FieldCoefficient batch evaluation performance
 
-This script benchmarks the RadiaField CoefficientFunction evaluation
+This script benchmarks the FieldCoefficient CoefficientFunction evaluation
 for use with GridFunction.Set() in NGSolve.
 
-The rad.RadiaField module uses batch evaluation to efficiently compute
+The radia.FieldCoefficient module uses batch evaluation to efficiently compute
 field values at multiple points simultaneously, which is critical for
 GridFunction projection performance.
 
 This verifies:
 1. Batch evaluation works correctly
-2. Field values match rad.Fld() at test points
+2. Field values match radia.Field() at test points
 3. GridFunction.Set() performance is acceptable
 
 Reference: verify_curl_A_equals_B.py
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(_script_dir, '..', '..', '..', 'src', 'radia'))
 os.chdir(_script_dir)
 
 import numpy as np
-import radia as rad
+import radia
 
 
 try:
@@ -45,7 +45,7 @@ except ImportError as e:
     sys.exit(1)
 
 print('=' * 70)
-print('RadiaField Batch Evaluation Verification')
+print('FieldCoefficient Batch Evaluation Verification')
 print('=' * 70)
 
 # =============================================================================
@@ -55,7 +55,7 @@ print()
 print('[Step 1] Creating Radia rectangular magnet')
 print('-' * 70)
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Create rectangular magnet using ObjHexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
@@ -72,7 +72,7 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = rad.ObjHexahedron(vertices, [0, 0, 1.2])
+magnet = radia.ObjHexahedron(vertices, [0, 0, 1.2])
 
 print('  Magnet created')
 print('  Center: [0, 0, 0] m')
@@ -95,10 +95,10 @@ test_points = [
     [0.04, 0.06, 0.09],
 ]
 
-# Get reference values from rad.Fld()
+# Get reference values from radia.Field()
 print()
-print('  Comparing RadiaField vs rad.Fld():')
-print('  %-25s  %-15s  %-15s  %-10s' % ('Point (m)', '|B| rad.Fld', '|B| RadiaField', 'Error %'))
+print('  Comparing FieldCoefficient vs radia.Field():')
+print('  %-25s  %-15s  %-15s  %-10s' % ('Point (m)', '|B| radia.Field', '|B| FieldCoefficient', 'Error %'))
 print('  ' + '-' * 70)
 
 # Create small mesh for testing
@@ -106,16 +106,16 @@ box = Box(Pnt(0.025, 0.015, 0.045), Pnt(0.075, 0.065, 0.105))
 geo = OCCGeometry(box)
 mesh = Mesh(geo.GenerateMesh(maxh=0.02))
 
-# Create RadiaField
-B_cf = rad.RadiaField(magnet, 'b')
+# Create FieldCoefficient
+B_cf = radia.FieldCoefficient(magnet, 'b')
 
 errors = []
 for pt in test_points:
-    # rad.Fld reference
-    B_ref = rad.Fld(magnet, 'b', pt)
+    # radia.Field reference
+    B_ref = radia.Field(magnet, 'b', pt)
     B_ref_mag = np.linalg.norm(B_ref)
 
-    # RadiaField via mesh point
+    # FieldCoefficient via mesh point
     try:
         mip = mesh(pt[0], pt[1], pt[2])
         B_cf_val = B_cf(mip)
@@ -137,7 +137,7 @@ if errors:
     print('  Maximum error: %.6f%%' % max_error)
 
     if max_error < 1e-6:
-        print('  [PASS] RadiaField matches rad.Fld exactly')
+        print('  [PASS] FieldCoefficient matches radia.Field exactly')
     else:
         print('  [CHECK] Small numerical differences detected')
 
@@ -169,8 +169,8 @@ for config in mesh_configs:
     fes = HCurl(mesh, order=1)
     gf = GridFunction(fes)
 
-    # Create RadiaField
-    B_cf = rad.RadiaField(magnet, 'b')
+    # Create FieldCoefficient
+    B_cf = radia.FieldCoefficient(magnet, 'b')
 
     # Benchmark Set()
     t_start = time.perf_counter()
@@ -203,7 +203,7 @@ print('  %-15s  %-30s  %15s' % ('Type', 'Description', 'Set() time'))
 print('  ' + '-' * 65)
 
 for field_type, field_name in field_types:
-    cf = rad.RadiaField(magnet, field_type)
+    cf = radia.FieldCoefficient(magnet, field_type)
     gf = GridFunction(HCurl(mesh, order=1))
 
     t_start = time.perf_counter()
@@ -219,7 +219,7 @@ print()
 print('[Step 5] HDiv projection for B field')
 print('-' * 70)
 
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 
 # HDiv space (natural for B = div-free)
 fes_hdiv = HDiv(mesh, order=2)
@@ -254,8 +254,8 @@ with TaskManager():
     print('Summary')
     print('=' * 70)
     print()
-    print('RadiaField batch evaluation:')
-    print('  - Field values match rad.Fld() exactly')
+    print('FieldCoefficient batch evaluation:')
+    print('  - Field values match radia.Field() exactly')
     print('  - GridFunction.Set() works for all field types (b, h, a)')
     print('  - HDiv projection preserves div(B) = 0')
     print()
@@ -268,4 +268,4 @@ with TaskManager():
     print()
     print('=' * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()

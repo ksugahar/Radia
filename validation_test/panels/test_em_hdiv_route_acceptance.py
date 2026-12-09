@@ -93,7 +93,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     source = rad.ObjCnt(module.build_coil().to_radia())
     mesh = ngsolve.Mesh(str(vol))
     with ngsolve.TaskManager():
-        direct = vim.Solve(mesh, H_ext=rad.RadiaField(source, "h"), bh_table=bh_table)
+        direct = vim.Solve(mesh, H_ext=rad.FieldCoefficient(source, "h"), bh_table=bh_table)
     assert np.allclose(result["M_avg"], direct["M_avg"], rtol=1e-9, atol=1e-6)
     assert result["iterations"] == int(direct["iters"])
     # Both final residuals are the solver's own and meet its tolerance; at
@@ -103,6 +103,6 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
 
     # Physical check: the magnetized block raises the coil's field at the
     # loop centre, which lies on the block axis just below it.
-    coil_only = np.linalg.norm(rad.Fld(source, "b", [0.0, 0.0, 0.0]))
+    coil_only = np.linalg.norm(rad.Field(source, "b", [0.0, 0.0, 0.0]))
     assert result["B_center_mag"] > coil_only
     rad.UtiDelAll()

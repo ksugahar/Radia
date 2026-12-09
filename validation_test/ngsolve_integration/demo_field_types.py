@@ -1,7 +1,7 @@
 """
 Radia Field Types Demo - NGSolve Integration
 
-This script demonstrates how to use the new unified RadiaField interface
+This script demonstrates how to use the new unified FieldCoefficient interface
 to access different physical field quantities:
 - 'b': Magnetic flux density (Tesla)
 - 'h': Magnetic field (A/m)
@@ -24,7 +24,7 @@ from ngsolve import *
 from ngsolve import TaskManager
 from netgen.csg import CSGeometry, OrthoBrick, Pnt
 import numpy as np
-import radia as rad
+import radia
 
 
 print("=" * 70)
@@ -57,9 +57,9 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = rad.ObjHexahedron(vertices, [0, 0, 1.2])
-rad.MatApl(magnet, rad.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB
-rad.Solve(magnet, 0.0001, 10000)
+magnet = radia.ObjHexahedron(vertices, [0, 0, 1.2])
+radia.MatApl(magnet, radia.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB
+radia.Solve(magnet, 0.0001, 10000)
 
 print(f"Magnet created: object #{magnet}")
 print(f"  Center: {magnet_center} m")
@@ -74,10 +74,10 @@ print("\n[Step 2] Creating CoefficientFunctions for All Field Types")
 print("-" * 70)
 
 # Method 1: New unified interface (recommended)
-B_cf = rad.RadiaField(magnet, 'b')  # Magnetic flux density
-H_cf = rad.RadiaField(magnet, 'h')  # Magnetic field
-A_cf = rad.RadiaField(magnet, 'a')  # Vector potential
-M_cf = rad.RadiaField(magnet, 'm')  # Magnetization
+B_cf = radia.FieldCoefficient(magnet, 'b')  # Magnetic flux density
+H_cf = radia.FieldCoefficient(magnet, 'h')  # Magnetic field
+A_cf = radia.FieldCoefficient(magnet, 'a')  # Vector potential
+M_cf = radia.FieldCoefficient(magnet, 'm')  # Magnetization
 
 print(f"Created CoefficientFunctions:")
 print(f"  B (flux density):  {type(B_cf).__name__}, field_type='{B_cf.field_type}'")
@@ -155,10 +155,10 @@ with TaskManager():
     print(f"\nAt center ({pt_m} m):")
 
     # Radia direct
-    B_radia = rad.Fld(magnet, 'b', pt_m)
-    H_radia = rad.Fld(magnet, 'h', pt_m)
-    A_radia = rad.Fld(magnet, 'a', pt_m)
-    M_radia = rad.Fld(magnet, 'm', pt_m)
+    B_radia = radia.Field(magnet, 'b', pt_m)
+    H_radia = radia.Field(magnet, 'h', pt_m)
+    A_radia = radia.Field(magnet, 'a', pt_m)
+    M_radia = radia.Field(magnet, 'm', pt_m)
 
     # NGSolve CoefficientFunction
     B_ngsolve = B_cf(mesh_pt)
@@ -195,7 +195,7 @@ with TaskManager():
     print("=" * 70)
 
     print("\nNew Unified Interface:")
-    print("  rad.RadiaField(radia_obj, field_type)")
+    print("  radia.FieldCoefficient(radia_obj, field_type)")
     print("\nField types:")
     print("  'b' - Magnetic flux density B (Tesla)")
     print("  'h' - Magnetic field H (A/m)")
@@ -203,7 +203,7 @@ with TaskManager():
     print("  'm' - Magnetization M (A/m)")
 
     print("\nRecommendation:")
-    print("  Use the new RadiaField interface for all new code.")
+    print("  Use the new FieldCoefficient interface for all new code.")
     print("  Legacy interfaces (RadBfield, RadHfield, etc.) remain")
     print("  supported for backward compatibility.")
 

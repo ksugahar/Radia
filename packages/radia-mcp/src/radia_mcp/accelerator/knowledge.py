@@ -102,7 +102,7 @@ TOPICS: dict[str, str] = {
         "dK_in FEM/model=0.93, FEM/closed-form=0.94 at beta=20 rho=5 (exit DEfocusing matched 0.96; "
         "dK*rho const to 1 pct over rho 5..40; beta=0 floor +0.0013). CROSS-CHECKED 2026-07-13 with "
         "a SECOND independent engine, the FEEC HDiv-VIM (hdiv_scoff_study: iron-only tet mesh, no "
-        "air discretization, batch rad.Fld map): dK_in agrees 0.8 pct at matched edge "
+        "air discretization, batch rad.Field map): dK_in agrees 0.8 pct at matched edge "
         "mesh (+-3 pct across meshes), dK/model 0.92-0.95 in EVERY configuration -> the -5..-7 pct "
         "model deficit is REAL 3D physics, NOT mesh error (earlier attribution RETRACTED): the "
         "local iso-field tilt near x=0 is only ~0.95-0.96 of the geometric tan(beta), so "
@@ -112,7 +112,7 @@ TOPICS: dict[str, str] = {
         "the geometric angle (dK 0.55x; edge-angle bookkeeping ASSUMES the coil follows the pole "
         "contour); rigid whole-coil rotation breaks MMF topology (B0 3x collapse). RADIA NOTE: "
         "CoilBuilder.mirror('xy') now performs a true geometric mirror and is locked by a "
-        "pointwise geometry/field regression; rad.RadiaField on a TrfOrnt-wrapped container "
+        "pointwise geometry/field regression; rad.FieldCoefficient on a TrfOrnt-wrapped container "
         "still causes 0xC0000374 heap corruption, so bake transforms into primitives. "
         "(docs/clebsch_hodograph/edge_focusing_tracking.ipynb + "
         "validation_test/clebsch_hodograph/edge_focusing_fem_results.json; "
@@ -220,7 +220,7 @@ A Radia workflow:
 2. Use Radia ObjHexahedron / ObjPolyhedron with magnetization
    M_s from the saturation curve
 3. Sweep over ∆ values, evaluate the integrated multipoles via
-   rad.Fld() along beam trajectory
+   rad.Field() along beam trajectory
 4. Choose ∆ that minimizes A_3 + A_5 + A_7 (or the relevant
    multipole budget)
 5. Validate with an independent FEM route (the radia-mcp.radia_ngsolve
@@ -294,7 +294,7 @@ The Kolkata workflow is exactly what radia-mcp.electromagnet supports:
 - Build the coil with CoilBuilder
 - Build the iron yoke with Radia primitives
 - Apply BH curve with MatSatIsoTab
-- Compute field via rad.Fld()
+- Compute field via rad.Field()
 - Verify via Mathematica (radia-mcp.mathematica) symbolic identities
 - Use an independent FEM route for cross-validation when needed
 
@@ -911,7 +911,7 @@ validation_test/clebsch_hodograph/edge_focusing_fem_results.json):
 ## Engine cross-check: FEEC HDiv-VIM -- and the REVISED error budget (2026-07-13)
 The SAME chain re-run with the field engine swapped to the FEEC HDiv-VIM (hdiv_scoff_study:
 radia.vim.MeshSoftIron on an IRON-ONLY tet mesh -- no air discretization, exact open boundary --
-rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Fld):
+rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Field):
   - dK_in agrees with reduced-Omega to 0.8 pct at MATCHED edge-mesh density (+0.06839 vs
     +0.06896); absolute-dK scatter across engines/meshes is ~+-3 pct (finer HDiv edge mesh
     gives +0.07085); dK_in/model stays 0.92-0.95 in EVERY configuration.
@@ -923,7 +923,7 @@ rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Fld):
     overpredicts the vertical edge focusing by ~5 pct for this geometry -- the EFFECTIVE edge
     angle is a magnet-specific quantity that this measurement chain extracts.
   - FRINGE-SHAPE MESH SENSITIVITY: DIAGNOSED AND CURED.  The historical culprit was the
-    piecewise-constant-M write-back field, not the BDM1 solve.  Production `rad.Fld` now redirects
+    piecewise-constant-M write-back field, not the BDM1 solve.  Production `rad.Field` now redirects
     solved HDiv objects to the full BDM1 C++ charge evaluator, so write-back elements are metadata,
     not the field oracle.  The immutable evaluator is built at solve time, reuses analytic tet
     near kernels / hex-wedge charge clouds, and batches NumPy observations under TaskManager.
@@ -950,8 +950,8 @@ rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Fld):
     unchanged, and the magnetic moment follows the axial-vector rule.  Its geometry and field
     symmetry are locked by tests/test_coil_builder_mirror.py.  This study still builds both
     loops explicitly so its reference geometry does not depend on that helper.
-  - rad.RadiaField on a TrfOrnt-wrapped CONTAINER crashes the process with 0xC0000374 heap
-    corruption (rad.Fld on the same container is fine; TrfOrnt on PRIMITIVES inside a container
+  - rad.FieldCoefficient on a TrfOrnt-wrapped CONTAINER crashes the process with 0xC0000374 heap
+    corruption (rad.Field on the same container is fine; TrfOrnt on PRIMITIVES inside a container
     is fine -- CoilBuilder.to_radia relies on that).  Bake transformations into segment
     geometry instead.
 Regression locks: tests/test_coil_builder_mirror.py and
@@ -1061,7 +1061,7 @@ done FIRST; the 3-D solve only reflects + verifies.
   Reflection (3-D) -- equipotential-pole drive (PURE LAPLACE, no coil):
     an upper-half pole at Psi = mmf, midplane Psi = 0 (the same high-mu
     equipotential drive as the FFAG rung-2; B = -grad Psi is a plain CF, so the
-    whole solve + the integrated multipole analyzer are CHEAP -- no RadiaField).
+    whole solve + the integrated multipole analyzer are CHEAP -- no FieldCoefficient).
     Sweeping the chamfer DEPTH with the ghat(s) shape drives the hard-cut
     pole-tip corner over-field (+11%) THROUGH ZERO at ~2.1 mm, while the
     integrated transverse b3,5 stays ~0.3% -- body/Plane-1 dominated (the END
@@ -1079,9 +1079,9 @@ done FIRST; the 3-D solve only reflects + verifies.
 
 ## Why equipotential-pole drive (not a coil)
 
-A CoilBuilder + RadiaField (Biot-Savart) source makes the reduced-Omega assembly
+A CoilBuilder + FieldCoefficient (Biot-Savart) source makes the reduced-Omega assembly
 and the per-point field readout SERIAL and ~1000x slower (the analyzer + contour
-do thousands of RadiaField evals).  The high-mu iron pole IS an equipotential, so
+do thousands of FieldCoefficient evals).  The high-mu iron pole IS an equipotential, so
 driving the pole face at Psi = mmf (pure Laplace) gives the SAME gap-field SHAPE
 (the field index / multipole content is set by the pole GEOMETRY, drive-
 independent -- same argument as two_plane_design rung 2) at a fraction of the

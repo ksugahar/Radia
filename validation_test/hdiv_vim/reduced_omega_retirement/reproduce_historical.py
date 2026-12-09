@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 import ngsolve as ng
-import radia as rad
+import radia
 
 from radia.coil_builder import CoilBuilder
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset
@@ -84,7 +84,7 @@ def build_coil() -> int:
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError("C-type CoilBuilder path is open by %.3e m" % builder.gap)
-    return rad.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
+    return radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
 
 
 def shifted_omega_energy(mesh, h_cf, mu_cf, h_source, kelvin_h_source,
@@ -138,10 +138,10 @@ def main() -> int:
     kelvin_center = tuple((physical_center + offset).tolist())
     radius = float(report["kelvin_radius_m"])
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil = build_coil()
-    h_source = rad.RadiaField(coil, "h")
-    kelvin_h_source = rad.KelvinRadiaFieldStrength(
+    h_source = radia.FieldCoefficient(coil, "h")
+    kelvin_h_source = radia.KelvinRadiaFieldStrength(
         coil, kelvin_center, radius, tuple(physical_center.tolist()))
     h_source_global = make_kelvin_aware_radia_H_s_cf(
         mesh, coil, radius, kelvin_center,
@@ -208,7 +208,7 @@ def main() -> int:
         "schema": "radia.research.reduced-vs-mixed-omega.v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "platform_class": platform.system(),
-        "radia_version": rad.__version__,
+        "radia_version": radia.__version__,
         "level": str(options.level),
         "mesh_elements": int(mesh.ne),
         "mu_r": float(options.mu_r),

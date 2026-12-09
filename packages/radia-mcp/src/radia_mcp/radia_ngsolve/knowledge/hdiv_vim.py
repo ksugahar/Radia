@@ -418,7 +418,7 @@ Primary Python entry points:
   open-boundary substitute for `DemagOperator`.
 - `radia.vim.FieldFromSolution(res, points)` -- batch demagnetizing H (A/m) at
   points from the full BDM1/BDM2 TET/HEX/WEDGE solution or the planar BDM1/BDM2
-  solution.  `rad.Fld` on a solved mesh-backed
+  solution.  `rad.Field` on a solved mesh-backed
   object dispatches to this same evaluator; per-element constant-M write-back
   is metadata/visualization only, not the field oracle.  Solve materializes an
   immutable C++ source evaluator once.  TET keeps analytic volume/triangle
@@ -582,7 +582,7 @@ Fast tests should cover API contracts and small deterministic checks:
 
 - backend selection rejects unsupported mesh-less soft iron;
 - pure TET/HEX/WEDGE mesh-backed soft iron dispatches to HDiv;
-- `rad.Fld` after `rad.Solve(..., image=...)` matches an explicitly mirrored
+- `rad.Field` after `rad.Solve(..., image=...)` matches an explicitly mirrored
   full model for truly symmetric meshes to near roundoff;
 - solve results already own `_field_evaluator`, repeated field calls reuse it,
   and large non-IMA auto-tree output stays within its direct-probe contract;
@@ -660,7 +660,7 @@ For reduced models, record:
 
 - image string and reflected axes;
 - real charge count and image count;
-- whether `rad.Fld` was evaluated through the reduced model or a materialized
+- whether `rad.Field` was evaluated through the reduced model or a materialized
   full model;
 - max/mean field difference at probes.
 
@@ -755,7 +755,7 @@ When a disagreement appears:
 1. Inspect mesh materials, boundaries, and finite-element spaces before solving.
 2. Verify image signs and whether the mesh cut is exactly symmetric.
 3. Compare charge maps and field evaluation before nonlinear iteration.
-4. Check the same observable through two evaluators (`M_avg`, `rad.Fld`, probe
+4. Check the same observable through two evaluators (`M_avg`, `rad.Field`, probe
    grid, energy) before changing solver tolerances.
 5. Move heavy sweeps to the development/build host in an isolated job,
    and label the result as validation, not validation runtime smoke.
@@ -791,7 +791,7 @@ Current direction:
 
 Open work:
 
-- extend 2D and 3D validation coverage around `rad.Fld`;
+- extend 2D and 3D validation coverage around `rad.Field`;
 - keep the image-symmetry roundoff contract green as hex/wedge coverage grows;
 - differentiate the composite mapped-HEX BDM2 charge operator and lock its
   shape derivative against finite differences before topology optimization;
@@ -799,7 +799,7 @@ Open work:
   the development/build host in an isolated job;
 - continue charge-Gram H-matrix performance checks on the development/build host in an isolated job;
 - run `validation_test/feec/bench_hdiv_field_evaluator_scaling.py` after a
-  normal release to measure public `rad.Fld` on the development/build host in an isolated job;
+  normal release to measure public `rad.Field` on the development/build host in an isolated job;
 - keep Cubit/GMSH mesh-export artifacts aligned with the HDiv API.
 - extend application-level force validation while keeping the existing
   curved motor Maxwell/volume/coenergy torque agreement green.

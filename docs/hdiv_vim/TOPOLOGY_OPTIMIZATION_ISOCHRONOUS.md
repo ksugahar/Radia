@@ -40,7 +40,7 @@ HDiv-MMM (the RT1/BDM1 charge-Gram volume integral method, `radia.vim`) meshes
 * Measured head-to-head (2026-07-13, `docs/clebsch_hodograph/
   edge_focusing_fem_results.json`, key `hdiv_vim_cross_check`): reproduces the
   reduced-Omega FEM edge-focusing `dK_in` to **0.8 %** at **~10x lower cost
-  per case**, from an iron-only tet mesh and one batch `rad.Fld` map.
+  per case**, from an iron-only tet mesh and one batch `radia.Field` map.
 * **Amortization fits topology optimization perfectly**: the geometry operator
   `N = B^T G B` is built once (1.35 s on the 270-tet check problem; minutes at
   design scale), and each design iterate costs only a weighted-mass
@@ -146,7 +146,7 @@ consumers (`tests/test_topology_optimization.py`,
    kernel is symmetric, so the adjoint load is the mass projection of the
    field of a weighted DIPOLE-PAIR array on the orbit points
    (`dB_z/dx` realized as +/- pairs): an analytic CoefficientFunction /
-   `rad.Fld` evaluation.  The dense magnetization-to-field matrix `F` is
+   `radia.Field` evaluation.  The dense magnetization-to-field matrix `F` is
    never formed.
 3. **Density -> `s` mapping, filter, projection.**  `s(rho)` interpolation
    with the validated floor `chi_min = 1e-6`; no density filter exists

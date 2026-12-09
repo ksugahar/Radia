@@ -1626,7 +1626,7 @@ paper) — only the surrogate L2 cost.
         A(grad u) = nu(|grad u|) I_2 + 2 d_zeta(nu)(|grad u|^2) grad u (X) grad u
     (anisotropic 2x2 stiffness from BH-curve nonlinearity) and surface
     load 2*(Br(u) - Bd) on Gamma_0.  Assemble as BilinearForm with
-    NGSolve CoefficientFunction.  radia.RadiaField is NOT needed since
+    NGSolve CoefficientFunction.  radia.FieldCoefficient is NOT needed since
     this is bounded-domain (motor in fixed disk, no Kelvin / open
     boundary).
 

@@ -9,7 +9,7 @@ Tests the pure Python NGSolve integration with Radia:
 - gf.Set(B_cf) for GridFunction projection
 
 This test suite validates:
-1. Module import and RadiaField creation
+1. Module import and FieldCoefficient creation
 2. Field types (b, h, a, m, phi)
 3. HDiv function space integration via gf.Set(B_cf)
 4. Field accuracy at various distances from magnet
@@ -50,11 +50,11 @@ class TestNGSolveIntegration:
         from netgen.csg import CSGeometry, OrthoBrick, Pnt
         from ngsolve import CoefficientFunction, GridFunction, HDiv, Mesh
 
-        import radia as rad
-        from radia import RadiaField
+        import radia
+        from radia import FieldCoefficient
 
-        self.rad = rad
-        self.RadiaField = RadiaField
+        self.rad = radia
+        self.FieldCoefficient = FieldCoefficient
         self.Mesh = Mesh
         self.HDiv = HDiv
         self.GridFunction = GridFunction
@@ -63,12 +63,12 @@ class TestNGSolveIntegration:
         self.OrthoBrick = OrthoBrick
         self.Pnt = Pnt
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         # Create test magnet (permanent magnet)
         self.magnet_center = [0, 0, 0]  # meters
         self.magnet_size = [0.020, 0.020, 0.030]  # 20mm x 20mm x 30mm
-        self.magnet = rad.magnet_box(
+        self.magnet = radia.magnet_box(
             self.magnet_center,
             self.magnet_size,
             [0, 0, 1000.0],
@@ -77,7 +77,7 @@ class TestNGSolveIntegration:
         yield
 
         # Cleanup
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_units_are_meters(self):
         """Test 1: Verify Radia always uses meters (FldUnits is deprecated)"""
@@ -87,29 +87,29 @@ class TestNGSolveIntegration:
         print("  [OK] Radia always uses meters")
 
     def test_radiafield_api(self):
-        """Test 2: RadiaField is callable with correct dim"""
-        print("\n[Test 2] Checking RadiaField API")
+        """Test 2: FieldCoefficient is callable with correct dim"""
+        print("\n[Test 2] Checking FieldCoefficient API")
 
-        B_cf = self.RadiaField(self.magnet, 'b')
-        assert callable(B_cf), "RadiaField must be callable"
-        assert hasattr(B_cf, 'dim'), "RadiaField must have dim attribute"
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
+        assert callable(B_cf), "FieldCoefficient must be callable"
+        assert hasattr(B_cf, 'dim'), "FieldCoefficient must have dim attribute"
         assert B_cf.dim == 3
-        assert hasattr(B_cf, 'field_type'), "RadiaField must have field_type attribute"
+        assert hasattr(B_cf, 'field_type'), "FieldCoefficient must have field_type attribute"
         assert B_cf.field_type == 'b'
-        assert hasattr(B_cf, 'as_voxel_cf'), "RadiaField must have as_voxel_cf method"
-        print(f"  [OK] RadiaField('b') created, dim={B_cf.dim}")
+        assert hasattr(B_cf, 'as_voxel_cf'), "FieldCoefficient must have as_voxel_cf method"
+        print(f"  [OK] FieldCoefficient('b') created, dim={B_cf.dim}")
 
     def test_all_field_types(self):
         """Test 3: All field types (b, h, a, m, phi) work correctly"""
         print("\n[Test 3] Testing all field types")
 
         for ftype in ['b', 'h', 'a', 'm', 'phi']:
-            field = self.RadiaField(self.magnet, ftype)
+            field = self.FieldCoefficient(self.magnet, ftype)
             assert callable(field)
             assert field.field_type == ftype
             expected_dim = 1 if ftype == 'phi' else 3
             assert field.dim == expected_dim
-            print(f"  [OK] RadiaField('{ftype}') works, dim={field.dim}")
+            print(f"  [OK] FieldCoefficient('{ftype}') works, dim={field.dim}")
 
     def test_hdiv_gridfunction_projection(self):
         """Test 4: HDiv GridFunction projection via gf.Set(B_cf)"""
@@ -129,8 +129,8 @@ class TestNGSolveIntegration:
         fes = self.HDiv(mesh, order=2)
         B_gf = self.GridFunction(fes)
 
-        # Create RadiaField (it IS a CoefficientFunction) and project
-        B_cf = self.RadiaField(self.magnet, 'b')
+        # Create FieldCoefficient (it IS a CoefficientFunction) and project
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         B_gf.Set(B_cf)
 
         print(f"  FES DOFs: {fes.ndof}")
@@ -151,7 +151,7 @@ class TestNGSolveIntegration:
         # Use HDiv order=2 as recommended
         fes = self.HDiv(mesh, order=2)
         B_gf = self.GridFunction(fes)
-        B_cf = self.RadiaField(self.magnet, 'b')
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         B_gf.Set(B_cf)
 
         # Test points far from magnet
@@ -166,7 +166,7 @@ class TestNGSolveIntegration:
         print("  " + "-" * 65)
 
         for pt in test_points:
-            B_radia = self.rad.Fld(self.magnet, 'b', list(pt))
+            B_radia = self.rad.Field(self.magnet, 'b', list(pt))
             B_ngsolve = B_gf(mesh(*pt))
 
             # Relative error on Bz (dominant component)
@@ -182,8 +182,8 @@ class TestNGSolveIntegration:
         print(f"  [OK] Max relative error: {max_rel_error:.2f}%")
 
     def test_direct_point_evaluation(self):
-        """Test 6: RadiaField via GridFunction matches rad.Fld"""
-        print("\n[Test 6] RadiaField via GridFunction evaluation")
+        """Test 6: FieldCoefficient via GridFunction matches radia.Field"""
+        print("\n[Test 6] FieldCoefficient via GridFunction evaluation")
 
         # Create mesh around test point
         geo = self.CSGeometry()
@@ -195,11 +195,11 @@ class TestNGSolveIntegration:
 
         fes = self.HDiv(mesh, order=2)
         B_gf = self.GridFunction(fes)
-        B_cf = self.RadiaField(self.magnet, 'b')
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         B_gf.Set(B_cf)
 
         test_point = [0.05, 0.0, 0.0]
-        B_radia = self.rad.Fld(self.magnet, 'b', test_point)
+        B_radia = self.rad.Field(self.magnet, 'b', test_point)
         B_gf_val = B_gf(mesh(*test_point))
 
         print(f"  Test point: {test_point}")
@@ -225,7 +225,7 @@ class TestNGSolveIntegration:
         ))
         mesh = self.Mesh(geo.GenerateMesh(maxh=0.02))
 
-        B_cf = self.RadiaField(self.magnet, 'b')
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         B_voxel = B_cf.as_voxel_cf(mesh, resolution=21)
 
         assert isinstance(B_voxel, self.CoefficientFunction), \
@@ -233,14 +233,14 @@ class TestNGSolveIntegration:
         print(f"  [OK] as_voxel_cf() returns {type(B_voxel).__name__}")
 
     def test_field_type_attribute(self):
-        """Test 8: RadiaField has field_type attribute"""
+        """Test 8: FieldCoefficient has field_type attribute"""
         print("\n[Test 8] field_type attribute")
 
         for ftype in ['b', 'h', 'a', 'm', 'phi']:
-            field = self.RadiaField(self.magnet, ftype)
+            field = self.FieldCoefficient(self.magnet, ftype)
             assert hasattr(field, 'field_type')
             assert field.field_type == ftype
-            print(f"  [OK] RadiaField('{ftype}').field_type = '{field.field_type}'")
+            print(f"  [OK] FieldCoefficient('{ftype}').field_type = '{field.field_type}'")
 
 
 @pytest.mark.skipif(not check_ngsolve_available(),
@@ -254,11 +254,11 @@ class TestNGSolveFunctionSpaces:
         from netgen.csg import CSGeometry, OrthoBrick, Pnt
         from ngsolve import GridFunction, HCurl, HDiv, Mesh, VectorH1
 
-        import radia as rad
-        from radia import RadiaField
+        import radia
+        from radia import FieldCoefficient
 
-        self.rad = rad
-        self.RadiaField = RadiaField
+        self.rad = radia
+        self.FieldCoefficient = FieldCoefficient
         self.Mesh = Mesh
         self.HDiv = HDiv
         self.HCurl = HCurl
@@ -268,12 +268,12 @@ class TestNGSolveFunctionSpaces:
         self.OrthoBrick = OrthoBrick
         self.Pnt = Pnt
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
-        self.magnet = rad.magnet_box([0, 0, 0], [0.02, 0.02, 0.03], [0, 0, 1000.0])
+        self.magnet = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.03], [0, 0, 1000.0])
 
         yield
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def _make_mesh(self):
         geo = self.CSGeometry()
@@ -290,7 +290,7 @@ class TestNGSolveFunctionSpaces:
 
         fes = self.HDiv(mesh, order=2)
         gf = self.GridFunction(fes)
-        B_cf = self.RadiaField(self.magnet, 'b')
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         gf.Set(B_cf)
 
         print(f"  HDiv DOFs: {fes.ndof}")
@@ -303,7 +303,7 @@ class TestNGSolveFunctionSpaces:
 
         fes = self.HCurl(mesh, order=2)
         gf = self.GridFunction(fes)
-        A_cf = self.RadiaField(self.magnet, 'a')
+        A_cf = self.FieldCoefficient(self.magnet, 'a')
         gf.Set(A_cf)
 
         print(f"  HCurl DOFs: {fes.ndof}")
@@ -316,7 +316,7 @@ class TestNGSolveFunctionSpaces:
 
         fes = self.VectorH1(mesh, order=2)
         gf = self.GridFunction(fes)
-        B_cf = self.RadiaField(self.magnet, 'b')
+        B_cf = self.FieldCoefficient(self.magnet, 'b')
         gf.Set(B_cf)
 
         print(f"  VectorH1 DOFs: {fes.ndof}")

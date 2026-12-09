@@ -115,8 +115,8 @@ print("-" * 160)
 
 for pt in test_points:
 	# Get Radia fields
-	B_radia = rd.Fld(container, 'b', pt)
-	H_radia = rd.Fld(container, 'h', pt)
+	B_radia = rd.Field(container, 'b', pt)
+	H_radia = rd.Field(container, 'h', pt)
 
 	# Analytical quadrupole field (background only, ignoring stray field from cube)
 	# Positions already in meters (Radia always uses meters)
@@ -161,8 +161,8 @@ bh_test_points = [
 
 all_ok = True
 for pt in bh_test_points:
-	B = rd.Fld(container, 'b', pt)
-	H = rd.Fld(container, 'h', pt)
+	B = rd.Field(container, 'b', pt)
+	H = rd.Field(container, 'h', pt)
 	pt_mm_str = str([round(p/mm) for p in pt])
 
 	print(f"\n  At {pt_mm_str} mm:")

@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 
 import ngsolve as ng  # noqa: E402
 import numpy as np  # noqa: E402
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
 from radia import vim  # noqa: E402
@@ -50,10 +50,10 @@ def implementation_identity() -> dict:
     """
     import subprocess
 
-    module = Path(rad.__file__).resolve()
+    module = Path(radia.__file__).resolve()
     native = module.parent / "_radia_pybind.pyd"
     identity = {
-        "radia_version": getattr(rad, "__version__", None),
+        "radia_version": getattr(radia, "__version__", None),
         "radia_module": str(module),
         "native_extension": str(native) if native.is_file() else None,
         "native_sha256": _sha256(native) if native.is_file() else None,
@@ -118,15 +118,15 @@ def main(argv=None) -> int:
     if not conformity["conforming"]:
         raise RuntimeError(f"non-conforming iron mesh: {conformity}")
     points = circle_points(options.radius, options.n_phi)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(options.current_density)
-    source_h = rad.RadiaField(coil, "h")
+    source_h = radia.FieldCoefficient(coil, "h")
     started = time.perf_counter()
     with ng.TaskManager():
         result = vim.Solve(mesh, H_ext=source_h, order=options.hdiv_order, gram_eps=options.gram_eps, tol=1e-8,
                            maxit=12000, preconditioner="auto", mu_r=float(options.mu_r))
         demag_h = np.asarray(vim.FieldFromSolution(result, points, algorithm="direct"), dtype=float)
-    field = Q.MU0 * (demag_h + np.asarray(rad.Fld(coil, "h", points), dtype=float))
+    field = Q.MU0 * (demag_h + np.asarray(radia.Field(coil, "h", points), dtype=float))
     wall = time.perf_counter() - started
     families = {}
     for el in mesh.Elements(ng.VOL):
@@ -135,7 +135,7 @@ def main(argv=None) -> int:
     report = {
         "schema": SCHEMA, "generated_at_utc": datetime.now(timezone.utc).isoformat(), "platform_class": platform.system(),
         "implementation": implementation_identity(),
-        "radia_version": getattr(rad, "__version__", None), "radia_file": rad.__file__,
+        "radia_version": getattr(radia, "__version__", None), "radia_file": radia.__file__,
         "mesh": {"path": str(mesh_path), "sha256": hashlib.sha256(mesh_path.read_bytes()).hexdigest(),
                  "ne": int(mesh.ne), "nv": int(mesh.nv), "families": families, "conformity": conformity},
         "hdiv_order": int(options.hdiv_order), "mu_r": float(options.mu_r), "gram_eps": float(options.gram_eps),

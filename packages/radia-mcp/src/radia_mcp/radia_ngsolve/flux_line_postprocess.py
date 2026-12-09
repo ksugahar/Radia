@@ -113,7 +113,7 @@ def trace_flux_line(B_func: Callable,
             scalars or 1-D arrays; the integrator passes scalars.
             In the lab MATLAB, this was ``mo_getb(x, y)`` driven by
             an open FEMM solution.  Use any equivalent in Radia /
-            NGSolve land (``rad.Fld`` on a Radia object, NGSolve
+            NGSolve land (``radia.Field`` on a Radia object, NGSolve
             ``CoefficientFunction`` evaluation, etc.).
         x0: ``(x0, y0)`` seed point.  Units must match what B_func
             returns: if x in mm and B in T then s has units of mm/T.
@@ -147,10 +147,10 @@ def trace_flux_line(B_func: Callable,
           — this is the diagnostic plot from ``s-Az.png``.
 
     Example:
-        >>> import radia as rad
-        >>> obj = rad.ObjBckg(lambda p: [0.0, 0.1, 0.0])
+        >>> import radia
+        >>> obj = radia.ObjBckg(lambda p: [0.0, 0.1, 0.0])
         >>> def B(x, y):
-        ...     bx, by, _ = rad.Fld(obj, 'b', [x, y, 0.0])
+        ...     bx, by, _ = radia.Field(obj, 'b', [x, y, 0.0])
         ...     return (bx, by)
         >>> s, xy = trace_flux_line(B, x0=(0.005, 0.0),
         ...                          s_span=(0.0, 1.0), max_step=0.01)
@@ -615,7 +615,7 @@ UNITS GOTCHAS:
 EXAMPLE: trace a flux line through a Radia/NGSolve magnet, plot all 3
 diagnostic figures on two matplotlib panels:
 
-    import radia as rad
+    import radia
     import numpy as np
     import matplotlib.pyplot as plt
     from radia_mcp.radia_ngsolve.flux_line_postprocess import (
@@ -626,16 +626,16 @@ diagnostic figures on two matplotlib panels:
 
     # ... build your Radia model 'magnet' here ...
     def B_xy(x, y):
-        bx, by, _ = rad.Fld(magnet, 'b', [x, y, 0.0])
+        bx, by, _ = radia.Field(magnet, 'b', [x, y, 0.0])
         return (bx, by)
 
     # Trace one flux line
     s, xy = trace_flux_line(B_xy, x0=(0.005, 0.0),
                              s_span=(0.0, 1.0e6),
                              max_step=1e3, n_eval=2000)
-    Az = [rad.Fld(magnet, 'a', [x, y, 0.0])[2] for x, y in xy]
-    Bx = [rad.Fld(magnet, 'b', [x, y, 0.0])[0] for x, y in xy]
-    By = [rad.Fld(magnet, 'b', [x, y, 0.0])[1] for x, y in xy]
+    points = np.column_stack((xy, np.zeros(len(xy))))
+    Az = radia.Field(magnet, 'az', points)
+    Bx, By, _ = radia.Field(magnet, 'b', points).T
 
     # Two panels: left = trajectory, right = s vs B
     fig, axes = plt.subplots(1, 2, figsize=(8 / 2.54, 4 / 2.54))

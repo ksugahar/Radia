@@ -38,27 +38,27 @@ def _run(rule_func, code: str, filepath: str = "test_script.py"):
 
 class TestObjBckgNoLambda:
     def test_detects_list_arg(self):
-        code = 'bkg = rad.ObjBckg([0, 0, 0.1])'
+        code = 'bkg = radia.ObjBckg([0, 0, 0.1])'
         findings = _run(check_objbckg_no_lambda, code)
         assert len(findings) == 1
         assert findings[0]['severity'] == 'CRITICAL'
         assert findings[0]['rule'] == 'objbckg-needs-callable'
 
     def test_allows_lambda(self):
-        code = 'bkg = rad.ObjBckg(lambda p: [0, 0, 0.1])'
+        code = 'bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])'
         assert _run(check_objbckg_no_lambda, code) == []
 
     def test_allows_function_ref(self):
-        code = 'bkg = rad.ObjBckg(my_field_func)'
+        code = 'bkg = radia.ObjBckg(my_field_func)'
         assert _run(check_objbckg_no_lambda, code) == []
 
 
 class TestMissingUtiDelAll:
     def test_detects_missing_cleanup(self):
         code = (
-            'import radia as rad\n'
+            'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = rad.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    pm = radia.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
         )
         findings = _run(check_missing_utidelall, code)
         assert len(findings) == 1
@@ -66,10 +66,10 @@ class TestMissingUtiDelAll:
 
     def test_ok_with_cleanup(self):
         code = (
-            'import radia as rad\n'
+            'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = rad.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
-            '    rad.UtiDelAll()\n'
+            '    pm = radia.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    radia.UtiDelAll()\n'
         )
         assert _run(check_missing_utidelall, code) == []
 
@@ -83,7 +83,7 @@ class TestMissingUtiDelAll:
 
     def test_skips_init_py(self):
         code = (
-            'import radia as rad\n'
+            'import radia\n'
             'if __name__ == "__main__":\n'
             '    pass\n'
         )
@@ -112,7 +112,7 @@ class TestHardcodedAbsolutePaths:
 
 class TestRemovedFldUnits:
     def test_detects_fldunits(self):
-        code = 'rad.FldUnits("mm")'
+        code = 'radia.FldUnits("mm")'
         findings = _run(check_removed_fldunits, code)
         assert len(findings) == 1
         assert findings[0]['rule'] == 'removed-fldunits'
@@ -123,33 +123,33 @@ class TestRemovedFldUnits:
         assert len(findings) == 1
 
     def test_allows_clean_code(self):
-        code = 'B = rad.Fld(obj, "b", [0,0,0])'
+        code = 'B = radia.Field(obj, "b", [0,0,0])'
         assert _run(check_removed_fldunits, code) == []
 
     def test_skips_comments(self):
-        code = '# rad.FldUnits() is removed'
+        code = '# radia.FldUnits() is removed'
         assert _run(check_removed_fldunits, code) == []
 
 
 class TestRemovedFldBatch:
     def test_detects_fldbatch(self):
-        code = 'result = rad.FldBatch(mag, pts)'
+        code = 'result = radia.FldBatch(mag, pts)'
         findings = _run(check_removed_fldbatch, code)
         assert len(findings) == 1
         assert findings[0]['rule'] == 'removed-fldbatch'
 
     def test_detects_flda(self):
-        code = 'A = rad.FldA(mag, pts)'
+        code = 'A = radia.FldA(mag, pts)'
         findings = _run(check_removed_fldbatch, code)
         assert len(findings) == 1
 
     def test_detects_fldphi(self):
-        code = 'phi = rad.FldPhi(mag, pts)'
+        code = 'phi = radia.FldPhi(mag, pts)'
         findings = _run(check_removed_fldbatch, code)
         assert len(findings) == 1
 
     def test_allows_unified_fld(self):
-        code = 'B = rad.Fld(mag, "b", pts)'
+        code = 'B = radia.Field(mag, "b", pts)'
         assert _run(check_removed_fldbatch, code) == []
 
     def test_skips_comments(self):
@@ -159,39 +159,39 @@ class TestRemovedFldBatch:
 
 class TestRemovedSolverApis:
     def test_detects_sethacapkparams(self):
-        code = 'rad.SetHACApKParams(1e-4, 10, 2.0)'
+        code = 'radia.SetHACApKParams(1e-4, 10, 2.0)'
         findings = _run(check_removed_solver_apis, code)
         assert len(findings) == 1
         assert findings[0]['rule'] == 'removed-solver-api'
         assert 'solver API' in findings[0]['message']
 
     def test_detects_setbicgstabtol(self):
-        code = 'rad.SetBiCGSTABTol(1e-6)'
+        code = 'radia.SetBiCGSTABTol(1e-6)'
         findings = _run(check_removed_solver_apis, code)
         assert len(findings) == 1
 
     def test_detects_setrelaxparam(self):
-        code = 'rad.SetRelaxParam(0.3)'
+        code = 'radia.SetRelaxParam(0.3)'
         findings = _run(check_removed_solver_apis, code)
         assert len(findings) == 1
 
     def test_detects_setnewtonmethod(self):
-        code = 'rad.SetNewtonMethod(True)'
+        code = 'radia.SetNewtonMethod(True)'
         findings = _run(check_removed_solver_apis, code)
         assert len(findings) == 1
 
     def test_detects_retired_solverconfig_keyword(self):
-        code = 'rad.SolverConfig(hacapk_eps=1e-4)'
+        code = 'radia.SolverConfig(hacapk_eps=1e-4)'
         findings = _run(check_removed_solver_apis, code)
         assert len(findings) == 1
         assert 'solver API' in findings[0]['message']
 
     def test_allows_current_solverconfig(self):
-        code = 'rad.SolverConfig(relax_param=0.3, newton_method=True)'
+        code = 'radia.SolverConfig(relax_param=0.3, newton_method=True)'
         assert _run(check_removed_solver_apis, code) == []
 
     def test_skips_comments(self):
-        code = '# rad.SetHACApKParams is replaced by SolverConfig'
+        code = '# radia.SetHACApKParams is replaced by SolverConfig'
         assert _run(check_removed_solver_apis, code) == []
 
 
@@ -342,7 +342,7 @@ class TestPeecPOverJw:
 class TestCoilScalarPotentialAsLift:
     def test_detects_phi_boundary_lift(self):
         code = (
-            'phi = rad.Fld(coil, "phi", pts)\n'
+            'phi = radia.Field(coil, "phi", pts)\n'
             'gfu.Set(phi, BND, definedon=mesh.Boundaries("iron"))\n'
         )
         findings = _run(check_coil_scalar_potential_as_lift, code)
@@ -358,7 +358,7 @@ class TestCoilScalarPotentialAsLift:
 
     def test_allows_vector_h_source(self):
         code = (
-            'Hs = rad.RadiaField(coil, "h")\n'
+            'Hs = radia.FieldCoefficient(coil, "h")\n'
             'f += mu * Hs * grad(v) * dx\n'
         )
         assert _run(check_coil_scalar_potential_as_lift, code) == []

@@ -2,7 +2,7 @@
 Layer 2: Solver logic tests for accelerator magnet panel (Radia + NGSolve).
 
 No Cubit required. Uses OCC mesh generation (NGSolve Netgen).
-Tests the physics: CoilBuilder -> RadiaField -> FEM solve -> B field.
+Tests the physics: CoilBuilder -> FieldCoefficient -> FEM solve -> B field.
 
 Requires: pip install radia (with NGSolve)
 Skip condition: NGSolve or Radia not available.
@@ -21,7 +21,7 @@ if _src not in sys.path:
     sys.path.insert(0, _src)
 
 try:
-    import radia as rad
+    import radia
     import ngsolve
     HAS_RADIA_NGSOLVE = True
 except ImportError:
@@ -83,14 +83,14 @@ class TestCoilBuilderWireSegments:
 
 
 # ============================================================
-# Test: CoilBuilder.to_radia() + RadiaField
+# Test: CoilBuilder.to_radia() + FieldCoefficient
 # ============================================================
 class TestCoilRadiaField:
 
     def test_radia_objects_created(self):
         from coil_builder import CoilBuilder
         mm = 1e-3
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
@@ -99,36 +99,36 @@ class TestCoilRadiaField:
         assert len(objs) >= 1
 
     def test_radiafield_cf_b(self):
-        """RadiaField('b') returns a 3-component CoefficientFunction."""
+        """FieldCoefficient('b') returns a 3-component CoefficientFunction."""
         from coil_builder import CoilBuilder
         mm = 1e-3
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
             .add_straight(100*mm))
         objs = coil.to_radia()
-        container = rad.ObjCnt(objs)
-        B_cf = rad.RadiaField(container, 'b')
+        container = radia.ObjCnt(objs)
+        B_cf = radia.FieldCoefficient(container, 'b')
         assert B_cf.dim == 3
 
     def test_radiafield_cf_h(self):
-        """RadiaField('h') returns H-field CoefficientFunction."""
+        """FieldCoefficient('h') returns H-field CoefficientFunction."""
         from coil_builder import CoilBuilder
         mm = 1e-3
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
             .add_straight(100*mm))
         objs = coil.to_radia()
-        container = rad.ObjCnt(objs)
-        H_cf = rad.RadiaField(container, 'h')
+        container = radia.ObjCnt(objs)
+        H_cf = radia.FieldCoefficient(container, 'h')
         assert H_cf.dim == 3
 
     def test_solenoid_field_at_center(self):
         """Simple solenoid: B at center should be close to mu_0 * n * I."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         # Create a solenoid-like coil (single-turn loop approximated as arc)
         from coil_builder import CoilBuilder
         R = 0.05  # 50mm radius
@@ -137,12 +137,12 @@ class TestCoilRadiaField:
             .set_cross_section(0.005, 0.005)
             .add_arc(R, 360))
         objs = coil.to_radia()
-        container = rad.ObjCnt(objs)
+        container = radia.ObjCnt(objs)
 
         # B at center of loop: mu_0 * I / (2R) for thin loop
         B_analytical = MU_0 * 1000 / (2 * R)
 
-        B = rad.Fld(container, 'b', [0, 0, 0])
+        B = radia.Field(container, 'b', [0, 0, 0])
         B_mag = math.sqrt(sum(b**2 for b in B))
         # Expect within 20% (thick coil, not thin wire)
         assert B_mag > 0
@@ -160,7 +160,7 @@ class TestOmegaReducedLinear:
         from ngsolve import Mesh, TaskManager
         from netgen.occ import Sphere, Pnt, OCCGeometry
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         from coil_builder import CoilBuilder
         R_coil = 0.03
         coil = (CoilBuilder(current=1000)
@@ -168,9 +168,9 @@ class TestOmegaReducedLinear:
             .set_cross_section(0.003, 0.003)
             .add_arc(R_coil, 360))
         objs = coil.to_radia()
-        container = rad.ObjCnt(objs)
-        H_s = rad.RadiaField(container, 'h')
-        B_s = rad.RadiaField(container, 'b')
+        container = radia.ObjCnt(objs)
+        H_s = radia.FieldCoefficient(container, 'h')
+        B_s = radia.FieldCoefficient(container, 'b')
 
         # Simple air sphere mesh (no yoke, pure Laplace)
         sphere = Sphere(Pnt(0, 0, 0), 0.1)
@@ -227,15 +227,15 @@ class TestAFormulationLinear:
                              curl, dx, CF, TaskManager, Mesh)
         from netgen.occ import Sphere, Pnt, OCCGeometry
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         from coil_builder import CoilBuilder
         coil = (CoilBuilder(current=1000)
             .set_start([0.03, 0, 0])
             .set_cross_section(0.003, 0.003)
             .add_arc(0.03, 360))
         objs = coil.to_radia()
-        container = rad.ObjCnt(objs)
-        B_s = rad.RadiaField(container, 'b')
+        container = radia.ObjCnt(objs)
+        B_s = radia.FieldCoefficient(container, 'b')
 
         sphere = Sphere(Pnt(0, 0, 0), 0.08)
         sphere.name = "air"
@@ -275,7 +275,7 @@ class TestHysteresisMaterial:
     @pytest.fixture
     def play_material(self):
         """Create a simple Play hysteresis material."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         K = 3
         eta = np.array([0.0, 0.5, 1.0])
         # Simple linear shape functions
@@ -284,66 +284,66 @@ class TestHysteresisMaterial:
         for k in range(K):
             f = 1000.0 * (k + 1) * r  # linear
             f_k_tables.append((r.tolist(), f.tolist()))
-        mat = rad.MatPlayHysteresis(K, eta, f_k_tables)
+        mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
         return mat
 
     def test_create_play_material(self, play_material):
         assert play_material > 0
 
     def test_nu_rev_positive(self, play_material):
-        nu_rev = rad.MatHysGetNuRev(play_material)
+        nu_rev = radia.MatHysGetNuRev(play_material)
         assert nu_rev > 0
 
     def test_irreversible_at_zero(self, play_material):
         """H_irr at B=0 should be zero (virgin state)."""
-        H_irr = rad.MatHysIrreversible(play_material, [0, 0, 0])
+        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 0])
         assert np.linalg.norm(H_irr) < 1e-10
 
     def test_irreversible_nonzero_after_excitation(self, play_material):
         """After B excitation, H_irr should be non-zero."""
         # Drive to B = [0, 0, 1.0]
-        H_irr = rad.MatHysIrreversible(play_material, [0, 0, 1.0])
+        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 1.0])
         assert np.linalg.norm(H_irr) > 0
 
     def test_state_save_restore(self, play_material):
         """State save/restore should preserve play operator states."""
         # Excite
-        rad.MatHysIrreversible(play_material, [0, 0, 0.5])
-        state = rad.MatHysSaveState(play_material)
+        radia.MatHysIrreversible(play_material, [0, 0, 0.5])
+        state = radia.MatHysSaveState(play_material)
         assert len(state) > 0
 
         # Excite further
-        rad.MatHysIrreversible(play_material, [0, 0, 1.5])
+        radia.MatHysIrreversible(play_material, [0, 0, 1.5])
 
         # Restore
-        rad.MatHysRestoreState(play_material, state)
-        H_irr = rad.MatHysIrreversible(play_material, [0, 0, 0.5])
+        radia.MatHysRestoreState(play_material, state)
+        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 0.5])
         # Should be consistent with the saved state
         assert math.isfinite(np.linalg.norm(H_irr))
 
     def test_commit_state(self, play_material):
         """Commit advances the state reference for next step."""
-        rad.MatHysIrreversible(play_material, [0, 0, 1.0])
-        rad.MatHysCommitState(play_material)
+        radia.MatHysIrreversible(play_material, [0, 0, 1.0])
+        radia.MatHysCommitState(play_material)
         # After commit, a new evaluation should use committed state
-        H_irr = rad.MatHysIrreversible(play_material, [0, 0, 1.0])
+        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 1.0])
         assert math.isfinite(np.linalg.norm(H_irr))
 
     def test_per_element_independent_handles(self):
         """Multiple material handles should have independent state."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         K = 2
         eta = np.array([0.0, 0.5])
         r = np.linspace(0, 2.0, 10)
         f_k_tables = [(r.tolist(), (500 * r).tolist()),
                        (r.tolist(), (300 * r).tolist())]
 
-        mat1 = rad.MatPlayHysteresis(K, eta, f_k_tables)
-        mat2 = rad.MatPlayHysteresis(K, eta, f_k_tables)
+        mat1 = radia.MatPlayHysteresis(K, eta, f_k_tables)
+        mat2 = radia.MatPlayHysteresis(K, eta, f_k_tables)
 
         # Excite mat1 only
-        H1 = rad.MatHysIrreversible(mat1, [0, 0, 1.0])
-        H2 = rad.MatHysIrreversible(mat2, [0, 0, 0.0])
+        H1 = radia.MatHysIrreversible(mat1, [0, 0, 1.0])
+        H2 = radia.MatHysIrreversible(mat2, [0, 0, 0.0])
 
         # mat1 should have non-zero H_irr, mat2 should be ~zero
         assert np.linalg.norm(H1) > np.linalg.norm(H2)

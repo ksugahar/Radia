@@ -9,9 +9,9 @@ def main(output):
     outer=WorkPlane().Circle(.15).Face();inner=WorkPlane().Circle(.12).Face();face=outer-inner
     builder,cert=face_to_coilbuilder(face,current_A=-3,turns=10,extrusion_vector_m=(0,0,.02),section_width_m=.03)
     assert builder.current==-30 and cert['closure_error_m']<1e-12 and cert['segments']==4
-    import radia as rad
-    obj=rad.ObjCnt(builder.to_radia())
-    field=np.asarray(rad.Fld(obj,'b',[[0,0,.01]]),dtype=float).reshape(-1,3)[0]
+    import radia
+    obj=radia.ObjCnt(builder.to_radia())
+    field=np.asarray(radia.Field(obj,'b',[[0,0,.01]]),dtype=float).reshape(-1,3)[0]
     expected_b=4e-7*np.pi*builder.current/(2*.03)*(np.arcsinh(2*.15/.02)-np.arcsinh(2*.12/.02))
     field_error=float(np.linalg.norm(field-[0,0,expected_b])/abs(expected_b))
     assert field_error<1e-6,field_error

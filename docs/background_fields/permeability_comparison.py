@@ -122,7 +122,7 @@ for mu_r in permeability_values:
 		r = np.sqrt(pt[0]**2 + pt[1]**2 + pt[2]**2)
 
 		# Radia solution
-		B_radia = rd.Fld(container, 'b', pt)
+		B_radia = rd.Field(container, 'b', pt)
 
 		# Analytical quadrupole field (positions already in meters)
 		B_analytical = np.array([gradient * pt[1], gradient * pt[0], 0.0])

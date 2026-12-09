@@ -471,7 +471,7 @@ four-HEX cylinder. `check-vol` records curve order 2, four of four non-affine
 cells, minimum scaled Jacobian `0.33473`, and volume error `-0.2197%`. On historical_cpu_worker,
 the 396-DoF BDM2 linear solve converges in 19 mass-Riesz CG iterations, the
 equivalent nonlinear Energy-Newton path converges, and prescribed-source
-`rad.Fld` differs from an independent NGSolve boundary integral by at most
+`radia.Field` differs from an independent NGSolve boundary integral by at most
 `1.06e-10` relative. This closes primal solve/field production support for
 Curve(2) HEX; mapped BDM2 shape derivatives remain deliberately fail-loud.
 
@@ -592,7 +592,7 @@ the combined validation process and when run alone:
 
 | Test | Measured error | Required limit |
 |---|---:|---:|
-| HEX `rad.Fld`, one reflected cell | 2.014001326215872e-14 relative | 2.220446049250313e-15 |
+| HEX `radia.Field`, one reflected cell | 2.014001326215872e-14 relative | 2.220446049250313e-15 |
 | HEX `FieldFromSolution`, multicell reflection | 4.931889189540598e-14 relative | 2.220446049250313e-15 |
 | curved TET BDM2 IMA field | 2.393107934040017e-15 componentwise | 2.220446049250313e-15 |
 
@@ -769,7 +769,7 @@ Periodic low-order coupling; high-order Kelvin `auto` selects BDDC above
 
 | Priority | Item | Acceptance criterion |
 |---|---|---|
-| Resolved (2026-09-08, Sugahara) | Full-versus-IMA `rad.Fld` roundoff | The curved TET BDM2 check passes at 10 eps and the HEX Gram ENERGY at 10 eps: the image-folded block and the explicit mirrored-neighbour block integrate the same pair.  The two HEX FIELD checks sit at `2.2e-14` and `5.7e-14`.  That is not the directed symmetrization -- with Neumaier-compensated subdomain accumulation the block no longer depends on the summation order -- but the per-term rounding of a numerical 6^6-point pair rule whose full and image evaluations traverse the reference domain in different node orders (map-of-mirrored-nodes against reflect-then-map).  Summed over ~1e6 terms that floor is `sqrt(n_points) eps`, which for this computation IS machine precision; Sugahara accepted it as such on 2026-09-08 and the tests guard `1.2e-13` with the derivation written into them.  A future exact-arithmetic claim would need a canonical pair orientation making the two traversals bit-identical, or an analytic near rule for affine pairs. |
+| Resolved (2026-09-08, Sugahara) | Full-versus-IMA `radia.Field` roundoff | The curved TET BDM2 check passes at 10 eps and the HEX Gram ENERGY at 10 eps: the image-folded block and the explicit mirrored-neighbour block integrate the same pair.  The two HEX FIELD checks sit at `2.2e-14` and `5.7e-14`.  That is not the directed symmetrization -- with Neumaier-compensated subdomain accumulation the block no longer depends on the summation order -- but the per-term rounding of a numerical 6^6-point pair rule whose full and image evaluations traverse the reference domain in different node orders (map-of-mirrored-nodes against reflect-then-map).  Summed over ~1e6 terms that floor is `sqrt(n_points) eps`, which for this computation IS machine precision; Sugahara accepted it as such on 2026-09-08 and the tests guard `1.2e-13` with the derivation written into them.  A future exact-arithmetic claim would need a canonical pair orientation making the two traversals bit-identical, or an analytic near rule for affine pairs. |
 | Resolved (2026-09-07) | Remove production RT0 | The public `vim.Solve` refuses order 0 with a message naming the only legitimate use (test locked).  The order-0 capability rows stay because broken RT0 is the material-topology operator space of `radia.topology_optimization` (`HDiv(order=0, discontinuous=True)` through `DemagOperator`), which is a different contract from a production solve; the capability table says so. |
 | P1 | Nonlinear C-yoke memory evidence | Four-level accuracy and repeated timing are closed on historical_cpu_worker and compute-host for `v4.95.71`. Add measured process peak memory to a future scaling campaign before making a memory-efficiency claim. reduced-A remains an independent third-formulation audit rather than the primary production route. |
 | P1 | ESRF #3 H-matrix three-engine evidence | Run the repaired `leaf=64` operator on development/build host or compute-host through the tracked nonlinear three-engine runner. Require all three engines to converge, no HDiv Gram-curvature breakdown, and pairwise field RMS within the runner's stated limit. |

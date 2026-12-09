@@ -1,4 +1,4 @@
-"""Apply the approved Fld parity limits to the fixed A100 cases."""
+"""Apply the approved Field parity limits to the fixed A100 cases."""
 
 import argparse
 import hashlib
@@ -40,15 +40,15 @@ def verify_fixtures(path, expected):
                 for name, pinned in ((f"boxes-{targets}.csv", box_hash),
                                      (f"indices-{targets}.bin", index_hash)):
                     if hashlib.sha256(archive.read(name)).hexdigest() != pinned:
-                        raise ValueError(f"Unexpected fixed Fld input: {name}")
+                        raise ValueError(f"Unexpected fixed Field input: {name}")
     return digest
 
 def accepted_error(row, limit):
     error = row["relative_l2"]
     if isinstance(error, bool) or not math.isfinite(error) or not 0 <= error <= limit:
-        raise ValueError(f"Fld relative L2 error {error} exceeds the fixed-case limit {limit}")
+        raise ValueError(f"Field relative L2 error {error} exceeds the fixed-case limit {limit}")
     if isinstance(row["far_pairs"], bool) or row["far_pairs"] <= 0:
-        raise ValueError("CUDA Fld must execute far interactions")
+        raise ValueError("CUDA Field must execute far interactions")
     return error
 
 
@@ -62,9 +62,9 @@ def verify(block, scale, *, installed=False):
             or block["source_sha"] != scale["source_sha"]
             or block["gpu"]["device"] != scale["device"]
             or scale["device"] != "NVIDIA A100-SXM4-40GB"):
-        raise ValueError("Fld evidence must come from comparable A100 runs")
+        raise ValueError("Field evidence must come from comparable A100 runs")
     if settings(block["field_criterion"]) != SETTINGS:
-        raise ValueError("Simulink block settings differ from the approved Fld settings")
+        raise ValueError("Simulink block settings differ from the approved Field settings")
 
     cpu = block["cpu"]["cases"]
     gpu = block["gpu"]["cases"]
@@ -83,13 +83,13 @@ def verify(block, scale, *, installed=False):
             continue
         targets = row["targets"]
         if isinstance(targets, bool) or targets not in SCALE_CASES:
-            raise ValueError(f"Unexpected Fld target count: {targets}")
+            raise ValueError(f"Unexpected Field target count: {targets}")
         targets = int(targets)
         fixture = (row["boxes"], row["comparison_points"],
                    row["points_sha256"], row["comparison_indices_sha256"])
         if targets in selected or fixture != SCALE_CASES.get(targets):
             raise ValueError(
-                f"Fld scale fixture at {targets} targets: got {fixture}, "
+                f"Field scale fixture at {targets} targets: got {fixture}, "
                 f"expected one row with {SCALE_CASES[targets]}"
             )
         selected[targets] = accepted_error(row, 5e-8)
@@ -101,7 +101,7 @@ def verify(block, scale, *, installed=False):
 
 
 def verify_release(evidence, acceptance):
-    """Check the installed Fld block and scale results before promotion."""
+    """Check the installed Field block and scale results before promotion."""
     hashes = acceptance["fld_evidence_sha256"]
     records = {}
     for key, name in (("block", "fld-block.json"), ("scale", "fld-scale.json")):
@@ -123,7 +123,7 @@ def verify_release(evidence, acceptance):
 
     verify_fixtures(evidence / "fld-scale-fixtures.zip", hashes["scale_fixtures"])
     if records["scale"]["comparison_data_sha256"] != hashes["scale_fixtures"]:
-        raise ValueError("Fld scale result references a different comparison archive")
+        raise ValueError("Field scale result references a different comparison archive")
     return verify(records["block"], records["scale"], installed=True)
 
 

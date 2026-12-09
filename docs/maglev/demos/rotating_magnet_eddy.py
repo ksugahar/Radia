@@ -42,7 +42,7 @@ import os
 import time
 
 import numpy as np
-import radia as rad
+import radia
 from ngsolve import (Mesh, HCurl, H1, VectorH1, BilinearForm, LinearForm,
                      GridFunction, curl, grad, InnerProduct, dx, Integrate,
                      TaskManager)
@@ -72,16 +72,16 @@ def _pose(step):
 
 def project_source(fesS, steps):
     """Project the analytic Radia A_s and B_ext onto VectorH1 once per config."""
-    mag = rad.magnet_box([0, 0, 0], [MAG_MM * 1e-3] * 3, [0, BR / MU0, 0])
+    mag = radia.magnet_box([0, 0, 0], [MAG_MM * 1e-3] * 3, [0, BR / MU0, 0])
     As = np.zeros((fesS.ndof, len(steps)))
     Be = np.zeros((fesS.ndof, len(steps)))
     gA = GridFunction(fesS)
     gB = GridFunction(fesS)
     for j, st in enumerate(steps):
         p = _pose(int(st))
-        gA.Set(rad.RadiaField(mag, 'a', **p)); As[:, j] = gA.vec.FV().NumPy().copy()
-        gB.Set(rad.RadiaField(mag, 'b', **p)); Be[:, j] = gB.vec.FV().NumPy().copy()
-    rad.UtiDelAll()
+        gA.Set(radia.FieldCoefficient(mag, 'a', **p)); As[:, j] = gA.vec.FV().NumPy().copy()
+        gB.Set(radia.FieldCoefficient(mag, 'b', **p)); Be[:, j] = gB.vec.FV().NumPy().copy()
+    radia.UtiDelAll()
     return As, Be
 
 

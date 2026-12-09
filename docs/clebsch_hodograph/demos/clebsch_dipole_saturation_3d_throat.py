@@ -40,7 +40,7 @@ A throat only concentrates flux if the drive forces CIRCULATING flux around the
 closed window.  A racetrack coil sitting over the gap drives only the LOCAL gap
 flux; the throat (on the far limb) sees almost nothing, so `B_throat ~ B_gap` and
 there is no concentration (the early H-frame / C-core attempts).  The cure is a
-coil that LINKS the window: a `rad.ObjFlmCur` loop threading one limb drives flux
+coil that LINKS the window: a `radia.ObjFlmCur` loop threading one limb drives flux
 all the way around the loop, through the throat.  A LINEAR FEM check on this geometry
 gives `B_throat / B_gap = 3.8` -- ABOVE the geometric area ratio (2), so the throat
 genuinely concentrates / funnels flux (see `linear_amplification_check`).
@@ -217,22 +217,22 @@ def _build_mesh(iron_maxh=0.005, air_maxh=0.032, tt=None):
 
 def _linking_coil(I):
     """The window-LINKING filament loop (threads the top limb -> circulating flux)."""
-    import radia as rad
-    rad.UtiDelAll()
+    import radia
+    radia.UtiDelAll()
     Ly = D / 2.0 + 0.02
     zo = AZ + 0.02
-    return rad.ObjFlmCur([[0, -Ly, 0], [0, Ly, 0], [0, Ly, zo],
+    return radia.ObjFlmCur([[0, -Ly, 0], [0, Ly, 0], [0, Ly, zo],
                           [0, -Ly, zo], [0, -Ly, 0]], I)
 
 
 def _coil_Bs(mesh, order=1):
     """Biot-Savart B_s = mu0 H_s of the unit-current linking coil, as a GridFunction."""
-    import radia as rad
+    import radia
     from ngsolve import VectorL2, GridFunction, TaskManager
     Bs1 = GridFunction(VectorL2(mesh, order=order))
     with TaskManager():
-        Bs1.Set(MU0 * rad.RadiaField(_linking_coil(1.0), "h"))
-    rad.UtiDelAll()
+        Bs1.Set(MU0 * radia.FieldCoefficient(_linking_coil(1.0), "h"))
+    radia.UtiDelAll()
     return Bs1
 
 

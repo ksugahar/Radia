@@ -8,7 +8,7 @@ This script is used to verify the coil shape is correct.
 """
 
 import numpy as np
-import radia as rad
+import radia
 
 # Import coil model (defines mm = 1e-3)
 from coil_model import create_beam_steering_coil, mm
@@ -41,7 +41,7 @@ def calculate_field_at_test_points(coil_obj):
 	]
 
 	for pt in test_points:
-		B = rad.Fld(coil_obj, 'b', pt)
+		B = radia.Field(coil_obj, 'b', pt)
 		Bx, By, Bz = B[0] * 1000, B[1] * 1000, B[2] * 1000  # T to mT
 		B_mag = np.sqrt(Bx**2 + By**2 + Bz**2)
 		pt_str = f"({pt[0]/mm:.0f}, {pt[1]/mm:.0f}, {pt[2]/mm:.0f})"
@@ -57,7 +57,7 @@ def calculate_field_at_test_points(coil_obj):
 	print("-" * 40)
 	z_points = np.linspace(-200*mm, 600*mm, 17)
 	for z in z_points:
-		B = rad.Fld(coil_obj, 'b', [0, 0, z])
+		B = radia.Field(coil_obj, 'b', [0, 0, z])
 		Bx = B[0] * 1000
 		B_mag = np.linalg.norm(B) * 1000
 		print(f"{z/mm:<15.1f} {Bx:<15.6f} {B_mag:<15.6f}")
@@ -89,7 +89,7 @@ def main():
 	calculate_field_at_test_points(coil)
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("VISUALIZATION COMPLETE")

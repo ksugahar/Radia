@@ -59,7 +59,7 @@ def test_saddle_pair_reproduces_the_golden_dipole_field():
             coil = saddle_coil(sign * 5000.0, phi_center_deg=phi, **REF)
             objs.extend(coil.to_radia(arc_max_segment_length=4 * MM))
         src = rad.ObjCnt(objs)
-        B = np.array(rad.Fld(src, 'b', [0.0, 0.0, 0.0]))
+        B = np.array(rad.Field(src, 'b', [0.0, 0.0, 0.0]))
     finally:
         rad.UtiDelAll()
 
@@ -109,7 +109,7 @@ def test_current_sign_flips_the_field():
             objs = saddle_coil(sign * 2000.0, **REF).to_radia(
                 arc_max_segment_length=5 * MM)
             src = rad.ObjCnt(objs)
-            Bs.append(np.array(rad.Fld(src, 'b', [0.0, 0.0, 0.0])))
+            Bs.append(np.array(rad.Field(src, 'b', [0.0, 0.0, 0.0])))
             rad.UtiDelAll()
     finally:
         rad.UtiDelAll()

@@ -262,7 +262,7 @@ with TaskManager():
     print("[Step 5] Extracting magnetization from magnetic elements")
     print("-" * 70)
 
-    import radia as rad
+    import radia
     from netgen_mesh_import import extract_elements, compute_element_centroid
 
     # Use centralized mesh extraction from netgen_mesh_import module
@@ -356,7 +356,7 @@ with TaskManager():
     print("[Step 6] Creating Radia tetrahedral mesh")
     print("-" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # IMPORTANT: Radia magnetization units
     # Radia API accepts magnetization values that are numerically equivalent to A/m
@@ -373,17 +373,17 @@ with TaskManager():
     radia_objects = []
     for i, (verts, mag) in enumerate(zip(tetra_vertices, tetra_magnetization)):
         try:
-            poly = rad.ObjTetrahedron(verts, mag)
+            poly = radia.ObjTetrahedron(verts, mag)
             radia_objects.append(poly)
         except Exception as e:
             if i < 5:
                 print("  Error creating element %d: %s" % (i, e))
 
-    radia_container = rad.ObjCnt(radia_objects)
+    radia_container = radia.ObjCnt(radia_objects)
     print("  Radia objects created: %d" % len(radia_objects))
 
     # Verify magnetization
-    all_M_radia = rad.ObjM(radia_container)
+    all_M_radia = radia.ObjM(radia_container)
     M_radia_list = [m[1] for m in all_M_radia]
     M_radia_avg_z = np.mean([m[2] for m in M_radia_list])
     print("  Radia M_avg_z: %.4f (equivalent to A/m)" % M_radia_avg_z)
@@ -397,7 +397,7 @@ with TaskManager():
     debug_geo = DebugOCCGeo(debug_sphere)
     debug_ngmesh = Mesh(debug_geo.GenerateMesh(maxh=0.15))  # Coarse for speed
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     # Use netgen_mesh_to_radia for correct mesh extraction
     debug_container = netgen_mesh_to_radia(
         debug_ngmesh,
@@ -405,20 +405,20 @@ with TaskManager():
         units='m',
         verbose=False
     )
-    debug_B = rad.Fld(debug_container, 'b', [0.7, 0, 0])
+    debug_B = radia.Field(debug_container, 'b', [0.7, 0, 0])
     print("    Simple sphere (%d elements): B at (0.7,0,0) = %.6e T" % (debug_ngmesh.ne, np.linalg.norm(debug_B)))
     print("    Expected (dipole): %.6e T" % (mu0/(4*np.pi) * (4/3*np.pi*sphere_radius**3*M_z_analytical) / 0.7**3))
 
     # Recreate the main container for comparison
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     radia_objects_new = []
     for i, (verts, mag) in enumerate(zip(tetra_vertices, tetra_magnetization)):
         try:
-            tet = rad.ObjTetrahedron(verts, mag)
+            tet = radia.ObjTetrahedron(verts, mag)
             radia_objects_new.append(tet)
         except:
             pass
-    radia_container = rad.ObjCnt(radia_objects_new)
+    radia_container = radia.ObjCnt(radia_objects_new)
     print("    NGSolve mesh (%d elements): recreated" % len(radia_objects_new))
 
     # Debug: Check a few elements
@@ -480,7 +480,7 @@ with TaskManager():
 
         # Radia B field (this IS the perturbation field from the magnet)
         try:
-            B_radia = rad.Fld(radia_container, 'b', pt)
+            B_radia = radia.Field(radia_container, 'b', pt)
             B_radia_mag = np.linalg.norm(B_radia)
         except:
             B_radia_mag = np.nan
@@ -530,4 +530,4 @@ with TaskManager():
     print()
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()

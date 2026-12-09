@@ -110,19 +110,24 @@ def fld_cases(save, sides, counts, existing):
                                     history[key] = row
                                     continue
                             if route == "point_loop_b":
-                                values, elapsed = timed(lambda: [radia.Fld(handle, "b", p) for p in points])
+                                values, elapsed = timed(lambda: [radia.Field(handle, "b", p) for p in points])
                             else:
                                 field = {"batch_b": "b", "batch_bh": "bh", "array_bx": "bx"}[route]
-                                values, elapsed = timed(lambda: radia.Fld(handle, field, points))
+                                values, elapsed = timed(lambda: radia.Field(handle, field, points))
                             if reference is None:
                                 if route == "batch_b":
                                     reference = values
                                 else:
                                     ng.SetNumThreads(16)
-                                    reference = np.asarray(radia.Fld(handle, "b", points))
+                                    reference = np.asarray(radia.Field(handle, "b", points))
                                     ng.SetNumThreads(threads)
                             expected = reference[:, 0] if route == "array_bx" else reference
+                            components = 1 if values.ndim == 1 else values.shape[1]
+                            if route == "batch_bh":
+                                # Historical records used the B components as the comparison.
+                                values = values[:, :3]
                             row.update(status="measured", seconds=elapsed, reference_route="batch_b",
+                                       returned_components=components,
                                        error=relative_errors(values, expected))
                             save("radia_fld", row)
                             history[key] = row
@@ -138,7 +143,7 @@ def coefficient_cases(save, count):
     handle, _ = grid(6, False)
     mesh = ng.Mesh(OCCGeometry(Box(Pnt(1.5, 1.5, 1.5), Pnt(2.5, 2.5, 2.5))).GenerateMesh(maxh=0.25))
     points = 1.51 + 0.98 * np.random.default_rng(2048).random((count, 3))
-    cf = radia.RadiaField(handle, "b")
+    cf = radia.FieldCoefficient(handle, "b")
     outputs = {}
     for threads in (1, 8, 16):
         ng.SetNumThreads(threads)

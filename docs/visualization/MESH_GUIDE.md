@@ -236,7 +236,7 @@ container = rad.ObjCnt([core_obj, coil_obj])
 rad.Solve(container, 0.0001, 1000, 1)
 
 # Field calculation
-B = rad.Fld(container, 'b', [0, 0, 0.1])
+B = radia.Field(container, 'b', [0, 0, 0.1])
 print(f"Field at (0, 0, 0.1): {B} T")
 ```
 

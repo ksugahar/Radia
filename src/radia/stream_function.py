@@ -15,7 +15,7 @@ computation -- there is no field kernel baked into this module:
       soft iron
 
 For convenience, ``radia_field_kernel`` builds such a callback directly from
-Radia object handles via ``radia.Fld`` (works for coils AND magnetic materials).
+Radia object handles via ``radia.Field`` (works for coils AND magnetic materials).
 
 C++ core: src/core/rad_stream_function.cpp (ACA+ delegated to HACApK; only the
 TSVD recompression, manuscript Method 2/3 of IEEJ SA-25-020, lives there).
@@ -26,7 +26,7 @@ Example
     from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
     obs = np.random.rand(M, 3)          # observation points
-    sources = [rad.ObjRecMag(...), ...] # N Radia objects (coils or magnets)
+    sources = [radia.ObjRecMag(...), ...] # N Radia objects (coils or magnets)
 
     entry = radia_field_kernel(obs, sources, component=2)   # A(i,j) = Bz(obs_i, src_j)
     res = aca_tsvd(M, N, entry, modes=40)
@@ -1116,7 +1116,7 @@ def radia_field_kernel(obs_points, sources, component=2, field="b"):
     """Build a matrix-entry callback from Radia's existing field computation.
 
     ``A(i, j)`` = (``component`` of the ``field``) at observation point i
-    produced by Radia source object ``sources[j]``, evaluated via ``radia.Fld``.
+    produced by Radia source object ``sources[j]``, evaluated via ``radia.Field``.
     This is the generic reuse of Radia's already-implemented kernels and works
     for ANY source family -- coils (Biot-Savart), fixed-magnet objects, or
     solved magnetic materials -- without embedding a new field formula.
@@ -1130,7 +1130,7 @@ def radia_field_kernel(obs_points, sources, component=2, field="b"):
     component : int, optional
         Field component index 0/1/2 for x/y/z (default 2 = z).
     field : str, optional
-        Radia field id passed to ``radia.Fld`` (default "b"; "h", "a", ...).
+        Radia field id passed to ``radia.Field`` (default "b"; "h", "a", ...).
 
     Returns
     -------
@@ -1138,14 +1138,14 @@ def radia_field_kernel(obs_points, sources, component=2, field="b"):
         ``entry(i, j) -> float`` for use with ``aca_tsvd`` / ``solve``
         (M = len(obs_points), N = len(sources)).
     """
-    import radia as rad
+    import radia
 
     obs = np.ascontiguousarray(obs_points, dtype=float).reshape(-1, 3)
     src = [int(s) for s in sources]
     comp = int(component)
 
     def entry(i, j):
-        B = rad.Fld(src[j], field, obs[i].tolist())
+        B = radia.Field(src[j], field, obs[i].tolist())
         return float(np.asarray(B, dtype=float).ravel()[comp])
 
     return entry

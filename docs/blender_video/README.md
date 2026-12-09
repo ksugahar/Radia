@@ -10,8 +10,8 @@ change and the MP4 can be re-encoded without rendering the frames again.
 
 | Script | Field | Checks in the script |
 |---|---|---|
-| `bar_magnets_clip.py` | B of two uniformly magnetised blocks (closed form), the right one turning once | none beyond the tracer; the closed form equals `radia.Fld` to 4e-15 (checked when the demo was written) |
-| `rotating_magnet_copper_clip.py` | B of a cube magnet moving over copper plus Biot-Savart of the A-phi FEM eddy current of `docs/maglev/demos/rotating_magnet_eddy.py`; \|J\| on the plate mid-plane as a surface map | closed-form cube vs `radia.Fld` at start-up; linear residual <= 1e-6 every step |
+| `bar_magnets_clip.py` | B of two uniformly magnetised blocks (closed form), the right one turning once | none beyond the tracer; the closed form equals `radia.Field` to 4e-15 (checked when the demo was written) |
+| `rotating_magnet_copper_clip.py` | B of a cube magnet moving over copper plus Biot-Savart of the A-phi FEM eddy current of `docs/maglev/demos/rotating_magnet_eddy.py`; \|J\| on the plate mid-plane as a surface map | closed-form cube vs `radia.Field` at start-up; linear residual <= 1e-6 every step |
 | `microwave_E_lines_clip.py` | Re(E e^{j phase}) in a 2.45 GHz cavity with four waveguide ports, field turned by the port phases | linear residual <= 1e-6 and port inflow = water loss within 1e-6 for each unit solve |
 | `clip_data.py` | helpers: body colours, surface maps, E datasets, manifest | |
 

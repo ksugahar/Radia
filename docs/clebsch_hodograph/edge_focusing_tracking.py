@@ -187,7 +187,7 @@ def summarize(sweep, wconv):
 #   * fem_solve_midplane  -- reduced-Omega NGSolve FEM (H = Hs - grad(Omega), air box,
 #     order-2 H1);
 #   * hdiv_solve_midplane -- FEEC HDiv-VIM (radia.vim): iron-only tet mesh, NO air
-#     discretization, exact open boundary, batch rad.Fld analytic map.
+#     discretization, exact open boundary, batch radia.Field analytic map.
 # Cross-check (2026-07-13): dK_in agrees to 0.8% at matched edge-mesh density
 # (absolute-dK scatter across engines/meshes ~+-3%), and the deficit vs the
 # x-uniform model persists in every configuration (dK_in/model = 0.92-0.95) --
@@ -256,15 +256,15 @@ def fem_build_coil(beta_rad=0.0):
     (a z-plane pair adds Bz on the mid-plane).  Explicit construction keeps this
     validation geometry independent of the CoilBuilder.mirror() implementation;
     mirror() itself is covered by tests/test_coil_builder_mirror.py.  Do not wrap
-    the container with rad.TrfOrnt: rad.RadiaField on a
+    the container with radia.TrfOrnt: radia.FieldCoefficient on a
         TrfOrnt-wrapped container crashes with 0xC0000374 heap corruption
     (plain containers assemble fine).
     """
-    import radia as rad
-    rad.UtiDelAll()
+    import radia
+    radia.UtiDelAll()
     up = _fem_coil_path(+1, beta_rad)
     lo = _fem_coil_path(-1, beta_rad)
-    return rad.ObjCnt(up.to_radia() + lo.to_radia())
+    return radia.ObjCnt(up.to_radia() + lo.to_radia())
 
 
 def _fem_footprint(z0, z1, beta):
@@ -318,14 +318,14 @@ def fem_solve_midplane(beta_deg, mu_r=1000.0, order=2, nx=81, ny=401,
     MID-PLANE Bz(x,y) map -- by paraxial theory the vertical dynamics depends only on it."""
     import ngsolve as ng
     from ngsolve import H1, BilinearForm, LinearForm, GridFunction, grad, dx, TaskManager
-    import radia as rad
+    import radia
     mesh = fem_build_mesh(beta_deg)
     coils = fem_build_coil(float(np.radians(beta_deg)))
-    Hs = rad.RadiaField(coils, "h")
+    Hs = radia.FieldCoefficient(coils, "h")
     mu = mesh.MaterialCF({"iron": mu_r * F_MU0}, default=F_MU0)
     fes = H1(mesh, order=order, dirichlet="outer")
     u, v = fes.TnT()
-    f = LinearForm(fes); f += mu * Hs * grad(v) * dx; f.Assemble()   # serial (RadiaField)
+    f = LinearForm(fes); f += mu * Hs * grad(v) * dx; f.Assemble()   # serial (FieldCoefficient)
     with TaskManager():
         a = BilinearForm(fes); a += mu * grad(u) * grad(v) * dx; a.Assemble()
         gfu = GridFunction(fes)
@@ -341,7 +341,7 @@ def fem_solve_midplane(beta_deg, mu_r=1000.0, order=2, nx=81, ny=401,
             except Exception:
                 pass
     ne = int(mesh.ne)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return xs, ys, Bz, ne
 
 
@@ -537,26 +537,26 @@ def hdiv_build_iron_mesh(beta_deg, maxh_iron=0.014, edge_maxh=0.004, face_maxh=N
 def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
                         face_maxh=None, nx=81, ny=401, xmax=0.05, ymax=0.26):
     """FEEC HDiv-VIM twin of ``fem_solve_midplane``: ``radia.vim.MeshSoftIron`` on the
-    iron-only mesh + the same explicit CoilBuilder pair, ``rad.Solve`` auto-dispatch
-    (BDM1), then one batch ``rad.Fld`` mid-plane map (all points in the gap/air, so the
+    iron-only mesh + the same explicit CoilBuilder pair, ``radia.Solve`` auto-dispatch
+    (BDM1), then one batch ``radia.Field`` mid-plane map (all points in the gap/air, so the
     analytic integrals are exact for the solved piecewise-constant M).  This is fully
     engine-independent of the reduced-Omega solve, which makes it a useful cross-check
     for separating the model deficit from discretization error (2026-07-13)."""
-    import radia as rad
+    import radia
     from radia import vim
-    rad.UtiDelAll()                                   # also clears the HDiv registry
+    radia.UtiDelAll()                                   # also clears the HDiv registry
     coils = fem_build_coil(float(np.radians(beta_deg)))
     mesh = hdiv_build_iron_mesh(beta_deg, maxh_iron, edge_maxh, face_maxh)
     iron = vim.MeshSoftIron(mesh, mu_r=mu_r)
-    top = rad.ObjCnt([iron, coils])
-    rad.Solve(top)                                    # auto -> FEEC HDiv-VIM (BDM1)
+    top = radia.ObjCnt([iron, coils])
+    radia.Solve(top)                                    # auto -> FEEC HDiv-VIM (BDM1)
     xs = np.linspace(-xmax, xmax, nx)
     ys = np.linspace(-ymax, ymax, ny)
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     pts = np.column_stack([X.ravel(), Y.ravel(), np.zeros(X.size)])
-    Bz = np.asarray(rad.Fld(top, "b", pts))[:, 2].reshape(X.shape)
+    Bz = np.asarray(radia.Field(top, "b", pts))[:, 2].reshape(X.shape)
     ne = int(mesh.ne)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return xs, ys, Bz, ne
 
 
@@ -579,7 +579,7 @@ def hdiv_scoff_study(betas_deg=(0.0, 20.0), rho=5.0, maxh_iron=0.014, edge_maxh=
     Historical mesh-dependence diagnosis (separation runs, 2026-07-13, recorded
     in the JSON's `mesh_dependence_diagnosis`): the then-used write-back field had
     a piecewise-constant-M ripple over bulk-size GAP-FACING pole-face elements at
-    20 mm standoff -- NOT the edge lines.  The current production `rad.Fld`
+    20 mm standoff -- NOT the edge lines.  The current production `radia.Field`
     redirects solved HDiv objects to the full BDM1 C++ evaluator, so this collapse
     is no longer its field path.  In the historical run, face_maxh=0.006
     (~standoff/3) cures it (g_max 1.0245 -> 1.0001; K1g 7.8 -> 8.80 mm, matching

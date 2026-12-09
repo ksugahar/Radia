@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 
 
 def main():
-    import radia as rad
+    import radia
     import ngsolve
     from ngsolve import HDiv, GridFunction, Mesh
     from ngsolve import TaskManager
@@ -29,7 +29,7 @@ def main():
     print("=" * 70)
 
     # Create magnet array (N=125 elements)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     n = 5
     elements = []
@@ -39,10 +39,10 @@ def main():
                 x = (i - n / 2 + 0.5) * 0.02
                 y = (j - n / 2 + 0.5) * 0.02
                 z = (k - n / 2 + 0.5) * 0.02
-                elem = rad.magnet_box([x, y, z], [0.02, 0.02, 0.02], [0, 0, 1.2])
+                elem = radia.magnet_box([x, y, z], [0.02, 0.02, 0.02], [0, 0, 1.2])
                 elements.append(elem)
 
-    magnet = rad.ObjCnt(elements)
+    magnet = radia.ObjCnt(elements)
     print(f"\n[Setup] Created magnet array: {n**3} elements")
 
     # Create mesh
@@ -57,7 +57,7 @@ def main():
 
     fes = HDiv(mesh, order=2)
     B_gf_standard = GridFunction(fes)
-    B_cf_standard = rad.RadiaField(magnet, 'b')
+    B_cf_standard = radia.FieldCoefficient(magnet, 'b')
 
     print(f"[Test 1] FE Space: HDiv order=2, {fes.ndof} DOFs")
 
@@ -74,7 +74,7 @@ def main():
         print("=" * 70)
 
         B_gf_batch = GridFunction(fes)
-        B_cf_batch = rad.RadiaField(magnet, 'b')
+        B_cf_batch = radia.FieldCoefficient(magnet, 'b')
 
         print("[Test 2] Calling PrepareCache()...")
         t0 = time.time()
@@ -149,7 +149,7 @@ def main():
             print(f"    Mean error: {mean_error:.6f}%")
             print(f"    Max error:  {max_error:.6f}%")
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 if __name__ == '__main__':

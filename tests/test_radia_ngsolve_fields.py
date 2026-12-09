@@ -1,5 +1,5 @@
 """
-Test rad.RadiaField field types: B, H, A, M, and Phi.
+Test radia.FieldCoefficient field types: B, H, A, M, and Phi.
 
 This test verifies that all field types can be correctly passed from Radia
 to NGSolve via the RadiaFieldCF coefficient function.
@@ -11,7 +11,7 @@ import sys
 import ngsolve  # noqa: F401
 import numpy as np
 
-import radia as rad
+import radia
 
 # Physical constants
 PI = np.pi
@@ -21,7 +21,7 @@ MU0 = 4.0 * np.pi * 1.0e-7  # H/m
 def test_coil_fields():
     """Test all field types for a circular coil."""
     print("=" * 60)
-    print("Test: Circular coil field types via rad.RadiaField")
+    print("Test: Circular coil field types via radia.FieldCoefficient")
     print("=" * 60)
 
     # Coil parameters (meters)
@@ -38,7 +38,7 @@ def test_coil_fields():
     radii = [R - radial_width/2, R + radial_width/2]
     angles = [-PI, PI]  # Full circle
 
-    coil = rad.ObjArcCur(center, radii, angles, height, 100, "man", "z", J_azim)
+    coil = radia.ObjArcCur(center, radii, angles, height, 100, "man", "z", J_azim)
     print(f"Created coil with handle: {coil}")
 
     # Test point on axis at z = 0.050 m
@@ -55,15 +55,15 @@ def test_coil_fields():
         print(f"\nField type: '{ftype}'")
 
         # Direct Radia call (meters)
-        radia_result = rad.Fld(coil, ftype, test_point)
-        print(f"  rad.Fld result: {radia_result}")
+        radia_result = radia.Field(coil, ftype, test_point)
+        print(f"  radia.Field result: {radia_result}")
 
-        # RadiaField (units='m', the only supported mode)
-        cf = rad.RadiaField(coil, ftype)
-        print(f"  RadiaField dimension: {cf.dim}")
+        # FieldCoefficient (units='m', the only supported mode)
+        cf = radia.FieldCoefficient(coil, ftype)
+        print(f"  FieldCoefficient dimension: {cf.dim}")
 
         # Evaluate at test point
-        # For testing, we use rad.Fld directly since NGSolve mesh is not available
+        # For testing, we use radia.Field directly since NGSolve mesh is not available
         results[ftype] = {
             'radia': radia_result,
             'cf_dim': cf.dim
@@ -145,7 +145,7 @@ def test_coil_fields():
 def test_magnet_fields():
     """Test all field types for a permanent magnet."""
     print("\n" + "=" * 60)
-    print("Test: Permanent magnet field types via rad.RadiaField")
+    print("Test: Permanent magnet field types via radia.FieldCoefficient")
     print("=" * 60)
 
     # Create a simple cubic permanent magnet (0.010 m cube)
@@ -161,7 +161,7 @@ def test_magnet_fields():
     # M = Br / mu0 = 1.0 / (4*pi*1e-7) ~ 795775 A/m
     Mz = 795775.0  # A/m
 
-    magnet = rad.ObjHexahedron(vertices, [0, 0, Mz])
+    magnet = radia.ObjHexahedron(vertices, [0, 0, Mz])
     print(f"Created magnet with handle: {magnet}, M = [0, 0, {Mz:.0f}] A/m")
 
     # Test point above the magnet at z = 0.020 m
@@ -177,12 +177,12 @@ def test_magnet_fields():
         print(f"\nField type: '{ftype}'")
 
         # Direct Radia call (meters)
-        radia_result = rad.Fld(magnet, ftype, test_point)
-        print(f"  rad.Fld result: {radia_result}")
+        radia_result = radia.Field(magnet, ftype, test_point)
+        print(f"  radia.Field result: {radia_result}")
 
-        # RadiaField (units='m', the only supported mode)
-        cf = rad.RadiaField(magnet, ftype)
-        print(f"  RadiaField dimension: {cf.dim}")
+        # FieldCoefficient (units='m', the only supported mode)
+        cf = radia.FieldCoefficient(magnet, ftype)
+        print(f"  FieldCoefficient dimension: {cf.dim}")
 
         results[ftype] = {
             'radia': radia_result,
@@ -234,7 +234,7 @@ def test_magnet_fields():
 
 
 if __name__ == "__main__":
-    print("RadiaField Field Types Test Suite")
+    print("FieldCoefficient Field Types Test Suite")
     print("=" * 60)
 
     results = []

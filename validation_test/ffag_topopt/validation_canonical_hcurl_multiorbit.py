@@ -48,7 +48,7 @@ from validation_earlytimes_ctype_ab import (
     track_reference_orbit,
 )
 
-import radia as rad
+import radia
 from radia import _radia_pybind as _native
 from radia import vim
 from radia.accelerator_lie_topopt import (
@@ -83,7 +83,7 @@ def make_symmetric_b_batch_tree(solution, coil, tree_options):
         stacked = np.vstack((values, reflected))
         demag = vim.FieldFromSolution(
             solution, stacked, algorithm="tree", tree_options=tree_options)
-        coil_b = np.asarray(rad.Fld(coil, "b", stacked))
+        coil_b = np.asarray(radia.Field(coil, "b", stacked))
         total = MU0 * demag + coil_b
         direct_half = total[:values.shape[0]]
         reflected_half = total[values.shape[0]:] * np.array([-1.0, -1.0, 1.0])
@@ -300,15 +300,15 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
 
 def main(argv=None):
     options = parser().parse_args(argv)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     started = time.perf_counter()
     with ng.TaskManager():
         iron_mesh = build_iron(float(options.iron_maxh))
         coil = build_coil(float(options.current))
         iron = vim.MeshSoftIron(iron_mesh, bh_table=load_bh_table(), order=1)
-        model = rad.ObjCnt([iron, coil])
-        solution = rad.Solve(model)
+        model = radia.ObjCnt([iron, coil])
+        solution = radia.Solve(model)
     print(f"solve {time.perf_counter() - started:.1f} s "
           f"({iron_mesh.ne} elements); vertical region |y| <= "
           f"{1e3 * float(options.half_height):.1f} mm "
@@ -373,7 +373,7 @@ def main(argv=None):
         Path(options.output).write_text(
             json.dumps(result, indent=2), encoding="utf-8")
         print(f"result written to {options.output}")
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return result
 
 

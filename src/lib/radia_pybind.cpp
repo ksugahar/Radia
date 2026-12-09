@@ -45,6 +45,8 @@
 #include <unordered_set>
 #include <optional>
 #include <cstring>
+#include <cctype>
+#include <climits>
 #include <limits>
 
 // Radia core headers (after NGSolve to avoid EXP macro conflict)
@@ -724,171 +726,67 @@ int ObjBckg(py::function callback) {
 
 namespace radia_field {
 
-/**
- * @brief Single-point field computation (internal helper)
- */
-static py::object FldSingle(int obj, const std::string& field_type, const double* coords) {
-    double result[6] = {0};
-    int nResult = 0;
-
-    std::string ft = field_type;
-    if (ft == "phi") ft = "p";
-    char* id = const_cast<char*>(ft.c_str());
-    int err = RadFld(result, &nResult, obj, id, const_cast<double*>(coords), 1);
-    check_error(err);
-
-    if (nResult == 1) {
-        return py::float_(result[0]);
-    } else {
-        py::array_t<double> arr(nResult);
-        auto buf = arr.mutable_unchecked<1>();
-        for (int i = 0; i < nResult; i++) {
-            buf(i) = result[i];
+static std::size_t FieldWidth(const std::string& selector) {
+    if (selector.empty()) return 15;
+    std::size_t width = 0;
+    for (std::size_t i = 0; i < selector.size(); ++i) {
+        const int field = std::tolower(static_cast<unsigned char>(selector[i]));
+        const int next = i + 1 == selector.size()
+            ? 0 : std::tolower(static_cast<unsigned char>(selector[i + 1]));
+        switch (field) {
+        case 'b': case 'h': case 'a': case 'm': case 'j':
+            width += (next == 'x' || next == 'y' || next == 'z') ? 1 : 3;
+            break;
+        case 'p':
+            ++width;
+            break;
+        case 'q':
+            width += 9;
+            break;
         }
-        return arr;
     }
+    if (!width) throw py::value_error("Invalid field selector");
+    return width;
 }
 
-/**
- * @brief Batch field computation for B or H (internal helper)
- *
- * Returns only the requested component (B or H), not both.
- */
-static py::array_t<double> FldBatchBorH(int obj, const std::string& field_type,
-                                         int n_points, double* pts) {
-    std::vector<double> B_out(n_points * 3);
-    std::vector<double> H_out(n_points * 3);
+py::object Field(int obj, std::string field_type,
+                 py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+    const bool single = points.ndim() == 1;
+    if ((single && points.shape(0) != 3) ||
+        (!single && (points.ndim() != 2 || points.shape(1) != 3)))
+        throw py::value_error("points must be shape (3,) or (N,3)");
+    if (field_type.find('\0') != std::string::npos)
+        throw py::value_error("Field selector must not contain null bytes");
+    if (field_type == "phi") field_type = "p";
 
-    {
-        py::gil_scoped_release release;
-        int err = RadFldBatch(B_out.data(), H_out.data(), n_points, pts, obj);
-        check_error(err);
+    const py::ssize_t count = single ? 1 : points.shape(0);
+    const auto width = FieldWidth(field_type);
+    if (width > static_cast<std::size_t>(INT_MAX) ||
+        count > INT_MAX / static_cast<py::ssize_t>(width))
+        throw py::value_error("Field result exceeds the supported size");
+    const auto columns = static_cast<py::ssize_t>(width);
+    if (single && columns == 1) {
+        double result = 0;
+        int written = 0;
+        check_error(RadFld(&result, &written, obj, field_type.data(),
+                           const_cast<double*>(points.data()), 1));
+        return py::float_(result);
     }
 
-    // Select requested field
-    double* src = (field_type == "h") ? H_out.data() : B_out.data();
+    py::array_t<double> result(single ? std::vector<py::ssize_t>{columns}
+        : columns == 1 ? std::vector<py::ssize_t>{count}
+        : std::vector<py::ssize_t>{count, columns});
+    if (count == 0) return result;
 
-    py::array_t<double> result({n_points, 3});
-    auto buf = result.mutable_unchecked<2>();
-    for (int i = 0; i < n_points; i++) {
-        buf(i, 0) = src[i * 3 + 0];
-        buf(i, 1) = src[i * 3 + 1];
-        buf(i, 2) = src[i * 3 + 2];
-    }
+    // The legacy C entry uses a shared serialization buffer. Keep the GIL
+    // while its per-point computation uses the NGSolve thread pool.
+    ngcore::RegionTaskManager region(count > 1 ? ngcore::TaskManager::GetMaxThreads() : 1);
+    int written = 0;
+    check_error(RadFld(result.mutable_data(), &written, obj, field_type.data(),
+                       const_cast<double*>(points.data()), static_cast<int>(count)));
+    if (written != count * columns)
+        throw std::runtime_error("Unexpected field result size");
     return result;
-}
-
-/**
- * @brief Unified field computation at single point or multiple points
- *
- * Auto-detects single point (shape (3,)) vs batch (shape (N,3)).
- * For batch mode, returns only the requested field type as an array.
- *
- * @param obj Object handle
- * @param field_type Field type: "b", "h", "a", "phi", "m", "bx", "by", "bz", etc.
- * @param points Evaluation point(s): [x,y,z] or array of shape (N,3)
- * @return Single point: scalar or [Fx,Fy,Fz]. Batch: array of shape (N,3) or (N,)
- */
-py::object Fld(int obj, const std::string& field_type, py::array_t<double> points) {
-    py::buffer_info buf = points.request();
-
-    // --- Single point: shape (3,) ---
-    if (buf.ndim == 1) {
-        if (buf.shape[0] != 3) {
-            throw std::runtime_error("Single point must have 3 coordinates");
-        }
-        double* p = static_cast<double*>(buf.ptr);
-        return FldSingle(obj, field_type, p);
-    }
-
-    // --- Batch: shape (N, 3) ---
-    if (buf.ndim != 2 || buf.shape[1] != 3) {
-        throw std::runtime_error("points must be shape (3,) for single point or (N,3) for batch");
-    }
-
-    int n_points = static_cast<int>(buf.shape[0]);
-    double* pts = static_cast<double*>(buf.ptr);
-
-    // Dispatch by field type
-    if (field_type == "b" || field_type == "h") {
-        return FldBatchBorH(obj, field_type, n_points, pts);
-    }
-
-    if (field_type == "a") {
-        std::vector<double> A_out(n_points * 3);
-        {
-            py::gil_scoped_release release;
-            int err = RadFldA(A_out.data(), n_points, pts, obj);
-            check_error(err);
-        }
-        py::array_t<double> result({n_points, 3});
-        auto r = result.mutable_unchecked<2>();
-        for (int i = 0; i < n_points; i++) {
-            r(i, 0) = A_out[i * 3 + 0];
-            r(i, 1) = A_out[i * 3 + 1];
-            r(i, 2) = A_out[i * 3 + 2];
-        }
-        return result;
-    }
-
-    if (field_type == "phi") {
-        std::vector<double> phi_out(n_points);
-        {
-            py::gil_scoped_release release;
-            int err = RadFldPhi(phi_out.data(), n_points, pts, obj);
-            check_error(err);
-        }
-        py::array_t<double> result(n_points);
-        auto r = result.mutable_unchecked<1>();
-        for (int i = 0; i < n_points; i++) {
-            r(i) = phi_out[i];
-        }
-        return result;
-    }
-
-    // Fallback: per-point evaluation for "m", "bx", "by", "bz", etc.
-    // Determine result dimension from first point
-    double first_result[6] = {0};
-    int nResult = 0;
-    {
-        std::string ft = field_type;
-        if (ft == "phi") ft = "p";
-        char* id = const_cast<char*>(ft.c_str());
-        int err = RadFld(first_result, &nResult, obj, id, pts, 1);
-        check_error(err);
-    }
-
-    if (nResult == 1) {
-        // Scalar field (bx, by, bz, etc.)
-        py::array_t<double> result(n_points);
-        auto r = result.mutable_unchecked<1>();
-        r(0) = first_result[0];
-        for (int i = 1; i < n_points; i++) {
-            double res[6] = {0};
-            int nr = 0;
-            std::string ft = field_type;
-            char* id = const_cast<char*>(ft.c_str());
-            int err = RadFld(res, &nr, obj, id, pts + i * 3, 1);
-            check_error(err);
-            r(i) = res[0];
-        }
-        return result;
-    } else {
-        // Vector field (m, etc.)
-        py::array_t<double> result({n_points, 3});
-        auto r = result.mutable_unchecked<2>();
-        for (int j = 0; j < nResult && j < 3; j++) r(0, j) = first_result[j];
-        for (int i = 1; i < n_points; i++) {
-            double res[6] = {0};
-            int nr = 0;
-            std::string ft = field_type;
-            char* id = const_cast<char*>(ft.c_str());
-            int err = RadFld(res, &nr, obj, id, pts + i * 3, 1);
-            check_error(err);
-            for (int j = 0; j < nr && j < 3; j++) r(i, j) = res[j];
-        }
-        return result;
-    }
 }
 
 } // namespace radia_field
@@ -2187,7 +2085,7 @@ double UtiVer() {
 } // namespace radia_utility_ext
 
 
-// RadiaField is implemented in rad_ngsolve_radia_field.h and shared with MEX.
+// FieldCoefficient is implemented in rad_ngsolve_radia_field.h and shared with MEX.
 
 
 // ============================================================================
@@ -2306,7 +2204,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             magnet = rad.magnet_box([0,0,0], [0.04, 0.04, 0.02], [0, 0, 954930])
 
             # Compute field
-            B = rad.Fld(magnet, 'b', [0.05, 0, 0])
+            B = radia.Field(magnet, 'b', [0.05, 0, 0])
     )pbdoc";
 
     // Register NGSolve's pybind base types before exporting native BaseMatrix
@@ -5039,7 +4937,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Field Computation
     // ========================================================================
 
-    m.def("Fld", &radia_field::Fld,
+    m.def("Field", &radia_field::Field,
           py::arg("obj"), py::arg("field_type"), py::arg("points"),
           R"pbdoc(
               Compute field at single point or multiple points.
@@ -5058,9 +4956,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Batch: array of shape (N, 3) for vector fields, (N,) for scalar fields
 
               Examples:
-                  B = rad.Fld(obj, "b", [0, 0, 0.1])        # Single point -> [Bx, By, Bz]
-                  B = rad.Fld(obj, "b", points_Nx3)          # Batch -> (N, 3) array
-                  phi = rad.Fld(obj, "phi", points_Nx3)      # Batch scalar -> (N,) array
+                  B = radia.Field(obj, "b", [0, 0, 0.1])        # Single point -> [Bx, By, Bz]
+                  B = radia.Field(obj, "b", points_Nx3)          # Batch -> (N, 3) array
+                  phi = radia.Field(obj, "phi", points_Nx3)      # Batch scalar -> (N,) array
           )pbdoc");
 
 
@@ -6146,13 +6044,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // user scripts instead.
 
     // ========================================================================
-    // NGSolve CoefficientFunction: RadiaField
+    // NGSolve CoefficientFunction: FieldCoefficient
     // ========================================================================
 
     using SharedRadiaField = radia::ngsolve_bridge::RadiaFieldCoefficient;
     py::class_<SharedRadiaField,
                std::shared_ptr<SharedRadiaField>,
-               ngfem::CoefficientFunction>(m, "RadiaField")
+               ngfem::CoefficientFunction>(m, "FieldCoefficient")
         .def(py::init([](int object, const std::string& field_type,
                          std::optional<std::vector<double>> origin,
                          std::optional<std::vector<double>> u_axis,
@@ -6187,7 +6085,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      units: Must be 'm' (meters)
 
                  Example:
-                     B_cf = rad.RadiaField(magnet, 'b')
+                     B_cf = radia.FieldCoefficient(magnet, 'b')
                      gf = GridFunction(HDiv(mesh, order=2))
                      gf.Set(B_cf)
 
@@ -6305,7 +6203,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  It evaluates the physical Radia vector potential at the
                  inverted point around ``physical_center`` and applies the
                  exact 1-form Householder pullback around ``kelvin_center``.
-                 Combine it with ``RadiaField(obj, "a")`` through
+                 Combine it with ``FieldCoefficient(obj, "a")`` through
                  ``mesh.MaterialCF``; do not use it outside the Kelvin material.
 
                  Args:
@@ -6336,7 +6234,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
                  This applies the exact covariant 2-form Kelvin transform and
                  is intended for a divergence-conforming HDiv source projection.
-                 Combine it with ``RadiaField(obj, "b")`` through ``mesh.MaterialCF``;
+                 Combine it with ``FieldCoefficient(obj, "b")`` through ``mesh.MaterialCF``;
                  do not use it outside the Kelvin material.
              )pbdoc");
 
@@ -6360,7 +6258,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  Kelvin-pulled-back magnetic field strength of a compact Radia source.
 
                  This applies the orientation-aware twisted 1-form Kelvin
-                 transform.  Combine it with ``RadiaField(obj, "h")`` through
+                 transform.  Combine it with ``FieldCoefficient(obj, "h")`` through
                  ``mesh.MaterialCF`` and use the result as the H source of a
                  reduced-Omega weak form.  Do not use it outside the Kelvin
                   material.
@@ -6387,7 +6285,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
                  This is the orientation-aware twisted-0-form counterpart of
                  ``KelvinRadiaFieldStrength``. Combine it with
-                 ``RadiaField(obj, "phi")`` through ``mesh.MaterialCF`` only
+                 ``FieldCoefficient(obj, "phi")`` through ``mesh.MaterialCF`` only
                  after verifying that the physical source obeys
                  ``H = -grad(phi)`` on the source/total interface. It supplies
                  the potential jump for a mixed total/reduced Omega solve.

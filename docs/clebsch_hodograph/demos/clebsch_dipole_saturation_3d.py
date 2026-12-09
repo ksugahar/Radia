@@ -72,12 +72,12 @@ def _build():
     """The H-frame mesh + the coil's Biot-Savart B_s = mu0 H_s, projected once."""
     import ngsolve as ng
     from ngsolve import VectorL2, GridFunction
-    import radia as rad
+    import radia
     mesh = fem.build_mesh(maxh_air=0.06, maxh_iron=0.03)
     coils = fem.build_coil()
     Bs = GridFunction(VectorL2(mesh, order=1))
-    Bs.Set(MU0 * rad.RadiaField(coils, "h"))        # serial RadiaField eval, ONCE
-    rad.UtiDelAll()
+    Bs.Set(MU0 * radia.FieldCoefficient(coils, "h"))        # serial FieldCoefficient eval, ONCE
+    radia.UtiDelAll()
     iron_vol = float(ng.Integrate(mesh.MaterialCF({"iron": 1.0}, default=0.0), mesh))
     return mesh, Bs, iron_vol
 
@@ -128,10 +128,10 @@ def reduced_omega_resid(mesh, k, niter=40, relax=0.3):
     import ngsolve as ng
     from ngsolve import (H1, VectorL2, GridFunction, grad, dx, sqrt, InnerProduct,
                          BilinearForm, LinearForm, TaskManager)
-    import radia as rad
+    import radia
     coils = fem.build_coil()
-    Hs = GridFunction(VectorL2(mesh, order=1)); Hs.Set(rad.RadiaField(coils, "h"))
-    rad.UtiDelAll()
+    Hs = GridFunction(VectorL2(mesh, order=1)); Hs.Set(radia.FieldCoefficient(coils, "h"))
+    radia.UtiDelAll()
     fes = H1(mesh, order=1, dirichlet="outer"); u, v = fes.TnT()
 
     def asm(mucf):

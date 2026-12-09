@@ -105,10 +105,10 @@ class InductionHeatingCoil:
             B: Complex B field [Bx, By, Bz] in Tesla
         """
         if self._rad is not None and self.handle is not None:
-            # Use unified rad.Fld() for field computation
-            # For conductor objects, Fld() returns 6 values:
+            # Use unified rad.Field() for field computation
+            # For conductor objects, Field() returns 6 values:
             # [Bx_re, By_re, Bz_re, Bx_im, By_im, Bz_im]
-            B_result = self._rad.Fld(self.handle, 'b', point)
+            B_result = self._rad.Field(self.handle, 'b', point)
             if hasattr(B_result, '__len__') and len(B_result) == 6:
                 return np.array([
                     B_result[0] + 1j * B_result[3],

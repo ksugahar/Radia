@@ -14,7 +14,7 @@ Date: 2025-12-31
 import numpy as np
 import pytest
 
-import radia as rad
+import radia
 
 # Constants
 MU_0 = 4 * np.pi * 1e-7
@@ -27,11 +27,11 @@ class TestAFieldBasic:
 
     def setup_method(self):
         """Setup before each test."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
         """Cleanup after each test."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_a_off_axis_recmag_vs_hexahedron(self):
         """Test that A matches between magnet_box and a hand-built ObjHexahedron off-axis.
@@ -41,12 +41,12 @@ class TestAFieldBasic:
         """
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = rad.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # Off-axis points (not on x, y, or z axis)
         test_points = [
@@ -57,8 +57,8 @@ class TestAFieldBasic:
         ]
 
         for pt in test_points:
-            A_rec = rad.Fld(rec_mag, 'a', pt)
-            A_hex = rad.Fld(hex_mag, 'a', pt)
+            A_rec = radia.Field(rec_mag, 'a', pt)
+            A_hex = radia.Field(hex_mag, 'a', pt)
 
             A_rec_mag = np.sqrt(A_rec[0]**2 + A_rec[1]**2 + A_rec[2]**2)
             A_hex_mag = np.sqrt(A_hex[0]**2 + A_hex[1]**2 + A_hex[2]**2)
@@ -76,7 +76,7 @@ class TestAFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero at off-axis points
         test_points = [
@@ -86,7 +86,7 @@ class TestAFieldBasic:
         ]
 
         for pt in test_points:
-            A = rad.Fld(hex_mag, 'a', pt)
+            A = radia.Field(hex_mag, 'a', pt)
             A_mag = np.sqrt(A[0]**2 + A[1]**2 + A[2]**2)
 
             assert A_mag > 1e-6, f"|A| should be non-zero at {pt}, got {A_mag}"
@@ -99,13 +99,13 @@ class TestAFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # A should decrease with distance
         distances = [0.05, 0.08, 0.12, 0.16]
         A_values = []
         for d in distances:
-            A = rad.Fld(hex_mag, 'a', [d, 0, 0])  # Along x-axis
+            A = radia.Field(hex_mag, 'a', [d, 0, 0])  # Along x-axis
             A_mag = np.sqrt(A[0]**2 + A[1]**2 + A[2]**2)
             A_values.append(A_mag)
 
@@ -118,10 +118,10 @@ class TestAFieldSymmetryAxis:
     """Tests for A field behavior on symmetry axes."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_a_zero_on_z_axis_face_based(self):
         """Test that A is zero on z-axis for face-based method.
@@ -138,7 +138,7 @@ class TestAFieldSymmetryAxis:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # A should be zero (or very small) on z-axis
         test_points = [
@@ -148,7 +148,7 @@ class TestAFieldSymmetryAxis:
         ]
 
         for pt in test_points:
-            A = rad.Fld(hex_mag, 'a', pt)
+            A = radia.Field(hex_mag, 'a', pt)
             A_mag = np.sqrt(A[0]**2 + A[1]**2 + A[2]**2)
 
             # A should be essentially zero (numerical precision)
@@ -167,7 +167,7 @@ class TestAFieldSymmetryAxis:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # M is along z, so A should have no z-component (Az = 0)
         test_points = [
@@ -177,7 +177,7 @@ class TestAFieldSymmetryAxis:
         ]
 
         for pt in test_points:
-            A = rad.Fld(hex_mag, 'a', pt)
+            A = radia.Field(hex_mag, 'a', pt)
 
             # Az should be very small compared to Ax, Ay
             A_xy = np.sqrt(A[0]**2 + A[1]**2)
@@ -190,10 +190,10 @@ class TestAFieldDifferentMagnetizations:
     """Tests for A field with different magnetization directions."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_a_x_magnetized_block(self):
         """Test A field for x-magnetized block."""
@@ -204,11 +204,11 @@ class TestAFieldDifferentMagnetizations:
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
         # M along x-axis
-        hex_mag = rad.ObjHexahedron(vertices, [Mr, 0, 0])
+        hex_mag = radia.ObjHexahedron(vertices, [Mr, 0, 0])
 
         # A should be perpendicular to M (in y-z plane)
         pt = [0.05, 0.03, 0.03]
-        A = rad.Fld(hex_mag, 'a', pt)
+        A = radia.Field(hex_mag, 'a', pt)
 
         # Ax should be small compared to Ay, Az
         A_yz = np.sqrt(A[1]**2 + A[2]**2)
@@ -228,14 +228,14 @@ class TestAFieldDifferentMagnetizations:
             [-d, -d, -d], [d, -d, -d], [d, d, -d], [-d, d, -d],
             [-d, -d, d], [d, -d, d], [d, d, d], [-d, d, d],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # Points at same distance from z-axis
         r = 0.05
         z = 0.03
 
-        A1 = rad.Fld(hex_mag, 'a', [r, 0, z])
-        A2 = rad.Fld(hex_mag, 'a', [0, r, z])
+        A1 = radia.Field(hex_mag, 'a', [r, 0, z])
+        A2 = radia.Field(hex_mag, 'a', [0, r, z])
 
         A1_mag = np.sqrt(A1[0]**2 + A1[1]**2 + A1[2]**2)
         A2_mag = np.sqrt(A2[0]**2 + A2[1]**2 + A2[2]**2)
@@ -249,10 +249,10 @@ class TestAFieldArbitraryHexahedron:
     """Tests for A field from arbitrary (non-rectangular) hexahedra."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_a_skewed_hexahedron(self):
         """Test A field from a skewed hexahedron."""
@@ -267,11 +267,11 @@ class TestAFieldArbitraryHexahedron:
             [0.03, 0.02, 0.03],
             [-0.01, 0.02, 0.03],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero at off-axis point
         pt = [0.05, 0.03, 0.03]
-        A = rad.Fld(hex_mag, 'a', pt)
+        A = radia.Field(hex_mag, 'a', pt)
         A_mag = np.sqrt(A[0]**2 + A[1]**2 + A[2]**2)
 
         assert A_mag > 1e-6, f"|A| should be non-zero for skewed hex, got {A_mag}"
@@ -291,11 +291,11 @@ class TestAFieldArbitraryHexahedron:
             [dx*s, dy*s, dz],
             [-dx*s, dy*s, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero
         pt = [0.05, 0.03, 0.03]
-        A = rad.Fld(hex_mag, 'a', pt)
+        A = radia.Field(hex_mag, 'a', pt)
         A_mag = np.sqrt(A[0]**2 + A[1]**2 + A[2]**2)
 
         assert A_mag > 1e-6, f"|A| should be non-zero for truncated pyramid, got {A_mag}"

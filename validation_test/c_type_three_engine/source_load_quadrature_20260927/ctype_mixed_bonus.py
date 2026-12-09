@@ -216,7 +216,7 @@ def main():
     log("start", vars(args))
     ng.SetNumThreads(args.threads)
 
-    import radia as rad
+    import radia
     from radia import kelvin_solver as ks
     from radia.kelvin_identify_ngsolve import detect_kelvin_offset
 
@@ -236,21 +236,21 @@ def main():
         raise RuntimeError("observation points differ from the reference")
     gap_core = np.abs(points[:, 0]) <= float(reference["gap_core_half_length_m"]) + 1e-14
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = rte.build_coil()
     builder = build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
     offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
     kelvin_center = tuple((np.asarray(mesh_report["kelvin_physical_center_m"]) + offset).tolist())
     kelvin_radius = float(mesh_report["kelvin_radius_m"])
-    h_s = rad.RadiaField(coil, "h")
+    h_s = radia.FieldCoefficient(coil, "h")
     order, bonus = int(args.order), int(args.bonus)
 
     stored = {name: rte.median_plane_projection(points, np.asarray(values))
               for name, values in reference["fields_T"].items()}
     payload = {"schema": "radia.validation.ctype-source-load-quadrature.v1",
                "platform_class": platform.system(), "python": sys.version,
-               "radia_version": getattr(rad, "__version__", None), "radia_module": rad.__file__,
+               "radia_version": getattr(radia, "__version__", None), "radia_module": radia.__file__,
                "ngsolve": ng.__version__, "threads": args.threads,
                "kelvin_solver_sha256": sha256(ks.__file__),
                "script_sha256": sha256(__file__), "three_engine_sha256": sha256(args.three_engine),
@@ -279,7 +279,7 @@ def main():
     from radia.static_electromagnet import solve_static_electromagnet_mixed_total_reduced_omega
     with ng.TaskManager():
         production_result = solve_static_electromagnet_mixed_total_reduced_omega(
-            mesh, rad.RadiaField(coil, "h"), rte.MIXED_DOMAIN, kelvin_radius, kelvin_center,
+            mesh, radia.FieldCoefficient(coil, "h"), rte.MIXED_DOMAIN, kelvin_radius, kelvin_center,
             order=order, linear_mu_r_by_material={"iron": args.mu_r}, bh_table=None,
             source_trace_tolerance=0.05, source_potential_contract="total_hodge",
             bonus_intorder=bonus, kelvin_source_h=None, inverse=args.inverse)

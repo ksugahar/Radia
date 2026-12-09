@@ -22,19 +22,19 @@ Python bindings (pybind11).
 ## Core Workflow
 
 ```
-1. rad.UtiDelAll()       # Clear previous objects
+1. radia.UtiDelAll()       # Clear previous objects
 2. Create geometry       # ObjHexahedron, ObjRecMag, etc.
 3. Apply materials       # MatLin, MatSatIsoFrm, etc.
-4. rad.Solve(...)        # Compute magnetization
-5. rad.Fld(...)          # Evaluate fields
-6. rad.UtiDelAll()       # Cleanup
+4. radia.Solve(...)        # Compute magnetization
+5. radia.Field(...)          # Evaluate fields
+6. radia.UtiDelAll()       # Cleanup
 ```
 
 Note: Radia always uses meters. All coordinates are in meters.
 
 ## Module Structure
 
-- `import radia as rad` - Main module (re-exports from _radia_pybind)
+- `import radia` - Main module (re-exports from _radia_pybind)
 - C++ backend: pybind11 bindings in _radia_pybind.pyd
 """
 
@@ -65,13 +65,13 @@ RADIA_GEOMETRY = """
 ## Examples
 
 ```python
-import radia as rad
+import radia
 import numpy as np
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Rectangular permanent magnet: 20x20x10 mm, Br=1.2T in Z
-mag = rad.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
+mag = radia.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
 
 # Hexahedron with 8 vertices
 verts = [
@@ -80,7 +80,7 @@ verts = [
     [-0.01, -0.01, 0.005], [0.01, -0.01, 0.005],
     [0.01, 0.01, 0.005], [-0.01, 0.01, 0.005]
 ]
-hex_elem = rad.ObjHexahedron(verts, [0, 0, 0])
+hex_elem = radia.ObjHexahedron(verts, [0, 0, 0])
 ```
 
 ## Current Sources
@@ -93,7 +93,7 @@ hex_elem = rad.ObjHexahedron(verts, [0, 0, 0])
 
 ```python
 # Full circular coil: R=50mm, 1mm cross-section, J=1e6 A/m^2
-coil = rad.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
                      [0, 2*np.pi], 0.001, 100, 'man', 'z', 1e6)
 ```
 
@@ -147,17 +147,17 @@ an older installed extension does not acquire the kernel from Python edits.
 MU_0 = 4 * np.pi * 1e-7
 
 # Correct: lambda or function
-ext = rad.ObjBckg(lambda p: [0, 0, MU_0 * 200000])
+ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * 200000])
 
 # WRONG - will fail silently or error:
-# ext = rad.ObjBckg([0, 0, MU_0 * 200000])
+# ext = radia.ObjBckg([0, 0, MU_0 * 200000])
 
 # Non-uniform field
 def gradient_field(p):
     x, y, z = p
     G = 10.0  # T/m
     return [G * y, G * x, 0]
-ext = rad.ObjBckg(gradient_field)
+ext = radia.ObjBckg(gradient_field)
 ```
 
 SHOWCASE NOTEBOOK: `docs/background_fields/background_fields.ipynb` -- a
@@ -168,8 +168,8 @@ results are embedded in the notebook; docs do not own a result sidecar.
 ## Containers
 
 ```python
-container = rad.ObjCnt([obj1, obj2, obj3])
-grp = rad.ObjCnt([container, background])
+container = radia.ObjCnt([obj1, obj2, obj3])
+grp = radia.ObjCnt([container, background])
 ```
 """
 
@@ -180,12 +180,12 @@ RADIA_MATERIALS = """
 
 ```python
 # Isotropic: scalar mu_r
-mat_iron = rad.MatLin(1000)  # mu_r = 1000
-rad.MatApl(obj, mat_iron)
+mat_iron = radia.MatLin(1000)  # mu_r = 1000
+radia.MatApl(obj, mat_iron)
 
 # Anisotropic: [mu_parallel, mu_perp], easy_axis
-mat_aniso = rad.MatLin([5000, 100], [0, 0, 1])
-rad.MatApl(obj, mat_aniso)
+mat_aniso = radia.MatLin([5000, 100], [0, 0, 1])
+radia.MatApl(obj, mat_aniso)
 ```
 
 ## Nonlinear Materials
@@ -198,29 +198,29 @@ BH_STEEL = [
     [0.0, 0.0], [100.0, 0.1], [500.0, 0.8],
     [1000.0, 1.2], [5000.0, 1.7], [100000.0, 2.1]
 ]
-mat = rad.MatSatIsoTab(BH_STEEL)
-rad.MatApl(core, mat)
+mat = radia.MatSatIsoTab(BH_STEEL)
+radia.MatApl(core, mat)
 ```
 
 ### Tanh Formula (Analytical)
 
 ```python
 # M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)
-mat = rad.MatSatIsoFrm(
+mat = radia.MatSatIsoFrm(
     [1596.3, 1.1488],   # [ksi1, ms1]
     [133.11, 0.4268],   # [ksi2, ms2]
     [18.713, 0.4759]    # [ksi3, ms3]
 )
-rad.MatApl(core, mat)
+radia.MatApl(core, mat)
 ```
 
 ### Standard Material Library
 
 ```python
 # Pre-defined materials (name-based lookup)
-mat = rad.MatStd('NdFeB')   # Neodymium Iron Boron
-mat = rad.MatStd('Xc06')    # Low-carbon steel
-rad.MatApl(obj, mat)
+mat = radia.MatStd('NdFeB')   # Neodymium Iron Boron
+mat = radia.MatStd('Xc06')    # Low-carbon steel
+radia.MatApl(obj, mat)
 ```
 
 ## Hysteresis Materials
@@ -232,8 +232,8 @@ from radia.hysteresis_io import hys_to_play_radia
 
 # One-step from JMAG .hys file
 K, eta, f_k_tables = hys_to_play_radia('material.hys', K=20)
-mat = rad.MatPlayHysteresis(K, eta, f_k_tables)
-rad.MatApl(iron, mat)
+mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
+radia.MatApl(iron, mat)
 ```
 
 ### Energy Model (Legacy)
@@ -242,71 +242,71 @@ rad.MatApl(iron, mat)
 from radia.hysteresis_io import hys_to_radia
 
 params = hys_to_radia('material.hys', K=20, eps=1e-8)
-mat = rad.MatEnergyHysteresis(**params)
-rad.MatApl(iron, mat)
+mat = radia.MatEnergyHysteresis(**params)
+radia.MatApl(iron, mat)
 ```
 
 ### State Management (Both Models)
 
 ```python
-state = rad.MatHysSaveState(mat)       # Save play operator states
-rad.MatHysRestoreState(mat, state)     # Restore to saved state
-rad.MatHysCommitState(mat)             # Commit as new reference
+state = radia.MatHysSaveState(mat)       # Save play operator states
+radia.MatHysRestoreState(mat, state)     # Restore to saved state
+radia.MatHysCommitState(mat)             # Commit as new reference
 ```
 
 ## Material Application
 
 ```python
 # Apply to single object
-rad.MatApl(hex_elem, mat)
+radia.MatApl(hex_elem, mat)
 
 # Apply to container (all children)
-rad.MatApl(container, mat)
+radia.MatApl(container, mat)
 ```
 """
 
 RADIA_SOLVING = """
 # Solving the Magnetostatic Problem
 
-## rad.Solve()
+## radia.Solve()
 
 ```python
-result = rad.Solve(mesh_backed_system)
+result = radia.Solve(mesh_backed_system)
 ```
 
-`rad.Solve` is the convenience dispatch. A registered mesh-backed soft-iron
+`radia.Solve` is the convenience dispatch. A registered mesh-backed soft-iron
 body routes to FEEC HDiv-VIM. The retained C++ compatibility signature is
-`rad.Solve(obj, tolerance, max_iter, method=0, image="")`; its only supported
+`radia.Solve(obj, tolerance, max_iter, method=0, image="")`; its only supported
 method is dense LU (`0`).
 
 ## Solver Routing
 
 | Model | Entry point | Controls |
 |-------|-------------|----------|
-| Mesh-backed soft iron | `rad.Solve(system)` or `radia.vim.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
+| Mesh-backed soft iron | `radia.Solve(system)` or `radia.vim.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
 | Repeated HDiv geometry | `radia.vim.HDivSolver(mesh).Solve(...)` | same named controls plus operator reuse |
-| Legacy C++ relaxation object | `rad.Solve(obj, tol, max_iter, 0)` | dense LU only |
+| Legacy C++ relaxation object | `radia.Solve(obj, tol, max_iter, 0)` | dense LU only |
 
 Retired legacy method integers 1 and 2 must not be recommended. HACApK remains
 available inside owning HDiv/PEEC/BEM operator routes; it is not a public
-`rad.Solve(method=2)` selector.
+`radia.Solve(method=2)` selector.
 
 ## Example
 
 ```python
 import ngsolve as ng
-import radia as rad
+import radia
 from radia.vim import soft_iron_box
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=4,
 )
-source = rad.ObjBckg(lambda p: [0.0, 0.0, 0.1])
-system = rad.ObjCnt([iron, source])
+source = radia.ObjBckg(lambda p: [0.0, 0.0, 0.1])
+system = radia.ObjCnt([iron, source])
 with ng.TaskManager():
-    result = rad.Solve(system)
+    result = radia.Solve(system)
 ```
 
 ## Advanced Solver Configuration
@@ -361,11 +361,11 @@ C++ compatibility route accepts the same string only with dense LU.
 ```python
 # Quarter model with x-mirror (symmetric) and z-mirror (antisymmetric)
 # For Z-directed field: Bz is parallel to x-plane (+) and perpendicular to z-plane (-)
-rad.Solve(container, image='+x-z')
+radia.Solve(container, image='+x-z')
 
 # Pre-build matrix with IMA (optional, for matrix inspection)
-handle = rad.BuildMatrix(model, image='+x-z')
-matrix, dof = rad.GetInteractMatrix(handle)
+handle = radia.BuildMatrix(model, image='+x-z')
+matrix, dof = radia.GetInteractMatrix(handle)
 ```
 
 ### IMA Sign Selection Policy
@@ -448,15 +448,15 @@ multi-threaded MKL, then `SuspendTaskManager` to avoid contention:
 Call NGSolve finite-element assembly and HDiv-VIM solves under
 `with ngsolve.TaskManager():`. Native charge-Gram and H-matrix kernels reuse
 that execution substrate. PEEC and BEM routes own their separate solver choice;
-do not infer their threading from a retired `rad.Solve` method number.
+do not infer their threading from a retired `radia.Solve` method number.
 
 ## Querying Thread Info
 
 ```python
-import radia as rad
+import radia
 
-# After rad.Solve():
-stats = rad.GetSolveStats()
+# After radia.Solve():
+stats = radia.GetSolveStats()
 print(stats['num_threads'])         # e.g., 8
 print(stats['taskmanager_enabled']) # True
 print(stats['t_matrix_build'])      # Matrix build time [s]
@@ -470,7 +470,7 @@ print(stats['t_hmatrix_build'])     # retained low-level H-matrix counter
 | Operation | File | Method |
 |-----------|------|--------|
 | Interaction matrix build | `rad_interaction.cpp` | `ParallelFor` |
-| Field computation (Fld, FldLst) | `rad_field_unified.cpp` | `ParallelFor` |
+| Field computation (Field, FldLst) | `rad_field_unified.cpp` | `ParallelFor` |
 | Analytical poly integrals | `rad_poly_analytical.cpp` | `ParallelFor` |
 | Scalar potential batch | `rad_material_impl.cpp` | `ParallelFor` |
 | Vector potential batch | `rad_material_impl.cpp` | `ParallelFor` |
@@ -480,11 +480,11 @@ print(stats['t_hmatrix_build'])     # retained low-level H-matrix counter
 Since Radia and NGSolve share the same TaskManager, they coexist naturally:
 
 ```python
-import radia as rad  # Initializes TaskManager (loads ngcore.dll)
+import radia  # Initializes TaskManager (loads ngcore.dll)
 from ngsolve import *
 
 with TaskManager():
-    rad.Solve(grp)
+    radia.Solve(grp)
     V_op = LaplaceSL(j_trial.Trace() * ds) * j_test.Trace() * ds
 ```
 
@@ -501,7 +501,7 @@ RADIA_FIELDS = """
 ## Single Point
 
 ```python
-field = rad.Fld(obj, component, [x, y, z])
+field = radia.Field(obj, component, [x, y, z])
 ```
 
 ### Component Options
@@ -517,35 +517,35 @@ field = rad.Fld(obj, component, [x, y, z])
 ### Examples
 
 ```python
-B = rad.Fld(mag, 'b', [0, 0, 0.05])       # [Bx, By, Bz]
-Bz = rad.Fld(mag, 'bz', [0, 0, 0.05])     # Scalar Bz
-H = rad.Fld(mag, 'h', [0, 0, 0.05])        # [Hx, Hy, Hz]
+B = radia.Field(mag, 'b', [0, 0, 0.05])       # [Bx, By, Bz]
+Bz = radia.Field(mag, 'bz', [0, 0, 0.05])     # Scalar Bz
+H = radia.Field(mag, 'h', [0, 0, 0.05])        # [Hx, Hy, Hz]
 ```
 
 ## Field Along a Line
 
 ```python
-field_values = rad.FldLst(obj, 'bz', start, end, n_points, 'arg')
+field_values = radia.FldLst(obj, 'bz', start, end, n_points, 'arg')
 # Returns n_points field values along line from start to end
 ```
 
 ## Field Integration
 
 ```python
-flux = rad.FldInt(obj, component, start, end, axis)
+flux = radia.FldInt(obj, component, start, end, axis)
 ```
 
 ## Visualization (NGSolve-Through)
 
 Field visualization uses NGSolve + GmshPostExport (.msh v4.2).
 Geometry uses STEP files (CoilBuilder.write_step(), OCC shapes).
-rad.FldVTS() is removed. Use rad.Fld() for point evaluation only.
+radia.FldVTS() is removed. Use radia.Field() for point evaluation only.
 
 ## Querying Magnetization
 
 ```python
-all_M = rad.ObjM(container)    # [[center, [Mx,My,Mz]], ...]
-rad.ObjSetM(obj, [Mx, My, Mz])  # Set magnetization manually
+all_M = radia.ObjM(container)    # [[center, [Mx,My,Mz]], ...]
+radia.ObjSetM(obj, [Mx, My, Mz])  # Set magnetization manually
 ```
 
 ## CoilBuilder: Racetrack Coil for C-Type Dipole
@@ -603,8 +603,8 @@ coil = (CoilBuilder(current=20000.0)
 
 coil.write_step("coil.step")       # OCC STEP export
 objs = coil.to_radia()             # Radia current objects
-container = rad.ObjCnt(objs)
-B = rad.Fld(container, 'b', [0, 0, 0])
+container = radia.ObjCnt(objs)
+B = radia.Field(container, 'b', [0, 0, 0])
 ```
 
 ### GMSH Visualization: Full Model from Quarter
@@ -640,9 +640,9 @@ similar. Use the listed replacement instead.
 
 | Removed                 | Replacement / Status                                   |
 |-------------------------|--------------------------------------------------------|
-| `rad.FldEnr(dst, src, SbdPar)`     | Use `rad.FldFrc(obj, rect_shape)` (Maxwell stress tensor on rectangular surface). A new analytical pair-interaction API (`rad.AnalEn/AnalFrc/AnalTrq`) is planned as research -- see `docs/research/magnet_design/FORCE_COMPUTATION_DESIGN.ipynb`. |
-| `rad.FldEnrFrc(...)`    | Same -- use `rad.FldFrc` until the new API ships.     |
-| `rad.FldEnrTrq(...)`    | Same -- no direct torque API currently; derive from force * arm or wait for `rad.AnalTrq`. |
+| `radia.FldEnr(dst, src, SbdPar)`     | Use `radia.FldFrc(obj, rect_shape)` (Maxwell stress tensor on rectangular surface). A new analytical pair-interaction API (`radia.AnalEn/AnalFrc/AnalTrq`) is planned as research -- see `docs/research/magnet_design/FORCE_COMPUTATION_DESIGN.ipynb`. |
+| `radia.FldEnrFrc(...)`    | Same -- use `radia.FldFrc` until the new API ships.     |
+| `radia.FldEnrTrq(...)`    | Same -- no direct torque API currently; derive from force * arm or wait for `radia.AnalTrq`. |
 
 Why removed: the old implementation relied on `SubdivideItself`-based midpoint
 quadrature (physical mesh splitting with user-specified `SbdPar=[kx,ky,kz,kxs,kys,kzs]`).
@@ -650,16 +650,16 @@ This is superseded by the plan to use closed-form / HDiv-compatible field
 interactions combined with NGSolve's high-order `Integrate(..., order=N)`
 quadrature.
 
-Still live: `rad.FldFrc(obj, shape)` and `rad.FldFrcShpRtg(center, size)` --
+Still live: `radia.FldFrc(obj, shape)` and `radia.FldFrcShpRtg(center, size)` --
 the Maxwell stress tensor path is independent and unaffected.
 
 ## Mesh operations (removed 2026-01-14)
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `rad.ObjDivMag(obj, k)` | Use external meshers: Cubit (`cubit_export_vol` / `radia.cubit_to_netgen`) or Netgen OCC -> `.vol` -> `netgen_mesh_to_radia`. |
-| `rad.ObjDivMagPln(obj, planes)` | Same. Plane-based splits are mesh generation, not Radia's job. |
-| `rad.ObjCutMag(obj, plane)` | Same. |
+| `radia.ObjDivMag(obj, k)` | Use external meshers: Cubit (`cubit_export_vol` / `radia.cubit_to_netgen`) or Netgen OCC -> `.vol` -> `netgen_mesh_to_radia`. |
+| `radia.ObjDivMagPln(obj, planes)` | Same. Plane-based splits are mesh generation, not Radia's job. |
+| `radia.ObjCutMag(obj, plane)` | Same. |
 
 Why removed: Radia is no longer a mesh generator. All meshing goes through
 Cubit or Netgen; Radia consumes the resulting `.vol` via `netgen_mesh_to_radia`.
@@ -668,29 +668,29 @@ Cubit or Netgen; Radia consumes the resulting `.vol` via `netgen_mesh_to_radia`.
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `rad.UtiDmp(obj)` / `rad.UtiDmpPrs(s)` | No replacement. Save your Python script; rebuild the Radia object tree on next run. `.rad` save/load is not supported. |
-| `rad.ObjGeoLim(obj)` | No replacement. Compute bounding boxes from the input parameters you used to construct the object (vertices, center+size, etc.). |
-| `rad.ObjDrwAttr(...)` / `rad.ObjDrwVTK(...)` | Visualization goes through NGSolve + GMSH. Use `rad.RadiaField` CoefficientFunction + `GmshPostExport`. |
+| `radia.UtiDmp(obj)` / `radia.UtiDmpPrs(s)` | No replacement. Save your Python script; rebuild the Radia object tree on next run. `.rad` save/load is not supported. |
+| `radia.ObjGeoLim(obj)` | No replacement. Compute bounding boxes from the input parameters you used to construct the object (vertices, center+size, etc.). |
+| `radia.ObjDrwAttr(...)` / `radia.ObjDrwVTK(...)` | Visualization goes through NGSolve + GMSH. Use `radia.FieldCoefficient` CoefficientFunction + `GmshPostExport`. |
 
 ## Unit system (removed long ago)
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `rad.FldUnits("mm")` / any `FldUnits` call | Radia always uses meters. There is no unit switch. |
+| `radia.FldUnits("mm")` / any `FldUnits` call | Radia always uses meters. There is no unit switch. |
 
 ## Visualization (removed)
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `rad.FldVTS(...)` | Use `rad.Fld(obj, field_type, points)` for point evaluation, then export to `.msh v4.2` via `GmshPostExport` for visualization. |
+| `radia.FldVTS(...)` | Use `radia.Field(obj, field_type, points)` for point evaluation, then export to `.msh v4.2` via `GmshPostExport` for visualization. |
 
 ## Unsafe legacy extrusions (removed 2026-07-20)
 
 | Removed | Replacement |
 |---------|-------------|
-| `rad.ObjMltExtPgn(...)` | Build the extruded geometry with Netgen or Cubit, then use the NGSolve-native mesh path. |
-| `rad.ObjMltExtRtg(...)` | Same; the legacy side-face construction can also become non-planar. |
-| `rad.ObjMltExtTri(...)` | Same; the Triangle-backed implementation is no longer bundled. |
+| `radia.ObjMltExtPgn(...)` | Build the extruded geometry with Netgen or Cubit, then use the NGSolve-native mesh path. |
+| `radia.ObjMltExtRtg(...)` | Same; the legacy side-face construction can also become non-planar. |
+| `radia.ObjMltExtTri(...)` | Same; the Triangle-backed implementation is no longer bundled. |
 
 The C ABI declarations, definitions, and exports were deleted together with
 the pybind11 and MATLAB MEX entries. No compatibility shim remains.
@@ -725,11 +725,11 @@ from radia.netgen_mesh_import import netgen_mesh_to_radia
 ## Basic Usage
 
 ```python
-import radia as rad
+import radia
 from ngsolve import *
 from radia.netgen_mesh_import import netgen_mesh_to_radia
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Create/load NGSolve mesh
 from netgen.occ import Box, Pnt, OCCGeometry
@@ -745,8 +745,8 @@ container = netgen_mesh_to_radia(
 )
 
 # Apply material and solve
-mat = rad.MatLin(1000)
-rad.MatApl(container, mat)
+mat = radia.MatLin(1000)
+radia.MatApl(container, mat)
 ```
 
 ## Cubit .vol Import (Recommended)
@@ -780,7 +780,7 @@ field evaluation using exact analytical formulas (NOT dipole approximation).
 
 Pipeline:
 ```
-NGSolve FEM Solve -> M per element -> netgen_mesh_to_radia() -> Radia objects -> rad.Fld()
+NGSolve FEM Solve -> M per element -> netgen_mesh_to_radia() -> Radia objects -> radia.Field()
 ```
 
 IMPORTANT: Do NOT use dipole approximation (m=M*V). Register elements as proper
@@ -788,11 +788,11 @@ Radia ObjHexahedron/ObjTetrahedron with solved magnetization. Radia's surface
 charge/surface current analytical formulas are exact for constant M per element.
 
 ```python
-import radia as rad
+import radia
 from ngsolve import *
 from radia.netgen_mesh_import import netgen_mesh_to_radia
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # 1. NGSolve solves nonlinear problem -> M per element
 
@@ -805,7 +805,7 @@ container = netgen_mesh_to_radia(mesh, material=material_from_ngsolve, units='m'
 # No Solve() needed - M is already known from NGSolve
 
 # 3. Evaluate field at arbitrary external points (exact analytical formulas)
-B = rad.Fld(container, 'b', [0, 0, 0.1])
+B = radia.Field(container, 'b', [0, 0, 0.1])
 ```
 
 Why Radia objects, not dipoles:
@@ -820,22 +820,22 @@ RADIA_BEST_PRACTICES = """
 ## 1. Units: Always Meters
 
 Radia always uses meters. All coordinates must be specified in meters.
-`rad.FldUnits()` has been removed. Do not call it.
+`radia.FldUnits()` has been removed. Do not call it.
 
 ## 2. Always Clean Up
 
 ```python
-rad.UtiDelAll()     # At start of script AND at end
+radia.UtiDelAll()     # At start of script AND at end
 ```
 
 ## 3. ObjBckg Requires Callable
 
 ```python
 # CORRECT
-ext = rad.ObjBckg(lambda p: [0, 0, B_value])
+ext = radia.ObjBckg(lambda p: [0, 0, B_value])
 
 # WRONG - silent failure!
-ext = rad.ObjBckg([0, 0, B_value])
+ext = radia.ObjBckg([0, 0, B_value])
 ```
 
 ## 4. Choose the Owning Solver Route
@@ -884,7 +884,7 @@ print(result["iters"], result["linear_solver"], result["preconditioner"])
 
 - Do NOT evaluate ON element surfaces (singularity)
 - Offset evaluation points slightly from boundaries
-- Use rad.FldLst for systematic field profiles
+- Use radia.FldLst for systematic field profiles
 
 ## 11. Keep demonstration and validation evidence separate
 
@@ -938,7 +938,7 @@ knowledge, define the required metadata.
 ## 12. Thin soft-iron sheets on the HDiv-VIM route
 
 A thin iron sheet (a back iron or yoke a few mm thick) on a coarse unstructured
-tet mesh is the weak case for BDM1 (`rad.SoftIron(mesh, ..., order=1)`).
+tet mesh is the weak case for BDM1 (`radia.SoftIron(mesh, ..., order=1)`).
 - With elements as large as the sheet thickness or larger, BDM1 can be off by a few
   percent, and refining can move the result away from the reference before it
   settles. One refinement step that "looks stable" is not evidence.
@@ -1823,11 +1823,11 @@ M_z = N * I / h  # A/m
 a_in, a_out = bore/2, outer/2
 
 # 4 wall blocks forming the hollow rectangle
-left  = rad.ObjRecMag([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-right = rad.ObjRecMag([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-front = rad.ObjRecMag([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
-back  = rad.ObjRecMag([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
-coil = rad.ObjCnt([left, right, front, back])
+left  = radia.ObjRecMag([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+right = radia.ObjRecMag([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+front = radia.ObjRecMag([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+back  = radia.ObjRecMag([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+coil = radia.ObjCnt([left, right, front, back])
 ```
 
 ## Solver Method Selection
@@ -2004,7 +2004,7 @@ in either reduced or total approach without affecting accuracy.
 
 **IMPORTANT**: H_s is a **magnetic field vector** (A/m) from Biot-Savart
 (free-space field, as if no iron exists). It is NOT a scalar potential.
-Compute via `rad.Fld(coil, 'h', points)`.
+Compute via `radia.Field(coil, 'h', points)`.
 
 ### Source Field H_s Computation
 
@@ -2015,7 +2015,7 @@ ScalarPotentialSolver computes it automatically:
 
 ```python
 solver.set_source_from_radia(coil, resolution=51)
-# Internally: rad.Fld(coil, 'h', grid_points) -> VoxelCoefficient
+# Internally: radia.Field(coil, 'h', grid_points) -> VoxelCoefficient
 ```
 
 Resolution 31-51 points per axis is typically sufficient.
@@ -2099,7 +2099,7 @@ RADIA_VECTOR_POTENTIAL = """
 
 B = B_s + curl(A_r)
 
-- B_s: Biot-Savart source field from Radia coil (`rad.Fld(coil, 'b', points)`)
+- B_s: Biot-Savart source field from Radia coil (`radia.Field(coil, 'b', points)`)
 - A_r: Reduced vector potential (material response only)
 - HCurl FE space with `nograds=True` gauge
 
@@ -2130,7 +2130,7 @@ and the numerical evidence for Kelvin reduced-A Newton.
 | Item | phi_r (Simkin) | A_r (This solver) |
 |------|----------------|-------------------|
 | Unknown | phi (H1, scalar) | A_r (HCurl, vector) |
-| Source | H_s (rad.Fld 'h') | B_s (rad.Fld 'b') |
+| Source | H_s (radia.Field 'h') | B_s (radia.Field 'b') |
 | Operator | grad(phi), grad(v) | curl(A), curl(v) |
 | Coefficient | mu (permeability) | nu = 1/mu (reluctivity) |
 | Energy | w(H) = int B(H')dH' | w*(B) = int H(B')dB' |
@@ -2172,7 +2172,7 @@ Uses the Hantila (1975) polarization method adapted for vector potential:
     H = (B/mu_0 - R_prev) / (1 + alpha)
 
 This derives H from B **without needing the Forward(B->H) operator**.
-Only the Inverse operator `rad.MatMvsH(handle, 'm', H_vec)` is used.
+Only the Inverse operator `radia.MatMvsH(handle, 'm', H_vec)` is used.
 
 - LHS (constant): nu_alpha * curl(A).curl(v) [iron] + nu_0 * curl(A).curl(v) [air]
   where nu_alpha = 1/(mu_0*(1+alpha))
@@ -2231,11 +2231,11 @@ solver.solve_hysteresis(mat_factory, alpha=500.0, relax=0.5)
 combined = solver.to_radia(coil=coil)
 
 # 3. Exact analytical B at any point (no gap mesh needed)
-B = rad.Fld(combined, 'b', [0, 0, 0])           # single point
-B_batch = rad.Fld(combined, 'b', points_Nx3)     # batch (N,3)
+B = radia.Field(combined, 'b', [0, 0, 0])           # single point
+B_batch = radia.Field(combined, 'b', points_Nx3)     # batch (N,3)
 
 # 4. VoxelCoefficientFunction for fast trajectory integration
-B_voxel = rad.RadiaField(combined, 'b').as_voxel_cf(mesh, resolution=61)
+B_voxel = radia.FieldCoefficient(combined, 'b').as_voxel_cf(mesh, resolution=61)
 ```
 
 **Why this is better than FEM direct evaluation**:
@@ -2286,21 +2286,21 @@ same mesh/material labels can be reused by reduced FEM.
 Fixed magnetization -- no iterative solve needed.  Fastest pattern.
 
 ```python
-import radia as rad
-rad.UtiDelAll()
+import radia
+radia.UtiDelAll()
 
 # Rectangular PM: 20x20x10 mm, Br=1.2T in Z
 # M = Br / mu_0 = 1.2 / (4*pi*1e-7) = 954930 A/m
-mag = rad.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
+mag = radia.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
 
 # Or use ObjHexahedron with 8 vertices for arbitrary shapes
 s = 0.01  # half-size in meters
 verts = [[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],
          [-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]]
-mag2 = rad.ObjHexahedron(verts, [0, 0, 954930])
+mag2 = radia.ObjHexahedron(verts, [0, 0, 954930])
 
-B = rad.Fld(mag, 'b', [0, 0, 0.03])  # No Solve() needed!
-rad.UtiDelAll()
+B = radia.Field(mag, 'b', [0, 0, 0.03])  # No Solve() needed!
+radia.UtiDelAll()
 ```
 
 **Example**: the cubic_polyhedron_magnet section of `docs/simple_problems/simple_problems.ipynb`
@@ -2334,20 +2334,20 @@ Soft iron in an externally applied field.  Classic magnetization problem.
 
 ```python
 import ngsolve as ng
-import radia as rad
+import radia
 from radia.vim import soft_iron_box
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=3,
 )
-source = rad.ObjBckg(lambda p: [0.0, 0.0, 0.25])
-system = rad.ObjCnt([iron, source])
+source = radia.ObjBckg(lambda p: [0.0, 0.0, 0.25])
+system = radia.ObjCnt([iron, source])
 with ng.TaskManager():
-    result = rad.Solve(system)
-B = rad.Fld(system, "b", [0.0, 0.0, 0.02])
-rad.UtiDelAll()
+    result = radia.Solve(system)
+B = radia.Field(system, "b", [0.0, 0.0, 0.02])
+radia.UtiDelAll()
 ```
 
 The HDiv order and mesh, not an old relaxation method number, determine the
@@ -2382,23 +2382,23 @@ with ng.TaskManager():
 Use the NGSolve mesh directly for complex soft-iron geometries.
 
 ```python
-import radia as rad
+import radia
 import radia.vim as vim
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 iron = vim.MeshSoftIron(mesh, mu_r=1000)
-bkg = rad.ObjBckg(lambda p: [0, 0, 0.1])
-grp = rad.ObjCnt([iron, bkg])
+bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+grp = radia.ObjCnt([iron, bkg])
 with ng.TaskManager():
-    result = rad.Solve(grp, demag_backend="hdiv")
-rad.UtiDelAll()
+    result = radia.Solve(grp, demag_backend="hdiv")
+radia.UtiDelAll()
 ```
 
 **Rule**: imported soft iron stays mesh-backed.  Use raw imported polyhedra for
 fixed magnetization export and field evaluation, not for new soft-iron solves.
 **Example**: `validation_test/ngsolve_integration/mesh_magnetization_import/`
-**Showcase notebook** (B=curl(A) check, RadiaField->HDiv projection, batch
+**Showcase notebook** (B=curl(A) check, FieldCoefficient->HDiv projection, batch
 evaluation, executed + rendered): `docs/ngsolve_integration/integration_basics.ipynb`
 
 ---
@@ -2480,8 +2480,8 @@ with ng.TaskManager():
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
 - Raw `ObjRecMag` / `ObjHexahedron` plus `MatApl` is not a production
-  soft-iron workflow. Mesh-less soft-iron `rad.Solve` is retired.
-- The low-level `rad.MatPlayHysteresis`, `rad.MatMvsH`, and
+  soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
+- The low-level `radia.MatPlayHysteresis`, `radia.MatMvsH`, and
   `MatHysSaveState/RestoreState/CommitState` functions remain useful for
   constitutive material checks. They do not replace the mesh-backed field
   solver.
@@ -2931,7 +2931,7 @@ RADIA_PEEC_CORE_PITFALLS = """
 
 1. **Coordinates in meters**: Radia always uses meters. `60mm` = `0.06`, not `60`.
 
-2. **Call `rad.UtiDelAll()` first**: Radia keeps global state. Previous objects persist.
+2. **Call `radia.UtiDelAll()` first**: Radia keeps global state. Previous objects persist.
 
 3. **NGSBEM: Use `Glue(wire.faces)` for surface mesh**:
    Volume mesh causes BEM cond=1e17 (singular). Surface-only gives cond=1e4.
@@ -2952,7 +2952,7 @@ RADIA_PEEC_CORE_PITFALLS = """
    but new soft-iron workflows should use `radia.vim.MeshSoftIron`.
 
 7. **Image symmetry must be verified with a full-model check**:
-   on a truly symmetric mesh, reduced-image `rad.Fld` and an explicitly mirrored
+   on a truly symmetric mesh, reduced-image `radia.Field` and an explicitly mirrored
    full model should agree to near roundoff at field probes.
 
 8. **Loop port**: Don't use `add_port(n1, n1)`. Split the loop:
@@ -3025,8 +3025,8 @@ The current Radia soft-iron route is mesh-backed HDiv-VIM:
 
 - keep the NGSolve mesh as the owner of material and boundary labels;
 - create `radia.vim.MeshSoftIron(mesh, mu_r=... | bh_table=...)`;
-- solve with `rad.Solve(..., demag_backend="hdiv")`;
-- evaluate the resulting model with `rad.Fld` or pass fields back to NGSolve.
+- solve with `radia.Solve(..., demag_backend="hdiv")`;
+- evaluate the resulting model with `radia.Field` or pass fields back to NGSolve.
 
 For diagnostics, inspect the charge map B, the charge Gram H-matrix stats,
 nonlinear iteration metadata, and image-symmetry materialization.  For truly

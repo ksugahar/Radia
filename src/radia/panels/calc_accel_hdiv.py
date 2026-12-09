@@ -2,7 +2,7 @@
 Accelerator magnet HDiv-VIM solver for the electromagnet panel.
 
 Pipeline:
-  Netgen .vol mesh -> NGSolve read -> radia.vim.MeshSoftIron -> rad.Solve
+  Netgen .vol mesh -> NGSolve read -> radia.vim.MeshSoftIron -> radia.Solve
 
 User workflow:
   1. Write coil Python script (defines build_coil() -> CoilBuilder)
@@ -173,7 +173,7 @@ def _extract_elements_from_mesh(mesh, material_name="yoke"):
 def solve_hdiv(coil_script="", vol_file="",
               mat=None, ima="",
               msh_output="", demag_backend="hdiv", hdiv_order=1):
-    """HDiv-VIM solver: Netgen .vol mesh -> MeshSoftIron -> rad.Solve.
+    """HDiv-VIM solver: Netgen .vol mesh -> MeshSoftIron -> radia.Solve.
 
     Args:
         coil_script: Path to Python script with build_coil()
@@ -185,7 +185,7 @@ def solve_hdiv(coil_script="", vol_file="",
         ima: IMA string e.g. '+x-z' for quarter model ('' = no IMA)
         msh_output: Optional GMSH .msh output path
         demag_backend: only 'hdiv' is exposed by this panel
-            (the FEEC HDiv-VIM via radia.vim.MeshSoftIron + rad.Solve).
+            (the FEEC HDiv-VIM via radia.vim.MeshSoftIron + radia.Solve).
             The 'hdiv' backend is KELVIN-LESS and iron-only: the .vol must
             contain ONLY the 'yoke' volume material (no air / kelvin elements),
             and IMA symmetry is not supported there yet (both -> fail-loud).
@@ -201,17 +201,17 @@ def solve_hdiv(coil_script="", vol_file="",
     bh_file = ""  # BH data now lives in mat.bh_curve
 
     setup_paths()
-    import radia as rad
+    import radia
 
     t_total_start = time.perf_counter()
 
     # Clear ALL prior Radia state ONCE, up front -- before building the coil.
     # (Bug fix 2026-06-17: this UtiDelAll used to live at the start of "Step 3",
-    # AFTER the coil was built, so it DESTROYED the coil_container -- rad.UtiDelAll
+    # AFTER the coil was built, so it DESTROYED the coil_container -- radia.UtiDelAll
     # invalidates every existing handle.  model = ObjCnt([yoke, coil_container]) then
     # referenced a stale coil index, silently dropping the coil's field.  This solver had
     # no end-to-end golden (only a static --help smoke), so it went unnoticed.)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # ============================================================
     # Step 1: Load coil -> Radia objects (exact analytical)
@@ -220,7 +220,7 @@ def solve_hdiv(coil_script="", vol_file="",
     coil = _load_coil_script(coil_script)
     current = coil.current
     radia_coil_objs = coil.to_radia()
-    coil_container = rad.ObjCnt(radia_coil_objs)
+    coil_container = radia.ObjCnt(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 
     # ============================================================
@@ -305,13 +305,13 @@ def solve_hdiv(coil_script="", vol_file="",
     else:
         iron = _vim.MeshSoftIron(mesh, bh_table=bh_data, order=hdiv_order)
         _log(f"MAT:nonlinear BH ({len(bh_data)} pts) (HDiv-VIM)")
-    model = rad.ObjCnt([iron, coil_container])
+    model = radia.ObjCnt([iron, coil_container])
     topology = "tet" if n_tet else ("hex" if n_hex else "wedge")
     _log(f"SOLVE:backend=hdiv (FEEC HDiv-VIM BDM{hdiv_order}/{topology}); "
          "convergence contract: radia.vim.Solve defaults")
     t_solve_start = time.perf_counter()
     with _TM():
-        res = rad.Solve(model, demag_backend="hdiv")
+        res = radia.Solve(model, demag_backend="hdiv")
     t_solve = time.perf_counter() - t_solve_start
     # The HDiv dispatch returns the radia.vim.Solve dict and raises on
     # non-convergence, so reaching this point is the convergence evidence.
@@ -336,7 +336,7 @@ def solve_hdiv(coil_script="", vol_file="",
     # ============================================================
     # Step 5: Evaluate field at origin
     # ============================================================
-    B = rad.Fld(model, 'b', [0, 0, 0])
+    B = radia.Field(model, 'b', [0, 0, 0])
     B_mag = math.sqrt(B[0]**2 + B[1]**2 + B[2]**2)
     _log(f"FIELD:B(0)=({B[0]*1e3:.2f}, {B[1]*1e3:.2f}, {B[2]*1e3:.2f}) mT, "
          f"|B|={B_mag*1e3:.2f} mT")
@@ -349,7 +349,7 @@ def solve_hdiv(coil_script="", vol_file="",
     if msh_output:
         try:
             gmsh_file = _write_hdiv_vol_sol_msh(
-                msh_output, elements, model, rad)
+                msh_output, elements, model, radia)
             _log(f"GMSH:{gmsh_file}")
         except Exception as e:
             _log(f"GMSH:export failed: {e}")
@@ -383,7 +383,7 @@ def solve_hdiv(coil_script="", vol_file="",
         "msh_file": gmsh_file,
     }
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return result_dict
 
 
@@ -413,7 +413,7 @@ def _build_ngmesh_from_elements(elements):
     return m
 
 
-def _write_hdiv_vol_sol_msh(msh_path, elements, model, rad):
+def _write_hdiv_vol_sol_msh(msh_path, elements, model, radia):
     """.vol + .sol first, then vol2msh to GMSH v4.2 with ElementData.
 
     Outputs:
@@ -454,7 +454,7 @@ def _write_hdiv_vol_sol_msh(msh_path, elements, model, rad):
             cx = sum(p[0] for p in pts) / n
             cy = sum(p[1] for p in pts) / n
             cz = sum(p[2] for p in pts) / n
-            B = rad.Fld(model, 'b', [cx, cy, cz])
+            B = radia.Field(model, 'b', [cx, cy, cz])
             gf_b.vec.FV()[ngs_idx * 3 + 0] = float(B[0])
             gf_b.vec.FV()[ngs_idx * 3 + 1] = float(B[1])
             gf_b.vec.FV()[ngs_idx * 3 + 2] = float(B[2])

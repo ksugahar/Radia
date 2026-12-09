@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../src/radia'))
 from ngsolve import *
 from netgen.csg import CSGeometry, OrthoBrick, Pnt
 import numpy as np
-import radia as rad
+import radia
 import argparse
 
 
@@ -68,9 +68,9 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = rad.ObjHexahedron(vertices, [0, 0, 1.2])
-rad.MatApl(magnet, rad.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB
-rad.Solve(magnet, 0.0001, 10000)
+magnet = radia.ObjHexahedron(vertices, [0, 0, 1.2])
+radia.MatApl(magnet, radia.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB
+radia.Solve(magnet, 0.0001, 10000)
 
 print(f"Magnet created: object #{magnet}")
 print(f"  Center: {magnet_center} m")
@@ -84,7 +84,7 @@ print(f"  Material: NdFeB, Br = 1.2 T")
 print("\n[Step 2] Creating NGSolve Coefficient Function")
 print("-" * 70)
 
-B_cf = rad.RadiaField(magnet, 'b')
+B_cf = radia.FieldCoefficient(magnet, 'b')
 print(f"B-field CoefficientFunction created: {type(B_cf).__name__}")
 
 # Test evaluation using Radia directly
@@ -92,7 +92,7 @@ test_points_m = [[0, 0, 0], [0, 0, 0.020], [0, 0, 0.040]]  # meters
 print(f"\nDirect Radia field evaluation (reference):")
 radia_values = {}
 for pt in test_points_m:
-	B = rad.Fld(magnet, 'b', pt)
+	B = radia.Field(magnet, 'b', pt)
 	radia_values[tuple(pt)] = B
 	print(f"  {pt} m: Bx={B[0]:.6f}, By={B[1]:.6f}, Bz={B[2]:.6f} T")
 
@@ -144,7 +144,7 @@ print("=" * 70)
 
 for pt in test_mesh_points:
 	pt_m = pt
-	B_radia = rad.Fld(magnet, 'b', pt_m)
+	B_radia = radia.Field(magnet, 'b', pt_m)
 
 	print(f"\nPoint: {pt} m")
 	print(f"  Radia:  Bx={B_radia[0]:.6f}, By={B_radia[1]:.6f}, Bz={B_radia[2]:.6f} T")

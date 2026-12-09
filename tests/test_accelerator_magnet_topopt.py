@@ -346,7 +346,7 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
 
 
 def test_coilbuilder_source_materializes_the_same_native_filaments():
-    import radia as rad
+    import radia
     from radia.coil_builder import CoilBuilder
 
     coils = (
@@ -366,11 +366,11 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
         [0.30, 0.10, 0.20],
     ])
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         native = source.to_radia_object()
         expected = source.b_field(points)
-        actual = np.asarray(rad.Fld(native, "b", points), dtype=float)
+        actual = np.asarray(radia.Field(native, "b", points), dtype=float)
         relative = np.linalg.norm(actual - expected, axis=1) / np.maximum(
             np.linalg.norm(expected, axis=1), np.finfo(float).tiny)
         # Both paths use the same piecewise-linear wire.  The remaining
@@ -378,7 +378,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
         # integration roundoff, not a resampled coil geometry.
         assert float(np.max(relative)) <= 2.0e-8
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def test_coilbuilder_source_cyclic_copies_keep_one_shared_full_ring_source():

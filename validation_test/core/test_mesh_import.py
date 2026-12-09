@@ -23,7 +23,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 
-import radia as rad
+import radia
 
 # Import mesh utilities
 from netgen_mesh_import import extract_elements
@@ -165,12 +165,12 @@ class TestNetgenMeshImport(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_field(self):
         """Test field from Netgen tetrahedral mesh."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -184,14 +184,14 @@ class TestNetgenMeshImport(unittest.TestCase):
         polyhedra = []
         for tet_indices in tets:
             tet_verts = [nodes[i] for i in tet_indices]
-            obj = rad.ObjTetrahedron(tet_verts, magnetization)
+            obj = radia.ObjTetrahedron(tet_verts, magnetization)
             polyhedra.append(obj)
 
-        container = rad.ObjCnt(polyhedra)
+        container = radia.ObjCnt(polyhedra)
 
         # Test field at point outside
         test_point = [0.0, 0.0, 1.0]
-        B = rad.Fld(container, 'b', test_point)
+        B = radia.Field(container, 'b', test_point)
 
         print(f"B at {test_point}: {B}")
         print(f"Bz: {B[2]:.6e} T")
@@ -202,7 +202,7 @@ class TestNetgenMeshImport(unittest.TestCase):
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_demagnetization(self):
         """Test demagnetization factor for cube with Netgen tetrahedral mesh."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -210,20 +210,20 @@ class TestNetgenMeshImport(unittest.TestCase):
 
         # Create mesh with different densities
         for maxh in [0.4, 0.3, 0.25]:
-            rad.UtiDelAll()
+            radia.UtiDelAll()
 
             nodes, tets = create_netgen_tet_mesh(center, size, maxh=maxh)
 
             polyhedra = []
             for tet_indices in tets:
                 tet_verts = [nodes[i] for i in tet_indices]
-                obj = rad.ObjTetrahedron(tet_verts, magnetization)
+                obj = radia.ObjTetrahedron(tet_verts, magnetization)
                 polyhedra.append(obj)
 
-            container = rad.ObjCnt(polyhedra)
+            container = radia.ObjCnt(polyhedra)
 
             # Get H at center
-            H = rad.Fld(container, 'h', center)
+            H = radia.Field(container, 'h', center)
             N_zz = -H[2] / magnetization[2]
 
             print(f"\nNetgen maxh={maxh}: {len(tets)} tetrahedra")
@@ -241,7 +241,7 @@ class TestHexMeshImport(unittest.TestCase):
     """Test hexahedral mesh import via ObjHexahedron."""
 
     def setUp(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_single_hexahedron_field(self):
         """Test field from single ObjHexahedron."""
@@ -249,7 +249,7 @@ class TestHexMeshImport(unittest.TestCase):
         magnetization = [0.0, 0.0, 1.0e6]  # 1 MA/m in z
 
         # ObjHexahedron face-charge element
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         vertices = [
             [0.0, 0.0, 0.0],  # 0
             [1.0, 0.0, 0.0],  # 1
@@ -260,7 +260,7 @@ class TestHexMeshImport(unittest.TestCase):
             [1.0, 1.0, 1.0],  # 6
             [0.0, 1.0, 1.0],  # 7
         ]
-        hex_polyhdr = rad.ObjHexahedron(vertices, magnetization)
+        hex_polyhdr = radia.ObjHexahedron(vertices, magnetization)
 
         # Test field at points
         test_points = [
@@ -275,7 +275,7 @@ class TestHexMeshImport(unittest.TestCase):
         print("-" * 45)
 
         for pt in test_points:
-            B = rad.Fld(hex_polyhdr, 'b', pt)
+            B = radia.Field(hex_polyhdr, 'b', pt)
             print(f"({pt[0]:.1f}, {pt[1]:.1f}, {pt[2]:.1f})".ljust(25) +
                   f" | {B[2]:+.6e}")
 
@@ -284,7 +284,7 @@ class TestHexMeshImport(unittest.TestCase):
 
     def test_cube_hex_mesh_demagnetization(self):
         """Test demagnetization factor for cube discretized with hexahedra."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         center = [0.0, 0.0, 0.0]
         size = [1.0, 1.0, 1.0]
@@ -298,13 +298,13 @@ class TestHexMeshImport(unittest.TestCase):
         polyhedra = []
         for hex_indices in hexahedra:
             hex_verts = [nodes[i] for i in hex_indices]
-            obj = rad.ObjHexahedron(hex_verts, magnetization)
+            obj = radia.ObjHexahedron(hex_verts, magnetization)
             polyhedra.append(obj)
 
-        container = rad.ObjCnt(polyhedra)
+        container = radia.ObjCnt(polyhedra)
 
         # Get H at center
-        H = rad.Fld(container, 'h', center)
+        H = radia.Field(container, 'h', center)
 
         N_zz = -H[2] / magnetization[2]
 
@@ -322,12 +322,12 @@ class TestMeshImportSolver(unittest.TestCase):
     """Test mesh import with solver for soft magnetic materials."""
 
     def setUp(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_mesh_with_material(self):
         """Test Netgen tetrahedral mesh with linear material and solver."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -339,23 +339,23 @@ class TestMeshImportSolver(unittest.TestCase):
         polyhedra = []
         for tet_indices in tets:
             tet_verts = [nodes[i] for i in tet_indices]
-            obj = rad.ObjTetrahedron(tet_verts, [0, 0, 0])  # Zero initial M
+            obj = radia.ObjTetrahedron(tet_verts, [0, 0, 0])  # Zero initial M
             polyhedra.append(obj)
 
-        container = rad.ObjCnt(polyhedra)
+        container = radia.ObjCnt(polyhedra)
 
         # Apply linear material (mu_r = 1000)
-        mat = rad.MatLin(1000)  # mu_r = 1000
-        rad.MatApl(container, mat)
+        mat = radia.MatLin(1000)  # mu_r = 1000
+        radia.MatApl(container, mat)
 
         # External field
         H_ext = 1000.0  # A/m
         B_ext = MU_0 * H_ext
-        ext_field = rad.ObjBckg(lambda p: [0, 0, B_ext])
-        grp = rad.ObjCnt([container, ext_field])
+        ext_field = radia.ObjBckg(lambda p: [0, 0, B_ext])
+        grp = radia.ObjCnt([container, ext_field])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):
-            rad.Solve(grp, 0.001, 100, 1, demag_backend="hdiv")
+            radia.Solve(grp, 0.001, 100, 1, demag_backend="hdiv")
 
     def test_hex_mesh_soft_iron_requires_mesh_backed_hdiv(self):
         """A hexahedral soft-iron mesh built as raw ObjHexahedron elements is not a supported solve path."""
@@ -365,23 +365,23 @@ class TestMeshImportSolver(unittest.TestCase):
         mu_r = 1000.0
         B_ext = MU_0 * 1000.0
 
-        rad.set_demag_backend("auto")
-        rad.UtiDelAll()
+        radia.set_demag_backend("auto")
+        radia.UtiDelAll()
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
-        polyhedra = [rad.ObjHexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
-        cube_hex = rad.ObjCnt(polyhedra)
-        rad.MatApl(cube_hex, rad.MatLin(mu_r))
-        grp_hex = rad.ObjCnt([cube_hex, rad.ObjBckg(lambda p: [0, 0, B_ext])])
+        polyhedra = [radia.ObjHexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
+        cube_hex = radia.ObjCnt(polyhedra)
+        radia.MatApl(cube_hex, radia.MatLin(mu_r))
+        grp_hex = radia.ObjCnt([cube_hex, radia.ObjBckg(lambda p: [0, 0, B_ext])])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):
-            rad.Solve(grp_hex, 0.001, 100, 1, demag_backend="hdiv")
+            radia.Solve(grp_hex, 0.001, 100, 1, demag_backend="hdiv")
 
 
 class TestMethodComparison(unittest.TestCase):
     """Test comparison between tetrahedral and hexahedral mesh accuracy."""
 
     def setUp(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_tet_vs_hex_accuracy(self):
@@ -401,15 +401,15 @@ class TestMethodComparison(unittest.TestCase):
         # Hexahedral mesh (ObjHexahedron)
         hex_results = []
         for n_div in [2, 3, 4]:
-            rad.UtiDelAll()
+            radia.UtiDelAll()
             nodes, hexs = create_cube_hex_mesh(center, [size, size, size], n_div)
             hex_objs = []
             for hex_idx in hexs:
                 hex_verts = [nodes[i] for i in hex_idx]
-                obj = rad.ObjHexahedron(hex_verts, magnetization)
+                obj = radia.ObjHexahedron(hex_verts, magnetization)
                 hex_objs.append(obj)
-            cube_hex = rad.ObjCnt(hex_objs)
-            H_hex = rad.Fld(cube_hex, 'h', center)
+            cube_hex = radia.ObjCnt(hex_objs)
+            H_hex = radia.Field(cube_hex, 'h', center)
             N_hex = -H_hex[2] / magnetization[2]
             err_hex = abs(N_hex - N_theoretical) / N_theoretical * 100
 
@@ -423,15 +423,15 @@ class TestMethodComparison(unittest.TestCase):
         # Netgen tetrahedral mesh
         tet_results = []
         for maxh in [0.5, 0.4, 0.3]:
-            rad.UtiDelAll()
+            radia.UtiDelAll()
             nodes, tets = create_netgen_tet_mesh(center, size, maxh=maxh)
             tet_objs = []
             for tet_idx in tets:
                 tet_verts = [nodes[i] for i in tet_idx]
-                obj = rad.ObjTetrahedron(tet_verts, magnetization)
+                obj = radia.ObjTetrahedron(tet_verts, magnetization)
                 tet_objs.append(obj)
-            cube_tet = rad.ObjCnt(tet_objs)
-            H_tet = rad.Fld(cube_tet, 'h', center)
+            cube_tet = radia.ObjCnt(tet_objs)
+            H_tet = radia.Field(cube_tet, 'h', center)
             N_tet = -H_tet[2] / magnetization[2]
             err_tet = abs(N_tet - N_theoretical) / N_theoretical * 100
 

@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
-import radia as rad
+import radia
 import ngsolve as ng
 from netgen.occ import Box, OCCGeometry, Pnt
 from radia.coil_builder import CoilBuilder
@@ -25,14 +25,14 @@ def test_finite_section_axis_field_without_length_perturbation(scale, current):
     mesh = ng.Mesh(OCCGeometry(Box(Pnt(*([-scale*.06]*3)),
                                   Pnt(*([scale*.06]*3)))).GenerateMesh(maxh=scale*.08))
     # Both construction and evaluation must use the same precision policy.
-    rad.FldLenRndSw("off")
+    radia.FldLenRndSw("off")
     try:
         coil = (CoilBuilder(current).set_start([(r1+r2)/2,0,0],
                 orientation=[[1,0,0],[0,0,1],[0,-1,0]])
                 .set_cross_section(r2-r1,2*half).add_arc((r1+r2)/2,360))
-        field = rad.RadiaField(rad.ObjCnt(coil.to_radia()), "b")
+        field = radia.FieldCoefficient(radia.ObjCnt(coil.to_radia()), "b")
         actual = np.array([field(mesh(0,float(y),0)) for y in positions])
         error = np.linalg.norm(actual-expected,axis=1)/np.linalg.norm(expected,axis=1)
         assert np.max(error) < 2e-12
     finally:
-        rad.FldLenRndSw("on")
+        radia.FldLenRndSw("on")

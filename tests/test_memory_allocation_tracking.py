@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'python'
 
 import gc
 import tracemalloc
-import radia as rad
+import radia
 
 print("=" * 80)
 print("Memory Allocation Tracking Test")
@@ -28,14 +28,14 @@ gc.collect()
 snapshot1 = tracemalloc.take_snapshot()
 
 # Create magnet
-rad.UtiDelAll()
-magnet = rad.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 1.0])
+radia.UtiDelAll()
+magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 1.0])
 
 # Compute fields for multiple points
 print("Computing fields for 10 points...")
 for i in range(10):
     pt = [0.02 + i * 0.001, 0.0, 0.0]
-    B = rad.Fld(magnet, 'b', pt)
+    B = radia.Field(magnet, 'b', pt)
 
 gc.collect()
 
@@ -65,4 +65,4 @@ print()
 print("=" * 80)
 
 tracemalloc.stop()
-rad.UtiDelAll()
+radia.UtiDelAll()

@@ -2015,7 +2015,7 @@ solver = ScalarPotentialSolver(
     kelvin_radius=R,                   # inner sphere radius [m]
     kelvin_center=[cx, cy, cz])        # outer sphere center [m]
 
-solver.set_source_from_radia(coil)     # rad.Fld -> H1 GridFunction (smooth)
+solver.set_source_from_radia(coil)     # radia.Field -> H1 GridFunction (smooth)
 solver.solve()                         # auto-selects total_reduced for Kelvin
 B_cf = solver.get_B()                  # per-material B CoefficientFunction
 
@@ -2109,7 +2109,7 @@ Retired scripts:
 
 ## Recipe (Radia + NGSolve)
 
-Given: coil object `coil` = rad.ObjArcCur, and a Kelvin mesh with
+Given: coil object `coil` = radia.ObjArcCur, and a Kelvin mesh with
 three materials ("iron", "air_inner", "air_outer") plus
 `iron_surf` = iron-air interface, Kelvin outer sphere offset
 ("kelvin_ext") identified periodically with "kelvin_int".
@@ -2118,9 +2118,9 @@ three materials ("iron", "air_inner", "air_outer") plus
 from radia.kelvin_source import kelvin_mu_factor_3d_cf
 
 # (1) Source fields from Radia → H1 GridFunction (smooth, C0).
-#     rad.Fld('phi') returns Phi where H = -grad(Phi).
+#     radia.Field('phi') returns Phi where H = -grad(Phi).
 #     Omega_s = -Phi (EMPY convention: H = +grad(Omega_s)).
-#     rad.Fld('h') gives H_s, B_s = mu0 * H_s.
+#     radia.Field('h') gives H_s, B_s = mu0 * H_s.
 #
 #     HIGH-LEVEL API (recommended):
 solver = ScalarPotentialSolver(mesh, iron_domains='iron', mu_r=100,
@@ -2130,8 +2130,8 @@ solver.solve()                        # auto-selects total_reduced
 B = solver.get_B()
 #
 #     MANUAL (for custom setups):
-Omega_s_cf = ...  # H1 GridFunction from -rad.Fld('phi')
-Bs_cf = ...       # mu0 * H1 GridFunction from rad.Fld('h')
+Omega_s_cf = ...  # H1 GridFunction from -radia.Field('phi')
+Bs_cf = ...       # mu0 * H1 GridFunction from radia.Field('h')
 
 # (2) Kelvin material (Nagamine canonical):
 mu_kelvin_factor = kelvin_mu_factor_3d_cf(center=c_out, R=R_K)
@@ -2186,13 +2186,13 @@ factored into BCs.
 ## Radia API cheat-sheet for source evaluation
 
 ```python
-rad.Fld(obj, 'phi', pt)   # scalar magnetic potential — **MAGNETIZED BODIES ONLY**
-rad.Fld(obj, 'b',   pt)   # magnetic flux density (any source)
-rad.Fld(obj, 'h',   pt)   # H field               (any source)
-rad.Fld(obj, 'a',   pt)   # vector potential      (any source)
+radia.Field(obj, 'phi', pt)   # scalar magnetic potential — **MAGNETIZED BODIES ONLY**
+radia.Field(obj, 'b',   pt)   # magnetic flux density (any source)
+radia.Field(obj, 'h',   pt)   # H field               (any source)
+radia.Field(obj, 'a',   pt)   # vector potential      (any source)
 ```
 
-**!! CRITICAL GOTCHA: rad.Fld(..., 'phi', pt) does NOT return the
+**!! CRITICAL GOTCHA: radia.Field(..., 'phi', pt) does NOT return the
 magnetic scalar potential for current-driven coils (ObjArcCur).** The
 C++ `rad_arc_current.cpp` uses an incorrect solid-angle integrand for
 arc coils (not full-loop); the returned phi has `grad(phi) != H`
@@ -2201,7 +2201,7 @@ bodies (ObjRecMag, ObjCylMag with M), `H = -grad(phi)` holds.
 
 Workarounds for a current-driven coil source:
 
-1. **Line-integration of rad.Fld('h')**: compute Omega_s(p) =
+1. **Line-integration of radia.Field('h')**: compute Omega_s(p) =
    integral_ref^p H_s . dl on a voxel grid. Choose reference point
    below iron; straight path must not cross coil cut surface. Build
    VoxelCoefficient. This is a promotion candidate for a maintained
@@ -2213,7 +2213,7 @@ Workarounds for a current-driven coil source:
    bundles. Supports complex per-filament currents.
 
 3. **Equivalent-magnetization coil**: model a solenoid as hollow
-   ObjRecMag blocks with M_z = N*I/h. Then rad.Fld('phi') works.
+   ObjRecMag blocks with M_z = N*I/h. Then radia.Field('phi') works.
 
 ## Critical geometry constraints (5 hard-won bugs)
 
@@ -2270,13 +2270,13 @@ cancel numerically in the high-mu material -- which is the cancellation the
 
 ```python
 from ngsolve import TaskManager
-import radia as rad
+import radia
 from radia.kelvin_solver import (
     project_source_interface_potential,
     solve_magnetostatic_mixed_total_reduced_omega_kelvin,
 )
 
-H_source = rad.RadiaField(coil, "h")
+H_source = radia.FieldCoefficient(coil, "h")
 with TaskManager():
     iron_trace = project_source_interface_potential(
         mesh, H_source, "iron_air_interface", order=2,
@@ -2393,7 +2393,7 @@ Never invent a globally single-valued scalar potential for a linked current
 loop.  When the surface-trace residual is non-small, the interface links a
 current or has nontrivial cohomology.  Supply an explicit cut/cohomology
 source trace to the mixed solver, or select an HCurl reduced-A formulation.
-Do not fall back to `rad.Fld(..., "phi")` or an HDiv-projected B field: neither
+Do not fall back to `radia.Field(..., "phi")` or an HDiv-projected B field: neither
 is a general scalar-Omega source contract for a compound current coil.
 
 For memoryless nonlinear iron, the static-electromagnet adapter always uses
