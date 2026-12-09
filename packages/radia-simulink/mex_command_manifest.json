@@ -1045,14 +1045,14 @@
       "matlab_wrapper": "matlab/+radia/Fld.m",
       "native_command": "radia.Fld",
       "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.Fld",
+      "pybind11_oracle_entry": "radia._radia_pybind.Field",
       "status": "validated_development"
     },
     {
       "matlab_wrapper": "matlab/+radia/+gpu/cuboidField.m",
       "native_command": "radia.gpu.cuboidField",
       "wave": "W1",
-      "pybind11_oracle_entry": "radia._radia_pybind.Fld",
+      "pybind11_oracle_entry": "radia._radia_pybind.Field",
       "status": "validated_development"
     },
     {

@@ -173,7 +173,7 @@ has already passed the bibliography audit.
 ## API Reference
 
 - [API_REFERENCE.md](api/API_REFERENCE.md) - Complete Python API reference: quick start, elements, solvers, NGSolve integration
-- [UNIFIED_FIELD_API_DESIGN.md](api/UNIFIED_FIELD_API_DESIGN.md) - Unified `rad.Fld()` dispatch design for static and PEEC solvers
+- [UNIFIED_FIELD_API_DESIGN.md](api/UNIFIED_FIELD_API_DESIGN.md) - Unified `radia.Field()` dispatch design for static and PEEC solvers
 
 ## Solver Architecture
 

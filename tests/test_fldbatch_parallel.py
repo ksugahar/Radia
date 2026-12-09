@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Test script for batch field computation via unified Fld().
-Verifies that batch Fld(obj, 'b', points_Nx3) produces correct results
-matching single-point Fld(obj, 'b', point).
+Test script for batch field computation via unified Field().
+Verifies that batch Field(obj, 'b', points_Nx3) produces correct results
+matching single-point Field(obj, 'b', point).
 """
 
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../src'))
-import radia as rad
+import radia
 import time
 import numpy as np
 
@@ -19,7 +19,7 @@ def run_test():
     print("=" * 70)
 
     # Clear any existing objects
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     # Create a simple hexahedral magnet
     s = 0.05  # 5 cm cube
@@ -27,7 +27,7 @@ def run_test():
         [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
         [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
     ]
-    magnet = rad.ObjHexahedron(vertices, [0, 0, 1e6])  # 1 MA/m magnetization
+    magnet = radia.ObjHexahedron(vertices, [0, 0, 1e6])  # 1 MA/m magnetization
     print(f"\n[Setup] Created hexahedral magnet: {magnet}")
 
     # Test different point counts
@@ -56,9 +56,9 @@ def run_test():
             r * np.cos(theta),
         ])
 
-        # Run batch Fld
+        # Run batch Field
         t0 = time.time()
-        B_batch = np.asarray(rad.Fld(magnet, 'b', points))
+        B_batch = np.asarray(radia.Field(magnet, 'b', points))
         t1 = time.time()
         elapsed_ms = (t1 - t0) * 1000
 
@@ -76,24 +76,24 @@ def run_test():
     print("-" * 60)
 
     # Verification test: compare batch with single-point
-    print("\n[Verification] Comparing batch Fld with single-point Fld()")
+    print("\n[Verification] Comparing batch Field with single-point Field()")
     test_points = np.array([
         [0, 0, 0.15],
         [0.1, 0, 0.1],
         [0, 0.1, 0.1],
     ])
 
-    B_batch = np.asarray(rad.Fld(magnet, 'b', test_points))
+    B_batch = np.asarray(radia.Field(magnet, 'b', test_points))
 
     max_rel_error = 0.0
     for i in range(len(test_points)):
-        B_single = np.asarray(rad.Fld(magnet, 'b', test_points[i]))
+        B_single = np.asarray(radia.Field(magnet, 'b', test_points[i]))
         diff_mag = np.linalg.norm(B_batch[i] - B_single)
         B_single_mag = np.linalg.norm(B_single)
         rel_error = diff_mag / B_single_mag if B_single_mag > 0 else 0
         max_rel_error = max(max_rel_error, rel_error)
 
-        print(f"  Point {i+1}: Fld={B_single}")
+        print(f"  Point {i+1}: Field={B_single}")
         print(f"         Batch={B_batch[i]}")
         print(f"         Rel error: {rel_error:.2e}")
 

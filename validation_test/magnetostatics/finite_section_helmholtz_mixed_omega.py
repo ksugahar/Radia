@@ -30,7 +30,7 @@ def exact_bz(z_m: float, order: int = 96) -> float:
 
 
 def build_coil():
-    import radia as rad
+    import radia
     from radia.coil_builder import CoilBuilder
 
     width, height = R_OUTER - R_INNER, Z_OUTER - Z_INNER
@@ -44,7 +44,7 @@ def build_coil():
         if not builder.is_closed:
             raise RuntimeError("CoilBuilder path did not close")
         objects.extend(builder.to_radia(arc_max_segment_length=0.5))
-    return rad.ObjCnt(objects)
+    return radia.ObjCnt(objects)
 
 
 def build_mesh(maxh: float):
@@ -79,14 +79,14 @@ def build_mesh(maxh: float):
 
 def solve(maxh: float, order: int) -> dict:
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia.kelvin_material import MU_0, make_kelvin_mu_cf
     from radia.kelvin_solver import project_source_interface_potential, solve_magnetostatic_mixed_total_reduced_omega_kelvin
 
     started = time.perf_counter()
     coil = build_coil()
     mesh = build_mesh(maxh)
-    source = rad.RadiaField(coil, "h")
+    source = radia.FieldCoefficient(coil, "h")
     with ng.TaskManager():
         core = project_source_interface_potential(mesh, source, "core_air_interface", order=order, relative_tolerance=0.01)
         outer = project_source_interface_potential(mesh, source, "kelvin_int", order=order, relative_tolerance=0.01)

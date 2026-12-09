@@ -1,4 +1,4 @@
-"""Generate the fixed Fld inputs and assemble installed-toolbox evidence for the paused CUDA MEX route."""
+"""Generate the fixed Field inputs and assemble installed-toolbox evidence for the paused CUDA MEX route."""
 import argparse
 import hashlib
 import json
@@ -47,7 +47,7 @@ def prepare(inputs, scratch):
         magnets = [radia.magnet_box(row[:3], row[3:6], row[6:9]) for row in boxes]
         model = magnets[0] if len(magnets) == 1 else radia.ObjCnt(magnets)
         with ngsolve.TaskManager():
-            return np.asarray(radia.Fld(model, "b", np.ascontiguousarray(points)), dtype="<f8")
+            return np.asarray(radia.Field(model, "b", np.ascontiguousarray(points)), dtype="<f8")
 
     for name in sorted(SMALL_CASES):
         boxes = np.asarray(cases[name]["boxes"], dtype=float).reshape(-1, 9)
@@ -108,7 +108,7 @@ def seal(scratch, archive, run_id, attempt):
     provenance = dict(source_sha=manifest["source_sha"], toolbox_sha256=archive_hash,
                       python_oracle_sha256=pins["radia"], run_id=run_id)
     if cpu_fld["backend"] != "cpu" or gpu_fld["backend"] != "gpu":
-        raise ValueError("Unexpected Fld backend")
+        raise ValueError("Unexpected Field backend")
     for lane, backend in ((cpu, "cpu"), (gpu, "gpu")):
         if (lane["toolbox_sha256"] != archive_hash or lane["backend"] != backend
                 or lane["version"] != manifest["version"]):
@@ -118,7 +118,7 @@ def seal(scratch, archive, run_id, attempt):
     for row in raw["rows"]:
         targets = row["targets"]
         if isinstance(targets, bool) or targets not in SCALE_CASES:
-            raise ValueError(f"Unexpected Fld target count: {targets}")
+            raise ValueError(f"Unexpected Field target count: {targets}")
         n = int(targets)
         row.update(points_sha256=digest(scratch / f"fld-inputs/points-{n}.bin"),
                    comparison_indices_sha256=digest(scratch / f"fld-inputs/indices-{n}.bin"))

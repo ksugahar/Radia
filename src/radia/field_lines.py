@@ -3,7 +3,7 @@
 The field is a callable field_T(points) -> values with points of shape
 (k, 3) in metres and values of shape (k, 3); a non-finite row means the
 point lies outside the field's data. Any source fits: an HDiv-MMM solution
-evaluated by its integral operator in unmeshed air, radia.Fld of a Radia
+evaluated by its integral operator in unmeshed air, radia.Field of a Radia
 object, Biot-Savart of a coil, or an analytic field. Nothing is resampled
 onto a mesh.
 
@@ -312,7 +312,7 @@ def _region(interfaces, points):
 def _off_interfaces(interfaces, points, margin):
     """Where to evaluate B for points: at least margin off every interface, same side.
 
-    A source may be wrong within rounding of a charged face (radia.Fld of a block
+    A source may be wrong within rounding of a charged face (radia.Field of a block
     within about 1e-12 of its size), so B there is taken a margin away. A point
     that cannot move without changing side (a gap thinner than the margin) stays.
     """

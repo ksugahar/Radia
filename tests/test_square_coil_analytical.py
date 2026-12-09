@@ -61,7 +61,7 @@ def test_square_coil_analytical():
 
 	# Import Radia
 	try:
-		import radia as rad
+		import radia
 		print("[OK] Radia imported successfully")
 	except ImportError as e:
 		print(f"[ERROR] Failed to import Radia: {e}")
@@ -103,19 +103,19 @@ def test_square_coil_analytical():
 	# Square corners at (+-a, +-a, 0)
 
 	# Bottom segment: from (-a,-a) to (+a,-a), current in +x direction
-	seg_bottom = rad.ObjRecCur([0, -a, 0], [2*a-wx, wy, h], [J_horizontal, 0, 0])
+	seg_bottom = radia.ObjRecCur([0, -a, 0], [2*a-wx, wy, h], [J_horizontal, 0, 0])
 
 	# Right segment: from (+a,-a) to (+a,+a), current in +y direction
-	seg_right = rad.ObjRecCur([a, 0, 0], [wx, 2*a-wy, h], [0, J_vertical, 0])
+	seg_right = radia.ObjRecCur([a, 0, 0], [wx, 2*a-wy, h], [0, J_vertical, 0])
 
 	# Top segment: from (+a,+a) to (-a,+a), current in -x direction
-	seg_top = rad.ObjRecCur([0, a, 0], [2*a-wx, wy, h], [-J_horizontal, 0, 0])
+	seg_top = radia.ObjRecCur([0, a, 0], [2*a-wx, wy, h], [-J_horizontal, 0, 0])
 
 	# Left segment: from (-a,+a) to (-a,-a), current in -y direction
-	seg_left = rad.ObjRecCur([-a, 0, 0], [wx, 2*a-wy, h], [0, -J_vertical, 0])
+	seg_left = radia.ObjRecCur([-a, 0, 0], [wx, 2*a-wy, h], [0, -J_vertical, 0])
 
 	# Create container
-	coil = rad.ObjCnt([seg_bottom, seg_right, seg_top, seg_left])
+	coil = radia.ObjCnt([seg_bottom, seg_right, seg_top, seg_left])
 
 	print(f"[OK] Square coil created (ID: {coil})")
 	print(f"     4 segments in counter-clockwise configuration")
@@ -136,7 +136,7 @@ def test_square_coil_analytical():
 	for z in z_values:
 		# Radia calculation (coordinates already in meters)
 		pt = [0, 0, z]
-		b_radia = rad.Fld(coil, 'b', pt)
+		b_radia = radia.Field(coil, 'b', pt)
 		bz_radia_mT = b_radia[2] * 1000  # Convert T to mT
 
 		# Analytical calculation (a and z already in meters)
@@ -178,7 +178,7 @@ def test_square_coil_analytical():
 	passed = max_error_percent < tolerance_percent
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	if passed:

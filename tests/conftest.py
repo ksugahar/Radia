@@ -96,7 +96,7 @@ if _cubit_path and _cubit_path not in sys.path:
 # green, which is indistinguishable from a full pass.  A partial run now has
 # to be asked for by name.
 _REQUIRED_MODULES = ("ngsolve", "netgen")
-# radia_ngsolve is no longer a separate module; RadiaField is in radia
+# radia_ngsolve is no longer a separate module; FieldCoefficient is in radia
 _OPTIONAL_MODULES = ("magpylib", "cubit")
 ALLOW_PARTIAL_ENV = "RADIA_TESTS_ALLOW_PARTIAL"
 
@@ -266,19 +266,19 @@ def pytest_configure(config):
 @pytest.fixture(scope="session")
 def radia_module():
     """Provides the radia module with clean state."""
-    import radia as rad
-    rad.UtiDelAll()
-    yield rad
-    rad.UtiDelAll()
+    import radia
+    radia.UtiDelAll()
+    yield radia
+    radia.UtiDelAll()
 
 
 @pytest.fixture
 def radia_clean():
     """Provides a clean radia state for each test."""
-    import radia as rad
-    rad.UtiDelAll()
-    yield rad
-    rad.UtiDelAll()
+    import radia
+    radia.UtiDelAll()
+    yield radia
+    radia.UtiDelAll()
 
 
 @pytest.fixture(scope="session")

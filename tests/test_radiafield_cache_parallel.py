@@ -1,24 +1,24 @@
-"""RadiaField.PrepareCache evaluates in parallel blocks with unchanged values."""
+"""FieldCoefficient.PrepareCache evaluates in parallel blocks with unchanged values."""
 import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 
 
 @pytest.mark.parametrize("inside_taskmanager", [True, False])
 def test_parallel_cache_values_equal_direct_evaluation(inside_taskmanager):
-    rad.UtiDelAll()
-    arc = rad.ObjArcCur([0.5, 0.5, 1.3], [.05, .20], [0.0, 1.2], .15, 40, 'man', 'z', 5.44e5)
-    bar = rad.ObjRecCur([0.5, 0.5, -0.3], [0.2, 0.6, 0.1], [0, 5.44e5, 0])
-    coil = rad.ObjCnt([arc, bar])
+    radia.UtiDelAll()
+    arc = radia.ObjArcCur([0.5, 0.5, 1.3], [.05, .20], [0.0, 1.2], .15, 40, 'man', 'z', 5.44e5)
+    bar = radia.ObjRecCur([0.5, 0.5, -0.3], [0.2, 0.6, 0.1], [0, 5.44e5, 0])
+    coil = radia.ObjCnt([arc, bar])
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.3))
     rng = np.random.default_rng(7)
     # More points than one 256-point block, and not a multiple of it.
     points = rng.uniform(0.05, 0.95, size=(1537, 3))
     located = mesh(points[:, 0], points[:, 1], points[:, 2])
     physical = np.asarray(ng.CF((ng.x, ng.y, ng.z))(located)).reshape(-1, 3)
-    field = rad.RadiaField(coil, "h")
+    field = radia.FieldCoefficient(coil, "h")
     if inside_taskmanager:
         with ng.TaskManager():
             field.PrepareCache(physical.tolist())
@@ -29,10 +29,10 @@ def test_parallel_cache_values_equal_direct_evaluation(inside_taskmanager):
     assert stats["size"] == len(points)
     assert stats["hits"] >= 0.99 * len(points)
     # Cached values come from the same serial batch kernel, block by block, so
-    # they equal a single serial batch bit for bit.  (rad.Fld with a point list
+    # they equal a single serial batch bit for bit.  (radia.Field with a point list
     # takes the parallel path and is a different reference.)
-    serial = rad.RadiaField(coil, "h")
+    serial = radia.FieldCoefficient(coil, "h")
     serial_values = np.asarray(serial(located)).reshape(-1, 3)
     np.testing.assert_array_equal(cached, serial_values)
-    direct = np.asarray(rad.Fld(coil, "h", physical.tolist()))
+    direct = np.asarray(radia.Field(coil, "h", physical.tolist()))
     np.testing.assert_allclose(cached, direct, rtol=1e-13, atol=0.0)

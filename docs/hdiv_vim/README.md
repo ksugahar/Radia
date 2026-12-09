@@ -83,7 +83,7 @@ import radia.vim as vim
 iron = vim.MeshSoftIron(mesh, mu_r=1000)
 model = rad.ObjCnt([iron, source])
 result = rad.Solve(model, 1e-3, 100, 2, demag_backend="hdiv")
-field = rad.Fld(model, "b", [0, 0, 0.02])
+field = radia.Field(model, "b", [0, 0, 0.02])
 ```
 
 For direct VIM use, call `radia.vim.Solve(mesh, mu_r=... | bh_table=...,
@@ -91,7 +91,7 @@ H_ext=..., image=...)`.
 
 `rad.Solve` also accepts a container with multiple independently registered
 `vim.MeshSoftIron` bodies.  Eligible pure TET/HEX/WEDGE bodies dispatch through
-`vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `rad.Fld` on
+`vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `radia.Field` on
 the top container sums all persistent C++ BDM1/BDM2 fields plus ordinary Radia
 source objects.  A single registered iron retains the ordinary `vim.Solve`
 result shape.
@@ -303,7 +303,7 @@ Cubit 2025.12 with Netgen export order 2.  `check-vol` confirms all four cells
 are non-affine with mesh curve order 2 and minimum scaled Jacobian `0.33473`.
 On historical_cpu_worker, BDM2 has 396 DoF, the linear mass-Riesz CG solve converges in 19
 iterations, the equivalent nonlinear Energy-Newton solve converges, and the
-prescribed-source `rad.Fld` agrees with an independent NGSolve boundary
+prescribed-source `radia.Field` agrees with an independent NGSolve boundary
 integral to `1.06e-10` maximum relative error.  The generated `.vol` remains
 an external validation artifact; the Cubit builder and result JSON are tracked.
 
@@ -364,7 +364,7 @@ Krylov/reduction error budget and is not represented as a field-evaluator pass.
 
 Every supported 3D solve also materializes one immutable C++ field evaluator.
 TET BDM1/BDM2 sources retain analytic volume/triangle kernels; HEX/WEDGE and
-curved sources retain the NGSolve quadrature cloud.  Repeated `rad.Fld` calls pass contiguous NumPy target
+curved sources retain the NGSolve quadrature cloud.  Repeated `radia.Field` calls pass contiguous NumPy target
 arrays directly to that evaluator, with no repeated source packing.  IMA terms
 are accumulated inside the same TaskManager region.  Ordinary batches use the
 exact direct source sum.  Only very large source-target work is considered for
@@ -416,7 +416,7 @@ algebraic symmetry alone is not a positive-semidefinite certificate for
 independently compressed ACA blocks.  A one-sided finite quadrature rule is not
 invariant when a reduced image model is
 replaced by its explicit reflected mesh.  The bidirectional rule keeps the
-prescribed-source multicell HEX full-vs-image `rad.Fld` contract below `10 eps`
+prescribed-source multicell HEX full-vs-image `radia.Field` contract below `10 eps`
 at the normal quadrature order.  `RADIA_HDIV_HEX_FAR_ONESIDED`,
 `RADIA_HDIV_WEDGE_FAR_ONESIDED`, and `RADIA_HDIV_HO_FAR_ONESIDED` are retained
 only for diagnostic timing experiments and must not be used for release
@@ -519,7 +519,7 @@ host (`development/build host` or `compute-host`).  Required HDiv gates:
 - nonlinear BH convergence metadata;
 - image symmetry checked against an explicitly mirrored full model on truly
   symmetric meshes;
-- `rad.Fld` after `rad.Solve(..., demag_backend="hdiv")`;
+- `radia.Field` after `rad.Solve(..., demag_backend="hdiv")`;
 - persistent-field direct/tree accuracy and scaling through
   `validation_test/feec/bench_hdiv_field_evaluator_scaling.py` on an idle
   compute host;

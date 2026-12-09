@@ -101,17 +101,17 @@ def test_fem_coil_pair_is_clean():
                              - np.asarray(up.segments[0].start_pos))
         assert gap < 1e-12, (bdeg, gap)
         cnt = ef.fem_build_coil(math.radians(bdeg))
-        b0 = rad.Fld(cnt, "b", [0.0, 0.0, 0.0])[2]
+        b0 = rad.Field(cnt, "b", [0.0, 0.0, 0.0])[2]
         assert 0.05 < b0 < 0.2, b0            # both explicit loops contribute
         # C2-odd part must vanish for both beta (the loop pair is C2-symmetric).
         for (x, y) in ((0.02, -0.14), (0.02, -0.10), (0.03, 0.0)):
-            c2 = 0.5 * (rad.Fld(cnt, "b", [x, y, 0.0])[2]
-                        - rad.Fld(cnt, "b", [-x, -y, 0.0])[2])
+            c2 = 0.5 * (rad.Field(cnt, "b", [x, y, 0.0])[2]
+                        - rad.Field(cnt, "b", [-x, -y, 0.0])[2])
             assert abs(c2) < 1e-6 * b0, (bdeg, x, y, c2)
         if bdeg == 0.0:
             # x-odd part must vanish at beta=0 (rounded rectangle is x-symmetric)
             for y in (-0.16, -0.12, -0.10):
-                odd = 0.5 * (rad.Fld(cnt, "b", [0.02, y, 0.0])[2]
-                             - rad.Fld(cnt, "b", [-0.02, y, 0.0])[2])
+                odd = 0.5 * (rad.Field(cnt, "b", [0.02, y, 0.0])[2]
+                             - rad.Field(cnt, "b", [-0.02, y, 0.0])[2])
                 assert abs(odd) < 1e-6 * b0, (y, odd)
         rad.UtiDelAll()

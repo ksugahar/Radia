@@ -357,12 +357,12 @@ Fixes that WORK (all in the matured runs):
   BDDC-preconditioned CG -- `Preconditioner(a, "bddc")` + `c.Update()` AFTER
   `a.Assemble()` + `solvers.CG(...)`, with a small eps (~1e-6 on the mass
   block) to keep BDDC well-conditioned on the air-singular operator.
-- **`rad.TrfOrnt` does NOT move an object for `rad.Fld`** (no-op, returns 1
+- **`rad.TrfOrnt` does NOT move an object for `rad.Field`** (no-op, returns 1
   -> every pose yields an identical field, a spurious "rank-1" source).  Move
   the magnet via the eval-frame transform
-  `rad.RadiaField(obj,'a'|'b', origin=, u_axis=, v_axis=, w_axis=)`, or
+  `rad.FieldCoefficient(obj,'a'|'b', origin=, u_axis=, v_axis=, w_axis=)`, or
   rebuild the magnet at the new pose.
-- **`rad.Fld` inside a `RadiaField` CF is NOT thread-safe under
+- **`rad.Field` inside a `FieldCoefficient` CF is NOT thread-safe under
   `TaskManager`** (the C++ field eval crashes).  Project the Radia source and
   assemble its LinearForm loads SERIALLY; wrap only the conductor-FES
   assemble / factor / solve in `with TaskManager()`.
@@ -450,9 +450,9 @@ is exercised at high Rm against an external benchmark.
 
 | Role | Tool |
 |------|------|
-| IEM external field A_ext, B_ext | **Radia HDiv-VIM** (`rad.Fld(obj,'a'|'b',pts)`; ObjHexahedron/ObjTetrahedron magnets) -- exact analytic, open boundary |
+| IEM external field A_ext, B_ext | **Radia HDiv-VIM** (`rad.Field(obj,'a'|'b',pts)`; ObjHexahedron/ObjTetrahedron magnets) -- exact analytic, open boundary |
 | reduced-potential FEM reaction field | **NGSolve** A-phi / T-Omega eddy-current solve on the conductor mesh |
-| coupling of Radia field into FEM | `rad.RadiaField(obj, 'a'|'b')` CoefficientFunction (in `_radia_pybind.pyd`; supports an origin/u/v/w coordinate transform) -> `gf.Set(...)` / `Integrate(...)` directly; or `radia_mcp.fem.equivalence_source` (NearFieldSource) |
+| coupling of Radia field into FEM | `rad.FieldCoefficient(obj, 'a'|'b')` CoefficientFunction (in `_radia_pybind.pyd`; supports an origin/u/v/w coordinate transform) -> `gf.Set(...)` / `Integrate(...)` directly; or `radia_mcp.fem.equivalence_source` (NearFieldSource) |
 
 > Field-coupling note: project the Radia field once per step onto a
 > VectorH1/HDiv GridFunction for the SOURCE (so `dA_ext/dt` / `dB_ext/dt`
@@ -1802,7 +1802,7 @@ levitation.
 
 ## Computing it in Radia
 
-1. Compute |B|^2 from the PM / coil array (Radia HDiv-VIM, `rad.Fld`).
+1. Compute |B|^2 from the PM / coil array (Radia HDiv-VIM, `rad.Field`).
 2. The trap is where grad(|B|^2) = 0 with a positive-definite Hessian of
    |B|^2 (a minimum); the levitation height is where the upward
    f_z balances rho*g.
@@ -1907,7 +1907,7 @@ Surround the body with a closed surface S in the air/vacuum and integrate
 
 - Works for PM, soft-iron, and (with the time-average B) eddy-current
   bodies.
-- In Radia: evaluate B on a box enclosing the body (`rad.Fld`) and sum
+- In Radia: evaluate B on a box enclosing the body (`rad.Field`) and sum
   the stress over the faces; keep the surface in air, >~ 1 element off
   the body (per the NGSolve evaluation-distance policy).
 - Vector difference of fields, not |B| difference, throughout.

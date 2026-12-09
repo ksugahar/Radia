@@ -11,13 +11,13 @@ Method:
 Features:
     - Linear materials (mu_r per domain)
     - Nonlinear materials (B-H curve, Picard iteration)
-    - Energy-based hysteresis (rad.MatEnergyHysteresis, Picard iteration)
+    - Energy-based hysteresis (radia.MatEnergyHysteresis, Picard iteration)
     - Kelvin transform for open boundary
     - BDDC+CG iterative solver for large problems
     - Two-potential variant for high mu_r (> 5000)
 
 Usage:
-    import radia as rad
+    import radia
     from radia.scalar_potential_solver import ScalarPotentialSolver
 
     solver = ScalarPotentialSolver(
@@ -452,7 +452,7 @@ class ScalarPotentialSolver:
     def set_source_from_radia(self, radia_obj, resolution=None):
         """Set source field from a Radia object.
 
-        Evaluates ``rad.Fld('h')`` and ``rad.Fld('phi')`` at mesh DoF
+        Evaluates ``radia.Field('h')`` and ``radia.Field('phi')`` at mesh DoF
         locations and projects them into H1 GridFunctions for smooth
         FEM integration.  This is the NGSolve-native approach (no
         VoxelCoefficient): the source fields are C0-continuous FE
@@ -471,7 +471,7 @@ class ScalarPotentialSolver:
             Ignored (kept for API compatibility). The mesh DoF locations
             are used directly — no intermediate voxel grid.
         """
-        import radia as rad
+        import radia
         from ngsolve import H1, GridFunction, CF, VOL, BND
 
         self._radia_obj = radia_obj
@@ -483,18 +483,18 @@ class ScalarPotentialSolver:
         for i in range(ndof):
             gf_tmp = GridFunction(fes_scalar)
             # Cannot iterate DoFs easily; use mesh vertices + edges.
-            # Instead: evaluate rad.Fld at mesh vertices, then Set()
+            # Instead: evaluate radia.Field at mesh vertices, then Set()
             # with the analytical CF at quadrature points.
             pass
 
-        # Simpler approach: evaluate rad.Fld at all mesh vertices,
+        # Simpler approach: evaluate radia.Field at all mesh vertices,
         # then use GridFunction.Set() which evaluates the CF at internal
-        # quadrature points. Since we can't pass rad.Fld as a CF,
+        # quadrature points. Since we can't pass radia.Field as a CF,
         # we build a VoxelCoefficient for the Set() projection only,
         # but the RESULT is a smooth H1 GridFunction.
         #
         # This is a TWO-STEP process:
-        #   Step 1: Build a temporary VoxelCoefficient from rad.Fld
+        #   Step 1: Build a temporary VoxelCoefficient from radia.Field
         #   Step 2: Project it into H1 GridFunctions (smooth)
         # After Step 2, the VoxelCoefficient is discarded.
 
@@ -520,10 +520,10 @@ class ScalarPotentialSolver:
         pts = np.column_stack([xx.ravel(), yy.ravel(), zz.ravel()])
 
         # Evaluate H and Phi from Radia.
-        # Convention: rad.Fld('phi') returns Phi where H = -grad(Phi).
+        # Convention: radia.Field('phi') returns Phi where H = -grad(Phi).
         # EMPY uses Omega_s where H = +grad(Omega_s), so Omega_s = -Phi.
-        H_vals = np.asarray(rad.Fld(radia_obj, 'h', pts))
-        Phi_vals = -np.asarray(rad.Fld(radia_obj, 'phi', pts))
+        H_vals = np.asarray(radia.Field(radia_obj, 'h', pts))
+        Phi_vals = -np.asarray(radia.Field(radia_obj, 'phi', pts))
 
         start = (bbox[0][0], bbox[1][0], bbox[2][0])
         end = (bbox[0][1], bbox[1][1], bbox[2][1])
@@ -816,7 +816,7 @@ class ScalarPotentialSolver:
 
         WARNING (2026-06-19): this Omega_s-LIFT two-scalar method is BROKEN for
         COIL sources.  It couples the source through the coil's magnetic SCALAR
-        potential Omega_s (= -rad.Fld(coil,'phi')) used as a Dirichlet lift on
+        potential Omega_s (= -radia.Field(coil,'phi')) used as a Dirichlet lift on
         the iron-air boundary -- but Omega_s is MULTIVALUED (the solid-angle
         potential jumps by the ampere-turns NI) for any current loop linking the
         iron.  The lift is therefore ill-posed: the iron magnetises but the
@@ -826,7 +826,7 @@ class ScalarPotentialSolver:
 
         Use ``solve_single_potential`` / ``solve_nonlinear_newton`` instead:
         they drive the reduced potential with the single-valued VECTOR source
-        H_s = rad.RadiaField(coil,'h') in a VOLUME integral (H = H_s - grad Omega),
+        H_s = radia.FieldCoefficient(coil,'h') in a VOLUME integral (H = H_s - grad Omega),
         exactly as the production ``calc_accel_magnet.py`` pipeline does -- that
         is the correct and validated method for Kelvin + external coil source.
         (Static check: lint rule ``coil-scalar-potential-as-lift``.)
@@ -1314,7 +1314,7 @@ class ScalarPotentialSolver:
         if self._H_source_cf is None:
             raise RuntimeError("Set source field first")
 
-        import radia as rad
+        import radia
         from ngsolve import (H1, GridFunction, BilinearForm, LinearForm,
                              L2, VectorL2, grad, dx, x, y, z, sqrt,
                              Preconditioner, VOL)
@@ -1384,7 +1384,7 @@ class ScalarPotentialSolver:
         nel = len(list(self.mesh.Elements(VOL)))
 
         # Save states before iteration
-        saved_states = [rad.MatHysSaveState(h) for h in handles]
+        saved_states = [radia.MatHysSaveState(h) for h in handles]
 
         phi_gf = GridFunction(fes, name='phi_hysteresis')
         B_old = np.zeros(len(iron_els))
@@ -1411,7 +1411,7 @@ class ScalarPotentialSolver:
 
             # Restore states before Forward(H)
             for h, s in zip(handles, saved_states):
-                rad.MatHysRestoreState(h, s)
+                radia.MatHysRestoreState(h, s)
 
             # Evaluate M and update polarization residual R = M - alpha*H
             B_new = np.zeros(len(iron_els))
@@ -1423,7 +1423,7 @@ class ScalarPotentialSolver:
                     H_val = [0.0, 0.0, 0.0]
 
                 # Forward(H) -> M
-                M_val = list(rad.MatMvsH(handles[idx], 'm', H_val))
+                M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
                 B_vec = [MU_0 * (H_val[i] + M_val[i]) for i in range(3)]
                 B_mag = msqrt(B_vec[0]**2 + B_vec[1]**2 + B_vec[2]**2)
                 B_new[idx] = B_mag
@@ -1461,7 +1461,7 @@ class ScalarPotentialSolver:
         # Commit converged states for next step
         if converged:
             for h in handles:
-                rad.MatHysCommitState(h)
+                radia.MatHysCommitState(h)
 
         # Store final results (M from last iteration's R: M = R + alpha*H)
         self._phi_gf = phi_gf
@@ -1481,7 +1481,7 @@ class ScalarPotentialSolver:
                 H_val = [float(H_cf(mip)[i]) for i in range(3)]
             except Exception:
                 H_val = [0.0, 0.0, 0.0]
-            M_val = list(rad.MatMvsH(handles[idx], 'm', H_val))
+            M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
             self._M_per_element[el_nr] = M_val
 
         return phi_gf
@@ -1569,7 +1569,7 @@ class ScalarPotentialSolver:
         int
             Radia container object handle.
         """
-        import radia as rad
+        import radia
         from radia.netgen_mesh_import import netgen_mesh_to_radia
 
         M_dict = self.get_M_per_element()
@@ -1585,7 +1585,7 @@ class ScalarPotentialSolver:
             material_filter=iron_domains, verbose=False)
 
         if coil is not None:
-            container = rad.ObjCnt([container, coil])
+            container = radia.ObjCnt([container, coil])
 
         return container
 
@@ -1778,11 +1778,11 @@ class ScalarPotentialSolver:
     @staticmethod
     def _eval_hysteresis(H_vec, mat_handle):
         """Evaluate energy hysteresis: H -> Forward(H) -> (B_mag, mu_r_eff)."""
-        import radia as rad
+        import radia
         H_mag = msqrt(H_vec[0]**2 + H_vec[1]**2 + H_vec[2]**2)
         if H_mag < 1e-10:
             return 0.0, 1.0
-        M = rad.MatMvsH(mat_handle, 'm', H_vec)
+        M = radia.MatMvsH(mat_handle, 'm', H_vec)
         B = [MU_0 * (H_vec[i] + M[i]) for i in range(3)]
         B_mag = msqrt(B[0]**2 + B[1]**2 + B[2]**2)
         mu_r = B_mag / (MU_0 * H_mag)

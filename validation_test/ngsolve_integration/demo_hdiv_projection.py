@@ -39,7 +39,7 @@ try:
     from ngsolve import *
     from ngsolve import TaskManager
     from netgen.csg import CSGeometry, OrthoBrick, Pnt
-    import radia as rad
+    import radia
     NGSOLVE_AVAILABLE = True
 except ImportError as e:
     print(f"ERROR: Required module not available: {e}")
@@ -58,7 +58,7 @@ print("=" * 70)
 print("\n[Step 1] Setting up Radia with meters")
 print("-" * 70)
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 print("  Unit system: meters (Radia always uses meters)")
 
 # ============================================================================
@@ -85,9 +85,9 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = rad.ObjHexahedron(vertices, magnetization)
-rad.MatApl(magnet, rad.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB material
-rad.Solve(magnet, 0.0001, 10000)
+magnet = radia.ObjHexahedron(vertices, magnetization)
+radia.MatApl(magnet, radia.MatPM(1.2, 900000, [0, 0, 1]))  # NdFeB material
+radia.Solve(magnet, 0.0001, 10000)
 
 print(f"  Magnet ID: {magnet}")
 print(f"  Center: {magnet_center} m")
@@ -96,7 +96,7 @@ print(f"  Magnetization: {magnetization} T")
 
 # Reference field calculation
 ref_point = [0, 0, 0.025]  # 25mm from center (5mm from top surface)
-B_ref = rad.Fld(magnet, 'b', ref_point)
+B_ref = radia.Field(magnet, 'b', ref_point)
 print(f"  B at {ref_point} m: [{B_ref[0]:.6f}, {B_ref[1]:.6f}, {B_ref[2]:.6f}] T")
 
 # ============================================================================
@@ -143,9 +143,9 @@ B_gf_hdiv = GridFunction(fes_hdiv)
 print(f"  HDiv space DOFs: {fes_hdiv.ndof}")
 print(f"  Polynomial order: 2")
 
-# Create RadiaField CoefficientFunction
-B_cf = rad.RadiaField(magnet, 'b')
-print(f"  RadiaField created: field_type='{B_cf.field_type}'")
+# Create FieldCoefficient CoefficientFunction
+B_cf = radia.FieldCoefficient(magnet, 'b')
+print(f"  FieldCoefficient created: field_type='{B_cf.field_type}'")
 
 # Project to HDiv GridFunction
 print("  Projecting B field to HDiv GridFunction...")
@@ -195,7 +195,7 @@ with TaskManager():
 
     for pt in test_points:
         # Direct Radia evaluation
-        B_radia = rad.Fld(magnet, 'b', list(pt))
+        B_radia = radia.Field(magnet, 'b', list(pt))
         B_radia_mag = np.linalg.norm(B_radia)
 
         # NGSolve GridFunction evaluations
@@ -272,4 +272,4 @@ with TaskManager():
     print("=" * 70)
 
     # Cleanup
-    rad.UtiDelAll()
+    radia.UtiDelAll()

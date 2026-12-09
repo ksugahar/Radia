@@ -32,7 +32,7 @@ def test_cylinder_axial_z():
     R, L = 10.0, 20.0
     c = round_bodies.cyl_mag([0, 0, 0], R, L, [0, 0, M], axis="z", nseg=72)
     for z in (0.0, 5.0, 10.0, 20.0, 30.0):
-        b = rad.Fld(c, "bz", [0, 0, z])
+        b = rad.Field(c, "bz", [0, 0, z])
         a = _cyl_axial_analytic(R, L, z)
         assert abs(b - a) / abs(a) < 3e-3, (z, b, a)
     rad.UtiDelAll()
@@ -44,7 +44,7 @@ def test_cylinder_axis_x():
     R, L = 10.0, 20.0
     c = round_bodies.cyl_mag([0, 0, 0], R, L, [M, 0, 0], axis="x", nseg=72)
     for x in (0.0, 10.0, 30.0):
-        b = rad.Fld(c, "bx", [x, 0, 0])
+        b = rad.Field(c, "bx", [x, 0, 0])
         a = _cyl_axial_analytic(R, L, x)
         assert abs(b - a) / abs(a) < 3e-3, (x, b, a)
     rad.UtiDelAll()
@@ -54,7 +54,7 @@ def test_sphere_center_demag():
     """Uniformly magnetized sphere center field == (2/3)Br (demag N=1/3)."""
     rad.UtiDelAll()
     s = round_bodies.sphere_mag([0, 0, 0], 10.0, [0, 0, M], nz=80, nseg=48)
-    b = rad.Fld(s, "bz", [0, 0, 0])
+    b = rad.Field(s, "bz", [0, 0, 0])
     a = 2.0 / 3.0 * BR
     assert abs(b - a) / a < 2e-3, (b, a)
     rad.UtiDelAll()

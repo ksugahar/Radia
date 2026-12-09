@@ -83,7 +83,7 @@ with ng.TaskManager():
     rd.Solve(system)
 
 # Evaluate total field (object + background)
-B_total = rd.Fld(system, 'b', [20*mm, 0, 0])
+B_total = rd.Field(system, 'b', [20*mm, 0, 0])
 ```
 
 ## Background Field Function Requirements
@@ -182,7 +182,7 @@ def sextupole_field(pos):
 |---------|-------------------------------|---------------------|
 | Direction | Python → Radia | Radia → NGSolve |
 | Use Case | Add external fields to Radia | Use Radia fields in NGSolve FEM |
-| Function | `rd.ObjBckg()` | `rad.RadiaField()` |
+| Function | `rd.ObjBckg()` | `radia.FieldCoefficient()` |
 | Input | Python callback | Radia object |
 | Output | Radia field source | NGSolve CoefficientFunction |
 | Location | `docs/background_fields/` | `validation_test/ngsolve_integration/` |

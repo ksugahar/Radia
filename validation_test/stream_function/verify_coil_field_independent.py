@@ -13,7 +13,7 @@ field engines:
                                         CoefficientFunction (NGSolve, written
                                         for the FEM-SIBC scattered formulation
                                         -- a DIFFERENT implementation).
-  3. ``rad.ObjFlmCur`` + ``rad.Fld``    Radia's C++ filament Biot-Savart -- an
+  3. ``radia.ObjFlmCur`` + ``radia.Field``    Radia's C++ filament Biot-Savart -- an
                                         INDEPENDENT CODEBASE.
 
 If the engines agree on the designed coil's field AND that field meets the
@@ -129,16 +129,16 @@ def _field_ngsolve(loops, signs, I, eval_vol, obs):
 
 
 def _field_radia(loops, signs, I, obs):
-    """Engine 3: Radia C++ rad.ObjFlmCur + rad.Fld (independent codebase)."""
-    import radia as rad
-    rad.UtiDelAll()
+    """Engine 3: Radia C++ radia.ObjFlmCur + radia.Field (independent codebase)."""
+    import radia
+    radia.UtiDelAll()
     objs = []
     for p, s in zip(loops, signs):
         pts = [[float(q[0]), float(q[1]), float(q[2])] for q in p]
-        objs.append(rad.ObjFlmCur(pts, float(I * s)))
-    cont = rad.ObjCnt(objs)
-    B = np.asarray(rad.Fld(cont, "b", obs.tolist()), dtype=float).reshape(-1, 3)
-    rad.UtiDelAll()
+        objs.append(radia.ObjFlmCur(pts, float(I * s)))
+    cont = radia.ObjCnt(objs)
+    B = np.asarray(radia.Field(cont, "b", obs.tolist()), dtype=float).reshape(-1, 3)
+    radia.UtiDelAll()
     return B
 
 

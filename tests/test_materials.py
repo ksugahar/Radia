@@ -13,7 +13,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 import pytest
-import radia as rad
+import radia
 import numpy as np
 
 
@@ -22,43 +22,43 @@ class TestLinearMaterials:
 
 	def test_linear_isotropic_material(self):
 		"""Test linear isotropic material"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create linear isotropic material: MatLin(mu_r)
 		# Single mu_r value for isotropic (same in all directions)
-		mat = rad.MatLin(1000)
+		mat = radia.MatLin(1000)
 		assert mat > 0, "Linear material should have valid index"
 
 	def test_linear_anisotropic_material(self):
 		"""Test linear anisotropic material"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create anisotropic material: different mu_r in parallel and perpendicular
-		mat = rad.MatLin([2000, 500], [0, 0, 1])
+		mat = radia.MatLin([2000, 500], [0, 0, 1])
 		assert mat > 0
 
 	def test_linear_material_no_remanence(self):
 		"""Test linear material without remanent magnetization"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Soft iron: high permeability, isotropic (no remanence)
 		# Use isotropic API: MatLin(mu_r)
-		mat = rad.MatLin(5000)
+		mat = radia.MatLin(5000)
 		assert mat > 0
 
 	def test_material_application_to_magnet(self):
 		"""Test applying material to magnet"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create magnet
-		mag = rad.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Create and apply material (anisotropic, easy axis [1,1,1])
-		mat = rad.MatLin([1000, 1], [1, 1, 1])
-		rad.MatApl(mag, mat)
+		mat = radia.MatLin([1000, 1], [1, 1, 1])
+		radia.MatApl(mag, mat)
 
 		# Compute field - should be non-zero
-		H = rad.Fld(mag, 'h', [20, 0, 0])
+		H = radia.Field(mag, 'h', [20, 0, 0])
 		assert not np.allclose(H, [0, 0, 0])
 
 
@@ -67,31 +67,31 @@ class TestNonlinearMaterials:
 
 	def test_saturation_material(self):
 		"""Test saturation material (M vs H curve)"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create simple saturation curve
 		# H and M values must be interleaved: [[H1, M1], [H2, M2], ...]
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
 
-		mat = rad.MatSatIsoTab(HM_data)
+		mat = radia.MatSatIsoTab(HM_data)
 		assert mat > 0
 
 	def test_nonlinear_material_application(self):
 		"""Test applying nonlinear material"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create magnet
-		mag = rad.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
+		mag = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
 
 		# Create nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500]]
-		mat = rad.MatSatIsoTab(HM_data)
+		mat = radia.MatSatIsoTab(HM_data)
 
 		# Apply to magnet
-		rad.MatApl(mag, mat)
+		radia.MatApl(mag, mat)
 
 		# Should be able to compute field
-		H = rad.Fld(mag, 'h', [30, 0, 0])
+		H = radia.Field(mag, 'h', [30, 0, 0])
 		assert len(H) == 3
 
 
@@ -100,39 +100,39 @@ class TestMaterialOnGroups:
 
 	def test_material_on_container(self):
 		"""Test applying material to entire container"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create multiple objects
-		mag1 = rad.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mag2 = rad.magnet_box([15, 0, 0], [10, 10, 10], [0, 0, 1])
-		group = rad.ObjCnt([mag1, mag2])
+		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag2 = radia.magnet_box([15, 0, 0], [10, 10, 10], [0, 0, 1])
+		group = radia.ObjCnt([mag1, mag2])
 
 		# Apply material to group (anisotropic, easy axis [1,1,1])
-		mat = rad.MatLin([1000, 1], [1, 1, 1])
-		rad.MatApl(group, mat)
+		mat = radia.MatLin([1000, 1], [1, 1, 1])
+		radia.MatApl(group, mat)
 
 		# Should compute field
-		H = rad.Fld(group, 'h', [30, 0, 0])
+		H = radia.Field(group, 'h', [30, 0, 0])
 		assert len(H) == 3
 
 	def test_different_materials_in_group(self):
 		"""Test that individual objects can have different materials"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create two magnets with different materials
-		mag1 = rad.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mat1 = rad.MatLin([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
-		rad.MatApl(mag1, mat1)
+		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mat1 = radia.MatLin([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
+		radia.MatApl(mag1, mat1)
 
-		mag2 = rad.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
-		mat2 = rad.MatLin([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
-		rad.MatApl(mag2, mat2)
+		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
+		mat2 = radia.MatLin([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
+		radia.MatApl(mag2, mat2)
 
 		# Group them
-		group = rad.ObjCnt([mag1, mag2])
+		group = radia.ObjCnt([mag1, mag2])
 
 		# Should compute combined field
-		H = rad.Fld(group, 'h', [10, 0, 0])
+		H = radia.Field(group, 'h', [10, 0, 0])
 		assert len(H) == 3
 
 
@@ -141,19 +141,19 @@ class TestMaterialWithRelaxation:
 
 	def test_material_with_solve(self):
 		"""Test that material works with Solve() for nonlinear problems"""
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 		# Create iron core with nonlinear material
-		core = rad.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
+		core = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
 
 		# Nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
-		mat = rad.MatSatIsoTab(HM_data)
-		rad.MatApl(core, mat)
+		mat = radia.MatSatIsoTab(HM_data)
+		radia.MatApl(core, mat)
 
 		# Solve (may fail if problem is simple, but shouldn't crash)
 		try:
-			result = rad.Solve(core, 0.0001, 1000)
+			result = radia.Solve(core, 0.0001, 1000)
 			# Result format: [max_M_change, number_of_iterations, ...]
 			assert len(result) >= 2
 		except:

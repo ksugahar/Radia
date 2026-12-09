@@ -167,7 +167,7 @@ def field_from_solution(res, points, algorithm="multipole", *, tree_options=None
     """Demagnetizing field H_demag (A/m) of a solved HDiv-VIM magnetization at
     ``points`` (N,3), evaluated from the BDM1/BDM2 solution directly -- no per-element
     constant-M collapse, hence none of the near-surface piecewise-constant ripple of
-    ``rad.Fld`` on the write-back elements (the O(h) bumps measured at standoff ~
+    ``rad.Field`` on the write-back elements (the O(h) bumps measured at standoff ~
     element size disappear identically; see the module docstring).
 
     ``res`` is the dict returned by ``vim.Solve`` / ``rad.Solve`` on a MeshSoftIron

@@ -43,7 +43,7 @@ def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
     coil, manifest = qmag.build_qmag_coils(3.0)
     assert len(manifest["coils"]) == 8
     points = qmag.observation_points()
-    field = np.asarray(rad.Fld(coil, "b", points), dtype=float)
+    field = np.asarray(rad.Field(coil, "b", points), dtype=float)
     perp = qmag.b_perp(field)
     r = np.arange(-15, 16, dtype=float) * 1.0e-3
     # B_x = G x, B_y = -G y: zero at the centre, odd along the diagonal, B_z = 0 in the midplane.
@@ -55,7 +55,7 @@ def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
     gradient = perp[16:] / r[16:]
     assert gradient.max() < 0.0 and gradient.min() > -1.1 and np.ptp(gradient) / abs(gradient.mean()) < 0.01
     assert perp[-1] < 0.0
-    on_axis = np.asarray(rad.Fld(coil, "b", [[0.01, 0.0, 0.0], [0.0, 0.01, 0.0]]), dtype=float)
+    on_axis = np.asarray(rad.Field(coil, "b", [[0.01, 0.0, 0.0], [0.0, 0.01, 0.0]]), dtype=float)
     assert on_axis[0, 0] > 0.0 and abs(on_axis[0, 1]) < 1.0e-9
     assert on_axis[1, 1] < 0.0 and abs(on_axis[1, 0]) < 1.0e-9
     assert math.isclose(on_axis[0, 0], -on_axis[1, 1], rel_tol=1.0e-9)

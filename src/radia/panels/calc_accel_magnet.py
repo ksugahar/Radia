@@ -325,7 +325,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
     from ngsolve import x, y, z, sqrt
 
     setup_paths()
-    import radia as rad
+    import radia
 
     t_total_start = time.perf_counter()
 
@@ -339,14 +339,14 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
 
     # Create Radia coil objects (ObjRecCur, ObjArcCur) with exact formulas
     radia_coil_objs = coil.to_radia()
-    coil_container = rad.ObjCnt(radia_coil_objs)
+    coil_container = radia.ObjCnt(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 
-    # RadiaField CoefficientFunction (exact analytical: BufVect 8-corner formula)
+    # FieldCoefficient CoefficientFunction (exact analytical: BufVect 8-corner formula)
     # Returns B in Tesla directly (not H)
-    B_s = rad.RadiaField(coil_container, 'b')
-    H_s = rad.RadiaField(coil_container, 'h')
-    _log("COIL:RadiaField CF created (exact analytical)")
+    B_s = radia.FieldCoefficient(coil_container, 'b')
+    H_s = radia.FieldCoefficient(coil_container, 'h')
+    _log("COIL:FieldCoefficient CF created (exact analytical)")
 
     # ============================================================
     # Step 2: Load .vol mesh (Cubit-free; .vol is the sole interface)
@@ -448,12 +448,12 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         n_yoke = len(yoke_elem_indices)
         hys_mat_handles = []
         for _ in range(n_yoke):
-            h = rad.MatPlayHysteresis(K_hys, eta, f_k_tables)
+            h = radia.MatPlayHysteresis(K_hys, eta, f_k_tables)
             hys_mat_handles.append(h)
         _log(f"HYS:{n_yoke} per-element Play materials created")
 
         # Get nu_rev from first handle (same for all - same material)
-        nu_rev = rad.MatHysGetNuRev(hys_mat_handles[0])
+        nu_rev = radia.MatHysGetNuRev(hys_mat_handles[0])
         _log(f"HYS:nu_rev={nu_rev:.4e}")
 
         is_hysteresis = True
@@ -656,7 +656,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
             H_s_step = scale * H_s
 
             # Save hysteresis state at step start
-            saved_states = [rad.MatHysSaveState(h) for h in hys_mat_handles]
+            saved_states = [radia.MatHysSaveState(h) for h in hys_mat_handles]
 
             for iteration in range(max_iter):
                 t0_iter = time.perf_counter()
@@ -694,13 +694,13 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
                         # B = curl(A_r) + B_s → H_irr from Play Forward
                         B_total_cf = curl(gfu) + B_s_step
                         B_vec = [float(c) for c in B_total_cf(mp)]
-                        resid_new = np.array(rad.MatHysIrreversible(
+                        resid_new = np.array(radia.MatHysIrreversible(
                             hys_mat_handles[j], B_vec), dtype=float)
                     else:
                         # H = H_s - grad(Omega) → M from MatMvsH, R = M - alpha*H
                         H_total_cf = H_s_step - grad(gfu)
                         H_vec = [float(c) for c in H_total_cf(mp)]
-                        M_vec = np.array(rad.MatMvsH(
+                        M_vec = np.array(radia.MatMvsH(
                             hys_mat_handles[j], H_vec), dtype=float)
                         resid_new = M_vec - alpha_hys * np.array(H_vec)
 
@@ -734,7 +734,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
 
             # Commit hysteresis state for next step
             for h in hys_mat_handles:
-                rad.MatHysCommitState(h)
+                radia.MatHysCommitState(h)
 
             # Record step result
             try:

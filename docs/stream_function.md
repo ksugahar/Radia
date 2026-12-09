@@ -97,7 +97,7 @@ Singular values match the dense SVD to ~2e-9.  Notes:
 - The speedup **grows with N** (it is `~N/(5 k_aca)` for `M=N/4`); at fixed
   `k_aca` the dense route is `O(N M^2)` while ACA is `O(k_aca(M+N))` evals.
 - The win is largest when the kernel is **expensive** (Biot-Savart / fixed-magnet
-  field, `radia.Fld`) -- every avoided `A(i,j)` is an avoided field evaluation.
+  field, `radia.Field`) -- every avoided `A(i,j)` is an avoided field evaluation.
 - The matrix entry is supplied through a Python callback, so there is a
   per-call overhead; because both methods pay it equally, the *ratio* is
   eval-count-driven and a C++ kernel lowers both absolute times by the same
@@ -158,7 +158,7 @@ Convenience: `aca_tsvd` then `pseudo_inverse_solve`.
 ### `radia_field_kernel(obs_points, sources, component=2, field="b") -> entry`
 
 Builds the `entry(i, j)` callback from a list of Radia object handles via
-`radia.Fld`: `A(i,j) = (component of field) at obs_points[i] from sources[j]`.
+`radia.Field`: `A(i,j) = (component of field) at obs_points[i] from sources[j]`.
 Works for any source family. `component` is `0/1/2` for `x/y/z`; `field` is the
 Radia field id (`"b"`, `"h"`, `"a"`, ...).
 

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-import radia as rad
+import radia
 from radia import _radia_pybind as _native
 
 RIGIDITY = 0.5
@@ -21,16 +21,16 @@ MAGNETIZATION = 9.5e5
 
 
 def _mirrored_pair():
-    upper = rad.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    upper = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                           [0.0, 0.0, MAGNETIZATION])
-    lower = rad.ObjRecMag([0.0, 0.0, -0.03], [0.08, 0.08, 0.02],
+    lower = radia.ObjRecMag([0.0, 0.0, -0.03], [0.08, 0.08, 0.02],
                           [0.0, 0.0, MAGNETIZATION])
-    return rad.ObjCnt([upper, lower])
+    return radia.ObjCnt([upper, lower])
 
 
 def _scipy_reference(container, rigidity):
     def rhs(_s, state):
-        field = np.asarray(rad.Fld(container, "b", state[:3].tolist()))
+        field = np.asarray(radia.Field(container, "b", state[:3].tolist()))
         tangent = state[3:]
         return np.r_[tangent, np.cross(tangent, field) / rigidity]
 
@@ -49,7 +49,7 @@ def _scipy_reference(container, rigidity):
 
 
 def test_native_tracker_matches_scipy_reference():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     container = _mirrored_pair()
     positions, tangents, stations, curvature, length, oop_m, oop_t = (
         _native.track_reference_orbit_native(
@@ -67,16 +67,16 @@ def test_native_tracker_matches_scipy_reference():
     # (positive h bends toward -x = -(z x t)).
     middle = len(stations) // 2
     midpoint = 0.5 * (positions[middle] + positions[middle + 1])
-    field = np.asarray(rad.Fld(container, "b", midpoint.tolist()))
+    field = np.asarray(radia.Field(container, "b", midpoint.tolist()))
     assert curvature[middle] == pytest.approx(field[2] / RIGIDITY,
                                               rel=1.0e-3)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_native_tracker_mirror_matches_explicit_pair():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     pair = _mirrored_pair()
-    upper_only = rad.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    upper_only = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     explicit = _native.track_reference_orbit_native(
         None, 0.0, int(pair), False, RIGIDITY, ENTRANCE, DIRECTION,
@@ -88,18 +88,18 @@ def test_native_tracker_mirror_matches_explicit_pair():
         DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     assert float(np.max(np.abs(explicit[0] - symmetrized[0]))) < 1.0e-12
     assert float(np.max(np.abs(explicit[3] - symmetrized[3]))) < 1.0e-9
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_native_tracker_planarity_gate_trips_on_asymmetric_field():
-    rad.UtiDelAll()
-    upper_only = rad.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    radia.UtiDelAll()
+    upper_only = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     with pytest.raises(RuntimeError, match="left the bend plane"):
         _native.track_reference_orbit_native(
             None, 0.0, int(upper_only), False, RIGIDITY, ENTRANCE,
             DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_native_general_plane_tracker_recovers_uniform_field_sector():

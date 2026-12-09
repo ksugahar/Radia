@@ -551,7 +551,7 @@ def test_hermite_only_interface_at_minimum_step_stops_the_line():
 
 
 def test_wrong_field_within_rounding_of_an_interface_does_not_stop_lines():
-    """Guards: B is never taken within 1e-10 of a step of an interface (radia.Fld of a
+    """Guards: B is never taken within 1e-10 of a step of an interface (radia.Field of a
     block returns reversed B there); the traced lines stay as with the exact field."""
     a, step = 0.05, 0.002
     exact = _magnetised_ball(a, 1.0)

@@ -173,18 +173,18 @@ def test_mirror_xy_pair_midplane_field():
 	Bz (the buggy mirror delivered only ~24% of it), and the pair midplane
 	Bz must be even in x and y to < 1e-8 relative to B0.
 	"""
-	import radia as rad
+	import radia
 
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 	try:
 		z0 = 0.05
 		upper = build_racetrack(+z0)
 		lower = upper.mirror('xy')
 		explicit_lower = build_racetrack(-z0)
 
-		bz_up = rad.Fld(rad.ObjCnt(upper.to_radia()), 'bz', [0, 0, 0])
-		bz_lo = rad.Fld(rad.ObjCnt(lower.to_radia()), 'bz', [0, 0, 0])
-		bz_ex = rad.Fld(rad.ObjCnt(explicit_lower.to_radia()), 'bz', [0, 0, 0])
+		bz_up = radia.Field(radia.ObjCnt(upper.to_radia()), 'bz', [0, 0, 0])
+		bz_lo = radia.Field(radia.ObjCnt(lower.to_radia()), 'bz', [0, 0, 0])
+		bz_ex = radia.Field(radia.ObjCnt(explicit_lower.to_radia()), 'bz', [0, 0, 0])
 		print(f"  Bz(0,0,0): upper={bz_up:.6e}  mirror-lower={bz_lo:.6e}  "
 			f"explicit-lower={bz_ex:.6e}")
 		assert abs(bz_up) > 1e-6, "upper coil field unexpectedly small"
@@ -194,19 +194,19 @@ def test_mirror_xy_pair_midplane_field():
 		assert abs(bz_lo - bz_ex) < FIELD_REL_TOL * abs(bz_ex), (
 			"mirror('xy') lower != explicitly rebuilt lower loop at -z")
 
-		pair = rad.ObjCnt(upper.to_radia() + lower.to_radia())
-		b0 = rad.Fld(pair, 'bz', [0, 0, 0])
+		pair = radia.ObjCnt(upper.to_radia() + lower.to_radia())
+		b0 = radia.Field(pair, 'bz', [0, 0, 0])
 		assert abs(b0 - 2.0 * bz_up) < FIELD_REL_TOL * abs(b0), (
 			"pair central Bz must be twice the single-coil value")
 
 		worst_odd_x = 0.0
 		worst_odd_y = 0.0
 		for d in (0.01, 0.02, 0.03):
-			bp = rad.Fld(pair, 'bz', [+d, 0.0, 0.0])
-			bm = rad.Fld(pair, 'bz', [-d, 0.0, 0.0])
+			bp = radia.Field(pair, 'bz', [+d, 0.0, 0.0])
+			bm = radia.Field(pair, 'bz', [-d, 0.0, 0.0])
 			worst_odd_x = max(worst_odd_x, abs(bp - bm) / 2.0)
-			bp = rad.Fld(pair, 'bz', [0.0, +d, 0.0])
-			bm = rad.Fld(pair, 'bz', [0.0, -d, 0.0])
+			bp = radia.Field(pair, 'bz', [0.0, +d, 0.0])
+			bm = radia.Field(pair, 'bz', [0.0, -d, 0.0])
 			worst_odd_y = max(worst_odd_y, abs(bp - bm) / 2.0)
 		rel_x = worst_odd_x / abs(b0)
 		rel_y = worst_odd_y / abs(b0)
@@ -216,7 +216,7 @@ def test_mirror_xy_pair_midplane_field():
 		assert rel_y < ODD_PART_REL_TOL, (
 			f"midplane Bz odd-in-y part {rel_y:.3e} exceeds {ODD_PART_REL_TOL}")
 	finally:
-		rad.UtiDelAll()
+		radia.UtiDelAll()
 
 
 def main():

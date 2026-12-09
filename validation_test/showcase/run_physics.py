@@ -57,7 +57,7 @@ def run(case, workdir=None):
             c=saddle_coil(sign*5000.,phi_center_deg=phi,radius=.04,length=.12,span_deg=70.,bend_radius=.006,width=.01,height=.008)
             objs.extend(c.to_radia(arc_max_segment_length=.004))
         magnet=radia.ObjCnt(objs)
-        def field(x,y,z):return tuple(radia.Fld(magnet,'b',[float(x),float(y),float(z)]))
+        def field(x,y,z):return tuple(radia.Field(magnet,'b',[float(x),float(y),float(z)]))
         species=ParticleSpecies(charge_c=-1.602176634e-19,mass_kg=9.1093837015e-31)
         tracks=[]
         for energy in (15.,20.,25.):

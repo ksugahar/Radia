@@ -1,7 +1,7 @@
 """Native conversion must not omit or replace unsupported conductor geometry."""
 import pytest
 import numpy as np
-import radia as rad
+import radia
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile, CircleProfile
 
@@ -18,11 +18,11 @@ def test_native_export_rejects_unsupported_geometry_before_allocation(monkeypatc
     else:
         coil.add_arc(.02, 90, profile=CircleProfile(.002))
     created=[]
-    original = rad.ObjRecCur
+    original = radia.ObjRecCur
     def record_allocation(*args, **kwargs):
         created.append(args)
         return original(*args, **kwargs)
-    monkeypatch.setattr(rad, 'ObjRecCur', record_allocation)
+    monkeypatch.setattr(radia, 'ObjRecCur', record_allocation)
     with pytest.raises(NotImplementedError, match='segment 1'):
         coil.to_radia()
     assert created==[]
@@ -38,8 +38,8 @@ def test_rectangular_profile_dimensions_must_match_native_geometry(monkeypatch, 
         coil.add_straight(.02, profile=profile)
     def unexpected_allocation(*args, **kwargs):
         pytest.fail('native allocation before geometry validation')
-    monkeypatch.setattr(rad, 'ObjRecCur', unexpected_allocation)
-    monkeypatch.setattr(rad, 'ObjArcCur', unexpected_allocation)
+    monkeypatch.setattr(radia, 'ObjRecCur', unexpected_allocation)
+    monkeypatch.setattr(radia, 'ObjArcCur', unexpected_allocation)
     with pytest.raises(ValueError, match='segment 0: profile and native dimensions'):
         coil.to_radia()
 
@@ -52,8 +52,8 @@ def test_matching_explicit_rectangle_preserves_native_field():
     a, b = plain.to_radia(), explicit.to_radia()
     assert len(a) == len(b) == 2
     for obj_a, obj_b in zip(a, b):
-        assert rad.Fld(obj_a, 'b', [.1, .1, .1]) == pytest.approx(
-            rad.Fld(obj_b, 'b', [.1, .1, .1]), rel=1e-13, abs=1e-15)
+        assert radia.Field(obj_a, 'b', [.1, .1, .1]) == pytest.approx(
+            radia.Field(obj_b, 'b', [.1, .1, .1]), rel=1e-13, abs=1e-15)
 
 
 @pytest.mark.parametrize('fault', ['length', 'radius', 'angle', 'current',
@@ -80,7 +80,7 @@ def test_invalid_tail_does_not_allocate_valid_prefix(monkeypatch, fault):
         kwargs['arc_max_segment_length']=0
     def unexpected(*args, **kwargs):
         pytest.fail('allocated native object before complete preflight')
-    monkeypatch.setattr(rad,'ObjRecCur',unexpected)
-    monkeypatch.setattr(rad,'ObjArcCur',unexpected)
+    monkeypatch.setattr(radia,'ObjRecCur',unexpected)
+    monkeypatch.setattr(radia,'ObjArcCur',unexpected)
     with pytest.raises(ValueError):
         coil.to_radia(**kwargs)

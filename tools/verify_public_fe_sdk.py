@@ -76,7 +76,7 @@ def import_wheel(wheel, gpu):
             result[name] = str(origin)
     import radia
     magnet = radia.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 1])
-    field = float(radia.Fld(magnet, "bz", [0, 0, 0.02]))
+    field = float(radia.Field(magnet, "bz", [0, 0, 0.02]))
     if not math.isfinite(field) or field == 0:
         raise RuntimeError(f"Native field smoke calculation failed: {field}")
     with wheel.open("rb") as stream:

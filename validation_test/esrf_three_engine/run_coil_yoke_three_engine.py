@@ -31,7 +31,7 @@ if (SOURCE_PACKAGE / "__init__.py").is_file():
 
 import ngsolve as ng
 import numpy as np
-import radia as rad
+import radia
 
 from radia.electromagnet_validation import (
     require_static_electromagnet_three_engine_contract,
@@ -145,7 +145,7 @@ def _runtime_identity(require_wheel: bool = False) -> dict[str, object]:
     """Record the installed distribution and reject editable/source mixing on demand."""
     distribution = importlib.metadata.distribution("radia")
     direct_url = json.loads(distribution.read_text("direct_url.json") or "{}")
-    module = Path(rad.__file__).resolve()
+    module = Path(radia.__file__).resolve()
     installed_module = Path(distribution.locate_file("radia/__init__.py")).resolve()
     editable = bool(direct_url.get("dir_info", {}).get("editable", False))
     source_checkout = (SOURCE_PACKAGE / "__init__.py").is_file()
@@ -497,10 +497,10 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(
                 f"observation quadrature point lies outside FEM mesh: {point.tolist()}"
             )
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = build_radia_coil_source(case.number)
     source_field = average_observation_field(
-        np.asarray(rad.Fld(coil, "b", field_points), dtype=float), len(points)
+        np.asarray(radia.Field(coil, "b", field_points), dtype=float), len(points)
     )
     if not np.isfinite(source_field).all():
         raise RuntimeError("CoilBuilder source field is non-finite at an observation point")

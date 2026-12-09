@@ -76,7 +76,7 @@ def _coil():
     reduced enclosure, so both interface traces admit a single-valued scalar
     potential and the exterior stays current free.
     """
-    import radia as rad
+    import radia
     from radia.coil_builder import CoilBuilder
 
     builder = CoilBuilder(COIL_CURRENT).set_start((COIL_RADIUS, 0.0, 0.0))
@@ -85,21 +85,21 @@ def _coil():
         builder = builder.add_arc(COIL_RADIUS, 90.0)
     if not builder.is_closed or builder.gap > 1.0e-12:
         raise RuntimeError("test coil path is open by %.3e m" % builder.gap)
-    return rad.ObjCnt(builder.to_radia(arc_max_segment_length=0.05))
+    return radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.05))
 
 
 def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
            kelvin_interface="kelvin_int", exact_exterior_source=False,
            return_system=False):
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia.kelvin_material import make_kelvin_mu_cf, MU_0
     from radia.kelvin_solver import (
         project_source_interface_potential,
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
     )
 
-    h_s = rad.RadiaField(coil, "h")
+    h_s = radia.FieldCoefficient(coil, "h")
     with ng.TaskManager():
         source = project_source_interface_potential(
             mesh, h_s, "iron_air_interface", order=2, relative_tolerance=0.08)
@@ -122,7 +122,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
             kelvin_source_potential=(
                 None if exact_exterior_source else kelvin_source["potential"]),
             kelvin_source_h=(
-                rad.KelvinRadiaFieldStrength(coil, OFFSET, RADIUS, (0.0, 0.0, 0.0))
+                radia.KelvinRadiaFieldStrength(coil, OFFSET, RADIUS, (0.0, 0.0, 0.0))
                 if exact_exterior_source else None),
             total_source_h=None, total_source_materials=(), return_system=return_system)
     return result
@@ -174,7 +174,7 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
     twisted 0-form, so an exterior coupled with the wrong orientation returns
     the negated field rather than a slightly inaccurate one.
     """
-    import radia as rad
+    import radia
     from radia.kelvin_source import evaluate_kelvin_exterior
 
     mesh = _kelvin_mesh(maxh=0.20)
@@ -188,7 +188,7 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
         result["H_cf"], mesh, physical_points, kelvin_center=OFFSET,
         physical_center=(0.0, 0.0, 0.0), radius=RADIUS, form="field_strength")
     expected = np.asarray(
-        rad.Fld(coil, "h", physical_points.tolist()), dtype=float).reshape(-1, 3)
+        radia.Field(coil, "h", physical_points.tolist()), dtype=float).reshape(-1, 3)
     errors = list(np.linalg.norm(recovered - expected, axis=1)
                   / np.linalg.norm(expected, axis=1))
     # A dead exterior returns exactly the source magnitude as the error (1.0);
@@ -277,7 +277,7 @@ def test_exact_pulled_back_exterior_source_matches_the_lift():
     They therefore differ by discretisation, not by formulation, and both must
     reproduce the source field in the exterior.
     """
-    import radia as rad
+    import radia
     from radia.kelvin_source import kelvin_pullback_vector
 
     mesh = _kelvin_mesh(maxh=0.20)
@@ -294,7 +294,7 @@ def test_exact_pulled_back_exterior_source_matches_the_lift():
         computational = centre + 0.62 * RADIUS * unit
         physical = (RADIUS * RADIUS / (0.62 * RADIUS)) * unit
         expected = np.asarray(
-            rad.Fld(coil, "h", [physical.tolist()]), dtype=float).reshape(3)
+            radia.Field(coil, "h", [physical.tolist()]), dtype=float).reshape(3)
         errors = []
         for result in (lifted, exact):
             h_comp = np.asarray(
@@ -317,7 +317,7 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
     Householder reflection, the two-sphere offset, and the orientation sign of
     each form at once, without needing a solve.
     """
-    import radia as rad
+    import radia
     from radia.kelvin_source import (
         evaluate_kelvin_exterior,
         kelvin_computational_to_physical,
@@ -339,14 +339,14 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
     assert np.allclose(back, points, rtol=1e-12, atol=1e-14)
 
     for form, factory, component in (
-            ("field_strength", rad.KelvinRadiaFieldStrength, "h"),
-            ("flux_density", rad.KelvinRadiaFluxDensity, "b")):
+            ("field_strength", radia.KelvinRadiaFieldStrength, "h"),
+            ("flux_density", radia.KelvinRadiaFluxDensity, "b")):
         forward = factory(coil, OFFSET, RADIUS, physical_center)
         recovered = evaluate_kelvin_exterior(
             forward, mesh, points, kelvin_center=OFFSET,
             physical_center=physical_center, radius=RADIUS, form=form)
         expected = np.asarray(
-            rad.Fld(coil, component, points.tolist()), dtype=float).reshape(-1, 3)
+            radia.Field(coil, component, points.tolist()), dtype=float).reshape(-1, 3)
         relative = (np.linalg.norm(recovered - expected, axis=1)
                     / np.linalg.norm(expected, axis=1))
         assert float(np.max(relative)) < 1.0e-9, (

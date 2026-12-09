@@ -18,12 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / "validation_test" / "benchmarks" / "results" / "field_parallel.json"
 sys.path.insert(0, str(ROOT / "src"))
 
-import radia as rad
+import radia
 
 
 def create_test_magnet():
-    magnet = rad.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
-    rad.ObjSetM(magnet, [0, 0, 1000])
+    magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
+    radia.ObjSetM(magnet, [0, 0, 1000])
     return magnet
 
 
@@ -31,7 +31,7 @@ def field_computation_1d(magnet, num_points: int) -> tuple[float, int]:
     started = time.perf_counter()
     for index in range(num_points):
         z = 0.1 * index / (num_points - 1)
-        rad.Fld(magnet, "b", [0, 0, z])
+        radia.Field(magnet, "b", [0, 0, z])
     return time.perf_counter() - started, num_points
 
 
@@ -44,7 +44,7 @@ def field_computation_2d(magnet, grid_size: int) -> tuple[float, int]:
     ]
     started = time.perf_counter()
     for point in points:
-        rad.Fld(magnet, "b", point)
+        radia.Field(magnet, "b", point)
     return time.perf_counter() - started, len(points)
 
 
@@ -61,7 +61,7 @@ def run_case(name: str, function, *args) -> dict[str, object]:
 
 
 def run_benchmark() -> dict[str, object]:
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         magnet = create_test_magnet()
         cases = [
@@ -76,8 +76,8 @@ def run_benchmark() -> dict[str, object]:
             "platform_class": platform.system(),
             "platform": platform.platform(),
             "python_version": platform.python_version(),
-            "radia_version": str(rad.UtiVer()),
-            "radia_module": str(Path(rad.__file__).resolve()),
+            "radia_version": str(radia.UtiVer()),
+            "radia_module": str(Path(radia.__file__).resolve()),
             "thread_environment": {
                 name: os.environ.get(name)
                 for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NGS_NUM_THREADS")
@@ -89,7 +89,7 @@ def run_benchmark() -> dict[str, object]:
             "cases": cases,
         }
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 def main(argv: list[str] | None = None) -> int:

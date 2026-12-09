@@ -18,7 +18,7 @@ Date: 2025-12-31
 import numpy as np
 import pytest
 
-import radia as rad
+import radia
 
 # Constants
 MU_0 = 4 * np.pi * 1e-7
@@ -77,10 +77,10 @@ class TestCurlAEqualsB:
     """Test that curl(A) is proportional to B."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_curl_a_proportional_to_b_hexahedron(self):
         """Test curl(A) / B ratio is consistent for ObjHexahedron."""
@@ -90,10 +90,10 @@ class TestCurlAEqualsB:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
-            return rad.Fld(hex_mag, 'a', pt)
+            return radia.Field(hex_mag, 'a', pt)
 
         # Test at multiple points
         test_points = [
@@ -106,7 +106,7 @@ class TestCurlAEqualsB:
         ratios = []
         for pt in test_points:
             curl_A = numerical_curl(A_func, pt, h=1e-5)
-            B = np.array(rad.Fld(hex_mag, 'b', pt))
+            B = np.array(radia.Field(hex_mag, 'b', pt))
 
             curl_A_mag = np.linalg.norm(curl_A)
             B_mag = np.linalg.norm(B)
@@ -128,10 +128,10 @@ class TestCurlAEqualsB:
         """Test curl(A) / B ratio is consistent for a rectangular PM (magnet_box)."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = rad.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
 
         def A_func(pt):
-            return rad.Fld(rec_mag, 'a', pt)
+            return radia.Field(rec_mag, 'a', pt)
 
         test_points = [
             [0.05, 0.03, 0.02],
@@ -142,7 +142,7 @@ class TestCurlAEqualsB:
         ratios = []
         for pt in test_points:
             curl_A = numerical_curl(A_func, pt, h=1e-5)
-            B = np.array(rad.Fld(rec_mag, 'b', pt))
+            B = np.array(radia.Field(rec_mag, 'b', pt))
 
             curl_A_mag = np.linalg.norm(curl_A)
             B_mag = np.linalg.norm(B)
@@ -167,10 +167,10 @@ class TestCurlAEqualsB:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
-            return rad.Fld(hex_mag, 'a', pt)
+            return radia.Field(hex_mag, 'a', pt)
 
         test_points = [
             [0.05, 0.03, 0.02],
@@ -179,7 +179,7 @@ class TestCurlAEqualsB:
 
         for pt in test_points:
             curl_A = numerical_curl(A_func, pt, h=1e-5)
-            B = np.array(rad.Fld(hex_mag, 'b', pt))
+            B = np.array(radia.Field(hex_mag, 'b', pt))
 
             curl_A_mag = np.linalg.norm(curl_A)
             B_mag = np.linalg.norm(B)
@@ -199,10 +199,10 @@ class TestGradPhiEqualsMinusH:
     """Test that -grad(Phi) is proportional to H."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_grad_phi_proportional_to_h_hexahedron(self):
         """Test -grad(Phi) / H ratio is consistent for ObjHexahedron."""
@@ -212,10 +212,10 @@ class TestGradPhiEqualsMinusH:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def Phi_func(pt):
-            return rad.Fld(hex_mag, 'p', pt)
+            return radia.Field(hex_mag, 'p', pt)
 
         # Test at multiple points - avoid symmetry axes where Phi ~ 0
         test_points = [
@@ -228,7 +228,7 @@ class TestGradPhiEqualsMinusH:
         ratios = []
         for pt in test_points:
             grad_Phi = numerical_grad(Phi_func, pt, h=1e-5)
-            H = np.array(rad.Fld(hex_mag, 'h', pt))
+            H = np.array(radia.Field(hex_mag, 'h', pt))
 
             grad_Phi_mag = np.linalg.norm(grad_Phi)
             H_mag = np.linalg.norm(H)
@@ -249,10 +249,10 @@ class TestGradPhiEqualsMinusH:
         """Test -grad(Phi) / H ratio is consistent for a rectangular PM (magnet_box)."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = rad.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
 
         def Phi_func(pt):
-            return rad.Fld(rec_mag, 'p', pt)
+            return radia.Field(rec_mag, 'p', pt)
 
         test_points = [
             [0.05, 0.03, 0.05],
@@ -263,7 +263,7 @@ class TestGradPhiEqualsMinusH:
         ratios = []
         for pt in test_points:
             grad_Phi = numerical_grad(Phi_func, pt, h=1e-5)
-            H = np.array(rad.Fld(rec_mag, 'h', pt))
+            H = np.array(radia.Field(rec_mag, 'h', pt))
 
             grad_Phi_mag = np.linalg.norm(grad_Phi)
             H_mag = np.linalg.norm(H)
@@ -288,10 +288,10 @@ class TestGradPhiEqualsMinusH:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def Phi_func(pt):
-            return rad.Fld(hex_mag, 'p', pt)
+            return radia.Field(hex_mag, 'p', pt)
 
         # Points off symmetry axes where Phi is significant
         test_points = [
@@ -301,7 +301,7 @@ class TestGradPhiEqualsMinusH:
 
         for pt in test_points:
             grad_Phi = numerical_grad(Phi_func, pt, h=1e-5)
-            H = np.array(rad.Fld(hex_mag, 'h', pt))
+            H = np.array(radia.Field(hex_mag, 'h', pt))
 
             grad_Phi_mag = np.linalg.norm(grad_Phi)
             H_mag = np.linalg.norm(H)
@@ -320,10 +320,10 @@ class TestBHRelation:
     """Test B = mu_0 * H relation in air region."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_b_equals_mu0_h_in_air(self):
         """Test B = mu_0 * H in air region (outside magnet)."""
@@ -333,7 +333,7 @@ class TestBHRelation:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         # Test at points clearly outside the magnet
         test_points = [
@@ -344,8 +344,8 @@ class TestBHRelation:
         ]
 
         for pt in test_points:
-            B = np.array(rad.Fld(hex_mag, 'b', pt))
-            H = np.array(rad.Fld(hex_mag, 'h', pt))
+            B = np.array(radia.Field(hex_mag, 'b', pt))
+            H = np.array(radia.Field(hex_mag, 'h', pt))
 
             B_mag = np.linalg.norm(B)
             H_mag = np.linalg.norm(H)
@@ -366,7 +366,7 @@ class TestBHRelation:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         test_points = [
             [0.05, 0.03, 0.02],
@@ -374,8 +374,8 @@ class TestBHRelation:
         ]
 
         for pt in test_points:
-            B = np.array(rad.Fld(hex_mag, 'b', pt))
-            H = np.array(rad.Fld(hex_mag, 'h', pt))
+            B = np.array(radia.Field(hex_mag, 'b', pt))
+            H = np.array(radia.Field(hex_mag, 'h', pt))
 
             B_mag = np.linalg.norm(B)
             H_mag = np.linalg.norm(H)
@@ -393,35 +393,35 @@ class TestFieldRelationsConsistency:
     """Test overall consistency of field relations."""
 
     def setup_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def teardown_method(self):
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
     def test_recmag_hexahedron_ratio_consistency(self):
         """Test that curl(A)/B ratios are same for magnet_box and a hand-built ObjHexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = rad.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def A_rec(pt):
-            return rad.Fld(rec_mag, 'a', pt)
+            return radia.Field(rec_mag, 'a', pt)
 
         def A_hex(pt):
-            return rad.Fld(hex_mag, 'a', pt)
+            return radia.Field(hex_mag, 'a', pt)
 
         pt = [0.05, 0.03, 0.04]
 
         curl_A_rec = numerical_curl(A_rec, pt, h=1e-5)
         curl_A_hex = numerical_curl(A_hex, pt, h=1e-5)
 
-        B_rec = np.array(rad.Fld(rec_mag, 'b', pt))
-        B_hex = np.array(rad.Fld(hex_mag, 'b', pt))
+        B_rec = np.array(radia.Field(rec_mag, 'b', pt))
+        B_hex = np.array(radia.Field(hex_mag, 'b', pt))
 
         ratio_rec = np.linalg.norm(curl_A_rec) / np.linalg.norm(B_rec)
         ratio_hex = np.linalg.norm(curl_A_hex) / np.linalg.norm(B_hex)
@@ -444,10 +444,10 @@ class TestFieldRelationsConsistency:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = rad.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
-            return rad.Fld(hex_mag, 'a', pt)
+            return radia.Field(hex_mag, 'a', pt)
 
         # Test at multiple points
         test_points = [
@@ -459,7 +459,7 @@ class TestFieldRelationsConsistency:
         ratios = []
         for pt in test_points:
             curl_A = numerical_curl(A_func, pt, h=1e-5)
-            B = np.array(rad.Fld(hex_mag, 'b', pt))
+            B = np.array(radia.Field(hex_mag, 'b', pt))
 
             curl_A_mag = np.linalg.norm(curl_A)
             B_mag = np.linalg.norm(B)

@@ -10,14 +10,14 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'python'))
 
-import radia as rad
+import radia
 
 print("=" * 70)
 print("Vector Potential Test")
 print("=" * 70)
 
 # Clear all objects
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Test 1: Dictionary format with both B and A
 print("\n[Test 1] Dictionary format: {'B': [...], 'A': [...]}")
@@ -39,12 +39,12 @@ def field_with_A(coords):
 	return {'B': [Bx, By, Bz], 'A': [Ax, Ay, Az]}
 
 # Create background field source
-bg_field = rad.ObjBckg(field_with_A)
+bg_field = radia.ObjBckg(field_with_A)
 print(f"  Background field object ID: {bg_field}")
 
 # Test field calculation with A
 point = [0.010, 0.020, 0.030]  # m (Radia always uses meters)
-result = rad.Fld(bg_field, 'ba', point)  # Request both B and A
+result = radia.Field(bg_field, 'ba', point)  # Request both B and A
 print(f"  Point: {point} m")
 print(f"  B field: [{result[0]:.6f}, {result[1]:.6f}, {result[2]:.6f}] T")
 print(f"  A field: [{result[3]:.6f}, {result[4]:.6f}, {result[5]:.6f}] T*m")
@@ -70,16 +70,16 @@ def field_B_only(coords):
 	"""Return only B field (backward compatible)"""
 	return [0.0, 0.0, 1.0]
 
-bg_field2 = rad.ObjBckg(field_B_only)
+bg_field2 = radia.ObjBckg(field_B_only)
 print(f"  Background field object ID: {bg_field2}")
 
-result2 = rad.Fld(bg_field2, 'b', point)
+result2 = radia.Field(bg_field2, 'b', point)
 print(f"  Point: {point} m")
 print(f"  B field: [{result2[0]:.6f}, {result2[1]:.6f}, {result2[2]:.6f}] T")
 print("  [OK] Backward compatibility maintained")
 
 # Cleanup
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 print("\n" + "=" * 70)
 print("All Vector Potential Tests Passed!")

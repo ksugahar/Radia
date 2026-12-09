@@ -18,7 +18,7 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "build", "Release"))
 
-import radia as rad
+import radia
 try:
 	from ngsolve import *
 	from netgen.occ import *
@@ -80,7 +80,7 @@ for radia_cfg in radia_configs:
 	print(f"{'='*80}")
 
 	# Create Radia magnet geometry
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	cube_size = 0.100  # meters
 	elem_size = cube_size / n
@@ -112,10 +112,10 @@ for radia_cfg in radia_configs:
 					[cx - hdx, cy + hdy, cz + hdz],  # vertex 8
 				]
 
-				elem = rad.ObjHexahedron(vertices, [0, 0, mag_value])
+				elem = radia.ObjHexahedron(vertices, [0, 0, mag_value])
 				elements.append(elem)
 
-	magnet = rad.ObjCnt(elements)
+	magnet = radia.ObjCnt(elements)
 	print(f"  Created magnet: {n_elem} elements")
 
 	for mesh_cfg in mesh_configs:
@@ -147,7 +147,7 @@ for radia_cfg in radia_configs:
 			# ----------------------------------------------------------
 			# Create CoefficientFunction
 			t_start = perf_counter()
-			cf_dense = rad.RadiaField(magnet, field_type, use_hmatrix=False)
+			cf_dense = radia.FieldCoefficient(magnet, field_type, use_hmatrix=False)
 			t_create_dense = perf_counter() - t_start
 
 			# Create GridFunction and Set
@@ -166,7 +166,7 @@ for radia_cfg in radia_configs:
 			# ----------------------------------------------------------
 			# Create CoefficientFunction
 			t_start = perf_counter()
-			cf_hmat = rad.RadiaField(magnet, field_type, use_hmatrix=True)
+			cf_hmat = radia.FieldCoefficient(magnet, field_type, use_hmatrix=True)
 			t_create_hmat = perf_counter() - t_start
 
 			# Create GridFunction and Set

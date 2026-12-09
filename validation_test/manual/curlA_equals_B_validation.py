@@ -23,7 +23,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 
-import radia as rad
+import radia
 try:
 	from ngsolve import *
 	from netgen.occ import *
@@ -45,10 +45,10 @@ print("=" * 80)
 print("\n[Step 1] Creating Radia rectangular magnet")
 print("-" * 80)
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Rectangular magnet with significant field
-magnet = rad.magnet_box(
+magnet = radia.magnet_box(
 	[0, 0, 0],           # Center (m)
 	[0.04, 0.04, 0.06],  # Dimensions (m)
 	[0, 0, 1.2]          # Magnetization (T)
@@ -68,11 +68,11 @@ print("-" * 80)
 def radia_field_with_A(coords):
 	"""Callback returning both B and A from Radia"""
 	x, y, z = coords
-	B = rad.Fld(magnet, 'b', [x, y, z])
-	A = rad.Fld(magnet, 'a', [x, y, z])
+	B = radia.Field(magnet, 'b', [x, y, z])
+	A = radia.Field(magnet, 'a', [x, y, z])
 	return {'B': list(B), 'A': list(A)}
 
-bg_field = rad.ObjBckg(radia_field_with_A)
+bg_field = radia.ObjBckg(radia_field_with_A)
 print(f"  Background field ID: {bg_field}")
 
 # ============================================================================
@@ -110,8 +110,8 @@ for maxh in mesh_sizes:
 	print(f"    H(div) DOFs: {fes_hdiv.ndof}")
 
 	# Get CoefficientFunctions
-	A_cf = rad.RadiaField(bg_field, 'a')
-	B_cf = rad.RadiaField(bg_field, 'b')
+	A_cf = radia.FieldCoefficient(bg_field, 'a')
+	B_cf = radia.FieldCoefficient(bg_field, 'b')
 
 	# Project A to H(curl) space
 	A_gf = GridFunction(fes_hcurl)
@@ -230,8 +230,8 @@ fes_hcurl = HCurl(mesh, order=2)
 fes_hdiv = HDiv(mesh, order=2)
 fes_h1 = H1(mesh, order=2)
 
-A_cf = rad.RadiaField(bg_field, 'a')
-B_cf = rad.RadiaField(bg_field, 'b')
+A_cf = radia.FieldCoefficient(bg_field, 'a')
+B_cf = radia.FieldCoefficient(bg_field, 'b')
 
 A_gf = GridFunction(fes_hcurl)
 with TaskManager():
@@ -297,4 +297,4 @@ print("Verification complete!")
 print("=" * 80)
 
 # Cleanup
-rad.UtiDelAll()
+radia.UtiDelAll()

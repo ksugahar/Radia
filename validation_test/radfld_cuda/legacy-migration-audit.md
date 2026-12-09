@@ -8,7 +8,7 @@ The retired gateway at `b59efa879^:src/matlab/radia_mex.cpp` already implements:
 - `ngsolve.grid_function.interpolate`: NGSolve SetValues with VOL and LocalHeap.
 - Source object creation and field command dispatch in the same native module.
 
-Current MATLAB RadiaField/GridFunction wrappers preserve these command names.
+Current MATLAB FieldCoefficient/GridFunction wrappers preserve these command names.
 The old gateway source was removed in b59efa879; current CMake explicitly
 rejects RADIA_BUILD_MATLAB_MEX. Current CUDA-only builders do not implement this
 whole command surface. Missing radia_mex on the current MATLAB path was not
@@ -38,7 +38,7 @@ radia-gpu owner. Python DLL linkage is allowed by the user; a runtime Python
 adapter is not. SparseCholesky and original FE semantics remain required.
 
 Next build a narrow owned mexcuda gateway containing source construction,
-RadiaField CF and GridFunction ownership plus existing projection/cache
+FieldCoefficient CF and GridFunction ownership plus existing projection/cache
 commands. Verify direct and cached projection with the same physical inputs,
 then integrate CUDA batching. Keep physical 1e-4 and independent CPU parity
 pending until measured. A100 is not operated.

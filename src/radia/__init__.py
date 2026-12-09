@@ -262,16 +262,16 @@ if "Solve" in globals():
         return _cpp_Solve(*args, **kwargs)                  # PM / legacy non-soft-iron C++ path
 
 
-if "Fld" in globals():
-    _cpp_Fld = globals()["Fld"]
+if "Field" in globals():
+    _cpp_Field = globals()["Field"]
 
-    def Fld(obj, *args, **kwargs):   # noqa: F811  (HDiv BDM1/BDM2 field dispatch)
+    def Field(obj, *args, **kwargs):   # noqa: F811  (HDiv BDM1/BDM2 field dispatch)
         """Evaluate Radia fields.
 
         Solved mesh-backed HDiv-VIM objects are evaluated from their full
         BDM1/BDM2 fields by persistent C++ charge-field kernels.  A multi-body
         container sums every registered body plus its ordinary Radia sources.
-        Other Radia objects call the ordinary C++ ``Fld`` unchanged.
+        Other Radia objects call the ordinary C++ ``Field`` unchanged.
 
         The caller owns ``with ngsolve.TaskManager():`` when evaluating a
         solved mesh-backed HDiv-VIM object.
@@ -283,7 +283,7 @@ if "Fld" in globals():
             record = None
         if record is not None:
             if kwargs or len(args) != 2:
-                raise TypeError("rad.Fld(HDiv): expected Fld(obj, field_type, points)")
+                raise TypeError("rad.Field(HDiv): expected Field(obj, field_type, points)")
             import numpy as _np
             from radia.vim._field_batch import field_from_solution, magnetization_from_solution
             field_type, points = args
@@ -301,21 +301,21 @@ if "Fld" in globals():
             if field_type in ("h", "hx", "hy", "hz"):
                 value = h_iron
                 if source_obj is not None:
-                    value = value + _np.asarray(_cpp_Fld(source_obj, "h", pts2), float).reshape(-1, 3)
+                    value = value + _np.asarray(_cpp_Field(source_obj, "h", pts2), float).reshape(-1, 3)
             elif field_type in ("b", "bx", "by", "bz"):
                 magnetization = magnetization_from_solution(results[0], pts2)
                 for result in results[1:]:
                     magnetization = magnetization + magnetization_from_solution(result, pts2)
                 value = (4.0e-7 * _np.pi) * (h_iron + magnetization)
                 if source_obj is not None:
-                    value = value + _np.asarray(_cpp_Fld(source_obj, "b", pts2), float).reshape(-1, 3)
+                    value = value + _np.asarray(_cpp_Field(source_obj, "b", pts2), float).reshape(-1, 3)
             elif field_type == "m":
                 value = magnetization_from_solution(results[0], pts2)
                 for result in results[1:]:
                     value = value + magnetization_from_solution(result, pts2)
             else:
                 raise NotImplementedError(
-                    "rad.Fld on an HDiv-VIM solution supports b/h/m and Cartesian components; "
+                    "rad.Field on an HDiv-VIM solution supports b/h/m and Cartesian components; "
                     f"{field_type!r} has no BDM1/BDM2 field contract"
                 )
             if len(field_type) == 2 and field_type[1] in "xyz":
@@ -323,7 +323,7 @@ if "Fld" in globals():
             if single:
                 return float(value[0]) if value.ndim == 1 else value[0]
             return value
-        return _cpp_Fld(obj, *args, **kwargs)
+        return _cpp_Field(obj, *args, **kwargs)
 
 
 if "SolverConfig" in globals():

@@ -9,7 +9,7 @@ A Gz gradient (target Bz = Gz*z on the axis) is axisymmetric, so the surface
 current on the cylinder (radius a) is purely azimuthal and the stream function
 reduces to psi(z).  The natural basis is therefore a set of full azimuthal
 current RINGS at z_1..z_N (radius a).  The coupling A(i,j) = Bz at field point i
-from unit ring j is Radia's Biot-Savart (ObjFlmCur ring + radia.Fld via
+from unit ring j is Radia's Biot-Savart (ObjFlmCur ring + radia.Field via
 radia_field_kernel).  We solve the underdetermined system  A I = Gz*z  with the
 TSVD-regularised pseudo-inverse (ACA+ accelerated) for the continuous ring
 current density I(z); the stream function psi(z) = cumulative integral of I.
@@ -38,7 +38,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-import radia as rad
+import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
 NSEG = 120  # polygon segments per ring (>=72 keeps polygon error < 1e-3)
@@ -47,7 +47,7 @@ NSEG = 120  # polygon segments per ring (>=72 keeps polygon error < 1e-3)
 def ring(a, z0, current):
     t = np.linspace(0.0, 2.0 * np.pi, NSEG + 1)
     pts = [[a * np.cos(tt), a * np.sin(tt), z0] for tt in t]
-    return rad.ObjFlmCur(pts, current)
+    return radia.ObjFlmCur(pts, current)
 
 
 def contour(psi, z, n_wires):
@@ -82,7 +82,7 @@ def main():
     Gz = 1.0           # target gradient dBz/dz [T/m]
     dsv = 0.10         # DSV half-length [m] (target region |z| <= dsv)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         # --- ring basis -----------------------------------------------------
         z_ring = np.linspace(-L / 2, L / 2, args.nrings)
@@ -113,12 +113,12 @@ def main():
 
         # continuous-coil residual (sanity: A I should match Gz*z over the
         # full on-axis + off-axis target set)
-        rad.UtiDelAll()
-        cont = rad.ObjCnt([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
-        Bc = np.asarray(rad.Fld(cont, "b", obs.tolist()),
+        radia.UtiDelAll()
+        cont = radia.ObjCnt([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
+        Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
                         dtype=float).reshape(-1, 3)[:, 2]
         cont_res = float(np.linalg.norm(Bc - B_target) / np.linalg.norm(B_target))
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         print("=== Cylindrical Gz gradient coil (stream function + (ACA+)+TSVD) ===")
         print(f"cylinder a={a*1e3:.0f} mm, L={L*1e3:.0f} mm | {N} candidate rings"
@@ -138,28 +138,28 @@ def main():
               f"(I/ring = {abs(wires[0][1]) if wires else 0:.4g} A-turns)")
 
         # --- verify the DISCRETE wire coil on the axis -----------------------
-        rad.UtiDelAll()
-        coil = rad.ObjCnt([ring(a, zc, cur) for zc, cur in wires])
+        radia.UtiDelAll()
+        coil = radia.ObjCnt([ring(a, zc, cur) for zc, cur in wires])
         zc = np.linspace(-dsv, dsv, 41)
         axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
-        Bz = np.asarray(rad.Fld(coil, "b", axis.tolist()),
+        Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
                         dtype=float).reshape(-1, 3)[:, 2]
         G_fit = float(np.dot(zc, Bz) / np.dot(zc, zc))
         nonlin = float(np.max(np.abs(Bz - G_fit * zc)) / (np.max(np.abs(Bz)) + 1e-30))
         print(f"discrete wire coil: fitted dBz/dz = {G_fit:.4g} (per unit psi)")
         print(f"on-axis gradient nonlinearity over DSV = {nonlin:.3e}")
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         # --- verify the DISCRETE wire coil over the DSV VOLUME ---------------
         # The coil field is axisymmetric (full rings), so a (rho, z) grid at a
         # single azimuth (phi = 0 -> y = 0) covers the whole DSV cylinder.
         # We measure how far Bz departs from the design Gz*z over that volume.
-        coil = rad.ObjCnt([ring(a, zcw, cur) for zcw, cur in wires])
+        coil = radia.ObjCnt([ring(a, zcw, cur) for zcw, cur in wires])
         rho_g = np.linspace(0.0, 0.7 * a, 8)
         z_g = np.linspace(-dsv, dsv, 41)
         RG, ZG = np.meshgrid(rho_g, z_g, indexing="ij")
         vol = np.column_stack([RG.ravel(), np.zeros(RG.size), ZG.ravel()])
-        Bz_vol = np.asarray(rad.Fld(coil, "b", vol.tolist()),
+        Bz_vol = np.asarray(radia.Field(coil, "b", vol.tolist()),
                             dtype=float).reshape(-1, 3)[:, 2]
         target_vol = G_fit * ZG.ravel()        # design field at the fitted gradient
         scale = np.max(np.abs(Bz_vol)) + 1e-30
@@ -174,7 +174,7 @@ def main():
                         / (np.max(np.abs(Bz_grid)) + 1e-30))
         print(f"off-axis vs on-axis Bz spread (rho=0.70a vs rho=0) = "
               f"{offaxis:.3e}")
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
         try:
             import matplotlib
@@ -202,7 +202,7 @@ def main():
         except ImportError:
             print("(matplotlib not installed; skipped plot)")
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
 
 
 if __name__ == "__main__":

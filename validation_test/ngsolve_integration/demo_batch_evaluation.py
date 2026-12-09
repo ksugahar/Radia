@@ -25,7 +25,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../build/Release'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../src/radia'))
 
-import radia as rad
+import radia
 import numpy as np
 import time
 
@@ -45,7 +45,7 @@ print("="*70)
 # Set Radia units to meters
 
 # Create Radia magnet
-rad.UtiDelAll()
+radia.UtiDelAll()
 n = 5  # 5x5x5 = 125 elements
 cube_size = 0.100
 elem_size = cube_size / n
@@ -77,10 +77,10 @@ for i in range(n):
                 [cx - hdx, cy + hdy, cz + hdz],  # vertex 8
             ]
 
-            elem = rad.ObjHexahedron(vertices, [0, 0, 1.2])
+            elem = radia.ObjHexahedron(vertices, [0, 0, 1.2])
             elements.append(elem)
 
-magnet = rad.ObjCnt(elements)
+magnet = radia.ObjCnt(elements)
 
 # Create mesh
 print(f"\n[2] Creating NGSolve mesh")
@@ -104,7 +104,7 @@ print("MEASUREMENT 1: Element-by-element evaluation (current method)")
 print("="*70)
 
 # Standard GridFunction.Set()
-cf_standard = rad.RadiaField(magnet, 'b')
+cf_standard = radia.FieldCoefficient(magnet, 'b')
 
 print(f"\n[3a] Measuring GridFunction.Set() with H-matrix...")
 print(f"     (Element-by-element: {mesh.ne} calls, ~{points_per_elem} points/call)")
@@ -134,7 +134,7 @@ with TaskManager():
     # Single batch evaluation
     t0 = time.time()
     points_arr = np.array(points)
-    field_values = np.asarray(rad.Fld(magnet, 'b', points_arr))
+    field_values = np.asarray(radia.Field(magnet, 'b', points_arr))
     t_batch = time.time() - t0
 
     print(f"     Time: {t_batch*1000:.1f} ms")
@@ -183,7 +183,7 @@ with TaskManager():
 
     Optimized approach (requires C++ implementation):
     - Collect all ~{actual_eval_points} integration points
-    - Single Fld() call
+    - Single Field() call
     - Full H-matrix acceleration
     - Expected time: ~{t_batch*actual_eval_points/len(points):.1f} ms
     - Expected speedup: ~{t_standard/(t_batch*actual_eval_points/len(points)):.1f}x
@@ -191,12 +191,12 @@ with TaskManager():
     Implementation path:
     1. Add PrepareCache() method to RadiaFieldCF (C++)
     2. PrepareCache() collects all mesh integration points
-    3. PrepareCache() calls Fld() once
+    3. PrepareCache() calls Field() once
     4. Evaluate() returns cached values
     5. User calls PrepareCache(mesh) before gf.Set(cf)
     """)
 
     print("="*70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 

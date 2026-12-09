@@ -12,7 +12,7 @@ import traceback
 
 import ngsolve as ng
 import numpy as np
-import radia as rad
+import radia
 from radia import vim
 from radia.esrf_examples import get_esrf_bh_table
 
@@ -43,7 +43,7 @@ def main():
     direct = json.loads(dist.read_text('direct_url.json') or '{}')
     if direct.get('dir_info', {}).get('editable'):
         raise RuntimeError('An installed non-editable candidate wheel is required')
-    package = Path(rad.__file__).resolve().parent
+    package = Path(radia.__file__).resolve().parent
     native = package / '_radia_pybind.pyd'
     identities = {
         'iron': (args.iron, 'fdd1387281e550e27eab435cfac3ec54e0b9d1339438699fdc50c852dfcafc74'),
@@ -68,14 +68,14 @@ def main():
     if args.mode == 'picard':
         options['nonlinear_solver'] = 'picard-mass-riesz'
     ng.SetNumThreads(args.threads)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, source = build_radia_coil_source(6)
     bh = np.asarray(get_esrf_bh_table(6), dtype=float)
     points, evaluation_points = observation_volume_quadrature(6, half_width_m=2e-5)
     report = dict(schema='radia.validation.esrf6-repaired-hdiv.v1',
                   source_commit='4d85e72cce70e02417abcd7972b509dfc2bac632',
                   case=6, mode=args.mode, options=options, threads=args.threads,
-                  argv=sys.argv, implementation=dict(version=rad.__version__,
+                  argv=sys.argv, implementation=dict(version=radia.__version__,
                   radia_path=str(package), ngsolve=ng.__version__,
                   python=sys.version, identities=verified, python_sources=python_sources,
                   driver_sha256=sha(__file__),
@@ -94,7 +94,7 @@ def main():
     try:
         mesh = ng.Mesh(str(args.iron))
         with ng.TaskManager():
-            result = vim.Solve(mesh, H_ext=rad.RadiaField(coil, 'h'), bh_table=bh, **options)
+            result = vim.Solve(mesh, H_ext=radia.FieldCoefficient(coil, 'h'), bh_table=bh, **options)
             report['solve_returned_s'] = time.perf_counter()-start
             stats = dict(result['nonlinear_solve_stats'])
             report['nonlinear_stats'] = stats
@@ -106,7 +106,7 @@ def main():
             save()
             print('SOLVE '+json.dumps(stats), flush=True)
             demag = np.asarray(vim.FieldFromSolution(result, evaluation_points, algorithm='direct'))
-        coil_h = np.asarray(rad.Fld(coil, 'h', evaluation_points))
+        coil_h = np.asarray(radia.Field(coil, 'h', evaluation_points))
         report['B_T'] = average_observation_field(4e-7*np.pi*(demag+coil_h), len(points)).tolist()
         residual = stats.get('nonlinear_final_relative_residual')
         report['accepted'] = bool(residual is not None and np.isfinite(residual)

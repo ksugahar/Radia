@@ -120,7 +120,7 @@ nfs = NearFieldSource.extract_radia(
     container,
     surface_skeleton=(centroids, normals, areas),   # e.g. from spherical_surface_mesh
 )
-# H is sampled from rad.Fld() at each centroid; static only.
+# H is sampled from radia.Field() at each centroid; static only.
 ```
 
 ### 4.4 From a `.nfs.json` file — `load`

@@ -209,15 +209,15 @@ _EXAMPLE7_MU0H_MU0M_T = (
 @lru_cache(maxsize=None)
 def _formula_bh_table(number: int, sample_count: int,
                       maximum_mu0_h_t: float) -> tuple[tuple[float, float], ...]:
-    import radia as rad
+    import radia
 
     parameters = _FORMULA_MATERIALS[number]
-    material = rad.MatSatIsoFrm([list(pair) for pair in parameters])
+    material = radia.MatSatIsoFrm([list(pair) for pair in parameters])
     mu0_h = np.r_[0.0, np.geomspace(1.0e-10, maximum_mu0_h_t,
                                    int(sample_count) - 1)]
     rows = []
     for abscissa in mu0_h:
-        mu0_m = float(np.asarray(rad.MatMvsH(
+        mu0_m = float(np.asarray(radia.MatMvsH(
             material, "m", [float(abscissa), 0.0, 0.0]), dtype=float)[0])
         rows.append((float(abscissa / MU0), float(abscissa + mu0_m)))
     return tuple(rows)
@@ -1318,19 +1318,19 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
     Radia's native volume-current ``ObjRaceTrk`` representation.
     """
 
-    import radia as rad
+    import radia
 
     number = int(number)
     if number == 1:
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         try:
             # The maintained SI binding accepts magnetization in A/m, whereas
             # the 2023 notebook supplies mu0*M in tesla.
-            handle = rad.ObjRecMag(
+            handle = radia.ObjRecMag(
                 [0., 0., 0.], [MM, MM, MM],
                 np.asarray([-0.5, 1.0, 0.7]) / MU0,
             )
-            actual = np.asarray(rad.Fld(
+            actual = np.asarray(radia.Field(
                 handle, "b", [0.52 * MM, 0.60 * MM, 0.70 * MM]), dtype=float)
             expected = np.asarray([0.12737, 0.028644, 0.077505])
             error = actual - expected
@@ -1341,7 +1341,7 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
                 "passed": bool(np.max(np.abs(error)) < 1.0e-5),
             }
         finally:
-            rad.UtiDelAll()
+            radia.UtiDelAll()
 
     if number == 2:
         if n_points < 3:
@@ -1360,22 +1360,22 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
             objects: list[int] = []
             for ri, ro, straight, height, j, zc in raw:
                 for z_sign in (1., -1.):
-                    objects.append(rad.ObjRaceTrk(
+                    objects.append(radia.ObjRaceTrk(
                         [0., 0., z_sign * zc * MM],
                         [ri * MM, ro * MM], [straight * MM, 0.], height * MM,
                         3 if straight else 6, "man", "z", j * 1.0e6,
                     ))
-            return np.asarray(rad.Fld(rad.ObjCnt(objects), "bz", points), dtype=float)
+            return np.asarray(radia.Field(radia.ObjCnt(objects), "bz", points), dtype=float)
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         try:
             native = native_profile()
-            rad.UtiDelAll()
+            radia.UtiDelAll()
             builder_objects: list[int] = []
             for coil in build_esrf_coils(2):
                 builder_objects.extend(coil.to_radia())
             builder = np.asarray(
-                rad.Fld(rad.ObjCnt(builder_objects), "bz", points), dtype=float)
+                radia.Field(radia.ObjCnt(builder_objects), "bz", points), dtype=float)
             delta = builder - native
             relative_l2 = float(np.linalg.norm(delta) / np.linalg.norm(native))
             peak_relative = float(abs(builder[0] - native[0]) / abs(native[0]))
@@ -1389,7 +1389,7 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
                 "passed": bool(relative_l2 < 0.01 and peak_relative < 0.005),
             }
         finally:
-            rad.UtiDelAll()
+            radia.UtiDelAll()
 
     if number == 4:
         # The continuum result is the notebook's stated oracle.  The notebook

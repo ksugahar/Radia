@@ -15,9 +15,9 @@ public:
     static CoefficientSource Retain(int key);
     int Key() const { return key_; }
 
-    int Field(double* flux, double* strength, int count, double* points) const;
-    int VectorPotential(double* output, int count, double* points) const;
-    int ScalarPotential(double* output, int count, double* points) const;
+    int Field(double* flux, double* strength, int count, double* points, bool parallel = false) const;
+    int VectorPotential(double* output, int count, double* points, bool parallel = false) const;
+    int ScalarPotential(double* output, int count, double* points, bool parallel = false) const;
 
 private:
     int key_;

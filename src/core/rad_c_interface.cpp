@@ -247,21 +247,21 @@ CoefficientSource CoefficientSource::Retain(int key)
     return source;
 }
 
-int CoefficientSource::Field(double* flux, double* strength, int count, double* points) const
+int CoefficientSource::Field(double* flux, double* strength, int count, double* points, bool parallel) const
 {
-    ::rad.ComputeFieldBatch(flux, strength, count, points, key_, false, owner_.get());
+    ::rad.ComputeFieldBatch(flux, strength, count, points, key_, parallel, owner_.get());
     return ioBuffer.OutErrorStatus();
 }
 
-int CoefficientSource::VectorPotential(double* output, int count, double* points) const
+int CoefficientSource::VectorPotential(double* output, int count, double* points, bool parallel) const
 {
-    ::rad.ComputeVectorPotentialBatch(output, count, points, key_, false, owner_.get());
+    ::rad.ComputeVectorPotentialBatch(output, count, points, key_, parallel, owner_.get());
     return ioBuffer.OutErrorStatus();
 }
 
-int CoefficientSource::ScalarPotential(double* output, int count, double* points) const
+int CoefficientSource::ScalarPotential(double* output, int count, double* points, bool parallel) const
 {
-    ::rad.ComputeScalarPotentialBatch(output, count, points, key_, false, owner_.get());
+    ::rad.ComputeScalarPotentialBatch(output, count, points, key_, parallel, owner_.get());
     return ioBuffer.OutErrorStatus();
 }
 

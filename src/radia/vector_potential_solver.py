@@ -16,7 +16,7 @@ Features:
     - BDDC+CG iterative solver for large problems
 
 Usage:
-    import radia as rad
+    import radia
     from radia.vector_potential_solver import VectorPotentialSolver
 
     solver = VectorPotentialSolver(mesh, mu_r_dict={'iron': 1000}, order=2)
@@ -282,7 +282,7 @@ class VectorPotentialSolver:
     def set_source_from_radia(self, radia_obj, resolution=41, bbox=None):
         """Set source field B_s from a Radia coil object.
 
-        Computes B_s on a voxel grid via ``rad.Fld(obj, 'b', points)``
+        Computes B_s on a voxel grid via ``radia.Field(obj, 'b', points)``
         and creates a VoxelCoefficient for efficient FEM integration.
 
         Parameters
@@ -294,7 +294,7 @@ class VectorPotentialSolver:
         bbox : list of [min, max] pairs, optional
             Custom bounding box [[xmin,xmax],[ymin,ymax],[zmin,zmax]].
         """
-        import radia as rad
+        import radia
         from ngsolve import VoxelCoefficient, CF
 
         self._radia_obj = radia_obj
@@ -318,7 +318,7 @@ class VectorPotentialSolver:
         xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
         points = np.column_stack([xx.ravel(), yy.ravel(), zz.ravel()])
 
-        B_field = np.asarray(rad.Fld(radia_obj, 'b', points))
+        B_field = np.asarray(radia.Field(radia_obj, 'b', points))
 
         start = (bbox[0][0], bbox[1][0], bbox[2][0])
         end = (bbox[0][1], bbox[1][1], bbox[2][1])
@@ -1378,7 +1378,7 @@ class VectorPotentialSolver:
         relax : float
             Under-relaxation for R update (0.0 = full step, 0.5 = half).
         """
-        import radia as rad
+        import radia
         from ngsolve import (HCurl, VectorL2, GridFunction, BilinearForm,
                              LinearForm, curl, InnerProduct, dx, VOL,
                              Preconditioner, TaskManager, CF)
@@ -1451,7 +1451,7 @@ class VectorPotentialSolver:
         nel = len(list(self.mesh.Elements(VOL)))
 
         # Save material states before iteration
-        saved_states = [rad.MatHysSaveState(h) for h in handles]
+        saved_states = [radia.MatHysSaveState(h) for h in handles]
 
         A_gf = GridFunction(fes, name='A_hysteresis')
         A_gf.vec[:] = 0
@@ -1491,7 +1491,7 @@ class VectorPotentialSolver:
 
             # Restore states before Forward(H)
             for h, s in zip(handles, saved_states):
-                rad.MatHysRestoreState(h, s)
+                radia.MatHysRestoreState(h, s)
 
             # Derive H from B, Forward(H) -> M, update R
             B_new = np.zeros(len(iron_els))
@@ -1508,7 +1508,7 @@ class VectorPotentialSolver:
                          for i in range(3)]
 
                 # Forward(H) -> M
-                M_val = list(rad.MatMvsH(handles[idx], 'm', H_val))
+                M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
 
                 B_mag = msqrt(B_val[0]**2 + B_val[1]**2 + B_val[2]**2)
                 B_new[idx] = B_mag
@@ -1546,7 +1546,7 @@ class VectorPotentialSolver:
         # Commit converged states for next time step
         if converged:
             for h in handles:
-                rad.MatHysCommitState(h)
+                radia.MatHysCommitState(h)
 
         # Store results
         self._A_gf = A_gf
@@ -1570,7 +1570,7 @@ class VectorPotentialSolver:
             R_prev = [R_gf.vec[d * nel + el_nr] for d in range(3)]
             H_val = [(B_val[i] / MU_0 - R_prev[i]) / (1 + alpha)
                      for i in range(3)]
-            M_val = list(rad.MatMvsH(handles[idx], 'm', H_val))
+            M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
             self._M_per_element[el_nr] = M_val
 
         return A_gf
@@ -1658,7 +1658,7 @@ class VectorPotentialSolver:
         int
             Radia container object handle.
         """
-        import radia as rad
+        import radia
         from radia.netgen_mesh_import import netgen_mesh_to_radia
 
         M_dict = self.get_M_per_element()
@@ -1674,7 +1674,7 @@ class VectorPotentialSolver:
             material_filter=iron_domains, verbose=False)
 
         if coil is not None:
-            container = rad.ObjCnt([container, coil])
+            container = radia.ObjCnt([container, coil])
 
         return container
 

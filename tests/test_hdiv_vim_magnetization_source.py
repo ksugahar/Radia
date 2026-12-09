@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-import radia as rad
+import radia
 from netgen.csg import CSGeometry, OrthoBrick, Pnt
 from ngsolve.meshes import MakeStructured3DMesh
 
@@ -144,9 +144,9 @@ def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
     analytic_magnet = vim.magnet_box(
         center=(-0.3, 0.0, 0.0), size=(0.4, 0.4, 0.4), M=magnetization)
     try:
-        analytic = np.asarray(rad.Fld(analytic_magnet, "h", points), float)
+        analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
-        rad.UtiDel(analytic_magnet)
+        radia.UtiDel(analytic_magnet)
     projected = source.Field(points, "direct")
     assert np.allclose(projected, analytic, rtol=2.0e-13, atol=1.0e-7)
 
@@ -163,9 +163,9 @@ def test_prescribed_source_image_reconstructs_full_cuboid_to_roundoff():
     analytic_magnet = vim.magnet_box(
         center=(0.0, 0.0, 0.0), size=(0.4, 0.4, 0.4), M=magnetization)
     try:
-        analytic = np.asarray(rad.Fld(analytic_magnet, "h", points), float)
+        analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
-        rad.UtiDel(analytic_magnet)
+        radia.UtiDel(analytic_magnet)
     reduced = source.Field(points, "direct")
     assert np.allclose(reduced, analytic, rtol=2.0e-13, atol=1.0e-7)
 

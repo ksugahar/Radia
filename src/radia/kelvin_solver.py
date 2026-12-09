@@ -202,7 +202,7 @@ def project_source_interface_potential(
     scalar potential.  Its tangential trace on a simply connected source/total
     interface *does* have one: in the current-free interface neighbourhood,
     ``H_s,t = -grad_Gamma(Phi_s)``.  This surface Poisson projection constructs
-    that trace directly from ``H_s`` without relying on ``rad.Fld(..., "phi")``
+    that trace directly from ``H_s`` without relying on ``rad.Field(..., "phi")``
     or choosing an arbitrary branch sheet through the total-potential region.
 
     The returned potential is defined only on ``interface_boundary`` and is
@@ -409,7 +409,7 @@ def _memoized_source(field):
 
     A B(H) iteration reassembles the iron load and re-samples the iron field
     at the same quadrature points every step; with a volume harmonic
-    remainder each step re-evaluates the coil there.  A RadiaField in
+    remainder each step re-evaluates the coil there.  A FieldCoefficient in
     memoisation mode computes a point once and returns the identical value
     afterwards.  Other coefficient types, or a field already memoising, are
     left alone; a cache the caller did not have is cleared afterwards.
@@ -532,7 +532,7 @@ def outward_source_flux_form(mesh, H_s, signs, test_trace, *, materials, order,
 
 def _evaluate_cf_at_points(mesh, field, points):
     if hasattr(field, "PrepareCache"):
-        # RadiaField: one parallel batch, then cache hits during point lookup.
+        # FieldCoefficient: one parallel batch, then cache hits during point lookup.
         field.PrepareCache(points.tolist())
     located = mesh(points[:, 0], points[:, 1], points[:, 2])
     return np.asarray(field(located), dtype=float).reshape(len(points), -1)

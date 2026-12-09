@@ -129,14 +129,14 @@ Build a matrix-entry callback from Radia's existing field computation:
   - `obs_points` — `(M, 3)` array of 3D observation points.
   - `sources` — length-N sequence of Radia object handles.
   - `component` — 0/1/2 for x/y/z (default 2 = z).
-  - `field` — Radia field id passed to `radia.Fld` (default "b").
+  - `field` — Radia field id passed to `radia.Field` (default "b").
 
 **Returns** `entry(i, j) -> float`.
 
 Works for **ANY source family** — coils (Biot-Savart from `ObjFlmCur`),
 permanent magnets (`ObjRecMag`), soft iron (HDiv-VIM solved materials),
 shielded systems via Radia container — because
-`radia.Fld` is the universal field evaluator.
+`radia.Field` is the universal field evaluator.
 
 ## `StreamTSVD` dataclass
 

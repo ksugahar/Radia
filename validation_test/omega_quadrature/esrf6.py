@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 import ngsolve as ng
-import radia as rad
+import radia
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset
 
 
@@ -15,14 +15,14 @@ def create_case(mesh_path):
     sys.modules[spec.name] = model
     spec.loader.exec_module(model)
     mesh = ng.Mesh(str(mesh_path))
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, _ = model.build_radia_coil_source(6)
     center = tuple(float(v) for v in detect_kelvin_offset(mesh))
     centres, samples = model.observation_volume_quadrature(6)
     import hashlib
-    return {'mesh': mesh, 'H_s': rad.RadiaField(coil, 'h'),
+    return {'mesh': mesh, 'H_s': radia.FieldCoefficient(coil, 'h'),
             'observation_centres': centres, 'observation_samples': samples,
-            'H_ext': rad.KelvinRadiaFieldStrength(coil, center, 0.16, (0., 0., 0.)),
+            'H_ext': radia.KelvinRadiaFieldStrength(coil, center, 0.16, (0., 0., 0.)),
             'radius': 0.16, 'center': center, 'mu_r': 1000.0,
             'controls': {'case': 'esrf6', 'mu_r': 1000.0, 'radius': 0.16,
                          'kelvin_center': center, 'physical_center': [0., 0., 0.],

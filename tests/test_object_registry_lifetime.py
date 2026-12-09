@@ -24,11 +24,11 @@ def test_registry_recovers_without_reusing_live_keys():
     created = None
     try:
         point = [0.2, 0.1, 0.1]
-        field = radia.Fld(original, "b", point)
+        field = radia.Field(original, "b", point)
         native._test_recover_application()
         created = radia.ObjFlmCur([[0, 0, 0], [0, 0, 1]], 1.0)
         assert created > original, (created, original)
-        np.testing.assert_array_equal(radia.Fld(original, "b", point), field)
+        np.testing.assert_array_equal(radia.Field(original, "b", point), field)
     finally:
         if created is not None:
             radia.UtiDel(created)
@@ -122,7 +122,7 @@ def test_generated_contents_are_live_and_repeated_queries_reuse_keys():
         assert len(members) == 2
         assert radia.ObjCntStuf(filament) == members
         for member in members:
-            assert np.all(np.isfinite(radia.Fld(member, "b", [0.1, 0.2, 0.3])))
+            assert np.all(np.isfinite(radia.Field(member, "b", [0.1, 0.2, 0.3])))
     finally:
         for key in reversed(members):
             radia.UtiDel(key)
@@ -134,7 +134,7 @@ def test_taskmanager_coefficients_own_deleted_source():
     before = native._test_registry_size()
     key = make_magnet()
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.35))
-    field = radia.RadiaField(key, "b")
+    field = radia.FieldCoefficient(key, "b")
     kelvin = radia.KelvinRadiaFluxDensity(key, [3, 3, 3], 1.0)
     expected = ng.Integrate(field[2], mesh), ng.Integrate(kelvin[2], mesh)
     assert native._test_registry_read_excludes_writer(key)

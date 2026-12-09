@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-import radia as rad
+import radia
 from scipy.special import ellipkm1, ellipe
 
 
@@ -34,27 +34,27 @@ def test_boundary_against_independent_elliptic_loop_formula(point):
     coarse=loop_reference(point[0],point[2],128)
     fine=loop_reference(point[0],point[2],256)
     np.testing.assert_allclose(coarse,fine,rtol=1e-8,atol=1e-12)
-    rad.FldLenRndSw('off')
+    radia.FldLenRndSw('off')
     try:
-        obj=rad.ObjArcCur([0,0,0],[.035,.07],[0,2*np.pi],.105,40,'man','z',1e6)
-        np.testing.assert_allclose(rad.Fld(obj,'b',point),fine,rtol=1e-8,atol=1e-12)
+        obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,2*np.pi],.105,40,'man','z',1e6)
+        np.testing.assert_allclose(radia.Field(obj,'b',point),fine,rtol=1e-8,atol=1e-12)
     finally:
-        rad.FldLenRndSw('on')
+        radia.FldLenRndSw('on')
 
 
 @pytest.mark.parametrize('angle', [1.7, 2*np.pi])
 @pytest.mark.parametrize('point', [[.035,0,0], [.07,0,0], [.035,0,.0525],
                                  [.07,0,.0525], [.05,0,.0525]])
 def test_finite_boundary_field_matches_two_sided_limit(angle, point):
-    rad.FldLenRndSw('off')
+    radia.FldLenRndSw('off')
     try:
-        obj=rad.ObjArcCur([0,0,0],[.035,.07],[0,angle],.105,40,'man','z',1e6)
+        obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,angle],.105,40,'man','z',1e6)
         point=np.asarray(point,dtype=float)
-        actual=np.asarray(rad.Fld(obj,'b',point))
+        actual=np.asarray(radia.Field(obj,'b',point))
         assert actual.shape==(3,) and np.isfinite(actual).all()
         delta=np.array([1.,1.,1.])*1e-8
-        near=np.array([rad.Fld(obj,'b',point+s*delta) for s in [-1,1]])
+        near=np.array([radia.Field(obj,'b',point+s*delta) for s in [-1,1]])
         assert np.isfinite(near).all()
         np.testing.assert_allclose(actual,near.mean(axis=0),rtol=3e-5,atol=1e-9)
     finally:
-        rad.FldLenRndSw('on')
+        radia.FldLenRndSw('on')
