@@ -27,7 +27,7 @@ def test_install_deploy_topics_match_current_machine_roles():
     assert "no GPU execution" in roles["build host"]
     assert "only editable" in roles["build host"]
     assert "windows-2022" in roles["hosted Windows CI"]
-    assert "verified wheels only" in roles["validation host"]
+    assert "verified wheels only" in roles["designated wheel runtime"]
     assert "outside CI" in roles["lab GB200 partition"]
     for retired in (r"\bLAB\b", "md" + "x", "hi" + "bino", "on-demand GPU worker"):
         assert not re.search(retired, INSTALL_DEPLOY), retired
@@ -36,7 +36,7 @@ def test_install_deploy_topics_match_current_machine_roles():
 
 
 def test_install_deploy_does_not_publish_retired_binary_copy_routes():
-    assert "push_pyds_to_mdx" not in INSTALL_DEPLOY
+    assert "push_pyds_to_" + "md" + "x" not in INSTALL_DEPLOY
     assert "download_binaries" not in INSTALL_DEPLOY
     assert "manually dropping" in INSTALL_DEPLOY
     assert "cubit-plugin-install" not in get_install_deploy_documentation("cubit")
@@ -74,9 +74,9 @@ def test_mcp_release_route_is_distinct_from_solver_release():
     solver = get_install_deploy_documentation("release")
     assert mcp.startswith("## mcp_release\n")
     assert "radia-mcp-v<VERSION>" in mcp
-    assert "validation-host live source" in mcp
+    assert "wheel-runtime live source" in mcp
     assert "next-launch-pending" in mcp
-    assert "a verified\nwheel and fresh import on the validation host" in mcp
+    assert "a verified\nwheel and fresh import on the designated wheel runtime" in mcp
     assert "editable development install\nand fresh import on the build host" in mcp
     assert "do not block release completion" in mcp
     assert "Failed\ninstallation/import still blocks" in mcp
@@ -94,7 +94,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "does not block\nrelease completion" in mcp
     assert "solver\nrelease installer" in mcp
     assert "release-quad Phase 8/9 checks" not in quality
-    assert "validation-host live-source" in quality
+    assert "wheel-runtime live-source" in quality
     assert "radia-ngsolve, cubit, build123d" not in RELEASE_WORKFLOW
     assert "Cubit MCP and the curved .vol worker" in overview
     assert "CPU-only editable development install" in overview
@@ -111,7 +111,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "RADIA_RELEASE_PRESERVE_MCP_SOURCE" not in RELEASE_WORKFLOW
     assert "solver candidate lane never installs" in RELEASE_WORKFLOW
     assert "monorepo_lockstep" not in RELEASE_WORKFLOW
-    assert "are the validation host (verified wheel) and the build host (editable) only" in RELEASE_WORKFLOW
+    assert "are the designated wheel runtime (verified wheel) and the build host (editable) only" in RELEASE_WORKFLOW
     lane_table = RELEASE_WORKFLOW.split("| Lane | Build role | Validation role | Scope |", 1)[1]
     rows = [
         line.split("|")[1:4]
@@ -136,8 +136,8 @@ def test_host_roles_agree_across_package_guidance_and_recovery():
     install = " ".join(INSTALL_DEPLOY.split())
     completion = " ".join(get_release_workflow_documentation("mcp_quality_review").split())
     assert "Only the build host uses editable installs" in install
-    assert "verified wheel to the validation host" in install
-    assert "verified non-editable wheel and fresh import on the validation host" in completion
+    assert "verified wheel to the designated wheel runtime" in install
+    assert "verified non-editable wheel and fresh import on the designated wheel runtime" in completion
     assert "editable development registration and fresh import on the build host" in completion
     incident = next(p for p in PATTERNS if p["id"] == "lab-editable-drift-after-pip-force-reinstall")
     assert "LAB-editable" not in incident["detection"]
@@ -146,7 +146,7 @@ def test_host_roles_agree_across_package_guidance_and_recovery():
     assert "Source edits no longer flow to runtime" in incident["what"]
     assert "verify-editable" not in incident["detection"]
     normalized = " ".join(RELEASE_WORKFLOW.split())
-    assert "The validation host runs verified wheels only, never an editable install" in normalized
+    assert "The designated wheel runtime runs verified wheels only, never an editable install" in normalized
     assert "verified wheels only, never an editable install" in install
     for retired in ("isolated exact-wheel QA", "verify-editable", "release_quad.py repoint"):
         assert retired not in normalized, retired

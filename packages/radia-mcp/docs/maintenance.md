@@ -49,15 +49,15 @@ maintenance never kills unrelated MATLAB, Python, or client processes.
 
 ## Repeatable editable update
 
-radia-mcp uses **release-dual: validation host and 100 only**, independently of Radia's
-solver release. 100 is the only editable development host; validation host uses a verified
+radia-mcp uses **release-dual: designated wheel runtime and 100 only**, independently of Radia's
+solver release. 100 is the only editable development host; designated wheel runtime uses a verified
 wheel and supplies test/live-client acceptance. Do not deploy to compute-host/worker-a/worker-b
 or invoke the full QUAD installer for this package-only update. Compute-runner
 CI remains isolated; existing excluded-host installations are left untouched.
 
 The default is **update source -> reconnect -> check one affected live tool**.
-For release-dual, verify a fresh, non-editable wheel install on validation host and a fresh
-editable development import on 100. validation host supplies live-client acceptance;
+For release-dual, verify a fresh, non-editable wheel install on designated wheel runtime and a fresh
+editable development import on 100. designated wheel runtime supplies live-client acceptance;
 existing 100 clients can update at their next normal restart without blocking
 release completion. Do not force all-user restarts merely to close the
 checklist. See the
@@ -99,8 +99,8 @@ for every edit. Default to the affected client/user, not every host/account.
   settings, preserving disabled servers and access policies. Configuration
   migration is not required for ordinary source edits.
 - **Immediate multi-user reconnection explicitly requested:** check each named user's launch and
-  live client. Administrator success is not evidence for another user. validation host and
-  100 have separate path namespaces; on 100 use its local `W:` paths, not validation host's
+  live client. Administrator success is not evidence for another user. designated wheel runtime and
+  100 have separate path namespaces; on 100 use its local `W:` paths, not designated wheel runtime's
   `S:` paths or UNC. Do not copy credentials or alter unrelated site packages.
 - **Busy CAD/MATLAB or native changes:** defer affected busy sessions. Native
   binaries require rebuilding, their numerical checks and a fresh loading
