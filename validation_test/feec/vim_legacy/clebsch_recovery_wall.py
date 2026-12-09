@@ -52,8 +52,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../src/radia"))
 
 from ngsolve import (
     Mesh, H1, GridFunction, CF, grad, InnerProduct, dx, Cross, Norm,
-    x, y, z, BilinearForm, LinearForm, TaskManager, Integrate, specialcf,
+    x, y, z, BilinearForm, LinearForm, Projector, TaskManager, Integrate, specialcf,
 )
+from ngsolve.solvers import GMRes
 from netgen.csg import CSGeometry, OrthoBrick, Plane, Pnt, Vec
 
 
@@ -87,14 +88,37 @@ def _transport_recover(mesh, bvel, seed_cf, order=2):
     a = BilinearForm(fes)
     a += InnerProduct(bvel, grad(u)) * (v + tau * InnerProduct(bvel, grad(v))) * dx
     a += 1e-8 * u * v * dx                   # tiny mass: fixes the inflow-tangent null
+    # Use the symmetric streamline-diffusion and mass terms as a preconditioner.
+    streamline = BilinearForm(fes, symmetric=True)
+    streamline += tau * InnerProduct(bvel, grad(u)) * InnerProduct(bvel, grad(v)) * dx
+    streamline += 1e-8 * u * v * dx
     a.Assemble()
+    streamline.Assemble()
     f = LinearForm(fes)
     f.Assemble()                             # homogeneous transport (zero RHS)
     gf = GridFunction(fes)
     gf.Set(seed_cf, definedon=mesh.Boundaries("inflow"))
     r = f.vec.CreateVector()
     r.data = f.vec - a.mat * gf.vec
-    gf.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * r
+    free = fes.FreeDofs()
+    project = Projector(free, True)
+    r.data = project * r
+    rhs_norm = Norm(r)
+    if rhs_norm:
+        pre = streamline.mat.Inverse(free, inverse="sparsecholesky")
+        iterations = []
+        correction = GMRes(
+            A=project @ a.mat @ project, b=r, pre=pre, reltol=1e-9,
+            maxsteps=800, restart=100, printrates=False,
+            callback=lambda _: iterations.append(None),
+        )
+        defect = r.CreateVector()
+        defect.data = r - project * (a.mat * correction)
+        relative_residual = Norm(defect) / rhs_norm
+        print(f"SUPG GMRES: {len(iterations)} iterations, true relative residual {relative_residual:.3g}")
+        if not relative_residual <= 1e-6:
+            raise RuntimeError(f"SUPG GMRES did not converge: {relative_residual:.3g}")
+        gf.vec.data += correction
     Jres = InnerProduct(bvel, grad(gf))
     num = math.sqrt(Integrate(Jres * Jres * dx, mesh))
     gn = math.sqrt(Integrate(InnerProduct(grad(gf), grad(gf)) * dx, mesh))
