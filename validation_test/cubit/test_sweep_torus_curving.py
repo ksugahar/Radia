@@ -31,7 +31,7 @@ import cubit
 cubit.init(['cubit', '-nojournal', '-batch',
             '-noinitfile'])
 from radia import cubit_to_netgen
-from radia.vol_check import check_mesh_quality
+from radia.vol_check import CheckMeshQuality
 
 OUT_DIR = os.path.join(_test_dir, 'sweep_torus_test')
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -75,7 +75,7 @@ print()
 
 def check_jacobians(vol_path):
     """Count folded curved-map samples of the exported .vol (sign flips or invalid)."""
-    report = check_mesh_quality(vol_path)
+    report = CheckMeshQuality(vol_path)
     return (report["orientation_flip_sample_count"]
             + report["invalid_jacobian_sample_count"])
 

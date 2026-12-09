@@ -61,11 +61,11 @@ def test_solver_ready_gate_is_radia_vol_check(monkeypatch, tmp_path):
     fake = types.ModuleType("radia.vol_check")
     fake.REPORT_SCHEMA = "radia.vol-check.v1"
 
-    def check_consistency(path, **kwargs):
+    def LoadCheckedMesh(path, **kwargs):
         seen.update(path=Path(path), **kwargs)
-        return {"schema": fake.REPORT_SCHEMA, "passed": False, "warnings": ["fake verdict"]}
+        return None, {"schema": fake.REPORT_SCHEMA, "passed": False, "warnings": ["fake verdict"]}
 
-    fake.check_consistency = check_consistency
+    fake.LoadCheckedMesh = LoadCheckedMesh
     monkeypatch.setitem(sys.modules, "radia.vol_check", fake)
     vol = tmp_path / "smoke.vol"
     vol.write_text('materials\n1\n1 "air"\n\nbcnames\n1\n1 "outer"\n', encoding="utf-8")

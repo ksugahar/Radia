@@ -21,7 +21,7 @@ from pathlib import Path
 
 import ngsolve as ng
 import numpy as np
-from radia.vol_check import check_consistency
+from radia.vol_check import LoadCheckedMesh
 
 import radia
 from radia.vim import FieldFromSolution, MagnetizationSource, Solve
@@ -85,12 +85,11 @@ def run(mesh_path: Path) -> dict:
     mesh_path = mesh_path.resolve()
     if not mesh_path.is_file():
         raise FileNotFoundError(mesh_path)
-    mesh_check = check_consistency(
+    mesh, mesh_check = LoadCheckedMesh(
         mesh_path, min_curve_order=2, required_materials=("iron",)
     )
     if not mesh_check["passed"]:
         raise RuntimeError(f"check-vol failed: {mesh_check}")
-    mesh = ng.Mesh(str(mesh_path))
     affinity = _hex_mapping_affinity_report(mesh)
     if {len(element.vertices) for element in mesh.Elements(ng.VOL)} != {8}:
         raise RuntimeError("curved BDM2 production validation requires pure HEX")

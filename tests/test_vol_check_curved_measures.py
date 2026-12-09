@@ -16,7 +16,7 @@ pytest.importorskip("ngsolve")
 from netgen.occ import Axes, Cylinder, OCCGeometry, Pnt, X, Z  # noqa: E402
 from ngsolve import BBND, BND, CF, Integrate, Mesh, TaskManager  # noqa: E402
 
-from radia.vol_check import check_consistency  # noqa: E402
+from radia.vol_check import LoadCheckedMesh  # noqa: E402
 
 ORDER = 5
 REFERENCE_ORDER = 30
@@ -43,7 +43,7 @@ def test_curved_measures_match_converged_quadrature(tmp_path):
             ("boundaries", "skin", "ng_area"): Integrate(CF(1), mesh, BND, order=REFERENCE_ORDER),
             ("edges", "rim", "ng_length"): Integrate(CF(1), mesh, BBND, order=REFERENCE_ORDER),
         }
-    report = check_consistency(str(vol), quality=False)
+    report = LoadCheckedMesh(str(vol), quality=False)[1]
     errors = {}
     for (group, name, key), reference in expected.items():
         entry = next(e for e in report[group] if e["name"] == name)

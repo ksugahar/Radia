@@ -29,7 +29,7 @@ import math
 
 import numpy as np
 import pytest
-from radia.vol_check import check_consistency as _required_check_consistency
+from radia.vol_check import LoadCheckedMesh as _required_load_checked_mesh
 
 # Exact geometry of the 1 cm workpiece cube (mesh-independent).
 BOX_VOLUME_M3 = 1.0e-6

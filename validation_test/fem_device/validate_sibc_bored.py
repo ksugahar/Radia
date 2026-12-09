@@ -66,9 +66,9 @@ def build_mesh(case, h, work, air_radius=AIR_RADIUS):
         mesh.Curve(2)
         vol = work / f"air_{h:g}_{air_radius:g}.vol"
         mesh.ngmesh.Save(str(vol))
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
     contract = {"schema": "radia.vol-label-contract.v1", "application": "bored_workpiece", "required": {"materials": ["air"], "boundaries": ["sibc", "outer"]}}
-    checked = check_consistency(str(vol), contract=contract)
+    checked = LoadCheckedMesh(str(vol), contract=contract)[1]
     if not checked["passed"]:
         raise RuntimeError("air mesh failed check-vol: " + str(checked["warnings"]))
     return vol

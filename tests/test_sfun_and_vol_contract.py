@@ -42,7 +42,9 @@ def test_vol_checker_is_a_native_simulink_preflight_dependency():
     text = (ROOT / "packages/radia-simulink/matlab" / "+radia" / "+simulink" / "validateVolFiles.m").read_text(encoding="utf-8")
     assert "check-vol" in text
     assert "VolCheckFailed" in text
-    assert "--report-json" in text
+    assert 'stem+".vol-check.json"' in text
+    assert 'string(evidence.mesh_sha256) == mesh.sha256' in text
+    assert 'string(evidence.contract_sha256) == contractHash' in text
 
 
 def test_native_ih_rotation_is_applied_to_both_fields():

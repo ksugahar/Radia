@@ -4,7 +4,7 @@ import json
 import hashlib
 import numpy as np
 import ngsolve as ng
-from radia.vol_check import check_consistency
+from radia.vol_check import LoadCheckedMesh
 
 
 def load_fields(data_dir, sample_dir):
@@ -16,12 +16,11 @@ def load_fields(data_dir, sample_dir):
     vol = sample_dir / 'ih_bem_sample_p1.vol'
     # The BEM route uses only sibc; unused coarse air/coil regions have up to
     # 8.45% CAD discrepancy. Check them at 10%, but workpiece/sibc at 1%.
-    report = check_consistency(str(vol), threshold=10.0)
+    parent, report = LoadCheckedMesh(str(vol), threshold=10.0)
     assert report['passed'], report
     for family, name in (('materials','workpiece'),('boundaries','sibc')):
         row=next(r for r in report[family] if r['name']==name)
         assert abs(row['error_pct']) < 1.0, row
-    parent = ng.Mesh(str(vol))  # Preserve exported geometry; never Curve().
     import sys
     import radia
     panels = str(Path(radia.__file__).parent / 'panels')

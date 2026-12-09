@@ -15,11 +15,11 @@ def main(args):
     engine=None
     try:
         import matlab.engine
-        from radia.vol_check import check_consistency
-        checked=check_consistency(args.vol,contract=Path(__file__).with_name('native_hcurl_labels.json'),strict_labels=True)
+        from radia.vol_check import LoadCheckedMesh
+        mesh, checked=LoadCheckedMesh(args.vol,contract=Path(__file__).with_name('native_hcurl_labels.json'),strict_labels=True)
         (out/'vol_check.json').write_text(json.dumps(checked,indent=2)+'\n')
         if not checked['passed']:raise RuntimeError('Checked .vol gate failed')
-        mesh=ng.Mesh(str(args.vol));fes=ng.H1(mesh,order=1);u,v=fes.TnT();ng.SetNumThreads(4)
+        fes=ng.H1(mesh,order=1);u,v=fes.TnT();ng.SetNumThreads(4)
         start=time.perf_counter()
         with ng.TaskManager():
             sl=(LaplaceSL(u.Trace()*ng.ds(bonus_intorder=16),use_fmm=False)*v.Trace()*ng.ds(bonus_intorder=16)).mat
