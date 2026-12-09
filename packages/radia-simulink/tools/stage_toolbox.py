@@ -1,4 +1,8 @@
-"""Stage only the hash-bound MATLAB toolbox payload described by an A100 build receipt."""
+"""Stage the hash-bound payload from the paused CUDA MEX qualification protocol.
+
+Qualification is paused until an affordable GPU host exists.
+No GPU host is assigned.
+"""
 import argparse
 import hashlib
 import json
@@ -27,7 +31,7 @@ def stage(receipt_path, output, source_sha):
         or receipt.get("cuda") != "12.8"
         or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", receipt.get("version", ""))
     ):
-        raise ValueError("Expected an exact-source R2026a/CUDA 12.8 A100 native receipt")
+        raise ValueError("Expected an exact-source R2026a/CUDA 12.8 native receipt")
     files = receipt["files"]
     if not REQUIRED <= files.keys():
         raise ValueError("MATLAB entry points or library missing")

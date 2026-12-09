@@ -6,6 +6,8 @@ from pathlib import Path
 import argparse,hashlib,json,os,sys,time,statistics,subprocess,socket
 
 def main(args):
+    if not args.cpu_only:
+        raise RuntimeError('CUDA MEX feasibility is paused until an affordable GPU host exists. No GPU host is assigned.')
     job=args.job.resolve();out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
     os.environ.update(OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',MKL_THREADING_LAYER='SEQUENTIAL')
     import netgen
@@ -27,7 +29,6 @@ def main(args):
         formal_wheel_accepted=False,all_routes_passed=False)
     engine=None;scales=[1.,2.,.5,1.]
     try:
-        if socket.gethostname().lower()!='ngsolve' and not args.cpu_only:raise RuntimeError('Same-host GPU comparison requires selected A100 worker')
         meshfile=job/'10000.vol';contract=json.loads((job/'10000.check.json').read_text())
         if not contract['passed'] or contract['input_sha256']!=sha(meshfile):raise RuntimeError('Checked mesh identity failed')
         for order in (2,3):

@@ -15,7 +15,7 @@ assert(isempty(before) || ~any(strcmpi({before.Guid},uuid)), 'radia:toolbox:Exis
 assert(isempty(which('radia.setup')), 'radia:toolbox:Shadowed', ...
     'A Radia checkout or an existing installation is already on the MATLAB path.');
 assert(strcmp(hashFile(archive), expectedHash), 'radia:toolbox:ArchiveDigest', ...
-    'Archive differs from the A100 producer seal.');
+    'Archive differs from the producer seal.');
 info = matlab.addons.toolbox.installToolbox(archive);
 cleanup = onCleanup(@() uninstallOwned(uuid));
 assert(strcmpi(info.Guid,uuid), 'radia:toolbox:Guid', 'Unexpected toolbox UUID.');
@@ -112,7 +112,7 @@ end
 
 function active = observeContext(pid)
 [status, output] = system('nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits');
-assert(status == 0,'Could not query A100 compute processes.');
+assert(status == 0,'Could not query GPU compute processes.');
 rows = splitlines(strtrim(string(output)));
 rows(rows == "") = [];
 pids = str2double(rows);

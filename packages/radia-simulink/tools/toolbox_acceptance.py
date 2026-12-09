@@ -1,4 +1,4 @@
-"""Generate the fixed Fld inputs and assemble A100 installed-toolbox evidence."""
+"""Generate the fixed Fld inputs and assemble installed-toolbox evidence for the paused CUDA MEX route."""
 import argparse
 import hashlib
 import json

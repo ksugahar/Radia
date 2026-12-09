@@ -1,7 +1,8 @@
 """Compare a checked .vol CPU reference with an installed CUDA MEX payload.
 
 Timings are diagnostics for the declared mesh, not a GPU scaling claim.
-Run with a MATLAB Engine capable Python and an independently installed wheel.
+The CUDA MEX route is paused until an affordable GPU host exists.
+No GPU host is assigned.
 """
 import argparse
 import hashlib
@@ -56,14 +57,11 @@ def main(args):
     solution = gpu['solution'].reshape(-1)
     delta = validate_solution(reference, solution, gpu['result']['info']['true_relative_residual'])
     gpu_report = gpu['result']
-    a100 = 'A100' in gpu_report['device']
-    if args.require_a100 and not a100:
-        raise RuntimeError('Final A100 acceptance requires an actual A100 device')
     report = dict(schema='radia.gpu.vol-cpu-gpu-comparison/v1', passed=True,
                   source_commit=installed['source_commit'], cpu_reference=cpu,
                   manifest_sha256=installed['manifest_sha256'],
                   gpu_vs_ngsolve_direct_relative_l2=delta, gpu_report=gpu_report,
-                  a100_checked=a100, formal_performance_checked=False)
+                  formal_performance_checked=False)
     encoded = json.dumps(report, indent=2, default=lambda value: value.tolist())
     (args.out / 'result.json').write_text(encoded+'\n')
     print(encoded)
@@ -74,5 +72,4 @@ if __name__ == "__main__":
     parser.add_argument('--bundle', required=True, type=Path)
     parser.add_argument('--installed-python', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
-    parser.add_argument('--require-a100', action='store_true')
     main(parser.parse_args())
