@@ -138,7 +138,8 @@ def test_flat_material_binding_takes_tables_not_evaluation_values():
 
 def test_device_binding_takes_no_host_matrix():
     source = (HDIV / "hdiv_resident_python.cpp").read_text(encoding="utf-8")
-    device = source[source.index('.def("solve_nonlinear_material",'):source.index('.def("solve_linear",')]
+    start = source.index('.def("solve_nonlinear_material",')
+    device = source[start:source.index('.def("', start + 1)]
     names = re.findall(r'py::arg\("([a-z_]+)"\)', device)
     assert names == ["material", "rhs", "initial", "nonlinear_tolerance", "linear_tolerance", "maximum_iterations",
                      "maximum_linear_iterations", "preconditioner", "degree", "lower_fraction"], names
@@ -243,7 +244,7 @@ def test_production_material_stores_no_global_evaluation_matrix():
     flat = _block(source, "MappedMaterial(const FlatEvaluationGroups& in", "radia_hmatrix_cuda::MassOperand massOperand()")
     assert "builder.build(in,flat,weights,M,massDiagonal);" in flat and "&E" not in flat and "&ET" not in flat
     assert 'matrixFree=true;routeName="device-"+flatEvaluationFamily(in)+"-matrix-free";' in flat
-    for method in ("MaterialEvaluation evaluate(", "void applyFrozenDevice("):
+    for method in ("MaterialEvaluation evaluateDevice(", "void applyFrozenDevice("):
         body = source[source.index(method):]
         body = body[:body.index("\n    }\n")]
         assert "E.apply(" not in body and "ET.apply(" not in body and "applyE(" in body and "applyET(" in body, method

@@ -31,7 +31,7 @@ ChargeBudget chargeBudget(const radia_hmatrix_cuda::FlatBlock& block,const FlatI
     using radia_hmatrix_cuda::checkedProduct;using radia_hmatrix_cuda::flatSum;
     const auto n=block.charges(),dofs=charges.dofs,nnz=radia_hdiv_bh::FlatChargeMapBuilder::nonzeros(charges);
     ChargeBudget b;
-    b.bytes[0]=flatSum(radia_hmatrix_cuda::FlatPrepared::workspaceBytes(block),aca?checkedProduct(n,2*sizeof(double))+sizeof(int):0);
+    b.bytes[0]=flatSum(radia_hmatrix_cuda::FlatPrepared::workspaceBytes(block),aca?checkedProduct(n,2*sizeof(double))+2*sizeof(int):0);
     b.bytes[1]=flatSum(checkedProduct(flatSum(checkedProduct(2,nnz),n+dofs+2),sizeof(std::size_t)),checkedProduct(flatSum(checkedProduct(2,nnz),dofs),sizeof(double)));
     b.bytes[2]=radia_hdiv_bh::FlatChargeMapBuilder::scratchBound(input,charges);
     b.bytes[3]=checkedProduct(flatSum(checkedProduct(5,n),1),sizeof(double));

@@ -279,9 +279,7 @@ template<bool Direct>__device__ inline void acaReadColumn(const AcaHostEntry<Dir
 // agree with the factors, the mean row of the remainder at eps; the first that
 // does not becomes the next pivot, or sends a leaf at its rank cap dense. These
 // rows are samples: passing them is evidence, not a bound on the whole leaf.
-template<class Entry>__global__ void acaStep(Entry entry,AcaLeafState* leaves,double* scratch,double eps,int* active){
-    __shared__ double sv[acaThreads];__shared__ std::size_t si[acaThreads];
-    AcaLeafState L=leaves[blockIdx.x];if(L.status!=acaActive)return;
+template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,double* scratch,double eps,double* sv,std::size_t* si){
     const std::size_t i=std::size_t(L.pivotRow),k=std::size_t(L.rank),rows=L.rows,columns=L.columns;
     double* U=scratch+L.u;double* V=scratch+L.v;double* R=scratch+L.residual;double* used=scratch+L.used;
     double best=-1,rowAbs=0;std::size_t jstar=acaNone;int bad=0;
@@ -295,24 +293,24 @@ template<class Entry>__global__ void acaStep(Entry entry,AcaLeafState* leaves,do
     {double flag=bad;std::size_t ignored=0;acaBlockArgmax(flag,ignored,sv,si);bad=flag>0;}
     {std::size_t ignored=0;acaBlockArgmax(rowAbs,ignored,sv,si);}
     const double maxAbs=fmax(L.maxAbs,rowAbs);
-    if(bad||!isfinite(best)){if(threadIdx.x==0){L.status=acaNonfinite;leaves[blockIdx.x]=L;}return;}
+    if(bad||!isfinite(best)){if(threadIdx.x==0){L.status=acaNonfinite;}return;}
     if(L.probe>0){
         double row2=0;for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads)row2+=R[j]*R[j];
         row2=acaBlockSum(row2,sv);
         if(row2<=eps*eps*L.frobenius2/double(rows)){
             const auto next=acaProbeRow(L,used,i,L.probe-1,sv,si);
             if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;
-                if(L.probe==1||next==acaNone)L.status=acaConverged;else{--L.probe;L.pivotRow=int(next);atomicAdd(active,1);}
-                leaves[blockIdx.x]=L;}
+                if(L.probe==1||next==acaNone)L.status=acaConverged;else{--L.probe;L.pivotRow=int(next);}
+            }
             return;
         }
-        if(L.rank>=L.cap){if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;L.status=acaRankCap;leaves[blockIdx.x]=L;}return;}
+        if(L.rank>=L.cap){if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;L.status=acaRankCap;}return;}
     }
     if(!(best>1e-15*maxAbs)){
         const auto next=acaNextRow(L,used,i,sv,si);
         if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;
-            if(next==acaNone)L.status=acaConverged;else{L.pivotRow=int(next);atomicAdd(active,1);}
-            leaves[blockIdx.x]=L;}
+            if(next==acaNone)L.status=acaConverged;else{L.pivotRow=int(next);}
+            }
         return;
     }
     const double pivot=R[jstar];
@@ -343,13 +341,37 @@ template<class Entry>__global__ void acaStep(Entry entry,AcaLeafState* leaves,do
         if(bad||!isfinite(term)||!isfinite(frobenius2)||!(frobenius2>0))L.status=acaNonfinite;
         else if(std::size_t(L.rank)==(rows<columns?rows:columns))L.status=acaConverged;
         else if(settled&&probeRow==acaNone)L.status=acaConverged;
-        else if(settled){L.probe=acaProbes;L.pivotRow=int(probeRow);atomicAdd(active,1);}
+        else if(settled){L.probe=acaProbes;L.pivotRow=int(probeRow);}
         else if(L.rank>=L.cap)L.status=acaRankCap;
         else if(nextRow==acaNone)L.status=acaConverged;
         // Factors of this rank already take as much as the dense leaf, and the rank only grows.
         else if(std::size_t(L.rank)*(rows+columns)>=rows*columns)L.status=acaDenseSmaller;
-        else{L.probe=0;L.pivotRow=int(nextRow);atomicAdd(active,1);}
-        leaves[blockIdx.x]=L;
+        else{L.probe=0;L.pivotRow=int(nextRow);}
+    }
+}
+// Each CTA advances its own leaf. A uniform CTA barrier publishes the state
+// before any thread enters the next step and reuses the step's work arrays.
+constexpr unsigned acaStepsPerWindow=8;
+template<class Entry>__global__ void acaWindow(Entry entry,AcaLeafState* leaves,double* scratch,double eps,
+                                               unsigned steps,int* progress){
+    __shared__ double values[acaThreads];__shared__ std::size_t indices[acaThreads];
+    __shared__ AcaLeafState state;
+    if(threadIdx.x==0)state=leaves[blockIdx.x];
+    __syncthreads();
+    if(state.status!=acaActive)return;
+    for(unsigned step=0;step<steps;++step){
+        // Snapshot shared state before thread zero mutates its local copy.
+        AcaLeafState local=state;
+        __syncthreads();
+        acaLeafStep(entry,local,scratch,eps,values,indices);
+        if(threadIdx.x==0)state=local;
+        __syncthreads();
+        if(state.status!=acaActive)break;
+    }
+    if(threadIdx.x==0){
+        leaves[blockIdx.x]=state;
+        if(state.status==acaActive)atomicAdd(progress,1);
+        atomicMax(progress+1,state.steps);
     }
 }
 __global__ void acaSigma(FlatDevice d,double* sigma,int* invalid){
@@ -360,6 +382,14 @@ __global__ void acaSigma(FlatDevice d,double* sigma,int* invalid){
 __global__ void acaReport(const AcaLeafState* leaves,std::size_t count,int* report){
     const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i>=count)return;
     report[2*i]=leaves[i].rank;report[2*i+1]=leaves[i].status;
+}
+struct AcaFactorPackSpan {std::size_t uSource,vSource,uTarget,vTarget,uCount,vCount;};
+__global__ void acaPackFactors(const AcaFactorPackSpan* spans,const double* source,double* target){
+    const auto span=spans[blockIdx.x];
+    for(std::size_t i=threadIdx.x;i<span.uCount;i+=blockDim.x)
+        target[span.uTarget+i]=source[span.uSource+i];
+    for(std::size_t i=threadIdx.x;i<span.vCount;i+=blockDim.x)
+        target[span.vTarget+i]=source[span.vSource+i];
 }
 struct AcaDenseSpan {std::size_t row,column,rows,columns,offset,first;};
 __global__ void acaDenseFill(FlatDevice d,const std::size_t* perm,const double* sigma,const AcaDenseSpan* spans,std::size_t count,
@@ -531,7 +561,7 @@ class FlatAcaOracle {
     bool compressed=false;std::size_t activeBytes=0;
     HostVector<AcaHostStart> hostStarts{HostFaultAllocator<AcaHostStart>("aca.host-starts")};
     HostVector<std::size_t> hostAt{HostFaultAllocator<std::size_t>("aca.host-index")};Buffer<AcaHostStart> deviceHosts;
-    Buffer<int> active;std::size_t statesBytes=0,reportBytes=0,activeCount=0;
+    Buffer<int> active;std::size_t statesBytes=0,reportBytes=0,activeCount=0,packBytes=0,peakPackBytes=0;
     // Upload the leaves of one batch, step them to the end and read back their (rank, status) pairs.
     template<class Entry>HostVector<int> runLeaves(const Entry& entry,const HostVector<AcaLeafState>& states,double eps,Buffer<double>& work,std::size_t scratch){
         check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));
@@ -539,13 +569,19 @@ class FlatAcaOracle {
         int running=int(states.size());
         // A step adds rank or retires one row, so rows + cap steps bound every leaf.
         std::size_t bound=0;for(const auto& s:states)bound=std::max(bound,s.rows+std::size_t(s.cap));
-        for(std::size_t step=0;running&&step<bound;++step){
-            check(cudaMemsetAsync(active.data,0,sizeof(int),stream));
-            acaStep<Entry><<<unsigned(states.size()),acaThreads,0,stream>>>(entry,deviceStates.data,work.data,eps,active.data);
+        int completedSteps=0;
+        for(std::size_t step=0;running&&step<bound;){
+            const unsigned window=unsigned(std::min<std::size_t>(acaStepsPerWindow,bound-step));
+            check(cudaMemsetAsync(active.data,0,2*sizeof(int),stream));
+            acaWindow<Entry><<<unsigned(states.size()),acaThreads,0,stream>>>(entry,deviceStates.data,work.data,eps,window,active.data);
             check(cudaGetLastError());++launches;
-            check(cudaMemcpyAsync(&running,active.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
-            activeCount+=sizeof(int);++stats.steps;
+            int progress[2]{};
+            check(cudaMemcpyAsync(progress,active.data,2*sizeof(int),cudaMemcpyDeviceToHost,stream));
+            check(cudaStreamSynchronize(stream));
+            running=progress[0];completedSteps=std::max(completedSteps,progress[1]);
+            activeCount+=sizeof(progress);step+=window;
         }
+        stats.steps+=std::size_t(completedSteps);
         if(running)throw std::runtime_error("ACA did not terminate within its step bound");
         Buffer<int> report;report.allocate(2*states.size());
         acaReport<<<unsigned((states.size()+127)/128),128,0,stream>>>(deviceStates.data,states.size(),report.data);check(cudaGetLastError());++launches;
@@ -571,12 +607,23 @@ class FlatAcaOracle {
     // U (rows x rank) and V (columns x rank) are leading slices of the scratch columns.
     void moveFactors(const HostVector<AcaLeafState>& states,const HostVector<Kept>& batchKept,const Buffer<double>& work,std::size_t chunkCount,std::size_t& live){
         if(!chunkCount)return;
-        flatReserve(checkedProduct(chunkCount,sizeof(double)),"Flat ACA factor storage would exceed the GPU reserve");
+        const auto factorBytes=checkedProduct(chunkCount,sizeof(double));
+        const auto spanBytes=checkedProduct(batchKept.size(),sizeof(AcaFactorPackSpan));
+        flatReserve(flatSum(factorBytes,spanBytes),"Flat ACA factor storage would exceed the GPU reserve");
         auto chunk=makeHostUnique<Buffer<double>>("aca.chunk");chunk->allocate(chunkCount);
-        for(const auto& k:batchKept){const auto& st=states[k.state];const auto& b=partition.blocks[k.block];
-            check(cudaMemcpyAsync(chunk->data+k.u,work.data+st.u,b.rows*k.rank*sizeof(double),cudaMemcpyDeviceToDevice,stream));
-            check(cudaMemcpyAsync(chunk->data+k.v,work.data+st.v,b.columns*k.rank*sizeof(double),cudaMemcpyDeviceToDevice,stream));}
-        check(cudaStreamSynchronize(stream));live+=checkedProduct(chunkCount,sizeof(double));chunks.push_back(std::move(chunk));
+        HostVector<AcaFactorPackSpan> spans{HostFaultAllocator<AcaFactorPackSpan>("aca.pack-spans")};
+        spans.reserve(batchKept.size());
+        for(const auto& k:batchKept){
+            const auto& st=states[k.state];const auto& b=partition.blocks[k.block];
+            spans.push_back({st.u,st.v,k.u,k.v,b.rows*k.rank,b.columns*k.rank});
+        }
+        Buffer<AcaFactorPackSpan> deviceSpans;
+        deviceSpans.upload(spans);
+        acaPackFactors<<<unsigned(spans.size()),128,0,stream>>>(deviceSpans.data,work.data,chunk->data);
+        check(cudaGetLastError());++launches;
+        check(cudaStreamSynchronize(stream));
+        packBytes=flatSum(packBytes,spanBytes);peakPackBytes=std::max(peakPackBytes,spanBytes);
+        live=flatSum(live,factorBytes);chunks.push_back(std::move(chunk));
         kept.insert(kept.end(),batchKept.begin(),batchKept.end());
     }
     // The hosts of the permuted charge order, and the host index at each permuted charge.
@@ -768,7 +815,7 @@ public:
     void compress(bool onlyNear=false){
         if(compressed)throw std::runtime_error("ACA oracle already compressed");
         // Prepared charges, sigma, the permutation and the active counter stay live through compression.
-        const auto n=block.charges();std::size_t live=flatSum(FlatPrepared::workspaceBytes(block),checkedProduct(n,2*sizeof(double))+sizeof(int));
+        const auto n=block.charges();std::size_t live=flatSum(FlatPrepared::workspaceBytes(block),checkedProduct(n,2*sizeof(double))+2*sizeof(int));
         flatReserve(live,"Flat ACA GPU reserve would be exceeded");
         prepared.prepare(block,stream,transfers,launches,invalidCode,false);
         sigma.allocate(n);const FlatDevice device=prepared.device();
@@ -793,7 +840,7 @@ public:
             return;
         }
         const auto maxRank=options.maxRank;std::size_t peakScratch=0;const auto acaStarted=std::chrono::steady_clock::now();
-        active.allocate(1);
+        active.allocate(2);
         if(options.expansionOrder){if(!admissible.empty())compressExpansion(admissible,live,peakScratch);}
         else{
         Buffer<std::size_t> perm;perm.upload(partition.permutation);
@@ -842,11 +889,12 @@ public:
         if(statesBytes)transfers.push_back({"aca_leaf_spans","H2D",statesBytes});
         if(reportBytes)transfers.push_back({"aca_leaf_status","D2H",reportBytes});
         if(activeCount)transfers.push_back({"aca_active_count","D2H",activeCount});
+        if(packBytes)transfers.push_back({"aca_factor_pack_spans","H2D",packBytes});
         for(const auto& k:kept){stats.rankSum+=k.rank;stats.maxRank=std::max(stats.maxRank,k.rank);
             const auto& b=partition.blocks[k.block];stats.factorCoefficients+=k.rank*(b.rows+b.columns);}
         stats.lowrankLeaves=kept.size();stats.denseLeaves=partition.blocks.size()-kept.size();
         for(std::size_t b=0;b<partition.blocks.size();++b)if(!rankOf[b])stats.denseCoefficients+=partition.blocks[b].rows*partition.blocks[b].columns;
-        ownedBytes=live+peakScratch;activeBytes=live;compressed=true;
+        ownedBytes=flatSum(live,flatSum(peakScratch,peakPackBytes));activeBytes=live;compressed=true;
     }
     template<class LeafType>HostVector<LeafType> leaves()const{
         if(!compressed)throw std::runtime_error("ACA oracle is not compressed");
