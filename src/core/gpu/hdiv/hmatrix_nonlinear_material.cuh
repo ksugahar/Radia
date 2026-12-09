@@ -68,7 +68,9 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
         return std::make_tuple(residual,energy,mat.linearizationEpoch);
     };
     for(int iteration=0;iteration<=options.maximumIterations;++iteration){
-        const auto [residual,energy,epoch]=evaluate(acceptedState,true);
+        const auto current=evaluate(acceptedState,true);
+        const double residual=std::get<0>(current),energy=std::get<1>(current);
+        const auto epoch=std::get<2>(current);
         result.residual=residual;
         result.energy=energy;
         if(!std::isfinite(residual)||!std::isfinite(energy))throw std::runtime_error("Nonfinite Newton original residual or energy");
