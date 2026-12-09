@@ -40,6 +40,6 @@ It saves JSON on success/failure, including serial/OpenMP native setup,
 transfer/solve/download, cold and warmed solve times, memory diagnostics and
 versions. It uses HDF5 input exchange, including for inputs exceeding 2 GB.
 
-Build through `Build.ps1 -AmsCudaOnly`. Staged artifacts remain isolated from the
-published runtime. Measurements on the GPU build host are diagnostics; formal
-CUDA MEX performance qualification is paused until an affordable GPU host exists. No GPU host is assigned.
+The historical build used `Build.ps1 -AmsCudaOnly` and isolated its staged
+artifacts from the published runtime. CUDA MEX performance qualification is
+paused until an affordable GPU host exists. No GPU host is assigned.

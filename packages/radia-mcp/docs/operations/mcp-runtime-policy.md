@@ -6,9 +6,9 @@ It does not relax numerical solver, native ABI or release acceptance.
 
 ## Host installation policy (updated 2026-10-04)
 
-development host is the only editable development host, using a dedicated local venv
-for maintainers and student contributors. designated wheel runtime consumes a verified wheel.
-designated wheel runtime editable installations are unsupported legacy state. Move them forward to
+The build host is the only editable development host, using a dedicated local venv
+for maintainers and student contributors. The designated wheel runtime consumes a verified wheel.
+Editable installations on the designated wheel runtime are unsupported legacy state. Move them forward to
 a verified wheel that includes the reviewed source changes; do not downgrade
 to an older published package just to remove editable metadata. Keep the
 release runtime separate from in-progress edits. The development rules below
@@ -132,8 +132,8 @@ separately, with host/client and observation time. When not checked, say so.
 ## Release completion
 
 For the independent radia-mcp release, completion requires passing the package release
-checks, verified publication, a verified wheel/fresh import on designated wheel runtime
-and a verified editable update/fresh import on 100, and designated wheel runtime client reconnection with live source and harmless-tool checks.
+checks, verified publication, a verified wheel/fresh import on the designated wheel runtime
+and a verified editable update/fresh import on 100, and client reconnection on the designated wheel runtime with live source and harmless-tool checks.
 The designated wheel runtime check must cover affected servers/contracts, not an unrelated tool.
 
 Existing clients on 100 may load the update at their next normal restart.

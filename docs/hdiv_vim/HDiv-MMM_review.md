@@ -66,8 +66,8 @@ The current source sizes are:
 | `src/radia/vim/_hysteresis.py` | 778 | Stateful B-input material stepping |
 | `src/radia/vim/_field_batch.py` | 735 | Persistent field and vector-potential surfaces |
 
-Wall-clock performance claims are intentionally limited to measurements made
-on the Windows build host for CPU checks and on Flow2 for Linux CPU or Python GPU checks.
+The Windows build host runs focused CPU checks. GPU speed claims compare
+Flow2 Type II GB200 results with the 16-thread Flow2 Type I CPU reference.
 
 ## Executive assessment
 
