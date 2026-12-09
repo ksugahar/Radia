@@ -46,7 +46,7 @@ struct MaterialPreconditionGraph {
     }
     void launch(cudaStream_t stream){check(cudaGraphLaunch(executable,stream));}
 };
-struct MaterialSolution {HostVector<double> x;int iterations=0;double relativeResidual=0;std::size_t ownedBytes=0,preconditionerGraphLaunches=0;};
+struct MaterialSolution {HostVector<double> x;int iterations=0;double relativeResidual=0;std::size_t ownedBytes=0,preconditionerGraphLaunches=0,scalarResultBytes=0;};
 __global__ void scaledDiagonal(std::size_t n,double invChi,const double* mass,double* d){auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i<n)d[i]=invChi*mass[i];}
 // Checked host mass uploaded once (linear route and the MATLAB gateway).
 struct HostMass {
@@ -75,9 +75,13 @@ struct HostMass {
     MassOperand operand(){return {&map,diagonal.data,bound,n,bytes,hasBound};}
 };
 template<class Allocator>
-inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mass,const std::vector<double,Allocator>& rhs,double invChi,double tolerance,int maxIterations,const double* massFactorData,bool massPolynomial,bool polynomialGraph,bool massChebyshev,int chebyshevDegree,double chebyshevLowerFraction,const std::function<void(const double*,double*,cudaStream_t)>& materialAction){
+inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mass,const std::vector<double,Allocator>& rhs,double invChi,double tolerance,int maxIterations,const double* massFactorData,bool massPolynomial,bool polynomialGraph,bool massChebyshev,int chebyshevDegree,double chebyshevLowerFraction,const std::function<void(const double*,double*,cudaStream_t)>& materialAction,
+    const double* externalRhs=nullptr,double* externalSolution=nullptr){
     const auto n=op.dimension();
-    if(!op.isDemag()||!mass.map||!mass.diagonal||mass.n!=n||rhs.size()!=n||n>2147483647u||!std::isfinite(invChi)||invChi<=0||!std::isfinite(tolerance)||tolerance<=0||tolerance>1.e-6||maxIterations<1||maxIterations>100000)
+    const bool residentVectors=externalRhs!=nullptr;
+    if(residentVectors!=(externalSolution!=nullptr)||(residentVectors&&!rhs.empty()))
+        throw std::invalid_argument("Resident PCG requires paired device vectors");
+    if(!op.isDemag()||!mass.map||!mass.diagonal||mass.n!=n||(!residentVectors&&rhs.size()!=n)||n>2147483647u||!std::isfinite(invChi)||invChi<=0||!std::isfinite(tolerance)||tolerance<=0||tolerance>1.e-6||maxIterations<1||maxIterations>100000)
         throw std::invalid_argument("Invalid linear material PCG configuration");
     if(polynomialGraph&&!massPolynomial&&!massChebyshev)throw std::invalid_argument("Material graph requires fixed polynomial preconditioner");
     if(chebyshevDegree<1||chebyshevDegree>64||!std::isfinite(chebyshevLowerFraction)||chebyshevLowerFraction<=0||chebyshevLowerFraction>=1)throw std::invalid_argument("Invalid fixed Chebyshev configuration");
@@ -90,18 +94,21 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
     // makes I-omega Ahat positive semidefinite, hence this inverse action
     // is strictly SPD even without claiming an exact mass inverse.
     const double spectralBound=(massPolynomial||massChebyshev)?mass.bound:1.,polynomialOmega=1./spectralBound;
-    MaterialSolution result;result.ownedBytes=checkedProduct(n,8*sizeof(double))+mass.bytes;
+    MaterialSolution result;result.ownedBytes=checkedProduct(n,(residentVectors?7:8)*sizeof(double))+mass.bytes;
     if(massChebyshev)result.ownedBytes+=checkedProduct(n,sizeof(double));
     std::size_t free,total;check(cudaMemGetInfo(&free,&total));const auto reserve=std::max(std::size_t(2)<<30,total/5);
     if(free<=reserve||result.ownedBytes>free-reserve)throw std::runtime_error("Material PCG GPU memory reserve exceeded");
     auto stream=op.executionStream();BlasHandle blas(stream);DeviceMap& m=*mass.map;
-    Buffer<double> b,x,r,z,p,ap,mx,d;b.upload(rhs);d.allocate(n);
+    Buffer<double> b,x,r,z,p,ap,mx,d;
+    if(!residentVectors)b.upload(rhs);
+    const double* rhsDevice=residentVectors?externalRhs:b.data;
+    d.allocate(n);
     scaledDiagonal<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mass.diagonal,d.data);check(cudaGetLastError());
     for(auto* v:{&x,&r,&z,&p,&ap,&mx})v->allocate(n);
     Buffer<double> chebyshevDirection;if(massChebyshev)chebyshevDirection.allocate(n);
     const bool massCholesky=massFactorData!=nullptr;
-    check(cudaMemsetAsync(x.data,0,n*sizeof(double),stream));check(cudaMemcpyAsync(r.data,b.data,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));
-    auto dot=[&](const double* a,const double* b){double v;blasCheck(cublasDdot(blas.value,int(n),a,1,b,1,&v));if(!std::isfinite(v))throw std::runtime_error("Nonfinite PCG reduction");return v;};
+    check(cudaMemsetAsync(x.data,0,n*sizeof(double),stream));check(cudaMemcpyAsync(r.data,rhsDevice,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));
+    auto dot=[&](const double* a,const double* b){double v;blasCheck(cublasDdot(blas.value,int(n),a,1,b,1,&v));if(!std::isfinite(v))throw std::runtime_error("Nonfinite PCG reduction");result.scalarResultBytes+=sizeof(double);return v;};
     auto apply=[&](const double* v){op.applyDevice(v,ap.data);if(materialAction)materialAction(v,mx.data,stream);else m.apply(v,mx.data,stream);materialSum<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mx.data,ap.data);check(cudaGetLastError());};
     auto polynomialSubmit=[&](){
         check(cudaMemsetAsync(z.data,0,n*sizeof(double),stream));
@@ -144,7 +151,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             blasCheck(cublasDtrsv(blas.value,CUBLAS_FILL_MODE_LOWER,CUBLAS_OP_T,CUBLAS_DIAG_NON_UNIT,int(n),massFactorData,int(n),z.data,1));
         }else{pcgPrecondition<<<unsigned((n+255)/256),256,0,stream>>>(n,d.data,r.data,z.data);check(cudaGetLastError());}
     };
-    const double b2=dot(b.data,b.data);if(b2<0)throw std::runtime_error("Invalid RHS norm");
+    const double b2=dot(rhsDevice,rhsDevice);if(b2<0)throw std::runtime_error("Invalid RHS norm");
     if(b2>0){
         precondition();check(cudaMemcpyAsync(p.data,z.data,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));double rz=dot(r.data,z.data);
         bool converged=false;
@@ -153,7 +160,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             double alpha=rz/pap;if(!std::isfinite(alpha))throw std::runtime_error("Invalid PCG step");
             pcgUpdate<<<unsigned((n+255)/256),256,0,stream>>>(n,alpha,p.data,ap.data,x.data,r.data);check(cudaGetLastError());result.iterations=k+1;
             if(dot(r.data,r.data)<=tolerance*tolerance*b2){
-                apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,b.data,ap.data,r.data);check(cudaGetLastError());
+                apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
                 if(dot(r.data,r.data)<=tolerance*tolerance*b2){converged=true;break;}
                 // Residual replacement restarts CG; never report recursive
                 // convergence when the original equation fails its gate.
@@ -163,7 +170,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             pcgDirection<<<unsigned((n+255)/256),256,0,stream>>>(n,beta,z.data,p.data);check(cudaGetLastError());rz=next;
         }
         if(!converged){
-            apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,b.data,ap.data,r.data);check(cudaGetLastError());
+            apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
             const double actual=std::sqrt(dot(r.data,r.data)/b2);
             std::ostringstream message;message.precision(17);
             message<<"Material PCG failed true residual convergence: iterations="<<result.iterations
@@ -171,10 +178,17 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             throw std::runtime_error(message.str());
         }
     }
-    apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,b.data,ap.data,r.data);check(cudaGetLastError());
+    apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
     result.relativeResidual=b2>0?std::sqrt(dot(r.data,r.data)/b2):std::sqrt(dot(r.data,r.data));
     if(result.relativeResidual>tolerance||!std::isfinite(result.relativeResidual))throw std::runtime_error("Material PCG true residual rejected");
-    result.x.resize(n);check(cudaMemcpyAsync(result.x.data(),x.data,n*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));return result;
+    if(residentVectors){
+        check(cudaMemcpyAsync(externalSolution,x.data,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));
+    }else{
+        result.x.resize(n);
+        check(cudaMemcpyAsync(result.x.data(),x.data,n*sizeof(double),cudaMemcpyDeviceToHost,stream));
+    }
+    check(cudaStreamSynchronize(stream));
+    return result;
 }
 __global__ void densifyMassRows(std::size_t n,const std::size_t* offsets,const std::size_t* indices,const double* values,double* dense){
     auto row=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(row>=n)return;

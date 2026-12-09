@@ -522,7 +522,7 @@ struct FlatAcaStats {
 // Compress before the resident plan exists (ranks size the plan), then
 // materialize into the resident coefficients on its stream. Factors move D2D.
 class FlatAcaOracle {
-    const FlatBlock& block;FlatAcaOptions options;FlatAcaPartition partition;
+    const FlatBlock& block;FlatAcaOptions options;FlatAcaPartition partition;bool nearOnly=false;
     FlatPrepared prepared;Buffer<double> sigma;cudaStream_t stream=nullptr;
     struct Kept {std::size_t block,rank,chunk,u,v,state;};
     HostVector<Kept> kept{HostFaultAllocator<Kept>("aca.kept")};
@@ -765,7 +765,7 @@ public:
     FlatAcaOracle(const FlatAcaOracle&)=delete;FlatAcaOracle& operator=(const FlatAcaOracle&)=delete;
     ~FlatAcaOracle(){if(stream){cudaStreamSynchronize(stream);resourceReleased(cudaStreamDestroy(stream)==cudaSuccess);}}
     const HostVector<std::size_t>& permutation()const{return partition.permutation;}
-    void compress(){
+    void compress(bool onlyNear=false){
         if(compressed)throw std::runtime_error("ACA oracle already compressed");
         // Prepared charges, sigma, the permutation and the active counter stay live through compression.
         const auto n=block.charges();std::size_t live=flatSum(FlatPrepared::workspaceBytes(block),checkedProduct(n,2*sizeof(double))+sizeof(int));
@@ -779,6 +779,19 @@ public:
         HostVector<std::size_t> admissible{HostFaultAllocator<std::size_t>("aca.admissible")};
         for(std::size_t b=0;b<partition.blocks.size();++b)if(partition.blocks[b].admissible)admissible.push_back(b);
         stats.admissibleBlocks=admissible.size();
+        if(onlyNear){
+            if(!prepared.hex||!block.hostTypes.empty()||!block.images.empty()||options.expansionOrder)
+                throw std::invalid_argument("The near-only Gram requires a direct pure HEX geometry");
+            nearOnly=true;
+            for(const auto& leaf:partition.blocks)if(!leaf.admissible){
+                ++stats.denseLeaves;
+                stats.denseCoefficients=flatSum(stats.denseCoefficients,checkedProduct(leaf.rows,leaf.columns));
+            }
+            stats.structuredHexReuse=prepared.hexPrepared.structuredReuse;
+            stats.hexReusedDirections=prepared.hexPrepared.reusedDirections;
+            ownedBytes=live;activeBytes=live;compressed=true;
+            return;
+        }
         const auto maxRank=options.maxRank;std::size_t peakScratch=0;const auto acaStarted=std::chrono::steady_clock::now();
         active.allocate(1);
         if(options.expansionOrder){if(!admissible.empty())compressExpansion(admissible,live,peakScratch);}
@@ -839,6 +852,7 @@ public:
         if(!compressed)throw std::runtime_error("ACA oracle is not compressed");
         HostVector<LeafType> result;result.reserve(partition.blocks.size());
         for(std::size_t b=0;b<partition.blocks.size();++b){const auto& s=partition.blocks[b];
+            if(nearOnly&&s.admissible)continue;
             LeafType leaf{};leaf.row=s.row;leaf.column=s.column;leaf.rows=s.rows;leaf.columns=s.columns;leaf.rank=rankOf[b];leaf.deferred=true;
             result.push_back(std::move(leaf));}
         return result;
@@ -846,7 +860,7 @@ public:
     void fillDense(const Plan& p,double* coefficients,const std::size_t* devicePermutation,double* scale,cudaStream_t residentStream){
         if(!compressed)throw std::runtime_error("ACA oracle is not compressed");
         const auto n=block.charges();
-        if(p.n!=n||p.permutation.size()!=n||p.deferredLowrank.size()!=kept.size()||p.deferredDense.size()+kept.size()!=partition.blocks.size()||!p.uploads.empty())
+        if(p.n!=n||p.permutation.size()!=n||p.deferredLowrank.size()!=kept.size()||p.deferredDense.size()+kept.size()!=(nearOnly?stats.denseLeaves:partition.blocks.size())||!p.uploads.empty())
             throw std::invalid_argument("ACA plan does not match its compressed partition");
         for(std::size_t i=0;i<n;++i)if(p.permutation[i]!=partition.permutation[i])throw std::invalid_argument("ACA plan permutation mismatch");
         // Plan spans follow leaf order; kept leaves are in admissible-block order.
