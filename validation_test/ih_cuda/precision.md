@@ -3,9 +3,9 @@
 > This is a historical Windows GPU precision protocol. Current Python GPU validation uses lab GB200 outside CI.
 
 FP32 and mixed precision were first explored on the build host's former
-RTX 5000 (historical; the build host no longer runs GPU work). The historical Windows precision protocol retained FP64. Current Python GPU precision evaluation runs on Flow2 Type II GB200. Hardware selects a candidate, not numerical acceptance. FP64 remains the
-reference and the current released precision until the complete physical case
-passes the gates below.
+RTX 5000. The Windows protocol retained FP64. Current Python GPU precision
+evaluation runs on Flow2 Type II GB200. FP64 remains the reference and the
+released precision until the complete physical case passes the gates below.
 
 ## First candidate: FP32 preconditioning, FP64 outer iteration
 
