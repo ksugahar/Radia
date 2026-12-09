@@ -7,6 +7,14 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add `radia_mcp.geometry_ir`: field lines and flux surfaces held once as exact
+  B-spline geometry in a JSON IR (metres), written to STEP through build123d /
+  OCCT and to an OpenUSD text layer (NurbsCurves, NurbsPatch, mirrors as
+  references), each with a read-back check against the IR.  A doubly periodic
+  flux surface becomes one closed face with seam edges only, which Cubit
+  validates without the self-intersection an open one-turn patch reports.
+  Library only for now; no MCP tool yet.
+
 - Rename three servers whose names did not say what they hold:
   `ih` -> `induction-heating` (module `radia_mcp.induction_heating`, tools
   `induction_heating_peec` / `_sibc` / `_esim` / `_team36_contract` /
