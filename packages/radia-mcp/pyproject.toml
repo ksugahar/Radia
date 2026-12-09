@@ -24,8 +24,7 @@ dependencies = [
 [project.optional-dependencies]
 maintenance = ["tomlkit>=0.13,<1"]
 # build123d analysis uses check-vol (radia.vol_check; no Cubit licence), Netgen and the
-# post-migration Radia serializer. Radia pins the matched Netgen/NGSolve fork pair
-# (r21 and later); radia-mcp never pins the fork itself.
+# Radia serializer. Radia owns the matched Netgen/NGSolve fork pins.
 build123d = [
     "build123d>=0.6",
     "Pillow>=10.0",

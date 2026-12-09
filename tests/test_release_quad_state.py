@@ -40,8 +40,8 @@ def test_wheel_installer_verifies_the_locked_fork_pair_after_install(monkeypatch
 
 def test_solver_dependency_versions_come_from_exact_metadata_pins():
     assert module._solver_dependency_pins() == {
-        "ngsolve-radia": "6.2.2608.post2000",
-        "netgen-mesher-radia": "6.2.2608.post2000",
+        "ngsolve-radia": "6.2.2608.post2003",
+        "netgen-mesher-radia": "6.2.2608.post2003",
     }
 
 

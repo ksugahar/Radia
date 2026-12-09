@@ -1,39 +1,39 @@
 {
   "sources": {
-    "ngsolve": "64b5740ffef96fdba1d69302309e27ce77aeaddc",
-    "netgen": "5cc30b72d996e523cda2293469c2c60de99d9b64"
+    "ngsolve": "5505464d645ea6a48931f9d61af464072377ac0d",
+    "netgen": "437f978361b9f7e6334581a0e0d856c9d00ee9ef"
   },
   "wheels": {
     "netgen-mesher-radia": {
-      "filename": "netgen_mesher_radia-6.2.2608.post2000-cp312-cp312-win_amd64.whl",
-      "version": "6.2.2608.post2000",
-      "url": "https://files.pythonhosted.org/packages/29/92/1ceda84ad88c5fb25c5d358807fde44cbad29e7147dc0976862e17d26ef4/netgen_mesher_radia-6.2.2608.post2000-cp312-cp312-win_amd64.whl",
-      "sha256": "f00dd06037559c4665619a766bf551b3ce00d8ca3a4e9d528d65df1e973bae91"
+      "filename": "netgen_mesher_radia-6.2.2608.post2003-cp312-cp312-win_amd64.whl",
+      "version": "6.2.2608.post2003",
+      "url": "https://files.pythonhosted.org/packages/a5/98/dde766908a1f6744f58279914df7c2c9a377fab914e166ea6835a2de07f1/netgen_mesher_radia-6.2.2608.post2003-cp312-cp312-win_amd64.whl",
+      "sha256": "69f34367690d9913cd4277133af13819e67776e5a1a8f3bc3cb9613ffb20f388"
     },
     "ngsolve-radia": {
-      "filename": "ngsolve_radia-6.2.2608.post2000-cp312-cp312-win_amd64.whl",
-      "version": "6.2.2608.post2000",
-      "url": "https://files.pythonhosted.org/packages/9f/a5/00758a83fc25f3d1805aba4eb05a243df8273e02e0a8d8edd48a4b2be502/ngsolve_radia-6.2.2608.post2000-cp312-cp312-win_amd64.whl",
-      "sha256": "a89cd2381af16adeda03dec2b28b9e63e1440d039960424017ef25cda1d3618b"
+      "filename": "ngsolve_radia-6.2.2608.post2003-cp312-cp312-win_amd64.whl",
+      "version": "6.2.2608.post2003",
+      "url": "https://files.pythonhosted.org/packages/e7/11/20fbd751d25ebf8267006ff7b9a1ecf30f9b109b0db7c9c4c97cc08b1e4d/ngsolve_radia-6.2.2608.post2003-cp312-cp312-win_amd64.whl",
+      "sha256": "831a239cdb7629716464fc738f7caabb6c5388583649361cd39c019914aa7147"
     }
   },
   "linux_x86_64_wheels": {
     "netgen-mesher-radia": {
-      "filename": "netgen_mesher_radia-6.2.2608.post2000-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "version": "6.2.2608.post2000",
-      "url": "https://files.pythonhosted.org/packages/de/a5/c9bb94cd240ef05c47cbda2970a977bfd15af8b6adcbd5bd690212e60775/netgen_mesher_radia-6.2.2608.post2000-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "0284e97240ff1304f664c9d823abd316ad3063d1c160108fc6d38c600b2b0251"
+      "filename": "netgen_mesher_radia-6.2.2608.post2003-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "version": "6.2.2608.post2003",
+      "url": "https://files.pythonhosted.org/packages/0b/eb/ffb1dce6d6cf615ca0bc5285f28bd8fc8195312ca51220e6e6f9d2accebc/netgen_mesher_radia-6.2.2608.post2003-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "5bb92bd1cb7b8cf430470958d62062d3f3506a83c33395f8ee2271721ba92eca"
     },
     "ngsolve-radia": {
-      "filename": "ngsolve_radia-6.2.2608.post2000-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "version": "6.2.2608.post2000",
-      "url": "https://files.pythonhosted.org/packages/5e/88/ceb243993ed2cd529d666d1f42f666114eb1e3db8e4abe09e140b157316c/ngsolve_radia-6.2.2608.post2000-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "9249f4c2c7ac7cc25227b7e1f2fa8c645ce224a5478b54610bfdd8d3ee0c4ec1"
+      "filename": "ngsolve_radia-6.2.2608.post2003-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "version": "6.2.2608.post2003",
+      "url": "https://files.pythonhosted.org/packages/26/44/884b5aa427231bb0167a7b9048479a013c12e32afca8273217ca82623a7e/ngsolve_radia-6.2.2608.post2003-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "cb21c196d9b82b9b83ef58d4978a1b5c6e34e620a47f2c8de69fbac48c2254fe"
     }
   },
   "dlls": {
-    "ngcore.dll": "81da945a6f2003b648260946d75c8a215bd5bcf269c5c3480c86891731c0bdfb",
-    "nglib.dll": "079e23d8a0b849b4ffb5aba1042aafdc17048c0b61171637ddd38c33fcc93a93",
-    "libngsolve.dll": "f8f4f8236191e1f38930279ecbcba373294c6f67101f688f1d4dce8d5ab9c211"
+    "ngcore.dll": "4f03bfeb8ad12e2331004f6d60a5d1e8265ada7bb49bddf20e793bf39a9e89ea",
+    "nglib.dll": "0b5fa29f16ed00e9784d83f9d2812fd76a9a3591b898c20134192c71357a3e25",
+    "libngsolve.dll": "eb7c0e3392a2ed2209fed5e5fbbf85ac437582e43e49b4afac47dae20a27b52c"
   }
 }

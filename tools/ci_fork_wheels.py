@@ -1,4 +1,4 @@
-"""Install and verify the locked r18 CPU fork wheels in an isolated CI venv."""
+"""Install and verify the locked CPU fork wheels in an isolated CI venv."""
 import argparse
 import hashlib
 import importlib.metadata
@@ -26,7 +26,7 @@ def platform_lock(lock):
         return lock
     if sys.platform == "linux" and machine == "x86_64":
         return {**lock, "wheels": lock["linux_x86_64_wheels"], "dlls": {}}
-    raise RuntimeError(f"No accepted r18 CPU wheel lock for {sys.platform}/{machine}")
+    raise RuntimeError(f"No accepted CPU wheel lock for {sys.platform}/{machine}")
 
 
 def verify_installed(lock):

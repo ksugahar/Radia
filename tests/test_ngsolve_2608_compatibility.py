@@ -44,22 +44,13 @@ def _dependencies(path: Path) -> set[str]:
 
 def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
     from packaging.requirements import Requirement
-    from radia._fe_sdk_identity import FLOW2_INTEL_VERSIONS, SERIES_VERSIONS, verify_fork_distributions
+    from radia._fe_sdk_identity import verify_fork_distributions
 
     names = {"ngsolve-radia", "netgen-mesher-radia"}
     pins = {req.name: str(req.specifier) for req in map(Requirement, _dependencies(ROOT / "pyproject.toml"))
             if req.name in names}
     installed = verify_fork_distributions()
     assert set(pins) == names
-    if all(installed[name] == SERIES_VERSIONS[name] for name in names):
-        assert ng.__version__.endswith("-g847d1dbf3")
-        return
-    if all(installed[name] == FLOW2_INTEL_VERSIONS[name] for name in names):
-        assert ng.__version__.endswith("-gbb4606dff")
-        return
-    if installed["ngsolve-radia"].startswith("6.2.2608+radia."):
-        assert ng.__version__.endswith("-g" + FORK_LOCK["sources"]["ngsolve"][:9])
-        return
     for name in names:
         assert pins[name] == "==" + installed[name]
         assert installed[name] == FORK_LOCK["wheels"][name]["version"]
@@ -69,30 +60,26 @@ def test_ngsolve_netgen_runtime_matches_radia_exact_package_pins():
 @pytest.mark.parametrize(
     ("system", "machine", "netgen", "ngsolve", "upstream", "allowed"),
     [
-        ("win32", "AMD64", "post2000", "post2000", None, True),
-        ("win32", "AMD64", "post140.dev0", "post523.dev0", None, True),
-        ("linux", "x86_64", "post140.dev0", "post523.dev0", None, True),
-        ("linux", "x86_64", "post2000", "post523.dev0", None, False),
-        ("linux", "x86_64", "post2000", "post2000", None, True),
-        ("linux", "x86_64", "post2001", "post2001", None, True),
-        ("linux", "x86_64", "post2000", "post2001", None, False),
-        ("linux", "x86_64", "+radia.e7309812", "+radia.0e9c9710e.cpu", None, True),
-        ("linux", "aarch64", "+radia.e7309812", "+radia.0e9c9710e.cuda", None, True),
-        ("linux", "aarch64", "+radia.e7309812", "+radia.0e9c9710e.cpu", None, False),
-        ("linux", "aarch64", "post2000", "post2000", None, True),
-        ("linux", "aarch64", "post137", "post493", None, False),
-        ("linux", "x86_64", "post2000", "+radia.0e9c9710e.cpu", None, False),
-        ("win32", "AMD64", "+radia.e7309812", "+radia.0e9c9710e.cuda", None, False),
-        ("win32", "AMD64", "post2000", "post2000", "6.2.2608", False),
+        ("win32", "AMD64", "post2003", "post2003", None, True),
+        ("linux", "x86_64", "post2003", "post2003", None, True),
+        ("win32", "AMD64", "post2000", "post2000", None, False),
+        ("linux", "x86_64", "post2001", "post2001", None, False),
+        ("win32", "AMD64", "post140.dev0", "post523.dev0", None, False),
+        ("linux", "x86_64", "post2003", "post2001", None, False),
+        ("linux", "aarch64", "post2003", "post2003", None, True),
+        ("linux", "aarch64", "post2002", "post2003", None, False),
+        ("linux", "aarch64", "post2003", "post2002", None, False),
+        ("win32", "ARM64", "post2003", "post2003", None, False),
+        ("win32", "AMD64", "post2003", "post2003", "6.2.2608", False),
     ],
 )
-def test_r18_distribution_guard_checks_platform_and_complete_pairs(
+def test_distribution_guard_checks_platform_and_complete_pairs(
     monkeypatch, system, machine, netgen, ngsolve, upstream, allowed
 ):
     from radia import _fe_sdk_identity as identity
 
     def full_version(suffix):
-        return "6.2.2608" + ("." if suffix.startswith("post") else "") + suffix
+        return "6.2.2608." + suffix
 
     installed = {
         "netgen-mesher-radia": full_version(netgen),

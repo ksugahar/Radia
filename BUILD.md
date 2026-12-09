@@ -13,7 +13,7 @@ build inputs into that environment:
 
 ```powershell
 python -m pip install --upgrade pip
-python -m pip install ngsolve-radia==6.2.2608.post2000 netgen-mesher-radia==6.2.2608.post2000 `
+python -m pip install ngsolve-radia==6.2.2608.post2003 netgen-mesher-radia==6.2.2608.post2003 `
   "mkl-devel>=2026,<2027" pybind11==3.0.2 ninja cmake build wheel
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -Rebuild -Test -BuildJobs 1
 ```
@@ -119,7 +119,7 @@ active.
 ### NGSolve or Netgen mismatch
 
 ```powershell
-python -c "import importlib.metadata as m, ngsolve; print(ngsolve.__version__); print(m.version('netgen-mesher'))"
+python -c "import importlib.metadata as m; print(m.version('ngsolve-radia')); print(m.version('netgen-mesher-radia'))"
 ```
 
 Both versions must match `pyproject.toml`. Rebuild every extension that links
@@ -128,7 +128,8 @@ their C++ ABI after either pin changes.
 ### MKL not found
 
 ```powershell
-python -m pip install --upgrade --force-reinstall "mkl-devel>=2026,<2027"
+$mklVersion = python -c "from importlib.metadata import version; print(version('mkl'))"
+python -m pip install --force-reinstall "mkl-devel==$mklVersion"
 python -c "import pathlib,sys; print(pathlib.Path(sys.prefix) / 'Library')"
 ```
 
@@ -142,7 +143,7 @@ Inspect the imported path and dependency versions before copying files:
 
 ```powershell
 python -c "import radia; print(radia.__file__)"
-python -m pip show radia ngsolve netgen-mesher mkl
+python -m pip show radia ngsolve-radia netgen-mesher-radia mkl
 ```
 
 For an editable-source mismatch, use the `verify-deploy` skill. For a release,

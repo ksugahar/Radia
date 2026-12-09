@@ -24,11 +24,8 @@ spec.loader.exec_module(builder)
 @pytest.mark.parametrize(
     ("machine", "netgen", "ngsolve"),
     [
-        ("x86_64", "6.2.2608.post140.dev0", "6.2.2608.post523.dev0"),
-        ("x86_64", "6.2.2608.post2000", "6.2.2608.post2000"),
-        ("aarch64", "6.2.2608.post2000", "6.2.2608.post2000"),
-        ("x86_64", "6.2.2608+radia.e7309812", "6.2.2608+radia.0e9c9710e.cpu"),
-        ("aarch64", "6.2.2608+radia.e7309812", "6.2.2608+radia.0e9c9710e.cuda"),
+        ("x86_64", "6.2.2608.post2003", "6.2.2608.post2003"),
+        ("aarch64", "6.2.2608.post2003", "6.2.2608.post2003"),
     ],
 )
 def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, machine, netgen, ngsolve):
@@ -43,11 +40,10 @@ def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, mac
     monkeypatch.setattr(builder.platform, "machine", lambda: machine)
     monkeypatch.setattr(metadata, "version", installed_version)
     assert builder.check_versions() == pins
-    if ngsolve.endswith(".dev0"):
-        pins["netgen-mesher-radia"] = "6.2.2608.post2000"
-        with pytest.raises(ImportError, match="post523.dev0"):
-            builder.check_versions()
-        pins["netgen-mesher-radia"] = netgen
+    pins["netgen-mesher-radia"] = "6.2.2608"
+    with pytest.raises(ImportError, match="Expected .*; found"):
+        builder.check_versions()
+    pins["netgen-mesher-radia"] = netgen
     pins["netgen-mesher"] = "6.2.2608"
     with pytest.raises(ImportError, match="found netgen-mesher=6.2.2608"):
         builder.check_versions()

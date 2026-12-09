@@ -169,7 +169,9 @@ jobs:
           # the run-local venv. Do not assume a developer-machine install.
           & $ciPython -I tools/verify_public_fe_sdk.py install
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir mkl-devel pybind11==3.0.2 ninja pyyaml
+          $mklVersion = & $ciPython -I -c "from importlib.metadata import version; print(version('mkl'))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $ciPython -m pip install --upgrade --force-reinstall --no-cache-dir "mkl-devel==$mklVersion" pybind11==3.0.2 ninja pyyaml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $ngsolveRoot = (& $ciPython -c "import ngsolve,pathlib; print(pathlib.Path(ngsolve.__file__).parent)").Trim()

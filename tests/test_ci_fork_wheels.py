@@ -82,7 +82,7 @@ def _installed(tmp_path, monkeypatch, versions, dll=b"good"):
     monkeypatch.setattr(fork.importlib.metadata, "version", installed_version)
     monkeypatch.setattr(fork.importlib.util, "find_spec",
                         lambda name: SimpleNamespace(submodule_search_locations=[str(prefix / name)]))
-    return {"wheels": {"ngsolve-radia": {"version": "6.2.2608.post2000"}},
+    return {"wheels": {"ngsolve-radia": {"version": "6.2.2608.post2003"}},
             "dlls": {"nglib.dll": hashlib.sha256(b"good").hexdigest()}, "sources": {"ok": True}}
 
 
@@ -96,13 +96,13 @@ def test_verify_rejects_a_stock_or_other_variant_version(tmp_path, monkeypatch):
 
 def test_verify_rejects_a_replaced_native_library(tmp_path, monkeypatch):
     """Guards: the installed Netgen DLL bytes are bound to the locked fork build."""
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2000"}, dll=b"stock")
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2003"}, dll=b"stock")
     with pytest.raises(RuntimeError, match="Incorrect installed DLL: nglib.dll"):
         fork.verify_installed(lock)
 
 
 def test_verify_accepts_the_locked_installation(tmp_path, monkeypatch):
-    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2000"})
+    lock = _installed(tmp_path, monkeypatch, {"ngsolve-radia": "6.2.2608.post2003"})
     assert fork.verify_installed(lock) == {"ok": True}
 
 

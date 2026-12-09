@@ -41,8 +41,8 @@ dependencies = [
     "intel-cmplr-lib-rt>=2026,<2027; platform_machine != 'aarch64' and platform_machine != 'arm64'",
     # Build native extensions against the exact fork SDK used by the wheel runtime.
     # Both distributions retain the ngsolve and netgen module names.
-    "ngsolve-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
-    "netgen-mesher-radia==6.2.2608.post2000; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "ngsolve-radia==6.2.2608.post2003; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "netgen-mesher-radia==6.2.2608.post2003; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]
