@@ -89,6 +89,6 @@ tightening):
   simultaneous ordinary bulk nonlinear B-H update, hysteretic/rotational skin
   state, or multidimensional corner cell.
 
-Most focused lanes remain validation host-runnable. The mapped HEX BDM2 production run was
+Run focused Windows CPU checks on the build host. The mapped HEX BDM2 production run was
 about 5 min on historical_cpu_worker; the q10/q16 versus q11/q20 reference was about 8 min. Run
 future heavy workloads on the development/build host in an isolated job. The development/build host also permits isolated heavy numerical validation.

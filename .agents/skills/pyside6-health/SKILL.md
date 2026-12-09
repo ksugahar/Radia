@@ -6,7 +6,7 @@ description: Guard the boundary between retired Radia desktop panels and Corefor
 # PySide6 Boundary Guard
 
 Radia's production application interface is Simulink. Normal Radia Python on
-any host (build host, validation host, user machines) must not gain a PySide6
+any supported machine must not gain a PySide6
 dependency.
 
 Coreform Cubit's embedded Python owns its bundled PySide6 and the in-Cubit

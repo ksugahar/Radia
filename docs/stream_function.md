@@ -207,7 +207,7 @@ block and register it in the application interface manifest.
 - **vs the Fortran reference** `coil_solver.f90` (`method_aca_tsvd_1/2`, a
   faithful port of the same HACApK ACA+): identical `k_aca` and
   `||S_f90 - S_radia|| / ||S_f90|| ~ 1e-15` for both methods
-  (`tests/test_stream_function.py::test_matches_f90_reference`, validation host-only).
+  (`tests/test_stream_function.py::test_matches_f90_reference`, requires the independent Fortran reference).
 - **magnetic-material path**: `test_radia_field_kernel_magnets` factors the
   fixed-magnet field matrix of a permanent-magnet array to `< 1e-5`.
 

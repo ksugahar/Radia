@@ -11,8 +11,8 @@ Implementation consistency, checked convergence/true residuals, per-element
 temperature and heat state, complete reaction coupling, Simulink repeated-run
 and cleanup checks, exact-artifact distribution and documented limitations
 remain required. This permission does not certify the physical model or waive
-unsupported-input errors. Already-running NGSolve A100 evaluation is authorized;
-this task never starts or stops that host.
+unsupported-input errors. The October 2026 authorization covered the then-running
+GPU host. That host is retired.
 
 `ih_temperature_material.cuh` stages an explicit piecewise-linear material
 table in kelvin at each element's evaluated temperature. Temperature FE
@@ -37,12 +37,10 @@ synchronization. The loss includes basis cross terms. This is not a physical
 PEEC-BEM(ESIM) solve, pybind11 physics parity, thermal time integration or
 Simulink acceptance. Those remain mandatory before the radia-gpu release.
 
-Small builds and correctness checks may run on 100 under low load with a
-below-normal-priority owned MATLAB session and one compiler invocation, without
-replacing installed runtimes. Do not compete with active heavy CI computation.
-Formal transfer-inclusive time and memory comparisons require an otherwise idle
-100 and are diagnostic provenance, not formal idle-historical_cpu_worker performance acceptance.
-Results are always written as JSON. A100 is never started or connected to.
+The Windows build host may compile and link CUDA for sm_80 with the
+MATLAB-bundled nvcc 12.8. Python GPU execution and timing run on Flow2 Type II
+GB200. CUDA MEX execution is paused until an affordable GPU host exists.
+No GPU host is assigned. Results are written as JSON.
 
 Next connect checked persistent context ownership, complete complex PEEC-BEM
 solve/residual checks, thermal state updates and shared Simulink block state.

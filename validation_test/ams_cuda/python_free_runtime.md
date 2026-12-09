@@ -42,4 +42,4 @@ versions. It uses HDF5 input exchange, including for inputs exceeding 2 GB.
 
 Build through `Build.ps1 -AmsCudaOnly`. Staged artifacts remain isolated from the
 published runtime. Measurements on the GPU build host are diagnostics; formal
-performance acceptance requires an idle GPU-equipped timing host. A100 stays off.
+CUDA MEX performance qualification is paused until an affordable GPU host exists. No GPU host is assigned.
