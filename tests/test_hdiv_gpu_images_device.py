@@ -23,6 +23,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="requires native mesh and field dependencies",
+)
+
 ENTRY_REL = 1e-10
 # The CPU dispatch reads a rotated pair through the inverse rotation of its source, so a pair of a one-cell sector near
 # a rule band may take another rule there; the ring test holds the device to the direct route on the same pairs.
