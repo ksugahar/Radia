@@ -1,5 +1,7 @@
 # Matrix Build and HDiv-MMM CUDA migration boundary
 
+> The Windows GPU test authorization below applies to the historical campaign. The CUDA MEX route is paused.
+
 This is an implementation inventory, not GPU acceptance or a performance result.
 
 ## Existing numerical owners

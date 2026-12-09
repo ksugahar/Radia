@@ -1,5 +1,7 @@
 # GPU IC synchronization and triangular-solve tuning
 
+> The timing gates described here belong to the historical tuning campaign.
+
 Natural-order fixed-shift IC(0) retains the original free-DOF factor action.
 Validated constrained zero couplings are omitted from the factor graph; the
 original free-DOF CSR equations remain available for the final true residual.

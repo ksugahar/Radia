@@ -1,10 +1,8 @@
 # Integration ownership audit — 2026-10-11
 
-> **Historical inventory (2026-10-11).** Kept as a dated record; it does not
-> describe current routing. `radia-gpu` was renamed `radia-simulink`, and the
-> build host no longer develops, builds or runs GPU work: Windows GPU builds and
-> qualification run on the Windows GPU validation host, Linux GPU on the
-> supercomputer. See [ci-gpu-topology.md](../operations/ci-gpu-topology.md).
+> **Historical inventory (2026-10-11).** The ownership discussion below
+> uses the package names of that period. For current development and release
+> routing, see [CI and GPU topology](../operations/ci-gpu-topology.md).
 
 Scope: the CPU/GPU distribution boundary, not a complete Radia API inventory.
 The user selected complete ownership transfer within the existing monorepo.
@@ -24,7 +22,7 @@ The user selected complete ownership transfer within the existing monorepo.
 2. Remove integration dependencies, CLI exports and package data from CPU distribution metadata. Separate reusable CPU domain methods from integration adapters.
 3. Update MCP routing with explicit optional-backend errors and preserve cross-package knowledge. Update CI selectors to distribution ownership.
 4. Verify CPU wheel and source-distribution boundaries, GPU wheel inventory and provenance, and MCP discovery without the GPU package installed.
-5. Rebuild the exact final commit on 100 and repeat installed CUDA and Simulink acceptance before PyPI publication. Develop radia-gpu on 100; final accuracy acceptance compares against Python/NGSolve on gpu evaluation worker; formal GPU timing uses the gpu evaluation worker A100 when online. CPU-only reference execution does not establish CUDA acceptance. A100 acceptance remains pending while unreachable; never deploy GPU to 102.
+5. Qualify the exact candidate Windows CPU wheel in hosted CI with every adopted validation case. A GPU claim requires passing lab GB200 validation at the same SHA. The independent Simulink CPU MEX follows its package gate.
 
 ## Current evidence and limits
 

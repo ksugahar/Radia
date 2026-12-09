@@ -1,5 +1,7 @@
 # FEM/AMS tuning
 
+> This record documents a historical GPU campaign. Current Python GPU validation uses lab GB200 outside CI.
+
 The AMS session returns its implementation focus to FEM/AMS following the
 2026-10-13 user instruction. The completed FMM candidate remains separate.
 

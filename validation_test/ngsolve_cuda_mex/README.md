@@ -1,5 +1,7 @@
 # NGSolve Poisson / CUDA MEX acceptance
 
+> This records the historical CUDA MEX prototype. The CUDA MEX route is paused.
+
 CPU solver execution belongs to Python/NGSolve; MATLAB solver execution uses
 CUDA MEX. MATLAB is used for GPU execution independently of Simulink.
 This first bridge solves **NGSolve-assembled CSR systems** with FP64 Jacobi

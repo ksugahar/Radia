@@ -1,5 +1,7 @@
 # Experimental GPU IC(0) acceptance
 
+> The retired-host timing protocol below is historical. Current Python GPU timing uses lab GB200 and the Linux x86 16-thread CPU reference.
+
 This feature is experimental. At 106,272 DOFs, diagnostic reused GPU IC
 was about 3.40 s versus 2.36 s for CPU IC with 16 threads: GPU IC is
 currently slower in this measurement; no speedup is claimed.

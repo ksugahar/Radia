@@ -56,23 +56,17 @@ bug can reproduce in both bindings. No new implementation is certified here.
 
 ## Development order
 
-Follow this sequence for GPU implementations in the Netgen/NGSolve forks,
-radia-optuna, and Radia:
+1. Develop and test Windows Python CPU on the build host. CUDA there is a
+   compile and link check only with MATLAB-bundled nvcc 12.8 targeting sm_80.
+2. Run Linux x86 CPU checks and establish the 16-thread CPU performance reference
+   on the lab x86 partition.
+3. Develop and validate Python GPU on lab GB200 outside CI. Compare on identical
+   inputs and record the toolchain, architecture, source and artifact identities.
+4. Build and test the Windows CPU wheel in hosted CI on `windows-2022`.
+5. In the Simulink phase, build and test the CPU MEX on the build host. The CUDA
+   MEX build is paused.
 
-1. Establish the CPU reference on the build host through Python/pybind11 and
-   MATLAB. Use the same inputs and record reference results for both adapters.
-2. Develop the Python/pybind11 GPU route on Flow2 in an allocated compute job.
-   Compare it with the CPU reference before carrying the kernel into MATLAB.
-3. Develop the MATLAB GPU route on the validation host through plain MEX.
-   Reuse the qualified kernel and recheck binding parity and numerical agreement
-   on the Windows build.
-
-The Windows MATLAB build and the Flow2 Python build each record their
-toolchain, architecture, source and artifact identities. The development
-sequence leaves package-specific CI, formal builds and release acceptance
-under their existing ownership.
-
-## Routine execution and GPU overflow
+## Routine execution
 
 Use isolated source checkouts and job environments for GPU development,
 separate from the deployed verified-wheel runtime. Existing authorization
@@ -86,9 +80,7 @@ containment, and record resource observations. Idle cores, CPU-load thresholds
 and fixed owner pools are not additional admission gates. Do not stop, repin or
 overwrite another owner's jobs or runtime.
 
-GPU execution runs only on the Windows GPU validation host, one GPU job at a
-time. It never overflows to the build host, which is CPU-only, even when the
-validation host is busy: wait for the GPU instead. Record the job's actual
+Run GPU jobs on lab GB200. The build host runs no GPU execution, creates no CUDA context and loads no NVIDIA runtime libraries. Record the job's actual
 host-control CPU threads/resources and avoid oversubscription. Retain the declared
 artifact, architecture, compiler/ABI, runtime, ownership and feature scope.
 Record the actual execution role, concurrent jobs and timings. This routing

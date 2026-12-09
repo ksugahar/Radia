@@ -401,7 +401,7 @@ def test_gpu_named_native_check_cannot_replace_cpu_native_acceptance(monkeypatch
 
 
 @pytest.mark.parametrize("status,conclusion", [("queued", None), ("completed", "failure")])
-def test_cpu_release_excludes_a100_nightly(monkeypatch, status, conclusion):
+def test_cpu_release_excludes_gpu_nightly(monkeypatch, status, conclusion):
     sha = "a" * 40
     gpu = dict(id=2, name="validate", status=status, conclusion=conclusion,
         details_url="https://github.com/owner/repo/actions/runs/50/job/60")

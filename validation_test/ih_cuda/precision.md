@@ -1,5 +1,7 @@
 # PEEC-BEM precision qualification
 
+> This is a historical Windows GPU precision protocol. Current Python GPU validation uses lab GB200 outside CI.
+
 FP32 and mixed precision were first explored on the build host's former
 RTX 5000 (historical; the build host no longer runs GPU work). Any further
 precision evaluation runs on the A100 Windows GPU validation host, whose path

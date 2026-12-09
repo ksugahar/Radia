@@ -1,5 +1,7 @@
 # IH resident CUDA development validation
 
+> The Windows GPU experiments below are historical. Current Python GPU validation uses lab GB200 outside CI.
+
 ## Research release acceptance (2026-10-13)
 
 The user explicitly permits an experimental temperature-dependent PEEC-BEM
