@@ -45,40 +45,78 @@ ChargeBudget chargeBudget(const radia_hmatrix_cuda::FlatBlock& block,const FlatI
     return b;
 }
 radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input);
-__global__ void pointFmmScatter(std::size_t points,const std::size_t* offsets,const std::size_t* indices,
-    const double* weights,const double* charges,double* output){
+__device__ inline void pointHostAddresses(std::size_t index,std::size_t cellEnd,std::size_t cellStride,
+    std::size_t faceStride,std::size_t& host,std::size_t& local,bool& surface) {
+    surface=index>=cellEnd;
+    if(surface)index-=cellEnd;
+    const auto stride=surface?faceStride:cellStride;
+    host=index/stride;
+    local=index%stride;
+}
+__global__ void pointFmmScatter(std::size_t points,std::size_t volumePoints,std::size_t volumeCharges,
+    std::size_t cellPoints,std::size_t facePoints,const int* permutation,const double* cellStencil,
+    const double* faceStencil,const double* charges,double* output){
     const auto row=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
     if(row>=points)return;
+    std::size_t host,local;bool surface;
+    pointHostAddresses(std::size_t(permutation[row]),volumePoints,cellPoints,facePoints,host,local,surface);
+    const std::size_t modes=surface?4:8;
+    const auto* weight=(surface?faceStencil:cellStencil)+local*modes;
+    const auto* q=charges+(surface?volumeCharges:0)+host*modes;
     radia_hmatrix_cuda::CompensatedDeviceSum value;
-    for(auto k=offsets[row];k<offsets[row+1];++k)value.addProduct(weights[k],charges[indices[k]]);
+    for(std::size_t mode=0;mode<modes;++mode)value.addProduct(weight[mode],q[mode]);
     output[2*row]=value.get();
     output[2*row+1]=0.;
 }
-__global__ void pointFmmGather(std::size_t charges,const std::size_t* offsets,const std::size_t* indices,
-    const double* weights,const double* potential,double* output){
+__global__ void pointFmmGather(std::size_t charges,std::size_t volumeCharges,std::size_t volumePoints,
+    std::size_t cellPoints,std::size_t facePoints,const int* inverse,const double* cellStencil,
+    const double* faceStencil,const double* potential,double* output){
     const auto row=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
     if(row>=charges)return;
+    std::size_t host,mode;bool surface;
+    pointHostAddresses(row,volumeCharges,8,4,host,mode,surface);
+    const std::size_t count=surface?facePoints:cellPoints,modes=surface?4:8;
+    const auto* order=inverse+(surface?volumePoints:0)+host*count;
+    const auto* weights=(surface?faceStencil:cellStencil)+mode;
     radia_hmatrix_cuda::CompensatedDeviceSum value;
-    for(auto k=offsets[row];k<offsets[row+1];++k)value.addProduct(weights[k],potential[2*indices[k]]);
+    for(std::size_t site=0;site<count;++site)
+        value.addProduct(weights[site*modes],potential[2*std::size_t(order[site])]);
     output[row]+=value.get();
 }
 class PointFmmAction final : public radia_hmatrix_cuda::ResidentChargeAction {
-    using IndexBuffer=radia_hmatrix_cuda::Buffer<std::size_t>;
-    using ValueBuffer=radia_hmatrix_cuda::Buffer<double>;
     std::shared_ptr<PointFmmPlan> plan;
-    IndexBuffer pointOffsets,pointIndices,chargeOffsets,chargeIndices;
-    ValueBuffer pointWeights,chargeWeights;
-    std::size_t points,charges,bytes;
+    radia_hmatrix_cuda::Buffer<int> permutation,inverse;
+    radia_hmatrix_cuda::Buffer<double> cellWeights,faceWeights;
+    std::size_t points,charges,cellPoints,facePoints,volumePoints,volumeCharges,bytes;
     cudaEvent_t inputReady=nullptr,outputReady=nullptr;
-    int device=0;
 public:
-    PointFmmAction(const PointFmmActionInput& input,std::size_t n)
-      :plan(input.plan),points(plan->size()),charges(n),bytes(0){
+    PointFmmAction(const PointFmmActionInput& input,const FlatInput& flat,std::size_t n)
+      :plan(input.plan),points(plan->size()),charges(n),cellPoints(input.cellWeights.size()/8),
+       facePoints(input.faceWeights.size()/4),volumePoints(0),volumeCharges(0),bytes(0){
         using namespace radia_hmatrix_cuda;
-        if(!points||points>std::size_t(INT_MAX)||input.offsets.size()!=points+1||
-           input.offsets.front()!=0||input.offsets.back()!=input.indices.size()||
-           input.indices.size()!=input.weights.size())
-            throw std::invalid_argument("Invalid point FMM charge map");
+        if(!points||points>std::size_t(INT_MAX)||!cellPoints||!facePoints||
+           input.cellWeights.size()%8||input.faceWeights.size()%4)
+            throw std::invalid_argument("Invalid point FMM reference stencils");
+        const auto cells=flat.cells.size()/81,faces=flat.faces.size()/27;
+        volumePoints=checkedProduct(cells,cellPoints);
+        volumeCharges=checkedProduct(cells,8);
+        if(points!=flatSum(volumePoints,checkedProduct(faces,facePoints))||
+           charges!=flatSum(volumeCharges,checkedProduct(faces,4)))
+            throw std::invalid_argument("Point FMM requires every affine BDM1 HEX and face mode");
+        for(std::size_t c=0;c<charges;++c){
+            const bool surface=c>=volumeCharges;
+            const auto offset=surface?c-volumeCharges:c;
+            if(flat.kind[c]!=int(surface)||std::size_t(flat.host[c])!=offset/(surface?4:8))
+                throw std::invalid_argument("Point FMM charge host order differs from the native BDM1 basis");
+            const std::size_t mode=offset%(surface?4:8),anchor=(surface?volumeCharges:0)+mode;
+            for(std::size_t axis=0;axis<3;++axis)
+                if(flat.expo[3*c+axis]!=flat.expo[3*anchor+axis])
+                    throw std::invalid_argument("Point FMM requires a common exponent order within each host kind");
+        }
+        for(const auto* weights:{&input.cellWeights,&input.faceWeights})
+            for(double value:*weights)if(!std::isfinite(value))
+                throw std::invalid_argument("Nonfinite point FMM reference stencil");
+        int device;
         check(cudaGetDevice(&device));
         for(auto pointer:{plan->sourcePointer(),plan->targetPointer()}){
             cudaPointerAttributes attr{};
@@ -86,35 +124,19 @@ public:
             if(attr.type!=cudaMemoryTypeDevice||attr.device!=device)
                 throw std::invalid_argument("Point FMM buffer belongs to another device");
         }
-        HostVector<std::size_t> po(points+1),pi,co(charges+1),ci(input.indices.size());
-        HostVector<double> pv,cv(input.indices.size());
-        pi.reserve(input.indices.size());pv.reserve(input.weights.size());
-        HostVector<bool> seen(points,false);
+        HostVector<int> forward(plan->leafOrder(),plan->leafOrder()+points);
+        HostVector<int> backward(points,-1);
         for(std::size_t p=0;p<points;++p){
-            const auto original=std::size_t(plan->leafOrder()[p]);
-            if(original>=points||seen[original])throw std::invalid_argument("Invalid point FMM leaf permutation");
-            seen[original]=true;
-            if(input.offsets[original]>input.offsets[original+1]||input.offsets[original+1]>input.indices.size())
-                throw std::invalid_argument("Invalid point FMM map offsets");
-            for(auto k=input.offsets[original];k<input.offsets[original+1];++k){
-                const auto c=input.indices[k];
-                if(c>=charges||!std::isfinite(input.weights[k]))
-                    throw std::invalid_argument("Invalid point FMM map entry");
-                pi.push_back(c);pv.push_back(input.weights[k]);++co[c+1];
-            }
-            po[p+1]=pi.size();
+            const auto original=std::size_t(forward[p]);
+            if(original>=points||backward[original]>=0)
+                throw std::invalid_argument("Invalid point FMM leaf permutation");
+            backward[original]=int(p);
         }
-        for(std::size_t i=0;i<charges;++i)co[i+1]+=co[i];
-        auto next=co;
-        for(std::size_t p=0;p<points;++p)for(auto k=po[p];k<po[p+1];++k){
-            const auto dest=next[pi[k]]++;
-            ci[dest]=p;cv[dest]=pv[k];
-        }
-        bytes=flatSum(checkedProduct(po.size()+co.size()+pi.size()+ci.size(),sizeof(std::size_t)),
-                      checkedProduct(pv.size()+cv.size(),sizeof(double)));
+        bytes=flatSum(checkedProduct(2*points,sizeof(int)),
+                      checkedProduct(input.cellWeights.size()+input.faceWeights.size(),sizeof(double)));
         flatReserve(bytes,"Point FMM scatter/gather exceeds the GPU reserve");
-        pointOffsets.upload(po);pointIndices.upload(pi);pointWeights.upload(pv);
-        chargeOffsets.upload(co);chargeIndices.upload(ci);chargeWeights.upload(cv);
+        permutation.upload(forward);inverse.upload(backward);
+        cellWeights.upload(input.cellWeights);faceWeights.upload(input.faceWeights);
         check(cudaEventCreateWithFlags(&inputReady,cudaEventDisableTiming));
         try {check(cudaEventCreateWithFlags(&outputReady,cudaEventDisableTiming));}
         catch(...){cudaEventDestroy(inputReady);throw;}
@@ -129,8 +151,8 @@ public:
         using namespace radia_hmatrix_cuda;
         auto* source=reinterpret_cast<double*>(plan->sourcePointer());
         auto* result=reinterpret_cast<const double*>(plan->targetPointer());
-        pointFmmScatter<<<unsigned((points+255)/256),256,0,stream>>>(
-            points,pointOffsets.data,pointIndices.data,pointWeights.data,q,source);
+        pointFmmScatter<<<unsigned((points+255)/256),256,0,stream>>>(points,volumePoints,volumeCharges,
+            cellPoints,facePoints,permutation.data,cellWeights.data,faceWeights.data,q,source);
         check(cudaGetLastError());
         {
             // The r22 backend has one CUDA default queue and mutable replay setup.
@@ -149,8 +171,8 @@ public:
                 check(cudaStreamWaitEvent(stream,outputReady,0));
             }
         }
-        pointFmmGather<<<unsigned((charges+255)/256),256,0,stream>>>(
-            charges,chargeOffsets.data,chargeIndices.data,chargeWeights.data,result,gram);
+        pointFmmGather<<<unsigned((charges+255)/256),256,0,stream>>>(charges,volumeCharges,volumePoints,
+            cellPoints,facePoints,inverse.data,cellWeights.data,faceWeights.data,result,gram);
         check(cudaGetLastError());
     }
 };
@@ -192,8 +214,8 @@ public:
         for(const auto& t:builder.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});
         for(const auto& t:oracle.transfers)record.transfers.push_back({t.payload,t.direction,t.bytes});
     }
-    void setPointFmm(const PointFmmActionInput& spec,std::size_t charges){
-        auto action=std::make_shared<PointFmmAction>(spec,charges);
+    void setPointFmm(const PointFmmActionInput& spec,const FlatInput& flat,std::size_t charges){
+        auto action=std::make_shared<PointFmmAction>(spec,flat,charges);
         const auto uploads=action->geometryUploadBytes();
         resident->setChargeAction(std::move(action));
         record.transfers.push_back({"fmm_scatter_gather_geometry","H2D",uploads});
@@ -317,7 +339,7 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         radia_hmatrix_cuda::FlatAcaOracle oracle(block,options);oracle.compress(useFmm);
         auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
-        if(useFmm)result->setPointFmm(*fmm,n);
+        if(useFmm)result->setPointFmm(*fmm,input,n);
         const auto& s=oracle.stats;
         result->record.structuredHexReuse=s.structuredHexReuse;
         result->record.hexReusedDirections=s.hexReusedDirections;
