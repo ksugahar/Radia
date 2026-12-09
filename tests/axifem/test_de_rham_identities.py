@@ -19,17 +19,21 @@ test_vdof_consistency.py and test_p2_curved_magsta.py.
 """
 
 import math
+import os
 
 import numpy as np
 
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+source_only = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
+pytestmark = pytest.mark.skipif(source_only, reason="requires the native AxiFem runtime")
+if not source_only:
+    ng = pytest.importorskip("ngsolve")
 
-from _vol_mesh import reload_via_vol, structured_rect_vol_mesh
-from netgen.geom2d import SplineGeometry
-from netgen.occ import MoveTo, OCCGeometry, X, Y
-from ngsolve import GridFunction, Integrate, Mesh, grad, x, y
+    from _vol_mesh import reload_via_vol, structured_rect_vol_mesh
+    from netgen.geom2d import SplineGeometry
+    from netgen.occ import MoveTo, OCCGeometry, X, Y
+    from ngsolve import GridFunction, Integrate, Mesh, grad, x, y
 
 
 @pytest.fixture(scope="module", autouse=True)
