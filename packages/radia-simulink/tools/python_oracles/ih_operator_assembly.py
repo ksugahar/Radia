@@ -340,7 +340,7 @@ def _check_vol(
     workpiece: bool,
     workpiece_label: str,
 ) -> dict[str, Any]:
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
 
     keyword: dict[str, Any] = {
         "contract": contract_path,
@@ -352,7 +352,7 @@ def _check_vol(
             sibc_boundaries=(workpiece_label,),
             require_all_sibc_labeled=True,
         )
-    report = check_consistency(vol_path, **keyword)
+    report = LoadCheckedMesh(vol_path, **keyword)[1]
     _write_json(report_path, report)
     if not report.get("passed", False):
         warnings = report.get("warnings", [])

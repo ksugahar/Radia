@@ -19,7 +19,10 @@ Exit code: 0 = all checks pass, 1 = validation finding, 2 = input error.
 """
 
 import argparse
+from collections import Counter
 from collections.abc import Mapping
+from itertools import repeat
+from operator import itemgetter
 from datetime import datetime, timezone
 import gzip
 import importlib.metadata
@@ -177,19 +180,24 @@ def _boundary_domain_ownership_from_text(text):
     )
     material_rows = _vol_counted_rows(lines, "materials", required=False)
 
+    # Count the distinct textual domain IDs before converting to Python ints.
+    tokens = map(itemgetter(0), map(str.split, volume_rows, repeat(None), repeat(1)))
     volume_domain_counts = {}
-    invalid_volume_rows = []
-    for row_number, row in enumerate(volume_rows, start=1):
-        fields = row.split()
+    invalid_tokens = set()
+    for token, count in Counter(tokens).items():
         try:
-            domain = int(fields[0])
-        except (IndexError, ValueError):
-            invalid_volume_rows.append(row_number)
+            domain = int(token)
+        except ValueError:
+            invalid_tokens.add(token)
             continue
         if domain <= 0:
-            invalid_volume_rows.append(row_number)
-            continue
-        volume_domain_counts[domain] = volume_domain_counts.get(domain, 0) + 1
+            invalid_tokens.add(token)
+        else:
+            volume_domain_counts[domain] = volume_domain_counts.get(domain, 0) + count
+    invalid_volume_rows = [
+        index for index, row in enumerate(volume_rows, start=1)
+        if row.split(None, 1)[0] in invalid_tokens
+    ] if invalid_tokens else []
 
     material_ids = []
     for row in material_rows:
@@ -680,7 +688,7 @@ def _face_adjacency_quality(mesh, conductive_materials, air_materials,
     }, warnings
 
 
-def check_mesh_quality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
+def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
                        jacobian_tolerance=0.0, integration_order=None,
                        min_curve_order=1, require_tetrahedra=False,
                        required_materials=(), required_boundaries=(),
@@ -766,42 +774,45 @@ def check_mesh_quality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
     positive_orientation_element_count = 0
     negative_orientation_element_count = 0
 
-    # Evaluate the Jacobian as an NGSolve CoefficientFunction on a complete
-    # integration rule.  Do not call ``trafo(point).jacobi`` one point at a
-    # time: Netgen's scalar curved-HEX derivative path leaves face-mode rows
-    # uninitialised (observed through 6.2.2606), while NGSolve assembly uses
-    # the vectorised mapping path below.  Apart from avoiding spurious NaNs,
-    # this keeps the quality gate on the same geometry evaluation route as
-    # solver forms and Integrate().
+    # Evaluate complete integration rules through NGSolve's batched coefficient
+    # evaluator. Scalar transformation Jacobians can leave curved-HEX
+    # derivative rows uninitialised.
     jacobian_cf = ng.specialcf.JacobianMatrix(3)
-    # Pyramids: the runtime gate is independent of quality sampling.
     curved_pyramid_map = check_pyramid_runtime(mesh)
+    native_elements = mesh.ngmesh.Elements3D() if mesh.dim == 3 else mesh.ngmesh.Elements2D()
+    native_types = native_elements.NumPy()["type"]
+    if len(native_types) != mesh.ne:
+        raise ValueError("Netgen and NGSolve volume element counts differ")
+    volume_element_count = len(native_types)
+    rules = {}
+    counts = np.empty(volume_element_count, dtype=np.int64)
+    for native_type in np.unique(native_types):
+        mask = native_types == native_type
+        element = mesh[ng.ElementId(ng.VOL, int(np.argmax(mask)))]
+        element_type = element.type
+        if element_type not in rules:
+            rules[element_type] = ng.IntegrationRule(element_type, sample_order)
+        counts[mask] = len(rules[element_type].points)
+        if element_type == ng.ET.TET:
+            tetrahedron_count += int(np.count_nonzero(mask))
 
-    for element in mesh.Elements(ng.VOL):
-        volume_element_count += 1
-        if element.type == ng.ET.TET:
-            tetrahedron_count += 1
-        trafo = mesh.GetTrafo(element)
-        rule = ng.IntegrationRule(element.type, sample_order)
-        mapped_points = trafo(rule)
-        jacobians = np.asarray(jacobian_cf(mapped_points), dtype=float).reshape(
-            -1, 3, 3
-        )
+    if volume_element_count:
+        points = mesh.MapToAllElements(rules, ng.VOL)
+        offsets = np.concatenate(([0], np.cumsum(counts)))
+    for start in range(0, volume_element_count, 16_384):
+        stop = min(start + 16_384, volume_element_count)
+        offset = offsets[start]
+        jacobians = np.asarray(jacobian_cf(points[offset:offsets[stop]]), dtype=float)
+        jacobians = jacobians.reshape(-1, 3, 3)
         determinants = np.linalg.det(jacobians)
-        column_norm_products = np.prod(
-            np.linalg.norm(jacobians, axis=1), axis=1
-        )
+        column_norm_products = np.prod(np.linalg.norm(jacobians, axis=1), axis=1)
         scaled_values = np.full(determinants.shape, float("-inf"))
         nonzero_columns = column_norm_products > 0.0
         scaled_values[nonzero_columns] = (
             np.abs(determinants[nonzero_columns])
             / column_norm_products[nonzero_columns]
         )
-
-        element_number = _element_number(element)
-        element_sample_count = int(determinants.size)
-        sample_count += element_sample_count
-
+        sample_count += int(determinants.size)
         finite_determinants = np.isfinite(determinants)
         finite_scaled = np.isfinite(scaled_values)
         finite_jacobian_sample_count += int(np.count_nonzero(finite_determinants))
@@ -810,44 +821,33 @@ def check_mesh_quality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
             finite_values = determinants[finite_determinants]
             min_det = min(min_det, float(np.min(finite_values)))
             max_det = max(max_det, float(np.max(finite_values)))
-            min_abs_det = min(
-                min_abs_det, float(np.min(np.abs(finite_values)))
-            )
-            negative_jacobian_sample_count += int(
-                np.count_nonzero(finite_values < 0.0)
-            )
+            min_abs_det = min(min_abs_det, float(np.min(np.abs(finite_values))))
+            negative_jacobian_sample_count += int(np.count_nonzero(finite_values < 0.0))
         if np.any(finite_scaled):
-            min_scaled = min(
-                min_scaled, float(np.min(scaled_values[finite_scaled]))
-            )
+            min_scaled = min(min_scaled, float(np.min(scaled_values[finite_scaled])))
 
-        valid_orientation = finite_determinants & (
-            np.abs(determinants) > jacobian_tolerance
-        )
-        valid_signs = np.sign(determinants[valid_orientation])
-        orientation_sign = None
-        orientation_flips = np.zeros(determinants.shape, dtype=bool)
-        if valid_signs.size:
-            orientation_sign = int(valid_signs[0])
-            valid_indices = np.flatnonzero(valid_orientation)
-            orientation_flips[valid_indices] = valid_signs != orientation_sign
-
-        invalid = ~valid_orientation | orientation_flips
-        element_invalid_count = int(np.count_nonzero(invalid))
-        invalid_count += element_invalid_count
-        orientation_flip_count += int(np.count_nonzero(orientation_flips))
-        if element_invalid_count:
-            invalid_elements.add(element_number)
-
-        low_scaled = ~finite_scaled | (scaled_values < min_scaled_jacobian)
-        element_low_scaled_count = int(np.count_nonzero(low_scaled))
-        low_scaled_count += element_low_scaled_count
-        if element_low_scaled_count:
-            low_scaled_elements.add(element_number)
-        if orientation_sign == 1:
-            positive_orientation_element_count += 1
-        elif orientation_sign == -1:
-            negative_orientation_element_count += 1
+        valid = finite_determinants & (np.abs(determinants) > jacobian_tolerance)
+        low = ~finite_scaled | (scaled_values < min_scaled_jacobian)
+        low_scaled_count += int(np.count_nonzero(low))
+        batch_counts = counts[start:stop]
+        for points_per_element in np.unique(batch_counts):
+            rows = np.flatnonzero(batch_counts == points_per_element)
+            if not points_per_element:
+                continue
+            samples = offsets[start + rows, None] - offset + np.arange(points_per_element)
+            valid_samples = valid[samples]
+            signs = np.signbit(determinants[samples])
+            first = np.argmax(valid_samples, axis=1)
+            first_negative = signs[np.arange(len(rows)), first]
+            has_orientation = np.any(valid_samples, axis=1)
+            negative_orientation_element_count += int(np.count_nonzero(has_orientation & first_negative))
+            positive_orientation_element_count += int(np.count_nonzero(has_orientation & ~first_negative))
+            flips = valid_samples & (signs != first_negative[:, None])
+            invalid = ~valid_samples | flips
+            invalid_count += int(np.count_nonzero(invalid))
+            orientation_flip_count += int(np.count_nonzero(flips))
+            invalid_elements.update((start + rows[np.any(invalid, axis=1)]).tolist())
+            low_scaled_elements.update((start + rows[np.any(low[samples], axis=1)]).tolist())
 
     materials = sorted({_mesh_label(value) for value in mesh.GetMaterials()})
     boundaries = sorted({_mesh_label(value) for value in mesh.GetBoundaries()})
@@ -931,13 +931,18 @@ def check_pyramid_runtime(mesh):
     """
     import ngsolve as ng
 
-    pyramids = [e for e in mesh.Elements(ng.VOL) if e.type == ng.ET.PYRAMID]
+    from netgen.meshing import ElementType
+
+    types = mesh.ngmesh.Elements3D().NumPy()["type"]
+    pyramid_numbers = np.flatnonzero(
+        (types == int(ElementType.PYRAMID)) | (types == int(ElementType.PYRAMID13))
+    )
     report = {
-        "pyramid_count": len(pyramids),
+        "pyramid_count": len(pyramid_numbers),
         "max_relative_deviation": 0.0,
         "tolerance": PYRAMID_MAP_TOLERANCE,
     }
-    if not pyramids:
+    if not pyramid_numbers.size:
         return report
     require_pyramid_netgen()
     if int(mesh.GetCurveOrder()) <= 1:
@@ -945,7 +950,8 @@ def check_pyramid_runtime(mesh):
     position_cf = ng.CoefficientFunction((ng.x, ng.y, ng.z))
     rule = _pyramid_base_rule(ng)
     inconsistent = 0
-    for element in pyramids:
+    for number in pyramid_numbers:
+        element = mesh[ng.ElementId(ng.VOL, int(number))]
         deviation = _pyramid_map_deviation(
             mesh, element, mesh.GetTrafo(element), rule, position_cf)
         report["max_relative_deviation"] = max(report["max_relative_deviation"], deviation)
@@ -953,7 +959,7 @@ def check_pyramid_runtime(mesh):
             inconsistent += 1
     if inconsistent:
         raise RuntimeError(
-            f"{inconsistent} of {len(pyramids)} curved pyramids map inconsistently "
+            f"{inconsistent} of {len(pyramid_numbers)} curved pyramids map inconsistently "
             f"on their base (max {report['max_relative_deviation']:.1e} of the "
             f"element size) under NGSolve {getattr(ng, '__version__', '?')}: the "
             f"runtime lacks the base-edge blend; {_PYRAMID_RUNTIME_HELP}"
@@ -966,7 +972,7 @@ def require_pyramid_netgen():
 
     Integrates one straight unit pyramid; the stock 6.2.2608 map is off by
     ~3e-11, the patched one by round-off.  The base-edge blend is checked per
-    mesh in :func:`check_mesh_quality`, where curved pyramids exist.
+    mesh in :func:`CheckMeshQuality`, where curved pyramids exist.
     """
     global _PYRAMID_NETGEN_CHECKED
     if _PYRAMID_NETGEN_CHECKED:
@@ -1084,7 +1090,27 @@ def _measure_orders(mesh):
     return 3 * curve_order, max(16, 3 * curve_order)
 
 
-def check_consistency(
+def _grouped_measures(mesh, codimension, order, labels, selector, getter,
+                      cad_values=()):
+    """Integrate by region index while preserving accumulation for CAD deltas."""
+    from ngsolve import CF, Integrate
+
+    # A small change in accumulation can swamp a near-zero CAD difference.
+    # Use the native selected-region integral for positive CAD comparisons.
+    cad_labels = {label for label in cad_values if cad_values[label] > 0.0}
+    values = None
+    if any(label not in cad_labels for label in labels):
+        values = list(Integrate(CF(1), mesh, codimension, order=order, region_wise=True))
+    for label in labels:
+        region = selector(_native_selector(mesh, getter, label))
+        if label in cad_labels:
+            yield label, Integrate(CF(1), mesh, codimension, order=order, definedon=region)
+        else:
+            yield label, sum(value for value, selected in zip(values, region.Mask(), strict=True)
+                             if selected)
+
+
+def LoadCheckedMesh(
     vol_path,
     json_path=None,
     threshold=1.0,
@@ -1100,13 +1126,16 @@ def check_consistency(
 ):
     """Run the complete standalone gate for a Netgen ``.vol`` mesh.
 
+    Return the loaded NGSolve mesh and its report. Callers must require
+    a passing report before using the mesh in a solver.
+
     The mesh, label inventory, and (by default) curved-map quality are always
     checked.  ``vol_path + '.json'`` is used as a CAD reference when it exists;
     an explicitly supplied ``json_path`` is required to exist.  Material
     constants are intentionally outside this checker and remain owned by the
     application's DesignSpec/configuration contract.
     """
-    from ngsolve import BND, BBND, CF, Integrate, Mesh
+    from ngsolve import VOL, BND, BBND, CF, Integrate, Mesh
 
     threshold = float(threshold)
     if not np.isfinite(threshold) or threshold < 0.0:
@@ -1147,7 +1176,7 @@ def check_consistency(
         required_bbboundaries=required_bbboundaries,
     )
     quality_result = (
-        check_mesh_quality(mesh, **quality_options) if quality else None
+        CheckMeshQuality(mesh, **quality_options) if quality else None
     )
 
     warnings = list(labels["warnings"])
@@ -1171,13 +1200,10 @@ def check_consistency(
     boundaries = []
     edges = []
     volume_order, measure_order = _measure_orders(mesh)
-    for material in labels["materials"]:
-        ng_volume = _finite_measurement(
-            Integrate(CF(1), mesh, definedon=mesh.Materials(
-                _native_selector(mesh, "GetMaterials", material)),
-                order=volume_order),
-            f'volume for material "{material}"',
-        )
+    for material, value in _grouped_measures(
+        mesh, VOL, volume_order, labels["materials"], mesh.Materials, "GetMaterials", cad_volumes
+    ):
+        ng_volume = _finite_measurement(value, f'volume for material "{material}"')
         entry = {"name": material, "ng_volume": ng_volume}
         if material in cad_volumes:
             cad_volume = cad_volumes[material]
@@ -1194,16 +1220,10 @@ def check_consistency(
             entry["cad_reference_status"] = "mesh_only_no_cad_volume"
         materials.append(entry)
 
-    for boundary in labels["boundaries"]:
-        ng_area = _finite_measurement(
-            Integrate(
-                CF(1), mesh, BND,
-                definedon=mesh.Boundaries(
-                    _native_selector(mesh, "GetBoundaries", boundary)),
-                order=measure_order,
-            ),
-            f'area for boundary "{boundary}"',
-        )
+    for boundary, value in _grouped_measures(
+        mesh, BND, measure_order, labels["boundaries"], mesh.Boundaries, "GetBoundaries", cad_areas
+    ):
+        ng_area = _finite_measurement(value, f'area for boundary "{boundary}"')
         entry = {"name": boundary, "ng_area": ng_area}
         if boundary in cad_areas:
             cad_area = cad_areas[boundary]
@@ -1224,16 +1244,10 @@ def check_consistency(
         total_ng_length = _finite_measurement(
             Integrate(CF(1), mesh, BBND, order=measure_order), "total BBND length"
         )
-        for edge in labels["bboundaries"]:
-            ng_length = _finite_measurement(
-                Integrate(
-                    CF(1), mesh, BBND,
-                    definedon=mesh.BBoundaries(
-                        _native_selector(mesh, "GetBBoundaries", edge)),
-                    order=measure_order,
-                ),
-                f'length for BBND "{edge}"',
-            )
+        for edge, value in _grouped_measures(
+            mesh, BBND, measure_order, labels["bboundaries"], mesh.BBoundaries, "GetBBoundaries"
+        ):
+            ng_length = _finite_measurement(value, f'length for BBND "{edge}"')
             entry = {"name": edge, "ng_length": ng_length}
             if edge in cad_lengths:
                 entry["cad_length"] = cad_lengths[edge]
@@ -1359,15 +1373,15 @@ def check_consistency(
             "total_length_comparison": "used for the CAD gate when edges exist",
         },
         "warnings": warnings,
-        # Findings that do not fail the gate (see check_mesh_quality).
+        # Findings that do not fail the gate (see CheckMeshQuality).
     }
     if total_edge_length is not None:
         result["total_edge_length"] = total_edge_length
-    return result
+    return mesh, result
 
 
 def print_table(results):
-    """Print a human-readable summary of a ``check_consistency`` report."""
+    """Print a human-readable summary of a ``LoadCheckedMesh`` report."""
     print(f"Mesh: {results['vol_file']}")
     print(f"Threshold: {results['threshold_pct']}%")
     cad = results.get("cad_reference", {})
@@ -1556,7 +1570,7 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     try:
-        results = check_consistency(
+        _, results = LoadCheckedMesh(
             args.vol,
             args.json,
             args.threshold,

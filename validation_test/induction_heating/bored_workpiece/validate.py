@@ -146,10 +146,10 @@ def fem(h,paths,currents,work,air_radius=.18):
         volume2=float(ng.Integrate(1,mesh))
         area2=float(ng.Integrate(1,mesh,ng.BND,definedon=mesh.Boundaries('sibc')))
         vol=work/f'air_{h:g}_{air_radius:g}.vol';mesh.ngmesh.Save(str(vol))
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
     contract={'schema':'radia.vol-label-contract.v1','application':'bored_workpiece',
               'required':{'materials':['air'],'boundaries':['sibc','outer']}}
-    checked=check_consistency(str(vol),contract=contract)
+    checked=LoadCheckedMesh(str(vol),contract=contract)[1]
     if not checked['passed']: raise RuntimeError('air mesh failed check-vol: '+str(checked['warnings']))
     audit={}
     # Observe the independent FEM's assembled source work, without changing it.

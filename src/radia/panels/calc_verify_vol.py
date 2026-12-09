@@ -18,10 +18,10 @@ import json
 def verify_vol(vol_path):
     """Run the canonical checker and preserve the toolbar sidecar update."""
     try:
-        from radia.vol_check import check_consistency
+        from radia.vol_check import LoadCheckedMesh
 
         json_path = vol_path + ".json"
-        result = check_consistency(vol_path, json_path=json_path)
+        result = LoadCheckedMesh(vol_path, json_path=json_path)[1]
     except Exception as exc:
         return {"error": str(exc)}
 

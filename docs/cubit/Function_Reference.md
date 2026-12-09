@@ -140,7 +140,7 @@ mesh arrays and geometry callbacks. Use `curve` to change the order in
 memory; NGSolve's `mesh.Curve(p)` skips the model check and the periodic
 coefficient copy.
 
-### check_consistency (radia.vol_check)
+### LoadCheckedMesh (radia.vol_check)
 
 ```bash
 check-vol model.vol                         # Full .vol gate; sidecar optional
@@ -150,7 +150,11 @@ check-vol model.vol --report-json run/vol_check.json
 ```
 
 ```python
-from radia.vol_check import check_consistency, check_label_contract
+from radia.vol_check import LoadCheckedMesh, check_label_contract
+
+mesh, report = LoadCheckedMesh("model.vol")
+if not report["passed"]:
+    raise ValueError(report["warnings"])
 ```
 
 The checker runs after export and before solver/Simulink initialization. It

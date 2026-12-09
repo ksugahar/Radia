@@ -173,7 +173,7 @@ def _child(args):
 
 def _postprocess(args, child_report):
     import ngsolve as ng
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
     from radia.ffag_topopt import (
         build_ffag_cyclic_density_map,
         identify_ffag_cyclic_sector_vertices,
@@ -184,12 +184,10 @@ def _postprocess(args, child_report):
     sector = ng.Mesh(str(sector_path))
     identification = identify_ffag_cyclic_sector_vertices(sector, args.fold)
     sector.ngmesh.Save(str(sector_path))
-    sector = ng.Mesh(str(sector_path))
-    full = ng.Mesh(str(full_path))
-    sector_check = check_consistency(
+    sector, sector_check = LoadCheckedMesh(
         sector_path, min_curve_order=2, required_materials=("yoke",),
         required_boundaries=("skin", "periodic_min", "periodic_max"))
-    full_check = check_consistency(
+    full, full_check = LoadCheckedMesh(
         full_path, min_curve_order=2, required_materials=("yoke",),
         required_boundaries=("skin",))
     if not sector_check["passed"] or not full_check["passed"]:

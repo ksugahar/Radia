@@ -23,7 +23,7 @@ from ngsolve import (
     LinearForm, Mesh, TaskManager, cos, dx, grad, sin, sqrt, x, y, z,
 )
 from netgen.occ import Pnt, Sphere
-from radia.vol_check import check_consistency
+from radia.vol_check import LoadCheckedMesh
 from radia_mcp.cubit import export_runner
 
 
@@ -95,10 +95,12 @@ def run_cubit(cubit_bin: Path | None, kind: str, run_dir: Path, timeout: int) ->
     for order in ORDERS:
         vol = run_dir / f"{kind}_o{order}.vol"
         export = _export(journal, vol, order, cubit_bin, timeout)
-        row = solve(Mesh(str(vol)), order)
-        gate = check_consistency(vol, strict_labels=True,
+        mesh, gate = LoadCheckedMesh(vol, strict_labels=True,
                                  required_boundaries=("outer",),
                                  required_materials=("body",))
+        if not gate["passed"]:
+            raise RuntimeError(f"check-vol rejected solver input: {gate['warnings']}")
+        row = solve(mesh, order)
         row.update(route="cubit_export_netgen", kind=kind, run_dir=str(run_dir),
                    export_status=export["export_status"], mesh_seconds=export["export_seconds"],
                    vol_check_passed=gate["passed"],
@@ -152,16 +154,16 @@ def run_label_case(cubit_bin: Path | None, run_dir: Path, timeout: int) -> dict:
     driver = run_dir / "driver.jou"
     driver.write_text(f'play "{sample.as_posix()}"\n', encoding="utf-8")
     export = _export(driver, vol, 2, cubit_bin, timeout)
-    mesh = Mesh(str(vol))
+    mesh, gate = LoadCheckedMesh(vol, strict_labels=True,
+                             required_boundaries=tuple(sorted(SAMPLE_BOUNDARIES)),
+                             required_materials=tuple(sorted(SAMPLE_MATERIALS)))
     boundaries = sorted(set(mesh.GetBoundaries()))
     materials = sorted(set(mesh.GetMaterials()))
     areas = {name: float(Integrate(CoefficientFunction(1), mesh, BND,
                                   definedon=mesh.Boundaries(name))) if name in boundaries else 0.0
              for name in SAMPLE_BOUNDARIES}
     positive = {name for name, area in areas.items() if area > 0}
-    gate = check_consistency(vol, strict_labels=True,
-                             required_boundaries=tuple(sorted(SAMPLE_BOUNDARIES)),
-                             required_materials=tuple(sorted(SAMPLE_MATERIALS)))
+
     return {
         "route": "cubit_export_netgen", "case": "gapped_coil_workpiece_air",
         "order": 2, "boundaries": boundaries, "materials": materials,

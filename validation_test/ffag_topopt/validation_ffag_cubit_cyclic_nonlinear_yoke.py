@@ -187,7 +187,7 @@ def _run_builder(args):
 
 def run_validation(args):
     import ngsolve as ng
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
 
     import radia as rad
     from radia import vim
@@ -202,18 +202,16 @@ def run_validation(args):
         _run_builder(args)
     build_report = json.loads(args.build_report.read_text(encoding="utf-8"))
     _validate_build_report(build_report, args)
-    sector_check = check_consistency(
+    sector, sector_check = LoadCheckedMesh(
         args.sector_mesh, min_curve_order=2,
         required_materials=("yoke",),
         required_boundaries=("skin", "periodic_min", "periodic_max"))
-    full_check = check_consistency(
+    full, full_check = LoadCheckedMesh(
         args.full_mesh, min_curve_order=2,
         required_materials=("yoke",), required_boundaries=("skin",))
     if not sector_check["passed"] or not full_check["passed"]:
         raise RuntimeError("check-vol rejected the nonlinear FFAG mesh pair")
 
-    sector = ng.Mesh(str(args.sector_mesh))
-    full = ng.Mesh(str(args.full_mesh))
     for name, mesh, report in (
             ("sector", sector, build_report["cubit"]["sector"]),
             ("full_ring", full, build_report["cubit"]["full_ring"])):

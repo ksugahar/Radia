@@ -165,7 +165,7 @@ def _validate_exported_vol(
     threshold: float,
 ):
     """Run the canonical production gate and return a structured summary."""
-    from radia.vol_check import REPORT_SCHEMA, check_consistency
+    from radia.vol_check import REPORT_SCHEMA, LoadCheckedMesh
 
     sidecar_path = Path(str(vol_path) + ".json")
     report_path = vol_path.parent / "vol-check.json"
@@ -226,14 +226,14 @@ def _validate_exported_vol(
             "require_all_sibc_labeled": True,
         })
 
-    report = check_consistency(
+    report = LoadCheckedMesh(
         vol_path,
         threshold=threshold,
         strict_labels=True,
         required_materials=tuple(expect_materials),
         required_boundaries=tuple(expect),
         **quality_options,
-    )
+    )[1]
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

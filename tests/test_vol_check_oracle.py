@@ -54,17 +54,17 @@ def test_case_set_matches_the_baseline():
 
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_vol_check_matches_the_baseline(name, tmp_path):
-    from radia.vol_check import check_consistency
+    from radia.vol_check import LoadCheckedMesh
 
     mesh, contract = cases.write_case(tmp_path, name, CASES[name])
     kwargs = dict(strict_labels=True, contract=str(contract)) if contract else {}
     expected = EXPECTED["cases"][name]
     if "error" in expected:
         with pytest.raises(Exception) as caught:
-            check_consistency(str(mesh), **kwargs)
+            LoadCheckedMesh(str(mesh), **kwargs)[1]
         assert type(caught.value).__name__ == expected["error"], (type(caught.value).__name__, expected)
         return
-    report = json.loads(json.dumps(check_consistency(str(mesh), **kwargs)))
+    report = json.loads(json.dumps(LoadCheckedMesh(str(mesh), **kwargs)[1]))
     assert report.pop("schema") == "radia.vol-check.v1"
     actual = cases.normalize(report)
     differences = _diff(actual, expected["report"])

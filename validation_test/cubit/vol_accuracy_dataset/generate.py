@@ -3,7 +3,7 @@
 The run is deliberately split across two Python processes. A child CPython
 imports ngsolve, then Cubit, plays each case journal and builds every order with
 ``radia.cubit_to_netgen``, saving the .vol and its CAD companion ``.vol.json``.
-This process then loads each .vol through the production ``check_consistency``
+This process then loads each .vol through the production ``LoadCheckedMesh``
 API and records NGSolve's geometric integration.
 """
 
@@ -228,20 +228,20 @@ def _package_version(distribution: str) -> str:
 
 
 def _collect_rows(work_dir: Path, cases: list[dict], orders: list[int]) -> list[dict]:
-    from radia.vol_check import REPORT_SCHEMA, check_consistency
+    from radia.vol_check import REPORT_SCHEMA, LoadCheckedMesh
 
     rows = []
     for case in cases:
         for order in orders:
             vol = _artifact_path(work_dir, case["case_id"], order)
-            report = check_consistency(
+            report = LoadCheckedMesh(
                 vol,
                 threshold=1.0e99,
                 strict_labels=True,
                 required_materials=(case["material"],),
                 required_boundaries=(case["boundary"],),
                 min_curve_order=order,
-            )
+            )[1]
             if report.get("schema") != REPORT_SCHEMA:
                 raise RuntimeError(f"unexpected check-vol schema for {vol}")
             matches = [

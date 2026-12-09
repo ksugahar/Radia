@@ -20,10 +20,10 @@ assert VERIFY_SPEC.loader is not None
 VERIFY_SPEC.loader.exec_module(VERIFY_MODULE)
 LABEL_CONTRACT_SCHEMA = CHECK_MODULE.LABEL_CONTRACT_SCHEMA
 REPORT_SCHEMA = CHECK_MODULE.REPORT_SCHEMA
-check_consistency = CHECK_MODULE.check_consistency
+LoadCheckedMesh = CHECK_MODULE.LoadCheckedMesh
 check_vol_boundary_domain_ownership = CHECK_MODULE.check_vol_boundary_domain_ownership
 check_label_contract = CHECK_MODULE.check_label_contract
-check_mesh_quality = CHECK_MODULE.check_mesh_quality
+CheckMeshQuality = CHECK_MODULE.CheckMeshQuality
 check_main = CHECK_MODULE.main
 import ngsolve as ng
 from netgen.csg import CSGeometry, OrthoBrick, Pnt, Sphere
@@ -153,7 +153,7 @@ def test_curved_mapping_gate_samples_actual_high_order_transformation():
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.7))
     mesh.Curve(3)
 
-    result = check_mesh_quality(
+    result = CheckMeshQuality(
         mesh,
         min_curve_order=3,
         require_tetrahedra=True,
@@ -174,7 +174,7 @@ def test_consistently_negative_element_orientation_is_valid(tmp_path):
     reversed_path = tmp_path / "box_negative_orientation.vol"
     _reverse_volume_orientations(vol_path, reversed_path)
 
-    result = check_mesh_quality(reversed_path)
+    result = CheckMeshQuality(reversed_path)
 
     assert result["passed"]
     assert result["negative_orientation_element_count"] == mesh.ne
@@ -186,7 +186,7 @@ def test_consistently_negative_element_orientation_is_valid(tmp_path):
 
 
 def test_conductor_face_gate_separates_sibc_surface_from_loop_bridges():
-    result = check_mesh_quality(
+    result = CheckMeshQuality(
         _conductor_box(),
         conductors=("cond",),
         sibc_boundaries=("sibc",),
@@ -205,7 +205,7 @@ def test_conductor_face_gate_separates_sibc_surface_from_loop_bridges():
 
 
 def test_mesh_gate_reports_quality_label_and_sibc_failures():
-    result = check_mesh_quality(
+    result = CheckMeshQuality(
         _conductor_box(),
         min_scaled_jacobian=0.99,
         min_curve_order=2,
@@ -227,7 +227,7 @@ def test_mesh_gate_reports_quality_label_and_sibc_failures():
 def test_standalone_check_passes_without_optional_cad_sidecar(tmp_path):
     _, vol_path = _save_box(tmp_path)
 
-    result = check_consistency(vol_path)
+    result = LoadCheckedMesh(vol_path)[1]
 
     assert result["schema"] == REPORT_SCHEMA
     assert result["passed"]
@@ -243,14 +243,14 @@ def test_multidomain_boundary_ownership_gate_accepts_coverage_and_rejects_stale_
 ):
     _, vol_path = _save_two_boxes(tmp_path)
 
-    good = check_consistency(vol_path)
+    good = LoadCheckedMesh(vol_path)[1]
     assert good["passed"], good["warnings"]
     assert good["boundary_domain_ownership"]["passed"]
     assert good["boundary_domain_ownership"]["unreferenced_volume_domains"] == []
 
     _force_all_surface_owners(vol_path)
     ownership = check_vol_boundary_domain_ownership(vol_path)
-    bad = check_consistency(vol_path)
+    bad = LoadCheckedMesh(vol_path)[1]
 
     assert ownership["passed"] is False
     assert ownership["unreferenced_volume_domains"] == [2]
@@ -364,11 +364,11 @@ def test_compressed_crlf_vol_preserves_lf_labels(tmp_path):
     for name, ending in (("lf", b"\n"), ("crlf", b"\r\n")):
         compressed = tmp_path / f"box-{name}.vol.gz"
         compressed.write_bytes(gzip.compress(ending.join(lines) + ending))
-        result = check_consistency(
+        result = LoadCheckedMesh(
             compressed,
             required_materials=("body",),
             required_boundaries=("outer",),
-        )
+        )[1]
         assert result["passed"], (name, result["warnings"])
         results[name] = result["labels"]
 
@@ -392,7 +392,7 @@ def test_auto_discovered_cad_sidecar_checks_geometry_and_metadata(tmp_path):
         encoding="utf-8",
     )
 
-    result = check_consistency(vol_path)
+    result = LoadCheckedMesh(vol_path)[1]
 
     assert result["passed"]
     assert result["cad_reference"]["available"]
@@ -419,7 +419,7 @@ def test_mesh_only_material_sidecar_does_not_claim_zero_cad_volume(tmp_path):
         encoding="utf-8",
     )
 
-    result = check_consistency(vol_path)
+    result = LoadCheckedMesh(vol_path)[1]
 
     assert result["passed"], result["warnings"]
     assert result["cad_reference"]["mesh_only_materials"] == ["body"]
@@ -442,7 +442,7 @@ def test_mesh_only_material_sidecar_rejects_ambiguous_cad_overlap(tmp_path):
     )
 
     with pytest.raises(ValueError, match="overlap: body"):
-        check_consistency(vol_path)
+        LoadCheckedMesh(vol_path)[1]
 
 
 def test_strict_label_gate_reports_generated_names_collisions_and_pairs():
@@ -596,7 +596,7 @@ def test_curved_pyramids_map_consistently_on_the_patched_runtime():
     # Cubit `export vol` export: radius-1, height-2 cylinder, hexes above
     # z=0, tets below, 37 transition pyramids, order 2, LF line endings.
     CHECK_MODULE.require_pyramid_netgen()
-    result = check_consistency(str(MIXED_CYLINDER))
+    result = LoadCheckedMesh(str(MIXED_CYLINDER))[1]
     pyramids = result["quality"]["curved_pyramid_map"]
 
     assert result["passed"], result
@@ -615,7 +615,7 @@ def test_cubit_fixture_region_names_have_no_carriage_return():
 
 def test_straight_elements_have_no_pyramid_warning(tmp_path):
     _, vol_path = _save_box(tmp_path)
-    result = check_consistency(str(vol_path))
+    result = LoadCheckedMesh(str(vol_path))[1]
 
     assert result["quality"]["curved_pyramid_map"]["pyramid_count"] == 0
     assert result["warnings"] == [], result["warnings"]

@@ -13,7 +13,7 @@ import platform
 
 import ngsolve
 import radia
-from radia.vol_check import check_mesh_quality
+from radia.vol_check import CheckMeshQuality
 from ngsolve import BND, CF, Integrate, Mesh, TaskManager
 
 
@@ -32,7 +32,7 @@ def main() -> int:
     with TaskManager():
         volume = float(Integrate(CF(1), mesh, order=3 * p))
         area = float(Integrate(CF(1), mesh, BND, order=max(16, 3 * p)))
-    quality = check_mesh_quality(
+    quality = CheckMeshQuality(
         mesh,
         min_scaled_jacobian=1.0e-6,
         integration_order=args.integration_order,
