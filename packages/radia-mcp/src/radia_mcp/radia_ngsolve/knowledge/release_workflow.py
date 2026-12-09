@@ -2,8 +2,8 @@
 Package release workflows for the Radia monorepo.
 
 The Radia monorepo ships independently versioned solver, MCP and Simulink
-distributions from one git tree. The numerical Radia solver waits for four
-lane receipts of one SHA (cpu, linux-python-gpu, windows-python-gpu, matlab).
+distributions from one git tree. The solver release requires the hosted Windows
+CPU wheel and adopted validation at one SHA. Lab GPU evidence is optional.
 radia-mcp publishes independently and deploys a verified wheel to the
 validation host and an editable source to the build host through its DUAL lane.
 These release boundaries must not be collapsed into one coupled version or
@@ -28,7 +28,7 @@ version_pairs, ci_monitor_skill.
 """
 
 RELEASE_WORKFLOW = """\
-# Package-scoped releases: Radia four-lane solver release and MCP release-dual
+# Package-scoped releases: Radia solver release and MCP release-dual
 
 radia-mcp releases independently of Radia. Its release-dual deployment targets
 are the validation host (verified wheel) and the build host (editable) only.
@@ -40,30 +40,20 @@ The `mcp_release` topic is the authoritative MCP release contract. Other
 sections describe the numerical solver, Simulink, or their named package lane;
 they do not add MCP deployment targets or completion gates.
 
-This document is the AI-readable canonical reference for the Radia
-release flow.  Its canonical local orchestrator is `tools/release_quad.py`.
-A Radia release waits for four lane receipts of one source SHA:
+The Radia release controller verifies receipts for one candidate SHA.
 
-| Lane | Built on | Validated on |
-|---|---|---|
-| `cpu` | CPU-only build host (`cpu-build`) | Windows validation host |
-| `linux-python-gpu` | supercomputer (`linux-gpu`), outside CI | supercomputer |
-| `windows-python-gpu` | Windows GPU validation host (`windows-gpu`, runner `gpu-a100`) | same host |
-| `matlab` | Windows GPU validation host (`windows-gpu`) | same host |
+| Lane | Build role | Validation role | Scope |
+|---|---|---|---|
+| `cpu` | github-hosted-windows | windows-validation | Required. Hosted `windows-2022` builds the published CPU wheel; its suite and every adopted validation case must pass. |
+| `linux-python-gpu` | linux-gpu | linux-gpu | Optional. A passing lab GB200 run outside CI at the same SHA supports a GPU claim; otherwise the GPU route is experimental. |
 
-The build host is CPU-only: CPU builds, CPU CI (`100`, `ci-light`), early
-debugging and CPU release-candidate preparation. It compiles no CUDA, installs
-no NVIDIA/cuDSS packages and runs no GPU or MATLAB GPU work. All Windows GPU
-builds, their CI and their release qualification run on the Windows GPU
-validation host. `release_quad done --source-sha SHA --manifest FILE` verifies
-the four receipts and their exact artifacts and writes the public lane summary
-under validation_test/esrf_three_engine/results/candidate_<source-sha-first-9>/.
-Dispatch the Release workflow on the exact tag with ci_run_id, wheel_sha256 and
-the full acceptance_commit. Its read-only gate checks the GitHub
-run/workflow/repository, tag context and peeled SHA, main reachability, the
-four-lane summary, and wheel/native hashes; the published wheel is the
-`windows-python-gpu` lane artifact. Publication uses the same artifact without
-rebuilding. Changed bytes require new receipts. Linux wheels are not published.
+The build host handles CPU development and pre-push checks. CUDA there is
+compile and link only with MATLAB-bundled nvcc 12.8 targeting sm_80, without GPU
+execution, a CUDA context or NVIDIA runtime libraries. Linux x86 CPU checks and
+the 16-thread reference run use the lab's x86 partition.
+
+Publication uses the accepted CPU wheel unchanged. Changed bytes require new
+receipts. Linux source builds stay in the lab for GPU validation.
 Topics: overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
 ci_failure_modes, recovery, patch_bump_protocol, lab_lock_release,
 version_pairs, ci_monitor_skill.
@@ -77,11 +67,10 @@ to PyPI. Each distribution follows its own declared verification targets:
 
 | Package           | Tag prefix              | What it ships                                     |
 |-------------------|-------------------------|---------------------------------------------------|
-| radia             | `v`                     | C++ core (.pyd) + Python/pybind11 support, with   |
-|                   |                         | the Python GPU payload from the Windows GPU lane  |
+| radia             | `v`                     | Windows CPU wheel with C++ core and Python bindings |
 | radia-mcp         | `radia-mcp-v`           | MCP guidance and workflows, including mixed omega;|
 |                   |                         | Cubit MCP and the curved .vol worker              |
-| radia-simulink | `radia-simulink-v` | Independently released mexcuda, MATLAB and Simulink support |
+| radia-simulink | `radia-simulink-v` | Independently released CPU MEX, MATLAB and Simulink support |
 
 Packages are independently released. radia-mcp uses release-dual
 (validation host wheel, build host editable). Compatibility is still checked
@@ -96,7 +85,7 @@ where an affected tool uses another package:
   editable install: `release_quad phase8` installs the published-lane wheel
   whose SHA-256 matches the verified candidate receipts, then a fresh process
   refuses editable registration and binds the installed RECORD hashes to that
-  wheel, checks NGSolve/Netgen and GPU runtime pins against package metadata,
+  wheel, checks NGSolve/Netgen pins against package metadata,
   and runs `pip check`. A matching Python version string alone is not
   acceptance. radia-mcp keeps its independent maintained-source policy.
 Solver compatibility is checked in the owning numerical lane. It does not make
@@ -132,7 +121,7 @@ the AI-readable summary; independent package lanes are excluded.
 |------:|--------|-----------|-------|
 | Pre | `sync-main`: fetch -> twin-aware rebase (`--empty=drop` skips commits whose patches landed on origin as rebased twins) -> impact preflight -> push | when NAS main diverged from origin/main | added 2026-08-07 after the recurring 40-min manual rebase-archaeology sessions; refuses on a dirty tree, leaves genuine conflicts in place with instructions |
 | Pre | `evidence-motor --check`: verify the motor evidence SHA pins | whenever the pinned motor sources change | CPU MEX regeneration is retired; the command refuses to regenerate |
-| Pre | `deployment-plan`: print the four lanes and the solver runtime role | anytime | read-only; never contacts a host |
+| Pre | `deployment-plan`: print the current lanes and the solver runtime role | anytime | read-only; never contacts a host |
 | 1 | Decide the solver minor vs patch increment | always | inspect solver changes since the last Radia tag |
 | 2 | Bump the Radia solver's own metadata/runtime version pair | always | independent distributions keep their own version pairs and release lanes |
 | **2.5** | **Pre-flight CI validation (4 gates) — ADDED 2026-05-03** | **always** | local equivalent of CI; saves 2-3 round-trips |
@@ -143,18 +132,14 @@ the AI-readable summary; independent package lanes are excluded.
 | 7 | Monitor the exact solver CI run | always | use ci-monitor skill |
 | 8 | `phase8 --source-sha SHA --manifest FILE`: install and verify the exact hash-verified release wheel on the validation role | when the runtime must move | never an editable install; the CPU-only build host is never a target; this phase does not install radia-mcp |
 | 9 | `phase9`: read-only verified-wheel runtime consistency probe | after phase 8 | refuses an editable install or a non-release version; package-independent MCP state is outside this probe |
-| DoD | `done --source-sha SHA --manifest FILE`: verify the four lane receipts and exact artifacts, then write the public lane summary | always | read-only; does not deploy. Only exit 0 authorizes the release-owner handoff. The release source (the controller by default, or `--release-source`) must be the exact tracked-clean release SHA. A later validation runtime change deploys a newer verified release wheel; never restore an older tree or an editable source. |
+| DoD | `done --source-sha SHA --manifest FILE`: verify the required CPU and any supplied lab GPU receipts and exact artifacts, then write the public lane summary | always | read-only; does not deploy. Only exit 0 authorizes the release-owner handoff. The release source (the controller by default, or `--release-source`) must be the exact tracked-clean release SHA. A later validation runtime change deploys a newer verified release wheel; never restore an older tree or an editable source. |
 
 ## ===
-## simulink_candidate — independent GPU distribution boundary
-## ===
+## simulink_candidate — independent CPU MEX distribution
 
-The `radia` CPU lane does not ship mexcuda, MATLAB or Simulink
-artifacts. The retired `release_quad simulink-candidate` route has been deleted.
-Use the independent `packages/radia-simulink` build, installed-wheel acceptance
-and `radia-simulink-release.yml` publication workflow on the Windows GPU
-validation host; its MATLAB/Simulink acceptance is the `matlab`
-lane receipt. Do not attach its artifacts or CI requirements to the CPU lane.
+The Simulink package owns its CPU MEX build, acceptance and deployment on the
+build host during the Simulink phase. The CUDA MEX build is paused. Simulink
+artifacts and acceptance stay outside the solver release gate.
 
 The solver candidate lane never installs, uninstalls, repoints or reconnects
 radia-mcp. MCP and Cubit retain their independent release lanes.
@@ -188,7 +173,7 @@ python tools/ci_preflight.py --validation           # validation collect-only
 python tools/ci_preflight.py --full --validation    # run validation_test/
 ```
 
-Routine CI mirrors this separation: the CPU-only build host owns the fast repository lane,
+The build host owns fast local checks and hosted Windows owns Windows CPU CI.
 `radia-mcp` uses its change selector, and native/release validation is manual or
 tag-scoped. A release candidate advances only after its selected gates pass for
 the exact candidate SHA; a tag must not repeat unrelated package matrices.

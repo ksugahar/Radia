@@ -17,14 +17,11 @@ Available topics: overview, development, ci_compute, release, mcp_release, cubit
 
 | Machine role | Primary role | Installation rule |
 |---|---|---|
-| build host | CPU builds, CPU CI (`100`, `ci-light`), early debugging, CPU release candidates | the only editable development host; CPU-only: no CUDA/nvcc/mexcuda, no NVIDIA/cuDSS packages, no GPU execution |
-| Windows GPU validation host | Windows Python GPU and CUDA MEX/MATLAB builds, their CI (`gpu-a100`) and release qualification | verified wheels only, never an editable install; isolated job environments; no Cubit; one GPU job at a time |
-| supercomputer | Linux Python GPU build debugging and the `linux-python-gpu` lane | source builds outside CI; no Linux binary distribution |
-
-Regular CPU GitHub Actions CI uses the `100` and `ci-light` runner labels on
-the build host; GPU CI uses `gpu-a100` on the Windows GPU validation host. GPU
-work never overflows to the build host. Isolate jobs from CI and user runtimes;
-never interrupt another session's workload.
+| build host | Windows Python CPU builds, pre-push tests, and early debugging; CUDA compile checks only | the only editable development host; no GPU execution, CUDA context or NVIDIA runtime libraries |
+| hosted Windows CI | Windows CPU wheel builds and tests on `windows-2022` | run-local environments |
+| validation host | verified runtime and wheel checks | verified wheels only, never an editable install |
+| lab Linux x86 partition | CPU checks and the 16-thread CPU reference | isolated jobs outside CI |
+| lab GB200 partition | Python GPU builds and validation | isolated jobs outside CI; lab-only wheels |
 
 ## development
 
@@ -43,24 +40,21 @@ installation.
 
 ## ci_compute
 
-The build host owns routine CPU CI. Native jobs create run-local virtual
-environments, install exact NGSolve/Netgen pins and `mkl-devel`, and build the
-identified commit. Normal CI runs compact impact-selected regression tests.
-Heavy CPU studies belong to `validation_test/` and run in isolated job-owned
-environments with RADIA_VALIDATION_HOST_ROLE=cpu_validation. GPU builds and
-GPU validation run on the Windows GPU validation host (Windows) or the
-supercomputer (Linux, outside CI). Save JSON, hardware and thread settings;
-local timings are diagnostic. Recover evidence and clean job scratch.
+Hosted Windows CI builds the exact candidate wheel and runs its tests.
+On the build host, CUDA checks compile and link only with MATLAB-bundled
+nvcc 12.8 targeting sm_80. Normal CI runs compact impact-selected tests.
+Heavy studies belong to `validation_test/` and run in isolated job-owned
+environments. Save JSON, hardware and thread settings, recover evidence,
+and clean job scratch.
 
 ## release
 
-For the Radia solver, use `tools/release_quad.py` and the `release-quad` skill. The release candidate
-must be built from one immutable commit, pass its required CI and package gates,
-and carry four lane receipts of that SHA (`cpu`, `linux-python-gpu`,
-`windows-python-gpu`, `matlab`) verified by `release_quad done` before GitHub
-Release publication. The release workflow consumes the accepted artifact for
-that exact commit; it does not rebuild from a mutable checkout or upload a
-developer-machine binary.
+For the Radia solver, use `tools/release_quad.py` and the `release-quad` skill.
+The `cpu` lane supplies the hosted Windows wheel from the candidate SHA.
+Publication requires its suite and every adopted validation case to pass.
+The optional `linux-python-gpu` lane supports a release-note GPU claim only
+with a passing lab GB200 run at that SHA. Otherwise the GPU route is experimental.
+The release workflow publishes the accepted CPU wheel unchanged.
 
 This is not the radia-mcp release lane; use topic `mcp_release` for that package.
 After an interrupted release, inspect the selected source and fix forward;
@@ -71,8 +65,7 @@ native files into `site-packages`.
 
 radia-mcp publishes independently through `radia-mcp-v<VERSION>` and its package
 CI/PyPI workflow. Its release-dual deploys a verified wheel to the validation host
-and updates the editable development install on the build host only. Do not run
-the solver's four-lane release gate.
+and updates the editable development install on the build host only.
 Mixed omega and Cubit MCP (`radia-mcp serve cubit-mcp`) both belong to radia-mcp.
 
 Completion requires passing package checks, verified publication, a verified
