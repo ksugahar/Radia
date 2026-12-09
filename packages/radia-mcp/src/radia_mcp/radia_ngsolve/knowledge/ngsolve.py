@@ -4637,17 +4637,56 @@ mu0 = 4 * pi * 1e-7
 nu = mesh.MaterialCF({"iron": 1/(1000*mu0)}, default=1/mu0)
 
 # Bilinear form: saddle-point system
-# nu * r * (B . dB - Bop(u) . dB + Bop(v) . B)
-bfa = BilinearForm(nu * x * (B*dB - Bop(u)*dB + Bop(v)*B) * dx).Assemble()
+# Negate the scalar test row and its source to give a symmetric operator.
+bfa = BilinearForm(
+    nu * x * (B*dB - Bop(u)*dB - Bop(v)*B) * dx, symmetric=True
+).Assemble()
 
 # Right-hand side: current density J_theta (A/m^2)
 Jz = mesh.MaterialCF({"coil": 1e6}, default=0)  # 1 MA/m^2
-lff = LinearForm(v * Jz * dx).Assemble()
+lff = LinearForm(-v * Jz * dx).Assemble()
 
 # Solve
 gfu = GridFunction(fes)
-# Opposite signs in the phi-B coupling make this system nonsymmetric.
-gfu.vec.data = bfa.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * lff.vec
+from warnings import warn
+from ngsolve.solvers import GMResSolver
+
+def solve_mixed_correction(fes, bfa, rhs, correction, nu):
+    (u, B), (v, dB) = fes.TnT()
+    free = fes.FreeDofs()
+    project = Projector(free, True)
+    rhs_free = rhs.CreateVector()
+    rhs_free.data = project * rhs
+    defect = rhs_free.CreateVector()
+    rhs_norm = Norm(rhs_free) or 1.0
+
+    try:
+        correction.data = bfa.mat.Inverse(free, inverse="sparsecholesky") * rhs_free
+        defect.data = rhs_free - project * (bfa.mat * correction)
+        # Negating one test row preserves the original Euclidean residual norm.
+        relative_residual = Norm(defect) / rhs_norm
+        if not relative_residual <= 1e-6:
+            raise RuntimeError(f"true relative residual {relative_residual:.3g}")
+    except RuntimeError as exc:
+        warn(f"Axisymmetric sparsecholesky failed ({exc}); retrying with GMRES", stacklevel=2)
+        # Block diagonal: weighted scalar stiffness and vector mass.
+        diagonal = BilinearForm(nu * x * (B*dB + Bop(u)*Bop(v)) * dx, symmetric=True).Assemble()
+        pre = diagonal.mat.Inverse(free, inverse="sparsecholesky")
+        solver = GMResSolver(
+            mat=project @ bfa.mat @ project, pre=pre, tol=1e-10,
+            maxiter=800, restart=100, printrates=False,
+        )
+        correction.data = solver.Solve(rhs=rhs_free)
+        defect.data = rhs_free - project * (bfa.mat * correction)
+        relative_residual = Norm(defect) / rhs_norm
+        print(f"Axisymmetric GMRES: {solver.iterations} iterations, "
+              f"true relative residual {relative_residual:.3g}")
+        if not relative_residual <= 1e-6:
+            raise RuntimeError(f"Axisymmetric GMRES true relative residual {relative_residual:.3g} exceeds 1e-6")
+
+correction = gfu.vec.CreateVector()
+solve_mixed_correction(fes, bfa, lff.vec, correction, nu)
+gfu.vec.data = correction
 
 phi_sol = gfu.components[0]  # phi = rA (flux function)
 B_sol = gfu.components[1]    # B = (Br, Bz) directly available
@@ -4668,7 +4707,7 @@ B_sol = gfu.components[1]    # B = (Br, Bz) directly available
 The system has the structure:
 ```
 [ M    -G^T ] [B  ]   [0]
-[ G     0   ] [phi] = [f]
+[-G     0   ] [phi] = [-f]
 ```
 where M is the VectorL2 mass matrix (block-diagonal, element-local)
 and G is the gradient operator from Bop. Since M is block-diagonal,
@@ -4742,15 +4781,21 @@ def solve_nonlinear_axi(mesh, bh_curve, Jz, p=3, tol=1e-6, maxiter=50):
         Bmag = sqrt(B_val[0]**2 + B_val[1]**2 + 1e-20)
         nu_nl = bh_curve.get_nu(Bmag)  # user-defined nu(|B|)
 
-        bfa = BilinearForm(nu_nl * x * (B*dB - Bop(u)*dB + Bop(v)*B) * dx)
+        bfa = BilinearForm(
+            nu_nl * x * (B*dB - Bop(u)*dB - Bop(v)*B) * dx, symmetric=True
+        )
         bfa.Assemble()
-        lff = LinearForm(v * Jz * dx).Assemble()
+        lff = LinearForm(-v * Jz * dx).Assemble()
 
-        res = lff.vec - bfa.mat * gfu.vec
+        free = fes.FreeDofs()
+        project = Projector(free, True)
+        res = lff.vec.CreateVector()
+        res.data = project * (lff.vec - bfa.mat * gfu.vec)
         if Norm(res) < tol:
             break
-        # Opposite signs in the phi-B coupling make this system nonsymmetric.
-        gfu.vec.data += bfa.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * res
+        correction = gfu.vec.CreateVector()
+        solve_mixed_correction(fes, bfa, res, correction, nu_nl)
+        gfu.vec.data += correction
 
     return gfu
 ```

@@ -33,13 +33,13 @@ def _solve_bore_field(r_in, r_out, Br, pole_pairs):
     mesh = Mesh(g.GenerateMesh(maxh=8))
     fes = H1(mesh, order=3, dirichlet="outer")
     u, v = fes.TnT()
-    a = BilinearForm(fes); a += (1.0/MU0)*grad(u)*grad(v)*dx; a.Assemble()
+    a = BilinearForm(fes, symmetric=True); a += (1.0/MU0)*grad(u)*grad(v)*dx; a.Assemble()
     th = atan2(y, x)
     Mx = (Br/MU0)*cos((pole_pairs+1)*th); My = (Br/MU0)*sin((pole_pairs+1)*th)
     f = LinearForm(fes); f += (Mx*grad(v)[1] - My*grad(v)[0])*dx(definedon=mesh.Materials("ring")); f.Assemble()
     gfu = GridFunction(fes)
     with TaskManager():
-        gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack")*f.vec
+        gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")*f.vec
     B = CoefficientFunction((grad(gfu)[1], -grad(gfu)[0]))
     pts = [(rr*math.cos(t), rr*math.sin(t)) for rr in (5, 15, 25) for t in np.linspace(0, 2*math.pi, 24, endpoint=False)]
     Bx = np.array([B(mesh(px, py))[0] for px, py in pts])

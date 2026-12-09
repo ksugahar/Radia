@@ -5,25 +5,21 @@ verification).
 Ported from the learning material
     private provenance
 (axisymmetric MIXED phi-B formulation, anisotropic-nu infinite-element
-shell for the open boundary).  This reproduces the full-FEM levitation
-force F_z at a single disk height so we have a runnable, self-contained
-in-repo baseline before layering a model reduction on top.
+shell for the open boundary). The solve is disabled pending an axis-regular
+formulation.
 
-Reference (from the lab .mat, Fz1 vs dZ): at dZ=0 (disk bottom at 10.8mm)
+Historical reference recorded with the old solver (Fz1 vs dZ): at dZ=0 (disk bottom at 10.8mm)
 F_z = -2.1928 N  (sign convention: NEGATIVE F_z = upward lift).  Disk
 weight ~1.055 N. F_z is the legacy integral, not the physical time-average;
 the corrected sweep balances physical lift and gives an equilibrium near
 dZ=+0.2mm. See validation_test/maglev/team28_reference.json for comparison conditions.
 
 Run:  python team28_axisym_fem.py
+
 """
-from numpy import pi, linspace, array, real, imag
+from numpy import pi, linspace
 from netgen.occ import MoveTo, Glue, OCCGeometry
-from ngsolve import (
-    Mesh, H1, L2, VectorL2, GridFunction, BilinearForm,
-    LinearForm, CoefficientFunction, Integrate, CF, x, dx, TaskManager,
-    ngsglobals,
-)
+from ngsolve import Mesh
 
 # ----- TEAM 28 geometry (meters), exactly as the lab material -----
 domain_a = 0.120          # outer air radius
@@ -81,63 +77,11 @@ def solve_force_pair(dz_m=0.0):
     the physical time-averaged Lorentz force is -(1/2) Re[J_t conj(B_r)],
     half of it in magnitude.
     """
-    ngsglobals.msg_level = 0
-    mesh = build_mesh(aluminium_z + float(dz_m))
-
-    p = 2
-    fesPhi = H1(mesh, order=p, dirichlet="outer", complex=True)
-    fesB = VectorL2(mesh, order=p - 1, complex=True)
-    fes = fesPhi * fesB
-    (u, B), (v, dB) = fes.TnT()
-
-    # B from the stream function: B = (-1/r dphi/dz, 1/r dphi/dr)
-    from ngsolve import grad
-
-    def Bop(phi):
-        g = grad(phi)
-        return CF((-1 / x * g[1], 1 / x * g[0]))
-
-    # anisotropic-nu infinite-element shell (open boundary)
-    nu = mesh.MaterialCF(
-        {"u1": 1 / (0.285096 * mu0), "u2": 1 / (12.4933 * mu0),
-         "u3": 1 / (0.051874 * mu0), "u4": 1 / (147.652 * mu0)},
-        default=1 / mu0)
-    sig = mesh.MaterialCF({"Al": SIGMA_AL}, default=0.0)
-    s = 2 * pi * FREQ * 1j
-
-    a = BilinearForm(nu * x * (B * dB - Bop(u) * dB + Bop(v) * B) * dx)
-    a += (v * (s * sig * (u / x))) * dx
-    Jz = mesh.MaterialCF(
-        {"Coil_1": I1 * N1 / (coil_1_w * coil_1_h),
-         "Coil_2": -I2 * N2 / (coil_2_w * coil_2_h)}, default=0.0)
-    f = LinearForm((v * Jz) * dx)
-
-    with TaskManager():
-        a.Assemble()
-        f.Assemble()
-        gfuB = GridFunction(fes)
-        # Opposite signs in the phi-B coupling make this system nonsymmetric.
-        gfuB.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * f.vec
-
-        gfu = GridFunction(fesPhi); gfu.Set(gfuB.components[0])
-        gfB1 = GridFunction(fesB);  gfB1.Set(gfuB.components[1])
-
-        fesL2 = L2(mesh, order=p, dirichlet="outer", complex=True)
-        gfJt = GridFunction(fesL2); gfJt.Set(-sig * s * gfu / x)
-
-        # time-average vertical Lorentz force on the disk (lab formula)
-        fz = Integrate(
-            (real(gfB1[0]) * real(gfJt) - imag(gfB1[0]) * imag(gfJt))
-            * (2 * pi * x) * dx(mesh.Materials("Al")), mesh)
-        f_phys = -0.5 * Integrate(
-            (real(gfJt) * real(gfB1[0]) + imag(gfJt) * imag(gfB1[0]))
-            * (2 * pi * x) * dx(mesh.Materials("Al")), mesh)
-    return float(real(fz)), float(real(f_phys))
+    raise RuntimeError(
+        "axisymmetric complex solve needs an axis-regular formulation; "
+        "UMFPACK is not available in any build"
+    )
 
 
 if __name__ == "__main__":
-    fz = solve_force()
-    ref = -2.1928
-    print(f"\nF_z (baseline full-FEM) = {fz:+.4f} N")
-    print(f"reference (lab .mat, dZ=0)  = {ref:+.4f} N")
-    print(f"rel. error = {abs(fz - ref) / abs(ref) * 100:.2f} %")
+    solve_force()

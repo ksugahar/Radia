@@ -43,14 +43,14 @@ def check_ac_complex_mu():
     mesh = Make1DMesh(200)
     fes = H1(mesh, order=3, complex=True, dirichlet="left|right")
     u, v = fes.TnT()
-    a = BilinearForm(fes)
+    a = BilinearForm(fes, symmetric=True)
     a += grad(u) * grad(v) * dx + B2 * u * v * dx
     f = LinearForm(fes)
     f += -B2 * Hs * v * dx
     a.Assemble()
     f.Assemble()
     gfu = GridFunction(fes)
-    gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * f.vec
+    gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
     mean_h = Integrate(gfu, mesh)             # int over [0,1] = average
     mu_eff_fe = mu * (Hs + mean_h) / Hs       # mu * <H>/Hs

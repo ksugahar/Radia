@@ -92,7 +92,7 @@ with TaskManager():
     J_mag = I_COIL / (W_WIRE * H_WIRE)
     J_cf = CoefficientFunction((-J_mag * y / r_xy, J_mag * x / r_xy, 0))
 
-    a = BilinearForm(fes)
+    a = BilinearForm(fes, symmetric=True)
     a += inv_mu * InnerProduct(curl(A_trial), curl(v_test)) * dx
     a += 1j * omega_reg * sigma_reg * InnerProduct(A_trial, v_test) * dx
     a += 1e-12 * InnerProduct(A_trial, v_test) * dx
@@ -106,7 +106,7 @@ with TaskManager():
     ndof = fes.ndof
     print(f"DOFs: {ndof}")
     print("Solving...", flush=True)
-    gfA.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * f.vec
+    gfA.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
     # Energy -> inductance
     B = curl(gfA)

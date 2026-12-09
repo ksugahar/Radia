@@ -55,14 +55,14 @@ def mu_eff_fe(freq, n=600):
     nu = (1.0 / (MU_R * MU0)) * iron + (1.0 / MU0) * ins
     fes = H1(mesh, order=2, complex=True, dirichlet="left|right")
     u, v = fes.TnT()
-    a = BilinearForm(fes)
+    a = BilinearForm(fes, symmetric=True)
     a += nu * grad(u) * grad(v) * dx + 1j * omega * (SIGMA * iron) * u * v * dx
     a.Assemble()
     f = LinearForm(fes); f.Assemble()
     gfu = GridFunction(fes)
     gfu.Set(CF(1.0 * Z), BND)                          # A(0)=0, A(L)=L -> <B>=-1
     r = f.vec - a.mat * gfu.vec
-    gfu.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * r
+    gfu.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
     Bx = -grad(gfu)[0]
     B_cell = complex(Integrate(Bx, mesh) / L)
     B_ins = complex(Integrate(ins * Bx, mesh) / Integrate(ins, mesh))
