@@ -6,6 +6,13 @@ Assumes: the coil drives the iron within the straight B-H segment so both
 solvers use the same constitutive law despite different sampling schemes.
 """
 
+import os
+
+import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("Kelvin Newton parity requires NGSolve", allow_module_level=True)
+
 import numpy as np
 import ngsolve as ng
 from netgen import occ
