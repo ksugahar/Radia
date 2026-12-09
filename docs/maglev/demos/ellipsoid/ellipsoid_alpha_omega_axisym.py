@@ -40,7 +40,7 @@ import sys
 import numpy as np
 from netgen.occ import WorkPlane, MoveTo, Glue, OCCGeometry, Axis, Z
 from ngsolve import (
-    Mesh, ngsglobals,
+    Mesh, TaskManager, ngsglobals,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,7 +80,8 @@ def build_mesh(a_eq, c, box=0.10, maxh=0.01, maxh_cond=None):
     air = boxf - cond
     air.faces.name = "air"
     shape = Glue([air, cond])
-    return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=maxh))
+    with TaskManager():
+        return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=maxh))
 
 
 def alpha_c(mesh, omega, p=2):
