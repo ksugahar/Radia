@@ -313,8 +313,9 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "and verified wheels everywhere else, never an editable install there") in normalized
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
-    assert "runs CUDA compile checks only (MATLAB-bundled nvcc 12.8, sm_80)" in normalized
-    assert "no GPU execution, CUDA context, or NVIDIA runtime/cuDSS libraries" in normalized
+    assert "runs CUDA compile checks (MATLAB-bundled nvcc 12.8, sm_80, plus sm_75 for its workstation GPU)" in normalized
+    assert "small CPU/GPU result-agreement tests on that GPU" in normalized
+    assert "no scale or timing runs, never a release gate" in normalized
     assert "it hosts no CI runner" in normalized
     assert "The supercomputer (Flow2, PBS, outside CI)" in normalized
     assert "GPU acceptance never gates a push" in normalized
@@ -369,7 +370,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional" in normalized
     assert "no admission, owner-pool, idle-core or load gates" in normalized
     assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
-    assert "GPU jobs run only on Flow2 GB200 (one timing job at a time), never on the build host (CUDA compile only)" in normalized
+    assert "GPU scale, timing and validation jobs run only on Flow2 GB200 (one timing job at a time); the build host runs only small CPU/GPU agreement tests" in normalized
     assert "record host CPU use, avoid oversubscription" in normalized
     assert "overflow to a free build GPU slot" not in normalized
     assert "Keep artifact/architecture/ABI/runtime/owner scope" in normalized

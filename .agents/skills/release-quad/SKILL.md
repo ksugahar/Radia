@@ -18,8 +18,8 @@ the release owner for publication.
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
 Resolve the machine mapping privately. The build host stops at CPU candidate
-preparation and runs CUDA as a compile check only; GPU execution happens only
-on GB200 (lab, outside CI). Deployment runtimes take verified wheels only.
+preparation and runs CUDA compile checks and small agreement tests only; release
+GPU execution happens only on GB200 (lab, outside CI). Deployment runtimes take verified wheels only.
 The release requires the hosted Windows CPU receipt for the frozen SHA.
 A GB200 receipt for the same SHA supports a GPU claim.
 
