@@ -18,7 +18,7 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     const MassOperand& referenceMass,const std::vector<double,RhsAllocator>& rhs,const std::vector<double,StateAllocator>& initial,const radia_hdiv_python::NewtonOptions& options){
     const auto n=op.dimension();
     if(!op.isDemag()||material.dofs()!=n||rhs.size()!=n||initial.size()!=n||!referenceMass.map||!referenceMass.diagonal||referenceMass.n!=n||
-       !std::isfinite(options.tolerance)||options.tolerance<=0||options.tolerance>1e-6||!std::isfinite(options.linearTolerance)||options.linearTolerance<=0||options.linearTolerance>1e-6||
+       !std::isfinite(options.tolerance)||options.tolerance<=0||options.tolerance>1e-6||!std::isfinite(options.linearTolerance)||options.linearTolerance<=0||options.linearTolerance>1e-4||
        options.maximumIterations<1||options.maximumIterations>100||options.maximumLinearIterations<1||options.maximumLinearIterations>100000||options.preconditioner<0||options.preconditioner>2||options.degree<1||options.degree>64||!std::isfinite(options.lowerFraction)||options.lowerFraction<=0||options.lowerFraction>=1)
         throw std::invalid_argument("Invalid shared Newton options or dimensions");
     if(options.preconditioner!=0&&!referenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");

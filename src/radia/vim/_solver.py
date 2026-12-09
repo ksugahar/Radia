@@ -99,8 +99,8 @@ class HDivSolver:
               magnetization_sources=None, tol=1e-8, maxit=4000,
               nl_maxit=300, nl_tol=1e-6,
               nonlinear_solver="energy-newton", preconditioner="auto",
-              linear_solver="auto", newton_inner_tol="auto",
-              newton_warmstart="linear", newton_continuation=1,
+              linear_solver="auto", newton_inner_tol=1e-4,
+              newton_warmstart="none", newton_continuation=1,
               newton_reuse_tangent_steps=1, newton_cg_x0=False):
         """Solve one material/load case while reusing this geometry."""
         cache_key = "nonlinear" if bh_table is not None else "linear"
