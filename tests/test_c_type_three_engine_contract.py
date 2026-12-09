@@ -66,8 +66,8 @@ def test_three_engine_runner_has_shared_physics_contract():
     assert "sys.path.insert(0, str(SOURCE_ROOT))" in runner
     assert 'imported_radia = sys.modules.get("radia")' in runner
     assert "package_paths.insert(0, str(SOURCE_PACKAGE))" in runner
-    assert 'rad.FieldCoefficient(coil, "h")' in runner
-    assert 'rad.FieldCoefficient(coil, "b")' in runner
+    assert 'radia.FieldCoefficient(coil, "h")' in runner
+    assert 'radia.FieldCoefficient(coil, "b")' in runner
     assert "HDiv-MMM" in runner
     assert '"formulation": "HDiv-MMM"' in runner
     assert '"discretization": "BDM%d" % order' in runner

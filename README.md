@@ -129,7 +129,7 @@ This project's Radia API uses **SI units throughout the NGSolve coupling**:
 coordinates and dimensions in **m**, magnetic flux density B in **T**, magnetic
 field H and magnetization M in **A/m**, vector potential A in **T·m**, current
 in **A**, and current density in **A/m²**. NGSolve evaluates the same physical
-coordinates; `RadiaField` requires metre coordinates and rejects other unit
+coordinates; `FieldCoefficient` requires metre coordinates and rejects other unit
 settings. No extra length or μ₀ multiplier belongs between its A/B fields and
 NGSolve's differential operators: **B = curl(A)** uses the SI fields directly.
 Finite-element projection still introduces discretization error.
@@ -154,20 +154,20 @@ Evaluate an analytical open-boundary magnetic field in SI units:
 
 ```python
 import numpy as np
-import radia as rad
+import radia
 
 mu0 = 4.0 * np.pi * 1e-7
 remanence_t = 1.2
 
-magnet = rad.ObjRecMag(
+magnet = radia.ObjRecMag(
     [0.0, 0.0, 0.0],
     [0.01, 0.01, 0.01],
     [0.0, 0.0, remanence_t / mu0],
 )
 
-b_t = rad.Fld(magnet, "b", [0.0, 0.0, 0.02])
+b_t = radia.Field(magnet, "b", [0.0, 0.0, 0.02])
 print(f"Bz [T] = {b_t[2]:.8f}")
-rad.UtiDelAll()
+radia.UtiDelAll()
 ```
 
 ```text

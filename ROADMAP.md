@@ -65,7 +65,7 @@ with the agent-facing guidance in `AGENTS.md` / `CLAUDE.md`.
 ## Near-Term Backlog
 
 - HDiv-VIM API naming cleanup to match NGSolve style.
-- HDiv-VIM 2D support and focused tests for dispatch, `rad.solve`, and `rad.Fld`.
+- HDiv-VIM 2D support and focused tests for dispatch, `rad.solve`, and `radia.Field`.
 - ChargeGram/HACApK review: symmetry, image-method consistency, and assembly
   timing across small, medium, and high-order/curved meshes.
 - PEEC plus HDiv-VIM conductor-core coupling examples with reproducible JSON.
