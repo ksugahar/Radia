@@ -53,8 +53,16 @@ def test_versions_use_platform_sdk_identity_and_reject_mismatch(monkeypatch, mac
         builder.check_versions()
 
 
-@pytest.mark.parametrize("failure", ["missing-compiler", "configure", "build", "import", None])
-def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, failure):
+@pytest.mark.parametrize(("profile", "cc", "cxx", "failure"), [
+    (None, "icx", "icpx", "missing-compiler"),
+    (None, "icx", "icpx", "wrong-compiler"),
+    (None, "icx", "icpx", "configure"),
+    (None, "icx", "icpx", "build"),
+    (None, "icx", "icpx", "import"),
+    (None, "icx", "icpx", None),
+    ("t1-gcc-test", "gcc", "g++", None),
+])
+def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, failure, profile, cc, cxx):
     source = tmp_path / "checkout"
     artifacts = source / "src/radia"
     artifacts.mkdir(parents=True)
@@ -75,7 +83,7 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
     monkeypatch.setattr(builder.os, "sched_getaffinity", lambda _: {20}, raising=False)
     monkeypatch.setattr(builder, "check_versions", lambda: {"ngsolve": "6.2.2608"})
     monkeypatch.setattr(builder.shutil, "which", lambda name:
-                        None if name == "g++" and failure == "missing-compiler" else name)
+                        None if name == cxx and failure == "missing-compiler" else name)
     commands = []
 
     def run(command, **kwargs):
@@ -87,21 +95,27 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
             raise subprocess.CalledProcessError(7, command)
         output = b"diff" if kwargs.get("capture_output") and not kwargs.get("text") else ""
         if "--version" in command:
-            output = f"{command[0]} (GCC) 14.2.1"
+            output = (f"{command[0]} (GCC) 14.2.1" if profile else
+                      "Intel(R) oneAPI DPC++/C++ Compiler 2026.1.0")
+        if "--version" in command and failure == "wrong-compiler":
+            output = "clang version 20.1.0"
         if "rev-parse" in command:
             output = "a" * 40
         return subprocess.CompletedProcess(command, 0, output, "")
 
     monkeypatch.setattr(builder, "run", run)
     build = tmp_path / "build"
-    result = builder.main(["--build-dir", str(build), "--targets", "_radia_pybind"])
+    args = ["--build-dir", str(build), "--targets", "_radia_pybind"]
+    if profile:
+        args += ["--profile", profile]
+    result = builder.main(args)
     report = json.loads((build / "linux-build.json").read_text())
     assert result == (1 if failure else 0), report
     assert report["passed"] == (failure is None), report
     configured = [c for c in commands if "-S" in c]
     built = [c for c in commands if "--build" in c]
     imported = [c for c in commands if "-c" in c]
-    if failure == "missing-compiler":
+    if failure in {"missing-compiler", "wrong-compiler"}:
         assert not configured and not built and not imported, commands
     elif failure == "configure":
         assert configured and not built and not imported, commands
@@ -110,7 +124,9 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
     else:
         assert imported, commands
     if configured:
-        assert "-DCMAKE_CXX_COMPILER=g++" in configured[0], configured
+        assert f"-DCMAKE_C_COMPILER={cc}" in configured[0], configured
+        assert f"-DCMAKE_CXX_COMPILER={cxx}" in configured[0], configured
+        assert report["profile"] == (profile or "t1-deploy-intel"), report
     if built:
         assert built[0][-2:] == ["--parallel", "1"], built
     if failure is None:
@@ -121,6 +137,15 @@ def test_pipeline_stops_on_failure_and_records_artifacts(tmp_path, monkeypatch, 
         assert manifest["binary_sha256"] == report["artifacts"]["_radia_pybind"]["sha256"]
     else:
         assert report["artifacts"] == {}, report
+
+
+@pytest.mark.parametrize("profile", ["t1-upstream-gcc", "unknown"])
+def test_cli_rejects_unknown_and_retired_profiles(tmp_path, capsys, profile):
+    with pytest.raises(SystemExit) as error:
+        builder.main(["--build-dir", str(tmp_path / "build"), "--profile", profile])
+    assert error.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+    assert not (tmp_path / "build").exists()
 
 
 def test_dirty_source_cannot_receive_acceptance_manifest(tmp_path):

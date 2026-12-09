@@ -25,8 +25,9 @@ TARGETS = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
 
 # Provider, default compilers, and compiler family/version.
 PROFILES = {
-    "t1-upstream-gcc": ("mkl", "gcc", "g++", r"(?im)^(?:gcc|g\+\+).*\b14\.\d+"),
-    "t1-deploy-intel": ("mkl", "icx", "icpx", r"(?im)^(?:Intel|.*clang)"),
+    # Explicit compatibility build for user-ordered large upstream changes.
+    "t1-gcc-test": ("mkl", "gcc", "g++", r"(?im)^(?:gcc|g\+\+).*\b14\.\d+"),
+    "t1-deploy-intel": ("mkl", "icx", "icpx", r"(?im)^Intel\b"),
     "t2-gb200": ("nvpl", "gcc", "g++", r"(?im)^(?:gcc|g\+\+).*\b14\.\d+"),
 }
 
@@ -113,7 +114,9 @@ def main(argv=None):
                         help="admitted parallel build jobs (default: 1)")
     parser.add_argument("--cc", default=os.environ.get("CC"))
     parser.add_argument("--cxx", default=os.environ.get("CXX"))
-    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument("--profile", choices=PROFILES,
+                        help="defaults to Intel on x86_64 and GB200 on aarch64. "
+                             "t1-gcc-test is for compatibility testing only")
     parser.add_argument("--provider", choices=("mkl", "nvpl"), help="must match the target architecture")
     parser.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))
     parser.add_argument("--require-clean-source", action="store_true",
@@ -147,7 +150,7 @@ def main(argv=None):
         report["versions"] = check_versions()
         machine = platform.machine()
         profile = args.profile or ("t2-gb200" if machine.lower() in {"aarch64", "arm64"}
-                                   else "t1-upstream-gcc")
+                                   else "t1-deploy-intel")
         provider_name, default_cc, default_cxx, compiler_pattern = PROFILES[profile]
         if args.provider is not None and args.provider != provider_name:
             raise RuntimeError(f"Profile {profile} requires {provider_name}, got {args.provider}")
