@@ -2,11 +2,8 @@
 full-FEM levitation-force solve (ground-truth baseline for the reduced-model
 verification).
 
-Ported from the learning material
-    private provenance
-(axisymmetric MIXED phi-B formulation, anisotropic-nu infinite-element
-shell for the open boundary). The solve is disabled pending an axis-regular
-formulation.
+Uses the regular flux function phi = r² w and retains the
+infinite-element shell for the open boundary.
 
 Historical reference recorded with the old solver (Fz1 vs dZ): at dZ=0 (disk bottom at 10.8mm)
 F_z = -2.1928 N  (sign convention: NEGATIVE F_z = upward lift).  Disk
@@ -19,7 +16,11 @@ Run:  python team28_axisym_fem.py
 """
 from numpy import pi, linspace
 from netgen.occ import MoveTo, Glue, OCCGeometry
-from ngsolve import Mesh, TaskManager
+import numpy as np
+from ngsolve import (
+    BilinearForm, CF, GridFunction, H1, Integrate, LinearForm,
+    Mesh, TaskManager, dx, grad, x,
+)
 
 # ----- TEAM 28 geometry (meters), exactly as the lab material -----
 domain_a = 0.120          # outer air radius
@@ -61,6 +62,9 @@ def build_mesh(disk_bottom_m=aluminium_z):
     al = MoveTo(0, disk_bottom_m).Rectangle(aluminium_w, aluminium_h).Face()
     al.bc('Al')
     shape = Glue(semicircle + [coil_1, coil_2, al])
+    for edge in shape.edges:
+        if edge.name == "outer" and abs(edge.center.x) < 1e-12:
+            edge.name = "axis"
     with TaskManager():
         return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=0.005))
 
@@ -78,11 +82,63 @@ def solve_force_pair(dz_m=0.0):
     the physical time-averaged Lorentz force is -(1/2) Re[J_t conj(B_r)],
     half of it in magnitude.
     """
-    raise RuntimeError(
-        "axisymmetric complex solve needs an axis-regular formulation; "
-        "UMFPACK is not available in any build"
+    mesh = build_mesh(aluminium_z + float(dz_m))
+    nu = mesh.MaterialCF(
+        {"u1": 1 / (0.285096 * mu0), "u2": 1 / (12.4933 * mu0),
+         "u3": 1 / (0.051874 * mu0), "u4": 1 / (147.652 * mu0)},
+        default=1 / mu0,
     )
+    sigma = mesh.MaterialCF({"Al": SIGMA_AL}, default=0.0)
+    omega = 2 * pi * FREQ
+    fes = H1(mesh, order=2, dirichlet="outer", complex=True)
+    u, v = fes.TnT()
+
+    # phi = r² w gives A_phi = r w and removes radial divisions from B.
+    def flux_density(w):
+        gradient = grad(w)
+        return CF((-x * gradient[1], 2 * w + x * gradient[0]))
+
+    a = BilinearForm(fes, symmetric=True)
+    a += (nu * x * (flux_density(u) * flux_density(v))
+          + 1j * omega * sigma * x**3 * u * v) * dx
+    source = mesh.MaterialCF(
+        {"Coil_1": I1 * N1 / (coil_1_w * coil_1_h),
+         "Coil_2": -I2 * N2 / (coil_2_w * coil_2_h)},
+        default=0.0,
+    )
+    f = LinearForm(fes)
+    f += source * x**2 * v * dx
+
+    solution = GridFunction(fes)
+    free = fes.FreeDofs()
+    mask = np.array(list(free))
+    with TaskManager():
+        a.Assemble()
+        f.Assemble()
+        residual = solution.vec.CreateVector()
+        residual.data = f.vec - a.mat * solution.vec
+        rhs_norm = np.linalg.norm(residual.FV().NumPy()[mask])
+        if not np.isfinite(rhs_norm):
+            raise RuntimeError("non-finite axisymmetric right-hand side")
+        if rhs_norm:
+            solution.vec.data += a.mat.Inverse(free, inverse="sparsecholesky") * residual
+            residual.data = f.vec - a.mat * solution.vec
+            relative = np.linalg.norm(residual.FV().NumPy()[mask]) / rhs_norm
+            if not np.isfinite(relative) or relative > 1e-6:
+                raise RuntimeError(f"axisymmetric free-DOF residual {relative:.3e} exceeds 1e-6")
+        br = flux_density(solution)[0]
+        jt = -1j * omega * sigma * x * solution
+        disk = dx(mesh.Materials("Al"))
+        legacy = Integrate((br * jt).real * 2 * pi * x * disk, mesh)
+        physical = -0.5 * Integrate(
+            (br.real * jt.real + br.imag * jt.imag) * 2 * pi * x * disk, mesh
+        )
+    return float(legacy), float(physical)
 
 
 if __name__ == "__main__":
-    solve_force()
+    fz = solve_force()
+    ref = -2.1928
+    print(f"F_z (baseline full-FEM) = {fz:+.4f} N")
+    print(f"reference (dZ=0)        = {ref:+.4f} N")
+    print(f"rel. error = {abs(fz - ref) / abs(ref) * 100:.2f} %")
