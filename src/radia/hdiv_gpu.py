@@ -1153,6 +1153,16 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
                          periodic_trace=True)
     deformation = None if q2_deformation is None else _deformed_lattices(mesh, order, periodic, q2_deformation, arguments, evaluation)
     space = images.reduced_space(mesh, order) if periodic else (fes if deformation is None else ng.HDiv(mesh, order=order))
+    if compression == _GRAM_COMPRESSION:
+        from radia.vim._vim import build_charge_gram
+        _, gram, _ = build_charge_gram(
+            fes if periodic else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
+            excluded_boundaries=periodic, _materialize_mass=False, _build_hmatrix=False,
+        )
+        permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
+        if len(permutation) != len(arguments["charge_host"]):
+            raise ValueError("CPU and GPU ACA charge dimensions differ")
+        arguments["aca_partition"] = (aca["leaf_size"], aca["eta"], permutation, blocks)
     return dict(_fe_sources(mesh, space), family=family, evaluation_tables=evaluation, material_budget=budget,
                 charge_gram=arguments, fespace=space, fe_owner=(mesh, deformation))
 

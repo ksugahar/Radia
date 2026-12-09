@@ -504,6 +504,7 @@ public:
     RadHACApKSymmetricLeafQuadraticReport DiagnoseSymmetricLeafQuadratics(
         const std::vector<double>& x, int raw_check_count) const;
     // Caller-exclusive immutable snapshot; do not rebuild the owner concurrently.
+    std::pair<std::vector<int>, std::vector<int>> AcaGeometry(int leaf_size, double eta);
     RadHACApKResidentSnapshot ResidentLeafSnapshot(std::size_t maximum_bytes) const;
     // Internal owned snapshot/workspace, created once per explicitly accurate solve.
     std::function<void(const std::vector<double>&,std::vector<double>&)>

@@ -164,6 +164,10 @@ int HACApK_build_hmatrix_wrapper(
     int max_rank,              /* Maximum ACA rank */
     int print_level);
 
+/* Same uniform charge partition as the numerical fill, without any entries. */
+int HACApK_build_geometry_wrapper(void *matrix, void *control, double *coordinates,
+                                  int n_elem, int leaf_size, double eta);
+
 /* Build H-matrix with variable DOF per element (for mixed hex+tetra meshes) */
 int HACApK_build_hmatrix_varDOF_wrapper(
     void *leafmtxp,            /* Allocated by HACApK_alloc_leafmtxp() */
