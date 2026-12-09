@@ -361,7 +361,11 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
               py::dict b;b["schema"]="radia.hdiv-flat-charge-budget.v1";b["terms"]=terms;b["total_bytes"]=total;b["limiting_term"]=limiting;
               b["excludes"]="ACA factor storage and the rank-sized plan buffers; their allocation sites check the live reserve";d["charge_budget"]=b;}
           for(const auto& t:a.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
-          d["transfer_ledger"]=ledger;return d;})
+          d["transfer_ledger"]=ledger;
+          py::dict hexSpecializations;hexSpecializations["structured_reuse"]=a.structuredHexReuse;
+          hexSpecializations["reused_directions"]=a.hexReusedDirections;
+          hexSpecializations["aca_specialized_leaves"]=a.hexAcaSpecializedLeaves;
+          d["hex_specializations"]=hexSpecializations;return d;})
       .def("apply",[](DeviceOperator& self,Array<double> x){
           std::size_t bytes=0;auto input=snapshot(x,bytes);radia_hmatrix_cuda::HostVector<double> output;
           {py::gil_scoped_release release;output=self.apply(input);}

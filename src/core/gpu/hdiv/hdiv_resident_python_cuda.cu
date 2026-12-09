@@ -192,6 +192,9 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
         const auto& s=oracle.stats;
+        result->record.structuredHexReuse=s.structuredHexReuse;
+        result->record.hexReusedDirections=s.hexReusedDirections;
+        result->record.hexAcaSpecializedLeaves=s.hexAcaSpecializedLeaves;
         result->record.counters={{"elements",s.elements},{"clusters",s.clusters},{"dense_leaves",s.denseLeaves},
             {"lowrank_leaves",s.lowrankLeaves},{"admissible_blocks",s.admissibleBlocks},{"rank_cap_promotions",s.rankCapPromotions},
             {"storage_promotions",s.storagePromotions},{"zero_rank_leaves",s.zeroRankLeaves},{"rank_sum",s.rankSum},{"max_rank",s.maxRank},{"aca_steps",s.steps},
