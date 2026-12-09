@@ -76,7 +76,7 @@ def test_flat_binding_takes_tables_not_charge_map_values():
                           "face_dofs", "face_tables", "face_exponents", "compression", "aca", "backend",
                           "family", "cell_numbers", "face_numbers", "curve_gl", "curve_gw", "cell_mass_rule",
                           "face_mass_rule", "hex_rules", "hex_bands", "host_types", "mixed_charges", "image_masks",
-                          "image_signs", "image_rotations", "periodic_trace"], names
+                          "image_signs", "image_rotations", "periodic_trace", "point_fmm"], names
     assert not {"offsets", "indices", "values"} & set(names), names
     flat = source[source.index("std::shared_ptr<DeviceOperator> constructFlat("):start]
     assert not re.search(r"\bMapInput\b", flat[:flat.index("PYBIND11_MODULE")]), "flat binding still builds a host CSR"

@@ -1,6 +1,6 @@
 """A device ACA leaf that settles at its rank cap still answers its probe rows.
 
-Guards: the stop of `acaStep` at the rank cap: a settled last term must not mark the leaf converged before the unchecked rows
+Guards: the ACA stop at the rank cap: a settled last term must not mark the leaf converged before the unchecked rows
 agree, since a row the factors miss then stays out of the stored block.
 Assumes: leaves described as diag(d) + w w^T, evaluated on the device. Status 1 is converged and 2 the rank cap, which stores
 the leaf dense. Probe rows are samples, so this covers the stopping path and is no bound on the error of a leaf.
@@ -52,3 +52,11 @@ def test_the_diagnostic_refuses_mismatched_vectors(cuda):
         cuda._diagnostic_aca_leaf(np.zeros(3), np.zeros(2), EPS, 2, "gpu")
     with pytest.raises(ValueError, match="backend"):
         cuda._diagnostic_aca_leaf(np.zeros(3), np.zeros(3), EPS, 2, "cpu")
+
+
+def test_the_leaf_preserves_pivots_across_progress_windows(cuda):
+    diagonal = np.zeros(32)
+    diagonal[:10] = np.linspace(2.0, 1.0, 10)
+    report = _leaf(cuda, diagonal, np.zeros_like(diagonal), 12)
+    assert (report["rank"], report["status"]) == (10, CONVERGED)
+    assert report["steps"] > 8
