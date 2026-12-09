@@ -118,7 +118,7 @@ mesh differ at the 1e-12 level; elsewhere they agree to rounding.
 }
 ```
 
-`calc_verify_vol.py` reads this JSON for per-label consistency checks.
+The Radia `check-vol` command reads this JSON for per-label consistency checks.
 
 ## Common Usage Pattern
 

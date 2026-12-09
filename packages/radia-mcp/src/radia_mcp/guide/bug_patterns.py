@@ -149,7 +149,7 @@ PATTERNS: list[dict] = [
                       "and the EARLIER `with TaskManager():` then "
                       "raises UnboundLocalError on the local that "
                       "hasn't been assigned yet.  Real site: "
-                      "calc_verify_vol.py:38 vs :83 (student account, shared host).",
+                      "the retired Cubit mesh verification adapter.",
         "detection": "validation_test/panels/test_taskmanager_scoping.py (AST sweep) "
                      "+ tools/audit_application_block_contract.py rule C6.",
         "prevention": "Put TaskManager in the TOP-of-function import "

@@ -4,7 +4,7 @@
 
 Background (keiko @ runtime host, radia 4.85.1, 2026-05-30):
 
-    File "calc_verify_vol.py", line 38, in verify_vol
+    In the retired Cubit mesh verification adapter
         with TaskManager():
     UnboundLocalError: cannot access local variable 'TaskManager' where
                        it is not associated with a value
