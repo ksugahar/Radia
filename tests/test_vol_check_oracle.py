@@ -11,12 +11,16 @@ Assumes: NGSolve is importable. Measured floats are compared at 1e-9 relative
 so a different NGSolve build does not change the verdict; every flag, count,
 name and issue list must match exactly.
 """
+import os
 import importlib.util
 import json
 import math
 from pathlib import Path
 
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
 pytest.importorskip("ngsolve")
 
