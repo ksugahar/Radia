@@ -38,7 +38,7 @@ python validation_test/common_observation_tube/compare_four_formulations.py `
 The legacy oracle needs Python 3.8 and the unmodified ESRF Radia extension.
 The runner finds Python through `uv python find 3.8`; set
 `RADIA_LEGACY_PYTHON38` when that interpreter is elsewhere. Set
-`RADIA_LEGACY_EXTENSION` when the extension is not at the validation host default path.
+`RADIA_LEGACY_EXTENSION` to the absolute path of the extension.
 
 `comparison_report.json` is the machine-readable verdict.
 It records the Radia, NGSolve, and Python versions plus the SHA-256 identity of

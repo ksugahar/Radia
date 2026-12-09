@@ -157,9 +157,9 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
 
 Before release or `development/build host`/`compute-host` deployment:
 
-- run focused HDiv smoke tests on validation host/development host;
+- run focused HDiv smoke tests on the Windows build host for CPU checks;
 - run heavy validation/benchmark sweeps on the development/build host in an isolated job;
-- record the actual validation host in the result JSON/log;
+- record the actual compute environment in the result JSON/log;
 - record charge count, HDiv DoF, H-matrix compression, build time, solve time,
   iteration count, and machine label;
 - record field source count, evaluator build time, selected direct/tree route,

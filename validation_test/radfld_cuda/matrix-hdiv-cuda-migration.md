@@ -47,5 +47,4 @@ This is an implementation inventory, not GPU acceptance or a performance result.
 
 Release status: no Matrix Build or HDiv-MMM GPU physical acceptance is established
 by this inventory. RadFld CUDA projection has its own bounded numerical evidence.
-A100 tests are now separately authorized on the already running validation host.
-Native builds remain on 100; validation authorization does not authorize power actions.
+Python GPU validation runs on Flow2 Type II GB200. The CUDA MEX route is paused until an affordable GPU host exists. No GPU host is assigned.

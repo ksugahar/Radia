@@ -104,7 +104,7 @@ spec and reporting comparable numbers is the most defensible
 side-by-side validation we can show in a paper.
 
 **Next steps**:
-  1. Install CoilGen + MATLAB / GNU Octave on validation host.
+  1. Install CoilGen + MATLAB / GNU Octave in the CPU comparison environment.
   2. Pick a shipped CoilGen example (e.g., Gx gradient or shim).
   3. Reproduce same spec in our pipeline.
   4. Side-by-side table: RMS, wire length, inductance, compute time.

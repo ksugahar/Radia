@@ -67,7 +67,7 @@ The current source sizes are:
 | `src/radia/vim/_field_batch.py` | 735 | Persistent field and vector-potential surfaces |
 
 Wall-clock performance claims are intentionally limited to measurements made
-on `development/build host` or `compute-host`. validation host is used for build and focused correctness tests.
+on the Windows build host for CPU checks and on Flow2 for Linux CPU or Python GPU checks.
 
 ## Executive assessment
 
