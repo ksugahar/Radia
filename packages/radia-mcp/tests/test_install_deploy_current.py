@@ -1,4 +1,6 @@
 import re
+import runpy
+from pathlib import Path
 
 from radia_mcp.radia_ngsolve.knowledge.install_deploy import (
     INSTALL_DEPLOY,
@@ -15,11 +17,13 @@ def test_install_deploy_topics_match_current_machine_roles():
     overview = get_install_deploy_documentation("overview")
     ci_compute = get_install_deploy_documentation("ci_compute")
 
-    assert "CPU-only: no CUDA/nvcc/mexcuda, no NVIDIA/cuDSS packages, no GPU execution" in overview
-    assert "Windows GPU validation host" in overview and "`gpu-a100`" in overview
-    assert "GPU work never overflows to the build host" in " ".join(overview.split())
-    assert "the only editable development host" in overview
-    assert "verified wheels only" in overview
+    roles = {line.split("|")[1].strip(): line for line in overview.splitlines() if line.startswith("| ")}
+    assert "CUDA compile checks only" in roles["build host"]
+    assert "no GPU execution" in roles["build host"]
+    assert "only editable" in roles["build host"]
+    assert "windows-2022" in roles["hosted Windows CI"]
+    assert "verified wheels only" in roles["validation host"]
+    assert "outside CI" in roles["lab GB200 partition"]
     for retired in (r"\bLAB\b", "md" + "x", "hi" + "bino", "on-demand GPU worker"):
         assert not re.search(retired, INSTALL_DEPLOY), retired
     assert "impact-selected" in ci_compute
@@ -86,7 +90,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "Cubit MCP and the curved .vol worker" in overview
     assert "CPU-only editable development install" in overview
     assert "binds the installed RECORD hashes to that wheel" in " ".join(overview.split())
-    assert "checks NGSolve/Netgen and GPU runtime pins against package metadata" in " ".join(overview.split())
+    assert "checks NGSolve/Netgen pins against package metadata" in " ".join(overview.split())
     assert "fixed release checkout" not in overview
     assert "Bump 4 version files" not in RELEASE_WORKFLOW
     assert "Composite commit (HEREDOC, all packages" not in RELEASE_WORKFLOW
@@ -99,8 +103,20 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "solver candidate lane never installs" in RELEASE_WORKFLOW
     assert "monorepo_lockstep" not in RELEASE_WORKFLOW
     assert "are the validation host (verified wheel) and the build host (editable) only" in RELEASE_WORKFLOW
-    for lane in ("`cpu`", "`linux-python-gpu`", "`windows-python-gpu`", "`matlab`"):
-        assert lane in RELEASE_WORKFLOW, lane
+    controller = runpy.run_path(str(Path(__file__).resolve().parents[3] / "tools/release_acceptance.py"))
+    lane_table = RELEASE_WORKFLOW.split("| Lane | Build role | Validation role | Scope |", 1)[1]
+    rows = [
+        line.split("|")[1:4]
+        for line in lane_table.split("\n\n", 1)[0].splitlines()
+        if line.startswith("| `")
+    ]
+    documented_lanes = {
+        lane.strip().strip("`"): (build.strip(), validation.strip())
+        for lane, build, validation in rows
+    }
+    assert documented_lanes == controller["RELEASE_LANES"]
+    solver = get_install_deploy_documentation("release")
+    assert set(re.findall(r"`([a-z-]+)` lane", solver)) == set(documented_lanes)
     for retired in (r"\bLAB\b", "md" + "x", "(?i)hi" + "bino", "QUAD", "four-machine", "simulink-candidate --"):
         assert not re.search(retired, RELEASE_WORKFLOW), retired
     assert "## version_pairs" in get_release_workflow_documentation("version_pairs")
