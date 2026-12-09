@@ -1,5 +1,8 @@
 """Cross-validate a thin magnetic conductor without a tracked mesh artifact.
 
+Live validation is disabled pending repairs to the reference formulations.
+The stored validation results are historical.
+
 The quick profile checks four independent responsibilities:
 
 * axisymmetric Q2 ``radia.axifem`` reference;
@@ -590,6 +593,11 @@ def run(
     coupled_h_ladder: bool,
     direct_h_ladder: bool = False,
 ) -> dict[str, object]:
+    raise RuntimeError(
+        "axisymmetric reference RHS has non-finite axis entries; the complex "
+        "curl-curl 3D HCurl operator is singular in air and needs a regularized "
+        "or gauged formulation; UMFPACK is not available in any build"
+    )
     started = time.perf_counter()
     source_start = {
         "head": _git_head(),
