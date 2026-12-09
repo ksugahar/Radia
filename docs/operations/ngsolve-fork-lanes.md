@@ -31,8 +31,11 @@ build from that environment. Validate OCC meshing, pickle, native numerical
 contracts and relocatable build consumers against the installed wheels.
 
 Radia explicitly selects sparsecholesky. Every fork wheel disables UMFPACK
-and PARDISO. Use GCC for Linux fork builds,
-with the BLAS/LAPACK provider and integer ABI declared in the build profile.
+and PARDISO. Use Intel icx/icpx with oneMKL on Linux x86_64, GCC + nvcc
+with NVPL on GB200, and MSVC on Windows. Declare the BLAS/LAPACK provider
+and integer ABI in the build profile. For user-ordered large upstream
+changes, use GCC on Type I or Clang on Type II for compatibility builds
+only. These builds are excluded from distribution.
 
 ## TaskManager
 

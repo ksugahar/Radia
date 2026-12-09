@@ -1,6 +1,6 @@
 ---
 name: linux-build
-description: Build and verify Radia CPU extensions from source on Linux using tools/build_linux.py. Use for x86_64 GCC 14 with oneMKL or aarch64 GCC with NVPL.
+description: Build and verify Radia CPU extensions from source on Linux using tools/build_linux.py. Use for x86_64 Intel LLVM with oneMKL or aarch64 GCC with NVPL.
 ---
 
 # Build Radia from source on Linux
@@ -12,7 +12,11 @@ exact source revision being tested.
 
 ## Prepare the target environment
 
-- Select the recipe by architecture. Select `--profile t1-upstream-gcc` for GCC 14 and oneMKL LP64 on x86_64, and GCC 14 with LP64 sequential NVPL on aarch64.
+- Product toolchains are Intel LLVM with oneMKL LP64 on x86_64, GCC with
+  nvcc and NVPL on GB200, and MSVC on Windows. For user-ordered large
+  upstream changes, use GCC on Type I (`--profile t1-gcc-test` with GCC 14)
+  or Clang on Type II for compatibility builds only. These builds are excluded
+  from distribution.
 - Resolve compiler, library and module locations on the target host. Site
   module names, library paths and scheduler allocations depend on the site.
   Use a fresh job environment and a separate build directory. Set the job

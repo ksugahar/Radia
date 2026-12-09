@@ -1,10 +1,10 @@
 # Linux HPC source builds
 
 The Linux entry point is `tools/build_linux.py`. It builds CPU Python extensions
-with GCC 14 and oneMKL LP64 on x86_64, or GCC 14 and LP64 sequential NVPL
-on Linux aarch64. Intel LLVM is available through the explicit deployment profile. Both routes use CMake and Ninja. It never installs
-dependencies, loads environment modules, selects GCC as a fallback, submits a
-scheduler job or modifies a shared Python installation. Windows continues to use
+with Intel icx/icpx and oneMKL LP64 by default on x86_64, or GCC 14 and LP64
+sequential NVPL on aarch64 for the GB200 GCC + nvcc route. Both use CMake and
+Ninja. Prepare the build dependencies and toolchain in the job environment
+before invoking the builder. Windows continues to use
 `Build.ps1` and Visual Studio Build Tools 2022 / MSVC 14.44.
 
 ## Status and dependency contract
@@ -35,7 +35,7 @@ name proves runtime independence.
 
 Use a fresh isolated job venv and an isolated checkout. Do not reuse a Windows
 build directory, an existing CMake cache from another compiler, or another
-job's environment. Load GCC 14 and oneMKL before running
+job's environment. Load Intel LLVM and oneMKL before running
 these commands. Module names and filesystem paths are site-owned settings;
 keep those in private operations notes.
 
@@ -56,7 +56,7 @@ test -f "$MKLROOT/include/mkl.h"
 test -f "$MKLROOT/lib/libmkl_rt.so"
 export LD_LIBRARY_PATH="$MKLROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export MKL_INTERFACE_LAYER=LP64 MKL_THREADING_LAYER=SEQUENTIAL
-python tools/build_linux.py --profile t1-upstream-gcc --build-dir "$JOB_ROOT/build-gcc" --jobs 1 --require-clean-source
+python tools/build_linux.py --profile t1-deploy-intel --build-dir "$JOB_ROOT/build-intel" --jobs 1 --require-clean-source
 ```
 
 Increase `--jobs` only within the admitted allocation. The default is one job;
@@ -74,6 +74,10 @@ Use one source checkout per active build: CMake copies the resulting modules
 to `src/radia`. CMake discovers the Linux wheel's `lib/cmake` and bundled
 Netgen/pybind11 headers, links MKL and uses `.so` output names. On Windows those
 outputs remain `.pyd`. Always use the same Python for configuring and importing.
+
+For user-ordered large upstream changes, use `--profile t1-gcc-test` with GCC
+14 and a separate build directory on Type I. Use Clang on Type II for the
+corresponding compatibility build. These builds are excluded from distribution.
 
 ## Linux aarch64 provider route (build route only)
 
