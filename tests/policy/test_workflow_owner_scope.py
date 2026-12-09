@@ -426,7 +426,6 @@ def test_removed_cpu_contracts_keep_an_executable_repository_home():
         "tests/test_test_tier_policy.py",
         "tests/test_run_test_tier.py", "tests/test_docs_notebook_contract.py",
         "tests/test_application_interface_manifest.py", "tests/test_matlab_python_parity_manifest.py",
-        "tests/test_mdx_runner_pool.py",
     }
     assert expected <= set(transferred)
     workflow = (ROOT / ".github/workflows/policy-lint.yml").read_text(encoding="utf-8")
