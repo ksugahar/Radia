@@ -14,6 +14,7 @@
 namespace radia_hdiv_python {
 NewtonResult nonlinearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const NewtonOptions&);
 LinearResult linearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MassOperator&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
+LinearResult adjointBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
 
 namespace {
 // Named device bytes known before any allocation, summed as a conservative
@@ -215,6 +216,12 @@ public:
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
         return nonlinearBridge(*resident,material,rhs,initial,options);
     }
+    LinearResult solve_adjoint(radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,
+        const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options)override{
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!resident||gramOnly)throw std::invalid_argument("Adjoint requires a prepared charge map");
+        return adjointBridge(*resident,material,state,rhs,options);
+    }
     LinearResult solve_linear(radia_hdiv_bh::MassOperator& mass,const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options)override{
         std::lock_guard<std::mutex> lock(mutex);if(!resident)throw std::invalid_argument("HDiv resident has been closed");
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
@@ -360,6 +367,32 @@ public:
         std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");
         return radia_hmatrix_cuda::solveNonlinearMaterial(op,*context,rhs,initial,options);
     }
+    radia_hdiv_python::LinearResult adjoint(radia_hmatrix_cuda::Resident& op,
+        const radia_hmatrix_cuda::HostVector<double>& state,const radia_hmatrix_cuda::HostVector<double>& rhs,
+        const radia_hdiv_python::LinearOptions& options){
+        using namespace radia_hmatrix_cuda;
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!context||state.size()!=op.dimension()||state.size()!=context->dofs()||
+           options.preconditioner<0||options.preconditioner>2)
+            throw std::invalid_argument("Invalid prepared adjoint configuration");
+        for(double value:state)if(!std::isfinite(value))throw std::invalid_argument("Nonfinite adjoint state");
+        Buffer<double> fixed;fixed.upload(state);
+        const auto stream=op.executionStream();
+        context->evaluateDevice(fixed.data,nullptr,stream);
+        const auto epoch=context->freezeDevice(stream);
+        auto tangent=[&](const double* x,double* y,cudaStream_t actionStream){
+            context->applyFrozenDevice(x,y,actionStream,epoch);
+        };
+        const auto result=solveMaterialOperand(op,context->massOperand(),rhs,1.,options.tolerance,options.maximumIterations,
+            nullptr,false,options.preconditioner==2,options.preconditioner!=0,options.degree,options.lowerFraction,tangent);
+        radia_hdiv_python::LinearResult out;
+        out.x.assign(result.x.begin(),result.x.end());
+        out.iterations=result.iterations;
+        out.relativeResidual=result.relativeResidual;
+        out.ownedBytes=result.ownedBytes+checkedProduct(state.size(),sizeof(double));
+        out.graphLaunches=result.preconditionerGraphLaunches;
+        return out;
+    }
     MaterialStats stats()override{std::lock_guard<std::mutex> lock(mutex);if(context)return context->stats();MaterialStats out;out.closed=true;return out;}
     std::string route()override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->route();}
     radia_hmatrix_cuda::HostVector<LedgerRow> transfers()override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->transfers();}
@@ -422,6 +455,13 @@ FlatEvaluationBudget validateFlatEvaluationScope(const FlatEvaluationGroups& inp
 
 radia_hdiv_python::NewtonResult radia_hdiv_python::nonlinearBridge(radia_hmatrix_cuda::Resident& op,radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& rhs,const radia_hmatrix_cuda::HostVector<double>& initial,const NewtonOptions& options){
     auto* owner=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);if(!owner)throw std::invalid_argument("Material owner ABI mismatch");return owner->solve(op,rhs,initial,options);
+}
+radia_hdiv_python::LinearResult radia_hdiv_python::adjointBridge(radia_hmatrix_cuda::Resident& op,
+    radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,
+    const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options){
+    auto* owner=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);
+    if(!owner)throw std::invalid_argument("Material owner ABI mismatch");
+    return owner->adjoint(op,state,rhs,options);
 }
 radia_hdiv_python::LinearResult radia_hdiv_python::linearBridge(radia_hmatrix_cuda::Resident& op,radia_hdiv_bh::MassOperator& mass,const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options){
     auto* owner=dynamic_cast<radia_hdiv_bh::MassOwner*>(&mass);if(!owner)throw std::invalid_argument("Mass owner ABI mismatch");
