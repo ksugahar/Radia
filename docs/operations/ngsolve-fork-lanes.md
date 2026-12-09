@@ -30,8 +30,8 @@ and NGSolve wheels. Record the wheel hashes when staging the environment and
 build from that environment. Validate OCC meshing, pickle, native numerical
 contracts and relocatable build consumers against the installed wheels.
 
-Keep Radia's explicit sparsecholesky selection. Fork wheels use NGSolve's
-upstream default inverse and enable UMFPACK. Use GCC for Linux fork builds,
+Radia explicitly selects sparsecholesky. Every fork wheel disables UMFPACK
+and PARDISO. Use GCC for Linux fork builds,
 with the BLAS/LAPACK provider and integer ABI declared in the build profile.
 
 ## TaskManager

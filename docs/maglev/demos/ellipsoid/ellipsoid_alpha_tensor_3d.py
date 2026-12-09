@@ -21,7 +21,7 @@ re-discovered):
      cause -- NOT the order, NOT the formulation (an A-phi variant gave the
      identical wrong answer, because a sphere needs no scalar potential).
   2. The CompactAMS + COCR iterative solver (radia.sparsesolv_ngsolve) to
-     AFFORD the resulting ~100k-element graded mesh -- umfpack 3D HCurl
+     AFFORD the resulting ~100k-element graded mesh -- the historical 3D HCurl direct solve
      fill-in OOMs there.  order-1 already gives 2-3% (order-2 the same), so
      the air resolution, not the order, was the lever.
   Solver gotchas: build the CompactAMS preconditioner OUTSIDE
