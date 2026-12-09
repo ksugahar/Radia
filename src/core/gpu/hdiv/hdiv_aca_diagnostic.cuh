@@ -19,14 +19,20 @@ inline AcaLeafReport acaDiagnosticLeaf(const HostVector<double>& diagonal,const 
     check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));
     HostVector<AcaLeafState> states{HostFaultAllocator<AcaLeafState>("aca.diagnostic-state")};
     states.push_back(AcaLeafState{0,0,n,n,0,n*leafRank,2*n*leafRank,2*n*leafRank+n,0.,0.,0,acaActive,0,0,maxRank,0});
-    Buffer<AcaLeafState> deviceStates;deviceStates.upload(states);Buffer<int> active;active.allocate(1);
-    int running=1;
-    for(std::size_t step=0;running&&step<n+leafRank+acaProbes;++step){
-        check(cudaMemsetAsync(active.data,0,sizeof(int),stream));
-        acaStep<AcaDescribedEntry><<<1u,acaThreads,0,stream>>>(AcaDescribedEntry{deviceDiagonal.data,deviceOuter.data},deviceStates.data,work.data,eps,active.data);
+    Buffer<AcaLeafState> deviceStates;deviceStates.upload(states);Buffer<int> active;active.allocate(2);
+    int progress[2]{1,0};
+    const auto bound=n+leafRank+acaProbes;
+    for(std::size_t step=0;progress[0]&&step<bound;){
+        const unsigned window=unsigned(std::min<std::size_t>(acaStepsPerWindow,bound-step));
+        check(cudaMemsetAsync(active.data,0,sizeof(progress),stream));
+        acaWindow<AcaDescribedEntry><<<1u,acaThreads,0,stream>>>(
+            AcaDescribedEntry{deviceDiagonal.data,deviceOuter.data},deviceStates.data,work.data,eps,window,active.data);
         check(cudaGetLastError());
-        check(cudaMemcpyAsync(&running,active.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));}
-    if(running)throw std::runtime_error("ACA diagnostic leaf did not terminate within its step bound");
+        check(cudaMemcpyAsync(progress,active.data,sizeof(progress),cudaMemcpyDeviceToHost,stream));
+        check(cudaStreamSynchronize(stream));
+        step+=window;
+    }
+    if(progress[0])throw std::runtime_error("ACA diagnostic leaf did not terminate within its step bound");
     AcaLeafState out;check(cudaMemcpyAsync(&out,deviceStates.data,sizeof(AcaLeafState),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
     return {out.rank,out.status,out.steps};
 }

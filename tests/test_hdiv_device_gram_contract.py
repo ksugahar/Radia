@@ -491,7 +491,7 @@ def test_flat_route_checks_the_budget_before_allocation_without_fixed_caps():
                       ("hdiv_flat_charge_map.cuh", "dofs>16384"), ("hdiv_charge_staging.hpp", ">4608")):
         assert cap not in (HDIV / name).read_text(encoding="utf-8"), (name, cap)
     aca = (HDIV / "hdiv_flat_aca.cuh").read_text(encoding="utf-8")
-    compress = aca[aca.index("void compress(){"):aca.index("perm.upload(")]
+    compress = aca[aca.index("void compress("):aca.index("perm.upload(")]
     assert "flatReserve(live" in compress and "2*sizeof(double)" in compress, "ACA permutation uploaded outside the reserve"
 
 

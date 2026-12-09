@@ -582,7 +582,8 @@ _RULE_ROW_BYTES = 32  # FlatRulePoint: xi[3], weight as float64.
 _GRAM_COMPRESSION = "aca"
 GRAM_ACA_PRESET = dict(eps=1e-10, eta=2.0, leaf_size=64, max_rank=200, rank_cap="dense")
 # Metadata rows that exist only when the partition has admissible blocks.
-_ACA_OPTIONAL_ROWS = (("aca_leaf_spans", "H2D"), ("aca_leaf_status", "D2H"), ("aca_active_count", "D2H"))
+_ACA_OPTIONAL_ROWS = (("aca_leaf_spans", "H2D"), ("aca_leaf_status", "D2H"), ("aca_active_count", "D2H"),
+                      ("aca_factor_pack_spans", "H2D"))
 _ACA_COUNTERS = ("elements", "clusters", "dense_leaves", "lowrank_leaves", "admissible_blocks",
                  "rank_cap_promotions", "storage_promotions", "zero_rank_leaves", "rank_sum", "max_rank", "aca_steps",
                  "aca_batches", "factor_coefficients", "dense_coefficients", "far_pairs", "mid_pairs", "graded_pairs",
