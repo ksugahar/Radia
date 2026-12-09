@@ -81,7 +81,7 @@ def _rings_rungs(radia, n):
 
 
 def _fld(radia, obj, pts):
-    return np.array([radia.Field(obj, "b", list(p)) for p in pts])
+    return np.asarray(radia.Field(obj, "b", np.asarray(pts).reshape(-1, 3)))
 
 
 def main(n_turns=20):
