@@ -19,7 +19,7 @@ Run:  python team28_axisym_fem.py
 """
 from numpy import pi, linspace
 from netgen.occ import MoveTo, Glue, OCCGeometry
-from ngsolve import Mesh
+from ngsolve import Mesh, TaskManager
 
 # ----- TEAM 28 geometry (meters), exactly as the lab material -----
 domain_a = 0.120          # outer air radius
@@ -61,7 +61,8 @@ def build_mesh(disk_bottom_m=aluminium_z):
     al = MoveTo(0, disk_bottom_m).Rectangle(aluminium_w, aluminium_h).Face()
     al.bc('Al')
     shape = Glue(semicircle + [coil_1, coil_2, al])
-    return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=0.005))
+    with TaskManager():
+        return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=0.005))
 
 
 def solve_force():
