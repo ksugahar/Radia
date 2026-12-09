@@ -20,6 +20,8 @@ test_vdof_consistency.py and test_p2_curved_magsta.py.
 
 import math
 
+import numpy as np
+
 import pytest
 
 ng = pytest.importorskip("ngsolve")
@@ -162,3 +164,25 @@ def test_axis_aligned_boundary_value_trace_matches_analytic_edge_integrals():
     right_exact = 2.5                        # INT_0^1 (2 + z) dz at r = 2
     assert abs(top - top_exact) < 1e-12, (top, top_exact)
     assert abs(right - right_exact) < 1e-12, (right, right_exact)
+
+
+@pytest.mark.parametrize("order", [1, 2])
+@pytest.mark.parametrize("complex_space", [False, True])
+def test_projection_of_regular_trace_includes_axis(order, complex_space):
+    """Guards: projection of a uniform axial field across null axis DOFs."""
+    axifem = pytest.importorskip("radia.axifem")
+    mesh = structured_rect_vol_mesh(0.0, 0.5, -0.5, 0.5, nx=3, ny=4)
+    labels = ("left", "right", "top", "bottom")
+    boundary = mesh.Boundaries("|".join(labels))
+    fes = axifem.H1Henrotte(mesh, order=order, complex=complex_space)
+    solution = GridFunction(fes)
+    amplitude = (1 + 1j) if complex_space else 1.0
+    trace = amplitude * x
+    solution.Set(trace, definedon=boundary)
+    coefficients = solution.vec.FV().NumPy()
+    assert np.isfinite(coefficients).all(), coefficients[~np.isfinite(coefficients)]
+    for label in labels:
+        difference = solution - trace
+        error = Integrate(difference.real**2 + difference.imag**2, mesh,
+                          definedon=mesh.Boundaries(label), order=8)
+        assert error < 1e-27, (label, error, 1e-27)
