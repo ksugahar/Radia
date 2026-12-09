@@ -1,8 +1,5 @@
 """Cross-validate a thin magnetic conductor without a tracked mesh artifact.
 
-Live validation is disabled pending repairs to the reference formulations.
-The stored validation results are historical.
-
 The quick profile checks four independent responsibilities:
 
 * axisymmetric Q2 ``radia.axifem`` reference;
@@ -16,8 +13,8 @@ dedicated production and quadrature-reference scripts own its stronger
 spectrum, nonlinear, IMA, and accuracy contracts.
 
 The full profile adds the expensive HCurl p/h and BDM1 h ladders used by the
-curated adjudication artifact.  Cubit always runs headless, and generated
-``.vol`` files remain under ``C:\\temp``.
+curated adjudication artifact.  Cubit always runs headless and writes generated
+``.vol`` files beside the requested result.
 
 Run from the repository root:
 
@@ -44,7 +41,6 @@ import netgen.occ as occ
 import ngsolve as ng
 import numpy as np
 import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 
 HERE = Path(__file__).resolve().parent
@@ -121,13 +117,20 @@ def _source_fingerprints() -> dict[str, str]:
     }
 
 
-def _symmetric_csr(matrix, size: int) -> sp.csr_matrix:
-    rows, columns, values = matrix.COO()
-    result = sp.csr_matrix(
-        (np.asarray(values, dtype=float), (rows, columns)),
-        shape=(size, size),
-    )
-    return 0.5 * (result + result.T)
+def _solve_reference(matrix, original, solution, free_dofs) -> float:
+    mask = np.asarray(list(free_dofs), dtype=bool)
+    residual = solution.vec.CreateVector()
+    residual.data = -original * solution.vec
+    rhs_norm = np.linalg.norm(residual.FV().NumPy()[mask])
+    if not np.isfinite(rhs_norm) or rhs_norm == 0:
+        raise RuntimeError(f"invalid reference free RHS norm {rhs_norm}")
+    residual.data = -matrix * solution.vec
+    solution.vec.data += matrix.Inverse(free_dofs, inverse="sparsecholesky") * residual
+    residual.data = original * solution.vec
+    relative = float(np.linalg.norm(residual.FV().NumPy()[mask]) / rhs_norm)
+    if not np.isfinite(relative) or relative > 1.0e-8:
+        raise RuntimeError(f"reference free-DOF residual {relative:.3e} exceeds 1e-8")
+    return relative
 
 
 def solve_axisymmetric_q2(
@@ -152,7 +155,7 @@ def solve_axisymmetric_q2(
         axifem_disk.T_DISK = old_thickness
         axifem_disk.SIGMA_CU = old_sigma
 
-    fes = H1Henrotte(mesh, order=2, dirichlet="axis|right|top|bot")
+    fes = H1Henrotte(mesh, order=2, dirichlet="axis|right|top|bot", complex=True)
     permeability = mesh.MaterialCF(
         {"conductor": MU0 * MU_R},
         default=MU0,
@@ -165,55 +168,29 @@ def solve_axisymmetric_q2(
     stiffness += AxiHenrotteStiffnessBFI(permeability)
     mass = ng.BilinearForm(fes, symmetric=True)
     mass += AxiHenrotteSigmaMassBFI(conductivity)
+    solution = ng.GridFunction(fes)
     with ng.TaskManager():
         stiffness.Assemble()
         mass.Assemble()
-
-    system = _symmetric_csr(stiffness.mat, fes.ndof)
-    system = system + 2j * math.pi * frequency_hz * _symmetric_csr(
-        mass.mat, fes.ndof
-    )
-    free = np.asarray(
-        [index for index in range(fes.ndof) if fes.FreeDofs()[index]],
-        dtype=int,
-    )
-    boundary = np.asarray(
-        [index for index in range(fes.ndof) if not fes.FreeDofs()[index]],
-        dtype=int,
-    )
-    values = np.zeros(fes.ndof, dtype=complex)
-    prescribed = ng.GridFunction(fes)
-    prescribed.Set(
-        0.5 * MU0 * H0_A_PER_M * ng.x,
-        definedon=mesh.Boundaries("axis|right|top|bot"),
-    )
-    values[boundary] = prescribed.vec.FV().NumPy()[boundary]
-    values[free] = spla.spsolve(
-        system[free[:, None], free[None, :]],
-        -system[free[:, None], boundary[None, :]] @ values[boundary],
-    )
+        system = stiffness.mat.CreateMatrix()
+        system.AsVector().data = (
+            stiffness.mat.AsVector() + 2j * math.pi * frequency_hz * mass.mat.AsVector()
+        )
+        solution.Set(
+            0.5 * MU0 * H0_A_PER_M * ng.x,
+            definedon=mesh.Boundaries("axis|right|top|bot"),
+        )
+        relative_residual = _solve_reference(system, system, solution, fes.FreeDofs())
 
     conductor = mesh.Materials("conductor")
     volume = float(ng.Integrate(2.0 * math.pi * ng.x, mesh, definedon=conductor))
-    averages = []
-    for component in (values.real, values.imag):
-        grid_function = ng.GridFunction(fes)
-        grid_function.vec.FV().NumPy()[:] = component
-        bz = ng.grad(grid_function)[0] + grid_function / ng.x
-        averages.append(
-            float(
-                ng.Integrate(
-                    2.0 * math.pi * ng.x * bz,
-                    mesh,
-                    definedon=conductor,
-                    order=4,
-                )
-                / volume
-            )
-        )
-    normalized = complex(*averages) / (MU0 * H0_A_PER_M)
+    # The cylindrical measure cancels the radial quotient in B_z.
+    weighted_bz = 2.0 * math.pi * (ng.x * ng.grad(solution)[0] + solution)
+    average_bz = ng.Integrate(weighted_bz, mesh, definedon=conductor, order=4) / volume
+    normalized = complex(average_bz) / (MU0 * H0_A_PER_M)
     return {
         "frequency_hz": float(frequency_hz),
+        "relative_residual": relative_residual,
         "normalized_Bz": [float(normalized.real), float(normalized.imag)],
         "elements": int(mesh.ne),
         "dofs": int(fes.ndof),
@@ -275,12 +252,21 @@ def solve_full_3d_hcurl(
         default=1.0 / MU0,
     )
     sigma = mesh.MaterialCF({"conductor": SIGMA_S_PER_M}, default=0.0)
+    physical = (
+        inv_mu * ng.curl(trial) * ng.curl(test)
+        + 1j * 2.0 * math.pi * frequency_hz * sigma * trial * test
+    ) * ng.dx
+    original = ng.BilinearForm(fes, symmetric=True)
+    original += physical
     form = ng.BilinearForm(fes, symmetric=True)
-    form += inv_mu * ng.curl(trial) * ng.curl(test) * ng.dx
-    form += (
-        1j * 2.0 * math.pi * frequency_hz * sigma * trial * test * ng.dx
-    )
+    form += physical
+    # Lift the remaining air-gradient kernel without adding conductivity.
+    # At 100 Hz, reducing this coefficient from 100 to 10 moved the
+    # volume-averaged conductor Bz by 1.58e-8 relative (comparison limit 2%).
+    air_gauge = 100.0
+    form += air_gauge * trial * test * ng.dx(mesh.Materials("air"))
     with ng.TaskManager():
+        original.Assemble()
         form.Assemble()
     assembly_s = time.perf_counter() - started - mesh_s
 
@@ -289,11 +275,11 @@ def solve_full_3d_hcurl(
     )
     solution = ng.GridFunction(fes)
     solution.Set(external_a, definedon=mesh.Boundaries("outer"))
-    initial_residual = -form.mat * solution.vec
     solve_started = time.perf_counter()
     with ng.TaskManager():
-        inverse = form.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
-        solution.vec.data += inverse * initial_residual
+        relative_residual = _solve_reference(
+            form.mat, original.mat, solution, fes.FreeDofs()
+        )
     solve_s = time.perf_counter() - solve_started
 
     conductor = mesh.Materials("conductor")
@@ -306,14 +292,6 @@ def solve_full_3d_hcurl(
             order=4,
         )
         / volume
-    )
-    algebraic_residual = solution.vec.CreateVector()
-    algebraic_residual.data = form.mat * solution.vec
-    for index, is_free in enumerate(fes.FreeDofs()):
-        if not is_free:
-            algebraic_residual[index] = 0.0
-    relative_residual = float(
-        ng.Norm(algebraic_residual) / max(ng.Norm(initial_residual), 1.0e-300)
     )
     normalized = average_bz / (MU0 * H0_A_PER_M)
     return {
@@ -333,8 +311,8 @@ def solve_full_3d_hcurl(
     }
 
 
-def _generate_hex(size_mm: float, tag: str) -> tuple[Path, dict[str, object]]:
-    output = Path(r"C:\temp") / f"magnetic_conductor_disk_{tag}.vol"
+def _generate_hex(size_mm: float, tag: str, directory: Path) -> tuple[Path, dict[str, object]]:
+    output = directory / f"magnetic_conductor_disk_{tag}.vol"
     command = [
         sys.executable,
         str(GENERATOR),
@@ -592,12 +570,9 @@ def run(
     include_bdm2_support: bool,
     coupled_h_ladder: bool,
     direct_h_ladder: bool = False,
+    *,
+    mesh_directory: Path = DEFAULT_OUTPUT.parent,
 ) -> dict[str, object]:
-    raise RuntimeError(
-        "axisymmetric reference RHS has non-finite axis entries; the complex "
-        "curl-curl 3D HCurl operator is singular in air and needs a regularized "
-        "or gauged formulation; UMFPACK is not available in any build"
-    )
     started = time.perf_counter()
     source_start = {
         "head": _git_head(),
@@ -648,7 +623,7 @@ def run(
     mesh_metadata_by_size = {}
     for size_mm in sizes_mm:
         tag = f"{profile}_h{size_mm:g}".replace(".", "p")
-        mesh_path, mesh_metadata = _generate_hex(size_mm, tag)
+        mesh_path, mesh_metadata = _generate_hex(size_mm, tag, mesh_directory)
         meshes[size_mm] = mesh_path
         mesh_metadata_by_size[size_mm] = mesh_metadata
         row = solve_hdiv_static(mesh_path, order=1)
@@ -668,7 +643,7 @@ def run(
         for size_mm in (2.0, 1.0):
             mesh_path = meshes.get(size_mm)
             if mesh_path is None:
-                mesh_path, _ = _generate_hex(size_mm, f"bdm2_h{size_mm:g}")
+                mesh_path, _ = _generate_hex(size_mm, f"bdm2_h{size_mm:g}", mesh_directory)
             row = probe_mapped_hex_bdm2_material_support(mesh_path)
             row["size_mm"] = size_mm
             bdm2.append(row)
@@ -684,7 +659,7 @@ def run(
         coupled_metadata = mesh_metadata_by_size.get(size_mm)
         if coupled_mesh is None or coupled_metadata is None:
             tag = f"{profile}_coupled_h{size_mm:g}".replace(".", "p")
-            coupled_mesh, coupled_metadata = _generate_hex(size_mm, tag)
+            coupled_mesh, coupled_metadata = _generate_hex(size_mm, tag, mesh_directory)
         row = solve_coupled_smoke(
             coupled_mesh,
             maxh_m=size_mm * 1.0e-3,
@@ -921,14 +896,15 @@ def main() -> int:
     parser.add_argument("--direct-h-ladder", action="store_true")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
+    output = args.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
     result = run(
         args.profile,
         args.include_bdm2_support,
         args.coupled_h_ladder,
         args.direct_h_ladder,
+        mesh_directory=output.parent,
     )
-    output = args.output.resolve()
-    output.parent.mkdir(parents=True, exist_ok=True)
     validation_passed = bool(result["pass"])
     hcurl_rows = result["full_3d_hcurl_A_form"]
     bdm1_rows = result["hdiv_mmm_static_hex_bdm1"]
