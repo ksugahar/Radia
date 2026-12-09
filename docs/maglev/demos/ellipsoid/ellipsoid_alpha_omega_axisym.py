@@ -3,16 +3,13 @@ polarizability alpha_c(omega) of a conducting spheroid, by an axisymmetric
 FEM solve, validated against the analytic sphere and anchored at high
 frequency by the analytic demag tensor.
 
-The solve is disabled pending an axis-regular formulation.
-
 This is the full-frequency (eddy) leg of the shape-anisotropy story.  The
 analytic anchors live in ellipsoid_alpha_tensor.py (DC alpha=0, HF perfect-
 conductor alpha_i=-V/(1-N_i)); here we compute the WHOLE alpha_c(omega)
 curve between them with a FEM eddy-current solve, and show it is
 shape-dependent.
 
-Method (reuses the lab-verified TEAM 28 mixed phi-B axisymmetric machinery,
-team28_axisym_fem.py): a conducting body of revolution sits in a UNIFORM
+Method (axisymmetric flux function phi = r² w): a conducting body of revolution sits in a UNIFORM
 axial AC field imposed as the Dirichlet condition phi = B0 r^2/2 on the far
 boundary (phi = r A_phi, and A_phi = B0 r/2 is the uniform-field vector
 potential).  Solve (K + s N) X with that inhomogeneous BC; the induced
@@ -40,7 +37,8 @@ import sys
 import numpy as np
 from netgen.occ import WorkPlane, MoveTo, Glue, OCCGeometry, Axis, Z
 from ngsolve import (
-    Mesh, TaskManager, ngsglobals,
+    BilinearForm, CF, GridFunction, H1, Integrate, Mesh, TaskManager,
+    dx, grad, ngsglobals, x,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,17 +78,51 @@ def build_mesh(a_eq, c, box=0.10, maxh=0.01, maxh_cond=None):
     air = boxf - cond
     air.faces.name = "air"
     shape = Glue([air, cond])
+    for edge in shape.edges:
+        if edge.name == "outer" and abs(edge.center.x) < 1e-12:
+            edge.name = "axis"
     with TaskManager():
         return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=maxh))
 
 
 def alpha_c(mesh, omega, p=2):
     """Axial polarizability alpha_c(omega) [m^3] of the 'cond' body in a unit
-    uniform axial AC field, via the mixed phi-B axisym solve."""
-    raise RuntimeError(
-        "axisymmetric complex solve needs an axis-regular formulation; "
-        "UMFPACK is not available in any build"
-    )
+    uniform axial AC field, using the regular axisymmetric flux function."""
+    nu = 1 / mu0
+    sigma = mesh.MaterialCF({"cond": SIGMA}, default=0.0)
+    fes = H1(mesh, order=p, dirichlet="outer", complex=True)
+    u, v = fes.TnT()
+
+    # phi = r² w gives A_phi = r w and removes radial divisions from B.
+    def flux_density(w):
+        gradient = grad(w)
+        return CF((-x * gradient[1], 2 * w + x * gradient[0]))
+
+    a = BilinearForm(fes, symmetric=True)
+    a += (nu * x * (flux_density(u) * flux_density(v))
+          + 1j * omega * sigma * x**3 * u * v) * dx
+    solution = GridFunction(fes)
+    solution.Set(CF(B0 / 2), definedon=mesh.Boundaries("outer"))
+    free = fes.FreeDofs()
+    mask = np.array(list(free))
+    with TaskManager():
+        a.Assemble()
+        residual = solution.vec.CreateVector()
+        residual.data = -a.mat * solution.vec
+        rhs_norm = np.linalg.norm(residual.FV().NumPy()[mask])
+        if not np.isfinite(rhs_norm):
+            raise RuntimeError("non-finite axisymmetric right-hand side")
+        if rhs_norm:
+            solution.vec.data += a.mat.Inverse(free, inverse="sparsecholesky") * residual
+            residual.data = -a.mat * solution.vec
+            relative = np.linalg.norm(residual.FV().NumPy()[mask]) / rhs_norm
+            if not np.isfinite(relative) or relative > 1e-6:
+                raise RuntimeError(f"axisymmetric free-DOF residual {relative:.3e} exceeds 1e-6")
+        moment_integral = Integrate(
+            x**3 * solution * dx(mesh.Materials("cond")), mesh
+        )
+    # Report in the analytic sphere's exp(-i omega t) convention.
+    return np.conj(-np.pi * 1j * omega * SIGMA * moment_integral * mu0 / B0)
 
 
 def sphere_analytic(omega, a=A_SPH):
