@@ -134,7 +134,7 @@ class _OperatorBackedResult(dict):
 _MU0 = 4e-7 * _PI
 _LINEAR_SOLVERS = {"auto", "cpp-cg"}
 _NONLINEAR_SOLVERS = {"energy-newton", "picard-mass-riesz", "picard-energy", "forward-newton"}
-_PRECONDITIONERS = {"auto", "mass-riesz", "jacobi"}
+_PRECONDITIONERS = {"auto", "mass-riesz", "jacobi", "reference-diagonal"}
 _LAST_CPP_SOLVE_TIMINGS = {}
 _LAST_NONLINEAR_SOLVE_STATS = {}
 _AUTO_TET_JACOBI_NFACE_DEFAULT = 6000
@@ -275,25 +275,14 @@ def _auto_tet_jacobi_nface_threshold():
 
 
 def _resolve_highorder_preconditioner(preconditioner, *, nonlinear, nonlinear_solver, vertex_counts, n_face):
-    """Resolve the production preconditioner policy for BDM1/BDM2 HDiv-VIM.
-
-    The diagonal W+N preconditioner is dramatically faster for large hex/wedge nonlinear scaling runs because
-    it avoids one sparsecholesky mass solve per CG iteration.  Small tet problems still favor the exact
-    mass-Riesz map.  Keep the policy local and explicit so the user can still force either branch.
-    """
+    """Use the reference-mass diagonal for default 3D energy Newton on both backends."""
     if preconditioner != "auto":
         return preconditioner, "explicit:%s" % preconditioner
     if not nonlinear:
         return "mass-riesz", "auto:linear-mass-riesz"
     if nonlinear_solver != "energy-newton":
         return "mass-riesz", "auto:%s-mass-riesz" % nonlinear_solver
-    if vertex_counts in ({6}, {8}):
-        return "jacobi", "auto:hex-wedge-energy-newton-jacobi"
-    threshold = _auto_tet_jacobi_nface_threshold()
-    family = "tet" if vertex_counts == {4} else "mixed"
-    if int(n_face) >= threshold:
-        return "jacobi", "auto:%s-energy-newton-jacobi-nface>=%d" % (family, threshold)
-    return "mass-riesz", "auto:%s-energy-newton-mass-riesz-nface<%d" % (family, threshold)
+    return "reference-diagonal", "auto:energy-newton-reference-diagonal"
 
 
 def _clear_cpp_solve_timings():
@@ -1459,13 +1448,62 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
         a.Assemble()
         return a.mat
 
-    if inner_preconditioner not in ("mass-riesz", "jacobi"):
-        raise ValueError("vim.Solve: energy-newton inner_preconditioner must be 'mass-riesz' or 'jacobi' "
+    if inner_preconditioner == "reference-diagonal":
+        mass = _W_matrix(1.0, tensor=False)
+        rows, cols, values = map(np.asarray, mass.COO())
+        diagonal = np.zeros(n_face)
+        entries = rows == cols
+        diagonal[rows[entries].astype(np.intp)] = values[entries]
+        if not np.isfinite(diagonal).all() or np.any(diagonal <= 0.0):
+            raise RuntimeError("Invalid reference mass diagonal")
+
+    if inner_preconditioner not in ("mass-riesz", "jacobi", "reference-diagonal"):
+        raise ValueError("vim.Solve: unsupported energy-newton inner preconditioner "
                          "(got %r)" % (inner_preconditioner,))
 
     def _solve_W(W_matrix, rhs, *, tol_override=None, x0=None,
                  context="unspecified", compensated_memory_mb=0):
         solve_tol = float(cg_tol if tol_override is None else max(float(cg_tol), float(tol_override)))
+        if inner_preconditioner == "reference-diagonal":
+            x = np.zeros_like(rhs) if x0 is None else x0.copy()
+            operand = W_matrix.CreateColVector()
+            output = W_matrix.CreateRowVector()
+
+            def apply(v):
+                operand.FV().NumPy()[:] = v
+                W_matrix.Mult(operand, output)
+                return output.FV().NumPy() + _N_apply(v)
+
+            residual = rhs.copy() if x0 is None else rhs - apply(x)
+            reference = float(rhs @ rhs)
+            target = solve_tol * solve_tol * reference
+            if float(residual @ residual) <= target:
+                return x, 0
+            z = residual / diagonal
+            direction = z.copy()
+            rz = float(residual @ z)
+            for iteration in range(1, cg_maxit + 1):
+                q = apply(direction)
+                pq = float(direction @ q)
+                if not (np.isfinite(pq) and np.isfinite(rz) and pq > 0 and rz > 0):
+                    raise RuntimeError("Reference-diagonal PCG lost positive definiteness")
+                alpha = rz / pq
+                x += alpha * direction
+                residual -= alpha * q
+                if float(residual @ residual) <= target:
+                    residual = rhs - apply(x)
+                    if float(residual @ residual) <= target:
+                        return x, iteration
+                    z = residual / diagonal
+                    direction[:] = z
+                    rz = float(residual @ z)
+                    continue
+                z = residual / diagonal
+                rz_next = float(residual @ z)
+                direction *= rz_next / rz
+                direction += z
+                rz = rz_next
+            raise RuntimeError("Reference-diagonal PCG failed true residual convergence")
         if inner_preconditioner == "jacobi":
             res = _h_solve_auto_prec(
                 H, W_matrix, int(n_face), 1.0, rhs, solve_tol, int(cg_maxit), x0=x0)

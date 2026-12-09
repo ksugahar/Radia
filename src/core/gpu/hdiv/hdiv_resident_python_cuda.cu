@@ -336,7 +336,10 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
         radia_hmatrix_cuda::FlatAcaOptions options;options.eps=input.acaEps;options.eta=input.acaEta;
         options.leafSize=input.acaLeafSize;options.maxRank=input.acaMaxRank;options.rankCapDense=input.acaRankCapDense;options.expansionOrder=input.acaExpansionOrder;
         // Ranks are known only after device compression; they size the plan.
-        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options);oracle.compress(useFmm);
+        auto shared=input.compression=="aca"
+            ?radia_hmatrix_cuda::sharedAcaPartition(n,input.acaPermutation,input.acaBlocks)
+            :radia_hmatrix_cuda::FlatAcaPartition{};
+        radia_hmatrix_cuda::FlatAcaOracle oracle(block,options,std::move(shared));oracle.compress(useFmm);
         auto plan=radia_hmatrix_cuda::packLeaves(n,oracle.leaves<LeafInput>(),oracle.permutation(),radia_hmatrix_cuda::HostVector<double>(n,1.));
         auto result=std::allocate_shared<Operator>(owner,plan,oracle,true,input,charges,budget);
         if(useFmm)result->setPointFmm(*fmm,input,n);
