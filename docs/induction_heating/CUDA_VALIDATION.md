@@ -80,7 +80,7 @@ containment, and record resource observations. Idle cores, CPU-load thresholds
 and fixed owner pools are not additional admission gates. Do not stop, repin or
 overwrite another owner's jobs or runtime.
 
-Run GPU jobs on lab GB200. The build host runs no GPU execution, creates no CUDA context and loads no NVIDIA runtime libraries. Record the job's actual
+Run GPU scale, timing and validation jobs on lab GB200. The build host runs only small CPU/GPU result-agreement tests on its workstation GPU (isolated venv, pinned pip NVIDIA CUDA 12.8 runtime), never scale or timing runs. Record the job's actual
 host-control CPU threads/resources and avoid oversubscription. Retain the declared
 artifact, architecture, compiler/ABI, runtime, ownership and feature scope.
 Record the actual execution role, concurrent jobs and timings. This routing

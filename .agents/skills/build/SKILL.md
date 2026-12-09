@@ -8,9 +8,10 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
 ## Select the source and environment
 
 - The build host builds and tests the Python CPU route (pybind11) as the
-  pre-push check, and the MEX CPU route in the Simulink phase. CUDA is a
-  compile check only (MATLAB-bundled nvcc 12.8, sm_80): no GPU execution, no
-  CUDA context, no NVIDIA runtime/cuDSS packages. Windows CPU release wheels
+  pre-push check, and the MEX CPU route in the Simulink phase. CUDA is compiled
+  there (MATLAB-bundled nvcc 12.8, sm_80, plus sm_75 for its workstation GPU);
+  small CPU/GPU result-agreement tests may run on that GPU in an isolated venv
+  with the pinned pip NVIDIA CUDA 12.8 runtime. No scale or timing runs there. Windows CPU release wheels
   are built by hosted CI (`windows-2022`); GPU development and validation run
   on the supercomputer's GB200 nodes outside CI (see `linux-gpu-build`,
   `flow2-build`). There is no Windows GPU distribution and the CUDA MEX build
