@@ -3957,6 +3957,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "Materialize a bounded exact normalized Gram for medium-mesh validation.")
         .def_property_readonly("uses_exact_dense_normalized_gram",
              &RadHACApKChargeGram::UsesExactDenseNormalizedGram)
+        .def("_aca_geometry", [](RadHACApKChargeGram& s, int leaf_size, double eta) {
+                 auto plan = s.AcaGeometry(leaf_size, eta);
+                 return py::make_tuple(to_numpy_1d(plan.first), to_numpy_1d(plan.second));
+             }, py::arg("leaf_size"), py::arg("eta"))
         .def("_resident_leaf_snapshot", [](const RadHACApKChargeGram& s,py::object memory_budget) {
                  if(py::isinstance<py::bool_>(memory_budget))throw py::value_error("Resident leaf snapshot budget must not be bool");
                  const auto maximum_memory_mb=py::cast<std::size_t>(memory_budget);

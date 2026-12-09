@@ -348,7 +348,7 @@ void HACApK_reset_global_state(void) {
  * High-level wrapper: Build complete H-matrix
  *=========================================================================*/
 
-int HACApK_build_hmatrix_wrapper(
+static int build_hmatrix_uniform(
     void *leafmtxp_void,           /* st_cHACApK_leafmtxp* */
     void *ctl_void,                /* st_cHACApK_lcontrol* */
     double *coordinates,           /* [n_elem * ndim], row-major */
@@ -359,7 +359,7 @@ int HACApK_build_hmatrix_wrapper(
     int leaf_size,                 /* Minimum cluster size */
     double eta,                    /* Admissibility parameter */
     int max_rank,                  /* Maximum ACA rank */
-    int print_level)
+    int print_level, int geometry_only)
 {
     st_cHACApK_leafmtxp leafmtxp = (st_cHACApK_leafmtxp)leafmtxp_void;
     st_cHACApK_lcontrol ctl = (st_cHACApK_lcontrol)ctl_void;
@@ -583,6 +583,7 @@ int HACApK_build_hmatrix_wrapper(
      *=========================================================================*/
 
     /* Compute matrix norm estimate for ACA convergence */
+    if (!geometry_only) {
     znrmmat = 1.0;  /* Use 1.0 as default; could compute Frobenius norm estimate */
 
     /* Set thread work distribution
@@ -628,6 +629,7 @@ int HACApK_build_hmatrix_wrapper(
         free(lnps);
         free(lnpe);
     }
+    }
 
     /*=========================================================================
      * Store results in output structures
@@ -662,6 +664,20 @@ int HACApK_build_hmatrix_wrapper(
     free(gmid_t);
 
     return 0;
+}
+
+int HACApK_build_hmatrix_wrapper(void *matrix, void *control, double *coordinates,
+    int n_elem, int nffc, int ndim, double eps, int leaf_size, double eta, int max_rank, int print_level)
+{
+    return build_hmatrix_uniform(matrix, control, coordinates, n_elem, nffc, ndim,
+                                 eps, leaf_size, eta, max_rank, print_level, 0);
+}
+
+int HACApK_build_geometry_wrapper(void *matrix, void *control, double *coordinates,
+    int n_elem, int leaf_size, double eta)
+{
+    return build_hmatrix_uniform(matrix, control, coordinates, n_elem, 1, 3,
+                                 1.e-4, leaf_size, eta, 200, 0, 1);
 }
 
 /*=========================================================================

@@ -5,7 +5,7 @@
 #include "rad_hacapk_hdiv.h"
 #include "rad_parallel.h"
 extern "C" {
-#include "../ext/HACApK/cHACApK_base.h"
+#include "../ext/HACApK/cHACApK_cpp.h"
 }
 #include <cmath>
 #include <utility>
@@ -8884,6 +8884,44 @@ double RadHACApKChargeGram::RawSymmetricQuadraticForm(
     long double value = 0.0L;
     for (const long double row : rows) value += row;
     return (double)value;
+}
+
+std::pair<std::vector<int>, std::vector<int>>
+RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
+{
+    if (leaf_size < 1 || leaf_size > 4096 || !std::isfinite(eta) || eta <= 0)
+        throw std::invalid_argument("Invalid ACA geometry controls");
+    std::lock_guard<std::mutex> lock(RadHACApKCallback::OperationMutex());
+    ExtractCoordinates();
+    struct Geometry {
+        void* matrix = HACApK_alloc_leafmtxp();
+        void* control = HACApK_alloc_lcontrol();
+        ~Geometry() {
+            cHACApK_set_point_radius(nullptr);
+            HACApK_free_hmatrix_wrapper(matrix, control);
+            HACApK_free_leafmtxp(matrix);
+            HACApK_free_lcontrol(control);
+        }
+    } geometry;
+    if (!geometry.matrix || !geometry.control) throw std::bad_alloc();
+    cHACApK_set_point_radius(m_pointRadius.empty() ? nullptr : m_pointRadius.data());
+    if (HACApK_build_geometry_wrapper(geometry.matrix, geometry.control, m_coordinates.data(),
+                                      m_n, leaf_size, eta) != 0)
+        throw std::runtime_error("HACApK ACA geometry construction failed");
+    const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(geometry.matrix);
+    const auto* ctl = static_cast<const st_cHACApK_lcontrol_t*>(geometry.control);
+    std::pair<std::vector<int>, std::vector<int>> result;
+    if (matrix->nd != m_n || matrix->nlf < 1 || !matrix->st_lf || !ctl->lod)
+        throw std::runtime_error("HACApK ACA geometry missing permutation or leaves");
+    for (int i = 1; i <= m_n; ++i) result.first.push_back(ctl->lod[i] - 1);
+    for (int i = 1; i <= matrix->nlf; ++i) {
+        const auto* leaf = matrix->st_lf[i];
+        if (!leaf) throw std::runtime_error("HACApK ACA geometry missing a leaf");
+        if (leaf->nstrtl > leaf->nstrtt) continue;
+        result.second.insert(result.second.end(), {leaf->nstrtl-1, leaf->nstrtt-1,
+                             leaf->ndl, leaf->ndt, int(leaf->ltmtx == 1)});
+    }
+    return result;
 }
 
 RadHACApKResidentSnapshot RadHACApKChargeGram::ResidentLeafSnapshot(

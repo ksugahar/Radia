@@ -8,6 +8,7 @@
 // device; only per-leaf integer ranks/status and step counts cross D2H.
 #pragma once
 #include <functional>
+#include <map>
 #include <numeric>
 #include "hdiv_flat_gram.cuh"
 #include "hdiv_flat_expansion.cuh"
@@ -33,6 +34,54 @@ struct FlatAcaPartition {
     HostVector<FlatAcaBlock> blocks{HostFaultAllocator<FlatAcaBlock>("aca.blocks")};
     std::size_t elements=0,clusters=0;
 };
+// Validate the CPU plan before device allocation. Full diagonal squares
+// and upper off-diagonal rectangles must be in bounds, disjoint and cover
+// exactly the upper triangle when diagonal squares are counted by symmetry.
+inline FlatAcaPartition sharedAcaPartition(std::size_t n, const HostVector<int>& permutation,
+                                          const HostVector<int>& blocks) {
+    if (permutation.size()!=n || blocks.empty() || blocks.size()%5)
+        throw std::invalid_argument("Invalid shared ACA geometry dimensions");
+    FlatAcaPartition result;
+    result.elements=n;
+    HostVector<unsigned char> seen(n,0);
+    for (int value : permutation) {
+        if (value<0 || std::size_t(value)>=n || seen[value]++)
+            throw std::invalid_argument("Invalid shared ACA permutation");
+        result.permutation.push_back(std::size_t(value));
+    }
+    struct Edge { std::size_t row, column, end; bool begin; };
+    HostVector<Edge> edges;
+    std::size_t covered=0;
+    for (std::size_t offset=0; offset<blocks.size(); offset+=5) {
+        const int *b=blocks.data()+offset;
+        if (b[0]<0 || b[1]<0 || b[2]<1 || b[3]<1 || (b[4]!=0 && b[4]!=1))
+            throw std::invalid_argument("Invalid shared ACA leaf");
+        const auto row=std::size_t(b[0]), column=std::size_t(b[1]), rows=std::size_t(b[2]), cols=std::size_t(b[3]);
+        if (row>=n || column>=n || rows>n-row || cols>n-column ||
+            (row==column ? rows!=cols || b[4]!=0 : row+rows>column))
+            throw std::invalid_argument("Invalid shared ACA leaf range");
+        result.blocks.push_back({row,column,rows,cols,b[4]==1,0,0});
+        edges.push_back({row,column,column+cols,true});
+        edges.push_back({row+rows,column,column+cols,false});
+        covered=flatSum(covered,row==column ? rows*(rows+1)/2 : rows*cols);
+    }
+    std::sort(edges.begin(),edges.end(),[](const Edge& a,const Edge& b) {
+        if (a.row!=b.row) return a.row<b.row;
+        return a.begin<b.begin;
+    });
+    std::map<std::size_t,std::size_t> active;
+    for (const auto& e:edges) {
+        if (!e.begin) { active.erase(e.column); continue; }
+        const auto next=active.lower_bound(e.column);
+        if ((next!=active.end() && next->first<e.end) ||
+            (next!=active.begin() && std::prev(next)->second>e.column))
+            throw std::invalid_argument("Overlapping shared ACA leaves");
+        active.emplace_hint(next,e.column,e.end);
+    }
+    if (covered!=n*(n+1)/2) throw std::invalid_argument("Incomplete shared ACA upper triangle");
+    return result;
+}
+
 // Geometry-only partition. Charges of one host element stay contiguous and in
 // ascending input order; equal centres or zero extent end the split as a leaf.
 inline FlatAcaPartition flatAcaPartition(const FlatBlock& block,const FlatAcaOptions& options){
@@ -803,10 +852,12 @@ public:
     HostVector<FlatTransfer> transfers{HostFaultAllocator<FlatTransfer>("aca.transfers")};
     std::size_t ownedBytes=0,launches=0;int invalidCode=0;FlatAcaStats stats;
     static constexpr std::size_t batchScratchBytes=std::size_t(256)<<20;
-    FlatAcaOracle(const FlatBlock& b,const FlatAcaOptions& o):block(b),options(o){
+    FlatAcaOracle(const FlatBlock& b,const FlatAcaOptions& o,FlatAcaPartition shared={}):block(b),options(o){
         if(options.expansionOrder&&block.hostTypes.empty())throw std::invalid_argument("The kernel expansion of the charge Gram belongs to mixed meshes");
         if(options.expansionOrder&&!block.images.empty())throw std::invalid_argument("The kernel expansion of the charge Gram has no image route: it reads the direct term only");
-        partition=flatAcaPartition(block,options);stats.elements=partition.elements;stats.clusters=partition.clusters;
+        block.validate(); options.validate();
+        partition=shared.blocks.empty()?flatAcaPartition(block,options):std::move(shared);
+        stats.elements=partition.elements;stats.clusters=partition.clusters;
         resourceFaultPoint("aca.stream.create");check(cudaStreamCreateWithFlags(&stream,cudaStreamNonBlocking));resourceAcquired();
     }
     FlatAcaOracle(const FlatAcaOracle&)=delete;FlatAcaOracle& operator=(const FlatAcaOracle&)=delete;

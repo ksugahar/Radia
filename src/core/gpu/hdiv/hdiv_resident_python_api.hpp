@@ -41,6 +41,7 @@ struct FlatInput {
     double farFactor=1e30;
     std::string compression;
     double acaEps=0,acaEta=0;std::size_t acaLeafSize=0,acaMaxRank=0;bool acaRankCapDense=false;int acaExpansionOrder=0;
+    radia_hmatrix_cuda::HostVector<int> acaPermutation,acaBlocks;
     std::string family="affine-tet";
     radia_hmatrix_cuda::HostVector<int> cellNumbers,faceNumbers;
     radia_hmatrix_cuda::HostVector<double> gl,gw;
