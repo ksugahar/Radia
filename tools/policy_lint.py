@@ -24,6 +24,7 @@ Policies (see CLAUDE.md):
 """
 from __future__ import annotations
 
+import ast
 import os
 import hashlib
 import json
@@ -497,9 +498,29 @@ def check_public_product_names():
     return "Policy 13: public product names", names.returncode == 0, detail
 
 
+def check_unsupported_sparse_inverses():
+    """Reject removed inverse selections in tracked Python calls."""
+    hits = _git_grep(
+        r"umfpack|pardiso",
+        [f":(glob){root}/**/*.py" for root in ("src", "packages", "docs", "validation_test")],
+        extra=("-i", "-E"),
+    )
+    violations = []
+    for path in sorted({hit.split(":", 1)[0] for hit in hits}):
+        with open(os.path.join(REPO, path), encoding="utf-8-sig") as source:
+            tree = ast.parse(source.read(), filename=path)
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.keyword) and node.arg == "inverse"
+                    and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)
+                    and node.value.value.lower() in {"umfpack", "pardiso"}):
+                violations.append(f"{path}:{node.lineno}: inverse={node.value.value!r}")
+    return "No removed sparse inverse selections", not violations, "\n".join(violations) or "ok"
+
+
 def check_all():
     """Return list of (policy_name, ok, detail) for all 8 policies."""
-    results = []
+    results = [check_unsupported_sparse_inverses()]
 
     # 1: the removed unit-switching API must not return to executable Radia.
     hits = _git_grep("FldUnits", ["src/radia/*.py", "src/radia/**/*.py"])

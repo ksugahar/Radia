@@ -272,7 +272,7 @@ def solve_full_3d_hcurl(
         default=1.0 / MU0,
     )
     sigma = mesh.MaterialCF({"conductor": SIGMA_S_PER_M}, default=0.0)
-    form = ng.BilinearForm(fes, symmetric=False)
+    form = ng.BilinearForm(fes, symmetric=True)
     form += inv_mu * ng.curl(trial) * ng.curl(test) * ng.dx
     form += (
         1j * 2.0 * math.pi * frequency_hz * sigma * trial * test * ng.dx
@@ -289,7 +289,7 @@ def solve_full_3d_hcurl(
     initial_residual = -form.mat * solution.vec
     solve_started = time.perf_counter()
     with ng.TaskManager():
-        inverse = form.mat.Inverse(fes.FreeDofs(), inverse="umfpack")
+        inverse = form.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
         solution.vec.data += inverse * initial_residual
     solve_s = time.perf_counter() - solve_started
 

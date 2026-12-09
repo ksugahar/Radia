@@ -53,8 +53,8 @@ def test_fe_coupled_ring_core_hysteresis():
     fes = H1(mesh, order=2, dirichlet="outer")
     u, v = fes.TnT()
     nu_ref = mesh.MaterialCF({"core": nu0}, default=1.0/MU0)
-    a = BilinearForm(fes); a += nu_ref*grad(u)*grad(v)*dx; a.Assemble()
-    inv = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack")
+    a = BilinearForm(fes, symmetric=True); a += nu_ref*grad(u)*grad(v)*dx; a.Assemble()
+    inv = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
 
     fesV = VectorL2(mesh, order=0)
     gfB = GridFunction(fesV); gfHres = GridFunction(fesV)

@@ -40,7 +40,7 @@ def _solve_slab_ngsolve():
     mesh = Mesh(geo.GenerateMesh(maxh=0.003))
     fes = H1(mesh, order=5, complex=True, dirichlet="surf")
     u, v = fes.TnT()
-    a = BilinearForm(fes)
+    a = BilinearForm(fes, symmetric=True)
     a += (1.0 / MU0) * grad(u) * grad(v) * dx + 1j * omega * SIGMA * u * v * dx
     f = LinearForm(fes); f.Assemble()
     gfu = GridFunction(fes)
@@ -48,7 +48,7 @@ def _solve_slab_ngsolve():
     with TaskManager():
         a.Assemble()
         r = f.vec.CreateVector(); r.data = f.vec - a.mat * gfu.vec
-        gfu.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * r
+        gfu.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * r
     return mesh, gfu
 
 

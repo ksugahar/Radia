@@ -1,5 +1,7 @@
-"""Frontier 2 CLOSED: the NONLINEAR von Mises free-boundary inverse, by freeing
-the rectangle height (the saturable flux) as a global unknown.
+"""Nonlinear von Mises inverse with rectangle height as a global unknown.
+
+The tapered run raises if the mass-shifted Newton step cannot satisfy
+the existing line search.
 
 This closes the open wall left by chaplygin_inverse_vonmises_2d.py.  That file
 solved the LINEAR (mu=1) inverse to ~1e-9 by taking the potential Phi and the
@@ -39,11 +41,11 @@ continuation in Ms.  The FOSLS Gauss-Newton Hessian is rank-deficient exactly at
 mu = 1 (a conformal tangential-slip gauge mode), so the LINEAR point is taken as
 the start of the continuation and never solved at zero residual.
 
-RESULT (verified):
+Historical results and const-width verification:
   * const-width bend  : J -> 2.6e-18 (machine precision), map valid (det>0),
     hodograph image a RECTANGLE (free_measure ~ 0.04) = the 1-D self-linearising
     case.  This proves the lambda-freedom removes the over-determination exactly.
-  * tapered bend      : J -> ~1e-7 with the on-curve wall fit ~1e-9 AND a
+  * tapered bend (old solver): J -> ~1e-7 with the on-curve wall fit ~1e-9 AND a
     genuinely theta-DEPENDENT hodograph image (free_measure ~ 1.1) = the FREE
     BOUNDARY recovered, with a globally valid map, for taper up to 0.4.
   * extreme 50% taper : the throat narrows until the saturable guide can no
@@ -57,7 +59,7 @@ import os
 
 import numpy as np
 from ngsolve import (Mesh, H1, NumberSpace, GridFunction, grad, dx, ds, CF, x, y,
-                     exp, sqrt, BilinearForm, Variation, TaskManager, Integrate, Norm)
+                     exp, sqrt, BilinearForm, Variation, TaskManager, Integrate, Norm, Parameter)
 from netgen.occ import WorkPlane, OCCGeometry
 
 
@@ -77,44 +79,49 @@ def _ref_square(maxh):
     return OCCGeometry(f, dim=2)
 
 
-def _newton_ls(a, gfu, fes, maxit=80, tol=1e-14):
-    """Damped Newton on the FOSLS energy with backtracking; keep the best
-    iterate if the Hessian goes (near-)singular at very low residual."""
+def _newton_ls(a, model, shift, gfu, fes, maxit=80, tol=1e-14):
+    """Minimize the unshifted energy using a mass-shifted Newton direction."""
     res = gfu.vec.CreateVector()
     du = gfu.vec.CreateVector()
     u0 = gfu.vec.CreateVector()
-    best = gfu.vec.CreateVector()
-    E = a.Energy(gfu.vec)
-    Ebest = E
-    best.data = gfu.vec
-    for _it in range(maxit):
+    free = fes.FreeDofs()
+    energy = a.Energy(gfu.vec)
+    for iteration in range(maxit):
+        if energy < tol:
+            break
         a.Apply(gfu.vec, res)
-        a.AssembleLinearization(gfu.vec)
-        try:
-            # Full Newton Hessians can be indefinite away from the minimum.
-            inv = a.mat.Inverse(fes.FreeDofs(), inverse="umfpack")
-        except Exception:
-            break
-        du.data = inv * res
         u0.data = gfu.vec
-        t, improved = 1.0, False
-        for _bt in range(25):
-            gfu.vec.data = u0 - t * du
-            Et = a.Energy(gfu.vec)
-            if Et < E * (1 - 1e-4 * t):
-                improved = True
+        for raises in range(21):
+            mu = shift.Get()
+            print(f"Newton iteration {iteration + 1}, shift={mu:.3g}, energy={energy:.12g}")
+            try:
+                model.AssembleLinearization(u0)
+                inverse = model.mat.Inverse(free, inverse="sparsecholesky")
+                du.data = inverse * res
+                descent = res.InnerProduct(du) > 0
+            except RuntimeError:
+                descent = False
+            if descent:
+                t = 1.0
+                for _ in range(25):
+                    gfu.vec.data = u0 - t * du
+                    trial_energy = a.Energy(gfu.vec)
+                    if trial_energy < energy * (1 - 1e-4 * t):
+                        break
+                    t *= 0.5
+                else:
+                    descent = False
+            if descent:
+                energy = trial_energy
+                shift.Set(mu / 10)
                 break
-            t *= 0.5
-        if not improved:
             gfu.vec.data = u0
-            break
-        E = Et
-        if E < Ebest:
-            Ebest, best.data = E, gfu.vec
-        if E < tol:
-            break
-    gfu.vec.data = best
-    return Ebest
+            if raises == 20:
+                raise RuntimeError(
+                    f"Chaplygin Newton exhausted 20 shift raises at energy {energy:.12g}"
+                )
+            shift.Set(10 * mu if mu else 1e-6)
+    return energy
 
 
 def solve_inverse(taper=0.0, Ms_target=20.0, Hs=0.2, r_in=0.5, r_out0=1.0,
@@ -137,7 +144,7 @@ def solve_inverse(taper=0.0, Ms_target=20.0, Hs=0.2, r_in=0.5, r_out0=1.0,
         gl.vec[:] = lam0
 
         def build(Ms):
-            a = BilinearForm(fes)
+            a = BilinearForm(fes, symmetric=True)
             r, psi, lam = fes.TrialFunction()
             rxi, reta = grad(r)[0], grad(r)[1]
             pxi, peta = grad(psi)[0], grad(psi)[1]
@@ -153,7 +160,14 @@ def solve_inverse(taper=0.0, Ms_target=20.0, Hs=0.2, r_in=0.5, r_out0=1.0,
 
         if Ms_target > 0:                      # continuation from the linear map
             for fr_ in (0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 0.85, 1.0):
-                _newton_ls(build(fr_ * Ms_target), gfu, fes)
+                ms = fr_ * Ms_target
+                energy_form = build(ms)
+                model = build(ms)
+                shift = Parameter(0)
+                r, psi, lam = fes.TrialFunction()
+                vr, vpsi, vlam = fes.TestFunction()
+                model += shift * (r * vr + psi * vpsi + lam * vlam) * dx
+                _newton_ls(energy_form, model, shift, gfu, fes)
 
         # diagnostics -------------------------------------------------------
         lam = float(gl.vec[0])
@@ -249,7 +263,7 @@ def _plot(rc, rt):
 
 
 def main():
-    print("Frontier 2 CLOSED: nonlinear von Mises inverse, flux (lambda) freed\n")
+    print("Nonlinear von Mises inverse with free flux (lambda)\n")
 
     print("LINEAR check (Ms=0): recover the conformal map, lambda=ln(r_out/r_in)")
     r0 = solve_inverse(taper=0.0, Ms_target=0.0)

@@ -69,7 +69,7 @@ from numpy import pi
 from netgen.occ import WorkPlane, MoveTo, Glue, OCCGeometry
 from ngsolve import (
     Mesh, H1, L2, VectorL2, GridFunction, BilinearForm, LinearForm,
-    Integrate, CF, x, dx, grad, TaskManager, ngsglobals,
+    Integrate, CF, x, dx, grad, TaskManager, ngsglobals, Norm, Projector,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -192,15 +192,29 @@ def assemble(mesh, sphere_sigma, p=P_ORDER):
     # azimuthal coil current density (amp-turns spread over the cross-section)
     Jphi = mesh.MaterialCF({"Coil": NI / (COIL_W * COIL_H)}, default=0.0)
 
-    K = BilinearForm(nu * x * (B * dB - Bop(u) * dB + Bop(v) * B) * dx)
-    K += (v * (s * sig * (u / x))) * dx
-    F = LinearForm((v * Jphi) * dx)
+    # Negate the scalar test row to make the mixed operator symmetric.
+    K = BilinearForm(
+        nu * x * (B * dB - Bop(u) * dB - Bop(v) * B) * dx,
+        symmetric=True,
+    )
+    K += (-v * (s * sig * (u / x))) * dx
+    F = LinearForm((-v * Jphi) * dx)
     K.Assemble()
     F.Assemble()
 
     gfuB = GridFunction(fes)
     # Opposite signs in the phi-B coupling make this system nonsymmetric.
-    gfuB.vec.data = K.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * F.vec
+    gfuB.vec.data = K.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * F.vec
+    free = fes.FreeDofs()
+    project = Projector(free, True)
+    residual = F.vec.CreateVector()
+    residual.data = project * (F.vec - K.mat * gfuB.vec)
+    # A test-row sign flip preserves the Euclidean norm of the original residual.
+    rhs_free = F.vec.CreateVector()
+    rhs_free.data = project * F.vec
+    relative_residual = Norm(residual) / (Norm(rhs_free) or 1.0)
+    if not relative_residual <= 1e-6:
+        raise RuntimeError(f"Axisymmetric true relative residual {relative_residual:.3g} exceeds 1e-6")
     return fes, fesPhi, fesB, sig, gfuB, s
 
 

@@ -80,7 +80,7 @@ def test_fe_variational_newton_ring_core():
 
     srcJ = LinearForm(fes); srcJ += mesh.MaterialCF({"wire": 1.0}, default=0.0)*v*dx; srcJ.Assemble()
     Rform = LinearForm(fes); Rform += (gfHx*grad(v)[1]-gfHy*grad(v)[0])*dx
-    Kform = BilinearForm(fes); Kform += (Tmat*curlu)*curlv*dx
+    Kform = BilinearForm(fes, symmetric=True); Kform += (Tmat*curlu)*curlv*dx
 
     def elem_B(dofs):
         gfu.vec.data = dofs
@@ -137,7 +137,7 @@ def test_fe_variational_newton_ring_core():
                 if Norm(Rf) < 1e-10*max(abs(Jz), 1.0):
                     niter = newton; break
                 Kform.Assemble()
-                Kinv = Kform.mat.Inverse(fes.FreeDofs(), inverse="umfpack")
+                Kinv = Kform.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
                 delta = gfu.vec.CreateVector(); delta.data = -(Kinv*Rvec)
                 dderiv = InnerProduct(Rf, delta)
                 assert dderiv < 1e-12, "Newton direction must be a descent direction for the convex energy"

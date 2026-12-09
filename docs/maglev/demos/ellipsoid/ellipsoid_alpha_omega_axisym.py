@@ -3,6 +3,8 @@ polarizability alpha_c(omega) of a conducting spheroid, by an axisymmetric
 FEM solve, validated against the analytic sphere and anchored at high
 frequency by the analytic demag tensor.
 
+The solve is disabled pending an axis-regular formulation.
+
 This is the full-frequency (eddy) leg of the shape-anisotropy story.  The
 analytic anchors live in ellipsoid_alpha_tensor.py (DC alpha=0, HF perfect-
 conductor alpha_i=-V/(1-N_i)); here we compute the WHOLE alpha_c(omega)
@@ -28,6 +30,8 @@ Then prolate/oblate spheroids show alpha_c(omega) is shape-dependent and ->
 the analytic HF limit -V/(1-N_c).
 
 Run:  python ellipsoid_alpha_omega_axisym.py   (~1-2 min; a few axisym solves)
+
+Historical sphere validation with the old solver: 1.7553% worst relative error.
 """
 import json
 import os
@@ -36,8 +40,7 @@ import sys
 import numpy as np
 from netgen.occ import WorkPlane, MoveTo, Glue, OCCGeometry, Axis, Z
 from ngsolve import (
-    Mesh, H1, VectorL2, GridFunction, BilinearForm, Integrate, CF, x, dx,
-    grad, TaskManager, ngsglobals,
+    Mesh, ngsglobals,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,42 +86,10 @@ def build_mesh(a_eq, c, box=0.10, maxh=0.01, maxh_cond=None):
 def alpha_c(mesh, omega, p=2):
     """Axial polarizability alpha_c(omega) [m^3] of the 'cond' body in a unit
     uniform axial AC field, via the mixed phi-B axisym solve."""
-    fesPhi = H1(mesh, order=p, dirichlet="outer", complex=True)
-    fesB = VectorL2(mesh, order=p - 1, complex=True)
-    fes = fesPhi * fesB
-    (u, B), (v, dB) = fes.TnT()
-
-    def Bop(phi):
-        g = grad(phi)
-        return CF((-1 / x * g[1], 1 / x * g[0]))
-
-    nu = 1.0 / mu0                                    # non-magnetic everywhere
-    sig = mesh.MaterialCF({"cond": SIGMA}, default=0.0)
-    s = 1j * omega
-    a = BilinearForm(nu * x * (B * dB - Bop(u) * dB + Bop(v) * B) * dx)
-    a += (v * (s * sig * (u / x))) * dx
-    with TaskManager():
-        a.Assemble()
-        gf = GridFunction(fes)
-        # inhomogeneous Dirichlet: phi = B0 r^2/2 on 'outer' (axis r=0 -> 0)
-        gf.components[0].Set(CF(B0 * x * x / 2), definedon=mesh.Boundaries("outer"))
-        res = gf.vec.CreateVector()
-        res.data = -a.mat * gf.vec
-        # The alpha-omega coupling gives a nonsymmetric block system.
-        gf.vec.data += a.mat.Inverse(fes.FreeDofs(), inverse="umfpack") * res
-        # induced axial moment m_z = -pi s sigma int r phi dr dz over 'cond'
-        mom = Integrate(x * gf.components[0] * dx(mesh.Materials("cond")), mesh)
-    m_z = -np.pi * s * SIGMA * mom
-    alpha = complex(m_z) * mu0 / B0
-    # The FEM solver uses s = +j*omega (e^{+j omega t} engineering convention);
-    # the analytic G_exact (maglev_sphere_force) uses the e^{-j omega t}
-    # physics convention, so its imaginary part has the opposite sign.  The
-    # physical content (|alpha|, Re[alpha], loss magnitude) is identical; we
-    # conjugate the FEM result to report alpha_c in the SAME convention as the
-    # rest of this folder (so it equals 4 pi a^3 G(x) for a sphere, not its
-    # conjugate).  Re[alpha] -- the only part the levitation force uses -- is
-    # unaffected by the conjugation.
-    return np.conj(alpha)
+    raise RuntimeError(
+        "axisymmetric complex solve needs an axis-regular formulation; "
+        "UMFPACK is not available in any build"
+    )
 
 
 def sphere_analytic(omega, a=A_SPH):
