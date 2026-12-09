@@ -225,17 +225,18 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double** Points
 		{
 			vFieldArray.resize(Np);
 			FieldArray = vFieldArray.data();
-			radTField* tField = FieldArray;
-
-			TVector3d ZeroVect(0.,0.,0.), v;
-			double **tPoints = Points;
-			ngcore::ParallelFor(ngcore::IntRange(Np), [&](size_t i) {
-				double *t = Points[i];
-				TVector3d v; v.x = *(t++); v.y = *(t++); v.z = *t;
-
-				FieldArray[i] = radTField(FieldKey, CompCriterium, v, ZeroVect, ZeroVect, ZeroVect, ZeroVect, 0.);
-				g3dPtr->B_genComp(&(FieldArray[i]));
-			});
+			const TVector3d zero(0.,0.,0.);
+			auto evaluate = [&](size_t i) {
+				const double* point = Points[i];
+				const TVector3d position(point[0], point[1], point[2]);
+				FieldArray[i] = radTField(FieldKey, CompCriterium, position, zero, zero, zero, zero, 0.);
+				g3dPtr->B_genComp(&FieldArray[i]);
+			};
+			if(g3dPtr->RequiresSerialFieldEvaluation())
+			{
+				for(long i = 0; i < Np; ++i) evaluate(i);
+			}
+			else ngcore::ParallelFor(ngcore::IntRange(Np), evaluate);
 			if(SendingIsRequired) OutFieldCompRes(FieldChar, FieldArray, Np);
 			// RAII: vFieldArray cleaned up automatically
 		}

@@ -33,7 +33,9 @@ public:
 
 	virtual ~radTCoefficientFunctionFieldSource();
 
-	void B_comp(radTField* FieldPtr);
+	void B_comp(radTField* FieldPtr) override;
+	// Batch callers can hold the Python GIL while evaluating the source.
+	bool RequiresSerialFieldEvaluation() const override { return true; }
 
 	void B_intComp(radTField* FieldPtr);
 
