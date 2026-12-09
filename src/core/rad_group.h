@@ -36,6 +36,15 @@ public:
 
 	int Type_g3d() override { return 2;}
 	virtual int Type_Group() { return 0;}
+	bool RequiresSerialFieldEvaluation() const override
+	{
+		for(const auto& element : GroupMapOfHandlers)
+		{
+			const auto* geometry = dynamic_cast<const radTg3d*>(element.second.rep);
+			if(geometry && geometry->RequiresSerialFieldEvaluation()) return true;
+		}
+		return false;
+	}
 
 	inline void AddElement(int, const radThg&);
 
