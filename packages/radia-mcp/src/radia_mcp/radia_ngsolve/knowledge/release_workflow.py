@@ -5,7 +5,7 @@ The Radia monorepo ships independently versioned solver, MCP and Simulink
 distributions from one git tree. The solver release requires the hosted Windows
 CPU wheel and adopted validation at one SHA. Lab GPU evidence is optional.
 radia-mcp publishes independently and deploys a verified wheel to the
-validation host and an editable source to the build host through its DUAL lane.
+designated wheel runtime and an editable source to the build host through its DUAL lane.
 These release boundaries must not be collapsed into one coupled version or
 deployment requirement.
 
@@ -31,7 +31,7 @@ RELEASE_WORKFLOW = """\
 # Package-scoped releases: Radia solver release and MCP release-dual
 
 radia-mcp releases independently of Radia. Its release-dual deployment targets
-are the validation host (verified wheel) and the build host (editable) only.
+are the designated wheel runtime (verified wheel) and the build host (editable) only.
 No retired host receives any deployment. Isolated CI is not deployment.
 For MCP-only updates use update source -> reconnect -> check an affected live
 tool, following packages/radia-mcp/docs/maintenance.md, not the solver release.
@@ -73,7 +73,7 @@ to PyPI. Each distribution follows its own declared verification targets:
 | radia-simulink | `radia-simulink-v` | Independently released CPU MEX, MATLAB and Simulink support |
 
 Packages are independently released. radia-mcp uses release-dual
-(validation host wheel, build host editable). Compatibility is still checked
+(designated wheel runtime wheel, build host editable). Compatibility is still checked
 where an affected tool uses another package:
 * radia-mcp imports radia at runtime for several tools, and a
   schema mismatch is silent until a tool crashes.
@@ -81,7 +81,7 @@ where an affected tool uses another package:
   checked `.vol` boundary; it does not couple solver release acceptance to the
   radia-mcp version.
 * The build host keeps the only, CPU-only editable development install in a
-  dedicated venv. The validation host runs verified wheels only, never an
+  dedicated venv. The designated wheel runtime runs verified wheels only, never an
   editable install: `release_quad phase8` installs the published-lane wheel
   whose SHA-256 matches the verified candidate receipts, then a fresh process
   refuses editable registration and binds the installed RECORD hashes to that
@@ -100,10 +100,10 @@ tag, package CI, verified wheel, and PyPI trusted-publishing job. Its wheel must
 not contain the retired `radia_mcp.cubit` namespace or `mcp-server-cubit` entry
 point. Mixed omega remains in radia-mcp.
 
-After publication, install the verified wheel on the validation host and update
+After publication, install the verified wheel on the designated wheel runtime and update
 the maintained editable environment on the build host; verify registration plus
 a fresh import on both. Do not replace newer reviewed source with an older public
-wheel. The validation host must also confirm the affected live source and one
+wheel. The designated wheel runtime must also confirm the affected live source and one
 harmless affected tool. Existing build-host clients may remain
 `next-launch-pending` until their normal restart; this does not block
 release completion. Immediate all-user reconnection is a separate explicit
@@ -205,9 +205,9 @@ Operational completion for radia-mcp requires its independent release-dual
 gates:
 
 * package CI, published-wheel verification, and dependency resolution,
-* a verified non-editable wheel and fresh import on the validation host, plus
+* a verified non-editable wheel and fresh import on the designated wheel runtime, plus
   an editable development registration and fresh import on the build host,
-* validation-host live-source and harmless affected-tool verification.
+* wheel-runtime live-source and harmless affected-tool verification.
 
 Existing build-host clients can be `next-launch-pending`; they are not a release
 blocker. Numerical methods still require their owning validation evidence, but

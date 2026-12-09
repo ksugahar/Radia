@@ -7,7 +7,7 @@ INSTALL_DEPLOY = """\
 # Radia install and deployment contract
 
 Radia uses isolated build and release artifacts. Only the build host has an
-editable development checkout, and it is CPU-only; the validation host uses
+editable development checkout, and it is CPU-only; the designated wheel runtime uses
 verified artifacts. CI and release verification never depend on native binaries
 copied from another machine.
 
@@ -19,14 +19,14 @@ Available topics: overview, development, ci_compute, release, mcp_release, cubit
 |---|---|---|
 | build host | Windows Python CPU builds, pre-push tests, and early debugging; CUDA compile checks only | the only editable development host; no GPU execution, CUDA context or NVIDIA runtime libraries |
 | hosted Windows CI | Windows CPU wheel builds and tests on `windows-2022` | run-local environments |
-| validation host | verified runtime and wheel checks | verified wheels only, never an editable install |
+| designated wheel runtime | verified runtime and wheel checks | verified wheels only, never an editable install |
 | lab Linux x86 partition | CPU checks and the 16-thread CPU reference | isolated jobs outside CI |
 | lab GB200 partition | Python GPU builds and validation | isolated jobs outside CI; lab-only wheels |
 
 ## development
 
 Only the build host uses editable installs so Python source changes are visible
-on the next import; that environment stays CPU-only. The validation host uses
+on the next import; that environment stays CPU-only. The designated wheel runtime uses
 verified artifacts for testing and operations. A running
 MCP process still owns already-imported modules and registered tool objects.
 Reconnect affected clients; compatible same-root Python edits may use a
@@ -64,13 +64,13 @@ native files into `site-packages`.
 ## mcp_release
 
 radia-mcp publishes independently through `radia-mcp-v<VERSION>` and its package
-CI/PyPI workflow. Its release-dual deploys a verified wheel to the validation host
+CI/PyPI workflow. Its release-dual deploys a verified wheel to the designated wheel runtime
 and updates the editable development install on the build host only.
 Mixed omega and Cubit MCP (`radia-mcp serve cubit-mcp`) both belong to radia-mcp.
 
 Completion requires passing package checks, verified publication, a verified
-wheel and fresh import on the validation host, the editable development install
-and fresh import on the build host, plus validation-host live source and harmless
+wheel and fresh import on the designated wheel runtime, the editable development install
+and fresh import on the build host, plus wheel-runtime live source and harmless
 affected-tool verification. Existing build-host clients may remain
 next-launch-pending until their normal restart; they do not block release completion. Failed
 installation/import still blocks deployment completion. Immediate all-user

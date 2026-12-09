@@ -7,8 +7,8 @@ It does not relax numerical solver, native ABI or release acceptance.
 ## Host installation policy (updated 2026-10-04)
 
 development host is the only editable development host, using a dedicated local venv
-for maintainers and student contributors. validation host consumes a verified wheel.
-validation host editable installations are unsupported legacy state. Move them forward to
+for maintainers and student contributors. designated wheel runtime consumes a verified wheel.
+designated wheel runtime editable installations are unsupported legacy state. Move them forward to
 a verified wheel that includes the reviewed source changes; do not downgrade
 to an older published package just to remove editable metadata. Keep the
 release runtime separate from in-progress edits. The development rules below
@@ -94,7 +94,7 @@ reason; one verified client does not establish all clients are current.
 
 There is no editable-intent record or repoint command. On 100, check the
 editable registration and a fresh import of the intended development source
-directly. The validation host holds verified wheels only: Radia's
+directly. The designated wheel runtime holds verified wheels only: Radia's
 `release_quad.py phase8` installs the hash-verified release wheel and
 `phase9` re-checks it read-only; neither ever installs an editable source.
 
@@ -132,9 +132,9 @@ separately, with host/client and observation time. When not checked, say so.
 ## Release completion
 
 For the independent radia-mcp release, completion requires passing the package release
-checks, verified publication, a verified wheel/fresh import on validation host
-and a verified editable update/fresh import on 100, and validation host client reconnection with live source and harmless-tool checks.
-The validation host check must cover affected servers/contracts, not an unrelated tool.
+checks, verified publication, a verified wheel/fresh import on designated wheel runtime
+and a verified editable update/fresh import on 100, and designated wheel runtime client reconnection with live source and harmless-tool checks.
+The designated wheel runtime check must cover affected servers/contracts, not an unrelated tool.
 
 Existing clients on 100 may load the update at their next normal restart.
 Report these as `next-launch-pending`; they do not block publication or release
