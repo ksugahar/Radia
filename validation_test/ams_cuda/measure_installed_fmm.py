@@ -1,4 +1,8 @@
-"""Idle same-host direct CPU versus installed-wheel FMM whole-API ABBA."""
+"""Historical same-host direct CPU versus installed-wheel FMM whole-API ABBA.
+
+CUDA MEX qualification is paused until an affordable GPU host exists.
+No GPU host is assigned.
+"""
 from pathlib import Path
 import argparse
 import hashlib

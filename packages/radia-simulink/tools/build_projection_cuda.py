@@ -52,8 +52,7 @@ def main():
     ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(),0x4000)
     source=root/'packages/radia-simulink/native/radia_cuda_projection.cu'
     out=create_build_directory()
-    receipt=dict(accepted=False,a100_used=False,scope='Experimental native mapped-target replay, not full RadFld migration',source_commit=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip(),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),taskmanager_started=False)
-    receipt.pop('a100_used')
+    receipt=dict(accepted=False,scope='Experimental native mapped-target replay, not full RadFld migration',source_commit=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip(),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),taskmanager_started=False)
     receipt['build_admission']=admission
     receipt['lifecycle_diagnostic']=args.lifecycle_diagnostic
     receipt['fault_injection']=False  # This builder exposes no allocation-fault mode.
