@@ -550,6 +550,128 @@ def check_source_sink_current_path(verts, tris, src_mask, snk_mask,
     return {"geodesic_m": d_geo, "extent_m": extent, "ratio": ratio}
 
 
+def _build_hdiv_hmatrix(operator, coords, aca_eps):
+    from scipy.sparse.linalg import LinearOperator
+
+    from radia import _radia_pybind
+
+    manager = _radia_pybind.HACApKBEMManager._from_real_galerkin(
+        np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule())
+    if not manager.BuildHMatrix(aca_eps=aca_eps):
+        raise RuntimeError("HACApK could not assemble the Galerkin operator")
+
+    def matvec(vector):
+        vector = np.asarray(vector).ravel()
+        real = manager.MatVec(np.ascontiguousarray(vector.real))
+        if np.iscomplexobj(vector):
+            real = real + 1j * manager.MatVec(np.ascontiguousarray(vector.imag))
+        return real
+
+    return LinearOperator((len(coords), len(coords)), matvec=matvec, dtype=float), manager.GetStats()
+
+
+def _ngsolve_csr(matrix):
+    from scipy.sparse import csr_matrix
+
+    rows, cols, values = matrix.COO()
+    return csr_matrix((values, (rows, cols)), shape=(matrix.height, matrix.width))
+
+
+def _prepare_hmatrix_terminal_prima(SL, M, D, g, order, s0, z0):
+    from scipy.sparse.linalg import splu
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    start = time.perf_counter()
+    projector = splu((D @ D.T).tocsc())
+    DT = D.T.tocsr()
+    lift = DT @ projector.solve(g)
+    factor_s = time.perf_counter() - start
+    L = SL * MU_0
+
+    def project(vector):
+        return vector - DT @ projector.solve(D @ vector)
+
+    def shifted(vector):
+        return s0 * (L @ vector) + z0 * (M @ vector)
+
+    def loop_operator(vector):
+        return project(shifted(project(vector)))
+
+    basis = []
+    basis_orders = []
+    max_residual = 0.0
+    max_iterations = 0
+    previous = previous2 = None
+    previous_ratio = 0.0
+    start = time.perf_counter()
+    for index in range(order):
+        if index == 0:
+            particular = lift
+            forcing = np.zeros(D.shape[1])
+            required_divergence = g
+        else:
+            particular = np.zeros_like(lift)
+            forcing = -2*s0*(L @ previous) - z0*(M @ previous)
+            if previous2 is not None:
+                forcing -= s0*previous_ratio*(L @ previous2)
+            required_divergence = np.zeros_like(g)
+
+        particular_field = shifted(particular) if index == 0 else particular
+        loop, iterations, status = _cocr(loop_operator, project(forcing - particular_field))
+        if status != "converged":
+            raise RuntimeError(
+                f"HACApK BEM PRIMA shifted COCR {status} at moment {index + 1} "
+                f"after {iterations} iterations"
+            )
+        current = particular + project(loop)
+        field = shifted(current)
+        error = field - forcing
+        branch_scale = max(np.linalg.norm(field), np.linalg.norm(forcing), np.finfo(float).tiny)
+        residual = max(np.linalg.norm(project(error)) / branch_scale,
+                       np.linalg.norm(D @ current - required_divergence) / np.linalg.norm(g))
+        if not residual <= RELATIVE_LIMIT:
+            raise RuntimeError(
+                f"HACApK BEM PRIMA shifted residual {residual:.3e} "
+                f"at moment {index + 1} exceeds {RELATIVE_LIMIT:g}"
+            )
+        max_residual = max(max_residual, residual)
+        max_iterations = max(max_iterations, iterations)
+
+        scale = np.linalg.norm(current)
+        if scale == 0.0:
+            break
+        previous2, previous, previous_ratio = previous, current / scale, 1.0 / scale
+        direction = previous.copy()
+        for _ in range(2):
+            for vector in basis:
+                direction -= (vector @ direction) * vector
+        norm = np.linalg.norm(direction)
+        if norm <= 1e-10:
+            continue
+        # Remove numerical leakage outside span(g) before normalization.
+        divergence = D @ direction
+        divergence -= g * ((g @ divergence) / (g @ g))
+        direction -= DT @ projector.solve(divergence)
+        norm = np.linalg.norm(direction)
+        if norm <= 1e-10:
+            continue
+        basis.append(direction / norm)
+        basis_orders.append(index + 1)
+        if len(basis) == D.shape[1]:
+            break
+
+    if not basis:
+        raise RuntimeError("HACApK BEM PRIMA constructed an empty basis")
+    moments_s = time.perf_counter() - start
+    start = time.perf_counter()
+    V = np.column_stack(basis)
+    model = dict(V=V, L=V.T @ (L @ V), M=V.T @ (M @ V), C=V.T @ (DT @ g) / (g @ g),
+                 q=len(basis), basis_orders=basis_orders, max_solve_residual=max_residual,
+                 max_shifted_iterations=max_iterations, factor_s=factor_s,
+                 moments_s=moments_s, projection_s=time.perf_counter()-start)
+    return model, L, M, D, g, projector
+
+
 def _prepare_terminal_prima(SL, M, D, g, order, s0, z0):
     from scipy import sparse
     from scipy.sparse.linalg import splu
@@ -593,25 +715,29 @@ def _evaluate_terminal_prima(prepared, omega, s0, z0):
                    impedance=complex(-g @ multiplier))
 
 
-def _solve_terminal_prima(SL, M, D, g, omega, Z_s, order, s0):
+def _solve_terminal_prima(SL, M, D, g, omega, Z_s, order, s0, *, prepare=None):
     if not np.isfinite(s0) or s0 <= 0:
         raise ValueError("BEM PRIMA requires a positive finite real shift")
     if not np.isfinite(Z_s) or Z_s.real <= 0 or Z_s.imag != Z_s.real:
         raise ValueError("BEM PRIMA requires the Leontovich impedance (1+j)/(sigma*delta)")
     z0 = float(Z_s.real * np.sqrt(2 * s0 / omega))
     start = time.perf_counter()
-    prepared = _prepare_terminal_prima(SL, M, D, g, order, s0, z0)
+    if prepare is None:
+        prepare = _prepare_terminal_prima
+    prepared = prepare(SL, M, D, g, order, s0, z0)
     basis_s = time.perf_counter() - start
     start = time.perf_counter()
     J, info = _evaluate_terminal_prima(prepared, omega, s0, z0)
     phases = {key: prepared[0][key] for key in ("factor_s", "moments_s", "projection_s")}
+    if "max_shifted_iterations" in prepared[0]:
+        info["max_shifted_iterations"] = prepared[0]["max_shifted_iterations"]
     return J, dict(info, **phases, basis_s=basis_s, evaluation_s=time.perf_counter() - start)
 
 
 def compute_inductance_source_sink(
         mesh, source_label="source", sink_label="sink",
         fes_order=0, solver="lu", omega=0.0, Z_s_complex=None,
-        log_fn=None, *, prima_order=None, prima_s0=None):
+        log_fn=None, *, prima_order=None, prima_s0=None, prima_aca_eps=1e-10):
     """Coil impedance via the ngsolve.bem impedance-EFIE saddle (SOLE formulation).
 
     For ``omega > 0`` this solves the **impedance-EFIE**: the Leontovich
@@ -665,6 +791,8 @@ def compute_inductance_source_sink(
         solver: saddle-point solver.
             - "prima": CPU terminal moment projection of the AC impedance-EFIE,
               with an explicit prima_order and optional positive real prima_s0.
+            - "hacapk_prima": ACA on on-demand Galerkin entries, using the same
+              PRIMA port formulation and prima_aca_eps for compression.
             - "lu" (dense direct, default): O(N^3) LU of the full complex
               saddle; best for small N (<~5000).
             - "cocr": SCALABLE path -- reduce the saddle to the divergence-
@@ -699,7 +827,8 @@ def compute_inductance_source_sink(
         ``gf_J_im``   : GridFunction(HDivSurface) holding Im(J)
                         (all-zero for the omega=0 DC solve) -- sample BOTH
                         to reconstruct the complex per-triangle current
-        ``SL``, ``D`` : dense Galerkin matrices (post-processing)
+        ``SL``, ``D`` : Galerkin operators (post-processing). For hacapk_prima,
+            SL is a linear operator and D is sparse.
         ``A_source``, ``A_sink`` : port areas [m²]
         ``residual``  : max|D J - g|, machine precision for LU solve
         ``n_J``, ``n_f`` : DOF counts
@@ -715,10 +844,10 @@ def compute_inductance_source_sink(
     # --- Parameter validation FIRST (before the expensive dense
     #     LaplaceSL assembly): fail fast on a bad omega/Zs contract
     #     instead of burning minutes of assembly first. ---
-    if solver not in {"lu", "gmres", "minres", "cocr", "hacapk_cocr", "prima"}:
+    if solver not in {"lu", "gmres", "minres", "cocr", "hacapk_cocr", "prima", "hacapk_prima"}:
         raise ValueError(
             f"Unknown saddle-point solver: {solver!r}.  "
-            "Choices: lu, minres, gmres, cocr, hacapk_cocr, prima.")
+            "Choices: lu, minres, gmres, cocr, hacapk_cocr, prima, hacapk_prima.")
     if omega > 0.0:
         if Z_s_complex is None or Z_s_complex == 0:
             raise ValueError(
@@ -734,10 +863,13 @@ def compute_inductance_source_sink(
             f"omega must be > 0 (AC impedance-EFIE) or exactly 0 "
             f"(DC vacuum-L solve); got omega={omega!r}.")
 
-    if solver == "prima" and (omega <= 0 or not isinstance(prima_order, int)
+    if solver in {"prima", "hacapk_prima"} and (omega <= 0 or not isinstance(prima_order, int)
                              or isinstance(prima_order, bool) or prima_order <= 0):
         raise ValueError("BEM PRIMA requires positive frequency and explicit positive order")
 
+    compressed_prima = solver == "hacapk_prima"
+    if compressed_prima and not (np.isfinite(prima_aca_eps) and prima_aca_eps > 0):
+        raise ValueError("HACApK BEM PRIMA requires a positive finite ACA tolerance")
     t_start = time.perf_counter()
 
     # ``mesh`` may be a surface mesh or a (possibly curved) volume mesh whose
@@ -764,21 +896,24 @@ def compute_inductance_source_sink(
     bf_D = BilinearForm(trialspace=fes_J, testspace=fes_L2)
     bf_D += div(u_J.Trace()) * q * ds
     bf_D.Assemble()
-    D = _to_dense(bf_D.mat)
+    D = _ngsolve_csr(bf_D.mat) if compressed_prima else _to_dense(bf_D.mat)
     _log("BEMA",
         f"div matrix D assembled "
         f"({n_f}x{n_J}, {time.perf_counter()-_t_D:.1f}s)")
 
     # --- LaplaceSL matrix: n_J x n_J ---
     t0 = time.perf_counter()
-    _log("BEMA",
-        f"LaplaceSL assembly start (dense, n_J={n_J}, "
-        f"memory ~{(n_J*n_J*8)/1e9:.1f} GB)")
+    assembly_route = "on-demand HACApK" if compressed_prima else "dense"
+    _log("BEMA", f"LaplaceSL assembly start ({assembly_route}, n_J={n_J})")
     jt, jv = fes_J.TnT()
     # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
     # "Caller Wraps, Helper Does NOT" (2026-05-27).
     V_op = LaplaceSL(jt.Trace() * ds, use_fmm=False) * jv.Trace() * ds
-    SL = _to_dense(V_op.mat)
+    if compressed_prima:
+        SL, hmatrix_stats = _build_hdiv_hmatrix(
+            V_op, _dof_cluster_coords(mesh, fes_J), prima_aca_eps)
+    else:
+        SL = _to_dense(V_op.mat)
     t_assembly = time.perf_counter() - t0
     _log("BEMA", f"LaplaceSL assembled ({t_assembly:.1f}s)")
 
@@ -812,7 +947,7 @@ def compute_inductance_source_sink(
 
     t0 = time.perf_counter()
     _saddle_n = n_J + n_constraint
-    _zero_c = np.zeros((n_constraint, n_constraint))
+    _zero_c = None if compressed_prima else np.zeros((n_constraint, n_constraint))
 
     if omega > 0.0:
         # --- Impedance-EFIE (the sole AC formulation): Z_s sits INSIDE
@@ -827,8 +962,13 @@ def compute_inductance_source_sink(
         bf_M = BilinearForm(fes_J)
         bf_M += jt.Trace() * jv.Trace() * ds
         bf_M.Assemble()
-        M = _to_dense(bf_M.mat)
-        if solver == "prima":
+        M = _ngsolve_csr(bf_M.mat) if compressed_prima else _to_dense(bf_M.mat)
+        if compressed_prima:
+            J, solve_info = _solve_terminal_prima(
+                SL, M, D_red, g_red, omega, Z_s_complex, prima_order,
+                omega if prima_s0 is None else prima_s0, prepare=_prepare_hmatrix_terminal_prima)
+            solve_info.update(method="hacapk_prima", hmatrix=hmatrix_stats)
+        elif solver == "prima":
             J, solve_info = _solve_terminal_prima(
                 SL, M, D_red, g_red, omega, Z_s_complex, prima_order,
                 omega if prima_s0 is None else prima_s0)
@@ -861,8 +1001,8 @@ def compute_inductance_source_sink(
             x, solve_info = _solve_saddle(Kc, rhs, method=solver)
             J = x[:n_J]                       # complex current
         t_lu = time.perf_counter() - t0
-        JHMJ = float(np.real(np.conj(J) @ M @ J))
-        JHSLJ = float(np.real(np.conj(J) @ SL @ J))
+        JHMJ = float(np.real(np.vdot(J, M @ J)))
+        JHSLJ = float(np.real(np.vdot(J, SL @ J)))
         # R = Re(Zs)*(J^H M J): the Leontovich SIBC dissipation of the
         # finite-impedance J -- physical, unlike the removed PEC
         # post-hoc integral.
