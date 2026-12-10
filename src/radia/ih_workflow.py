@@ -1,9 +1,6 @@
 """Regular induction-heating workflow for rotating workpieces of revolution."""
 
-import hashlib
 import json
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import time
 
 import numpy as np
@@ -76,64 +73,21 @@ def _prepared_surface(case):
     return source, vertices, points, triangles
 
 
-def _write_incident(case, folder, surface):
-    from ngsolve import GridFunction, H1
-
-    from radia import ih_thermal
+def _write_incident(case, surface, rz, closed):
     from radia.bem_loop_extension import _auto_material_ring
-    from radia.bem_sibc_solver import compute_phi_inc_surface_poisson
-    from radia.biot_savart import h_segments_batch
-    from radia.panels.calc_inductance import (_coil_vector_potential,
-        _PHI_INC_POISSON_MAX_RESIDUAL, _solve_coil_peec)
+    from radia.ih_meridian_coil import meridian_drive
 
-    args = _coil_arguments(case)
-    if args.coil_solver != "peec" or not args.coil_step or args.backend != "cpu":
-        raise ValueError("the regular IH route requires CPU PEEC and --coil-step")
-    source, indices, points, triangles = surface
-    coil = _solve_coil_peec(args)
-    field = np.zeros_like(points, dtype=complex)
-    for segments, current in zip(coil["paths"], coil["I_fil"]):
-        field += current*h_segments_batch(segments, points)
-    potential, residual = compute_phi_inc_surface_poisson(
-        points, triangles, field, max_grad_residual=_PHI_INC_POISSON_MAX_RESIDUAL)
-    fields = [("", potential, ih_thermal.INCIDENT_POTENTIAL_QUANTITY, "A", {})]
-
+    _, _, points, triangles = surface
     edges = np.sort(np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]],
                                     triangles[:, [2, 0]]]), axis=1)
     unique_edges, counts = np.unique(edges, axis=0, return_counts=True)
-    if np.any(counts != 2):
-        raise ValueError("coil excitation requires a closed workpiece boundary")
     chi = len(points) - len(unique_edges) + len(triangles)
-    if chi == 0:
-        anchor, _ = _auto_material_ring(points, triangles)
-        a = _coil_vector_potential(args, coil)(points)
-        flux = 2*np.pi*(points[:, 0]*a[:, 1] - points[:, 1]*a[:, 0])
-        fields.append(("flux_", flux, ih_thermal.INCIDENT_FLUX_QUANTITY, "Wb",
-                       {"carrier_anchor_rz": list(anchor)}))
-    elif chi != 2:
-        raise ValueError("meridian IH supports a connected workpiece with at most one bore")
-
-    digest = hashlib.sha256()
-    for _, values, _, _, _ in fields:
-        digest.update(np.asarray(values, dtype="<c16").tobytes())
-    gf = GridFunction(H1(source, order=1))
-    files = {}
-    for prefix, values, quantity, unit, metadata in fields:
-        for component in ("real", "imag"):
-            gf.vec[:] = 0
-            gf.vec.FV().NumPy()[indices] = getattr(values, component)
-            name = prefix + component
-            path = folder / f"{name}.sol"
-            gf.Save(str(path))
-            ih_thermal.write_field_sidecar(
-                path, mesh_path=case["source_vol"], mesh=source, fes_order=1,
-                quantity=quantity, unit=unit, boundaries=case["source_boundaries"],
-                extra={"producer": "calc_inductance", "frequency_Hz": args.frequency,
-                       "geometry": "3d", "component": component,
-                       "phasor_pair": digest.hexdigest(), "workflow": "calc_ih",
-                       **metadata})
-            files[name] = str(path)
-    return files, residual
+    if np.any(counts != 2) or chi != (0 if closed else 2):
+        raise ValueError("source topology must match the closed workpiece surface")
+    anchor = _auto_material_ring(points, triangles)[0] if closed else None
+    args = _coil_arguments(case)
+    potential, flux, audit = meridian_drive(args, rz, closed, case.get("coil_cache_dir"))
+    return (potential, args.frequency, flux, anchor), audit
 
 
 def _run_meridian(case, cell_factory):
@@ -144,7 +98,7 @@ def _run_meridian(case, cell_factory):
     try:
         target = _checked_mesh(case["workpiece_vol"], case["workpiece_contract"], 2)
         names = set(case["thermal"]["heat_flux_boundaries"].split("|"))
-        rz, _, _ = _ordered_boundary(target, names)
+        rz, closed, _ = _ordered_boundary(target, names)
         surface = _prepared_surface(case)
         _, _, points, triangles = surface
         profile = ih_thermal.AxisymmetricSurfaceProfile(
@@ -163,25 +117,24 @@ def _run_meridian(case, cell_factory):
     if factory is None:
         factory = _complex_esim_factory(case["esim_table"])
 
-    def solve(files):
-        return solve_peec_axisym_esim_heat(
-            case["workpiece_vol"], source_vol=case["source_vol"],
-            workpiece_contract=case["workpiece_contract"],
-            source_contract=case["source_contract"],
-            incident_real_sol=files["real"], incident_imag_sol=files["imag"],
-            incident_flux_real_sol=files.get("flux_real"),
-            incident_flux_imag_sol=files.get("flux_imag"),
-            cell_factory=factory, **case["esim"], **case["thermal"])
-
-    if "incident_potential_sol" in case:
-        return solve(case["incident_potential_sol"])
-    started = time.perf_counter()
-    with TemporaryDirectory(prefix="radia-ih-incident-") as folder:
-        files, residual = _write_incident(case, Path(folder), surface)
-        coil_seconds = time.perf_counter() - started
-        result = solve(files)
-    result.update(incident_gradient_relative_residual=residual,
-                  coil_and_incident_seconds=coil_seconds)
+    files = case.get("incident_potential_sol")
+    if files is None:
+        drive, audit = _write_incident(case, surface, rz, closed)
+        files = {}
+    else:
+        drive, audit = None, {}
+        if not files.get("real") or not files.get("imag"):
+            raise ValueError("both incident potential components are required")
+    result = solve_peec_axisym_esim_heat(
+        case["workpiece_vol"], source_vol=case["source_vol"],
+        workpiece_contract=case["workpiece_contract"],
+        source_contract=case["source_contract"],
+        incident_real_sol=files.get("real"), incident_imag_sol=files.get("imag"),
+        incident_flux_real_sol=files.get("flux_real"),
+        incident_flux_imag_sol=files.get("flux_imag"),
+        cell_factory=factory, _meridian_drive=drive, _workpiece_mesh=target,
+        **case["esim"], **case["thermal"])
+    result.update(audit)
     return result
 
 

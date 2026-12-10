@@ -7,10 +7,10 @@ heating workflow. Python callers invoke
 `radia.ih_workflow.solve_ih_esim_heat(case)` inside their NGSolve
 `TaskManager` region. The workflow checks the
 source surface against the declared meridian before solving the coil.
-It computes the coil field once, averages the complex incident
-potential around the workpiece, and solves the temperature-dependent
-workpiece reaction and heat flow on the meridian. A bore also carries
-the coil-linked magnetic flux. The reduction assumes rotation justifies
+It solves the coil once, integrates its azimuthally averaged complex
+field along the meridian, and solves the temperature-dependent
+workpiece reaction and heat flow there. The azimuthal quadrature also
+evaluates the coil-linked magnetic flux for a bore. The reduction assumes rotation justifies
 averaging the coil field. The accepted comparison covers heating below
 the Curie transition.
 
@@ -22,6 +22,10 @@ The case specifies:
 - `coil_arguments` as a JSON array of the PEEC coil arguments, including
   the STEP file, frequency and current. An existing checked complex
   phasor can be reused through its `incident_potential_sol` map.
+- Optional `coil_cache_dir` stores solved coil data and meridian excitation
+  outside the package and checkout. The default is the Radia user cache.
+  Pass `false` to disable disk reuse. The coil cache follows STEP content
+  and PEEC settings. An excitation hit also requires the same meridian.
 - `esim_table` as the complex `.npz` impedance table from
   `calc_em_table.py`, at the same frequency. Python callers can supply
   a `cell_factory(temperature_C, frequency_Hz)`.

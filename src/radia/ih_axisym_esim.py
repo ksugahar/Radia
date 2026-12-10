@@ -136,18 +136,25 @@ class MeridianESIMSource:
 
     def __init__(self, mesh, boundaries, incident, source_vol, source_contract,
                  cell_factory, *, esim_tolerance, power_tolerance, max_iterations,
-                 bin_width=None, geometry_tolerance=None, flux_paths=None):
+                 bin_width=None, geometry_tolerance=None, flux_paths=None, meridian_drive=None):
         from ngsolve import BND, ElementId, GridFunction, SurfaceL2
 
         if mesh.GetCurveOrder() != 1:
             raise ValueError("the P1 meridian BEM requires a straight-sided .vol")
         started = time.perf_counter()
         rz, closed, elements = _ordered_boundary(mesh, set(boundaries))
-        if closed != (flux_paths is not None):
-            raise ValueError("coil-linked flux is required exactly for a bored meridian")
-        self.incident, self.frequency, self.flux, anchor = _incident_on_meridian(
-            *incident, source_vol, source_contract, rz, bin_width=bin_width,
-            geometry_tolerance=geometry_tolerance, flux_paths=flux_paths)
+        if meridian_drive is None:
+            if closed != (flux_paths is not None):
+                raise ValueError("coil-linked flux is required exactly for a bored meridian")
+            meridian_drive = _incident_on_meridian(
+                *incident, source_vol, source_contract, rz, bin_width=bin_width,
+                geometry_tolerance=geometry_tolerance, flux_paths=flux_paths)
+        self.incident, self.frequency, self.flux, anchor = meridian_drive
+        if (self.incident.shape != (len(rz),) or not np.isfinite(self.incident).all()
+                or closed != (self.flux is not None)
+                or closed and (self.flux.shape != self.incident.shape
+                               or not np.isfinite(self.flux).all())):
+            raise ValueError("invalid coil excitation on the checked meridian")
         self.bem = AxisymmetricSIBC(rz, closed=closed, carrier_anchor=anchor)
         self.midpoints = rz[self.bem.edges].mean(axis=1)
         self.mesh = mesh
@@ -234,10 +241,11 @@ class MeridianESIMSource:
 
 def solve_peec_axisym_esim_heat(
         wp_vol, *, workpiece_contract, source_vol, source_contract,
-        incident_real_sol, incident_imag_sol, heat_flux_boundaries,
+        incident_real_sol=None, incident_imag_sol=None, heat_flux_boundaries,
         cell_factory, esim_tolerance, power_tolerance, max_esim_iterations,
         bin_width=None, geometry_tolerance=None, incident_flux_real_sol=None,
-        incident_flux_imag_sol=None, **thermal_options):
+        incident_flux_imag_sol=None, _meridian_drive=None, _workpiece_mesh=None,
+        **thermal_options):
     """Run the CPU meridian reaction and transient thermal solve.
 
     Supply a factory of Radia ESIM cell solvers receiving (temperature in °C,
@@ -245,8 +253,14 @@ def solve_peec_axisym_esim_heat(
     """
     from radia.panels.calc_heat_axisym import solve_heat_axisym
 
-    mesh = _checked_mesh(wp_vol, workpiece_contract, 2)
+    mesh = (_checked_mesh(wp_vol, workpiece_contract, 2)
+            if _workpiece_mesh is None else _workpiece_mesh)
     flux = incident_flux_real_sol, incident_flux_imag_sol
+    incident = incident_real_sol, incident_imag_sol
+    if _meridian_drive is None and not all(incident):
+        raise ValueError("both incident potential components are required")
+    if _meridian_drive is not None and any((*incident, *flux)):
+        raise ValueError("direct meridian excitation cannot be combined with sidecars")
     if any(flux) and not all(flux):
         raise ValueError("both incident flux sidecar files are required")
     source = MeridianESIMSource(
@@ -254,7 +268,7 @@ def solve_peec_axisym_esim_heat(
         source_vol, source_contract, cell_factory, esim_tolerance=esim_tolerance,
         power_tolerance=power_tolerance, max_iterations=max_esim_iterations,
         bin_width=bin_width, geometry_tolerance=geometry_tolerance,
-        flux_paths=flux if all(flux) else None)
+        flux_paths=flux if all(flux) else None, meridian_drive=_meridian_drive)
     result = solve_heat_axisym(
         wp_vol, heat_flux_boundaries=heat_flux_boundaries,
         _wp_mesh=mesh, _meridian_esim=source, **thermal_options)
