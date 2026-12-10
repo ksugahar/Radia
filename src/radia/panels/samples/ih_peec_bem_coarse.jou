@@ -58,14 +58,11 @@ export step "ih_peec_bem_coarse_coil.step" volume {coil_vid} overwrite
 
 # === 8. Mesh (COARSE for fast BEM assembly) =================================
 volume {coil_vid} scheme tetmesh
-volume {coil_vid} size 0.0008
-group "terminal_refinement" add surface in volume {coil_vid} with area < 0.0001
-surface in terminal_refinement size 0.00065
+volume {coil_vid} size 0.003
 mesh volume {coil_vid}
 
 volume {air_top} {air_bot} scheme tetmesh
-volume {air_top} {air_bot} size 0.008
-surface in volume {wp_vid} size 0.015
+volume {air_top} {air_bot} size 0.015
 mesh volume {air_top} {air_bot}
 
 # === 9. Blocks =============================================================
