@@ -15,13 +15,13 @@ __global__ void newtonTrialState(std::size_t n,const double* state,const double*
     if(i<n)trial[i]=state[i]+alpha*step[i];
 }
 template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::NewtonResult solveNonlinearMaterialOperand(Resident& op,radia_hdiv_bh::MappedMaterial& material,
-    const MassOperand& referenceMass,const std::vector<double,RhsAllocator>& rhs,const std::vector<double,StateAllocator>& initial,const radia_hdiv_python::NewtonOptions& options){
+    const MassOperand& preparedReferenceMass,const std::vector<double,RhsAllocator>& rhs,const std::vector<double,StateAllocator>& initial,const radia_hdiv_python::NewtonOptions& options){
     const auto n=op.dimension();
-    if(!op.isDemag()||material.dofs()!=n||rhs.size()!=n||initial.size()!=n||!referenceMass.map||!referenceMass.diagonal||referenceMass.n!=n||
+    if(!op.isDemag()||material.dofs()!=n||rhs.size()!=n||initial.size()!=n||!preparedReferenceMass.map||!preparedReferenceMass.diagonal||preparedReferenceMass.n!=n||
        !std::isfinite(options.tolerance)||options.tolerance<=0||options.tolerance>1e-6||!std::isfinite(options.linearTolerance)||options.linearTolerance<=0||options.linearTolerance>1e-4||
        options.maximumIterations<1||options.maximumIterations>100||options.maximumLinearIterations<1||options.maximumLinearIterations>100000||options.preconditioner<0||options.preconditioner>2||options.degree<1||options.degree>64||!std::isfinite(options.lowerFraction)||options.lowerFraction<=0||options.lowerFraction>=1)
         throw std::invalid_argument("Invalid shared Newton options or dimensions");
-    if(options.preconditioner!=0&&!referenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
+    if(options.preconditioner!=0&&!preparedReferenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
     for(double v:rhs)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton RHS");
     for(double v:initial)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton initial state");
     const bool chebyshev=options.preconditioner!=0,graph=options.preconditioner==2;
@@ -35,7 +35,11 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     BlasHandle blas(stream);
     Buffer<double> b,x,nm,r,delta,trial,diagonal;
     for(auto* vector:{&b,&x,&nm,&r,&delta,&trial})vector->allocate(n);
-    if(!chebyshev)diagonal.allocate(n);
+    auto referenceMass=preparedReferenceMass;
+    if(!chebyshev){
+        diagonal.allocate(n);
+        referenceMass.diagonal=diagonal.data;
+    }
     check(cudaMemcpyAsync(b.data,rhs.data(),bytes,cudaMemcpyHostToDevice,stream));
     check(cudaMemcpyAsync(x.data,initial.data(),bytes,cudaMemcpyHostToDevice,stream));
     radia_hdiv_python::NewtonResult result;
@@ -88,12 +92,8 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
         const auto action=[&](const double* direction,double* output,cudaStream_t actionStream){
             material.applyFrozenDevice(direction,output,actionStream,epoch);
         };
-        auto preconditioner=referenceMass;
-        if(!chebyshev){
-            material.frozenDiagonal(referenceMass.diagonal,diagonal.data,stream,epoch);
-            preconditioner.diagonal=diagonal.data;
-        }
-        const auto linear=solveMaterialOperand(op,preconditioner,HostVector<double>{},1.,options.linearTolerance,
+        if(!chebyshev)material.frozenDiagonal(preparedReferenceMass.diagonal,diagonal.data,stream,epoch);
+        const auto linear=solveMaterialOperand(op,referenceMass,HostVector<double>{},1.,options.linearTolerance,
             options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action,r.data,delta.data);
         result.graphLaunches+=linear.preconditionerGraphLaunches;
         result.scalarResultBytes+=linear.scalarResultBytes;
