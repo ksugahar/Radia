@@ -116,6 +116,28 @@ and [nonlinear B-H impedance study](https://zaguan.unizar.es/record/147674?ln=en
 Validate local ESIM against a skin-resolved volumetric model over the intended
 field range before claiming a magnetic-material power error.
 
+## Temperature-dependent impedance cache
+
+The meridian case can supply an `esim_cells` object in place of the precomputed
+`esim_table` path. Give it `temperature_knots` in °C, `field_knots` in A/m,
+`frequency` in Hz, and `cells` with one `ESIMCellProblemSolver` configuration
+per temperature knot. Each configuration includes `sigma` and its magnetic
+law (`bh_curve` or `complex_mu`) and may include depth and solver controls.
+Provide a grid that resolves the material law over the operating range.
+
+The lookup computes the vertices required by each bilinear interpolation in
+temperature and log field. It rejects temperatures above or below the grid
+and fields above it. The smallest field knot provides the small-signal value.
+Identical cases reuse solved vertices from the Radia user cache. A change in
+any grid, cell, frequency or solver identity selects a separate cache.
+Use `cache_dir` to place files in a directory outside the source checkout,
+or `cache_dir: false` to disable disk reuse. Set `workers` within the job's
+CPU allocation to solve independent missing vertices in parallel.
+
+The thermal solver keeps a constant matrix and its factorization for
+consecutive equal time steps. Temperature-dependent thermal coefficients,
+radiation and temperature-dependent flux damping require updated matrices.
+
 ## Focused validation
 
 Run on an available computation/test host with job-local sources and inputs:
