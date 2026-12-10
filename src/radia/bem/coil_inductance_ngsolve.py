@@ -550,10 +550,68 @@ def check_source_sink_current_path(verts, tris, src_mask, snk_mask,
     return {"geodesic_m": d_geo, "extent_m": extent, "ratio": ratio}
 
 
+def _prepare_terminal_prima(SL, M, D, g, order, s0, z0):
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+
+    from radia.peec_matrices import bem_prima_reduce
+
+    L = MU_0 * SL
+    model = bem_prima_reduce(L, M, D, g, order, s0, z0)
+    divergence = sparse.csr_matrix(D)
+    projector = splu((divergence @ divergence.T).tocsc())
+    return model, L, M, divergence, g, projector
+
+
+def _evaluate_terminal_prima(prepared, omega, s0, z0):
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    model, L, M, D, g, projector = prepared
+    s = 1j * omega
+    Z_s = z0 * np.sqrt(s / s0)
+    reduced = s * model["L"] + Z_s * model["M"]
+    C = model["C"]
+    saddle = np.block([[reduced, C[:, None]], [C[None, :], np.zeros((1, 1))]])
+    state = np.linalg.solve(saddle, np.r_[np.zeros(len(C)), 1.0])
+    J = model["V"] @ state[:-1]
+    electric = s * (L @ J) + Z_s * (M @ J)
+    # Recover the full divergence multiplier with the COCR projector.
+    forcing = D @ electric
+    multiplier = -projector.solve(forcing.real) - 1j * projector.solve(forcing.imag)
+    terminal_field = D.T @ multiplier
+    branch_error = np.linalg.norm(electric + terminal_field)
+    branch_scale = max(np.linalg.norm(electric), np.linalg.norm(terminal_field),
+                       np.finfo(float).tiny)
+    constraint_error = np.linalg.norm(D @ J - g) / np.linalg.norm(g)
+    residual = max(branch_error / branch_scale, constraint_error)
+    if not residual <= RELATIVE_LIMIT:
+        raise RuntimeError(
+            f"BEM PRIMA reconstructed saddle residual {residual:.3e} exceeds {RELATIVE_LIMIT:g}"
+        )
+    return J, dict(method="prima", q=model["q"], s0=s0, residual=float(residual),
+                   max_solve_residual=model["max_solve_residual"],
+                   impedance=complex(-g @ multiplier))
+
+
+def _solve_terminal_prima(SL, M, D, g, omega, Z_s, order, s0):
+    if not np.isfinite(s0) or s0 <= 0:
+        raise ValueError("BEM PRIMA requires a positive finite real shift")
+    if not np.isfinite(Z_s) or Z_s.real <= 0 or Z_s.imag != Z_s.real:
+        raise ValueError("BEM PRIMA requires the Leontovich impedance (1+j)/(sigma*delta)")
+    z0 = float(Z_s.real * np.sqrt(2 * s0 / omega))
+    start = time.perf_counter()
+    prepared = _prepare_terminal_prima(SL, M, D, g, order, s0, z0)
+    basis_s = time.perf_counter() - start
+    start = time.perf_counter()
+    J, info = _evaluate_terminal_prima(prepared, omega, s0, z0)
+    phases = {key: prepared[0][key] for key in ("factor_s", "moments_s", "projection_s")}
+    return J, dict(info, **phases, basis_s=basis_s, evaluation_s=time.perf_counter() - start)
+
+
 def compute_inductance_source_sink(
         mesh, source_label="source", sink_label="sink",
         fes_order=0, solver="lu", omega=0.0, Z_s_complex=None,
-        log_fn=None):
+        log_fn=None, *, prima_order=None, prima_s0=None):
     """Coil impedance via the ngsolve.bem impedance-EFIE saddle (SOLE formulation).
 
     For ``omega > 0`` this solves the **impedance-EFIE**: the Leontovich
@@ -605,6 +663,8 @@ def compute_inductance_source_sink(
             production setting); 1+ for higher-order is supported by
             NGSolve but not validated against radia goldens here.
         solver: saddle-point solver.
+            - "prima": CPU terminal moment projection of the AC impedance-EFIE,
+              with an explicit prima_order and optional positive real prima_s0.
             - "lu" (dense direct, default): O(N^3) LU of the full complex
               saddle; best for small N (<~5000).
             - "cocr": SCALABLE path -- reduce the saddle to the divergence-
@@ -655,10 +715,10 @@ def compute_inductance_source_sink(
     # --- Parameter validation FIRST (before the expensive dense
     #     LaplaceSL assembly): fail fast on a bad omega/Zs contract
     #     instead of burning minutes of assembly first. ---
-    if solver not in {"lu", "gmres", "minres", "cocr", "hacapk_cocr"}:
+    if solver not in {"lu", "gmres", "minres", "cocr", "hacapk_cocr", "prima"}:
         raise ValueError(
             f"Unknown saddle-point solver: {solver!r}.  "
-            "Choices: lu, minres, gmres, cocr, hacapk_cocr.")
+            "Choices: lu, minres, gmres, cocr, hacapk_cocr, prima.")
     if omega > 0.0:
         if Z_s_complex is None or Z_s_complex == 0:
             raise ValueError(
@@ -673,6 +733,10 @@ def compute_inductance_source_sink(
         raise ValueError(
             f"omega must be > 0 (AC impedance-EFIE) or exactly 0 "
             f"(DC vacuum-L solve); got omega={omega!r}.")
+
+    if solver == "prima" and (omega <= 0 or not isinstance(prima_order, int)
+                             or isinstance(prima_order, bool) or prima_order <= 0):
+        raise ValueError("BEM PRIMA requires positive frequency and explicit positive order")
 
     t_start = time.perf_counter()
 
@@ -764,7 +828,11 @@ def compute_inductance_source_sink(
         bf_M += jt.Trace() * jv.Trace() * ds
         bf_M.Assemble()
         M = _to_dense(bf_M.mat)
-        if solver in ("cocr", "hacapk_cocr"):
+        if solver == "prima":
+            J, solve_info = _solve_terminal_prima(
+                SL, M, D_red, g_red, omega, Z_s_complex, prima_order,
+                omega if prima_s0 is None else prima_s0)
+        elif solver in ("cocr", "hacapk_cocr"):
             # Scalable path: reduce the saddle to the div-free (loop)
             # subspace and solve the complex-symmetric Pi A11 Pi with COCR
             # (~24 mesh-independent iters) instead of the O(N^3) dense LU.
