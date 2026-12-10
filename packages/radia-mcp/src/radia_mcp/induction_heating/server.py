@@ -143,8 +143,8 @@ def induction_heating_esim(topic: str = "all") -> str:
     linear SIBC + general IH-solver architecture).
 
     The regular rotating-workpiece CLI is calc_ih.py. The detailed 3D
-    solver contracts cover calc_inductance.py,
-    calc_fem_kelvin.py, calc_fem_coilmesh.py): CLI flag reference,
+    solver contracts cover calc_inductance.py, calc_fem_kelvin.py and
+    calc_fem_coilmesh.py, including CLI flags,
     BH-curve file format, scalar-vs-per-element decision, Karl-
     iteration tuning, JSON output schema, and troubleshooting.
 
