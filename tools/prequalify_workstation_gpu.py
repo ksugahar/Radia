@@ -126,10 +126,10 @@ def ci():
         lock = Path(environment.get("RADIA_CI_GPU_LOCK") or environment.get("RADIA_GPU_AGREEMENT_LOCK", ""))
         if not lock.is_absolute() or not lock.parent.is_dir():
             raise ValueError("Supply the absolute path to the shared workstation GPU lock")
-        programs = Path(environment["ProgramFiles"])
+        programs = Path(environment["PROGRAMFILES"])
         matlab = environment.get("RADIA_CI_MATLAB_ROOT") or environment.get("RADIA_GPU_AGREEMENT_MATLAB") or programs / "MATLAB/R2026a"
         architecture = environment.get("RADIA_GPU_AGREEMENT_ARCH") or "75"
-        installer = Path(environment["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        installer = Path(environment["PROGRAMFILES(X86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
         installation = checked(str(installer), "-latest", "-products", "*", "-version", "[17.0,18.0)",
                                "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
                                "-property", "installationPath", capture_output=True, text=True).stdout.strip()
