@@ -415,35 +415,6 @@ cubit.cmd("set tetmesher hpc off")
 
 Source: forum.coreform.com/t/2368, /t/2390
 
-## Process-Based Parallelization (Python)
-
-For meshing assemblies with independent parts, use Python's multiprocessing:
-
-```python
-import multiprocessing
-from pathlib import Path
-
-def mesh_part(cub5_file):
-    \"\"\"Mesh a single .cub5 file in a subprocess.\"\"\"
-    import cubit
-    cubit.init(['cubit', '-nojournal', '-batch'])
-    cubit.cmd(f'open "{cub5_file}"')
-    cubit.cmd("volume all scheme tetmesh")
-    cubit.cmd("volume all size auto factor 5")
-    cubit.cmd("mesh volume all")
-    output = str(cub5_file).replace('.cub5', '.exo')
-    cubit.cmd(f'export mesh "{output}" overwrite')
-
-if __name__ == '__main__':
-    parts = list(Path("parts/").glob("*.cub5"))
-    with multiprocessing.Pool(4) as pool:
-        pool.map(mesh_part, parts)
-```
-
-Each process gets its own Cubit instance with a separate license checkout.
-Works best when assembly parts are independent (no shared surfaces).
-
-Source: forum.coreform.com/t/2391 (Parallel Execution of Coreform Cubit)
 """
 
 FORUM_PYTHON_API = """
@@ -574,27 +545,6 @@ cubit.cmd('export abaqus "mesh.inp" mesh_only dimension 3 overwrite partial')
 ```
 
 Source: forum.coreform.com/t/2622 (Experience with Abaqus mesh export)
-
-## Exodus Sizing Function from Python
-
-For adaptive mesh refinement, create sizing functions via Exodus:
-
-```python
-# 1. Export initial mesh as Exodus
-cubit.cmd('export mesh "initial.exo" overwrite')
-
-# 2. Add sizing data using netCDF4 (Python)
-import netCDF4
-ds = netCDF4.Dataset("initial.exo", "r+")
-# Add time-based nodal variable for sizing
-# See SEACAS documentation for Exodus format
-ds.close()
-
-# 3. Import sizing function back into Cubit
-cubit.cmd('sizing function type exodus "initial.exo" variable "sizing" time 1')
-```
-
-Source: forum.coreform.com/t/1035 (2624 views - Exodus sizing function)
 
 ## LS-DYNA .k Export
 
@@ -1042,47 +992,6 @@ Source: forum.coreform.com/t/1901 (Mirroring elements)
 FORUM_SOLVER_WORKFLOWS = """
 # Solver Integration Workflows
 
-## FEniCS / FEniCSx (dolfinx)
-
-Export as Exodus, convert to XDMF using `mesh_converter`:
-
-```python
-# In Cubit: export Exodus mesh
-cubit.cmd("block 1 add volume 1")
-cubit.cmd("sideset 1 add surface 3 4")
-cubit.cmd('export mesh "mesh.exo" overwrite')
-```
-
-```python
-# Outside Cubit: convert Exodus → XDMF
-# pip install mesh_converter  (or use jorgensd/mesh_converter)
-# mesh_converter mesh.exo mesh.xdmf
-
-# In dolfinx:
-from dolfinx import io
-from mpi4py import MPI
-with io.XDMFFile(MPI.COMM_WORLD, "mesh.xdmf", "r") as f:
-    msh = f.read_mesh(name="Mesh")
-    block_data = f.read_meshtags(msh, name="Mesh")
-```
-
-Source: forum.coreform.com/t/2172 (2082 views - Workflow for FEniCS)
-
-## VTK / VTU Export
-
-Cubit does **not** have a built-in VTK writer. Options:
-
-1. **MeshIO** conversion:
-   ```python
-   # Export as Exodus from Cubit, then convert
-   cubit.cmd('export mesh "mesh.exo" overwrite')
-   # meshio convert mesh.exo mesh.vtu
-   ```
-
-2. **ParaView** can read Exodus directly.
-
-Source: forum.coreform.com/t/2025 (1658 views - VTK/VTU export)
-
 ## CalculiX (C3D20 Node Ordering)
 
 Cubit uses Exodus node ordering. CalculiX uses different ordering
@@ -1293,27 +1202,6 @@ Quality depends heavily on the input tet mesh quality.
 
 Source: forum.coreform.com/t/997 (4075 views - Negative Jacobians)
 
-## High-Order Element Conversion via Exodus Reimport
-
-To convert imported meshes to high-order while preserving geometry:
-
-```python
-# 1. Export current mesh as Exodus
-cubit.cmd('export mesh "mesh.exo" overwrite')
-
-# 2. Reimport with geometry interpolation
-cubit.cmd('import mesh geometry "mesh.exo" feature_angle 135')
-# Use "linear", "spline", or "gradient" interpolation
-
-# 3. Convert to high order
-cubit.cmd("block all element type hex20")
-
-# 4. Smooth to fix any inversions
-cubit.cmd("volume all smooth scheme condition number beta 2.0 cpu 0.5")
-cubit.cmd("smooth volume all")
-```
-
-Source: forum.coreform.com/t/863 (2143 views)
 """
 
 FORUM_VENDOR_TIPS = """

@@ -9,7 +9,6 @@ from math import dist, isfinite
 from netgen import meshing as ng
 from netgen.meshing import AttachCallbackGeometry, SetCurveSegmentParameters
 
-from ._cubit_mesh_labels import facet_area, mesh_sideset_faces
 from ._cubit_periodic import PeriodicIdentification, apply_periodic, kelvin_contract
 
 
@@ -138,6 +137,8 @@ def unwrap(value, reference, period):
 def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_match=None):
     order = _validate_order(order)
     cubit = _current_cubit()
+    if not cubit.get_entities("volume") or not cubit.get_entities("surface"):
+        raise ValueError("Cubit mesh conversion requires volume and surface geometry")
     if (kelvin_translation is None) != (kelvin_match is None) or periodic and kelvin_translation is not None:
         raise ValueError("Provide exactly one complete periodic contract")
     calls = Counter()
@@ -169,8 +170,6 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
                   for elem in query(cubit, kind, f"in surface {sid}")
                   if len(cubit.get_connectivity(kind, elem)) == (3 if kind == "tri" else 4)])
                 for sid in cubit.get_entities("surface")]
-    groups = query(cubit, "sideset", "all")
-    cad_faces = {tuple(sorted(face)) for _,_,_,_,faces in surfaces for face in faces}
     sides = {sid: cubit.get_exodus_entity_name("sideset", group)
              for group in query(cubit, "sideset","all") for sid in cubit.get_sideset_surfaces(group)}
     nodesets = [(cubit.get_exodus_entity_name("nodeset", group), cubit.get_nodeset_nodes_inclusive(group))
@@ -221,16 +220,6 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
                    for node in face]
             mesh.Add(ng.Element2D(index,[point[n] for n in face],uvs))
     face_owner = {index: sid for sid, index in by_id.items()}
-    for group, inside, outside, faces in mesh_sideset_faces(cubit, groups, cad_faces, cells):
-        index = len(by_index)+1
-        mesh.Add(ng.FaceDescriptor(index, inside, outside, index))
-        label = (cubit.get_exodus_entity_name("sideset", group) or f"sideset_{group}").replace(" ", "_")
-        mesh.SetBCName(index-1, label)
-        for face in faces:
-            mesh.Add(ng.Element2D(index, [point[n] for n in face]))
-            boundaries[label] += facet_area([xyz[n] for n in face])
-        face_owner[index] = -group
-        by_index[index] = (None, (0.,0.))
     edges, edge_contract = {}, {}
     segment_index = 0
     for cid,curve,parents,segments in curves:
@@ -267,8 +256,6 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
     def project_cad(index, location):
         calls["surface_cad"] += 1
         surface,periods = by_index[index]
-        if surface is None:
-            return location, (0.,0.)
         projected = location if surface.is_planar() else tuple(surface.closest_point_trimmed(location))
         return projected, surface.u_v_from_position(projected)
 
@@ -283,7 +270,7 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
     def normal(index,*location):
         calls["normal"] += 1
         surface = by_index[index][0]
-        return tuple(surface.normal_at(location)) if surface is not None else (0.,0.,1.)
+        return tuple(surface.normal_at(location))
 
     def edge_project(index, face1, face2, *location):
         calls["edge"] += 1

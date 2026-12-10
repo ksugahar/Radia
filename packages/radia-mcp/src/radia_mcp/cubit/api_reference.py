@@ -116,7 +116,6 @@ cubit.get_aprepro_value_as_string(variable_name) -> str
 ```python
 cubit.get_version() -> str        # e.g., "2025.8"
 cubit.get_python_version() -> str # e.g., "3.10.12"
-cubit.get_exodus_version() -> str
 cubit.get_acis_version() -> str
 ```
 
@@ -393,9 +392,6 @@ cubit.get_block_attribute_name(block_id, index) -> str
 
 # Exodus naming
 cubit.get_exodus_entity_name(entity_type, entity_id) -> str
-cubit.get_exodus_entity_type(entity_type, entity_id) -> str
-cubit.get_exodus_element_count(entity_id, entity_type) -> int
-cubit.get_exodus_id(entity_type, entity_id) -> int
 ```
 
 ## Nodeset Access
@@ -846,15 +842,6 @@ cubit.snap_locations_to_geometry(locations, entity_type, entity_id, tol) -> list
 cubit.calculate_timestep_estimate(entity_type, entity_ids) -> float
 ```
 
-## Exodus File Reading
-
-```python
-cubit.get_all_exodus_times(filename) -> list[float]
-cubit.get_all_exodus_variable_names(filename, variable_type) -> list[str]
-cubit.get_block_ids(mesh_file_name) -> tuple[int]
-```
-
-Source: coreform.com/cubit_help - CubitInterface namespace
 """
 
 
@@ -953,13 +940,8 @@ cubit.cmd('import patran mesh geometry "file.pat" feature_angle 135.00')
 # STL
 cubit.cmd('import stl "file.stl"')
 
-# Exodus (mesh reimport)
-cubit.cmd('import mesh geometry "tmp.g" feature_angle 175.00 merge')
 ```
 
-**feature_angle**: Controls how reimported mesh faces are grouped into
-surfaces. 135 degrees is typical for engineering geometry. Use 175 for
-nearly-flat surfaces.
 
 ## Export Formats
 
@@ -974,8 +956,6 @@ cubit.cmd('export step "file.stp" overwrite')
 # Patran
 cubit.cmd('export patran "file.pat" block 1 dimension 3 overwrite')
 
-# Exodus
-cubit.cmd('export mesh "tmp.g" overwrite')
 ```
 
 ## ACIS Version Control
