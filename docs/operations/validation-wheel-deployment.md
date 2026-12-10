@@ -32,23 +32,10 @@ identity and `pip check`. The controller removes its staged files and
 verifies cleanup. `phase9` checks the installed version, import and ABI
 without installing packages.
 
-## Licensed Cubit converter input
+## Cubit evaluator
 
-On the licensed Windows build host, run this command with Python 3.12 from a
-clean checkout at the candidate SHA.
-
-```powershell
-python tools/cubit_converter_release.py build <candidate-sha> <new-build-directory>
-```
-
-The command builds only the converter, runs CTest and the headless Cubit
-cylinder check, and writes the extension and its manifest to the
-`handoff` subdirectory. The manifest binds the candidate SHA, Cubit SDK
-version and hashes of the binary and test result.
-
-For a release, make the manifest and extension available as sibling files
-at the approved HTTPS artifact location. Provide the manifest URL through
-`RADIA_CUBIT_MANIFEST_URL` and the manifest SHA-256 through
-`RADIA_CUBIT_MANIFEST_SHA256`. The hosted Windows tag job verifies both
-hashes and the source SHA before staging the extension. The manual CPU
-check produces a separate, non-release wheel.
+The hosted Windows build compiles the evaluator using headers and import
+libraries extracted from the hash-pinned public Coreform Cubit installer.
+The Radia wheel includes the evaluator extension. Cubit and its license
+are supplied by the runtime host. Run licensed headless converter checks
+on the Windows build host before pushing converter changes.
