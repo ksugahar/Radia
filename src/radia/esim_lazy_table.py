@@ -70,7 +70,7 @@ class LazyESIMTable:
 
         solver_sources = [hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
                           for module in (esim_cell_problem, esim_depth)]
-        identity = dict(schema=1, temperatures=self._t, fields=fields, cells=self._cells,
+        identity = dict(schema=2, temperatures=self._t, fields=fields, cells=self._cells,
                         frequency=self._frequency, sources=solver_sources,
                         numpy=np.__version__, scipy=scipy.__version__)
         serialized = json.dumps(identity, default=_json_value, sort_keys=True,
@@ -137,7 +137,7 @@ class LazyESIMTable:
         b = (h-self._h[j]) / (self._h[j+1]-self._h[j])
         corners = ((i, j, (1-a)*(1-b)), (i+1, j, a*(1-b)),
                    (i, j+1, (1-a)*b), (i+1, j+1, a*b))
-        missing = sorted({(x, y) for ii, jj, weights in corners
+        missing = sorted({(int(x), int(y)) for ii, jj, weights in corners
                           for x, y in zip(ii[weights != 0], jj[weights != 0])
                           if (x, y) not in self._values})
         self._fill(missing)
