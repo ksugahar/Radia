@@ -4,7 +4,7 @@
   "sample": {
     "vol": "validation_test/panels/inputs/ih_peec_bem_coarse.vol",
     "step": "validation_test/panels/inputs/ih_peec_bem_coarse_coil.step",
-    "generator_jou": "src/radia/panels/samples/ih_peec_bem_coarse.jou"
+    "generator_jou": "validation_test/panels/inputs/ih_peec_bem_coarse_refined.jou"
   },
   "physics": {
     "coil": "gapped torus R=30mm a=3mm gap=5deg, Cu sigma=5.8e7",
