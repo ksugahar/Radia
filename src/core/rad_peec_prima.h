@@ -57,5 +57,19 @@ struct ReducedModel {
 // with negative magnetic energy.
 ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0);
 
+
+struct SurfaceModel {
+    int q = 0;
+    std::vector<double> V, L, M, C;
+    std::vector<int> basis_orders;
+    double factor_s = 0.0, moments_s = 0.0, projection_s = 0.0;
+    double max_solve_residual = 0.0;
+};
+
+// Terminal EFIE saddle with branch block s*L + sqrt(s/s0)*z0*M.
+SurfaceModel ReduceSurface(const double* L, const double* M, const double* D,
+                           const double* g, int n, int constraints, int order,
+                           double s0, double z0, int threads);
+
 }  // namespace peec_prima
 }  // namespace radia
