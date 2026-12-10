@@ -55,6 +55,14 @@ extern double cHACApK_entry_ij(int i, int j, int i_bemv);
 #ifdef RAD_HACAPK_BATCH_ENTRIES
 extern void cHACApK_entry_batch(int count, const int *rows, const int *columns,
                               int i_bemv, double *values);
+#else
+/* Optional CPU Galerkin callback. Indices are original, one-based DOFs;
+ * output is row-major. Install and clear under the H-matrix build lock. */
+typedef void (*cHACApK_index_set_callback)(
+    int, int, const int *, const int *, double *, void *);
+extern cHACApK_index_set_callback cHACApK_index_set_entries;
+extern void *cHACApK_index_set_context;
+extern void cHACApK_set_index_set_entries(cHACApK_index_set_callback, void *);
 #endif
 
 static inline void cHACApK_active_entry_vector(
@@ -64,6 +72,31 @@ static inline void cHACApK_active_entry_vector(
 #ifdef RAD_HACAPK_BATCH_ENTRIES
     int rows[RAD_HACAPK_BATCH_SIZE], columns[RAD_HACAPK_BATCH_SIZE], positions[RAD_HACAPK_BATCH_SIZE], count=0;
     double values[RAD_HACAPK_BATCH_SIZE];
+#else
+    if(cHACApK_index_set_entries){
+        int indices[RAD_HACAPK_BATCH_SIZE], positions[RAD_HACAPK_BATCH_SIZE];
+        double values[RAD_HACAPK_BATCH_SIZE];
+        const int fixed=lod[(direction==0?nstrtl:nstrtt)+ip];
+        const int start=direction==0?nstrtt:nstrtl;
+        int next=0;
+        while(next<ndp){
+            int count=0;
+            while(next<ndp && count<RAD_HACAPK_BATCH_SIZE){
+                if(mask[next]==0){
+                    indices[count]=lod[start+next];
+                    positions[count++]=next;
+                }
+                ++next;
+            }
+            if(!count)continue;
+            if(direction==0)
+                cHACApK_index_set_entries(1,count,&fixed,indices,values,cHACApK_index_set_context);
+            else
+                cHACApK_index_set_entries(count,1,indices,&fixed,values,cHACApK_index_set_context);
+            for(int j=0;j<count;++j)vec[positions[j]]=values[j];
+        }
+        return;
+    }
 #endif
     int ii;
     for(ii=0;ii<ndp;++ii){

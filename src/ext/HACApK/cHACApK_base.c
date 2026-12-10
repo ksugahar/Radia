@@ -74,6 +74,16 @@
 static volatile int g_sym_fill = 0;
 void cHACApK_set_sym_fill(int flag) { g_sym_fill = flag; }
 
+#ifndef RAD_HACAPK_BATCH_ENTRIES
+cHACApK_index_set_callback cHACApK_index_set_entries = NULL;
+void *cHACApK_index_set_context = NULL;
+
+void cHACApK_set_index_set_entries(cHACApK_index_set_callback callback, void *context) {
+  cHACApK_index_set_entries = callback;
+  cHACApK_index_set_context = context;
+}
+#endif
+
 /* Per-point support radius for the cluster bounding boxes (original 0-based point order; NULL = none).
  * Extended sources (charge modes co-located at their host centroid) otherwise look like points to the
  * box-gap admissibility, which declared blocks between TOUCHING hosts admissible and let ACA+ stop at
@@ -740,6 +750,11 @@ static int fill_dense_leaf_exact(
     }
   }
 #else
+  if (cHACApK_index_set_entries) {
+    cHACApK_index_set_entries(ndl,ndt,lodl+nstrtl,lodt+nstrtt,leaf->a1,
+                             cHACApK_index_set_context);
+    return 1;
+  }
   for (int il=0; il<ndl; il++) {
     const int ill=il+nstrtl;
     for (int it=0; it<ndt; it++) {

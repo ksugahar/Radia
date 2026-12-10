@@ -2,6 +2,8 @@
 
 ## 5.5.2
 
+- Batch NGSolve single-layer entry requests for BEM PRIMA dense leaves and
+  ACA rows and columns.
 - Fixed an inner PCG convergence failure in the default HDiv-VIM energy-Newton
   solver for deeply saturated materials.
 - Wrap large `radia.Field` batches or field-line tracing in `ngsolve.TaskManager()`

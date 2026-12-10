@@ -4,13 +4,7 @@
 *
 * Project:        RADIA
 *
-* Description:    HACApK adapter for scalar Laplace BEM Galerkin matrices
-*                 (single-layer SL, double-layer DL).  Implements the
-*                 RadHACApKBase virtual contract with a pre-computed dense
-*                 entry table as the kernel.  This lets Python build the
-*                 dense Galerkin matrix once via our in-tree Sauter-Schwab
-*                 quadrature (src/radia/bem/sibc_hacapk.py) and then hand
-*                 it to HACApK for ACA compression and fast MatVec.
+* Description:    HACApK adapter for real BEM Galerkin operators.
 *
 * First release:  2026-04-30
 *
@@ -44,23 +38,10 @@ inline RadHACApKParams RadHACApKBEMDefaultParams() {
 }
 
 /**
- * RadHACApKBEMManager adapts the HACApK H-matrix pipeline to a scalar
- * Galerkin BEM matrix (e.g. Laplace SL) on flat P1 triangles.
- *
- * Design:
- *   - 1 DOF per vertex (uniform nffc = 1)
- *   - m_coordinates holds vertex coordinates (used by HACApK clustering)
- *   - the entry table is a pre-computed (n_v * n_v) dense matrix passed
- *     in at construction; GetInteractionMatrixElement(i, j) returns
- *     dense[i, j] in O(1)
- *   - the matrix stored by HACApK is +M(i, j) directly (default
- *     ComputeSystemEntry on the base returns GetInteractionMatrixElement
- *     unchanged)
- *
- * Memory tradeoff: the dense table costs N^2 * 8 bytes during the build
- * (e.g. 470 MB for N=2477), but after BuildHMatrix the H-matrix uses
- * only O(N log N) memory; the dense table can then be discarded by the
- * Python caller.
+ * HACApK clusters one point per DOF and stores the Galerkin matrix directly.
+ * Entry sources are a dense table, a P1 quadrature provider, or an index-set
+ * callback from a real Galerkin operator. The callback receives zero-based
+ * DOF indices and writes one row-major block.
  */
 class RadHACApKBEMManager : public RadHACApKBase {
 public:
@@ -78,14 +59,12 @@ public:
                         int n_v);
     RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProvider> provider, bool double_layer);
 
-    RadHACApKBEMManager(const double* coordinates, int n_v,
-                        std::function<double(int, int)> entry);
+    using EntryBlock = std::function<void(int, int, const int*, const int*, double*)>;
+    RadHACApKBEMManager(const double* coordinates, int n_v, EntryBlock entry_block);
 
     ~RadHACApKBEMManager() override = default;
 
-    /**
-     * Return M(i, j) from the dense entry table in O(1).
-     */
+    // Return one Galerkin entry from the selected source.
     double GetInteractionMatrixElement(int dof_i, int dof_j) const override;
 
     // Base::ComputeSystemEntry default (return GetInteractionMatrixElement)
@@ -94,6 +73,7 @@ public:
 protected:
     void ExtractCoordinates() override;
     void OnBeforeBuild() override;
+    void OnBuildFinished(bool) noexcept override;
     void InitializeInvChi() override;
     bool IsVariableDOF() const override { return false; }
     int GetUniformNFFC() const override { return 1; }
@@ -104,7 +84,7 @@ private:
     int m_n_v;
     std::shared_ptr<radia::bem::P1EntryProvider> m_provider;
     bool m_double_layer = false;
-    std::function<double(int, int)> m_entry;
+    EntryBlock m_entry_block;
 };
 
 #endif // __RAD_HACAPK_BEM_H

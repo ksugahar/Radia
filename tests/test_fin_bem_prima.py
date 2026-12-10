@@ -88,6 +88,12 @@ def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
 
 
 def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkeypatch):
+    """Guards: native Galerkin blocks and validated PRIMA reconstruction.
+
+    Assumes: the real NGSolve capsule ABI and the RT0 straight-fin surrogate.
+    """
+    import ctypes
+
     ng = pytest.importorskip("ngsolve")
     pytest.importorskip("ngsolve.bem")
     from netgen.occ import Box, OCCGeometry, Pnt, X
@@ -108,10 +114,51 @@ def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkey
         pytest.fail("HACApK PRIMA exported a dense matrix")
 
     monkeypatch.setattr(bema, "_to_dense", reject_dense)
+    build = bema._build_hdiv_hmatrix
+    fetched_blocks = []
+
+    callback_type = ctypes.CFUNCTYPE(
+        None, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_double), ctypes.c_void_p,
+    )
+
+    class Backend(ctypes.Structure):
+        _fields_ = [("apply", callback_type), ("context", ctypes.c_void_p)]
+
+    # Use separate function pointers so this test leaves ctypes' global
+    # pythonapi argument type declarations alone.
+    get_pointer = ctypes.PYFUNCTYPE(ctypes.c_void_p, ctypes.py_object, ctypes.c_char_p)(
+        ("PyCapsule_GetPointer", ctypes.pythonapi))
+    new_capsule = ctypes.PYFUNCTYPE(
+        ctypes.py_object, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p)(
+        ("PyCapsule_New", ctypes.pythonapi))
+    name = b"backend"
+
+    def traced_build(operator, coords, eps):
+        original = operator.CalcSubMatrixCapsule()
+        upstream = Backend.from_address(get_pointer(original, name))
+
+        @callback_type
+        def trace(nrows, ncols, rows, cols, values, _):
+            fetched_blocks.append((nrows, ncols))
+            upstream.apply(nrows, ncols, rows, cols, values, upstream.context)
+
+        backend = Backend(trace, upstream.context)
+        capsule = new_capsule(ctypes.addressof(backend), name, None)
+
+        class TracedOperator:
+            def CalcSubMatrixCapsule(self):
+                return capsule
+
+        return build(TracedOperator(), coords, eps)
+
+    monkeypatch.setattr(bema, "_build_hdiv_hmatrix", traced_build)
     with ng.TaskManager():
         reduced = bema.compute_inductance_source_sink(
             mesh, solver="hacapk_prima", prima_order=24, **kwargs)
 
+    assert any(nrows > 1 and ncols > 1 for nrows, ncols in fetched_blocks)
+    monkeypatch.setattr(bema, "_build_hdiv_hmatrix", build)
     assert reduced["solver"]["hmatrix"]["source_dense_bytes"] == 0
     assert reduced["solver"]["hmatrix"]["construction_route"] == "hdiv-entry-on-demand"
     assert np.linalg.norm(reduced["J"] - dense["J"]) / np.linalg.norm(dense["J"]) < 1e-5

@@ -791,7 +791,7 @@ def compute_inductance_source_sink(
         solver: saddle-point solver.
             - "prima": CPU terminal moment projection of the AC impedance-EFIE,
               with an explicit prima_order and optional positive real prima_s0.
-            - "hacapk_prima": ACA on on-demand Galerkin entries, using the same
+            - "hacapk_prima": ACA on on-demand Galerkin blocks, using the same
               PRIMA port formulation and prima_aca_eps for compression.
             - "lu" (dense direct, default): O(N^3) LU of the full complex
               saddle; best for small N (<~5000).
