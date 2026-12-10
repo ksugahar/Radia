@@ -82,6 +82,8 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - Fresh venv from the same CPython, install the repaired wheel with its PyPI
   dependencies, `pip check`, import with `-I` from an empty directory and
   confirm the module path is inside that venv.
+- Install `wheel==0.48.0` as a test dependency in the acceptance venv. The CPU
+  repack contract invokes `python -m wheel pack` in that interpreter.
 - Run the same suite selection as the Windows lane, then the adopted
   validation entry when the lane is a release candidate. Upload JSON results
   with the wheel hash and source SHA.
