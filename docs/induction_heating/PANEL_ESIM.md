@@ -3,8 +3,9 @@
 ## Rotating workpieces of revolution
 
 Use `python -m radia.panels.calc_ih case.json` for the regular PEEC窶摘SIM
-heating workflow. Python callers use
-`radia.ih_workflow.solve_ih_esim_heat(case)`. The workflow checks the
+heating workflow. Python callers invoke
+`radia.ih_workflow.solve_ih_esim_heat(case)` inside their NGSolve
+`TaskManager` region. The workflow checks the
 source surface against the declared meridian before solving the coil.
 It computes the coil field once, averages the complex incident
 potential around the workpiece, and solves the temperature-dependent

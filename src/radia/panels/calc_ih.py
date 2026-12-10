@@ -13,10 +13,13 @@ def main(argv=None):
     parser.add_argument("--route", choices=("3d",),
                         help="explicit 3D route for a non-axisymmetric workpiece")
     args = parser.parse_args(argv)
+    from ngsolve import TaskManager
+
     try:
         case = json.loads(args.case.read_text(encoding="utf-8"))
         options = {"route": args.route} if args.route else {}
-        result = solve_ih_esim_heat(case, **options)
+        with TaskManager():
+            result = solve_ih_esim_heat(case, **options)
     except (KeyError, TypeError, ValueError, RuntimeError, OSError) as exc:
         parser.exit(1, f"IH: {exc}\n")
     print(json.dumps(result, allow_nan=False))
