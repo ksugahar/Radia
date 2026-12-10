@@ -10,11 +10,15 @@
   run serially.
 - SparseSolv complex COCR: fused sparse products and vector reductions, small
   AMG coarse levels solved with a dense inverse, and reused AMG strength flags.
-- Induction heating: for rotating workpieces the meridian PEEC-BEM ESIM route
-  is the regular workflow (`python -m radia.panels.calc_ih case.json`); select
-  `--route 3d` for a non-axisymmetric workpiece. ESIM table cells are evaluated
-  on demand and cached, and constant heat factors and coil excitation are
-  reused across time steps.
+- Induction heating (beta): for rotating workpieces the meridian PEEC-BEM ESIM
+  route is the regular workflow (`python -m radia.panels.calc_ih case.json`);
+  select `--route 3d` for a non-axisymmetric workpiece. ESIM table cells are
+  evaluated on demand and cached, and constant heat factors and coil
+  excitation are reused across time steps. The route averages the heat source
+  around the axis. It agrees with the 3D route within the adopted limits
+  (heating power 0.5 %, probe temperature rise 4.1 %; limits 3 % and 5 %).
+  Equivalence with rotating time stepping and crossing the Curie point are not
+  yet verified.
 - PEEC fin PRIMA reduction: batched BLAS projection and a reused Schur lift.
 
 ### New (experimental)
