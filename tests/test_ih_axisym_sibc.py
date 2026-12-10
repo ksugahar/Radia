@@ -32,6 +32,22 @@ def test_uniform_axial_field_on_impedance_sphere():
     assert errors[-1] < 0.01
 
 
+def test_bored_meridian_requires_and_responds_to_linked_flux():
+    # A confined solenoid links the bore while its external H_t is zero.
+    angle = np.arange(32) * (2*np.pi/32)
+    rz = np.column_stack([.03 + .006*np.cos(angle), .006*np.sin(angle)])
+    bem = AxisymmetricSIBC(rz, closed=True, carrier_anchor=(.03, 0.))
+    potential = np.zeros(len(rz))
+    flux = np.full(len(rz), 1e-6*(1+0.2j))
+    with pytest.raises(ValueError, match="coil-linked flux"):
+        bem.solve(potential, .001*(1+1j), 1000)
+    reaction = bem.solve(potential, .001*(1+1j), 1000, incident_flux=flux)
+    assert reaction["power"] > 0
+    assert abs(reaction["loop_current"]) > 0
+    dropped = bem.solve(potential, .001*(1+1j), 1000, incident_flux=flux*0)
+    assert dropped["power"] == 0
+
+
 @pytest.mark.parametrize("real_cell", [False, True], ids=["surrogate", "finite-slab"])
 def test_meridian_esim_heat_entry(tmp_path, real_cell):
     from netgen.geom2d import SplineGeometry
@@ -98,13 +114,14 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
         incident_real_sol=files[0], incident_imag_sol=files[1],
         heat_flux_boundaries="surface", cell_factory=cell_factory,
         esim_tolerance=1e-4, power_tolerance=1e-4,
-        geometry_tolerance=0.0015, dt=0.1, t_end=0.2, h_conv=0,
+        geometry_tolerance=0.0015, dt=0.1, t_end=3*0.1, h_conv=0,
         linear_solver="sparsecholesky", _write_solution=False)
     if not real_cell:
         with pytest.raises(RuntimeError, match="did not converge in impedance and power"):
             solve_peec_axisym_esim_heat(**options, max_esim_iterations=1)
     result = solve_peec_axisym_esim_heat(**options, max_esim_iterations=30)
     assert result["q_source"] == "axisymmetric-peec-bem-esim"
+    assert result["n_steps"] == 3
     assert result["q_surf_int_W"] > 0
     assert result["q_surf_int_W"] == pytest.approx(
         result["qsurf_projection"]["meridian_esim"]["power_W"])

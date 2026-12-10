@@ -865,6 +865,26 @@ def _solved_panel_tangential_field(bem, result):
     return np.sqrt(np.sum(abs(field)**2, axis=1))
 
 
+def _coil_vector_potential(args, coil_data):
+    from radia.bem_loop_extension import A_from_filaments
+
+    if coil_data["source_type"] == "filament":
+        return lambda points: A_from_filaments(
+            points, coil_data["paths"], coil_data["I_fil"])
+    if coil_data["source_type"] == "surface":
+        from radia.bem_sibc_solver import A_from_surface_J
+
+        current = complex(args.current) * coil_data["coil_J_per_tri"]
+
+        def evaluate(points):
+            args_a = points, coil_data["coil_centroids"], coil_data["coil_areas"]
+            return (A_from_surface_J(*args_a, current.real)
+                    + 1j*A_from_surface_J(*args_a, current.imag))
+
+        return evaluate
+    raise RuntimeError(f"unknown coil source_type {coil_data['source_type']!r}")
+
+
 def _apply_wp_loop_dof(args, bem, phi_inc, Z_s_wp, omega, coil_data,
                        res_bem, wp_genus, wp_chi):
     """Apply the genus-1 loop extension at this held SIBC/ESIM impedance.
@@ -882,28 +902,8 @@ def _apply_wp_loop_dof(args, bem, phi_inc, Z_s_wp, omega, coil_data,
             f"(got genus={wp_genus}, Euler chi={wp_chi}).  A genus-0 "
             f"workpiece needs no loop DOF (the sphere benchmark validates "
             f"the plain solver to 0.3%); genus >= 2 is not implemented.")
-    from radia.bem_loop_extension import (solve_loop_extended,
-                                          A_from_filaments)
-    if coil_data["source_type"] == "filament":
-        def A_inc_fn(points):
-            return A_from_filaments(points, coil_data["paths"],
-                                    coil_data["I_fil"])
-    elif coil_data["source_type"] == "surface":
-        from radia.bem_sibc_solver import A_from_surface_J
-        coil_Jc = (complex(args.current)
-                   * coil_data["coil_J_per_tri"]).astype(complex)
-
-        def A_inc_fn(points):
-            A_re = A_from_surface_J(points, coil_data["coil_centroids"],
-                                    coil_data["coil_areas"],
-                                    np.real(coil_Jc))
-            A_im = A_from_surface_J(points, coil_data["coil_centroids"],
-                                    coil_data["coil_areas"],
-                                    np.imag(coil_Jc))
-            return A_re + 1j * A_im
-    else:
-        raise RuntimeError(
-            f"unknown coil source_type {coil_data['source_type']!r}")
+    from radia.bem_loop_extension import solve_loop_extended
+    A_inc_fn = _coil_vector_potential(args, coil_data)
 
     t0 = time.perf_counter()
     loop_out = solve_loop_extended(bem, phi_inc, Z_s_wp, omega, A_inc_fn,
@@ -1046,7 +1046,7 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
 
 def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                            h_per_dof, P_wp, *, panel_impedance,
-                           incident_potential=None):
+                           incident_potential=None, incident_linkage=None):
     """Export solved H1 fields on the same parent mesh used by the thermal solve."""
     import numpy as np
     from ngsolve import GridFunction as _GF
@@ -1162,28 +1162,36 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
             if incident_potential is not None:
                 import hashlib
 
-                pair = hashlib.sha256(
+                digest = hashlib.sha256(
                     np.asarray(incident_potential, dtype="<c16").tobytes()
-                ).hexdigest()
-                # The incident P1 surface Poisson solution is a coil-only
-                # potential. Its negative surface gradient gives complex Ht.
-                for component in ("real", "imag"):
-                    gf_inc = _GF(fes_q_vol)
-                    gf_inc.vec[:] = 0
-                    gf_inc.vec.FV().NumPy()[vol_of_wp] = getattr(
-                        incident_potential, component)
-                    path = os.path.join(base_dir, f"{stem}_phi_inc_{component}.sol")
-                    gf_inc.Save(path)
-                    ih_thermal.write_field_sidecar(
-                        path, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
-                        quantity=ih_thermal.INCIDENT_POTENTIAL_QUANTITY,
-                        unit="A", boundaries=heated,
-                        extra={**common, "geometry": "3d",
-                               "component": component,
-                               "phasor_pair": pair,
-                               "convention": "coil-only peak phasor; "
-                                             "Ht = -grad_surface(phi_inc)"})
-                    incident_sol_paths[component] = path.replace("\\", "/")
+                )
+                if incident_linkage is not None:
+                    digest.update(np.asarray(incident_linkage[0], dtype="<c16").tobytes())
+                pair = digest.hexdigest()
+                fields = [("phi_inc", "", incident_potential,
+                           ih_thermal.INCIDENT_POTENTIAL_QUANTITY, "A",
+                           {"convention": "coil-only peak phasor; "
+                                          "Ht = -grad_surface(phi_inc)"})]
+                if incident_linkage is not None:
+                    flux, anchor = incident_linkage
+                    fields.append(("flux_inc", "flux_", flux,
+                                   ih_thermal.INCIDENT_FLUX_QUANTITY, "Wb",
+                                   {"carrier_anchor_rz": anchor,
+                                    "convention": "circumferential mean of 2*pi*r*A_phi"}))
+                gf_inc = _GF(fes_q_vol)
+                for name, prefix, values, quantity, unit, metadata in fields:
+                    for component in ("real", "imag"):
+                        gf_inc.vec[:] = 0
+                        gf_inc.vec.FV().NumPy()[vol_of_wp] = getattr(values, component)
+                        path = os.path.join(base_dir, f"{stem}_{name}_{component}.sol")
+                        gf_inc.Save(path)
+                        ih_thermal.write_field_sidecar(
+                            path, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
+                            quantity=quantity, unit=unit, boundaries=heated,
+                            extra={**common, "geometry": "3d",
+                                   "component": component, "phasor_pair": pair,
+                                   **metadata})
+                        incident_sol_paths[prefix + component] = path.replace("\\", "/")
             progress("BEM",
                 f"wrote qsurf.sol on parent vol_mesh: "
                 f"{os.path.basename(sol_Q)} "
@@ -1889,10 +1897,16 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         else:
             h_per_dof = np.sqrt(np.maximum(
                 2*np.asarray(q_per_dof, float)/max(Z_s_wp.real, 1e-300), 0))
+    incident_linkage = None
+    if q_per_dof is not None and phi_inc_mode == "poisson" and loop_meta is not None:
+        incident_a = _coil_vector_potential(args, coil_data)(obs)
+        flux_density = 2*np.pi*(obs[:, 0]*incident_a[:, 1] - obs[:, 1]*incident_a[:, 0])
+        incident_linkage = flux_density, loop_meta["wp_loop_section_anchor_m"]
     qsurf_sol_path, qsurf_vol_path, ht_sol_path, incident_sol_paths = _save_weak_heat_fields(
         args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof, h_per_dof, P_wp,
         panel_impedance=isinstance(Z_s_wp, np.ndarray),
-        incident_potential=phi_inc if phi_inc_mode == "poisson" else None)
+        incident_potential=phi_inc if phi_inc_mode == "poisson" else None,
+        incident_linkage=incident_linkage)
 
     panel_evaluation = None
     if panel_evaluator is not None:

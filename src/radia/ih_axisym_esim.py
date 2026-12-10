@@ -23,7 +23,8 @@ def _checked_mesh(path, contract, dimension):
 
 
 def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
-                          rz, *, bin_width=None, geometry_tolerance=None):
+                          rz, *, bin_width=None, geometry_tolerance=None,
+                          flux_paths=None):
     """Average each signed component of the coil-only complex potential."""
     from ngsolve import GridFunction, H1
 
@@ -58,7 +59,34 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
             points, triangles, coefficients[:mesh.nv], bin_width=bin_width,
             axisymmetry_tolerance=geometry_tolerance)
         values.append(profile.evaluate(rz, what="BEM meridian vertices")[0])
-    return values[0] + 1j * values[1], frequency
+    flux, anchor = None, None
+    if flux_paths is not None:
+        flux_values = []
+        for path, component in zip(flux_paths, ("real", "imag")):
+            part = ih_thermal.read_field_sidecar(path)
+            if (part is None or part.get("unit") != "Wb"
+                    or part.get("producer") != "calc_inductance"
+                    or part.get("component") != component
+                    or any(part.get(key) != real.get(key) for key in
+                           ("phasor_pair", "boundaries", "mesh_sha256",
+                            "frequency_Hz", "geometry", "fes_order"))):
+                raise ValueError("coil-linked flux must match the incident potential")
+            if component == "real":
+                anchor = part.get("carrier_anchor_rz")
+            elif part.get("carrier_anchor_rz") != anchor:
+                raise ValueError("coil-linked flux components have different carriers")
+            ih_thermal.verify_field_pair(path, source_vol, mesh, 1,
+                                         quantity=ih_thermal.INCIDENT_FLUX_QUANTITY)
+            field.Load(path)
+            coefficients = field.vec.FV().NumPy()
+            if not np.isfinite(coefficients).all():
+                raise ValueError("nonfinite coil-linked flux")
+            profile = ih_thermal.AxisymmetricSurfaceProfile(
+                points, triangles, coefficients[:mesh.nv], bin_width=bin_width,
+                axisymmetry_tolerance=geometry_tolerance)
+            flux_values.append(profile.evaluate(rz, what="BEM meridian vertices")[0])
+        flux = flux_values[0] + 1j*flux_values[1]
+    return values[0] + 1j * values[1], frequency, flux, anchor
 
 
 def _ordered_boundary(mesh, names):
@@ -108,19 +136,19 @@ class MeridianESIMSource:
 
     def __init__(self, mesh, boundaries, incident, source_vol, source_contract,
                  cell_factory, *, esim_tolerance, power_tolerance, max_iterations,
-                 bin_width=None, geometry_tolerance=None):
+                 bin_width=None, geometry_tolerance=None, flux_paths=None):
         from ngsolve import BND, ElementId, GridFunction, SurfaceL2
 
         if mesh.GetCurveOrder() != 1:
             raise ValueError("the P1 meridian BEM requires a straight-sided .vol")
         started = time.perf_counter()
         rz, closed, elements = _ordered_boundary(mesh, set(boundaries))
-        if closed:
-            raise ValueError("a bored workpiece requires the meridian loop-current equation")
-        self.incident, self.frequency = _incident_on_meridian(
+        if closed != (flux_paths is not None):
+            raise ValueError("coil-linked flux is required exactly for a bored meridian")
+        self.incident, self.frequency, self.flux, anchor = _incident_on_meridian(
             *incident, source_vol, source_contract, rz, bin_width=bin_width,
-            geometry_tolerance=geometry_tolerance)
-        self.bem = AxisymmetricSIBC(rz, closed=closed)
+            geometry_tolerance=geometry_tolerance, flux_paths=flux_paths)
+        self.bem = AxisymmetricSIBC(rz, closed=closed, carrier_anchor=anchor)
         self.midpoints = rz[self.bem.edges].mean(axis=1)
         self.mesh = mesh
         self.cell_factory = cell_factory
@@ -166,7 +194,8 @@ class MeridianESIMSource:
                                                   axis=1)[:, 0]) / self.bem.lengths)
         previous_power = None
         for _ in range(self.max_iterations):
-            state = self.bem.solve(self.incident, values, self.frequency)
+            state = self.bem.solve(self.incident, values, self.frequency,
+                                   incident_flux=self.flux)
             target = impedance_at(np.abs(state["ht"]))
             error = np.max(np.abs(target - values) / np.maximum(np.abs(values), 1e-30))
             power = state["power"]
@@ -198,7 +227,8 @@ def solve_peec_axisym_esim_heat(
         wp_vol, *, workpiece_contract, source_vol, source_contract,
         incident_real_sol, incident_imag_sol, heat_flux_boundaries,
         cell_factory, esim_tolerance, power_tolerance, max_esim_iterations,
-        bin_width=None, geometry_tolerance=None, **thermal_options):
+        bin_width=None, geometry_tolerance=None, incident_flux_real_sol=None,
+        incident_flux_imag_sol=None, **thermal_options):
     """Run the CPU meridian reaction and transient thermal solve.
 
     Supply a factory of Radia ESIM cell solvers receiving (temperature in °C,
@@ -207,11 +237,15 @@ def solve_peec_axisym_esim_heat(
     from radia.panels.calc_heat_axisym import solve_heat_axisym
 
     mesh = _checked_mesh(wp_vol, workpiece_contract, 2)
+    flux = incident_flux_real_sol, incident_flux_imag_sol
+    if any(flux) and not all(flux):
+        raise ValueError("both incident flux sidecar files are required")
     source = MeridianESIMSource(
         mesh, heat_flux_boundaries.split("|"), (incident_real_sol, incident_imag_sol),
         source_vol, source_contract, cell_factory, esim_tolerance=esim_tolerance,
         power_tolerance=power_tolerance, max_iterations=max_esim_iterations,
-        bin_width=bin_width, geometry_tolerance=geometry_tolerance)
+        bin_width=bin_width, geometry_tolerance=geometry_tolerance,
+        flux_paths=flux if all(flux) else None)
     result = solve_heat_axisym(
         wp_vol, heat_flux_boundaries=heat_flux_boundaries,
         _wp_mesh=mesh, _meridian_esim=source, **thermal_options)

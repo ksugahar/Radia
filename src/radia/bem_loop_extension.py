@@ -806,11 +806,12 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
                 .5*(M @ x)-DL @ x+SL @ ((M_inv @ (stiffness @ x))/(1j*omega*MU_0)))
     RHS = (M @ np.asarray(phi_inc_nodal, dtype=complex))
 
-    from .bem_loop_work import _loop_work_row
+    from .bem_loop_work import _loop_work_row, loop_faraday_terms
     fE, e_loop, fP, p_loop, loop_source, work_diagnostics = _loop_work_row(
         bem_solver, pts, tris, tris_o, Tmap, gvecs, normals, areas, Theta,
         face_z, A_inc_fn, qT, phi_inc_nodal, _prepared_key=prepared_key)
-    f_alpha = e_loop + 1j * omega * p_loop
+    row, f_alpha, loop_rhs = loop_faraday_terms(
+        fE, e_loop, fP, p_loop, loop_source, omega)
 
     # assemble + solve (Lagrange mean-zero gauge, production style)
     Mrow = np.asarray(M.sum(axis=1)).reshape(-1).astype(complex)
@@ -818,7 +819,6 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
     b2 = np.zeros(N, dtype=complex)
     if hacapk:
         from scipy.sparse.linalg import LinearOperator, gmres as _gmres
-        row = fE+1j*omega*fP
         def augmented(x):
             y = np.empty(N, dtype=complex)
             y[:nv] = A_sys @ x[:nv]+a_col*x[nv]+Mrow*x[nv+1]
@@ -832,7 +832,7 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
         A2 = LinearOperator((N,N), matvec=augmented, dtype=complex)
         scaled = LinearOperator((N,N), matvec=lambda x: scales*(A2 @ x), dtype=complex)
         b2[:nv] = RHS
-        b2[nv] = -1j*omega*loop_source
+        b2[nv] = loop_rhs
         settings = dict(tol=1e-10, maxiter=500, restart=100)
         settings.update(gmres or {})
         iterations = []
@@ -852,7 +852,7 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
             A2[:nv, :nv] = A_sys
             A2[:nv, nv] = a_col
             A2[:nv, nv + 1] = Mrow
-            A2[nv, :nv] = fE + 1j * omega * fP
+            A2[nv, :nv] = row
             A2[nv, nv] = f_alpha
             A2[nv + 1, :nv] = Mrow
             if _reuse_prepared:
@@ -860,7 +860,7 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
                 cached_system = dict(key=prepared_key, A_sys=A_sys, A2=A2,
                                      factor2=lu_factor(A2))
         b2[:nv] = RHS
-        b2[nv] = -1j * omega * loop_source
+        b2[nv] = loop_rhs
         if _reuse_prepared:
             from scipy.linalg import lu_solve
             u = lu_solve(cached_system['factor2'], b2)
