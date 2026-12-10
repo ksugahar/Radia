@@ -1,5 +1,6 @@
 """Run bounded Windows Python GPU pre-qualification in an owned checkout."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import csv
 from datetime import datetime, timezone
@@ -196,11 +197,16 @@ def main():
                                                      "-RadiaOnly", "-BuildJobs", "4",
                                                      "-RequireNativeProvenance"))
             cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test)) if cpu_build else False
-            workstation = step("cuda_" + ARCHITECTURES[0], compile_workstation)
-            agreement = step("gpu_agreement", agree) if cpu and workstation else False
-            compile_checks = [step("cuda_" + target, lambda: compile_cuda(target))
-                              for target in ARCHITECTURES[1:]]
-            result["passed"] = cpu and workstation and agreement and all(compile_checks)
+            with ThreadPoolExecutor(max_workers=len(ARCHITECTURES)) as executor:
+                workstation = executor.submit(step, "cuda_" + ARCHITECTURES[0], compile_workstation)
+                compile_checks = [
+                    executor.submit(step, "cuda_" + target, lambda target=target: compile_cuda(target))
+                    for target in ARCHITECTURES[1:]
+                ]
+                compiled = workstation.result()
+                agreement = step("gpu_agreement", agree) if cpu and compiled else False
+                checked = [future.result() for future in compile_checks]
+            result["passed"] = cpu and compiled and agreement and all(checked)
     finally:
         for name in ("inputs", "cpu_build", "cpu_tests", "cuda_" + ARCHITECTURES[0], *("cuda_" + target for target in ARCHITECTURES[1:]), "gpu_agreement"):
             result["steps"].setdefault(name, {"status": "not_run"})

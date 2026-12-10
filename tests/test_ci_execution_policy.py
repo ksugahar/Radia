@@ -313,7 +313,8 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "and verified wheels everywhere else, never an editable install there") in normalized
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
-    assert "runs CUDA compile checks (MATLAB-bundled nvcc 12.8, sm_80, plus sm_75 for its workstation GPU)" in normalized
+    assert ("runs CUDA compile checks (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, "
+            "and sm_100 compile-only before any GB200 run)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
     assert "no scale or timing runs, never a release gate" in normalized
     assert "it hosts no CI runner" in normalized
