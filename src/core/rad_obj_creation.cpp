@@ -1172,7 +1172,6 @@ int radTApplication::SetArcPolygon(double* p2d, const char* OrientStr, TVector2d
 
 		AmOfFaces = lenArrayOfPoints2d + 2;
 		AmOfFacesOrig = AmOfFaces;
-		if(RadiusIsZeroAtTwoPoints) AmOfFaces--;
 
 		// RAII: Use std::vector for all allocations
 		std::vector<int*> vArrayOfFaces(AmOfFacesOrig);
@@ -1293,7 +1292,7 @@ int radTApplication::SetArcPolygon(double* p2d, const char* OrientStr, TVector2d
 
 			if((InP2d_1.x <= 0.) && (InP2d_2.x <= 0.))
 			{
-				delete[] *tFaces; *tFaces = 0;
+				*tFaces = nullptr;
 			}
 			else
 			{
@@ -1315,6 +1314,7 @@ int radTApplication::SetArcPolygon(double* p2d, const char* OrientStr, TVector2d
 		TemporaryKeys temporary(*this, 3);
 		short PrevSendingIsRequired = SendingIsRequired; 
 		SendingIsRequired = 0;
+		AmOfFaces = static_cast<int>(tFaces - ArrayOfFaces);
 		int IndPolyhedr = temporary.Track(SetPolyhedron1(VertexPointsArr, AmOfVertexPoints, ArrayOfFaces, ArrayOfNumOfPoInFaces, AmOfFaces, Magn));
 
 		if(NumberOfSegm > 1)
