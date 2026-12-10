@@ -2,12 +2,39 @@
 
 ## 5.5.2
 
-- Batch NGSolve single-layer entry requests for BEM PRIMA dense leaves and
-  ACA rows and columns.
-- Fixed an inner PCG convergence failure in the default HDiv-VIM energy-Newton
-  solver for deeply saturated materials.
-- Wrap large `radia.Field` batches or field-line tracing in `ngsolve.TaskManager()`
-  for parallel field evaluation. Calls outside a task region run serially.
+### Faster
+
+- `radia.Field` no longer opens a task region on every call. Large batches and
+  field-line tracing use the caller's `ngsolve.TaskManager()`, and field-line
+  tracing evaluates interface probes in batches. Calls outside a task region
+  run serially.
+- SparseSolv complex COCR: fused sparse products and vector reductions, small
+  AMG coarse levels solved with a dense inverse, and reused AMG strength flags.
+- Induction heating: for rotating workpieces the meridian PEEC-BEM ESIM route
+  is the regular workflow (`python -m radia.panels.calc_ih case.json`); select
+  `--route 3d` for a non-axisymmetric workpiece. ESIM table cells are evaluated
+  on demand and cached, and constant heat factors and coil excitation are
+  reused across time steps.
+- PEEC fin PRIMA reduction: batched BLAS projection and a reused Schur lift.
+
+### New (experimental)
+
+- Terminal impedance-EFIE PRIMA reduction for surface BEM conductors, with the
+  single layer assembled on demand into a HACApK H-matrix from batched Galerkin
+  entry requests. It is checked against the dense surface BEM of the same
+  discretization, not against an independent reference.
+
+### Fixed
+
+- The default HDiv-VIM energy-Newton inner PCG failed to converge for deeply
+  saturated materials.
+- SparseSolv AMG coarse factorization is reproducible across setups; with
+  eight threads it could stagnate the outer solve.
+
+### Removed
+
+- The `RADIA_HDIV_AUTO_JACOBI_TET_NFACE` environment variable. It has had no
+  effect since 5.5.1.
 
 ## 5.5.1 - 2026-12-10
 
