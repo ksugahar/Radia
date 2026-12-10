@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 
 NODE = ("tests/test_topology_optimization.py::"
-        "test_configured_hmatrix_prunes_inactive_principal_submatrix_exactly")
+        "test_configured_hmatrix_preserves_active_principal_submatrix")
 MKL_SINGLE = {"MKL_NUM_THREADS": "1", "MKL_DYNAMIC": "FALSE"}
 NGSOLVE_SINGLE = {"NGS_NUM_THREADS": "1", "RADIA_TEST_NGSOLVE_THREADS": "1"}
 VARIANTS = {
@@ -69,13 +69,12 @@ def run_node(junit, comparisons):
     assert_lines = [number for number, line in enumerate(
         source.read_text(encoding="utf-8").splitlines(), 1)
         if line.strip() in (
-            "np.testing.assert_array_equal(pruned[:,active],full[:,active])",
             "np.testing.assert_array_equal(pruned[:,~active],0.0)",
             "np.testing.assert_array_equal(pruned_dirty,pruned)",
             "np.testing.assert_array_equal(explicitly_full,full)",
-        )]
+        ) or line.strip().startswith("assert np.all(row_relative <= row_limit),")]
     if len(assert_lines) != 4:
-        raise RuntimeError("Expected four unchanged H-matrix equality assertions")
+        raise RuntimeError("Expected the H-matrix row-norm assertion and three exact checks")
 
     def observe(frame, event, arg):
         if event != "line" or frame.f_lineno != assert_lines[0]:
@@ -95,6 +94,8 @@ def run_node(junit, comparisons):
             checks.append({"line": line, "entries": actual.size,
                            "different": int(np.count_nonzero(actual != expected)),
                            "max_abs": float(np.max(np.abs(difference)))})
+        checks[0]["relative_row_differences"] = local["row_relative"].tolist()
+        checks[0]["relative_row_limit"] = local["row_limit"]
         comparisons.write_text(json.dumps({
             "assertions": checks,
             "radia_module": str(module_path),
