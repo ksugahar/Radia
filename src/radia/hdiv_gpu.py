@@ -1162,7 +1162,12 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
         if len(permutation) != len(arguments["charge_host"]):
             raise ValueError("CPU and GPU ACA charge dimensions differ")
-        arguments["aca_partition"] = (aca["leaf_size"], aca["eta"], permutation, blocks)
+        digest = hashlib.sha256()
+        for name in ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "charge_exponents"):
+            array = arguments[name]
+            digest.update(f"{array.nbytes}:".encode("ascii"))
+            digest.update(memoryview(array))
+        arguments["aca_partition"] = (aca["leaf_size"], aca["eta"], permutation, blocks, digest.hexdigest())
     return dict(_fe_sources(mesh, space), family=family, evaluation_tables=evaluation, material_budget=budget,
                 charge_gram=arguments, fespace=space, fe_owner=(mesh, deformation))
 
