@@ -49,6 +49,26 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - Threads during build and tests: `OMP_NUM_THREADS=MKL_NUM_THREADS=1`,
   `MKL_INTERFACE_LAYER=LP64`, `MKL_THREADING_LAYER=SEQUENTIAL`.
 
+### Radia wheel lane
+
+- Use the fork lane's pinned image. Install Intel RPM
+  `intel-oneapi-compiler-dpcpp-cpp-2026.1-2026.1.1-325` and require the
+  recorded compiler banner to match 2026.1.1.
+- Radia's CMake requests CPython Development.Embed. Build with the
+  container distribution's `python3.12-devel` and matching
+  `python3.12-pip` environment. Use the image CPython at
+  `/opt/python/cp312-cp312/bin/python` for the separate acceptance venv.
+  Record the distro interpreter, development and library RPMs.
+- Run `tools/build_linux.py --profile t1-deploy-intel`. Use the fork
+  `build==1.6.1`, `cmake==3.31.10`, `ninja==1.13.2`,
+  `auditwheel==6.8.2`, and `patchelf==0.19.3.0` pins with
+  `pybind11==3.0.2` and `mkl-devel==2026.2.2`. When only the
+  versioned MKL shared object is installed, the build environment supplies
+  the unversioned linker symlink. Preserve the exact fork SDK wheel lock.
+- Rewrite native RUNPATH entries to wheel-relative dependency paths and
+  retire the build venv before testing. The acceptance venv resolves and
+  verifies its own runtime dependencies.
+
 ## Repair and audit
 
 - `auditwheel repair --plat manylinux_2_28_x86_64` and exclude every shared
@@ -82,3 +102,6 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
   before compiling. Size from `nproc`.
 - The job ended a few seconds after the compiler banner with no message: the
   step did not tee its output or trap errors. Log the step and trap ERR.
+- The silent exit after the compiler banner was a version mismatch: the
+  Intel repository supplied 2026.1.1 while the script required 2026.1.0.
+  Pin and verify the same patch version and test the banner guard locally.

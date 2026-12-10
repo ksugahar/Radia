@@ -14,11 +14,6 @@ import zipfile
 from ci_fork_wheels import digest
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOCKERS = {
-    "20261116_fin_peec_axisym_p2": "Checked-in entry audits saved verdict and mesh hashes. A fresh full PEEC/reference verdict and mesh hashes are required.",
-}
-
-
 def adopted_records(root=ROOT):
     records = {}
     for path in sorted((root / "validation_records").rglob("record.json")):
@@ -136,9 +131,13 @@ def main():
                     record = run_f1(args.output.parent)
                     if outcomes[paths]:
                         record["status"] = "failed"
+                elif short_name == "20261116_fin_peec_axisym_p2":
+                    entry = ROOT / "validation_records" / case / "release" / "entry.py"
+                    record = runpy.run_path(str(entry))["run"](adoption["criterion"])
+                    if outcomes[paths]:
+                        record["status"] = "failed"
                 else:
-                    record = {"status": "blocked",
-                              "reason": BLOCKERS.get(short_name, "Full exact-wheel runner is undeclared.")}
+                    record = {"status": "blocked", "reason": "Full exact-wheel runner is undeclared."}
             except Exception as error:
                 record = {"status": "failed", "reason": f"{type(error).__name__}: {error}"}
             report["cases"][case] = {

@@ -1,0 +1,18 @@
+{
+  "schema": "radia.fin-peec-reference.v1",
+  "source_sha": "c09fce9d941c6b04c803284be7f3555f096832c7",
+  "original_verdict_sha256": "bfc42cb44fc788b5a75a0758b1c035fe69d91e70e5e43d29676bac147e1482a0",
+  "verdict_schema": "radia.ih.axisym-volume-peec-fin.v1",
+  "script_sha256": "d0dd76a854b5464e23825a04f4a39835a1c47d9823d70b27ac7b0dedb3634ae7",
+  "axifem_sha256": "43a34814d8df2775543c06871ba5c8405a10735478a41c494d433efdb210258e",
+  "reference": {
+    "order": 2,
+    "exterior_factor": 3.0,
+    "ndof": 194275,
+    "level": 7,
+    "R_ohm": 0.00791415454262431,
+    "L_H": 1.068626068168717e-06,
+    "root_heat_W_per_A2": 0.0002068801759751729,
+    "tip_heat_W_per_A2": 0.0007986942989737731
+  }
+}
