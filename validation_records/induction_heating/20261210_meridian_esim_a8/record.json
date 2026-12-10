@@ -89,9 +89,9 @@
     "total_meridian_steps": 0.44024979999812786,
     "shared_esim_table": 5.950900299998466
   },
-  "status": "current",
-  "stale_reason": null,
-  "superseded_by": null,
+  "status": "stale",
+  "stale_reason": "A8b changed the covered meridian excitation handoff; the original comparison remains bound to its measured source.",
+  "superseded_by": "induction_heating/20261210_meridian_esim_a8b",
   "private": false,
   "supersedes": [
     {

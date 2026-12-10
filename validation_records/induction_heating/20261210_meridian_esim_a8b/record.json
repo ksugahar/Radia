@@ -1,0 +1,116 @@
+{
+  "schema": "radia.validation-record.v3",
+  "id": "induction_heating/20261210_meridian_esim_a8b",
+  "kind": "acceptance",
+  "category": "milestone",
+  "outcome": "pass",
+  "question": "Does the refined meridian ESIM comparison still meet the adopted limits after the excitation-path update?",
+  "source": {
+    "repo_sha": "0e910aeb422e923b7d5cb55d74ae3f429ebdae16",
+    "dirty": false,
+    "native_sha256": {
+      "radia_pybind": "03e779badd22df24a0d72085efd200648dcf56b766bdf19b4a5392f83e1ee371"
+    },
+    "wheel_sha256": null,
+    "source_only": false,
+    "provenance": "exact"
+  },
+  "covered_paths": [
+    "src/radia/ih_axisym_esim.py",
+    "src/radia/bem_axisym_sibc.py",
+    "src/radia/bem_loop_extension.py",
+    "src/radia/bem_loop_work.py",
+    "src/radia/bem_sibc_solver.py",
+    "src/radia/ih_thermal.py",
+    "src/radia/ih_heat_transient.py",
+    "src/radia/esim_cell_problem.py",
+    "src/radia/esim_panel_evaluator.py",
+    "src/radia/esim_depth.py",
+    "src/radia/vol_check.py",
+    "src/radia/panels/calc_heat_axisym.py",
+    "src/radia/panels/calc_inductance.py",
+    "src/radia/panels/samples/em_sample_bh.txt",
+    "validation_test/induction_heating/coupled_curie_cylinder.py",
+    "validation_test/induction_heating/compare_meridian_nonlinear_heat.py"
+  ],
+  "covered_sha256": {
+    "src/radia/ih_axisym_esim.py": "996a39e26852943286b8c01ef32f926e148a45591f47200716de4247059921d3",
+    "src/radia/bem_axisym_sibc.py": "c2c7ba322c2d184ff1eb2d7c328cad2bd0d219d9edf5ca5c7db3dd8ee99dc9c7",
+    "src/radia/bem_loop_extension.py": "9ca4a2db8fb4249d587fb946913d201c41afd353caec92eee11b9796286a5357",
+    "src/radia/bem_loop_work.py": "9e07de788d6ad7ec9c2f802d2377063e908cf3a55a3e38d97f95ae90c276b151",
+    "src/radia/bem_sibc_solver.py": "3fa96c87bb4a67223322f79af171dde89fa0b26dc3b3fc4c53ce9d71e065c780",
+    "src/radia/ih_thermal.py": "c5d600673486fe1785be4075919b84fbe11f18f08a1ffb1e6fd7f7cc84e62ecb",
+    "src/radia/ih_heat_transient.py": "b22cc432c5c40d525bafa22bf8f4cd7ea302031da2684672f58614edb3117cee",
+    "src/radia/esim_cell_problem.py": "55fd0513c32d4a7ec03b9b2ce3fd362ad4e96f73df1a3fb4913a88410be7de67",
+    "src/radia/esim_panel_evaluator.py": "b98dfd3792a6c191fb6a0e9df3d7db07bed15734c521c57bc5235effcd1fa6c3",
+    "src/radia/esim_depth.py": "f2cb0cdf63e3af27a6fd25bef6d31b73ca366d37e7380cbfc77f83f9aeddf969",
+    "src/radia/vol_check.py": "1c038f43c7d43907afda97ad6e5238b2306e563ecfdba5526a497528a4a59ede",
+    "src/radia/panels/calc_heat_axisym.py": "9d3e2dea096d5660c2eb929d1a5de49c3d469bb91c518b18f0063bc0d0687c33",
+    "src/radia/panels/calc_inductance.py": "71a5dfb71e32670cf7dd141a072eeae5e4d8fb9e6d45c61cd39820eb5f2e0bcf",
+    "src/radia/panels/samples/em_sample_bh.txt": "92fb5c28c114c95558494c478bc17799fad685e066b90772e49983e73274c7cb",
+    "validation_test/induction_heating/coupled_curie_cylinder.py": "cda9124701a4a9ed3ccf668aa3407a3251c5b3f443b12f527ba9cf70708492a5",
+    "validation_test/induction_heating/compare_meridian_nonlinear_heat.py": "7ff7899c8c32cfd833b5ddaa24930b0ead0654b671e7cb9ad15b711d33c01a17"
+  },
+  "entry": {
+    "script": "entry.py",
+    "script_sha256": "cd5031b3a56225105d434ab4dd0be61fbdc1c25cd75218e43f77939df19bfeac",
+    "command": [
+      "python",
+      "entry.py"
+    ]
+  },
+  "environment": {
+    "host_role": "neutral-cpu",
+    "os": "Windows",
+    "python": "3.12.10",
+    "ngsolve": "6.2.2608-543-g5505464d6",
+    "threads": 1
+  },
+  "result": {
+    "path": "comparison.json",
+    "sha256": "10893b9edb6d4206ceaf986342f42b8d41577c3f56a11e2b53453793e48016c0"
+  },
+  "key_values": {
+    "max_power_relative_error": {
+      "value": 0.004654243461809648,
+      "unit": "1"
+    },
+    "max_probe_rise_relative_error": {
+      "value": 0.040982986740033645,
+      "unit": "1"
+    }
+  },
+  "limits": {
+    "max_power_relative_error": 0.03,
+    "max_probe_rise_relative_error": 0.05
+  },
+  "timing_s": {
+    "total_3d_steps": 14.556673500002944,
+    "total_meridian_steps": 0.355126399997971,
+    "shared_esim_table": 5.224385900000925
+  },
+  "status": "current",
+  "stale_reason": null,
+  "superseded_by": null,
+  "private": false,
+  "supersedes": [
+    {
+      "id": "induction_heating/20261210_meridian_esim_a8",
+      "relation": "replaces",
+      "reason": "Repeat the refined comparison on the revised source using the same numerical limits."
+    }
+  ],
+  "milestone": "Refined meridian ESIM comparison after the excitation-path update",
+  "claim": "Refined meridian power and probe rise met the adopted 3% and 5% limits at all three matched heating steps.",
+  "date": "2026-12-10",
+  "radia_version": "5.5.1",
+  "conditions": {
+    "problem": "Public Curie-cylinder geometry with illustrative nonlinear magnetic ESIM, 7 kHz, 3 kA peak, below the Curie transition. The user approved the criterion with 「その値で採用」 on 2026-12-10: heating power within 3% and probe temperature rise within 5% at matched times with measurable heating.",
+    "mesh": "Maximum edge controls of 4.5 mm in 3D and 2.25 mm on the meridian. Three 0.4 s thermal steps.",
+    "hardware": "Windows CPU double precision on one numerical thread using an installed native runtime with checkout Python code."
+  },
+  "comparison": {
+    "reference": "3D surface BEM with panel ESIM and 3D enthalpy heat stepping.",
+    "independence": "Different BEM operators and mesh dimensions. The coil excitation, thermal problem and tabulated ESIM law are shared."
+  }
+}
