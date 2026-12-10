@@ -6,7 +6,7 @@
   "outcome": "pass",
   "question": "Does the refined meridian ESIM comparison still meet the adopted limits after solver reuse?",
   "source": {
-    "repo_sha": "18121913074bc00fd20abfd0bbc1b26d93e94960",
+    "repo_sha": "f2776baf05c251f223bf70280851d3a9d2480bc0",
     "dirty": false,
     "native_sha256": {
       "radia_pybind": "03e779badd22df24a0d72085efd200648dcf56b766bdf19b4a5392f83e1ee371"
@@ -68,7 +68,7 @@
   },
   "result": {
     "path": "comparison.json",
-    "sha256": "3c3de2e56722fa3ad55e9d04abde1681645bfc7f509e9897f31d07e45b8456fb"
+    "sha256": "ce2b1f49a3bbfed694d9d6e2e5c59366316440d4960e92b7c1371891275cb118"
   },
   "key_values": {
     "max_power_relative_error": {
@@ -85,9 +85,9 @@
     "max_probe_rise_relative_error": 0.05
   },
   "timing_s": {
-    "total_3d_steps": 15.028554799995618,
-    "total_meridian_steps": 0.31632499999250285,
-    "shared_esim_table": 7.556438300001901
+    "total_3d_steps": 16.51893109997036,
+    "total_meridian_steps": 0.44024979999812786,
+    "shared_esim_table": 5.950900299998466
   },
   "status": "current",
   "stale_reason": null,
