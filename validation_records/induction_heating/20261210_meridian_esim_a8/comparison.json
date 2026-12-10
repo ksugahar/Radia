@@ -1,0 +1,83 @@
+{
+  "case": "public Curie-cylinder geometry, illustrative nonlinear B-H",
+  "frequency_Hz": 7000.0,
+  "current_A_peak": 3000.0,
+  "maxh_3d_m": 0.0045,
+  "maxh_meridian_m": 0.00225,
+  "incident_gradient_relative_residual": 0.051009594949847206,
+  "esim_table_direct_checks": [
+    {
+      "T_C": 40.0,
+      "H_A_per_m": 9000.0,
+      "relative_error": 0.02914782362608855
+    },
+    {
+      "T_C": 125.0,
+      "H_A_per_m": 30000.0,
+      "relative_error": 0.028913421945246615
+    },
+    {
+      "T_C": 250.0,
+      "H_A_per_m": 80000.0,
+      "relative_error": 0.031226743966993917
+    }
+  ],
+  "probe_rz_m": [
+    0.015,
+    0.008
+  ],
+  "t_s": [
+    0.0,
+    0.4,
+    0.8,
+    1.2000000000000002
+  ],
+  "power_3d_W": [
+    891.4140852110468,
+    895.6961427815113,
+    898.8937554469898
+  ],
+  "power_meridian_W": [
+    887.3006979021292,
+    891.5273548652024,
+    894.7458624206068
+  ],
+  "probe_3d_C": [
+    19.999999999999996,
+    20.654868577077597,
+    22.047366103877444,
+    23.88910629608001
+  ],
+  "probe_meridian_C": [
+    19.999999999999964,
+    20.661720012406885,
+    21.984560920691024,
+    23.729719104317148
+  ],
+  "step_wall_3d_s": [
+    5.483252899997751,
+    4.877529300007154,
+    4.6677725999907125
+  ],
+  "step_wall_meridian_s": [
+    0.10720250000304077,
+    0.10732579999603331,
+    0.10179669999342877
+  ],
+  "stage_wall_time_s": {
+    "mesh_and_surface_s": 0.7047751999925822,
+    "shared_coil_s": 0.7115105999982916,
+    "bem_3d_setup_s": 6.994090600011987,
+    "common_esim_table_s": 7.556438300001901,
+    "esim_3d_initial_s": 3.0652762000099756,
+    "handoff_s": 0.10282400000141934,
+    "combined_meridian_s": 0.7900858000066364
+  },
+  "meridian_esim": {
+    "model": "axisymmetric-peec-bem-esim",
+    "power_W": 894.7458624206123,
+    "updates": 28,
+    "setup_seconds": 0.28819920000387356,
+    "update_seconds": 0.23061880000750534
+  }
+}
