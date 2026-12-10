@@ -400,6 +400,39 @@ SurfaceModel ReduceSurface(const double* L, const double* M, const double* D,
     Vec rhs = drive, previous(dim, 0.0), previous2(dim, 0.0);
     double previous_ratio = 0.0;
     std::vector<Vec> basis;
+    auto shifted_solve = [&](const Vec& forcing) {
+        Vec solution = forcing;
+        if (LAPACKE_dgetrs(LAPACK_COL_MAJOR, 'N', dim, 1, factor.data(), dim,
+                           pivots.data(), solution.data(), dim))
+            throw std::runtime_error("BEM PRIMA shifted saddle solve failed");
+        Vec residual = forcing;
+        multiply(L, n, n, false, solution.data(), residual.data(), -s0, 1);
+        multiply(M, n, n, false, solution.data(), residual.data(), -z0, 1);
+        multiply(D, m, n, true, solution.data()+n, residual.data(), -p_scale, 1);
+        for (int i = n; i < dim; ++i) residual[i] /= p_scale;
+        multiply(D, m, n, false, solution.data(), residual.data()+n, -1, 1);
+        const double rhs_norm = std::hypot(Norm(Vec(forcing.begin(), forcing.begin()+n)),
+                                           Norm(Vec(forcing.begin()+n, forcing.end())) / p_scale);
+        const double rel = Norm(residual) / std::max(rhs_norm, std::numeric_limits<double>::min());
+        if (!(rel <= RELATIVE_LIMIT))
+            throw std::runtime_error("BEM PRIMA shifted saddle solve true residual exceeds 1e-6");
+        out.max_solve_residual = std::max(out.max_solve_residual, rel);
+        return solution;
+    };
+    auto orthogonalize = [&](Vec& direction) {
+        for (int pass = 0; pass < 2; ++pass)
+            for (const auto& v : basis) {
+                const double dot = Dot(direction, v);
+                cblas_daxpy(n, -dot, v.data(), 1, direction.data(), 1);
+            }
+    };
+    Vec constraint(m);
+    auto constraint_error = [&](const Vec& direction) {
+        multiply(D, m, n, false, direction.data(), constraint.data(), 1, 0);
+        const double port = cblas_ddot(m, g, 1, constraint.data(), 1) / drive_square;
+        cblas_daxpy(m, -port, g, 1, constraint.data(), 1);
+        return Norm(constraint);
+    };
     for (int k = 0; k < order; ++k) {
         if (k) {
             std::fill(rhs.begin(), rhs.end(), 0.0);
@@ -407,21 +440,7 @@ SurfaceModel ReduceSurface(const double* L, const double* M, const double* D,
             multiply(M, n, n, false, previous.data(), rhs.data(), -z0, 1);
             multiply(L, n, n, false, previous2.data(), rhs.data(), -s0*previous_ratio, 1);
         }
-        Vec moment = rhs;
-        if (LAPACKE_dgetrs(LAPACK_COL_MAJOR, 'N', dim, 1, factor.data(), dim,
-                           pivots.data(), moment.data(), dim))
-            throw std::runtime_error("BEM PRIMA shifted saddle solve failed");
-        Vec residual = rhs;
-        multiply(L, n, n, false, moment.data(), residual.data(), -s0, 1);
-        multiply(M, n, n, false, moment.data(), residual.data(), -z0, 1);
-        multiply(D, m, n, true, moment.data()+n, residual.data(), -p_scale, 1);
-        for (int i = n; i < dim; ++i) residual[i] /= p_scale;
-        multiply(D, m, n, false, moment.data(), residual.data()+n, -1, 1);
-        const double rhs_norm = k ? Norm(rhs) : Norm(drive)/p_scale;
-        const double rel = Norm(residual) / std::max(rhs_norm, std::numeric_limits<double>::min());
-        if (!(rel <= RELATIVE_LIMIT))
-            throw std::runtime_error("BEM PRIMA shifted solve true residual exceeds 1e-6");
-        out.max_solve_residual = std::max(out.max_solve_residual, rel);
+        Vec moment = shifted_solve(rhs);
         const double scale = Norm(moment);
         if (!std::isfinite(scale))
             throw std::runtime_error("BEM PRIMA nonfinite moment");
@@ -434,22 +453,26 @@ SurfaceModel ReduceSurface(const double* L, const double* M, const double* D,
         // Identify the current subspace separately from the multiplier gauge.
         moment.resize(n);
         const double branch_norm = Norm(moment);
-        for (int pass = 0; pass < 2; ++pass)
-            for (const auto& v : basis) {
-                const double dot = Dot(moment, v);
-                for (int i = 0; i < n; ++i) moment[i] -= dot * v[i];
-            }
-        const double norm = Norm(moment);
+        orthogonalize(moment);
+        double norm = Norm(moment);
         if (norm > 1e-10 * branch_norm) {
+            // Reorthogonalization can expose small divergence errors in the
+            // original shifted solves. Remove them with the same saddle
+            // factors before normalizing the new current direction.
+            if (constraint_error(moment) > RELATIVE_LIMIT * 0.01 * divergence_scale * norm) {
+                Vec correction_rhs(dim, 0.0);
+                for (int i = 0; i < m; ++i)
+                    correction_rhs[n+i] = p_scale * constraint[i];
+                const Vec correction = shifted_solve(correction_rhs);
+                cblas_daxpy(n, -1.0, correction.data(), 1, moment.data(), 1);
+                orthogonalize(moment);
+                norm = Norm(moment);
+            }
+            if (norm <= 1e-10 * branch_norm)
+                continue;
             for (double& x : moment) x /= norm;
-            // Reject a direction when deflation has amplified divergence
-            // roundoff. The current subspace must satisfy D V in span(g).
-            Vec constraint(m);
-            multiply(D, m, n, false, moment.data(), constraint.data(), 1, 0);
-            const double port = cblas_ddot(m, g, 1, constraint.data(), 1) / drive_square;
-            cblas_daxpy(m, -port, g, 1, constraint.data(), 1);
-            if (Norm(constraint) > RELATIVE_LIMIT * 0.01 * divergence_scale)
-                break;
+            if (constraint_error(moment) > RELATIVE_LIMIT * 0.01 * divergence_scale)
+                throw std::runtime_error("BEM PRIMA could not restore the current subspace constraint");
             basis.push_back(std::move(moment));
             out.basis_orders.push_back(k + 1);
             if (basis.size() == static_cast<std::size_t>(n)) break;
