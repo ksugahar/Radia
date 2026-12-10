@@ -111,3 +111,7 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
   "No module named wheel": it repacks the wheel, and the acceptance venv
   installed pytest but not `wheel`. Install the same test tools as the
   Windows lane; diff the two lanes' test-tool lists before dispatching.
+- IH CLI subprocess tests prepended the source tree to `PYTHONPATH`, so
+  they loaded CMake's in-tree extension and its unrepaired dependencies.
+  In installed-wheel mode use isolated Python and invoke the packaged
+  modules with `-m`. The checkout build remains available to source tests.
