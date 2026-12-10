@@ -17,8 +17,11 @@ def generate(directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     mesh_path = directory / "mesh.vol"
+    cube = Box(Pnt(0, 0, 0), Pnt(1, 1, 1))
+    cube.mat("air")
+    cube.bc("outer")
     with ng.TaskManager():
-        mesh = ng.Mesh(OCCGeometry(Box(Pnt(0, 0, 0), Pnt(1, 1, 1))).GenerateMesh(maxh=0.6))
+        mesh = ng.Mesh(OCCGeometry(cube).GenerateMesh(maxh=0.6))
     mesh.ngmesh.Save(str(mesh_path))
     space = ng.HCurl(mesh, order=1, nograds=True)
     u, v = space.TnT()

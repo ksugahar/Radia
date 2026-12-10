@@ -173,7 +173,7 @@ reference = py.importlib.import_module("radia._radia_pybind");
 pyVertices = py.numpy.asarray(vertices);
 refObject = reference.ObjTetrahedronCurrent(pyVertices.tolist(), py.numpy.asarray([0, 0, 1e6]));
 deleteReference = onCleanup(@() reference.UtiDel(refObject));
-expected = reshape(double(py.numpy.asarray(reference.Fld(refObject, "b", ...
+expected = reshape(double(py.numpy.asarray(reference.Field(refObject, "b", ...
     py.numpy.asarray([2, 2, 2])))), 1, 3);
 verifyEqual(testCase, B, expected);
 clear deleteReference
@@ -284,7 +284,7 @@ for index = 1:3
     refObject = refCreate(pyVertices.tolist(), pyMagnetization);
     deleteReference = onCleanup(@() reference.UtiDel(refObject));
     verifyEqual(testCase, radia.ObjGeoVol(object), double(reference.ObjGeoVol(refObject)));
-    expected = reshape(double(py.numpy.asarray(reference.Fld(refObject, "b", pyPoint))), 1, 3);
+    expected = reshape(double(py.numpy.asarray(reference.Field(refObject, "b", pyPoint))), 1, 3);
     verifyEqual(testCase, radia.Fld(object, "b", point), expected);
     clear deleteReference
 end
@@ -370,7 +370,7 @@ references = {refMagnet, refArc, refTrack};
 for index = 1:3
     refToken = references{index};
     verifyEqual(testCase, radia.ObjGeoVol(tokens(index)), double(reference.ObjGeoVol(refToken)));
-    expected = reshape(double(py.numpy.asarray(reference.Fld(refToken, "b", pyPoint))), 1, 3);
+    expected = reshape(double(py.numpy.asarray(reference.Field(refToken, "b", pyPoint))), 1, 3);
     verifyEqual(testCase, radia.Fld(tokens(index), "b", point), expected);
 end
 
@@ -409,9 +409,9 @@ pyPoint = py.numpy.asarray(point);
 verifyEqual(testCase, radia.ObjGeoVol(extrusion), double(reference.ObjGeoVol(refExtrusion)));
 verifyEqual(testCase, radia.ObjGeoVol(cylinder), double(reference.ObjGeoVol(refCylinder)));
 verifyEqual(testCase, radia.Fld(extrusion, "b", point), ...
-    reshape(double(py.numpy.asarray(reference.Fld(refExtrusion, "b", pyPoint))), 1, 3));
+    reshape(double(py.numpy.asarray(reference.Field(refExtrusion, "b", pyPoint))), 1, 3));
 verifyEqual(testCase, radia.Fld(cylinder, "b", point), ...
-    reshape(double(py.numpy.asarray(reference.Fld(refCylinder, "b", pyPoint))), 1, 3));
+    reshape(double(py.numpy.asarray(reference.Field(refCylinder, "b", pyPoint))), 1, 3));
 verifyError(testCase, @() radia.ObjCylMag(center, 0.2, 0.4, 8, "q", magnetization), ...
     "radia:mex:Exception");
 clear deleteCylinder deleteExtrusion cleanup

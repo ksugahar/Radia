@@ -14,8 +14,11 @@ testCase.TestData.MultiMeshPath=writeTetraMesh(10);
 end
 function teardownOnce(testCase)
 if testCase.TestData.RemoveMatlabDirectory, rmpath(testCase.TestData.Path); end
-if isfile(testCase.TestData.MeshPath), delete(testCase.TestData.MeshPath); end
-if isfile(testCase.TestData.MultiMeshPath), delete(testCase.TestData.MultiMeshPath); end
+for name = ["MeshPath","MultiMeshPath"]
+    if isfield(testCase.TestData,name)
+        removeCheckedMesh(testCase.TestData.(name));
+    end
+end
 end
 function testVIMLinearization(testCase)
 A=[3 -1;-1 2]; b=[1;0.5]; C=[1 2]; dA=zeros(2,2,2); dA(1,:,:)=[0.4 0;0 0]; dA(2,:,:)=[0 0;0 0.3];
@@ -298,14 +301,14 @@ file=fopen(path,"w");
 if file<0, error("radia:test:MeshWrite","Could not create %s",path); end
 cleanup=onCleanup(@()fclose(file));
 fprintf(file,"mesh3d\ndimension\n3\ngeomtype\n0\n");
-fprintf(file,"facedescriptors\n1\n1 1 0 1 1\n");
+fprintf(file,"facedescriptors\n1\n1 1 0 -1 1\n");
 fprintf(file,"surfaceelements\n%d\n",4*count);
 faces=[1,2,3;1,4,2;2,4,3;3,4,1];
 for cellIndex=0:count-1
     vertices=4*cellIndex+(1:4);
     for faceIndex=1:4
         face=vertices(faces(faceIndex,:));
-        fprintf(file,"1 1 1 0 3 %d %d %d\n",face);
+        fprintf(file,"2 1 1 0 3 %d %d %d\n",face);
     end
 end
 fprintf(file,"volumeelements\n%d\n",count);
@@ -324,4 +327,12 @@ end
 fprintf(file,"pointelements\n0\nmaterials\n1\n1 air\n");
 fprintf(file,"bcnames\n1\n1 outer\nendmesh\n");
 clear cleanup
+checkTestVol(path,"outer","air");
+end
+
+function removeCheckedMesh(mesh)
+[folder, stem] = fileparts(mesh);
+for path = [mesh, fullfile(folder,stem+".vol-check.json")]
+    if isfile(path), delete(path); end
+end
 end

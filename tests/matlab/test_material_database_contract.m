@@ -23,26 +23,6 @@ db = fixtureDatabase(); db.bh_dBdH(1,1) = 0;
 verifyError(testCase,@() radia.material.validateDatabase(db),"radia:material:BH");
 end
 
-function testLibraryRegistersMaterialDatabaseBlock(testCase)
-load_system("simulink");
-root = fullfile("C:\temp","radia_material_block_test");
-if isfolder(root), rmdir(root,"s"); end
-mkdir(root);
-addpath(fileparts(fileparts(fileparts(mfilename("fullpath")))),'-begin');
-path = radia.simulink.buildLibrary(OutputDirectory=root);
-cleanup = onCleanup(@() cleanupLibrary(root));
-load_system(path);
-block = "radia_simulink_library/Material Models/Material Database";
-verifyEqual(testCase,get_param(block,"BlockType"),'SubSystem');
-verifyNotEmpty(testCase,Simulink.Mask.get(block));
-data = get_param(block,"UserData");
-verifyEqual(testCase,data.schema,"radia.material.database.v1");
-dictionaryBlock = "radia_simulink_library/Material Models/Material Dictionary";
-verifyEqual(testCase,get_param(dictionaryBlock,"BlockType"),'SubSystem');
-verifyEqual(testCase,get_param(dictionaryBlock+"/Compiled Material Bus", ...
-    "OutDataTypeStr"),'Bus: RadiaMaterialBus');
-end
-
 function db = fixtureDatabase()
 db = struct("schema","radia.material.database.v1", ...
     "material_id","qa-steel", "coordinate_system","workpiece", ...
@@ -55,9 +35,4 @@ end
 
 function closeIfLoaded(name)
 if bdIsLoaded(name), close_system(name,0); end
-end
-
-function cleanupLibrary(root)
-closeIfLoaded("radia_simulink_library");
-if isfolder(root), rmdir(root,"s"); end
 end

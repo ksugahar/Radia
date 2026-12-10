@@ -8,7 +8,7 @@ classdef test_radiafield_mex < matlab.unittest.TestCase
         function setupField(testCase)
             root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(root, 'matlab')));
+                fullfile(root, 'packages', 'radia-simulink', 'matlab')));
             radia.setup();
             radia.UtiDelAll();
             testCase.addTeardown(@() radia.UtiDelAll());
