@@ -1,14 +1,6 @@
 """Solid round permanent-magnet GEOMETRY for Radia (cylinder, sphere).
 
-WHY THIS EXISTS
----------------
-Radia's ``ObjArcPgnMag`` (surface-of-revolution) HEAP-CORRUPTS (Windows
-0xC0000374) when the revolved cross-section TOUCHES THE ROTATION AXIS (r=0) --
-i.e. for any SOLID body of revolution.  An annular cross-section (r>0) builds,
-but it bores a hole on the axis, so the ON-AXIS field then reads the air-bore
-demag field (negative) instead of the solid interior field.  Solid cylinders /
-spheres are therefore built here from ``ObjThckPgn`` (extruded regular N-gon) --
-no revolve, no axis singularity, correct on-axis field.
+Cylinders use extruded regular polygons and spheres use stacked disks.
 
 UNITS
 -----
@@ -37,7 +29,7 @@ def _ngon(cu, cv, R, n):
 def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
     """Solid cylinder magnet as an extruded regular ``nseg``-gon.
 
-    Avoids the ObjArcPgnMag axis crash; the polygon faceting error in the field
+    The polygon faceting error in the field
     is O(1/nseg^2) (nseg=72 -> ~1e-3).
 
     Args:
