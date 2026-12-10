@@ -1,0 +1,42 @@
+name: Radia Linux CPU wheel
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_validation_test:
+        description: Run the optional validation suite
+        type: boolean
+        default: false
+      full_slow:
+        description: Include slow tests in the optional validation suite
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux-cpu-wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      INTEL_COMPILER_PACKAGE: intel-oneapi-compiler-dpcpp-cpp-2026.1
+      RUN_VALIDATION_TESTS: ${{ inputs.run_validation_test || inputs.full_slow }}
+      RUN_SLOW_TESTS: ${{ inputs.full_slow }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the Linux CPU wheel
+        run: bash tools/ci_linux_cpu_wheel.sh
+      - name: Upload test and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radia-linux-cpu-evidence
+          path: ${{ runner.temp }}/radia-linux/evidence
+          if-no-files-found: error
+      - name: Upload the passing wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: radia-linux-cpu-wheel
+          path: ${{ runner.temp }}/radia-linux/wheelhouse/*.whl
+          if-no-files-found: error
