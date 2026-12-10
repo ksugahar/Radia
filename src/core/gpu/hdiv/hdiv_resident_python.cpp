@@ -163,9 +163,16 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         throw py::value_error("CPU HACApK geometry is required for ACA and rejected for other storage");
     if (!acaPartition.is_none()) {
         const auto plan=py::cast<py::tuple>(acaPartition);
-        if (plan.size()!=4 || py::cast<std::size_t>(plan[0])!=input.acaLeafSize ||
+        if (plan.size()!=5 || py::cast<std::size_t>(plan[0])!=input.acaLeafSize ||
             py::cast<double>(plan[1])!=input.acaEta)
             throw py::value_error("ACA geometry settings differ from the requested partition");
+        auto digest=py::module_::import("hashlib").attr("sha256")();
+        for (const py::array& array : {py::array(cells),py::array(faces),py::array(host),py::array(kind),py::array(expo)}) {
+            digest.attr("update")(py::bytes(std::to_string(array.nbytes())+":"));
+            digest.attr("update")(py::memoryview(array));
+        }
+        if (py::cast<std::string>(digest.attr("hexdigest")())!=py::cast<std::string>(plan[4]))
+            throw py::value_error("ACA partition belongs to different charge geometry");
         input.acaPermutation=integers(typed(plan[2],"ACA permutation",std::int32_t{}));
         input.acaBlocks=integers(typed(plan[3],"ACA blocks",std::int32_t{}));
     }
