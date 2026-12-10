@@ -184,7 +184,7 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
         RADIA_PRIMA_POTRS(&uplo, &m, &one, S.data(), &m, Vn.data(), &m, &info);
         if (info != 0) throw std::runtime_error("peec_prima: dpotrs info " + std::to_string(info));
         // Recover I = K^-1 f - (K^-1 A^T) V using the lift from Schur assembly.
-        cblas_dgemv(CblasColMajor, CblasNoTrans, n, m, -1.0, Y.data(), n,
+        cblas_dgemv(CblasRowMajor, CblasTrans, m, n, -1.0, Y.data(), n,
                     Vn.data(), 1, 1.0, t.data(), 1);
         w.resize(dim);
         std::copy(t.begin(), t.end(), w.begin());
