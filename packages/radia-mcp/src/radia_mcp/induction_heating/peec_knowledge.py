@@ -12,12 +12,11 @@ IH_PEEC_ROUTES = """
 # IH PEEC routes
 
 PEEC (coil filaments) and ESIM (nonlinear surface impedance) are the main
-For rotating workpieces of revolution, the weak PEEC-BEM P1 result's
-``incident_potential_sol`` pair supplies the coil excitation to
-``radia.ih_axisym_esim.solve_peec_axisym_esim_heat``. Both sidecars bind
-the complex peak magnetic scalar potential to the checked source mesh.
-For a single bore the loop-extension result also supplies the coil-linked
-flux components for the meridian Faraday constraint.
+For rotating workpieces of revolution, the regular ESIM workflow is
+``python -m radia.panels.calc_ih case.json``. It evaluates the coil on the
+checked source surface and reduces its complex incident field to the meridian.
+For a single bore it also reduces the coil-linked flux for the Faraday
+constraint. Use ``--route 3d`` for a non-axisymmetric workpiece.
 
 Radia routes for induction heating. The PEEC coil enters the IH workflow in
 two production couplings:
