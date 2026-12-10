@@ -76,7 +76,7 @@ def test_cpu_build_failure_skips_all_cuda_and_exports_diagnostic(tmp_path, monke
     replies = [
         (0, source), (0, ""), (0, "nvcc"), (0, "msvc"),
         (0, "Quadro RTX 5000, 582.78, 7.5"), (0, "fork verified"),
-        (1, r"C:\Users\Runner Account\source\file.cpp(42): fatal error: target missing"),
+        (1, r"Q:\Example\Runner Account\source\file.cpp(42): fatal error: target missing"),
     ]
 
     class Process:
