@@ -9,6 +9,7 @@ import numpy as np
 # Import coil model (defines mm = 1e-3)
 from coil_model import create_beam_steering_coil, mm
 
+import ngsolve as ng
 import radia
 
 print("=" * 70)
@@ -119,7 +120,8 @@ def export_field_to_gmsh(coil_obj, grid_params, filename):
 	)
 	mesh = Mesh(geometry.GenerateMesh(maxh=spacing))
 	points = [[float(value) for value in vertex.point] for vertex in mesh.vertices]
-	B_mT = np.asarray(radia.Field(coil_obj, 'b', points), dtype=float) * 1000.0
+	with ng.TaskManager():
+		B_mT = np.asarray(radia.Field(coil_obj, 'b', points), dtype=float) * 1000.0
 
 	output = f"{filename}.msh"
 	post = GmshPostExport(mesh)

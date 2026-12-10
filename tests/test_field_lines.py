@@ -228,6 +228,27 @@ def test_lines_step_across_refraction_but_stop_where_the_direction_reverses():
     assert record["interface_crossings"] == 0, record
 
 
+@pytest.mark.parametrize("explicit", [False, True])
+def test_parallel_lines_batch_interface_probes(explicit):
+    """Guards: synchronized interface searches share one field call per round."""
+    field = _layered([0.0, 0.0, 1.0], [1.0, 0.0, 1.0])
+    kwargs = dict(step_m=0.01, max_steps=12, both_directions=False, closure=False)
+    if explicit:
+        kwargs["interfaces"] = [lambda p: p[:, 2]]
+    seeds = [[0.0, float(y), -0.005] for y in range(4)]
+    single, single_record = trace_field_lines(field, seeds[:1], **kwargs)
+    lines, record = trace_field_lines(field, seeds, **kwargs)
+    event_key = "interface_events" if explicit else "interface_crossings"
+    assert single_record[event_key] == 1
+    assert record[event_key] == len(lines) == len(seeds)
+    assert record["field_calls"] == single_record["field_calls"], record
+    assert record["field_points"] == len(lines) * single_record["field_points"]
+    for line, seed in zip(lines, seeds):
+        np.testing.assert_array_equal(line.points_m, single[0].points_m + [0, seed[1], 0])
+        np.testing.assert_array_equal(line.field_T, single[0].field_T)
+        assert line.reasons == single[0].reasons
+
+
 def test_the_interface_corner_is_a_vertex_and_both_crossings_count():
     """Guards: a crossed jump is kept in the polyline (Codex review of cbfab66c1).
 

@@ -634,8 +634,10 @@ diagnostic figures on two matplotlib panels:
                              s_span=(0.0, 1.0e6),
                              max_step=1e3, n_eval=2000)
     points = np.column_stack((xy, np.zeros(len(xy))))
-    Az = radia.Field(magnet, 'az', points)
-    Bx, By, _ = radia.Field(magnet, 'b', points).T
+    import ngsolve
+    with ngsolve.TaskManager():
+        Az = radia.Field(magnet, 'az', points)
+        Bx, By, _ = radia.Field(magnet, 'b', points).T
 
     # Two panels: left = trajectory, right = s vs B
     fig, axes = plt.subplots(1, 2, figsize=(8 / 2.54, 4 / 2.54))

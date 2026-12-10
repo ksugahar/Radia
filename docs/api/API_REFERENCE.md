@@ -661,6 +661,7 @@ Phi = radia.Field(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 ### Field - Unified Field Computation (Batch)
 
 `radia.Field()` auto-detects single-point vs batch from input shape:
+For large batches, wrap the call in `ngsolve.TaskManager()` for parallel evaluation.
 
 ```python
 # Single point: shape (3,) -> returns array

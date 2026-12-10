@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.5.2
+
+- Wrap large `radia.Field` batches or field-line tracing in `ngsolve.TaskManager()`
+  for parallel field evaluation. Calls outside a task region run serially.
+
 ## 5.5.1 - 2026-12-10
 
 - Add a manylinux x86_64 CPU wheel alongside the Windows CPU wheel for Python 3.12,

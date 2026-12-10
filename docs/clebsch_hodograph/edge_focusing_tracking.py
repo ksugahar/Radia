@@ -554,7 +554,8 @@ def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
     ys = np.linspace(-ymax, ymax, ny)
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     pts = np.column_stack([X.ravel(), Y.ravel(), np.zeros(X.size)])
-    Bz = np.asarray(radia.Field(top, "b", pts))[:, 2].reshape(X.shape)
+    with ng.TaskManager():
+        Bz = np.asarray(radia.Field(top, "b", pts))[:, 2].reshape(X.shape)
     ne = int(mesh.ne)
     radia.UtiDelAll()
     return xs, ys, Bz, ne

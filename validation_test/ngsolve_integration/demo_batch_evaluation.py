@@ -134,7 +134,8 @@ with TaskManager():
     # Single batch evaluation
     t0 = time.time()
     points_arr = np.array(points)
-    field_values = np.asarray(radia.Field(magnet, 'b', points_arr))
+    with TaskManager():
+        field_values = np.asarray(radia.Field(magnet, 'b', points_arr))
     t_batch = time.time() - t0
 
     print(f"     Time: {t_batch*1000:.1f} ms")
