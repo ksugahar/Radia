@@ -22,7 +22,7 @@ def decide(paths, blobs=None, event="pull_request", raw=None):
             return (blobs or {})[args[1]]
         raise AssertionError(args)
     payload = {"pull_request": {"base": {"sha": "base"}}, "before": "base"}
-    return impact.gpu_required_for_event(event, payload, git, impact.manifest())[0]
+    return impact.simulink_gpu_required_for_event(event, payload, git, impact.manifest())[0]
 
 
 @pytest.mark.parametrize("path", [
@@ -93,7 +93,7 @@ def test_qualification_and_unknown_events_never_skip_gpu(event):
 
 
 def test_bad_event_and_comparison_fail_closed():
-    assert impact.gpu_required_for_event("pull_request", {}, None, {})[0]
+    assert impact.simulink_gpu_required_for_event("pull_request", {}, None, {})[0]
     assert decide([], raw="R100\0truncated\0")
 
 
@@ -116,7 +116,7 @@ def test_cli_emits_separate_gpu_output(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setattr(impact, "required_for_event", lambda *args: (True, "distribution selected"))
-    monkeypatch.setattr(impact, "gpu_required_for_event", lambda *args: (False, "no GPU inputs"))
+    monkeypatch.setattr(impact, "simulink_gpu_required_for_event", lambda *args: (False, "no GPU inputs"))
     impact.main(["--lane", "radia-simulink"])
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     assert values["required"] == "true"
@@ -163,7 +163,7 @@ def test_main_push_cannot_reuse_cpu_only_pr_and_receipt_records_gpu(tmp_path, mo
     monkeypatch.setenv('GITHUB_EVENT_NAME', 'push')
     monkeypatch.setenv('GITHUB_OUTPUT', str(tmp_path / 'output'))
     monkeypatch.setattr(impact, 'required_for_event', lambda *args: (True, 'selected'))
-    monkeypatch.setattr(impact, 'gpu_required_for_event', lambda *args: (True, 'push qualification'))
+    monkeypatch.setattr(impact, 'simulink_gpu_required_for_event', lambda *args: (True, 'push qualification'))
     calls = []
 
     class Loader:

@@ -562,6 +562,28 @@ def _required_for_event(lane,event_name,event,git,data):
 
 
 def gpu_required_for_event(event_name, event, git, data):
+    """Project the workstation GPU agreement workflow's manifest triggers."""
+    try:
+        events = data['lanes']['gpu-agreement']['events']
+        if event_name == 'workflow_dispatch':
+            return True, 'manual GPU agreement'
+        if event_name != 'push':
+            return False, 'event does not trigger workstation GPU agreement'
+        projection = events['push']
+        if event['ref'] not in {'refs/heads/' + branch for branch in projection['branches']}:
+            return False, 'push outside GPU agreement branches'
+        base = event['before']
+        if not base or set(base) == {'0'}:
+            raise ValueError('missing comparison base')
+        paths = changed_paths(git('diff', '--name-status', '-z', '--find-renames', base, 'HEAD', '--'))
+        if any(CONTRACT.selected(path, projection) for path in paths):
+            return True, 'CUDA agreement input changed'
+        return False, 'no CUDA agreement inputs changed'
+    except Exception as exc:
+        return True, f'GPU impact unknown ({type(exc).__name__}); fail closed'
+
+
+def simulink_gpu_required_for_event(event_name, event, git, data):
     """Select GPU execution, independently of distribution/CPU lane ownership."""
     try:
         if event_name not in ('push', 'pull_request') or event.get('ref', '').startswith('refs/tags/'):
@@ -639,7 +661,7 @@ def main(argv=None):
         if args.lane not in data["lanes"]: raise ValueError("unknown lane")
         required, reason = required_for_event(args.lane, os.environ["GITHUB_EVENT_NAME"], event, git, data)
         if args.lane == "radia-simulink":
-            gpu_required, gpu_reason = gpu_required_for_event(os.environ["GITHUB_EVENT_NAME"], event, git, data)
+            gpu_required, gpu_reason = simulink_gpu_required_for_event(os.environ["GITHUB_EVENT_NAME"], event, git, data)
         if args.tree_reuse:
             spec = importlib.util.spec_from_file_location('ci_tree_receipt', root / 'tools/ci_tree_receipt.py')
             receipt = importlib.util.module_from_spec(spec)

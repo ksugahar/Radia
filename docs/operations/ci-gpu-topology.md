@@ -12,7 +12,7 @@ compiler version in the Actions job summary.
 | Linux x86 CPU checks | Supercomputer x86 CPU partition, outside CI |
 | Linux GPU development, validation and timing | Supercomputer GB200 partition, outside CI |
 
-The Windows job links the workstation target and runs small agreement cases.
+The Windows job links the workstation target and runs small agreement cases. It starts on main pushes that touch CUDA agreement inputs or by manual dispatch.
 The data-center and GB200 targets are compile-only. Windows wheels carry the CPU payload.
 The GPU speed comparison uses 16 Grace CPU cores on the same GB200 node,
 with identical inputs and both routes measured in one job.
