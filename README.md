@@ -111,10 +111,10 @@ model. A solver residual alone does not establish physical accuracy.
 
 ## Quick start
 
-The PyPI wheel targets **Windows x64**, **Python 3.12**, and
-**NGSolve/Netgen 6.2.2608**. Linux is distributed as source only: check out a
-release tag from GitHub and build it with `tools/build_linux.py` (see
-[Linux HPC source builds](docs/compilation/linux-hpc.md)). AI agents can follow
+Radia 5.5.1 provides **Windows x64** and **manylinux x86_64** CPU wheels for
+**Python 3.12** with the pinned **NGSolve/Netgen 6.2.2608** fork. The wheels
+exclude CUDA. For a site-specific Linux build, see
+[Linux HPC source builds](docs/compilation/linux-hpc.md). AI agents can follow
 [the Linux build skill](.agents/skills/linux-build/SKILL.md) and, on Flow2,
 [the Flow2 build skill](.agents/skills/flow2-build/SKILL.md). These skills live
 on `main`; read the latest copy before each Linux build, even for an older tag.

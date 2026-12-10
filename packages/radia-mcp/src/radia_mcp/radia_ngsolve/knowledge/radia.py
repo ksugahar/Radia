@@ -2799,15 +2799,9 @@ is `tools/release_quad.py` and the `release_workflow` MCP topic.
 
 ## Release Checklist
 
-Do not use a handwritten generic checklist. Run impact preflight, keep package
-commits/tags distribution-specific, and use the checked release orchestrator:
-
-```powershell
-python tools/ci_preflight.py
-pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -Rebuild -Test
-pwsh -NoProfile -ExecutionPolicy Bypass -File Build_Wheel.ps1 -DryRun
-python tools/release_quad.py done --source-sha <full-sha> --manifest <candidate-json> --release-source <clean-checkout>
-```
+Run the impact preflight before pushing. Dispatch the hosted Windows and Linux
+CPU wheel lanes at the same main SHA with `run_adopted_validation=true`.
+`release.yml` verifies the two run receipts without uploading in dry-run mode.
 
 Freeze the candidate SHA and dependencies. Both hosted CPU wheels, Windows
 and manylinux x86_64, must pass their suites and every adopted case.
