@@ -1,6 +1,6 @@
 """Guards: the Cubit converter writes and protects versioned VOL provenance.
 
-Assumes: matching Netgen Python bindings; Cubit and the mesh writer are mocked.
+Assumes: Cubit and Netgen conversion are mocked.
 """
 
 from hashlib import sha256
@@ -15,7 +15,13 @@ import pytest
 
 @pytest.fixture
 def converter(monkeypatch):
-    pytest.importorskip("netgen.meshing")
+    netgen = ModuleType("netgen")
+    meshing = ModuleType("netgen.meshing")
+    meshing.AttachCallbackGeometry = None
+    meshing.SetCurveSegmentParameters = None
+    netgen.meshing = meshing
+    monkeypatch.setitem(sys.modules, "netgen", netgen)
+    monkeypatch.setitem(sys.modules, "netgen.meshing", meshing)
     # The provenance contract is independent of the native Radia solver.
     package = ModuleType("_provenance_radia")
     package.__path__ = [str(Path(__file__).resolve().parents[1] / "src/radia")]
