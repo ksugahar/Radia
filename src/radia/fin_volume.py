@@ -618,7 +618,12 @@ def solve_fin_volume_gpu(lattice, *, frequency, sigma, current_A, box_order=BOX_
     currents, node voltages and scalars come back. Raises when CUDA, the
     module or the solve fails; there is no CPU fallback.
     """
-    from radia.gpu import _native
+    try:
+        from radia.gpu import _native
+    except ModuleNotFoundError as error:
+        if error.name != "radia.gpu":
+            raise
+        raise RuntimeError("radia-gpu is not installed") from error
 
     if frequency <= 0 or sigma <= 0:
         raise ValueError("fin-volume needs frequency > 0 and sigma > 0")

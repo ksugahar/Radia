@@ -2886,7 +2886,12 @@ def run_inductance(args):
     backend = getattr(args, "backend", "cpu")
     if backend == "gpu":
         import sys
-        from radia.peec_bem_gpu import solve_weak_peec_gpu
+        try:
+            from radia.peec_bem_gpu import solve_weak_peec_gpu
+        except ModuleNotFoundError as error:
+            if error.name != "radia.peec_bem_gpu":
+                raise
+            raise RuntimeError("radia-gpu is not installed") from error
         return solve_weak_peec_gpu(args, sys.modules[__name__])
     if backend != "cpu":
         raise ValueError("Backend must be cpu or gpu")
