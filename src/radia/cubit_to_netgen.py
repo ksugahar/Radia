@@ -1,8 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Convert the current headless Cubit model into an in-memory Netgen mesh.
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from hashlib import file_digest, sha256
+from importlib.metadata import PackageNotFoundError, version
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter
 from weakref import WeakKeyDictionary
 from math import dist, isfinite
 
@@ -94,6 +103,86 @@ def is_live(mesh):
 
 def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None):
     return build_with_metadata(order, periodic, kelvin_translation, kelvin_match)[0]
+
+
+def _digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def _converter_identity():
+    source = Path(__file__).resolve()
+    root = source.parents[2]
+    try:
+        radia_version = version("radia")
+    except PackageNotFoundError:
+        radia_version = sys.modules[__package__].__version__
+    commit = None
+    if (root / ".git").exists() and source.is_relative_to(root / "src"):
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True, timeout=15
+        ).strip()
+    return {"version": radia_version, "git_sha": commit}
+
+
+def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_match=None):
+    """Open a saved Cubit model and write its VOL and provenance JSON.
+
+    The source is opened afresh in the initialized headless Cubit session.
+    The destination and its companion must be unused. Returns the companion.
+    """
+    source, output = Path(cub5).resolve(), Path(output).resolve()
+    if source.suffix.lower() != ".cub5" or output.suffix.lower() != ".vol":
+        raise ValueError("Expected a .cub5 source and .vol destination")
+    if any(character in source.as_posix() for character in '"\r\n'):
+        raise ValueError("Cubit source path contains a quote or newline")
+    companion = Path(str(output) + ".json")
+    for path in (output, companion):
+        if os.path.lexists(path):
+            raise FileExistsError(path)
+    cubit = _current_cubit()
+    source_digest = _digest(source)
+    started = perf_counter()
+    if not cubit.cmd(f'open "{source.as_posix()}"'):
+        raise RuntimeError(f"Cubit could not open {source}")
+    journal = cubit.get_cubfile_journal()
+    journal_hash = sha256("\n".join(journal).encode("utf-8")).hexdigest() if journal else None
+    mesh, record = build_with_metadata(order, periodic, kelvin_translation, kelvin_match)
+    order = record["order"]
+    with TemporaryDirectory(prefix=".cubit-vol-", dir=output.parent) as folder:
+        staged_vol = Path(folder) / output.name
+        staged_json = Path(folder) / companion.name
+        mesh.Save(str(staged_vol))
+        if _digest(source) != source_digest:
+            raise RuntimeError(f"Cubit source changed during conversion: {source}")
+        record["export_time_s"] = round(perf_counter() - started, 3)
+        record["provenance"] = {
+            "schema": "radia.cubit-vol.v1",
+            "cub5_sha256": source_digest,
+            "journal_commands_sha256": journal_hash,
+            "cubit_version": str(cubit.get_version()),
+            "platform": {"os": platform.system(), "machine": platform.machine()},
+            "python_version": platform.python_version(),
+            "converter": _converter_identity(),
+            "fork": {name: version(name) for name in ("netgen-mesher-radia", "ngsolve-radia")},
+            "options": {
+                "order": order, "refit": order > 2,
+                "periodic": asdict(periodic) if periodic else None,
+                "kelvin_translation": kelvin_translation, "kelvin_match": kelvin_match,
+            },
+            "vol_sha256": _digest(staged_vol),
+        }
+        # Round trip tuples through JSON so callers and the companion agree.
+        contents = json.dumps(record, allow_nan=False)
+        staged_json.write_text(contents + "\n", encoding="utf-8", newline="\n")
+        os.link(staged_vol, output)
+        try:
+            os.link(staged_json, companion)
+        except BaseException:
+            if output.is_file() and os.path.samefile(staged_vol, output):
+                output.unlink()
+            raise
+    return json.loads(contents)
 
 
 
