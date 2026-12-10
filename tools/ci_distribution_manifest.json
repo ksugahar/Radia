@@ -787,6 +787,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "tools/verify_hosted_cpu_promotion.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
+      "pattern": "tools/verify_adopted_cpu_wheel.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": "tools/ci_linux_cpu_wheel.py",
       "owners": [
         "radia"
@@ -2780,6 +2792,12 @@
               "type": "boolean",
               "default": "false"
             },
+            "run_adopted_validation": {
+              "description": "Run the exact-wheel adoption gate",
+              "required": "false",
+              "default": "false",
+              "type": "boolean"
+            },
             "full_slow": {
               "description": "Include slow tests in the optional validation suite",
               "type": "boolean",
@@ -2854,6 +2872,12 @@
           "inputs": {
             "run_validation_test": {
               "description": "Run validation_test/ (manual heavy validation gate)",
+              "required": "false",
+              "default": "false",
+              "type": "boolean"
+            },
+            "run_adopted_validation": {
+              "description": "Run the exact-wheel adoption gate",
               "required": "false",
               "default": "false",
               "type": "boolean"
@@ -3378,18 +3402,29 @@
       "events": {
         "workflow_dispatch": {
           "inputs": {
-            "ci_run_id": {
-              "description": "Successful exact-tag native build run ID (no rebuild)",
+            "dry_run": {
+              "description": "Verify main candidate artifacts without uploading",
+              "required": "true",
+              "default": "true",
+              "type": "boolean"
+            },
+            "windows_run_id": {
+              "description": "Successful main build run ID (windows)",
               "required": "true",
               "type": "string"
             },
-            "wheel_sha256": {
-              "description": "SHA-256 of the published wheel, the validated hosted Windows CPU lane artifact",
+            "windows_wheel_sha256": {
+              "description": "SHA-256 of the exact CPU wheel (windows)",
               "required": "true",
               "type": "string"
             },
-            "acceptance_commit": {
-              "description": "Full main-reachable commit holding the validation acceptance record and the required release-lane receipts",
+            "linux_run_id": {
+              "description": "Successful main build run ID (linux)",
+              "required": "true",
+              "type": "string"
+            },
+            "linux_wheel_sha256": {
+              "description": "SHA-256 of the exact CPU wheel (linux)",
               "required": "true",
               "type": "string"
             }

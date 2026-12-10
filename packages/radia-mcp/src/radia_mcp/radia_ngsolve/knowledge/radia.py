@@ -2788,7 +2788,8 @@ Routine source CI and native release CI are deliberately separate:
 | `radia.yml` | affected pushes/PRs | fast hosted policy and regression gates |
 | `policy-lint.yml` | non-MCP pushes/PRs | portable source-policy checks |
 | `radia-mcp-matrix.yml` | MCP changes | impact-selected MCP tests/selftests |
-| `build-test.yml` | `v*` tag or manual dispatch | isolated Windows CPU wheel build and tests on `windows-2022` |
+| `build-test.yml` | manual dispatch | Windows CPU wheel build and tests on `windows-2022` |
+| `linux-cpu-wheel.yml` | manual dispatch | manylinux x86_64 CPU wheel build and tests |
 | package workflows | package-specific paths/tags | independent distribution checks/releases |
 
 `validation_test/` is not part of routine CI. Run it manually when numerical,
@@ -2808,11 +2809,11 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build_Wheel.ps1 -DryRun
 python tools/release_quad.py done --source-sha <full-sha> --manifest <candidate-json> --release-source <clean-checkout>
 ```
 
-Freeze the candidate SHA and dependencies. The `cpu` lane supplies the hosted
-Windows CPU wheel built on `windows-2022`, with its suite and every adopted
-validation case passing on that wheel. The optional `linux-python-gpu` lane
-supports a GPU claim only with passing GB200 evidence at the same SHA. Otherwise
-the release notes mark the GPU route experimental. The manifest binds submitted
+Freeze the candidate SHA and dependencies. Both hosted CPU wheels, Windows
+and manylinux x86_64, must pass their suites and every adopted case.
+Use `release.yml` to verify both run IDs and SHA-256 digests. The CPU wheels exclude CUDA.
+Release radia-gpu after radia once GB200 passes at the GPU package SHA, then
+release radia-simulink. The manifest binds submitted
 receipts to that SHA and the verified artifacts. The independent release owner
 checks the evidence before publication. Simulink follows its own package gate.
 

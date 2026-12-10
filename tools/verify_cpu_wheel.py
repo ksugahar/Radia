@@ -3,9 +3,14 @@ from __future__ import annotations
 
 import argparse
 from email.parser import Parser
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import os
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import zipfile
 
 
@@ -15,7 +20,67 @@ import zipfile
 CIRCUIT_SIMULATOR_PACKAGE = re.compile(r'(?:py)?[a-z]{0,3}spice(?:sim)?')
 
 
-def verify(path: Path) -> dict:
+CUDA_FRONTENDS = {"_cuda_runtime", "_cuda_runtime_windows", "gpu", "fem_gpu", "hdiv_gpu", "peec_bem_gpu"}
+CUDA_LIBRARY = re.compile(
+    rb"(?:lib)?(?:nvcuda|cuda(?:rt)?|cublas(?:lt)?|cusolver|cusparse|cudss|nvrtc|nvjitlink|cufft|curand|cudnn)"
+    rb"[_0-9]*\.(?:dll|so)(?:\.[0-9.]+)?\b", re.IGNORECASE)
+
+
+def cuda_member(name):
+    member = PurePosixPath(name.lower())
+    return (
+        member.suffix in {".ptx", ".cubin", ".fatbin", ".cu", ".cuh"}
+        or bool(CUDA_LIBRARY.fullmatch(member.name.encode()))
+        or (member.parts and member.parts[0] == "radia" and (
+            member.stem in CUDA_FRONTENDS
+            or bool(re.match(r"^_(gpu_|hdiv_cuda|fem_cuda|peec_(?:fin|hacapk|bem)_cuda)", member.name))))
+    )
+
+
+def cuda_metadata(line):
+    line = line.lower()
+    return line == "provides-extra: gpu" or (
+        line.startswith("requires-dist:") and
+        (re.match(r"requires-dist:\s*nvidia[-_.]", line) or re.search(r"\bextra\s*==\s*['\"]gpu['\"]", line))
+    )
+
+
+def strip_cuda(path):
+    """Repack an owned release wheel and regenerate its RECORD."""
+    with TemporaryDirectory(dir=path.parent) as temp:
+        root = Path(temp)
+        subprocess.run([sys.executable, "-m", "wheel", "unpack", str(path),
+                        "--dest", str(root)], check=True)
+        unpacked, = root.iterdir()
+        metadata, = unpacked.glob("*.dist-info/METADATA")
+        header, separator, body = metadata.read_text(encoding="utf-8").partition("\n\n")
+        clean = "\n".join(line for line in header.splitlines() if not cuda_metadata(line))
+        metadata.write_text(clean + separator + body, encoding="utf-8", newline="\n")
+        for file in unpacked.rglob("*"):
+            if file.is_file() and cuda_member(file.relative_to(unpacked).as_posix()):
+                file.unlink()
+        subprocess.run([sys.executable, "-m", "wheel", "pack", str(unpacked),
+                        "--dest-dir", str(root)], check=True)
+        repacked = root / path.name
+        verify(repacked, cuda_free=True)
+        os.replace(repacked, path)
+
+
+def verify_import():
+    import importlib.metadata
+    import importlib.util
+    import radia
+
+    if not Path(radia.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
+        raise ValueError("Radia import is outside the wheel environment")
+    if any(importlib.util.find_spec(f"radia.{name}") for name in CUDA_FRONTENDS):
+        raise ValueError("CUDA frontend or loader is importable from the CPU environment")
+    if any(d.metadata["Name"].lower().startswith("nvidia-") for d in importlib.metadata.distributions()):
+        raise ValueError("The CPU import test environment contains CUDA runtime distributions")
+
+
+
+def verify(path: Path, *, cuda_free=False) -> dict:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -53,6 +118,18 @@ def verify(path: Path) -> dict:
             dependency = re.sub(r'[-_.]+', '-', dependency).lower()
             if dependency in {'radia-simulink', 'matlab', 'matlabengine', 'matlab-engine-for-python'}:
                 forbidden.append('Requires-Dist: ' + requirement)
+        if cuda_free:
+            cuda = [name for name in names if cuda_member(name)]
+            for name in names:
+                member = PurePosixPath(name)
+                if member.suffix.lower() in {".dll", ".pyd", ".so", ".dylib"} or ".so." in member.name:
+                    data = archive.read(name)
+                    if CUDA_LIBRARY.search(data) or b".nv_fatbin" in data:
+                        cuda.append(name)
+            cuda.extend(line for line in archive.read(metadata_paths[0]).decode("utf-8").split("\n\n", 1)[0].splitlines()
+                        if cuda_metadata(line))
+            if cuda:
+                raise ValueError("CPU wheel contains CUDA content: " + ", ".join(cuda))
         if gpu_payloads:
             raise ValueError('CPU wheel contains GPU payload: ' + ', '.join(gpu_payloads))
         if retired_equation:
@@ -67,5 +144,17 @@ def verify(path: Path) -> dict:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('wheel', type=Path)
+    parser.add_argument("--cuda-free", action="store_true")
+    parser.add_argument("--strip-cuda", action="store_true")
+    parser.add_argument("--verify-import", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(verify(args.wheel), indent=2))
+    if args.strip_cuda:
+        strip_cuda(args.wheel)
+    report = verify(args.wheel, cuda_free=args.cuda_free or args.strip_cuda)
+    if args.verify_import:
+        verify_import()
+        report["runtime_qualified"] = True
+        report["cuda_free"] = args.cuda_free or args.strip_cuda
+        with args.wheel.open("rb") as stream:
+            report["wheel_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    print(json.dumps(report, indent=2))

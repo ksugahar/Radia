@@ -280,3 +280,52 @@ def test_cpu_wheel_keeps_generic_spice_export_modules(tmp_path, member):
         archive.writestr('radia-5.3.1.dist-info/METADATA', 'Metadata-Version: 2.1\nName: radia\nVersion: 5.3.1\n')
         archive.writestr(member, '# generic export')
     assert guard.verify(wheel)['gpu_integration_absent'] is True
+
+
+def test_cpu_release_repack_removes_cuda_and_preserves_cpu_payload(tmp_path):
+    import importlib.util
+    import subprocess
+    from zipfile import ZipFile
+
+    spec = importlib.util.spec_from_file_location("cpu_wheel_guard", ROOT / "tools/verify_cpu_wheel.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    unpacked = tmp_path / "radia"
+    package = unpacked / "radia"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("# CPU", encoding="utf-8")
+    (package / "_cuda_runtime.py").write_text("# loader", encoding="utf-8")
+    (package / "_gpu_csr.so").write_bytes(b"CUDA")
+    (package / "kernels.ptx").write_bytes(b"CUDA")
+    metadata = unpacked / "radia-5.5.1.dist-info"
+    metadata.mkdir()
+    (metadata / "METADATA").write_text(
+        'Metadata-Version: 2.1\nName: radia\nVersion: 5.5.1\n'
+        'Provides-Extra: gpu\nRequires-Dist: nvidia-cuda-runtime-cu12; extra == "gpu"\n',
+        encoding="utf-8")
+    (metadata / "WHEEL").write_text("Wheel-Version: 1.0\nTag: cp312-cp312-win_amd64\n", encoding="utf-8")
+    subprocess.run([sys.executable, "-m", "wheel", "pack", str(unpacked), "-d", str(tmp_path)], check=True)
+    wheel, = tmp_path.glob("*.whl")
+    with pytest.raises(ValueError, match="CUDA content"):
+        guard.verify(wheel, cuda_free=True)
+    guard.strip_cuda(wheel)
+    assert guard.verify(wheel, cuda_free=True)["passed"]
+    with ZipFile(wheel) as archive:
+        assert archive.read("radia/__init__.py") == b"# CPU"
+        record, = [name for name in archive.namelist() if name.endswith(".dist-info/RECORD")]
+        assert b"_cuda_runtime" not in archive.read(record)
+
+
+def test_cpu_release_rejects_cuda_linked_native_module(tmp_path):
+    import importlib.util
+    from zipfile import ZipFile
+
+    spec = importlib.util.spec_from_file_location("cpu_wheel_guard", ROOT / "tools/verify_cpu_wheel.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    wheel = tmp_path / "radia-5.5.1-cp312-cp312-manylinux_2_28_x86_64.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("radia-5.5.1.dist-info/METADATA", "Name: radia\nVersion: 5.5.1\n")
+        archive.writestr("radia/_radia_pybind.so", b"\x00libcudart.so.12\x00")
+    with pytest.raises(ValueError, match="CUDA content.*_radia_pybind"):
+        guard.verify(wheel, cuda_free=True)

@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -518,4 +519,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--hosted-cpu"]:
+        from verify_hosted_cpu_promotion import main as verify_hosted
+        del sys.argv[1]
+        verify_hosted()
+    else:
+        main()
