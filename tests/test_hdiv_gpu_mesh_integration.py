@@ -24,7 +24,7 @@ def api():
 
 
 @pytest.mark.parametrize("name",["hex_pair","tet_pyramid_hex"])
-def test_committed_receipt_still_binds_the_fixture(name):
+def test_committed_receipt_still_binds_the_fixture(name, monkeypatch):
     base = ROOT / "tests/fixtures/hdiv"
     receipt = (base / f"{name}.receipt.json").read_bytes()
     provenance = json.loads((base / f"{name}.receipt.json.provenance.json").read_bytes())
@@ -35,7 +35,16 @@ def test_committed_receipt_still_binds_the_fixture(name):
         hashlib.sha256(receipt).hexdigest(),
         provenance,
     )
-    api()._verify_mesh_receipt(*args)
+    module = api()
+    producer = json.loads(receipt)["ngsolve_version"]
+    runtime = module.metadata.version("ngsolve-radia")
+    if runtime != producer:
+        with pytest.raises(ValueError, match="checker/runtime ABI mismatch"):
+            module._verify_mesh_receipt(*args)
+    # Check the original evidence under its recorded ABI, independently of
+    # whether the installed CPU SDK can consume that historical GPU receipt.
+    monkeypatch.setattr(module.metadata, "version", lambda name: producer)
+    module._verify_mesh_receipt(*args)
 
 
 def fixture(tmp_path,compressed=False):

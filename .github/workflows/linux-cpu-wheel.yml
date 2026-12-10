@@ -22,10 +22,10 @@ permissions:
 
 jobs:
   linux-cpu-wheel:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      INTEL_COMPILER_PACKAGE: intel-oneapi-compiler-dpcpp-cpp-2026.1
+      INTEL_COMPILER_PACKAGE: intel-oneapi-compiler-dpcpp-cpp-2026.1-2026.1.1-325
       RUN_VALIDATION_TESTS: ${{ inputs.run_validation_test || inputs.full_slow }}
       RUN_ADOPTED_VALIDATION: ${{ inputs.run_adopted_validation }}
       RUN_SLOW_TESTS: ${{ inputs.full_slow }}

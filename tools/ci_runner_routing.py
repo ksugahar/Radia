@@ -129,7 +129,8 @@ def validate(root, manifest=None, mode=None):
         if key == 'gpu-agreement.yml:agreement':
             if labels != ['self-hosted', 'Windows', 'X64', 'gpu-agreement'] or rule['target'] != 'gpu-agreement':
                 raise ValueError(f'GPU agreement route changed: {key}')
-        elif labels not in ('ubuntu-latest', 'windows-2022') or rule['target'] != 'github-hosted':
+        elif (labels not in ('ubuntu-latest', 'windows-2022')
+              and (key, labels) != ('linux-cpu-wheel.yml:linux-cpu-wheel', 'ubuntu-24.04')) or rule['target'] != 'github-hosted':
             raise ValueError(f'hosted route changed: {key}')
         if rule.get('source_only'):
             declaration = manifest['light'].get(key)

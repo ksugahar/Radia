@@ -99,7 +99,7 @@ def test_reused_namespace_keeps_the_evaluator_unset(monkeypatch):
 
 
 def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
-    from radia import peec_bem_gpu
+    import importlib.util
 
     args = calc_inductance.build_argparser().parse_args([
         "--backend", "gpu", "--coil-solver", "peec", "--frequency", "7000",
@@ -113,9 +113,13 @@ def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
     def fail_cpu(*_):
         pytest.fail("GPU request invoked the CPU coil solve")
 
-    monkeypatch.setattr(peec_bem_gpu, "solve_weak_peec_gpu", fail_gpu)
     monkeypatch.setattr(calc_inductance, "_solve_coil_peec", fail_cpu)
-    with pytest.raises(RuntimeError, match="GPU extension unavailable"):
+    message = "radia-gpu is not installed"
+    if importlib.util.find_spec("radia.peec_bem_gpu") is not None:
+        from radia import peec_bem_gpu
+        monkeypatch.setattr(peec_bem_gpu, "solve_weak_peec_gpu", fail_gpu)
+        message = "GPU extension unavailable"
+    with pytest.raises(RuntimeError, match=message):
         calc_inductance.run_inductance(args)
 
 
@@ -131,5 +135,9 @@ def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
         "--coil-step", "not-read.step", "--vol", "not-read.vol",
         "--wp-loop-work-backend", loop_backend,
     ])
-    with pytest.raises(ValueError, match=message):
+    import importlib.util
+
+    missing = backend == "gpu" and importlib.util.find_spec("radia.peec_bem_gpu") is None
+    with pytest.raises(RuntimeError if missing else ValueError,
+                       match="radia-gpu is not installed" if missing else message):
         calc_inductance.run_inductance(args)
