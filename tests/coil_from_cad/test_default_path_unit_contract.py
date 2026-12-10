@@ -24,9 +24,13 @@ These tests pin both fixes:
 """
 
 import json
+import os
 
 import numpy as np
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
 
 def _make_torus_step(path, scale):
