@@ -17,6 +17,12 @@ src/radia/panels/calc_inductance.py argparse.
 ESIM_USAGE_OVERVIEW = """
 # ESIM — when to use it
 
+For a rotating workpiece of revolution, run
+`python -m radia.panels.calc_ih case.json`. The regular workflow averages
+the coil excitation and iterates meridian ESIM and heat. Use the explicit
+`--route 3d` for a non-axisymmetric workpiece. The 3D panel assembly
+options below describe that explicit route and its validation cases.
+
 ## Retained spatial example and interpretation
 
 `docs/esim_spatial/esim_spatial_demo.ipynb` retains the 2026-09-15

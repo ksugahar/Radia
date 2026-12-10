@@ -52,6 +52,9 @@ def induction_heating(topic: str = "all") -> str:
     """
     Get induction heating simulation documentation.
 
+    For a rotating workpiece of revolution, use the regular calc_ih workflow.
+    Select --route 3d explicitly for a non-axisymmetric workpiece.
+
     Complete workflow for electromagnetic induction heating analysis:
     EM eddy current solve -> Joule heat computation -> transient
     thermal analysis, including mesh loading, rotating workpiece,
@@ -139,7 +142,8 @@ def induction_heating_esim(topic: str = "all") -> str:
     solver in the IH workflow.  Sibling to `induction_heating_sibc` (which covers
     linear SIBC + general IH-solver architecture).
 
-    Covers the three production CLIs (calc_inductance.py,
+    The regular rotating-workpiece CLI is calc_ih.py. The detailed 3D
+    solver contracts cover calc_inductance.py,
     calc_fem_kelvin.py, calc_fem_coilmesh.py): CLI flag reference,
     BH-curve file format, scalar-vs-per-element decision, Karl-
     iteration tuning, JSON output schema, and troubleshooting.
@@ -210,22 +214,23 @@ def induction_heating_team36_validate(artifact_json: str, reference_json: str = 
 def new_ih_simulation(
     geometry: str, material: str = "steel", Backend: Literal["cpu", "gpu"] = "cpu",
 ) -> str:
-    """Set up a new induction heating simulation with an explicit PEEC+BEM backend."""
+    """Set up a new induction heating simulation with the regular meridian workflow."""
     if Backend not in ("cpu", "gpu"):
         raise ValueError("Backend must be cpu or gpu")
     return (
         f"Set up an induction heating simulation for: {geometry}\n"
         f"Material: {material}\n\n"
         "Use the induction_heating_peec, induction_heating_esim and induction_heating_sibc tools.\n"
-        "Key points (Simulink application plus headless solver contracts):\n"
-        "1. L + P_wp via weak coupling (PEEC coil, Telegen ΔL):\n"
-        f"     calc_inductance.py --backend {Backend} --coil-solver peec --coil-step <coil.step>\n"
-        "                         --vol <wp.vol>\n"
-        "2. L + P_wp + P_coil exact: calc_fem_coilmesh.py (FEM A-V)\n"
-        "3. All paths assume GAPPED torus (real port terminations)\n"
-        "4. For nonlinear steel: ESIM + Karl iteration\n"
-        "   (--impedance-model esim --bh-file ...)\n"
-        "5. Validate every solver-bound .vol with check-vol before initialization\n"
+        "For a rotating workpiece of revolution, the regular CPU path is:\n"
+        "    python -m radia.panels.calc_ih case.json\n"
+        "Use checked 3D and meridian .vol meshes, a PEEC coil, and the complex ESIM table.\n"
+        "The coil field is evaluated once. The meridian solve updates the workpiece reaction and heat.\n"
+        "For a non-axisymmetric workpiece, explicitly select:\n"
+        "    python -m radia.panels.calc_ih case.json --route 3d\n"
+        "Supply the equivalent coil_arguments for the explicit 3D solve:\n"
+        f"    calc_inductance.py --backend {Backend} --coil-solver peec --coil-step <coil.step>\n"
+        "    --vol <wp.vol> --impedance-model esim --bh-file <bh.txt>\n"
+        "Validate every solver-bound .vol with check-vol before initialization.\n"
     )
 
 
@@ -236,8 +241,8 @@ def new_ih_simulation(
 register_status_tool(
     mcp,
     server_name="induction-heating",
-    description=("Induction heating: SIBC + ESIM + Karl iteration "
-                  "+ workpiece coupling. Production calc scripts: "
+    description=("Induction heating: regular meridian PEEC–ESIM and thermal workflow "
+                  "(calc_ih.py), plus explicit 3D workpiece solvers. "
                   "calc_inductance.py / calc_fem_kelvin.py / calc_fem_coilmesh.py."),
     subpackage="radia_mcp.induction_heating",
     related_servers=CATALOG["induction-heating"]["related"],

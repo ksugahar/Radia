@@ -1,10 +1,46 @@
-# P1 panel ESIM in weak PEEC/BEM coupling
+# ESIM induction heating
+
+## Rotating workpieces of revolution
+
+Use `python -m radia.panels.calc_ih case.json` for the regular PEEC窶摘SIM
+heating workflow. Python callers use
+`radia.ih_workflow.solve_ih_esim_heat(case)`. The workflow checks the
+source surface against the declared meridian before solving the coil.
+It computes the coil field once, averages the complex incident
+potential around the workpiece, and solves the temperature-dependent
+workpiece reaction and heat flow on the meridian. A bore also carries
+the coil-linked magnetic flux. The reduction assumes rotation justifies
+averaging the coil field. The accepted comparison covers heating below
+the Curie transition.
+
+The case specifies:
+
+- `source_vol` and `source_contract` for the checked 3D workpiece surface
+  and `source_boundaries` for its surface labels.
+- `workpiece_vol` and `workpiece_contract` for the checked 2D meridian.
+- `coil_arguments` as a JSON array of the PEEC coil arguments, including
+  the STEP file, frequency and current. An existing checked complex
+  phasor can be reused through its `incident_potential_sol` map.
+- `esim_table` as the complex `.npz` impedance table from
+  `calc_em_table.py`, at the same frequency. Python callers can supply
+  a `cell_factory(temperature_C, frequency_Hz)`.
+- `esim` containing `esim_tolerance`, `power_tolerance` and
+  `max_esim_iterations`. `thermal` supplies the heat-flux labels,
+  timing and thermal boundary conditions used by `calc_heat_axisym.py`.
+
+A non-axisymmetric workpiece requires
+`python -m radia.panels.calc_ih case.json --route 3d` and a 3D thermal
+workpiece mesh and label contract. Supply the 3D ESIM coil and material
+arguments in that case.
+
+## Explicit 3D P1 panel ESIM in weak PEEC/BEM coupling
 
 For a genus-0 workpiece, `calc_inductance.py --esim-per-panel` uses one
 piecewise-constant impedance per BND triangle. It supports `intree-dense` and
 `hacapk`, requires a B-H file, and keeps the coil current distribution fixed
-(weak coupling). Surface P2, strong nonlinear coupling, and genus-1 nonlinear
-ESIM remain unsupported. This does not restrict the thermal FEM order.
+(weak coupling). The flat P1 genus-1 and strong-coupling routes use the
+full loop or coupled field with their supported dense body operators.
+The thermal FEM can use higher order independently.
 
 The scalar potential is P1; its tangential gradient is constant on each flat
 triangle. The assembled source-side form is
