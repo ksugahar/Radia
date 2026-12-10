@@ -6746,6 +6746,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
             manager_=std::make_unique<RadHACApKBEMManager>(provider_,double_layer);
         }
 
+        static std::unique_ptr<PyHACApKBEMManager> FromRealGalerkin(
+                py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+                py::capsule capsule) {
+            return std::unique_ptr<PyHACApKBEMManager>(
+                new PyHACApKBEMManager(std::move(coords), std::move(capsule)));
+        }
+
         bool BuildHMatrix(double aca_eps, int leaf_size, double eta,
                           int max_rank, int print_level) {
             if (entries_released_) throw std::runtime_error("HACApK BEM entries released; rebuild requires a new manager");
@@ -6781,7 +6788,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
         void ReleaseDenseEntries() {
             if (!manager_->IsValid()) throw std::runtime_error("Build HACApK BEM matrix before releasing entries");
-            if(provider_) throw std::runtime_error("On-demand P1 geometry owns no dense entry table");
+            if (provider_ || galerkin_) throw std::runtime_error("On-demand geometry owns no dense entry table");
             entries_ = py::array_t<double>();
             entries_released_ = true;
         }
@@ -6801,7 +6808,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
             d["build_time"] = s.build_time;
             d["memory_mb"] = s.memory_mb;
             d["dense_memory_mb"] = s.dense_memory_mb;
-            d["construction_route"] = provider_ ? "p1-entry-on-demand" : "dense-entry";
+            d["construction_route"] = galerkin_ ? "hdiv-entry-on-demand"
+                : (provider_ ? "p1-entry-on-demand" : "dense-entry");
+            if (galerkin_) d["source_dense_bytes"] = 0;
             if(provider_) {
                 auto p=provider_->Stats();
                 d["provider_entry_requests"]=p.entries;
@@ -6816,8 +6825,41 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }
 
     private:
+        // NGSolve IntegralOperator.CalcSubMatrixCapsule on its "backend" ABI.
+        struct GalerkinBackend {
+            void (*apply)(int, int, const int*, const int*, double*, void*);
+            void* context;
+        };
+
+        PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+                           py::capsule capsule)
+            : coords_(std::move(coords)), galerkin_(std::move(capsule)) {
+            auto c = coords_.unchecked<2>();
+            if (c.shape(1) != 3 || c.shape(0) <= 0
+                || c.shape(0) > std::numeric_limits<int>::max())
+                throw std::invalid_argument("coordinates must have shape (N, 3)");
+            const auto* backend = static_cast<const GalerkinBackend*>(
+                PyCapsule_GetPointer(galerkin_.ptr(), "backend"));
+            if (!backend) throw py::error_already_set();
+            if (!backend->apply || !backend->context)
+                throw std::invalid_argument("missing Galerkin submatrix callback");
+            auto entry = [backend](int row, int col) {
+                double data[2] = {};
+                backend->apply(1, 1, &row, &col, data, backend->context);
+                if (!std::isfinite(data[0]) || data[1] != 0.0)
+                    throw std::runtime_error("HACApK expects real finite Galerkin entries");
+                return data[0];
+            };
+            // Initialize the operator's lazy sparse near-field and DOF tables
+            // once before HACApK enters TaskManager worker threads.
+            entry(0, 0);
+            manager_ = std::make_unique<RadHACApKBEMManager>(
+                coords_.data(), static_cast<int>(c.shape(0)), std::move(entry));
+        }
+
         py::array_t<double, py::array::c_style | py::array::forcecast> coords_;
         py::array_t<double, py::array::c_style | py::array::forcecast> entries_;
+        py::capsule galerkin_;
         std::unique_ptr<RadHACApKBEMManager> manager_;
         std::shared_ptr<radia::bem::P1EntryProvider> provider_;
         bool entries_released_ = false;
@@ -6844,6 +6886,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def(py::init<py::array_t<double, py::array::c_style | py::array::forcecast>,
                        py::array_t<double, py::array::c_style | py::array::forcecast>>(),
              py::arg("coords"), py::arg("entries"))
+        .def_static("_from_real_galerkin", &PyHACApKBEMManager::FromRealGalerkin,
+                    py::arg("coords"), py::arg("capsule"))
         .def("BuildHMatrix", &PyHACApKBEMManager::BuildHMatrix,
              py::arg("aca_eps") = -1.0, py::arg("leaf_size") = -1,
              py::arg("eta") = -1.0, py::arg("max_rank") = -1,

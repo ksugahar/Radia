@@ -85,3 +85,46 @@ def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
     monkeypatch.setattr(peec_matrices, "bem_prima_reduce", omit_projected_mass)
     with ng.TaskManager(), pytest.raises(RuntimeError, match="reconstructed saddle residual"):
         compute_inductance_source_sink(mesh, solver="prima", prima_order=24, **kwargs)
+
+
+def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkeypatch):
+    ng = pytest.importorskip("ngsolve")
+    pytest.importorskip("ngsolve.bem")
+    from netgen.occ import Box, OCCGeometry, Pnt, X
+    from radia.bem import coil_inductance_ngsolve as bema
+
+    conductor = Box(Pnt(0, 0, 0), Pnt(0.010, 0.002, 0.002))
+    conductor.faces.Min(X).name = "source"
+    conductor.faces.Max(X).name = "sink"
+    mesh = ng.Mesh(OCCGeometry(conductor).GenerateMesh(maxh=0.003))
+    mesh.Curve(2)
+    omega = 2 * np.pi * 150e3
+    impedance = (1 + 1j) * np.sqrt(omega * bema.MU_0 / (2 * 5.8e7))
+    kwargs = {"omega": omega, "Z_s_complex": impedance}
+    with ng.TaskManager():
+        dense = bema.compute_inductance_source_sink(mesh, **kwargs)
+
+    def reject_dense(_):
+        pytest.fail("HACApK PRIMA exported a dense matrix")
+
+    monkeypatch.setattr(bema, "_to_dense", reject_dense)
+    with ng.TaskManager():
+        reduced = bema.compute_inductance_source_sink(
+            mesh, solver="hacapk_prima", prima_order=24, **kwargs)
+
+    assert reduced["solver"]["hmatrix"]["source_dense_bytes"] == 0
+    assert reduced["solver"]["hmatrix"]["construction_route"] == "hdiv-entry-on-demand"
+    assert np.linalg.norm(reduced["J"] - dense["J"]) / np.linalg.norm(dense["J"]) < 1e-5
+    for key in ("R", "L"):
+        assert reduced[key] == pytest.approx(dense[key], rel=1e-6)
+
+    prepare = bema._prepare_hmatrix_terminal_prima
+
+    def omit_projected_mass(*args):
+        model, *full = prepare(*args)
+        model["M"].fill(0)
+        return model, *full
+
+    monkeypatch.setattr(bema, "_prepare_hmatrix_terminal_prima", omit_projected_mass)
+    with ng.TaskManager(), pytest.raises(RuntimeError, match="reconstructed saddle residual"):
+        bema.compute_inductance_source_sink(mesh, solver="hacapk_prima", prima_order=24, **kwargs)

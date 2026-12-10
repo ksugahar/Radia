@@ -26,6 +26,11 @@ RadHACApKBEMManager::RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProv
     : m_coords_ext(provider->Coordinates()), m_entries_ext(nullptr), m_n_v(provider->Size()),
       m_provider(std::move(provider)), m_double_layer(double_layer) {}
 
+RadHACApKBEMManager::RadHACApKBEMManager(const double* coordinates, int n_v,
+                                       std::function<double(int, int)> entry)
+    : m_coords_ext(coordinates), m_entries_ext(nullptr), m_n_v(n_v),
+      m_entry(std::move(entry)) {}
+
 void RadHACApKBEMManager::ExtractCoordinates() {
     m_n_elem = m_n_v;
     m_ndof = m_n_v;
@@ -59,6 +64,7 @@ double RadHACApKBEMManager::GetInteractionMatrixElement(int dof_i, int dof_j) co
         auto entry=m_provider->Entry(dof_i,dof_j);
         return m_double_layer ? entry.dl : entry.sl;
     }
+    if (m_entry) return m_entry(dof_i, dof_j);
     // Legacy dense-entry reference route.
     return m_entries_ext[static_cast<size_t>(dof_i) * m_n_v + dof_j];
 }
