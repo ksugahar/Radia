@@ -208,7 +208,7 @@ def solve_ih_esim_heat(case, *, route="meridian", cell_factory=None):
     """Run the regular PEEC–ESIM heating workflow.
 
     The case supplies checked source and workpiece meshes, the coil arguments,
-    an ESIM table and thermal controls. The meridian assumes circumferentially
+    an ESIM table or cell grid, and thermal controls. The meridian assumes circumferentially
     averaged excitation for a rotating workpiece of revolution. Python callers
     can supply a cell factory taking temperature in Celsius and frequency in Hz.
     Python callers own the NGSolve TaskManager region.
