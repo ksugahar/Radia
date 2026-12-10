@@ -9,7 +9,6 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PANELS = os.path.join(ROOT, "src", "radia", "panels")
 
 CASES = {
     "calc_heat.py": (["--max-halvings", "--allow-frozen-ht",
@@ -29,18 +28,26 @@ CASES = {
 }
 
 
-def _help(args):
-    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
-    proc = subprocess.run([sys.executable, *args, "--help"],
-                          capture_output=True, text=True, timeout=120,
-                          env=env)
+def _run_module(module, *args):
+    command = [sys.executable]
+    env = os.environ.copy()
+    if env.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+        command.append("-I")
+    else:
+        env["PYTHONPATH"] = os.path.join(ROOT, "src")
+    return subprocess.run([*command, "-m", module, *args],
+                          capture_output=True, text=True, timeout=120, env=env)
+
+
+def _help(module, *args):
+    proc = _run_module(module, *args, "--help")
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 
 
 @pytest.mark.parametrize("script", sorted(CASES))
 def test_panel_flags(script):
-    text = _help([os.path.join(PANELS, script)])
+    text = _help("radia.panels." + script.removesuffix(".py"))
     present, removed = CASES[script]
     for flag in present:
         assert flag in text, f"{script} lacks {flag}"
@@ -50,14 +57,14 @@ def test_panel_flags(script):
 
 
 def test_post_processing_takes_region_and_geometry_from_the_sidecar():
-    text = _help(["-m", "radia.ih_thermal_post", "depth"])
+    text = _help("radia.ih_thermal_post", "depth")
     assert "--span" in text
     for flag in ("--axisymmetric", "--stations-unit", "--region"):
         assert flag not in text
 
 
 def test_sidecar_command_offers_every_record_field():
-    text = _help(["-m", "radia.ih_thermal", "sidecar"])
+    text = _help("radia.ih_thermal", "sidecar")
     for flag in ("--boundaries", "--p-wp", "--frequency", "--definedon",
                  "--geometry"):
         assert flag in text
@@ -65,15 +72,10 @@ def test_sidecar_command_offers_every_record_field():
 def test_rotor_states_alone_is_an_accepted_heat_source(tmp_path):
     """--rotor-states replaces --qsurf-sol, so it must pass the source gate
     and reach the next input check."""
-    env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
     missing = str(tmp_path / "missing_wp.vol")
-    base = [sys.executable, os.path.join(PANELS, "calc_heat.py"),
-            "--wp-vol", missing]
-    with_rotor = subprocess.run(
-        base + ["--rotor-states", str(tmp_path / "rotor.json")],
-        capture_output=True, text=True, timeout=120, env=env)
-    without = subprocess.run(base, capture_output=True, text=True,
-                             timeout=120, env=env)
+    base = ("radia.panels.calc_heat", "--wp-vol", missing)
+    with_rotor = _run_module(*base, "--rotor-states", str(tmp_path / "rotor.json"))
+    without = _run_module(*base)
     assert "--rotor-states is required" in without.stdout
     assert "is required" not in with_rotor.stdout
     assert "--wp-vol not found" in with_rotor.stdout
