@@ -12,6 +12,7 @@
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
 #include <pybind11/complex.h>
+#include <limits>
 
 #include "rad_peec_matrices.h"
 #include "rad_peec_axisym.h"
@@ -1869,6 +1870,44 @@ Example:
           Returns dict: V, E, G, B, q, n_full, s0, deflated,
           max_solve_residual, min_E_eig_over_max.
           )doc");
+    m.def("bem_prima_reduce",
+          [](DArr L, DArr M, DArr D, DArr g, int order, double s0, double z0) {
+              if (L.ndim() != 2 || L.shape(0) != L.shape(1)
+                  || M.ndim() != 2 || M.shape(0) != L.shape(0) || M.shape(1) != L.shape(1)
+                  || D.ndim() != 2 || D.shape(1) != L.shape(0)
+                  || g.ndim() != 1 || g.shape(0) != D.shape(0)
+                  || L.shape(0) > std::numeric_limits<int>::max()
+                  || D.shape(0) > std::numeric_limits<int>::max())
+                  throw std::invalid_argument("BEM PRIMA expects square L and M, D of shape (m, n) and g of shape (m,)");
+              const int n = static_cast<int>(L.shape(0));
+              const int m = static_cast<int>(D.shape(0));
+              const int threads = GetMaxThreads();
+              peec_prima::SurfaceModel model;
+              {
+                  py::gil_scoped_release release;
+                  SuspendTaskManager suspended_workers;
+                  model = peec_prima::ReduceSurface(L.data(), M.data(), D.data(), g.data(),
+                                                    n, m, order, s0, z0, threads);
+              }
+              const auto q = static_cast<py::ssize_t>(model.q);
+              py::array_t<double> V({static_cast<py::ssize_t>(n), q});
+              py::array_t<double> Lq({q, q}), Mq({q, q}), Cq(q);
+              std::copy(model.V.begin(), model.V.end(), V.mutable_data());
+              std::copy(model.L.begin(), model.L.end(), Lq.mutable_data());
+              std::copy(model.M.begin(), model.M.end(), Mq.mutable_data());
+              std::copy(model.C.begin(), model.C.end(), Cq.mutable_data());
+              py::dict result;
+              result["V"] = V; result["L"] = Lq; result["M"] = Mq;
+              result["C"] = Cq;
+              result["basis_orders"] = model.basis_orders;
+              result["factor_s"] = model.factor_s;
+              result["moments_s"] = model.moments_s;
+              result["projection_s"] = model.projection_s;
+              result["q"] = q; result["max_solve_residual"] = model.max_solve_residual;
+              return result;
+          }, py::arg("L"), py::arg("M"), py::arg("D"), py::arg("g"),
+          py::arg("order"), py::arg("s0"), py::arg("z0"),
+          "Project the terminal EFIE saddle in the square-root frequency coordinate.");
     m.def("tet_potential",
           [](DArr x, DArr verts) {
               if (x.size() != 3 || verts.ndim() != 2 || verts.shape(0) != 4 || verts.shape(1) != 3)

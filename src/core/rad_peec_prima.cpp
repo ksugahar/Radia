@@ -2,6 +2,7 @@
 #include "rad_peec_prima.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -325,6 +326,163 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
 }
 
 #endif  // HAVE_LAPACK
+
+
+SurfaceModel ReduceSurface(const double* L, const double* M, const double* D,
+                           const double* g, int n, int m, int order,
+                           double s0, double z0, int threads) {
+#ifndef HAVE_LAPACK
+    throw std::runtime_error("BEM PRIMA requires LAPACK");
+#else
+    if (n <= 0 || m <= 0 || m > n || n > std::numeric_limits<int>::max() - m
+        || order <= 0 || !(std::isfinite(s0) && s0 > 0)
+        || !(std::isfinite(z0) && z0 > 0))
+        throw std::invalid_argument("BEM PRIMA requires positive dimensions and real positive shift coefficients");
+    const int dim = n + m;
+    const auto n2 = static_cast<std::size_t>(n) * n;
+    const auto nm = static_cast<std::size_t>(n) * m;
+    auto finite = [](const double* data, std::size_t size) {
+        return std::all_of(data, data + size, [](double x) { return std::isfinite(x); });
+    };
+    if (!finite(L, n2) || !finite(M, n2) || !finite(D, nm) || !finite(g, m))
+        throw std::invalid_argument("BEM PRIMA matrices and drive must be finite");
+    struct ThreadBudget {
+        int previous;
+        explicit ThreadBudget(int count) : previous(radia_blas_set_num_threads_local(count)) {}
+        ~ThreadBudget() { radia_blas_set_num_threads_local(previous); }
+    } budget(n >= 1024 ? threads : 1);
+
+    using Clock = std::chrono::steady_clock;
+    auto phase = Clock::now();
+    auto seconds = [&] { return std::chrono::duration<double>(Clock::now() - phase).count(); };
+    // Store the assembled operator in LAPACK column-major order. Quadrature
+    // can make the Galerkin inductance matrix slightly asymmetric.
+    Vec factor(static_cast<std::size_t>(dim) * dim, 0.0);
+    double branch_scale = 0.0;
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j) {
+            const auto k = static_cast<std::size_t>(i) * n + j;
+            const double value = s0 * L[k] + z0 * M[k];
+            factor[static_cast<std::size_t>(j) * dim + i] = value;
+            branch_scale = std::max(branch_scale, std::abs(value));
+        }
+    }
+    double divergence_scale = 0.0;
+    for (std::size_t k = 0; k < nm; ++k)
+        divergence_scale = std::max(divergence_scale, std::abs(D[k]));
+    if (!(branch_scale > 0 && divergence_scale > 0))
+        throw std::invalid_argument("BEM PRIMA requires nonzero impedance and divergence");
+    const double p_scale = branch_scale / divergence_scale;
+    for (int i = 0; i < m; ++i)
+        for (int j = 0; j < n; ++j) {
+            const double value = p_scale * D[static_cast<std::size_t>(i) * n + j];
+            factor[static_cast<std::size_t>(i+n) * dim + j] = value;
+            factor[static_cast<std::size_t>(j) * dim + i+n] = value;
+        }
+    std::vector<lapack_int> pivots(dim);
+    if (LAPACKE_dgetrf(LAPACK_COL_MAJOR, dim, dim, factor.data(), dim, pivots.data()))
+        throw std::runtime_error("BEM PRIMA shifted saddle factorization failed");
+
+    const double factor_s = seconds();
+    phase = Clock::now();
+    auto multiply = [](const double* a, int rows, int cols, bool transpose,
+                       const double* x, double* y, double alpha, double beta) {
+        cblas_dgemv(CblasRowMajor, transpose ? CblasTrans : CblasNoTrans,
+                    rows, cols, alpha, a, cols, x, 1, beta, y, 1);
+    };
+    SurfaceModel out;
+    out.factor_s = factor_s;
+    const double drive_square = cblas_ddot(m, g, 1, g, 1);
+    Vec drive(dim, 0.0);
+    for (int i = 0; i < m; ++i) drive[n+i] = p_scale*g[i];
+    if (!(Norm(drive) > 0))
+        throw std::invalid_argument("BEM PRIMA drive must be nonzero");
+    Vec rhs = drive, previous(dim, 0.0), previous2(dim, 0.0);
+    double previous_ratio = 0.0;
+    std::vector<Vec> basis;
+    for (int k = 0; k < order; ++k) {
+        if (k) {
+            std::fill(rhs.begin(), rhs.end(), 0.0);
+            multiply(L, n, n, false, previous.data(), rhs.data(), -2*s0, 0);
+            multiply(M, n, n, false, previous.data(), rhs.data(), -z0, 1);
+            multiply(L, n, n, false, previous2.data(), rhs.data(), -s0*previous_ratio, 1);
+        }
+        Vec moment = rhs;
+        if (LAPACKE_dgetrs(LAPACK_COL_MAJOR, 'N', dim, 1, factor.data(), dim,
+                           pivots.data(), moment.data(), dim))
+            throw std::runtime_error("BEM PRIMA shifted saddle solve failed");
+        Vec residual = rhs;
+        multiply(L, n, n, false, moment.data(), residual.data(), -s0, 1);
+        multiply(M, n, n, false, moment.data(), residual.data(), -z0, 1);
+        multiply(D, m, n, true, moment.data()+n, residual.data(), -p_scale, 1);
+        for (int i = n; i < dim; ++i) residual[i] /= p_scale;
+        multiply(D, m, n, false, moment.data(), residual.data()+n, -1, 1);
+        const double rhs_norm = k ? Norm(rhs) : Norm(drive)/p_scale;
+        const double rel = Norm(residual) / std::max(rhs_norm, std::numeric_limits<double>::min());
+        if (!(rel <= RELATIVE_LIMIT))
+            throw std::runtime_error("BEM PRIMA shifted solve true residual exceeds 1e-6");
+        out.max_solve_residual = std::max(out.max_solve_residual, rel);
+        const double scale = Norm(moment);
+        if (!std::isfinite(scale))
+            throw std::runtime_error("BEM PRIMA nonfinite moment");
+        if (scale == 0)
+            break;
+        for (double& x : moment) x /= scale;
+        previous_ratio = 1.0 / scale;
+        previous2 = std::move(previous);
+        previous = moment;
+        // Identify the current subspace separately from the multiplier gauge.
+        moment.resize(n);
+        const double branch_norm = Norm(moment);
+        for (int pass = 0; pass < 2; ++pass)
+            for (const auto& v : basis) {
+                const double dot = Dot(moment, v);
+                for (int i = 0; i < n; ++i) moment[i] -= dot * v[i];
+            }
+        const double norm = Norm(moment);
+        if (norm > 1e-10 * branch_norm) {
+            for (double& x : moment) x /= norm;
+            // Reject a direction when deflation has amplified divergence
+            // roundoff. The current subspace must satisfy D V in span(g).
+            Vec constraint(m);
+            multiply(D, m, n, false, moment.data(), constraint.data(), 1, 0);
+            const double port = cblas_ddot(m, g, 1, constraint.data(), 1) / drive_square;
+            cblas_daxpy(m, -port, g, 1, constraint.data(), 1);
+            if (Norm(constraint) > RELATIVE_LIMIT * 0.01 * divergence_scale)
+                break;
+            basis.push_back(std::move(moment));
+            out.basis_orders.push_back(k + 1);
+            if (basis.size() == static_cast<std::size_t>(n)) break;
+        }
+    }
+    out.moments_s = seconds();
+    phase = Clock::now();
+    out.q = static_cast<int>(basis.size());
+    const int q = out.q;
+    if (!q)
+        throw std::runtime_error("BEM PRIMA constructed an empty basis");
+    out.V.resize(static_cast<std::size_t>(n) * q);
+    for (int j = 0; j < q; ++j)
+        for (int i = 0; i < n; ++i)
+            out.V[static_cast<std::size_t>(i)*q+j] = basis[j][i];
+    Vec product(static_cast<std::size_t>(n)*q);
+    auto project = [&](const double* a, Vec& reduced) {
+        reduced.resize(static_cast<std::size_t>(q)*q);
+        cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, q, n, 1, a, n,
+                    out.V.data(), q, 0, product.data(), q);
+        cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, q, q, n, 1, out.V.data(),
+                    q, product.data(), q, 0, reduced.data(), q);
+    };
+    project(L, out.L);
+    project(M, out.M);
+    Vec port(n);
+    multiply(D, m, n, true, g, port.data(), 1.0/drive_square, 0);
+    out.C.resize(q);
+    multiply(out.V.data(), n, q, true, port.data(), out.C.data(), 1, 0);
+    out.projection_s = seconds();
+    return out;
+#endif
+}
 
 }  // namespace peec_prima
 }  // namespace radia
