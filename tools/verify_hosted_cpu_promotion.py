@@ -43,7 +43,7 @@ def verify_lane(api, lane, run_id, source, version, expected_hash, candidate, ca
     require(wheel.name.startswith(prefix) and tags <= platforms
             and (lane == "windows" or "manylinux_2_28_x86_64" in tags), "Unexpected wheel identity or platform")
     require(HASH.fullmatch(expected_hash) and digest(wheel) == expected_hash, "Wheel SHA-256 mismatch")
-    verify_cpu_wheel(wheel, cuda_free=True)
+    require(verify_cpu_wheel(wheel, cuda_free=True)["version"] == version, "Wheel metadata version differs")
     evidence = candidate / "evidence" / lane
     contents = strict_json((evidence / "cpu-wheel-contents.json").read_bytes())
     require(contents.get("cuda_free") is True and contents.get("runtime_qualified") is True

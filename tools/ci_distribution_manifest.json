@@ -793,6 +793,12 @@
       ]
     },
     {
+      "pattern": "tools/adopted_f1_cpu.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": "tools/verify_adopted_cpu_wheel.py",
       "owners": [
         "radia"
