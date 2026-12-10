@@ -36,11 +36,17 @@ def _complex_esim_factory(path):
             z_s = lookup((np.log(max(float(amplitude), h[0])), self.temperature)).item()
             return {"Z": z_s, "converged": True}
 
+    def evaluate_impedance(temperatures, amplitudes, excitation_frequency):
+        if not np.isclose(excitation_frequency, frequency, rtol=1e-8, atol=0):
+            raise ValueError("ESIM table frequency differs from the coil frequency")
+        return lookup((np.log(np.maximum(amplitudes, h[0])), temperatures))
+
     def factory(surface_temperature, excitation_frequency):
         if not np.isclose(excitation_frequency, frequency, rtol=1e-8, atol=0):
             raise ValueError("ESIM table frequency differs from the coil frequency")
         return Cell(surface_temperature)
 
+    factory.evaluate_impedance = evaluate_impedance
     return factory
 
 
@@ -149,8 +155,13 @@ def _run_meridian(case, cell_factory):
     except ValueError as exc:
         raise ValueError(f"{exc}. Use --route 3d for a non-axisymmetric workpiece.") from exc
 
-    factory = (cell_factory if cell_factory is not None
-               else _complex_esim_factory(case["esim_table"]))
+    factory = cell_factory
+    if factory is None and "esim_cells" in case:
+        from radia.esim_lazy_table import LazyESIMTable
+
+        factory = LazyESIMTable(**case["esim_cells"])
+    if factory is None:
+        factory = _complex_esim_factory(case["esim_table"])
 
     def solve(files):
         return solve_peec_axisym_esim_heat(

@@ -136,6 +136,16 @@ class BHCurveInterpolator:
         B = self.B(H_abs)
         return B / H_abs
 
+    def mu_array(self, amplitudes):
+        """Evaluate the scalar B-H law over a depth mesh in one call."""
+        result = np.full(amplitudes.shape, self.mu_initial, dtype=float)
+        saturated = amplitudes > self.H_data[-1]
+        active = (amplitudes >= 1e-10) & ~saturated
+        result[active] = self._B_interp(amplitudes[active]) / amplitudes[active]
+        h = amplitudes[saturated]
+        result[saturated] = mu_0 * (h + self._saturation_magnetization) / h
+        return result
+
     def mu_r(self, H_abs):
         """
         Get relative permeability mu_r = mu/mu_0.
@@ -899,7 +909,10 @@ class ESIMCellProblemSolver(AdaptiveDepth):
             H_new = self._solve_linear_system(H0, mu_dist)
 
             # Update permeability based on |H| distribution
-            mu_new = np.array([self._get_mu(abs(h)) for h in H_new], dtype=complex)
+            if self.use_complex_mu:
+                mu_new = np.array([self._get_mu(abs(h)) for h in H_new], dtype=complex)
+            else:
+                mu_new = self.bh_interp.mu_array(np.abs(H_new))
 
             # Check convergence (relative change in |mu|)
             rel_change = np.max(np.abs(mu_new - mu_dist)) / np.max(np.abs(mu_dist))
