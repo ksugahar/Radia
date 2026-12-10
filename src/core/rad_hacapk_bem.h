@@ -23,6 +23,7 @@
 #include <vector>
 #include "rad_bem_galerkin.h"
 #include <memory>
+#include <functional>
 
 /**
  * Default HACApK parameters tuned for the scalar Laplace SL kernel
@@ -77,6 +78,9 @@ public:
                         int n_v);
     RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProvider> provider, bool double_layer);
 
+    RadHACApKBEMManager(const double* coordinates, int n_v,
+                        std::function<double(int, int)> entry);
+
     ~RadHACApKBEMManager() override = default;
 
     /**
@@ -100,6 +104,7 @@ private:
     int m_n_v;
     std::shared_ptr<radia::bem::P1EntryProvider> m_provider;
     bool m_double_layer = false;
+    std::function<double(int, int)> m_entry;
 };
 
 #endif // __RAD_HACAPK_BEM_H
