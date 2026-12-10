@@ -189,6 +189,7 @@ struct CSRGraph {
     int n = 0;
     std::vector<int> row_ptr;
     std::vector<int> col_idx;
+    std::vector<char> strong_entries;  // Aligned with the source matrix storage.
 
     int NumNeighbors(int i) const { return row_ptr[i + 1] - row_ptr[i]; }
 
@@ -908,6 +909,7 @@ private:
         CSRGraph S;
         S.n = n;
         S.row_ptr.resize(n + 1);
+        S.strong_entries.resize(A.NZE(), 0);
 
         // Pass 1: count strong connections per row
         // Standard AMG strength for M-matrices / HCurl systems:
@@ -939,11 +941,13 @@ private:
             double ref = (max_neg > 0) ? max_neg : max_abs;
             double threshold = theta * ref;
 
+            const size_t base = A.First(i);
             int cnt = 0;
             for (int j = 0; j < cols.Size(); j++) {
                 if (cols[j] != (int)i) {
                     // Strong if -a_ij >= threshold (neg entries) OR |a_ij| >= threshold (general)
                     bool strong = (max_neg > 0) ? (-vals[j] >= threshold) : (std::abs(vals[j]) >= threshold);
+                    S.strong_entries[base + j] = strong;
                     if (strong) cnt++;
                 }
             }
@@ -958,34 +962,14 @@ private:
         for (int i = 0; i < n; i++)
             S.row_ptr[i + 1] = S.row_ptr[i] + row_count[i];
 
-        // Pass 2: fill col_idx
+        // Pass 2: use the same strength flags for the graph and interpolation.
         S.col_idx.resize(S.row_ptr[n]);
-
         CompactParallelFor(n, [&](size_t i) {
             auto cols = A.GetRowIndices(i);
-            auto vals = A.GetRowValues(i);
-
-            double max_neg = 0;
-            double max_abs = 0;
-            for (int j = 0; j < cols.Size(); j++) {
-                if (cols[j] != (int)i) {
-                    double v = vals[j];
-                    if (-v > max_neg) max_neg = -v;
-                    double av = std::abs(v);
-                    if (av > max_abs) max_abs = av;
-                }
-            }
-            double ref = (max_neg > 0) ? max_neg : max_abs;
-            double threshold = theta * ref;
-
+            const size_t base = A.First(i);
             int pos = S.row_ptr[i];
-            for (int j = 0; j < cols.Size(); j++) {
-                if (cols[j] != (int)i) {
-                    bool strong = (max_neg > 0) ? (-vals[j] >= threshold) : (std::abs(vals[j]) >= threshold);
-                    if (strong)
-                        S.col_idx[pos++] = cols[j];
-                }
-            }
+            for (int j = 0; j < cols.Size(); ++j)
+                if (S.strong_entries[base + j]) S.col_idx[pos++] = cols[j];
         });
 
         return S;
@@ -1130,23 +1114,7 @@ private:
             if (cf_marker[i] == 1)
                 coarse_idx[i] = cidx++;
 
-        // Strength flags aligned with A's value positions (flat, filled in parallel)
-        std::vector<char> strong_flag(A.NZE(), 0);
-        CompactParallelFor(nf, [&](size_t i) {
-            auto cols = A.GetRowIndices(i);
-            const size_t base = A.First(i);
-            const int spos = S.row_ptr[i];
-            const int send = S.row_ptr[i + 1];
-            for (int j = 0; j < cols.Size(); j++) {
-                for (int k = spos; k < send; k++) {
-                    if (S.col_idx[k] == cols[j]) {
-                        strong_flag[base + j] = 1;
-                        break;
-                    }
-                }
-            }
-        });
-        auto is_strong_at = [&](int i, int j) { return strong_flag[A.First(i) + j] != 0; };
+        auto is_strong_at = [&](int i, int j) { return S.strong_entries[A.First(i) + j] != 0; };
 
         // Count entries per row in P
         std::vector<int> P_row_nnz(nf, 0);
