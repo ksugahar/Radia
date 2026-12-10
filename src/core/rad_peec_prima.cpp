@@ -157,7 +157,6 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
             if (bu[b] >= 0) s[bu[b]] -= y[b];
         }
     }
-    Y.clear(); Y.shrink_to_fit();
     int m = static_cast<int>(nr);
     RADIA_PRIMA_POTRF(&uplo, &m, S.data(), &m, &info);
     if (info != 0)
@@ -177,13 +176,11 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
         for (std::size_t r = 0; r < nr; ++r) Vn[r] -= rhs[N + r];
         RADIA_PRIMA_POTRS(&uplo, &m, &one, S.data(), &m, Vn.data(), &m, &info);
         if (info != 0) throw std::runtime_error("peec_prima: dpotrs info " + std::to_string(info));
-        Vec AtV(N);
-        apply_At(Vn.data(), AtV.data());
-        for (std::size_t b = 0; b < N; ++b) AtV[b] = rhs[b] - AtV[b];
-        RADIA_PRIMA_POTRS(&uplo, &n, &one, K.data(), &n, AtV.data(), &n, &info);
-        if (info != 0) throw std::runtime_error("peec_prima: dpotrs info " + std::to_string(info));
-        w.assign(dim, 0.0);
-        std::copy(AtV.begin(), AtV.end(), w.begin());
+        // Recover I = K^-1 f - (K^-1 A^T) V using the lift from Schur assembly.
+        cblas_dgemv(CblasColMajor, CblasNoTrans, n, m, -1.0, Y.data(), n,
+                    Vn.data(), 1, 1.0, t.data(), 1);
+        w.resize(dim);
+        std::copy(t.begin(), t.end(), w.begin());
         std::copy(Vn.begin(), Vn.end(), w.begin() + N);
     };
     auto residual = [&](const Vec& w, const Vec& rhs, Vec& r) {   // r = rhs - M w
