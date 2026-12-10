@@ -47,7 +47,9 @@ def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
     paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]
     assert any(all(term in paragraph for term in (
-        "Windows", "Radia wheel", "Python CPU", "pybind11", "NGSolve", "Python GPU", "Linux GB200",
+        "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "pybind11",
+        "NGSolve", "separate radia-gpu distribution", "published extension interface",
+        "validation on GB200", "CPU route remains the GPU agreement reference",
     )) for paragraph in paragraphs)
     assert any(all(term in paragraph for term in (
         "packages/radia-simulink/README.md", "MATLAB and Simulink", "CUDA MEX", "paused",
