@@ -87,6 +87,12 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - Run the same suite selection as the Windows lane, then the adopted
   validation entry when the lane is a release candidate. Upload JSON results
   with the wheel hash and source SHA.
+- For the H-matrix exactness investigation, `diagnose_test` selects only the
+  authorized pytest node after the usual build, repair and installed-wheel
+  audit. Run each environment variant in a fresh process, record the baseline
+  and overrides, and retain CPU flags, MKL GEMM output and comparison counts.
+  Leave optional validation off. Upload diagnostic evidence without a wheel
+  artifact or qualification receipt.
 
 ## Before dispatching
 
@@ -115,3 +121,7 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
   they loaded CMake's in-tree extension and its unrepaired dependencies.
   In installed-wheel mode use isolated Python and invoke the packaged
   modules with `-m`. The checkout build remains available to source tests.
+- The configured H-matrix pruning test differed only on Linux in the
+  observed builds. Capture the four comparisons and the MKL environment
+  matrix in hosted diagnostic mode before changing the operator or its
+  compiler settings. The exact-equality contract stays in effect.
