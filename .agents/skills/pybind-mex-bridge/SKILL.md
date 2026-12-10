@@ -18,9 +18,11 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
 1. Inventory each public Python entry. Identify its CPU and CUDA kernels and
    the Python orchestration separately. Establish the CPU port and its parity
    first, then port CUDA through the same `radia_mex(command, backend, ...)`
-   gateway. The CUDA MEX stage is paused (2026-12-08) until an affordable
-   GPU host exists; when it resumes, the Python GPU route validated on GB200
-   is its port source and GPU oracle. Feed portable lessons back to the
+   gateway. The CUDA MEX release stage is paused (2026-12-08) until an
+   affordable GPU host exists. Since 2026-12-10 the build host builds the
+   CUDA MEX for its workstation GPU (sm_75) for small agreement tests
+   against the CPU MEX and the Python CPU oracle; never released, no timing.
+   The Python GPU route validated on GB200 is its port source. Feed portable lessons back to the
    Flow2 skills.
    An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.
@@ -32,7 +34,7 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
    state. CPU calls use the approved thread policy and create no CUDA context.
    CUDA calls run explicitly and never fall back to CPU or Python.
 3. Build the release CPU MEX and toolbox on the build host with the approved
-   Python-free fork SDK (no CUDA MEX build while it is paused). Link the shared core objects once per
+   Python-free fork SDK (no released CUDA MEX while its release stage is paused). Link the shared core objects once per
    build; if both adapters are built together, verify their linker inputs.
    Record source, SDK, artifact and loaded DLL paths and hashes in private
    receipts. Scan for private paths.
