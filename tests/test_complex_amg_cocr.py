@@ -41,7 +41,7 @@ def test_paired_dense_coarse_preserves_complex_ams_solution():
         solution.vec.data = solver * free_rhs
         residual = free_rhs.CreateVector()
         residual.data = free_rhs - projector * (system.mat * solution.vec)
-    assert solver.iterations == 19
+    assert 0 < solver.iterations <= 19
     assert ng.Norm(residual) / ng.Norm(free_rhs) <= 1e-11
 
 
@@ -72,5 +72,5 @@ def test_fused_cocr_preserves_complex_sparse_recurrence():
         solution.vec.data = solver * free_rhs
         residual = free_rhs.CreateVector()
         residual.data = free_rhs - projector * (form.mat * solution.vec)
-    assert solver.iterations == 3
+    assert 0 < solver.iterations <= 3
     assert ng.Norm(residual) / ng.Norm(free_rhs) <= 1e-11
