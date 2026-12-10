@@ -1,6 +1,14 @@
 """CPU terminal BEM PRIMA preserves the original impedance-EFIE."""
+import os
+
 import numpy as np
 import pytest
+
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="BEM PRIMA tests require the native Radia and NGSolve runtime",
+)
 
 
 def test_terminal_bem_prima_matches_dense_saddle_at_band_points():
