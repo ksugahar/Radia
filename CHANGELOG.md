@@ -1,9 +1,22 @@
 # Changelog
 
-## 5.5.1
+## 5.5.1 - 2026-12-10
 
-- Add a manylinux x86_64 CPU wheel alongside the Windows CPU wheel for Python 3.12.
-- Ship CPU wheels without CUDA modules or runtime loaders.
+- Add a manylinux x86_64 CPU wheel alongside the Windows CPU wheel for Python 3.12,
+  built with the Intel compilers against pip MKL.
+- Ship CPU wheels without CUDA modules or runtime loaders. `Backend="gpu"` raises
+  `radia-gpu is not installed`; the GPU route will ship as a separate `radia-gpu`
+  distribution.
+- Breaking: rename `Fld` to `radia.Field`. Remove unused Python modules, geometry
+  and export aliases and retired native stubs.
+- HDiv-VIM: use the far-field rule (order 8) by default for admissible pairs, and a
+  reference-diagonal inner PCG by default in the nonlinear energy-Newton solve.
+- Use the sparse Cholesky direct solver for the eddy-current defaults.
+- Move Cubit-to-Netgen mesh conversion into Radia (`radia.cubit_to_netgen`). It runs
+  in an external Python with a licensed Cubit and needs the Cubit geometry.
+- Validation: both exact wheels passed the ESIM finite-slab impedance and phase,
+  AMS linear slab and PEEC fin axisymmetric p2 adopted cases. Other features are not
+  independently validated in this release.
 
 ## 5.5.0
 
