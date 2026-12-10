@@ -102,7 +102,7 @@ def induction_heating_sibc(topic: str = "all") -> str:
     Get IH solver architecture and SIBC documentation.
 
     IH application solver families:
-    - PEEC+BEM (weak coupling)   -> calc_inductance.py --coil-solver peec --vol <wp>  (Telegen ΔL + P_wp)
+    - PEEC+BEM (weak coupling)   -> calc_inductance.py --backend cpu|gpu --coil-solver peec --vol <wp>  (Telegen ΔL + P_wp)
     - BEM-A+BEM (weak coupling)  -> calc_inductance.py --coil-solver bem-a --vol <wp> (n_peri-free coil)
     - PEEC + FEM wp + Kelvin     -> calc_fem_kelvin.py --formulation total --peec-step ...
     - Full FEM A-V + wp SIBC + Kelvin -> calc_fem_coilmesh.py    (L+P_wp+P_coil, exact)
@@ -214,8 +214,9 @@ def new_ih_simulation(geometry: str, material: str = "steel") -> str:
         "Use the induction_heating_peec, induction_heating_esim and induction_heating_sibc tools.\n"
         "Key points (Simulink application plus headless solver contracts):\n"
         "1. L + P_wp via weak coupling (PEEC coil, Telegen ΔL):\n"
-        "     calc_inductance.py --coil-solver peec --coil-step <coil.step>\n"
+        "     calc_inductance.py --backend cpu --coil-solver peec --coil-step <coil.step>\n"
         "                         --vol <wp.vol>\n"
+        "   Select --backend gpu for the device-built flat P1 PEEC+BEM route.\n"
         "2. L + P_wp + P_coil exact: calc_fem_coilmesh.py (FEM A-V)\n"
         "3. All paths assume GAPPED torus (real port terminations)\n"
         "4. For nonlinear steel: ESIM + Karl iteration\n"

@@ -174,6 +174,14 @@ class PanelESIMEvaluator:
             knots.extend(self._refine(float(a), float(b))[:-1])
         self.knots = knots + [high]
 
+    def interpolation_table(self, minimum, maximum):
+        """Return the current log-field table for a resident device evaluator."""
+        if self.mode != 'table':
+            raise ValueError('Resident ESIM evaluation requires table mode')
+        bounds = self._fields((minimum, maximum))
+        self._extend(float(bounds.min()), float(bounds.max()))
+        return np.log(self.knots), np.asarray([self.cache[h] for h in self.knots])
+
     def evaluate(self, fields):
         values = self._fields(fields)
         started = time.perf_counter()

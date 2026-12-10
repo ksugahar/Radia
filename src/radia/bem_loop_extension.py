@@ -270,20 +270,14 @@ def _project_ring_neumann(pts, tris, areas, normals, H_ring, M_inv, *, quadratur
     return M_inv @ rhs
 
 
-def _theta_by_path_integration(pts_o, tris_o, dup, cut_loop, H_ring,
-                               jump_tol=5e-3):
-    """Theta on the open mesh: spanning-tree path integration of
-    -H_ring . dl (4-pt Gauss per edge).  Verifies the uniform +-1 jump
-    across the cut and raises otherwise."""
-    nv_o = len(pts_o)
+def _carrier_spanning_tree(tris_o):
+    """Return the breadth-first parent map used by the carrier lift."""
     adj = defaultdict(list)
     for t in tris_o:
         for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
             adj[a].append(b)
             adj[b].append(a)
-    Theta = np.full(nv_o, np.nan)
     root = int(tris_o[0, 0])
-    Theta[root] = 0.0
     par = {root: None}
     dq = deque([root])
     order = [root]
@@ -294,6 +288,18 @@ def _theta_by_path_integration(pts_o, tris_o, dup, cut_loop, H_ring,
                 par[w] = u
                 order.append(w)
                 dq.append(w)
+    return root, par, order
+
+
+def _theta_by_path_integration(pts_o, tris_o, dup, cut_loop, H_ring,
+                               jump_tol=5e-3):
+    """Theta on the open mesh: spanning-tree path integration of
+    -H_ring . dl (4-pt Gauss per edge).  Verifies the uniform +-1 jump
+    across the cut and raises otherwise."""
+    nv_o = len(pts_o)
+    root, par, order = _carrier_spanning_tree(tris_o)
+    Theta = np.full(nv_o, np.nan)
+    Theta[root] = 0.0
     gl_x, gl_w = np.polynomial.legendre.leggauss(4)
     gl_t = 0.5 * (gl_x + 1)
     gl_w = 0.5 * gl_w
@@ -506,10 +512,9 @@ def _auto_material_ring(pts, tris, *, return_diagnostics=False):
 # ----------------------------------------------------------------------
 # main entry
 # ----------------------------------------------------------------------
-def _prepare_loop_geometry(bem_solver, pts, tris, section_anchor, carrier_ring):
+def _prepare_loop_topology(pts, tris, section_anchor, carrier_ring):
     """Source/impedance-independent topology, carrier and flat-panel maps."""
     nv, nt = len(pts), len(tris)
-    M_inv = bem_solver.M_inv
     # verify consistent orientation (the extractors now guarantee it; a
     # mesh from another route must be oriented BEFORE the solver is
     # built, because the BEM operators bake the winding in).
@@ -650,31 +655,25 @@ def _prepare_loop_geometry(bem_solver, pts, tris, section_anchor, carrier_ring):
     ring = _midwall_ring(pts, pts_o, tris_o, cut, vnorm) if carrier_ring is None else np.asarray(carrier_ring, dtype=float)
     if ring.ndim != 2 or ring.shape[1] != 3 or len(ring) < 3 or not np.all(np.isfinite(ring)):
         raise ValueError("carrier_ring must contain at least three finite 3D points inside the material wall")
-    H_ring = _ring_H_factory(ring)
-    Theta, theta_jump = _theta_by_path_integration(
-        pts_o, tris_o, dup, cut, H_ring)
-    Theta = Theta.astype(complex)
+    return {
+        "pts_o": pts_o, "tris_o": tris_o, "dup": dup, "Tmap": Tmap,
+        "areas": areas, "normals": normals, "gvecs": gvecs, "cents": cents,
+        "cut": cut, "n_cut": n_cut, "automatic_carrier": automatic_carrier,
+        "carrier_diagnostics": carrier_diagnostics, "rho0": rho0, "z0": z0,
+        "ring": ring,
+    }
 
-    qT = _project_ring_neumann(pts, tris, areas, normals, H_ring, M_inv)
-    return {name: value for name, value in [
-        ('pts_o', pts_o),
-        ('tris_o', tris_o),
-        ('dup', dup),
-        ('Tmap', Tmap),
-        ('areas', areas),
-        ('normals', normals),
-        ('gvecs', gvecs),
-        ('cents', cents),
-        ('Theta', Theta),
-        ('qT', qT),
-        ('theta_jump', theta_jump),
-        ('cut', cut),
-        ('n_cut', n_cut),
-        ('automatic_carrier', automatic_carrier),
-        ('carrier_diagnostics', carrier_diagnostics),
-        ('rho0', rho0),
-        ('z0', z0),
-    ]}
+
+def _prepare_loop_geometry(bem_solver, pts, tris, section_anchor, carrier_ring):
+    geometry = _prepare_loop_topology(pts, tris, section_anchor, carrier_ring)
+    H_ring = _ring_H_factory(geometry.pop("ring"))
+    theta, jump = _theta_by_path_integration(
+        geometry["pts_o"], geometry["tris_o"], geometry["dup"], geometry["cut"], H_ring)
+    geometry["Theta"] = theta.astype(complex)
+    geometry["theta_jump"] = jump
+    geometry["qT"] = _project_ring_neumann(
+        pts, tris, geometry["areas"], geometry["normals"], H_ring, bem_solver.M_inv)
+    return geometry
 
 
 def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, section_anchor=None, carrier_ring=None, _reuse_prepared=False, hacapk=False, gmres=None):
@@ -905,6 +904,11 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
     reaction_electric = np.sum(
         face_z * areas * np.einsum('ij,ij->i', H_inc, H_total))/(1j * omega)
 
+    reaction_power_pairing = np.sum(areas * np.einsum(
+        'ij,ij->i', np.cross(normals, H_total), A_inc.conj()))
+    reaction_power_pairing += np.sum(
+        face_z * areas * np.einsum('ij,ij->i', H_inc.conj(), H_total))/(1j * omega)
+
     # frozen sub-solve (diagnostic; == the plain production solve)
     Ng = nv + 1
     b0 = np.zeros(Ng, dtype=complex)
@@ -964,6 +968,7 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
         "H_t_tri": H_total,
         "q_tri": 0.5 * face_z.real * np.sum(np.abs(H_total)**2, axis=1),
         "reaction_integral": complex(reaction_magnetic + reaction_electric),
+        "power_reaction_integral": complex(reaction_power_pairing),
         "P_reaction": float(-0.5 * omega * (reaction_magnetic + reaction_electric).imag),
         "H_t_rms": float(H_t_rms),
         "P_frozen": float(P_frozen),

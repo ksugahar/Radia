@@ -13,6 +13,11 @@ COMPONENTS = (("_gpu_csr", "csr_pcg_python.cpp", "csr_pcg_python_cuda.cu"),
               ("_hdiv_cuda", "hdiv/hdiv_resident_python.cpp", "hdiv/hdiv_resident_python_cuda.cu"),
               ("_fem_cuda", "fem/fem_python.cpp", "fem/fem_python_cuda.cu"),
               ("_peec_fin_cuda", "peec_fin_python.cpp", "peec_fin_cuda.cu"))
+LINUX_PEEC_COMPONENTS = (
+    ("_peec_hacapk_cuda", None, "peec_bem/peec_hacapk_binding.cu"),
+    ("_peec_bem_cuda", None, "peec_bem/peec_bem_binding.cu"),
+)
+
 MODULES = tuple(name for name, _, _ in COMPONENTS)
 WINDOWS_ARCHITECTURES = ("80",)
 # Windows modules also embed compute_80 PTX; Linux sm_100 modules embed none.
@@ -43,17 +48,19 @@ def verify_payload(binary_name, data, record, source_commit, architectures=WINDO
     return record
 
 
-def stage(output, package, source_commit, suffix):
+def stage(output, package, source_commit, suffix, *, linux=False):
     """Copy only verified owned binaries and public sidecars, never runtime DLLs."""
     output, package = Path(output), Path(package)
     verified = []
-    for module in MODULES:
+    modules = MODULES + tuple(row[0] for row in LINUX_PEEC_COMPONENTS) if linux else MODULES
+    architecture, ptx = (("100",), ()) if linux else (WINDOWS_ARCHITECTURES, WINDOWS_PTX_ARCHITECTURES)
+    for module in modules:
         binary = output / (module + suffix)
         receipt = Path(str(binary) + ".build.json")
         if binary.is_symlink() or receipt.is_symlink():
             raise ValueError("Python GPU staging refuses linked payloads")
         record = json.loads(receipt.read_text(encoding="utf-8"))
-        verify_payload(binary.name, binary.read_bytes(), record, source_commit)
+        verify_payload(binary.name, binary.read_bytes(), record, source_commit, architecture, ptx)
         verified.append((binary, receipt))
     # Fail before copying anything if a member or its provenance is invalid.
     for pair in verified:
@@ -69,6 +76,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--linux", action="store_true", help="Stage the internal GB200 payload")
     args = parser.parse_args()
     print(json.dumps(stage(args.output, args.package, args.source_commit,
-                           sysconfig.get_config_var("EXT_SUFFIX"))))
+                           sysconfig.get_config_var("EXT_SUFFIX"), linux=args.linux)))

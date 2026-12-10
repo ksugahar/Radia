@@ -31,7 +31,7 @@ def verify(path: Path) -> dict:
         gpu_payloads = []
         for name in names:
             member = PurePosixPath(name.lower())
-            if member.parent == PurePosixPath('radia') and re.match(r'^_(gpu_|hdiv_cuda|fem_cuda|peec_fin_cuda)', member.name):
+            if member.parent == PurePosixPath('radia') and re.match(r'^_(gpu_|hdiv_cuda|fem_cuda|peec_(?:fin|hacapk|bem)_cuda)', member.name):
                 gpu_payloads.append(name)
             if (member.parts[:2] == ('radia', 'equation')
                     or (member.parent == PurePosixPath('radia')

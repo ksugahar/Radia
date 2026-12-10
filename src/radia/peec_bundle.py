@@ -60,6 +60,19 @@ def build_bundle_solver(filament_paths, dw, dh, sigma, cell_wh=None):
             (series chain -- they all carry the same current).
         port_plus, port_minus: logical node IDs (always 0, 1).
     """
+    topo, seg_indices = _prepare_bundle(
+        filament_paths, dw, dh, sigma, cell_wh, geometry_only=False)
+    solver = PEECCircuitSolver(topo)
+    _assert_solver_L_finite(solver, seg_indices, filament_paths)
+    return solver, seg_indices, 0, 1
+
+
+def build_bundle_geometry(filament_paths, dw, dh, sigma, cell_wh=None):
+    """Return series-chain geometry and connectivity without building R or L."""
+    return _prepare_bundle(filament_paths, dw, dh, sigma, cell_wh, geometry_only=True)
+
+
+def _prepare_bundle(filament_paths, dw, dh, sigma, cell_wh, *, geometry_only):
     builder = PEECBuilder()
     N = len(filament_paths)
     use_cell_wh = cell_wh is not None
@@ -96,7 +109,7 @@ def build_bundle_solver(filament_paths, dw, dh, sigma, cell_wh=None):
             seg_indices[k].append(seg_counter)
             seg_counter += 1
 
-    topo = builder.build_topology()
+    topo = builder.segment_geometry() if geometry_only else builder.build_topology()
     seg_nodes = np.array(topo['segment_nodes'], dtype=np.int64)
 
     start_set = set(phys_start_ids)
@@ -124,9 +137,7 @@ def build_bundle_solver(filament_paths, dw, dh, sigma, cell_wh=None):
     topo['n_nodes'] = 2 + len(all_internal)
     topo['ports'] = [(0, 1, 0)]
 
-    solver = PEECCircuitSolver(topo)
-    _assert_solver_L_finite(solver, seg_indices, filament_paths)
-    return solver, seg_indices, 0, 1
+    return topo, seg_indices
 
 
 def _assert_solver_L_finite(solver, seg_indices, filament_paths):

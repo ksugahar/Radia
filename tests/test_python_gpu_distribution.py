@@ -31,7 +31,8 @@ def record(name, data, source="a" * 40):
                 pybind_header_hashes={"pybind11/header.h": "c" * 64})
 
 
-@pytest.mark.parametrize("module", load("python_gpu_payload").MODULES)
+@pytest.mark.parametrize("module", (*load("python_gpu_payload").MODULES,
+                                    "_peec_hacapk_cuda", "_peec_bem_cuda"))
 def test_windows_cpu_wheel_rejects_gpu_extensions(tmp_path, module):
     wheel = tmp_path / "radia-5.4.1-cp312-cp312-win_amd64.whl"
     with zipfile.ZipFile(wheel, "w") as z:
@@ -207,3 +208,32 @@ def test_every_cuda_build_targets_sm80_or_newer():
         text = (root / name).read_text(encoding="utf-8", errors="replace")
         found += [f"{name}:{number}" for number, line in enumerate(text.splitlines(), 1) if older.search(line)]
     assert found == [], found
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_linux_stages_verified_peec_extensions_with_existing_payload(tmp_path, missing):
+    payload = load("python_gpu_payload")
+    source = "a" * 40
+    suffix = ".cpython-312-aarch64-linux-gnu.so"
+    out, package = tmp_path / "out", tmp_path / "package"
+    out.mkdir()
+    package.mkdir()
+    modules = (*payload.MODULES, "_peec_hacapk_cuda", "_peec_bem_cuda")
+    for module in modules:
+        if missing and module == "_peec_bem_cuda":
+            continue
+        binary = out / (module + suffix)
+        data = module.encode()
+        binary.write_bytes(data)
+        provenance = record(binary.name, data, source)
+        provenance.update(architectures=["100"], ptx_architectures=[])
+        Path(str(binary) + ".build.json").write_text(json.dumps(provenance), encoding="utf-8")
+    if missing:
+        with pytest.raises(FileNotFoundError, match="_peec_bem_cuda"):
+            payload.stage(out, package, source, suffix, linux=True)
+        assert not list(package.iterdir())
+    else:
+        staged = payload.stage(out, package, source, suffix, linux=True)
+        assert len(staged) == 2 * len(modules)
+        for name in staged:
+            assert (package / name).read_bytes() == (out / name).read_bytes()

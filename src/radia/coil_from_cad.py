@@ -321,7 +321,8 @@ def _filaments_from_lateral_surface_uv(face,
                                          sigma: float,
                                          n_stations: int,
                                          n_peri: int,
-                                         source_tag: str = "step_uv"):
+                                         source_tag: str = "step_uv",
+                                         *, geometry_only=False):
     """Build a PEEC topology from a lateral surface's UV grid.
 
     For each filament k (k in [0, n_peri-1]):
@@ -387,18 +388,14 @@ def _filaments_from_lateral_surface_uv(face,
                          for a in seg_areas])
 
     import radia  # noqa: F401
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m_idx = build_bundle_solver(
-        filament_paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    bundle = _perimeter_bundle_fields(filament_paths, cell_wh, sigma,
+                                     geometry_only=geometry_only)
 
     result = {
-        "solver": solver,
-        "seg_of_filament": seg_of_fil,
+        **bundle,
         "filament_paths": filament_paths,
         "cell_wh": cell_wh,
         "n_loop": len(filament_paths),
-        "port_plus": port_p,
-        "port_minus": port_m_idx,
         "source": source_tag,
         "n_path_pts": n_stations,
         "cross_section_area_m2_mean": float(np.mean(area_per_station)),
@@ -747,7 +744,8 @@ def _filaments_from_circle_edges_per_station(solid,
                                                 cad_units_per_meter: float,
                                                 sigma: float,
                                                 n_peri: int,
-                                                source_tag: str = "step_circle_uv"):
+                                                source_tag: str = "step_circle_uv",
+                                                *, geometry_only=False):
     """Phase C-light: per-station variable-radius circle filaments
     from CIRCLE edges in a united multi-loft solid.
 
@@ -973,18 +971,14 @@ def _filaments_from_circle_edges_per_station(solid,
                          for a in seg_areas])
 
     import radia  # noqa: F401
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m_idx = build_bundle_solver(
-        filament_paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    bundle = _perimeter_bundle_fields(filament_paths, cell_wh, sigma,
+                                     geometry_only=geometry_only)
 
     return {
-        "solver": solver,
-        "seg_of_filament": seg_of_fil,
+        **bundle,
         "filament_paths": filament_paths,
         "cell_wh": cell_wh,
         "n_loop": len(filament_paths),
-        "port_plus": port_p,
-        "port_minus": port_m_idx,
         "source": source_tag,
         "n_path_pts": n_path,
         "cross_section_radius_m_min": float(radii_m.min()),
@@ -1711,13 +1705,29 @@ def _centerline_from_revolution_sweep(solid, n_segments: int,
     if not planar:
         raise ValueError("no PLANE end-cap faces")
 
-    # Pick the smallest-area planar face as the cross-section cap.
-    # For a rect-torus: end caps = rect (area small); top/bottom flat
-    # "cap" of the lateral surface = much larger planar region.
-    planar_sorted = sorted(planar, key=lambda f: f.area)
-    cap = planar_sorted[0]
-    cap_center = cap.center()
-    cap_c = np.array([cap_center.X, cap_center.Y, cap_center.Z])
+    # Imprinting can split a terminal into multiple coplanar faces.
+    # Choose the smallest complete planar group and use its area centroid.
+    centers, normals, areas = [], [], []
+    for face in planar:
+        center = face.center()
+        normal = face.normal_at()
+        centers.append(np.array([center.X, center.Y, center.Z]))
+        normals.append(np.array([normal.X, normal.Y, normal.Z]))
+        areas.append(float(face.area))
+    resultants = []
+    assigned = set()
+    plane_tolerance = 1e-7 * cad_units_per_meter
+    for i, (center, normal) in enumerate(zip(centers, normals)):
+        if i in assigned:
+            continue
+        group = [j for j in range(i, len(centers)) if j not in assigned
+                 and np.dot(normal, normals[j]) > 1.0 - 1e-9
+                 and abs(np.dot(centers[j] - center, normal)) <= plane_tolerance]
+        assigned.update(group)
+        weights = np.array([areas[j] for j in group])
+        resultants.append((weights.sum(), np.average(
+            [centers[j] for j in group], axis=0, weights=weights)))
+    cap_area, cap_c = min(resultants, key=lambda cap: cap[0])
 
     # Project cap centroid to the axis-perpendicular plane at axis_loc
     offset = cap_c - axis_loc
@@ -1740,7 +1750,7 @@ def _centerline_from_revolution_sweep(solid, n_segments: int,
                 + along_axis)
 
     # Cross-section: equivalent-square side from cap area.
-    side = math.sqrt(cap.area)
+    side = math.sqrt(cap_area)
     widths_cad = np.full(n_segments, side, dtype=np.float64)
     heights_cad = np.full(n_segments, side, dtype=np.float64)
 
@@ -2483,7 +2493,8 @@ def _check_filaments_cover_solid_bbox(topo, solid_bbox_min, solid_bbox_max,
               "which bypasses spine extraction entirely.")
 
 
-_PEEC_CACHE_FORMAT_VERSION = 3
+# Version 4 invalidates sections derived from incomplete, imprinted end caps.
+_PEEC_CACHE_FORMAT_VERSION = 4
 
 
 def _peec_cache_path(step_path: str, n_peri, sigma, nwinc, nhinc,
@@ -2517,7 +2528,23 @@ def _peec_cache_step_sha256(step_path: str) -> str:
     return h.hexdigest()
 
 
-def _peec_cache_load(cache_path: str, expected_sha: str, sigma: float):
+def _perimeter_bundle_fields(paths, cell_wh, sigma, *, geometry_only):
+    """Prepare the same perimeter topology for a CPU solver or resident assembly."""
+    from radia.peec_bundle import build_bundle_geometry, build_bundle_solver
+
+    if geometry_only:
+        geometry, segments = build_bundle_geometry(
+            paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+        return {"segment_geometry": geometry, "seg_of_filament": segments,
+                "port_plus": 0, "port_minus": 1}
+    solver, segments, port_plus, port_minus = build_bundle_solver(
+        paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    return {"solver": solver, "seg_of_filament": segments,
+            "port_plus": port_plus, "port_minus": port_minus}
+
+
+def _peec_cache_load(cache_path: str, expected_sha: str, sigma: float,
+                     *, geometry_only=False):
     """Return rebuilt topo dict from cache, or None on miss / mismatch.
 
     The cache JSON stores the lightweight filament topology data
@@ -2557,17 +2584,13 @@ def _peec_cache_load(cache_path: str, expected_sha: str, sigma: float):
         for fil in cell_wh_serial
     ]
     # Rebuild the solver from cached paths.
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
-        filament_paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    bundle = _perimeter_bundle_fields(filament_paths, cell_wh, sigma,
+                                     geometry_only=geometry_only)
     topo = dict(data.get("aux", {}))
     topo.update({
-        "solver": solver,
-        "seg_of_filament": seg_of_fil,
+        **bundle,
         "filament_paths": filament_paths,
         "cell_wh": cell_wh,
-        "port_plus": port_p,
-        "port_minus": port_m,
         "n_loop": len(filament_paths),
         "_peec_cache_hit": True,
     })
@@ -2590,7 +2613,7 @@ def _peec_cache_save(cache_path: str, topo: dict, step_sha: str,
     # reads (cross_section_radius_m_mean, source, n_path_pts, ...).
     aux = {}
     for k, v in topo.items():
-        if k in ("solver", "filament_paths", "cell_wh", "seg_of_filament",
+        if k in ("solver", "segment_geometry", "filament_paths", "cell_wh", "seg_of_filament",
                  "port_plus", "port_minus", "n_loop", "_peec_cache_hit"):
             continue
         try:
@@ -2622,7 +2645,8 @@ def filaments_from_step(step_path: str,
                         n_peri: Optional[int] = None,
                         cad_units_per_meter: float = 1.0,
                         n_slices: int = 200,
-                        use_coil_builder: bool = True):
+                        use_coil_builder: bool = True,
+                        *, geometry_only=False):
     """End-to-end STEP -> PEEC topology, with on-disk cache.
 
     Set RADIA_PEEC_CACHE_DISABLE=1 to bypass the cache entirely.
@@ -2634,9 +2658,14 @@ def filaments_from_step(step_path: str,
     (~0.5 s) instead of re-running OCC topology analysis (~25 s).
 
     See ``_filaments_from_step_compute`` for the actual extraction
-    logic and arguments documentation.
+    logic and arguments documentation. Set geometry_only for CAD perimeter
+    segment geometry and connectivity without constructing the CPU solver.
+    The CAD and cache identity checks are the same.
     """
     import os
+
+    if geometry_only and (n_peri is None or not use_coil_builder):
+        raise ValueError("geometry_only requires CAD perimeter filament extraction")
     # Normalize before formatting the cache key.  Geometry plausibility is
     # checked on cache creation in _filaments_from_step_compute; a current-
     # format hit is tied to the exact STEP SHA and normalized unit scale.
@@ -2650,7 +2679,7 @@ def filaments_from_step(step_path: str,
             step_path, n_peri, sigma, nwinc, nhinc,
             n_slices, cad_units_per_meter, use_coil_builder)
         step_sha = _peec_cache_step_sha256(step_path)
-        cached = _peec_cache_load(cache_path, step_sha, sigma)
+        cached = _peec_cache_load(cache_path, step_sha, sigma, geometry_only=geometry_only)
         if cached is not None:
             return cached
 
@@ -2663,6 +2692,7 @@ def filaments_from_step(step_path: str,
         cad_units_per_meter=cad_units_per_meter,
         n_slices=n_slices,
         use_coil_builder=use_coil_builder,
+        geometry_only=geometry_only,
     )
 
     if cache_path is not None and step_sha is not None:
@@ -2685,7 +2715,8 @@ def _filaments_from_step_compute(step_path: str,
                                   n_peri: Optional[int] = None,
                                   cad_units_per_meter: float = 1.0,
                                   n_slices: int = 200,
-                                  use_coil_builder: bool = True):
+                                  use_coil_builder: bool = True,
+                                  *, geometry_only=False):
     """End-to-end: STEP solid -> PEEC topology (no cache).
 
     The centerline is ALWAYS auto-detected from the STEP solid via
@@ -2857,7 +2888,7 @@ def _filaments_from_step_compute(step_path: str,
                 sigma=sigma,
                 n_stations=max(20, n_slices // 2),
                 n_peri=n_peri,
-                source_tag="step_uv")
+                source_tag="step_uv", geometry_only=geometry_only)
             _verify_topo(topo_uv, "step_uv")
             return topo_uv
 
@@ -2869,7 +2900,7 @@ def _filaments_from_step_compute(step_path: str,
             topo_pst = _filaments_from_per_station_faces(
                 path_m, faces_ordered,
                 sigma=sigma, n_peri=n_peri,
-                source_tag="step_per_station")
+                source_tag="step_per_station", geometry_only=geometry_only)
             _verify_topo(topo_pst, "step_per_station")
             return topo_pst
 
@@ -2882,7 +2913,7 @@ def _filaments_from_step_compute(step_path: str,
         topo_circle = _filaments_from_circle_edges_per_station(
             solid, cad_units_per_meter=cad_units_per_meter,
             sigma=sigma, n_peri=n_peri,
-            source_tag="step_circle_uv")
+            source_tag="step_circle_uv", geometry_only=geometry_only)
         if topo_circle is not None:
             _verify_topo(topo_circle, "step_circle_uv")
             return topo_circle
@@ -2912,7 +2943,7 @@ def _filaments_from_step_compute(step_path: str,
                 solid, cad_units_per_meter=cad_units_per_meter,
                 sigma=sigma, n_peri=n_peri,
                 n_stations=20,
-                source_tag="step_section_planes")
+                source_tag="step_section_planes", geometry_only=geometry_only)
             if topo_section is not None:
                 _verify_topo(topo_section, "step_section_planes")
                 return topo_section
@@ -2934,7 +2965,7 @@ def _filaments_from_step_compute(step_path: str,
             path_m, r_m,
             sigma=sigma, n_peri=n_peri,
             source_tag="step_longest_edge",
-            cross_section_kind="equivalent-circle")
+            cross_section_kind="equivalent-circle", geometry_only=geometry_only)
         _check_filaments_cover_solid_bbox(
             topo, solid_bbox_min, solid_bbox_max,
             tier="step_longest_edge")
@@ -3647,7 +3678,8 @@ def filaments_from_polyline(pts_m: np.ndarray,
                              sigma: float = 5.8e7,
                              n_peri: int = 16,
                              source_tag: str = "polyline",
-                             cross_section_kind: str = "circle"):
+                             cross_section_kind: str = "circle",
+                             geometry_only=False):
     """Build a PEEC topology from an explicit 3D polyline + circular profile.
 
     Internal helper.  Used by ``filaments_from_step`` longest-edge path
@@ -3698,18 +3730,14 @@ def filaments_from_polyline(pts_m: np.ndarray,
         cell_wh.append([(side, side)] * (n_pts - 1))
 
     import radia  # noqa: F401
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
-        filament_paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    bundle = _perimeter_bundle_fields(filament_paths, cell_wh, sigma,
+                                     geometry_only=geometry_only)
 
     return {
-        "solver": solver,
-        "seg_of_filament": seg_of_fil,
+        **bundle,
         "filament_paths": filament_paths,
         "cell_wh": cell_wh,
         "n_loop": len(filament_paths),
-        "port_plus": port_p,
-        "port_minus": port_m,
         "source": source_tag,
         "n_path_pts": n_pts,
         "cross_section_radius_m": radius_m,
@@ -3847,7 +3875,8 @@ def _filaments_from_per_station_faces(centroids_m: np.ndarray,
                                         faces_ordered: list,
                                         sigma: float = 5.8e7,
                                         n_peri: int = 16,
-                                        source_tag: str = "step_per_station"):
+                                        source_tag: str = "step_per_station",
+                                        *, geometry_only=False):
     """Build a PEEC topology from per-station planar faces.
 
     Each face's outer boundary is sampled at n_peri arc-length-equi-
@@ -3986,18 +4015,14 @@ def _filaments_from_per_station_faces(centroids_m: np.ndarray,
                          for a in seg_areas])
 
     import radia  # noqa: F401
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
-        filament_paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
+    bundle = _perimeter_bundle_fields(filament_paths, cell_wh, sigma,
+                                     geometry_only=geometry_only)
 
     result = {
-        "solver": solver,
-        "seg_of_filament": seg_of_fil,
+        **bundle,
         "filament_paths": filament_paths,
         "cell_wh": cell_wh,
         "n_loop": len(filament_paths),
-        "port_plus": port_p,
-        "port_minus": port_m,
         "source": source_tag,
         "n_path_pts": n_path,
         "cross_section_area_m2_mean": float(np.mean(area_per_station)),
@@ -4398,7 +4423,8 @@ def _filaments_from_section_planes(solid,
                                     sigma: float,
                                     n_peri: int,
                                     n_stations: int,
-                                    source_tag: str = "step_section_planes"):
+                                    source_tag: str = "step_section_planes",
+                                    *, geometry_only=False):
     """Phase C-heavy fallback: united multi-loft (any cross-section).
 
     Used when:
@@ -4430,7 +4456,8 @@ def _filaments_from_section_planes(solid,
     centroids_kept_np, faces_ordered = sections
     return _filaments_from_per_station_faces(
         centroids_kept_np, faces_ordered,
-        sigma=sigma, n_peri=n_peri, source_tag=source_tag)
+        sigma=sigma, n_peri=n_peri, source_tag=source_tag,
+        geometry_only=geometry_only)
 
 
 def _spine_from_rotation_axis_z(solid,

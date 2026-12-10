@@ -288,6 +288,8 @@ def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
 
 
 def main():
+    windows = platform.system() == "Windows"
+    components = COMPONENTS if windows else COMPONENTS + payload.LINUX_PEEC_COMPONENTS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cuda-root", type=Path, required=True)
     parser.add_argument("--host-compiler", type=Path, required=True)
@@ -298,12 +300,11 @@ def main():
     parser.add_argument("--matlab-root", type=Path)
     parser.add_argument("--windows-dev-fork", action="store_true", help="Use the locked Windows development SDK")
     parser.add_argument("--linux-fork-lock", type=Path, help="Hash-pinned Linux fork wheel manifest")
-    parser.add_argument("--components", nargs="+", choices=[row[0] for row in COMPONENTS],
-                        default=[row[0] for row in COMPONENTS], help="Explicit subset to rebuild from this exact commit")
+    parser.add_argument("--components", nargs="+", choices=[row[0] for row in components],
+                        default=[row[0] for row in components], help="Explicit subset to rebuild from this exact commit")
     args = parser.parse_args()
     commit = identity()
     record = admission(args.admission, args.admission_sha256, commit)
-    windows = platform.system() == "Windows"
     if not windows and platform.system() != "Linux":
         raise RuntimeError("Unsupported build OS")
     cuda = args.cuda_root.resolve()
@@ -331,15 +332,28 @@ def main():
     source_hashes["src/core/gpu/ams_amg_kernels.cuh"] = sha(CORE / "ams_amg_kernels.cuh")
     source_hashes["tools/build_python_gpu.py"] = sha(__file__)
     source_hashes["tools/python_gpu_payload.py"] = sha(payload.__file__)
+    linux_peec_names = {row[0] for row in payload.LINUX_PEEC_COMPONENTS}
+    if linux_peec_names.intersection(args.components):
+        source_hashes.update({
+            path.relative_to(ROOT).as_posix(): sha(path)
+            for path in (CORE / "peec_bem").iterdir()
+            if path.is_file() and path.suffix in (".cu", ".cuh")
+        })
+        for name in ("rad_bem_galerkin.cpp", "rad_bem_galerkin.h", "rad_host_parallel.h", "rad_constants.h"):
+            path = CORE.parent / name
+            source_hashes[path.relative_to(ROOT).as_posix()] = sha(path)
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
-    for module, cpp, cu in COMPONENTS:
+    for module, cpp, cu in components:
         if module not in args.components:
             continue
         binary = out / (module + sysconfig.get_config_var("EXT_SUFFIX"))
         obj = out / (module + (".obj" if windows else ".o"))
         cuda_command = [nvcc, "-c", "-std=c++17", "-O2", "-ccbin", args.host_compiler,
                         "-I" + str(CORE), "-o", obj, CORE / cu]
+        if cpp is None:
+            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + str(ROOT), "-I" + str(include),
+                             "-I" + sysconfig.get_path("include")]
         cuda_command += cuda_sdk_flags
         cuda_command += ["-gencode=arch=compute_" + arch + ",code=sm_" + arch for arch in args.architectures]
         if windows:
@@ -376,9 +390,11 @@ def main():
             runtime_spec.loader.exec_module(runtime)
             libraries = runtime._library_paths(runtime._pins())
             command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(include),
-                       "-I" + sysconfig.get_path("include"), CORE / cpp, obj, "-o", binary,
-                       libraries["libcudart.so.12"]["path"]]
-            if module in ("_gpu_resident_amg", "_gpu_ams", "_fem_cuda"):
+                       "-I" + sysconfig.get_path("include")]
+            if cpp is not None:
+                command.append(CORE / cpp)
+            command.extend([obj, "-o", binary, libraries["libcudart.so.12"]["path"]])
+            if module in ("_gpu_resident_amg", "_gpu_ams", "_fem_cuda") or module in linux_peec_names:
                 command += [libraries["libcublas.so.12"]["path"]]
             if module == "_gpu_ams":
                 command += [libraries["libcusolver.so.11"]["path"]]

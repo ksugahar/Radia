@@ -785,20 +785,17 @@ def _delta_L_telegen_phiB_from_surface_J(
 # Workpiece weak-coupled BEM-SIBC block (shared by both coil solvers)
 # ======================================================================
 def _resolve_workpiece_backend(args, genus, surface_vertices):
-    """Resolve the explicitly topology-aware auto backend before assembly."""
+    """Validate the selected workpiece operator and existing geometry guards."""
     requested = args.wp_bem_backend
     if genus > 1:
         raise ValueError("Absolute heating cannot omit multiple holes; genus-0/1 only is validated")
-    if requested == 'auto':
-        if genus >= 1:
-            if genus != 1 or (args.impedance_model != 'sibc' and not getattr(args, 'esim_per_panel', False)):
-                raise ValueError('Automatic hole treatment supports one handle and SIBC or per-panel ESIM; multiple holes/scalar nonlinear ESIM are not supported')
-            if int(args.h1_order) != 1:
-                raise ValueError('Automatic hole treatment requires --h1-order 1 (surface BEM basis only)')
-            requested = 'intree-dense'
-        else:
-            requested = 'hacapk'
-        progress('BEM', f'workpiece backend auto: genus={genus}, selected {requested}; cohomology={genus == 1}')
+    if requested not in ("hacapk", "intree-dense"):
+        raise ValueError("Select --wp-bem-backend hacapk or intree-dense")
+    if genus == 1:
+        if args.impedance_model != "sibc" and not getattr(args, "esim_per_panel", False):
+            raise ValueError("Genus-1 supports SIBC and per-panel ESIM; nonlinear ESIM requires per-panel values")
+        if int(args.h1_order) != 1:
+            raise ValueError("Genus-1 requires --h1-order 1 (P1 surface basis)")
     if genus == 1 and surface_vertices > 7000:
         if requested != 'hacapk' or getattr(args, 'coupling_mode', 'weak') != 'weak':
             raise ValueError('Dense and strong genus-1 routes retain the 7000-vertex limit; larger weak surfaces require explicit HACApK')
@@ -806,9 +803,8 @@ def _resolve_workpiece_backend(args, genus, surface_vertices):
             raise ValueError('Large weak genus-1 HACApK requires P1 nodal basis')
         if surface_vertices > 10000:
             raise ValueError('Large weak genus-1 HACApK exceeds the 10000-surface-vertex limit')
-        if getattr(args, 'wp_loop_work_backend', 'auto') == 'dense':
+        if getattr(args, 'wp_loop_work_backend', 'fmm') == 'dense':
             raise ValueError('Large weak genus-1 HACApK requires FMM loop work; dense P0 keeps its 14000-face limit')
-    args.wp_bem_backend = requested
     return requested
 
 
@@ -946,6 +942,7 @@ def _apply_wp_loop_dof(args, bem, phi_inc, Z_s_wp, omega, coil_data,
     res_bem["loop_q_tri"] = loop_out["q_tri"]
     res_bem["loop_H_t_tri"] = loop_out["H_t_tri"]
     res_bem["loop_reaction_integral"] = loop_out["reaction_integral"]
+    res_bem["loop_power_reaction_integral"] = loop_out["power_reaction_integral"]
     loop_meta = {
         "wp_loop_impedance_assembly": loop_out["loop_impedance_assembly"],
         "wp_loop_work_diagnostics": loop_out["loop_work_diagnostics"],
@@ -1045,6 +1042,135 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
                      for el in wp_mesh.Elements(BND)], dtype=np.int64)
     return compute_phi_inc_surface_poisson(
         obs, tris, H, max_grad_residual=_PHI_INC_POISSON_MAX_RESIDUAL)
+
+
+def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
+                           h_per_dof, P_wp, *, panel_impedance):
+    """Export solved H1 fields on the same parent mesh used by the thermal solve."""
+    import numpy as np
+    from ngsolve import GridFunction as _GF
+
+    qsurf_sol_path = ""
+    qsurf_vol_path = ""
+    ht_sol_path = ""
+    if q_per_dof is not None:
+        try:
+            from ngsolve import H1 as _H1
+            # Build full-3D H1 GridFunction for the qsurf .sol.
+            fes_q_vol = _H1(vol_mesh, order=1)
+            gf_q_vol = _GF(fes_q_vol)
+            gf_q_vol.vec[:] = 0
+            vol_vec_np = gf_q_vol.vec.FV().NumPy()
+
+            # Resolve wp_mesh vertex -> vol_mesh vertex mapping.
+            vol_of_wp = np.full(wp_mesh.nv, -1, dtype=int)
+            if _wp_new_to_old is not None:
+                # Material-extracted path: map provided.
+                for wp_v_idx in range(wp_mesh.nv):
+                    vol_v_idx = _wp_new_to_old.get(wp_v_idx)
+                    if vol_v_idx is not None:
+                        vol_vec_np[vol_v_idx] = float(q_per_dof[wp_v_idx])
+                        vol_of_wp[wp_v_idx] = int(vol_v_idx)
+                n_matched = len(_wp_new_to_old)
+            else:
+                # Boundary-extracted path: build mapping by coord
+                # matching against the parent vol_mesh.  Round to
+                # 12 sig figs (NGSolve's Save/Load tolerance for
+                # vertex coordinates).
+                vol_coord_to_idx = {}
+                for vol_v_idx in range(vol_mesh.nv):
+                    p = vol_mesh.vertices[vol_v_idx].point
+                    key = (round(p[0], 12), round(p[1], 12),
+                           round(p[2], 12))
+                    vol_coord_to_idx[key] = vol_v_idx
+                n_matched = 0
+                for wp_v_idx in range(wp_mesh.nv):
+                    p = wp_mesh.vertices[wp_v_idx].point
+                    key = (round(p[0], 12), round(p[1], 12),
+                           round(p[2], 12))
+                    vol_v_idx = vol_coord_to_idx.get(key)
+                    if vol_v_idx is not None:
+                        vol_vec_np[vol_v_idx] = float(q_per_dof[wp_v_idx])
+                        vol_of_wp[wp_v_idx] = int(vol_v_idx)
+                        n_matched += 1
+
+            if n_matched != wp_mesh.nv:
+                raise RuntimeError(f"qsurf mapping incomplete: {n_matched}/{wp_mesh.nv} vertices")
+            # Output paths: prefer args.msh_output's basename when
+            # the user requested an .msh, else args.vol's basename.
+            if args.msh_output:
+                base_dir = os.path.dirname(
+                    os.path.abspath(args.msh_output)) or "."
+                stem = os.path.splitext(
+                    os.path.basename(args.msh_output))[0]
+            else:
+                base_dir = os.path.dirname(
+                    os.path.abspath(args.vol)) or "."
+                stem = os.path.splitext(
+                    os.path.basename(args.vol))[0]
+            os.makedirs(base_dir, exist_ok=True)
+            sol_Q = os.path.join(base_dir,
+                                  f"{stem}_qsurf.sol").replace("\\", "/")
+            gf_q_vol.Save(sol_Q)
+            qsurf_sol_path = sol_Q
+            # em_vol pair is the input .vol itself -- the same mesh
+            # the EM solve was on.  No separate _bem.vol needed.
+            qsurf_vol_path = os.path.abspath(args.vol).replace("\\", "/")
+            # Sidecar: the boundaries whose every vertex is a workpiece
+            # vertex are the heated surface; the thermal step verifies the
+            # mesh digest and integrates q over exactly these against P_wp.
+            from radia import ih_thermal
+            from ngsolve import BND as _BND_q
+            wp_vertices = set(int(v) for v in vol_of_wp if v >= 0)
+            heated = sorted({
+                el.mat for el in vol_mesh.Elements(_BND_q)
+                if all(v.nr in wp_vertices for v in el.vertices)})
+            common = {"frequency_Hz": float(args.frequency),
+                      "current_A": float(getattr(args, "current", 0.0)
+                                         or 0.0),
+                      "impedance_model": str(args.impedance_model),
+                      "producer": "calc_inductance"}
+            ih_thermal.write_field_sidecar(
+                sol_Q, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
+                quantity=ih_thermal.QSURF_QUANTITY,
+                unit=ih_thermal.QSURF_UNIT, boundaries=heated,
+                extra={"P_wp_W": float(P_wp), **common,
+                       "qsurf_method": "solved-total-field-lumped-P1"})
+            # Export sqrt(lumped mean |H_t|^2) for thermal re-evaluation.
+            # With panel Zs, projected q and Ht do not obey a nodal q/Z identity.
+            # Project the solved |H_t|^2 separately: dividing projected heat
+            # by a local Z is incorrect across panels with different impedances.
+            gf_h_vol = _GF(fes_q_vol)
+            gf_h_vol.vec[:] = 0
+            h_vec = gf_h_vol.vec.FV().NumPy()
+            ok = vol_of_wp >= 0
+            h_vec[vol_of_wp[ok]] = h_per_dof[ok]
+            sol_H = os.path.join(base_dir,
+                                 f"{stem}_Ht.sol").replace("\\", "/")
+            gf_h_vol.Save(sol_H)
+            ih_thermal.write_field_sidecar(
+                sol_H, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
+                quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,
+                boundaries=heated,
+                extra={**common, "convention": "peak phasor amplitude, "
+                       "q = Re(Z_s) |H_t|^2 / 2",
+                       "Z_s_per_dof": False,
+                       "surface_impedance_layout": "BND-element-order" if panel_impedance else "uniform"})
+            ht_sol_path = sol_H
+            progress("BEM",
+                f"wrote qsurf.sol on parent vol_mesh: "
+                f"{os.path.basename(sol_Q)} "
+                f"({n_matched}/{wp_mesh.nv} wp vertices mapped, "
+                f"em_vol={os.path.basename(qsurf_vol_path)})")
+        except Exception as e:
+            import traceback
+            progress("BEM",
+                f"qsurf.sol save failed: {type(e).__name__}: {e}")
+            for line in traceback.format_exc().splitlines()[-4:]:
+                progress("BEM", f"  {line}")
+            raise RuntimeError("Failed to export solved SIBC heating field") from e
+
+    return qsurf_sol_path, qsurf_vol_path, ht_sol_path
 
 
 def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
@@ -1187,7 +1313,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             use_intree_bem=True, intree_geom_order=vol_curve_order,
             intree_singular_n_q=6, intree_regular_quad_degree=7,
             bnd_label=bem_bnd_label, log_fn=progress,
-            loop_work_backend=getattr(args, "wp_loop_work_backend", "auto"))
+            loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     elif args.wp_bem_backend == "hacapk":
         bem = ScalarBIESIBCSolver(
             bem_input_mesh, order=basis_order, assemble_dense=False,
@@ -1197,7 +1323,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             hacapk_aca_eps=args.wp_aca_eps,
             hacapk_leaf=64, hacapk_eta=2.0,
             bnd_label=bem_bnd_label, log_fn=progress,
-            loop_work_backend=getattr(args, "wp_loop_work_backend", "auto"))
+            loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     else:
         raise ValueError(
             f"unknown --wp-bem-backend {args.wp_bem_backend!r}; "
@@ -1599,34 +1725,46 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     wp_norms_arr = np.asarray(wp_norms_l, dtype=float)
     wp_phi_avg_arr = np.asarray(wp_phi_avg_l, dtype=complex)
 
-    # 8. Telegen ΔL — branch again on coil source type
-    if coil_data["source_type"] == "filament":
-        from radia.workpiece_surface import delta_L_telegen_phiB
-        delta_L_complex = delta_L_telegen_phiB(
-            coil_data["paths"], coil_data["I_fil"],
-            wp_centroids_arr, wp_areas_arr, wp_norms_arr, wp_phi_avg_arr,
-            I_port=args.current)
-        if uniform_field is not None:
-            normal_B = (4e-7 * math.pi) * (wp_norms_arr @ uniform_field)
-            delta_L_complex += np.dot(wp_phi_avg_arr, wp_areas_arr * normal_B) / args.current**2
-    else:  # surface
-        coil_J_complex = (complex(args.current)
-                           * coil_data["coil_J_per_tri"]).astype(complex)
-        delta_L_complex = _delta_L_telegen_phiB_from_surface_J(
-            coil_data["coil_centroids"], coil_data["coil_areas"],
-            coil_J_complex,
-            wp_centroids_arr, wp_areas_arr, wp_norms_arr, wp_phi_avg_arr,
-            I_port=args.current)
+    # Weak coupling keeps the air-coil currents fixed. Port perturbation
+    # is bilinear; workpiece dissipation pairs with the conjugate drive.
     if wp_loop_apply:
         delta_L_complex = res_bem["loop_reaction_integral"] / args.current**2
+        power_delta_L = res_bem["loop_power_reaction_integral"] / args.current**2
     else:
-        from radia.workpiece_surface import _complete_sibc_reaction
-        delta_L_complex = _complete_sibc_reaction(
-            delta_L_complex, phi_inc, res_bem["phi_vec"], bem.K,
-            surface_z(), omega, args.current,
-            weighted_stiffness=bem.impedance_stiffness(surface_z())
-            if isinstance(Z_s_wp, np.ndarray) else None)
-    reaction_power = -0.5 * omega * delta_L_complex.imag * args.current**2
+        from radia.workpiece_surface import _complete_sibc_reaction, delta_L_telegen_phiB
+
+        if coil_data["source_type"] == "filament":
+            def magnetic(currents):
+                return delta_L_telegen_phiB(
+                    coil_data["paths"], currents, wp_centroids_arr,
+                    wp_areas_arr, wp_norms_arr, wp_phi_avg_arr, I_port=args.current)
+            drive = np.asarray(coil_data["I_fil"], dtype=complex)
+        else:
+            def magnetic(currents):
+                return _delta_L_telegen_phiB_from_surface_J(
+                    coil_data["coil_centroids"], coil_data["coil_areas"], currents,
+                    wp_centroids_arr, wp_areas_arr, wp_norms_arr, wp_phi_avg_arr,
+                    I_port=args.current)
+            drive = complex(args.current) * np.asarray(coil_data["coil_J_per_tri"], dtype=complex)
+
+        magnetic_port = magnetic(drive)
+        magnetic_power = magnetic(drive.conj()) if np.any(drive.imag) else magnetic_port
+        if uniform_field is not None:
+            normal_B = (4e-7 * math.pi) * (wp_norms_arr @ uniform_field)
+            weighted_phi = wp_phi_avg_arr * wp_areas_arr / args.current**2
+            magnetic_port += np.dot(weighted_phi, normal_B)
+            magnetic_power += np.dot(weighted_phi, normal_B.conj())
+
+        impedance = surface_z()
+        weighted = bem.impedance_stiffness(impedance) if isinstance(Z_s_wp, np.ndarray) else None
+        def reaction(magnetic_delta_L, incident):
+            return _complete_sibc_reaction(
+                magnetic_delta_L, incident, res_bem["phi_vec"], bem.K,
+                impedance, omega, args.current, weighted_stiffness=weighted)
+        delta_L_complex = reaction(magnetic_port, phi_inc)
+        power_delta_L = reaction(magnetic_power, phi_inc.conj())
+
+    reaction_power = -0.5 * omega * power_delta_L.imag * abs(args.current)**2
     from radia.workpiece_surface import _check_sibc_reaction_power
     power_balance_error = _check_sibc_reaction_power(P_wp, reaction_power)
     delta_L_nH = float(delta_L_complex.real) * 1e9
@@ -1713,134 +1851,20 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     # case.  For ``_extract_bnd_only`` (boundary-sideset case) the
     # function does not return a vertex map, so we build one inline
     # via coordinate matching against the parent vol_mesh.
-    qsurf_sol_path = ""
-    qsurf_vol_path = ""
-    ht_sol_path = ""
+    h_per_dof = None
     if gf_q_wp is not None:
-        try:
-            from ngsolve import H1 as _H1
-            # Build full-3D H1 GridFunction for the qsurf .sol.
-            fes_q_vol = _H1(vol_mesh, order=1)
-            gf_q_vol = _GF(fes_q_vol)
-            gf_q_vol.vec[:] = 0
-            vol_vec_np = gf_q_vol.vec.FV().NumPy()
-
-            # Resolve wp_mesh vertex -> vol_mesh vertex mapping.
-            vol_of_wp = np.full(wp_mesh.nv, -1, dtype=int)
-            if _wp_new_to_old is not None:
-                # Material-extracted path: map provided.
-                for wp_v_idx in range(wp_mesh.nv):
-                    vol_v_idx = _wp_new_to_old.get(wp_v_idx)
-                    if vol_v_idx is not None:
-                        vol_vec_np[vol_v_idx] = float(q_per_dof[wp_v_idx])
-                        vol_of_wp[wp_v_idx] = int(vol_v_idx)
-                n_matched = len(_wp_new_to_old)
-            else:
-                # Boundary-extracted path: build mapping by coord
-                # matching against the parent vol_mesh.  Round to
-                # 12 sig figs (NGSolve's Save/Load tolerance for
-                # vertex coordinates).
-                vol_coord_to_idx = {}
-                for vol_v_idx in range(vol_mesh.nv):
-                    p = vol_mesh.vertices[vol_v_idx].point
-                    key = (round(p[0], 12), round(p[1], 12),
-                           round(p[2], 12))
-                    vol_coord_to_idx[key] = vol_v_idx
-                n_matched = 0
-                for wp_v_idx in range(wp_mesh.nv):
-                    p = wp_mesh.vertices[wp_v_idx].point
-                    key = (round(p[0], 12), round(p[1], 12),
-                           round(p[2], 12))
-                    vol_v_idx = vol_coord_to_idx.get(key)
-                    if vol_v_idx is not None:
-                        vol_vec_np[vol_v_idx] = float(q_per_dof[wp_v_idx])
-                        vol_of_wp[wp_v_idx] = int(vol_v_idx)
-                        n_matched += 1
-
-            if n_matched != wp_mesh.nv:
-                raise RuntimeError(f"qsurf mapping incomplete: {n_matched}/{wp_mesh.nv} vertices")
-            # Output paths: prefer args.msh_output's basename when
-            # the user requested an .msh, else args.vol's basename.
-            if args.msh_output:
-                base_dir = os.path.dirname(
-                    os.path.abspath(args.msh_output)) or "."
-                stem = os.path.splitext(
-                    os.path.basename(args.msh_output))[0]
-            else:
-                base_dir = os.path.dirname(
-                    os.path.abspath(args.vol)) or "."
-                stem = os.path.splitext(
-                    os.path.basename(args.vol))[0]
-            os.makedirs(base_dir, exist_ok=True)
-            sol_Q = os.path.join(base_dir,
-                                  f"{stem}_qsurf.sol").replace("\\", "/")
-            gf_q_vol.Save(sol_Q)
-            qsurf_sol_path = sol_Q
-            # em_vol pair is the input .vol itself -- the same mesh
-            # the EM solve was on.  No separate _bem.vol needed.
-            qsurf_vol_path = os.path.abspath(args.vol).replace("\\", "/")
-            # Sidecar: the boundaries whose every vertex is a workpiece
-            # vertex are the heated surface; the thermal step verifies the
-            # mesh digest and integrates q over exactly these against P_wp.
-            from radia import ih_thermal
-            from ngsolve import BND as _BND_q
-            wp_vertices = set(int(v) for v in vol_of_wp if v >= 0)
-            heated = sorted({
-                el.mat for el in vol_mesh.Elements(_BND_q)
-                if all(v.nr in wp_vertices for v in el.vertices)})
-            common = {"frequency_Hz": float(args.frequency),
-                      "current_A": float(getattr(args, "current", 0.0)
-                                         or 0.0),
-                      "impedance_model": str(args.impedance_model),
-                      "producer": "calc_inductance"}
-            ih_thermal.write_field_sidecar(
-                sol_Q, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
-                quantity=ih_thermal.QSURF_QUANTITY,
-                unit=ih_thermal.QSURF_UNIT, boundaries=heated,
-                extra={"P_wp_W": float(P_wp), **common,
-                       "qsurf_method": "solved-total-field-lumped-P1"})
-            # Export sqrt(lumped mean |H_t|^2) for thermal re-evaluation.
-            # With panel Zs, projected q and Ht do not obey a nodal q/Z identity.
-            # Project the solved |H_t|^2 separately: dividing projected heat
-            # by a local Z is incorrect across panels with different impedances.
-            if isinstance(Z_s_wp, np.ndarray) or "loop_H_t_tri" in res_bem:
-                half_h2 = (.5*_solved_panel_tangential_field(bem, res_bem)**2
-                           if "loop_H_t_tri" in res_bem else None)
-                gf_h2, _ = _project_sibc_surface_heat(
-                    bem.fes, res_bem["phi_vec"], 1.0, element_heat=half_h2)
-                h_per_dof = np.sqrt(np.maximum(2*gf_h2.vec.FV().NumPy(), 0))
-            else:
-                h_per_dof = np.sqrt(np.maximum(
-                    2*np.asarray(q_per_dof, float)/max(Z_s_wp.real, 1e-300), 0))
-            gf_h_vol = _GF(fes_q_vol)
-            gf_h_vol.vec[:] = 0
-            h_vec = gf_h_vol.vec.FV().NumPy()
-            ok = vol_of_wp >= 0
-            h_vec[vol_of_wp[ok]] = h_per_dof[ok]
-            sol_H = os.path.join(base_dir,
-                                 f"{stem}_Ht.sol").replace("\\", "/")
-            gf_h_vol.Save(sol_H)
-            ih_thermal.write_field_sidecar(
-                sol_H, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
-                quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,
-                boundaries=heated,
-                extra={**common, "convention": "peak phasor amplitude, "
-                       "q = Re(Z_s) |H_t|^2 / 2",
-                       "Z_s_per_dof": False,
-                       "surface_impedance_layout": "BND-element-order" if isinstance(Z_s_wp, np.ndarray) else "uniform"})
-            ht_sol_path = sol_H
-            progress("BEM",
-                f"wrote qsurf.sol on parent vol_mesh: "
-                f"{os.path.basename(sol_Q)} "
-                f"({n_matched}/{wp_mesh.nv} wp vertices mapped, "
-                f"em_vol={os.path.basename(qsurf_vol_path)})")
-        except Exception as e:
-            import traceback
-            progress("BEM",
-                f"qsurf.sol save failed: {type(e).__name__}: {e}")
-            for line in traceback.format_exc().splitlines()[-4:]:
-                progress("BEM", f"  {line}")
-            raise RuntimeError("Failed to export solved SIBC heating field") from e
+        if isinstance(Z_s_wp, np.ndarray) or "loop_H_t_tri" in res_bem:
+            half_h2 = (.5*_solved_panel_tangential_field(bem, res_bem)**2
+                       if "loop_H_t_tri" in res_bem else None)
+            gf_h2, _ = _project_sibc_surface_heat(
+                bem.fes, res_bem["phi_vec"], 1.0, element_heat=half_h2)
+            h_per_dof = np.sqrt(np.maximum(2*gf_h2.vec.FV().NumPy(), 0))
+        else:
+            h_per_dof = np.sqrt(np.maximum(
+                2*np.asarray(q_per_dof, float)/max(Z_s_wp.real, 1e-300), 0))
+    qsurf_sol_path, qsurf_vol_path, ht_sol_path = _save_weak_heat_fields(
+        args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof, h_per_dof, P_wp,
+        panel_impedance=isinstance(Z_s_wp, np.ndarray))
 
     panel_evaluation = None
     if panel_evaluator is not None:
@@ -1855,6 +1879,9 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         "wp_power_balance_tolerance": 0.1,
         "qsurf_method": "solved-total-field-lumped-P1",
         "wp_dissipation_R_mOhm": wp_dissipation_R_mOhm,
+        "delta_R_power_mOhm": wp_dissipation_R_mOhm,
+        "delta_R_power_relative_difference": (
+            abs(wp_dissipation_R_mOhm - delta_R_mOhm) / max(abs(wp_dissipation_R_mOhm), 1e-30)),
         "wp_mesh_nv": int(wp_mesh.nv),
         "wp_euler_chi": int(wp_chi),
         "wp_genus": int(wp_genus),
@@ -2039,6 +2066,8 @@ def _assemble_full_output(args, coil_data, wp_data):
     out["qsurf_em_vol"] = wp_data.get("qsurf_em_vol", "")
     out["ht_sol"] = wp_data.get("ht_sol", "")
     out["wp_dissipation_R_mOhm"] = wp_data["wp_dissipation_R_mOhm"]
+    out["delta_R_power_mOhm"] = wp_data["delta_R_power_mOhm"]
+    out["delta_R_power_relative_difference"] = wp_data["delta_R_power_relative_difference"]
     out["wp_mesh_nv"] = wp_data["wp_mesh_nv"]
     out["wp_mesh_n_tris"] = wp_data["wp_mesh_n_tris"]
     # Topology context + genus caveat (see _wp_genus_check): on a genus>=1
@@ -2279,7 +2308,7 @@ def _solve_workpiece_strong_coupled(args):
         wp_hacapk=wp_hacapk, wp_aca_eps=args.wp_aca_eps,
         wp_gmres_tol=args.wp_gmres_tol,
         coil_hacapk=coil_hacapk, coil_aca_eps=args.coil_aca_eps,
-        wp_loop_work_backend=getattr(args, "wp_loop_work_backend", "auto"))
+        wp_loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     def solve_em(z):
         return solver.solve(Z_s=z, omega=omega,
             max_iter=int(args.coupling_max_iter),
@@ -2451,7 +2480,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
         paths, R_f, L_f, wp_mesh, Zs_fil=Zs_fil, wp_order=1,
         wp_hacapk=wp_hacapk, wp_aca_eps=args.wp_aca_eps,
         wp_gmres_tol=args.wp_gmres_tol,
-        wp_loop_work_backend=getattr(args, "wp_loop_work_backend", "auto"))
+        wp_loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     def solve_em(z):
         return solver.solve(Z_s=z, omega=omega, I_port=float(args.current),
             max_iter=int(args.coupling_max_iter),
@@ -2854,6 +2883,16 @@ def run_fin_volume_prima_heating_sweep(args, *, frequencies, expansion_frequency
 
 def run_inductance(args):
     """Top-level orchestrator.  Returns dict; calc_main wraps to JSON."""
+    backend = getattr(args, "backend", "cpu")
+    if backend == "gpu":
+        import sys
+        from radia.peec_bem_gpu import solve_weak_peec_gpu
+        return solve_weak_peec_gpu(args, sys.modules[__name__])
+    if backend != "cpu":
+        raise ValueError("Backend must be cpu or gpu")
+    if getattr(args, "wp_loop_work_backend", None) == "device-hacapk":
+        raise ValueError("device-hacapk loop work requires --backend gpu")
+
     if getattr(args, "fin_prima_order", None) is not None and args.coil_solver != "fin-volume":
         return {"status": "error",
                 "error": "--fin-prima-order requires --coil-solver fin-volume"}
@@ -2926,9 +2965,7 @@ def run_inductance(args):
                     'no ESIM iteration; one supported handle uses its loop DOF.'}
 
     if args.coupling_mode == 'strong' and (getattr(args, 'panel_zs_file', '') or args.impedance_model == 'esim'):
-        if args.wp_bem_backend == 'auto':
-            args.wp_bem_backend = 'intree-dense'
-        elif args.wp_bem_backend not in ('intree-dense','hacapk'):
+        if args.wp_bem_backend not in ('intree-dense', 'hacapk'):
             return {'status': 'error', 'error':
                     'Strong panel Zs requires an in-tree P1 body backend (intree-dense or hacapk).'}
 
@@ -2962,7 +2999,7 @@ def run_inductance(args):
                     "error": "--wp-loop-dof requires a workpiece --vol."}
         if args.impedance_model != 'sibc' and not args.esim_per_panel:
             return {'status': 'error', 'error': '--wp-loop-dof nonlinear ESIM requires --esim-per-panel.'}
-        if args.wp_bem_backend not in ("auto", "intree-dense", "hacapk"):
+        if args.wp_bem_backend not in ("intree-dense", "hacapk"):
             return {"status": "error",
                     "error": "--wp-loop-dof requires intree-dense or hacapk P1 body operators."}
         if args.coupling_mode == "weak" and int(args.h1_order) != 1:
@@ -3037,6 +3074,9 @@ def build_argparser():
         description="Coil inductance (vacuum + weak-coupled BEM-SIBC). "
                     "Replaces calc_peec_inductance / calc_peec_bem / "
                     "calc_coil_bem_a_workpiece.")
+
+    parser.add_argument("--backend", default="cpu", choices=["cpu","gpu"],
+                        help="Execution backend for the weak PEEC/BEM calculation.")
 
     # ----- Coil geometry & solver switch -----
     # PEEC consumes a CAD .step (filaments derived from centerline);
@@ -3239,12 +3279,13 @@ def build_argparser():
                              "P2 basis on flat Tri3 geometry). Weak heat/"
                              "reaction postprocessing currently requires P1; "
                              "this does not restrict thermal FEM order.")
-    parser.add_argument("--wp-bem-backend", default="auto",
-                        choices=["auto", "hacapk", "intree-dense"],
-                        help="auto: HACApK for simply connected workpieces; dense cohomology for one z-axis through-hole with linear SIBC/P1. Explicit backends are never overridden.")
-    parser.add_argument("--wp-loop-work-backend", default="auto",
-                        choices=["auto", "dense", "fmm"],
-                        help="Genus-1 P0 loop work only: auto uses native Galerkin FMM at >=512 faces, native direct below; dense keeps direct products; fmm always compresses separated interactions. Near/singular quadrature is unchanged. The result records the route and controls.")
+    parser.add_argument("--wp-bem-backend", default="hacapk",
+                        choices=["hacapk", "intree-dense"],
+                        help="Workpiece Galerkin operator. HACApK compresses separated "
+                             "interactions. Use intree-dense for a direct reference.")
+    parser.add_argument("--wp-loop-work-backend", choices=["dense", "fmm", "device-hacapk"],
+                        help="Genus-1 P0 loop-work operator. CPU defaults to fmm and "
+                             "GPU uses device-hacapk. Dense uses direct CPU Galerkin products.")
     parser.add_argument("--wp-aca-eps", type=float, default=1e-10)
     parser.add_argument("--wp-gmres-tol", type=float, default=1e-10,
                         help="GMRES stopping tolerance; HACApK loop solves also require the unscaled physical residual <=1e-6 and fail if it is not met.")
