@@ -15,6 +15,7 @@ unless RADIA_HDIV_NATIVE_TEST_DIR is set; a configured lane loads the binding
 through the provenance-checked loader and fails if it cannot.
 """
 
+import json
 import os
 
 import numpy as np
@@ -82,7 +83,13 @@ def test_device_linear_solve_matches_cpu_assembled_equation(tmp_path, request, c
                 f"order={order} {compression} preconditioner={preconditioner} relative={relative:.3e} limit={LINEAR_REL:.0e} "
                 f"iterations={result['iterations']}")
         assert operator.assembly()["compression"] == compression
-        request.node.user_properties += [("dofs", nd), ("max_relative", max(worst.values()))]
+        comparisons = [
+            {"quantity": "hdiv_solution_coefficients", "relative": max(worst.values()), "limit": LINEAR_REL},
+        ]
+        request.node.user_properties += [
+            ("dofs", nd), ("max_relative", max(worst.values())),
+            ("agreement_comparisons", json.dumps(comparisons)),
+        ]
         with pytest.raises(ValueError, match="Chebyshev"):
             operator.solve_linear(mass, np.ascontiguousarray(rhs), INV_CHI, 1e-11, 2000, "mass-diagonal", degree=8)
         with pytest.raises(ValueError, match="preconditioner"):
