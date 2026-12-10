@@ -67,6 +67,7 @@ class LazyESIMTable:
         self._direct = 0
         self._disk_hits = 0
         self._seconds = 0.0
+        self._fill_seconds = 0.0
 
         solver_sources = [hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
                           for module in (esim_cell_problem, esim_depth)]
@@ -105,6 +106,7 @@ class LazyESIMTable:
     def _fill(self, missing):
         if not missing:
             return
+        started = time.perf_counter()
         if self._workers == 1 or len(missing) == 1:
             values = list(map(self._solve, missing))
         else:
@@ -117,6 +119,7 @@ class LazyESIMTable:
                                         for (i, j), z in zip(missing, values)])
         self._values.update(zip(missing, values))
         self._direct += len(values)
+        self._fill_seconds += time.perf_counter() - started
 
     def evaluate_impedance(self, temperatures, fields, frequency):
         """Return one impedance per matching temperature and field sample."""
@@ -151,5 +154,6 @@ class LazyESIMTable:
 
     def diagnostics(self):
         return {"computed_cells": self._direct, "loaded_cells": self._disk_hits,
+                "fill_seconds": self._fill_seconds,
                 "evaluation_seconds": self._seconds}
 
