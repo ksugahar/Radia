@@ -105,3 +105,7 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - The silent exit after the compiler banner was a version mismatch: the
   Intel repository supplied 2026.1.1 while the script required 2026.1.0.
   Pin and verify the same patch version and test the banner guard locally.
+- The wheel built and audited, then one packaging-policy test failed with
+  "No module named wheel": it repacks the wheel, and the acceptance venv
+  installed pytest but not `wheel`. Install the same test tools as the
+  Windows lane; diff the two lanes' test-tool lists before dispatching.
