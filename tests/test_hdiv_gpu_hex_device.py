@@ -265,3 +265,31 @@ def test_hex_device_solve_refuses_the_indefinite_thin_sheared_equation(meshes, c
     finally:
         mass.close()
         operator.close()
+
+
+def test_shared_aca_hex_permutation_preserves_dense_action(meshes, cuda):
+    """Exercise the host-pair fill with reordered modes and no ACA far leaves."""
+    import ngsolve as ng
+    from radia import hdiv_gpu
+
+    path = meshes["cube"]
+    controls = dict(hdiv_gpu.GRAM_ACA_PRESET, eps=1e-4, leaf_size=8)
+    with ng.TaskManager():
+        aca = hdiv_gpu._prepare_device_components(path, 1, cuda, aca=controls, compression="aca")
+        dense = hdiv_gpu._prepare_device_components(path, 1, cuda, aca=None, compression="dense")
+    args = aca["charge_gram"]
+    _, _, permutation, blocks, _ = args["aca_partition"]
+    assert not blocks[4::5].any()
+    host = np.column_stack((args["charge_kind"], args["charge_host"]))[permutation]
+    assert np.any(np.all(host[1:] == host[:-1], axis=1) & (permutation[1:] < permutation[:-1]))
+
+    vector = np.random.default_rng(37).normal(size=aca["dofs"])
+    actions = []
+    for setup in (aca, dense):
+        operator = cuda._ResidentHDiv.from_flat_charges(
+            **setup["charge_gram"], dofs=setup["dofs"], backend="gpu")
+        try:
+            actions.append(operator.apply(vector))
+        finally:
+            operator.close()
+    assert np.linalg.norm(actions[0] - actions[1]) <= 1e-10 * np.linalg.norm(actions[1])
