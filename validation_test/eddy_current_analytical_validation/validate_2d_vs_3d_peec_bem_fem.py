@@ -25,7 +25,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 SRC_RADIA = os.path.join(ROOT, "src", "radia")
 PANELS = os.path.join(SRC_RADIA, "panels")
-PANEL_INPUTS = os.path.join(ROOT, "validation_test", "panels", "inputs")
 SRC = os.path.join(ROOT, "src")
 for p in (SRC, SRC_RADIA, PANELS, HERE):
     if p not in sys.path:
@@ -105,11 +104,12 @@ def main():
         help="FEM A-V .vol (gapped torus, source/sink, skin-resolved "
              "coil mesh h~0.16mm)")
     ap.add_argument("--vol-bem", default=os.path.join(
-        PANEL_INPUTS, "ih_peec_bem_coarse.vol"),
+        SRC_RADIA, "panels", "samples", "ih_peec_bem_coarse.vol"),
         help="BEM .vol (gapped torus, wp as sibc sideset, coarse "
              "mesh for fast assembly)")
     ap.add_argument("--step-bem", default=os.path.join(
-        PANEL_INPUTS, "ih_peec_bem_coarse_coil.step"),
+        SRC_RADIA, "panels", "samples",
+        "ih_peec_bem_coarse_coil.step"),
         help="BEM STEP (gapped torus coil, matches vol-bem)")
     ap.add_argument("--skip-bem", action="store_true")
     ap.add_argument("--skip-fem", action="store_true")

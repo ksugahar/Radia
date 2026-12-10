@@ -2,8 +2,8 @@
   "description": "Golden reference for the calc_fem_kelvin -> calc_heat chain (Phase B end-to-end).",
   "rationale": "Locks two things: (1) calc_fem_kelvin still emits qsurf.sol on the EM mesh with the documented .sol layout, and (2) calc_heat's per-vertex cross-mesh projection still hits the same physical surface so that integrating q_surf over the workpiece thermal mesh matches calc_fem_kelvin's P_total within mesh-interpolation noise.  This is the regression catcher for the spatial-Q pipeline as a whole; the calc_heat solver itself is also exercised here via a uniform-Q smoke run that the panel can fall back to.",
   "sample": {
-    "em_vol": "validation_test/panels/inputs/ih_peec_bem_coarse.vol",
-    "em_step": "validation_test/panels/inputs/ih_peec_bem_coarse_coil.step",
+    "em_vol": "src/radia/panels/samples/ih_peec_bem_coarse.vol",
+    "em_step": "src/radia/panels/samples/ih_peec_bem_coarse_coil.step",
     "wp_vol_fixture": "validation_test/panels/fixtures/heat_workpiece_cylinder_R25_H25.vol",
     "wp_vol_generator": "validation_test/panels/fixtures/generate_heat_cylinder.py",
     "geometry_match_note": "wp_vol fixture is a cylinder R=0.025 H=0.025 centered on Z=0, MIRRORING the workpiece subtracted from the IH sample.  Surface-vertex projection should hit 100% of the EM SIBC face."
