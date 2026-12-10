@@ -102,7 +102,8 @@ public:
                std::array<std::vector<double>, 3> edge_vectors = {},
                bool auto_line_smoothing = false, std::vector<int> pmis_rank = {},
                int line_max_length = 256, bool line_rank_ties = false,
-               bool lines_with_gradient = false, int line_min_length = 16)
+               bool lines_with_gradient = false, int line_min_length = 16,
+               int paired_dense_coarse_max = 0)
         : mat_(mat), grad_(grad), freedofs_(freedofs),
           ndof_hc_(mat->Height()), ndof_h1_(grad->Width()),
           cycle_type_(cycle_type), num_smooth_(num_smooth),
@@ -112,7 +113,8 @@ public:
           smoothing_only_rows_(smoothing_only_rows), lean_coarse_(lean_coarse),
           edge_vectors_(std::move(edge_vectors)), auto_line_smoothing_(auto_line_smoothing), pmis_rank_(std::move(pmis_rank)),
           line_max_length_(line_max_length), line_rank_ties_(line_rank_ties),
-          line_min_length_(line_min_length)
+          line_min_length_(line_min_length),
+          paired_dense_coarse_max_(paired_dense_coarse_max)
     {
         RequireSerialSetup();
         if (!pmis_rank_.empty()) {
@@ -394,6 +396,7 @@ private:
     const int line_max_length_;
     const bool line_rank_ties_;
     const int line_min_length_;
+    const int paired_dense_coarse_max_;
     // Optional physical edge vectors (x, y, z per row of G). Empty: G * coord.
     // A periodic G has representative vertex columns, so G * coord would give
     // the vector across the period on edges touching the periodic faces.
@@ -783,6 +786,7 @@ private:
                         amg->SetNativeGalerkin(reuse_hierarchy_);
                         amg->SetMixedPrecision(mixed_precision_);
                         if (lean_coarse_) amg->SetLeanCoarse(0.8, 1024);
+                        amg->SetPairedDenseCoarseMaximum(paired_dense_coarse_max_);
                     }
             }
 
