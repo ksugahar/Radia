@@ -4,6 +4,7 @@ tests = functiontests(localfunctions);
 end
 
 function testQ2InteriorAndAxisElementsMatchPybind(testCase)
+requireMexCommands(testCase, "axifem.q2_magnetic_element_matrices");
 reference = testCase.TestData.reference;
 verifyQ2Case(testCase, reference.q2_interior_input, ...
     reference.q2_interior_stiffness, reference.q2_interior_sigma_mass);
@@ -33,6 +34,7 @@ end
 end
 
 function testInteriorAndAxisElementsMatchPybind(testCase)
+requireMexCommands(testCase, "axifem.q1_magnetic_element_matrices");
 reference = testCase.TestData.reference;
 verifyCase(testCase, reference.interior_input, ...
     reference.interior_stiffness, reference.interior_sigma_mass);
@@ -46,6 +48,7 @@ verifyEqual(testCase, reference.insulator_sigma_mass, zeros(4), AbsTol=0);
 end
 
 function testCommandAndMetadataAreExplicit(testCase)
+requireMexCommands(testCase, ["axifem.q1_magnetic_element_matrices","axifem.q2_magnetic_element_matrices"]);
 commands = string(radia.internal.callMex('api.commands'));
 verifyTrue(testCase, any(commands == "axifem.q1_magnetic_element_matrices"));
 verifyTrue(testCase, any(commands == "axifem.q2_magnetic_element_matrices"));
@@ -74,6 +77,7 @@ verifyEqual(testCase, actual.sigma_mass, expectedM, ...
 end
 
 function testInvalidGeometryFailsLoudly(testCase)
+requireMexCommands(testCase, ["axifem.q1_magnetic_element_matrices","axifem.q2_magnetic_element_matrices"]);
 call = @() radia_mex('axifem.q1_magnetic_element_matrices', 'cpu', ...
     2.0e-3, 1.0e-3, 0.0, 1.0e-3, 4*pi*1e-7, 5.8e7);
 verifyError(testCase, call, "radia:mex:Exception");
@@ -97,7 +101,7 @@ end
 helper = fullfile(repoRoot, "tests", "matlab", "axifem_python_reference.py");
 command = quoteCommandArgument(pythonExecutable) + " " + ...
     quoteCommandArgument(helper) + " " + quoteCommandArgument(path);
-[status, output] = radia.internal.runPythonProcess(command);
+[status, output] = system(command);
 if status ~= 0
     error("radia:test:PythonReference", ...
         "Python axifem reference failed (%d): %s", status, output);

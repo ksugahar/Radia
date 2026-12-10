@@ -8,7 +8,8 @@ if isempty(functions)
     spec.loader.exec_module(module);
     names = ["rectangular_current_volume", "bem_matvec", "peec_matvec", ...
         "hdiv_cloud_field", "hdiv_tet_field", "sibc_values", "hybrid_dense", ...
-        "energy_stop", "boundary_forms"];
+        "energy_stop", "boundary_forms", "proton_properties", ...
+        "beam_uniform_field_state", "charge_gram"];
     for name = names
         callable = py.getattr(module, char(name));
         functions.(name) = @(varargin) py.operator.call(callable, varargin{:});

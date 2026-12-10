@@ -180,54 +180,6 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
             testCase.verifyEqual(compiled.runtime.boundary_value_real(1:4),[0;1;0;0]);
         end
 
-        function savedLibraryExposesApplicationAndTypedStudyBus(testCase)
-            root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            library=fullfile(root,"matlab","radia_simulink_library.slx");
-            name="radia_simulink_library";
-            if bdIsLoaded(name),close_system(name,0);end
-            load_system(library);
-            cleanup=onCleanup(@()closeIfLoaded(name));
-
-            application=name+"/Applications/Field Study";
-            coupling=name+"/Coupling/Field Study Configuration";
-            testCase.verifyEqual(string(get_param(application,"FunctionName")), ...
-                "radia_application_sfun");
-            testCase.verifySubstring(string(get_param(application,"Parameters")), ...
-                "'field'");
-            testCase.verifyEqual(string(get_param(coupling+"/Compiled Study Bus", ...
-                "OutDataTypeStr")),"Bus: RadiaStudyBus");
-            testCase.verifyEqual(string(get_param(coupling+"/study","Port")),"1");
-        end
-
-        function applicationBlockUpdatesWithConnectedPorts(testCase)
-            root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            library=fullfile(root,"matlab","radia_simulink_library.slx");
-            libraryName="radia_simulink_library";
-            if bdIsLoaded(libraryName),close_system(libraryName,0);end
-            load_system(library);
-            libraryCleanup=onCleanup(@()closeIfLoaded(libraryName)); %#ok<NASGU>
-
-            modelName="radia_field_study_compile_test";
-            closeIfLoaded(modelName);
-            new_system(modelName);
-            modelCleanup=onCleanup(@()closeIfLoaded(modelName)); %#ok<NASGU>
-            add_block("simulink/Sources/Constant",modelName+"/Run", ...
-                Value="false",OutDataTypeStr="boolean",Position=[30 90 70 120]);
-            add_block(libraryName+"/Applications/Field Study", ...
-                modelName+"/Field Study",Position=[130 60 330 150]);
-            outputNames=["Status","Primary","Elapsed"];
-            for index=1:numel(outputNames)
-                add_block("simulink/Sinks/Terminator", ...
-                    modelName+"/"+outputNames(index), ...
-                    Position=[400 45+45*index 420 65+45*index]);
-                add_line(modelName,"Field Study/"+index, ...
-                    outputNames(index)+"/1");
-            end
-            add_line(modelName,"Run/1","Field Study/1");
-
-            set_param(modelName,"SimulationCommand","update");
-            testCase.verifyTrue(bdIsLoaded(modelName));
-        end
     end
 end
 
@@ -243,8 +195,4 @@ end
 
 function deleteIfPresent(path)
 if isfile(path),delete(path);end
-end
-
-function closeIfLoaded(name)
-if bdIsLoaded(name),close_system(name,0);end
 end

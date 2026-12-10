@@ -8,8 +8,8 @@ classdef test_hacapk_rank_cap < matlab.unittest.TestCase
         function setupNative(testCase)
             root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(root, 'matlab')));
-            radia.setup(Force=true);
+                fullfile(root, 'packages', 'radia-simulink', 'matlab')));
+            radia.setup();
         end
     end
 

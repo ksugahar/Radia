@@ -97,3 +97,34 @@ def boundary_forms(path, space, order):
     matrix = np.zeros((fes.ndof, fes.ndof))
     np.add.at(matrix, (np.asarray(rows, dtype=np.intp), np.asarray(cols, dtype=np.intp)), values)
     return matrix, lf.vec.FV().NumPy().copy()
+
+def proton_properties():
+    from radia import beam
+
+    proton = beam.ParticleSpecies.proton()
+    return proton.charge_c, proton.rest_mass_kg, proton.name
+
+
+def beam_uniform_field_state(momentum, interval, track):
+    from radia import beam
+
+    species = beam.ParticleSpecies.proton()
+    field = beam.UniformField([0.0, 0.0, 0.7])
+    equation = beam.LorentzEquation(species, field)
+    state = beam.CartesianState([0.0, 0.0, 0.0], [momentum, 0.0, 0.0])
+    if track:
+        plan = beam.TrackPlan()
+        plan.start = 0.0
+        plan.stop = interval
+        plan.maximum_step = interval / 2000
+        plan.maximum_steps = 2100
+        state = beam.Tracker(equation, beam.Boris2()).track(state, plan).samples[-1]
+    else:
+        state = beam.ClassicalRK4().step(equation, 0.0, state, interval).state_after
+    return np.asarray(state.position_m), np.asarray(state.kinetic_momentum_kg_m_s)
+
+
+def charge_gram(centroids, measures, self_energy, x):
+    matrix = native._ChargeGramHMatrix(centroids, measures, self_energy, 1e-10, 2, 2.0)
+    return (matrix.ndof(), matrix.entry(0, 0), matrix.matvec(x),
+            matrix.matvec_transpose(x), matrix.matvec_sym(x))

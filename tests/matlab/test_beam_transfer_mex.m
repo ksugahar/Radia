@@ -10,7 +10,7 @@ classdef test_beam_transfer_mex < matlab.unittest.TestCase
             repoRoot = fileparts(fileparts(testDir));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(repoRoot,'packages','radia-simulink','matlab')));
-            radia.setup(Force=true);
+            radia.setup();
             referencePath = string(tempname("C:\temp")) + ".mat";
             testCase.addTeardown(@() deleteReference(referencePath));
             testCase.PythonReference = loadPythonReference(repoRoot, referencePath);
@@ -236,7 +236,7 @@ helper = fullfile(repoRoot, "tests", "matlab", ...
     "beam_transfer_python_reference.py");
 command = quoteCommandArgument(pythonExecutable) + " " + ...
     quoteCommandArgument(helper) + " " + quoteCommandArgument(path);
-[status, output] = radia.internal.runPythonProcess(command);
+[status, output] = system(command);
 if status ~= 0
     error("radia:test:PythonReference", ...
         "Python beam-transfer reference failed (%d): %s", status, output);

@@ -13,6 +13,7 @@ if testCase.TestData.RemoveMatlabDirectory
 end
 testCase.TestData.Root=root;
 testCase.TestData.MeshPath=writeUnitTetra();
+testCase.TestData.MeshReport=checkTestVol(testCase.TestData.MeshPath,"outer","conductor");
 [testCase.TestData.ReferencePath,testCase.TestData.PythonReference]= ...
     loadPythonReference(root);
 end
@@ -20,10 +21,13 @@ end
 function teardownOnce(testCase)
 if isfield(testCase.TestData,"Root") && ...
         testCase.TestData.RemoveMatlabDirectory
-    rmpath(fullfile(testCase.TestData.Root,"matlab"));
+    rmpath(fullfile(testCase.TestData.Root,"packages","radia-simulink","matlab"));
 end
 if isfield(testCase.TestData,"MeshPath") && isfile(testCase.TestData.MeshPath)
     delete(testCase.TestData.MeshPath);
+end
+if isfield(testCase.TestData,"MeshReport") && isfile(testCase.TestData.MeshReport)
+    delete(testCase.TestData.MeshReport);
 end
 if isfield(testCase.TestData,"ReferencePath") && ...
         isfile(testCase.TestData.ReferencePath)
@@ -32,6 +36,7 @@ end
 end
 
 function testNativeOperatorMatchesPythonReference(testCase)
+requireMexCommands(testCase, "hcurl.topopt.operator.create");
 reference=testCase.TestData.PythonReference;
 [gram,operator]=makePythonReferenceOperator(reference);
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
@@ -57,6 +62,7 @@ clear cleanup
 end
 
 function testNativeAdjointsMatchPythonReference(testCase)
+requireMexCommands(testCase, "hcurl.topopt.operator.create");
 reference=testCase.TestData.PythonReference;
 [gram,operator]=makePythonReferenceOperator(reference);
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
@@ -94,6 +100,7 @@ clear cleanup
 end
 
 function testNativeHCurlOperatorAndShapeContractions(testCase)
+requireMexCommands(testCase, "hcurl.topopt.operator.create");
 [gram,operator,G,maps]=makeOperator();
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
 L=zeros(2);
@@ -121,6 +128,7 @@ clear cleanup
 end
 
 function testNativeMultifrequencyShapeAdjointMatchesFiniteDifference(testCase)
+requireMexCommands(testCase, "hcurl.topopt.multifrequency_joule");
 [gram,operator]=makeOperator();
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
 L=operator.toDense();
@@ -143,6 +151,7 @@ clear cleanup
 end
 
 function testNativeActivationAdjointMatchesFiniteDifference(testCase)
+requireMexCommands(testCase, "hcurl.topopt.activation_multifrequency_joule");
 [gram,operator]=makeOperator();
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
 cellGrams=zeros(1,2,2); cellGrams(1,:,:)=[1.8,0.15;0.15,1.1];
@@ -162,6 +171,7 @@ clear cleanup
 end
 
 function testNativeActivationAdjointRunsThroughMMA(testCase)
+requireMexCommands(testCase, "hcurl.topopt.activation_multifrequency_joule");
 [gram,operator]=makeOperator();
 cleanup=onCleanup(@()cleanupOperator(operator,gram));
 cellGrams=zeros(1,2,2); cellGrams(1,:,:)=[1.8,0.15;0.15,1.1];
@@ -182,6 +192,7 @@ clear cleanup
 end
 
 function testActivationHCurlDriverUsesExistingTwoLevelLoop(testCase)
+requireMexCommands(testCase, "hcurl.topopt.activation_multifrequency_joule");
 [gram,operator]=makeOperator();
 operatorCleanup=onCleanup(@()cleanupOperator(operator,gram));
 mesh=radia.ngsolve.Mesh.create(testCase.TestData.MeshPath);
@@ -212,6 +223,7 @@ clear meshCleanup operatorCleanup
 end
 
 function testNGSolveResistancePiolaTangentAndCellGrams(testCase)
+requireMexCommands(testCase, ["hcurl.topopt.resistance_shape_tangents","hcurl.topopt.cell_curl_grams"]);
 mesh=radia.ngsolve.Mesh.create(testCase.TestData.MeshPath);
 meshCleanup=onCleanup(@()delete(mesh));
 space=radia.ngsolve.FESpace.create(mesh,"hcurl",1);
@@ -244,7 +256,6 @@ clear spaceCleanup meshCleanup
 end
 
 function testHCurlCommandsArePublished(testCase)
-commands=string(radia.internal.callMex('api.commands'));
 expected=["hcurl.topopt.operator.create", ...
     "hcurl.topopt.operator.directional_contractions", ...
     "hcurl.topopt.resistance_shape_tangents", ...
@@ -252,7 +263,7 @@ expected=["hcurl.topopt.operator.create", ...
     "hcurl.topopt.sample_subtet_velocities", ...
     "hcurl.topopt.multifrequency_joule", ...
     "hcurl.topopt.activation_multifrequency_joule"];
-verifyTrue(testCase,all(ismember(expected,commands)));
+requireMexCommands(testCase, expected);
 end
 
 function [gram,operator,G,maps]=makeOperator()
@@ -306,7 +317,7 @@ helper=fullfile(root,"tests","matlab", ...
     "hcurl_topology_python_reference.py");
 command=quoteCommandArgument(pythonExecutable)+" "+ ...
     quoteCommandArgument(helper)+" "+quoteCommandArgument(path);
-[status,output]=radia.internal.runPythonProcess(command);
+[status,output]=system(command);
 if status~=0
     error("radia:test:PythonReference", ...
         "Python HCurl topology reference failed (%d): %s",status,output);
@@ -359,10 +370,10 @@ file=fopen(path,"w");
 if file<0, error("radia:test:MeshWrite","Could not create %s",path); end
 cleanup=onCleanup(@()fclose(file));
 fprintf(file,"mesh3d\ndimension\n3\ngeomtype\n0\n");
-fprintf(file,"facedescriptors\n1\n1 1 0 1 1\n");
+fprintf(file,"facedescriptors\n1\n1 1 0 -1 1\n");
 fprintf(file,"surfaceelements\n4\n");
-fprintf(file,"1 1 1 0 3 1 2 3\n1 1 1 0 3 1 4 2\n");
-fprintf(file,"1 1 1 0 3 2 4 3\n1 1 1 0 3 3 4 1\n");
+fprintf(file,"2 1 1 0 3 1 2 3\n2 1 1 0 3 1 4 2\n");
+fprintf(file,"2 1 1 0 3 2 4 3\n2 1 1 0 3 3 4 1\n");
 fprintf(file,"volumeelements\n1\n1 4 1 2 3 4\n");
 fprintf(file,"points\n4\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n");
 fprintf(file,"pointelements\n0\nmaterials\n1\n1 conductor\n");

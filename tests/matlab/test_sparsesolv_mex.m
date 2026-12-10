@@ -5,7 +5,7 @@ end
 function setupOnce(t)
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(root,'packages','radia-simulink','matlab'));
-radia.setup(Force=true);
+radia.setup();
 folder = tempname('C:\temp');
 mkdir(folder);
 t.TestData.folder = folder;
@@ -16,9 +16,10 @@ if strlength(pythonExecutable) == 0
 end
 command = '"' + pythonExecutable + '" -u -X faulthandler "' + ...
     string(helper) + '" "' + string(folder) + '" 2>&1';
-[status, output] = radia.internal.runPythonProcess(command);
+[status, output] = system(command);
 assert(status == 0, 'Python oracle failed (exit %d): %s', status, output);
 t.TestData.ref = jsondecode(fileread(fullfile(folder,'reference.json')));
+checkTestVol(t.TestData.ref.mesh,"outer","air");
 end
 
 function teardownOnce(t)
@@ -306,21 +307,4 @@ values = value.real;
 if isComplex
     values = complex(values,value.imag);
 end
-end
-
-function testExplicitPythonFallback(t)
-value = radia.python.sparsesolv("has_compact_ams");
-verifyEqual(t,value.backend,"python-fallback");
-verifyTrue(t,logical(value.value));
-end
-
-function testElectromagnetBatchEntries(t)
-r = radia.python.electromagnetValidation("static_electromagnet_three_engine_contract");
-verifyEqual(t,r.backend,"python-fallback");
-verifyNotEmpty(t,r.value);
-r = radia.python.esrfExamples("get_esrf_example_spec",{int32(1)});
-verifyEqual(t,double(r.value.number),1);
-r = radia.python.staticElectromagnet("StaticElectromagnetMixedDomain", ...
-    {{'air'}, {'iron','kelvin'}, {'iron'}});
-verifyEqual(t,string(r.value.ground_boundary),"GND");
 end

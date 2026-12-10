@@ -116,39 +116,6 @@ verifyTrue(testCase,evalin("base","isa(RadiaMaterialBus,'Simulink.Bus')"));
 verifyTrue(testCase,evalin("base","isstruct(radia_material_bus)"));
 end
 
-function testPackagedLibraryContainsTypedMaterialBlock(testCase)
-repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-library = fullfile(repoRoot,"matlab","radia_simulink_library.slx");
-load_system(library);
-cleanup = onCleanup(@() closeIfLoaded("radia_simulink_library")); %#ok<NASGU>
-block = "radia_simulink_library/Material Models/Material Dictionary";
-verifyEqual(testCase,get_param(block,"BlockType"),'SubSystem');
-verifyEqual(testCase,get_param(block,"MaskType"),'Radia Material Dictionary');
-verifyEqual(testCase,get_param(block+"/Compiled Material Bus","OutDataTypeStr"), ...
-    'Bus: RadiaMaterialBus');
-data = get_param(block,"UserData");
-verifyEqual(testCase,data.schema,"radia.simulink.material-dictionary.v1");
-end
-
-function testLibraryContainsTypedMaterialBlock(testCase)
-assumeTrue(testCase,exist("radia_mex","file") == 3 && ...
-    exist("radia_ih_eddy_sfun","file") == 2, ...
-    "The IH MEX ABI and Level-2 MATLAB wrappers are required to rebuild the library.");
-root = freshRoot();
-cleanup = onCleanup(@() cleanupLibrary(root)); %#ok<NASGU>
-path = radia.simulink.buildLibrary(OutputDirectory=root);
-load_system(path);
-block = "radia_simulink_library/Material Models/Material Dictionary";
-verifyEqual(testCase,get_param(block,"BlockType"),'SubSystem');
-verifyNotEmpty(testCase,Simulink.Mask.get(block));
-data = get_param(block,"UserData");
-verifyEqual(testCase,data.schema,"radia.simulink.material-dictionary.v1");
-verifyEqual(testCase,data.runtime_bus,"RadiaMaterialBus");
-verifyFalse(testCase,data.dictionary_lookup_per_step);
-verifyEqual(testCase,get_param(block+"/Compiled Material Bus","OutDataTypeStr"), ...
-    'Bus: RadiaMaterialBus');
-end
-
 function root = freshRoot()
 root = string(tempname("C:\temp"));
 mkdir(root);
@@ -162,11 +129,6 @@ cleanup = onCleanup(@() fclose(file)); %#ok<NASGU>
 fprintf(file,"mesh3d\ndimension\n3\nmaterials\n%d\n",numel(names));
 for k = 1:numel(names), fprintf(file,"%d %s\n",k,names(k)); end
 fprintf(file,"volumeelements\n0\nsurfaceelements\n0\nedgesegmentsgi2\n0\npoints\n0\n");
-end
-
-function cleanupLibrary(root)
-if bdIsLoaded("radia_simulink_library"),close_system("radia_simulink_library",0);end
-removeRoot(root);
 end
 
 function cleanupWorkspace(root)

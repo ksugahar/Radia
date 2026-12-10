@@ -6,10 +6,11 @@ function setupOnce(testCase)
 repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
 setupRadiaMexTest(testCase, false);
 testCase.TestData.VolPath = fullfile( ...
-    repoRoot,"tests","fixtures","beam","affine_field_tetra.vol");
+    repoRoot,"tests","matlab","private","affine_field_tetra.vol");
 end
 
 function testCommandIsPublished(testCase)
+requireMexCommands(testCase, ["beam.transfer.from_grid_function","beam.transfer.multipole_from_grid_function"]);
 commands = string(radia.internal.callMex("api.commands"));
 expected = ["beam.transfer.from_grid_function"; ...
     "beam.transfer.multipole_from_grid_function"];
@@ -17,6 +18,7 @@ verifyTrue(testCase,all(ismember(expected,commands)));
 end
 
 function testCoordinateGridFunctionFeedsNativeLinearMap(testCase)
+requireMexCommands(testCase, "beam.transfer.from_grid_function");
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"vectorh1",1);
 fieldCleanup = onCleanup(@() delete(field));
@@ -67,6 +69,7 @@ clear fieldCleanup coordinateCleanup
 end
 
 function testOutsideMeshFailsLoudly(testCase)
+requireMexCommands(testCase, "beam.transfer.from_grid_function");
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"vectorh1",1);
 fieldCleanup = onCleanup(@() delete(field));
@@ -82,6 +85,7 @@ clear fieldCleanup coordinateCleanup
 end
 
 function testMultipoleWrapperPublishesRequestedFitAndMapOrder(testCase)
+requireMexCommands(testCase, "beam.transfer.multipole_from_grid_function");
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"vectorh1",1);
 fieldCleanup = onCleanup(@() delete(field));
@@ -114,6 +118,7 @@ clear fieldCleanup constantCleanup
 end
 
 function testHCurlVectorPotentialModeUsesNativeCurl(testCase)
+requireMexCommands(testCase, "beam.transfer.multipole_from_grid_function");
 field = radia.ngsolve.GridFunction.create( ...
     string(testCase.TestData.VolPath),"hcurl",4,NoGrads=false);
 fieldCleanup = onCleanup(@() delete(field));

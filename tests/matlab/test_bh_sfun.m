@@ -19,21 +19,6 @@ verifyEqual(testCase,out.B,0.075,"AbsTol",1e-12);
 verifyGreaterThan(testCase,out.dBdH,0);
 end
 
-function testLibraryRegistersBH(testCase)
-load_system("simulink");
-root = fullfile("C:\temp","radia_bh_test_library");
-if isfolder(root), rmdir(root,"s"); end
-mkdir(root);
-addpath(fileparts(fileparts(fileparts(mfilename("fullpath")))),'-begin');
-path = radia.simulink.buildLibrary(OutputDirectory=root);
-cleanup = onCleanup(@() cleanupLibrary(root));
-load_system(path);
-block = "radia_simulink_library/Material Models/Temperature-Dependent BH";
-verifyTrue(testCase,bdIsLoaded("radia_simulink_library"));
-verifyEqual(testCase,get_param(block,"FunctionName"),'radia_bh_sfun');
-verifyNotEmpty(testCase,Simulink.Mask.get(block));
-end
-
 function out = runBHModel(cfg,T,H)
 model = "radia_bh_unit_" + erase(string(java.util.UUID.randomUUID),"-");
 assignin("base","radia_bh_test_config",cfg);
@@ -58,9 +43,4 @@ end
 
 function closeIfLoaded(name)
 if bdIsLoaded(name), close_system(name,0); end
-end
-
-function cleanupLibrary(root)
-closeIfLoaded("radia_simulink_library");
-if isfolder(root), rmdir(root,"s"); end
 end

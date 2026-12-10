@@ -6,7 +6,7 @@ end
 function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
+addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"));
 testCase.TestData.FileGenConfig = Simulink.fileGenControl("getConfig");
 testCase.TestData.FileGenRoot = string(tempname("C:\temp"));
 Simulink.fileGenControl("set", ...
@@ -141,7 +141,7 @@ end
 
 function testTrackedModelLoadsAndUpdates(testCase)
 root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-modelPath = fullfile(root, "matlab", "radia_maglev.slx");
+modelPath = fullfile(root, "packages","radia-simulink","matlab", "radia_maglev.slx");
 verifyTrue(testCase, isfile(modelPath));
 load_system(modelPath);
 cleanup = onCleanup(@() closeIfLoaded("radia_maglev"));

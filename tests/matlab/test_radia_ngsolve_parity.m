@@ -95,6 +95,7 @@ delete(mesh);
 end
 
 function testHDivGridFunctionProjectionAndFieldAccuracy(testCase)
+requireMexCommands(testCase, "radia.ObjBckg");
 % Python parity: HDiv projection, direct evaluation, and far-field accuracy.
 mesh = radia.ngsolve.Mesh.create(testCase.TestData.meshPath);
 space = radia.ngsolve.FESpace.create(mesh, "hdiv", 2);
