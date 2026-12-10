@@ -3,7 +3,7 @@
 Publication is paused. The A100 host required by the gate below is retired.
 The gate will be redefined in the Simulink phase using CPU MEX on the build host.
 
-> This directory documents historical release gates. Current Simulink work uses CPU MEX on the build host during the Simulink phase. The CUDA MEX route is paused.
+> This directory documents historical release gates. Current Simulink work uses CPU MEX on the build host during the Simulink phase. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
 
 The release publisher uses the wheel from one successful `main` GPU CI run;
 it does not rebuild it. CPU `radia`, `radia-mcp`, and `radia-optuna` releases
