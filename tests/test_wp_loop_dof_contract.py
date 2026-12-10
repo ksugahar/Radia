@@ -8,11 +8,15 @@ actionable message.
 """
 from __future__ import annotations
 
+import os
 import sys
 from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the NGSolve runtime", allow_module_level=True)
 
 _REPO = Path(__file__).resolve().parents[1]
 _PANELS = _REPO / "src" / "radia" / "panels"
