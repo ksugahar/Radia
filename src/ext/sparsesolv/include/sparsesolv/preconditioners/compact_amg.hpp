@@ -1871,9 +1871,12 @@ private:
                     }
                     // The inverse is symmetric. Its row-major storage also
                     // represents it in column-major order for this GEMM.
+                    // The apply is inside the caller's TaskManager.
+                    const int previous_threads = radia_blas_set_num_threads_local(1);
                     cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
                                 n, 2, n, 1.0, lev.dense_inv.data(), n,
                                 rhs, n, 0.0, solution, n);
+                    radia_blas_set_num_threads_local(previous_threads);
                     auto first_solution = x1.FVDouble();
                     auto second_solution = x2.FVDouble();
                     for (int i = 0; i < n; ++i) {

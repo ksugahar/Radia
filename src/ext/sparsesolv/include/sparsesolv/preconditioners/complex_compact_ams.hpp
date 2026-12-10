@@ -50,9 +50,9 @@ public:
         int line_min_length = 16)
         : ndof_complex_(ndof_complex > 0 ? ndof_complex : a_real_mat->Height())
     {
-        // An explicit false from the wirebasket flags keeps the sparse route.
+        // The wirebasket flags select their existing lean or sparse policy.
 #ifdef RADIA_BLAS_MKL
-        const int paired_dense_coarse_maximum = lean_coarse.value_or(true) ? 384 : 0;
+        const int paired_dense_coarse_maximum = lean_coarse.has_value() ? 0 : 384;
 #else
         constexpr int paired_dense_coarse_maximum = 0;
 #endif
