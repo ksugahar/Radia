@@ -57,6 +57,12 @@ python tools/prequalify_workstation_gpu.py --matlab-root <MATLAB> --host-compile
   yielding 3,800 bytes before row pointers and output. At the 8 TB/s HBM
   ceiling the nonzero traffic term is 0.475 ns. The small fixture is for
   agreement. Launch and synchronization can dominate its end-to-end time.
+- For an FP64 vector update on one million elements, the multiply and add
+  give two million operations. Reading both inputs and writing one output
+  streams 24 MB before cache or write-allocation effects. At 8 TB/s the
+  memory floor is 3 microseconds. The compute floor exceeds that figure if
+  scalar throughput is below 0.67 TFLOP/s. Use measured effective rates and
+  launch costs to predict a real update.
 - For the public direct-sum field experiment, multiply source triangles by
   target points to count pairs. Count the actual operations along each
   triangle branch, reporting transcendental functions separately. Compute
