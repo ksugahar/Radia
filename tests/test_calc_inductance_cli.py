@@ -96,3 +96,40 @@ def test_reused_namespace_keeps_the_evaluator_unset(monkeypatch):
         with pytest.raises(Reached):
             calc_inductance.run_inductance(args)
         assert args.esim_panel_evaluator is None
+
+
+def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
+    from radia import peec_bem_gpu
+
+    args = calc_inductance.build_argparser().parse_args([
+        "--backend", "gpu", "--coil-solver", "peec", "--frequency", "7000",
+        "--coil-step", "not-read.step", "--vol", "not-read.vol",
+    ])
+
+    def fail_gpu(namespace, cli):
+        assert namespace is args and cli is calc_inductance
+        raise RuntimeError("GPU extension unavailable")
+
+    def fail_cpu(*_):
+        pytest.fail("GPU request invoked the CPU coil solve")
+
+    monkeypatch.setattr(peec_bem_gpu, "solve_weak_peec_gpu", fail_gpu)
+    monkeypatch.setattr(calc_inductance, "_solve_coil_peec", fail_cpu)
+    with pytest.raises(RuntimeError, match="GPU extension unavailable"):
+        calc_inductance.run_inductance(args)
+
+
+@pytest.mark.parametrize(("backend", "loop_backend", "message"), [
+    ("cpu", "device-hacapk", "requires --backend gpu"),
+    ("gpu", "dense", "requires device-hacapk loop work"),
+    ("gpu", "fmm", "requires device-hacapk loop work"),
+])
+def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
+        backend, loop_backend, message):
+    args = calc_inductance.build_argparser().parse_args([
+        "--backend", backend, "--coil-solver", "peec", "--frequency", "7000", "--sigma", "5.8e7",
+        "--coil-step", "not-read.step", "--vol", "not-read.vol",
+        "--wp-loop-work-backend", loop_backend,
+    ])
+    with pytest.raises(ValueError, match=message):
+        calc_inductance.run_inductance(args)

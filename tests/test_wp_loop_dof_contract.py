@@ -120,19 +120,22 @@ def test_genus0_workpiece_raises():
         ci.run_inductance(ns)
 
 
-def test_auto_workpiece_backend_uses_topology_and_preserves_explicit_request():
-    args = SimpleNamespace(wp_bem_backend='auto', impedance_model='sibc', h1_order=1)
-    assert ci._resolve_workpiece_backend(args, 0, 100) == 'hacapk'
-    args.wp_bem_backend='auto'
-    assert ci._resolve_workpiece_backend(args, 1, 100) == 'intree-dense'
-    assert ci._resolve_weak_loop_mode(args, 1, 1)[1]
-    args.wp_bem_backend='hacapk'
-    assert ci._resolve_workpiece_backend(args, 1, 100) == 'hacapk'
+@pytest.mark.parametrize("backend", ["hacapk", "intree-dense"])
+def test_workpiece_backend_preserves_explicit_request(backend):
+    args = SimpleNamespace(wp_bem_backend=backend, impedance_model="sibc", h1_order=1)
+    assert ci._resolve_workpiece_backend(args, 0, 100) == backend
+    assert ci._resolve_workpiece_backend(args, 1, 100) == backend
     assert ci._resolve_weak_loop_mode(args, 1, 1)[1]
 
 
-def test_auto_holes_reject_unsupported_physics_and_dense_capacity():
-    for genus,model,nv,fragment in [(2,'sibc',100,'multiple holes'),(1,'esim',100,'nonlinear'),(1,'sibc',7001,'7000')]:
-        args=SimpleNamespace(wp_bem_backend='auto',impedance_model=model,h1_order=1)
-        with pytest.raises(ValueError,match=fragment):
-            ci._resolve_workpiece_backend(args,genus,nv)
+@pytest.mark.parametrize(("genus", "backend", "model", "vertices", "fragment"), [
+    (2, "hacapk", "sibc", 100, "multiple holes"),
+    (1, "hacapk", "esim", 100, "nonlinear"),
+    (1, "intree-dense", "sibc", 7001, "7000"),
+    (0, "auto", "sibc", 100, "Select --wp-bem-backend"),
+])
+def test_workpiece_rejects_unsupported_physics_capacity_and_implicit_backend(
+        genus, backend, model, vertices, fragment):
+    args = SimpleNamespace(wp_bem_backend=backend, impedance_model=model, h1_order=1)
+    with pytest.raises(ValueError, match=fragment):
+        ci._resolve_workpiece_backend(args, genus, vertices)

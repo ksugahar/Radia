@@ -46,7 +46,7 @@ def test_large_weak_cli_is_explicit_bounded_p1_and_fmm():
     for count,settings,match in (
         (10001,{},'10000'),
         (7001,dict(wp_bem_backend='intree-dense'),'7000'),
-        (7001,dict(wp_bem_backend='auto'),'7000'),
+        (7001,dict(wp_bem_backend='auto'),'Select --wp-bem-backend'),
         (7001,dict(coupling_mode='strong'),'7000'),
         (7001,dict(h1_order=2),'P1'),
         (7001,dict(wp_loop_work_backend='dense'),'FMM')):

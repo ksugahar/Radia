@@ -50,6 +50,7 @@ class PEECHACApKSolveResult:
     residual_history: list[float] = field(default_factory=list)
     n_matvec_complex: int = 0       # count of complex matvecs issued
     n_matvec_real: int = 0          # = 2 * n_matvec_complex (HACApK calls)
+    transfer_ledger: dict = field(default_factory=dict)
 
 
 def _default_R_dc(lengths: np.ndarray,
@@ -97,7 +98,8 @@ class PEECHACApKSolver:
                  leaf_size: int = -1,
                  eta: float = -1.0,
                  max_rank: int = -1,
-                 print_level: int = 0):
+                 print_level: int = 0,
+                 Backend: str = "cpu"):
         centers = np.ascontiguousarray(centers, dtype=np.float64)
         directions = np.ascontiguousarray(directions, dtype=np.float64)
         lengths = np.ascontiguousarray(lengths, dtype=np.float64)
@@ -105,21 +107,30 @@ class PEECHACApKSolver:
         heights = np.ascontiguousarray(heights, dtype=np.float64)
         sigmas = np.ascontiguousarray(sigmas, dtype=np.float64)
 
-        self._mgr = HACApKPEECManager(
-            centers, directions, lengths, widths, heights, sigmas
-        )
-        ok = self._mgr.BuildHMatrix(
-            aca_eps=aca_eps, leaf_size=leaf_size, eta=eta,
-            max_rank=max_rank, print_level=print_level,
-        )
-        if not ok or not self._mgr.IsValid():
-            raise RuntimeError("HACApKPEECManager.BuildHMatrix failed")
-
-        self.N: int = int(self._mgr.GetNDOF())
-        if self.N != centers.shape[0]:
-            raise RuntimeError(
-                f"HACApK NDOF mismatch: mgr={self.N}, geom={centers.shape[0]}"
+        self.Backend = Backend
+        if Backend == "gpu":
+            if eta != -1.0 or max_rank != -1:
+                raise ValueError("GPU PEEC prototype uses its own admissibility and rank-cap controls")
+            from radia.gpu import _native
+            _peec_hacapk_cuda = _native("_peec_hacapk_cuda")
+            self._mgr = _peec_hacapk_cuda.ResidentPEEC(
+                centers, directions, lengths, widths, heights, sigmas,
+                32 if leaf_size < 0 else leaf_size, 1e-9 if aca_eps < 0 else aca_eps)
+            self.N = lengths.size
+        elif Backend == "cpu":
+            self._mgr = HACApKPEECManager(centers, directions, lengths, widths, heights, sigmas)
+            ok = self._mgr.BuildHMatrix(
+                aca_eps=aca_eps, leaf_size=leaf_size, eta=eta,
+                max_rank=max_rank, print_level=print_level,
             )
+            if not ok or not self._mgr.IsValid():
+                raise RuntimeError("HACApKPEECManager.BuildHMatrix failed")
+            self.N = int(self._mgr.GetNDOF())
+            if self.N != centers.shape[0]:
+                raise RuntimeError(
+                    f"HACApK NDOF mismatch: mgr={self.N}, geom={centers.shape[0]}")
+        else:
+            raise ValueError("Backend must be 'cpu' or 'gpu'")
         self._R_dc_default = _default_R_dc(lengths, widths, heights, sigmas)
         self._lengths = lengths
         self._widths = widths
@@ -129,6 +140,8 @@ class PEECHACApKSolver:
 
     @property
     def hacapk_stats(self) -> dict:
+        if self.Backend == "gpu":
+            return self._mgr.stats()
         return self._mgr.GetStats()
 
     def apply_L(self, x: np.ndarray) -> np.ndarray:
@@ -136,7 +149,7 @@ class PEECHACApKSolver:
         x = np.ascontiguousarray(x, dtype=np.float64)
         if x.shape != (self.N,):
             raise ValueError(f"x must have shape ({self.N},), got {x.shape}")
-        return self._mgr.MatVec(x)
+        return self._mgr.apply(x) if self.Backend == 'gpu' else self._mgr.MatVec(x)
 
     def get_L_diag(self) -> np.ndarray:
         """Diagonal of L extracted via N HACApK matvecs.  Cached.
@@ -153,7 +166,7 @@ class PEECHACApKSolver:
             for j in range(N):
                 e[:] = 0.0
                 e[j] = 1.0
-                col = self._mgr.MatVec(e)
+                col = self.apply_L(e)
                 diag[j] = col[j]
             self._L_diag = diag
         return self._L_diag
@@ -224,8 +237,8 @@ class PEECHACApKSolver:
             x_im = np.ascontiguousarray(x.imag)
 
             # Two real HACApK matvecs per complex matvec (Option A):
-            Lxr = self._mgr.MatVec(x_re)   # L @ Re(x)
-            Lxi = self._mgr.MatVec(x_im)   # L @ Im(x)
+            Lxr = self.apply_L(x_re)   # L @ Re(x)
+            Lxi = self.apply_L(x_im)   # L @ Im(x)
 
             # y = diag_complex * x + j*omega * L * x
             #   diag term:  (R + Re Zs) x + j (Im Zs) x
@@ -273,6 +286,21 @@ class PEECHACApKSolver:
                 x=np.zeros(N, dtype=np.complex128),
                 info=0, iterations=0, final_residual=0.0, converged=True,
             )
+
+        if self.Backend == "gpu":
+            if M is not None or callback is not None:
+                raise ValueError("User callbacks and host preconditioners are unavailable for GPU PEEC")
+            resistance = self._R_dc_default if R is None else np.asarray(R, dtype=np.float64)
+            surface = np.zeros(N, dtype=np.complex128) if Zs is None else np.asarray(Zs, dtype=np.complex128)
+            seed = np.zeros(N, dtype=np.complex128) if x0 is None else np.asarray(x0, dtype=np.complex128)
+            tolerance = max(rtol, atol / b_norm)
+            current, iterations, residual, ledger = self._mgr.solve(
+                2.0 * np.pi * float(freq_hz), rhs, resistance, surface, seed,
+                500 if maxiter is None else maxiter, tolerance)
+            return PEECHACApKSolveResult(
+                x=current, info=0, iterations=iterations, final_residual=residual,
+                converged=True, residual_history=[residual] if track_residual else [],
+                transfer_ledger=ledger)
 
         A, _diag, counter = self.build_operator(freq_hz, Zs=Zs, R=R)
 
