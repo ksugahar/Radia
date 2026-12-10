@@ -247,8 +247,18 @@ def _have_weak_fixtures():
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(not _have_weak_fixtures(),
-                     reason="weak-coupled fixtures (.vol + coil .step) missing")
+def test_peec_fragmented_torus_terminal_retains_complete_section():
+    from radia.coil_from_cad import filaments_from_step
+
+    intact = os.path.join(ROOT, *_WEAK_COIL)
+    imprinted = _resolve_sample(_load_golden("peec_bem_coarse_7kHz_Cu.json")["sample"]["step"])
+    for step in (intact, imprinted):
+        assert os.path.isfile(step), f"Required STEP fixture missing: {step}"
+        geometry = filaments_from_step(step, n_peri=16, geometry_only=True)
+        assert geometry["cross_section_radius_m"] == pytest.approx(0.003)
+
+
+@pytest.mark.slow
 def test_inductance_peec_weak_gapped_torus():
     """Weak-coupled: PEEC coil + scalar BEM-SIBC workpiece.
 
@@ -257,7 +267,11 @@ def test_inductance_peec_weak_gapped_torus():
     """
     vol = os.path.join(ROOT, *_WEAK_VOL)
     step = os.path.join(ROOT, *_WEAK_COIL)
+    assert _have_weak_fixtures(), f"Required 7 kHz fixtures missing: {vol} or {step}"
+    backend = os.environ.get("RADIA_IH_VALIDATION_BACKEND", "cpu")
+    assert backend in ("cpu", "gpu"), "Choose RADIA_IH_VALIDATION_BACKEND=cpu or gpu"
     result = _run_calc([
+        "--backend", backend,
         "--coil-step", step,
         "--coil-solver", "peec",
         "--peec-n-peri", "16",

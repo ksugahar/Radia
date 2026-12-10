@@ -9,18 +9,15 @@ specified for a supported workpiece.
 python -m radia.panels.calc_inductance --coil-solver peec --coil-step coil.step --vol work.vol --wp-label work --frequency 7000 --current 100 --sigma 6e6 --mu-r 200 --output result.json
 ```
 
-Current is peak amperes. The defaults `--wp-loop-dof auto` and
-`--wp-bem-backend auto` select HACApK for a simply connected workpiece and the
-P1 dense loop-extended BEM for a workpiece with one handle. Explicit backend
-requests are preserved; an incompatible request raises instead of dropping
-the circulating current. Explicit `--wp-bem-backend hacapk` also supports
-one handle, using the same distributed loop closure in a bordered GMRES
-operator. The log reports the topology and backend selection.
+Current is peak amperes. Select CPU or GPU with `--backend cpu` or
+`--backend gpu`. The default `--wp-loop-dof auto` detects a handle and adds
+its circulating-current unknown. Both CPU P1 body operators, selected with
+`--wp-bem-backend hacapk` or `intree-dense`, support one handle. The GPU
+weak PEEC path builds its P1 SL and DL operators with device HACApK and uses
+device-built P0 work for the same bordered loop closure.
 
-The separate `--wp-loop-work-backend auto` option uses native NGSolve
-Galerkin FMM for the P0 magnetic loop work at 512 or more surface faces,
-with native direct products below that count. `dense` and `fmm` select
-explicit routes. The Python equivalents are `loop_work_backend` on
+For CPU P0 magnetic work, select `--wp-loop-work-backend fmm` (default)
+or `dense`. GPU P0 work uses `device-hacapk`. The Python equivalents are `loop_work_backend` on
 `ScalarBIESIBCSolver` and `wp_loop_work_backend` on the two coupled solvers.
 FMM compresses separated interactions of the Galerkin quadrature; direct
 near/singular integration, the P1 BIE, normal-flux energy and electric work
@@ -139,7 +136,7 @@ fillet radii therefore carry an `O(h²)` geometric error). Dense body routes,
 strong genus-1 coupling and direct P0 loop work retain their 7,000-nodal-DOF
 or 14,000-face limits. Larger weak genus-1 cases require explicit
 `--wp-bem-backend hacapk`, actually on-demand SL **and** DL construction, and
-FMM P0 loop work (`--wp-loop-work-backend fmm`, or `auto` at this size).
+FMM P0 loop work (`--wp-loop-work-backend fmm`).
 This route is bounded at 20,000 surface faces and 10,000 full nodal DOFs.
 The CLI also checks the surface-vertex count; interior mesh vertices count
 against the solver's full nodal limit. Missing operators, incompatible routes

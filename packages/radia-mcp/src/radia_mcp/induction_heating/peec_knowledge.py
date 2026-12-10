@@ -143,13 +143,18 @@ an incomplete parent-mesh mapping or failed qsurf export raises.
 Coil reaction uses COMPLETE SIBC reciprocity: the magnetic phi.B term
 PLUS the electric boundary term. For a single-valued surface potential,
 the added inductance is Zs/(i omega I^2) psi.T K phi (no conjugation).
-It is not obtained by defining resistance from dissipated power.
-Outputs identify ``telegen_form=complete-SIBC-reciprocity``,
-``wp_reaction_power_W``, ``wp_power_balance_relative_error``,
-``wp_power_balance_tolerance``, and
+The weak route freezes the air-coil currents. Its bilinear port
+reaction gives ``delta_L_nH`` and ``delta_R_mOhm``. Separately,
+``delta_R_power_mOhm`` is 2 P_wp / |I|^2 converted to mOhm, and
+``delta_R_power_relative_difference`` reports the magnitude of the
+difference relative to the power-equivalent resistance. These resistance
+increments can differ with complex filament currents.
+The reported ``wp_reaction_power_W`` pairs the solved workpiece field with
+the conjugated coil drive. The runtime checks it against surface loss
+using the existing 10% power-balance limit and reports
+``wp_power_balance_relative_error`` and ``wp_power_balance_tolerance``.
+Outputs also identify ``telegen_form=complete-SIBC-reciprocity`` and
 ``qsurf_method=solved-total-field-lumped-P1``.
-The runtime refuses negative reaction power, nonfinite results or a
-power imbalance above 10%; this safety ceiling is NOT an accuracy claim.
 Numerical acceptance uses tighter mesh-converged FEM/BEM comparisons.
 
 Supported weak postprocessing is surface P1. Genus-0 weak coupling accepts
@@ -170,18 +175,17 @@ work including both tangential current and normal flux. Magnetic work
 acts on the scattered field; electric work and heat use the total field.
 Work pairings are reciprocal; the mixed BIE matrix is not symmetric.
 This path requires flat undeformed surface triangles. The additional P0
-single layer is cached per geometry. ``--wp-loop-work-backend auto`` selects
-native Galerkin FMM at >=512 faces and native direct products below that;
-``dense`` and ``fmm`` explicitly select either route in weak and both strong
-workflows. Separated interactions are compressed; direct near/singular
+single layer is cached per geometry. On CPU, select ``--wp-loop-work-backend fmm``
+or ``dense`` for the P0 magnetic work. The weak GPU PEEC route uses
+``device-hacapk``. Separated interactions are compressed; direct near/singular
 quadrature and the complete closure are unchanged. The result's
 ``wp_loop_work_diagnostics`` records the route, FMM controls and NGSolve
 version. Unavailable FMM raises with the dense option, without fallback.
 Native FMM storage is unknown, never zero; use measured process peaks.
-The P1 BIE stays dense and the 14000-face loop guard remains. Compression
+Dense loop work retains the 14000-face guard. Compression
 heat-change acceptance is <=0.1% at the same mesh, not a physical-accuracy
 bound. Carrier, seam, quadrature and surface refinement still require checks.
-Unsupported weak handle combinations (scalar ESIM, HACApK, P2, genus >= 2)
+Unsupported weak handle combinations (scalar ESIM, P2, genus >= 2)
 raise before BEM assembly. There is no ``off`` fallback. Surface winding
 is established by face-BFS plus signed volume, never centroid flipping
 of an inner wall. The P1 incident-potential surface-Poisson residual
