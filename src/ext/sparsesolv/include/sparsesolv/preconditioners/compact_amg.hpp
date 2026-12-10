@@ -19,6 +19,9 @@
 #include "compact_parallel.hpp"
 #include <sparsecholesky.hpp>
 #include <ng_lapack.hpp>
+#ifdef RADIA_BLAS_MKL
+#include "../../../../../core/rad_blas.h"
+#endif
 #include <limits>
 #include <vector>
 #include <cmath>
@@ -695,6 +698,8 @@ public:
 
     void SetCoarsePseudoinverse(int max_rows) { coarse_pseudoinverse_max_ = max_rows; }
 
+    void SetPairedDenseCoarseMaximum(int maximum) { paired_dense_coarse_max_ = maximum; }
+
     void SetLeanCoarse(double stall_ratio, int dense_max) {
         stall_ratio_ = stall_ratio;
         dense_coarse_max_ = dense_max;
@@ -807,6 +812,7 @@ private:
     int banded_lines_ = 0;
     bool constant_nullspace_ = false;
     int coarse_pseudoinverse_max_ = 0;
+    int paired_dense_coarse_max_ = 0;
     int dense_coarse_max_ = 0;   // 0: sparse Cholesky on the coarsest level (default)
     int refresh_count_ = 0;
     bool native_galerkin_ = false;
@@ -1299,7 +1305,7 @@ private:
             FactorSemidefiniteCoarsest(c);
             return;
         }
-        if (dense_coarse_max_ > 0 && c.ndof <= dense_coarse_max_) {
+        if (c.ndof <= std::max(dense_coarse_max_, paired_dense_coarse_max_)) {
             // Empty rows (a coarse node without stiffness) solve to zero, as the
             // sparse factorization treats them; the rest is inverted densely. A
             // zero diagonal on a coupled row falls back to sparse Cholesky.
@@ -1342,7 +1348,19 @@ private:
                 if (constant_kernel)
                     for (int a = 0; a < m; a++)
                         for (int b = 0; b < m; b++) dense(a, b) += diag_mean / m;
-                bool inverted = ParallelGaussJordanInverse(dense);
+                bool inverted;
+#ifdef RADIA_BLAS_MKL
+                if (n <= paired_dense_coarse_max_) {
+                    auto* values = &dense(0, 0);
+                    inverted = LAPACKE_dpotrf(LAPACK_ROW_MAJOR, 'L', m, values, m) == 0
+                            && LAPACKE_dpotri(LAPACK_ROW_MAJOR, 'L', m, values, m) == 0;
+                    if (inverted)
+                        for (int i = 0; i < m; ++i)
+                            for (int j = 0; j < i; ++j)
+                                dense(j, i) = dense(i, j);
+                } else
+#endif
+                    inverted = ParallelGaussJordanInverse(dense);
                 // Accept the dense inverse only if it reproduces a test vector.
                 Vector<double> xt(m), bt(m), yt(m);
                 for (int k = 0; k < m; k++) xt(k) = std::sin(1.0 + 0.7 * k);
@@ -1352,7 +1370,8 @@ private:
                     for (int k = 0; k < m; k++) xt(k) -= mean;
                 }
                 bt = orig * xt;
-                yt = dense * bt;
+                if (inverted) yt = dense * bt;
+                else yt = 0.0;
                 double dx = 0, nx = 0;
                 for (int k = 0; k < m; k++) { dx += (yt(k) - xt(k)) * (yt(k) - xt(k)); nx += xt(k) * xt(k); }
                 if (!inverted || !(dx <= 1e-12 * nx)) {
@@ -1838,7 +1857,32 @@ private:
         if (level == (int)levels_.size() - 1) {
             // Coarsest level: direct solve (sequential, tiny problem)
             if (!lev.dense_inv.empty()) {
-                DenseSolve(lev, b1, x1, &b2, &x2);
+#ifdef RADIA_BLAS_MKL
+                if (lev.ndof <= paired_dense_coarse_max_) {
+                    const int n = lev.ndof;
+                    std::vector<double> work(size_t(4) * n);
+                    double* rhs = work.data();
+                    double* solution = rhs + size_t(2) * n;
+                    auto first_rhs = b1.FVDouble();
+                    auto second_rhs = b2.FVDouble();
+                    for (int i = 0; i < n; ++i) {
+                        rhs[i] = first_rhs[i];
+                        rhs[n + i] = second_rhs[i];
+                    }
+                    // The inverse is symmetric. Its row-major storage also
+                    // represents it in column-major order for this GEMM.
+                    cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans,
+                                n, 2, n, 1.0, lev.dense_inv.data(), n,
+                                rhs, n, 0.0, solution, n);
+                    auto first_solution = x1.FVDouble();
+                    auto second_solution = x2.FVDouble();
+                    for (int i = 0; i < n; ++i) {
+                        first_solution[i] = solution[i];
+                        second_solution[i] = solution[n + i];
+                    }
+                } else
+#endif
+                    DenseSolve(lev, b1, x1, &b2, &x2);
             } else if (lev.inv) {
                 DeterministicCoarseSolve(*lev.inv, b1, x1);
                 DeterministicCoarseSolve(*lev.inv, b2, x2);

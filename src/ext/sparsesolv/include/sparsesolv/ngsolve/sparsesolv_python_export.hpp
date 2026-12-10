@@ -1619,7 +1619,7 @@ mixed_precision : bool
           sp_mat, sp_grad, sp_freedofs,
           to_vec(coord_x_list), to_vec(coord_y_list), to_vec(coord_z_list),
           ndof, cycle_type, print_level, correction_weight,
-          subspace_solver, num_smooth, false, false,
+          subspace_solver, num_smooth, false, std::nullopt,
           std::array<std::vector<double>, 3>{}, auto_line_smoothing, line_max_length,
           line_min_length);
     },
