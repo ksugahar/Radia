@@ -67,6 +67,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gpu-agreement
-          path: ${{ runner.temp }}/gpu-agreement-${{ github.run_id }}-${{ github.run_attempt }}/artifact/result.json
+          path: ${{ runner.temp }}/gpu-agreement-${{ github.run_id }}-${{ github.run_attempt }}/artifact/
           if-no-files-found: error
           retention-days: 14

@@ -10,6 +10,7 @@ import importlib.metadata as metadata
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -177,30 +178,72 @@ def ci():
               file=sys.stderr)
         return 1
     finally:
-        if (output / "result.json").is_file():
-            result = json.loads((output / "result.json").read_text(encoding="utf-8"))
-            artifact = scratch / "artifact"
-            artifact.mkdir()
-            public = {key: result[key] for key in (
-                "source_sha", "passed", "architectures", "gpu", "runtime", "components", "python")
-                if key in result}
-            public["steps"] = {}
-            for name, step in result["steps"].items():
-                details = step.get("details")
-                entry = {key: step[key] for key in ("status", "seconds") if key in step}
-                if isinstance(details, dict):
-                    if "count" in details:
-                        entry["count"] = details["count"]
-                    if "receipts" in details:
-                        entry["receipts"] = {
-                            file: {key: receipt[key] for key in (
-                                "source_commit", "architectures", "objects", "binary_sha256", "nvcc")
-                                   if key in receipt}
-                            for file, receipt in details["receipts"].items()
-                        }
-                public["steps"][name] = entry
-            (artifact / "result.json").write_text(json.dumps(public, indent=2) + "\n",
-                                                  encoding="utf-8", newline="\n")
+        export_ci_artifact(scratch, output, source)
+
+
+def export_ci_artifact(scratch, output, source):
+    """Keep diagnostic text available while omitting runner-local identities."""
+    receipt = output / "result.json"
+    result = json.loads(receipt.read_text(encoding="utf-8")) if receipt.is_file() else {
+        "source_sha": source, "passed": False, "steps": {
+            "bootstrap": {"status": "failed", "error": "Gate exited before producing a receipt."}
+        }
+    }
+    artifact = scratch / "artifact"
+    artifact.mkdir()
+    logs = artifact / "logs"
+    logs.mkdir()
+
+    # Known roots can contain spaces; replace them before masking other drive
+    # and UNC paths. Never export private build JSON or process environment.
+    paths = [str(ROOT), str(scratch)]
+    for key in ("USERPROFILE", "COMPUTERNAME", "RADIA_CI_GPU_LOCK", "RADIA_GPU_AGREEMENT_LOCK",
+                "RADIA_CI_MATLAB_ROOT", "RADIA_GPU_AGREEMENT_MATLAB", "GH_TOKEN", "GITHUB_TOKEN"):
+        if value := os.environ.get(key):
+            paths.append(value)
+
+    def save_log(destination, content):
+        for value in sorted(paths, key=len, reverse=True):
+            for spelling in {value, value.replace("\\", "/"), value.replace("\\", "\\\\")}:
+                content = re.sub(re.escape(spelling), "[redacted]", content, flags=re.IGNORECASE)
+        content = re.sub(r"""(?:[A-Za-z]:[\\/]|\\\\)[^\r\n"'<>|]*?(?=:\s|\(\d|[\r\n"'<>|]|$)""",
+                         "[path]", content)
+        content = re.sub(r"(https?://)[^/\s@]+@", r"\1[redacted]@", content)
+        content = re.sub(r"\b(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)\b", "[address]", content)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8", newline="\n")
+
+    public = {key: result[key] for key in (
+        "source_sha", "passed", "architectures", "gpu", "runtime", "components", "python")
+        if key in result}
+    public["steps"] = {}
+    for name, record in result["steps"].items():
+        details = record.get("details")
+        entry = {key: record[key] for key in ("status", "seconds", "reason") if key in record}
+        diagnostic = record.get("error")
+        if isinstance(details, str):
+            diagnostic = diagnostic or details
+        if isinstance(details, dict):
+            diagnostic = diagnostic or details.get("output")
+            if "count" in details:
+                entry["count"] = details["count"]
+            if "receipts" in details:
+                entry["receipts"] = {
+                    file: {key: build[key] for key in (
+                        "source_commit", "architectures", "objects", "binary_sha256", "nvcc")
+                           if key in build}
+                    for file, build in details["receipts"].items()
+                }
+        if diagnostic:
+            save_log(logs / (name + ".log"), diagnostic)
+        public["steps"][name] = entry
+    build_logs = [*output.glob("cuda-*/*.log"), output / "cpu_build-full.log", scratch / "bootstrap.log"]
+    for log in build_logs:
+        if log.is_file() and not log.is_symlink():
+            relative = log.relative_to(output) if log.is_relative_to(output) else Path("bootstrap-output.log")
+            save_log(logs / relative, log.read_text(encoding="utf-8", errors="replace"))
+    (artifact / "result.json").write_text(json.dumps(public, indent=2) + "\n",
+                                          encoding="utf-8", newline="\n")
 
 
 def main():
@@ -246,8 +289,8 @@ def main():
             except subprocess.TimeoutExpired:
                 subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
                                capture_output=True, check=False)
-                process.communicate()
-                raise
+                output, _ = process.communicate()
+                raise RuntimeError(f"{command[0]} timed out\n{output}")
         if process.returncode not in ok:
             raise RuntimeError(f"{command[0]} exited {process.returncode}\n{output}")
         return output.strip()
@@ -342,12 +385,24 @@ def main():
                 for destination in staged:
                     destination.unlink()
 
+    def build_cpu():
+        build_log = ROOT / "build-msvc/build.log"
+        previous = build_log.stat().st_mtime_ns if build_log.is_file() else None
+        try:
+            return run("pwsh", "-NoProfile", "-File", ROOT / "Build.ps1",
+                       "-RadiaOnly", "-BuildJobs", "4", "-RequireNativeProvenance")
+        finally:
+            if build_log.is_file() and build_log.stat().st_mtime_ns != previous:
+                shutil.copyfile(build_log, work / "cpu_build-full.log")
+
     try:
         if step("inputs", inputs):
-            cpu_build = step("cpu_build", lambda: run("pwsh", "-NoProfile", "-File", ROOT / "Build.ps1",
-                                                     "-RadiaOnly", "-BuildJobs", "4",
-                                                     "-RequireNativeProvenance"))
-            cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test)) if cpu_build else False
+            cpu_build = step("cpu_build", build_cpu)
+            if not cpu_build:
+                for name in ("cpu_tests", *("cuda_" + target for target in architectures), "gpu_agreement"):
+                    result["steps"][name] = {"status": "not_run", "reason": "CPU build failed"}
+                return 1
+            cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test))
             with ThreadPoolExecutor(max_workers=len(architectures)) as executor:
                 workstation = executor.submit(step, "cuda_" + architectures[0], compile_workstation)
                 compile_checks = [

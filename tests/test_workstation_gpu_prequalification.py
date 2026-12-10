@@ -1,5 +1,7 @@
 """Agreement evidence must include an executed test and may never accept a skip."""
 import importlib.util
+import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,11 +12,17 @@ impact = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(impact)
 
 
-def test_agreement_cannot_pass_without_execution(tmp_path, monkeypatch):
+@pytest.fixture
+def gate_module(monkeypatch):
     monkeypatch.syspath_prepend(str(TOOLS))
     spec = importlib.util.spec_from_file_location("prequalify", TOOLS / "prequalify_workstation_gpu.py")
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
+    return gate
+
+
+def test_agreement_cannot_pass_without_execution(tmp_path, gate_module):
+    gate = gate_module
     report = tmp_path / "report.xml"
     for cases in ("", "<testcase><skipped/></testcase>"):
         report.write_text(f"<testsuite>{cases}</testsuite>", encoding="utf-8")
@@ -40,7 +48,7 @@ def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
     checkout, gate, receipt = job["steps"]
     assert checkout["with"]["persist-credentials"] == "false"
     assert gate["run"] == "py -3.12 tools/prequalify_workstation_gpu.py --ci"
-    assert receipt["with"]["path"].endswith("/artifact/result.json")
+    assert receipt["with"]["path"].endswith("/artifact/")
 
 
 @pytest.mark.parametrize(("change", "required"), [
@@ -59,3 +67,64 @@ def test_gpu_agreement_push_selection(change, required):
         "push", event, lambda *_: change, impact.manifest(),
     )
     assert selected is required
+
+def test_cpu_build_failure_skips_all_cuda_and_exports_diagnostic(tmp_path, monkeypatch, gate_module):
+    gate = gate_module
+    work = tmp_path / "result"
+    source = "a" * 40
+    calls = []
+    replies = [
+        (0, source), (0, ""), (0, "nvcc"), (0, "msvc"),
+        (0, "Quadro RTX 5000, 582.78, 7.5"), (0, "fork verified"),
+        (1, r"C:\Users\Runner Account\source\file.cpp(42): fatal error: target missing"),
+    ]
+
+    class Process:
+        def __init__(self, command, **kwargs):
+            calls.append(command)
+            self.returncode, self.output = replies[len(calls) - 1]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def communicate(self, **kwargs):
+            return self.output, None
+
+    monkeypatch.setattr(gate.subprocess, "Popen", Process)
+    monkeypatch.setattr(gate, "bound_windows_job", lambda: {})
+    monkeypatch.setattr(gate.metadata, "distributions", lambda: ())
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "base_prefix", "other")
+    monkeypatch.setattr(sys, "argv", [
+        "gate", "--matlab-root", str(tmp_path), "--host-compiler", str(tmp_path / "cl"),
+        "--admission", str(tmp_path / "admission.json"), "--admission-sha256", "digest",
+        "--output", str(work), "--gpu-lock", str(tmp_path / "lock"),
+        "--component", "_hdiv_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
+    ])
+    assert gate.main() == 1
+    assert len(calls) == len(replies) and calls[-1][0] == "pwsh"
+    gate.export_ci_artifact(tmp_path, work, source)
+    artifact = tmp_path / "artifact"
+    receipt = json.loads((artifact / "result.json").read_text(encoding="utf-8"))
+    assert receipt["source_sha"] == source
+    assert receipt["steps"]["cpu_build"]["status"] == "failed"
+    for name in ("cpu_tests", "cuda_75", "cuda_80", "cuda_100", "gpu_agreement"):
+        assert receipt["steps"][name] == {"status": "not_run", "reason": "CPU build failed"}
+    log = (artifact / "logs/cpu_build.log").read_text(encoding="utf-8")
+    assert "[path](42): fatal error: target missing" in log
+    assert "Runner Account" not in log
+
+
+def test_compiler_diagnostics_export_beside_receipt(tmp_path, gate_module):
+    work = tmp_path / "result"
+    build = work / "cuda-100"
+    build.mkdir(parents=True)
+    (build / "compile.log").write_text("compiler diagnostic", encoding="utf-8")
+    (build / "private-build.json").write_text("private", encoding="utf-8")
+    gate_module.export_ci_artifact(tmp_path, work, "a" * 40)
+    logs = tmp_path / "artifact/logs"
+    assert (logs / "cuda-100/compile.log").read_text(encoding="utf-8") == "compiler diagnostic"
+    assert not (logs / "cuda-100/private-build.json").exists()
