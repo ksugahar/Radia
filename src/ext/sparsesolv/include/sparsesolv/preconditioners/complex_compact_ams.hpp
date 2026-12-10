@@ -16,6 +16,7 @@
 #define SPARSESOLV_COMPLEX_COMPACT_AMS_HPP
 
 #include "compact_ams.hpp"
+#include <optional>
 #include <comp.hpp>
 
 namespace ngla {
@@ -42,21 +43,27 @@ public:
         int subspace_solver = 0,
         int num_smooth = 1,
         bool smoothing_only_rows = false,
-        bool lean_coarse = false,
+        std::optional<bool> lean_coarse = std::nullopt,
         std::array<std::vector<double>, 3> edge_vectors = {},
         bool auto_line_smoothing = false,
         int line_max_length = 256,
         int line_min_length = 16)
         : ndof_complex_(ndof_complex > 0 ? ndof_complex : a_real_mat->Height())
     {
+        // An explicit false from the wirebasket flags keeps the sparse route.
+#ifdef RADIA_BLAS_MKL
+        const int paired_dense_coarse_maximum = lean_coarse.value_or(true) ? 384 : 0;
+#else
+        constexpr int paired_dense_coarse_maximum = 0;
+#endif
         // Build the real AMS hierarchy (shared for Re and Im)
         ams_ = make_shared<HypreBasedAMS>(
             a_real_mat, grad_mat, freedofs,
             coord_x, coord_y, coord_z,
             cycle_type, num_smooth, 0.25, print_level, correction_weight,
-            subspace_solver, false, false, false, smoothing_only_rows, lean_coarse,
+            subspace_solver, false, false, false, smoothing_only_rows, lean_coarse.value_or(false),
             std::move(edge_vectors), auto_line_smoothing, std::vector<int>{}, line_max_length, false,
-            /*lines_with_gradient=*/true, line_min_length);
+            /*lines_with_gradient=*/true, line_min_length, paired_dense_coarse_maximum);
 
         // Cache accessors
         ndof_hc_ = ams_->GetNdofHC();
