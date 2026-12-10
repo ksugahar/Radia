@@ -638,6 +638,8 @@ int radTApplication::ApplyMaterial(int g3dElemKey, int MaterElemKey)
 			if(!MaterPtr->DuplicateItself(material, this, 0)) return 0;
 		}
 
+		// Applying a group material can update some members before failing.
+		++InteractionStructureGeneration;
 		if(!g3dPtr->SetMaterial(material, this)) return 0;
 
 		if(SendingIsRequired) Send.Int(g3dElemKey);
@@ -1290,6 +1292,7 @@ radTApplication::CachedInteraction radTApplication::FindCachedInteraction(
 {
     std::shared_lock lock(RegistryMutex);
     if (SolveCache.sourceKey != sourceKey ||
+        SolveCache.structureGeneration != InteractionStructureGeneration ||
         (image && SolveCache.image != *image))
         return {};
     return SolveCache;
@@ -1298,7 +1301,9 @@ radTApplication::CachedInteraction radTApplication::FindCachedInteraction(
 void radTApplication::SetCachedInteraction(CachedInteraction cache)
 {
     std::unique_lock lock(RegistryMutex);
-    if (cache.sourceKey != 0 && GlobalMapOfHandlers.find(cache.sourceKey) == GlobalMapOfHandlers.end())
+    if (cache.sourceKey != 0 &&
+        (cache.structureGeneration != InteractionStructureGeneration ||
+         GlobalMapOfHandlers.find(cache.sourceKey) == GlobalMapOfHandlers.end()))
         return;
     std::swap(cache, SolveCache);
 }
@@ -1325,6 +1330,7 @@ int radTApplication::SolveGen(int ObjKey, double precision, int iterations, int 
         else
         {
             const auto start = std::chrono::high_resolution_clock::now();
+            cache.structureGeneration = InteractionStructureGeneration;
             cache.interaction = CreateInteraction(ObjKey, 0, 0);
             matrixBuildTime = std::chrono::duration<double>(
                 std::chrono::high_resolution_clock::now() - start).count();
@@ -1381,6 +1387,7 @@ int radTApplication::BuildMatrix(int ObjKey, const char* image)
         auto cache = FindCachedInteraction(ObjKey, &imageSpec);
         if (!cache.interaction.rep)
         {
+            cache.structureGeneration = InteractionStructureGeneration;
             cache.interaction = CreateInteraction(ObjKey, 0, 0);
             if (!cache.interaction.rep)
             {

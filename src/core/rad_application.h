@@ -133,6 +133,7 @@ private:
         int publicKey = 0;
         int sourceKey = 0;
         std::string image;
+        std::uint64_t structureGeneration = 0;
     };
 
     class TemporaryKeys {
@@ -171,6 +172,7 @@ private:
     };
 
     CachedInteraction SolveCache;
+    std::atomic<std::uint64_t> InteractionStructureGeneration{0};
     CachedInteraction FindCachedInteraction(int sourceKey, const std::string* image = nullptr) const;
     void SetCachedInteraction(CachedInteraction cache);
     radThg CreateInteraction(int sourceKey, int extraSourceKey, char skipDenseMatrix);
