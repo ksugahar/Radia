@@ -13,14 +13,21 @@ Object kinds read here:
   ``control_points_m`` of shape (nu, nv, 3)); ``form_u/v`` "open" | "closed" | "periodic".  In the periodic form the
   knot vector is uniform-period-compatible and the last ``degree`` poles repeat the first ones (scipy convention).
 - any kind with ``mirror_of`` + ``linear_map`` (3 x 3, about the origin): a copy of another object.
+- straight-field-line coordinates: a base ``flux_surface``, periodic with period 1 in u and v, may carry
+  ``coordinates`` = {"type": "straight_field_line", "rotational_transform_per_turn": iota}; a line on it carries
+  ``on_surface`` = {"id", "theta0"} and is u = theta0 + iota v (:mod:`.coordinates`).  Mirrors inherit both; a
+  mirrored line lies on the mirror of its base line's surface that uses the same ``linear_map``.
 
-Emitters: :func:`write_step` (build123d / OCCT, mm) and :func:`write_usd` (text .usda, metres, exact double
-copies of the control points next to the float32 ``points``).  Checks read the files back and compare with the
-IR: :func:`check_step` (OCCT) and :func:`check_usd` (``pxr``; available in Blender's Python).
+Emitters: :func:`write_step` (build123d / OCCT, mm; geometry only) and :func:`write_usd` (text .usda, metres,
+exact double copies of the control points next to the float32 ``points``, coordinates as ``radia:`` attributes).  Checks read the files back and compare with the
+IR: :func:`check_step` (OCCT) and :func:`check_usd` (``pxr``; available in Blender's Python);
+:func:`check_on_surface` compares stored lines with their surface's coordinates.
 """
 
+from .coordinates import check_on_surface, line_points
 from .ir import IRError, expand_mirrors, load, validate
 from .step import check_step, write_step
 from .usd import check_usd, write_usd
 
-__all__ = ["IRError", "load", "validate", "expand_mirrors", "write_step", "check_step", "write_usd", "check_usd"]
+__all__ = ["IRError", "load", "validate", "expand_mirrors", "write_step", "check_step", "write_usd", "check_usd",
+           "line_points", "check_on_surface"]

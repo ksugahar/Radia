@@ -6,6 +6,9 @@ convention equals the IR's: full knots, the first ``order - 1`` points repeated 
 solids (the exact recipe stays in the IR).  ``points`` are float32 as USD requires; ``radia:points_m`` keeps the
 exact doubles.  A flux surface also gets a ``display`` Mesh because renderers do not tessellate NurbsPatch alike.
 A mirror is an Xform that references its base prim with the exact linear map as its transform.
+Straight-field-line coordinates travel as attributes on both the Xform and ``geom``: a flux surface carries
+``radia:coordinates`` and ``radia:rotational_transform_per_turn`` (mirrors repeat their base's), a line on it
+``radia:on_surface`` (resolved to the mirror surface for a mirrored line) and ``radia:theta0``.
 """
 
 import hashlib
@@ -14,7 +17,7 @@ import re
 
 import numpy as np
 
-from .ir import CURVE_KINDS, IRError, domain, surface_spline, validate
+from .ir import CURVE_KINDS, IRError, domain, line_surface, surface_spline, validate
 
 GROUPS = {"solid": "Solids", "flux_surface": "FluxSurfaces", "field_line": "FieldLines", "trajectory": "Trajectories"}
 
@@ -36,10 +39,31 @@ def _name(oid):
     return n if re.match(r"[A-Za-z_]", n) else "_" + n
 
 
-def _tag(o, ind):
+def semantics(ir):
+    """Per object id: the coordinate attributes its prims carry ({} when none)."""
+    by = {o["id"]: o for o in ir["objects"]}
+    out = {}
+    for o in ir["objects"]:
+        base = by[o["mirror_of"]] if "mirror_of" in o else o
+        a = {}
+        if o["kind"] == "flux_surface" and "coordinates" in base:
+            c = base["coordinates"]
+            a = {"radia:coordinates": c["type"],
+                 "radia:rotational_transform_per_turn": float(c["rotational_transform_per_turn"])}
+        elif o["kind"] in CURVE_KINDS:
+            tag = line_surface(o, by)
+            if tag is not None:
+                a = {"radia:on_surface": tag["id"], "radia:theta0": float(tag["theta0"])}
+        out[o["id"]] = a
+    return out
+
+
+def _tag(o, ind, sem=None):
     s = [f'{ind}custom string radia:ir_id = "{o["id"]}"', f'{ind}custom string radia:kind = "{o["kind"]}"']
     if "role" in o:
         s.append(f'{ind}custom string radia:role = "{o["role"]}"')
+    for k, v in (sem or {}).items():
+        s.append(f'{ind}custom double {k} = {_f(v)}' if isinstance(v, float) else f'{ind}custom string {k} = "{v}"')
     return s
 
 
@@ -48,7 +72,7 @@ def _colour(bmag):
     return np.column_stack([u, 0.25 + 0.5 * (1 - abs(2 * u - 1)), 1 - u])
 
 
-def _curve(o, width):
+def _curve(o, width, sem=None):
     c = o["curve"]
     P = np.asarray(c["control_points_m"], float)
     k = np.asarray(c["knots"], float)
@@ -65,10 +89,10 @@ def _curve(o, width):
         L += [f'    float[] primvars:Bmag = [{", ".join("%.6g" % b for b in bm)}] (',
               '        interpolation = "vertex"', "    )",
               f"    color3f[] primvars:displayColor = {_arr(_colour(bm))} (", '        interpolation = "vertex"', "    )"]
-    return L + _tag(o, "    ") + ["}"]
+    return L + _tag(o, "    ", sem) + ["}"]
 
 
-def _patch(o, display):
+def _patch(o, display, sem=None):
     s = o["surface"]
     C = np.asarray(s["control_points_m"], float)
     nu, nv = C.shape[:2]
@@ -82,7 +106,7 @@ def _patch(o, display):
          f"    double2 uRange = ({_f(u0)}, {_f(u1)})", f"    double2 vRange = ({_f(v0)}, {_f(v1)})",
          f'    uniform token uForm = "{s.get("form_u", "open")}"', f'    uniform token vForm = "{s.get("form_v", "open")}"',
          f"    point3f[] points = {_arr(pts)}", f"    custom double3[] radia:points_m = {_arr(pts)}"]
-    L += _tag(o, "    ") + ["}"]
+    L += _tag(o, "    ", sem) + ["}"]
     if display:
         mu, mv = display
         wu, wv = s.get("form_u", "open") != "open", s.get("form_v", "open") != "open"
@@ -136,15 +160,16 @@ def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_
             raise IRError(f"{o['id']}: its USD prim name {n!r} collides with another object's.")
         names[o["id"]] = n
     h = ir_sha256(ir)
+    sem = semantics(ir)
     out = ["#usda 1.0", "(", '    defaultPrim = "World"', "    metersPerUnit = 1", '    upAxis = "Z"',
            "    customLayerData = {", f'        string radia_ir = "{ir.get("ir", "")} {ir.get("version", "")}"',
            f'        string radia_ir_sha256 = "{h}"', "    }", ")", "", 'def Xform "World"', "{"]
 
     def body(o):
         if o["kind"] in CURVE_KINDS:
-            return _curve(o, curve_width_m)
+            return _curve(o, curve_width_m, sem[o["id"]])
         if o["kind"] == "flux_surface":
-            return _patch(o, display)
+            return _patch(o, display, sem[o["id"]])
         return _solid_mesh(o, solid_tolerance_mm)
 
     for kind, group in GROUPS.items():
@@ -156,7 +181,7 @@ def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_
             n = names[o["id"]]
             if "mirror_of" not in o:
                 out += [f'        def Xform "{n}"', "        {"]
-                out += _tag(o, "            ") + ["            " + x for x in body(o)] + ["        }"]
+                out += _tag(o, "            ", sem[o["id"]]) + ["            " + x for x in body(o)] + ["        }"]
             else:
                 b = by[o["mirror_of"]]
                 if b["kind"] == "solid":
@@ -164,9 +189,9 @@ def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_
                 out += [f'        def Xform "{n}" (', f"            prepend references = </World/{group}/{names[b['id']]}>",
                         "        )", "        {", f"            matrix4d xformOp:transform = {_matrix(o['linear_map'])}",
                         '            uniform token[] xformOpOrder = ["xformOp:transform"]']
-                out += _tag(o, "            ") + [f'            custom string radia:mirror_of = "{b["id"]}"',
+                out += _tag(o, "            ", sem[o["id"]]) + [f'            custom string radia:mirror_of = "{b["id"]}"',
                                                   '            over "geom"', "            {"]
-                out += _tag(o, "                ") + ["            }", "        }"]
+                out += _tag(o, "                ", sem[o["id"]]) + ["            }", "        }"]
         out += ["    }"]
     out += ["}", ""]
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -183,6 +208,7 @@ def check_usd(ir, path):
     from .ir import expand_mirrors
 
     full = {o["id"]: o for o in expand_mirrors(ir)["objects"]}
+    sem = semantics(ir)
     maps = {o["id"]: np.asarray(o["linear_map"], float) for o in ir["objects"] if "mirror_of" in o}
     st = Usd.Stage.Open(str(path))
     t = Usd.TimeCode.Default()
@@ -192,7 +218,7 @@ def check_usd(ir, path):
         return X[:3, :3], X[3, :3]
 
     rep = {"E1_max_diff_m": 0.0, "E2_float_over_2^-24": 0.0, "knot_diff": 0.0, "mirror_map_diff": 0.0,
-           "form_mismatch": [], "order_mismatch": [], "seen": set(),
+           "form_mismatch": [], "order_mismatch": [], "semantics_mismatch": [], "seen": set(),
            "layer_ir_sha256_ok": st.GetRootLayer().customLayerData.get("radia_ir_sha256") == ir_sha256(ir)}
     for prim in st.Traverse():
         a = prim.GetAttribute("radia:ir_id")
@@ -208,6 +234,10 @@ def check_usd(ir, path):
         if not exact or exact.Get() is None:
             continue
         rep["seen"].add(oid)
+        for k, want in sem[oid].items():
+            got = prim.GetAttribute(k).Get() if prim.GetAttribute(k) else None
+            if got != want:
+                rep["semantics_mismatch"].append(f"{oid}:{k}")
         Pd = np.array(exact.Get(), float)
         Pf = np.array(prim.GetAttribute("points").Get(), float)
         R, d = world(prim)
@@ -239,5 +269,6 @@ def check_usd(ir, path):
     rep["seen"] = len(rep["seen"])
     rep["all_ok"] = bool(rep["E1_max_diff_m"] <= rep.get("E1_limit_m", 0.0) and rep["E2_float_over_2^-24"] <= 1.0 and rep["knot_diff"] == 0.0
                          and rep["mirror_map_diff"] <= 1e-15 and not rep["form_mismatch"] and not rep["order_mismatch"]
+                         and not rep["semantics_mismatch"]
                          and not rep["missing"] and rep["layer_ir_sha256_ok"])
     return rep

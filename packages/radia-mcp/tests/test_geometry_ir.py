@@ -1,6 +1,9 @@
 """Guards: geometry IR checks, mirror expansion, STEP write/read-back (periodic closed faces, open patches, B-spline
 edges, recipe solids) and the USD layer (point order, forms, knots, mirror references).
 
+Also guards the straight-field-line coordinates: the schema checks, a mirrored line resolved to the mirrored
+surface, and check_on_surface finding a line u = theta0 + iota v on the torus (and a line shifted off it).
+
 Assumes: an analytic torus (major 20 mm, minor 5 mm) interpolated by doubly periodic cubic splines stands in for a
 flux surface; the checks compare files with the IR, not with the torus.  The pxr read-back runs where pxr imports;
 the Blender read-back only with RADIA_BLENDER_EXE configured.
@@ -17,11 +20,13 @@ import numpy as np
 import pytest
 from scipy.interpolate import make_interp_spline
 
-from radia_mcp.geometry_ir import IRError, check_step, expand_mirrors, validate, write_step, write_usd
+from radia_mcp.geometry_ir import (IRError, check_on_surface, check_step, expand_mirrors, line_points, validate,
+                                   write_step, write_usd)
 
 R0, A0 = 0.02, 0.005
 MIRROR = [[1, 0, 0], [0, -1, 0], [0, 0, 1]]
 ROT90 = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+IOTA, THETA0 = 0.3, 0.125
 
 
 def _periodic_surface(nu=16, nv=24):
@@ -65,6 +70,7 @@ def _helix_curve():
 
 
 def _ir():
+    surface = _periodic_surface()
     box = {"op": "box", "center_m": [0, 0, -0.03], "size_m": [0.01, 0.02, 0.004]}
     return {"ir": "radia-scene-ir", "version": "0.1", "units": {"length": "m"}, "objects": [
         {"id": "magnet", "kind": "solid", "recipe": box},
@@ -73,12 +79,26 @@ def _ir():
                                                                          "height_m": 0.02},
                                                     "b": {"op": "cylinder", "base_m": [0.04, 0, 0], "axis": [1, 0, 0],
                                                           "radius_m": 0.002, "height_m": 0.02}}},
-        {"id": "surface-a", "kind": "flux_surface", "surface": _periodic_surface()},
+        {"id": "surface-a", "kind": "flux_surface", "surface": surface,
+         "coordinates": {"type": "straight_field_line", "rotational_transform_per_turn": IOTA}},
         {"id": "surface-a_m1", "kind": "flux_surface", "mirror_of": "surface-a", "linear_map": MIRROR},
         {"id": "patch", "kind": "flux_surface", "surface": _open_patch()},
         {"id": "line0", "kind": "field_line", "closed": True, "curve": _helix_curve()},
         {"id": "line0_r", "kind": "field_line", "mirror_of": "line0", "linear_map": ROT90},
+        {"id": "line1", "kind": "field_line", "curve": _surface_line(), "on_surface": {"id": "surface-a",
+                                                                                     "theta0": THETA0}},
+        {"id": "line1_m1", "kind": "field_line", "mirror_of": "line1", "linear_map": MIRROR},
     ]}
+
+
+def _surface_line(shift_m=0.0, turns=2.0, n=161):
+    """The line u = THETA0 + IOTA v on the torus spline, clamped cubic through n points; shift_m moves it along z."""
+    S = _periodic_surface()
+    v = np.linspace(0, turns, n)
+    P = line_points(S, IOTA, THETA0, v) + [0, 0, shift_m]
+    b = make_interp_spline(v, P, k=3)
+    return {"type": "bspline", "degree": 3, "parameter": "v_turns", "knots": b.t.tolist(),
+            "control_points_m": b.c.tolist()}
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +115,15 @@ def ir():
     (lambda o: o[0].__setitem__("kind", "blob"), "unknown kind"),
     (lambda o: o[1].__setitem__("id", "magnet"), "unique"),
     (lambda o: o[4]["surface"].__setitem__("form_v", "wrapped"), "form_v"),
+    (lambda o: o[4].__setitem__("coordinates", o[2]["coordinates"]), "form_u 'periodic' with period 1"),
+    (lambda o: o[2]["coordinates"].__setitem__("type", "boozer"), "straight_field_line"),
+    (lambda o: o[2]["coordinates"].__setitem__("rotational_transform_per_turn", float("nan")), "finite"),
+    (lambda o: o[3].__setitem__("coordinates", o[2]["coordinates"]), "mirrors inherit"),
+    (lambda o: o[7]["on_surface"].__setitem__("id", "patch"), "has no coordinates"),
+    (lambda o: o[7]["on_surface"].__setitem__("id", "line0"), "not a flux_surface"),
+    (lambda o: o[7]["on_surface"].__setitem__("theta0", None), "finite theta0"),
+    (lambda o: o[8].__setitem__("linear_map", ROT90), "0 mirrors of that surface"),
+    (lambda o: o[0].__setitem__("on_surface", {"id": "surface-a", "theta0": 0.0}), "field_line or trajectory"),
 ])
 def test_validate_rejects(edit, message):
     bad = copy.deepcopy(_ir())
@@ -110,6 +139,24 @@ def test_expand_mirrors(ir):
     assert np.array_equal(got, base @ np.array(MIRROR).T), "mirror poles are base @ M^T"
     assert full["line0_r"]["expanded_from"] == "line0"
     assert "mirror_of" not in full["line0_r"]
+    assert full["line1_m1"]["on_surface"] == {"id": "surface-a_m1", "theta0": THETA0}, full["line1_m1"]["on_surface"]
+    assert full["surface-a_m1"]["coordinates"] == full["surface-a"]["coordinates"]
+
+
+def test_check_on_surface(ir):
+    """Both lines (base and mirror) lie on their surfaces with zero phase; a 0.1 mm shift shows as distance."""
+    rep = check_on_surface(ir)
+    assert set(rep["lines"]) == {"line1", "line1_m1"}, rep["lines"]
+    for oid, r in rep["lines"].items():
+        assert r["turns"] == pytest.approx(2.0, abs=1e-9), (oid, r)
+    assert rep["max_distance_m"] <= 2e-6 and rep["max_phase_m"] <= 2e-6, rep   # cubic fit of the line itself
+    bad = copy.deepcopy(_ir())
+    bad["objects"][7]["curve"] = _surface_line(shift_m=1e-4)
+    off = check_on_surface(validate(bad))["lines"]["line1"]
+    assert off["max_distance_m"] > 5e-5, off
+    wrong = copy.deepcopy(_ir())
+    wrong["objects"][7]["on_surface"]["theta0"] = THETA0 + 0.05
+    assert check_on_surface(validate(wrong))["lines"]["line1"]["max_phase_m"] > 1e-3, "theta0 error shows as phase"
 
 
 def test_step_round_trip(ir, tmp_path):
@@ -165,7 +212,10 @@ def test_usd_layer_text(ir, tmp_path):
     assert "prepend references = </World/FluxSurfaces/surface_a>" in text
     assert "prepend references = </World/FieldLines/line0>" in text
     assert "matrix4d xformOp:transform = ((0, 1, 0, 0), (-1, 0, 0, 0)" in text, "row-vector convention: M^T"
-    assert text.count('def NurbsPatch "geom"') == 2 and text.count('def NurbsCurves "geom"') == 1
+    assert text.count('def NurbsPatch "geom"') == 2 and text.count('def NurbsCurves "geom"') == 2
+    assert text.count('custom string radia:coordinates = "straight_field_line"') == 4    # Xform + geom, base + mirror
+    assert 'custom string radia:on_surface = "surface-a_m1"' in text, "mirrored line names the mirrored surface"
+    assert f"custom double radia:theta0 = {THETA0!r}" in text
     assert text.count('def Mesh "geom"') == 2 and text.count('def Mesh "display"') == 2
 
 
