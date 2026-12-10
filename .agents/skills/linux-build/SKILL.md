@@ -94,3 +94,13 @@ The earlier trial described in the guide does not establish support for the
 versions pinned in the selected checkout's pyproject.toml or for another site stack. Verify each target environment before describing it as supported.
 This skill covers CPU source builds. GPU builds and Linux wheel publication
 are outside this procedure.
+
+## Hosted CPU wheel
+
+Dispatch `.github/workflows/linux-cpu-wheel.yml` at the fixed main SHA. Its
+container reuses the fork SDK's glibc baseline and Intel compiler series.
+Build with the distribution's matching CPython 3.12 interpreter and development
+RPMs for the CMake embedding prerequisite. Check the repaired wheel with
+stock manylinux CPython in a fresh venv after hiding the build venv. Record
+the image digest, compiler version, auditwheel output, suite results and
+wheel digest.

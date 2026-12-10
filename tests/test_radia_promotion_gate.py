@@ -279,7 +279,7 @@ def test_publication_has_no_automatic_bypass():
     assert "environment: pypi" in publish
     assert "ref: ${{ github.sha }}" in publish
     assert "persist-credentials: false" in publish
-    assert "--after-approval" in publish
+    assert "--hosted-cpu --stage --verify-native" in publish
     assert "Build" not in publish
 
 
@@ -573,8 +573,8 @@ def test_preapproval_native_bundle_rejects_unaccepted_bytes(tmp_path, change, me
 
 @pytest.mark.parametrize("name", ["radia-5.4.4-cp312-cp312-linux_aarch64.whl",
                                   "radia-5.4.4-cp312-cp312-manylinux_2_28_x86_64.whl"])
-def test_publication_accepts_only_the_windows_wheel(tmp_path, name):
-    """Guards: PyPI carries only the Windows wheel; Linux is a source distribution."""
+def test_legacy_promotion_accepts_only_the_windows_wheel(tmp_path, name):
+    """Guards: the historical single-wheel promotion contract requires the Windows artifact."""
     wheel = tmp_path / "dist" / name
     wheel.parent.mkdir()
     wheel.write_bytes(b"not a windows wheel")

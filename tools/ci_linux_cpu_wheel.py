@@ -66,8 +66,10 @@ def repair():
         # These local-build receipts hash the binaries before packaging.
         binary.with_name(binary.name + ".build.json").unlink(missing_ok=True)
     python("-m", "build", "--wheel", "--no-isolation", "--outdir", JOB / "unrepaired")
+    unrepaired = only_wheel(JOB / "unrepaired")
+    python("tools/verify_cpu_wheel.py", unrepaired, "--strip-cuda")
     python("-m", "auditwheel", "repair", "--plat", POLICY, *exclusions,
-           "-w", JOB / "wheelhouse", only_wheel(JOB / "unrepaired"))
+           "-w", JOB / "wheelhouse", unrepaired)
     wheel = only_wheel(JOB / "wheelhouse")
     if POLICY not in wheel.stem.split("-")[-1].split("."):
         raise RuntimeError(f"Expected a {POLICY} wheel, got {wheel.name}")
@@ -106,6 +108,8 @@ def test():
             raise RuntimeError("Checkout differs from the hosted run SHA")
         python("-I", "-m", "pip", "install", "--only-binary=:all:", wheel)
         python("-I", "-m", "pip", "check")
+        with (EVIDENCE / "cpu-wheel-contents.json").open("w", encoding="utf-8") as log:
+            python("tools/verify_cpu_wheel.py", wheel, "--cuda-free", "--verify-import", stdout=log)
         python("-I", "-c",
                "import pathlib, radia, sys; "
                "assert pathlib.Path(radia.__file__).resolve().is_relative_to(sys.prefix); "
@@ -145,6 +149,9 @@ def test():
                    "--ignore=validation_test/cubit_export", "-m", markers,
                    "--junitxml", validation, env=env)
             report["suites"]["validation"] = suite_counts(validation)
+        if os.environ.get("RUN_ADOPTED_VALIDATION") == "true":
+            python("tools/verify_adopted_cpu_wheel.py", "--wheel", wheel,
+                   "--output", EVIDENCE / "adopted-cases.json", env=env)
         report["passed"] = True
     finally:
         (EVIDENCE / "linux-wheel.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

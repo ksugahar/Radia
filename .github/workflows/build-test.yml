@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_adopted_validation:
+        description: Run the exact-wheel adoption gate
+        required: false
+        default: false
+        type: boolean
       full_slow:
         description: 'Run @pytest.mark.slow validation tests too'
         required: false
@@ -393,6 +398,14 @@ jobs:
       # ----------------------------------------------------------------
       # Upload native binaries as an artifact for the CD workflow to consume
       # ----------------------------------------------------------------
+      - name: Remove CUDA components from the CPU release wheel
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact CPU wheel' }
+          python tools/verify_cpu_wheel.py $wheels[0].FullName --strip-cuda
+          exit $LASTEXITCODE
+
       - name: Verify exact wheel through clean public pip resolution
         shell: pwsh
         run: |
@@ -416,6 +429,9 @@ jobs:
           python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -I -c "import pathlib, radia, sys; p=pathlib.Path(radia.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()), p"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/verify_cpu_wheel.py $wheels[0].FullName --cuda-free --verify-import |
+            Set-Content -Encoding utf8 (Join-Path $env:RADIA_CI_OUTPUT_DIR 'cpu-wheel-contents.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           'RADIA_TEST_INSTALLED_WHEEL=1' | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -487,6 +503,15 @@ jobs:
         run: |
           python tools/validation_source_gate.py --force --output "$env:RADIA_CI_OUTPUT_DIR/solver-heavy-validation" `
             --exclude-path validation_test/induction_heating/test_ih_operator_physics_golden.py
+          exit $LASTEXITCODE
+
+      - name: Run adopted cases on the exact wheel
+        if: inputs.run_adopted_validation
+        shell: pwsh
+        run: |
+          $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
+          if ($wheels.Count -ne 1) { throw 'Expected one exact CPU wheel' }
+          python tools/verify_adopted_cpu_wheel.py --wheel $wheels[0].FullName --output "$env:RADIA_CI_OUTPUT_DIR/adopted-cases.json"
           exit $LASTEXITCODE
 
       - name: Capture memory after native smoke

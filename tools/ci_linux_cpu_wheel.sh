@@ -5,13 +5,15 @@ set -Eeuo pipefail
 if [[ ${1:-} != --container ]]; then
     work=${RUNNER_TEMP:?}/radia-linux
     mkdir -p "$work/evidence"
-    image=quay.io/pypa/manylinux_2_28_x86_64:latest
+    image=quay.io/pypa/manylinux_2_28_x86_64@sha256:0f9ea13290d1f6b5c77cffbade29e127b0b1905a240afa4d79a18f5276c1a08d
     docker pull "$image"
     docker image inspect "$image" --format '{{index .RepoDigests 0}}' > "$work/evidence/image.txt"
     image_id=$(docker image inspect "$image" --format '{{.Id}}')
-    docker run --rm --pull=never --cpus=8 -v "$PWD:/source" -v "$work:/job" \
+    cpus=$(nproc)
+    if (( cpus > 8 )); then cpus=8; fi
+    docker run --rm --pull=never --cpus="$cpus" -v "$PWD:/source" -v "$work:/job" \
         -w /source -e GITHUB_SHA -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
-        -e INTEL_COMPILER_PACKAGE -e RUN_VALIDATION_TESTS -e RUN_SLOW_TESTS \
+        -e INTEL_COMPILER_PACKAGE -e RUN_VALIDATION_TESTS -e RUN_SLOW_TESTS -e RUN_ADOPTED_VALIDATION \
         "$image_id" bash tools/ci_linux_cpu_wheel.sh --container 2>&1 | tee "$work/evidence/runner.log"
     exit
 fi

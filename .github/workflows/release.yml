@@ -3,16 +3,25 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      ci_run_id:
-        description: Successful exact-tag native build run ID (no rebuild)
+      dry_run:
+        description: Verify main candidate artifacts without uploading
+        required: true
+        default: true
+        type: boolean
+      windows_run_id:
+        description: Successful main build run ID (windows)
         required: true
         type: string
-      wheel_sha256:
-        description: SHA-256 of the published wheel, the validated hosted Windows CPU lane artifact
+      windows_wheel_sha256:
+        description: SHA-256 of the exact CPU wheel (windows)
         required: true
         type: string
-      acceptance_commit:
-        description: Full main-reachable commit holding the validation acceptance record and the required release-lane receipts
+      linux_run_id:
+        description: Successful main build run ID (linux)
+        required: true
+        type: string
+      linux_wheel_sha256:
+        description: SHA-256 of the exact CPU wheel (linux)
         required: true
         type: string
 
@@ -21,15 +30,131 @@ permissions:
   actions: read
 
 jobs:
+  verify-promotion:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      ((inputs.dry_run && github.ref == 'refs/heads/main') ||
+      (!inputs.dry_run && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-cpu-check-wheel
+          path: candidate/dist/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-results
+          path: candidate/evidence/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-linux-cpu-wheel
+          path: candidate/dist/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-linux-cpu-evidence
+          path: candidate/evidence/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify both producer runs and wheel bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
+          WINDOWS_WHEEL_SHA256: ${{ inputs.windows_wheel_sha256 }}
+          LINUX_RUN_ID: ${{ inputs.linux_run_id }}
+          LINUX_WHEEL_SHA256: ${{ inputs.linux_wheel_sha256 }}
+          RELEASE_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_DRY_RUN" == true ]]; then flags+=(--dry-run); fi
+          python tools/verify_radia_promotion.py --hosted-cpu "${flags[@]}"
+
+  publish-pypi:
+    needs: verify-promotion
+    if: >-
+      github.event_name == 'workflow_dispatch' && !inputs.dry_run &&
+      github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.verify-promotion.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-cpu-check-wheel
+          path: candidate/dist/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-results
+          path: candidate/evidence/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-linux-cpu-wheel
+          path: candidate/dist/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-linux-cpu-evidence
+          path: candidate/evidence/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: radia-cpu-pyd
+          path: candidate/pyd-files
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify both producer runs and wheel bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
+          WINDOWS_WHEEL_SHA256: ${{ inputs.windows_wheel_sha256 }}
+          LINUX_RUN_ID: ${{ inputs.linux_run_id }}
+          LINUX_WHEEL_SHA256: ${{ inputs.linux_wheel_sha256 }}
+        run: python tools/verify_radia_promotion.py --hosted-cpu --stage --verify-native
+      - name: Publish both accepted wheels
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: false
+
   upload-binaries:
     needs: [verify-promotion, publish-pypi]
     if: >-
-      github.event_name == 'workflow_dispatch' &&
+      github.event_name == 'workflow_dispatch' && !inputs.dry_run &&
       github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') &&
       needs.verify-promotion.result == 'success' &&
       needs.publish-pypi.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
       actions: read
@@ -38,145 +163,55 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.native_artifact_id }}
-          path: pyd-files
-          merge-multiple: true
+          name: radia-cpu-check-wheel
+          path: candidate/dist/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.artifact_id }}
-          path: dist
-          merge-multiple: true
+          name: test-results
+          path: candidate/evidence/windows
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.receipt_artifact_id }}
-          path: evidence
-          merge-multiple: true
-      - name: Recheck approved tag, attempt and exact bytes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
-          ACCEPTANCE_COMMIT: ${{ inputs.acceptance_commit }}
-        run: |
-          python tools/verify_radia_promotion.py --repo "$GITHUB_REPOSITORY" \
-            --run-id "$CI_RUN_ID" --wheel-sha256 "$WHEEL_SHA256" \
-            --acceptance-commit "$ACCEPTANCE_COMMIT" --wheel-dir dist \
-            --context-dir ci-release-context --native-dir pyd-files \
-            --output evidence/promotion.json --after-approval
-      - name: Upload native binaries to GitHub Releases
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          FILES=$(find pyd-files -type f \( -name '*.pyd' -o -name '*.dll' -o -name '*.so' -o -name '*.dylib' \))
-          test -n "$FILES"
-          python tools/upload_release_asset.py --repo "$GITHUB_REPOSITORY" \
-            --tag binaries --create-if-missing $FILES
-
-  verify-promotion:
-    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      artifact_id: ${{ steps.accepted.outputs.artifact-id }}
-      native_artifact_id: ${{ steps.native.outputs.artifact-id }}
-      receipt_artifact_id: ${{ steps.receipt.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
+          name: radia-linux-cpu-wheel
+          path: candidate/dist/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
-          name: radia-cpu-wheel
-          path: dist
-          run-id: ${{ inputs.ci_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: ci-release-context
-          path: ci-release-context
-          run-id: ${{ inputs.ci_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: radia-linux-cpu-evidence
+          path: candidate/evidence/linux
+          run-id: ${{ inputs.linux_run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: radia-cpu-pyd
-          path: pyd-files
-          run-id: ${{ inputs.ci_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Verify exact artifact, acceptance data and required lane receipts
+          path: candidate/pyd-files
+          run-id: ${{ inputs.windows_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify both producer runs and wheel bytes
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
-          ACCEPTANCE_COMMIT: ${{ inputs.acceptance_commit }}
-        run: |
-          python tools/verify_radia_promotion.py --repo "$GITHUB_REPOSITORY" \
-            --run-id "$CI_RUN_ID" --wheel-sha256 "$WHEEL_SHA256" \
-            --acceptance-commit "$ACCEPTANCE_COMMIT" --wheel-dir dist \
-            --context-dir ci-release-context --native-dir pyd-files --output promotion.json
-      - uses: actions/upload-artifact@v4
-        id: accepted
-        with:
-          name: accepted-radia-wheel
-          path: dist/*.whl
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        id: native
-        with:
-          name: accepted-radia-native
-          path: pyd-files/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        id: receipt
-        with:
-          name: radia-promotion-evidence
-          path: promotion.json
-          if-no-files-found: error
-
-  publish-pypi:
-    needs: verify-promotion
-    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') && needs.verify-promotion.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: pypi
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.artifact_id }}
-          path: dist
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.native_artifact_id }}
-          path: pyd-files
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.verify-promotion.outputs.receipt_artifact_id }}
-          path: evidence
-          merge-multiple: true
-      - name: Recheck approved tag, attempt and exact bytes
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
+          WINDOWS_WHEEL_SHA256: ${{ inputs.windows_wheel_sha256 }}
+          LINUX_RUN_ID: ${{ inputs.linux_run_id }}
+          LINUX_WHEEL_SHA256: ${{ inputs.linux_wheel_sha256 }}
+        run: python tools/verify_radia_promotion.py --hosted-cpu --stage --verify-native
+      - name: Attach the two wheels and the verified Windows native bundle
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_RUN_ID: ${{ inputs.ci_run_id }}
-          WHEEL_SHA256: ${{ inputs.wheel_sha256 }}
-          ACCEPTANCE_COMMIT: ${{ inputs.acceptance_commit }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python tools/verify_radia_promotion.py --repo "$GITHUB_REPOSITORY" \
-            --run-id "$CI_RUN_ID" --wheel-sha256 "$WHEEL_SHA256" \
-            --acceptance-commit "$ACCEPTANCE_COMMIT" --wheel-dir dist \
-            --context-dir ci-release-context --native-dir pyd-files \
-            --output evidence/promotion.json --after-approval
-      - name: Publish the accepted wheel without rebuilding
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          skip-existing: false
+          test -f dist/radia-*-win_amd64.whl
+          python tools/upload_release_asset.py --repo "$GITHUB_REPOSITORY" \
+            --tag "$GITHUB_REF_NAME" --create-if-missing dist/*.whl
+          mapfile -d '' files < <(find candidate/pyd-files -type f \( -name '*.pyd' -o -name '*.dll' \) -print0)
+          test "${#files[@]}" -gt 0
+          python tools/upload_release_asset.py --repo "$GITHUB_REPOSITORY" \
+            --tag binaries --create-if-missing "${files[@]}"

@@ -17,8 +17,9 @@ Available topics: overview, development, ci_compute, release, mcp_release, cubit
 
 | Machine role | Primary role | Installation rule |
 |---|---|---|
-| build host | Windows Python CPU builds, pre-push tests, and early debugging; CUDA compile checks only | the only editable development host; no GPU execution, CUDA context or NVIDIA runtime libraries |
+| build host | Windows Python CPU builds, pre-push tests, and early debugging; CUDA compile checks and isolated small CPU/GPU agreement tests | the only editable development host |
 | hosted Windows CI | Windows CPU wheel builds and tests on `windows-2022` | run-local environments |
+| hosted Linux CI | manylinux x86_64 CPU wheel builds and tests | run-local environments |
 | designated wheel runtime | verified runtime and wheel checks | verified wheels only, never an editable install |
 | lab Linux x86 partition | Linux CPU checks | isolated jobs outside CI |
 | lab GB200 partition | Python GPU builds and validation | isolated jobs outside CI; lab-only wheels |
@@ -40,21 +41,21 @@ installation.
 
 ## ci_compute
 
-Hosted Windows CI builds the exact candidate wheel and runs its tests.
-On the build host, CUDA checks compile and link only with MATLAB-bundled
-nvcc 12.8 targeting sm_80. Normal CI runs compact impact-selected tests.
+Hosted Windows and Linux CI build and test the exact candidate CPU wheels.
+The build host compiles sm_75, sm_80 and sm_100 with MATLAB-bundled nvcc 12.8.
+It runs small agreement checks for its workstation GPU in an isolated venv. Normal CI runs compact impact-selected tests.
 Heavy studies belong to `validation_test/` and run in isolated job-owned
 environments. Save JSON, hardware and thread settings, recover evidence,
 and clean job scratch.
 
 ## release
 
-For the Radia solver, use `tools/release_quad.py` and the `release-quad` skill.
-The `cpu` lane supplies the hosted Windows wheel from the candidate SHA.
-Publication requires its suite and every adopted validation case to pass.
-The optional `linux-python-gpu` lane supports a release-note GPU claim only
-with a passing lab GB200 run at that SHA. Otherwise the GPU route is experimental.
-The release workflow publishes the accepted CPU wheel unchanged.
+For the Radia solver, use `release.yml` and the `release-quad` skill.
+Hosted Windows and manylinux x86_64 CPU wheels must share the candidate SHA.
+Both wheels must pass their suites and every adopted validation case.
+The CPU wheels exclude CUDA. Release radia-gpu separately after radia,
+with a passing GB200 run at its own SHA. Release radia-simulink after radia-gpu.
+The release workflow publishes both accepted CPU wheels unchanged.
 
 This is not the radia-mcp release lane; use topic `mcp_release` for that package.
 After an interrupted release, inspect the selected source and fix forward;

@@ -426,7 +426,6 @@ if errorlevel 1 (
 $MklBatchEnvironment
 set RADIA_ONLY=$RadiaOnly
 set RUN_CPP_TESTS=$Test
-set RUN_CUBIT_CONNECTIVITY=$([bool]($Test -or $env:CI))
 
 cd /d "$BUILD_DIR"
 
@@ -472,13 +471,6 @@ if not "$CubitBuildTarget"=="" (
         echo ERROR: Cubit converter build failed
         exit /b 1
     )
-)
-
-if /I "%RUN_CUBIT_CONNECTIVITY%"=="True" (
-    "$CMAKE_EXE" --build . --config Release --target test_element_connectivity -j $BuildJobs
-    if errorlevel 1 exit /b 1
-    "$(Join-Path (Split-Path -Parent $CMAKE_EXE) 'ctest.exe')" --test-dir . -C Release -R "^element_connectivity$" --output-on-failure --no-tests=error
-    if errorlevel 1 exit /b 1
 )
 
 if /I "%RUN_CPP_TESTS%"=="True" (

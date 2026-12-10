@@ -7,6 +7,11 @@ on:
         description: Run the optional validation suite
         type: boolean
         default: false
+      run_adopted_validation:
+        description: Run the exact-wheel adoption gate
+        required: false
+        default: false
+        type: boolean
       full_slow:
         description: Include slow tests in the optional validation suite
         type: boolean
@@ -22,6 +27,7 @@ jobs:
     env:
       INTEL_COMPILER_PACKAGE: intel-oneapi-compiler-dpcpp-cpp-2026.1
       RUN_VALIDATION_TESTS: ${{ inputs.run_validation_test || inputs.full_slow }}
+      RUN_ADOPTED_VALIDATION: ${{ inputs.run_adopted_validation }}
       RUN_SLOW_TESTS: ${{ inputs.full_slow }}
     steps:
       - uses: actions/checkout@v4

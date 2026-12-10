@@ -32,9 +32,7 @@ NATIVE_NAMES = ('_radia_pybind.pyd', 'sparsesolv_ngsolve.pyd', 'peec_matrices.py
 BUILD_METADATA = frozenset({'CMakeCache.txt', '.ninja_deps', '.ninja_log',
     'build.ninja', 'build_temp_msvc.bat', 'build.log', 'cmake_install.cmake',
     'CTestTestfile.cmake', 'DartConfiguration.tcl', 'radia-provider.json',
-    'Testing/Temporary/CTestCostData.txt', 'Testing/Temporary/LastTest.log',
-    'src/cubit_to_netgen/CTestTestfile.cmake', 'src/cubit_to_netgen/cmake_install.cmake',
-    'src/cubit_to_netgen/test_element_connectivity.exe'})
+    'Testing/Temporary/CTestCostData.txt', 'Testing/Temporary/LastTest.log'})
 ROOT_INPUTS = {'CMakeLists.txt','Build.ps1','setup.py','pyproject.toml','MANIFEST.in',
                'tools/run_test_tier.py','tools/native_build_provenance.ps1',
                'tools/validation_source_gate.py','tests/conftest.py','conftest.py','.gitignore'}
