@@ -283,7 +283,6 @@ public:
     /// Solve: y = A^{-1} * x  (y initialized to zero)
     /// COCR is optimal for complex symmetric systems (A^T = A).
     /// Uses unconjugated inner products throughout.
-    /// Optimized: fused vector updates reduce memory bandwidth by ~60%.
     void Mult(const BaseVector& rhs, BaseVector& sol) const override {
         sol = 0.0;
         size_t n = rhs.Size();
@@ -318,12 +317,45 @@ public:
         // p = rt
         *p = *rt;
 
-        // q = A * p
-        *q = *mat_ * *p;
-        project(q_d, n);
+        // Only a plain scalar CSR matrix can use the fused row kernel.
+        // Other operators retain their virtual Mult implementation.
+        const SparseMatrix<Complex>* sparse = nullptr;
+        if constexpr (std::is_same_v<SCAL, Complex>) {
+            if (typeid(*mat_) == typeid(SparseMatrix<Complex>))
+                sparse = static_cast<const SparseMatrix<Complex>*>(mat_.get());
+        }
 
+        auto multiply_and_dot = [&](const BaseVector& input, const SCAL* input_data,
+                                    BaseVector& output, SCAL* output_data) -> SCAL {
+            if constexpr (std::is_same_v<SCAL, Complex>) {
+                if (sparse) {
+                    return ParallelReduce(n, [&](size_t i) {
+                        Complex value = 0.0;
+                        if (!freedofs_ || freedofs_->Test(i)) {
+                            auto columns = sparse->GetRowIndices(i);
+                            auto values = sparse->GetRowValues(i);
+                            for (int j = 0; j < columns.Size(); ++j)
+                                value += values[j] * input_data[columns[j]];
+                        }
+                        output_data[i] = value;
+                        return rt_d[i] * value;
+                    }, std::plus<Complex>{}, Complex(0));
+                }
+                mat_->Mult(input, output);
+                return ParallelReduce(n, [&](size_t i) {
+                    if (freedofs_ && !freedofs_->Test(i)) output_data[i] = SCAL(0);
+                    return rt_d[i] * output_data[i];
+                }, std::plus<SCAL>{}, SCAL(0));
+            } else {
+                mat_->Mult(input, output);
+                project(output_data, n);
+                return InnerProduct<SCAL>(*rt, output, false);
+            }
+        };
+
+        // q = A * p
         // rho = rt^T * q (unconjugated: complex symmetric inner product)
-        SCAL rho = InnerProduct<SCAL>(*rt, *q, false);
+        SCAL rho = multiply_and_dot(*p, p_d, *q, q_d);
 
         if (printrates_)
             std::cout << "COCR iter 0: res = 1" << std::endl;
@@ -340,16 +372,23 @@ public:
 
             SCAL alpha = rho / mu;
 
-            // Fused: sol += alpha*p, r -= alpha*q, rt -= alpha*qt
-            // (3 separate loops -> 1 pass, ~3x less memory bandwidth)
-            ParallelFor(n, [=](size_t i) {
+            auto update = [=](size_t i) {
                 sol_d[i] += alpha * p_d[i];
                 r_d[i]   -= alpha * q_d[i];
                 rt_d[i]  -= alpha * qt_d[i];
-            });
+            };
 
-            // Convergence: use Hermitian norm of r for reliable check
-            double res = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
+            // Compute the Hermitian residual norm while the updated value is hot.
+            double res;
+            if constexpr (std::is_same_v<SCAL, Complex>) {
+                res = std::sqrt(ParallelReduce(n, [&](size_t i) {
+                    update(i);
+                    return std::norm(r_d[i]);
+                }, std::plus<double>{}, 0.0));
+            } else {
+                ParallelFor(n, update);
+                res = std::sqrt(std::abs(InnerProduct<SCAL>(*r, *r, true)));
+            }
 
             if (printrates_)
                 std::cout << "COCR iter " << (j+1) << ": res = "
@@ -360,12 +399,9 @@ public:
                 return;
             }
 
-            // t = A * rt  (system SpMV)
-            *t = *mat_ * *rt;
-            project(t_d, n);
-
-            // rho_new = rt^T * t (unconjugated)
-            SCAL rho_new = InnerProduct<SCAL>(*rt, *t, false);
+            // t = A * rt; rho_new = rt^T * t (unconjugated).
+            // beta depends on the completed reduction before updating p and q.
+            SCAL rho_new = multiply_and_dot(*rt, rt_d, *t, t_d);
 
             if (std::abs(rho) < 1e-30) break;
 
