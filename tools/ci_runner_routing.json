@@ -154,7 +154,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "9d66505d3c7fd6610ef617f90d561a24d5d07f35deaee0caddc1b83294ca9086",
+      "audit_sha256": "bb13912bec9a89a26342f25a02b1e49b62712a517a6d2fe9aef162e8e94ac2e0",
       "deferred_or_mocked_imports": {
         "tools/verify_adopted_cpu_wheel.py": ["radia", "radia.esim_cell_problem"],
         "validation_test/surface_rom_team10/transient.py": [
