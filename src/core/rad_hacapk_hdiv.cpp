@@ -8897,6 +8897,7 @@ RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
         void* matrix = HACApK_alloc_leafmtxp();
         void* control = HACApK_alloc_lcontrol();
         ~Geometry() {
+            cHACApK_set_sym_fill(0);
             cHACApK_set_point_radius(nullptr);
             HACApK_free_hmatrix_wrapper(matrix, control);
             HACApK_free_leafmtxp(matrix);
@@ -8905,6 +8906,7 @@ RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
     } geometry;
     if (!geometry.matrix || !geometry.control) throw std::bad_alloc();
     cHACApK_set_point_radius(m_pointRadius.empty() ? nullptr : m_pointRadius.data());
+    cHACApK_set_sym_fill(UseSymmetricFill() ? 1 : 0);
     if (HACApK_build_geometry_wrapper(geometry.matrix, geometry.control, m_coordinates.data(),
                                       m_n, leaf_size, eta) != 0)
         throw std::runtime_error("HACApK ACA geometry construction failed");
