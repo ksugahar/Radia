@@ -98,7 +98,7 @@
     "tests/test_rotating_magnet_eddy_golden.py::test_low_rm_kinematic_suffices",
     "tests/test_sibc_corner_patch.py::test_interior_solve_reproduces_the_exact_round_wire",
     "tests/test_three_engine_energy.py::test_kelvin_exterior_dipole_energy_and_field_pullback",
-    "tests/test_topology_optimization.py::test_configured_hmatrix_prunes_inactive_principal_submatrix_exactly",
+    "tests/test_topology_optimization.py::test_configured_hmatrix_preserves_active_principal_submatrix",
     "tests/test_topology_optimization.py::test_hdiv_mmm_generation_uses_qr_representative_adjoint_rows",
     "tests/test_topology_optimization.py::test_hdiv_mmm_zero_rank_fallback_honors_exact_candidate_limit",
     "tests/test_topology_optimization.py::test_large_hdiv_mmm_candidate_screen_uses_one_shared_hmatrix_batch",
