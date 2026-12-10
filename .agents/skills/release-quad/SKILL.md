@@ -8,11 +8,13 @@ description: Prepare, verify, and hand off CPU and Python GPU release artifacts 
 Qualify the Windows and manylinux x86_64 CPU wheels from one main SHA.
 Release when changes accumulate. The CPU wheels exclude CUDA. Release
 radia-gpu after radia, with a passing lab GB200 run at its own SHA, then
-release radia-simulink.
+release radia-simulink. GPU builds use the published CPU extension interface.
+Release any prerequisite CPU changes through Radia first and use the CPU
+implementation as the GPU agreement reference.
 
 | Order | Role | Work and evidence |
 | --- | --- | --- |
-| 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Freeze the source and build the CPU release candidate. Record its artifact hashes. |
+| 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Hand off the checked source for the hosted builds. |
 | 2 | Hosted Windows CI | Build the Windows CPU wheel from the frozen source (`windows-2022`, MSVC 14.44 checked) and run its suite and the adopted validation cases on that exact wheel. |
 | 2 | Hosted Linux CI | Build the manylinux x86_64 CPU wheel and run its suite and every adopted validation case on the installed wheel. |
 | 3 | Release owner's check | Verify that every receipt and both wheels to publish belong to the frozen SHA (recomputed hashes). |

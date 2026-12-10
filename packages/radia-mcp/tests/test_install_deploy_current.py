@@ -13,8 +13,9 @@ from radia_mcp.radia_ngsolve.knowledge.release_workflow import (
 
 # The standalone MCP package test suite cannot import the monorepo controller.
 EXPECTED_RELEASE_LANES = {
-    "cpu": ("github-hosted-windows", "windows-validation"),
-    "linux-python-gpu": ("linux-gpu", "linux-gpu"),
+    "Windows CPU": ("github-hosted-windows", "hosted Windows"),
+    "Linux CPU": ("github-hosted-linux", "hosted Linux"),
+    "radia-gpu": ("lab GB200", "lab GB200"),
 }
 
 
@@ -23,8 +24,9 @@ def test_install_deploy_topics_match_current_machine_roles():
     ci_compute = get_install_deploy_documentation("ci_compute")
 
     roles = {line.split("|")[1].strip(): line for line in overview.splitlines() if line.startswith("| ")}
-    assert "CUDA compile checks only" in roles["build host"]
-    assert "no GPU execution" in roles["build host"]
+    assert "CUDA compile checks" in roles["build host"]
+    assert "isolated small CPU/GPU agreement tests" in roles["build host"]
+    assert "manylinux x86_64" in roles["hosted Linux CI"]
     assert "only editable" in roles["build host"]
     assert "windows-2022" in roles["hosted Windows CI"]
     assert "verified wheels only" in roles["designated wheel runtime"]
@@ -55,11 +57,12 @@ def test_build_release_manual_matches_current_pipeline():
 
     assert "run-local virtual environment" in text
     assert "tools/ci_preflight.py" in text
-    assert "tools/release_quad.py" in text
-    assert "Build_Wheel.ps1 -DryRun" in text
+    assert "`build-test.yml`" in text
+    assert "`linux-cpu-wheel.yml`" in text
     release = text.split("## Release Checklist", 1)[1].split("## Wheel Build Details", 1)[0]
-    assert set(re.findall(r"`([a-z-]+)` lane", release)) == set(EXPECTED_RELEASE_LANES)
-    assert "windows-2022" in release and "GB200" in release
+    assert "run_adopted_validation=true" in release
+    assert "Windows" in release and "manylinux x86_64" in release and "GB200" in release
+    assert "exclude CUDA" in release
     assert "CUDA MEX build is paused" in text
     assert "mkl>=2026,<2027" in text
     assert "NGSolve must be copied" not in text
@@ -81,7 +84,8 @@ def test_mcp_release_route_is_distinct_from_solver_release():
     assert "do not block release completion" in mcp
     assert "Failed\ninstallation/import still blocks" in mcp
     assert "tools/release_quad.py" not in mcp
-    assert "tools/release_quad.py" in solver
+    assert "`release.yml`" in solver
+    assert "Both wheels must pass their suites and every adopted validation case" in solver
     assert "topic `mcp_release`" in solver
 
 
@@ -116,7 +120,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     rows = [
         line.split("|")[1:4]
         for line in lane_table.split("\n\n", 1)[0].splitlines()
-        if line.startswith("| `")
+        if line.startswith("| ")
     ]
     documented_lanes = {
         lane.strip().strip("`"): (build.strip(), validation.strip())
@@ -124,7 +128,9 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     }
     assert documented_lanes == EXPECTED_RELEASE_LANES
     solver = get_install_deploy_documentation("release")
-    assert set(re.findall(r"`([a-z-]+)` lane", solver)) == set(documented_lanes)
+    assert "Hosted Windows and manylinux x86_64 CPU wheels" in solver
+    assert "Release radia-gpu separately after radia" in solver
+    assert "Release radia-simulink after radia-gpu" in solver
     for retired in (r"\bLAB\b", "md" + "x", "(?i)hi" + "bino", "QUAD", "four-machine", "simulink-candidate --"):
         assert not re.search(retired, RELEASE_WORKFLOW), retired
     assert "## version_pairs" in get_release_workflow_documentation("version_pairs")

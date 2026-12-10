@@ -454,9 +454,11 @@ This repository releases `radia`, `radia-mcp`, and `radia-simulink`.
 The Cubit-to-Netgen converter belongs to Radia. MATLAB Optuna and EqnEdit64
 are released independently.
 
-The Windows Radia wheel provides Python CPU execution through pybind11 and
-NGSolve. The Python GPU route is developed and validated on Linux GB200.
-Release notes qualify that route when same-source GPU validation passes.
+The Windows and manylinux x86_64 Radia wheels provide CPU execution through
+pybind11 and NGSolve. The separate radia-gpu distribution uses Radia's
+published extension interface and follows Radia after validation on GB200.
+CPU changes release through Radia first. The CPU route remains the GPU
+agreement reference.
 See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
 
 [`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink

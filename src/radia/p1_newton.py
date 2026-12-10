@@ -378,7 +378,12 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
     ams = None
     device = None
     if device_route:
-        from radia import fem_gpu
+        try:
+            import radia.fem_gpu as fem_gpu
+        except ModuleNotFoundError as error:
+            if error.name != "radia.fem_gpu":
+                raise
+            raise RuntimeError("radia-gpu is not installed") from error
         coefficients = fem_gpu.Coefficients(stiff=1.0, stiff_aux=1.0)
         tensor = np.zeros((mesh.ne, 6))
         tensor[:, [0, 3, 5]] = NU0

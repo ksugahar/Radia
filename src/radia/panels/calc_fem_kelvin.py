@@ -174,7 +174,12 @@ def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd, rh
     side; no CPU matrix exists on this path. The auxiliary form is that of the CPU AMS
     route, including its |omega| air mass; it conditions the solve only.
     """
-    from radia import fem_gpu
+    try:
+        import radia.fem_gpu as fem_gpu
+    except ModuleNotFoundError as error:
+        if error.name != "radia.fem_gpu":
+            raise
+        raise RuntimeError("radia-gpu is not installed") from error
 
     stiff = {}
     for name, value in nu_dict.items():

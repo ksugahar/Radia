@@ -78,6 +78,15 @@ def verify_import():
     if any(d.metadata["Name"].lower().startswith("nvidia-") for d in importlib.metadata.distributions()):
         raise ValueError("The CPU import test environment contains CUDA runtime distributions")
 
+    from radia.fin_volume import solve_fin_volume_gpu
+    try:
+        solve_fin_volume_gpu(None, frequency=1.0, sigma=1.0, current_A=1.0)
+    except RuntimeError as error:
+        if str(error) != "radia-gpu is not installed":
+            raise
+    else:
+        raise ValueError("An explicit GPU request did not fail on the CPU wheel")
+
 
 
 def verify(path: Path, *, cuda_free=False) -> dict:

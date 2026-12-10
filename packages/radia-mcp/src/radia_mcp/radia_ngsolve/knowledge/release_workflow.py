@@ -56,7 +56,10 @@ claim compares the GPU with 16 Grace CPU cores on the same node, inputs and job.
 
 Publication uses both accepted CPU wheels unchanged. Changed bytes require new
 receipts. Publish radia-gpu through GitHub Releases and the lab folder.
-Release radia-simulink after radia-gpu.
+Release radia-simulink after radia-gpu. GPU builds use the published CPU
+extension interface. Release prerequisite CPU changes through radia first.
+Use the CPU route as the GPU agreement oracle. After a runtime failure,
+diagnose the verified wheel and fix forward. For a later deployment, never restore an older tree.
 Topics: overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
 ci_failure_modes, recovery, patch_bump_protocol, lab_lock_release,
 version_pairs, ci_monitor_skill.
