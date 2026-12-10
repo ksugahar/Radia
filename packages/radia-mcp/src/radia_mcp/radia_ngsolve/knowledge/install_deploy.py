@@ -42,7 +42,7 @@ installation.
 ## ci_compute
 
 Hosted Windows and Linux CI build and test the exact candidate CPU wheels.
-The build host compiles sm_75, sm_80 and sm_100 with MATLAB-bundled nvcc 12.8.
+The build host compiles for compute capabilities 7.5, 8.0 and 10.0 with MATLAB-bundled nvcc 12.8.
 It runs small agreement checks for its workstation GPU in an isolated venv. Normal CI runs compact impact-selected tests.
 Heavy studies belong to `validation_test/` and run in isolated job-owned
 environments. Save JSON, hardware and thread settings, recover evidence,

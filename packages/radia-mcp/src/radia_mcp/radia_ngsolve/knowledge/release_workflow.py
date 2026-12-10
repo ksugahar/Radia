@@ -49,10 +49,10 @@ The Radia publication workflow verifies both hosted receipts and wheel hashes fo
 | radia-gpu | lab GB200 | lab GB200 | Separate from CPU. Release after radia, with a passing GB200 run and a same-job Grace 16-core speed reference. |
 
 The build host handles CPU development, pre-push checks and optional GPU
-agreement CI. It uses MATLAB-bundled nvcc 12.8 and runs small workstation
-agreement in an isolated environment. Linux x86 CPU checks use the x86
-partition. A GB200 speed claim compares the GPU with 16 Grace CPU cores
-on the same node, inputs and job.
+agreement CI. MATLAB-bundled nvcc 12.8 compiles for compute capabilities 7.5,
+8.0 and 10.0. The workstation runs small isolated agreement tests and GB200
+runs the 10.0 target. Linux x86 CPU checks use the x86 partition. A GB200 speed
+claim compares the GPU with 16 Grace CPU cores on the same node, inputs and job.
 
 Publication uses both accepted CPU wheels unchanged. Changed bytes require new
 receipts. Publish radia-gpu through GitHub Releases and the lab folder.
