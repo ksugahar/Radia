@@ -6843,18 +6843,31 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (!backend) throw py::error_already_set();
             if (!backend->apply || !backend->context)
                 throw std::invalid_argument("missing Galerkin submatrix callback");
-            auto entry = [backend](int row, int col) {
-                double data[2] = {};
-                backend->apply(1, 1, &row, &col, data, backend->context);
-                if (!std::isfinite(data[0]) || data[1] != 0.0)
+            auto entry_block = [backend](int nr, int nc, const int* rows,
+                                         const int* cols, double* out) {
+                const auto count = static_cast<std::size_t>(nr) * nc;
+                // The capsule uses column-major storage and writes twice as
+                // many doubles for complex operators.
+                const double unwritten = std::numeric_limits<double>::quiet_NaN();
+                std::vector<double> data(2 * count, unwritten);
+                backend->apply(nr, nc, rows, cols, data.data(), backend->context);
+                if (!std::all_of(data.begin(), data.begin() + count,
+                                 [](double value) { return std::isfinite(value); })
+                    || !std::all_of(data.begin() + count, data.end(),
+                                    [](double value) { return std::isnan(value); }))
                     throw std::runtime_error("HACApK expects real finite Galerkin entries");
-                return data[0];
+                for (int row = 0; row < nr; ++row)
+                    for (int col = 0; col < nc; ++col)
+                        out[static_cast<std::size_t>(row) * nc + col] =
+                            data[static_cast<std::size_t>(col) * nr + row];
             };
             // Initialize the operator's lazy sparse near-field and DOF tables
             // once before HACApK enters TaskManager worker threads.
-            entry(0, 0);
+            const int first = 0;
+            double first_entry;
+            entry_block(1, 1, &first, &first, &first_entry);
             manager_ = std::make_unique<RadHACApKBEMManager>(
-                coords_.data(), static_cast<int>(c.shape(0)), std::move(entry));
+                coords_.data(), static_cast<int>(c.shape(0)), std::move(entry_block));
         }
 
         py::array_t<double, py::array::c_style | py::array::forcecast> coords_;
@@ -6869,10 +6882,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
         R"pbdoc(
             HACApK adapter for a scalar Galerkin BEM matrix (Laplace SL/DL).
 
-            Wraps a pre-computed dense (N, N) entry table as an
-            ACA-compressed H-matrix.  Build the dense table once in Python
-            via radia.bem.sibc_hacapk.assemble_SL_dense / assemble_DL_dense
-            and hand it here for storage compression and fast MatVec.
+            Stores a Galerkin operator as an ACA-compressed H-matrix.
+            The constructor accepts a dense entry table. The on-demand
+            Galerkin path fetches blocks directly from the NGSolve operator.
 
             After BuildHMatrix() succeeds, ReleaseDenseEntries() drops the
             internal source-table reference. MatVec uses only the H-matrix;
