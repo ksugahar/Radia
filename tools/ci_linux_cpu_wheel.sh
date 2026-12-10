@@ -26,7 +26,7 @@ gpgcheck=1
 repo_gpgcheck=1
 gpgkey=https://yum.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
 EOF
-dnf install -y "${INTEL_COMPILER_PACKAGE:?}"
+dnf install -y "${INTEL_COMPILER_PACKAGE:?}" python3.12-devel python3.12-pip
 rpm -qa 'intel-oneapi*' | sort > /job/evidence/intel-packages.txt
 set +u
 source /opt/intel/oneapi/compiler/2026.1/env/vars.sh
@@ -34,8 +34,10 @@ set -u
 icpx --version | tee /job/evidence/compiler.txt
 grep -E '2026\.1\.0([[:space:].]|$)' /job/evidence/compiler.txt
 
-base=/opt/python/cp312-cp312/bin/python
-"$base" -m venv /job/build-env
+# CMake requires Development.Embed. The distro interpreter, headers and
+# libpython come from the same RPM build and share the container ABI baseline.
+rpm -q python3.12 python3.12-devel python3.12-libs > /job/evidence/python-build.txt
+/usr/bin/python3.12 -m venv /job/build-env
 py=/job/build-env/bin/python
 export PATH="/job/build-env/bin:$PATH"
 export MKLROOT=/job/build-env MKL_THREADING_LAYER=SEQUENTIAL MKL_INTERFACE_LAYER=LP64
@@ -60,7 +62,7 @@ cp /job/native/linux-build.json /job/evidence/
 # Make stale absolute build-environment paths fail during acceptance.
 mv /job/build-env /job/build-env-retired
 unset LD_LIBRARY_PATH LIBRARY_PATH PYTHONPATH CMAKE_PREFIX_PATH MKLROOT
-"$base" -m venv /job/test-env
+/opt/python/cp312-cp312/bin/python -m venv /job/test-env
 export PATH="/job/test-env/bin:$PATH"
 py=/job/test-env/bin/python
 "$py" tools/ci_fork_wheels.py install

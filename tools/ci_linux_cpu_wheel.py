@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
+from zipfile import ZipFile
 
 from ci_fork_wheels import digest
 
@@ -70,6 +71,9 @@ def repair():
     wheel = only_wheel(JOB / "wheelhouse")
     if POLICY not in wheel.stem.split("-")[-1].split("."):
         raise RuntimeError(f"Expected a {POLICY} wheel, got {wheel.name}")
+    with ZipFile(wheel) as archive:
+        if any(Path(name).name.startswith("libpython") for name in archive.namelist()):
+            raise RuntimeError("The wheel must not bundle libpython")
     with (EVIDENCE / "auditwheel-show.txt").open("w", encoding="utf-8") as log:
         python("-m", "auditwheel", "show", wheel, stdout=log, stderr=subprocess.STDOUT)
     (EVIDENCE / "wheel.sha256").write_text(f"{digest(wheel)}  {wheel.name}\n", encoding="utf-8")
