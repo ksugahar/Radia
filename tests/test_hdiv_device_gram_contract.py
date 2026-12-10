@@ -236,7 +236,7 @@ def test_scope_check_budget_is_returned_as_an_owned_checked_copy(monkeypatch):
     monkeypatch.setattr(hdiv_gpu, "_device_charge_tables", lambda *a: calls.append("charge-tables") or (None, None))
     monkeypatch.setattr(hdiv_gpu, "_device_gram_arguments", lambda *a: "gram")
     monkeypatch.setattr(hdiv_gpu, "_fe_sources", lambda mesh, fes: dict(dofs=fes.ndof))
-    setup = hdiv_gpu._prepare_device_components("mesh.vol", 2, native, aca=None)
+    setup = hdiv_gpu._prepare_device_components("mesh.vol", 2, native, aca=None, compression="dense")
     assert calls == ["mesh", "evaluation-staging", "material-scope", "charge-staging", "charge-tables"], calls
     assert setup["material_budget"]["limiting_term"] == "incidence" and setup["material_budget"]["total_bytes"] == 910
     published["terms"]["incidence"] = 1
