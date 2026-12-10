@@ -28,6 +28,8 @@ PROVIDED_BY = {
     # Cubit-embedded runtime: the daemon runs under ABI-matched external Python and
     # imports its sibling files by path, so these are not distributions.
     "cubit": None, "probe_ops": None, "label_audit": None,
+    # OpenUSD read-back (geometry_ir.check_usd) runs in Blender's bundled Python.
+    "pxr": None,
 }
 
 
