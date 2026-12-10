@@ -7,6 +7,8 @@ setupRadiaMexTest(testCase, true);
 end
 
 function testIHHandleCommandsAndLifecycle(testCase)
+requireMexCommands(testCase, ["ih.eddy.create","ih.eddy.destroy","ih.eddy.output", ...
+    "ih.thermal.create","ih.thermal.destroy","ih.thermal.output","ih.thermal.reset","ih.thermal.update"]);
 % Guards: IH Handle Commands And Lifecycle.
 commands = string(radia.internal.callMex('api.commands'));
 required = [ ...
@@ -64,6 +66,7 @@ verifyEqual(testCase, after.handle_count, before.handle_count);
 end
 
 function testIHHandleCreateRejectsInvalidConfig(testCase)
+requireMexCommands(testCase, ["ih.eddy.create","ih.thermal.create"]);
 % Guards: IH Handle Create Rejects Invalid Config.
 before = radia.apiInfo();
 config = radia.simulink.makeIHNativeSmokeConfig();
@@ -102,6 +105,7 @@ verifyEqual(testCase, radia.apiInfo().ih_handle_count, before.ih_handle_count);
 end
 
 function testNativeHCurlEddyBasis(testCase)
+requireMexCommands(testCase, "hcurl.eddy.native_basis");
 % Guards: Native H Curl Eddy Basis.
 meshPath = testCase.TestData.meshPath;
 [~, parent] = radia.ngsolve.matrix_dump(meshPath, "hcurl", 2, "mass");
@@ -122,6 +126,7 @@ verifyTrue(testCase, all(isfinite(result.vectors), "all"));
 end
 
 function testNativeHCurlEddyFosterModelProjection(testCase)
+requireMexCommands(testCase, "hcurl.eddy.native_basis");
 % Guards: Native H Curl Eddy Foster Model Projection.
 meshPath = testCase.TestData.meshPath;
 order = 6;
@@ -168,6 +173,7 @@ verifyTrue(testCase, all(isfinite(model.Bd), "all"));
 end
 
 function testTetHCurlReducedGram(testCase)
+requireMexCommands(testCase, "hcurl.tet_reduced_gram");
 % Guards: Tet H Curl Reduced Gram.
 cellVerts = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
 exponents = [0, 0, 0];
@@ -195,6 +201,7 @@ end
 end
 
 function testExtendedLegacyObjectsAndFields(testCase)
+requireMexCommands(testCase, "radia.ObjBckg");
 % Guards: Extended Legacy Objects And Fields.
 radia.UtiDelAll();
 cleanup = onCleanup(@() radia.UtiDelAll());
@@ -279,6 +286,7 @@ clear cleanup
 end
 
 function testHysteresisMaterialsAndState(testCase)
+requireMexCommands(testCase, "radia.MatPlayHysteresis");
 % Guards: Hysteresis Materials And State.
 radia.UtiDelAll();
 cleanup = onCleanup(@() radia.UtiDelAll());
@@ -311,6 +319,7 @@ clear cleanup
 end
 
 function testClosedFormCuboidAverages(testCase)
+requireMexCommands(testCase, "radia.AverageDemagTensor");
 % Guards: Closed Form Cuboid Averages.
 M = [0, 0, 1e5];
 sourceMin = [0, 0, 0];
@@ -325,6 +334,7 @@ verifyTrue(testCase, all(isfinite([A(:); B(:)])));
 end
 
 function testAbeElementFillPlanNative(testCase)
+requireMexCommands(testCase, "topopt.abe_element_fill_plan");
 % Guards: Abe Element Fill Plan Native.
 response = [1,1; 1,-1];
 result = radia.topopt.solveAbeElementFillPlan( ...

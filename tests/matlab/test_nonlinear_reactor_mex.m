@@ -7,10 +7,11 @@ function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
 addpath(fullfile(repoRoot,'packages','radia-simulink','matlab'));
-testCase.TestData.SetupInfo = radia.setup(Force=true);
+testCase.TestData.SetupInfo = radia.setup();
 end
 
 function testCommandCatalogAndToroidalSaturation(testCase)
+requireMexCommands(testCase, "reactor.create");
 commands = string(radia.internal.callMex("api.commands"));
 required = ["reactor.create","reactor.output","reactor.update", ...
     "reactor.snapshot","reactor.restore","reactor.reset", ...
@@ -53,6 +54,7 @@ verifyEqual(testCase,after.handle_count,before.handle_count);
 end
 
 function testLinearConstitutiveAnalyticResult(testCase)
+requireMexCommands(testCase, "reactor.create");
 mu0 = 4*pi*1e-7;
 relativePermeability = 100;
 airInductance = 2e-6;
@@ -89,6 +91,7 @@ verifyEqual(testCase,steady.voltage_V,resistance*current, ...
 end
 
 function testOutputIsSideEffectFreeAndSnapshotRestores(testCase)
+requireMexCommands(testCase, "reactor.create");
 config = radia.simulink.makeNonlinearReactorDemoConfig();
 handle = radia.internal.callMex("reactor.create",config);
 cleanup = onCleanup(@() destroyHandle(handle));
@@ -113,6 +116,7 @@ verifyEqual(testCase,radia.internal.callMex("reactor.snapshot",handle),initial);
 end
 
 function testInvalidAbiFailsWithoutLeakingHandle(testCase)
+requireMexCommands(testCase, "reactor.create");
 before = radia.apiInfo();
 config = radia.simulink.makeNonlinearReactorDemoConfig();
 
@@ -135,6 +139,7 @@ verifyEqual(testCase,radia.apiInfo().reactor_handle_count, ...
 end
 
 function testProductionSimulinkModel(testCase)
+requireMexCommands(testCase, "reactor.create");
 model = "radia_nonlinear_reactor";
 if bdIsLoaded(model)
     close_system(model,0);

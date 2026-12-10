@@ -4,7 +4,7 @@ end
 
 function setupOnce(testCase)
 repoRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-addpath(fullfile(repoRoot, "matlab"));
+addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"));
 testCase.TestData.repoRoot = repoRoot;
 testCase.TestData.outputDirectory = "C:\temp\radia_rlc_resonance_test";
 if isfolder(testCase.TestData.outputDirectory)

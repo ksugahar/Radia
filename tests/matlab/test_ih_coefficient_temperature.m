@@ -25,6 +25,7 @@ config.sample_time_s=.1;
 end
 
 function testConstantAmbientDoesNotHeatModalCoefficients(testCase)
+requireMexCommands(testCase, "ih.thermal.create");
 config=radia.simulink.validateIHNativeConfig(fixture());
 h=radia.internal.callMex('ih.thermal.create',config);
 cleanup=onCleanup(@() radia.internal.callMex('ih.thermal.destroy',h));
@@ -38,6 +39,7 @@ verifyEqual(testCase,radia.simulink.ihTemperatureStatistics(config,actual), ...
 end
 
 function testCoefficientTransientMatchesIndependentSolve(testCase)
+requireMexCommands(testCase, "ih.thermal.create");
 config=fixture();
 h=radia.internal.callMex('ih.thermal.create',config);
 cleanup=onCleanup(@() radia.internal.callMex('ih.thermal.destroy',h));

@@ -7,7 +7,7 @@ end
 function setupOnce(testCase)
 here = string(fileparts(mfilename("fullpath")));
 repoRoot = string(fileparts(fileparts(here)));
-addpath(fullfile(repoRoot, "matlab"));
+addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"));
 testCase.TestData.RepoRoot = repoRoot;
 end
 
@@ -63,7 +63,7 @@ hasSimulink = exist("new_system", "file") == 2 || ...
 if ~hasSimulink
     testCase.assumeFail("Simulink is unavailable on this MATLAB runtime.");
 end
-modelFile = fullfile(testCase.TestData.RepoRoot, "matlab", ...
+modelFile = fullfile(testCase.TestData.RepoRoot, "packages","radia-simulink","matlab", ...
     "radia_team28_coilbuilder_dynamic.slx");
 verifyTrue(testCase, isfile(modelFile));
 load_system(modelFile);

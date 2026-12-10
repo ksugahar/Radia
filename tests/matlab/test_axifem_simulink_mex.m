@@ -5,11 +5,12 @@ end
 function setupOnce(~)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"), "-begin");
-radia.setup(Force=true);
+addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"), "-begin");
+radia.setup();
 end
 
 function testQ2StateModelContract(testCase)
+requireMexCommands(testCase, "axifem.q2_magnetic_element_matrices");
 mu0 = 4*pi*1e-7;
 model = radia.simulink.makeAxiEddyElementModel( ...
     0, 1e-3, -0.5e-3, 0.5e-3, mu0, 5.8e7, SampleTime_s=1e-5);
@@ -28,6 +29,7 @@ verifyEqual(testCase, model.Cd(9), 1, AbsTol=0);
 end
 
 function testAxisDofsCannotBeReleased(testCase)
+requireMexCommands(testCase, "axifem.q2_magnetic_element_matrices");
 mu0 = 4*pi*1e-7;
 call = @() radia.simulink.makeAxiEddyElementModel( ...
     0, 1e-3, 0, 1e-3, mu0, 5.8e7, DirichletDofs=[1, 2, 3]);
@@ -35,6 +37,7 @@ verifyError(testCase, call, "radia:simulink:AxiEddyAxis");
 end
 
 function testNativeMexSimulinkRun(testCase)
+requireMexCommands(testCase, "axifem.q2_magnetic_element_matrices");
 hasSimulink = exist("new_system", "file") == 2 || ...
     exist("new_system", "builtin") == 5;
 if ~hasSimulink

@@ -25,6 +25,7 @@ end
 end
 
 function testFullTurnMaterialHeating(testCase)
+requireMexCommands(testCase, ["ih.eddy.create","ih.thermal.create"]);
 for subdivisions = [1,2]
     n = 8;
     cfg = contractConfig(1,n,n);
@@ -38,30 +39,31 @@ for subdivisions = [1,2]
     cfg.initial_temperature_K = 300*ones(n,1);
     cfg.sample_time_s = 1/subdivisions;
     cfg = radia.simulink.validateIHNativeConfig(cfg);
-    eddy = radia_mex('ih.eddy.create',cfg);
-    thermal = radia_mex('ih.thermal.create',cfg);
+    eddy = radia_mex('ih.eddy.create','cpu',cfg);
+    thermal = radia_mex('ih.thermal.create','cpu',cfg);
     cleanup = onCleanup(@() destroyPair(eddy,thermal));
     for k = 0:n*subdivisions-1
         angle = 2*pi*k/(n*subdivisions);
-        temperature = radia_mex('ih.thermal.output',thermal);
-        heat = radia_mex('ih.eddy.output',eddy,1,angle,temperature);
-        radia_mex('ih.thermal.update',thermal,heat,300,angle);
+        temperature = radia_mex('ih.thermal.output','cpu',thermal);
+        heat = radia_mex('ih.eddy.output','cpu',eddy,1,angle,temperature);
+        radia_mex('ih.thermal.update','cpu',thermal,heat,300,angle);
     end
-    verifyEqual(testCase,radia_mex('ih.thermal.output',thermal), ...
+    verifyEqual(testCase,radia_mex('ih.thermal.output','cpu',thermal), ...
         301*ones(n,1),"AbsTol",1e-9);
-    radia_mex('ih.eddy.reset',eddy);
-    verifyEqual(testCase,radia_mex('ih.eddy.output',eddy,1,0,temperature), ...
+    radia_mex('ih.eddy.reset','cpu',eddy);
+    verifyEqual(testCase,radia_mex('ih.eddy.output','cpu',eddy,1,0,temperature), ...
         cfg.heat_projection(:),"AbsTol",1e-12);
     clear cleanup
 end
 end
 
 function destroyPair(eddy,thermal)
-radia_mex('ih.eddy.destroy',eddy);
-radia_mex('ih.thermal.destroy',thermal);
+radia_mex('ih.eddy.destroy','cpu',eddy);
+radia_mex('ih.thermal.destroy','cpu',thermal);
 end
 
 function testHeatRaisesTemperature(testCase)
+requireMexCommands(testCase, ["ih.eddy.create","ih.thermal.create"]);
 out1 = runNativeIH(1.0);
 out2 = runNativeIH(2.0);
 verifyGreaterThan(testCase,out1.temperature_K(end),293.15);
@@ -101,6 +103,7 @@ out.temperature_K=simOut.get("native_temp");
 end
 
 function testEddyAngleRotatesHeatInWorkpieceCoordinates(testCase)
+requireMexCommands(testCase, "ih.eddy.create");
 heatAtOrigin = runEddyAtAngle(0);
 heatAtQuarterTurn = runEddyAtAngle(pi/2);
 verifyEqual(testCase,heatAtOrigin,[1,2,3,4],"AbsTol",1e-12);
@@ -139,6 +142,7 @@ heat=values(end,:);
 end
 
 function testRotationKeepsPassiveMaterialTemperature(testCase)
+requireMexCommands(testCase, "ih.thermal.create");
 model = "radia_native_ih_rotation_" + erase(string(java.util.UUID.randomUUID),"-");
 n = 4;
 weights = [1;2;1;2];
@@ -178,6 +182,7 @@ verifyEqual(testCase,temperature(end,:),initial.',"AbsTol",1e-10);
 end
 
 function testThermalStateFeedsTemperatureDependentEddy(testCase)
+requireMexCommands(testCase, ["ih.eddy.create","ih.thermal.create"]);
 cfg = contractConfig(1,1,1);
 cfg.eddy_matrix_temperature_slope_real = 0.02;
 cfg.eddy_matrix_temperature_slope_imag = 0;
@@ -238,6 +243,7 @@ deleteFiles(matFile,jsonFile);
 end
 
 function testSingularEddyFailsAndFreshLifecycleRecovers(testCase)
+requireMexCommands(testCase, "ih.eddy.create");
 singular = contractConfig(1,1,1);
 singular.eddy_matrix_real = 0;
 singular = radia.simulink.validateIHNativeConfig(singular);

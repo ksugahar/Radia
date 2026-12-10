@@ -8,13 +8,13 @@ classdef test_ngsolve_sparsecholesky < matlab.unittest.TestCase
         function setupPath(testCase)
             root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'packages','radia-simulink','matlab')));
-            radia.setup(Force=true);
+            radia.setup();
         end
     end
     methods (Test)
         function inverseResidualAndParity(testCase, scalar, order)
             root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
-            mesh = radia.ngsolve.Mesh.create(fullfile(root,'tests','fixtures','beam','affine_field_tetra.vol'));
+            mesh = radia.ngsolve.Mesh.create(fullfile(root,'tests','matlab','private','affine_field_tetra.vol'));
             testCase.addTeardown(@() delete(mesh));
             space = radia.ngsolve.FESpace.create(mesh, 'h1', order, Complex=~isreal(scalar));
             testCase.addTeardown(@() delete(space));

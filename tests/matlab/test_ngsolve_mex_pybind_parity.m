@@ -8,34 +8,20 @@ end
 function setupOnce(testCase)
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
-addpath(fullfile(repoRoot, "matlab"));
-% Exercise a just-linked gateway before MATLAB releases the staged MEX. The
-% production lane leaves this unset and resolves packages/radia-simulink/matlab/radia_mex.mexw64.
-mexTestDir = string(getenv("RADIA_MEX_TEST_DIR"));
-if strlength(mexTestDir) > 0
-    assert(isfolder(mexTestDir), ...
-        "RADIA_MEX_TEST_DIR must name a directory containing radia_mex.");
-    addpath(mexTestDir, "-begin");
-    clear radia_mex
-end
-testCase.TestData.SetupInfo = radia.setup(Force=true);
-if strlength(mexTestDir) > 0
-    addpath(mexTestDir, "-begin");
-    clear radia_mex
-    assert(contains(which("radia_mex"), mexTestDir), ...
-        "RADIA_MEX_TEST_DIR did not take precedence for radia_mex.");
-    testCase.TestData.MexTestDir = mexTestDir;
-end
+addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"));
+radia.setup(ConfigureSimulinkFileGeneration=false);
 testCase.TestData.MeshPath = writeUnitTetra();
+testCase.TestData.MeshReport = checkTestVol(testCase.TestData.MeshPath,"outer","air");
 [path, reference] = loadPythonReference(repoRoot, testCase.TestData.MeshPath);
 testCase.TestData.PythonReferencePath = path;
 testCase.TestData.PythonReference = reference;
 end
 
 function teardownOnce(testCase)
-for path = [testCase.TestData.PythonReferencePath; testCase.TestData.MeshPath].'
-    if isfile(path)
-        delete(path);
+for name = ["PythonReferencePath","MeshPath","MeshReport"]
+    if isfield(testCase.TestData,name)
+        path = testCase.TestData.(name);
+        if isfile(path), delete(path); end
     end
 end
 end
@@ -236,7 +222,7 @@ helper = fullfile(repoRoot, "tests", "matlab", ...
 command = quoteCommandArgument(pythonExecutable) + " " + ...
     quoteCommandArgument(helper) + " " + quoteCommandArgument(meshPath) + ...
     " " + quoteCommandArgument(path);
-[status, output] = radia.internal.runPythonProcess(command);
+[status, output] = system(command);
 if status ~= 0
     error("radia:test:PythonReference", ...
         "Python NGSolve reference failed (%d): %s", status, output);
@@ -252,10 +238,10 @@ function path = writeUnitTetra()
 path = string(tempname("C:\temp")) + ".vol";
 lines = [ ...
     "mesh3d"; "dimension"; "3"; "geomtype"; "0"; ...
-    "facedescriptors"; "1"; "1 1 0 1 1"; ...
+    "facedescriptors"; "1"; "1 1 0 -1 1"; ...
     "surfaceelements"; "4"; ...
-    "1 1 1 0 3 1 2 3"; "1 1 1 0 3 1 4 2"; ...
-    "1 1 1 0 3 2 4 3"; "1 1 1 0 3 3 4 1"; ...
+    "2 1 1 0 3 1 2 3"; "2 1 1 0 3 1 4 2"; ...
+    "2 1 1 0 3 2 4 3"; "2 1 1 0 3 3 4 1"; ...
     "volumeelements"; "1"; "1 4 1 2 3 4"; ...
     "points"; "4"; "0 0 0"; "1 0 0"; "0 1 0"; "0 0 1"; ...
     "pointelements"; "0"; "materials"; "1"; "1 air"; ...

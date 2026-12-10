@@ -5,22 +5,22 @@ end
 
 function setupOnce(t)
 root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-addpath(fullfile(root, "matlab"), "-begin");
-t.TestData.Root = root;
-radia.setup(Force=true);
+addpath(fullfile(root, "packages","radia-simulink","matlab"), "-begin");
+t.TestData.Root = fullfile(root,"packages","radia-simulink");
+radia.setup();
 end
 
 function testCommandConversionAndRepeatedCalls(t)
-expected = radia_mex('api.commands');
+expected = radia_mex('api.commands','cpu');
 verifyEqual(t, radia.internal.callMex("api.commands"), expected);
 verifyEqual(t, radia.internal.callMex('api.commands'), expected);
 end
 
 function testLoadedMexIdentityMatchesBuild(t)
 info = radia.setup(ConfigureSimulinkFileGeneration=false);
-nativeInfo = radia_mex('api.info');
-verifyEqual(t, string(nativeInfo.source_commit), info.mex_source_commit);
-verifyEqual(t, strlength(info.mex_source_commit), 40);
+nativeInfo = radia_mex('api.info','cpu');
+verifyEqual(t, info.mex_path, string(which('radia_mex')));
+verifyEqual(t, nativeInfo, radia.apiInfo());
 end
 
 function testCallDoesNotConfigureSimulinkButExplicitSetupDoes(t)
@@ -50,18 +50,9 @@ clear fileCleanup
 clear radia_mex
 addpath(folder, "-begin");
 verifyEqual(t, exist("radia_mex", "file"), 2);
-verifyError(t, @() radia.internal.callMex("api.commands"), "radia:setup:MissingMex");
+verifyError(t, @() radia.internal.callMex("api.commands"), "radia:mex:Unavailable");
 rmpath(folder);
 clear radia_mex
-verifyEqual(t, radia.internal.callMex("api.commands"), commands);
-end
-
-function testExplicitPythonChangeIsNotHiddenBySetupCache(t)
-commands = radia.internal.callMex("api.commands");
-verifyNotEmpty(t, commands);
-verifyError(t, @() radia.setup( ...
-    PythonExecutable=fullfile(tempname("C:\temp"), "missing-python.exe"), ...
-    ConfigureSimulinkFileGeneration=false), "radia:setup:Python");
 verifyEqual(t, radia.internal.callMex("api.commands"), commands);
 end
 

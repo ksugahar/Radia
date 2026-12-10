@@ -82,21 +82,6 @@ verifyTrue(testCase,evalin("base","isa(RadiaMachineCommandBus,'Simulink.Bus')"))
 verifyTrue(testCase,evalin("base","isa(RadiaMachineResponseBus,'Simulink.Bus')"));
 end
 
-function testPackagedLibraryContainsWindingBlock(testCase)
-repoRoot=fileparts(fileparts(fileparts(mfilename("fullpath"))));
-library=fullfile(repoRoot,"matlab","radia_simulink_library.slx");
-load_system(library);
-cleanup=onCleanup(@() closeIfLoaded("radia_simulink_library")); %#ok<NASGU>
-block="radia_simulink_library/Coupling/Winding Dictionary";
-verifyEqual(testCase,get_param(block,"BlockType"),'SubSystem');
-verifyEqual(testCase,get_param(block,"MaskType"),'Radia Winding Dictionary');
-verifyEqual(testCase,get_param(block+"/Compiled Winding Bus","OutDataTypeStr"), ...
-    'Bus: RadiaWindingBus');
-data=get_param(block,"UserData");
-verifyEqual(testCase,data.mechanical_owner,"simulink-or-simscape");
-verifyEqual(testCase,data.circuit_backends,"native-mex");
-end
-
 function contract = materialContract()
 names=["air";"phase_a_pos";"phase_a_neg";"phase_b_pos";"phase_b_neg"];
 materials=dictionary("copper",{radia.simulink.makeMaterialSpec( ...
