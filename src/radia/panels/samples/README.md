@@ -24,6 +24,9 @@ documentation (`em/README.md` for the EM-specific corpus).
 `calc_inductance.py` in v4.25.0 (2026-05); see its module docstring
 for the migration history.
 
+The generated 7 kHz validation mesh and matching coil STEP are in
+`validation_test/panels/inputs/` in the source checkout.
+
 Validation evidence:
 - `validation_test/panels/golden/peec_inductance_torus_50kHz_Cu.json`
 - `validation_test/panels/golden/peec_inductance_3turn_150kHz_Cu.json`

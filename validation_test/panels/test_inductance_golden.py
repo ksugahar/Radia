@@ -237,15 +237,8 @@ def test_inductance_bem_a_vacuum_rect_united():
 # Mode 3 + 4: --coil-solver {peec, bem-a}, weak-coupled (--vol present)
 # ============================================================================
 
-_WEAK_VOL = ("src", "radia", "panels", "samples", "ih_peec_bem_coarse.vol")
 _WEAK_COIL = ("src", "radia", "panels", "samples",
               "ih_peec_inductance_coil.step")
-
-
-def _have_weak_fixtures():
-    vol = os.path.join(ROOT, *_WEAK_VOL)
-    step = os.path.join(ROOT, *_WEAK_COIL)
-    return os.path.isfile(vol) and os.path.isfile(step)
 
 
 @pytest.mark.slow
@@ -331,8 +324,6 @@ def test_inductance_peec_weak_gapped_torus_gpu_parity(tmp_path):
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(not _have_weak_fixtures(),
-                     reason="weak-coupled fixtures (.vol + coil .step) missing")
 def test_inductance_bem_a_weak_gapped_torus(tmp_path):
     """Weak-coupled: BEM-A coil + scalar BEM-SIBC workpiece.
 
