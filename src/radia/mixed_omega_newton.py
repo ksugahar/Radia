@@ -251,7 +251,12 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
     device = None
     device_report = None
     if Backend == "gpu":
-        from . import fem_gpu
+        try:
+            import radia.fem_gpu as fem_gpu
+        except ModuleNotFoundError as error:
+            if error.name != "radia.fem_gpu":
+                raise
+            raise RuntimeError("radia-gpu is not installed") from error
         tangent_tensor = _point_tangent(mesh, table, nonlinear, result["mu_cf"], iron_h, mu0)
     for iteration in range(1, int(max_iterations) + 1):
         if converged:

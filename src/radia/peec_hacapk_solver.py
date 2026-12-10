@@ -111,7 +111,12 @@ class PEECHACApKSolver:
         if Backend == "gpu":
             if eta != -1.0 or max_rank != -1:
                 raise ValueError("GPU PEEC prototype uses its own admissibility and rank-cap controls")
-            from radia.gpu import _native
+            try:
+                from radia.gpu import _native
+            except ModuleNotFoundError as error:
+                if error.name != "radia.gpu":
+                    raise
+                raise RuntimeError("radia-gpu is not installed") from error
             _peec_hacapk_cuda = _native("_peec_hacapk_cuda")
             self._mgr = _peec_hacapk_cuda.ResidentPEEC(
                 centers, directions, lengths, widths, heights, sigmas,
