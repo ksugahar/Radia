@@ -16,7 +16,7 @@ the Curie transition.
 The case specifies:
 
 - `source_vol` and `source_contract` for the checked 3D workpiece surface
-  and `source_boundaries` for its surface labels.
+  and `source_boundaries` as an array of its surface labels.
 - `workpiece_vol` and `workpiece_contract` for the checked 2D meridian.
 - `coil_arguments` as a JSON array of the PEEC coil arguments, including
   the STEP file, frequency and current. An existing checked complex
