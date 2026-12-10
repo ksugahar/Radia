@@ -23,7 +23,8 @@ if isstruct(source)
 else
     source = string(source);
     if strlength(source) == 0
-        repoRoot = fileparts(fileparts(fileparts(fileparts(mfilename("fullpath")))));
+        packageRoot = fileparts(fileparts(fileparts(fileparts(mfilename("fullpath")))));
+        repoRoot = fileparts(fileparts(packageRoot));
         source = fullfile(repoRoot, "validation_test", "maglev", ...
             "team28_axisym_fem_height_sweep.json");
         sourceFile = fullfile("validation_test", "maglev", ...
