@@ -1,4 +1,4 @@
-"""Unreduced volume-lattice PEEC of a swept fin conductor (experimental).
+"""Volume-lattice PEEC of a swept fin conductor (experimental).
 
 Each spine station of :func:`radia.fin_sweep.fin_graph_from_step` is filled
 with a lattice of ``n_layers`` concentric rings (the surface lanes scaled
@@ -19,7 +19,7 @@ sheet of :mod:`radia.fin_surface_solver`.
 
 The rectangular partial-element kernel orients a bar's width itself; that
 approximation is shared with the surface route and is not validated for
-non-parallel bars.  No reduction is applied here.
+non-parallel bars. The CPU route also supports opt-in PRIMA reduction.
 """
 from __future__ import annotations
 
