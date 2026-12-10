@@ -547,7 +547,11 @@ void radTApplication::ReplaceInAllGroups(radThg& OldHandle, radThg& NewHandle)
 				if(GroupP != 0) 
 					for(radTmhg::iterator GroupIter = GroupP->GroupMapOfHandlers.begin();
 						GroupIter != GroupP->GroupMapOfHandlers.end(); ++GroupIter)
-						if(((*GroupIter).second).rep == g3dOldPtr) (*GroupIter).second = NewHandle;
+						if(((*GroupIter).second).rep == g3dOldPtr)
+						{
+							++InteractionStructureGeneration;
+							(*GroupIter).second = NewHandle;
+						}
 			}
 		}
 	}
@@ -573,6 +577,7 @@ void radTApplication::ReplaceInGlobalMap(radThg& OldHandle, radThg& NewHandle)
 			{
 				if (GenIter->first == SolveCache.sourceKey)
 					std::swap(retired, SolveCache);
+				++InteractionStructureGeneration;
 				(*GenIter).second = NewHandle;
 			}
 		}

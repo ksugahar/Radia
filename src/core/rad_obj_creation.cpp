@@ -1800,6 +1800,7 @@ int radTApplication::AddToGroup(int GroupKey, int* ArrayOfKeys, long lenArrayOfK
 			if(Cast.g3dCast(hgInner.rep)==0) { Send.ErrorMessage("Radia::Error003"); return 0;}
 			if(ArrayOfKeys[i]==GroupKey) { Send.ErrorMessage("Radia::Error005"); return 0;}
 			//Maybe more sophisticated testing for nested groups is needed
+			++InteractionStructureGeneration;
 			GroupP->AddElement(ArrayOfKeys[i], hgInner);
 		}
 
@@ -2427,6 +2428,7 @@ int radTApplication::ApplySymmetry(int g3dElemKey, int TransElemKey, int Multipl
         radThg transform;
         if (!ValidateElemKey(TransElemKey, transform)) return 0;
         if (Cast.TransCast(transform.rep) == 0) { Send.ErrorMessage("Radia::Error006"); return 0; }
+        ++InteractionStructureGeneration;
         g3dPtr->AddTransform(Multiplicity, transform);
 		if(SendingIsRequired) Send.Int(g3dElemKey);
 		return g3dElemKey;
