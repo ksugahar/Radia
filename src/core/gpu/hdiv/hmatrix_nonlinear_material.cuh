@@ -24,7 +24,8 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     if(options.preconditioner!=0&&!referenceMass.hasBound)throw std::invalid_argument("Reference mass lacks its spectral bound");
     for(double v:rhs)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton RHS");
     for(double v:initial)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Newton initial state");
-    const std::size_t bytes=checkedProduct(n,sizeof(double)),workBytes=checkedProduct(bytes,6);
+    const bool chebyshev=options.preconditioner!=0,graph=options.preconditioner==2;
+    const std::size_t bytes=checkedProduct(n,sizeof(double)),workBytes=checkedProduct(bytes,chebyshev?6:7);
     std::size_t free,total;
     check(cudaMemGetInfo(&free,&total));
     const auto reserve=std::max(std::size_t(2)<<30,total/5);
@@ -32,8 +33,9 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
     const auto stream=op.executionStream();
     const unsigned grid=unsigned((n+255)/256);
     BlasHandle blas(stream);
-    Buffer<double> b,x,nm,r,delta,trial;
+    Buffer<double> b,x,nm,r,delta,trial,diagonal;
     for(auto* vector:{&b,&x,&nm,&r,&delta,&trial})vector->allocate(n);
+    if(!chebyshev)diagonal.allocate(n);
     check(cudaMemcpyAsync(b.data,rhs.data(),bytes,cudaMemcpyHostToDevice,stream));
     check(cudaMemcpyAsync(x.data,initial.data(),bytes,cudaMemcpyHostToDevice,stream));
     radia_hdiv_python::NewtonResult result;
@@ -86,9 +88,12 @@ template<class RhsAllocator,class StateAllocator>inline radia_hdiv_python::Newto
         const auto action=[&](const double* direction,double* output,cudaStream_t actionStream){
             material.applyFrozenDevice(direction,output,actionStream,epoch);
         };
-        const bool chebyshev=options.preconditioner!=0,graph=options.preconditioner==2;
-        // The reference mass is the preconditioner, not the nonlinear Jacobian.
-        const auto linear=solveMaterialOperand(op,referenceMass,HostVector<double>{},1.,options.linearTolerance,
+        auto preconditioner=referenceMass;
+        if(!chebyshev){
+            material.frozenDiagonal(referenceMass.diagonal,diagonal.data,stream,epoch);
+            preconditioner.diagonal=diagonal.data;
+        }
+        const auto linear=solveMaterialOperand(op,preconditioner,HostVector<double>{},1.,options.linearTolerance,
             options.maximumLinearIterations,nullptr,false,graph,chebyshev,options.degree,options.lowerFraction,action,r.data,delta.data);
         result.graphLaunches+=linear.preconditionerGraphLaunches;
         result.scalarResultBytes+=linear.scalarResultBytes;

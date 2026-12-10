@@ -50,6 +50,52 @@ inline void launchMaterialEnergyReduction(std::size_t n,const double* energy,con
     materialEnergyPartials<<<unsigned(blocks),unsigned(materialEnergyThreads),0,stream>>>(n,energy,amplitude,partials);radia_hmatrix_cuda::check(cudaGetLastError());
     materialEnergyTotal<<<1,unsigned(materialEnergyThreads),0,stream>>>(blocks,partials,result);radia_hmatrix_cuda::check(cudaGetLastError());
 }
+__global__ void frozenSparseDiagonal(std::size_t n,const std::size_t* offsets,
+    const std::size_t* indices,const double* values,const double* reference,double* diagonal){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    double tangent=0.;
+    for(auto k=offsets[i];k<offsets[i+1];++k)
+        if(indices[k]==i){tangent=values[k];break;}
+    diagonal[i]=isfinite(tangent)&&tangent>0.?fmax(reference[i],tangent):nan("");
+}
+
+__global__ void frozenMappedDiagonal(std::size_t nd,std::size_t nq,const std::size_t* offsets,
+    const std::size_t* indices,const double* values,const double* state,const double* amplitude,
+    const double* law,const double* weights,const double* reference,double* diagonal){
+    const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(i>=nd)return;
+    // The transpose row lists this basis function at the quadrature points.
+    // Its sorted indices group entries by component, then by point.
+    std::size_t first[4]={offsets[i],0,0,offsets[i+1]};
+    for(int c=1;c<3;++c){
+        auto lo=first[c-1],hi=first[3];
+        while(lo<hi){const auto mid=lo+(hi-lo)/2;if(indices[mid]<c*nq)lo=mid+1;else hi=mid;}
+        first[c]=lo;
+    }
+    std::size_t next[3]={first[0],first[1],first[2]};
+    radia_hmatrix_cuda::CompensatedDeviceSum tangent;
+    for(;;){
+        auto q=nq;
+        for(int c=0;c<3;++c)
+            if(next[c]<first[c+1]&&indices[next[c]]-c*nq<q)q=indices[next[c]]-c*nq;
+        if(q==nq)break;
+        double norm=0.,parallel=0.;
+        for(int c=0;c<3;++c){
+            radia_hmatrix_cuda::CompensatedDeviceSum entry;
+            while(next[c]<first[c+1]&&indices[next[c]]==c*nq+q)
+                entry.add(values[next[c]++]);
+            const double e=entry.get();
+            norm+=e*e;
+            if(amplitude[q]>0.)parallel+=e*(state[c*nq+q]/amplitude[q]);
+        }
+        const double secant=law[q],differential=law[nq+q];
+        tangent.addProduct(weights[q],secant*norm+(differential-secant)*parallel*parallel);
+    }
+    const double value=tangent.get();
+    diagonal[i]=isfinite(value)&&value>=0.?fmax(reference[i],value):nan("");
+}
+
 class MappedMaterial {
     using DeviceMap=radia_hmatrix_cuda::DeviceMap;
     template<class T>using Buffer=radia_hmatrix_cuda::Buffer<T>;
@@ -209,6 +255,18 @@ public:
         auto out=evaluate(state,{});
         out.linearizationEpoch=freezeDevice(nullptr);
         return out;
+    }
+    void frozenDiagonal(const double* reference,double* result,cudaStream_t stream,std::size_t expectedEpoch){
+        if(!frozen||!expectedEpoch||expectedEpoch!=stateEpoch)
+            throw std::invalid_argument("Stale material linearization epoch");
+        const auto blocks=unsigned((nd+255)/256);
+        if(matrixFree)
+            frozenSparseDiagonal<<<blocks,256,0,stream>>>(nd,M.offsets.data,M.indices.data,
+                frozenValues.data,reference,result);
+        else
+            frozenMappedDiagonal<<<blocks,256,0,stream>>>(nd,nq,ET.offsets.data,ET.indices.data,
+                ET.values.data,v.data,amplitude.data,samples.data,weights.data,reference,result);
+        radia_hmatrix_cuda::check(cudaGetLastError());
     }
     void applyFrozenDevice(const double* direction,double* output,cudaStream_t stream,std::size_t expectedEpoch){
         using namespace radia_hmatrix_cuda;
