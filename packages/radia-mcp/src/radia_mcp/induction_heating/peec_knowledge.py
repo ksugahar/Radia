@@ -16,7 +16,7 @@ Radia routes for induction heating. The PEEC coil enters the IH workflow in
 two production couplings:
 
 - PEEC + BEM-SIBC (weak coupling): coil-only or uniform-SIBC workpiece,
-  `python -m radia.panels.calc_inductance --coil-solver peec --vol <wp.vol>`.
+  `python -m radia.panels.calc_inductance --backend cpu --coil-solver peec --vol <wp.vol>`.
   Yields L (Telegen delta-L) and workpiece loss P_wp. See topic `bem_sibc`.
 - PEEC + FEM workpiece + Kelvin: prescribed PEEC filament source driving an
   HCurl FEM-SIBC workpiece, `python -m radia.panels.calc_fem_kelvin`.
@@ -330,7 +330,7 @@ unified three legacy scripts (`calc_peec_inductance.py`,
 ``--coil-solver {peec,bem-a}`` switch.  Invocation:
 
     python calc_inductance.py \\
-        --coil-solver peec --coil-step <coil.step> \\
+        --backend cpu --coil-solver peec --coil-step <coil.step> \\
         --vol <wp.vol> --wp-label sibc \\
         --sigma <S/m> --mu-r <...> --half-thickness <m> \\
         --frequency <Hz> --current <A>
@@ -362,8 +362,10 @@ solve — a plausible-looking but incorrect number).
 
 `validation_test/panels/test_inductance_golden.py` runs `calc_inductance.py` on
 `ih_peec_bem_coarse.vol` at 7 kHz Cu and asserts:
-- L_coil within 1% of captured 88.57 nH (geometry-only, tight)
-- P_wp within 15% of 2D SIBC reference 6.63e-5 W (mesh-sensitive)
+- L_coil within 1% of the 90.3108 nH production capture with 16 perimeter filaments
+- P_wp within 15% of the independent 2D SIBC reference of 6.63e-5 W
+- Surface and conjugate reaction power within 10%
+- CPU/GPU parity at 1e-6 relative on the same refined 7 kHz fixture in the GPU validation lane
 
 Expected values in `validation_test/panels/golden/peec_bem_coarse_7kHz_Cu.json`.
 Re-generate the sample via Cubit headless:

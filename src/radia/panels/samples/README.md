@@ -32,8 +32,9 @@ Validation evidence:
 
 Production paths: the
 **PEEC+BEM weak-coupling** and **FEM Full** paths are the validated
-production methods, both verified to give P_wp within 1% of each
-other on Cu @ 7 kHz.  The PEEC+FEM Kelvin path solves the same
+production methods. The current refined PEEC+BEM golden checks copper
+workpiece loss at 7 kHz against the independent 2D SIBC reference.
+The PEEC+FEM Kelvin path solves the same
 physics by a different formulation but does not have its own
 dedicated sample (it reuses the PEEC+BEM mesh).
 
