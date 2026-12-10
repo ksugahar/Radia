@@ -374,3 +374,33 @@ def test_uniform_field_sweep_matches_dense_mna(monkeypatch, field_free):
         assert max(result["prima"]["kcl_relative"]) <= 1e-6
         assert max(result["prima"]["kvl_relative"]) <= 1e-6
         assert result["coil_power_W"] == pytest.approx(.5 * np.vdot(reference, R * reference).real)
+
+
+def test_shifted_multiport_prima_projects_dense_branch_energy():
+    """Check the batched energy projection against explicit full-state products."""
+    from radia.peec_matrices import prima_reduce
+
+    L, R, branches, n_nodes = _ladder()
+    plus, minus = [0, n_nodes - 1], [1, 2]
+    reduced = prima_reduce(L, R, branches, n_nodes, plus, minus, 7, 2 * math.pi * F_OP)
+
+    n = len(R)
+    incidence = np.zeros((n_nodes, n))
+    columns = np.arange(n)
+    incidence[branches[:, 0], columns] = -1
+    incidence[branches[:, 1], columns] = 1
+    drives = np.zeros((n_nodes, 2))
+    drives[plus, np.arange(2)] = 1
+    drives[minus, np.arange(2)] = -1
+    keep = np.arange(n_nodes) != minus[0]
+    A = incidence[keep]
+    E = np.zeros((n + len(A), n + len(A)))
+    E[:n, :n] = L
+    G = np.block([[np.diag(R), A.T], [-A, np.zeros((len(A), len(A)))]])
+    B = np.vstack((np.zeros((n, 2)), drives[keep]))
+    V = reduced["V"]
+
+    assert reduced["q"] == 7
+    np.testing.assert_allclose(reduced["E"], V.T @ E @ V, rtol=1e-12, atol=1e-22)
+    np.testing.assert_allclose(reduced["G"], V.T @ G @ V, rtol=1e-12, atol=1e-15)
+    np.testing.assert_allclose(reduced["B"], V.T @ B, rtol=1e-12, atol=1e-15)

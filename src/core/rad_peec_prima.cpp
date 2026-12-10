@@ -111,12 +111,9 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
         }
     };
     auto apply_L = [&](const double* x, double* out) {
-        for (std::size_t i = 0; i < N; ++i) {
-            const double* row = in.L.data() + i * N;
-            double s = 0.0;
-            for (std::size_t j = 0; j < N; ++j) s += row[j] * x[j];
-            out[i] = s;
-        }
+        const auto branches = static_cast<int>(N);
+        cblas_dgemv(CblasRowMajor, CblasNoTrans, branches, branches,
+                    1.0, in.L.data(), branches, x, 1, 0.0, out, 1);
     };
 
     // Full magnetic energy admission: L itself must be positive definite.
@@ -269,20 +266,29 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
     out.V.assign(dim * q, 0.0);
     for (std::size_t c = 0; c < q; ++c)
         for (std::size_t i = 0; i < dim; ++i) out.V[i * q + c] = basis[c][i];
-    std::vector<Vec> EV(q, Vec(dim, 0.0)), GV(q, Vec(dim, 0.0));
+    // E has only a branch block. Apply L to all current columns together.
+    const auto reduced_dim = static_cast<int>(q);
+    Vec EV(N * q);
+    cblas_dgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, reduced_dim, n,
+                1.0, in.L.data(), n, out.V.data(), reduced_dim,
+                0.0, EV.data(), reduced_dim);
+    out.E.resize(q * q);
+    cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
+                reduced_dim, reduced_dim, n, 1.0, out.V.data(), reduced_dim,
+                EV.data(), reduced_dim, 0.0, out.E.data(), reduced_dim);
+
+    std::vector<Vec> GV(q, Vec(dim, 0.0));
     for (std::size_t c = 0; c < q; ++c) {
         const Vec& v = basis[c];
-        apply_L(v.data(), EV[c].data());
         Vec AtV(N), Av(nr);
         apply_At(v.data() + N, AtV.data());
         apply_A(v.data(), Av.data());
         for (std::size_t b = 0; b < N; ++b) GV[c][b] = in.R[b] * v[b] + AtV[b];
         for (std::size_t k = 0; k < nr; ++k) GV[c][N + k] = -Av[k];
     }
-    out.E.assign(q * q, 0.0); out.G.assign(q * q, 0.0); out.B.assign(q * P, 0.0);
+    out.G.assign(q * q, 0.0); out.B.assign(q * P, 0.0);
     for (std::size_t r = 0; r < q; ++r) {
         for (std::size_t c = 0; c < q; ++c) {
-            out.E[r * q + c] = Dot(basis[r], EV[c]);
             out.G[r * q + c] = Dot(basis[r], GV[c]);
         }
         for (std::size_t p = 0; p < P; ++p) out.B[r * P + p] = Dot(basis[r], Bcol[p]);
