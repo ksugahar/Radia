@@ -20,7 +20,7 @@ Available topics: overview, development, ci_compute, release, mcp_release, cubit
 | build host | Windows Python CPU builds, pre-push tests, and early debugging; CUDA compile checks only | the only editable development host; no GPU execution, CUDA context or NVIDIA runtime libraries |
 | hosted Windows CI | Windows CPU wheel builds and tests on `windows-2022` | run-local environments |
 | designated wheel runtime | verified runtime and wheel checks | verified wheels only, never an editable install |
-| lab Linux x86 partition | CPU checks and the 16-thread CPU reference | isolated jobs outside CI |
+| lab Linux x86 partition | Linux CPU checks | isolated jobs outside CI |
 | lab GB200 partition | Python GPU builds and validation | isolated jobs outside CI; lab-only wheels |
 
 ## development

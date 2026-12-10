@@ -275,7 +275,8 @@ Remaining levers, in order:
    SpMV, i.e. GPU-friendlier than the FEM alternative). Start with a CPU baseline
    and a backend interface for `RadHACApKBase::MatVec`. Prototype the batched
    block matvec on the lab GB200 with real ACA block distributions, then
-   measure end-to-end performance against the Linux x86 16-thread CPU reference.
+   measure end-to-end performance against 16 Grace CPU cores on the same GB200 node,
+   with the same inputs in the same job.
    GPU builds and validation run outside CI. The published Windows wheel is CPU.
    The CPU optimizations remain part of the plan.
 

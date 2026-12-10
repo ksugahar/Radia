@@ -2757,6 +2757,10 @@
       "owners": [
         "radia"
       ]
+    },
+    {
+      "pattern": ".github/workflows/gpu-agreement.yml",
+      "owners": ["radia"]
     }
   ],
   "shared_include_closures": [],
@@ -2788,6 +2792,20 @@
       "markdown_inputs": [],
       "content_diff_active": [],
       "required_paths": []
+    },
+    "gpu-agreement": {
+      "workflow": ".github/workflows/gpu-agreement.yml",
+      "owners": ["radia"],
+      "scope": "repository_contract",
+      "native": false,
+      "events": {
+        "push": {"branches": ["main"], "paths": ["**", "!**/*.md"]},
+        "workflow_dispatch": {}
+      },
+      "selector_refs": ["tools/sparsesolv_ci_impact.py:gpu_required_for_event"],
+      "markdown_inputs": [],
+      "content_diff_active": [],
+      "required_paths": [".github/workflows/gpu-agreement.yml", "tools/prequalify_workstation_gpu.py"]
     },
     "build-test": {
       "workflow": ".github/workflows/build-test.yml",

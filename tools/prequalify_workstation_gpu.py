@@ -3,7 +3,9 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import csv
+import ctypes
 from datetime import datetime, timezone
+import hashlib
 import importlib.metadata as metadata
 import json
 import os
@@ -13,12 +15,13 @@ import subprocess
 import sys
 import sysconfig
 import time
+import tomllib
 import xml.etree.ElementTree as ET
 
 from python_gpu_payload import MODULES, verify_payload
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHITECTURES = ("75", "80", "100")
+COMPILE_TARGETS = ("80", "100")
 AGREEMENT = {
     "_hdiv_cuda": (
         "tests/test_hdiv_gpu_linear_material.py"
@@ -60,7 +63,147 @@ def require_test_passes(path):
     return len(cases)
 
 
+def bound_windows_job():
+    """Select one available logical processor per physical core."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    process = kernel.GetCurrentProcess()
+    kernel.GetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t),
+                                              ctypes.POINTER(ctypes.c_size_t)]
+    kernel.SetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+
+    class Processor(ctypes.Structure):
+        _fields_ = [("mask", ctypes.c_size_t), ("relationship", ctypes.c_uint),
+                    ("details", ctypes.c_uint64 * 2)]
+
+    process_mask, system_mask = ctypes.c_size_t(), ctypes.c_size_t()
+    if not kernel.GetProcessAffinityMask(process, ctypes.byref(process_mask), ctypes.byref(system_mask)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    size = ctypes.c_ulong()
+    kernel.GetLogicalProcessorInformation(None, ctypes.byref(size))
+    if not size.value or size.value % ctypes.sizeof(Processor):
+        raise RuntimeError("Cannot read physical core topology")
+    topology = (Processor * (size.value // ctypes.sizeof(Processor)))()
+    if not kernel.GetLogicalProcessorInformation(topology, ctypes.byref(size)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    selected = 0
+    for core in topology:
+        available = core.mask & process_mask.value
+        if core.relationship == 0 and available:
+            selected |= available & -available
+            if selected.bit_count() == 8:
+                break
+    if not selected:
+        raise RuntimeError("No available physical cores")
+    if not kernel.SetProcessAffinityMask(process, selected) or not kernel.SetPriorityClass(process, 0x4000):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return {"physical_cores": selected.bit_count(), "affinity_mask": hex(selected),
+            "priority": "BelowNormal"}
+
+
+def ci():
+    """Bootstrap one job-local environment and run the ordinary gate."""
+    scratch = Path(os.environ["RUNNER_TEMP"]) / (
+        "gpu-agreement-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"])
+    scratch.mkdir(exist_ok=False)
+    output = scratch / "result"
+    source = os.environ["GITHUB_SHA"]
+    environment = os.environ.copy()
+    environment.update(PYTHONDONTWRITEBYTECODE="1", TEMP=str(scratch), TMP=str(scratch))
+
+    def checked(*command, **kwargs):
+        if not kwargs:
+            kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        try:
+            return subprocess.run(command, cwd=ROOT, env=environment, check=True, **kwargs)
+        except subprocess.CalledProcessError as error:
+            (scratch / "bootstrap.log").write_text(error.stdout or "", encoding="utf-8", newline="\n")
+            raise
+
+    try:
+        bound_windows_job()
+        lock = Path(environment.get("RADIA_CI_GPU_LOCK") or environment.get("RADIA_GPU_AGREEMENT_LOCK", ""))
+        if not lock.is_absolute() or not lock.parent.is_dir():
+            raise ValueError("Supply the absolute path to the shared workstation GPU lock")
+        programs = Path(environment["ProgramFiles"])
+        matlab = environment.get("RADIA_CI_MATLAB_ROOT") or environment.get("RADIA_GPU_AGREEMENT_MATLAB") or programs / "MATLAB/R2026a"
+        architecture = environment.get("RADIA_GPU_AGREEMENT_ARCH") or "75"
+        installer = Path(environment["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        installation = checked(str(installer), "-latest", "-products", "*", "-version", "[17.0,18.0)",
+                               "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                               "-property", "installationPath", capture_output=True, text=True).stdout.strip()
+        if not installation:
+            raise RuntimeError("MSVC Build Tools 2022 was not found")
+        vcvars = Path(installation) / "VC/Auxiliary/Build/vcvars64.bat"
+        settings = checked("cmd.exe", "/d", "/c", f'call "{vcvars}" -vcvars_ver=14.44 >nul && set',
+                           capture_output=True, text=True, errors="replace").stdout
+        for line in settings.splitlines():
+            name, separator, value = line.partition("=")
+            if name and separator:
+                environment[name.upper()] = value
+        compiler = shutil.which("cl.exe", path=environment["PATH"])
+        if compiler is None:
+            raise RuntimeError("MSVC compiler environment was not initialized")
+
+        venv = scratch / "venv"
+        checked(sys.executable, "-m", "venv", str(venv))
+        python = str(venv / "Scripts/python.exe")
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        cuda_pins = [line.split(";", 1)[0].strip() for line in project["optional-dependencies"]["gpu"]]
+        checked(python, "tools/ci_fork_wheels.py", "install")
+        checked(python, "-m", "pip", "install", "pytest", "wheel", "setuptools>=77", "cmake",
+                "ninja", "mkl-devel>=2026,<2027", "pybind11", *cuda_pins, "-e", ".")
+        checked(python, "-m", "pip", "check")
+        admission = scratch / "admission.json"
+        admission.write_text(json.dumps({"source_sha": source, "owner": "GPU agreement CI",
+                                        "gpu_build_approved": True}) + "\n", encoding="utf-8", newline="\n")
+        return subprocess.run([
+            python, __file__, "--matlab-root", str(matlab), "--host-compiler", compiler,
+            "--admission", str(admission), "--admission-sha256", hashlib.sha256(admission.read_bytes()).hexdigest(),
+            "--output", str(output), "--gpu-lock", str(lock), "--workstation-arch", architecture,
+            "--component", "_hdiv_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
+        ], cwd=ROOT, env=environment).returncode
+    except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        output.mkdir(exist_ok=True)
+        (output / "result.json").write_text(json.dumps({
+            "source_sha": source, "passed": False, "steps": {
+                "bootstrap": {"status": "failed", "error": str(error)}
+            }
+        }) + "\n", encoding="utf-8", newline="\n")
+        print(f"GPU agreement bootstrap failed ({type(error).__name__}); see the local job receipt.",
+              file=sys.stderr)
+        return 1
+    finally:
+        if (output / "result.json").is_file():
+            result = json.loads((output / "result.json").read_text(encoding="utf-8"))
+            artifact = scratch / "artifact"
+            artifact.mkdir()
+            public = {key: result[key] for key in (
+                "source_sha", "passed", "architectures", "gpu", "runtime", "components", "python")
+                if key in result}
+            public["steps"] = {}
+            for name, step in result["steps"].items():
+                details = step.get("details")
+                entry = {key: step[key] for key in ("status", "seconds") if key in step}
+                if isinstance(details, dict):
+                    if "count" in details:
+                        entry["count"] = details["count"]
+                    if "receipts" in details:
+                        entry["receipts"] = {
+                            file: {key: receipt[key] for key in (
+                                "source_commit", "architectures", "objects", "binary_sha256", "nvcc")
+                                   if key in receipt}
+                            for file, receipt in details["receipts"].items()
+                        }
+                public["steps"][name] = entry
+            (artifact / "result.json").write_text(json.dumps(public, indent=2) + "\n",
+                                                  encoding="utf-8", newline="\n")
+
+
 def main():
+    if sys.argv[1:] == ["--ci"]:
+        return ci()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matlab-root", type=Path, required=True)
     parser.add_argument("--host-compiler", type=Path, required=True)
@@ -69,9 +212,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="New directory outside the checkout")
     parser.add_argument("--component", action="append", choices=MODULES, required=True)
     parser.add_argument("--cpu-test", action="append", required=True, help="Impact-selected pytest node")
+    parser.add_argument("--workstation-arch", default="75", help="Expected workstation compute capability")
     parser.add_argument("--gpu-lock", type=Path, required=True, help="Shared workstation GPU slot")
     parser.add_argument("--timeout", type=int, default=900, help="Deadline for each non-compile step in seconds")
     args = parser.parse_args()
+    workstation_arch = args.workstation_arch
+    if not workstation_arch.isascii() or not workstation_arch.isdecimal() or not 75 <= int(workstation_arch) <= 999 or workstation_arch == "100":
+        parser.error("Select a supported workstation architecture; GB200 is compile-only")
+    architectures = (workstation_arch, *(target for target in COMPILE_TARGETS if target != workstation_arch))
     work = args.output.resolve()
     if work.is_relative_to(ROOT) or args.timeout <= 0:
         parser.error("Use an external output directory and a positive deadline")
@@ -83,7 +231,7 @@ def main():
                OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NGS_NUM_THREADS="1",
                OPENBLAS_NUM_THREADS="1", CMAKE_BUILD_PARALLEL_LEVEL="4")
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
-    result = {"source_sha": None, "passed": False, "architectures": ARCHITECTURES,
+    result = {"source_sha": None, "passed": False, "architectures": architectures,
               "steps": {}, "matlab_mex": "owned by the MATLAB package",
               "python": sys.version, "components": args.component}
 
@@ -123,12 +271,13 @@ def main():
     matlab = args.matlab_root.resolve()
     cuda = matlab / "sys/cuda/win64/cuda"
     compiler = args.host_compiler.resolve()
-    build = work / "cuda-75"
+    build = work / ("cuda-" + workstation_arch)
     staged = []
 
     def inputs():
         if sys.platform != "win32" or sys.prefix == sys.base_prefix:
             raise RuntimeError("Use an isolated Windows venv in an owned checkout")
+        result["resources"] = bound_windows_job()
         result["source_sha"] = run("git", "rev-parse", "HEAD")
         if run("git", "status", "--porcelain", "--untracked-files=all"):
             raise RuntimeError("The gate requires a clean source checkout")
@@ -138,15 +287,15 @@ def main():
                                "msvc": run(compiler, ok=(0, 2))}
         query = run("nvidia-smi", "--query-gpu=name,driver_version,compute_cap", "--format=csv,noheader")
         gpu, driver, capability = next(csv.reader([query], skipinitialspace=True))
-        if "RTX 5000" not in gpu or capability != "7.5":
-            raise RuntimeError("The GPU agreement lane requires the SM 7.5 workstation GPU")
+        if capability.replace(".", "") != workstation_arch:
+            raise RuntimeError("The selected workstation target does not match the installed GPU")
         result["gpu"] = {"name": gpu, "driver": driver, "compute_capability": capability}
         result["runtime"] = {dist.metadata["Name"]: dist.version for dist in metadata.distributions()
                              if (dist.metadata["Name"] or "").lower().startswith("nvidia-")}
         return run(sys.executable, "tools/ci_fork_wheels.py", "verify")
 
     def compile_cuda(target):
-        flags = [] if target == "75" else ["--compile-only"]
+        flags = [] if target == workstation_arch else ["--compile-only"]
         output = run(sys.executable, "tools/build_python_gpu.py", "--matlab-root", matlab,
                    "--cuda-root", cuda, "--host-compiler", compiler,
                    "--workstation-validation", *flags, "--architectures", target,
@@ -154,14 +303,14 @@ def main():
                    "--admission-sha256", args.admission_sha256, "--windows-dev-fork",
                    "--components", *args.component, "--output", work / ("cuda-" + target), timeout=2700)
         location = work / ("cuda-" + target)
-        receipts = location.glob("*.build.json") if target == "75" else [location / "compile-check.json"]
+        receipts = location.glob("*.build.json") if target == workstation_arch else [location / "compile-check.json"]
         return {"output": output, "receipts": {path.name: json.loads(path.read_text(encoding="utf-8"))
                                                 for path in receipts}}
 
     def compile_workstation():
         owner = json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"]
         with gpu_slot(args.gpu_lock.resolve(), owner, time.monotonic() + args.timeout):
-            return compile_cuda("75")
+            return compile_cuda(workstation_arch)
 
     def agree():
         unknown = set(args.component) - AGREEMENT.keys()
@@ -173,7 +322,7 @@ def main():
             binary = build / (component + sysconfig.get_config_var("EXT_SUFFIX"))
             receipt = binary.with_name(binary.name + ".build.json")
             verify_payload(binary.name, binary.read_bytes(), json.loads(receipt.read_text(encoding="utf-8")),
-                           result["source_sha"], architectures=("75",), ptx_architectures=())
+                           result["source_sha"], architectures=(workstation_arch,), ptx_architectures=())
             files.extend((binary, receipt))
             node, switch = AGREEMENT[component]
             env[switch] = str(build) if component == "_hdiv_cuda" else "1"
@@ -197,18 +346,18 @@ def main():
                                                      "-RadiaOnly", "-BuildJobs", "4",
                                                      "-RequireNativeProvenance"))
             cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test)) if cpu_build else False
-            with ThreadPoolExecutor(max_workers=len(ARCHITECTURES)) as executor:
-                workstation = executor.submit(step, "cuda_" + ARCHITECTURES[0], compile_workstation)
+            with ThreadPoolExecutor(max_workers=len(architectures)) as executor:
+                workstation = executor.submit(step, "cuda_" + architectures[0], compile_workstation)
                 compile_checks = [
                     executor.submit(step, "cuda_" + target, lambda target=target: compile_cuda(target))
-                    for target in ARCHITECTURES[1:]
+                    for target in architectures[1:]
                 ]
                 compiled = workstation.result()
                 agreement = step("gpu_agreement", agree) if cpu and compiled else False
                 checked = [future.result() for future in compile_checks]
             result["passed"] = cpu and compiled and agreement and all(checked)
     finally:
-        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_" + ARCHITECTURES[0], *("cuda_" + target for target in ARCHITECTURES[1:]), "gpu_agreement"):
+        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_" + architectures[0], *("cuda_" + target for target in architectures[1:]), "gpu_agreement"):
             result["steps"].setdefault(name, {"status": "not_run"})
         (work / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0 if result["passed"] else 1

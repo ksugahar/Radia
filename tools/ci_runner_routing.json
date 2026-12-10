@@ -6,6 +6,10 @@
       "owner": "radia",
       "target": "github-hosted"
     },
+    "gpu-agreement.yml:agreement": {
+      "owner": "radia",
+      "target": "gpu-agreement"
+    },
     "build-test.yml:build-test": {
       "owner": "radia",
       "target": "github-hosted"
@@ -150,7 +154,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "5bbb83d27eeb26ba2a02bf378c5c87c8de670c0f59fc032e428e76e0e6538ced",
+      "audit_sha256": "9d66505d3c7fd6610ef617f90d561a24d5d07f35deaee0caddc1b83294ca9086",
       "deferred_or_mocked_imports": {
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"
