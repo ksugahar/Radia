@@ -628,19 +628,18 @@ part of the error budget, not proof of 2% total application accuracy.
 Convection in this initial native axisymmetric route acts on ``sibc`` only;
 independently selected inner/outer convection coefficients are not supported.
 
-For a rotating workpiece of revolution with a temperature-dependent PEEC-BEM
-reaction field, use ``radia.ih_axisym_esim.solve_peec_axisym_esim_heat``.
-Run the weak PEEC-BEM P1 route once and pass both sidecar-verified files
-from ``incident_potential_sol`` to the meridian solver. Supply label contracts
-for the source 3D and target 2D workpiece meshes and an ESIM cell factory
+For a rotating workpiece of revolution, the regular ESIM heating entry is
+``python -m radia.panels.calc_ih case.json`` or
+``radia.ih_workflow.solve_ih_esim_heat(case)``. Supply label contracts
+for the source 3D and target 2D workpiece meshes and a complex ESIM table
+from ``calc_em_table.py``. Python also accepts an ESIM cell factory
 that takes temperature in °C and frequency in Hz. The solver freezes
 the circumferentially averaged coil phasor and iterates the workpiece
 reaction, ESIM impedance, and thermal state. The approach assumes rotation
 justifies modelling axisymmetric temperature and reaction. For a single
-bore, run the PEEC P1 loop-extension path and pass the additional
-``flux_real`` and ``flux_imag`` artifacts as ``incident_flux_real_sol`` and
-``incident_flux_imag_sol``. They carry the coil-only flux for the meridian
-Faraday equation.
+bore, it carries coil-linked flux into the meridian Faraday equation.
+The geometry check rejects non-axisymmetric workpieces and names the
+explicit ``--route 3d`` option.
 
 For prescribed surface loss, use ``calc_heat_axisym.py`` when the workpiece
 shape, thermal properties, and thermal boundary conditions are rotation
