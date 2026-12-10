@@ -11,6 +11,10 @@
 -------------------------------------------------------------------------*/
 
 #include "rad_hacapk_bem.h"
+#include "../ext/HACApK/cHACApK_calc_entry_ij.h"
+
+#include <algorithm>
+#include <limits>
 
 RadHACApKBEMManager::RadHACApKBEMManager(const double* coordinates,
                                           const double* dense_entries,
@@ -27,9 +31,9 @@ RadHACApKBEMManager::RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProv
       m_provider(std::move(provider)), m_double_layer(double_layer) {}
 
 RadHACApKBEMManager::RadHACApKBEMManager(const double* coordinates, int n_v,
-                                       std::function<double(int, int)> entry)
+                                       EntryBlock entry_block)
     : m_coords_ext(coordinates), m_entries_ext(nullptr), m_n_v(n_v),
-      m_entry(std::move(entry)) {}
+      m_entry_block(std::move(entry_block)) {}
 
 void RadHACApKBEMManager::ExtractCoordinates() {
     m_n_elem = m_n_v;
@@ -47,8 +51,25 @@ void RadHACApKBEMManager::ExtractCoordinates() {
 }
 
 void RadHACApKBEMManager::OnBeforeBuild() {
-    // No kernel-specific precomputation: entries are already in the
-    // dense table.
+    if (!m_entry_block) return;
+    cHACApK_set_index_set_entries(
+        [](int nr, int nc, const int* rows, const int* cols, double* out, void* context) {
+            const auto& self = *static_cast<RadHACApKBEMManager*>(context);
+            try {
+                std::vector<int> row_ids(rows, rows + nr), col_ids(cols, cols + nc);
+                for (auto& row : row_ids) --row;
+                for (auto& col : col_ids) --col;
+                self.m_entry_block(nr, nc, row_ids.data(), col_ids.data(), out);
+            } catch (...) {
+                RadHACApKCallback::CaptureCallbackException();
+                std::fill_n(out, static_cast<std::size_t>(nr) * nc,
+                            std::numeric_limits<double>::quiet_NaN());
+            }
+        }, this);
+}
+
+void RadHACApKBEMManager::OnBuildFinished(bool) noexcept {
+    if (m_entry_block) cHACApK_set_index_set_entries(nullptr, nullptr);
 }
 
 void RadHACApKBEMManager::InitializeInvChi() {
@@ -64,7 +85,11 @@ double RadHACApKBEMManager::GetInteractionMatrixElement(int dof_i, int dof_j) co
         auto entry=m_provider->Entry(dof_i,dof_j);
         return m_double_layer ? entry.dl : entry.sl;
     }
-    if (m_entry) return m_entry(dof_i, dof_j);
+    if (m_entry_block) {
+        double value;
+        m_entry_block(1, 1, &dof_i, &dof_j, &value);
+        return value;
+    }
     // Legacy dense-entry reference route.
     return m_entries_ext[static_cast<size_t>(dof_i) * m_n_v + dof_j];
 }
