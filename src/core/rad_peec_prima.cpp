@@ -164,6 +164,13 @@ ReducedModel Reduce(const PortModelInput& in, std::size_t order, double s0) {
                                  "(dpotrf info " + std::to_string(info)
                                  + "); is the branch graph connected?");
 
+    // Dense setup benefits from the caller's thread budget. The dependent
+    // Krylov steps repeatedly stream large matrices and do not need a team.
+    struct SerialKrylovBlas {
+        int previous = radia_blas_set_num_threads_local(1);
+        ~SerialKrylovBlas() { radia_blas_set_num_threads_local(previous); }
+    } krylov_threads;
+
     double worst_residual = 0.0;
     // Solve M w = [f; g], M = [[K, A^T], [A, 0]], with one refinement step when needed.
     auto saddle_once = [&](const Vec& rhs, Vec& w) {
