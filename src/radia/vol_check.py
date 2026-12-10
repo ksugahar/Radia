@@ -341,6 +341,33 @@ def check_vol_boundary_domain_ownership(vol_path):
     return _boundary_domain_ownership_from_text(_read_vol_text(vol_path))
 
 
+def _meridian_boundary_ownership(mesh):
+    """Check that 2D boundary segments label actual material interfaces."""
+    import ngsolve as ng
+
+    owners = {}
+    for element in mesh.Elements(ng.VOL):
+        for edge in element.edges:
+            owners.setdefault(edge.nr, []).append(element.mat)
+
+    labels = Counter(edge.nr for element in mesh.Elements(ng.BND)
+                     for edge in element.edges)
+    bad_edges = sorted(edge for edge, materials in owners.items()
+                       if len(materials) > 2
+                       or (len(materials) == 1 and labels[edge] != 1)
+                       or (len(set(materials)) > 1 and labels[edge] != 1))
+    bad_labels = sorted(edge for edge, count in labels.items()
+                        if edge not in owners or count != 1)
+    issues = []
+    if bad_edges:
+        issues.append(f"invalid meridian edge ownership: {bad_edges[:50]}")
+    if bad_labels:
+        issues.append(f"invalid meridian boundary segments: {bad_labels[:50]}")
+    return {"passed": not issues, "issues": issues,
+            "method": "meridian-element-incidence",
+            "edge_count": len(owners), "boundary_segment_count": sum(labels.values())}
+
+
 def _load_label_contract(contract):
     if contract is None or contract == "":
         return {}
@@ -698,8 +725,9 @@ def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
 
     Unlike a corner-only tetrahedron metric, this gate samples the actual
     NGSolve element transformation at a high-order integration rule.  A
-    consistently positive or negative element orientation is valid; a sign
-    change within one element is not.  Scaled quality therefore uses
+    consistently positive or negative 3D element orientation is valid; a sign
+    change within one element is not. A 2D meridian map must stay positive.
+    Scaled quality uses
     ``abs(det(J))`` and still detects folded or nearly collapsed curved maps
     even when the linear corner element is valid.
     """
@@ -777,7 +805,7 @@ def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-
     # Evaluate complete integration rules through NGSolve's batched coefficient
     # evaluator. Scalar transformation Jacobians can leave curved-HEX
     # derivative rows uninitialised.
-    jacobian_cf = ng.specialcf.JacobianMatrix(3)
+    jacobian_cf = ng.specialcf.JacobianMatrix(mesh.dim)
     native_elements = mesh.ngmesh.Elements3D() if mesh.dim == 3 else mesh.ngmesh.Elements2D()
     native_types = native_elements.NumPy()["type"]
     if len(native_types) != mesh.ne:
@@ -802,7 +830,7 @@ def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-
         stop = min(start + 16_384, volume_element_count)
         offset = offsets[start]
         jacobians = np.asarray(jacobian_cf(points[offset:offsets[stop]]), dtype=float)
-        jacobians = jacobians.reshape(-1, 3, 3)
+        jacobians = jacobians.reshape(-1, mesh.dim, mesh.dim)
         determinants = np.linalg.det(jacobians)
         column_norm_products = np.prod(np.linalg.norm(jacobians, axis=1), axis=1)
         scaled_values = np.full(determinants.shape, float("-inf"))
@@ -843,6 +871,8 @@ def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-
             positive_orientation_element_count += int(np.count_nonzero(has_orientation & ~first_negative))
             flips = valid_samples & (signs != first_negative[:, None])
             invalid = ~valid_samples | flips
+            if mesh.dim == 2:
+                invalid |= signs
             invalid_count += int(np.count_nonzero(invalid))
             orientation_flip_count += int(np.count_nonzero(flips))
             invalid_elements.update((start + rows[np.any(invalid, axis=1)]).tolist())
@@ -864,9 +894,11 @@ def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-
     if curve_order < min_curve_order:
         warnings.append(f"curve order {curve_order} is below required order {min_curve_order}")
     if invalid_count:
+        invalid_orientation = ("have negative or changing orientation" if mesh.dim == 2
+                               else "change orientation within an element")
         warnings.append(
             f"{invalid_count} mapping samples are singular, non-finite, or "
-            "change orientation within an element"
+            f"{invalid_orientation}"
         )
     if low_scaled_count:
         warnings.append(
@@ -1152,7 +1184,6 @@ def LoadCheckedMesh(
     cad_reference = (
         _load_json_object(cad_file, "CAD reference") if cad_available else {}
     )
-    boundary_domain_ownership = check_vol_boundary_domain_ownership(vol_file)
 
     label_contract = _load_label_contract(contract)
     contract_quality = label_contract.get("quality", {})
@@ -1164,6 +1195,10 @@ def LoadCheckedMesh(
         quality_options.setdefault(str(key), value)
 
     mesh = Mesh(str(vol_file))
+    boundary_domain_ownership = (
+        _meridian_boundary_ownership(mesh) if mesh.dim == 2
+        else check_vol_boundary_domain_ownership(vol_file)
+    )
     pyramid_runtime = check_pyramid_runtime(mesh)
     labels = check_label_contract(
         mesh,
