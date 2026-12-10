@@ -463,7 +463,9 @@ discretised as a Netgen / GMSH triangle mesh.
 
     # Sample H at each face centroid
     centroids = surf["centroid"]
-    H_values = radia.Field(container, "b", centroids) / radia.MU_0   # T / mu_0 = A/m
+    import ngsolve
+with ngsolve.TaskManager():
+    H_values = radia.Field(container, "b", centroids) / radia.MU_0  # A/m
 
     # Build NFS (static, E = 0)
     nfs = NearFieldSource(surface=surf, E_phasors=None,

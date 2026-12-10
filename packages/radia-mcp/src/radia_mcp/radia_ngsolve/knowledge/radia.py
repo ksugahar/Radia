@@ -2232,7 +2232,9 @@ combined = solver.to_radia(coil=coil)
 
 # 3. Exact analytical B at any point (no gap mesh needed)
 B = radia.Field(combined, 'b', [0, 0, 0])           # single point
-B_batch = radia.Field(combined, 'b', points_Nx3)     # batch (N,3)
+import ngsolve
+with ngsolve.TaskManager():
+    B_batch = radia.Field(combined, 'b', points_Nx3)  # batch (N,3)
 
 # 4. VoxelCoefficientFunction for fast trajectory integration
 B_voxel = radia.FieldCoefficient(combined, 'b').as_voxel_cf(mesh, resolution=61)

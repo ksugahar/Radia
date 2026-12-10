@@ -778,9 +778,8 @@ py::object Field(int obj, std::string field_type,
         : std::vector<py::ssize_t>{count, columns});
     if (count == 0) return result;
 
-    // The legacy C entry uses a shared serialization buffer. Keep the GIL
-    // while its per-point computation uses the NGSolve thread pool.
-    ngcore::RegionTaskManager region(count > 1 ? ngcore::TaskManager::GetMaxThreads() : 1);
+    // Keep the GIL around the legacy shared serialization buffer. Point
+    // evaluation can use an existing caller-owned NGSolve task region.
     int written = 0;
     check_error(RadFld(result.mutable_data(), &written, obj, field_type.data(),
                        const_cast<double*>(points.data()), static_cast<int>(count)));
@@ -4961,7 +4960,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
               Examples:
                   B = radia.Field(obj, "b", [0, 0, 0.1])        # Single point -> [Bx, By, Bz]
-                  B = radia.Field(obj, "b", points_Nx3)          # Batch -> (N, 3) array
+                  # Wrap large batches in ngsolve.TaskManager() for parallel evaluation.
+                  with ngsolve.TaskManager():
+                      B = radia.Field(obj, "b", points_Nx3)      # Batch -> (N, 3) array
                   phi = radia.Field(obj, "phi", points_Nx3)      # Batch scalar -> (N,) array
           )pbdoc");
 

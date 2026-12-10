@@ -922,7 +922,7 @@ check_removed_fldunits = _line_pattern_rule(
 check_removed_fldbatch = _line_pattern_rule(
     "check_removed_fldbatch", "HIGH: FldBatch/FldA/FldPhi removed.",
     r'(?:rad\.)?(?:FldBatch|FldA|FldPhi)\s*\(', 'HIGH', 'removed-fldbatch',
-    'Use radia.Field(obj, field_type, points) with (N,3) for batch.', skip_comments=True)
+    'Use radia.Field(obj, field_type, points) with (N,3) for batch. Wrap large batches in ngsolve.TaskManager() for parallel evaluation.', skip_comments=True)
 
 
 def check_removed_solver_apis(filepath: str, lines: List[str]) -> List[Dict]:

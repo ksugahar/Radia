@@ -6,8 +6,7 @@ the per-triangle field RadFieldFromTriangleFaceGlobal allocated EIGHT std::vecto
 ngcore::ParallelFor per call (thousands of calls per observation point) -> Windows CRT heap-lock
 contention.  Delegating it to the allocation-free RadFieldFromTriangleFaceWithBasis (the closed form the
 HACApK path already used, which scales) fixed it: single-thread ~3x faster AND ~20x thread scaling.
-A RegionTaskManager self-wrap in the batch entry makes a BARE radia.Field (no caller `with TaskManager()`)
-run parallel too.
+The caller owns parallel evaluation through TaskManager. The bare route measures the serial baseline.
 
 RUN ON the development/build host with isolated workloads; local timings are diagnostic.
 Timing must not be measured on the codex-contended validation runtime.
@@ -64,7 +63,7 @@ def main():
                 with TaskManager():
                     t = time.perf_counter(); radia.Field(cont, "b", pts); best = min(best, time.perf_counter() - t)
         else:
-            radia.Field(cont, "b", warm)                 # BARE -- no caller TaskManager (self-wrap must parallelise)
+            radia.Field(cont, "b", warm)                 # Serial baseline without a caller TaskManager
             best = 1e9
             for _ in range(3):
                 t = time.perf_counter(); radia.Field(cont, "b", pts); best = min(best, time.perf_counter() - t)
@@ -86,7 +85,7 @@ def main():
                             geometry="216 ObjHexahedron sources, 8000 far obs points",
                             radia_version=radia.__version__, python_version=platform.python_version(),
                             platform=platform.platform(),
-                            note="bare = no caller TaskManager (exercises the RegionTaskManager self-wrap)"),
+                            note="bare = serial evaluation without a caller TaskManager"),
                results=results)
     fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results_radfld_parallel_scaling.json")
     with open(fn, "w") as f:

@@ -9,8 +9,10 @@ onto a mesh.
 
 trace_field_lines integrates all seeds together: each RK4 stage evaluates
 every active line in one call, so an expensive integral field is called
-four times per step, not four times per step and line. The arc-length step
-halves where the direction turns faster than max_turn_deg, and also before
+four times per trial step. Interface searches batch each round of field
+probes across the lines still searching. For a radia.Field source, wrap
+tracing in ngsolve.TaskManager() to enable parallel field evaluation.
+The arc-length step halves where the direction turns faster than max_turn_deg, and also before
 a line leaves the data or the extent, so lines end within the minimum step
 of the boundary. A trial step whose RK stages meet a field null or leave
 the data is retried with half the step; only at the minimum step does the
@@ -204,7 +206,7 @@ def _nearest_on_step(p0, t0, p1, t1, target):
     return s, point, float(np.linalg.norm(point - target))
 
 
-def _interface_step(probe, p0, t0, ds, sign, iterations=40, jump_share=0.5,
+def _interface_step(p0, t0, ds, sign, iterations=40, jump_share=0.5,
                     probe_scales=tuple(10.0 ** -k for k in range(3, 10))):
     """Locate a direction jump on the straight path p0 + s ds t0 and step across it.
 
@@ -231,16 +233,16 @@ def _interface_step(probe, p0, t0, ds, sign, iterations=40, jump_share=0.5,
     the jump, far direction). The jump point becomes a vertex of the line.
     """
     def direction(point):
-        v, nv, st = probe(np.atleast_2d(point))
-        if st[0] != _OK:
+        v, nv, st = yield point
+        if st != _OK:
             return None, None
-        return v[0], _unit(v, nv, np.full(1, sign))[0]
+        return v, sign * v / nv
 
     def turn(u, w):
         return float(np.arccos(np.clip(u @ w, -1.0, 1.0)))
 
-    _, u_lo = direction(p0)
-    _, u_hi = direction(p0 + ds * t0)
+    _, u_lo = yield from direction(p0)
+    _, u_hi = yield from direction(p0 + ds * t0)
     if u_lo is None or u_hi is None:
         return None
     u_start, total = u_lo, turn(u_lo, u_hi)
@@ -249,7 +251,7 @@ def _interface_step(probe, p0, t0, ds, sign, iterations=40, jump_share=0.5,
     lo, hi = 0.0, 1.0
     for _ in range(iterations):
         mid = 0.5 * (lo + hi)
-        _, u = direction(p0 + mid * ds * t0)
+        _, u = yield from direction(p0 + mid * ds * t0)
         if u is None:
             return None
         if turn(u_start, u) > 0.5 * total:
@@ -260,13 +262,13 @@ def _interface_step(probe, p0, t0, ds, sign, iterations=40, jump_share=0.5,
             return None  # the turn spreads over the path: smooth, not a jump
 
     def far_side(point):
-        _, u = direction(point)
+        _, u = yield from direction(point)
         return None if u is None else turn(u, u_hi) < turn(u, u_lo)
 
     jump = p0 + hi * ds * t0
     stays = None
     for scale in probe_scales:
-        side = far_side(jump + scale * ds * u_hi)
+        side = yield from far_side(jump + scale * ds * u_hi)
         if side is None:
             return None
         if side:
@@ -274,19 +276,19 @@ def _interface_step(probe, p0, t0, ds, sign, iterations=40, jump_share=0.5,
             break
     if stays is None:
         return ("reversal",)  # the far direction leads back at every scale
-    b_near, _ = direction(p0 + lo * ds * t0)
+    b_near, _ = yield from direction(p0 + lo * ds * t0)
     if b_near is None:
         return None
     length = max((1.0 - hi) * ds, stays)
     while length > stays:
-        side = far_side(jump + length * u_hi)
+        side = yield from far_side(jump + length * u_hi)
         if side is None:
             return None
         if side:
             break
         length = max(0.5 * length, stays)
     end = jump + length * u_hi
-    v, u = direction(end)
+    v, u = yield from direction(end)
     if v is None:
         return None
     return ("cross", end, v, u, hi * ds + length, hi * ds, jump, b_near, u_hi)
@@ -339,7 +341,7 @@ def _off_interfaces(interfaces, points, margin):
     return moved
 
 
-def _rk_step(probe, p0, t0, h, sign):
+def _rk_step(p0, t0, h, sign):
     """One RK4 step of length h on the unit direction field from p0.
 
     Returns (stage points and end, shape (4, 3), end B, end unit direction,
@@ -350,17 +352,17 @@ def _rk_step(probe, p0, t0, h, sign):
     for frac in (0.5, 0.5, 1.0):
         q = p0 + frac * h * k[-1]
         pts.append(q)
-        v, nv, st = probe(q[None])
-        if st[0] != _OK:
+        v, nv, st = yield q
+        if st != _OK:
             return None
-        k.append(_unit(v, nv, np.full(1, sign))[0])
+        k.append(sign * v / nv)
     end = p0 + h / 6.0 * (k[0] + 2 * k[1] + 2 * k[2] + k[3])
-    v, nv, st = probe(end[None])
-    if st[0] != _OK:
+    v, nv, st = yield end
+    if st != _OK:
         return None
     pts.append(end)
-    end_t = _unit(v, nv, np.full(1, sign))[0]
-    return np.asarray(pts), v[0], end_t, min(u @ t0 for u in (*k[1:], end_t))
+    end_t = sign * v / nv
+    return np.asarray(pts), v, end_t, min(u @ t0 for u in (*k[1:], end_t))
 
 
 def _bezier_weights(intervals):
@@ -394,7 +396,7 @@ def _hermite_controls(p0, t0, p1, t1):
     return np.array((p0, p0 + third * t0, p1 - third * t1, p1))
 
 
-def _cross_interface(probe, interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step,
+def _cross_interface(interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step,
                      angle_limit, feature):
     """Step from p0 onto the first interface the RK step of length ds meets, and across it.
 
@@ -419,13 +421,13 @@ def _cross_interface(probe, interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step
     lo, hi, best = 0.0, ds, None
     while hi - lo > tol:
         mid = 0.5 * (lo + hi)
-        got = _rk_step(probe, p0, t0, mid, sign)
+        got = yield from _rk_step(p0, t0, mid, sign)
         if got is not None and np.all(_region(interfaces, got[0]) == sig0):
             lo, best = mid, got
         else:
             hi = mid
     pe, be, te = (p0, b0, t0) if best is None else (best[0][-1], best[1], best[2])
-    beyond = _rk_step(probe, p0, t0, hi, sign)
+    beyond = yield from _rk_step(p0, t0, hi, sign)
     if beyond is None:
         return ("stop",)
     changed = np.nonzero(np.any(_region(interfaces, beyond[0]) != sig0, axis=0))[0]
@@ -463,17 +465,17 @@ def _cross_interface(probe, interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step
         if _arc_changes_side(interfaces, sig0, _hermite_controls(pe, te, event_point, te),
                              feature, w, arc_tol):
             return ("retry",)
-        v, nv, st = probe(near_point[None])
-        if st[0] != _OK:
+        v, nv, st = yield near_point
+        if st != _OK:
             return ("stop",)
-        near_t = _unit(v, nv, np.full(1, sign))[0]
+        near_t = sign * v / nv
         if near_t @ te < angle_limit or near_t @ t0 < angle_limit:
             return ("retry",)
         controls = _hermite_controls(p0, t0, event_point, near_t)
         if (np.linalg.norm(event_point - p0) < 0.5 * (taken + upper[first])
                 or _arc_changes_side(interfaces, sig0, controls, feature, w, arc_tol)):
             return ("retry",)
-        pe, be, te, taken = event_point, v[0], near_t, taken + upper[first]
+        pe, be, te, taken = event_point, v, near_t, taken + upper[first]
 
     def sdf(points):
         # Keep the original interface index in any validation error.
@@ -486,10 +488,10 @@ def _cross_interface(probe, interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step
     n_far = grad / np.linalg.norm(grad) * (1.0 if sig0[w] else -1.0)
     nudge = abs(sdf(pe)[0]) + 1e-12 * step  # past the interface by a margin far below tol
     far = pe + nudge * n_far
-    v, nv, st = probe(far[None])
-    if st[0] != _OK:
+    v, nv, st = yield far
+    if st != _OK:
         return ("stop",)
-    t_far = _unit(v, nv, np.full(1, sign))[0]
+    t_far = sign * v / nv
     expected = sig0.copy()
     expected[w] = not expected[w]
     if np.any(_region(interfaces, far)[0] != expected) or t_far @ n_far <= 0:
@@ -497,7 +499,30 @@ def _cross_interface(probe, interfaces, sig0, p0, t0, b0, ds, ds_min, sign, step
     if _arc_changes_side(interfaces, expected, _hermite_controls(far, -t_far, pe, -t_far),
                          feature, w, 4 * tol):
         return ("retry",)
-    return ("cross", taken + nudge, pe, be, te, far, v[0], t_far)
+    return ("cross", taken + nudge, pe, be, te, far, v, t_far)
+
+
+def _run_interface_searches(probe, searches):
+    """Advance the independent searches together, one batch per probe round."""
+    pending = []
+    results = {}
+
+    def advance(index, search, value):
+        try:
+            point = search.send(value)
+        except StopIteration as done:
+            results[index] = done.value
+        else:
+            pending.append((index, search, point))
+
+    for index, search in searches:
+        advance(index, search, None)
+    while pending:
+        current, pending = pending, []
+        samples = probe(np.asarray([point for _, _, point in current]))
+        for (index, search, _), value in zip(current, zip(*samples)):
+            advance(index, search, value)
+    return results
 
 
 def trace_field_lines(
@@ -654,6 +679,20 @@ def trace_field_lines(
             if len(live):
                 flags = _region(interfaces, trial.reshape(-1, 3)).reshape(len(live), 4, -1)
                 changes_side[live] = np.any(flags != side[idx[live], None, :], axis=(1, 2))
+        sharp = (angle > angle_max) | (chord < 0.5 * ds[idx])
+        searches = []
+        if side is not None:
+            angle_limit = np.cos(angle_max) if adaptive else -np.inf
+            for j in np.flatnonzero(changes_side):
+                i = idx[j]
+                searches.append((j, _cross_interface(
+                    interfaces, side[i], p[i], t[i], values[i][-1], ds[i], ds_min,
+                    sign[i], step, angle_limit, feature)))
+        elif adaptive:
+            for j in np.flatnonzero((failed == _OK) & at_min & sharp):
+                i = idx[j]
+                searches.append((j, _interface_step(p[i], t[i], ds[i], sign[i])))
+        search_results = _run_interface_searches(probe, searches)
         for j, i in enumerate(idx):
             if failed[j] != _OK:
                 if not at_min[j]:
@@ -666,10 +705,7 @@ def trace_field_lines(
             crossed = False
             if side is not None:
                 if changes_side[j]:
-                    got = _cross_interface(probe, interfaces, side[i], p[i], t[i], values[i][-1],
-                                           ds[i], ds_min, sign[i], step,
-                                           np.cos(angle_max) if adaptive else -np.inf,
-                                           feature)
+                    got = search_results[j]
                     if got[0] in ("stop", "retry"):
                         if got[0] == "retry" and not at_min[j]:
                             ds[i] = max(ds_min, 0.5 * ds[i])
@@ -696,11 +732,11 @@ def trace_field_lines(
                         reason[i] = "unresolved_turn"
                         active[i] = False
                         continue
-            if not crossed and adaptive and (angle[j] > angle_max or chord[j] < 0.5 * ds[i]):
+            if not crossed and adaptive and sharp[j]:
                 if not at_min[j]:
                     ds[i] = max(ds_min, 0.5 * ds[i])
                     continue
-                jump = _interface_step(probe, p[i], t[i], ds[i], sign[i]) if side is None else None
+                jump = search_results.get(j)
                 if jump is not None and arc[i] - last_jump[i] <= 1.0001 * ds_min:
                     # Two jumps within one minimum step: the interface geometry is finer.
                     reason[i] = "unresolved_turn"

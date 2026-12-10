@@ -62,10 +62,12 @@ def b_cube_local(p):
 
 
 def check_closed_form():
+    import ngsolve as ng
     import radia
     mag = radia.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
     P = np.random.default_rng(0).uniform(-4 * HALF, 4 * HALF, (40, 3))
-    ref = np.asarray(radia.Field(mag, "b", P.tolist()), float).reshape(-1, 3)
+    with ng.TaskManager():
+        ref = np.asarray(radia.Field(mag, "b", P.tolist()), float).reshape(-1, 3)
     radia.UtiDelAll()
     err = np.abs(b_cube_local(P) - ref).max() / np.abs(ref).max()
     if err > 1e-9:

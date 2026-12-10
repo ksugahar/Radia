@@ -38,6 +38,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
+import ngsolve as ng
 import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
@@ -115,8 +116,9 @@ def main():
         # full on-axis + off-axis target set)
         radia.UtiDelAll()
         cont = radia.ObjCnt([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
-        Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
-                        dtype=float).reshape(-1, 3)[:, 2]
+        with ng.TaskManager():
+            Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
+                            dtype=float).reshape(-1, 3)[:, 2]
         cont_res = float(np.linalg.norm(Bc - B_target) / np.linalg.norm(B_target))
         radia.UtiDelAll()
 
@@ -142,8 +144,9 @@ def main():
         coil = radia.ObjCnt([ring(a, zc, cur) for zc, cur in wires])
         zc = np.linspace(-dsv, dsv, 41)
         axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
-        Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
-                        dtype=float).reshape(-1, 3)[:, 2]
+        with ng.TaskManager():
+            Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
+                            dtype=float).reshape(-1, 3)[:, 2]
         G_fit = float(np.dot(zc, Bz) / np.dot(zc, zc))
         nonlin = float(np.max(np.abs(Bz - G_fit * zc)) / (np.max(np.abs(Bz)) + 1e-30))
         print(f"discrete wire coil: fitted dBz/dz = {G_fit:.4g} (per unit psi)")
@@ -159,8 +162,9 @@ def main():
         z_g = np.linspace(-dsv, dsv, 41)
         RG, ZG = np.meshgrid(rho_g, z_g, indexing="ij")
         vol = np.column_stack([RG.ravel(), np.zeros(RG.size), ZG.ravel()])
-        Bz_vol = np.asarray(radia.Field(coil, "b", vol.tolist()),
-                            dtype=float).reshape(-1, 3)[:, 2]
+        with ng.TaskManager():
+            Bz_vol = np.asarray(radia.Field(coil, "b", vol.tolist()),
+                                dtype=float).reshape(-1, 3)[:, 2]
         target_vol = G_fit * ZG.ravel()        # design field at the fitted gradient
         scale = np.max(np.abs(Bz_vol)) + 1e-30
         vol_nonunif = float(np.max(np.abs(Bz_vol - target_vol)) / scale)

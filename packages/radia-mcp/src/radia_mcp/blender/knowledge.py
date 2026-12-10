@@ -100,7 +100,8 @@ numbers (interpolation must be CONSTANT only; region bbox equals the
 dataset), not by a vision judgement.
 
 ## Field lines (blender_field_lines)
-Trace with radia.field_lines.trace_field_lines, write with
+For a radia.Field source, wrap the trace in ngsolve.TaskManager() to enable
+parallel field evaluation. Trace with radia.field_lines.trace_field_lines, write with
 radia.field_lines.write_field_lines_h5, then call blender_field_lines.  Gmsh is
 not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 

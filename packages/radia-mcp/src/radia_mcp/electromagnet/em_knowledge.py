@@ -926,7 +926,9 @@ pts = np.column_stack([R_ref * np.cos(theta),
                        np.zeros(N_pts)])
 
 # Get field at sample points
-B = radia.Field(container, 'b', pts)
+import ngsolve
+with ngsolve.TaskManager():
+    B = radia.Field(container, 'b', pts)
 
 # Complex field: By + i*Bx
 B_complex = B[:, 1] + 1j * B[:, 0]

@@ -273,8 +273,8 @@ if "Field" in globals():
         container sums every registered body plus its ordinary Radia sources.
         Other Radia objects call the ordinary C++ ``Field`` unchanged.
 
-        The caller owns ``with ngsolve.TaskManager():`` when evaluating a
-        solved mesh-backed HDiv-VIM object.
+        Wrap large batches in ``ngsolve.TaskManager()`` for parallel evaluation.
+        Calls outside a task region run serially.
         """
         try:
             from radia.vim import _radsolve

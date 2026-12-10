@@ -23,14 +23,17 @@ def test_batch_matches_scalar(selector):
     points = np.random.default_rng(2048).uniform(-0.5, 0.5, (3, 128)).T
     points[:4] *= 0.1
     expected = np.asarray([radia.Field(source, selector, p) for p in points])
+    serial = radia.Field(source, selector, points)
     with ng.TaskManager():
-        actual = radia.Field(source, selector, points)
-    assert actual.shape == expected.shape
-    difference = np.linalg.norm(actual - expected)
-    reference = np.linalg.norm(expected)
-    assert difference <= 1e-14 * reference, (
-        f"{selector}: difference {difference:.3e}, reference norm {reference:.3e}"
-    )
+        parallel = radia.Field(source, selector, points)
+        small = radia.Field(source, selector, points[:2])
+    for actual, want in ((serial, expected), (parallel, expected), (small, expected[:2])):
+        assert actual.shape == want.shape
+        difference = np.linalg.norm(actual - want)
+        reference = np.linalg.norm(want)
+        assert difference <= 1e-14 * reference, (
+            f"{selector}: difference {difference:.3e}, reference norm {reference:.3e}"
+        )
     assert radia.Field(source, selector, points[:0]).shape == expected[:0].shape
 
 
@@ -63,3 +66,12 @@ assert len(threads) == len(points) and set(threads) == {caller}, set(threads)
     completed = subprocess.run([sys.executable, "-c", code], env=env,
                                text=True, capture_output=True, timeout=30)
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_field_binding_does_not_own_task_region():
+    """Guards: a Field call never starts a task pool, regardless of point count."""
+    source = Path(__file__).resolve().parents[1] / "src/lib/radia_pybind.cpp"
+    binding = source.read_text(encoding="utf-8").split("namespace radia_field {", 1)[1]
+    binding = binding.split("} // namespace radia_field", 1)[0]
+    assert "RegionTaskManager" not in binding
+    assert "EnterTaskManager" not in binding
