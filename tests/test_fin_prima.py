@@ -400,6 +400,10 @@ def test_shifted_multiport_prima_projects_dense_branch_energy():
     B = np.vstack((np.zeros((n, 2)), drives[keep]))
     V = reduced["V"]
 
+    # The basis must contain both independent shifted port start vectors.
+    start = np.linalg.solve(G + 2 * math.pi * F_OP * E, B)
+    np.testing.assert_allclose(V @ (V.T @ start), start, rtol=0,
+                               atol=1e-12 * np.linalg.norm(start))
     assert reduced["q"] == 7
     np.testing.assert_allclose(reduced["E"], V.T @ E @ V, rtol=1e-12, atol=1e-22)
     np.testing.assert_allclose(reduced["G"], V.T @ G @ V, rtol=1e-12, atol=1e-15)
