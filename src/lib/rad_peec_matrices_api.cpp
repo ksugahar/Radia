@@ -58,9 +58,11 @@ py::dict PrimaReduceToDict(const peec_prima::PortModelInput& in, std::size_t ord
 #if defined(HAVE_LAPACK) && defined(RADIA_BLAS_MKL)
         // The caller's TaskManager budget also applies while its workers are suspended.
         struct LocalBlasThreads {
-            int previous = radia_blas_set_num_threads_local(GetMaxThreads());
+            int previous;
+            explicit LocalBlasThreads(int threads)
+                : previous(radia_blas_set_num_threads_local(threads)) {}
             ~LocalBlasThreads() { radia_blas_set_num_threads_local(previous); }
-        } blas_threads;
+        } blas_threads(in.n_branch >= 1024 ? GetMaxThreads() : 1);
 #endif
         r = peec_prima::Reduce(in, order, s0);
     }
