@@ -16,6 +16,10 @@ on:
         description: Include slow tests in the optional validation suite
         type: boolean
         default: false
+      diagnose_test:
+        description: Record only the H-matrix exactness diagnostic for this pytest node
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -29,6 +33,7 @@ jobs:
       RUN_VALIDATION_TESTS: ${{ inputs.run_validation_test || inputs.full_slow }}
       RUN_ADOPTED_VALIDATION: ${{ inputs.run_adopted_validation }}
       RUN_SLOW_TESTS: ${{ inputs.full_slow }}
+      DIAGNOSE_TEST: ${{ inputs.diagnose_test }}
     steps:
       - uses: actions/checkout@v4
       - name: Build and test the Linux CPU wheel
@@ -41,6 +46,7 @@ jobs:
           path: ${{ runner.temp }}/radia-linux/evidence
           if-no-files-found: error
       - name: Upload the passing wheel
+        if: success() && inputs.diagnose_test == ''
         uses: actions/upload-artifact@v4
         with:
           name: radia-linux-cpu-wheel

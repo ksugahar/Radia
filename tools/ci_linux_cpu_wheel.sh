@@ -20,6 +20,9 @@ if [[ ${1:-} != --container ]]; then
     work=${RUNNER_TEMP:?}/radia-linux
     mkdir -p "$work/evidence"
     exec > >(tee "$work/evidence/build-step.log") 2>&1
+    if [[ -n ${DIAGNOSE_TEST:-} ]]; then
+        lscpu > "$work/evidence/runner-lscpu.txt"
+    fi
     image=quay.io/pypa/manylinux_2_28_x86_64@sha256:7b5703aadd717d6713068e4b088f2112377b303ca887904d560361a1d1e753ad
     docker pull "$image"
     digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
@@ -31,6 +34,7 @@ if [[ ${1:-} != --container ]]; then
     docker run --rm --pull=never --cpus="$cpus" -v "$PWD:/source" -v "$work:/job" \
         -w /source -e BUILD_JOBS="$cpus" -e GITHUB_SHA -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
         -e INTEL_COMPILER_PACKAGE -e RUN_VALIDATION_TESTS -e RUN_SLOW_TESTS -e RUN_ADOPTED_VALIDATION \
+        -e DIAGNOSE_TEST \
         "$image_id" bash tools/ci_linux_cpu_wheel.sh --container 2>&1 | tee "$work/evidence/runner.log"
     exit
 fi

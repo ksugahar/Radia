@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 from ci_fork_wheels import digest
+from ci_linux_hmatrix_diagnostic import NODE, diagnose
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = Path("/job")
@@ -91,6 +92,9 @@ def suite_counts(path):
 
 
 def test():
+    diagnostic = os.environ.get("DIAGNOSE_TEST", "")
+    if diagnostic and diagnostic != NODE:
+        raise ValueError("diagnose_test must name the authorized H-matrix pytest node")
     wheel = only_wheel(JOB / "wheelhouse")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     report = {
@@ -120,6 +124,11 @@ def test():
         python("-I", "-m", "pip", "check")
         env = dict(os.environ, RADIA_TEST_INSTALLED_WHEEL="1", RADIA_STANDALONE_TESTS="1",
                    RADIA_VALIDATION_HOST_ROLE="cpu_validation")
+        if diagnostic:
+            report["mode"] = "diagnostic"
+            env.update(RADIA_TESTS_ALLOW_PARTIAL="0", RADIA_TEST_NGSOLVE_THREADS="1")
+            report["diagnostic"] = diagnose(EVIDENCE / "hmatrix-diagnostic", env)
+            return
         native = EVIDENCE / "native-smoke.xml"
         python("tools/run_test_tier.py", "--profile", "native-smoke", "--verbose",
                "--junitxml", native, env=env)
