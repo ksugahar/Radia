@@ -2769,7 +2769,7 @@ environment. The optional GPU agreement CI lane runs on that host. Validate
 Python GPU on GB200 outside CI. Compare end-to-end speed with 16 Grace CPU
 cores on the same GB200 node, with identical inputs in the same job. Run Linux
 x86 CPU checks on the x86 partition. Simulink CPU MEX work follows in its own
-phase on the build host. The CUDA MEX release build is paused.
+phase on the build host. The CUDA MEX build is paused for releases.
 
 ### NGSolve for hosted Windows CI
 
