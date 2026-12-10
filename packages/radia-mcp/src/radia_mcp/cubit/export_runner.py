@@ -118,7 +118,7 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
                timeout_s: float = 1800.0,
                kelvin: dict[str, Any] | None = None,
                kelvin_pairs: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Export ``journal`` to a curved ``.vol`` through the isolated worker.
+    """Export a saved Cubit model or an authoring journal to a curved VOL.
 
     Returns the worker's status JSON (companion record and sha256 included)
     with the probe and command line added.  Raises
@@ -250,9 +250,14 @@ def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
         if status.get("status") == "ok":
             problem = _verify_outputs(status, token, staged, staged_companion, run.returncode)
             if not problem:
-                problem = _publish(status, token, ((staged, out), (staged_companion, companion_path)))
+                pairs = ((staged, out), (staged_companion, companion_path))
+                if status.get("generated_cub5"):
+                    pairs += ((Path(str(staged) + ".cub5"), Path(str(out) + ".cub5")),)
+                problem = _publish(status, token, pairs)
                 if not problem:
                     status.update({"vol": str(out), "companion_json": str(companion_path)})
+                    if status.get("generated_cub5"):
+                        status["source_cub5"] = str(pairs[-1][1])
             if problem:
                 status.update({"status": "error", "error_type": "WorkerOutputMismatch", "error": problem})
     except BaseException as exc:
@@ -362,4 +367,8 @@ def _verify_outputs(status: dict[str, Any], token: str, out: Path, companion: Pa
         return f"{companion} is not valid JSON: {error}"
     if record != status.get("companion"):
         return f"{companion} does not match the companion record the worker reported"
+    if status.get("generated_cub5"):
+        source = Path(str(out) + ".cub5")
+        if not source.is_file() or _sha256(source) != record.get("provenance", {}).get("cub5_sha256"):
+            return f"{source} does not match the recorded Cubit source"
     return None

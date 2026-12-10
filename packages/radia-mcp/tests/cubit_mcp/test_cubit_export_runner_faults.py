@@ -223,3 +223,26 @@ def test_corrupt_companion_with_matching_hash_is_a_protocol_error(tmp_path, monk
     assert "not valid JSON" in out["error"], out
     assert not (tmp_path / "m.vol").exists() and not (tmp_path / "m.vol.json").exists()
     assert _leftovers(tmp_path) == []
+
+@pytest.mark.parametrize("tampered", [False, True])
+def test_generated_cub5_publication_verifies_source_hash(tmp_path, tampered):
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    out = stage / "model.vol"
+    companion = stage / "model.vol.json"
+    source = stage / "model.vol.cub5"
+    out.write_bytes(b"converted mesh")
+    source.write_bytes(b"saved Cubit model")
+    source_hash = runner._sha256(source)
+    record = {"provenance": {"cub5_sha256": source_hash}}
+    companion.write_text(json.dumps(record), encoding="utf-8")
+    status = {
+        "token": "this-run", "generated_cub5": True, "companion": record,
+        "sha256": runner._sha256(out), "companion_sha256": runner._sha256(companion),
+    }
+    if tampered:
+        source.write_bytes(b"modified Cubit model")
+    pairs = tuple((path, tmp_path / path.name) for path in (out, companion, source))
+    problem = runner._publish(status, "this-run", pairs)
+    assert bool(problem) == tampered
+    assert all(dest.is_file() != tampered for _, dest in pairs)

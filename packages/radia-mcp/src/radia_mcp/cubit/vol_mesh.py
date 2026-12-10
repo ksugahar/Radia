@@ -9,7 +9,7 @@ another order, for a p-convergence study without exporting again:
     import ngsolve                     # the fork NGSolve the module was built against
     import cubit
     cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
-    cubit.cmd('playback "model.jou"')
+    cubit.cmd('open "model.cub5"')
     from radia_mcp.cubit import vol_mesh
     ngmesh = vol_mesh.mesh_from_cubit(order=2)
     mesh = ngsolve.Mesh(ngmesh)
@@ -44,7 +44,7 @@ def _native():
     return importlib.import_module("radia.cubit_to_netgen")
 
 
-def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
+def _options(kelvin, kelvin_match, periodic):
     from radia_mcp.cubit import kelvin as _kelvin
     from radia_mcp.cubit.vol_export import periodic_arguments
 
@@ -69,8 +69,14 @@ def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
         contract.boundary_pairs = [
             tuple(map(int, pair.split(":"))) for pair in str(periodic["periodic_patches"]).split(",")
         ]
+    return contract, translation, match
+
+
+def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
+    options = _options(kelvin, kelvin_match, periodic)
+    native = _native()
     operation = native.build_with_metadata if metadata else native.build
-    return operation(int(order), contract, translation, match)
+    return operation(int(order), *options)
 
 
 def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match: float | None = None,

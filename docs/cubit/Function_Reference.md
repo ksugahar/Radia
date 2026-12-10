@@ -51,7 +51,6 @@ writes the `.vol` and its `.vol.json` companion.
 from radia import cubit_to_netgen
 mesh = cubit_to_netgen.build(order=2, periodic=None,
                              kelvin_translation=None, kelvin_match=None)
-mesh.Save("model.vol")
 ```
 
 Converts the current Cubit model to an in-memory Netgen mesh with high-order
@@ -79,10 +78,27 @@ mesh, info = cubit_to_netgen.build_with_metadata(3)
 Same arguments as `build`, but `order` has no default. Returns the mesh and a
 dict with `export_passed`, `n_elements`, `n_points`, `order`, `materials`,
 `boundaries`, `mesh_only_materials`, `edges` and `curving`, plus
-`periodic_identification` when a periodic or Kelvin group was written. The
-`cubit_export_vol` worker writes this dict (with `export_time_s`) as the
-`.vol.json` companion. It raises when the model has `kelvin_int` /
+`periodic_identification` when a periodic or Kelvin group was written. It raises when the model has `kelvin_int` /
 `kelvin_ext` boundaries but no Kelvin pair was given.
+
+### Save
+
+```python
+receipt = cubit_to_netgen.Save("model.cub5", "model.vol", order=2)
+```
+
+Open the saved Cubit model in the initialized headless session and convert
+it to a fresh VOL and `model.vol.json` companion. Save the source with
+Cubit's `save as "model.cub5" journal` while recording to keep the authoring
+commands with the geometry and mesh. The companion records the source
+and VOL hashes, a hash of the UTF-8 journal commands joined by LF when
+present, software versions, platform, and conversion options alongside
+the counts and CAD measures. Run `check-vol` with the model's label
+contract before using the VOL.
+
+The export worker uses this operation for saved models. When a journal
+authors the model during export, the worker retains the generated Cubit
+source beside the other outputs as `model.vol.cub5`.
 
 ### curve
 
