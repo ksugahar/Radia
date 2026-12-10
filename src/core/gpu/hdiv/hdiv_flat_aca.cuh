@@ -247,7 +247,7 @@ template<class Entry>__device__ inline void acaReadRow(const Entry& entry,const 
 template<class Entry>__device__ inline void acaReadColumn(const Entry& entry,const AcaLeafState& L,std::size_t j,double*,double* out){
     for(auto r=std::size_t(threadIdx.x);r<L.rows;r+=acaThreads)out[r]=entry(L,r,j);__syncthreads();}
 // One host of the permuted charge order.
-struct AcaHostStart {std::size_t start;int host;};
+struct AcaHostStart {std::size_t start;int host,count;};
 // One charge against every charge of a run of hosts. Near terms read the table. Far terms take the potential of the
 // fixed charge at the quadrature points of each host once and contract it with that host's densities, so the double
 // sum runs per host, where entry by entry it runs per charge of that host. Every term keeps the rule, the fold and the
@@ -538,7 +538,7 @@ __global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,
 }
 
 // A dense leaf as a grid of directed host pairs.
-struct AcaPairSpan {std::size_t row,column,columns,offset,firstPair,rowHost,columnHost,columnHosts;};
+struct AcaPairSpan {std::size_t row,column,rows,columns,offset,firstPair,rowHost,columnHost,columnHosts;};
 // All terms of one directed host pair. Each term, direct or image, reads the table when near; a far one evaluates its
 // tensor block once, where entry by entry it would repeat the double sum for every charge pair. A far image term folds
 // both directed blocks, like the entry route and the CPU GetHexSymBlock. Collective over the block.
@@ -576,17 +576,24 @@ __global__ void acaPairCost(HexDevice d,const AcaHostStart* hosts,const AcaPairS
     cost[item]=static_cast<unsigned char>((farTerms<63?farTerms:63)<<2|(hexCell(d,t)?2:0)|(hexCell(d,h)?1:0));order[item]=unsigned(item);
 }
 __global__ void __launch_bounds__(hexThreads) acaDensePairs(HexDevice d,const AcaHostStart* hosts,const AcaPairSpan* spans,std::size_t count,const double* sigma,
-        const unsigned* order,std::size_t first,std::size_t items,double* scratch,std::size_t stride,std::size_t blockEntries,double* coefficients,int* invalid){
+        const unsigned* order,const std::size_t* perm,std::size_t first,std::size_t items,double* scratch,std::size_t stride,std::size_t blockEntries,double* coefficients,int* invalid){
     for(std::size_t slot=first+blockIdx.x;slot<first+items;slot+=gridDim.x){const std::size_t item=order[slot];
         std::size_t lo=0,hi=count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].firstPair<=item)lo=mid;else hi=mid;}
         const AcaPairSpan s=spans[lo];const auto local=item-s.firstPair;
         const AcaHostStart target=hosts[s.rowHost+local/s.columnHosts],source=hosts[s.columnHost+local%s.columnHosts];
         const int t=target.host,h=source.host,nT=d.count[t],nS=d.count[h];
         double* sum=scratch+std::size_t(blockIdx.x)*stride;acaHostPairTerms(d,t,h,nT,nS,sum,blockEntries,invalid);
-        const auto base=s.offset+(target.start-s.row)*s.columns+(source.start-s.column);
-        for(int e=threadIdx.x;e<nT*nS;e+=blockDim.x){const int lt=e/nS,ls=e%nS;const auto a=std::size_t(d.first[t]+lt),b=std::size_t(d.first[h]+ls);
-            const double value=sum[e]*((1./sigma[a])*(1./sigma[b]));if(!isfinite(value))atomicExch(invalid,1);
-            coefficients[base+std::size_t(lt)*s.columns+ls]=value;}
+        const auto row=max(target.start,s.row),column=max(source.start,s.column);
+        const auto rows=min(target.start+target.count,s.row+s.rows)-row;
+        const auto columns=min(source.start+source.count,s.column+s.columns)-column;
+        for(std::size_t e=threadIdx.x;e<rows*columns;e+=blockDim.x){
+            const auto i=row+e/columns,j=column+e%columns,a=perm[i],b=perm[j];
+            const auto lt=a-std::size_t(d.first[t]),ls=b-std::size_t(d.first[h]);
+            if(lt>=std::size_t(nT)||ls>=std::size_t(nS)){atomicExch(invalid,1);continue;}
+            const double value=sum[lt*nS+ls]*((1./sigma[a])*(1./sigma[b]));
+            if(!isfinite(value))atomicExch(invalid,1);
+            coefficients[s.offset+(i-s.row)*s.columns+j-s.column]=value;
+        }
         __syncthreads();
     }
 }
@@ -680,7 +687,8 @@ class FlatAcaOracle {
         const auto n=block.charges();const int cellHosts=int(block.cellCount());
         hostAt.assign(n+1,0);
         for(std::size_t i=0;i<n;++i){const auto a=partition.permutation[i];const int g=block.kind[a]==0?block.host[a]:cellHosts+block.host[a];
-            if(hosts.empty()||hosts.back().host!=g)hosts.push_back({i,g});
+            if(hosts.empty()||hosts.back().host!=g)hosts.push_back({i,g,0});
+            ++hosts.back().count;
             hostAt[i]=hosts.size()-1;}
         hostAt[n]=hosts.size();
     }
@@ -819,13 +827,12 @@ class FlatAcaOracle {
             acaSigmaHosts<<<unsigned(std::min(blocks,here)),hexThreads,0,stream>>>(device,sigma.data,item,here,scratch.data,stride,blockEntries,prepared.invalid.data);
             check(cudaGetLastError());check(cudaStreamSynchronize(stream));++launches;pace.end();item+=here;}
     }
-    void fillDenseHosts(const Plan& p,double* coefficients,cudaStream_t residentStream){
+    void fillDenseHosts(const Plan& p,double* coefficients,const std::size_t* devicePermutation,cudaStream_t residentStream){
         std::size_t hostBytes=0;uploadHosts(hostBytes);const auto& hosts=hostStarts;
         HostVector<AcaPairSpan> spans{HostFaultAllocator<AcaPairSpan>("aca.dense-pair-spans")};std::size_t pairs=0;
         for(const auto& s:p.deferredDense){const auto rowHost=hostAt[s.row],columnHost=hostAt[s.column];
-            if(hosts[rowHost].start!=s.row||hosts[columnHost].start!=s.column)throw std::invalid_argument("ACA dense leaf does not start at a host");
-            const auto rowHosts=hostAt[s.row+s.rows]-rowHost,columnHosts=hostAt[s.column+s.columns]-columnHost;
-            spans.push_back({s.row,s.column,s.columns,s.offset,pairs,rowHost,columnHost,columnHosts});pairs=flatSum(pairs,checkedProduct(rowHosts,columnHosts));}
+            const auto rowHosts=hostAt[s.row+s.rows-1]+1-rowHost,columnHosts=hostAt[s.column+s.columns-1]+1-columnHost;
+            spans.push_back({s.row,s.column,s.rows,s.columns,s.offset,pairs,rowHost,columnHost,columnHosts});pairs=flatSum(pairs,checkedProduct(rowHosts,columnHosts));}
         const std::size_t blockEntries=hostBlockEntries(),stride=hostStride();
         const std::size_t blocks=processors();
         flatReserve(flatSum(checkedProduct(spans.size(),sizeof(AcaPairSpan)),checkedProduct(checkedProduct(blocks,stride),sizeof(double))),
@@ -845,7 +852,7 @@ class FlatAcaOracle {
             check(cudaStreamSynchronize(residentStream));}
         HexLaunchPace pace(blocks);
         for(std::size_t item=0;item<pairs;){const auto here=pace.begin(pairs-item);
-            acaDensePairs<<<unsigned(std::min(blocks,here)),hexThreads,0,residentStream>>>(prepared.hexPrepared.d,deviceHosts.data,deviceSpans.data,spans.size(),sigma.data,order.data,item,here,scratch.data,stride,blockEntries,coefficients,prepared.invalid.data);
+            acaDensePairs<<<unsigned(std::min(blocks,here)),hexThreads,0,residentStream>>>(prepared.hexPrepared.d,deviceHosts.data,deviceSpans.data,spans.size(),sigma.data,order.data,devicePermutation,item,here,scratch.data,stride,blockEntries,coefficients,prepared.invalid.data);
             check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));++launches;pace.end();item+=here;}
     }
 public:
@@ -897,14 +904,39 @@ public:
         Buffer<std::size_t> perm;perm.upload(partition.permutation);
         transfers.push_back({"aca_permutation","H2D",checkedProduct(n,sizeof(std::size_t))});
         const std::size_t hostStride=prepared.hex&&!admissible.empty()?hostRowWork():0;
-        const auto hostWork=checkedProduct(hostStride,acaHostWarps);
-        if(hostWork)uploadHosts(live);
+        if(hostStride)uploadHosts(live);
         const bool directHost=prepared.hex&&block.hostTypes.empty()&&block.images.empty();
-        if(directHost)stats.hexAcaSpecializedLeaves=admissible.size();
+        // The ACA row kernel assumes whole hosts in native mode order. The
+        // shared HACApK plan may slice or reorder those modes. Use the native
+        // per-entry evaluator for those leaves without changing their owner.
+        HostVector<unsigned char> safeRun(hostStarts.size(),0);
+        HostVector<int> nativeFirst,nativeCount,nativeHost;
+        int nativeOrder=0;
+        if(hostStride)HexPrepared::layout(block,nativeFirst,nativeCount,nativeHost,nativeOrder);
+        if(hostStride)for(std::size_t run=0;run<hostStarts.size();++run){
+            const auto& h=hostStarts[run];
+            bool valid=h.count==nativeCount[h.host];
+            for(int k=0;k<h.count&&valid;++k)
+                valid=partition.permutation[h.start+k]==std::size_t(nativeFirst[h.host]+k);
+            safeRun[run]=valid;
+        }
+        auto complete=[&](std::size_t start,std::size_t count){
+            if(!hostStride)return false;
+            const auto begin=hostAt[start],end=hostAt[start+count-1]+1;
+            return hostStarts[begin].start==start &&
+                hostStarts[end-1].start+hostStarts[end-1].count==start+count &&
+                std::all_of(safeRun.begin()+begin,safeRun.begin()+end,[](unsigned char v){return v!=0;});
+        };
+        auto batchHost=[&](std::size_t index){
+            const auto& b=partition.blocks[index];
+            return complete(b.row,b.rows)&&complete(b.column,b.columns);
+        };
         for(std::size_t first=0;first<admissible.size();){
             // Bounded batch: U, V, residual row and used flags per leaf.
             HostVector<AcaLeafState> states{HostFaultAllocator<AcaLeafState>("aca.states")};std::size_t scratch=0;
-            for(;first<admissible.size();++first){const auto& b=partition.blocks[admissible[first]];
+            const bool useHosts=batchHost(admissible[first]);
+            const auto hostWork=useHosts?checkedProduct(hostStride,acaHostWarps):0;
+            for(;first<admissible.size()&&batchHost(admissible[first])==useHosts;++first){const auto& b=partition.blocks[admissible[first]];
                 // The rank of a leaf cannot pass its smaller side.
                 const auto leafRank=std::min({maxRank,b.rows,b.columns});const auto need=checkedProduct(b.rows+b.columns,leafRank)+b.columns+b.rows+hostWork;
                 if(!states.empty()&&checkedProduct(scratch+need,sizeof(double))>batchScratchBytes)break;
@@ -919,9 +951,10 @@ public:
             flatReserve(batchBytes,"Flat ACA batch scratch would exceed the GPU reserve");peakScratch=std::max(peakScratch,batchBytes);
             Buffer<double> work;work.allocate(scratch);
             HostVector<int> ranks;
-            if(directHost)
+            if(useHosts&&directHost){
+                stats.hexAcaSpecializedLeaves+=states.size();
                 ranks=runLeaves(AcaHostEntry<true>{prepared.hexPrepared.d,perm.data,sigma.data,deviceHosts.data,hostStride},states,options.eps,work,scratch);
-            else if(prepared.hex)
+            }else if(useHosts)
                 ranks=runLeaves(AcaHostEntry<false>{prepared.hexPrepared.d,perm.data,sigma.data,deviceHosts.data,hostStride},states,options.eps,work,scratch);
             else
                 ranks=runLeaves(AcaGramEntry{device,perm.data,sigma.data},states,options.eps,work,scratch);
@@ -973,7 +1006,7 @@ public:
         }
         const auto denseStarted=std::chrono::steady_clock::now();
         if(!p.deferredDense.empty()){
-            if(prepared.hex)fillDenseHosts(p,coefficients,residentStream);else fillDenseEntries(p,coefficients,devicePermutation,residentStream);
+            if(prepared.hex)fillDenseHosts(p,coefficients,devicePermutation,residentStream);else fillDenseEntries(p,coefficients,devicePermutation,residentStream);
             if((invalidCode=prepared.flag(residentStream,transfers,"dense_flag"))!=0)throw std::runtime_error("Flat ACA dense leaf produced a nonfinite entry");
         }
         check(cudaMemcpyAsync(scale,sigma.data,n*sizeof(double),cudaMemcpyDeviceToDevice,residentStream));
