@@ -115,13 +115,16 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
         heat_flux_boundaries="surface", cell_factory=cell_factory,
         esim_tolerance=1e-4, power_tolerance=1e-4,
         geometry_tolerance=0.0015, dt=0.1, t_end=3*0.1, h_conv=0,
-        linear_solver="sparsecholesky", _write_solution=False)
+        linear_solver="sparsecholesky", probe_point=(0.018, 0.02),
+        _write_solution=False)
     if not real_cell:
         with pytest.raises(RuntimeError, match="did not converge in impedance and power"):
             solve_peec_axisym_esim_heat(**options, max_esim_iterations=1)
     result = solve_peec_axisym_esim_heat(**options, max_esim_iterations=30)
     assert result["q_source"] == "axisymmetric-peec-bem-esim"
     assert result["n_steps"] == 3
+    assert len(result["step_wall_seconds"]) == 3
+    assert result["T_probe_history_C"][-1] > result["T_probe_history_C"][0]
     assert result["q_surf_int_W"] > 0
     assert result["q_surf_int_W"] == pytest.approx(
         result["qsurf_projection"]["meridian_esim"]["power_W"])
