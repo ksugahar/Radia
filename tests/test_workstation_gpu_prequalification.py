@@ -128,3 +128,27 @@ def test_compiler_diagnostics_export_beside_receipt(tmp_path, gate_module):
     logs = tmp_path / "artifact/logs"
     assert (logs / "cuda-100/compile.log").read_text(encoding="utf-8") == "compiler diagnostic"
     assert not (logs / "cuda-100/private-build.json").exists()
+
+def test_agreement_measurements_reach_upload_receipt(tmp_path, gate_module):
+    from xml.etree import ElementTree as ET
+
+    work = tmp_path / "result"
+    work.mkdir()
+    report = work / "agreement.xml"
+    root = ET.Element("testsuite")
+    properties = ET.SubElement(ET.SubElement(root, "testcase"), "properties")
+    comparisons = [
+        {"quantity": "solution", "relative": 1e-12, "limit": 1e-8},
+        {"quantity": "residual", "relative": 1e-13, "limit": 1e-11},
+    ]
+    ET.SubElement(properties, "property", name="agreement_comparisons", value=json.dumps(comparisons))
+    ET.ElementTree(root).write(report)
+    details = gate_module.agreement_comparisons(report)
+    (work / "result.json").write_text(json.dumps({"steps": {
+        "gpu_agreement": {"status": "passed", "details": details},
+    }}), encoding="utf-8")
+    gate_module.export_ci_artifact(tmp_path, work, "a" * 40)
+    artifact = json.loads((tmp_path / "artifact/result.json").read_text(encoding="utf-8"))
+    assert artifact["steps"]["gpu_agreement"] == {
+        "status": "passed", "comparisons": comparisons, "worst_relative_difference": comparisons[0],
+    }

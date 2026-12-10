@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.metadata as metadata
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -62,6 +63,25 @@ def require_test_passes(path):
                         for tag in ("skipped", "failure", "error")):
         raise RuntimeError("Selected tests must execute and pass without skips")
     return len(cases)
+
+
+def agreement_comparisons(report):
+    """Read the comparisons and existing limits recorded by each agreement test."""
+    comparisons = []
+    for case in ET.parse(report).findall(".//testcase"):
+        for prop in case.findall("./properties/property[@name='agreement_comparisons']"):
+            for metric in json.loads(prop.attrib["value"]):
+                quantity = metric["quantity"]
+                relative, limit = float(metric["relative"]), float(metric["limit"])
+                if (not re.fullmatch(r"[a-zA-Z0-9_]+", quantity)
+                        or not math.isfinite(relative) or not math.isfinite(limit)
+                        or relative < 0 or limit < 0):
+                    raise ValueError("Invalid numerical agreement measurement")
+                comparisons.append({"quantity": quantity, "relative": relative, "limit": limit})
+    if not comparisons:
+        raise RuntimeError("Agreement tests must report the compared quantities and limits")
+    return {"comparisons": comparisons,
+            "worst_relative_difference": max(comparisons, key=lambda metric: metric["relative"])}
 
 
 def bound_windows_job():
@@ -225,8 +245,9 @@ def export_ci_artifact(scratch, output, source):
             diagnostic = diagnostic or details
         if isinstance(details, dict):
             diagnostic = diagnostic or details.get("output")
-            if "count" in details:
-                entry["count"] = details["count"]
+            for key in ("count", "comparisons", "worst_relative_difference"):
+                if key in details:
+                    entry[key] = details[key]
             if "receipts" in details:
                 entry["receipts"] = {
                     file: {key: build[key] for key in (
@@ -311,7 +332,10 @@ def main():
     def tests(name, nodes):
         report = work / (name + ".xml")
         log = run(sys.executable, "-m", "pytest", "-q", "--junitxml", report, *nodes)
-        return {"count": require_test_passes(report), "output": log}
+        details = {"count": require_test_passes(report), "output": log}
+        if name == "gpu_agreement":
+            details.update(agreement_comparisons(report))
+        return details
 
     matlab = args.matlab_root.resolve()
     cuda = matlab / "sys/cuda/win64/cuda"

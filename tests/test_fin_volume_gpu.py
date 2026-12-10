@@ -8,6 +8,7 @@ the host CRT by a few ulp per entry, so agreement is to 1e-9 relative.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -29,19 +30,28 @@ def pair():
     return solve_fin_volume(step, backend="cpu", **KW), solve_fin_volume(step, backend="gpu", **KW)
 
 
-def test_gpu_matches_cpu_on_identical_bars(pair):
+def test_gpu_matches_cpu_on_identical_bars(pair, request):
     cpu, gpu = pair
     meta = gpu["gpu"]
+    relative_limit = 1e-9
+    residual_limit = 1e-6
     assert gpu["backend"] == "gpu" and meta["backend"] == "gpu", meta
-    assert meta["true_relative_residual"] <= 1e-6, meta
-    assert meta["kcl_relative_residual"] <= 1e-6, meta
+    assert meta["true_relative_residual"] <= residual_limit, meta
+    assert meta["kcl_relative_residual"] <= residual_limit, meta
     assert gpu["true_residual"]["kcl_relative"] == meta["kcl_relative_residual"], gpu["true_residual"]
+    comparisons = []
     for key in ("R_ohm", "L_H"):
-        assert abs(gpu[key] - cpu[key]) <= 1e-9 * abs(cpu[key]), (key, gpu[key], cpu[key])
-    di = np.linalg.norm(gpu["current"] - cpu["current"]) / np.linalg.norm(cpu["current"])
-    assert di <= 1e-9, di
+        difference = abs(gpu[key] - cpu[key])
+        reference = abs(cpu[key])
+        assert difference <= relative_limit * reference, (key, gpu[key], cpu[key])
+        comparisons.append({"quantity": key, "relative": float(difference / reference) if reference else 0.0,
+                            "limit": relative_limit})
+    current_difference = np.linalg.norm(gpu["current"] - cpu["current"]) / np.linalg.norm(cpu["current"])
+    assert current_difference <= relative_limit, current_difference
     assert meta["cholesky"] == cpu["inductance_energy"]["cholesky"], (meta, cpu["inductance_energy"])
-
+    comparisons.append({"quantity": "branch_current", "relative": float(current_difference),
+                        "limit": relative_limit})
+    request.node.user_properties.append(("agreement_comparisons", json.dumps(comparisons)))
 
 def test_gpu_route_moves_no_matrix(pair):
     _, gpu = pair
