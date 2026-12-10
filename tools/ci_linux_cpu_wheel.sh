@@ -12,7 +12,7 @@ if [[ ${1:-} != --container ]]; then
     cpus=$(nproc)
     if (( cpus > 8 )); then cpus=8; fi
     docker run --rm --pull=never --cpus="$cpus" -v "$PWD:/source" -v "$work:/job" \
-        -w /source -e GITHUB_SHA -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+        -w /source -e BUILD_JOBS="$cpus" -e GITHUB_SHA -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
         -e INTEL_COMPILER_PACKAGE -e RUN_VALIDATION_TESTS -e RUN_SLOW_TESTS -e RUN_ADOPTED_VALIDATION \
         "$image_id" bash tools/ci_linux_cpu_wheel.sh --container 2>&1 | tee "$work/evidence/runner.log"
     exit
@@ -56,7 +56,7 @@ export LD_LIBRARY_PATH="/job/build-env/lib:${LD_LIBRARY_PATH:-}"
 if [[ ! -e $MKLROOT/lib/libmkl_rt.so ]]; then
     ln -s libmkl_rt.so.3 "$MKLROOT/lib/libmkl_rt.so"
 fi
-"$py" tools/build_linux.py --profile t1-deploy-intel --jobs "$(nproc | awk '{print ($1 < 8 ? $1 : 8)}')" \
+"$py" tools/build_linux.py --profile t1-deploy-intel --jobs "${BUILD_JOBS:?}" \
     --build-dir /job/native --require-clean-source
 cp /job/native/linux-build.json /job/evidence/
 "$py" tools/ci_linux_cpu_wheel.py repair
