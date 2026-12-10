@@ -260,12 +260,21 @@ def test_peec_fragmented_torus_terminal_retains_complete_section():
         assert geometry["cross_section_radius_m"] == pytest.approx(0.003)
 
 
+def _copy_workpiece_fixture(vol, run_dir):
+    shutil.copy2(vol, run_dir)
+    metadata = vol.with_suffix(".vol.json")
+    if metadata.is_file():
+        shutil.copy2(metadata, run_dir)
+    return run_dir / vol.name
+
+
 def _run_coarse_7khz(golden, backend, run_dir):
     run_dir.mkdir()
     step = Path(_resolve_sample(golden["sample"]["step"]))
     vol = Path(_resolve_sample(golden["sample"]["vol"]))
-    for fixture in (step, vol, vol.with_suffix(".vol.json")):
-        shutil.copy2(fixture, run_dir)
+    shutil.copy2(step, run_dir)
+    assert vol.with_suffix(".vol.json").is_file()
+    vol = _copy_workpiece_fixture(vol, run_dir)
     phys = golden["physics"]
     result = _run_calc([
         "--backend", backend,
@@ -275,7 +284,7 @@ def _run_coarse_7khz(golden, backend, run_dir):
         "--frequency", str(phys["frequency_Hz"]),
         "--current", str(phys["current_A"]),
         "--coil-sigma", "5.8e7",
-        "--vol", str(run_dir / vol.name),
+        "--vol", str(vol),
         "--wp-label", "sibc",
         "--sigma", "5.8e7",
         "--mu-r", "1.0",
@@ -297,6 +306,7 @@ def _run_coarse_7khz(golden, backend, run_dir):
                   exp["tolerance_P_pct"], "P_wp_W (independent 2D SIBC)")
     assert result["delta_L_nH"] < 0
     assert 0 <= result["wp_power_balance_relative_error"] <= 0.1
+    assert 0 <= result["wp_linear_residual_rel"] <= 1e-6
     return result
 
 
@@ -323,7 +333,7 @@ def test_inductance_peec_weak_gapped_torus_gpu_parity(tmp_path):
 @pytest.mark.slow
 @pytest.mark.skipif(not _have_weak_fixtures(),
                      reason="weak-coupled fixtures (.vol + coil .step) missing")
-def test_inductance_bem_a_weak_gapped_torus():
+def test_inductance_bem_a_weak_gapped_torus(tmp_path):
     """Weak-coupled: BEM-A coil + scalar BEM-SIBC workpiece.
 
     BEM-A version of the test above.  L_coil agrees with PEEC weak to
@@ -334,12 +344,13 @@ def test_inductance_bem_a_weak_gapped_torus():
     vol = _resolve_sample(g["sample"]["vol"])
     if not (os.path.isfile(coil_step) and os.path.isfile(vol)):
         pytest.skip(f"missing fixture: {coil_step} or {vol}")
+    vol = _copy_workpiece_fixture(Path(vol), tmp_path)
 
     phys = g["physics"]
     # BEM-A 4.33.0 redesign: pre-mesh coil STEP -> .vol (with
     # source/sink labels) before calling calc_inductance.py.
     from _bema_coil_vol_helper import coil_vol_for
-    coil_vol = coil_vol_for(coil_step, maxh=phys["coil_maxh_m"])
+    coil_vol = coil_vol_for(coil_step, maxh=phys["coil_maxh_m"], cache_dir=tmp_path)
     result = _run_calc([
         "--coil-vol", coil_vol,
         "--coil-solver", "bem-a",
@@ -348,7 +359,7 @@ def test_inductance_bem_a_weak_gapped_torus():
         "--frequency", str(phys["frequency_Hz"]),
         "--current", str(phys["current_A"]),
         "--coil-sigma", "5.8e7",
-        "--vol", vol,
+        "--vol", str(vol),
         "--wp-label", "sibc",
         "--sigma", "5.8e7",
         "--mu-r", "1.0",
