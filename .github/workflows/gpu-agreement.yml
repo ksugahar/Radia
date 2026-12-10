@@ -3,11 +3,40 @@ name: GPU agreement
 on:
   push:
     branches: [main]
-    # Conservative path projection of GPU impact: documentation alone is inert.
-    # Unproved non-documentation dependencies select agreement.
+    # Keep in sync with the gpu-agreement push paths in the CI distribution manifest.
+    # Use the dedicated radia-gpu source tree when the GPU sources move there.
     paths:
-      - '**'
-      - '!**/*.md'
+      - '.github/workflows/gpu-agreement.yml'
+      - 'Build.ps1'
+      - 'CMakeLists.txt'
+      - 'src/core/gpu/**'
+      - '**/*.cu'
+      - '**/*.cuh'
+      - 'src/core/peec_oriented_box.hpp'
+      - 'src/core/rad_bem_galerkin.cpp'
+      - 'src/core/rad_bem_galerkin.h'
+      - 'src/core/rad_charge_quadrature.h'
+      - 'src/core/rad_constants.h'
+      - 'src/core/rad_field_cloud_kernel.h'
+      - 'src/core/rad_field_source_kernel.inc'
+      - 'src/core/rad_field_sources.h'
+      - 'src/core/rad_hdiv_field_kernel_api.inc'
+      - 'src/core/rad_hdiv_field_math.inc'
+      - 'src/core/rad_hdiv_vim.h'
+      - 'src/core/rad_host_parallel.h'
+      - 'src/radia/_cuda_runtime*.py'
+      - 'src/radia/_fe_sdk_identity.py'
+      - 'src/radia/gpu.py'
+      - 'src/radia/hdiv_gpu.py'
+      - 'tests/test_fin_volume_gpu.py'
+      - 'tests/test_gpu_sparse_entry.py'
+      - 'tests/test_hdiv_gpu_linear_material.py'
+      - 'tests/test_workstation_gpu_prequalification.py'
+      - 'tools/build_python_gpu.py'
+      - 'tools/ci_fork_wheels.json'
+      - 'tools/ci_fork_wheels.py'
+      - 'tools/prequalify_workstation_gpu.py'
+      - 'tools/python_gpu_payload.py'
   workflow_dispatch:
 
 permissions:
