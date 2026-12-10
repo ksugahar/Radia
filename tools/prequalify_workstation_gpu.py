@@ -116,7 +116,8 @@ def ci():
         if not kwargs:
             kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         try:
-            return subprocess.run(command, cwd=ROOT, env=environment, check=True, **kwargs)
+            return subprocess.run(command[0] if len(command) == 1 else command,
+                                  cwd=ROOT, env=environment, check=True, **kwargs)
         except subprocess.CalledProcessError as error:
             (scratch / "bootstrap.log").write_text(error.stdout or "", encoding="utf-8", newline="\n")
             raise
@@ -136,8 +137,9 @@ def ci():
         if not installation:
             raise RuntimeError("MSVC Build Tools 2022 was not found")
         vcvars = Path(installation) / "VC/Auxiliary/Build/vcvars64.bat"
-        settings = checked("cmd.exe", "/d", "/c", f'call "{vcvars}" -vcvars_ver=14.44 >nul && set',
-                           capture_output=True, text=True, errors="replace").stdout
+        settings = checked(f'cmd.exe /d /c call "{vcvars}" -vcvars_ver=14.44 >nul && set',
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           text=True, errors="replace").stdout
         for line in settings.splitlines():
             name, separator, value = line.partition("=")
             if name and separator:
