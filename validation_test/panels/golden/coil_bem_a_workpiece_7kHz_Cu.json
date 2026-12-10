@@ -3,7 +3,7 @@
  "rationale": "Locks the BEM-A-driven counterpart to peec_bem_coarse_7kHz_Cu on the same physical setup (gapped torus R=30mm a=3mm gap=5deg + Cu cylinder workpiece, 7 kHz).  Stage 2 of the panel-promotion ladder for calc_coil_bem_a_workpiece (CLAUDE.md Panel Design Workflow Policy).  If this test fails the BEM-A surface-current to scalar-BIE bridge has regressed (compute_phi_inc_from_surface_J or _delta_L_telegen_phiB_from_surface_J).",
  "sample": {
   "coil_step": "src/radia/panels/samples/ih_peec_inductance_coil.step",
-  "vol": "src/radia/panels/samples/ih_peec_bem_coarse.vol",
+  "vol": "validation_test/panels/inputs/ih_peec_bem_coarse.vol",
   "comment": "Coil STEP: gapped torus R=30mm a=3mm gap=5deg, ASCII STEP coords in metres.  Workpiece .vol: Cu cylinder R=25mm H=25mm meshed via Cubit + export netgen, sibc sideset on the wp-cavity boundary (workpiece-as-hole convention).  Same physical setup as peec_bem_coarse_7kHz_Cu.json, just different coil solver."
  },
  "physics": {

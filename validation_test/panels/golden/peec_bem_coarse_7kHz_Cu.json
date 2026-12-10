@@ -2,8 +2,8 @@
   "description": "7 kHz golden for the production PEEC coil with weakly coupled BEM-SIBC copper workpiece.",
   "rationale": "The former 88.57 nH was a captured 3x3-filament output. The historical demo on main gave 87.586 nH. The new coil capture uses 16 production perimeter filaments and the checked refined mesh. The independent 2D SIBC reference anchors the workpiece loss check.",
   "sample": {
-    "vol": "src/radia/panels/samples/ih_peec_bem_coarse.vol",
-    "step": "src/radia/panels/samples/ih_peec_bem_coarse_coil.step",
+    "vol": "validation_test/panels/inputs/ih_peec_bem_coarse.vol",
+    "step": "validation_test/panels/inputs/ih_peec_bem_coarse_coil.step",
     "generator_jou": "src/radia/panels/samples/ih_peec_bem_coarse.jou"
   },
   "physics": {

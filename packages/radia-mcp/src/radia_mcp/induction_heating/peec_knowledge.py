@@ -361,7 +361,7 @@ solve — a plausible-looking but incorrect number).
 ### Golden regression test (policy)
 
 `validation_test/panels/test_inductance_golden.py` runs `calc_inductance.py` on
-`ih_peec_bem_coarse.vol` at 7 kHz Cu and asserts:
+`validation_test/panels/inputs/ih_peec_bem_coarse.vol` at 7 kHz Cu and asserts:
 - L_coil within 1% of the 90.3108 nH production capture with 16 perimeter filaments
 - P_wp within 15% of the independent 2D SIBC reference of 6.63e-5 W
 - Surface and conjugate reaction power within 10%
