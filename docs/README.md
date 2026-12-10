@@ -243,7 +243,6 @@ has already passed the bibliography audit.
 - [Vol_vs_Step_Labels.md](cubit/Vol_vs_Step_Labels.md) - Mesh format routing: .vol carries labels; .step is geometry-only. Why the Cubit converter `radia.cubit_to_netgen` is the single chokepoint for labeled .vol.
 - [Cubit_Element_Order.md](cubit/Cubit_Element_Order.md) - Element order control (1st/2nd order) in Coreform Cubit
 - [export_NetgenMesh.md](cubit/export_NetgenMesh.md) - Netgen .vol export (order 1-5, recommended)
-- [export_exodus.md](cubit/export_exodus.md) - Exodus II export (Cubit native)
 - [NGSolve User Meeting convergence validation](../validation_test/ngsolve_user_meeting/) - Result-bearing OCC `mesh.Curve(p)` sphere volume/area p-convergence evidence.
 
 ## Removed (historical reference)

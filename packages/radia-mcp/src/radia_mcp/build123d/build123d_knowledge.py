@@ -2312,7 +2312,6 @@ Edge selection in build123d uses selectors, e.g.
   use build123d labels + Compound children + the
   `run_pipeline_multi` bridge that maps region labels to checked Netgen
   `.vol` materials. Specify and check boundary labels separately.
-- `export mesh "file.e"` (Exodus) — not part of the build123d pipeline.
   Save the authoritative solver mesh as native `.vol` and validate its label
   contract. For derived MSH 4.2 post output, use the existing
   `radia.gmsh_post_export.GmshPostExport.write_mesh` or `.write` exporter;
