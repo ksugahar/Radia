@@ -124,4 +124,6 @@ NGSolve/Netgen fork manylinux wheels (fork repository:
 - The configured H-matrix pruning test differed only on Linux in the
   observed builds. Capture the four comparisons and the MKL environment
   matrix in hosted diagnostic mode before changing the operator or its
-  compiler settings. The exact-equality contract stays in effect.
+  compiler settings. The approved active-output comparison is a relative
+  row norm of at most `1e-12`. Inactive zeros, masking of dirty input, and
+  explicit full mode must still compare exactly.

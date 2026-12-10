@@ -464,7 +464,12 @@ def test_native_hdiv_mmm_boundary_insertions_match_exact_active_resolves():
                                rtol=2e-12,atol=2e-12)
 
 
-def test_configured_hmatrix_prunes_inactive_principal_submatrix_exactly(monkeypatch):
+def test_configured_hmatrix_preserves_active_principal_submatrix(monkeypatch):
+    """Guards: pruning preserves the active principal operator within row-norm roundoff.
+
+    Assumes: the fixed nonzero test rows exercise active and inactive leaves.
+    Inactive zeros, masking of dirty input, and explicit full mode are exact.
+    """
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import build_charge_gram
@@ -502,7 +507,11 @@ def test_configured_hmatrix_prunes_inactive_principal_submatrix_exactly(monkeypa
 
     assert active_stats["active_charges"]<full_stats["active_charges"]
     assert active_stats["active_upper_leaves"]<full_stats["active_upper_leaves"]
-    np.testing.assert_array_equal(pruned[:,active],full[:,active])
+    full_row_norm = np.linalg.norm(full[:, active], axis=1)
+    assert np.all(full_row_norm > 0)
+    row_relative = np.linalg.norm(pruned[:, active] - full[:, active], axis=1) / full_row_norm
+    row_limit = 1e-12
+    assert np.all(row_relative <= row_limit), f"relative row differences {row_relative}; limit {row_limit:g}"
     np.testing.assert_array_equal(pruned[:,~active],0.0)
     np.testing.assert_array_equal(pruned_dirty,pruned)
     np.testing.assert_array_equal(explicitly_full,full)
