@@ -39,7 +39,7 @@ def test_changing_meridian_or_cad_invalidates_the_corresponding_excitation(tmp_p
     warm, _, audit = coil.meridian_drive(args, rz, False, directory)
     assert audit["incident_cache_hit"] and np.array_equal(cold, warm)
     changed, _, audit = coil.meridian_drive(args, rz*2, False, directory)
-    assert audit["coil_cache_hit"] and not audit["incident_cache_hit"]
+    assert not audit["incident_cache_hit"] and audit["coil_cache_hit"]
     assert np.array_equal(changed, 2*cold)
     assert len(packed) == 1 and len(evaluated) == 2
     step.write_bytes(b"changed geometry")
