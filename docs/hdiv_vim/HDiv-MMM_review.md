@@ -333,7 +333,7 @@ the fast test lane. The obsolete `RADIA_HDIV_HEX_CACHE_STATS` alias was removed.
 | Failure injection | `RADIA_HDIV_TEST_FAIL_FILL_AFTER` | Test-only build failure; no public API and no successful result artifact. |
 | Performance/cache A/B | `RADIA_HDIV_HEX_BLOCK_CACHE_LIMIT`, `RADIA_HDIV_WEDGE_TRANS_CACHE`, `RADIA_HDIV_DISABLE_TRANS_CACHE`, `RADIA_HDIV_DISABLE_CONGRUENT_CACHE` | Diagnostic benchmark paths; effective values are copied into `hmat_stats`. |
 | Numerical/path A/B | `RADIA_HDIV_CURVED_DIRECT`, `RADIA_HDIV_HEX_FAR_ONESIDED`, `RADIA_HDIV_WEDGE_FAR_ONESIDED`, `RADIA_HDIV_HEX_DISTORTED_FAR_FACTOR`, `RADIA_HDIV_HO_FAR_ONESIDED`, `RADIA_HDIV_DISABLE_HO_ANALYTIC_BLOCK`, `RADIA_HDIV_DISABLE_HO_IMAGE_BLOCK`, `RADIA_HDIV_DISABLE_HO_IMAGE_FAR`, `RADIA_HDIV_HEX_CLUSTER_RADIUS`, `RADIA_HDIV_HEX_PAIR_DUFFY`, `RADIA_HDIV_HEX_GLPAIR_W_N`, `RADIA_HDIV_HEX_MAX_ANISOTROPY` | Non-production comparison paths; `hmat_stats.nonproduction_numerical_override_active` and `release_claim_eligible` make them fail-loud in provenance. |
-| Preconditioner A/B | `RADIA_HDIV_AUTO_JACOBI_TET_NFACE` | Measurement-only auto-policy threshold; the resolved threshold and branch are recorded in `preconditioner_policy`. |
+| Preconditioner A/B | Explicit `preconditioner` argument | Energy-Newton defaults to the componentwise maximum of the reference-mass and tangent diagonals. The result policy records when tangent scaling is active. |
 
 The native `stats()` surface records every effective C++ cache, quadrature,
 image-block, profiling, and MKL-thread choice. `vim.Solve` already embeds that

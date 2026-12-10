@@ -137,8 +137,6 @@ _NONLINEAR_SOLVERS = {"energy-newton", "picard-mass-riesz", "picard-energy", "fo
 _PRECONDITIONERS = {"auto", "mass-riesz", "jacobi", "reference-diagonal"}
 _LAST_CPP_SOLVE_TIMINGS = {}
 _LAST_NONLINEAR_SOLVE_STATS = {}
-_AUTO_TET_JACOBI_NFACE_DEFAULT = 6000
-_AUTO_TET_JACOBI_NFACE_ENV = "RADIA_HDIV_AUTO_JACOBI_TET_NFACE"
 
 
 def _hdiv_space_with_image_constraints(
@@ -257,21 +255,6 @@ def _hdiv_space_with_image_constraints(
     for dof in constrained:
         active[dof] = False
     return ng.Compress(base, active), constrained, periodic_slave_dofs
-
-
-def _auto_tet_jacobi_nface_threshold():
-    raw = os.environ.get(_AUTO_TET_JACOBI_NFACE_ENV)
-    if raw in (None, ""):
-        return _AUTO_TET_JACOBI_NFACE_DEFAULT
-    try:
-        value = int(raw)
-    except ValueError as exc:
-        raise ValueError("%s must be a positive integer (got %r)"
-                         % (_AUTO_TET_JACOBI_NFACE_ENV, raw)) from exc
-    if value <= 0:
-        raise ValueError("%s must be a positive integer (got %r)"
-                         % (_AUTO_TET_JACOBI_NFACE_ENV, raw))
-    return value
 
 
 def _resolve_highorder_preconditioner(preconditioner, *, nonlinear, nonlinear_solver, vertex_counts, n_face):
