@@ -62,6 +62,8 @@ def test_gpu_route_moves_no_matrix(pair):
     assert meta["bytes_to_host"] < 64 * (m + n) + 64 * 1024, meta
 
 
+@pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+                    reason="Requires native Radia dependencies")
 def test_backend_is_explicit():
     from radia.fin_volume import solve_fin_volume
 
