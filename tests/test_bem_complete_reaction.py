@@ -264,3 +264,46 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
         1j*omega*weak['reaction_integral'], rel=1e-12, abs=1e-18)
     np.testing.assert_allclose(captured['state']['body']['field'], weak['H_t_tri'],
                                rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("bilinear_guard", [False, True], ids=["conjugate", "bilinear-mutation"])
+def test_coarse_weak_workpiece_power_pairing(tmp_path, monkeypatch, bilinear_guard):
+    from netgen.occ import Cylinder, OCCGeometry, Pnt, Z
+    from radia import workpiece_surface
+    from radia.panels import calc_inductance as cli
+
+    billet = Cylinder(Pnt(0, 0, -.0125), Z, .025, .025)
+    billet.faces.name = "sibc"
+    vol = tmp_path / "billet.vol"
+    OCCGeometry(billet).GenerateMesh(maxh=.008).Save(str(vol))
+    theta = np.linspace(0, 2*np.pi, 49)
+    points = np.column_stack((.040*np.cos(theta), .040*np.sin(theta), np.zeros_like(theta)))
+    coil = {"source_type": "filament", "paths": [list(zip(points[:-1], points[1:]))],
+            "I_fil": np.array([1.+.08j])}
+    args = cli.build_argparser().parse_args([
+        "--coil-solver", "peec", "--vol", str(vol), "--wp-label", "sibc",
+        "--frequency", "7000", "--current", "1", "--sigma", "5.8e7",
+        "--half-thickness", ".0125", "--wp-bem-backend", "hacapk",
+    ])
+
+    if bilinear_guard:
+        complete = workpiece_surface._complete_sibc_reaction
+        reactions = []
+
+        def reuse_port_pairing(*args, **kwargs):
+            reactions.append(complete(*args, **kwargs))
+            return reactions[0]
+
+        monkeypatch.setattr(workpiece_surface, "_complete_sibc_reaction", reuse_port_pairing)
+        with pytest.raises(RuntimeError, match="SIBC reciprocal power balance failed"):
+            cli._solve_workpiece_weak_coupled(args, coil)
+        assert len(reactions) == 2
+        assert not list(tmp_path.glob("*.sol"))
+        return
+
+    result = cli._solve_workpiece_weak_coupled(args, coil)
+    assert result["P_wp"] > 0
+    assert result["delta_L_nH"] < 0
+    assert result["wp_power_balance_relative_error"] <= 0.1
+    assert result["delta_R_power_mOhm"] == pytest.approx(2000 * result["P_wp"])
+    assert result["delta_R_power_relative_difference"] > 0.1
