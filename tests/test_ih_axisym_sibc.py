@@ -1,7 +1,13 @@
 """Independent spherical-harmonic check of the meridian reaction operator."""
 
-import numpy as np
+import os
+
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the native NGSolve runtime", allow_module_level=True)
+
+import numpy as np
 from scipy.constants import mu_0
 
 from radia.bem_axisym_sibc import AxisymmetricSIBC

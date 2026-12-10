@@ -1,6 +1,12 @@
 """A meridian must pass the same mapped-element quality checks as a 3D mesh."""
 
+import os
+
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the native NGSolve runtime", allow_module_level=True)
+
 
 from radia.vol_check import CheckMeshQuality
 
