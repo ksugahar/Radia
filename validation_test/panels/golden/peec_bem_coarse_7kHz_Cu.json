@@ -1,6 +1,6 @@
 {
-  "description": "Golden reference for PEEC+BEM 1-way on the coarse BEM sample.",
-  "rationale": "Knowledge accumulation mechanism: locks in the known-good P output of calc_peec_bem.py against the 2D axisym full-eddy reference, so regressions in _extract_bnd_only (normal winding, FD filtering) fail loudly on CI and not during user validation.",
+  "description": "7 kHz golden for the production PEEC coil with weakly coupled BEM-SIBC copper workpiece.",
+  "rationale": "The former 88.57 nH was a captured 3x3-filament output. The historical demo on main gave 87.586 nH. The new coil capture uses 16 production perimeter filaments and the checked refined mesh. The independent 2D SIBC reference anchors the workpiece loss check.",
   "sample": {
     "vol": "src/radia/panels/samples/ih_peec_bem_coarse.vol",
     "step": "src/radia/panels/samples/ih_peec_bem_coarse_coil.step",
@@ -12,35 +12,54 @@
     "frequency_Hz": 7000,
     "current_A": 1.0,
     "half_thickness_m": 0.0125,
-    "peec_nwinc": 3,
-    "peec_nhinc": 3,
-    "h1_order": 1
+    "h1_order": 1,
+    "peec_n_peri": 16
   },
   "reference_2d_axisym_full_eddy": {
     "L_nH": 50.54,
-    "P_total_W": 1.507e-4,
+    "P_total_W": 0.0001507,
     "note": "Geometry has no gap; the 3D gap=5deg gives ~1.4% asymmetry. The 2D reference P INCLUDES coil ohmic + wp skin.  The BEM 1-way value below is wp skin only and matches the 2D SIBC (sigma_coil=0) case which is also ~6.6e-5."
   },
   "reference_2d_axisym_sibc": {
-    "P_W": 6.63e-5,
+    "P_W": 6.63e-05,
     "note": "wp SIBC only (sigma_coil=0); comparable to BEM P_wp 1-way output."
   },
   "expected": {
-    "L_coil_peec_nH": 88.57,
-    "R_coil_peec_mOhm": 0.1594,
-    "P_wp_W": 6.48e-5,
-    "H_t_rms_Am": 27.55,
-    "q_surf_max_Wm2": 4.63e-2,
-    "q_surf_mean_Wm2": 8.29e-3,
-    "q_surf_p95_Wm2": 4.58e-2,
-    "hotspot_ratio_typical": 5.58,
+    "L_coil_peec_nH": 90.3108174905409,
+    "R_coil_peec_mOhm": 0.2611849100482983,
+    "P_wp_W": 6.126986257206838e-05,
+    "H_t_rms_Am": 26.77208705231505,
     "tolerance_P_pct": 15.0,
-    "tolerance_L_coil_pct": 1.0,
+    "tolerance_L_coil_pct": 1.0
+  },
+  "captured_at": "2026-12-10",
+  "captured_commit": "7d2e76407ed514797a2d70182b287867c5ca6756",
+  "source_of_truth": "calc_inductance --backend cpu --coil-solver peec --peec-n-peri 16",
+  "historical_3x3_surface_statistics": {
+    "q_surf_max_Wm2": 0.0463,
+    "q_surf_mean_Wm2": 0.00829,
+    "q_surf_p95_Wm2": 0.0458,
+    "hotspot_ratio_typical": 5.58,
     "tolerance_qsurf_max_pct": 25.0,
     "tolerance_qsurf_mean_pct": 15.0,
     "flipped_triangle_fraction_expected_min": 0.5
   },
-  "captured_at": "2026-04-19",
-  "captured_commit": "pre-regression-harness",
-  "source_of_truth": "peec_bundle_bem_sibc_demo.py --wp-maxh 0.006 (5.87e-5 W, -11% vs 2D SIBC)"
+  "capture": {
+    "file_sha256": {
+      "ih_peec_bem_coarse.vol": "be7377776862e8ecc8d4b831342d426e6b41054a1008d38e7205c3130fa0f5c9",
+      "ih_peec_bem_coarse.vol.json": "7e16619708956108cfd5356c63acd1e4edc5176796cde74b067ee3058c33325a",
+      "ih_peec_bem_coarse_coil.step": "49dd50b0438c919bdaadedeb3e313d70870babf7406a5ff82a2e4e1738a1f79b"
+    },
+    "mesh": {
+      "surface_vertices": 1125,
+      "surface_triangles": 2246
+    },
+    "check_vol": {
+      "passed": true,
+      "threshold_pct": 1.0,
+      "report_sha256": "ceca085aae133036eb235330b5f933e1fa06193e4bf1e9a0934db1aee6d4ac49"
+    },
+    "power_balance_relative_error": 0.004859153316817953,
+    "production_solver_sha256": "55468ef6a66ffc6fbbf1cdd8f19d3b78e8be39f69ea6a571ceb707c84f8fe412"
+  }
 }

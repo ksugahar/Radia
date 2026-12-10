@@ -23,10 +23,12 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -258,48 +260,64 @@ def test_peec_fragmented_torus_terminal_retains_complete_section():
         assert geometry["cross_section_radius_m"] == pytest.approx(0.003)
 
 
-@pytest.mark.slow
-def test_inductance_peec_weak_gapped_torus():
-    """Weak-coupled: PEEC coil + scalar BEM-SIBC workpiece.
-
-    Cross-method check: BEM-A weak (next test) should agree on P_wp
-    within ~5% modeling difference.
-    """
-    vol = os.path.join(ROOT, *_WEAK_VOL)
-    step = os.path.join(ROOT, *_WEAK_COIL)
-    assert _have_weak_fixtures(), f"Required 7 kHz fixtures missing: {vol} or {step}"
-    backend = os.environ.get("RADIA_IH_VALIDATION_BACKEND", "cpu")
-    assert backend in ("cpu", "gpu"), "Choose RADIA_IH_VALIDATION_BACKEND=cpu or gpu"
+def _run_coarse_7khz(golden, backend, run_dir):
+    run_dir.mkdir()
+    step = Path(_resolve_sample(golden["sample"]["step"]))
+    vol = Path(_resolve_sample(golden["sample"]["vol"]))
+    for fixture in (step, vol, vol.with_suffix(".vol.json")):
+        shutil.copy2(fixture, run_dir)
+    phys = golden["physics"]
     result = _run_calc([
         "--backend", backend,
-        "--coil-step", step,
+        "--coil-step", str(run_dir / step.name),
         "--coil-solver", "peec",
-        "--peec-n-peri", "16",
-        "--frequency", "7000",
-        "--current", "1.0",
+        "--peec-n-peri", str(phys["peec_n_peri"]),
+        "--frequency", str(phys["frequency_Hz"]),
+        "--current", str(phys["current_A"]),
         "--coil-sigma", "5.8e7",
-        "--vol", vol,
+        "--vol", str(run_dir / vol.name),
         "--wp-label", "sibc",
         "--sigma", "5.8e7",
         "--mu-r", "1.0",
-        "--half-thickness", "0.0125",
+        "--half-thickness", str(phys["half_thickness_m"]),
         "--impedance-model", "sibc",
-        "--h1-order", "1",
+        "--h1-order", str(phys["h1_order"]),
         "--wp-bem-backend", "hacapk",
     ])
     assert result["status"] == "ok"
     assert result["coil_solver_used"] == "peec"
     assert result["coupling_mode"] == "weak"
-    # Hard band: gapped torus R=30 a=3 in air gives PEEC L_air ~85 nH
-    # (n_peri=16); workpiece gives P_wp ~6e-5 W at 7 kHz Cu.
-    _assert_in_range(result["L_coil_nH"], 80.0, 95.0,
-                     "L_coil_nH (peec weak)",
-                     hint="PEEC vacuum L for gapped torus R=30 a=3")
-    _assert_in_range(result["P_wp_W"], 4e-5, 9e-5,
-                     "P_wp_W (peec weak)",
-                     hint="2D SIBC ref ~6.6e-5 W at 7 kHz Cu R=25mm")
-    # delta_L should be Lenz-correct (negative for non-magnetic Cu wp)
+    assert result["n_filaments"] == phys["peec_n_peri"]
+    _assert_in_range(result["L_coil_nH"], 80.0, 95.0, "L_coil_nH (hard band)")
+    _assert_in_range(result["P_wp_W"], 4e-5, 9e-5, "P_wp_W (hard band)")
+    exp = golden["expected"]
+    _assert_close(result["L_coil_nH"], exp["L_coil_peec_nH"],
+                  exp["tolerance_L_coil_pct"], "L_coil_nH (captured)")
+    _assert_close(result["P_wp_W"], golden["reference_2d_axisym_sibc"]["P_W"],
+                  exp["tolerance_P_pct"], "P_wp_W (independent 2D SIBC)")
     assert result["delta_L_nH"] < 0
+    assert 0 <= result["wp_power_balance_relative_error"] <= 0.1
+    return result
+
+
+@pytest.mark.slow
+def test_inductance_peec_weak_gapped_torus(tmp_path):
+    golden = _load_golden("peec_bem_coarse_7kHz_Cu.json")
+    _run_coarse_7khz(golden, "cpu", tmp_path / "cpu")
+
+
+@pytest.mark.slow
+def test_inductance_peec_weak_gapped_torus_gpu_parity(tmp_path):
+    if (sys.platform != "linux" or platform.machine() not in ("aarch64", "arm64")
+            or os.environ.get("RADIA_IH_VALIDATION_BACKEND") != "gpu"):
+        pytest.skip("Requires the GB200 release-candidate lane with RADIA_IH_VALIDATION_BACKEND=gpu")
+    golden = _load_golden("peec_bem_coarse_7kHz_Cu.json")
+    cpu = _run_coarse_7khz(golden, "cpu", tmp_path / "cpu")
+    gpu = _run_coarse_7khz(golden, "gpu", tmp_path / "gpu")
+    assert gpu["Backend"] == "gpu"
+    for key in ("L_coil_nH", "R_coil_mOhm", "delta_L_nH", "delta_R_mOhm",
+                "P_wp_W", "delta_R_power_mOhm", "H_t_rms_A_per_m"):
+        assert gpu[key] == pytest.approx(cpu[key], rel=1e-6, abs=0.0), key
 
 
 @pytest.mark.slow
