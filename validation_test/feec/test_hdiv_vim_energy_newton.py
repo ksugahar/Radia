@@ -32,9 +32,8 @@ _MU0 = 4e-7 * np.pi
 _MSAT = _B[-1] / _MU0 - _H[-1]                            # the table's saturation magnetization
 
 
-def test_auto_preconditioner_policy_is_energy_newton_specific(monkeypatch):
+def test_auto_preconditioner_policy_is_energy_newton_specific():
     """The large-run diagonal default belongs to the energy-Newton path, not every nonlinear label."""
-    monkeypatch.delenv("RADIA_HDIV_AUTO_JACOBI_TET_NFACE", raising=False)
 
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=False, nonlinear_solver="energy-newton", vertex_counts={8}, n_face=100000)
@@ -61,23 +60,17 @@ def test_auto_preconditioner_policy_is_energy_newton_specific(monkeypatch):
     assert eff == "reference-diagonal"
     assert policy == "auto:energy-newton-reference-diagonal"
 
-    monkeypatch.setenv("RADIA_HDIV_AUTO_JACOBI_TET_NFACE", "10000")
-    eff, policy = _resolve_highorder_preconditioner(
-        "auto", nonlinear=True, nonlinear_solver="energy-newton", vertex_counts={4}, n_face=8193)
-    assert eff == "reference-diagonal"
-    assert policy == "auto:energy-newton-reference-diagonal"
 
 
 def _sphere(maxh=0.6):
     return ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=maxh))
 
 
-def test_default_nonlinear_is_energy_newton_cpp(monkeypatch):
+def test_default_nonlinear_is_energy_newton_cpp():
     """The default iron-only nonlinear solve routes to the all-C++ symmetric energy-Newton (RT1): it is the
     default solver, converges, and gives a sane +z M with the sphere demag ~1/3 at moderate AND knee drive.
     The former forward-Newton (scipy splu + GMRES) cross-check is gone -- the energy-Newton
     is validated against the closed-form spheroid fixed point in test_hdiv_vim_curved_solve_nonlinear."""
-    monkeypatch.delenv("RADIA_HDIV_AUTO_JACOBI_TET_NFACE", raising=False)
     mesh = _sphere()
     for H0 in (500.0, 5000.0):                            # moderate (linear-ish) and into the knee
         Hext = ng.CoefficientFunction((0, 0, H0))

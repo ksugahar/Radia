@@ -387,19 +387,16 @@ High-order material states use NGSolve mapped interpolation and
 `IntegrationRuleSpace`; Python does not reconstruct HDiv/HCurl orientation,
 Piola maps, or hidden local DOF transforms from `CalcShape` and `GetDofNrs`.
 
-The production 3D solve uses symmetric C++ CG on a PSD-certified
-`W + B^T G B` system.  The public default is `preconditioner="auto"`: linear solves and
-small tet nonlinear solves use the exact mass-Riesz map, while nonlinear
-energy-Newton on pure hex/wedge meshes and medium-or-larger tet meshes uses the
-exact diagonal of `W + B^T G B`.  The diagonal branch is still the same
-symmetric energy-Newton system; it changes only the inner Krylov
-preconditioner and avoids one PARDISO phase-33 mass solve per CG iteration.
-The result artifact records both `preconditioner_requested` and the resolved
-`preconditioner`, plus `preconditioner_policy` so benchmark JSON shows why
-`auto` chose that branch.  The current tet switch point is `6000` HDiv DOF
-(`RADIA_HDIV_AUTO_JACOBI_TET_NFACE` overrides it for measurement sweeps).
-`preconditioner="mass-riesz"` and `preconditioner="jacobi"` remain explicit
-diagnostic overrides.
+The production 3D solve uses symmetric preconditioned CG on the
+`W + B^T G B` system. With `preconditioner="auto"`, energy-Newton
+uses the componentwise maximum of the reference-mass and current tangent
+diagonals. The reference mass provides a floor when demagnetization dominates,
+and the tangent supplies the scale in deeply saturated regions. Linear solves
+and other nonlinear routes default to mass-Riesz. Results include
+`preconditioner_requested`, `preconditioner`, and `preconditioner_policy`.
+The energy-Newton policy gains the suffix `:tangent-scaled` when the tangent
+exceeds the reference diagonal. Explicit `mass-riesz` and `jacobi`
+overrides remain available.
 
 For flat pure-hex `.vol` meshes, the BDM1/BDM2 charge-basis path follows the
 NGSolve reference ordering directly: the Q2 geometry lattice is built from the
