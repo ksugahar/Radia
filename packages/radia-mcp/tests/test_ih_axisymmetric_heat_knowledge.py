@@ -1,3 +1,5 @@
+import pytest
+
 from radia_mcp.induction_heating.ih_knowledge import get_induction_heating_documentation
 from radia_mcp.induction_heating.peec_knowledge import get_ih_peec_documentation
 from radia_mcp.radia_ngsolve.knowledge.axifem import get_axifem_documentation
@@ -146,3 +148,20 @@ def test_ih_peec_tool_leads_with_peec_routes_and_names_fem_check():
     assert "ngsolve-mcp" not in routes
     assert "av_coil_sigma" in routes
     assert get_induction_heating_documentation("peec_bem_sibc").startswith("Unknown topic")
+
+
+def test_ih_prompt_selects_the_weak_peec_backend_explicitly():
+    import asyncio
+
+    from radia_mcp.induction_heating.server import mcp
+
+    for backend in ("cpu", "gpu"):
+        result = asyncio.run(mcp.get_prompt(
+            "new_ih_simulation", {"geometry": "gapped torus", "Backend": backend}))
+        command = result.messages[0].content.text
+        assert f"calc_inductance.py --backend {backend} --coil-solver peec" in command
+
+    result = asyncio.run(mcp.get_prompt("new_ih_simulation", {"geometry": "gapped torus"}))
+    assert "calc_inductance.py --backend cpu --coil-solver peec" in result.messages[0].content.text
+    with pytest.raises(ValueError, match="Backend"):
+        asyncio.run(mcp.get_prompt("new_ih_simulation", {"geometry": "gapped torus", "Backend": "auto"}))

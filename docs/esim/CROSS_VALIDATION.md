@@ -295,7 +295,7 @@ and [`fem_coilmesh_gapped_fine_7kHz_Cu.json`](../../validation_test/panels/golde
 
 | Path | P_wp [W] | Δ vs ref | Status |
 |---|---|---|---|
-| PEEC-BEM (n_peri=16, default wp surface) | 6.48e-5 | -2.3 % | **golden-tested, PASS** |
+| PEEC-BEM (16 perimeter filaments, refined surface) | 6.127e-5 | -7.59 % | **golden-tested, PASS** |
 | FEM-coilmesh (gapped fine) | 6.543e-5 | -1.3 % | **golden-tested, PASS** |
 | FEM-Kelvin | — | — | no dedicated golden file (covered by the inductance + fem_coilmesh goldens jointly) |
 

@@ -26,6 +26,7 @@ Karl iteration, screening physics).
 import os
 import sys
 from pathlib import Path
+from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 
@@ -206,17 +207,20 @@ def induction_heating_team36_validate(artifact_json: str, reference_json: str = 
 # ============================================================
 
 @mcp.prompt()
-def new_ih_simulation(geometry: str, material: str = "steel") -> str:
-    """Set up a new induction heating simulation."""
+def new_ih_simulation(
+    geometry: str, material: str = "steel", Backend: Literal["cpu", "gpu"] = "cpu",
+) -> str:
+    """Set up a new induction heating simulation with an explicit PEEC+BEM backend."""
+    if Backend not in ("cpu", "gpu"):
+        raise ValueError("Backend must be cpu or gpu")
     return (
         f"Set up an induction heating simulation for: {geometry}\n"
         f"Material: {material}\n\n"
         "Use the induction_heating_peec, induction_heating_esim and induction_heating_sibc tools.\n"
         "Key points (Simulink application plus headless solver contracts):\n"
         "1. L + P_wp via weak coupling (PEEC coil, Telegen ΔL):\n"
-        "     calc_inductance.py --backend cpu --coil-solver peec --coil-step <coil.step>\n"
+        f"     calc_inductance.py --backend {Backend} --coil-solver peec --coil-step <coil.step>\n"
         "                         --vol <wp.vol>\n"
-        "   Select --backend gpu for the device-built flat P1 PEEC+BEM route.\n"
         "2. L + P_wp + P_coil exact: calc_fem_coilmesh.py (FEM A-V)\n"
         "3. All paths assume GAPPED torus (real port terminations)\n"
         "4. For nonlinear steel: ESIM + Karl iteration\n"
