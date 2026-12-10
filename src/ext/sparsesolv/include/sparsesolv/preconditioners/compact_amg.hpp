@@ -1493,6 +1493,10 @@ private:
                 if (constant_kernel) coarse_free->Clear(seed);
             }
         }
+        // Without an active manager NGSolve opens a worker region for
+        // factorization. Fix the setup-owned factorization order: its parallel
+        // block updates amplify rounding in nearly singular coarse spaces.
+        ngcore::RegionTaskManager serial_factor(1);
         c.inv = c.A->InverseMatrix(coarse_free);
     }
 

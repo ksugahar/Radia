@@ -2944,3 +2944,35 @@ def test_fused_cocr_preserves_complex_sparse_recurrence():
         residual.data = free_rhs - projector * (form.mat * solution.vec)
     assert 0 < solver.iterations <= 3
     assert ng.Norm(residual) / ng.Norm(free_rhs) <= 1e-11
+
+
+def test_sparse_amg_coarse_factor_is_reproducible_across_setups():
+    """Repeated setup from the same matrix preserves the sparse coarse factors."""
+    script = r"""
+import ngsolve as ng
+from ngsolve.meshes import MakeStructured3DMesh
+from radia.sparsesolv_ngsolve import CompactAMGPreconditioner
+
+ng.SetNumThreads(8)
+mesh = MakeStructured3DMesh(hexes=False, nx=8, ny=8, nz=8)
+space = ng.H1(mesh, order=1, dirichlet=".*")
+u, v = space.TnT()
+form = ng.BilinearForm((ng.grad(u) * ng.grad(v) + u * v) * ng.dx)
+form.Assemble()
+
+reference = None
+for _ in range(10):
+    amg = CompactAMGPreconditioner(form.mat, space.FreeDofs(),
+                                   max_levels=1, min_coarse=500)
+    factor = amg._accelerator_snapshot()["levels"][0]["coarse"]
+    assert factor["kind"] == "ngsolve_sparse_ldlt"
+    values = (factor["values"].tobytes(), factor["diagonal_inverse"].tobytes())
+    if reference is None:
+        reference = values
+    else:
+        assert values == reference, "sparse coarse factor changed between setups"
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
