@@ -1,7 +1,13 @@
 """Transfer the PEEC-BEM field moment onto a checked meridian mesh."""
 
-import numpy as np
+import os
+
 import pytest
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the native NGSolve runtime", allow_module_level=True)
+
+import numpy as np
 
 from radia import ih_thermal
 
