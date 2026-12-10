@@ -55,6 +55,13 @@ py::dict PrimaReduceToDict(const peec_prima::PortModelInput& in, std::size_t ord
     {
         py::gil_scoped_release release;
         SuspendTaskManager suspended_workers;   // LAPACK owns the threads of the dense solve
+#if defined(HAVE_LAPACK) && defined(RADIA_BLAS_MKL)
+        // The caller's TaskManager budget also applies while its workers are suspended.
+        struct LocalBlasThreads {
+            int previous = radia_blas_set_num_threads_local(GetMaxThreads());
+            ~LocalBlasThreads() { radia_blas_set_num_threads_local(previous); }
+        } blas_threads;
+#endif
         r = peec_prima::Reduce(in, order, s0);
     }
     const auto q = static_cast<py::ssize_t>(r.q), p = static_cast<py::ssize_t>(r.n_ports);
