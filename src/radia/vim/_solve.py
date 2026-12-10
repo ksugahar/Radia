@@ -1093,6 +1093,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                                                    compensated_memory_mb=newton_compensated_memory_mb)
             iters = int(warm_iters) + int(iters)
             solver_used = "energy-newton-cpp"
+            if _LAST_NONLINEAR_SOLVE_STATS.get("nonlinear_tangent_diagonal_used"):
+                preconditioner_policy += ":tangent-scaled"
     elif isinstance(mu_r, dict):                                # per-region linear: W = 1/chi-weighted HDiv mass
         W = _build_invchi_mass(mesh, fes, mu_r, n_face)
         if preconditioner == "jacobi":
@@ -1448,13 +1450,16 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
         a.Assemble()
         return a.mat
 
-    if inner_preconditioner == "reference-diagonal":
-        mass = _W_matrix(1.0, tensor=False)
-        rows, cols, values = map(np.asarray, mass.COO())
+    def _matrix_diagonal(matrix):
+        rows, cols, values = map(np.asarray, matrix.COO())
         diagonal = np.zeros(n_face)
         entries = rows == cols
         diagonal[rows[entries].astype(np.intp)] = values[entries]
-        if not np.isfinite(diagonal).all() or np.any(diagonal <= 0.0):
+        return diagonal
+
+    if inner_preconditioner == "reference-diagonal":
+        reference_diagonal = _matrix_diagonal(_W_matrix(1.0, tensor=False))
+        if not np.isfinite(reference_diagonal).all() or np.any(reference_diagonal <= 0.0):
             raise RuntimeError("Invalid reference mass diagonal")
 
     if inner_preconditioner not in ("mass-riesz", "jacobi", "reference-diagonal"):
@@ -1465,6 +1470,14 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                  context="unspecified", compensated_memory_mb=0):
         solve_tol = float(cg_tol if tol_override is None else max(float(cg_tol), float(tol_override)))
         if inner_preconditioner == "reference-diagonal":
+            tangent_diagonal = _matrix_diagonal(W_matrix)
+            if not np.isfinite(tangent_diagonal).all() or np.any(tangent_diagonal <= 0.0):
+                raise RuntimeError("Invalid energy-Newton tangent diagonal")
+            # The reference floor preserves scaling when demag dominates.
+            # Locally stiff material in saturation needs the actual tangent scale.
+            diagonal = np.maximum(reference_diagonal, tangent_diagonal)
+            if np.any(tangent_diagonal > reference_diagonal):
+                stats["nonlinear_tangent_diagonal_used"] = True
             x = np.zeros_like(rhs) if x0 is None else x0.copy()
             operand = W_matrix.CreateColVector()
             output = W_matrix.CreateRowVector()
