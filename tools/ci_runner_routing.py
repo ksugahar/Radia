@@ -126,7 +126,10 @@ def validate(root, manifest=None, mode=None):
         if rule.get('owner') not in OWNERS:
             raise ValueError(f'missing owner: {key}')
         labels = job.get('runs-on')
-        if labels not in ('ubuntu-latest', 'windows-2022') or rule['target'] != 'github-hosted':
+        if key == 'gpu-agreement.yml:agreement':
+            if labels != ['self-hosted', 'Windows', 'X64', 'gpu-agreement'] or rule['target'] != 'gpu-agreement':
+                raise ValueError(f'GPU agreement route changed: {key}')
+        elif labels not in ('ubuntu-latest', 'windows-2022') or rule['target'] != 'github-hosted':
             raise ValueError(f'hosted route changed: {key}')
         if rule.get('source_only'):
             declaration = manifest['light'].get(key)

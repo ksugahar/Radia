@@ -317,7 +317,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "and sm_100 compile-only before any GB200 run)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
     assert "no scale or timing runs, never a release gate" in normalized
-    assert "it hosts no CI runner" in normalized
+    assert "it hosts one self-hosted runner, used only for the GPU agreement lane (user 2026-12-10)." in normalized
     assert "The supercomputer (Flow2, PBS, outside CI)" in normalized
     assert "GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
@@ -362,7 +362,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
     assert "JMAG runs no Radia" in normalized
-    assert "GPU speed bar: the x86 16-thread CPU build (Intel + MKL, Flow2 Type I) on the same inputs" in normalized
+    assert "GPU speed bar (user 2026-12-10): the Grace CPU of the same GB200 node, 16 cores, on the same inputs and in the same job." in normalized
     assert "including matrix build and transfers" in normalized
     assert "Timings are diagnostic" in normalized
     assert "one heavy job at a time" in normalized.lower()

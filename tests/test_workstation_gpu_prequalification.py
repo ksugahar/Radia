@@ -19,3 +19,20 @@ def test_agreement_cannot_pass_without_execution(tmp_path, monkeypatch):
             gate.require_test_passes(report)
     report.write_text("<testsuite><testcase/></testsuite>", encoding="utf-8")
     assert gate.require_test_passes(report) == 1
+
+def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
+    import yaml
+
+    workflow = yaml.load((TOOLS.parent / ".github/workflows/gpu-agreement.yml").read_text(encoding="utf-8"),
+                         Loader=yaml.BaseLoader)
+    assert workflow["on"] == {"push": {"branches": ["main"], "paths": ["**", "!**/*.md"]},
+                              "workflow_dispatch": ""}
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["concurrency"] == {"group": "gpu-agreement", "cancel-in-progress": "false"}
+    job, = workflow["jobs"].values()
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert job["runs-on"] == ["self-hosted", "Windows", "X64", "gpu-agreement"]
+    checkout, gate, receipt = job["steps"]
+    assert checkout["with"]["persist-credentials"] == "false"
+    assert gate["run"] == "py -3.12 tools/prequalify_workstation_gpu.py --ci"
+    assert receipt["with"]["path"].endswith("/artifact/result.json")

@@ -60,8 +60,13 @@ def check_toolchain(cuda_root, host, architectures, windows, *, workstation_vali
         raise RuntimeError("CUDA toolkit must be 12.8; no compiler override or fallback")
     targets = tuple(architectures)
     if workstation_validation:
-        allowed = (("75",), ("80",), ("100",)) if compile_only else (("75",), ("75", "80"))
-        if not windows or targets not in allowed:
+        if compile_only:
+            allowed = targets in (("75",), ("80",), ("100",))
+        else:
+            allowed = targets == ("75", "80") or (
+                len(targets) == 1 and re.fullmatch(r"[1-9][0-9]{1,2}", targets[0])
+                and int(targets[0]) >= 75 and targets[0] != "100")
+        if not windows or not allowed:
             raise RuntimeError("Invalid Windows workstation validation targets")
     elif compile_only or targets != (("80",) if windows else ("100",)):
         raise RuntimeError("Explicit architectures must be Windows sm_80 or Linux sm_100")

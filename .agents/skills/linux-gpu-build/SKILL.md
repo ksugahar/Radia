@@ -44,3 +44,6 @@ runtime import, kernel execution, CPU/GPU agreement and performance separately.
 Recheck each target environment and source revision. The documented route is
 experimental. The toolchain check does not establish host architecture support. Linux wheel
 publication and qualification of other GPU architectures are outside this skill.
+
+For a GB200 speed claim, follow the same-node 16-core Grace procedure in
+[GPU pre-qualification](../gpu-prequalification/SKILL.md).

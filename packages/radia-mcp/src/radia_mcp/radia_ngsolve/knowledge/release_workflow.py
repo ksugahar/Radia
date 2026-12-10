@@ -47,10 +47,11 @@ The Radia release controller verifies receipts for one candidate SHA.
 | `cpu` | github-hosted-windows | windows-validation | Required. Hosted `windows-2022` builds the published CPU wheel; its suite and every adopted validation case must pass. |
 | `linux-python-gpu` | linux-gpu | linux-gpu | Optional. A passing lab GB200 run outside CI at the same SHA supports a GPU claim; otherwise the GPU route is experimental. |
 
-The build host handles CPU development and pre-push checks. CUDA there is
-compile and link only with MATLAB-bundled nvcc 12.8 targeting sm_80, without GPU
-execution, a CUDA context or NVIDIA runtime libraries. Linux x86 CPU checks and
-the 16-thread reference run use the lab's x86 partition.
+The build host handles CPU development, pre-push checks and optional GPU
+agreement CI. It uses MATLAB-bundled nvcc 12.8 and runs small workstation
+agreement in an isolated environment. Linux x86 CPU checks use the x86
+partition. A GB200 speed claim compares the GPU with 16 Grace CPU cores
+on the same node, inputs and job.
 
 Publication uses the accepted CPU wheel unchanged. Changed bytes require new
 receipts. Linux source builds stay in the lab for GPU validation.
