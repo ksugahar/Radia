@@ -67,6 +67,50 @@ def _check_surface(oid, s):
             _periodic(f"{oid} surface {d}", P, k, p, axis)
 
 
+def _check_coordinates(oid, s, coords):
+    if coords.get("type") != "straight_field_line":
+        raise IRError(f"{oid}: coordinates type {coords.get('type')!r} is not 'straight_field_line'.")
+    iota = coords.get("rotational_transform_per_turn")
+    if not isinstance(iota, (int, float)) or not np.isfinite(iota):
+        raise IRError(f"{oid}: coordinates need a finite rotational_transform_per_turn, got {iota!r}.")
+    for d in "uv":
+        p = int(s[f"degree_{d}"])
+        a, b = domain(s[f"knots_{d}"], p)
+        if s.get(f"form_{d}") != "periodic" or abs(b - a - 1.0) > 1e-12:
+            raise IRError(f"{oid}: straight-field-line coordinates need form_{d} 'periodic' with period 1, "
+                          f"got {s.get(f'form_{d}')!r} over [{a}, {b}].")
+
+
+def line_surface(o, by):
+    """The on_surface tag of a line, a mirrored line resolved to the mirror of its base line's surface; or None."""
+    if "on_surface" in o:
+        return o["on_surface"]
+    if "mirror_of" not in o:
+        return None
+    tag = by[o["mirror_of"]].get("on_surface")
+    if tag is None:
+        return None
+    M = np.asarray(o["linear_map"], float)
+    hits = [m["id"] for m in by.values() if m.get("mirror_of") == tag["id"]
+            and np.array_equal(np.asarray(m["linear_map"], float), M)]
+    if len(hits) != 1:
+        raise IRError(f"{o['id']}: its base line lies on {tag['id']!r}, but {len(hits)} mirrors of that surface "
+                      "use the same linear_map; give the line its own on_surface.")
+    return dict(tag, id=hits[0])
+
+
+def _check_on_surface(oid, tag, by):
+    s = by.get(tag.get("id"))
+    if s is None or s.get("kind") != "flux_surface":
+        raise IRError(f"{oid}: on_surface names {tag.get('id')!r}, which is not a flux_surface.")
+    base = by[s["mirror_of"]] if "mirror_of" in s else s
+    if "coordinates" not in base:
+        raise IRError(f"{oid}: on_surface names {s['id']!r}, which has no coordinates.")
+    theta0 = tag.get("theta0")
+    if not isinstance(theta0, (int, float)) or not np.isfinite(theta0):
+        raise IRError(f"{oid}: on_surface needs a finite theta0, got {theta0!r}.")
+
+
 def _check_map(oid, M):
     M = np.asarray(M, float)
     if M.shape != (3, 3):
@@ -99,11 +143,22 @@ def validate(ir):
             _check_curve(oid, o["curve"])
         elif kind == "flux_surface":
             _check_surface(oid, o["surface"])
+            if "coordinates" in o:
+                _check_coordinates(oid, o["surface"], o["coordinates"])
         elif kind == "solid":
             if "recipe" not in o:
                 raise IRError(f"{oid}: a solid needs a 'recipe'.")
         else:
             raise IRError(f"{oid}: unknown kind {kind!r}.")
+    for o in ir["objects"]:
+        if "coordinates" in o and (o.get("kind") != "flux_surface" or "mirror_of" in o):
+            raise IRError(f"{o['id']}: coordinates belong on a base flux_surface; mirrors inherit them.")
+        if "on_surface" in o and o.get("kind") not in CURVE_KINDS:
+            raise IRError(f"{o['id']}: on_surface belongs on a field_line or trajectory.")
+        if o.get("kind") in CURVE_KINDS:
+            tag = line_surface(o, by)
+            if tag is not None:
+                _check_on_surface(o["id"], tag, by)
     return ir
 
 
@@ -128,6 +183,9 @@ def expand_mirrors(ir):
                 if "B_at_breakpoints_T" in g:
                     g["B_at_breakpoints_T"] = (np.asarray(g["B_at_breakpoints_T"]) @ M.T).tolist()
                 r[key] = g
+        tag = line_surface(o, by)
+        if tag is not None:
+            r["on_surface"] = tag
         r["expanded_from"] = o["mirror_of"]
         out.append(r)
     return dict(ir, objects=out)
