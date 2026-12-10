@@ -232,7 +232,10 @@ void radTApplication::ComputeField(int ElemKey, char* FieldChar, double** Points
 				FieldArray[i] = radTField(FieldKey, CompCriterium, position, zero, zero, zero, zero, 0.);
 				g3dPtr->B_genComp(&FieldArray[i]);
 			};
-			if(g3dPtr->RequiresSerialFieldEvaluation())
+			// Small batches cost less to evaluate than to dispatch to the pool.
+			constexpr long min_parallel_points = 16;
+			if(Np < min_parallel_points || !ngcore::GetTaskManager() ||
+			   g3dPtr->RequiresSerialFieldEvaluation())
 			{
 				for(long i = 0; i < Np; ++i) evaluate(i);
 			}

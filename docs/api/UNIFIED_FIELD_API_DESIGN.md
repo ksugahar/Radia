@@ -22,7 +22,9 @@ B = radia.Field(obj, 'b', np.array([0, 0, 0.1]))
 
 # Batch: shape (N, 3) — auto-detected, parallelized
 points = np.array([[0, 0, 0.1], [0, 0, 0.2], [0, 0, 0.3]])
-B_batch = radia.Field(obj, 'b', points)   # returns (N, 3) array
+import ngsolve
+with ngsolve.TaskManager():
+    B_batch = radia.Field(obj, 'b', points)   # returns (N, 3) array
 ```
 
 ## Architecture

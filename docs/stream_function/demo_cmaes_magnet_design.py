@@ -22,6 +22,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
+import ngsolve as ng
 import radia
 
 # ----------------------------------------------------------------------------
@@ -91,9 +92,10 @@ def main():
     history = []
     study = optuna.create_study(direction="minimize",
                                 sampler=CmaEsSampler(seed=42))
-    study.optimize(objective, n_trials=args.trials,
-                   callbacks=[lambda st, tr: history.append(
-                       (tr.number, st.best_value))])
+    with ng.TaskManager():
+        study.optimize(objective, n_trials=args.trials,
+                       callbacks=[lambda st, tr: history.append(
+                           (tr.number, st.best_value))])
 
     best_angles = np.array([study.best_params[f"theta_{k}"] for k in range(N)])
     B_best = field_at_target(best_angles)

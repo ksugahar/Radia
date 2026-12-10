@@ -159,7 +159,9 @@ For large problems (N > 200 elements):
 import radia as rad
 
 # Batch field evaluation (auto-detected from input shape)
-H_values = radia.Field(obj, 'h', points)  # points shape (N, 3) -> batch
+import ngsolve
+with ngsolve.TaskManager():
+    H_values = radia.Field(obj, 'h', points)  # points shape (N, 3) -> batch
 ```
 
 **Performance:**
