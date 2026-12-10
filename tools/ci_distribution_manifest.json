@@ -787,6 +787,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "tools/ci_linux_cpu_wheel.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
+      "pattern": "tools/ci_linux_cpu_wheel.sh",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": "tools/ci_fork_wheels.py",
       "owners": [
         "radia"
@@ -830,6 +842,12 @@
     },
     {
       "pattern": "tools/run_test_tier.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
+      "pattern": ".github/workflows/linux-cpu-wheel.yml",
       "owners": [
         "radia"
       ]
@@ -2743,6 +2761,34 @@
   ],
   "shared_include_closures": [],
   "lanes": {
+    "linux-cpu-wheel": {
+      "workflow": ".github/workflows/linux-cpu-wheel.yml",
+      "owners": [
+        "radia"
+      ],
+      "scope": "distribution",
+      "native": true,
+      "events": {
+        "workflow_dispatch": {
+          "inputs": {
+            "run_validation_test": {
+              "description": "Run the optional validation suite",
+              "type": "boolean",
+              "default": "false"
+            },
+            "full_slow": {
+              "description": "Include slow tests in the optional validation suite",
+              "type": "boolean",
+              "default": "false"
+            }
+          }
+        }
+      },
+      "selector_refs": [],
+      "markdown_inputs": [],
+      "content_diff_active": [],
+      "required_paths": []
+    },
     "build-test": {
       "workflow": ".github/workflows/build-test.yml",
       "owners": [
