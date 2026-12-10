@@ -11,6 +11,7 @@ from scipy.linalg import solve
 from scipy.special import ellipe, ellipkm1
 
 from radia.bem_sibc_solver import _check_bie_solution
+from radia.bem_loop_work import loop_faraday_terms
 
 
 def _ring_layers(target, source, normal):
@@ -26,7 +27,8 @@ def _ring_layers(target, source, normal):
     elliptic_e = factor * ellipe(1 - complement)
     double = ((dr * normal[0] + dz * normal[1]) * elliptic_e / distance2
               - normal[0] * (single - elliptic_e) / (2 * rp))
-    return single, double
+    cosine = single - (diameter2 * elliptic_e - distance2 * single) / (2*r*rp)
+    return single, double, cosine
 
 
 class AxisymmetricSIBC:
@@ -37,7 +39,8 @@ class AxisymmetricSIBC:
     A closed chain uses cyclic connectivity and is required to stay off-axis.
     """
 
-    def __init__(self, points, *, closed=False, quadrature_order=12):
+    def __init__(self, points, *, closed=False, quadrature_order=12,
+                 carrier_anchor=None):
         points = np.asarray(points, dtype=float)
         if (points.ndim != 2 or points.shape[1] != 2 or len(points) < 3
                 or not np.isfinite(points).all() or np.any(points[:, 0] < 0)):
@@ -59,9 +62,14 @@ class AxisymmetricSIBC:
             raise ValueError("meridian contains a zero-length panel")
         normals = step[:, [1, 0]] * [1, -1] / self.lengths[:, None]
         self.areas = np.pi * (start[:, 0] + end[:, 0]) * self.lengths
+        self.closed = closed
+        self.gradient = np.zeros((len(self.edges), len(points)))
+        rows = np.arange(len(self.edges))[:, None]
+        self.gradient[rows, self.edges] = np.array([-1, 1]) / self.lengths[:, None]
         self.mass = np.zeros((len(points), len(points)))
         single = np.zeros_like(self.mass)
         double = np.zeros_like(self.mass)
+        current_layer = np.zeros((len(self.edges), len(self.edges))) if closed else None
 
         nodes, weights = np.polynomial.legendre.leggauss(quadrature_order)
         nodes, weights = (nodes + 1) / 2, weights / 2
@@ -80,7 +88,7 @@ class AxisymmetricSIBC:
                 a, b, weight = (same_u, same_v, same_w) if i == j else (u, v, w)
                 target = start[i] + a[:, None] * step[i]
                 source = start[j] + b[:, None] * step[j]
-                sl, dl = _ring_layers(target, source, normals[j])
+                sl, dl, cosine = _ring_layers(target, source, normals[j])
                 weight = (weight * 2 * np.pi * target[:, 0] * self.lengths[i]
                           * source[:, 0] * self.lengths[j])
                 test = np.column_stack([1 - a, a])
@@ -88,10 +96,43 @@ class AxisymmetricSIBC:
                 index = np.ix_(target_edge, source_edge)
                 single[index] += test.T @ ((weight * sl)[:, None] * trial)
                 double[index] += test.T @ ((weight * dl)[:, None] * trial)
+                if closed:
+                    current_layer[i, j] = weight @ cosine
         self._single_mass_inverse = solve(self.mass, single.T, assume_a="pos").T
         self._exterior = 0.5 * self.mass - double
+        if closed:
+            from radia.bem_loop_extension import _ring_H_factory
 
-    def solve(self, incident_potential, impedance, frequency):
+            anchor = np.asarray(carrier_anchor, dtype=float)
+            if anchor.shape != (2,) or not np.isfinite(anchor).all() or anchor[0] <= 0:
+                raise ValueError("bored meridian needs a finite positive-radius carrier anchor")
+            azimuth = np.arange(512) * (2*np.pi/512)
+            ring = np.column_stack((anchor[0]*np.cos(azimuth),
+                                    anchor[0]*np.sin(azimuth),
+                                    np.full(512, anchor[1])))
+            on_panel = start[:, None, :] + nodes[None, :, None] * step[:, None, :]
+            r, z = on_panel.reshape(-1, 2).T
+            h = _ring_H_factory(ring)(np.column_stack((r, np.zeros_like(r), z)))
+            h = h[:, [0, 2]].reshape(on_panel.shape)
+            self._lift_gradient = -(np.einsum("eqd,ed->eq", h, step) @ weights
+                                    / self.lengths)
+            if abs(abs(self.lengths @ self._lift_gradient) - 1) > .005:
+                raise ValueError("meridian carrier must produce a unit potential jump")
+            normal_field = -np.einsum("eqd,ed->eq", h, normals)
+            measure = 2*np.pi*on_panel[:, :, 0]*self.lengths[:, None]
+            local_q = ((normal_field * measure * weights) @ basis)
+            normal_rhs = np.zeros(len(points))
+            np.add.at(normal_rhs, self.edges.ravel(), local_q.ravel())
+            self._lift_neumann = solve(self.mass, normal_rhs, assume_a="pos")
+            current_work = 0.5 * (current_layer + current_layer.T) @ self._lift_gradient
+            q = self._lift_neumann
+            self._magnetic_row = mu_0 * (current_work @ self.gradient - q @ self._exterior)
+            self._magnetic_diagonal = mu_0 * (current_work @ self._lift_gradient
+                                              + q @ single @ q)
+            if not np.isfinite(self._magnetic_diagonal) or self._magnetic_diagonal <= 0:
+                raise RuntimeError("invalid meridian loop magnetic self-work")
+
+    def solve(self, incident_potential, impedance, frequency, *, incident_flux=None):
         """Solve at peak phasor amplitude and integrate time-averaged loss."""
         incident = np.asarray(incident_potential, dtype=complex)
         impedance = np.broadcast_to(np.asarray(impedance, dtype=complex),
@@ -101,21 +142,48 @@ class AxisymmetricSIBC:
                 or not np.isfinite(impedance).all() or np.any(impedance.real < 0)
                 or not np.isfinite(frequency) or frequency <= 0):
             raise ValueError("invalid incident potential, impedance, or frequency")
-        stiffness = np.zeros_like(self.mass, dtype=complex)
-        signs = np.array([[1, -1], [-1, 1]])
-        for edge, value in zip(self.edges, impedance * self.areas / self.lengths**2):
-            stiffness[np.ix_(edge, edge)] += value * signs
+        omega = 2*np.pi*frequency
+        weighted = impedance * self.areas
+        stiffness = self.gradient.T @ (weighted[:, None] * self.gradient)
         operator = (self._exterior + self._single_mass_inverse @ stiffness
-                    / (2j * np.pi * frequency * mu_0))
+                    / (1j * omega * mu_0))
         gauge = self.mass.sum(axis=1) / self.areas.sum()
-        system = np.zeros((n + 1, n + 1), dtype=complex)
+        system = np.zeros((n + 1 + self.closed, n + 1 + self.closed), dtype=complex)
         system[:n, :n] = operator
-        system[:n, n] = system[n, :n] = gauge
-        rhs = np.r_[self.mass @ incident, 0]
+        system[:n, -1] = system[-1, :n] = gauge
+        rhs = np.zeros(len(system), dtype=complex)
+        rhs[:n] = self.mass @ incident
+        if self.closed:
+            flux = np.asarray(incident_flux, dtype=complex)
+            if flux.shape != (n,) or not np.isfinite(flux).all():
+                raise ValueError("bored meridian requires a finite coil-linked flux")
+            lift = self._lift_gradient
+            electric_row = (weighted * lift) @ self.gradient
+            electric_diagonal = weighted @ lift**2
+            incident_work = ((flux[self.edges].mean(axis=1) * self.lengths) @ lift
+                             - self._magnetic_row @ incident)
+            row, diagonal, rhs[n] = loop_faraday_terms(
+                electric_row, electric_diagonal, self._magnetic_row,
+                self._magnetic_diagonal, incident_work, omega)
+            system[:n, n] = (
+                self._single_mass_inverse @ electric_row / (1j * omega * mu_0)
+                - self._single_mass_inverse @ (self.mass @ self._lift_neumann))
+            system[n, :n], system[n, n] = row, diagonal
         solution = solve(system, rhs)
         residual = _check_bie_solution(system, solution, rhs)
-        phi = solution[:-1]
-        ht = -np.diff(phi[self.edges], axis=1)[:, 0] / self.lengths
+        faraday_residual = 0.0
+        if self.closed:
+            lhs = system[n] @ solution
+            faraday_residual = abs(lhs - rhs[n]) / max(abs(lhs), abs(rhs[n]),
+                                                       np.finfo(float).tiny)
+            if not np.isfinite(faraday_residual) or faraday_residual > 1e-6:
+                raise RuntimeError("meridian SIBC Faraday closure failed")
+        phi = solution[:n]
+        ht = -(self.gradient @ phi)
+        if self.closed:
+            ht -= solution[n] * self._lift_gradient
         loss = 0.5 * impedance.real * np.abs(ht)**2
         return {"potential": phi, "ht": ht, "loss_density": loss,
-                "power": float(self.areas @ loss), "relative_residual": residual}
+                "power": float(self.areas @ loss), "relative_residual": residual,
+                "faraday_relative_residual": faraday_residual,
+                "loop_current": solution[n] if self.closed else 0j}

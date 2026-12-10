@@ -565,7 +565,11 @@ def solve_heat_axisym(wp_vol,
         for vtx in wp_mesh.vertices])
     T_max_history = [float(t_initial)]
 
-    n_steps = int(math.ceil(t_end / dt))
+    # A duration computed as steps*dt can divide to one ULP over steps.
+    steps_requested = t_end / dt
+    if 1 <= steps_requested < math.inf:
+        steps_requested = math.nextafter(steps_requested, -math.inf)
+    n_steps = math.ceil(steps_requested)
 
     heat_flux_region = wp_mesh.Boundaries(heat_flux_selector)
     heat_flux_audit = _boundary_role_audit(
@@ -582,8 +586,10 @@ def solve_heat_axisym(wp_vol,
     linear_true_residual_max = 0.0
     from radia.ih_heat_transient import checked_heat_increment
     heat_input_history = []            # W, per step (end-of-step source)
+    step_wall_seconds = []
 
     for step in range(1, n_steps + 1):
+        step_started = time.perf_counter()
         t = step * float(dt)
         if nonlinear:
             try:
@@ -617,6 +623,7 @@ def solve_heat_axisym(wp_vol,
             float(np.max(gfT.vec.FV().NumPy()[vertex_dofs_T])))
         if probe_mip is not None:
             T_probe.append(_probe_value(gfT, probe_mip))
+        step_wall_seconds.append(time.perf_counter() - step_started)
         _log(f"STEP:{step}/{n_steps} t={t:.3f}s "
              f"T_probe={T_probe[-1] if probe_point is not None else 'n/a'}")
 
@@ -776,6 +783,7 @@ def solve_heat_axisym(wp_vol,
         "linear_true_residual_max": (stepper.audit.linear_true_residual_max
                                      if nonlinear else linear_true_residual_max),
         "heat_input_history_W": heat_input_history,
+        "step_wall_seconds": step_wall_seconds,
         "q_surf_int_W": q_int,
         "surface_area_m2": A_surf_axisym,
         "n_steps": n_steps,
