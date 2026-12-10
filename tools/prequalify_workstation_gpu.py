@@ -196,13 +196,13 @@ def main():
                                                      "-RadiaOnly", "-BuildJobs", "4",
                                                      "-RequireNativeProvenance"))
             cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test)) if cpu_build else False
-            workstation = step("cuda_sm_75", compile_workstation)
+            workstation = step("cuda_" + ARCHITECTURES[0], compile_workstation)
             agreement = step("gpu_agreement", agree) if cpu and workstation else False
-            compile_checks = [step("cuda_sm_" + target, lambda: compile_cuda(target))
+            compile_checks = [step("cuda_" + target, lambda: compile_cuda(target))
                               for target in ARCHITECTURES[1:]]
             result["passed"] = cpu and workstation and agreement and all(compile_checks)
     finally:
-        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_sm_75", "cuda_sm_80", "cuda_sm_100", "gpu_agreement"):
+        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_" + ARCHITECTURES[0], *("cuda_" + target for target in ARCHITECTURES[1:]), "gpu_agreement"):
             result["steps"].setdefault(name, {"status": "not_run"})
         (work / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0 if result["passed"] else 1
