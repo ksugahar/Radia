@@ -50,7 +50,8 @@ implementations, tests, and fixtures.
 
 Hosted CI runs the Python ownership and toolbox contracts. CPU MEX
 qualification and toolbox publication wait for the Simulink phase.
-The CUDA MEX build is paused.
+The CUDA MEX release build is paused; small CPU/GPU agreement tests of the
+CUDA MEX run on the build host's workstation GPU and are never released.
 
 See [the toolbox acceptance inputs](../../validation_test/radia_simulink/releases/README.md).
 

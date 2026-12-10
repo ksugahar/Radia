@@ -14,8 +14,9 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
   with the pinned pip NVIDIA CUDA 12.8 runtime. No scale or timing runs there. Windows CPU release wheels
   are built by hosted CI (`windows-2022`); GPU development and validation run
   on the supercomputer's GB200 nodes outside CI (see `linux-gpu-build`,
-  `flow2-build`). There is no Windows GPU distribution and the CUDA MEX build
-  is paused. Transfer reviewed source to an isolated checkout; recover
+  `flow2-build`). There is no Windows GPU distribution and the CUDA MEX
+  release build is paused; the build host builds the CUDA MEX for its
+  workstation GPU only for small CPU/GPU agreement tests (never released). Transfer reviewed source to an isolated checkout; recover
   artifacts/provenance to durable storage; never replace user runtimes.
 - Read the selected checkout's AGENTS.md, Build.ps1 parameters, and relevant
   CMake targets. Do not redirect a clean worktree build into the shared WIP tree.
@@ -40,7 +41,7 @@ Run from the selected repository root:
 ```powershell
 pwsh -NoProfile -File ./Build.ps1 -RadiaOnly
 pwsh -NoProfile -File ./Build.ps1 -AxiFemOnly
-# CUDA MEX: paused (no GPU build until an affordable GPU host exists)
+# CUDA MEX: release build paused; build-host sm_75 build only for small agreement tests
 ```
 
 Radia CPU execution uses Python/pybind11; the Python GPU route is built and run

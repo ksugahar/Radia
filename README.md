@@ -461,8 +461,8 @@ See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
 
 [`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink
 integration. Hosted CI runs Python contracts. CPU MEX qualification and
-toolbox publication are scheduled for the Simulink phase. The CUDA MEX build
-is paused.
+toolbox publication are scheduled for the Simulink phase. The CUDA MEX release build
+is paused; small CUDA MEX CPU/GPU agreement tests run on the build host.
 
 ### Eqnedit64
 
