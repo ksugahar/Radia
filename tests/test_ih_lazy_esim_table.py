@@ -1,8 +1,13 @@
 """Regression contracts for the meridian demand-filled impedance grid."""
 
+import os
+
 import numpy as np
 import pytest
 from scipy.interpolate import RegularGridInterpolator
+
+if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
+    pytest.skip("requires the native Radia package", allow_module_level=True)
 
 from radia import esim_lazy_table
 
