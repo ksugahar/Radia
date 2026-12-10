@@ -20,7 +20,14 @@ Use [build](../build/SKILL.md) for the Windows environment,
    workstation GPU, using the existing limits and explicit backend selection.
    Serialize GPU use and keep the build, compiler, artifact, device, driver and
    test receipts. Durations in this gate are diagnostics. Build the GB200 runtime artifact through the aarch64 recipe.
-3. Use the gate's result JSON when selecting the remaining GB200 cases. A
+3. Rehearse each staged Flow2 job on the build host before dispatch. Use its
+   exact source SHA, Python entry point and pinned inputs. Where the staged
+   size exceeds the workstation budget, use the smallest committed fixture
+   on the same code path. Check Linux-only steps statically, including shell
+   syntax, staged input hashes and resource settings. Record the result,
+   source identity and evidence hash in the batch plan. A source or staged
+   input change requires rechecking the affected rehearsal.
+4. Use the gate's result JSON when selecting the remaining GB200 cases. A
    skipped fixture or an unavailable workstation component leaves a gap in
    qualification. The MATLAB package owns its CPU MEX and small CUDA MEX checks.
 
