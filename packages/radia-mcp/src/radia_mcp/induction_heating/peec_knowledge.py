@@ -370,7 +370,7 @@ solve — a plausible-looking but incorrect number).
 Expected values in `validation_test/panels/golden/peec_bem_coarse_7kHz_Cu.json`.
 Re-generate the sample via Cubit headless:
 `coreform_cubit -batch -nojournal -nographics -input
-src/radia/panels/samples/ih_peec_bem_coarse.jou`.
+validation_test/panels/inputs/ih_peec_bem_coarse_refined.jou`.
 
 ### Sibling: calc_fem_coilmesh.py (2026-04-19 FINAL, A-V + wp SIBC)
 
