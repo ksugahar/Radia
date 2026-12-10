@@ -1045,7 +1045,8 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
 
 
 def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
-                           h_per_dof, P_wp, *, panel_impedance):
+                           h_per_dof, P_wp, *, panel_impedance,
+                           incident_potential=None):
     """Export solved H1 fields on the same parent mesh used by the thermal solve."""
     import numpy as np
     from ngsolve import GridFunction as _GF
@@ -1053,6 +1054,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
     qsurf_sol_path = ""
     qsurf_vol_path = ""
     ht_sol_path = ""
+    incident_sol_paths = {}
     if q_per_dof is not None:
         try:
             from ngsolve import H1 as _H1
@@ -1157,6 +1159,31 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                        "Z_s_per_dof": False,
                        "surface_impedance_layout": "BND-element-order" if panel_impedance else "uniform"})
             ht_sol_path = sol_H
+            if incident_potential is not None:
+                import hashlib
+
+                pair = hashlib.sha256(
+                    np.asarray(incident_potential, dtype="<c16").tobytes()
+                ).hexdigest()
+                # The incident P1 surface Poisson solution is a coil-only
+                # potential. Its negative surface gradient gives complex Ht.
+                for component in ("real", "imag"):
+                    gf_inc = _GF(fes_q_vol)
+                    gf_inc.vec[:] = 0
+                    gf_inc.vec.FV().NumPy()[vol_of_wp] = getattr(
+                        incident_potential, component)
+                    path = os.path.join(base_dir, f"{stem}_phi_inc_{component}.sol")
+                    gf_inc.Save(path)
+                    ih_thermal.write_field_sidecar(
+                        path, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
+                        quantity=ih_thermal.INCIDENT_POTENTIAL_QUANTITY,
+                        unit="A", boundaries=heated,
+                        extra={**common, "geometry": "3d",
+                               "component": component,
+                               "phasor_pair": pair,
+                               "convention": "coil-only peak phasor; "
+                                             "Ht = -grad_surface(phi_inc)"})
+                    incident_sol_paths[component] = path.replace("\\", "/")
             progress("BEM",
                 f"wrote qsurf.sol on parent vol_mesh: "
                 f"{os.path.basename(sol_Q)} "
@@ -1170,7 +1197,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                 progress("BEM", f"  {line}")
             raise RuntimeError("Failed to export solved SIBC heating field") from e
 
-    return qsurf_sol_path, qsurf_vol_path, ht_sol_path
+    return qsurf_sol_path, qsurf_vol_path, ht_sol_path, incident_sol_paths
 
 
 def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
@@ -1862,9 +1889,10 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         else:
             h_per_dof = np.sqrt(np.maximum(
                 2*np.asarray(q_per_dof, float)/max(Z_s_wp.real, 1e-300), 0))
-    qsurf_sol_path, qsurf_vol_path, ht_sol_path = _save_weak_heat_fields(
+    qsurf_sol_path, qsurf_vol_path, ht_sol_path, incident_sol_paths = _save_weak_heat_fields(
         args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof, h_per_dof, P_wp,
-        panel_impedance=isinstance(Z_s_wp, np.ndarray))
+        panel_impedance=isinstance(Z_s_wp, np.ndarray),
+        incident_potential=phi_inc if phi_inc_mode == "poisson" else None)
 
     panel_evaluation = None
     if panel_evaluator is not None:
@@ -1914,6 +1942,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         "qsurf_sol": qsurf_sol_path,
         "qsurf_em_vol": qsurf_vol_path,
         "ht_sol": ht_sol_path,
+        "incident_potential_sol": incident_sol_paths,
         "wp_phi_inc": phi_inc_mode,
         "wp_phi_inc_grad_residual": (
             float(phi_inc_grad_residual)
@@ -2065,6 +2094,7 @@ def _assemble_full_output(args, coil_data, wp_data):
     out["qsurf_sol"] = wp_data.get("qsurf_sol", "")
     out["qsurf_em_vol"] = wp_data.get("qsurf_em_vol", "")
     out["ht_sol"] = wp_data.get("ht_sol", "")
+    out["incident_potential_sol"] = wp_data.get("incident_potential_sol", {})
     out["wp_dissipation_R_mOhm"] = wp_data["wp_dissipation_R_mOhm"]
     out["delta_R_power_mOhm"] = wp_data["delta_R_power_mOhm"]
     out["delta_R_power_relative_difference"] = wp_data["delta_R_power_relative_difference"]

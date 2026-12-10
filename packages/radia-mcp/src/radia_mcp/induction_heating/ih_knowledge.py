@@ -628,13 +628,23 @@ part of the error budget, not proof of 2% total application accuracy.
 Convection in this initial native axisymmetric route acts on ``sibc`` only;
 independently selected inner/outer convection coefficients are not supported.
 
-Use ``calc_heat_axisym.py`` when the workpiece shape, thermal properties,
-thermal boundary conditions, and the circumferentially averaged heat input are
-rotation invariant.  The electromagnetic solve may still be 3D: transfer its
+For a rotating solid of revolution with a temperature-dependent PEEC-BEM
+reaction field, use ``radia.ih_axisym_esim.solve_peec_axisym_esim_heat``.
+Run the weak PEEC-BEM P1 route once and pass both sidecar-verified files
+from ``incident_potential_sol`` to the meridian solver. Supply label contracts
+for the source 3D and target 2D workpiece meshes and an ESIM cell factory
+that takes temperature in °C and frequency in Hz. The solver freezes
+the circumferentially averaged coil phasor and iterates the workpiece
+reaction, ESIM impedance, and thermal state. The approach assumes rotation
+justifies modelling axisymmetric temperature and reaction. Bored workpieces
+require a loop-current equation and are rejected by this entry.
+
+For prescribed surface loss, use ``calc_heat_axisym.py`` when the workpiece
+shape, thermal properties, and thermal boundary conditions are rotation
+invariant. The electromagnetic solve may still be 3D: transfer its
 surface-loss field by averaging around each ``(r,z)`` circle, then solve the
 scalar temperature field on the 2D meridian with standard NGSolve H1 and the
-``2*pi*r`` Jacobian.  This is the production choice for an axisymmetric
-workpiece after the EM hotspot has been rotation/time averaged.
+``2*pi*r`` Jacobian.
 
 Use the 3D thermal solver only when angular temperature structure is physically
 required, for example a non-axisymmetric workpiece or material, angularly
