@@ -39,7 +39,7 @@ Simulink acceptance. Those remain mandatory before the radia-gpu release.
 
 The Windows build host may compile and link CUDA for sm_80 with the
 MATLAB-bundled nvcc 12.8. Python GPU execution and timing run on Flow2 Type II
-GB200. CUDA MEX execution is paused until an affordable GPU host exists.
+GB200. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
 No GPU host is assigned. Results are written as JSON.
 
 Next connect checked persistent context ownership, complete complex PEEC-BEM

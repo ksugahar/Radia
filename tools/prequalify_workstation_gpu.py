@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from python_gpu_payload import MODULES, verify_payload
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHITECTURES = ("75", "80")
+ARCHITECTURES = ("75", "80", "100")
 AGREEMENT = {
     "_hdiv_cuda": (
         "tests/test_hdiv_gpu_linear_material.py"
@@ -69,13 +69,12 @@ def main():
     parser.add_argument("--component", action="append", choices=MODULES, required=True)
     parser.add_argument("--cpu-test", action="append", required=True, help="Impact-selected pytest node")
     parser.add_argument("--gpu-lock", type=Path, required=True, help="Shared workstation GPU slot")
-    parser.add_argument("--timeout", type=int, default=900, help="Whole-gate deadline in seconds")
+    parser.add_argument("--timeout", type=int, default=900, help="Deadline for each non-compile step in seconds")
     args = parser.parse_args()
     work = args.output.resolve()
     if work.is_relative_to(ROOT) or args.timeout <= 0:
         parser.error("Use an external output directory and a positive deadline")
     work.mkdir(parents=True, exist_ok=False)
-    deadline = time.monotonic() + args.timeout
     env = os.environ.copy()
     for name in ("PYTHONHOME", "PYTHONPATH", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(name, None)
@@ -87,14 +86,17 @@ def main():
               "steps": {}, "matlab_mex": "owned by the MATLAB package",
               "python": sys.version, "components": args.component}
 
-    def run(*command, ok=(0,)):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError("Gate deadline elapsed")
-        process = subprocess.run(list(map(str, command)), cwd=ROOT, env=env,
-                                 capture_output=True, text=True, encoding="utf-8",
-                                 errors="replace", timeout=remaining)
-        output = process.stdout + process.stderr
+    def run(*command, ok=(0,), timeout=None):
+        with subprocess.Popen(list(map(str, command)), cwd=ROOT, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, encoding="utf-8", errors="replace") as process:
+            try:
+                output, _ = process.communicate(timeout=args.timeout if timeout is None else timeout)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                               capture_output=True, check=False)
+                process.communicate()
+                raise
         if process.returncode not in ok:
             raise RuntimeError(f"{command[0]} exited {process.returncode}\n{output}")
         return output.strip()
@@ -120,7 +122,7 @@ def main():
     matlab = args.matlab_root.resolve()
     cuda = matlab / "sys/cuda/win64/cuda"
     compiler = args.host_compiler.resolve()
-    build = work / "cuda"
+    build = work / "cuda-75"
     staged = []
 
     def inputs():
@@ -142,12 +144,23 @@ def main():
                              if (dist.metadata["Name"] or "").lower().startswith("nvidia-")}
         return run(sys.executable, "tools/ci_fork_wheels.py", "verify")
 
-    def compile_cuda():
-        return run(sys.executable, "tools/build_python_gpu.py", "--matlab-root", matlab,
+    def compile_cuda(target):
+        flags = [] if target == "75" else ["--compile-only"]
+        output = run(sys.executable, "tools/build_python_gpu.py", "--matlab-root", matlab,
                    "--cuda-root", cuda, "--host-compiler", compiler,
-                   "--architectures", *ARCHITECTURES, "--admission", args.admission.resolve(),
+                   "--workstation-validation", *flags, "--architectures", target,
+                   "--admission", args.admission.resolve(),
                    "--admission-sha256", args.admission_sha256, "--windows-dev-fork",
-                   "--components", *args.component, "--output", build)
+                   "--components", *args.component, "--output", work / ("cuda-" + target), timeout=2700)
+        location = work / ("cuda-" + target)
+        receipts = location.glob("*.build.json") if target == "75" else [location / "compile-check.json"]
+        return {"output": output, "receipts": {path.name: json.loads(path.read_text(encoding="utf-8"))
+                                                for path in receipts}}
+
+    def compile_workstation():
+        owner = json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"]
+        with gpu_slot(args.gpu_lock.resolve(), owner, time.monotonic() + args.timeout):
+            return compile_cuda("75")
 
     def agree():
         unknown = set(args.component) - AGREEMENT.keys()
@@ -159,12 +172,13 @@ def main():
             binary = build / (component + sysconfig.get_config_var("EXT_SUFFIX"))
             receipt = binary.with_name(binary.name + ".build.json")
             verify_payload(binary.name, binary.read_bytes(), json.loads(receipt.read_text(encoding="utf-8")),
-                           result["source_sha"], architectures=ARCHITECTURES)
+                           result["source_sha"], architectures=("75",), ptx_architectures=())
             files.extend((binary, receipt))
             node, switch = AGREEMENT[component]
             env[switch] = str(build) if component == "_hdiv_cuda" else "1"
             selections.append(node)
-        with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"], deadline):
+        with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
+                      time.monotonic() + args.timeout):
             try:
                 for source in files:
                     destination = ROOT / "src/radia" / source.name
@@ -182,11 +196,13 @@ def main():
                                                      "-RadiaOnly", "-BuildJobs", "4",
                                                      "-RequireNativeProvenance"))
             cpu = step("cpu_tests", lambda: tests("cpu_tests", args.cpu_test)) if cpu_build else False
-            compiled = step("cuda_compile", compile_cuda)
-            if cpu and compiled:
-                result["passed"] = step("gpu_agreement", agree)
+            workstation = step("cuda_sm_75", compile_workstation)
+            agreement = step("gpu_agreement", agree) if cpu and workstation else False
+            compile_checks = [step("cuda_sm_" + target, lambda: compile_cuda(target))
+                              for target in ARCHITECTURES[1:]]
+            result["passed"] = cpu and workstation and agreement and all(compile_checks)
     finally:
-        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_compile", "gpu_agreement"):
+        for name in ("inputs", "cpu_build", "cpu_tests", "cuda_sm_75", "cuda_sm_80", "cuda_sm_100", "gpu_agreement"):
             result["steps"].setdefault(name, {"status": "not_run"})
         (work / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     return 0 if result["passed"] else 1
