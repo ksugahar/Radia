@@ -43,8 +43,8 @@ def test_auto_preconditioner_policy_is_energy_newton_specific(monkeypatch):
 
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=True, nonlinear_solver="energy-newton", vertex_counts={8}, n_face=100)
-    assert eff == "jacobi"
-    assert policy == "auto:hex-wedge-energy-newton-jacobi"
+    assert eff == "reference-diagonal"
+    assert policy == "auto:energy-newton-reference-diagonal"
 
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=True, nonlinear_solver="picard-energy", vertex_counts={8}, n_face=100000)
@@ -53,19 +53,19 @@ def test_auto_preconditioner_policy_is_energy_newton_specific(monkeypatch):
 
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=True, nonlinear_solver="energy-newton", vertex_counts={4}, n_face=4314)
-    assert eff == "mass-riesz"
-    assert policy == "auto:tet-energy-newton-mass-riesz-nface<6000"
+    assert eff == "reference-diagonal"
+    assert policy == "auto:energy-newton-reference-diagonal"
 
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=True, nonlinear_solver="energy-newton", vertex_counts={4}, n_face=8193)
-    assert eff == "jacobi"
-    assert policy == "auto:tet-energy-newton-jacobi-nface>=6000"
+    assert eff == "reference-diagonal"
+    assert policy == "auto:energy-newton-reference-diagonal"
 
     monkeypatch.setenv("RADIA_HDIV_AUTO_JACOBI_TET_NFACE", "10000")
     eff, policy = _resolve_highorder_preconditioner(
         "auto", nonlinear=True, nonlinear_solver="energy-newton", vertex_counts={4}, n_face=8193)
-    assert eff == "mass-riesz"
-    assert policy == "auto:tet-energy-newton-mass-riesz-nface<10000"
+    assert eff == "reference-diagonal"
+    assert policy == "auto:energy-newton-reference-diagonal"
 
 
 def _sphere(maxh=0.6):
@@ -85,8 +85,8 @@ def test_default_nonlinear_is_energy_newton_cpp(monkeypatch):
             re = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1)
         assert re["linear_solver"] == "energy-newton-cpp", re["linear_solver"]
         assert re["preconditioner_requested"] == "auto"
-        assert re["preconditioner"] == "mass-riesz"
-        assert re["preconditioner_policy"] == "auto:tet-energy-newton-mass-riesz-nface<6000"
+        assert re["preconditioner"] == "reference-diagonal"
+        assert re["preconditioner_policy"] == "auto:energy-newton-reference-diagonal"
         assert re["nonlinear"] is True
         assert re["iters"] < 100
         assert re["M_avg"][2] > 0, f"H0={H0}: M_avg {re['M_avg']} not +z"

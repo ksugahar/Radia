@@ -98,8 +98,8 @@ def test_vim_solve_hex_nonlinear():
     res = _hdiv_hex_run(_cube(6), bh_table=BH, H_ext=ng.CoefficientFunction((0, 0, H0)))
     assert res["nonlinear"] is True
     assert res["preconditioner_requested"] == "auto"
-    assert res["preconditioner"] == "jacobi"
-    assert res["preconditioner_policy"] == "auto:hex-wedge-energy-newton-jacobi"
+    assert res["preconditioner"] == "reference-diagonal"
+    assert res["preconditioner_policy"] == "auto:energy-newton-reference-diagonal"
     assert res["iters"] < 100, f"hex energy-Newton not bounded: {res['iters']}"
     mz = res["M_avg"][2]
     assert 1.0e3 < mz < 1.0e4, f"hex nonlinear HDiv Mz {mz:.1f} outside expected band"
