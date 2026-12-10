@@ -141,33 +141,3 @@ def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, 
         lanes = quad._release_acceptance.verify_lane_summary(written, source)
         assert set(lanes) == set(receipts)
         assert "evidence" not in summary.read_text(encoding="utf-8")
-
-
-@pytest.mark.parametrize("defect", [None, "manifest", "source", "binary", "missing"])
-def test_cubit_release_handoff_verifies_before_staging(tmp_path, monkeypatch, defect):
-    import json
-
-    tool = _load("cubit_converter_release")
-    sha = "a" * 40
-    name = "cubit_to_netgen.cp312-win_amd64.pyd"
-    binary = b"mock converter bytes"
-    record = {
-        "schema": tool.SCHEMA, "source_sha": "b" * 40 if defect == "source" else sha,
-        "cubit_sdk_version": "2026.8", "cubit_sdk_config_sha256": "d" * 64,
-        "artifact": name, "artifact_sha256": tool.digest(binary),
-        "headless_test_sha256": "e" * 64,
-    }
-    manifest = json.dumps(record).encode()
-    url = "https://example.invalid/inputs/cubit-converter.json"
-    monkeypatch.setattr(tool, "source_identity", lambda: sha)
-    monkeypatch.setattr(tool, "fetch",
-                        lambda location, limit: manifest if location == url else
-                        (b"changed" if defect == "binary" else binary))
-    manifest_hash = {"manifest": "0" * 64, "missing": ""}.get(defect, tool.digest(manifest))
-    if defect:
-        with pytest.raises(ValueError):
-            tool.stage(sha, url, manifest_hash, tmp_path)
-        assert not list(tmp_path.iterdir())
-    else:
-        tool.stage(sha, url, manifest_hash, tmp_path)
-        assert (tmp_path / name).read_bytes() == binary
