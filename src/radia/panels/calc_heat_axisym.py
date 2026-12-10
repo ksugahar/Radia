@@ -526,6 +526,7 @@ def solve_heat_axisym(wp_vol,
                 radiation=radiation_selector if float(emissivity) else "",
                 emissivity=float(emissivity)),
             weight=weight, q_source=q_cf,
+            reuse_constant_matrix=_meridian_esim is not None,
             q_update=(_meridian_esim.update if _meridian_esim is not None else
                       None if coupled is None else
                       (lambda g: coupled.update(g, coupled_T_dofs))),

@@ -152,6 +152,8 @@ class MeridianESIMSource:
         self.midpoints = rz[self.bem.edges].mean(axis=1)
         self.mesh = mesh
         self.cell_factory = cell_factory
+        self._evaluate_impedance = getattr(cell_factory, "evaluate_impedance", None)
+        self._panel_points = mesh(self.midpoints[:, 0], self.midpoints[:, 1])
         self.esim_tolerance = ih_thermal.check_tolerance(esim_tolerance, "esim_tolerance")
         self.power_tolerance = ih_thermal.check_tolerance(power_tolerance, "power_tolerance")
         if int(max_iterations) != max_iterations or max_iterations < 1:
@@ -170,21 +172,25 @@ class MeridianESIMSource:
 
     def update(self, temperature_field):
         started = time.perf_counter()
-        temperatures = np.asarray(temperature_field(self.mesh(
-            self.midpoints[:, 0], self.midpoints[:, 1]))).reshape(-1)
+        temperatures = np.asarray(temperature_field(self._panel_points)).reshape(-1)
         if temperatures.shape != self.bem.areas.shape or not np.isfinite(temperatures).all():
             raise RuntimeError("meridian ESIM could not sample all panel temperatures")
-        cells = [self.cell_factory(float(t), self.frequency) for t in temperatures]
+        if self._evaluate_impedance is None:
+            cells = [self.cell_factory(float(t), self.frequency) for t in temperatures]
 
         def impedance_at(field):
-            # The cell API evaluates Z as E/H and requires positive H. At
-            # an exact field node use its small-signal limit for the update.
-            result = np.asarray([
-                require_esim_converged(
-                    cell.solve(max(float(h), 1e-12)), "meridian ESIM")["Z"]
-                for cell, h in zip(cells, field)
-            ], dtype=complex)
-            if not np.isfinite(result).all() or np.any(result.real < 0):
+            # Direct cell solvers require a positive field.
+            if self._evaluate_impedance is None:
+                result = np.array([
+                    require_esim_converged(
+                        cell.solve(max(float(h), 1e-12)), "meridian ESIM")["Z"]
+                    for cell, h in zip(cells, field)
+                ], dtype=complex)
+            else:
+                result = np.asarray(self._evaluate_impedance(
+                    temperatures, field, self.frequency), dtype=complex)
+            if (result.shape != field.shape or not np.isfinite(result).all()
+                    or np.any(result.real < 0)):
                 raise RuntimeError("meridian ESIM returned invalid impedance")
             return result
 
@@ -218,9 +224,12 @@ class MeridianESIMSource:
                 <= self.power_tolerance * max(self.power, self.previous_power))
 
     def audit(self):
-        return {"model": "axisymmetric-peec-bem-esim", "power_W": self.power,
-                "updates": self.updates, "setup_seconds": self.setup_seconds,
-                "update_seconds": self.update_seconds}
+        record = {"model": "axisymmetric-peec-bem-esim", "power_W": self.power,
+                  "updates": self.updates, "setup_seconds": self.setup_seconds,
+                  "update_seconds": self.update_seconds}
+        if self._evaluate_impedance is not None and hasattr(self.cell_factory, "diagnostics"):
+            record["impedance_lookup"] = self.cell_factory.diagnostics()
+        return record
 
 
 def solve_peec_axisym_esim_heat(
