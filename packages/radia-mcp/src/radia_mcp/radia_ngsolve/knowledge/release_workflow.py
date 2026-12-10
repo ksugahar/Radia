@@ -117,25 +117,13 @@ release installer, restore an older tree, or couple its version to another packa
 ## phases — numerical solver release pipeline
 ## ===
 
-These phases are the internal contract of `tools/release_quad.py`. The table is
-the AI-readable summary; independent package lanes are excluded.
-
-| Phase | Action | Mandatory? | Notes |
-|------:|--------|-----------|-------|
-| Pre | `sync-main`: fetch -> twin-aware rebase (`--empty=drop` skips commits whose patches landed on origin as rebased twins) -> impact preflight -> push | when NAS main diverged from origin/main | added 2026-08-07 after the recurring 40-min manual rebase-archaeology sessions; refuses on a dirty tree, leaves genuine conflicts in place with instructions |
-| Pre | `evidence-motor --check`: verify the motor evidence SHA pins | whenever the pinned motor sources change | CPU MEX regeneration is retired; the command refuses to regenerate |
-| Pre | `deployment-plan`: print the current lanes and the solver runtime role | anytime | read-only; never contacts a host |
-| 1 | Decide the solver minor vs patch increment | always | inspect solver changes since the last Radia tag |
-| 2 | Bump the Radia solver's own metadata/runtime version pair | always | independent distributions keep their own version pairs and release lanes |
-| **2.5** | **Pre-flight CI validation (4 gates) — ADDED 2026-05-03** | **always** | local equivalent of CI; saves 2-3 round-trips |
-| 3 | Stage exactly the release files | always | NO `git add -A`; user has WIP |
-| 4 | Commit the reviewed solver release files | always | do not mix unrelated package bumps into the commit |
-| 5 | Create the Radia solver tag | always | package tags are created only in their owning independent lane |
-| 6 | Push approved main and the solver tag | after solver gates | Radia tag CI uploads `ci-release-context` but leaves PyPI on HOLD; other packages retain independent publication gates |
-| 7 | Monitor the exact solver CI run | always | use ci-monitor skill |
-| 8 | `phase8 --source-sha SHA --manifest FILE`: install and verify the exact hash-verified release wheel on the validation role | when the runtime must move | never an editable install; the CPU-only build host is never a target; this phase does not install radia-mcp |
-| 9 | `phase9`: read-only verified-wheel runtime consistency probe | after phase 8 | refuses an editable install or a non-release version; package-independent MCP state is outside this probe |
-| DoD | `done --source-sha SHA --manifest FILE`: verify the required CPU and any supplied lab GPU receipts and exact artifacts, then write the public lane summary | always | read-only; does not deploy. Only exit 0 authorizes the release-owner handoff. The release source (the controller by default, or `--release-source`) must be the exact tracked-clean release SHA. A later validation runtime change deploys a newer verified release wheel; never restore an older tree or an editable source. |
+| Phase | Action |
+|---|---|
+| Prepare | Freeze a main SHA with matching project metadata and version. Record the approved test scope. |
+| Build and validate | Dispatch the Windows and Linux CPU lanes with adopted validation enabled. Record the passing run IDs and recompute both wheel hashes. |
+| Dry run | Dispatch `release.yml` on main with both receipts and hashes and `dry_run=true`. |
+| Promote | After approval, use the exact version tag and the same receipt inputs with `dry_run=false`. The PyPI job verifies both wheels and the GitHub attachments follow. |
+| Deploy | Install the hash-verified wheel appropriate to the runtime when deployment is authorized. Use the independent MCP and Simulink deployment contracts for those packages. |
 
 ## ===
 ## simulink_candidate — independent CPU MEX distribution
@@ -176,7 +164,7 @@ python tools/ci_preflight.py --validation           # validation collect-only
 python tools/ci_preflight.py --full --validation    # run validation_test/
 ```
 
-The build host owns fast local checks and hosted Windows owns Windows CPU CI.
+The build host owns fast local checks. Hosted Windows and Linux runners own CPU wheel validation.
 `radia-mcp` uses its change selector, and native/release validation is manual or
 tag-scoped. A release candidate advances only after its selected gates pass for
 the exact candidate SHA; a tag must not repeat unrelated package matrices.

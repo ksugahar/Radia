@@ -15,7 +15,6 @@ from ci_fork_wheels import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 BLOCKERS = {
-    "20261024_ams_linear_slab": "Checked-in entry audits saved results. The original full F1 solver runner is absent.",
     "20261116_fin_peec_axisym_p2": "Checked-in entry audits saved verdict and mesh hashes. A fresh full PEEC/reference verdict and mesh hashes are required.",
 }
 
@@ -125,15 +124,23 @@ def main():
                     [sys.executable, "-I", "-m", "pytest", *paths, "-q"], cwd=ROOT, env=env)
                 outcomes[paths] = result.returncode
             short_name = case.split("/")[-1]
-            if short_name in {"20261023_esim_slab_impedance", "20261023_esim_slab_phase"}:
-                if rows is None:
-                    rows = esim_levels(adoption["criterion"])
-                record = esim_gate(adoption["criterion"], rows, short_name.rsplit("_", 1)[-1])
-                if outcomes[paths]:
-                    record["status"] = "failed"
-            else:
-                record = {"status": "blocked",
-                          "reason": BLOCKERS.get(short_name, "Full exact-wheel runner is undeclared.")}
+            try:
+                if short_name in {"20261023_esim_slab_impedance", "20261023_esim_slab_phase"}:
+                    if rows is None:
+                        rows = esim_levels(adoption["criterion"])
+                    record = esim_gate(adoption["criterion"], rows, short_name.rsplit("_", 1)[-1])
+                    if outcomes[paths]:
+                        record["status"] = "failed"
+                elif short_name == "20261024_ams_linear_slab":
+                    from adopted_f1_cpu import run as run_f1
+                    record = run_f1(args.output.parent)
+                    if outcomes[paths]:
+                        record["status"] = "failed"
+                else:
+                    record = {"status": "blocked",
+                              "reason": BLOCKERS.get(short_name, "Full exact-wheel runner is undeclared.")}
+            except Exception as error:
+                record = {"status": "failed", "reason": f"{type(error).__name__}: {error}"}
             report["cases"][case] = {
                 **record,
                 "protection": list(paths),
