@@ -1,7 +1,7 @@
 """Isolated headless Cubit worker for Radia's in-memory Netgen converter.
 
-The worker plays the journal, builds its mesh through the Radia extension,
-and writes the Netgen Mesh.Save archive and its CAD companion record.
+The worker opens a Cubit model or builds one from a journal. Radia converts
+the saved model into a Netgen archive and writes its provenance companion.
 """
 from __future__ import annotations
 
@@ -68,14 +68,24 @@ def run(args: argparse.Namespace) -> dict:
     sys.path.append(cubit_bin)
     if os.name == 'nt':
         os.add_dll_directory(cubit_bin)
+    source = Path(args.journal).resolve()
+    from_cub5 = source.suffix.lower() == ".cub5"
+    if any(character in source.as_posix() for character in '"\r\n'):
+        raise ValueError("Cubit source path contains a quote or newline")
     import cubit
-    cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
+    flags = ["cubit", "-nographics", "-batch", "-noinitfile"]
+    if not from_cub5 or wants_kelvin:
+        # Cubit resolves this flag from its working directory even on Windows.
+        flags.extend(["-journalfile", os.path.relpath(out.parent / "source.jou")])
+    else:
+        flags.append("-nojournal")
+    cubit.init(flags)
     started = time.perf_counter()
-    journal = Path(args.journal).resolve()
-    # Cubit plays the journal itself, so continuation lines, comments and
-    # APREPRO blocks keep their journal meaning.
-    if not cubit.cmd(f'playback "{journal.as_posix()}"'):
-        raise RuntimeError(f"Cubit journal playback failed: {journal}")
+    snapshot = None
+    if not from_cub5 or wants_kelvin:
+        action = "open" if from_cub5 else "playback"
+        if not cubit.cmd(f'{action} "{source.as_posix()}"'):
+            raise RuntimeError(f"Cubit {action} failed: {source}")
     kelvin_info = _kelvin.apply_options(kelvin_options) if kelvin_options else None
     if wants_kelvin:
         if not kelvin_info:
@@ -83,17 +93,21 @@ def run(args: argparse.Namespace) -> dict:
                                "here; leave the Kelvin step to the export options")
     if kelvin_pairs is not None:
         kelvin_info = kelvin_pairs
+    if not from_cub5 or wants_kelvin:
+        snapshot = Path(str(out) + ".cub5")
+        if os.path.lexists(snapshot) or not cubit.cmd(f'save as "{snapshot.as_posix()}" journal'):
+            raise RuntimeError(f"Cubit could not save {snapshot}")
+        source = snapshot
     from radia_mcp.cubit import vol_mesh
-    mesh, companion = vol_mesh._build(args.order, kelvin_info if wants_kelvin or kelvin_pairs else None,
-                                      None, periodic, metadata=True)
-    mesh.Save(str(out))
-    companion["export_time_s"] = round(time.perf_counter() - started, 3)
+    options = vol_mesh._options(kelvin_info if wants_kelvin or kelvin_pairs else None, None, periodic)
+    native = vol_mesh._native()
+    companion = native.Save(source, out, args.order, *options)
     companion_path = Path(str(out) + ".json")
-    companion_path.write_text(json.dumps(companion, allow_nan=False) + "\n", encoding="utf-8")
-    return {"status": "ok", "vol": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+    return {"status": "ok", "vol": str(out), "sha256": companion["provenance"]["vol_sha256"],
             "companion_json": str(companion_path), "companion": companion,
             "companion_sha256": hashlib.sha256(companion_path.read_bytes()).hexdigest(),
-            "converter": vol_mesh._native().__file__,
+            "converter": native.__file__, "source_cub5": str(source),
+            "generated_cub5": bool(snapshot),
             "kelvin": kelvin_info, "netgen": getattr(netgen, "__version__", None),
             "elapsed_s": round(time.perf_counter() - started, 3)}
 
