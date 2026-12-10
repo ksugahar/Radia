@@ -71,7 +71,7 @@ def _prepared_surface(case):
 
 
 def _write_incident(case, folder, surface):
-    from ngsolve import GridFunction, H1, TaskManager
+    from ngsolve import GridFunction, H1
 
     from radia import ih_thermal
     from radia.bem_loop_extension import _auto_material_ring
@@ -84,8 +84,7 @@ def _write_incident(case, folder, surface):
     if args.coil_solver != "peec" or not args.coil_step or args.backend != "cpu":
         raise ValueError("the regular IH route requires CPU PEEC and --coil-step")
     source, indices, points, triangles = surface
-    with TaskManager():
-        coil = _solve_coil_peec(args)
+    coil = _solve_coil_peec(args)
     field = np.zeros_like(points, dtype=complex)
     for segments, current in zip(coil["paths"], coil["I_fil"]):
         field += current*h_segments_batch(segments, points)
@@ -201,6 +200,7 @@ def solve_ih_esim_heat(case, *, route="meridian", cell_factory=None):
     an ESIM table and thermal controls. The meridian assumes circumferentially
     averaged excitation for a rotating workpiece of revolution. Python callers
     can supply a cell factory taking temperature in Celsius and frequency in Hz.
+    Python callers own the NGSolve TaskManager region.
     Select ``route="3d"`` explicitly for a non-axisymmetric workpiece.
     """
     started = time.perf_counter()
