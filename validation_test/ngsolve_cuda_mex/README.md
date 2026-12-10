@@ -1,6 +1,6 @@
 # NGSolve Poisson / CUDA MEX acceptance
 
-> This records the historical CUDA MEX prototype. The CUDA MEX route is paused.
+> This records the historical CUDA MEX prototype. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
 
 CPU solver execution belongs to Python/NGSolve; MATLAB solver execution uses
 CUDA MEX. MATLAB is used for GPU execution independently of Simulink.

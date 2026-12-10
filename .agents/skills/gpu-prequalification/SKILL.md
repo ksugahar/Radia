@@ -16,11 +16,10 @@ Use [build](../build/SKILL.md) for the Windows environment,
    venv. Prepare the MSVC 14.44 environment and the MATLAB-bundled CUDA 12.8
    toolkit. Keep toolkit headers and compiler separate from the runtime DLLs.
 2. Run the impact-selected CPU checks and build selected Python CUDA components
-   for sm_75 and sm_80. Run the existing small agreement fixtures on the
+   for sm_75, sm_80 and sm_100. Use sm_100 only as a compile check. Run the existing small agreement fixtures on the
    workstation GPU, using the existing limits and explicit backend selection.
    Serialize GPU use and keep the build, compiler, artifact, device, driver and
-   test receipts. Durations in this gate are diagnostics. Build sm_100 for
-   GB200 through the aarch64 recipe.
+   test receipts. Durations in this gate are diagnostics. Build the GB200 runtime artifact through the aarch64 recipe.
 3. Use the gate's result JSON when selecting the remaining GB200 cases. A
    skipped fixture or an unavailable workstation component leaves a gap in
    qualification. The MATLAB package owns its CPU MEX and small CUDA MEX checks.

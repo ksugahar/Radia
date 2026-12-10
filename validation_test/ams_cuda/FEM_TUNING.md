@@ -38,7 +38,7 @@ Acceptance for a new candidate requires same-input baseline/candidate timings,
 independent Python CPU operator/solution checks, the original true-residual
 gates, nonlinear convergence and handle/error/repeated-run checks. Report
 cold construction, repeated RHS/parameter updates, transfers and owned memory
-separately. The CUDA MEX route is paused until an affordable GPU host exists. No GPU host is assigned. This note
+separately. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests. This note
 records the original prioritization; the candidate measurements follow.
 
 ## Implemented candidate and A100 acceptance

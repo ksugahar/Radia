@@ -53,13 +53,17 @@ def identity():
     return commit
 
 
-def check_toolchain(cuda_root, host, architectures, windows):
+def check_toolchain(cuda_root, host, architectures, windows, *, workstation_validation=False, compile_only=False):
     nvcc = cuda_root / ("bin/nvcc.exe" if windows else "bin/nvcc")
     version = capture([nvcc, "--version"])
     if not re.search(r"release 12\.8,", version):
         raise RuntimeError("CUDA toolkit must be 12.8; no compiler override or fallback")
-    expected = ["80"] if windows else ["100"]
-    if list(architectures) != expected:
+    targets = tuple(architectures)
+    if workstation_validation:
+        allowed = (("75",), ("80",), ("100",)) if compile_only else (("75",), ("75", "80"))
+        if not windows or targets not in allowed:
+            raise RuntimeError("Invalid Windows workstation validation targets")
+    elif compile_only or targets != (("80",) if windows else ("100",)):
         raise RuntimeError("Explicit architectures must be Windows sm_80 or Linux sm_100")
     if windows:
         compiler = subprocess.run([str(host)], capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -294,6 +298,8 @@ def main():
     parser.add_argument("--cuda-root", type=Path, required=True)
     parser.add_argument("--host-compiler", type=Path, required=True)
     parser.add_argument("--architectures", nargs="+", required=True)
+    parser.add_argument("--workstation-validation", action="store_true")
+    parser.add_argument("--compile-only", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--admission", type=Path, required=True)
     parser.add_argument("--admission-sha256", required=True)
@@ -310,7 +316,13 @@ def main():
     cuda = args.cuda_root.resolve()
     if windows and (args.matlab_root is None or cuda != (args.matlab_root.resolve() / "sys/cuda/win64/cuda")):
         raise RuntimeError("Windows must use the explicitly named MATLAB-bundled CUDA")
-    nvcc, nvcc_version, host_version = check_toolchain(cuda, args.host_compiler, args.architectures, windows)
+    validation = {}
+    if args.workstation_validation or args.compile_only:
+        if sys.prefix == sys.base_prefix or not args.windows_dev_fork:
+            parser.error("Workstation validation requires an isolated venv and the locked Windows SDK")
+        validation = dict(workstation_validation=args.workstation_validation, compile_only=args.compile_only)
+    nvcc, nvcc_version, host_version = check_toolchain(
+        cuda, args.host_compiler, args.architectures, windows, **validation)
     cuda_sdk_flags, cuda_sdk_identity = (windows_cuda_layout(cuda, args.matlab_root, nvcc_version)
                                          if windows else ([], None))
     if windows and args.linux_fork_lock:
@@ -344,6 +356,8 @@ def main():
             source_hashes[path.relative_to(ROOT).as_posix()] = sha(path)
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
+    objects = {}
+    windows_ptx = windows and not args.workstation_validation
     for module, cpp, cu in components:
         if module not in args.components:
             continue
@@ -356,7 +370,7 @@ def main():
                              "-I" + sysconfig.get_path("include")]
         cuda_command += cuda_sdk_flags
         cuda_command += ["-gencode=arch=compute_" + arch + ",code=sm_" + arch for arch in args.architectures]
-        if windows:
+        if windows_ptx:
             cuda_command.append("-gencode=arch=compute_80,code=compute_80")
         if windows:
             cuda_command += ["-Xcompiler", "/MD"]
@@ -367,6 +381,9 @@ def main():
         if not windows:
             cuda_command += ["-Xcompiler", "-fPIC"]
         execute(cuda_command, out, module + "-cuda", commands)
+        if args.compile_only:
+            objects[obj.name] = sha(obj)
+            continue
         if module == "_hdiv_cuda":
             hdiv_artifacts = build_hdiv_host(args, binary, obj, include, cuda, out, commands)
         elif windows:
@@ -417,11 +434,19 @@ def main():
         receipt = dict(schema="radia.native-build-provenance.v1", source_commit=commit, source_dirty=False,
                        binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes,
                        pybind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
-                       nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=["80"] if windows else [],
+                       nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=["80"] if windows_ptx else [],
                        fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
                        private_receipt_sha256=sha(private_receipt), runtime_import_checked=False,
                        generated_at_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
         Path(str(binary) + ".build.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    if args.compile_only:
+        if identity() != commit or any(sha(ROOT / name) != digest for name, digest in source_hashes.items()):
+            raise RuntimeError("Source changed during compile check")
+        if any(sha(Path(item["path"])) != item["sha256"] for item in cuda_sdk_identity["files"].values()):
+            raise RuntimeError("Bundled CUDA SDK inputs changed during compile check")
+        (out / "compile-check.json").write_text(json.dumps(
+            dict(source_commit=commit, architectures=args.architectures, objects=objects,
+                 nvcc=nvcc_version, host_compiler=host_version), indent=2) + "\n", encoding="utf-8")
     # Operational originals stay private; wheels select only the minimal receipt.
     (out / "admission-private.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     (out / "commands.json").write_text(json.dumps(commands, indent=2) + "\n", encoding="utf-8")

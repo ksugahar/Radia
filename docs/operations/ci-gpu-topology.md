@@ -18,4 +18,4 @@ Cubit-dependent converter checks run before converter pushes on the licensed
 build host.
 
 Simulink hosted CI runs Python contracts. CPU MEX qualification and toolbox
-publication wait for the Simulink phase. The CUDA MEX build is paused.
+publication wait for the Simulink phase. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.

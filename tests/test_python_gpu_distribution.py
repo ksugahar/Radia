@@ -129,6 +129,24 @@ def test_windows_release_rejects_incomplete_or_implicit_architectures(tmp_path, 
         builder.check_toolchain(tmp_path, tmp_path / "cl", architectures, True)
 
 
+@pytest.mark.parametrize("targets,compile_only,allowed", [
+    (["75"], False, True), (["75", "80"], False, True),
+    (["100"], True, True), (["100"], False, False), (["75", "100"], True, False),
+])
+def test_windows_workstation_targets_are_explicit(tmp_path, monkeypatch, targets, compile_only, allowed):
+    builder = load("build_python_gpu")
+    monkeypatch.setattr(builder, "capture", lambda command: "Cuda compilation tools, release 12.8, V12.8")
+    monkeypatch.setattr(builder.subprocess, "run", lambda *args, **kwargs:
+                        type("Result", (), {"stdout": "19.44.35207", "stderr": ""})())
+    args = (tmp_path, tmp_path / "cl", targets, True)
+    options = dict(workstation_validation=True, compile_only=compile_only)
+    if allowed:
+        builder.check_toolchain(*args, **options)
+    else:
+        with pytest.raises(RuntimeError, match="Invalid Windows workstation"):
+            builder.check_toolchain(*args, **options)
+
+
 def test_hdiv_host_cmake_values_do_not_reinterpret_windows_path_escapes(tmp_path, monkeypatch):
     builder = load("build_python_gpu")
     compiler = tmp_path / "compiler with spaces" / "cl.exe"
