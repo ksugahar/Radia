@@ -304,9 +304,10 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     mcp_policy = " ".join(_package_policy("radia-mcp").split())
     assert "the A100 validation host is retired" in normalized
     assert "Windows CPU wheels are built and tested by GitHub-hosted CI on `windows-2022`" in normalized
-    assert ("a distribution is released when its exact Windows CPU wheel, built by hosted CI at the candidate SHA, "
-            "passes its suite and every adopted validation case passes") in normalized
-    assert "Release notes claim the GPU route only with a passing GB200 run at that SHA" in normalized
+    assert ("a distribution is released when its exact Windows and manylinux x86_64 CPU wheels, "
+            "built by hosted CI at the candidate SHA, pass their suites and every adopted validation case "
+            "passes on them; release when changes accumulate") in normalized
+    assert "`radia-gpu` is released after `radia` only with a passing GB200 run at its SHA" in normalized
     assert "There is no Windows GPU distribution" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
     assert ("Deployment follows release: radia and radia-mcp use editable development installs on the build host "

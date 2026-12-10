@@ -9,9 +9,9 @@ Flow2 is a shared facility. This skill records the route that worked at
 v5.5.0. Read [linux-build](../linux-build/SKILL.md) first for the general
 Linux rules. Keep accounts, job IDs, job roots and evidence private.
 
-Radia publishes no Linux wheel. The wheels built here are `linux_*` wheels for
-Flow2 users only, built from the release tag that passed the Windows release
-gate. Flow2 is not a CI or release-gate host.
+PyPI receives the hosted Windows and manylinux x86_64 CPU wheels. Build
+`linux_*` wheels here for lab use from the corresponding fixed source.
+GitHub-hosted CI owns the CPU release gate.
 
 ## Common
 

@@ -2,8 +2,8 @@
 Package release workflows for the Radia monorepo.
 
 The Radia monorepo ships independently versioned solver, MCP and Simulink
-distributions from one git tree. The solver release requires the hosted Windows
-CPU wheel and adopted validation at one SHA. Lab GPU evidence is optional.
+distributions from one git tree. The solver release requires hosted Windows and
+manylinux x86_64 CPU wheels and adopted validation on both at one SHA. The CPU wheels exclude CUDA.
 radia-mcp publishes independently and deploys a verified wheel to the
 designated wheel runtime and an editable source to the build host through its DUAL lane.
 These release boundaries must not be collapsed into one coupled version or
@@ -40,12 +40,13 @@ The `mcp_release` topic is the authoritative MCP release contract. Other
 sections describe the numerical solver, Simulink, or their named package lane;
 they do not add MCP deployment targets or completion gates.
 
-The Radia release controller verifies receipts for one candidate SHA.
+The Radia publication workflow verifies both hosted receipts and wheel hashes for one candidate SHA.
 
 | Lane | Build role | Validation role | Scope |
 |---|---|---|---|
-| `cpu` | github-hosted-windows | windows-validation | Required. Hosted `windows-2022` builds the published CPU wheel; its suite and every adopted validation case must pass. |
-| `linux-python-gpu` | linux-gpu | linux-gpu | Optional. A passing lab GB200 run outside CI at the same SHA supports a GPU claim; otherwise the GPU route is experimental. |
+| Windows CPU | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
+| Linux CPU | github-hosted-linux | hosted Linux | Required. The manylinux x86_64 wheel must pass its suite and every adopted case. |
+| radia-gpu | lab GB200 | lab GB200 | Separate from CPU. Release after radia, with a passing GB200 run and a same-job Grace 16-core speed reference. |
 
 The build host handles CPU development, pre-push checks and optional GPU
 agreement CI. It uses MATLAB-bundled nvcc 12.8 and runs small workstation
@@ -53,8 +54,9 @@ agreement in an isolated environment. Linux x86 CPU checks use the x86
 partition. A GB200 speed claim compares the GPU with 16 Grace CPU cores
 on the same node, inputs and job.
 
-Publication uses the accepted CPU wheel unchanged. Changed bytes require new
-receipts. Linux source builds stay in the lab for GPU validation.
+Publication uses both accepted CPU wheels unchanged. Changed bytes require new
+receipts. Publish radia-gpu through GitHub Releases and the lab folder.
+Release radia-simulink after radia-gpu.
 Topics: overview, mcp_release, phases, simulink_candidate, preflight_gates, mcp_quality_review,
 ci_failure_modes, recovery, patch_bump_protocol, lab_lock_release,
 version_pairs, ci_monitor_skill.
@@ -68,7 +70,7 @@ to PyPI. Each distribution follows its own declared verification targets:
 
 | Package           | Tag prefix              | What it ships                                     |
 |-------------------|-------------------------|---------------------------------------------------|
-| radia             | `v`                     | Windows CPU wheel with C++ core and Python bindings |
+| radia             | `v`                     | Windows and manylinux x86_64 CPU wheels |
 | radia-mcp         | `radia-mcp-v`           | MCP guidance and workflows, including mixed omega;|
 |                   |                         | Cubit MCP and the curved .vol worker              |
 | radia-simulink | `radia-simulink-v` | Independently released CPU MEX, MATLAB and Simulink support |

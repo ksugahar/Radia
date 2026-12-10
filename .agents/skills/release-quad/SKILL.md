@@ -5,23 +5,24 @@ description: Prepare, verify, and hand off CPU and Python GPU release artifacts 
 
 # Radia release
 
-Start with CPU development. Advance the fixed source through the Python GPU
-builds, verify the exact artifacts on the assigned machines, and hand them to
-the release owner for publication.
+Qualify the Windows and manylinux x86_64 CPU wheels from one main SHA.
+Release when changes accumulate. The CPU wheels exclude CUDA. Release
+radia-gpu after radia, with a passing lab GB200 run at its own SHA, then
+release radia-simulink.
 
 | Order | Role | Work and evidence |
 | --- | --- | --- |
 | 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Freeze the source and build the CPU release candidate. Record its artifact hashes. |
 | 2 | Hosted Windows CI | Build the Windows CPU wheel from the frozen source (`windows-2022`, MSVC 14.44 checked) and run its suite and the adopted validation cases on that exact wheel. |
-| 2 | Linux GPU host (lab) | Optional: build and run the GPU route on GB200 from the frozen source. A pass backs a GPU claim in the release notes; without it the GPU route is marked experimental. |
-| 3 | Release owner's check | Verify that every receipt and the wheel to publish belong to the frozen SHA (recomputed hashes). |
+| 2 | Hosted Linux CI | Build the manylinux x86_64 CPU wheel and run its suite and every adopted validation case on the installed wheel. |
+| 3 | Release owner's check | Verify that every receipt and both wheels to publish belong to the frozen SHA (recomputed hashes). |
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
 Resolve the machine mapping privately. The build host stops at CPU candidate
 preparation and runs CUDA compile checks and small agreement tests only; release
 GPU execution happens only on GB200 (lab, outside CI). Deployment runtimes take verified wheels only.
-The release requires the hosted Windows CPU receipt for the frozen SHA.
-A GB200 receipt for the same SHA supports a GPU claim.
+The release requires both hosted CPU receipts for the frozen SHA.
+For the separate GPU release, use Grace 16 cores on the same GB200 node and job as the speed reference.
 
 ## Acceptance and handoff
 
@@ -40,32 +41,11 @@ A GB200 receipt for the same SHA supports a GPU claim.
 - MCP, Cubit, Simulink and Optuna retain independent publication ownership and
   package gates. Use live MCP catalog discovery; do not restore a tracked generated `docs/TOOLS.md` gate.
 
-## Controller coverage
+## Publish the hosted CPU wheels
 
-Run `python tools/release_quad.py done --source-sha SHA --manifest FILE
---release-source CHECKOUT` on the reviewed candidate. The controller verifies
-the supplied receipts and artifacts without deploying any runtime. Build and
-validate each lane using its owning package workflow.
-
-The manifest uses `schema: 1`, the full `source_sha`, an exact-source
-`native_ci` record with `passed: true` and `evidence`, and a `lanes` object:
-
-| Lane | Build role | Validation role |
-| --- | --- | --- |
-| cpu | github-hosted-windows | windows-validation |
-| linux-python-gpu | linux-gpu | linux-gpu |
-
-The CPU lane requires the `adopted_validation` check. The lab GPU lane is optional.
-
-Each lane has a `build` and `validation` record with `role`, `source_sha`,
-and `evidence`. The build lists `artifacts`. Validation declares `passed: true`
-and an `artifact_sha256` mapping from artifact paths to hashes for exactly
-the files it accepted. GPU Python lanes require a `checks.cpu_gpu_parity`
-entry. Every evidence or artifact entry has a manifest-relative
-`path` and lowercase SHA-256 `sha256`. Keep the manifest and evidence private.
-Pass `--public-summary FILE` to write `release-lanes.json`: the lane roles,
-pass status, check names and artifact hashes, with no evidence or paths.
-Commit it under the candidate's validation results next to the acceptance
-record. The publish workflow requires it at the acceptance commit and requires
-the published wheel to be the `cpu` lane artifact.
-Use explicit deployment tools only as part of a separately authorized operation.
+Dispatch `build-test.yml` and `linux-cpu-wheel.yml` on the fixed main SHA with
+`run_adopted_validation=true`. Verify both run IDs, the adopted-case receipts,
+and the SHA-256 of both wheels. Dispatch `release.yml` on main with
+`dry_run=true` and both run IDs and hashes to verify the pair without uploads.
+After approval, dispatch it on the exact version tag with `dry_run=false`.
+The Trusted Publisher and GitHub Release jobs recheck the original artifacts.

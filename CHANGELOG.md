@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.5.1
+
+- Add a manylinux x86_64 CPU wheel alongside the Windows CPU wheel for Python 3.12.
+- Ship CPU wheels without CUDA modules or runtime loaders.
+
 ## 5.5.0
 
 - Move circuit-simulator documentation and validation tooling out of Radia.
