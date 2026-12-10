@@ -1394,6 +1394,102 @@ def scale_field_artifact(sol_path: str, out_path: str, factor: float) -> str:
 
 HT_QUANTITY = "surface_tangential_H_amplitude"
 HT_UNIT = "A/m"
+INCIDENT_POTENTIAL_QUANTITY = "coil_incident_magnetic_scalar_potential"
+
+
+def axisymmetrize_ht(ht_sol, target_sol, target_vol, *, source_contract,
+                     target_contract, target_boundaries, source_vol=None,
+                     bin_width=None, geometry_tolerance=None,
+                     moment_tolerance=DEFAULT_POWER_TOLERANCE):
+    """Save the meridian peak-amplitude equivalent of a PEEC-BEM Ht field.
+
+    The producer stores the square root of a lumped P1 field of |Ht|².
+    Recover that P1 field before cutting triangles. For spatially uniform
+    impedance its area integral is proportional to heating power.
+    """
+    from ngsolve import BND, GridFunction, H1, Integrate, x
+
+    from radia.vol_check import LoadCheckedMesh
+
+    record = read_field_sidecar(ht_sol)
+    if (record is None or record.get("producer") != "calc_inductance"
+            or record.get("unit") != HT_UNIT or record.get("fes_order") != 1):
+        raise ValueError("expected a calc_inductance P1 Ht artifact with sidecar")
+    frequency = float(record.get("frequency_Hz", 0.0))
+    source_names = record.get("boundaries", [])
+    target_names = list(target_boundaries)
+    if not math.isfinite(frequency) or frequency <= 0:
+        raise ValueError("the Ht sidecar needs a positive finite frequency")
+    if not source_names or not target_names:
+        raise ValueError("source and target heating boundaries are required")
+    if source_contract is None or target_contract is None:
+        raise ValueError("source and target .vol label contracts are required")
+    source_vol = source_vol if source_vol is not None else record["mesh_file"]
+    tolerance = check_tolerance(moment_tolerance, "moment_tolerance")
+    if os.path.normcase(os.path.realpath(ht_sol)) == os.path.normcase(
+            os.path.realpath(target_sol)):
+        raise ValueError("the source and target Ht files must differ")
+
+    source, source_check = LoadCheckedMesh(
+        source_vol, contract=source_contract, strict_labels=True,
+        required_boundaries=source_names)
+    target, target_check = LoadCheckedMesh(
+        target_vol, contract=target_contract, strict_labels=True,
+        required_boundaries=target_names)
+    for mesh_check in (source_check, target_check):
+        if not mesh_check["passed"]:
+            raise ValueError(f"Ht mesh failed check-vol: {mesh_check}")
+    if source.dim != 3 or target.dim != 2:
+        raise ValueError("Ht transfer requires a 3D source and a 2D meridian")
+    verify_field_pair(ht_sol, source_vol, source, 1, quantity=HT_QUANTITY)
+    ht = GridFunction(_h1(source, 1, record.get("definedon")))
+    ht.Load(os.path.abspath(ht_sol))
+    amplitude = ht.vec.FV().NumPy()[:source.nv]
+    tris = boundary_triangles(source, source_names)
+    if not np.all(np.isfinite(amplitude)) or np.any(amplitude < 0):
+        raise ValueError("the peak Ht amplitudes must be finite and nonnegative")
+    profile = AxisymmetricSurfaceProfile(
+        mesh_vertices(source), tris, amplitude**2, bin_width=bin_width,
+        axisymmetry_tolerance=geometry_tolerance)
+
+    ids = boundary_vertex_numbers(target, target_names)
+    points = mesh_vertices(target)
+    if np.any(points[:, 0] < 0):
+        raise ValueError("the target needs a nonnegative-r mesh")
+    squared, distance = profile.evaluate(points[ids, :2])
+    field = GridFunction(H1(target, order=1))
+    field.vec[:] = 0
+    field.vec.FV().NumPy()[ids] = np.sqrt(np.maximum(squared, 0.0))
+    region = target.Boundaries("|".join(target_names))
+    moment = float(Integrate(field * field * (2 * math.pi * x), target, BND,
+                             definedon=region, order=6))
+    reference = profile.source_power
+    error = abs(moment - reference)
+    if not math.isfinite(moment) or error > tolerance * abs(reference):
+        raise ValueError(
+            f"meridian Ht² integral {moment:g} A² vs source {reference:g} A² "
+            f"exceeds transfer tolerance {tolerance:.3%}")
+    audit = profile.audit()
+    audit.pop("source_power_W")
+    audit.pop("profile_power_W")
+    audit.update(source_squared_amplitude_integral_A2=reference,
+                 bin_squared_amplitude_integral_A2=profile.power,
+                 target_squared_amplitude_integral_A2=moment,
+                 max_target_to_meridian_m=float(distance.max()),
+                 moment_tolerance=tolerance)
+    field.Save(os.path.abspath(target_sol))
+    return write_field_sidecar(
+        target_sol, mesh_path=target_vol, mesh=target, fes_order=1,
+        quantity=HT_QUANTITY, unit=HT_UNIT, boundaries=target_names,
+        extra={"geometry": "axisymmetric-rz", "frequency_Hz": frequency,
+               "producer": "axisymmetrize_ht",
+               "convention": "square root of circumferential mean squared "
+                             "peak phasor amplitude",
+               "source_sol_sha256": record["sol_sha256"],
+               "source_mesh_sha256": record["mesh_sha256"],
+               "transfer": audit})
+
+
 FROZEN_HT_REFUSAL = (
     "the --em-table source freezes the EM run's |H_t|; for a ferromagnetic "
     "workpiece it overstates heating below the Curie point and predicts a "

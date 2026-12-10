@@ -299,7 +299,8 @@ def solve_heat_axisym(wp_vol,
                       msh_output="",
                       csv_output="",
                       _wp_mesh=None,
-                      _write_solution=True, convection_map=None):
+                      _write_solution=True, convection_map=None,
+                      _meridian_esim=None):
     setup_paths()
     t0 = time.perf_counter()
 
@@ -442,8 +443,14 @@ def solve_heat_axisym(wp_vol,
         allow_frozen_ht=allow_frozen_ht)
     a_local.n_phi_samples = n_phi_samples
     try:
-        gf_q, q_cf, qsurf_projection = _build_axisym_qsurf_gf(
-            wp_mesh, set(heat_flux_names), a_local)
+        if _meridian_esim is None:
+            gf_q, q_cf, qsurf_projection = _build_axisym_qsurf_gf(
+                wp_mesh, set(heat_flux_names), a_local)
+        else:
+            if q_uniform is not None or qsurf_sol or em_table or ht_sol:
+                raise ValueError("meridian ESIM supplies the entire surface heat flux")
+            gf_q = q_cf = _meridian_esim.gf
+            qsurf_projection = {"mode": "axisymmetric-peec-bem-esim"}
     except (ValueError, FileNotFoundError) as exc:
         return {"error": str(exc)}
     coupled = qsurf_projection.pop("_coupled", None)
@@ -471,7 +478,7 @@ def solve_heat_axisym(wp_vol,
                 rho_v, cp_v, k_v)
     except (ValueError, OSError) as exc:
         return {"error": f"material table: {exc}"}
-    nonlinear = (not thermal_material.is_constant) or coupled is not None
+    nonlinear = (not thermal_material.is_constant) or coupled is not None or _meridian_esim is not None
     if nonlinear and time_scheme != "backward-euler":
         return {"error": "temperature-dependent materials are integrated "
                          "with the enthalpy backward-Euler scheme only; "
@@ -519,8 +526,10 @@ def solve_heat_axisym(wp_vol,
                 radiation=radiation_selector if float(emissivity) else "",
                 emissivity=float(emissivity)),
             weight=weight, q_source=q_cf,
-            q_update=(None if coupled is None else
+            q_update=(_meridian_esim.update if _meridian_esim is not None else
+                      None if coupled is None else
                       (lambda g: coupled.update(g, coupled_T_dofs))),
+            q_converged=None if _meridian_esim is None else _meridian_esim.power_converged,
             q_damping=None if coupled is None else coupled.gf_damping,
             linear_solver=linear_solver,
             newton_tol_K=float(newton_tol),
@@ -535,6 +544,8 @@ def solve_heat_axisym(wp_vol,
                 coupled.update(gfT, coupled_T_dofs)
             except ValueError as exc:
                 return {"error": str(exc)}
+        if _meridian_esim is not None:
+            _meridian_esim.update(gfT)
         _log(f"SOLVER:{linear_solver} (enthalpy backward-euler + Newton, "
              f"dt={dt}, t_end={t_end})")
 
@@ -619,6 +630,8 @@ def solve_heat_axisym(wp_vol,
     if coupled is not None:
         qsurf_projection["temperature_dependent_source"].update(
             coupled.audit())
+    if _meridian_esim is not None:
+        qsurf_projection["meridian_esim"] = _meridian_esim.audit()
 
     # Raw order>=2 H1 coefficients are not temperatures, and vertices
     # alone can miss a higher-order field extremum.
@@ -799,8 +812,8 @@ def solve_heat_axisym(wp_vol,
             "convection": convection_audit,
             "radiation": radiation_audit,
         },
-        "q_source": ("uniform" if q_uniform is not None
-                     else "qsurf_sol"),
+        "q_source": ("axisymmetric-peec-bem-esim" if _meridian_esim is not None
+                     else "uniform" if q_uniform is not None else "qsurf_sol"),
         "qsurf_sol": qsurf_sol if not q_uniform else "",
         "em_vol": em_vol if not q_uniform else "",
         "T_sol_file": T_sol_file,

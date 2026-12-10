@@ -119,6 +119,7 @@ class NonlinearHeatStepper:
     def __init__(self, gfT, material, boundaries: HeatBoundaryTerms, *,
                  weight=None, q_source=None,
                  q_update: Callable | None = None,
+                 q_converged: Callable | None = None,
                  q_damping=None,
                  volume_source=None, region: str | None = None,
                  linear_solver: str = "sparsecholesky",
@@ -161,6 +162,7 @@ class NonlinearHeatStepper:
         # on T); q_update(gfT) refreshes it in place at every iterate.
         self.q_source = CF(0.0) if q_source is None else q_source
         self.q_update = q_update
+        self.q_converged = q_converged
         # optional non-negative -dq/dT on the heat-flux boundary (Newton
         # term of a temperature-dependent source)
         self.q_damping = q_damping
@@ -426,7 +428,8 @@ class NonlinearHeatStepper:
             if step < self.tol:
                 if self.q_update is not None:
                     self.q_update(self.gfT)
-                return it, self.q_source
+                if self.q_converged is None or self.q_converged():
+                    return it, self.q_source
         self.gfT.vec.data = self.gf_old.vec
         if self.q_update is not None:
             self.q_update(self.gfT)
