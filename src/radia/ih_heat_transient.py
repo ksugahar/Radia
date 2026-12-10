@@ -77,6 +77,7 @@ class TransientAudit:
     energy_stored_J: float = 0.0
     table_extrapolation_C: float = 0.0
     linear_true_residual_max: float = 0.0
+    matrix_assemblies: int = 0
 
     def as_dict(self):
         """Report throughput closure and a separate net-storage diagnostic.
@@ -95,7 +96,8 @@ class TransientAudit:
         storage_relative = defect / storage_scale if storage_scale else 0.0
         return {
             "scheme": "enthalpy-backward-euler-newton",
-            "steps": self.steps, "substeps": self.substeps,
+            "steps": self.steps,
+            "matrix_assemblies": self.matrix_assemblies, "substeps": self.substeps,
             "halvings": self.halvings,
             "max_newton_iterations": self.max_newton_iterations,
             "mean_newton_iterations": (float(np.mean(self.newton_iterations))
@@ -124,7 +126,7 @@ class NonlinearHeatStepper:
                  volume_source=None, region: str | None = None,
                  linear_solver: str = "sparsecholesky",
                  newton_tol_K: float = 1.0e-3, max_newton: int = 25,
-                 max_halvings: int = 0):
+                 max_halvings: int = 0, reuse_constant_matrix: bool = False):
         from ngsolve import CF, GridFunction
 
         if linear_solver != "sparsecholesky":
@@ -171,6 +173,11 @@ class NonlinearHeatStepper:
         self.volume_source = volume_source
         self._rdt = Parameter(1.0)
         self._forms = None
+        self._matrix_is_constant = (
+            reuse_constant_matrix and material.is_constant and q_damping is None
+            and not (boundaries.emissivity and boundaries.radiation))
+        self._factor_dt = None
+        self._factor = None
         self.linear_solver = linear_solver
         self.tol = float(newton_tol_K)
         self.max_newton = int(max_newton)
@@ -363,7 +370,13 @@ class NonlinearHeatStepper:
         R += (self.H_cf - self.H_old) * rdt * v * self.w * DX
         R += self.k_cf * InnerProduct(grad(self.gfT), grad(v)) * self.w * DX
         J = BilinearForm(self.fes, symmetric=True)
-        J += self.c_secant * rdt * u * v * self.w * DX
+        if self._matrix_is_constant:
+            # For constant cp and no latent heat, the enthalpy slope is rho*cp.
+            # Avoid subtraction of nearly equal splined enthalpies.
+            capacity = float(self.material.rho * self.material.cp[0])
+        else:
+            capacity = self.c_secant
+        J += capacity * rdt * u * v * self.w * DX
         J += self.k_cf * InnerProduct(grad(u), grad(v)) * self.w * DX
         if self.volume_source is not None:
             R += -self.volume_source * v * self.w * DX
@@ -403,9 +416,15 @@ class NonlinearHeatStepper:
                 self.q_update(self.gfT)
             # Parallelism follows the caller's ngsolve.TaskManager().
             R.Assemble()
-            J.Assemble()
-            inv = J.mat.Inverse(self.fes.FreeDofs(),
-                                inverse=self.linear_solver)
+            if self._matrix_is_constant and self._factor_dt == dt:
+                inv = self._factor
+            else:
+                self._factor_dt, self._factor = None, None
+                J.Assemble()
+                self.audit.matrix_assemblies += 1
+                inv = J.mat.Inverse(self.fes.FreeDofs(), inverse=self.linear_solver)
+                if self._matrix_is_constant:
+                    self._factor_dt, self._factor = dt, inv
             if reference_norm is None:
                 free = np.asarray(self.fes.FreeDofs(), dtype=bool)
                 reference_norm = float(np.linalg.norm(R.vec.FV().NumPy()[free]))
