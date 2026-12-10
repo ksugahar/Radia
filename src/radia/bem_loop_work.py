@@ -295,6 +295,14 @@ def _prepare_loop_work(bem_solver, points, closed_triangles, open_triangles,
 
 
 
+def loop_faraday_terms(electric, electric_diagonal, magnetic, magnetic_diagonal,
+                       incident_work, omega):
+    """Return the Faraday row, diagonal and forcing in peak phasor convention."""
+    return (electric + 1j * omega * magnetic,
+            electric_diagonal + 1j * omega * magnetic_diagonal,
+            -1j * omega * incident_work)
+
+
 def _loop_work_row(bem_solver, points, closed_triangles, open_triangles,
                    vertex_map, gradients, normals, areas, theta, impedance,
                    incident_vector_potential, neumann_trace, incident_potential,

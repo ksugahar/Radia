@@ -1395,6 +1395,7 @@ def scale_field_artifact(sol_path: str, out_path: str, factor: float) -> str:
 HT_QUANTITY = "surface_tangential_H_amplitude"
 HT_UNIT = "A/m"
 INCIDENT_POTENTIAL_QUANTITY = "coil_incident_magnetic_scalar_potential"
+INCIDENT_FLUX_QUANTITY = "coil_incident_linked_magnetic_flux"
 
 
 def axisymmetrize_ht(ht_sol, target_sol, target_vol, *, source_contract,
