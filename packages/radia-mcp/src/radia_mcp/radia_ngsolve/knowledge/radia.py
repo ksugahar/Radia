@@ -2763,12 +2763,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -RadiaOnly
 pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AxiFemOnly
 ```
 
-On the Windows build host, use MATLAB-bundled nvcc 12.8 for CUDA compile and
-link checks targeting sm_80. This host runs no GPU work, creates no CUDA context
-and loads no NVIDIA runtime libraries. Develop and validate Python GPU on the
-lab GB200 partition outside CI. Run Linux x86 CPU checks and the 16-thread CPU
-reference on the lab x86 partition. Simulink CPU MEX work follows in its own
-phase on the build host. The CUDA MEX build is paused.
+On the Windows build host, use MATLAB-bundled nvcc 12.8 for CUDA compile checks
+and run small Python CPU/GPU agreement on the workstation GPU in an isolated
+environment. The optional GPU agreement CI lane runs on that host. Validate
+Python GPU on GB200 outside CI. Compare end-to-end speed with 16 Grace CPU
+cores on the same GB200 node, with identical inputs in the same job. Run Linux
+x86 CPU checks on the x86 partition. Simulink CPU MEX work follows in its own
+phase on the build host. The CUDA MEX release build is paused.
 
 ### NGSolve for hosted Windows CI
 

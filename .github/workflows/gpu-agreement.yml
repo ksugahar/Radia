@@ -1,0 +1,43 @@
+name: GPU agreement
+
+on:
+  push:
+    branches: [main]
+    # Conservative path projection of GPU impact: documentation alone is inert.
+    # Unproved non-documentation dependencies select agreement.
+    paths:
+      - '**'
+      - '!**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-agreement
+  cancel-in-progress: false
+
+jobs:
+  agreement:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64, gpu-agreement]
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build CUDA targets and run small agreement
+        shell: pwsh
+        env:
+          RADIA_CI_GPU_LOCK: ${{ secrets.RADIA_GPU_AGREEMENT_LOCK }}
+          RADIA_CI_MATLAB_ROOT: ${{ secrets.RADIA_GPU_AGREEMENT_MATLAB }}
+          RADIA_GPU_AGREEMENT_ARCH: ${{ vars.RADIA_GPU_AGREEMENT_ARCH }}
+        run: py -3.12 tools/prequalify_workstation_gpu.py --ci
+      - name: Upload agreement receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-agreement
+          path: ${{ runner.temp }}/gpu-agreement-${{ github.run_id }}-${{ github.run_attempt }}/artifact/result.json
+          if-no-files-found: error
+          retention-days: 14

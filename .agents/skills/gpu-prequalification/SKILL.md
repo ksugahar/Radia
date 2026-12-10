@@ -16,7 +16,8 @@ Use [build](../build/SKILL.md) for the Windows environment,
    venv. Prepare the MSVC 14.44 environment and the MATLAB-bundled CUDA 12.8
    toolkit. Keep toolkit headers and compiler separate from the runtime DLLs.
 2. Run the impact-selected CPU checks and build selected Python CUDA components
-   for sm_75, sm_80 and sm_100. Use sm_100 only as a compile check. Run the existing small agreement fixtures on the
+   for the selected workstation architecture (currently sm_75), sm_80 and
+   sm_100. Use sm_100 only as a compile check. Run the existing small agreement fixtures on the
    workstation GPU, using the existing limits and explicit backend selection.
    Serialize GPU use and keep the build, compiler, artifact, device, driver and
    test receipts. Durations in this gate are diagnostics. Build the GB200 runtime artifact through the aarch64 recipe.
@@ -33,6 +34,11 @@ Use [build](../build/SKILL.md) for the Windows environment,
 
 Run the gate from the owned checkout, inside the isolated environment.
 Use an exact-source admission record and its independently recorded digest.
+The optional GPU agreement workflow creates its own venv and uses the private
+shared lock binding. Set `--workstation-arch` to match the installed device.
+The current workstation GPU's slow FP64 makes its timings unsuitable for GB200
+speed claims. A future fast-FP64 workstation GPU can support a separate timing
+profile when authorized.
 
 ```powershell
 python tools/prequalify_workstation_gpu.py --matlab-root <MATLAB> --host-compiler <CL> --admission <JSON> --admission-sha256 <HASH> --output <NEW_DIRECTORY> --gpu-lock <SHARED_LOCK> --component _hdiv_cuda --cpu-test tests/test_gpu_sparse_entry.py
@@ -96,4 +102,5 @@ scheduler wall time answer different questions.
 - Batch compatible cases with one job in flight. Use short development
   allocations for correctness and a full GB200 device for comparable
   timing. Group by compatible build identity and recover phase outputs
-  independently. Compare with the matching CPU input and timing boundary.
+  independently. For each GB200 speed claim, measure the same inputs and timing
+  boundary on 16 Grace CPU cores on that node in the same job.

@@ -30,7 +30,7 @@ def test_every_workflow_has_an_explicit_owner():
         assert CONTRACT.workflow_events(document) == lane["events"], name
         if name in {"build-test", "policy-lint", "radia-mcp-matrix", "radia", "sparsesolv"}:
             assert set(CONTRACT.workflow_events(document)) == {"workflow_dispatch"}, name
-        assert lane["scope"] == ("repository_contract" if name == "policy-lint" else "distribution")
+        assert lane["scope"] == ("repository_contract" if name in {"policy-lint", "gpu-agreement"} else "distribution")
         assert CONTRACT.owner_rule(MANIFEST, lane["workflow"])["owners"] == lane["owners"]
         for reference in lane["selector_refs"]:
             assert (ROOT / reference.split(":", 1)[0]).is_file(), reference

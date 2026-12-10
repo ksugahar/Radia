@@ -57,14 +57,15 @@ bug can reproduce in both bindings. No new implementation is certified here.
 ## Development order
 
 1. Develop and test Windows Python CPU on the build host. CUDA there is a
-   compile and link check only with MATLAB-bundled nvcc 12.8 targeting sm_80.
-2. Run Linux x86 CPU checks and establish the 16-thread CPU performance reference
-   on the lab x86 partition.
-3. Develop and validate Python GPU on lab GB200 outside CI. Compare on identical
-   inputs and record the toolchain, architecture, source and artifact identities.
+   compile check with MATLAB-bundled nvcc 12.8, followed by small CPU/GPU
+   agreement on the workstation GPU in its isolated environment.
+2. Run Linux x86 CPU checks on the x86 partition.
+3. Develop and validate Python GPU on GB200 outside CI. For speed claims,
+   measure against 16 Grace CPU cores on the same node and inputs in one job.
+   Record toolchain, architecture, source and artifact identities.
 4. Build and test the Windows CPU wheel in hosted CI on `windows-2022`.
 5. In the Simulink phase, build and test the CPU MEX on the build host. The CUDA
-   MEX build is paused.
+   MEX release build is paused.
 
 ## Routine execution
 
@@ -158,8 +159,8 @@ Backend selection remains explicit with no implicit fallback; caller-owned CPU
 TaskManager, GPU scheduling and the separate GPU-slot limits stay unchanged.
 One-thread records for individual tests, historical benchmarks and validated
 results remain evidence as executed: no relabelling or numerical rerun for this
-wording change. A 16-thread CPU/GPU comparison is an optional declared profile
-requiring appropriate resource scope, not a replacement numerical default.
+wording change. The GB200 speed profile reserves 16 Grace CPU cores for the matched
+reference on the same node and in the same job.
 
 ## Portable text contract
 

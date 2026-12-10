@@ -181,3 +181,6 @@ CPU tiers below.
   to pass.
 - Record every failure (run, symptom, cause, owner) in the project's private
   failure ledger, and fold portable lessons back into this skill.
+
+For a GB200 speed claim, follow the same-node 16-core Grace procedure in
+[GPU pre-qualification](../gpu-prequalification/SKILL.md).

@@ -8,12 +8,14 @@ compiler version in the Actions job summary.
 | --- | --- |
 | Python CPU development and focused checks | Windows build host |
 | Windows CPU wheel, native tests and release suite | GitHub-hosted Windows |
-| CUDA compile and link check for `sm_80` using MATLAB-bundled CUDA 12.8 | Windows build host |
-| Linux x86 CPU checks and 16-thread Intel/MKL benchmark | Supercomputer x86 CPU partition, outside CI |
+| CUDA compile checks and small CPU/GPU agreement | Windows build host, including the optional GPU agreement CI lane |
+| Linux x86 CPU checks | Supercomputer x86 CPU partition, outside CI |
 | Linux GPU development, validation and timing | Supercomputer GB200 partition, outside CI |
 
-The Windows compile check does not run GPU code, create a CUDA context
-or load NVIDIA runtime libraries. Windows wheels carry the CPU payload.
+The Windows job links the workstation target and runs small agreement cases.
+The data-center and GB200 targets are compile-only. Windows wheels carry the CPU payload.
+The GPU speed comparison uses 16 Grace CPU cores on the same GB200 node,
+with identical inputs and both routes measured in one job.
 Cubit-dependent converter checks run before converter pushes on the licensed
 build host.
 
