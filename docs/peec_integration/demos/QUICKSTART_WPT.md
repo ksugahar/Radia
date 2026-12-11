@@ -77,7 +77,7 @@ Tested against analytical formulas:
 ## Next Steps
 
 1. **Multi-coil systems**: Use `CplMag` for TX/RX coil coupling
-2. **Magnetic core**: Add ferrite using `MatLin(mu_r)`
+2. **Magnetic core**: Add ferrite using `LinearMaterial(mu_r)`
 3. **Shielding**: Add aluminum shield with PEEC conductor model
 
 ## References

@@ -139,7 +139,7 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
             f"{len(vertices)} element vertex records; material_filter/order drift?"
         )
     # Apply the soft-iron material to keep ObjM/Field material metadata meaningful.
-    mat = radia.MatLin(float(mu_r)) if mu_r is not None else radia.NonlinearMaterial(table=bh_table)
+    mat = radia.LinearMaterial(float(mu_r)) if mu_r is not None else radia.NonlinearMaterial(table=bh_table)
     for h in handles:
         radia.MatApl(h, mat)
     cont = radia.ObjCnt(handles)

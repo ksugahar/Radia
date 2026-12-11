@@ -81,7 +81,7 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             magnet = make_magnet()
             keys.append(magnet)
         if construction == "material":
-            material = radia.MatLin(2.0)
+            material = radia.LinearMaterial(2.0)
             group = radia.ObjCnt([magnet])
             keys.extend((material, group))
             radia.MatApl(group, material)
@@ -94,7 +94,7 @@ def test_hidden_owners_leave_no_registry_entries(construction):
         elif construction == "racetrack":
             keys.append(radia.ObjRaceTrk([0, 0, 0], [0.1, 0.2], [0.1, 0.2], 0.1, 4, "man", "x", 1e5))
         elif construction == "solve":
-            material = radia.MatLin(1.1)
+            material = radia.LinearMaterial(1.1)
             keys.append(material)
             radia.MatApl(magnet, material)
             # The native route caches the interaction before it rejects

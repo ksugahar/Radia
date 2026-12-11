@@ -803,7 +803,7 @@ homogenization should be applied via a Materials block in the .vol
 file with the complex permeability evaluated at the operating
 frequency.
 
-A planned implementation route: extend `MatLin(mu_r)` to support
+A planned implementation route: extend `LinearMaterial(mu_r)` to support
 complex `mu_r` and use it inside the FEM solve.
 
 ## Reference

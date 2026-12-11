@@ -221,7 +221,7 @@ def load_mesh_to_radia(mesh, material_type='conductor'):
 
     # Apply material
     if material_type == 'ferrite':
-        mat = radia.MatLin(2000)  # mu_r = 2000
+        mat = radia.LinearMaterial(2000)  # mu_r = 2000
         radia.MatApl(container, mat)
     elif material_type == 'shield':
         # Aluminum: will be handled by PEEC with sigma = 3.5e7

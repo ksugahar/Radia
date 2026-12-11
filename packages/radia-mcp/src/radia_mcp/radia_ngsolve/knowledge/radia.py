@@ -24,7 +24,7 @@ Python bindings (pybind11).
 ```
 1. radia.UtiDelAll()       # Clear previous objects
 2. Create geometry       # ObjHexahedron, ObjRecMag, etc.
-3. Apply materials       # MatLin, NonlinearMaterial(formula=...), etc.
+3. Apply materials       # LinearMaterial, NonlinearMaterial(formula=...), etc.
 4. radia.Solve(...)        # Compute magnetization
 5. radia.Field(...)          # Evaluate fields
 6. radia.UtiDelAll()       # Cleanup
@@ -180,11 +180,11 @@ RADIA_MATERIALS = """
 
 ```python
 # Isotropic: scalar mu_r
-mat_iron = radia.MatLin(1000)  # mu_r = 1000
+mat_iron = radia.LinearMaterial(1000)  # mu_r = 1000
 radia.MatApl(obj, mat_iron)
 
 # Anisotropic: [mu_parallel, mu_perp], easy_axis
-mat_aniso = radia.MatLin([5000, 100], [0, 0, 1])
+mat_aniso = radia.LinearMaterial([5000, 100], [0, 0, 1])
 radia.MatApl(obj, mat_aniso)
 ```
 
@@ -747,7 +747,7 @@ container = netgen_mesh_to_radia(
 )
 
 # Apply material and solve
-mat = radia.MatLin(1000)
+mat = radia.LinearMaterial(1000)
 radia.MatApl(container, mat)
 ```
 

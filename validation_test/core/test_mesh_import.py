@@ -345,7 +345,7 @@ class TestMeshImportSolver(unittest.TestCase):
         container = radia.ObjCnt(polyhedra)
 
         # Apply linear material (mu_r = 1000)
-        mat = radia.MatLin(1000)  # mu_r = 1000
+        mat = radia.LinearMaterial(1000)  # mu_r = 1000
         radia.MatApl(container, mat)
 
         # External field
@@ -370,7 +370,7 @@ class TestMeshImportSolver(unittest.TestCase):
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
         polyhedra = [radia.ObjHexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
         cube_hex = radia.ObjCnt(polyhedra)
-        radia.MatApl(cube_hex, radia.MatLin(mu_r))
+        radia.MatApl(cube_hex, radia.LinearMaterial(mu_r))
         grp_hex = radia.ObjCnt([cube_hex, radia.ObjBckg(lambda p: [0, 0, B_ext])])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):

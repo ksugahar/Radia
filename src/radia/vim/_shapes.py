@@ -3,7 +3,7 @@
 The mesh-less soft-iron capability (build the iron from a simple SHAPE, no external NGSolve mesh) is KEPT
 by these intent constructors.  Each internally STRUCTURE-MESHES the shape into a subdivided structured hex
 mesh and registers it via :func:`radia.vim.MeshSoftIron`, so ``radia.Solve`` auto-routes it to the FEEC HDiv-VIM
-(BDM1).  This is the API-compatible replacement for the retired ``ObjHexahedron + MatApl(MatLin) +
+(BDM1).  This is the API-compatible replacement for the retired ``ObjHexahedron + MatApl(LinearMaterial) +
 radia.Solve`` mesh-less surface-charge route.
 
 Why a constructor and not transparent ``ObjHexahedron`` interception: Radia exposes no per-element vertex
