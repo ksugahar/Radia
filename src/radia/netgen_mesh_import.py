@@ -168,7 +168,7 @@ def create_radia_tetrahedron(vertices, magnetization=None):
 
     Notes
     -----
-    Uses radia.ObjTetrahedron() which auto-generates face topology internally.
+    Uses radia.Tetrahedron() which auto-generates face topology internally.
     Tetrahedra are always convex, making them ideal for Radia polyhedra.
     """
     if magnetization is None:
@@ -178,7 +178,7 @@ def create_radia_tetrahedron(vertices, magnetization=None):
         raise ValueError(f"Tetrahedron must have exactly 4 vertices, got {len(vertices)}")
 
     try:
-        obj_id = radia.ObjTetrahedron(vertices, magnetization)
+        obj_id = radia.Tetrahedron(vertices, magnetization)
         return obj_id
     except Exception as e:
         raise RuntimeError(f"Failed to create Radia tetrahedron: {e}")
@@ -204,8 +204,8 @@ def create_radia_wedge(vertices, magnetization=None):
 
     Notes
     -----
-    Uses radia.ObjWedge() which auto-generates face topology internally.  The NGSolve
-    ET.PRISM vertex order is the radia.ObjWedge order with no reordering (validated: a
+    Uses radia.Prism() which auto-generates face topology internally.  The NGSolve
+    ET.PRISM vertex order is the radia.Prism order with no reordering (validated: a
     uniform-M cube assembled from prisms matches a single ObjHexahedron to ~1e-15).
     """
     if magnetization is None:
@@ -215,7 +215,7 @@ def create_radia_wedge(vertices, magnetization=None):
         raise ValueError(f"Wedge must have exactly 6 vertices, got {len(vertices)}")
 
     try:
-        return radia.ObjWedge(vertices, magnetization)
+        return radia.Prism(vertices, magnetization)
     except Exception as e:
         raise RuntimeError(f"Failed to create Radia wedge: {e}\nVertices: {vertices}")
 
@@ -376,6 +376,23 @@ def extract_elements(mesh, material_filter=None, allow_hex=False, allow_wedge=Fa
     return elements, skipped_count
 
 
+def _compound_from_mesh(mesh, material, magnetization):
+    """Create owning polyhedra in the Netgen element order."""
+    elements, _ = extract_elements(mesh, allow_hex=True, allow_wedge=True)
+    constructors = {
+        "TET": radia.Tetrahedron,
+        "HEX": radia.Hexahedron,
+        "WEDGE": radia.Prism,
+    }
+    compound = radia.Compound([
+        constructors[element["element_type"]](element["vertices"], magnetization)
+        for element in elements
+    ])
+    if material is not None:
+        compound.mat = material
+    return compound
+
+
 def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=True,
                           material_filter=None, allow_hex=False, allow_wedge=False):
     """
@@ -482,7 +499,7 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
     - Supports tetrahedral (ET.TET) and optionally hexahedral (ET.HEX) elements
     - Vertex coordinates are extracted in Netgen's native units (meters)
     - Scaling applied automatically if units='mm'
-    - All tetrahedra are convex, suitable for radia.ObjTetrahedron()
+    - All tetrahedra are convex, suitable for radia.Tetrahedron()
     - Hexahedra may be concave (avoid except for structured cubic grids)
     - Progress printed every 100 elements if verbose=True
     """

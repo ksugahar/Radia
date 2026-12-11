@@ -23,7 +23,7 @@ radia's soft-iron demag route.  radia.Solve's 'auto' split
 reflected-block QuadBlockHex/Wedge(mask)).  On a genuinely reflection-matched full/reduced mesh, the
 material solve and reconstructed field obey the roundoff contract; ordinary non-matching mesh comparisons
 also contain discretization error.  A MIXED / pyramid mesh-backed iron is not yet HDiv-covered and fails loud
-instead of falling back.  The per-element write-back container is ObjTetrahedron / ObjHexahedron / ObjWedge,
+instead of falling back.  The per-element write-back container is Tetrahedron / ObjHexahedron / Prism,
 so all three round-trip ``ObjSetM`` /
 ``radia.Field``.  If ``image=`` is used, dispatch also materializes the mirror-image polyhedra after the
 HDiv solve.  The solved Radia container therefore redirects ``radia.Field`` to the full field object of that
@@ -111,7 +111,7 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
 
     TET, HEX, and WEDGE meshes all build a container.  The 'auto' backend routes pure
     TET / HEX / WEDGE meshes to HDiv-VIM (order=1 or 2); mixed / pyramid meshes fail loud until
-    HDiv coverage is added.  The per-element ObjTetrahedron / ObjHexahedron / ObjWedge
+    HDiv coverage is added.  The per-element Tetrahedron / ObjHexahedron / Prism
     round-trips ``ObjSetM`` + ``radia.Field``.
     """
     from radia.netgen_mesh_import import netgen_mesh_to_radia

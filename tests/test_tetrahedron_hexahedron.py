@@ -1,5 +1,5 @@
 """
-Test ObjTetrahedron and ObjHexahedron APIs.
+Test Tetrahedron and ObjHexahedron APIs.
 
 These tests verify that the tetrahedron and hexahedron creation APIs
 work correctly for creating magnetic elements.
@@ -11,7 +11,7 @@ import radia
 
 
 class TestObjTetrahedron:
-    """Tests for ObjTetrahedron API."""
+    """Tests for Tetrahedron API."""
 
     def setup_method(self):
         radia.UtiDelAll()
@@ -21,16 +21,16 @@ class TestObjTetrahedron:
         vertices = [
             [0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]
         ]
-        tetra = radia.ObjTetrahedron(vertices, [0, 0, 954930])
-        assert tetra > 0
+        tetra = radia.Tetrahedron(vertices, [0, 0, 954930])
+        assert isinstance(tetra, radia.Object)
 
     def test_creation_without_magnetization(self):
         """Test tetrahedron creation without magnetization (defaults to zero)."""
         vertices = [
             [0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]
         ]
-        tetra = radia.ObjTetrahedron(vertices, [0, 0, 0])
-        assert tetra > 0
+        tetra = radia.Tetrahedron(vertices, [0, 0, 0])
+        assert isinstance(tetra, radia.Object)
 
     @pytest.mark.parametrize("vertices,magnetization,point,component", [
         ([[0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]],
@@ -40,7 +40,7 @@ class TestObjTetrahedron:
     ], ids=["regular-B", "right-H"])
     def test_field_computation(self, vertices, magnetization, point, component):
         """Permanent tetrahedra produce finite fields without a soft-iron solve."""
-        tetra = radia.ObjTetrahedron(vertices, magnetization)
+        tetra = radia.Tetrahedron(vertices, magnetization)
         field = radia.Field(tetra, component, point)
         assert len(field) == 3
         assert np.all(np.isfinite(field))
@@ -50,7 +50,7 @@ class TestObjTetrahedron:
         """Test that 3 vertices raises error."""
         vertices = [[0, 0, 0], [1, 0, 0], [0.5, 0.866, 0]]
         with pytest.raises(Exception) as excinfo:
-            radia.ObjTetrahedron(vertices, [0, 0, 954930])
+            radia.Tetrahedron(vertices, [0, 0, 954930])
         assert "4 vertices" in str(excinfo.value)
 
     def test_wrong_vertex_count_5(self):
@@ -59,7 +59,7 @@ class TestObjTetrahedron:
             [0, 0, 0], [1, 0, 0], [0.5, 0.866, 0], [0.5, 0.289, 0.816], [0, 0, 1]
         ]
         with pytest.raises(Exception) as excinfo:
-            radia.ObjTetrahedron(vertices, [0, 0, 954930])
+            radia.Tetrahedron(vertices, [0, 0, 954930])
         assert "4 vertices" in str(excinfo.value)
 
     def test_field_consistency(self):
@@ -69,7 +69,7 @@ class TestObjTetrahedron:
         ]
 
         radia.UtiDelAll()
-        tetra = radia.ObjTetrahedron(vertices, [0, 0, 954930])
+        tetra = radia.Tetrahedron(vertices, [0, 0, 954930])
         B1 = radia.Field(tetra, 'b', [0.05, 0.03, 0.2])
         B2 = radia.Field(tetra, 'b', [0.05, 0.03, 0.2])
 
@@ -160,7 +160,7 @@ class TestMaterialApplication:
         vertices = [
             [0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]
         ]
-        tetra = radia.ObjTetrahedron(vertices, [0, 0, 0])
+        tetra = radia.Tetrahedron(vertices, [0, 0, 0])
 
         # Apply linear material (mu_r = 1000)
         mat = radia.LinearMaterial(1000)
@@ -194,8 +194,8 @@ class TestContainer:
         vertices1 = [[0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]]
         vertices2 = [[0.2, 0, 0], [0.3, 0, 0], [0.25, 0.0866, 0], [0.25, 0.0289, 0.0816]]
 
-        t1 = radia.ObjTetrahedron(vertices1, [0, 0, 954930])
-        t2 = radia.ObjTetrahedron(vertices2, [0, 0, 954930])
+        t1 = radia.Tetrahedron(vertices1, [0, 0, 954930])
+        t2 = radia.Tetrahedron(vertices2, [0, 0, 954930])
 
         container = radia.ObjCnt([t1, t2])
         assert container > 0
@@ -212,7 +212,7 @@ class TestContainer:
             [0.2, -0.05, 0.05], [0.3, -0.05, 0.05], [0.3, 0.05, 0.05], [0.2, 0.05, 0.05]
         ]
 
-        tetra = radia.ObjTetrahedron(tetra_verts, [0, 0, 954930])
+        tetra = radia.Tetrahedron(tetra_verts, [0, 0, 954930])
         hex_obj = radia.ObjHexahedron(hex_verts, [0, 0, 954930])
 
         container = radia.ObjCnt([tetra, hex_obj])
