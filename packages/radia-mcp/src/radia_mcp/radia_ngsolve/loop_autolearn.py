@@ -30,13 +30,12 @@ EXPECTED_ROTATION = (
     "Coreform(Cubit)",
     "build123d",
     "FEMM",
-    "JMAG",
     "ELF(MAGIC product)",
     "CST",
     "MATLAB",
 )
 
-COMMERCIAL_SOURCE_TOOLS = ("COMSOL", "FEMM", "JMAG", "ELF", "CST", "MATLAB")
+COMMERCIAL_SOURCE_TOOLS = ("COMSOL", "FEMM", "ELF", "CST", "MATLAB")
 
 FAMILY_PUBLIC_TOPICS = {
     "geometry_mesh": "mesh_geometry_vol",

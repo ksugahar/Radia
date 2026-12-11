@@ -629,7 +629,7 @@ Each is incremental and can be golden-tested independently against
 ONELAB cage-rotor IM templates (im_3kW.pro etc.).
 
 This roadmap is what makes radia_mcp.motor genuinely competitive
-with JMAG / ANSYS Maxwell for eddy-current-aware motor analysis.
+with commercial motor FEA for eddy-current-aware motor analysis.
 """
 
 NONASYMPTOTIC_HOMOGENIZATION = """\

@@ -137,11 +137,11 @@ corresponding radia tests are updated in the radia-mcp repo.
 """
 
 
-JMAG_COVERAGE_REALITY = """\
-## Can radia-motor cover every JMAG motor capability?
+PRODUCTION_COVERAGE_REALITY = """\
+## Can radia-motor cover every commercial motor-FEA capability?
 
 No. radia-motor can cover many **physics anchors**, but it is not a full
-JMAG replacement.
+commercial motor-FEA replacement.
 
 Covered or reachable in radia-motor / radia-ngsolve:
 
@@ -299,7 +299,7 @@ SECTIONS = {
     "insufficiency_audit": INSUFFICIENCY_AUDIT,
     "routing_playbook": ROUTING_PLAYBOOK,
     "radia_strengthening_queue": RADIA_STRENGTHENING_QUEUE,
-    "jmag_coverage_reality": JMAG_COVERAGE_REALITY,
+    "production_coverage_reality": PRODUCTION_COVERAGE_REALITY,
     "age_vs_field_strategy": AGE_VS_FIELD_STRATEGY,
     "linear_motor_dual_lane": LINEAR_MOTOR_DUAL_LANE,
     "rotary_motor_family_sweep": ROTARY_MOTOR_FAMILY_SWEEP,

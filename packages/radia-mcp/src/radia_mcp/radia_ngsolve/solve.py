@@ -788,7 +788,7 @@ def torque_angle_table_export_health(
 ):
     """Validate a solver-exported torque-angle table before harmonic analysis.
 
-    JMAG and other motor-FEA exports often include a repeated endpoint
+    Motor-FEA exports often include a repeated endpoint
     (0..360 deg) or mix mechanical/electrical angle labels.  This helper keeps
     the table contract explicit: monotonically increasing angle, one uniform
     period, optional endpoint removal, and then the existing Fourier health
@@ -1218,8 +1218,8 @@ def pm_drive_speed_sweep(lambda_m, Ld, Lq, Imax, Vmax, pole_pairs,
 def pm_drive_efficiency_map_health(sweep_or_rows, required_regions=("MTPA", "FW", "MTPV"), tol=1.0e-9):
     """Summarise whether a PM drive speed/efficiency map is internally consistent.
 
-    This is the small table-health gate to run before comparing a JMAG efficiency
-    map (or any FE-exported drive table) with a solver-independent dq reference.
+    This is the small table-health gate to run before comparing an FE-exported
+    efficiency map or drive table with a solver-independent dq reference.
     It checks that rows are feasible, efficiencies are bounded, electrical and
     mechanical speeds obey ``omega_e = pole_pairs * omega_mech``, power balances
     as ``P_in = P_em + P_cu``, and the expected operating regions are present.

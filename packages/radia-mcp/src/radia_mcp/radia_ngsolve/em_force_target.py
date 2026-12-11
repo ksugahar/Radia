@@ -190,8 +190,6 @@ def em_force_public_row_for_slot(slot, index=0):
     tool = str(slot.get("tool", "")).upper()
     if "FEMM" in tool:
         return parallel_wire_force_row(slot, index=index)
-    if "JMAG" in tool:
-        return ipm_dq_torque_row(slot, index=index)
     if "ELF" in tool:
         return pm_gap_sweep_force_row(slot, index=index)
     if "COMSOL" in tool:

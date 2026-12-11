@@ -30,7 +30,7 @@ def test_em_force_target_extracts_force_slots_without_claiming_live_solvers():
         "slots": [
             _slot("COMSOL", 1, "air-gap actuator force"),
             _slot("FEMM", 2, "parallel wire force"),
-            _slot("JMAG", 3, "IPM motor torque"),
+            _slot("NGSolve", 6, "IPM motor torque"),
             _slot("ELF(MAGIC product)", 4, "PM gap force sweep"),
             {
                 "slot_id": 5,
@@ -70,7 +70,7 @@ def test_em_force_target_extracts_force_slots_without_claiming_live_solvers():
 def test_select_em_force_slots_can_classify_queue_like_records():
     source_artifact = {
         "slots": [
-            {"tool": "JMAG", "lesson_axis": "motor torque table"},
+            {"tool": "NGSolve", "lesson_axis": "motor torque table"},
             {"tool": "MATLAB", "lesson_axis": "optimization objective"},
         ],
     }
@@ -78,12 +78,12 @@ def test_select_em_force_slots_can_classify_queue_like_records():
     slots = select_em_force_slots(source_artifact)
 
     assert len(slots) == 1
-    assert slots[0]["tool"] == "JMAG"
+    assert slots[0]["tool"] == "NGSolve"
 
 
 def test_em_force_public_row_for_slot_uses_tool_specific_gate():
     assert em_force_public_row_for_slot(_slot("FEMM", 10))["target_kind"] == "parallel_wire_lorentz"
-    assert em_force_public_row_for_slot(_slot("JMAG", 11))["target_kind"] == "ipm_dq_torque_components"
+    assert em_force_public_row_for_slot(_slot("NGSolve", 14))["target_kind"] == "ipm_dq_torque_components"
     assert em_force_public_row_for_slot(_slot("ELF(MAGIC product)", 12))["target_kind"] == "pm_force_gap_sweep"
     assert em_force_public_row_for_slot(_slot("COMSOL", 13))["target_kind"] == "magnetic_air_gap_pressure"
 

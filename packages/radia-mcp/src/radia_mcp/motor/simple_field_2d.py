@@ -1,7 +1,7 @@
 """Small 2D magnetic-circuit / field-kernel-like motor quick checks.
 
 The routines here are intentionally lightweight. They are not a replacement
-for NGSolve AGE, JMAG, or external motor-deck solvers. They provide public-safe
+for NGSolve AGE or external motor-deck solvers. They provide public-safe
 first-order anchors that help an MCP client decide whether a deck or AGE solve is
 physically plausible before spending solver time.
 """

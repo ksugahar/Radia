@@ -11392,7 +11392,7 @@ def motor_fem_table_column_metadata_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Use this before JMAG torque/current/efficiency table parsing so "
+            "Use this before motor FE torque/current/efficiency table parsing so "
             "column units and basis are explicit before numerical gates run."
         ),
     }
@@ -11576,7 +11576,7 @@ def motor_fem_force_table_metadata_gate(
     solver_run_id = str(
         metadata.get(
             "solver_run_id",
-            metadata.get("run_id", metadata.get("jmag_solver_run_id", metadata.get("simulation_id", ""))),
+            metadata.get("run_id", metadata.get("simulation_id", "")),
         )
     ).strip()
     result_revision_id = str(
@@ -11714,10 +11714,7 @@ def motor_fem_force_table_metadata_gate(
             "force_observable_id",
             metadata.get(
                 "force_report_observable_id",
-                metadata.get(
-                    "jmag_force_observable_id",
-                    metadata.get("observable_id", metadata.get("report_observable_id", "")),
-                ),
+                metadata.get("observable_id", metadata.get("report_observable_id", "")),
             ),
         )
     ).strip()
@@ -11726,10 +11723,7 @@ def motor_fem_force_table_metadata_gate(
             "force_observable_family",
             metadata.get(
                 "force_report_family",
-                metadata.get(
-                    "jmag_force_observable_family",
-                    metadata.get("observable_family", metadata.get("report_family", "")),
-                ),
+                metadata.get("observable_family", metadata.get("report_family", "")),
             ),
         )
     ).strip().lower().replace("-", "_").replace(" ", "_")
@@ -12389,7 +12383,7 @@ def motor_fem_force_table_metadata_gate(
         or bool(projection_axis_text),
         "expected_projection_axis_matches": expected_projection_axis_key is None
         or projection_axis_key == expected_projection_axis_key,
-        "source_tool_is_jmag": tool in {"jmag", "jmag_designer", "jmagdesigner"},
+        "source_tool_recorded": bool(tool),
         "symmetry_factor_positive": sf > 0.0,
         "force_sign_convention_valid": sign_key is None or sign_key in signs,
         "force_sign_convention_recorded_when_expected": expected_sign_key is None
@@ -12680,7 +12674,7 @@ def motor_fem_force_table_metadata_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Use this before JMAG force/NVH/contact-force table parsing so "
+            "Use this before motor FE force/NVH/contact-force table parsing so "
             "columns, units, force dimensionality, frame, symmetry scaling, "
             "projection axis, sign convention, mesh/run/result revision identity, "
             "solver setup, material-state, and excitation-source identity, "
@@ -13012,10 +13006,7 @@ def motor_fem_airgap_flux_sample_metadata_gate(
     checks = {
         "sample_rows_present": len(data) >= int(min_rows),
         "source_tool_recorded": not missing_source_tool,
-        "source_tool_is_jmag": (
-            not missing_source_tool
-            and set(unique_source_tools).issubset({"jmag", "jmag_designer", "jmagdesigner"})
-        ),
+        "source_tool_unique": not missing_source_tool and len(unique_source_tools) == 1,
         "angles_recorded_and_finite": not missing_angles,
         "sample_angles_unique": not duplicate_angles,
         "br_t_recorded_and_finite": not missing_br,
@@ -13105,7 +13096,7 @@ def motor_fem_airgap_flux_sample_metadata_gate(
         "missing_output_path_rows": missing_output_path,
         "checks": checks,
         "version_note": (
-            "Use this after JMAG column/symmetry metadata and before Arkkio, "
+            "Use this after column/symmetry metadata and before Arkkio, "
             "Maxwell-shear, or radia-ngsolve air-gap torque checks so Br/Bt "
             "sample rows remain bound to result/export/probe/output identity."
         ),
@@ -14047,9 +14038,9 @@ def motor_fem_symmetry_sweep_coverage_gate(
     endpoint_policy="included",
     step_rtol=1.0e-9,
 ):
-    """Check that a JMAG sector sweep covers the expected symmetry span.
+    """Check that a motor FE sector sweep covers the expected symmetry span.
 
-    JMAG motor exports often come from a symmetry-sector model.  Before torque
+    Motor FE exports often come from a symmetry-sector model.  Before torque
     harmonics or current snapshots consume the rows, verify that the angle
     column covers exactly ``360/symmetry_factor`` mechanical degrees, with the
     electrical span reported as ``pole_pairs`` times that value.
@@ -14151,14 +14142,14 @@ def motor_fem_angle_alignment_contract_gate(
     *,
     mechanical_angle_column="theta_mech_deg",
     electrical_angle_column="theta_e_deg",
-    gamma_export_column="gamma_jmag_deg",
+    gamma_export_column="gamma_export_deg",
     gamma_reference_column="gamma_reference_deg",
     expected_gamma_offset_deg=0.0,
     rotor_electrical_offset_deg=0.0,
     expected_symmetry_factor=None,
     angle_tol_deg=1.0e-9,
 ):
-    """Check JMAG/open-FE motor angle alignment before waveform comparison."""
+    """Check exported/reference motor angle alignment before waveform comparison."""
 
     data = list(rows)
     if len(data) < 2:
@@ -14186,9 +14177,7 @@ def motor_fem_angle_alignment_contract_gate(
     )
     gamma_export_candidates = (
         gamma_export_column,
-        "gamma_jmag_deg",
         "gamma_export_deg",
-        "current_angle_jmag_deg",
         "current_angle_export_deg",
     )
     gamma_reference_candidates = (
@@ -14294,7 +14283,7 @@ def motor_fem_angle_alignment_contract_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Use this after JMAG column/symmetry metadata and before torque or "
+            "Use this after column/symmetry metadata and before torque or "
             "flux waveform comparison: mechanical angle, electrical angle, "
             "current-angle gamma offset, and symmetry factor must be explicit."
         ),
@@ -14308,9 +14297,9 @@ def motor_fem_export_case_package_gate(
     expected_result_set_id=None,
     required_kinds=("column_metadata", "symmetry_coverage", "value_table", "notebook_row"),
 ):
-    """Check that JMAG export artifacts belong to one case package.
+    """Check that motor FE export artifacts belong to one case package.
 
-    JMAG postprocessing often exports column metadata, sector/symmetry coverage,
+    Motor FE postprocessing often exports column metadata, sector/symmetry coverage,
     value tables, and selected notebook rows separately.  This gate keeps the
     case/study/result-set identity explicit so a downstream notebook cannot
     join a stale table from another sweep or design point.
@@ -14392,7 +14381,7 @@ def motor_fem_export_case_package_gate(
             missing_result_set_id.append(index)
         else:
             result_set_ids.append(str(result_set_id))
-        if source_tool_norm not in {"jmag", "jmag_designer", "jmagdesigner"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -14448,7 +14437,8 @@ def motor_fem_export_case_package_gate(
         "study_ids_unique": len(unique_study_ids) == 1,
         "result_set_ids_present": not missing_result_set_id,
         "result_set_ids_unique": len(unique_result_set_ids) == 1,
-        "source_tool_is_jmag": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "upstream_gate_status_ok": not bad_upstream_status,
         "upstream_gate_policy_known": not bad_upstream_policy,
@@ -14491,7 +14481,7 @@ def motor_fem_export_case_package_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Run after JMAG column metadata, symmetry coverage, value-table, "
+            "Run after column metadata, symmetry coverage, value-table, "
             "and notebook-row gates so a panel cannot join rows from different "
             "case/study/result-set exports."
         ),
@@ -14506,11 +14496,11 @@ def motor_fem_current_torque_solver_ready_manifest_gate(
     expected_phases=("U", "V", "W"),
     required_kinds=("column_metadata", "symmetry_coverage", "current_snapshot", "torque_table"),
 ):
-    """Check JMAG current/torque export metadata before value parsing.
+    """Check motor FE current/torque export metadata before value parsing.
 
     This is the motor-table counterpart of the FEMM pre-solve manifest.  It
     keeps column metadata, symmetry-sector coverage, instantaneous current
-    snapshots, and torque-angle tables tied to one JMAG case/result set and one
+    snapshots, and torque-angle tables tied to one case/result set and one
     operating point before a notebook or validation script joins those rows.
     """
 
@@ -14594,7 +14584,7 @@ def motor_fem_current_torque_solver_ready_manifest_gate(
                 missing_operating_point_id.append(index)
             else:
                 operating_point_ids.append(str(operating_point_id))
-        if source_tool_norm not in {"jmag", "jmag_designer", "jmagdesigner"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "kind": kind, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -14647,7 +14637,8 @@ def motor_fem_current_torque_solver_ready_manifest_gate(
         "case_ids_unique": len(unique_case_ids) == 1,
         "result_set_ids_present": not missing_result_set_id,
         "result_set_ids_unique": len(unique_result_set_ids) == 1,
-        "source_tool_is_jmag": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "operating_point_ids_present_for_current_and_torque": not missing_operating_point_id,
         "operating_point_ids_unique": len(unique_operating_point_ids) == 1,
@@ -14690,7 +14681,7 @@ def motor_fem_current_torque_solver_ready_manifest_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Run after JMAG column metadata, symmetry coverage, current-snapshot, "
+            "Run after column metadata, symmetry coverage, current-snapshot, "
             "and torque-table gates, before table values are joined, so a "
             "torque row cannot drift away from the current phase or result set."
         ),
@@ -14703,7 +14694,7 @@ def motor_fem_efficiency_operating_point_package_gate(
     expected_result_set_id=None,
     required_kinds=("terminal_table", "loss_bucket_table", "drive_cycle_weights", "notebook_row"),
 ):
-    """Check that JMAG efficiency-map artifacts share operating-point ids.
+    """Check that efficiency-map artifacts share operating-point ids.
 
     Terminal dq rows, loss-bucket tables, drive-cycle weights, and selected
     notebook rows are often exported or curated separately.  This gate keeps
@@ -14783,7 +14774,7 @@ def motor_fem_efficiency_operating_point_package_gate(
             missing_result_set_id.append(index)
         else:
             result_set_ids.append(str(result_set_id))
-        if source_tool_norm not in {"jmag", "jmag_designer", "jmagdesigner"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -14834,7 +14825,8 @@ def motor_fem_efficiency_operating_point_package_gate(
         "case_ids_unique": len(unique_case_ids) == 1,
         "result_set_ids_present": not missing_result_set_id,
         "result_set_ids_unique": len(unique_result_set_ids) == 1,
-        "source_tool_is_jmag": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "operating_point_ids_present": not missing_operating_points,
         "table_operating_point_sets_match": bool(reference_ops) and not mismatched_op_sets,
@@ -14871,7 +14863,7 @@ def motor_fem_efficiency_operating_point_package_gate(
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
             "Run after terminal, loss-bucket, drive-cycle, and notebook-row "
-            "gates so a JMAG efficiency map cannot mix operating-point sets "
+            "gates so an efficiency map cannot mix operating-point sets "
             "from different exports or curated tables."
         ),
     }
@@ -16215,7 +16207,7 @@ def ipm_saliency_torque_component_gate(
     For the common IPM convention ``Ld < Lq`` and field-weakening current
     ``id < 0``, the reluctance term
     ``1.5*p*(Ld-Lq)*id*iq`` is positive and adds to the magnet torque.  This
-    is the small pre-FE gate to run before asking FEMM/JMAG/radia-ngsolve for
+    is the small pre-FE gate to run before asking an FE solver or radia-ngsolve for
     an Ld/Lq map or V-type IPM torque table.
     """
 
@@ -16282,10 +16274,10 @@ def motor_fem_pm_short_circuit_fault_table_gate(
     value_tol=1.0e-9,
     require_high_speed_demag_fraction=0.95,
 ):
-    """Check a PM-machine short-circuit fault table before JMAG comparison.
+    """Check a PM-machine short-circuit fault table before FE comparison.
 
     The table should describe a shorted-terminal dq sweep, usually exported
-    from a JMAG fault/protection study.  This public-safe gate verifies the
+    from an FE fault/protection study.  This public-safe gate verifies the
     closed-form short-circuit currents, residual ``vd=vq=0`` equations,
     characteristic-current ratio, d-axis demagnetizing fraction, and braking
     torque trend before private FE values are compared.
@@ -17266,7 +17258,7 @@ def drive_cycle_weighted_efficiency_gate(rows, tol=1.0e-9):
 
     Rows may provide ``P_out_W``/``P_in_W`` directly, or ``P_out_W`` plus loss
     buckets such as ``P_cu_W`` and ``P_iron_W``.  Weights are normalized before
-    scoring so an ELF/JMAG/MATLAB optimization table can use percentages or
+    scoring so an FE or MATLAB optimization table can use percentages or
     fractions without changing the result.
     """
 

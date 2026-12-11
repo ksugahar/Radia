@@ -93,7 +93,7 @@ At each time step:
    dB/dH (the *incremental* slope of the BH curve at the current B).
    This is **linear** in the new variable δA — see Kaimori's
    "incremental permeability" derivation, identical to what
-   FEMM and JMAG call "frozen permeability".
+   FEMM calls "frozen permeability".
 3. **N_phase linear solves**: for each phase j, set i_j = 1, all
    others = 0; solve the linearized FE problem with ν*(x).  Extract
    ψ_k(j) for k = 1..N_phase.  This row of ψ becomes column j of
@@ -159,8 +159,8 @@ with FEMM as the canonical transient demo:
 | PM flux linkage  | 0.1157 Wb |
 
 Sliding-band BC at the air-gap mid-circle (NO remeshing as rotor
-rotates) — Meeker's distinguishing feature vs ONELAB / JMAG which
-both use a moving-band layer.
+rotates) — Meeker's distinguishing feature vs ONELAB and other
+moving-band codes, which use a moving-band layer.
 
 ### Simulink S-function coupling
 
@@ -194,7 +194,7 @@ that meet on a circle.  The matching is done by:
    - θ_rotor(t))`.
 4. The Fourier truncation is treated as a (small) modeling error.
 
-**Why this matters**: in moving-band approaches (ONELAB, JMAG) the
+**Why this matters**: in moving-band approaches (ONELAB and others) the
 mesh changes every time step (the thin annulus is remeshed), which
 introduces small **discretization noise** in the torque waveform —
 visible as high-frequency ripple synchronized with the moving-band
@@ -434,7 +434,7 @@ rate), but is well-suited for:
 For real-time, build a polynomial-fit or LUT model of `L_inc(i, θ)`,
 `e_bemf(i, θ, ω)`, `T_em(i, θ)` from FE sweeps, then evaluate the
 LUT at runtime.  This is the standard "FEA → mapping → real-time"
-workflow (e.g. JMAG-RT, ANSYS Motor-CAD).
+workflow (e.g. ANSYS Motor-CAD).
 """
 
 HENROTTE_NO_ROTATION = """\
@@ -443,7 +443,7 @@ HENROTTE_NO_ROTATION = """\
 In Lange-Henrotte-Hameyer 2009 (and David Meeker's FEMM
 implementation), the FE simulation **never sees the rotor in motion**
 — it only sees the rotor at a sparse sequence of *frozen* angles.
-This is structurally different from ONELAB / JMAG / standard FE-with-
+This is structurally different from ONELAB / standard FE-with-
 moving-band, where the rotor mesh is updated every electrical-
 resolution time step.
 
@@ -495,7 +495,7 @@ remeshing, no moving-band layer, no sliding-band BC (though FEMM does
 use sliding-band for the trace-of-B coupling on the air-gap circle —
 see `sliding_vs_moving_band` topic).
 
-### Why this is structurally cleaner than ONELAB/JMAG
+### Why this is structurally cleaner than ONELAB moving-band
 
 | Property | ONELAB (moving band) | FEMM-Lange (no rotation) |
 |----------|----------------------|--------------------------|

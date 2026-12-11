@@ -8,7 +8,7 @@ Package rules for `packages/radia-mcp` (radia-mcp distribution). They extend the
 - Application workflows live in `radia-mcp` application packs; `radia` holds the general library and validated solvers. MCP workflows compute only through validated `radia` entries (except AGE without a `radia` import), stay importable as Python functions, and move a component into `radia` once it becomes general and needs validation.
 
 ## Shared MCP Runtime Ownership
-- radia-mcp releases independently of Radia (deployment below), never to JMAG or retired targets; isolated CI is not deployment.
+- radia-mcp releases independently of Radia (deployment below), never to retired targets; isolated CI is not deployment.
 - Routine editable MCP: edit in place, run scoped checks, reconnect and verify live source and one harmless affected tool. Skip CI, precheck, full suite, wheel and version bump. Reinstall on relocation or dependency/metadata changes. Solver/native, shared-interface, packaging and release gates apply.
 - MCP updates are forward-only: fix forward, never revert/reinstall/redistribute an old version or keep rollback copies; remove obsolete copies after consumer and unique-work checks.
 - MCP is experimental tooling, not a solver release. Developers may edit live MCP source and change its editable source (`pip install -e`); routine experiments need no dedicated branch, frozen snapshot or separate deployment approval.

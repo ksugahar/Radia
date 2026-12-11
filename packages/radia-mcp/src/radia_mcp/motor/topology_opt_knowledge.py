@@ -64,7 +64,7 @@ by a continuous 2D walk in latent space.
 
 - 543 SynRM rotor shapes (4-pole, 36 stator slots)
 - Each shape: 100×100 binary bitmap (1 = iron, 0 = air)
-- Pre-computed via JMAG / ONELAB → (T_ave, T_rip) labels per shape
+- Pre-computed via commercial FEA / ONELAB → (T_ave, T_rip) labels per shape
 
 ### Architecture
 
@@ -78,7 +78,7 @@ Loss:     binary cross-entropy + λ |z|² (regularization)
 The **clean** correlation between latent axes and (T_ave, T_rip) is
 not enforced explicitly during training — it emerges from the dataset
 distribution and the bottleneck.  Tested by Kishi-Wakao by walking a
-grid in z-space and labeling decoded shapes with JMAG-computed T_ave,
+grid in z-space and labeling decoded shapes with commercial-FEA-computed T_ave,
 T_rip.
 
 ### Optimization workflow
@@ -88,7 +88,7 @@ T_rip.
    latent-to-objective regression.
 3. **Refine** with level-set method (Allaire-Jouve-Toader) — only
    needs ~10-30 iterations vs ~200 for cold start.
-4. **Evaluate** with high-fidelity FEA (ONELAB/JMAG/NGSolve).
+4. **Evaluate** with high-fidelity FEA (ONELAB/NGSolve).
 5. **Loop** over Pareto front.
 
 ### Reported results
@@ -126,18 +126,18 @@ Liu Xinyao's senior thesis re-applied the Wakao 2025 autoencoder + LS
 method to a different SynRM geometry (Kindai University spec) and
 verified the **cross-tool reproducibility**:
 
-1. Train the AE on JMAG-labeled shapes.
+1. Train the AE on commercial-FEA-labeled shapes.
 2. Decode candidate Pareto points from latent space.
 3. Cross-check decoded shapes' (T_ave, T_rip) with **ONELAB** instead
-   of JMAG.
-4. Verify ONELAB and JMAG agree on the Pareto front position.
+   of the commercial FEA.
+4. Verify ONELAB and the commercial FEA agree on the Pareto front position.
 
 ### Key finding
 
-JMAG and ONELAB produce **the same Pareto front** (within ~1%
+The commercial FEA and ONELAB produce **the same Pareto front** (within ~1%
 T_ave, ~5% T_rip).  This is non-trivial because:
 
-- JMAG uses Galerkin-type edge-element FEA (proprietary mesh).
+- The commercial FEA uses Galerkin-type edge-element FEA (proprietary mesh).
 - ONELAB uses the Whitney 1-form A-formulation with sliding
   air-gap moving-band.
 
@@ -158,7 +158,7 @@ without losing fidelity vs proprietary tools.
 4. Run NGSolve time-stepped magnetodynamic A-formulation
    (see `onelab_knowledge.ngsolve_xlate`).
 5. Post-process torque waveform → (T_ave, T_rip).
-6. Compare with the JMAG / ONELAB labels — agreement < 5%?  Good.
+6. Compare with the commercial-FEA / ONELAB labels — agreement < 5%?  Good.
 7. Train a per-NGSolve regressor mapping z → (T_ave, T_rip) and
    re-do step 2 of the AE workflow with the NGSolve labels.
 

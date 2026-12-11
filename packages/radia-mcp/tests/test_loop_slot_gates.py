@@ -697,7 +697,7 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
     assert wrong_frequency_gate["checks"]["frequencies_match"] is False
 
     wrong_source = [dict(row) for row in artifacts]
-    wrong_source[1]["source_tool"] = "JMAG"
+    wrong_source[1]["source_tool"] = "FEMM"
     wrong_source_gate = cst_result_export_package_gate(wrong_source)
     assert wrong_source_gate["status"] == "needs_attention"
     assert wrong_source_gate["checks"]["source_tool_is_cst"] is False
@@ -4834,7 +4834,7 @@ def test_motor_fem_table_column_metadata_gate_closes_units_before_values():
     assert gate["angle_basis"] == "mechanical"
     assert gate["checks"]["required_columns_present"] is True
     assert gate["checks"]["current_basis_valid"] is True
-    assert "before JMAG torque/current/efficiency table parsing" in gate["version_note"]
+    assert "before motor FE torque/current/efficiency table parsing" in gate["version_note"]
 
     bad = motor_fem_table_column_metadata_gate(
         {
@@ -4889,7 +4889,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
         "position_unit": "mm",
         "component_frame": "global_xy",
         "projection_axis": "moving_core_to_fixed_core_gap_normal_positive_attraction",
-        "source_tool": "JMAG-Designer",
+        "source_tool": "fe_export",
         "export_artifact_id": "motor_fem_force_export_artifact_A",
         "result_set_id": "resultset_force_20260630_A",
         "mesh_id": "motor_fem_mesh_gap_force_A_v3",
@@ -4982,7 +4982,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     assert gate["force_column_axes_present"]["x"] is True
     assert gate["force_column_axes_present"]["y"] is True
     assert gate["expected_force_axes_for_frame"] == ["x", "y"]
-    assert gate["checks"]["source_tool_is_jmag"] is True
+    assert gate["checks"]["source_tool_recorded"] is True
     assert gate["checks"]["force_sign_convention_recorded_when_expected"] is True
     assert gate["checks"]["expected_force_sign_convention_matches"] is True
     assert gate["expected_component_frame"] == "global_xy"
@@ -5076,7 +5076,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     assert gate["checks"]["expected_target_region_centroid_xyz_matches"] is True
     assert gate["checks"]["identity_columns_present"] is True
     assert gate["target_region_id"] == "moving_core"
-    assert "before JMAG force/NVH/contact-force table parsing" in gate["version_note"]
+    assert "before motor FE force/NVH/contact-force table parsing" in gate["version_note"]
 
     stale_mesh_metadata = motor_fem_force_table_metadata_gate(
         {**metadata, "mesh_id": "motor_fem_mesh_gap_force_old"},
@@ -5823,7 +5823,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
             "force_unit": "Nmm",
             "position_unit": "inch",
             "component_frame": "screen",
-            "source_tool": "FEMM",
+            "source_tool": "",
             "export_artifact_id": "old_export",
             "result_set_id": "old",
             "symmetry_factor": 0,
@@ -5845,7 +5845,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     assert bad["checks"]["position_unit_valid"] is False
     assert bad["checks"]["component_frame_valid"] is False
     assert bad["checks"]["force_columns_match_component_frame"] is True
-    assert bad["checks"]["source_tool_is_jmag"] is False
+    assert bad["checks"]["source_tool_recorded"] is False
     assert bad["checks"]["expected_export_artifact_id_matches"] is False
     assert bad["checks"]["symmetry_factor_positive"] is False
     assert bad["checks"]["force_sign_convention_valid"] is False
@@ -5860,16 +5860,16 @@ def test_motor_fem_airgap_flux_sample_metadata_gate_binds_probe_output_identity(
     rows = []
     for angle, br, bt in [(0.0, 0.72, 0.11), (5.0, 0.71, 0.12), (10.0, 0.70, 0.13)]:
         rows.append({
-            "source_tool": "JMAG-Designer",
+            "source_tool": "fe_export",
             "result_set_id": "motor_fem_slot349_resultset_airgap_A",
             "export_artifact_id": "motor_fem_slot349_airgap_line_probe_export_v1",
             "field_probe_id": "motor_fem_slot349_mid_airgap_probe_v1",
             "field_probe_method": "motor_fem_airgap_line_probe_export",
             "field_probe_output_artifact_id": "motor_fem_slot349_airgap_flux_table_v1.csv",
-            "field_probe_output_digest": "sha256:jmag-slot349-airgap-flux-table-v1",
+            "field_probe_output_digest": "sha256:motor-fe-slot349-airgap-flux-table-v1",
             "field_probe_output_path": "artifacts/motor/motor_fem_slot349_airgap_flux_table_v1.csv",
             "sample_grid_id": "motor_fem_slot357_airgap_angle_grid_v1",
-            "sample_grid_digest": "sha256:jmag-slot357-airgap-angle-grid-v1",
+            "sample_grid_digest": "sha256:motor-fe-slot357-airgap-angle-grid-v1",
             "sample_count": 3,
             "RotorAngle_deg": angle,
             "angle_unit": "deg",
@@ -5890,9 +5890,9 @@ def test_motor_fem_airgap_flux_sample_metadata_gate_binds_probe_output_identity(
         expected_field_probe_id="motor_fem_slot349_mid_airgap_probe_v1",
         expected_field_probe_method="motor_fem_airgap_line_probe_export",
         expected_field_probe_output_artifact_id="motor_fem_slot349_airgap_flux_table_v1.csv",
-        expected_field_probe_output_digest="sha256:jmag-slot349-airgap-flux-table-v1",
+        expected_field_probe_output_digest="sha256:motor-fe-slot349-airgap-flux-table-v1",
         expected_sample_grid_id="motor_fem_slot357_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot357-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot357-airgap-angle-grid-v1",
         expected_sample_count=3,
         expected_angle_unit="deg",
         expected_angle_basis="mechanical",
@@ -5903,7 +5903,7 @@ def test_motor_fem_airgap_flux_sample_metadata_gate_binds_probe_output_identity(
 
     assert gate["policy"] == "motor_fem_airgap_flux_sample_metadata_gate"
     assert gate["status"] == "ok"
-    assert gate["checks"]["source_tool_is_jmag"] is True
+    assert gate["checks"]["source_tool_unique"] is True
     assert gate["checks"]["br_t_recorded_and_finite"] is True
     assert gate["checks"]["bt_t_recorded_and_finite"] is True
     assert gate["checks"]["expected_result_set_id_matches"] is True
@@ -5951,7 +5951,7 @@ def test_motor_fem_airgap_flux_sample_metadata_gate_binds_probe_output_identity(
     stale_output = motor_fem_airgap_flux_sample_metadata_gate(
         [{**row, "field_probe_output_artifact_id": "motor_fem_slot293_old_airgap.csv"} for row in rows],
         expected_field_probe_output_artifact_id="motor_fem_slot349_airgap_flux_table_v1.csv",
-        expected_field_probe_output_digest="sha256:jmag-slot349-airgap-flux-table-v1",
+        expected_field_probe_output_digest="sha256:motor-fe-slot349-airgap-flux-table-v1",
         require_field_probe_output_artifact=True,
     )
     assert stale_output["status"] == "needs_attention"
@@ -5961,7 +5961,7 @@ def test_motor_fem_airgap_flux_sample_metadata_gate_binds_probe_output_identity(
     stale_grid = motor_fem_airgap_flux_sample_metadata_gate(
         [{**row, "sample_grid_id": "motor_fem_slot349_old_angle_grid"} for row in rows],
         expected_sample_grid_id="motor_fem_slot357_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot357-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot357-airgap-angle-grid-v1",
         expected_sample_count=3,
     )
     assert stale_grid["status"] == "needs_attention"
@@ -5993,16 +5993,16 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
     rows = []
     for angle, br, bt in [(0.0, 0.72, 0.11), (5.0, 0.71, 0.12), (10.0, 0.70, 0.13)]:
         rows.append({
-            "source_tool": "JMAG-Designer",
+            "source_tool": "fe_export",
             "result_set_id": "motor_fem_slot365_resultset_airgap_A",
             "export_artifact_id": "motor_fem_slot365_airgap_line_probe_export_v1",
             "field_probe_id": "motor_fem_slot365_mid_airgap_probe_v1",
             "field_probe_method": "motor_fem_airgap_line_probe_export",
             "field_probe_output_artifact_id": "motor_fem_slot365_airgap_flux_table_v1.csv",
-            "field_probe_output_digest": "sha256:jmag-slot365-airgap-flux-table-v1",
+            "field_probe_output_digest": "sha256:motor-fe-slot365-airgap-flux-table-v1",
             "field_probe_output_path": "artifacts/motor/motor_fem_slot365_airgap_flux_table_v1.csv",
             "sample_grid_id": "motor_fem_slot365_airgap_angle_grid_v1",
-            "sample_grid_digest": "sha256:jmag-slot365-airgap-angle-grid-v1",
+            "sample_grid_digest": "sha256:motor-fe-slot365-airgap-angle-grid-v1",
             "sample_count": 3,
             "RotorAngle_deg": angle,
             "angle_unit": "deg",
@@ -6022,9 +6022,9 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
         expected_field_probe_id="motor_fem_slot365_mid_airgap_probe_v1",
         expected_field_probe_method="motor_fem_airgap_line_probe_export",
         expected_field_probe_output_artifact_id="motor_fem_slot365_airgap_flux_table_v1.csv",
-        expected_field_probe_output_digest="sha256:jmag-slot365-airgap-flux-table-v1",
+        expected_field_probe_output_digest="sha256:motor-fe-slot365-airgap-flux-table-v1",
         expected_sample_grid_id="motor_fem_slot365_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot365-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot365-airgap-angle-grid-v1",
         expected_sample_count=3,
         expected_angle_basis="mechanical",
         expected_torque_sign_convention="positive_motoring",
@@ -6034,28 +6034,28 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
 
     package = {
         "input_field_table_artifact_id": "motor_fem_slot365_airgap_flux_table_v1.csv",
-        "input_field_table_digest": "sha256:jmag-slot365-airgap-flux-table-v1",
+        "input_field_table_digest": "sha256:motor-fe-slot365-airgap-flux-table-v1",
         "input_field_table_path": "artifacts/motor/motor_fem_slot365_airgap_flux_table_v1.csv",
         "model_input_artifact_id": "motor_fem_slot379_airgap_motor_project_v1.jproj",
-        "model_input_digest": "sha256:jmag-slot379-airgap-motor-project-v1",
+        "model_input_digest": "sha256:motor-fe-slot379-airgap-motor-project-v1",
         "model_input_path": "artifacts/motor/motor_fem_slot379_airgap_motor_project_v1.jproj",
         "export_recipe_artifact_id": "motor_fem_slot386_airgap_export_recipe_v1.py",
-        "export_recipe_digest": "sha256:jmag-slot386-airgap-export-recipe-v1",
+        "export_recipe_digest": "sha256:motor-fe-slot386-airgap-export-recipe-v1",
         "export_recipe_path": "artifacts/motor/motor_fem_slot386_airgap_export_recipe.py",
         "parameter_set_artifact_id": "motor_fem_slot393_airgap_torque_parameter_set_v1.json",
-        "parameter_set_digest": "sha256:jmag-slot393-airgap-torque-parameter-set-v1",
+        "parameter_set_digest": "sha256:motor-fe-slot393-airgap-torque-parameter-set-v1",
         "parameter_set_path": "artifacts/motor/motor_fem_slot393_airgap_torque_parameter_set.json",
         "objective_observable_id": "motor_fem_slot393_airgap_torque_objective_v1",
         "objective_observable_family": "airgap_torque_maxwell_shear_objective",
         "sample_grid_id": "motor_fem_slot365_airgap_angle_grid_v1",
-        "sample_grid_digest": "sha256:jmag-slot365-airgap-angle-grid-v1",
+        "sample_grid_digest": "sha256:motor-fe-slot365-airgap-angle-grid-v1",
         "sample_count": 3,
         "integration_method": "maxwell_shear_from_br_bt_samples",
         "integration_policy": "trapezoid_periodic_full_sector_expand_symmetry",
         "component_frame": "cylindrical_rt",
         "torque_sign_convention": "positive_motoring",
         "torque_output_artifact_id": "motor_fem_slot365_airgap_torque_integration_v1.json",
-        "torque_output_digest": "sha256:jmag-slot365-airgap-torque-integration-v1",
+        "torque_output_digest": "sha256:motor-fe-slot365-airgap-torque-integration-v1",
         "torque_output_path": "artifacts/motor/motor_fem_slot365_airgap_torque_integration_v1.json",
         "torque_output_schema_id": "motor_fem_airgap_torque_table_v1",
         "torque_output_columns": [
@@ -6081,22 +6081,22 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
         sample_gate,
         package,
         expected_input_field_table_artifact_id="motor_fem_slot365_airgap_flux_table_v1.csv",
-        expected_input_field_table_digest="sha256:jmag-slot365-airgap-flux-table-v1",
+        expected_input_field_table_digest="sha256:motor-fe-slot365-airgap-flux-table-v1",
         expected_model_input_artifact_id="motor_fem_slot379_airgap_motor_project_v1.jproj",
-        expected_model_input_digest="sha256:jmag-slot379-airgap-motor-project-v1",
+        expected_model_input_digest="sha256:motor-fe-slot379-airgap-motor-project-v1",
         expected_model_input_path="artifacts/motor/motor_fem_slot379_airgap_motor_project_v1.jproj",
         expected_export_recipe_artifact_id="motor_fem_slot386_airgap_export_recipe_v1.py",
-        expected_export_recipe_digest="sha256:jmag-slot386-airgap-export-recipe-v1",
+        expected_export_recipe_digest="sha256:motor-fe-slot386-airgap-export-recipe-v1",
         expected_export_recipe_path="artifacts/motor/motor_fem_slot386_airgap_export_recipe.py",
         expected_parameter_set_artifact_id="motor_fem_slot393_airgap_torque_parameter_set_v1.json",
-        expected_parameter_set_digest="sha256:jmag-slot393-airgap-torque-parameter-set-v1",
+        expected_parameter_set_digest="sha256:motor-fe-slot393-airgap-torque-parameter-set-v1",
         expected_parameter_set_path="artifacts/motor/motor_fem_slot393_airgap_torque_parameter_set.json",
         expected_objective_observable_id="motor_fem_slot393_airgap_torque_objective_v1",
         expected_objective_observable_family="airgap_torque_maxwell_shear_objective",
         expected_sample_grid_id="motor_fem_slot365_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot365-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot365-airgap-angle-grid-v1",
         expected_torque_output_artifact_id="motor_fem_slot365_airgap_torque_integration_v1.json",
-        expected_torque_output_digest="sha256:jmag-slot365-airgap-torque-integration-v1",
+        expected_torque_output_digest="sha256:motor-fe-slot365-airgap-torque-integration-v1",
         expected_torque_output_schema_id="motor_fem_airgap_torque_table_v1",
         expected_torque_output_columns=[
             "RotorAngle_deg",
@@ -6186,11 +6186,11 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
     execution_package = {
         **package,
         "torque_output_artifact_id": "motor_fem_slot372_airgap_torque_integration_v1.json",
-        "torque_output_digest": "sha256:jmag-slot372-airgap-torque-integration-v1",
+        "torque_output_digest": "sha256:motor-fe-slot372-airgap-torque-integration-v1",
         "torque_output_path": "artifacts/motor/motor_fem_slot372_airgap_torque_integration_v1.json",
         "created_at_utc": "2026-07-01T11:12:20Z",
         "run_timestamp_utc": "2026-07-01T11:12:00Z",
-        "solver_version": "JMAG-Designer 24.2.1",
+        "solver_version": "fe-solver 24.2.1",
         "radia_mcp_version": "1.4.3",
         "run_duration_s": 9.4,
         "timing_breakdown_s": {
@@ -6204,15 +6204,15 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
         sample_gate,
         execution_package,
         expected_input_field_table_artifact_id="motor_fem_slot365_airgap_flux_table_v1.csv",
-        expected_input_field_table_digest="sha256:jmag-slot365-airgap-flux-table-v1",
+        expected_input_field_table_digest="sha256:motor-fe-slot365-airgap-flux-table-v1",
         expected_sample_grid_id="motor_fem_slot365_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot365-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot365-airgap-angle-grid-v1",
         expected_torque_output_artifact_id="motor_fem_slot372_airgap_torque_integration_v1.json",
-        expected_torque_output_digest="sha256:jmag-slot372-airgap-torque-integration-v1",
+        expected_torque_output_digest="sha256:motor-fe-slot372-airgap-torque-integration-v1",
         expected_torque_nm=0.04125,
         expected_created_at_utc="2026-07-01T11:12:20Z",
         expected_run_timestamp_utc="2026-07-01T11:12:00Z",
-        expected_solver_version="JMAG-Designer 24.2.1",
+        expected_solver_version="fe-solver 24.2.1",
         expected_radia_mcp_version="1.4.3",
         max_created_run_skew_s=60,
         require_torque_output_artifact=True,
@@ -6239,21 +6239,21 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
     model_input_package = {
         **execution_package,
         "torque_output_artifact_id": "motor_fem_slot379_airgap_torque_integration_v1.json",
-        "torque_output_digest": "sha256:jmag-slot379-airgap-torque-integration-v1",
+        "torque_output_digest": "sha256:motor-fe-slot379-airgap-torque-integration-v1",
         "torque_output_path": "artifacts/motor/motor_fem_slot379_airgap_torque_integration_v1.json",
     }
     model_input_gate = motor_fem_airgap_torque_integration_package_gate(
         sample_gate,
         model_input_package,
         expected_input_field_table_artifact_id="motor_fem_slot365_airgap_flux_table_v1.csv",
-        expected_input_field_table_digest="sha256:jmag-slot365-airgap-flux-table-v1",
+        expected_input_field_table_digest="sha256:motor-fe-slot365-airgap-flux-table-v1",
         expected_model_input_artifact_id="motor_fem_slot379_airgap_motor_project_v1.jproj",
-        expected_model_input_digest="sha256:jmag-slot379-airgap-motor-project-v1",
+        expected_model_input_digest="sha256:motor-fe-slot379-airgap-motor-project-v1",
         expected_model_input_path="artifacts/motor/motor_fem_slot379_airgap_motor_project_v1.jproj",
         expected_sample_grid_id="motor_fem_slot365_airgap_angle_grid_v1",
-        expected_sample_grid_digest="sha256:jmag-slot365-airgap-angle-grid-v1",
+        expected_sample_grid_digest="sha256:motor-fe-slot365-airgap-angle-grid-v1",
         expected_torque_output_artifact_id="motor_fem_slot379_airgap_torque_integration_v1.json",
-        expected_torque_output_digest="sha256:jmag-slot379-airgap-torque-integration-v1",
+        expected_torque_output_digest="sha256:motor-fe-slot379-airgap-torque-integration-v1",
         expected_torque_nm=0.04125,
         require_model_input_artifact=True,
         require_torque_output_artifact=True,
@@ -6270,9 +6270,9 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
 
     stale_project_digest = motor_fem_airgap_torque_integration_package_gate(
         sample_gate,
-        {**model_input_package, "model_input_digest": "sha256:jmag-slot365-old-project"},
+        {**model_input_package, "model_input_digest": "sha256:motor-fe-slot365-old-project"},
         expected_model_input_artifact_id="motor_fem_slot379_airgap_motor_project_v1.jproj",
-        expected_model_input_digest="sha256:jmag-slot379-airgap-motor-project-v1",
+        expected_model_input_digest="sha256:motor-fe-slot379-airgap-motor-project-v1",
         expected_model_input_path="artifacts/motor/motor_fem_slot379_airgap_motor_project_v1.jproj",
         require_model_input_artifact=True,
     )
@@ -6292,9 +6292,9 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
 
     stale_export_recipe_digest = motor_fem_airgap_torque_integration_package_gate(
         sample_gate,
-        {**model_input_package, "export_recipe_digest": "sha256:jmag-slot365-old-export-recipe"},
+        {**model_input_package, "export_recipe_digest": "sha256:motor-fe-slot365-old-export-recipe"},
         expected_export_recipe_artifact_id="motor_fem_slot386_airgap_export_recipe_v1.py",
-        expected_export_recipe_digest="sha256:jmag-slot386-airgap-export-recipe-v1",
+        expected_export_recipe_digest="sha256:motor-fe-slot386-airgap-export-recipe-v1",
         expected_export_recipe_path="artifacts/motor/motor_fem_slot386_airgap_export_recipe.py",
         require_export_recipe_artifact=True,
     )
@@ -6314,9 +6314,9 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
 
     stale_parameter_set_digest = motor_fem_airgap_torque_integration_package_gate(
         sample_gate,
-        {**model_input_package, "parameter_set_digest": "sha256:jmag-slot365-old-parameter-set"},
+        {**model_input_package, "parameter_set_digest": "sha256:motor-fe-slot365-old-parameter-set"},
         expected_parameter_set_artifact_id="motor_fem_slot393_airgap_torque_parameter_set_v1.json",
-        expected_parameter_set_digest="sha256:jmag-slot393-airgap-torque-parameter-set-v1",
+        expected_parameter_set_digest="sha256:motor-fe-slot393-airgap-torque-parameter-set-v1",
         expected_parameter_set_path="artifacts/motor/motor_fem_slot393_airgap_torque_parameter_set.json",
         require_parameter_set_artifact=True,
     )
@@ -6349,8 +6349,8 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
 
     stale_execution_version = motor_fem_airgap_torque_integration_package_gate(
         sample_gate,
-        {**execution_package, "solver_version": "JMAG-Designer 23.0 stale"},
-        expected_solver_version="JMAG-Designer 24.2.1",
+        {**execution_package, "solver_version": "fe-solver 23.0 stale"},
+        expected_solver_version="fe-solver 24.2.1",
         require_execution_metadata=True,
         require_timing_breakdown=True,
     )
@@ -6420,7 +6420,7 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
         sample_gate,
         {key: value for key, value in package.items() if key != "torque_output_digest"},
         expected_torque_output_artifact_id="motor_fem_slot365_airgap_torque_integration_v1.json",
-        expected_torque_output_digest="sha256:jmag-slot365-airgap-torque-integration-v1",
+        expected_torque_output_digest="sha256:motor-fe-slot365-airgap-torque-integration-v1",
         require_torque_output_artifact=True,
     )
     assert missing_output_digest["status"] == "needs_attention"
@@ -6435,7 +6435,7 @@ def test_motor_fem_airgap_torque_integration_package_gate_binds_field_and_grid_i
             "torque_output_units": {"torque_Nm": "N*m"},
         },
         expected_torque_output_artifact_id="motor_fem_slot365_airgap_torque_integration_v1.json",
-        expected_torque_output_digest="sha256:jmag-slot365-airgap-torque-integration-v1",
+        expected_torque_output_digest="sha256:motor-fe-slot365-airgap-torque-integration-v1",
         expected_torque_output_schema_id="motor_fem_airgap_torque_table_v1",
         expected_torque_output_columns=[
             "RotorAngle_deg",
@@ -6646,21 +6646,21 @@ def test_motor_fem_angle_alignment_contract_gate_closes_gamma_and_rotor_offsets(
         {
             "theta_mech_deg": 0.0,
             "theta_e_deg": 7.5,
-            "gamma_jmag_deg": 35.0,
+            "gamma_export_deg": 35.0,
             "gamma_reference_deg": 30.0,
             "symmetry_factor": 8,
         },
         {
             "theta_mech_deg": 2.5,
             "theta_e_deg": 17.5,
-            "gamma_jmag_deg": 35.0,
+            "gamma_export_deg": 35.0,
             "gamma_reference_deg": 30.0,
             "symmetry_factor": 8,
         },
         {
             "theta_mech_deg": 5.0,
             "theta_e_deg": 27.5,
-            "gamma_jmag_deg": 35.0,
+            "gamma_export_deg": 35.0,
             "gamma_reference_deg": 30.0,
             "symmetry_factor": 8,
         },
@@ -6681,7 +6681,7 @@ def test_motor_fem_angle_alignment_contract_gate_closes_gamma_and_rotor_offsets(
     assert all(gate["checks"].values())
 
     wrong_gamma = [dict(row) for row in rows]
-    wrong_gamma[1]["gamma_jmag_deg"] = 30.0
+    wrong_gamma[1]["gamma_export_deg"] = 30.0
     gamma_gate = motor_fem_angle_alignment_contract_gate(
         wrong_gamma,
         pole_pairs=4,
@@ -6724,7 +6724,7 @@ def test_motor_fem_export_case_package_gate_keeps_case_study_and_result_set_ids(
             "case_id": "case_fw_004",
             "study_id": "pm_drive_map",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG-Designer",
+            "source_tool": "fe_export",
             "path": "slot149_columns.json",
             "gate_policy": "motor_fem_table_column_metadata_gate",
             "status": "ok",
@@ -6734,7 +6734,7 @@ def test_motor_fem_export_case_package_gate_keeps_case_study_and_result_set_ids(
             "case_id": "case_fw_004",
             "study_id": "pm_drive_map",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot149_symmetry.json",
             "gate_policy": "motor_fem_symmetry_sweep_coverage_gate",
             "status": "ok",
@@ -6744,7 +6744,7 @@ def test_motor_fem_export_case_package_gate_keeps_case_study_and_result_set_ids(
             "case_id": "case_fw_004",
             "study_id": "pm_drive_map",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot149_pm_drive_table.csv",
             "gate_policy": "pm_drive_terminal_table_health_gate",
             "status": "ok",
@@ -6755,7 +6755,7 @@ def test_motor_fem_export_case_package_gate_keeps_case_study_and_result_set_ids(
             "case_id": "case_fw_004",
             "study_id": "pm_drive_map",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot149_notebook_row.json",
             "gate_policy": "pm_drive_operating_point_notebook_handoff_gate",
             "status": "ok",
@@ -6800,16 +6800,16 @@ def test_motor_fem_export_case_package_gate_keeps_case_study_and_result_set_ids(
     wrong_source[1]["source_tool"] = "FEMM"
     wrong_source_gate = motor_fem_export_case_package_gate(wrong_source)
     assert wrong_source_gate["status"] == "needs_attention"
-    assert wrong_source_gate["checks"]["source_tool_is_jmag"] is False
+    assert wrong_source_gate["checks"]["source_tool_unique"] is False
 
 
-def test_jmag_current_torque_solver_ready_manifest_keeps_current_and_torque_locked():
+def test_motor_fe_current_torque_solver_ready_manifest_keeps_current_and_torque_locked():
     artifacts = [
         {
             "kind": "column_metadata",
             "case_id": "case_torque_006",
             "result_set_id": "resultset_20260630_B",
-            "source_tool": "JMAG-Designer",
+            "source_tool": "fe_export",
             "path": "slot165_columns.json",
             "gate_policy": "motor_fem_table_column_metadata_gate",
             "status": "ok",
@@ -6818,7 +6818,7 @@ def test_jmag_current_torque_solver_ready_manifest_keeps_current_and_torque_lock
             "kind": "symmetry_coverage",
             "case_id": "case_torque_006",
             "result_set_id": "resultset_20260630_B",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot165_symmetry.json",
             "gate_policy": "motor_fem_symmetry_sweep_coverage_gate",
             "status": "ok",
@@ -6828,7 +6828,7 @@ def test_jmag_current_torque_solver_ready_manifest_keeps_current_and_torque_lock
             "case_id": "case_torque_006",
             "result_set_id": "resultset_20260630_B",
             "operating_point_id": "id-4_iq18_theta22p5",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot165_current_snapshot.json",
             "gate_policy": "motor_current_snapshot_table_contract_gate",
             "status": "ok",
@@ -6840,7 +6840,7 @@ def test_jmag_current_torque_solver_ready_manifest_keeps_current_and_torque_lock
             "case_id": "case_torque_006",
             "result_set_id": "resultset_20260630_B",
             "operating_point_id": "id-4_iq18_theta22p5",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot165_torque_table.json",
             "gate_policy": "torque_angle_table_export_health",
             "status": "ok",
@@ -6893,13 +6893,13 @@ def test_jmag_current_torque_solver_ready_manifest_keeps_current_and_torque_lock
     assert missing_gate["checks"]["operating_point_ids_present_for_current_and_torque"] is False
 
 
-def test_jmag_efficiency_operating_point_package_keeps_map_rows_aligned():
+def test_motor_fe_efficiency_operating_point_package_keeps_map_rows_aligned():
     artifacts = [
         {
             "kind": "terminal_table",
             "case_id": "case_fw_004",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot157_terminal.json",
             "gate_policy": "pm_drive_terminal_table_health",
             "status": "ok",
@@ -6909,7 +6909,7 @@ def test_jmag_efficiency_operating_point_package_keeps_map_rows_aligned():
             "kind": "loss_bucket_table",
             "case_id": "case_fw_004",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG-Designer",
+            "source_tool": "fe_export",
             "path": "slot157_losses.json",
             "gate_policy": "pm_drive_loss_bucket_efficiency_gate",
             "status": "ok",
@@ -6919,7 +6919,7 @@ def test_jmag_efficiency_operating_point_package_keeps_map_rows_aligned():
             "kind": "drive_cycle_weights",
             "case_id": "case_fw_004",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot157_drive_cycle.json",
             "gate_policy": "drive_cycle_weighted_efficiency_gate",
             "status": "ok",
@@ -6929,7 +6929,7 @@ def test_jmag_efficiency_operating_point_package_keeps_map_rows_aligned():
             "kind": "notebook_row",
             "case_id": "case_fw_004",
             "result_set_id": "resultset_20260629_A",
-            "source_tool": "JMAG",
+            "source_tool": "fe_export",
             "path": "slot157_notebook_row.json",
             "gate_policy": "pm_drive_operating_point_notebook_handoff_gate",
             "status": "ok",
@@ -7672,7 +7672,7 @@ def test_inverter_dc_bus_voltage_limit_gate_separates_spwm_and_svpwm_margin():
     assert svpwm["line_line_rms_limit"] == pytest.approx(27.152900397563425)
 
 
-def test_dq_torque_table_health_closes_jmag_map_column_contract():
+def test_dq_torque_table_health_closes_motor_fe_map_column_contract():
     lambda_m = 0.10
     Ld = 4.0e-3
     Lq = 9.0e-3
@@ -7839,7 +7839,7 @@ def test_pm_drive_terminal_table_health_allows_r_included_voltage_report_over_on
     assert health["checks"]["lossless_voltage_constraint_ok"] is True
 
 
-def test_jmag_terminal_table_pairs_with_dc_bus_voltage_limit_handoff():
+def test_motor_fe_terminal_table_pairs_with_dc_bus_voltage_limit_handoff():
     pole_pairs = 2
     rows = []
     for omega_e, id_current, iq_current, region in (
@@ -10842,7 +10842,7 @@ def test_ipm_saliency_torque_component_gate_closes_femm_ld_lq_contract():
     assert wrong_id["checks"]["reluctance_torque_adds_to_magnet"] is False
 
 
-def test_ipm_saliency_component_row_can_seed_jmag_torque_table_contract():
+def test_ipm_saliency_component_row_can_seed_motor_fe_torque_table_contract():
     lambda_m = 0.08
     Ld = 0.004
     Lq = 0.0085

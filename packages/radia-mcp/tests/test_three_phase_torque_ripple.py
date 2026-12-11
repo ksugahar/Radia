@@ -208,7 +208,7 @@ def test_torque_angle_sweep_health_summary_flags_ripple_limits():
     assert bad["checks"]["dominant_harmonic"] is False
 
 
-def test_torque_angle_table_export_health_drops_jmag_endpoint_and_checks_units():
+def test_torque_angle_table_export_health_drops_repeated_endpoint_and_checks_units():
     rows = []
     for angle_deg in range(361):
         theta = math.radians(angle_deg)

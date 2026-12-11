@@ -700,7 +700,7 @@ def motor_deck_bridge(topic: str = "overview") -> str:
             "insufficiency_audit"       - What is broad vs still only proxy-validated
             "routing_playbook"          - How to use public decks and radia-motor together
             "radia_strengthening_queue" - Next radia-side upgrades
-            "jmag_coverage_reality"     - Turnkey production motor coverage boundary
+            "production_coverage_reality" - Turnkey production motor coverage boundary
             "age_vs_field_strategy"       - Why AGE is the main 2D path; where field quick checks help
             "all"                       - Everything
     """
@@ -1647,7 +1647,7 @@ def main():
         bridge = motor_deck_bridge("insufficiency_audit")
         assert "gold_numeric_invariant" in bridge
         assert "radia-motor" in motor_deck_bridge("radia_strengthening_queue")
-        assert "not a full" in motor_deck_bridge("jmag_coverage_reality")
+        assert "not a full" in motor_deck_bridge("production_coverage_reality")
         assert "NGSolve AGE" in motor_deck_bridge("age_vs_field_strategy")
         assert "gold_age_invariant" in motor_age_quality("publication_policy")
         assert "validation_test/radia_mcp/test_airgap_eddy_machine.py" in motor_age_quality("gate_matrix")
