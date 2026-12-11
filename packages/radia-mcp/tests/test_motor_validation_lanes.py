@@ -228,7 +228,7 @@ def test_validation_lane_docs_do_not_embed_private_absolute_paths():
     docs = format_motor_validation_lanes("all")
     for drive in ("S", "W", "C"):
         assert f"{drive}:" + "\\" not in docs
-    for private_source in ("private reference solver", "FEMM", "private reference solver", "commercial EM solver", "legacy integral solver"):
+    for private_source in ("private reference solver", "FEMM", "commercial EM solver", "legacy integral solver"):
         assert private_source not in docs
     assert "product_local_reference" in docs
     assert "hcurl_vim_hdiv_mmm_end_to_end.py" in docs
