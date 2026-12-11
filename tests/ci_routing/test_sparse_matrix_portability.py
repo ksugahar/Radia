@@ -10,7 +10,7 @@ def test_no_compiler_specific_sparse_matrix_references():
     root = Path(__file__).resolve().parents[2]
     paths = subprocess.check_output(
         ["git", "ls-files", "--", "src", "packages", "tests", "validation_test"],
-        cwd=root, text=True).splitlines()
+        cwd=root, text=True, encoding="utf-8").splitlines()
     forbidden = re.compile(r"\bSparseMatrix(?:Symmetric)?(?:double|d)\b")
     references = []
     for relative in paths:

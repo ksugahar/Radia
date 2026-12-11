@@ -357,7 +357,7 @@ def test_partial_is_not_a_passing_qualification(tmp_path, monkeypatch):
 def test_actual_git_rename_and_delete_keep_old_and_new_sides(tmp_path):
     # Only the distribution diff promises both sides; MCP's selector is unchanged.
     def git(*args):
-        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True)
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True, encoding="utf-8")
     git("init", "-q")
     git("config", "user.email", "test@example.invalid")
     git("config", "user.name", "Regression")
@@ -400,7 +400,7 @@ def test_default_report_sidecars_do_not_dirty_next_precheck(tmp_path, monkeypatc
     (artifacts / "boundary-scratch").mkdir()
     assert (artifacts / "mcp-selection.json").is_file()
     assert subprocess.check_output(["git", "status", "--porcelain",
-                                    "--untracked-files=all"], cwd=tmp_path, text=True) == ""
+                                    "--untracked-files=all"], cwd=tmp_path, text=True, encoding="utf-8") == ""
 
 
 def test_relative_report_survives_package_child_working_directory(tmp_path, monkeypatch):
