@@ -311,6 +311,29 @@ void check_error(int errCode) {
     }
 }
 
+// The legacy result buffer is shared. Keep the GIL from query through readback.
+struct NativeDoubleResult {
+    NativeDoubleResult() { RadDoubleResultClear(); }
+    ~NativeDoubleResult() { RadDoubleResultClear(); }
+};
+
+int CenterFieldRows(const int* shape)
+{
+    if (shape[0] == 0) return 0;
+    if (shape[0] != 3 || shape[1] != 3 || shape[2] != 2 || shape[3] < 0)
+        throw std::runtime_error("Unexpected center and field result shape");
+    return shape[3];
+}
+
+const double* CenterFieldData(int rows)
+{
+    static constexpr double empty[6] = {};
+    if (rows == 0) return empty;
+    const double* data = RadObjMResultView(rows);
+    if (!data) throw std::runtime_error("Unexpected center and field result size");
+    return data;
+}
+
 } // anonymous namespace
 
 
@@ -1269,25 +1292,11 @@ int ObjDpl(int obj, const std::string& opt = "") {
  * For a container: returns list of (center_tuple, magnetization_tuple) tuples.
  */
 py::object ObjM(int obj) {
-    // Get DOF count to determine buffer size
-    // Each element outputs 6 doubles (3 center + 3 magnetization)
-    // DOF per element is 3 or 6, so numElements <= numDOF/3
-    // Buffer needed: numElements * 6 <= numDOF * 2
-    int numDOF = 0;
-    RadObjDegFre(&numDOF, obj);
-    int bufSize = (numDOF > 0) ? (numDOF * 2 + 6) : 6;
-
-    std::vector<double> M(bufSize, 0.0);
-    int arMesh[20] = {0};
-    int err = RadObjM(M.data(), arMesh, obj);
-    check_error(err);
-
-    // arMesh[0] = NumDims, arMesh[1..NumDims] = Dims
-    // Single element: Dims = {3, 2, 1}, NumDims = 3
-    // N elements: Dims = {3, 2, N}, NumDims = 3
-    int numDims = arMesh[0];
-    int numPoints = 1;
-    if(numDims >= 3) numPoints = arMesh[3];
+    NativeDoubleResult pending;
+    int shape[21] = {};
+    check_error(RadObjM(nullptr, shape, obj));
+    const int numPoints = CenterFieldRows(shape);
+    const double* M = CenterFieldData(numPoints);
 
     if(numPoints <= 1) {
         // Single object
@@ -1484,19 +1493,13 @@ py::array_t<double> MatMvsH(int obj, const std::string& component, py::array_t<d
     auto h = h_field.unchecked<1>();
     double H[3] = {h(0), h(1), h(2)};
 
-    double M[3] = {0};
-    int nM = 3;
-    char comp[16];
-    strcpy(comp, component.c_str());
-
-    int err = RadMatMvsH(M, &nM, obj, comp, H);
-    check_error(err);
-
-    py::array_t<double> result(nM);
-    auto r = result.mutable_unchecked<1>();
-    for (int i = 0; i < nM; i++) {
-        r(i) = M[i];
-    }
+    NativeDoubleResult pending;
+    int count = 0;
+    std::string selector = component;
+    check_error(RadMatMvsH(nullptr, &count, obj, selector.data(), H));
+    py::array_t<double> result(count);
+    if (count > 0)
+        check_error(RadUtiDataGet(reinterpret_cast<char*>(result.mutable_data()), "mad", 0));
     return result;
 }
 
@@ -5738,18 +5741,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw std::runtime_error("Points must have 3 coordinates");
         }
 
-        // Determine output size based on arg_opt
-        bool with_arg = (arg_opt == "arg");
-        int n_out_per_point = with_arg ? 4 : 3;  // x,y,z or s,x,y,z or scalar
-
-        // Check if field_id is a single component or vector
-        bool is_vector = field_id.empty() || field_id == "b" || field_id == "h" ||
-                         field_id == "a" || field_id == "m";
-        int values_per_point = is_vector ? 3 : 1;
-        int total_out = np * (with_arg ? (1 + values_per_point) : values_per_point);
-
-        std::vector<double> result(total_out);
-        int nB = 0;
+        if (np < 0) throw py::value_error("np must be nonnegative");
+        NativeDoubleResult pending;
+        int count = 0;
 
         char id_cstr[16];
         strncpy(id_cstr, field_id.c_str(), 15);
@@ -5759,34 +5753,24 @@ PYBIND11_MODULE(_radia_pybind, m) {
         strncpy(arg_cstr, arg_opt.c_str(), 15);
         arg_cstr[15] = '\0';
 
-        int err = RadFldLst(result.data(), &nB, obj, id_cstr, v1.data(), v2.data(),
-                            np, arg_cstr, start);
-        check_error(err);
+        check_error(RadFldLst(nullptr, &count, obj, id_cstr, v1.data(), v2.data(),
+                              np, arg_cstr, start));
+        if (np == 0) return py::list();
+        int columns = 0, rows = 0;
+        const double* result = RadDoubleResultView(count, &columns, &rows);
+        if (!result || columns <= 0 || rows <= 0)
+            throw std::runtime_error("Unexpected field line result shape");
 
-        // Return as list
         py::list out;
-        if (with_arg) {
-            int stride = 1 + values_per_point;
-            for (int i = 0; i < np; ++i) {
-                py::list row;
-                for (int j = 0; j < stride; ++j) {
-                    row.append(result[i * stride + j]);
-                }
-                out.append(row);
-            }
-        } else {
-            if (is_vector) {
-                for (int i = 0; i < np; ++i) {
-                    py::list row;
-                    for (int j = 0; j < 3; ++j) {
-                        row.append(result[i * 3 + j]);
-                    }
-                    out.append(row);
-                }
+        const bool scalar = columns == 1 && arg_opt == "noarg";
+        for (int i = 0; i < rows; ++i) {
+            if (scalar) {
+                out.append(result[i]);
             } else {
-                for (int i = 0; i < np; ++i) {
-                    out.append(result[i]);
-                }
+                py::list row;
+                for (int j = 0; j < columns; ++j)
+                    row.append(result[i * columns + j]);
+                out.append(row);
             }
         }
         return out;
@@ -5819,7 +5803,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw std::runtime_error("Points must have 3 coordinates");
         }
 
-        double result[3] = {0, 0, 0};
+        NativeDoubleResult pending;
         int nf = 0;
 
         char inf_cstr[16], id_cstr[16];
@@ -5827,8 +5811,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
         strncpy(id_cstr, field_id.c_str(), 15);
         inf_cstr[15] = id_cstr[15] = '\0';
 
-        int err = RadFldInt(result, &nf, obj, inf_cstr, id_cstr, v1.data(), v2.data());
-        check_error(err);
+        check_error(RadFldInt(nullptr, &nf, obj, inf_cstr, id_cstr, v1.data(), v2.data()));
+        int columns = 0, rows = 0;
+        const double* result = RadDoubleResultView(nf, &columns, &rows);
+        if (nf > 0 && !result)
+            throw std::runtime_error("Unexpected field integral result shape");
 
         if (nf == 1) {
             return py::cast(result[0]);
@@ -5858,13 +5845,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // ObjCenFld - Object center and field
     m.def("ObjCenFld", [](int obj, const std::string& field_type) -> py::dict {
-        double B[6] = {0};  // center + field
-        int arMesh[3] = {1, 1, 1};
-
-        char type_char = field_type.empty() ? 'B' : toupper(field_type[0]);
-
-        int err = RadObjCenFld(B, arMesh, obj, type_char);
-        check_error(err);
+        NativeDoubleResult pending;
+        int shape[21] = {};
+        const char type = field_type.empty() ? 'B' : toupper(field_type[0]);
+        check_error(RadObjCenFld(nullptr, shape, obj, type));
+        const double* B = CenterFieldData(CenterFieldRows(shape));
 
         py::dict result;
         result["center"] = py::make_tuple(B[0], B[1], B[2]);
