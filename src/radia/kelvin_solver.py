@@ -1601,8 +1601,8 @@ def solve_magnetostatic_mixed_total_reduced_omega_kelvin(
             )
         if total_source_h is not None or total_source_potential is not None or total_source_materials:
             raise ValueError("current-free total mode cannot carry a total source decomposition")
-        from .source_free_region import certify_current_free_total_region
-        current_free_total_certificate = certify_current_free_total_region(
+        from .source_free_region import _certify_current_free_total_region
+        current_free_total_certificate = _certify_current_free_total_region(
             mesh, total_materials, current_free_total_source_boxes)
     actual_materials = set(mesh.GetMaterials())
     reduced_set = set(reduced_materials)
@@ -2278,7 +2278,7 @@ class LinearSolveNotConverged(RuntimeError):
         self.residual = residual
 
 
-def boundaries_touching_materials(mesh, names, materials):
+def _boundaries_touching_materials(mesh, names, materials):
     """Which of ``names`` has a face on an element of one of ``materials``?
 
     The mesh already knows this. A boundary region's ``Neighbours(VOL)`` is a
@@ -2418,7 +2418,7 @@ def solve_magnetostatic_matching_trace_total_reduced_omega(
             for name in data:
                 if name not in mesh.GetBoundaries() or "|" in name:
                     raise ValueError("surface_dirichlet requires individual existing boundary names")
-                if name not in boundaries_touching_materials(mesh, [name], materials):
+                if name not in _boundaries_touching_materials(mesh, [name], materials):
                     raise ValueError("surface Dirichlet boundary does not touch its material region")
                 labels.append(name)
         if not labels:
@@ -2479,7 +2479,7 @@ def solve_magnetostatic_matching_trace_total_reduced_omega(
             definedon=mesh.Materials("|".join(total_source_materials)),
             bonus_intorder=bonus_intorder)
     if reduced_normal_flux is not None:
-        reduced_flux_names = boundaries_touching_materials(
+        reduced_flux_names = _boundaries_touching_materials(
             mesh, str(reduced_flux_boundary).split("|"), reduced_materials)
         if not reduced_flux_names:
             raise ValueError(
@@ -2668,7 +2668,7 @@ def solve_magnetostatic_matching_trace_total_reduced_omega(
     }
 
 
-def audit_mixed_omega_constitutive_field(mesh, H_cf, B_cf, bh_table,
+def _audit_mixed_omega_constitutive_field(mesh, H_cf, B_cf, bh_table,
                                        nonlinear_materials, *, integration_order=6):
     """Measure returned B against B(H), independently of iterate convergence.
 

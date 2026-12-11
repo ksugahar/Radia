@@ -20,7 +20,7 @@ reference") is in fact a 2-D rectangular conductor and is unrelated
 to the 3-D cuboid magnetisation problem.
 
 The Gauss-Legendre numerical path is preserved as
-:func:`average_B_in_box_numerical` for diagnostic / cross-validation
+:func:`_average_B_in_box_numerical` for diagnostic / cross-validation
 use.
 
 Closed-form summary
@@ -311,11 +311,11 @@ def average_B_in_box(
         V_overlap = _overlap_volume(source_min, source_max, target_min, target_max)
         return MU_0 * (A @ M_arr) + MU_0 * M_arr * (V_overlap / V_T)
     if method == "numerical":
-        return average_B_in_box_numerical(M, source_min, source_max, target_min, target_max, n_quad=n_quad)
+        return _average_B_in_box_numerical(M, source_min, source_max, target_min, target_max, n_quad=n_quad)
     raise ValueError(f"unknown method {method!r}; expected 'closed' or 'numerical'")
 
 
-def average_B_in_box_numerical(
+def _average_B_in_box_numerical(
     M,
     source_min,
     source_max,

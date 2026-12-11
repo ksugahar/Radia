@@ -43,7 +43,7 @@ from radia.topology_optimization import (
     solve_hdiv_mmm_active_elements,
     solve_element_generation_lp,
     solve_shape_lp,
-    validate_hdiv_mmm_active_state,
+    _validate_hdiv_mmm_active_state,
 )
 
 
@@ -659,7 +659,7 @@ def test_hdiv_mmm_active_state_warm_start_rechecks_constraints_and_residual():
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=np.zeros((1,fes.ndof)),active_elements=active,
         solve_tolerance=1e-11)
-    residual=validate_hdiv_mmm_active_state(
+    residual=_validate_hdiv_mmm_active_state(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         active_elements=active,state=state,solve_tolerance=1e-11)
     assert residual <= 5e-11
@@ -668,14 +668,14 @@ def test_hdiv_mmm_active_state_warm_start_rechecks_constraints_and_residual():
     invalid_constraint=state.copy()
     invalid_constraint[blocks[1][0]]=1e-5
     with pytest.raises(RuntimeError,match="inactive-DOF"):
-        validate_hdiv_mmm_active_state(
+        _validate_hdiv_mmm_active_state(
             charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
             active_elements=active,state=invalid_constraint,
             solve_tolerance=1e-11)
     invalid_residual=state.copy()
     invalid_residual[blocks[0][0]]+=1e-5
     with pytest.raises(RuntimeError,match="true-residual"):
-        validate_hdiv_mmm_active_state(
+        _validate_hdiv_mmm_active_state(
             charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
             active_elements=active,state=invalid_residual,
             solve_tolerance=1e-11)

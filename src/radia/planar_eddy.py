@@ -43,7 +43,7 @@ def eddy_operator(fem_mesh, sigma, freq, order=4, conductor="conductor", dirichl
     """Assemble + factor the reduced-A_z eddy system ONCE.  Returns (fes, inv, w).
 
     System (iteration-independent): int grad(u).grad(v) + j w mu0 sigma int_cond u v.  The RHS
-    (-j w mu0 sigma int_cond A0 v) is rebuilt each staggered step; see ``eddy_reaction``."""
+    (-j w mu0 sigma int_cond A0 v) is rebuilt each staggered step; see ``_eddy_reaction``."""
     w = 2.0 * np.pi * freq
     fem_mesh.Curve(order)
     fes = H1(fem_mesh, order=order, complex=True, dirichlet=dirichlet)
@@ -61,7 +61,7 @@ def _check_factor(matrix, inverse, fes):
     """Verify the reused factor once on a random load (``radia._residual_gate``).
 
     SparseCholesky returns a wrong answer without an error for a singular or
-    nonsymmetric matrix; every later ``eddy_reaction`` reuses this factor."""
+    nonsymmetric matrix; every later ``_eddy_reaction`` reuses this factor."""
     from radia._residual_gate import check_true_residual
 
     free = np.fromiter((bool(bit) for bit in fes.FreeDofs()), dtype=bool, count=fes.ndof)
@@ -75,7 +75,7 @@ def _check_factor(matrix, inverse, fes):
                         "planar eddy SparseCholesky factor")
 
 
-def eddy_reaction(fes, inv, w, sigma, applied_Az_cf, conductor="conductor"):
+def _eddy_reaction(fes, inv, w, sigma, applied_Az_cf, conductor="conductor"):
     """One reduced eddy solve for a given source potential A0 = applied_Az_cf (applied + iron).
     Returns the complex GridFunction A_r (the eddy reaction)."""
     v = fes.TestFunction()
@@ -109,7 +109,7 @@ def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app
     for it in range(maxit):
         iron_source = radia.MagnetizationSource(iron_mesh, np.asarray(M, dtype=complex), ngauss=ngauss)
         A0 = applied_Az_cf + radia.FieldCoefficient(iron_source, "a")
-        gfu = eddy_reaction(fes, inv, w, sigma, A0, conductor=conductor)
+        gfu = _eddy_reaction(fes, inv, w, sigma, A0, conductor=conductor)
         gB = grad(gfu)
         H_eddy = np.empty((nEl, 2), complex)
         for i, (px, py) in enumerate(centroids):

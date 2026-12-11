@@ -30,7 +30,7 @@ from scipy.interpolate import interp1d
 from scipy.constants import mu_0
 
 from radia.bh_law import monotone_bh_pchip
-from radia.esim_depth import AdaptiveDepth, depth_mesh, linear_cell
+from radia.esim_depth import AdaptiveDepth, depth_mesh, _linear_cell
 
 
 def require_esim_converged(result, context="ESIM cell solve"):
@@ -578,7 +578,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         }
 
     def _solve_linear_system(self, H0, mu_dist):
-        return linear_cell(self, H0, mu_dist)
+        return _linear_cell(self, H0, mu_dist)
 
     def _compute_resistance_ratio(self, H, mu_dist, H0):
         """
@@ -858,7 +858,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
             rho * d^2H/ds^2 - (j*omega*mu' + omega*mu")*H = 0
 
         Discretized with face fluxes rho * (H[i+1]-H[i]) / dx and
-        control-volume reaction integrals; see esim_depth.linear_cell.
+        control-volume reaction integrals; see esim_depth._linear_cell.
 
         Parameters:
             H0: Surface tangential field amplitude [A/m] (real, positive)
@@ -933,7 +933,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
         }
 
     def _solve_linear_system(self, H0, mu_dist):
-        return linear_cell(self, H0, mu_dist)
+        return _linear_cell(self, H0, mu_dist)
 
     def _compute_power_losses(self, H, mu_dist):
         """

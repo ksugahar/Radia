@@ -109,7 +109,7 @@ def _exterior_potential_cf(panel_xy, panel_ds, panel_current):
     boundary data handed to the patch is the global solution itself rather than
     an independent approximation of it.  The distance is floored at half a
     panel width, which is the usual regularisation and keeps a boundary point
-    that grazes the sheet bounded; :func:`check_exterior_potential` measures
+    that grazes the sheet bounded; :func:`_check_exterior_potential` measures
     what that costs on the surface, where it is worst.
     """
     import ngsolve as ng
@@ -126,7 +126,7 @@ def _exterior_potential_cf(panel_xy, panel_ds, panel_current):
     return (_MU0 / (2.0 * np.pi)) * _balanced_sum(terms)
 
 
-def check_exterior_potential(panel_xy, panel_ds, panel_current, *,
+def _check_exterior_potential(panel_xy, panel_ds, panel_current, *,
                              surface_impedance, axial_E_field, omega,
                              sample=64):
     """Worst relative disagreement of the kernel CF with the exact surface A.
@@ -319,7 +319,7 @@ def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
 
     if exterior_potential is None:
         outer_cf = _exterior_potential_cf(panel_xy, panel_ds, panel_current)
-        data_error = check_exterior_potential(
+        data_error = _check_exterior_potential(
             panel_xy, panel_ds, panel_current,
             surface_impedance=surface_impedance,
             axial_E_field=axial_E_field, omega=omega)

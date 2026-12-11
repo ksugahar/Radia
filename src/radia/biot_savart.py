@@ -153,7 +153,7 @@ def h_segments_batch(segments, obs_points, current=1.0):
     return H_total
 
 
-def h_filament_cf(p1, p2, current=1.0):
+def _h_filament_cf(p1, p2, current=1.0):
     """Exact finite-filament H field as a differentiable NGSolve CF.
 
     This is the same analytic expression as :func:`h_filament`, written from
@@ -167,13 +167,13 @@ def h_filament_cf(p1, p2, current=1.0):
     start = np.asarray(p1, dtype=float).reshape(-1)
     end = np.asarray(p2, dtype=float).reshape(-1)
     if start.shape != (3,) or end.shape != (3,):
-        raise ValueError("h_filament_cf: endpoints must be three-vectors")
+        raise ValueError("_h_filament_cf: endpoints must be three-vectors")
     direction = end - start
     length = float(np.linalg.norm(direction))
     if not np.isfinite(length) or length <= 1.0e-30:
-        raise ValueError("h_filament_cf: filament length must be positive")
+        raise ValueError("_h_filament_cf: filament length must be positive")
     if not np.isfinite(current):
-        raise ValueError("h_filament_cf: current must be finite")
+        raise ValueError("_h_filament_cf: current must be finite")
     tangent = direction / length
     coordinates = (ng.x, ng.y, ng.z)
     r1 = tuple(
@@ -212,7 +212,7 @@ def h_filament_cf(p1, p2, current=1.0):
 def h_segments_cf(segments, current=1.0):
     """Sum exact differentiable finite-filament fields in one NGSolve CF."""
     fields = [
-        h_filament_cf(start, end, current=current)
+        _h_filament_cf(start, end, current=current)
         for start, end in segments
     ]
     if not fields:

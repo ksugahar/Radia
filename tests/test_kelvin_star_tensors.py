@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from radia.kelvin_star import (
-    RoundedDiskBoundary, SphereBoundary, star_kelvin_jacobian, star_kelvin_map, star_kelvin_mu, star_kelvin_nu, star_kelvin_physical_h,
+    RoundedDiskBoundary, SphereBoundary, _star_kelvin_jacobian, star_kelvin_map, star_kelvin_mu, star_kelvin_nu, star_kelvin_physical_h,
 )
 
 CENTER = np.array([0.8, 0.1, -0.2])
@@ -45,7 +45,7 @@ def test_the_jacobian_matches_finite_differences_of_the_map(name):
     points = _points(boundary)
     h = 1e-6
     numeric = np.stack([(star_kelvin_map(points + h*e, boundary, CENTER) - star_kelvin_map(points - h*e, boundary, CENTER))/(2*h) for e in np.eye(3)], axis=-1)
-    closed = star_kelvin_jacobian(points, boundary, CENTER)
+    closed = _star_kelvin_jacobian(points, boundary, CENTER)
     relative = np.max(np.linalg.norm(numeric - closed, axis=(1, 2))/np.linalg.norm(closed, axis=(1, 2)))
     assert relative <= 1e-5, f"{name}: Jacobian relative error {relative:.3e}"
     assert np.all(np.linalg.det(closed) < 0.0), "the map must reverse orientation"
@@ -55,7 +55,7 @@ def test_the_jacobian_matches_finite_differences_of_the_map(name):
 def test_the_tensors_are_the_hodge_stars_of_the_jacobian_and_inverse_to_each_other(name):
     boundary = BOUNDARIES[name]
     points = _points(boundary)
-    J = star_kelvin_jacobian(points, boundary, CENTER)
+    J = _star_kelvin_jacobian(points, boundary, CENTER)
     det = np.abs(np.linalg.det(J))[:, None, None]
     nu, mu = star_kelvin_nu(points, boundary, CENTER, nu_0=1.0), star_kelvin_mu(points, boundary, CENTER, mu_0=1.0)
     expected_nu = np.swapaxes(J, 1, 2)@J/det
@@ -75,7 +75,7 @@ def test_the_boundary_conditions_hold_for_the_pulled_back_field(name):
     rho, normal = boundary.radius_and_normal(directions)
     points = CENTER + directions*rho[:, None]
     H = rng.standard_normal(points.shape)
-    H_prime = -np.einsum("nji,nj->ni", star_kelvin_jacobian(points, boundary, CENTER), H)
+    H_prime = -np.einsum("nji,nj->ni", _star_kelvin_jacobian(points, boundary, CENTER), H)
     tangent = np.cross(normal, rng.standard_normal(points.shape))
     tangential = np.max(np.abs(np.sum(tangent*(H_prime + H), axis=1)))
     flux = np.einsum("ni,nij,nj->n", normal, star_kelvin_mu(points, boundary, CENTER, mu_0=1.0), H_prime) - np.sum(normal*H, axis=1)
@@ -111,7 +111,7 @@ def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
         expected = star_kelvin_mu(point, boundary, CENTER)
         assert np.max(np.abs(value - expected)) <= 1e-12*np.max(np.abs(expected)), (point, value, expected)
         pulled = np.array(source(mesh(*point)))
-        expected_h = -star_kelvin_jacobian(point, boundary, CENTER).T@np.array([0.0, 0.0, 1.0])
+        expected_h = -_star_kelvin_jacobian(point, boundary, CENTER).T@np.array([0.0, 0.0, 1.0])
         assert np.max(np.abs(pulled - expected_h)) <= 1e-12*np.max(np.abs(expected_h)), (point, pulled, expected_h)
 
 

@@ -121,7 +121,7 @@ def test_command_line_writes_a_reloadable_temperature(tmp_path):
     table.write_text("T_C,sigma_S_m,mu_r\n0,6e6,1\n2000,6e6,1\n",
                      encoding="utf-8")
     out = tmp_path / "T.sol"
-    result = cli.solve_ih_axisym_coupled(
+    result = cli._solve_ih_axisym_coupled(
         str(vol), workpiece="wp", coils={"coil": 2000.0}, frequency=7000.0,
         em_dirichlet="axis", em_material_table=str(table), material="custom",
         rho=7800.0, cp=600.0, k=35.0, dt=0.1, t_end=0.3,

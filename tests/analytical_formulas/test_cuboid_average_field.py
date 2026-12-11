@@ -15,7 +15,7 @@ import pytest
 from radia.analytical_formulas.cuboid_average_field import (
     MU_0,
     average_B_in_box,
-    average_B_in_box_numerical,
+    _average_B_in_box_numerical,
     average_demag_tensor,
     _average_demag_tensor_python,
     _HAVE_CPP,
@@ -98,7 +98,7 @@ def test_half_overlap_matches_numerical():
     tgt_min = (0.5, 0., 0.); tgt_max = (1.5, 1., 1.)
     M = (1e6, 0., 0.)
     B_closed = average_B_in_box(M, src_min, src_max, tgt_min, tgt_max, method="closed")
-    B_num = average_B_in_box_numerical(M, src_min, src_max, tgt_min, tgt_max, n_quad=12)
+    B_num = _average_B_in_box_numerical(M, src_min, src_max, tgt_min, tgt_max, n_quad=12)
     np.testing.assert_allclose(B_closed[0], B_num[0], rtol=1e-9)
 
 

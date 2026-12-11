@@ -72,7 +72,7 @@ def _parse_coils(items):
     return coils
 
 
-def solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
+def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
                             em_dirichlet, em_material_table="", sigma=None,
                             mu_r=None, allow_em_extrapolation=False,
                             material="steel", rho=None, cp=None, k=None,
@@ -252,7 +252,7 @@ def main():
                   if a.latent_range else None)
         except ValueError as exc:
             return {"error": str(exc)}
-        return solve_ih_axisym_coupled(
+        return _solve_ih_axisym_coupled(
             a.mesh, workpiece=a.workpiece, coils=coils,
             frequency=a.frequency, em_dirichlet=a.em_dirichlet,
             em_material_table=a.em_material_table, sigma=a.sigma,

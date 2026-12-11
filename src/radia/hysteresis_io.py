@@ -5,11 +5,11 @@ B-input Play model shape functions. Converts to energy-based parameters
 for EnergyBasedHysteresis.
 
 Functions:
-    load_hys(filepath)              - JMAG .hys file reader
+    _load_hys(filepath)              - JMAG .hys file reader
     load_hdf5(filepath)              - HDF5 branch reader (Potter-Schmulian)
     build_shape_functions(loops, K) - ShapeFunction.m port
     play_hysteron(f_k, Bx, By, eta, px, py) - PlayHysteron.m port (verification)
-    convert_play_to_energy(eta, f_k_tables)  - B-input Play -> energy params
+    _convert_play_to_energy(eta, f_k_tables)  - B-input Play -> energy params
     hys_to_radia(filepath, K)       - One-step .hys -> Radia params
 """
 
@@ -23,7 +23,7 @@ from scipy.integrate import cumulative_trapezoid
 # File readers
 # =====================================================================
 
-def load_hys(filepath):
+def _load_hys(filepath):
     """Read JMAG .hys file.
 
     Format (multi-loop JMAG, as written by JilesAtherton.m):
@@ -330,7 +330,7 @@ def play_hysteron(f_k_interps, Bx, By, eta, px, py):
 # Play-to-Energy conversion
 # =====================================================================
 
-def convert_play_to_energy(eta, f_k_tables):
+def _convert_play_to_energy(eta, f_k_tables):
     """Convert B-input Play parameters to energy-based model parameters.
 
     Refactor 2026-05-XX: After consolidating Type 5 (energy hysteresis)
@@ -386,7 +386,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
         Keys: 'K', 'chi', 'f_k_tables', 'eps'.
         Usage: radia.EnergyHysteresisMaterial(**params)
     """
-    loops = load_hys(filepath)
+    loops = _load_hys(filepath)
     eta, f_k_tables, Bplay = build_shape_functions(loops)
 
     if K is not None and K < len(f_k_tables):
@@ -394,7 +394,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
         f_k_tables = [f_k_tables[i] for i in indices]
         eta = eta[indices]
 
-    p = convert_play_to_energy(eta, f_k_tables)
+    p = _convert_play_to_energy(eta, f_k_tables)
     return {'K': p['K'], 'chi': p['chi'],
             'f_k_tables': p['f_k_tables'], 'eps': eps}
 
@@ -424,7 +424,7 @@ def hys_to_play_radia(filepath, K=None):
     f_k_tables : list of (r_array, f_array) tuples
         Shape function tables.
     """
-    loops = load_hys(filepath)
+    loops = _load_hys(filepath)
     eta, f_k_tables, Bplay = build_shape_functions(loops)
 
     if K is not None and K < len(f_k_tables):

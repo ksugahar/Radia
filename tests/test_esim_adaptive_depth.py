@@ -53,7 +53,7 @@ def test_panel_evaluator_identity_stays_stable_after_adaptive_solve():
 def test_designspec_cell_controls_reach_the_cli_parser(kelvin):
     import argparse
     from radia.ih_design import IHDesignSpec
-    from radia.esim_depth import _add_depth_arguments, depth_controls
+    from radia.esim_depth import _add_depth_arguments, _depth_controls
     spec = IHDesignSpec(impedance_model='Nonlinear ESIM', bh_file='synthetic.txt',
         esim_cell_max_iter=157, esim_cell_mesh_tol=.0004, esim_cell_max_nodes=5000)
     command = []
@@ -61,4 +61,4 @@ def test_designspec_cell_controls_reach_the_cli_parser(kelvin):
     parser = argparse.ArgumentParser()
     _add_depth_arguments(parser)
     args, _ = parser.parse_known_args(command)
-    assert depth_controls(args) == dict(cell_max_iter=157, mesh_tol=.0004, max_nodes=5000)
+    assert _depth_controls(args) == dict(cell_max_iter=157, mesh_tol=.0004, max_nodes=5000)

@@ -113,7 +113,7 @@ def _build_spatial_boris_integrator(
     return integrator
 
 
-def first_box_exit_events(
+def _first_box_exit_events(
     x_log: object,
     y_log: object,
     z_log: object,
@@ -173,7 +173,7 @@ def track_magnetic_fieldmap(
     y_log = np.asarray(integrator.y_log, dtype=float)
     z_log = np.asarray(integrator.z_log, dtype=float)
     delta_after = np.asarray(particles.delta, dtype=float)
-    events = first_box_exit_events(x_log, y_log, z_log, boundary) if boundary else []
+    events = _first_box_exit_events(x_log, y_log, z_log, boundary) if boundary else []
     return {
         "schema": "radia-xsuite-magnetic-track/v1",
         "backend": "xtrack.BorisSpatialIntegrator",

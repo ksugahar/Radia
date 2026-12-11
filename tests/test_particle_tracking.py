@@ -11,10 +11,10 @@ from radia.particle_tracking import (
     SPEED_OF_LIGHT_M_S,
     TrackingBox,
     TrackingPlane,
-    speed_from_kinetic_voltage,
+    _speed_from_kinetic_voltage,
     track_lorentz_ivp,
     track_two_momentum_exit_dispersion,
-    fit_five_momentum_exit_optics,
+    _fit_five_momentum_exit_optics,
     track_five_momentum_exit_optics,
     uniform_magnetic_trajectory,
     velocity_from_kinetic_voltage,
@@ -67,8 +67,8 @@ def test_charge_sign_reverses_magnetic_deflection():
 
 
 def test_relativistic_voltage_conversion_stays_below_c():
-    speed = speed_from_kinetic_voltage(ELECTRON, 5.0e6, relativistic=True)
-    classical = speed_from_kinetic_voltage(ELECTRON, 5.0e6, relativistic=False)
+    speed = _speed_from_kinetic_voltage(ELECTRON, 5.0e6, relativistic=True)
+    classical = _speed_from_kinetic_voltage(ELECTRON, 5.0e6, relativistic=False)
     assert speed < SPEED_OF_LIGHT_M_S
     assert classical > SPEED_OF_LIGHT_M_S
 
@@ -156,7 +156,7 @@ def test_five_momentum_fit_recovers_quadratic_exit_optics():
     positions = 2.0e-4 + 3.0e-3 * offsets + 4.0 * offsets**2
     angles = -1.0e-4 - 5.0e-4 * offsets + 0.2 * offsets**2
 
-    result = fit_five_momentum_exit_optics(offsets, positions, angles)
+    result = _fit_five_momentum_exit_optics(offsets, positions, angles)
 
     np.testing.assert_allclose(
         result["linear_regression_weights"],
@@ -197,7 +197,7 @@ def test_five_momenta_have_zero_exit_optics_in_zero_field():
 
 def test_five_momentum_fit_rejects_a_noncanonical_sample_count():
     with pytest.raises(ValueError, match="exactly five"):
-        fit_five_momentum_exit_optics(
+        _fit_five_momentum_exit_optics(
             (-1.0e-3, 0.0, 1.0e-3),
             (0.0, 0.0, 0.0),
             (0.0, 0.0, 0.0),

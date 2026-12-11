@@ -112,7 +112,7 @@ def _frame(relative, boundary):
     return np.asarray(rho)[..., None]/r, n, tangent
 
 
-def star_kelvin_jacobian(points, boundary, center):
+def _star_kelvin_jacobian(points, boundary, center):
     """``J = (rho/r)^2 (I - 2 n w^T)`` at computational points, shape ``(..., 3, 3)``."""
     ratio, n, tangent = _frame(np.asarray(points, dtype=float) - np.asarray(center, dtype=float), boundary)
     return (ratio**2)[..., None]*(np.eye(3) - 2.0*n[..., None]*(n - tangent)[..., None, :])
@@ -135,7 +135,7 @@ def star_kelvin_mu(points, boundary, center, mu_0=MU_0):
 
 def star_kelvin_physical_h(h_computational, points, boundary, center):
     """The physical ``H(T x)`` from the computational ``H'(x) = s J^T H(T x)`` at the computational ``points``."""
-    jacobian = star_kelvin_jacobian(points, boundary, center)
+    jacobian = _star_kelvin_jacobian(points, boundary, center)
     return -np.linalg.solve(np.swapaxes(jacobian, -1, -2), np.asarray(h_computational, dtype=float)[..., None])[..., 0]
 
 

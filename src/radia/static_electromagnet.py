@@ -83,7 +83,7 @@ class StaticElectromagnetMixedDomain:
             if not str(getattr(self, name)).strip():
                 raise ValueError(f"{name} must be a non-empty boundary name")
 
-    def validate_mesh_labels(
+    def _validate_mesh_labels(
         self,
         materials: Iterable[str],
         boundaries: Iterable[str],
@@ -283,7 +283,7 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
             "source_potential_contract must be 'surface_trace', "
             "'total_hodge', or 'global_physical'"
         )
-    domain.validate_mesh_labels(
+    domain._validate_mesh_labels(
         mesh.GetMaterials(), mesh.GetBoundaries(), mesh.GetBBBoundaries()
     )
 

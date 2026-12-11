@@ -9,7 +9,7 @@ xtrack = pytest.importorskip("xtrack")
 from radia.xsuite_bridge import (  # noqa: E402
     AxisAlignedBox,
     RadiaBatchFieldMap,
-    first_box_exit_events,
+    _first_box_exit_events,
     track_magnetic_fieldmap,
 )
 
@@ -88,7 +88,7 @@ def test_first_boundary_exit_is_reported_per_particle():
     x = np.array([[0.0, 0.0], [0.2, 0.0], [0.6, -0.7]])
     y = np.zeros_like(x)
     z = np.array([[0.0, 0.0], [0.2, 0.2], [0.4, 0.4]])
-    events = first_box_exit_events(
+    events = _first_box_exit_events(
         x,
         y,
         z,

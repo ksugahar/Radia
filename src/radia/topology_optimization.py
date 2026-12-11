@@ -3120,7 +3120,7 @@ def select_tsvd_exact_block_batch(*, current_response, response_target,
         "all-candidate TSVD plus conditional exact block-Schur selection")
 
 
-def validate_hdiv_mmm_active_state(*, charge_gram, fes, inv_chi, rhs,
+def _validate_hdiv_mmm_active_state(*, charge_gram, fes, inv_chi, rhs,
         active_elements, state, solve_tolerance=1e-9, iterations=None):
     """Validate a caller-supplied active-set state against the true operator.
 
@@ -3226,7 +3226,7 @@ def solve_hdiv_mmm_active_elements(*, charge_gram, fes, inv_chi, rhs,
         recycle_size=recycle_size,
         mass_riesz=bool(mass_riesz),x0=x0)
     state=np.asarray(result["m"],dtype=float)[0]
-    validate_hdiv_mmm_active_state(
+    _validate_hdiv_mmm_active_state(
         charge_gram=charge_gram,fes=fes,inv_chi=inv_chi,rhs=rhs_full,
         active_elements=active,state=state,solve_tolerance=solve_tolerance,
         iterations=int(np.asarray(result["iters"]).reshape(-1)[0]))
@@ -3806,7 +3806,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         key=active_cache_key(active_value)
         if exact_state_cache is not None and key in exact_state_cache:
             cached=np.asarray(exact_state_cache[key],dtype=float).reshape(-1)
-            validate_hdiv_mmm_active_state(
+            _validate_hdiv_mmm_active_state(
                 charge_gram=charge_gram,fes=fes,inv_chi=inv_chi,rhs=rhs,
                 active_elements=active_value,state=cached,
                 solve_tolerance=solve_tolerance)
@@ -3830,7 +3830,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         state,response,solve_iterations=solve_exact_active(active)
     else:
         state=np.asarray(initial_state,dtype=float).reshape(-1).copy()
-        validate_hdiv_mmm_active_state(
+        _validate_hdiv_mmm_active_state(
             charge_gram=charge_gram,fes=fes,inv_chi=inv_chi,rhs=rhs,
             active_elements=active,state=state,
             solve_tolerance=solve_tolerance)

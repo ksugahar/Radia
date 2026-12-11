@@ -124,7 +124,7 @@ def _curve_analytic_ellipsoid(mesh, axes, offset, radius, order):
     mesh.SetDeformation(deformation)
 
 
-def ellipsoid_boundary_residuals(mesh, axes, offset, radius, order):
+def _ellipsoid_boundary_residuals(mesh, axes, offset, radius, order):
     """RMS dimensionless level-set residual against each analytic surface."""
     import ngsolve as ng
     from math import sqrt

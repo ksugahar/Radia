@@ -62,7 +62,7 @@ def test_vacuum_hodge_split_requires_response_representable_lift():
 
 def test_constitutive_audit_detects_centroid_secant_defect():
     import ngsolve as ng
-    from radia.kelvin_solver import audit_mixed_omega_constitutive_field
+    from radia.kelvin_solver import _audit_mixed_omega_constitutive_field
     from radia.scalar_potential_solver import _build_bh_coefficient_function
     mesh, _, _ = _case()
     h = np.linspace(0., 10000., 101)
@@ -72,8 +72,8 @@ def test_constitutive_audit_detects_centroid_secant_defect():
     target = ng.CF((_build_bh_coefficient_function(magnitude, table), 0, 0))
     centroid_mu = (4e-7*np.pi*2000+1.5*np.tanh(2))/2000
     with ng.TaskManager():
-        exact = audit_mixed_omega_constitutive_field(mesh, field, target, table, ('iron',))
-        frozen = audit_mixed_omega_constitutive_field(mesh, field, centroid_mu*field,
+        exact = _audit_mixed_omega_constitutive_field(mesh, field, target, table, ('iron',))
+        frozen = _audit_mixed_omega_constitutive_field(mesh, field, centroid_mu*field,
                                                     table, ('iron',))
     assert exact['relative_B_constitutive_L2'] < 1e-12
     assert frozen['relative_B_constitutive_L2'] > .2

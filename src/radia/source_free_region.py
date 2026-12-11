@@ -29,7 +29,7 @@ def _box_separated(tetrahedron, lower, upper, tolerance):
     return _box_separation(tetrahedron, lower, upper) > tolerance
 
 
-def certify_current_free_total_region(mesh, materials, source_support_boxes, *, tolerance=1e-10):
+def _certify_current_free_total_region(mesh, materials, source_support_boxes, *, tolerance=1e-10):
     """Fail unless declared current supports are disjoint and real b1 is zero.
 
     ``source_support_boxes`` is an SI array (N,2,3) of conservative enclosures

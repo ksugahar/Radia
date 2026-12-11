@@ -86,7 +86,7 @@ def test_static_workflow_memoises_the_coil_for_the_whole_solve(monkeypatch):
         seen["memoize"] = source.memoize
         raise Stop
 
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "validate_mesh_labels", spy)
+    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels", spy)
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.5))
     domain = StaticElectromagnetMixedDomain(
         reduced_materials=("air",), total_materials=("iron", "kelvin"),

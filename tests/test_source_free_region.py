@@ -10,7 +10,7 @@ from netgen.meshing import Mesh,MeshPoint,Pnt,Element3D
 spec=importlib.util.spec_from_file_location('source_free_region',
     Path(__file__).parents[1]/'src/radia/source_free_region.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-certify=module.certify_current_free_total_region
+certify=module._certify_current_free_total_region
 
 
 @pytest.fixture(autouse=True)

@@ -22,16 +22,16 @@ from radia.esrf_examples import (  # noqa: E402
     MM,
     build_esrf_coils,
     build_esrf_cubit_hdiv_iron,
-    build_esrf_fixed_magnetization_blocks,
+    _build_esrf_fixed_magnetization_blocks,
     build_esrf_fixed_magnetization_source,
     build_esrf_hdiv_iron,
     build_esrf_occ,
-    esrf_fixed_magnetization_coefficient,
+    _esrf_fixed_magnetization_coefficient,
     export_esrf_cubit_assets,
-    get_esrf_fixed_magnetization_by_material,
-    get_esrf_cubit_mesh_policy,
+    _get_esrf_fixed_magnetization_by_material,
+    _get_esrf_cubit_mesh_policy,
     get_esrf_bh_table,
-    get_esrf_example_spec,
+    _get_esrf_example_spec,
     list_esrf_example_specs,
     validate_esrf_radia_reference,
 )
@@ -41,8 +41,8 @@ def test_all_seven_specs_are_source_identified_and_si_scaled():
     specs = list_esrf_example_specs()
     assert [s.number for s in specs] == list(range(1, 8))
     assert [s.source_notebook for s in specs] == [f"Example#{i}.nb" for i in range(1, 8)]
-    assert get_esrf_example_spec(1).parameters_si["size_m"] == (MM, MM, MM)
-    assert get_esrf_example_spec(7).parameters_si["iron_length_m"] == 400 * MM
+    assert _get_esrf_example_spec(1).parameters_si["size_m"] == (MM, MM, MM)
+    assert _get_esrf_example_spec(7).parameters_si["iron_length_m"] == 400 * MM
 
 
 @pytest.mark.parametrize("number", range(1, 8))
@@ -74,7 +74,7 @@ def test_expected_coil_multiplicity_after_symmetry():
 
 
 def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
-    blocks = build_esrf_fixed_magnetization_blocks(3)
+    blocks = _build_esrf_fixed_magnetization_blocks(3)
     assert len(blocks) == 24
     assert [block.material_name for block in blocks] == [
         f"pm_{index:03d}" for index in range(24)
@@ -90,7 +90,7 @@ def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
         ("base", "mirror_x", "mirror_z", "mirror_y"),
     }
     m = np.asarray([block.magnetization_A_m for block in blocks])
-    remanence = get_esrf_example_spec(3).parameters_si["remanence_T"]
+    remanence = _get_esrf_example_spec(3).parameters_si["remanence_T"]
     np.testing.assert_allclose(np.linalg.norm(m, axis=1), remanence / MU0)
     np.testing.assert_allclose(m[:, (0, 2)], 0.0, atol=1.0e-12)
     # The legacy source applies perpendicular symmetry at x/y and parallel symmetry at z. The
@@ -108,7 +108,7 @@ def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
 
 def test_example3_compound_keeps_every_fixed_source_solid():
     shapes = build_esrf_occ(3, include_coils=False)
-    blocks = build_esrf_fixed_magnetization_blocks(3)
+    blocks = _build_esrf_fixed_magnetization_blocks(3)
     assert len(list(shapes["magnet"].solids)) == len(blocks)
     assert sum(block.shape.mass for block in blocks) == pytest.approx(
         shapes["magnet"].mass, rel=1.0e-12
@@ -116,7 +116,7 @@ def test_example3_compound_keeps_every_fixed_source_solid():
 
 
 def test_example3_fixed_source_material_map_is_complete_and_unambiguous():
-    by_material = get_esrf_fixed_magnetization_by_material(3)
+    by_material = _get_esrf_fixed_magnetization_by_material(3)
     assert set(by_material) == {f"pm_{index:03d}" for index in range(24)}
     vectors = np.asarray(list(by_material.values()))
     assert np.count_nonzero(vectors[:, 1] > 0.0) == 12
@@ -130,7 +130,7 @@ def test_fixed_pm_source_requires_exact_source_mesh_labels():
             return ("pm_000",)
 
     with pytest.raises(ValueError, match="must exactly match"):
-        esrf_fixed_magnetization_coefficient(MeshLabels(), 3)
+        _esrf_fixed_magnetization_coefficient(MeshLabels(), 3)
 
 
 def test_example1_source_constructor_is_native_hdiv_path():
@@ -143,12 +143,12 @@ def test_example1_source_constructor_is_native_hdiv_path():
     ))
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.3))
     with ng.TaskManager():
-        coefficient = esrf_fixed_magnetization_coefficient(mesh, 1)
+        coefficient = _esrf_fixed_magnetization_coefficient(mesh, 1)
         source = build_esrf_fixed_magnetization_source(
             mesh, 1, order=1, field_cf_algorithm="direct"
         )
     sampled = np.asarray(coefficient(mesh(0.0, 0.0, 0.0)), dtype=float)
-    expected = np.asarray(get_esrf_fixed_magnetization_by_material(1)["pm_000"])
+    expected = np.asarray(_get_esrf_fixed_magnetization_by_material(1)["pm_000"])
     np.testing.assert_allclose(sampled, expected, rtol=0.0, atol=1.0e-7)
     assert source.permanent_magnet_model == "fixed-given"
     assert source.field_cf_algorithm == "direct"
@@ -234,7 +234,7 @@ def test_example6_iron_contains_both_halves_of_all_four_poles():
 
 
 def test_example7_iron_preserves_original_symmetric_end_chamfer():
-    spec = get_esrf_example_spec(7)
+    spec = _get_esrf_example_spec(7)
     assert spec.parameters_si["end_chamfer_m"] == 7 * MM
     assert "symmetric 7 mm 45-degree pole-end chamfer" in spec.cad_fidelity
     iron = build_esrf_occ(7, include_coils=False)["iron"]
@@ -259,7 +259,7 @@ def test_example7_iron_preserves_original_symmetric_end_chamfer():
 
 def test_invalid_example_number_is_rejected():
     with pytest.raises(ValueError, match="1..7"):
-        get_esrf_example_spec(8)
+        _get_esrf_example_spec(8)
 
 
 def test_hdiv_iron_removes_same_material_internal_interfaces():
@@ -417,7 +417,7 @@ def test_source_only_example2_has_no_solver_volume_mesh(tmp_path):
 
 @pytest.mark.parametrize("number", range(1, 8))
 def test_all_esrf_examples_have_cubit_hex_preferred_mesh_policy(number):
-    policy = get_esrf_cubit_mesh_policy(number)
+    policy = _get_esrf_cubit_mesh_policy(number)
     assert policy["all_examples_use_cubit"]
     assert policy["preferred_volume_family"] == "HEX"
     assert policy["regions"]["air"]["fem_preferred_family"] == "HEX"
@@ -431,7 +431,7 @@ def test_all_esrf_examples_have_cubit_hex_preferred_mesh_policy(number):
 
 @pytest.mark.parametrize("number, scheme", [(3, "auto"), (5, "auto"), (6, "sweep")])
 def test_every_esrf_yoke_requires_cubit_hex(number, scheme):
-    policy = get_esrf_cubit_mesh_policy(number)
+    policy = _get_esrf_cubit_mesh_policy(number)
     assert policy["regions"]["iron"] == {
         "present": True,
         "required_family": "HEX",
@@ -476,7 +476,7 @@ def test_example6_cubit_journal_sweeps_every_volume_along_the_beam_axis(tmp_path
 
 
 def test_example7_explicitly_uses_curved_tet_until_cad_partitioning_exists():
-    policy = get_esrf_cubit_mesh_policy(7)
+    policy = _get_esrf_cubit_mesh_policy(7)
     assert policy["regions"]["iron"] == {
         "present": True,
         "required_family": "TET",
