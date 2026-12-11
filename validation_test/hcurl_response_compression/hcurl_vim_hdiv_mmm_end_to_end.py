@@ -34,6 +34,7 @@ DEFAULT_OUTPUT = HERE / "hcurl_vim_hdiv_mmm_end_to_end_smoke.json"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+import radia
 import radia.vim as vim
 
 

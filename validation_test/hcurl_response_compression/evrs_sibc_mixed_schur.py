@@ -42,6 +42,7 @@ if str(SRC) not in sys.path:
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import radia
 import radia.vim as vim
 
 from evrs_pn_convergence import (  # noqa: E402
