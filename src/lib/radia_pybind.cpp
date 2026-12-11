@@ -1502,6 +1502,52 @@ int TrfOrnt(int obj, int trf) {
 // TrfZerPerp REMOVED (2026-01-31) - Use Image symmetry instead
 // Use: Solve(..., image="+x-z") or BuildMatrix(obj, image="+x-z")
 
+class Transformation : public OwnedElement {
+public:
+    explicit Transformation(int key) noexcept : OwnedElement(key) {}
+
+    Transformation Multiply(const Transformation& right) const {
+        py::array_t<double> zero(3);
+        auto values = zero.mutable_unchecked<1>();
+        for (py::ssize_t i = 0; i < 3; ++i) values(i) = 0.0;
+        Transformation result = Translation(std::move(zero));
+        TrfCmbR(result.Key(), Key());
+        TrfCmbR(result.Key(), right.Key());
+        return result;
+    }
+
+    static Transformation Translation(py::array_t<double> vector) {
+        ValidateVector(vector, "translation");
+        return Transformation(TrfTrsl(std::move(vector)));
+    }
+
+    static Transformation Rotation(py::array_t<double> point,
+                                   py::array_t<double> axis, double angle) {
+        ValidateVector(point, "point");
+        ValidateVector(axis, "axis");
+        return Transformation(TrfRot(std::move(point), std::move(axis), angle));
+    }
+
+    static Transformation Mirror(const py::array_t<double>& point) {
+        ValidateVector(point, "point");
+        Transformation inversion(TrfInv());
+        py::array_t<double> shift(3);
+        auto values = shift.mutable_unchecked<1>();
+        auto position = point.unchecked<1>();
+        for (py::ssize_t i = 0; i < 3; ++i) values(i) = 2.0 * position(i);
+        Transformation displacement = Translation(std::move(shift));
+        TrfCmbL(inversion.Key(), displacement.Key());
+        return inversion;
+    }
+
+private:
+    static void ValidateVector(const py::array_t<double>& vector, const char* name) {
+        if (vector.ndim() != 1 || vector.size() != 3) {
+            throw py::value_error(std::string(name) + " requires three coordinates");
+        }
+    }
+};
+
 } // namespace radia_transform
 
 
@@ -4937,6 +4983,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
+    using NativeTransformation = radia_transform::Transformation;
+    py::class_<NativeTransformation>(m, "Transformation")
+        .def("__mul__", &NativeTransformation::Multiply, py::is_operator());
+    m.def("Translation", &NativeTransformation::Translation, py::arg("vector"));
+    m.def("Rotation", &NativeTransformation::Rotation,
+          py::arg("point"), py::arg("axis"), py::arg("angle"));
+    m.def("Mirror", &NativeTransformation::Mirror, py::arg("point"));
+
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
         .def_property_readonly("volume", [](const Object& object) {
             double volume = 0.0;
@@ -4948,6 +5002,22 @@ PYBIND11_MODULE(_radia_pybind, m) {
             check_error(RadObjDegFre(&ndof, object.Key()));
             return ndof;
         })
+        .def("Transform", [](const Object& object, const NativeTransformation& transform) {
+            radia_transform::TrfOrnt(object.Key(), transform.Key());
+        }, py::arg("transform"))
+        .def("Move", [](const Object& object, py::array_t<double> vector) {
+            auto transform = NativeTransformation::Translation(std::move(vector));
+            radia_transform::TrfOrnt(object.Key(), transform.Key());
+        }, py::arg("vector"))
+        .def("Rotate", [](const Object& object, py::array_t<double> point,
+                          py::array_t<double> axis, double angle) {
+            auto transform = NativeTransformation::Rotation(std::move(point), std::move(axis), angle);
+            radia_transform::TrfOrnt(object.Key(), transform.Key());
+        }, py::arg("point"), py::arg("axis"), py::arg("angle"))
+        .def("Mirror", [](const Object& object, const py::array_t<double>& point) {
+            auto transform = NativeTransformation::Mirror(point);
+            radia_transform::TrfOrnt(object.Key(), transform.Key());
+        }, py::arg("point"))
         .def("ScaleCurrent", [](const Object& object, double factor) {
             check_error(RadObjScaleCur(object.Key(), factor));
         }, py::arg("factor"));
