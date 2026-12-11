@@ -871,25 +871,14 @@ check_objbckg_no_lambda = _line_pattern_rule(
     skip_comments=False)
 
 
-def check_missing_utidelall(filepath: str, lines: List[str]) -> List[Dict]:
-    """HIGH: Scripts should call rad.UtiDelAll() for cleanup."""
-    findings = []
-    has_radia = any('import radia' in line or 'import rad' in line for line in lines)
-    if not has_radia:
-        return findings
-    basename = os.path.basename(filepath)
-    if basename.startswith('__') or basename in ('radia.py',):
-        return findings
-    has_main = any("__name__" in line and "__main__" in line for line in lines)
-    if not has_main:
-        return findings
-    if not any('UtiDelAll' in line for line in lines):
-        findings.append({
-            'line': len(lines), 'severity': 'HIGH',
-            'rule': 'missing-utidelall',
-            'message': 'Script imports radia but does not call rad.UtiDelAll().',
-        })
-    return findings
+check_manual_registry_cleanup = _line_pattern_rule(
+    "check_manual_registry_cleanup",
+    "HIGH: Use Python ownership to release Radia objects.",
+    r'\brad(?:ia)?\.UtiDel(?:All)?\s*\(',
+    'HIGH', 'manual-registry-cleanup',
+    'Release owning Radia objects by dropping their Python references.',
+    skip_comments=True,
+)
 
 
 def check_hardcoded_absolute_paths(filepath: str, lines: List[str]) -> List[Dict]:
@@ -1720,7 +1709,7 @@ ALL_RULES = [
     check_ngsbem_taskmanager_reproducibility,
     # Radia C++ API rules
     check_objbckg_no_lambda,
-    check_missing_utidelall,
+    check_manual_registry_cleanup,
     check_hardcoded_absolute_paths,
     check_removed_fldunits,
     check_removed_fldbatch,
