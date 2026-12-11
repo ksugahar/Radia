@@ -468,7 +468,7 @@ static double normalize3(double* v) {
  */
 int CreateHexahedron(py::list vertices, py::array_t<double> magnetization) {
     if (py::len(vertices) != 8) {
-        throw std::runtime_error("Hexahedron requires exactly 8 vertices");
+        throw py::value_error("Hexahedron requires exactly 8 vertices");
     }
 
     auto [flat_verts, nv] = to_vertex_array(vertices);
