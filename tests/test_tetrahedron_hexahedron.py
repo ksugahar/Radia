@@ -90,7 +90,7 @@ class TestObjHexahedron:
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
         hex_obj = radia.Hexahedron(vertices, [0, 0, 954930])
-        assert hex_obj > 0
+        assert isinstance(hex_obj, radia.Object)
 
     def test_creation_without_magnetization(self):
         """Test hexahedron creation without magnetization (defaults to zero)."""
@@ -100,7 +100,7 @@ class TestObjHexahedron:
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
         hex_obj = radia.Hexahedron(vertices, [0, 0, 0])
-        assert hex_obj > 0
+        assert isinstance(hex_obj, radia.Object)
 
     def test_field_computation(self):
         """Test field computation from hexahedron."""

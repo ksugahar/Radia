@@ -36,6 +36,7 @@ def test_registry_recovers_without_reusing_live_keys():
 def test_container_contents_rejects_leaf_without_writing():
     script = '''
 import radia
+from radia import _radia_pybind as native
 leaf = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1])
 try:
     radia.ObjCntStuf(leaf)
@@ -46,7 +47,7 @@ else:
 empty = radia.ObjCnt([])
 assert radia.ObjCntStuf(empty) == []
 group = radia.ObjCnt([leaf])
-assert radia.ObjCntStuf(group) == [leaf]
+assert radia.ObjCntStuf(group) == [native._test_registry_key(leaf)]
 '''
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
