@@ -420,10 +420,8 @@ const double* CenterFieldData(int rows)
 
 namespace radia_objects {
 
-// NOTE: The Python-facing ObjRecMag wrapper (radia_objects::ObjRecMag) was
-// removed when the Python ObjRecMag constructor was retired in favour of the
-// fixed-M magnet_box path. The internal C++ surface-current rectangular block
-// kernel (radTRecMag) and the C API RadObjRecMag remain in use elsewhere.
+// Python fixed-magnet boxes use the surface-charge hexahedron route.
+// The surface-current rectangular block kernel and its C entry serve native callers.
 
 /**
  * @brief Compute cross product of two 3D vectors
@@ -594,11 +592,11 @@ int CreateTetrahedron(py::list vertices, py::array_t<double> magnetization) {
 /**
  * @brief Create a tetrahedral constant-current-density source.
  *
- * This is intentionally separate from ObjTetrahedron: a Radia polyhedron may
+ * This is intentionally separate from Tetrahedron: a Radia polyhedron may
  * carry either magnetization or current density, never both. It is used for
  * imported winding packs whose physical source is a meshed current volume.
  *
- * @param vertices 4 vertices in the ObjTetrahedron convention
+ * @param vertices 4 vertices in the Tetrahedron convention
  * @param current_density Current density vector [Jx, Jy, Jz] in A/m^2
  * @return Object handle
  */
@@ -904,7 +902,7 @@ public:
         : Object(CreateTetrahedronCurrent(std::move(vertices), std::move(current_density))) {}
 };
 
-int ObjCnt(py::list objects) {
+int CreateCompound(py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
         handles.push_back(SourceKey(obj));
@@ -1113,7 +1111,7 @@ int NonlinearMaterialFromTable(py::list bh_data) {
  * @param mat Material handle
  * @return Result object handle
  */
-int MatApl(int obj, int mat) {
+int ApplyMaterial(int obj, int mat) {
     int result = 0;
     int err = RadMatApl(&result, obj, mat);
     check_error(err);
@@ -1307,7 +1305,7 @@ namespace radia_utility {
  * @brief Delete object
  * @param obj Object handle
  */
-void UtiDel(int obj) {
+void DeleteElement(int obj) {
     int n = 0;
     int err = RadUtiDel(&n, obj);
     check_error(err);
@@ -1316,7 +1314,7 @@ void UtiDel(int obj) {
 /**
  * @brief Delete all objects
  */
-void UtiDelAll() {
+void DeleteAllElements() {
     int n = 0;
     int err = RadUtiDelAll(&n);
     check_error(err);
@@ -1477,7 +1475,7 @@ public:
         : Object(CreateFilamentCurrent(std::move(points), current)) {}
 };
 
-void ObjAddToCnt(int cnt, py::list objects) {
+void AddToCompound(int cnt, py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
         handles.push_back(SourceKey(obj));
@@ -1489,7 +1487,7 @@ void ObjAddToCnt(int cnt, py::list objects) {
 /**
  * @brief Get container contents
  */
-py::list ObjCntStuf(int cnt) {
+py::list CompoundMembers(int cnt) {
     int n = 0;
     check_error(RadObjCntSize(&n, cnt));
 
@@ -1509,7 +1507,7 @@ py::list ObjCntStuf(int cnt) {
  * For a single object: returns dict with 'center' and 'magnetization' tuples.
  * For a container: returns list of (center_tuple, magnetization_tuple) tuples.
  */
-py::object ObjM(int obj) {
+py::object ObjectMagnetization(int obj) {
     NativeDoubleResult pending;
     int shape[21] = {};
     check_error(RadObjM(nullptr, shape, obj));
@@ -1537,7 +1535,7 @@ py::object ObjM(int obj) {
 /**
  * @brief Set object magnetization
  */
-void ObjSetM(int obj, py::array_t<double> magnetization) {
+void SetObjectMagnetization(int obj, py::array_t<double> magnetization) {
     auto m = magnetization.unchecked<1>();
     double M[3] = {m(0), m(1), m(2)};
     int err = RadObjSetM(obj, M);
@@ -1554,7 +1552,7 @@ void ObjSetM(int obj, py::array_t<double> magnetization) {
 
 namespace radia_transform {
 
-int TrfTrsl(py::array_t<double> vector) {
+int CreateTranslation(py::array_t<double> vector) {
     auto v = vector.unchecked<1>();
     double V[3] = {v(0), v(1), v(2)};
 
@@ -1564,7 +1562,7 @@ int TrfTrsl(py::array_t<double> vector) {
     return handle;
 }
 
-int TrfRot(py::array_t<double> point, py::array_t<double> vector, double phi) {
+int CreateRotation(py::array_t<double> point, py::array_t<double> vector, double phi) {
     auto p = point.unchecked<1>();
     auto v = vector.unchecked<1>();
     double P[3] = {p(0), p(1), p(2)};
@@ -1576,44 +1574,33 @@ int TrfRot(py::array_t<double> point, py::array_t<double> vector, double phi) {
     return handle;
 }
 
-// TrfPlSym REMOVED (2026-01-31) - Use Image symmetry instead
-// Use: Solve(..., image="+x") or CreateInteractionMatrix(obj, image="+x")
-
-int TrfInv() {
+int CreateInversion() {
     int handle = 0;
     int err = RadTrfInv(&handle);
     check_error(err);
     return handle;
 }
 
-int TrfCmbL(int orig_trf, int trf) {
+int ComposeTransformationLeft(int orig_trf, int trf) {
     int handle = 0;
     int err = RadTrfCmbL(&handle, orig_trf, trf);
     check_error(err);
     return handle;
 }
 
-int TrfCmbR(int orig_trf, int trf) {
+int ComposeTransformationRight(int orig_trf, int trf) {
     int handle = 0;
     int err = RadTrfCmbR(&handle, orig_trf, trf);
     check_error(err);
     return handle;
 }
 
-// TrfMlt REMOVED (2026-01-31) - Use Image symmetry instead
-// TrfMlt shared DOFs between original and virtual elements, which is incorrect for independent face coefficients.
-// Use: Solve(..., image="+x-z") or CreateInteractionMatrix(obj, image="+x-z")
-
-int TrfOrnt(int obj, int trf) {
+int TransformObject(int obj, int trf) {
     int handle = 0;
     int err = RadTrfOrnt(&handle, obj, trf);
     check_error(err);
     return handle;
 }
-
-// TrfZerPara REMOVED (2026-01-31) - Use Image symmetry instead
-// TrfZerPerp REMOVED (2026-01-31) - Use Image symmetry instead
-// Use: Solve(..., image="+x-z") or CreateInteractionMatrix(obj, image="+x-z")
 
 class Transformation : public OwnedElement {
 public:
@@ -1624,32 +1611,32 @@ public:
         auto values = zero.mutable_unchecked<1>();
         for (py::ssize_t i = 0; i < 3; ++i) values(i) = 0.0;
         Transformation result = Translation(std::move(zero));
-        TrfCmbR(result.Key(), Key());
-        TrfCmbR(result.Key(), right.Key());
+        ComposeTransformationRight(result.Key(), Key());
+        ComposeTransformationRight(result.Key(), right.Key());
         return result;
     }
 
     static Transformation Translation(py::array_t<double> vector) {
         ValidateVector(vector, "translation");
-        return Transformation(TrfTrsl(std::move(vector)));
+        return Transformation(CreateTranslation(std::move(vector)));
     }
 
     static Transformation Rotation(py::array_t<double> point,
                                    py::array_t<double> axis, double angle) {
         ValidateVector(point, "point");
         ValidateVector(axis, "axis");
-        return Transformation(TrfRot(std::move(point), std::move(axis), angle));
+        return Transformation(CreateRotation(std::move(point), std::move(axis), angle));
     }
 
     static Transformation Mirror(const py::array_t<double>& point) {
         ValidateVector(point, "point");
-        Transformation inversion(TrfInv());
+        Transformation inversion(CreateInversion());
         py::array_t<double> shift(3);
         auto values = shift.mutable_unchecked<1>();
         auto position = point.unchecked<1>();
         for (py::ssize_t i = 0; i < 3; ++i) values(i) = 2.0 * position(i);
         Transformation displacement = Translation(std::move(shift));
-        TrfCmbL(inversion.Key(), displacement.Key());
+        ComposeTransformationLeft(inversion.Key(), displacement.Key());
         return inversion;
     }
 
@@ -1746,7 +1733,7 @@ int LaminatedMaterialFromTable(py::list mh_data, double packing_factor, py::arra
     return handle;
 }
 
-py::array_t<double> MatMvsH(int obj, const std::string& component, py::array_t<double> h_field) {
+py::array_t<double> EvaluateMaterialMagnetization(int obj, const std::string& component, py::array_t<double> h_field) {
     auto h = h_field.unchecked<1>();
     double H[3] = {h(0), h(1), h(2)};
 
@@ -1832,7 +1819,7 @@ int EnergyHysteresisMaterial(int K, py::array_t<double> chi,
  * @param f_k_tables List of K tuples (r_array, f_array), shape function tables
  * @return Material handle
  */
-int MatPlayHysteresis(int K, py::array_t<double> eta,
+int CreatePlayHysteresisMaterial(int K, py::array_t<double> eta,
                        py::list f_k_tables) {
     auto a_eta = eta.unchecked<1>();
 
@@ -1886,30 +1873,30 @@ int MatPlayHysteresis(int K, py::array_t<double> eta,
 /**
  * @brief Save the internal state of an energy hysteresis material.
  *
- * Returns the state as a flat numpy array. Use with MatHysRestoreState()
+ * Returns the state as a flat numpy array. Use with RestoreHysteresisState()
  * to save/restore state during Picard iteration for FEM hysteresis solves.
  */
-py::array_t<double> MatHysSaveState(int mat) {
+py::array_t<double> SaveHysteresisState(int mat) {
     // First query the size
     int len = 0;
     int err = RadMatHysSaveState(mat, nullptr, &len);
-    if (err < 0) throw std::runtime_error("MatHysSaveState: invalid material handle");
+    if (err < 0) throw std::runtime_error("SaveHysteresisState: invalid material handle");
 
     // Allocate and fill
     py::array_t<double> state(len);
     auto s = state.mutable_unchecked<1>();
     err = RadMatHysSaveState(mat, s.mutable_data(0), &len);
-    if (err < 0) throw std::runtime_error("MatHysSaveState: save failed");
+    if (err < 0) throw std::runtime_error("SaveHysteresisState: save failed");
     return state;
 }
 
 /**
  * @brief Restore the internal state of an energy hysteresis material.
  */
-void MatHysRestoreState(int mat, py::array_t<double> state) {
+void RestoreHysteresisState(int mat, py::array_t<double> state) {
     auto s = state.unchecked<1>();
     int err = RadMatHysRestoreState(mat, s.data(0), (int)s.shape(0));
-    if (err < 0) throw std::runtime_error("MatHysRestoreState: restore failed");
+    if (err < 0) throw std::runtime_error("RestoreHysteresisState: restore failed");
 }
 
 /**
@@ -1918,19 +1905,19 @@ void MatHysRestoreState(int mat, py::array_t<double> state) {
  * After Picard iteration converges, call this to commit the converged
  * state as the reference for the next quasi-static step.
  */
-void MatHysCommitState(int mat) {
+void CommitHysteresisState(int mat) {
     int err = RadMatHysCommitState(mat);
-    if (err < 0) throw std::runtime_error("MatHysCommitState: commit failed");
+    if (err < 0) throw std::runtime_error("CommitHysteresisState: commit failed");
 }
 
 /**
  * Get the reversible reluctivity nu_rev for energy-based decomposition.
  * H = nu_rev * B + H_irr(B)
  */
-double MatHysGetNuRev(int mat) {
+double HysteresisReversibleReluctivity(int mat) {
     double nu_rev = 0;
     int err = RadMatHysGetNuRev(mat, &nu_rev);
-    if (err < 0) throw std::runtime_error("MatHysGetNuRev: not a Play hysteresis material");
+    if (err < 0) throw std::runtime_error("HysteresisReversibleReluctivity: not a Play hysteresis material");
     return nu_rev;
 }
 
@@ -1938,13 +1925,13 @@ double MatHysGetNuRev(int mat) {
  * Compute irreversible field H_irr = H(B) - nu_rev * B.
  * For Hantila solver: constant matrix uses nu_rev, residual uses H_irr.
  */
-py::array_t<double> MatHysIrreversible(int mat, py::array_t<double> B) {
+py::array_t<double> HysteresisIrreversibleResponse(int mat, py::array_t<double> B) {
     auto b = B.unchecked<1>();
     if (b.shape(0) != 3) throw std::runtime_error("B must have 3 components");
     double pB[3] = {b(0), b(1), b(2)};
     double pHirr[3] = {0, 0, 0};
     int err = RadMatHysIrreversible(mat, pB, pHirr);
-    if (err < 0) throw std::runtime_error("MatHysIrreversible: not a Play hysteresis material");
+    if (err < 0) throw std::runtime_error("HysteresisIrreversibleResponse: not a Play hysteresis material");
     auto result = py::array_t<double>(3);
     auto r = result.mutable_unchecked<1>();
     r(0) = pHirr[0]; r(1) = pHirr[1]; r(2) = pHirr[2];
@@ -1962,31 +1949,31 @@ py::array_t<double> MatHysIrreversible(int mat, py::array_t<double> B) {
  * must not run concurrently -- the win is removing the n x 2 Python<->C++
  * crossings of the per-row Python loop, which dominates large-n_el stepping.
  */
-py::array_t<double> MatHysForwardBatch(
+py::array_t<double> EvaluateHysteresisBatch(
         int mat,
         py::array_t<double, py::array::c_style | py::array::forcecast> B,
         py::array_t<double, py::array::c_style | py::array::forcecast> states) {
     auto b = B.unchecked<2>();
     auto s = states.unchecked<2>();
-    if (b.shape(1) != 3) throw std::runtime_error("MatHysForwardBatch: B must be (n, 3)");
+    if (b.shape(1) != 3) throw std::runtime_error("EvaluateHysteresisBatch: B must be (n, 3)");
     if (s.shape(0) != b.shape(0))
-        throw std::runtime_error("MatHysForwardBatch: states rows must match B rows");
+        throw std::runtime_error("EvaluateHysteresisBatch: states rows must match B rows");
     const py::ssize_t n = b.shape(0);
     const int slen = (int)s.shape(1);
     double nu_rev = 0;
     if (RadMatHysGetNuRev(mat, &nu_rev) < 0)
-        throw std::runtime_error("MatHysForwardBatch: not a Play hysteresis material");
+        throw std::runtime_error("EvaluateHysteresisBatch: not a Play hysteresis material");
     py::array_t<double> H({n, (py::ssize_t)3});
     auto h = H.mutable_unchecked<2>();
     {
         py::gil_scoped_release release;
         for (py::ssize_t i = 0; i < n; ++i) {
             if (RadMatHysRestoreState(mat, s.data(i, 0), slen) < 0)
-                throw std::runtime_error("MatHysForwardBatch: state restore failed (row length mismatch?)");
+                throw std::runtime_error("EvaluateHysteresisBatch: state restore failed (row length mismatch?)");
             double pB[3] = {b(i, 0), b(i, 1), b(i, 2)};
             double pHirr[3] = {0, 0, 0};
             if (RadMatHysIrreversible(mat, pB, pHirr) < 0)
-                throw std::runtime_error("MatHysForwardBatch: irreversible evaluation failed");
+                throw std::runtime_error("EvaluateHysteresisBatch: irreversible evaluation failed");
             h(i, 0) = nu_rev * pB[0] + pHirr[0];
             h(i, 1) = nu_rev * pB[1] + pHirr[1];
             h(i, 2) = nu_rev * pB[2] + pHirr[2];
@@ -2000,38 +1987,38 @@ py::array_t<double> MatHysForwardBatch(
  *        restore states[i], play to B[i] (committed -> scratch), commit
  *        (scratch -> committed), and return the new committed state row.
  */
-py::array_t<double> MatHysCommitBatch(
+py::array_t<double> CommitHysteresisBatch(
         int mat,
         py::array_t<double, py::array::c_style | py::array::forcecast> B,
         py::array_t<double, py::array::c_style | py::array::forcecast> states) {
     auto b = B.unchecked<2>();
     auto s = states.unchecked<2>();
-    if (b.shape(1) != 3) throw std::runtime_error("MatHysCommitBatch: B must be (n, 3)");
+    if (b.shape(1) != 3) throw std::runtime_error("CommitHysteresisBatch: B must be (n, 3)");
     if (s.shape(0) != b.shape(0))
-        throw std::runtime_error("MatHysCommitBatch: states rows must match B rows");
+        throw std::runtime_error("CommitHysteresisBatch: states rows must match B rows");
     const py::ssize_t n = b.shape(0);
     const int slen = (int)s.shape(1);
     int lenq = 0;
     if (RadMatHysSaveState(mat, nullptr, &lenq) < 0)
-        throw std::runtime_error("MatHysCommitBatch: invalid material handle");
+        throw std::runtime_error("CommitHysteresisBatch: invalid material handle");
     if (lenq != slen)
-        throw std::runtime_error("MatHysCommitBatch: states row length does not match the material state size");
+        throw std::runtime_error("CommitHysteresisBatch: states row length does not match the material state size");
     py::array_t<double> out({n, (py::ssize_t)slen});
     auto o = out.mutable_unchecked<2>();
     {
         py::gil_scoped_release release;
         for (py::ssize_t i = 0; i < n; ++i) {
             if (RadMatHysRestoreState(mat, s.data(i, 0), slen) < 0)
-                throw std::runtime_error("MatHysCommitBatch: state restore failed");
+                throw std::runtime_error("CommitHysteresisBatch: state restore failed");
             double pB[3] = {b(i, 0), b(i, 1), b(i, 2)};
             double pHirr[3] = {0, 0, 0};
             if (RadMatHysIrreversible(mat, pB, pHirr) < 0)
-                throw std::runtime_error("MatHysCommitBatch: play evaluation failed");
+                throw std::runtime_error("CommitHysteresisBatch: play evaluation failed");
             if (RadMatHysCommitState(mat) < 0)
-                throw std::runtime_error("MatHysCommitBatch: commit failed");
+                throw std::runtime_error("CommitHysteresisBatch: commit failed");
             int len = slen;
             if (RadMatHysSaveState(mat, o.mutable_data(i, 0), &len) < 0)
-                throw std::runtime_error("MatHysCommitBatch: state save failed");
+                throw std::runtime_error("CommitHysteresisBatch: state save failed");
         }
     }
     return out;
@@ -2040,8 +2027,8 @@ py::array_t<double> MatHysCommitBatch(
 class PlayHysteresisMaterial : public Material {
 public:
     PlayHysteresisMaterial(int K, py::array_t<double> eta, const py::list& tables)
-        : Material(MatPlayHysteresis(K, std::move(eta), tables)),
-          nu_rev_(MatHysGetNuRev(Key())), virgin_(MatHysSaveState(Key())) {
+        : Material(CreatePlayHysteresisMaterial(K, std::move(eta), tables)),
+          nu_rev_(HysteresisReversibleReluctivity(Key())), virgin_(SaveHysteresisState(Key())) {
         r_max_ = std::numeric_limits<double>::infinity();
         for (const auto& item : tables) {
             auto coordinates = item.cast<py::tuple>()[0].cast<py::array_t<double>>();
@@ -5096,11 +5083,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Object Creation
     // ========================================================================
 
-    // NOTE: The Python-facing ObjRecMag constructor has been RETIRED. The
-    // canonical rectangular permanent magnet is now the fixed-M surface-charge
-    // hex via radia.magnet_box(...) (Python shim radia.magnet.ObjRecMag also
-    // forwards to magnet_box). The internal C++ surface-current rectangular
-    // block kernel (radTRecMag) and the C API RadObjRecMag are KEPT.
 
 
 
@@ -5110,28 +5092,28 @@ PYBIND11_MODULE(_radia_pybind, m) {
     using MaterialBatch = py::array_t<double, py::array::c_style | py::array::forcecast>;
     py::class_<Material>(m, "Material")
         .def("Magnetization", [](const Material& material, MaterialArray H, const std::string& component) {
-            return radia_material_ext::MatMvsH(material.Key(), component, std::move(H));
+            return radia_material_ext::EvaluateMaterialMagnetization(material.Key(), component, std::move(H));
         }, py::arg("H"), py::arg("component") = "m")
         .def("SaveState", [](const Material& material) {
-            return radia_material_ext::MatHysSaveState(material.Key());
+            return radia_material_ext::SaveHysteresisState(material.Key());
         })
         .def("RestoreState", [](const Material& material, MaterialArray state) {
-            radia_material_ext::MatHysRestoreState(material.Key(), std::move(state));
+            radia_material_ext::RestoreHysteresisState(material.Key(), std::move(state));
         }, py::arg("state"))
         .def("CommitState", [](const Material& material) {
-            radia_material_ext::MatHysCommitState(material.Key());
+            radia_material_ext::CommitHysteresisState(material.Key());
         })
         .def("ReversibleReluctivity", [](const Material& material) {
-            return radia_material_ext::MatHysGetNuRev(material.Key());
+            return radia_material_ext::HysteresisReversibleReluctivity(material.Key());
         })
         .def("Irreversible", [](const Material& material, MaterialArray B) {
-            return radia_material_ext::MatHysIrreversible(material.Key(), std::move(B));
+            return radia_material_ext::HysteresisIrreversibleResponse(material.Key(), std::move(B));
         }, py::arg("B"))
         .def("ForwardBatch", [](const Material& material, MaterialBatch B, MaterialBatch states) {
-            return radia_material_ext::MatHysForwardBatch(material.Key(), std::move(B), std::move(states));
+            return radia_material_ext::EvaluateHysteresisBatch(material.Key(), std::move(B), std::move(states));
         }, py::arg("B"), py::arg("states"))
         .def("CommitBatch", [](const Material& material, MaterialBatch B, MaterialBatch states) {
-            return radia_material_ext::MatHysCommitBatch(material.Key(), std::move(B), std::move(states));
+            return radia_material_ext::CommitHysteresisBatch(material.Key(), std::move(B), std::move(states));
         }, py::arg("B"), py::arg("states"));
 
     using NativeTransformation = radia_transform::Transformation;
@@ -5146,14 +5128,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("Copy", &Object::Copy)
         .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
         .def_property_readonly("center", [](const Object& object) -> py::object {
-            auto value = radia_objects_ext::ObjM(object.Key());
+            auto value = radia_objects_ext::ObjectMagnetization(object.Key());
             if (!py::isinstance<py::dict>(value)) {
                 throw py::value_error("center requires a single geometry element");
             }
             return value.cast<py::dict>()["center"];
         })
         .def_property("magnetization", [](const Object& object) -> py::object {
-            auto value = radia_objects_ext::ObjM(object.Key());
+            auto value = radia_objects_ext::ObjectMagnetization(object.Key());
             if (py::isinstance<py::dict>(value)) {
                 auto vector = value.cast<py::dict>()["magnetization"];
                 if (dynamic_cast<const radia_objects::Compound*>(&object) == nullptr) {
@@ -5170,7 +5152,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             if (value.ndim() != 1 || value.size() != 3) {
                 throw py::value_error("magnetization requires three components");
             }
-            radia_objects_ext::ObjSetM(object.Key(), std::move(value));
+            radia_objects_ext::SetObjectMagnetization(object.Key(), std::move(value));
         })
         .def_property_readonly("volume", [](const Object& object) {
             double volume = 0.0;
@@ -5183,20 +5165,20 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return ndof;
         })
         .def("Transform", [](const Object& object, const NativeTransformation& transform) {
-            radia_transform::TrfOrnt(object.Key(), transform.Key());
+            radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("transform"))
         .def("Move", [](const Object& object, py::array_t<double> vector) {
             auto transform = NativeTransformation::Translation(std::move(vector));
-            radia_transform::TrfOrnt(object.Key(), transform.Key());
+            radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("vector"))
         .def("Rotate", [](const Object& object, py::array_t<double> point,
                           py::array_t<double> axis, double angle) {
             auto transform = NativeTransformation::Rotation(std::move(point), std::move(axis), angle);
-            radia_transform::TrfOrnt(object.Key(), transform.Key());
+            radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("point"), py::arg("axis"), py::arg("angle"))
         .def("Mirror", [](const Object& object, const py::array_t<double>& point) {
             auto transform = NativeTransformation::Mirror(point);
-            radia_transform::TrfOrnt(object.Key(), transform.Key());
+            radia_transform::TransformObject(object.Key(), transform.Key());
         }, py::arg("point"))
         .def("ScaleCurrent", [](const Object& object, double factor) {
             check_error(RadObjScaleCur(object.Key(), factor));
@@ -5323,7 +5305,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     )pbdoc");
 
     m.def("_test_native_apply_material", [](py::handle object, const Material& material) {
-        radia_material::MatApl(SourceKey(object), material.Key());
+        radia_material::ApplyMaterial(SourceKey(object), material.Key());
     }, py::arg("object"), py::arg("material"));
 
     // NOTE: MatSIBC binding removed (2026-02-13). Use Python SIBC instead.
@@ -5431,10 +5413,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // ========================================================================
 
     m.def("_test_delete_registry_object", [](py::handle obj) {
-        return radia_utility::UtiDel(
+        return radia_utility::DeleteElement(
             py::isinstance<Material>(obj) ? MaterialKey(obj) : SourceKey(obj));
     }, py::arg("obj"));
-    m.def("_test_reset_registry", &radia_utility::UtiDelAll);
+    m.def("_test_reset_registry", &radia_utility::DeleteAllElements);
 
     // ========================================================================
     // Extended Object Creation
@@ -5469,17 +5451,17 @@ PYBIND11_MODULE(_radia_pybind, m) {
         m, "FilamentCurrent", "Polysegment filament carrying a current in amperes.")
         .def(py::init<py::list, double>(), py::arg("points"), py::arg("current"));
 
-    m.def("_test_native_add_to_container", &radia_objects_ext::ObjAddToCnt,
+    m.def("_test_native_add_to_container", &radia_objects_ext::AddToCompound,
           py::arg("container"), py::arg("objects"));
 
-    m.def("_test_native_compound", &radia_objects::ObjCnt, py::arg("members"));
+    m.def("_test_native_compound", &radia_objects::CreateCompound, py::arg("members"));
 
     m.def("_test_native_container_members", [](py::handle object) {
-        return radia_objects_ext::ObjCntStuf(SourceKey(object));
+        return radia_objects_ext::CompoundMembers(SourceKey(object));
     }, py::arg("object"));
 
     m.def("_test_native_object_magnetization", [](py::handle object) {
-        return radia_objects_ext::ObjM(SourceKey(object));
+        return radia_objects_ext::ObjectMagnetization(SourceKey(object));
     }, py::arg("object"));
 
     // ========================================================================
@@ -5564,10 +5546,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("state0", &NativePlay::Virgin)
         .def("b_max", &NativePlay::BMax)
         .def("forward", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
-            return radia_material_ext::MatHysForwardBatch(material.Key(), std::move(B), std::move(states));
+            return radia_material_ext::EvaluateHysteresisBatch(material.Key(), std::move(B), std::move(states));
         })
         .def("commit", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
-            return radia_material_ext::MatHysCommitBatch(material.Key(), std::move(B), std::move(states));
+            return radia_material_ext::CommitHysteresisBatch(material.Key(), std::move(B), std::move(states));
         });
     native_play.attr("permanent_magnet_model") = "simplified-play";
     native_play.attr("permanent_magnet_level") = 3;
@@ -5791,7 +5773,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         Args:
             opt: Options string like "PrcB->1e-6,PrcA->1e-5,..."
 
-        Arc-current B and H (radia.ObjArcCur, CoilBuilder arcs) use a fixed
+        Arc-current B and H (radia.ArcCurrent, CoilBuilder arcs) use a fixed
         round-off-level angular quadrature that is not adjustable here.
     )pbdoc");
 
