@@ -1321,26 +1321,22 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
 
     number = int(number)
     if number == 1:
-        radia.UtiDelAll()
-        try:
-            # The maintained SI binding accepts magnetization in A/m, whereas
-            # the 2023 notebook supplies mu0*M in tesla.
-            handle = radia.magnet_box(
-                [0., 0., 0.], [MM, MM, MM],
-                np.asarray([-0.5, 1.0, 0.7]) / MU0,
-            )
-            actual = np.asarray(radia.Field(
-                handle, "b", [0.52 * MM, 0.60 * MM, 0.70 * MM]), dtype=float)
-            expected = np.asarray([0.12737, 0.028644, 0.077505])
-            error = actual - expected
-            return {
-                "example": 1, "actual_T": actual.tolist(),
-                "expected_T": expected.tolist(),
-                "max_abs_error_T": float(np.max(np.abs(error))),
-                "passed": bool(np.max(np.abs(error)) < 1.0e-5),
-            }
-        finally:
-            radia.UtiDelAll()
+        # The maintained SI binding accepts magnetization in A/m, whereas
+        # the 2023 notebook supplies mu0*M in tesla.
+        handle = radia.magnet_box(
+            [0., 0., 0.], [MM, MM, MM],
+            np.asarray([-0.5, 1.0, 0.7]) / MU0,
+        )
+        actual = np.asarray(radia.Field(
+            handle, "b", [0.52 * MM, 0.60 * MM, 0.70 * MM]), dtype=float)
+        expected = np.asarray([0.12737, 0.028644, 0.077505])
+        error = actual - expected
+        return {
+            "example": 1, "actual_T": actual.tolist(),
+            "expected_T": expected.tolist(),
+            "max_abs_error_T": float(np.max(np.abs(error))),
+            "passed": bool(np.max(np.abs(error)) < 1.0e-5),
+        }
 
     if number == 2:
         if n_points < 3:
@@ -1366,29 +1362,24 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
                     ))
             return np.asarray(radia.Field(radia.Compound(objects), "bz", points), dtype=float)
 
-        radia.UtiDelAll()
-        try:
-            native = native_profile()
-            radia.UtiDelAll()
-            builder_objects: list[radia.Object] = []
-            for coil in build_esrf_coils(2):
-                builder_objects.extend(coil.to_radia())
-            builder = np.asarray(
-                radia.Field(radia.Compound(builder_objects), "bz", points), dtype=float)
-            delta = builder - native
-            relative_l2 = float(np.linalg.norm(delta) / np.linalg.norm(native))
-            peak_relative = float(abs(builder[0] - native[0]) / abs(native[0]))
-            return {
-                "example": 2, "n_points": int(n_points),
-                "native_peak_T": float(native[0]),
-                "coilbuilder_peak_T": float(builder[0]),
-                "peak_relative_error": peak_relative,
-                "profile_relative_l2": relative_l2,
-                "profile_max_abs_error_T": float(np.max(np.abs(delta))),
-                "passed": bool(relative_l2 < 0.01 and peak_relative < 0.005),
-            }
-        finally:
-            radia.UtiDelAll()
+        native = native_profile()
+        builder_objects: list[radia.Object] = []
+        for coil in build_esrf_coils(2):
+            builder_objects.extend(coil.to_radia())
+        builder = np.asarray(
+            radia.Field(radia.Compound(builder_objects), "bz", points), dtype=float)
+        delta = builder - native
+        relative_l2 = float(np.linalg.norm(delta) / np.linalg.norm(native))
+        peak_relative = float(abs(builder[0] - native[0]) / abs(native[0]))
+        return {
+            "example": 2, "n_points": int(n_points),
+            "native_peak_T": float(native[0]),
+            "coilbuilder_peak_T": float(builder[0]),
+            "peak_relative_error": peak_relative,
+            "profile_relative_l2": relative_l2,
+            "profile_max_abs_error_T": float(np.max(np.abs(delta))),
+            "passed": bool(relative_l2 < 0.01 and peak_relative < 0.005),
+        }
 
     if number == 4:
         # The continuum result is the notebook's stated oracle.  The notebook
