@@ -297,6 +297,8 @@ if "Field" in globals():
         Wrap large batches in ``ngsolve.TaskManager()`` for parallel evaluation.
         Calls outside a task region run serially.
         """
+        if isinstance(obj, SoftIron) and obj._planar_material is not None:
+            return obj._field_planar(*args, **kwargs)
         try:
             from radia.vim import _radsolve
             record = _radsolve.field_solution_for(obj)
@@ -345,6 +347,18 @@ if "Field" in globals():
                 return float(value[0]) if value.ndim == 1 else value[0]
             return value
         return _cpp_Field(obj, *args, **kwargs)
+
+
+if "FieldCoefficient" in globals():
+    _cpp_FieldCoefficient = FieldCoefficient
+
+    def FieldCoefficient(radia_obj, field_type="b", *args, **kwargs):
+        """Build an NGSolve coefficient from a Radia field source."""
+        if isinstance(radia_obj, SoftIron) and radia_obj._planar_material is not None:
+            if args or kwargs:
+                raise TypeError("Planar field coefficients do not accept mapping options")
+            return radia_obj._coefficient_planar(field_type)
+        return _cpp_FieldCoefficient(radia_obj, field_type, *args, **kwargs)
 
 
 if "SolverConfig" in globals():

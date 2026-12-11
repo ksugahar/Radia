@@ -80,6 +80,50 @@ class SoftIron:
         self._planar_applied_field = tuple(H_external)
         return self.result
 
+    def _planar_charge_cloud(self):
+        from radia.planar_charges import mn_edge_cloud
+        if self.result is None:
+            raise ValueError("Solve SoftIron before evaluating its field")
+        return mn_edge_cloud(self._mesh, self.result["M"])
+
+    def _field_planar(self, field_type, points, *, include_source=True):
+        import numpy as np
+        from radia.planar_charges import charge_az, charge_field
+
+        field = str(field_type).lower()
+        coords = np.asarray(points, dtype=float)
+        single = coords.ndim == 1
+        if coords.ndim not in (1, 2) or coords.shape[-1] != 2:
+            raise ValueError("Planar field points must have shape (2,) or (N, 2)")
+        coords = coords.reshape(-1, 2)
+        cloud = self._planar_charge_cloud()
+        applied = self._planar_applied_field if include_source else (0.0, 0.0)
+        if field == "a":
+            values = charge_az(*cloud, coords)
+            values = values + radia.MU0 * (applied[0] * coords[:, 1] - applied[1] * coords[:, 0])
+        elif field in {"b", "bx", "by", "h", "hx", "hy"}:
+            values = charge_field(*cloud, coords) + applied
+            if field[0] == "b":
+                for index, point in enumerate(coords):
+                    element = self._mesh(*point).nr
+                    if element >= 0:
+                        values[index] += self.result["M"][element]
+                values *= radia.MU0
+            if len(field) == 2:
+                values = values[:, "xy".index(field[1])]
+        else:
+            raise NotImplementedError(f"Unsupported planar field selector: {field_type!r}")
+        return values[0] if single else values
+
+    def _coefficient_planar(self, field_type):
+        import ngsolve
+        from radia.planar_charges import field_cf
+        field = str(field_type).lower()
+        if field not in {"h", "hx", "hy"}:
+            raise NotImplementedError("Planar linear iron supports H field coefficients")
+        coefficient = field_cf(*self._planar_charge_cloud()) + ngsolve.CF(self._planar_applied_field)
+        return coefficient if field == "h" else coefficient["xy".index(field[1])]
+
     def solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
         """Solve the demagnetization in the applied field ``source``.
 
@@ -108,6 +152,8 @@ class SoftIron:
     def field(self, kind, points, include_source=True):
         """Field of the solved system (analytic open boundary).  ``kind`` = 'b'|'h'|'a'|'m'.
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
+        if self._planar_material is not None:
+            return self._field_planar(kind, points, include_source=include_source)
         obj = (radia.ObjCnt([self.container] + self._source)
                if include_source and self._source else self.container)
         return radia.Field(obj, kind, points)
