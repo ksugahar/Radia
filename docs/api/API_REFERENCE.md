@@ -137,7 +137,7 @@ Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSol
 | **Hexahedron (face charge)** | `ObjHexahedron()` | 6 quad | 6 | Fixed-magnetization field kernels |
 | **Tetrahedron** | `ObjTetrahedron()` | 4 tri | 3 | Fixed-magnetization geometry import |
 | **Wedge/Prism (face charge)** | `ObjWedge()` | 5 | 5 | Fixed-magnetization hybrid meshes |
-| **Pyramid (face charge)** | `ObjPyramid()` | 5 | 5 | Mesh transitions for field evaluation |
+| **Pyramid (face charge)** | `Pyramid()` | 5 | 5 | Mesh transitions for field evaluation |
 | **General** | `ObjPolyhdr()` | custom | 3/5/6 | Arbitrary polyhedra |
 
 **DOF (Degrees of Freedom)**:
@@ -275,7 +275,7 @@ obj = radia.ObjPolyhdr(vertices, faces, magnetization)
 | `faces` | [[v1,v2,...], ...] | Face vertex indices (**1-indexed!**) |
 | `magnetization` | [Mx, My, Mz] | Initial magnetization |
 
-Use dedicated constructors (`ObjTetrahedron`, `ObjHexahedron`, `ObjWedge`, `ObjPyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
+Use dedicated constructors (`ObjTetrahedron`, `ObjHexahedron`, `ObjWedge`, `Pyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0,0,1], [1,0,1], [0.5,0.866,1]]
