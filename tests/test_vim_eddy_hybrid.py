@@ -223,7 +223,8 @@ def test_matrix_free_inductance_uses_native_ngsolve_krylov(solver):
     system = vim.AssembleHybridVIM(
         basis,
         sigma=2.0,
-        interaction=vim.HACApKSampledLaplaceInteraction(
+        interaction=vim.HACApKSampledInteraction(
+            dimension=3,
             kernel_epsilon=0.2,
             cross_only=False,
             leaf_size=2,
@@ -268,7 +269,8 @@ def test_sampled_planar_log_hacapk_matches_dense_reference():
         ),
         names=("jz0", "jz1"),
     )
-    backend = vim.HACApKSampledPlanarLogInteraction(
+    backend = vim.HACApKSampledInteraction(
+        dimension=2,
         mu=1.7,
         kernel_epsilon=0.05,
         reference_length=1.0,
@@ -313,7 +315,8 @@ def test_coupled_hdiv_hcurl_keeps_two_independent_native_hmatrices():
         return vim.AssembleHybridVIM(
             current,
             sigma=2.0,
-            interaction=vim.HACApKSampledLaplaceInteraction(
+            interaction=vim.HACApKSampledInteraction(
+                dimension=3,
                 kernel_epsilon=0.1,
                 cross_only=False,
                 leaf_size=2,
@@ -368,7 +371,8 @@ def test_coupled_hdiv_hcurl_can_materialize_small_system_for_dense_lu():
         return vim.AssembleHybridVIM(
             current,
             sigma=2.0,
-            interaction=vim.HACApKSampledLaplaceInteraction(
+            interaction=vim.HACApKSampledInteraction(
+                dimension=3,
                 kernel_epsilon=0.1,
                 cross_only=False,
                 leaf_size=2,
@@ -1244,7 +1248,8 @@ def test_hacapk_sampled_interaction_keeps_full_hybrid_operator_matrix_free():
         volume,
         surface,
         sigma=3.0,
-        interaction=vim.HACApKSampledLaplaceInteraction(
+        interaction=vim.HACApKSampledInteraction(
+            dimension=3,
             mu=mu,
             kernel_epsilon=kernel_epsilon,
             aca_eps=1.0e-12,
@@ -1299,7 +1304,8 @@ def test_hacapk_cross_operator_preserves_matrix_free_diagonal_backends_and_gmres
         interaction=reference_backend,
     )
 
-    exact_volume_operator = vim.HACApKSampledLaplaceInteraction(
+    exact_volume_operator = vim.HACApKSampledInteraction(
+        dimension=3,
         mu=mu,
         kernel_epsilon=kernel_epsilon,
         aca_eps=1.0e-12,
@@ -1326,7 +1332,8 @@ def test_hacapk_cross_operator_preserves_matrix_free_diagonal_backends_and_gmres
         volume,
         surface,
         sigma=4.0,
-        interaction=vim.HACApKSampledLaplaceInteraction(
+        interaction=vim.HACApKSampledInteraction(
+            dimension=3,
             mu=mu,
             kernel_epsilon=kernel_epsilon,
             aca_eps=1.0e-12,
@@ -2239,8 +2246,7 @@ def test_hybrid_vim_public_names_are_exported():
         "CompressHCurlResponseInCurrentGram",
         "BlockKrylovBasis",
         "SampledLaplaceInteraction",
-        "HACApKSampledLaplaceInteraction",
-        "HACApKSampledPlanarLogInteraction",
+        "HACApKSampledInteraction",
         "SampledHACApKOperator",
         "ReducedInteractionMatrix",
         "NGSolveProjectedOperator",

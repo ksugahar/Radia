@@ -520,7 +520,7 @@ Current primitives:
 | `HybridVIMSystem.diagnostics` | records the interaction backend name plus Hermitian/passive matrix checks for backend replacement |
 | `HybridVIMSystem.schur_complement` | evaluates the IGTE mixed Galerkin block reduction `K_ss-K_sb K_bb^{-1}K_bs` |
 | `ReducedInteractionMatrix` | accepts a pre-projected BEM/H-matrix interaction matrix |
-| `HACApKSampledLaplaceInteraction` / `HACApKSampledPlanarLogInteraction` | production 3-D/2-D sampled cross-block interactions retained as C++ HACApK operators |
+| `HACApKSampledInteraction` | production 3-D/2-D sampled cross-block interactions retained as C++ HACApK operators |
 | `NGSolveProjectedInteraction` | projects an actual NGSolve BEM/DtN `BaseMatrix`; `from_laplace_sl` assembles `ngsolve.bem.LaplaceSL` |
 | `CoupledReducedOperator` | keeps independent HDiv and HCurl H-matrices as separate terms in one native reduced block matvec |
 | `ReducedPortAdmittance` / `ReducedPortImpedance` | evaluates the reduced external-port transfer function for p/n convergence and reduced-model fitting |

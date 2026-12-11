@@ -5331,8 +5331,21 @@ class SampledLaplaceInteraction:
         )
 
 
+def HACApKSampledInteraction(mesh=None, *, dimension=None, **options):
+    """Build the projected HACApK kernel for a mesh or pre-sampled data."""
+    if mesh is not None:
+        if dimension is not None:
+            raise TypeError("Specify a mesh or dimension")
+        dimension = mesh.dim
+    if dimension == 2:
+        return _SampledPlanarLogInteraction(**options)
+    if dimension == 3:
+        return _SampledLaplaceInteraction(**options)
+    raise ValueError("HACApKSampledInteraction requires a dimension of 2 or 3")
+
+
 @dataclass(frozen=True)
-class HACApKSampledLaplaceInteraction:
+class _SampledLaplaceInteraction:
     """Build one projected HACApK operator for hybrid current bases.
 
     The scalar H-matrix stores the stable full sampled Laplace Gram.  In the
@@ -5444,7 +5457,7 @@ class HACApKSampledLaplaceInteraction:
 
 
 @dataclass(frozen=True)
-class HACApKSampledPlanarLogInteraction:
+class _SampledPlanarLogInteraction:
     """Projected HACApK cross interaction for a 2-D ``-log(r/L)`` kernel."""
 
     mu: float = _MU0
@@ -11091,7 +11104,8 @@ def NgsolveTopologyAwareHybridVIM(
                 matrix_free=True,
                 max_subtets=hcurl_interaction_max_subtets,
             )
-            interaction = HACApKSampledLaplaceInteraction(
+            interaction = HACApKSampledInteraction(
+                mesh,
                 kernel_epsilon=sampled_epsilon,
                 cross_only=True,
                 diagonal_interaction=volume_interaction,
@@ -11108,7 +11122,8 @@ def NgsolveTopologyAwareHybridVIM(
                 materials=volume_materials,
                 matrix_free=True,
             )
-            interaction = HACApKSampledPlanarLogInteraction(
+            interaction = HACApKSampledInteraction(
+                mesh,
                 kernel_epsilon=sampled_epsilon,
                 reference_length=1.0,
                 cross_only=True,
@@ -11728,8 +11743,7 @@ __all__ = [
     "NgsolveOperatorBlockKrylovBasis",
     "NgsolveStaticCondensedBlockKrylovBasis",
     "SampledLaplaceInteraction",
-    "HACApKSampledLaplaceInteraction",
-    "HACApKSampledPlanarLogInteraction",
+    "HACApKSampledInteraction",
     "SampledHACApKOperator",
     "ReducedInteractionMatrix",
     "NGSolveProjectedOperator",

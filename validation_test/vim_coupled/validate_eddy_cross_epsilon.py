@@ -70,7 +70,8 @@ def run(orders=(3, 5), epsilons=(0.3, 0.1, 0.03), aca_tolerances=(1e-6, 1e-10)):
                                  left.n_samples + right.n_samples + 1))
                 for compression, aca, leaf_size in settings:
                     # mu=4*pi removes the physical prefactor for this kernel test.
-                    backend = eddy.HACApKSampledLaplaceInteraction(
+                    backend = eddy.HACApKSampledInteraction(
+                        dimension=3,
                         mu=4 * np.pi, kernel_epsilon=epsilon, aca_eps=aca,
                         leaf_size=leaf_size, cross_only=False,
                     )
