@@ -24,7 +24,7 @@ def test_reflected_impedance_uses_average_power_and_peak_current(current):
     solver=ESIMCoupledSolver(coil,None,1000)
     impedance=3+4j
     power=.5*abs(current)**2*impedance
-    assert solver.compute_reflected_impedance(power.real,power.imag)==pytest.approx(impedance)
+    assert solver._compute_reflected_impedance(power.real,power.imag)==pytest.approx(impedance)
     assert solver.M_mutual is None and solver.coupling_factor is None
 
 
@@ -32,4 +32,4 @@ def test_zero_current_cannot_identify_impedance():
     coil=InductionHeatingCoil(coil_type='loop');coil.set_current(0)
     solver=ESIMCoupledSolver(coil,None,1000)
     with pytest.raises(ValueError,match='nonzero'):
-        solver.compute_reflected_impedance(0,0)
+        solver._compute_reflected_impedance(0,0)

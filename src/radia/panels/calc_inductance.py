@@ -49,7 +49,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, depth_controls
 
 import numpy as np
 
@@ -3288,7 +3288,7 @@ def build_argparser():
                              "--bh-file.")
     parser.add_argument('--panel-zs-file', default='',
                         help='Mesh-bound per-triangle Zs JSON [ohm], weak P1 SIBC; genus-0 or one supported flux-linked handle with dense flat-triangle loop work')
-    add_depth_arguments(parser)
+    _add_depth_arguments(parser)
     parser.add_argument("--esim-max-iter", type=int, default=15)
     parser.add_argument("--esim-tol", type=float, default=1e-3)
     parser.add_argument("--esim-relax", type=float, default=0.5,
