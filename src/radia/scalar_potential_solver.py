@@ -713,7 +713,7 @@ class ScalarPotentialSolver:
     # Two-potential solver (Simkin-Trowbridge)
     # ------------------------------------------------------------------
 
-    def solve_two_potential(self, dirichlet='default'):
+    def _solve_two_potential(self, dirichlet='default'):
         """Solve using the two-scalar-potential method.
 
         Uses separate unknowns:
@@ -1052,7 +1052,7 @@ class ScalarPotentialSolver:
         if method == 'single':
             return self.solve_single_potential(**kwargs)
         elif method == 'two':
-            return self.solve_two_potential(**kwargs)
+            return self._solve_two_potential(**kwargs)
         elif method == 'total_reduced':
             return self.solve_total_reduced_potential(**kwargs)
         else:

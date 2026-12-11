@@ -224,7 +224,7 @@ def create_plate_mesh(width, height, maxh, label="conductor"):
     return Mesh(ngmesh)
 
 
-def get_mesh_triangles(mesh):
+def _get_mesh_triangles(mesh):
     """Extract triangle vertices and areas from NGSolve surface mesh.
 
     Args:
@@ -498,7 +498,7 @@ class NGBEMPEECSolver:
         # Get mesh edge lengths
         # For order=0 HDivSurface, each DOF corresponds to one internal edge
         # We approximate edge geometry from the mesh
-        triangles, areas = get_mesh_triangles(self.mesh)
+        triangles, areas = _get_mesh_triangles(self.mesh)
         n_tri = len(triangles)
 
         # Simplified resistance estimate: all edges get the same R value
@@ -825,83 +825,8 @@ class NGBEMPEECSolver:
 
 
 # ============================================================
-# Visualization functions (netgen.webgui)
+# Field evaluation
 # ============================================================
-
-def draw_loop_current(solver, freq, mesh):
-    """Visualize Loop current magnitude |I| on the mesh.
-
-    Solves the full Loop-Star system at the given frequency and projects
-    the edge current magnitudes onto a per-element scalar field.
-
-    Each triangle's current is the mean |I| of its three edge DOFs.
-    This shows where the current concentrates on the conductor surface.
-
-    Args:
-        solver: NGBEMPEECSolver instance (must be assembled)
-        freq: Frequency [Hz]
-        mesh: NGSolve Mesh
-
-    Returns:
-        gf_current: GridFunction with current magnitude
-        scene: webgui scene object
-    """
-    from ngsolve import SurfaceL2, GridFunction, BND
-    from ngsolve.webgui import Draw
-
-    I_loop, Q_star = solver.solve_loop_star(freq)
-
-    # Create scalar field for current magnitude
-    fes_l2 = SurfaceL2(mesh, order=0)
-    gf_current = GridFunction(fes_l2, name="Loop_current")
-
-    # Map edge DOF magnitudes to element-average current
-    for el in mesh.Elements(BND):
-        edge_nrs = [e.nr for e in el.edges]
-        # Average |I| of the edges belonging to this element
-        edge_vals = [abs(I_loop[e]) for e in edge_nrs
-                     if e < len(I_loop)]
-        if edge_vals:
-            gf_current.vec[el.nr] = np.mean(edge_vals)
-
-    scene = Draw(gf_current, mesh, name="|I_loop|")
-    return gf_current, scene
-
-
-def draw_star_charge(solver, freq, mesh):
-    """Visualize Star charge density Q on the mesh.
-
-    Solves the full Loop-Star system at the given frequency and displays
-    the per-cell charge density. Star DOFs are naturally piecewise constant
-    on cells (SurfaceL2), so no projection is needed.
-
-    Positive/negative charge accumulation shows the capacitive behavior
-    of the conductor.
-
-    Args:
-        solver: NGBEMPEECSolver instance (must be assembled)
-        freq: Frequency [Hz]
-        mesh: NGSolve Mesh
-
-    Returns:
-        gf_charge: GridFunction with charge density
-        scene: webgui scene object
-    """
-    from ngsolve import SurfaceL2, GridFunction
-    from ngsolve.webgui import Draw
-
-    I_loop, Q_star = solver.solve_loop_star(freq)
-
-    # Star DOFs map directly to SurfaceL2 cells
-    fes_l2 = SurfaceL2(mesh, order=0)
-    gf_charge = GridFunction(fes_l2, name="Star_charge")
-
-    for i in range(min(solver.n_star, fes_l2.ndof)):
-        gf_charge.vec[i] = Q_star[i].real
-
-    scene = Draw(gf_charge, mesh, name="Q_star")
-    return gf_charge, scene
-
 
 def compute_vector_potential(solver, I_loop, obs_points):
     """Compute vector potential A at observation points from solved current J.

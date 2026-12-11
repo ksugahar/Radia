@@ -177,7 +177,7 @@ class CoupledPEECBody:
         self._L_peec = np.asarray(L, dtype=float)
         self._R_peec = np.asarray(R, dtype=float)
 
-    def prepare_coupling(self):
+    def _prepare_coupling(self):
         """Pre-compute Hz_inc GridFunctions from Biot-Savart.
 
         Projects the Biot-Savart field from each filament group onto
@@ -211,7 +211,7 @@ class CoupledPEECBody:
         self._body_volume = volume
         print("  Done.")
 
-    def compute_delta_Z(self, freq, printrates=False):
+    def _compute_delta_Z(self, freq, printrates=False):
         """Compute coupling impedance Delta_Z at a single frequency.
 
         For each filament group pair (i, j):
@@ -235,7 +235,7 @@ class CoupledPEECBody:
         k_sq = 1j * omega * mu * self.body_sigma
 
         if self._hz_inc_gfs is None:
-            self.prepare_coupling()
+            self._prepare_coupling()
 
         Delta_Z = np.zeros((n_groups, n_groups), dtype=complex)
 
@@ -304,7 +304,7 @@ class CoupledPEECBody:
             raise RuntimeError("No filament groups. Call add_filament_group().")
 
         if self._hz_inc_gfs is None:
-            self.prepare_coupling()
+            self._prepare_coupling()
 
         Z_all = np.zeros((n_freqs, n_groups, n_groups), dtype=complex)
 
@@ -325,7 +325,7 @@ class CoupledPEECBody:
                     Z_peec[g, g] = R + 1j * omega * L
 
             # Body coupling
-            Delta_Z = self.compute_delta_Z(f, printrates=printrates)
+            Delta_Z = self._compute_delta_Z(f, printrates=printrates)
 
             Z_all[k] = Z_peec + Delta_Z
 
@@ -349,7 +349,7 @@ class CoupledPEECBody:
         from ngsolve import (H1, BilinearForm, GridFunction, LinearForm,
                               Integrate, CF, dx, grad)
         if self._hz_inc_gfs is None:
-            self.prepare_coupling()
+            self._prepare_coupling()
 
         omega = 2.0 * np.pi * freq
         mu = self.body_mu_r * MU_0

@@ -395,19 +395,6 @@ class LoopStarTransform:
         A_SS = A_LS[nL:, nL:]
         return A_LL, A_LS_block, A_SL, A_SS
 
-    def transform_vector(self, b_edge):
-        """Transform RHS vector from edge basis to Loop-Star basis.
-
-        b_LS = T^T * b_edge
-
-        Args:
-            b_edge: Vector in edge basis (n_edges,) or (n_edges, k)
-
-        Returns:
-            b_LS: Vector in Loop-Star basis
-        """
-        return self.T.T @ np.asarray(b_edge)
-
     def decompose_current(self, J_edge):
         """Decompose edge-basis current into Loop and Star components.
 
@@ -768,19 +755,6 @@ class NGBEMBridge:
             'incidence_indptr': np.array(A_sparse.indptr),
             'n_junction': n_nodes,
         }
-
-    def to_circuit_solver(self):
-        """Create PEECCircuitSolver from ngsbem matrices.
-
-        Convenience method that calls to_topology_dict() and creates
-        a PEECCircuitSolver instance.
-
-        Returns:
-            PEECCircuitSolver instance
-        """
-        from radia.peec_topology import PEECCircuitSolver
-        topo = self.to_topology_dict()
-        return PEECCircuitSolver(topo)
 
     def print_summary(self):
         """Print summary of the bridge mapping."""

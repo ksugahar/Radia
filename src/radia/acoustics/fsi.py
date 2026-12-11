@@ -37,7 +37,7 @@ def _sph_h1_d(l, x):
     return spherical_jn(l, x, derivative=True) + 1j * spherical_yn(l, x, derivative=True)
 
 
-def real_spherical_harmonics(dirs, N):
+def _real_spherical_harmonics(dirs, N):
     """Orthonormal real spherical harmonics Y_n^m at unit directions (nP x (N+1)^2).
 
     Columns: n = 0..N, within n the order m = 0 then (+m cos, -m sin); degree_of
@@ -83,7 +83,7 @@ def spherical_dtn(bnd_vtx, k, Mb, degree=-1, tol=3e-2):
     if (N + 1)**2 > nB:
         N = min(N, max(1, int(np.floor(np.sqrt(nB))) - 1))
     dirs = rel / radii[:, None]
-    Phi, degree_of = real_spherical_harmonics(dirs, N)
+    Phi, degree_of = _real_spherical_harmonics(dirs, N)
     x0 = k * R
     Lambda = np.array([k * _sph_h1_d(n, x0) / _sph_h1(n, x0) for n in range(N + 1)])
     lam_col = Lambda[degree_of]
@@ -100,7 +100,7 @@ def _exterior_from_coeffs(c, dtn, k, obs):
     r = np.linalg.norm(rel, axis=1)
     dirs = rel / r[:, None]
     N = dtn["degree"]
-    Phi_obs, degree_of = real_spherical_harmonics(dirs, N)
+    Phi_obs, degree_of = _real_spherical_harmonics(dirs, N)
     hkR = {n: _sph_h1(n, k * R) for n in range(N + 1)}
     ratio = np.empty((len(obs), dtn["num_modes"]), complex)
     for col in range(dtn["num_modes"]):
