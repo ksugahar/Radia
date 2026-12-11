@@ -24,7 +24,7 @@ Python bindings (pybind11).
 ```
 1. radia.UtiDelAll()       # Clear previous objects
 2. Create geometry       # ObjHexahedron, ObjRecMag, etc.
-3. Apply materials       # MatLin, MatSatIsoFrm, etc.
+3. Apply materials       # MatLin, NonlinearMaterial(formula=...), etc.
 4. radia.Solve(...)        # Compute magnetization
 5. radia.Field(...)          # Evaluate fields
 6. radia.UtiDelAll()       # Cleanup
@@ -198,7 +198,7 @@ BH_STEEL = [
     [0.0, 0.0], [100.0, 0.1], [500.0, 0.8],
     [1000.0, 1.2], [5000.0, 1.7], [100000.0, 2.1]
 ]
-mat = radia.MatSatIsoTab(BH_STEEL)
+mat = radia.NonlinearMaterial(table=BH_STEEL)
 radia.MatApl(core, mat)
 ```
 
@@ -206,11 +206,11 @@ radia.MatApl(core, mat)
 
 ```python
 # M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)
-mat = radia.MatSatIsoFrm(
+mat = radia.NonlinearMaterial(formula=[
     [1596.3, 1.1488],   # [ksi1, ms1]
     [133.11, 0.4268],   # [ksi2, ms2]
     [18.713, 0.4759]    # [ksi3, ms3]
-)
+])
 radia.MatApl(core, mat)
 ```
 

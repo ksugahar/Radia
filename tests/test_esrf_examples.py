@@ -312,7 +312,7 @@ def test_example7_bdm_pchip_reproduces_tabulated_knots():
     _, b_interpolator, _, _, _ = _bh_table_funcs(
         table[:, 0], table[:, 1])
 
-    # HDiv uses a monotone PCHIP B(H), whereas MatSatIsoTab evaluates a
+    # HDiv uses a monotone PCHIP B(H), whereas NonlinearMaterial(table=...) evaluates a
     # piecewise-linear law between rows.  The common physical contract is the
     # source table itself, so test every selected knot instead of requiring a
     # false inter-knot identity between distinct interpolation policies.

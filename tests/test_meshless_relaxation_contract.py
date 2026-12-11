@@ -7,8 +7,8 @@ import pytest
 def test_meshless_relaxation_rejected_in_favor_of_hdiv_vim(radia_clean):
     """Mesh-less soft iron must fail loudly instead of approximating FEM."""
     rad = radia_clean
-    material = rad.MatSatIsoFrm(
-        [[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]]
+    material = rad.NonlinearMaterial(
+        formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]]
     )
     elements = []
     for i in range(10):

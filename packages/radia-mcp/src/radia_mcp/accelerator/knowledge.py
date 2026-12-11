@@ -293,7 +293,7 @@ including extrapolation beyond measured operating points.
 The Kolkata workflow is exactly what radia-mcp.electromagnet supports:
 - Build the coil with CoilBuilder
 - Build the iron yoke with Radia primitives
-- Apply BH curve with MatSatIsoTab
+- Apply BH curve with NonlinearMaterial(table=...)
 - Compute field via rad.Field()
 - Verify via Mathematica (radia-mcp.mathematica) symbolic identities
 - Use an independent FEM route for cross-validation when needed

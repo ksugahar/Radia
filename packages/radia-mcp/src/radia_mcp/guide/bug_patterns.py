@@ -1024,7 +1024,7 @@ PATTERNS: list[dict] = [
     {
         "id": "radia-constructor-arity-drift",
         "title": "Old example calls miss required Radia constructor args "
-                 "(ObjArcCur 8-arg, ObjHexahedron/Wedge mag, MatSatIsoFrm list).",
+                 "(ObjArcCur 8-arg, ObjHexahedron/Wedge mag, NonlinearMaterial(formula=...) list).",
         "topics": ["radia", "api", "arity", "example", "bitrot"],
         "severity": "high",
         "first_seen": "2026-06-26",
@@ -1035,7 +1035,7 @@ PATTERNS: list[dict] = [
                       "(center, radii, phi, h, nseg, man_auto, axis, j) -- "
                       "old 6-arg calls omit 'man','z'. ObjHexahedron/ObjWedge "
                       "now REQUIRE a magnetization arg (and the meshed-disk "
-                      "core ring is a WEDGE, not a hex). MatSatIsoFrm takes a "
+                      "core ring is a WEDGE, not a hex). NonlinearMaterial(formula=...) takes a "
                       "SINGLE nested list [[ksi,ms],...], not 3 positional "
                       "lists.",
         "detection": "Run the example; check rad.<Ctor>.__doc__ for the "
@@ -1043,7 +1043,7 @@ PATTERNS: list[dict] = [
                      "smco_array, background_fields/*.",
         "prevention": "Read the pybind __doc__ signature before porting an "
                       "old script; ObjArcCur('man','z'); ObjWedge(verts,[0,0,0]); "
-                      "MatSatIsoFrm([[...],[...],[...]]).",
+                      "NonlinearMaterial(formula=[[...],[...],[...]]).",
         "related": ["src/lib/radia_pybind.cpp",
                     "packages/radia-mcp/src/radia_mcp/radia_ngsolve/knowledge/radia.py"],
     },

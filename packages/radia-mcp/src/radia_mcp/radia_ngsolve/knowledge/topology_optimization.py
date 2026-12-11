@@ -1284,7 +1284,7 @@ for elliptic problems with small inclusions.
 Directly relevant to motor / accelerator-magnet topology optimisation.
 For the lab's production stack:
   (i) Averaged-adjoint equation can be assembled by calling
-      radia.MatSatIsoTab (BH curve) tangent-reluctivity routines along
+      radia.NonlinearMaterial(table=...) (BH curve) tangent-reluctivity routines along
       the line segment between u_0 and u_eps.
   (ii) Exterior cell problem for W can be solved on a truncated NGSolve
        mesh with Kelvin transformation (matching the existing
@@ -1617,7 +1617,7 @@ paper) — only the surrogate L2 cost.
 (a) STATE SOLVE:
     -div(nu(|grad u|) grad u) = Ji + div(M) with measured BH curve maps
     directly to NGSolve H1(mesh, dirichlet='outer') + Newton-coupled
-    GridFunction.  BH curve goes through radia.MatSatIsoTab or a C^1 spline.
+    GridFunction.  BH curve goes through radia.NonlinearMaterial(table=...) or a C^1 spline.
     2D approximation (Bz alone) = FEMM/ELF 2D-planar regime.  In NGSolve
     this is the SCALAR A_z formulation on a triangular mesh.
 

@@ -53,7 +53,7 @@ def test_objarccur_multiline_open_skipped():
     assert _h(check_objarccur_missing_axis, "coil = rad.ObjArcCur([0, 0, 0],") == []
 
 
-# ── MatSatIsoFrm takes ONE nested list ──
+# ── Removed nonlinear material constructors ──
 def test_matsatisofrm_three_positional_flagged():
     f = _h(check_matsatisofrm_multiple_lists,
            "m = rd.MatSatIsoFrm([1596,1.1],[133,0.4],[18,0.5])")
@@ -62,7 +62,7 @@ def test_matsatisofrm_three_positional_flagged():
 
 def test_matsatisofrm_single_nested_ok():
     assert _h(check_matsatisofrm_multiple_lists,
-              "m = rd.MatSatIsoFrm([[1596,1.1],[133,0.4]])") == []
+              "m = radia.NonlinearMaterial(formula=[[1596,1.1],[133,0.4]])") == []
 
 
 # ── magnetization that looks like Br (Tesla) instead of A/m ──
