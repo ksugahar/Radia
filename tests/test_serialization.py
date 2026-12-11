@@ -22,7 +22,7 @@ class TestErrorHandling:
 
 	def test_invalid_object_error(self):
 		"""Test that invalid object indices produce errors gracefully"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Try to use non-existent object
 		# Should not crash, may return error or zero result
@@ -35,7 +35,7 @@ class TestErrorHandling:
 
 	def test_invalid_field_type(self):
 		"""Test handling of invalid field type specification"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
@@ -50,7 +50,7 @@ class TestErrorHandling:
 
 	def test_invalid_material_parameters(self):
 		"""Test error handling for invalid material parameters"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		try:
 			# Invalid mu_r array (wrong length)
@@ -67,7 +67,7 @@ class TestObjectDuplication:
 
 	def test_duplicate_simple_object(self):
 		"""Test duplicating a simple magnet"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create magnet
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -85,7 +85,7 @@ class TestObjectDuplication:
 
 	def test_duplicate_with_material(self):
 		"""Test duplicating object with material"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create magnet with material
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -103,7 +103,7 @@ class TestObjectDuplication:
 
 	def test_duplicate_container(self):
 		"""Test duplicating a container"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create container
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -127,14 +127,14 @@ class TestUtilityFunctions:
 
 	def test_delete_all(self):
 		"""Test UtiDelAll clears all objects"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create some objects
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Delete all
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Old indices should no longer be valid
 		try:
@@ -146,14 +146,14 @@ class TestUtilityFunctions:
 
 	def test_create_many_delete_all(self):
 		"""Test creating many objects and deleting all"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create many objects
 		for i in range(100):
 			mag = radia.magnet_box([i*10, 0, 0], [5, 5, 5], [0, 0, 1])
 
 		# Delete all
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Should be able to create new objects
 		new_mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -165,7 +165,7 @@ class TestDataExport:
 
 	def test_get_magnetization(self):
 		"""Test retrieving magnetization data"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create magnet with known magnetization
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [1, 2, 3])
@@ -179,7 +179,7 @@ class TestDataExport:
 
 	def test_get_object_info(self):
 		"""Test retrieving object information"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([5, 10, 15], [20, 30, 40], [0, 0, 1])
 
@@ -194,7 +194,7 @@ class TestMemoryManagement:
 	def test_create_delete_cycle(self):
 		"""Test repeated create/delete cycles"""
 		for cycle in range(10):
-			radia.UtiDelAll()
+			radia._test_reset_registry()
 
 			# Create objects
 			for i in range(50):
@@ -205,11 +205,11 @@ class TestMemoryManagement:
 			assert len(H) == 3
 
 		# Final cleanup
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 	def test_large_object_creation(self):
 		"""Test creating many objects"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		objects = []
 		for i in range(200):
@@ -223,7 +223,7 @@ class TestMemoryManagement:
 		H = radia.Field(cnt, 'h', [500, 0, 20])
 		assert len(H) == 3
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 
 if __name__ == "__main__":

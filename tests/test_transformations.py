@@ -31,7 +31,7 @@ class TestTranslation:
 
 	def test_create_translation(self):
 		"""Test creating translation transformation"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create translation vector (in meters)
 		tr = radia.Translation([0.010, 0.020, 0.030])
@@ -41,13 +41,13 @@ class TestTranslation:
 		"""Transform translation moves the source: the field at the translated
 		observation point equals the field of a magnet built at the
 		translated position."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Magnet built directly at the translated position (reference)
 		mag_ref = radia.magnet_box([0, 0, 0.05], [0.01, 0.01, 0.01], [0, 0, 954930])
 		H_ref = radia.Field(mag_ref, 'h', [0.05, 0, 0.05])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Magnet at origin, then Transform-translated by the same offset
 		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
@@ -59,13 +59,13 @@ class TestTranslation:
 
 	def test_multiple_translations(self):
 		"""Two successive Transform translations compose (total offset)."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag_ref = radia.magnet_box([0.010, 0.020, 0], [0.01, 0.01, 0.01],
 		                         [0, 0, 954930])
 		H_ref = radia.Field(mag_ref, 'h', [0.010, 0.020, 0.030])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 		mag.Move([0.010, 0, 0])
@@ -82,7 +82,7 @@ class TestRotation:
 
 	def test_create_rotation(self):
 		"""Test creating rotation transformation"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Rotation around z-axis by 90 degrees
 		tr = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi/2)
@@ -92,13 +92,13 @@ class TestRotation:
 		"""Transform 90-degree rotation moves the source: the rotated model
 		reproduces the field of a magnet built directly at the rotated
 		position/orientation."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Reference: magnet along y-axis with y-magnetization
 		mag_ref = radia.magnet_box([0, 0.01, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		H_ref = radia.Field(mag_ref, 'h', [0, 0.015, 0])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Magnet along x-axis with x-magnetization, rotated +90deg about z
 		mag = radia.magnet_box([0.01, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
@@ -110,13 +110,13 @@ class TestRotation:
 
 	def test_rotation_180deg(self):
 		"""Transform 180-degree rotation about z moves the magnet to -x."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag_ref = radia.magnet_box([-0.010, 0, 0], [0.005, 0.005, 0.005],
 		                         [-1, 0, 0])
 		H_ref = radia.Field(mag_ref, 'h', [-0.015, 0, 0])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		tr = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi)
@@ -129,7 +129,7 @@ class TestRotation:
 
 	def test_rotation_around_arbitrary_point(self):
 		"""Test rotation around non-origin point"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 
@@ -148,7 +148,7 @@ class TestCombinedTransformations:
 	def test_combine_two_translations(self):
 		"""Test composition with two translations: creation succeeds and the
 		combined transform can be applied and evaluated."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create two translations (in meters)
 		tr1 = radia.Translation([0.010, 0, 0])
@@ -169,7 +169,7 @@ class TestCombinedTransformations:
 	def test_combine_rotation_and_translation(self):
 		"""Test combining rotation and translation: the combined transform
 		can be created, applied, and evaluated."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# First rotate, then translate (in meters)
 		tr_rot = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi/2)
@@ -198,7 +198,7 @@ class TestTransformationOnGroups:
 
 	def test_transform_container(self):
 		"""Translating a container moves the fields of all its members."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag1r = radia.magnet_box([0, 0.050, 0], [0.005, 0.005, 0.005],
 		                       [0, 0, 954930])
@@ -207,7 +207,7 @@ class TestTransformationOnGroups:
 		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0.005, 0.050, 0.020])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag1 = radia.magnet_box([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
 		mag2 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
@@ -221,14 +221,14 @@ class TestTransformationOnGroups:
 
 	def test_rotate_container(self):
 		"""Rotating a container moves the fields of all its members."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag1r = radia.magnet_box([0, 0.010, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		mag2r = radia.magnet_box([0, 0.020, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0, 0.015, 0])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag1 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		mag2 = radia.magnet_box([0.020, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])

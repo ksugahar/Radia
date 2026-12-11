@@ -213,7 +213,7 @@ def _cpu_means(path, cells, order, applied, images, **kw):
     import ngsolve as ng
     import radia
     from radia.vim import _solve
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = _solve.hdiv_demag_solve(mesh, H_ext=ng.CF(applied), order=order, gram_eps=1e-10, tol=1e-11, **kw)

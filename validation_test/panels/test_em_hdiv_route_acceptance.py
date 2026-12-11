@@ -87,7 +87,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     import radia.vim as vim
     import importlib.util
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     spec = importlib.util.spec_from_file_location("acceptance_coil", coil)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -106,4 +106,4 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     # loop centre, which lies on the block axis just below it.
     coil_only = np.linalg.norm(radia.Field(source, "b", [0.0, 0.0, 0.0]))
     assert result["B_center_mag"] > coil_only
-    radia.UtiDelAll()
+    radia._test_reset_registry()

@@ -30,7 +30,7 @@ PROBE = [0.0, 0.0, 3 * A]
 def test_soft_iron_box_auto_routes_to_hdiv():
     """soft_iron_box -> radia.Solve auto -> HDiv-VIM (dict return with demag), cube demag ~1/3, Mz_avg
     matches a direct full-hex HDiv solve; radia.Field reflects the resolved field."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
         from radia.vim import _radsolve
@@ -42,36 +42,36 @@ def test_soft_iron_box_auto_routes_to_hdiv():
     # Mz_avg matches the direct full-hex HDiv ground truth (~36111) to a few %
     assert 3.4e4 < res["M_avg"][2] < 3.8e4, f"box Mz_avg {res['M_avg'][2]:.1f} out of band"
     assert abs(B[2]) > 1e-4, f"box external Bz {B[2]:.2e} implausibly small (Field not reflecting resolved M)"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_soft_iron_hex_box_corners_equals_box():
     """soft_iron_hex given the 8 corners of the SAME box == soft_iron_box -- locks the trilinear CHEXA
     corner ordering (a twisted order would change the mesh -> a different demag)."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         box = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
         rb = radia.Solve(radia.Compound([box, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         verts = [[-A, -A, -A], [A, -A, -A], [A, A, -A], [-A, A, -A],
                  [-A, -A, A], [A, -A, A], [A, A, A], [-A, A, A]]
         hexi = vim.soft_iron_hex(verts, mu_r=MU_R, nsub=4)
         rh = radia.Solve(radia.Compound([hexi, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
     assert abs(rh["demag"] - rb["demag"]) < 1e-3, \
         f"soft_iron_hex(box corners) demag {rh['demag']:.5f} != soft_iron_box {rb['demag']:.5f} (trilinear order?)"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_soft_iron_box_nonlinear():
     """soft_iron_box with a bh_table (nonlinear) auto-routes to the HDiv-VIM energy-Newton path."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     BH = [[0, 0], [100, 0.5], [1000, 1.2], [10000, 1.8], [100000, 2.0]]
     with ng.TaskManager():
         cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), bh_table=BH, nsub=3)
         res = radia.Solve(radia.Compound([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * 5 * H0])]), 1e-6, 2000, 0)
     assert isinstance(res, dict) and res.get("nonlinear") is True, "box bh_table did not run the nonlinear HDiv path"
     assert res["M_avg"][2] > 1.0e5, f"nonlinear box Mz_avg {res['M_avg'][2]:.1f} too small (expect saturated)"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_soft_iron_box_input_validation():
@@ -104,7 +104,7 @@ def test_hex_antisymmetric_image_plane_matches_full_cube():
     self-radial quadrature as the direct self term, so the large perpendicular cut-face charge cancels.
     """
     Hz = ng.CoefficientFunction((0.0, 0.0, H0))
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         full = _hexbox(-A, A, -A, A, -A, A, 2, 2, 2)
         half = _hexbox(-A, A, -A, A, 0.0, A, 2, 2, 1)
@@ -118,40 +118,40 @@ def test_hex_antisymmetric_image_plane_matches_full_cube():
         f"hex half image='-z' Mz {r_half['M_avg'][2]:.6g} != full {r_full['M_avg'][2]:.6g} (rel {rel_mz:.2e})"
     assert abs(r_half["demag"] - r_full["demag"]) < 5e-3, \
         f"hex half image='-z' demag {r_half['demag']:.6g} != full {r_full['demag']:.6g}"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_image_masks_numpy_robust():
     """build_charge_gram normalizes NumPy-array image_masks/signs WITHOUT the ambiguous-truth-value error
     (list(x or []) raised on arrays)."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         fes = ng.HDiv(_hexbox(0.0, A, 0.0, A, 0.0, A, 2, 2, 2), order=1)
         vim.ChargeGram(fes, image_masks=np.array([1]), image_signs=np.array([1.0]))  # must not raise
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_magnet_box_field():
     """magnet_box builds a uniform PERMANENT-MAGNET box (radia.magnet_box) with an analytic external field."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
     B = np.array(radia.Field(mag, 'b', [0, 0, 3 * A]), float)
     assert abs(B[2]) > 1e-3, f"magnet_box PM field Bz {B[2]:.2e} implausibly small"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_magnet_drives_soft_iron_via_hdiv():
     """A magnet_box (PM source) + soft_iron_box in one container: radia.Solve auto-routes the iron to the
     HDiv-VIM with the magnet's field as the applied H_ext; the iron magnetizes (non-zero M)."""
     from radia.vim import _radsolve
-    radia.UtiDelAll(); _radsolve.clear_registry()
+    radia._test_reset_registry(); _radsolve.clear_registry()
     with ng.TaskManager():
         mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
         iron = vim.soft_iron_box(center=(0, 0, 4 * A), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=3)
         res = radia.Solve(radia.Compound([iron, mag]), 1e-6, 2000, 0)             # auto: iron -> HDiv, PM = source
     assert isinstance(res, dict) and "demag" in res, "PM + soft_iron_box did not route to the HDiv-VIM"
     assert abs(res["M_avg"][2]) > 10.0, f"iron did not magnetize in the PM field (Mz_avg {res['M_avg'][2]:.1f})"
-    radia.UtiDelAll(); _radsolve.clear_registry()
+    radia._test_reset_registry(); _radsolve.clear_registry()
 
 
 def test_magnet_input_validation():
@@ -174,7 +174,7 @@ def test_hex_mixed_symmetric_antisymmetric_image_planes():
     looked like a 15%% 'transverse bug'.  The demag/energy matches the full model to ~5e-6 (the Gram IS correct
     -- there is no reflected-block bug), which is what this test really locks."""
     Hz = ng.CoefficientFunction((0.0, 0.0, H0))
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         full = radia.Solve(_hexbox(-A, A, -A, A, -A, A, 4, 4, 4), mu_r=MU_R, H_ext=Hz)
         qtr = radia.Solve(_hexbox(0.0, A, -A, A, 0.0, A, 2, 4, 2), mu_r=MU_R, H_ext=Hz, image='+x-z')
@@ -188,4 +188,4 @@ def test_hex_mixed_symmetric_antisymmetric_image_planes():
             f"{name} demag {r['demag']:.6g} != full {full['demag']:.6g} (Gram consistency)"
         assert max(abs(r["M_avg_reduced"][0]), abs(r["M_avg_reduced"][1])) > 1e3, \
             f"{name} M_avg_reduced must retain the nonzero one-sided transverse (got {r['M_avg_reduced'][:2]})"
-    radia.UtiDelAll()
+    radia._test_reset_registry()

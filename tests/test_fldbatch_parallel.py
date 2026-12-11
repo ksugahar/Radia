@@ -19,7 +19,7 @@ def run_test():
     print("=" * 70)
 
     # Clear any existing objects
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
     # Create a simple hexahedral magnet
     s = 0.05  # 5 cm cube

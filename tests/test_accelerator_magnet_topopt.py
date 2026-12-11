@@ -366,7 +366,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
         [0.30, 0.10, 0.20],
     ])
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         native = source.to_radia_object()
         expected = source.b_field(points)
@@ -378,7 +378,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
         # integration roundoff, not a resampled coil geometry.
         assert float(np.max(relative)) <= 2.0e-8
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
 
 def test_coilbuilder_source_cyclic_copies_keep_one_shared_full_ring_source():

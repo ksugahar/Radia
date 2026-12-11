@@ -101,7 +101,7 @@ def test_cpp_material_inverse():
     print("  Test 1: C++ Inverse H -> M (real B-input data)")
     print("=" * 70)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     eps = 1e-8
 
@@ -141,7 +141,7 @@ def test_cpp_material_inverse():
 
     print(f"\n   {'PASS' if all_pass else 'FAIL'}: Material evaluation")
     print()
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     return all_pass
 
 
@@ -151,7 +151,7 @@ def test_cpp_binput_newton_solve():
     print("  Test 2: C++ B-input Newton BEM Solve (real data)")
     print("=" * 70)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
@@ -202,7 +202,7 @@ def test_cpp_binput_newton_solve():
         pass_test = True
 
     radia.SolverConfig(b_input_newton=False)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     return pass_test
 
 
@@ -212,7 +212,7 @@ def test_cpp_hysteresis_loop():
     print("  Test 3: C++ B-input Newton Hysteresis Loop (real data)")
     print("=" * 70)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
@@ -248,7 +248,7 @@ def test_cpp_hysteresis_loop():
         print(f"\n   PASS: All steps completed")
 
     radia.SolverConfig(b_input_newton=False)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     return True  # Informational test
 
 
@@ -258,7 +258,7 @@ def test_cpp_binput_hantila_solve():
     print("  Test 4: C++ B-input Hantila BEM Solve (real data)")
     print("=" * 70)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
@@ -304,7 +304,7 @@ def test_cpp_binput_hantila_solve():
         print(f"   PASS (solver error expected with current conversion)")
 
     radia.SolverConfig(b_input_hantila=False)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     return True  # Informational test
 
 
@@ -321,7 +321,7 @@ def test_cpp_hantila_hysteresis_loop():
 
     def _run_loop(solver_type, max_iter):
         """Run B-step loop, return Mz list and total time."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         iron, elems = _create_tet_block_hys(K=K, chi=chi,
                                             f_k_tables=f_k_tables, eps=1e-8)
         if solver_type == 'newton':
@@ -348,7 +348,7 @@ def test_cpp_hantila_hysteresis_loop():
             radia.SolverConfig(b_input_newton=False)
         else:
             radia.SolverConfig(b_input_hantila=False)
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         return Mz_list, t_total
 
     Mz_newton, t_newton = _run_loop('newton', 200)

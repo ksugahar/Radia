@@ -30,7 +30,7 @@ def test_registry_recovers_without_reusing_live_keys():
         np.testing.assert_array_equal(radia.Field(original, "b", point), field)
     finally:
         del created
-        radia.UtiDel(original)
+        radia._test_delete_registry_object(original)
 
 
 def test_container_contents_rejects_leaf_without_writing():
@@ -105,7 +105,7 @@ def test_hidden_owners_leave_no_registry_entries(construction):
                 native.Solve(magnet, 1e-6, 200)
     finally:
         for key in reversed(keys):
-            radia.UtiDel(key)
+            radia._test_delete_registry_object(key)
     gc.collect()
     assert native._test_registry_size() == before
 
@@ -122,7 +122,7 @@ def test_generated_contents_are_live_and_repeated_queries_reuse_keys():
             assert np.all(np.isfinite(radia.Field(member, "b", [0.1, 0.2, 0.3])))
     finally:
         for key in reversed(members):
-            radia.UtiDel(key)
+            radia._test_delete_registry_object(key)
         del filament
     assert native._test_registry_size() == before
 
@@ -135,7 +135,7 @@ def test_taskmanager_coefficients_own_deleted_source():
     kelvin = radia.KelvinRadiaFluxDensity(key, [3, 3, 3], 1.0)
     expected = ng.Integrate(field[2], mesh), ng.Integrate(kelvin[2], mesh)
     assert native._test_registry_read_excludes_writer(key)
-    radia.UtiDel(key)
+    radia._test_delete_registry_object(key)
     gc.collect()
 
     def assemble():
@@ -146,7 +146,7 @@ def test_taskmanager_coefficients_own_deleted_source():
         future = executor.submit(assemble)
         for _ in range(16):
             temporary = make_magnet()
-            radia.UtiDel(temporary)
+            radia._test_delete_registry_object(temporary)
         actual = future.result(timeout=45)
 
     np.testing.assert_allclose(actual, expected, rtol=1e-13, atol=0.0)

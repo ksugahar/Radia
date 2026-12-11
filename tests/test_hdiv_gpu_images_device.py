@@ -377,7 +377,7 @@ def _cpu_solve(path, order, **kw):
     import ngsolve as ng
     import radia
     from radia import vim
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = radia.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)

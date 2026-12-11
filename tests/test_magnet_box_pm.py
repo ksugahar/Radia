@@ -24,7 +24,7 @@ REF = {
 
 def test_magnet_box_reproduces_reference_field():
     """A fixed-M hexahedron gives the stored permanent-magnet field."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     pm = radia.Hexahedron(_box_vertices(CENTER, DIMS), MAGN)
     for pt, b_ref in REF.items():
         b = np.array(radia.Field(pm, "b", list(pt)))
@@ -32,24 +32,24 @@ def test_magnet_box_reproduces_reference_field():
         assert np.linalg.norm(b - ref) <= 1e-5 * np.linalg.norm(ref) + 1e-6, (
             f"magnet_box B{pt} = {b} != reference {ref}"
         )
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_magnet_box_no_solve_needed():
     """A permanent magnet magnetizes without Solve (fixed M; sigma==0 -> analytic field branch)."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     pm = radia.Hexahedron(_box_vertices(CENTER, DIMS), MAGN)
     bz = radia.Field(pm, "b", [0.0, 0.0, 0.02])[2]
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     assert bz > 0.05, f"on-axis Bz above a +z magnet should be ~0.067 T, got {bz}"
 
 
 def test_magnet_box_on_axis_symmetry():
     """On the magnetization axis the transverse field vanishes by symmetry (surface-charge model OK)."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     pm = radia.Hexahedron(_box_vertices(CENTER, DIMS), MAGN)
     b = radia.Field(pm, "b", [0.0, 0.0, 0.05])
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     assert abs(b[0]) < 1e-9 and abs(b[1]) < 1e-9, f"transverse field should vanish on axis: {b}"
 
 

@@ -114,4 +114,4 @@ def test_fem_coil_pair_is_clean():
                 odd = 0.5 * (radia.Field(cnt, "b", [0.02, y, 0.0])[2]
                              - radia.Field(cnt, "b", [-0.02, y, 0.0])[2])
                 assert abs(odd) < 1e-6 * b0, (y, odd)
-        radia.UtiDelAll()
+        radia._test_reset_registry()

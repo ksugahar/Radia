@@ -222,7 +222,7 @@ def test_cylindrical_magnet_comparison():
 		passed = False
 
 	# Cleanup Radia
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 
 	print("\n" + "=" * 70)
 	if passed:

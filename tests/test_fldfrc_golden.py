@@ -30,9 +30,9 @@ MU0 = 4.0e-7 * math.pi
 
 @pytest.fixture(autouse=True)
 def _clean_radia():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     yield
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_uniform_background_matches_analytic_maxwell_pressure():

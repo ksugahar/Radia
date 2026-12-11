@@ -75,7 +75,7 @@ def _alternating_pole_mesh(sector_indices):
 
 
 def _mean_mz(mesh, *, H_ext=None, material="pole", **kw):
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     if H_ext is None:
         H_ext = ng.CF((0.0, 0.0, H0))
     result = radia.Solve(mesh, mu_r=MU_R, H_ext=H_ext, order=1, tol=1e-9, **kw)

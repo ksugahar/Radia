@@ -17,7 +17,7 @@ print("Vector Potential Test")
 print("=" * 70)
 
 # Clear all objects
-radia.UtiDelAll()
+radia._test_reset_registry()
 
 # Test 1: Dictionary format with both B and A
 print("\n[Test 1] Dictionary format: {'B': [...], 'A': [...]}")
@@ -79,7 +79,7 @@ print(f"  B field: [{result2[0]:.6f}, {result2[1]:.6f}, {result2[2]:.6f}] T")
 print("  [OK] Backward compatibility maintained")
 
 # Cleanup
-radia.UtiDelAll()
+radia._test_reset_registry()
 
 print("\n" + "=" * 70)
 print("All Vector Potential Tests Passed!")

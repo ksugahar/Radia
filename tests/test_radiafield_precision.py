@@ -17,7 +17,7 @@ def restore_precision():
 
 
 def arc():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     return radia.ArcCurrent([0, 0, 0], [0.035, 0.070], [0.2, 1.8], 0.105, 4, "man", "z", 1e6)
 
 
