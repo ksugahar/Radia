@@ -55,7 +55,6 @@ body:
       render: python
       placeholder: |
         import radia
-        radia.UtiDelAll()
         # ... minimal reproduction
     validations:
       required: true

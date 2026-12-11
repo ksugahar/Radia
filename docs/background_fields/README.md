@@ -22,7 +22,7 @@ Radia's `BackgroundField` function allows you to define arbitrary background mag
 
 #### 2. **sphere_in_quadrupole.py**
    - Analytical solution comparison for magnetizable cube in quadrupole field
-   - Uses the HDiv-VIM `soft_iron_box` intent constructor
+   - Uses a structured Netgen mesh with `radia.SoftIron`
    - Evaluates 11 test points at distances 20-100 mm
    - Includes error statistics grouped by distance
 
@@ -41,7 +41,7 @@ Radia's `BackgroundField` function allows you to define arbitrary background mag
 import radia
 import ngsolve as ng
 import numpy as np
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
 # Radia always uses meters
 
@@ -68,22 +68,20 @@ background = radia.BackgroundField(quadrupole_field)
 
 # Create mesh-backed soft iron through the current HDiv-VIM intent API
 mm = 1e-3
-cube = soft_iron_box(
-    center=(0.0, 0.0, 0.0),
-    size=(10 * mm, 10 * mm, 10 * mm),
-    mu_r=1000.0,
-    nsub=2,
+cube_mesh = MakeStructured3DMesh(
+    hexes=True, nx=2, ny=2, nz=2,
+    mapping=lambda x, y, z: (10 * mm * (x - 0.5), 10 * mm * (y - 0.5), 10 * mm * (z - 0.5)),
 )
+cube = radia.SoftIron(cube_mesh, mu_r=1000.0)
 
 # Combine with background field
-system = radia.Compound([cube, background])
 
 # Solve through the NGSolve-backed HDiv-VIM route
 with ng.TaskManager():
-    radia.Solve(system)
+    radia.Solve(cube, sources=[background])
 
 # Evaluate total field (object + background)
-B_total = radia.Field(system, 'b', [20*mm, 0, 0])
+B_total = radia.Field(cube, 'b', [20*mm, 0, 0])
 ```
 
 ## Background Field Function Requirements

@@ -464,8 +464,7 @@ def _reflect_magnetization_for_field_symmetry(
 ) -> tuple[float, float, float]:
     """Transform ``M`` for legacy Radia's zero-parallel/perpendicular image.
 
-    This is deliberately not a generic CAD reflection.  ``TrfZerPara`` and
-    ``TrfZerPerp`` prescribe the parity of *B* at the mirror plane:
+    This is deliberately not a generic CAD reflection.  The two magnetic symmetries prescribe the parity of *B* at the mirror plane:
 
     * zero-parallel: ``B' = -R B`` and therefore ``M' = -R M`` (axial);
     * zero-perpendicular: ``B' = R B`` and therefore ``M' = R M``.
@@ -732,7 +731,7 @@ def _example5_iron() -> Any:
     y5 = y4 + (ly4 + ly5) / 2
 
     # The source script creates x>=0 sections centred at thick/4 and then
-    # applies TrfZerPerp at x=0.  After materialising that mirror, every full
+    # applies perpendicular magnetic symmetry at x=0.  After materialising that mirror, every full
     # section is centred at x=0.  In particular, the pole-tip section spans
     # [-17, 17] mm; shifting its centre by -4 mm would break the declared
     # x-symmetry and is not equivalent to ObjMltExtRtg plus the mirror.

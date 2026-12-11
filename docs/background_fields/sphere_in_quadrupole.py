@@ -11,7 +11,7 @@ at points outside the cube.
 import numpy as np
 import ngsolve as ng
 import radia
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
 mm = 1e-3  # 1 mm in meters
 
@@ -36,8 +36,11 @@ print("-" * 80)
 
 # Simple cubic approximation of sphere: 10mm cube centered at origin
 size = 2 * R_sphere  # 10mm cube
-cube = soft_iron_box(
-	center=(0.0, 0.0, 0.0), size=(size, size, size), mu_r=1000.0, nsub=2)
+cube_mesh = MakeStructured3DMesh(
+    hexes=True, nx=2, ny=2, nz=2,
+    mapping=lambda x, y, z: (size * (x - 0.5), size * (y - 0.5), size * (z - 0.5)),
+)
+cube = radia.SoftIron(cube_mesh, mu_r=1000.0)
 print(f"  Created {size/mm:.0f}x{size/mm:.0f}x{size/mm:.0f} mm HDiv-VIM soft-iron cube")
 
 # ============================================================================
@@ -59,7 +62,6 @@ bckg_cf = radia.BackgroundField(quadrupole_field)
 print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 # Container with cube and background field
-container = radia.Compound([cube, bckg_cf])
 print("  Container created")
 
 # ============================================================================
@@ -71,7 +73,7 @@ print("-" * 80)
 
 print("  Solving...")
 with ng.TaskManager():
-	solve_result = radia.Solve(container)
+	solve_result = radia.Solve(cube, sources=[bckg_cf])
 n_iter = int(solve_result['iters'])
 print(f"  Solve result: HDiv-VIM iterations={n_iter}")
 print("  [OK] Solution converged (the HDiv-VIM solver fails loudly otherwise)")
@@ -116,7 +118,7 @@ for pt in test_points:
 	r = np.sqrt(pt[0]**2 + pt[1]**2 + pt[2]**2)
 
 	# Radia solution
-	B_radia = radia.Field(container, 'b', pt)
+	B_radia = radia.Field(cube, 'b', pt)
 
 	# Analytical quadrupole field (positions already in meters)
 	B_analytical = np.array([gradient * pt[1], gradient * pt[0], 0.0])
