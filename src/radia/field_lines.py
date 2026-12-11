@@ -61,7 +61,7 @@ ended, how often it crosses the seed surface again in the seeded sense
 the opposite-sign part (a count, not a coverage). Line density stands for
 flux only along lines that are complete and drawn once.
 
-write_field_lines_msh writes the lines as MSH 4.2 line elements with |B|
+_write_field_lines_msh writes the lines as MSH 4.2 line elements with |B|
 node data for display in Gmsh.
 
 Seeding lines so that each carries equal flux is known: While and Forbes
@@ -916,7 +916,7 @@ def flux_account(lines: list[FieldLine], chart, *, n_seeds: int, flux_per_line_W
     return account, warnings
 
 
-def write_field_lines_msh(path: str | Path, lines: list[FieldLine], *,
+def _write_field_lines_msh(path: str | Path, lines: list[FieldLine], *,
                           length_scale: float = 1.0, name: str = "field_lines") -> dict:
     """Write lines as MSH 4.2 two-node line elements with |B| and B node data.
 

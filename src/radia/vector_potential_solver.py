@@ -458,7 +458,7 @@ class VectorPotentialSolver:
     # Source projection
     # ------------------------------------------------------------------
 
-    def materialize_source_hdiv(self, order=None, *, tol=1.0e-12,
+    def _materialize_source_hdiv(self, order=None, *, tol=1.0e-12,
                                 maxiter=2000, bonus_intorder=None):
         """Materialize the source B field as an NGSolve HDiv GridFunction.
 
@@ -956,7 +956,7 @@ class VectorPotentialSolver:
 
         return sol
 
-    def solve_nonlinear_newton_p1(self, bh_data, *, dirichlet='default', current_cf=None,
+    def _solve_nonlinear_newton_p1(self, bh_data, *, dirichlet='default', current_cf=None,
                                   current_materials=None, observation_points=None,
                                   **options):
         """First-order Newton for the B-H law (lowest-order Nedelec, fast path).
@@ -981,9 +981,9 @@ class VectorPotentialSolver:
         from radia.p1_newton import solve_p1_newton
 
         if int(self.order) != 1:
-            raise ValueError("solve_nonlinear_newton_p1 needs VectorPotentialSolver(order=1)")
+            raise ValueError("_solve_nonlinear_newton_p1 needs VectorPotentialSolver(order=1)")
         if self._kelvin_region:
-            raise NotImplementedError("solve_nonlinear_newton_p1 supports finite domains only")
+            raise NotImplementedError("_solve_nonlinear_newton_p1 supports finite domains only")
         if current_cf is None and self._B_source_cf is None:
             raise RuntimeError("Set a source field first, or pass current_cf for total A")
         if current_cf is not None and self._B_source_cf is not None:
