@@ -74,10 +74,9 @@ from ._vim import (  # noqa: F401  (ngsolve.bem-style operator + .mat)
     build_charge_gram as _charge_gram_impl,
     mesh_conformity_report,
 )
-from ._solve import hdiv_demag_solve as _solve_impl  # noqa: F401  (production demag solve)
 from ._solver import HDivSolver  # noqa: F401
 from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_seam  # noqa: F401  (Periodic(HDiv) seam contract)
-from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; vim.Solve dispatches here)
+from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; radia.Solve dispatches here)
     PlanarDemagBody,
     maxwell_torque_circle,
 )
@@ -224,14 +223,6 @@ from ._transient import (  # noqa: F401  (backward-Euler HDiv/HCurl transient dr
     solve_hdiv_hcurl_nonlinear_transient,
     solve_hdiv_hcurl_transient,
 )
-def Solve(*args, **kwargs):
-    """NGSolve-style production HDiv-VIM one-call solve.
-    """
-    if any(name.startswith("_") for name in kwargs):
-        raise TypeError(
-            "vim.Solve does not accept private operator-cache arguments; "
-            "use vim.HDivSolver for repeated solves")
-    return _solve_impl(*args, **kwargs)
 
 
 def ChargeGram(*args, **kwargs):
@@ -269,7 +260,6 @@ def SolveCoupledHysteresis(*args, **kwargs):
 
 
 for _new, _old in [
-    (Solve, _solve_impl),
     (ChargeGram, _charge_gram_impl),
     (MeshSoftIron, _mesh_soft_iron_impl),
     (VolSoftIron, _vol_soft_iron_impl),
@@ -284,7 +274,7 @@ for _new, _old in [
 
 __all__ = [
     "mesh_conformity_report",
-    "Solve", "HDivSolver", "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
+    "HDivSolver", "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
     "MeshSoftIron", "VolSoftIron",
     "PlanarDemagBody", "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",

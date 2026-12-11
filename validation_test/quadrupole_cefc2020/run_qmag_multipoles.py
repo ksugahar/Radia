@@ -123,7 +123,7 @@ def main(argv=None) -> int:
     source_h = radia.FieldCoefficient(coil, "h")
     started = time.perf_counter()
     with ng.TaskManager():
-        result = vim.Solve(mesh, H_ext=source_h, order=options.hdiv_order, gram_eps=options.gram_eps, tol=1e-8,
+        result = radia.Solve(mesh, H_ext=source_h, order=options.hdiv_order, gram_eps=options.gram_eps, tol=1e-8,
                            maxit=12000, preconditioner="auto", mu_r=float(options.mu_r))
         demag_h = np.asarray(radia.Field(result, "h", points, algorithm="direct"), dtype=float)
     field = Q.MU0 * (demag_h + np.asarray(radia.Field(coil, "h", points), dtype=float))

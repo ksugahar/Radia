@@ -63,7 +63,7 @@
 | `vim.MagnetizationSource` | `radia.MagnetizationSource` accepts prescribed magnetization on planar or 3D meshes |
 | `vim.FieldFromSolution` / `FieldFromCoupledSolution` / `FieldFromCoupledHysteresis` | `radia.Field(result, "h", points)` |
 | `vim.FieldCoefficientFromSolution` / `VectorPotentialCoefficientFromSolution` | `radia.FieldCoefficient(result, "h")` / `radia.FieldCoefficient(result, "a")` |
-| `vim.PlanarSolve` | Solve through the regular entry on a planar mesh |
+| `vim.Solve` / `vim.PlanarSolve` | `radia.Solve(mesh_or_iron, ...)` |
 | `Fld` / `RadiaField` | `Field` / `FieldCoefficient` |
 | `kelvin_nu_factor_*` and `kelvin_mu_factor_*` | `KelvinReluctivityFactor` and `KelvinPermeabilityFactor`; select symmetry and set `coefficient=True` for symbolic evaluation |
 | `ObjCnt` | Use `Compound(members)` for owning sources |

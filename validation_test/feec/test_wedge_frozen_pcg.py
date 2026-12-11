@@ -7,7 +7,7 @@ import numpy as np
 from ngsolve.meshes import MakeStructured3DMesh
 from scipy.sparse import coo_matrix
 
-from radia.vim import Solve
+from radia import Solve
 from radia.vim._solve import _h_solve_auto_prec
 
 

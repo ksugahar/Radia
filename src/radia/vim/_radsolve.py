@@ -1,7 +1,7 @@
 """Bridge: dispatch ``radia.Solve`` with ``demag_backend='hdiv'`` to the FEEC HDiv-VIM.
 
 ``radia.Solve`` operates on a Radia CONTAINER of polyhedra; the HDiv-VIM
-(:func:`radia.vim.Solve`) operates on an NGSolve MESH.  A soft-iron
+(:func:`radia.Solve`) operates on an NGSolve MESH.  A soft-iron
 container's ``mu_r`` (stored on each element) and its source NGSolve mesh are NOT
 recoverable from a Radia container handle (Radia exposes no per-element vertex /
 material getter), so this bridge keeps a registry populated at build time by
@@ -11,7 +11,7 @@ material getter), so this bridge keeps a registry populated at build time by
 
 ``radia.Solve(cont, demag_backend='hdiv')`` then looks up every registered iron in
 ``cont``, builds the applied field ``H_ext`` from the remaining source members
-(``radia.FieldCoefficient(.., 'h')``), and runs ``radia.vim.Solve`` for one body or
+(``radia.FieldCoefficient(.., 'h')``), and runs ``radia.Solve`` for one body or
 ``radia.vim.SolveCoupled`` for several.  It writes each element magnetization
 back through the element's magnetization property and registers the persistent
 BDM evaluators used by ``radia.Field``.
@@ -19,7 +19,7 @@ BDM evaluators used by ``radia.Field``.
 Element types: HDiv-VIM is BDM1/BDM2 on a pure-TET, pure-HEX, or pure-WEDGE mesh, and is
 radia's soft-iron demag route.  radia.Solve's 'auto' split
 (:func:`is_hdiv_eligible`) dispatches a mesh-backed TET / HEX / WEDGE iron to the HDiv-VIM
-(:func:`radia.vim.Solve`, order=1 or 2), INCLUDING IMA image symmetry (the tet QuadDotRefl + the hex/wedge
+(:func:`radia.Solve`, order=1 or 2), INCLUDING IMA image symmetry (the tet QuadDotRefl + the hex/wedge
 reflected-block QuadBlockHex/Wedge(mask)).  On a genuinely reflection-matched full/reduced mesh, the
 material solve and reconstructed field obey the roundoff contract; ordinary non-matching mesh comparisons
 also contain discretization error.  A MIXED / pyramid mesh-backed iron is not yet HDiv-covered and fails loud
@@ -134,7 +134,7 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     if (mu_r is None) == (bh_table is None):
         raise ValueError("vim.MeshSoftIron: give exactly one of mu_r (linear) or bh_table (nonlinear)")
     vertices = _mesh_element_vertices(mesh, material_filter=material_filter)
-    # radia.Solve dispatches vim.Solve on the whole registered mesh, so a filter
+    # radia.Solve dispatches radia.Solve on the whole registered mesh, so a filter
     # that drops elements could never be solved (and would fail only at
     # radia.Solve with an element-count mismatch).  Reject it here.
     if material_filter is not None and len(vertices) != int(mesh.ne):
@@ -232,18 +232,18 @@ def _find_registered_irons(top):
         raise NotImplementedError(
             "demag_backend='hdiv': radia.Solve received no HDiv-registered soft-iron body.  Build the "
             "iron via radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=) so radia.Solve can dispatch "
-            "the FEEC HDiv-VIM, or call radia.vim.Solve(mesh, ...) directly.")
+            "the FEEC HDiv-VIM, or call radia.Solve(mesh, ...) directly.")
 
 
 def dispatch(top, *solve_args, **solve_kwargs):
     """Solve registered HDiv iron bodies and write their magnetization back.
 
-    One body returns ``vim.Solve``'s result; several return
+    One body returns ``radia.Solve``'s result; several return
     ``vim.SolveCoupled``'s result.  The legacy ``solve_args`` (prec, maxiter,
     method) are not used by the HDiv path.
     """
     import ngsolve
-    from . import CoupledBody, Solve, SolveCoupled
+    from . import CoupledBody, SolveCoupled
 
     # IMA mirror symmetry is wired for flat/Curve(2) pure-TET / pure-HEX / pure-WEDGE paths (tet
     # QuadDotRefl + hex/wedge reflected-block).  Parse the image argument (kwarg or legacy 4th positional)
@@ -275,7 +275,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
 
     if len(irons) == 1:
         reg = registrations[0]
-        result = Solve(
+        result = radia.Solve(
             reg["mesh"], mu_r=reg["mu_r"], H_ext=H_ext,
             bh_table=reg["bh_table"], image=image, order=reg["order"])
         body_results = [result]

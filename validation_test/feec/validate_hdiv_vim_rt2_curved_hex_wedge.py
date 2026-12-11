@@ -22,7 +22,8 @@ import numpy as np
 import ngsolve as ng
 import radia
 
-from radia.vim import ChargeGram, Solve
+from radia import Solve
+from radia.vim import ChargeGram
 from radia import MagnetizationSource
 
 

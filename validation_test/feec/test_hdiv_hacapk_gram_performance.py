@@ -15,7 +15,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 
 pytestmark = pytest.mark.compute_host
 

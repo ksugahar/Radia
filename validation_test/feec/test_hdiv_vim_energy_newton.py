@@ -9,20 +9,21 @@ requires the true assembled nonlinear residual, including at deep saturation.
 Locks: (1) the default nonlinear solver is 'energy-newton-cpp'; (2) moderate and deep drives converge;
 (3) deep saturation converges to M ~ Msat.
 """
+import radia
 import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
 from netgen.occ import Sphere, Pnt, OCCGeometry          # noqa: E402
-from radia.vim import Solve                    # noqa: E402
+from radia import Solve
 from radia.vim._solve import _resolve_highorder_preconditioner  # noqa: E402
 
 # Stress fixture kept by the 2026-09-14 saturation audit: above 3e4 A/m the
-# slope drops below mu0, so M falls and vim.Solve warns that it caps M at the
+# slope drops below mu0, so M falls and radia.Solve warns that it caps M at the
 # last row.  The warning is expected here, not a regression.
 pytestmark = pytest.mark.filterwarnings(
-    "ignore:vim.Solve. bh_table.* magnetization M=B/mu0-H falls:RuntimeWarning")
+    "ignore:radia.Solve. bh_table.* magnetization M=B/mu0-H falls:RuntimeWarning")
 
 # realistic soft-iron BH table (mu_r ~ 4000 at low H, saturating ~2.2 T)
 _H = np.array([0, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 3e4, 1e5, 3e5, 1e6])

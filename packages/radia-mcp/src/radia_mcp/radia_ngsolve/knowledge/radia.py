@@ -283,7 +283,7 @@ method is dense LU (`0`).
 
 | Model | Entry point | Controls |
 |-------|-------------|----------|
-| Mesh-backed soft iron | `radia.Solve(system)` or `radia.vim.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
+| Mesh-backed soft iron | `radia.Solve(system)` or `radia.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
 | Repeated HDiv geometry | `radia.vim.HDivSolver(mesh).Solve(...)` | same named controls plus operator reuse |
 | Legacy C++ relaxation object | `radia.Solve(obj, tol, max_iter, 0)` | dense LU only |
 
@@ -823,7 +823,7 @@ ext = radia.BackgroundField([0, 0, B_value])
 
 ## 4. Choose the Owning Solver Route
 
-- Mesh-backed soft iron: HDiv-VIM through `vim.Solve` or `vim.HDivSolver`.
+- Mesh-backed soft iron: HDiv-VIM through `radia.Solve` or `vim.HDivSolver`.
 - PEEC/BEM: use that formulation's named solver and preconditioner API.
 - Legacy C++ relaxation: dense LU (`method=0`) only.
 - Never select a current backend by the retired legacy method values 1 or 2.
@@ -859,7 +859,7 @@ ext = radia.BackgroundField([0, 0, B_value])
 
 ```python
 with ngsolve.TaskManager():
-    result = radia.vim.Solve(mesh, mu_r=1000.0, H_ext=H_ext)
+    result = radia.Solve(mesh, mu_r=1000.0, H_ext=H_ext)
 print(result["iters"], result["linear_solver"], result["preconditioner"])
 ```
 
@@ -2304,7 +2304,7 @@ from radia import vim
 
 pm = radia.MagnetizationSource(pm_mesh, np.array([0.0, 0.0, 954930.0]))
 with ng.TaskManager():
-    result = vim.Solve(
+    result = radia.Solve(
         iron_mesh, mu_r=1000.0, magnetization_sources=pm)
 ```
 
@@ -2352,7 +2352,7 @@ from radia import vim
 BH = [[0,0], [100,0.1], [500,0.8], [1000,1.2],
       [5000,1.6], [20000,1.9], [50000,2.0]]
 with ng.TaskManager():
-    result = vim.Solve(
+    result = radia.Solve(
         mesh, bh_table=BH, H_ext=applied_field,
         nonlinear_solver="energy-newton", nl_tol=1e-6, nl_maxit=300,
     )

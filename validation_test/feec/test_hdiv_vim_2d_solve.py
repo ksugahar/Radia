@@ -1,5 +1,5 @@
 """Golden: the PROMOTED planar (2D) HDiv-VIM solve layer (radia.vim._vim2d, dispatched by
-vim.Solve on mesh.dim == 2).
+radia.Solve on mesh.dim == 2).
 
 Locks (the research-layer gates promoted to production, see memory hdiv-vim-tri-quad-motor):
   (1) LINEAR disk: Solve(mesh2d, mu_r) volume-average M matches the 2D
@@ -16,6 +16,7 @@ Self-contained (OCC disk / ellipse); ~40 s.
 """
 from __future__ import annotations
 
+import radia
 import numpy as np
 import pytest
 
@@ -23,7 +24,8 @@ ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
 from netgen.occ import WorkPlane, OCCGeometry  # noqa: E402
 
-from radia.vim import Solve, maxwell_torque_circle  # noqa: E402
+from radia import Solve
+from radia.vim import maxwell_torque_circle
 
 MU0 = 4e-7 * np.pi
 CHI0, MSAT = 1000.0, 1.2e6

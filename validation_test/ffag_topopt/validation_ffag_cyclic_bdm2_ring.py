@@ -118,16 +118,16 @@ def run_validation(args):
         external = ng.CF((0.0, 0.0, args.applied_field_am))
 
         radia.UtiDelAll()
-        full = vim.Solve(
+        full = radia.Solve(
             ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order,
             gram_eps=args.gram_eps, tol=args.solve_tol)
         radia.UtiDelAll()
-        lone = vim.Solve(
+        lone = radia.Solve(
             sector, mu_r=args.mu_r, H_ext=external,
             order=args.hdiv_order, gram_eps=args.gram_eps,
             tol=args.solve_tol)
         radia.UtiDelAll()
-        cyclic = vim.Solve(
+        cyclic = radia.Solve(
             sector, mu_r=args.mu_r, H_ext=external,
             order=args.hdiv_order, image_cyclic=args.fold,
             gram_eps=args.gram_eps, tol=args.solve_tol)

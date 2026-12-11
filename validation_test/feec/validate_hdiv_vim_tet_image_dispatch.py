@@ -163,7 +163,7 @@ def solve_case(mesh, order, curved, image):
 
     started = time.perf_counter()
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh, mu_r=MU_R, H_ext=quadrupole_field(), order=order,
             curve_order=2 if curved else None, gram_eps=GRAM_EPS, tol=CG_TOL, image=image)
         field = radia.Field(result, "h", OBSERVATION_POINTS, algorithm="direct")

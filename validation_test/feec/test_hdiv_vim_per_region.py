@@ -1,4 +1,4 @@
-"""Per-region LINEAR soft-iron materials for radia.vim.Solve (mu_r as a dict
+"""Per-region LINEAR soft-iron materials for radia.Solve (mu_r as a dict
 {material_name: mu_r}).  N = B^T G B is geometry-only (material-independent), so per-region soft iron
 enters ONLY through the chi-weighted HDiv mass M_chi = INT chi(x) u.v dx of the form-1 projected system
 A = M_mass + M_chi M_mass^-1 N (the same projected M = chi H statement the nonlinear path uses, so a
@@ -9,6 +9,7 @@ Locks: (1) a dict with EQUAL mu in every region reproduces the scalar-mu result 
 weighted mass reduces to chi M_mass); (2) DIFFERENT mu per region is physical -- the global M_avg
 lies between the two single-mu runs and the high-mu region magnetizes more than the low-mu region;
 (3) fail-loud on a missing region or mu_r <= 1 (No-Fallbacks)."""
+import radia
 import numpy as np
 import pytest
 
@@ -17,7 +18,7 @@ pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, OCCGeometry, Pnt, Glue  # noqa: E402
 
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 
 H0 = 1000.0
 HEXT = ng.CoefficientFunction((0.0, 0.0, H0))

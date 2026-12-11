@@ -29,6 +29,7 @@ decimation via ``target_faces``).
 """
 from __future__ import annotations
 
+import radia
 from pathlib import Path
 
 import numpy as np
@@ -781,7 +782,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
     hex interface between them -- the thing an STL route cannot do without
     booleaning two surfaces -- and the names become the Sculpt block names,
     which the ``.vol`` export carries as material labels: exactly what
-    per-region ``vim.Solve(mesh, mu_r={name: value})``
+    per-region ``radia.Solve(mesh, mu_r={name: value})``
     consumes.  Measured on a concentric two-material sphere: core -1.0 %,
     shell -0.02 % against the closed-form volumes, conformal (shared
     interface nodes).

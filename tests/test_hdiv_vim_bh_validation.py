@@ -5,6 +5,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 from ngsolve.meshes import MakeStructured3DMesh
 
+import radia
 from radia import vim
 
 
@@ -23,7 +24,7 @@ def _mesh():
 )
 def test_soft_iron_bh_table_rejects_noncanonical_curves(table, message):
     with pytest.raises(ValueError, match=message):
-        vim.Solve(
+        radia.Solve(
             _mesh(),
             bh_table=table,
             H_ext=ng.CoefficientFunction((0.0, 0.0, 0.0)),
@@ -36,7 +37,7 @@ def test_image_plane_crossing_mesh_is_rejected():
         hexes=True, nx=2, ny=1, nz=1, mapping=lambda x, y, z: (2.0 * x - 1.0, y, z))
     with ng.TaskManager():
         with pytest.raises(ValueError, match="crosses the image plane x=0"):
-            vim.Solve(mesh, mu_r=100.0, H_ext=ng.CoefficientFunction((0.0, 0.0, 1.0)),
+            radia.Solve(mesh, mu_r=100.0, H_ext=ng.CoefficientFunction((0.0, 0.0, 1.0)),
                       image="-x")
 
 
@@ -65,7 +66,7 @@ def test_falling_magnetization_tail_is_reported_not_silently_capped():
     applied = ng.CoefficientFunction((0.0, 0.0, 1.0e4))
     with ng.TaskManager():
         with pytest.warns(RuntimeWarning, match="falls between H=5000 and H=500000"):
-            capped = vim.Solve(_mesh(), bh_table=falling, H_ext=applied)
-        clean = vim.Solve(_mesh(), bh_table=physical, H_ext=applied)
+            capped = radia.Solve(_mesh(), bh_table=falling, H_ext=applied)
+        clean = radia.Solve(_mesh(), bh_table=physical, H_ext=applied)
     assert capped["bh_table_falling_magnetization"] == {None: [5000.0, 500000.0]}
     assert clean["bh_table_falling_magnetization"] is None

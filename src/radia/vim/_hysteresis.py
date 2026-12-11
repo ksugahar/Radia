@@ -67,7 +67,7 @@ to multiplex ONE C++ handle across all elements and (b) to keep B |-> H
 referentially transparent regardless of scratch (pinning / last-B warm-start)
 semantics.
 
-The CALLER opens `with ngsolve.TaskManager():` (same contract as vim.Solve).
+The CALLER opens `with ngsolve.TaskManager():` (same contract as radia.Solve).
 """
 
 import time
@@ -334,7 +334,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
 
     Parameters
     ----------
-    mesh    : NGSolve 3D mesh, pure TET / HEX / WEDGE (same scope as vim.Solve).
+    mesh    : NGSolve 3D mesh, pure TET / HEX / WEDGE (same scope as radia.Solve).
     h_steps : sequence of applied fields per quasi-static step.  Each entry is
               either a uniform 3-vector in A/m or an NGSolve 3D
               CoefficientFunction.  Steps are HISTORY: reversals between

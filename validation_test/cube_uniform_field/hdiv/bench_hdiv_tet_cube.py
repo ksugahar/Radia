@@ -2,7 +2,7 @@
 """Tet-mesh HDiv-VIM cube benchmark for the soft-iron uniform-field problem.
 
 This is the unstructured-tet counterpart of bench_hdiv_cube.py.  It uses the
-current production path, radia.vim.Solve, not the retired Radia object/MMPM
+current production path, radia.Solve, not the retired Radia object/MMPM
 benchmark. Useful sizes are validation-class workloads and should run on
 the development/build host; ensure its CI queue is
 idle.
@@ -97,7 +97,7 @@ def _make_tet_cube(maxh: float, size: float):
 
 def _solve(mesh, solve_kwargs: dict[str, Any]):
     import ngsolve as ng
-    from radia.vim import Solve
+    from radia import Solve
 
     with ng.TaskManager():
         return Solve(mesh, **solve_kwargs)
@@ -276,7 +276,7 @@ def _build_payload(args: argparse.Namespace, rows: list[dict[str, Any]], bh_sour
         "problem": {
             "geometry": "1 m cube centered at origin",
             "mesh": "Netgen CSG unstructured tet cube, maxh-controlled",
-            "method": "BDM1 HDiv-VIM via radia.vim.Solve",
+            "method": "BDM1 HDiv-VIM via radia.Solve",
             "H_ext_A_per_m": args.h_ext,
             "mu_r_linear": args.mu_r,
             "bh_table_source": bh_source,

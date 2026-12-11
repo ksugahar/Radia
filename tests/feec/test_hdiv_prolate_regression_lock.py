@@ -1,6 +1,6 @@
 """Regression lock for the solved prolate magnetization response on the named fixture.
 
-Guards: changes to radia.vim.Solve affecting the computed M_avg[2]; operator,
+Guards: changes to radia.Solve affecting the computed M_avg[2]; operator,
 source-RHS and graded-P1 charge-Gram selector changes (the selector gate-off
 mutation was detected at this bound); loss of the magnetic_body / exterior labels.
 Assumes: frozen named 1338-element mesh 27c37786 checked against its versioned
@@ -12,6 +12,7 @@ The stored source/native hashes are provenance, not a current-code identity gate
 This is past-output regression, not an independent analytic validation; the
 retired unnamed 76c lock is history only (see baseline provenance).
 """
+import radia
 import hashlib
 import importlib.util
 import json

@@ -1436,7 +1436,7 @@ class CoilBuilderHDivSource:
         The returned source contains the physical coil in every sector,
         including sector zero.  It is therefore the source passed to the
         sector HDiv RHS as well as to native full-ring tracking.  In contrast,
-        ``vim.Solve(image_cyclic=N)`` rotates *iron magnetization charges* in
+        ``radia.Solve(image_cyclic=N)`` rotates *iron magnetization charges* in
         the nonlocal Gram operator; it cannot infer or reproduce a coil from
         the sector CAD.
 

@@ -15,7 +15,8 @@ pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, OCCGeometry, Pnt  # noqa: E402
 
-from radia.vim import DemagOperator, Solve  # noqa: E402
+from radia import Solve
+from radia.vim import DemagOperator
 
 
 def _cube(h=0.9):

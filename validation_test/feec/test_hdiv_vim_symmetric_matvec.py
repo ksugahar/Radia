@@ -24,7 +24,8 @@ pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, OCCGeometry, Pnt  # noqa: E402
 
-from radia.vim import ChargeGram, Solve  # noqa: E402
+from radia import Solve
+from radia.vim import ChargeGram
 
 
 def _gram(maxh=0.45):

@@ -18,7 +18,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
 from netgen.occ import Sphere, Pnt, OCCGeometry          # noqa: E402
-from radia.vim import Solve                    # noqa: E402
+from radia import Solve
 from radia.vim import _nonlinear as nl                    # noqa: E402
 
 # analytic-ish soft iron (chi0=1000, Msat=1e6): synth a [[H,B]] table from the smooth M(H) curve

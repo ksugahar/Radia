@@ -27,12 +27,12 @@ def test_hdiv_solver_reuses_geometry_without_exposing_private_cache():
         second = solver.Solve(
             mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 2.0e4)), tol=1.0e-10)
 
-    assert "_operator_cache" not in inspect.signature(vim.Solve).parameters
+    assert "_operator_cache" not in inspect.signature(radia.Solve).parameters
     assert "_operator_cache" not in inspect.signature(radia.SolveHysteresis).parameters
     assert "_operator_cache" not in first
     assert "_operator_cache" not in second
     with pytest.raises(TypeError, match="HDivSolver"):
-        vim.Solve(mesh, mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 1.0)),
+        radia.Solve(mesh, mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 1.0)),
                   _operator_cache={})
     assert solver.operator_build_count == 1
     assert solver.charge_gram is first["_charge_gram"]

@@ -1,8 +1,8 @@
 """radia.vim._solve -- consolidated production demag-solve entry (productionization M1).
 
-`vim.Solve(mesh, mu_r=.., H_ext=..)`           -- LINEAR soft iron (scalar mu_r),
-`vim.Solve(mesh, mu_r=.., B_r=.., H_ext=..)`   -- LINEAR recoil permanent magnet, and
-`vim.Solve(mesh, bh_table=.., H_ext=..)`       -- NONLINEAR soft iron (real BH table),
+`radia.Solve(mesh, mu_r=.., H_ext=..)`           -- LINEAR soft iron (scalar mu_r),
+`radia.Solve(mesh, mu_r=.., B_r=.., H_ext=..)`   -- LINEAR recoil permanent magnet, and
+`radia.Solve(mesh, bh_table=.., H_ext=..)`       -- NONLINEAR soft iron (real BH table),
 
 the production FEEC/HDiv soft-iron demag path used by `rad.Solve`.
 Both modes take an ARBITRARY applied field `H_ext` (any NGSolve CoefficientFunction -- e.g. a coil's
@@ -99,6 +99,7 @@ used by `rad.Solve`.
 Per CLAUDE.md "TaskManager Wrap Policy: Caller Wraps, Helper Does NOT" -- this library helper does NOT
 open a TaskManager; the caller wraps the call in `with ng.TaskManager():`.
 """
+import radia
 import math
 import os
 import time
@@ -156,17 +157,17 @@ def _hdiv_space_with_image_constraints(
     if cyclic_periodic_boundaries:
         if any(float(sign) > 0.0 for _axis, sign in image_planes):
             raise NotImplementedError(
-                "vim.Solve: a '+' mirror constraint and an azimuthal "
+                "radia.Solve: a '+' mirror constraint and an azimuthal "
                 "periodic HDiv trace cannot be combined")
         if not mesh.ngmesh.GetIdentifications():
             raise ValueError(
-                "vim.Solve: cyclic_periodic_boundaries requires NGSolve "
+                "radia.Solve: cyclic_periodic_boundaries requires NGSolve "
                 "PERIODIC point identifications between the two sector faces")
         available = tuple(mesh.GetBoundaries())
         missing = sorted(set(cyclic_periodic_boundaries) - set(available))
         if missing:
             raise ValueError(
-                "vim.Solve: cyclic periodic boundary labels are missing: %s"
+                "radia.Solve: cyclic periodic boundary labels are missing: %s"
                 % missing)
         boundary_counts = {name: 0 for name in cyclic_periodic_boundaries}
         boundary_vertices = {name: set() for name in cyclic_periodic_boundaries}
@@ -179,12 +180,12 @@ def _hdiv_space_with_image_constraints(
         for name in cyclic_periodic_boundaries:
             if boundary_counts[name] <= 0:
                 raise ValueError(
-                    "vim.Solve: cyclic periodic boundary %r has no facets"
+                    "radia.Solve: cyclic periodic boundary %r has no facets"
                     % name)
         first, second = cyclic_periodic_boundaries
         if boundary_vertices[first] & boundary_vertices[second]:
             raise ValueError(
-                "vim.Solve: cyclic periodic sector faces must have disjoint "
+                "radia.Solve: cyclic periodic sector faces must have disjoint "
                 "vertex sets")
         linked = {first: set(), second: set()}
         for endpoint_a, endpoint_b, *_identification_number in mesh.ngmesh.GetIdentifications():
@@ -201,7 +202,7 @@ def _hdiv_space_with_image_constraints(
         if any(linked[name] != boundary_vertices[name]
                for name in cyclic_periodic_boundaries):
             raise ValueError(
-                "vim.Solve: NGSolve PERIODIC identifications must pair every "
+                "radia.Solve: NGSolve PERIODIC identifications must pair every "
                 "vertex on the two cyclic_periodic_boundaries")
         from radia.vim._periodic_seam import check_periodic_seam_orientation
         check_periodic_seam_orientation(mesh, (first, second))
@@ -211,7 +212,7 @@ def _hdiv_space_with_image_constraints(
             index for index in range(periodic.ndof) if not active[index])
         if not periodic_slave_dofs:
             raise ValueError(
-                "vim.Solve: mesh identifications did not identify any HDiv "
+                "radia.Solve: mesh identifications did not identify any HDiv "
                 "trace DoFs on the cyclic sector faces")
         base = ng.Compress(periodic, active)
     scale = max((abs(float(value))
@@ -227,7 +228,7 @@ def _hdiv_space_with_image_constraints(
             lowest, highest = float(np.min(points[:, axis])), float(np.max(points[:, axis]))
             if lowest < -plane_tol and highest > plane_tol:
                 raise ValueError(
-                    "vim.Solve: the reduced mesh crosses the image plane %s=0 "
+                    "radia.Solve: the reduced mesh crosses the image plane %s=0 "
                     "(%s spans [%g, %g]); it must lie on one side of every image plane"
                     % ("xyz"[axis], "xyz"[axis], lowest, highest))
     constrained_axes = tuple(sorted({int(axis) for axis, sign in image_planes
@@ -245,7 +246,7 @@ def _hdiv_space_with_image_constraints(
     missing = ["xyz"[axis] for axis, dofs in axis_dofs.items() if not dofs]
     if missing:
         raise ValueError(
-            "vim.Solve: image symmetry requires a boundary face on the coordinate plane(s) %s=0; "
+            "radia.Solve: image symmetry requires a boundary face on the coordinate plane(s) %s=0; "
             "no HDiv trace DOFs were found. The reduced mesh must end exactly on every image plane."
             % ",".join(missing))
 
@@ -389,7 +390,7 @@ def _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit):
     iters = int(res["iters"])
     if iters >= int(maxit):                      # fail-loud (No-Fallbacks): never return a non-converged M
         raise RuntimeError(
-            "vim.Solve (symmetric mass-riesz CG): did NOT converge in %d iters (n_face=%d).  The "
+            "radia.Solve (symmetric mass-riesz CG): did NOT converge in %d iters (n_face=%d).  The "
             "operator is the EXACTLY-symmetric SPD +N system, so CG should converge -- a non-convergence "
             "here means an ill-conditioned material/mesh. Tighten gram_eps or raise maxit."
             % (maxit, n_face))
@@ -410,7 +411,7 @@ def _solve_linear_jacobi_cpp(H, system_mass, n_face, h_ext, inv_chi, tol, maxit)
     iters = int(res["iters"])
     if iters >= int(maxit):
         raise RuntimeError(
-            "vim.Solve (symmetric Jacobi-CG): did NOT converge in %d iters (n_face=%d).  "
+            "radia.Solve (symmetric Jacobi-CG): did NOT converge in %d iters (n_face=%d).  "
             "Use preconditioner='mass-riesz' for the production Riesz-map preconditioner."
             % (maxit, n_face))
     return np.asarray(res["m"], float), iters
@@ -437,7 +438,7 @@ def _solve_linear_W_cpp(H, W, n_face, h_ext, tol, maxit):
     iters = int(res["iters"])
     if iters >= int(maxit):                      # fail-loud (No-Fallbacks)
         raise RuntimeError(
-            "vim.Solve (per-region symmetric mass-riesz CG): did NOT converge in %d iters "
+            "radia.Solve (per-region symmetric mass-riesz CG): did NOT converge in %d iters "
             "(n_face=%d).  The (M_{1/chi} + N) operator is SPD, so a non-convergence means an ill-"
             "conditioned material/mesh; tighten gram_eps or raise maxit." % (maxit, n_face))
     return np.asarray(res["m"], float), iters
@@ -446,7 +447,7 @@ def _solve_linear_W_cpp(H, W, n_face, h_ext, tol, maxit):
 def _checked_compensated_memory_mb(value):
     if (isinstance(value, bool) or not isinstance(value, (int, np.integer))
             or not 0 <= int(value) <= 512):
-        raise ValueError("vim.Solve: compensated memory budget must be an integer in [0,512] MiB")
+        raise ValueError("radia.Solve: compensated memory budget must be an integer in [0,512] MiB")
     return int(value)
 
 
@@ -535,7 +536,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
     if newton_compensated_memory_mb and (
             bh_table is None or nonlinear_solver not in ("energy-newton", "picard-energy")
             or preconditioner != "mass-riesz"):
-        raise ValueError("vim.Solve: compensated arithmetic requires a BH energy solver and explicit mass-riesz preconditioning")
+        raise ValueError("radia.Solve: compensated arithmetic requires a BH energy solver and explicit mass-riesz preconditioning")
     from ._magnetization_source import MagnetizationSource
     if magnetization_sources is None:
         sources = ()
@@ -545,25 +546,25 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         try:
             sources = tuple(magnetization_sources)
         except TypeError as exc:
-            raise TypeError("vim.Solve: magnetization_sources must be a MagnetizationSource or iterable") from exc
+            raise TypeError("radia.Solve: magnetization_sources must be a MagnetizationSource or iterable") from exc
         if not all(isinstance(source, MagnetizationSource) and source.mesh.dim == 3 for source in sources):
-            raise TypeError("vim.Solve: every magnetization_sources item must be a radia.MagnetizationSource")
+            raise TypeError("radia.Solve: every magnetization_sources item must be a radia.MagnetizationSource")
     linear_recoil_pm = B_r is not None
     if linear_recoil_pm:
         if bh_table is not None:
-            raise ValueError("vim.Solve: B_r selects the linear-recoil permanent-magnet law and cannot "
+            raise ValueError("radia.Solve: B_r selects the linear-recoil permanent-magnet law and cannot "
                              "be combined with bh_table")
         if isinstance(mu_r, dict):
             raise NotImplementedError(
-                "vim.Solve: B_r currently requires one scalar recoil mu_r; per-region recoil materials "
+                "radia.Solve: B_r currently requires one scalar recoil mu_r; per-region recoil materials "
                 "must be solved as separate permanent-magnet bodies")
         try:
             recoil_mu_r = float(mu_r)
         except (TypeError, ValueError) as exc:
-            raise ValueError("vim.Solve: B_r requires scalar recoil mu_r > 1") from exc
+            raise ValueError("radia.Solve: B_r requires scalar recoil mu_r > 1") from exc
         if not np.isfinite(recoil_mu_r) or recoil_mu_r <= 1.0:
             raise ValueError(
-                "vim.Solve: linear-recoil B_r requires mu_r > 1; use radia.MagnetizationSource for the "
+                "radia.Solve: linear-recoil B_r requires mu_r > 1; use radia.MagnetizationSource for the "
                 "rigid mu_r=1 fixed-magnetization limit")
         dim = int(mesh.dim)
         try:
@@ -574,21 +575,21 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                 and np.isfinite(uniform_B_r).all()):
             B_r_cf = ng.CoefficientFunction(tuple(float(value) for value in uniform_B_r))
         elif uniform_B_r is not None and uniform_B_r.shape == (dim,):
-            raise ValueError("vim.Solve: B_r vector must contain only finite values")
+            raise ValueError("radia.Solve: B_r vector must contain only finite values")
         elif getattr(B_r, "dim", None) == dim:
             B_r_cf = B_r
         else:
             raise ValueError(
-                "vim.Solve: B_r must be a length-%d vector or a %d-component NGSolve "
+                "radia.Solve: B_r must be a length-%d vector or a %d-component NGSolve "
                 "CoefficientFunction (got %r)" % (dim, dim, B_r))
     if H_ext is None:
         if linear_recoil_pm or sources or magnets is not None:
             H_ext = ng.CoefficientFunction((0.0,) * int(mesh.dim))
         else:
-            raise ValueError("vim.Solve: H_ext (applied-field CoefficientFunction) is required when no "
+            raise ValueError("radia.Solve: H_ext (applied-field CoefficientFunction) is required when no "
                              "magnetization source is supplied")
     if getattr(H_ext, "dim", None) != int(mesh.dim):
-        raise ValueError("vim.Solve: H_ext must be a %d-component NGSolve CoefficientFunction"
+        raise ValueError("radia.Solve: H_ext must be a %d-component NGSolve CoefficientFunction"
                          % int(mesh.dim))
     if linear_recoil_pm:
         # M = chi*H + B_r/mu0 is exactly the existing symmetric linear HDiv system with
@@ -606,7 +607,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         # operator space of radia.topology_optimization (DemagOperator on HDiv(order=0, discontinuous=True));
         # it is not a solve order, and a silent order-0 solve would hide that distinction.
         raise ValueError(
-            "vim.Solve: order must be 1 (BDM1) or 2 (BDM2); got %r.  Order 0 is the broken RT0 "
+            "radia.Solve: order must be 1 (BDM1) or 2 (BDM2); got %r.  Order 0 is the broken RT0 "
             "material-topology space of radia.topology_optimization, not a production solve order." % (order,))
     if curve_order is None and mesh.dim == 3 and mesh.GetCurveOrder() >= 2:
         curve_order = int(mesh.GetCurveOrder())
@@ -617,33 +618,33 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
     if mesh.dim == 2:
         if sources:
             raise NotImplementedError(
-                "vim.Solve (2D): use the established magnets=[(mesh, M), ...] planar source path; "
+                "radia.Solve (2D): use the established magnets=[(mesh, M), ...] planar source path; "
                 "radia.MagnetizationSource is the 3D prescribed-source API.")
         image_masks, image_signs = [], []
         if image is not None:
             for axes, sign in _image.image_group(_image.parse_image_string(image)):
                 if any(axis >= 2 for axis in axes):
-                    raise ValueError("vim.Solve (2D): image may contain x/y planes only.")
+                    raise ValueError("radia.Solve (2D): image may contain x/y planes only.")
                 image_masks.append(int(sum(1 << axis for axis in axes)))
                 image_signs.append(float(sign))
         # ---- PLANAR (2D motor cross-section) branch: matrix-free C++ charge Gram + mass-Riesz CG ----
         # The 2D layer supports the core single-region surface: mu_r (linear) / bh_table
         # (nonlinear) + H_ext.  The 3D-only knobs must stay at their defaults -- fail loud.
         if linear_solver != "auto":
-            raise ValueError("vim.Solve (2D): linear_solver must be 'auto' (the planar layer "
+            raise ValueError("radia.Solve (2D): linear_solver must be 'auto' (the planar layer "
                              "uses C++ mass-Riesz CG; got %r)" % (linear_solver,))
         if preconditioner == "auto":
             preconditioner = "mass-riesz"
         if preconditioner != "mass-riesz":
-            raise ValueError("vim.Solve (2D): preconditioner must be 'mass-riesz' (got %r)"
+            raise ValueError("radia.Solve (2D): preconditioner must be 'mass-riesz' (got %r)"
                              % (preconditioner,))
         for _nm, _val in (("gram_eps", gram_eps), ("far_quad", far_quad), ("ho_far_factor", ho_far_factor),
                           ("curve_order", curve_order), ("exact_dense_memory_mb", exact_dense_memory_mb)):
             if _val is not None:
-                raise ValueError("vim.Solve (2D): %s is a 3D knob; the 2D Gram parameters "
+                raise ValueError("radia.Solve (2D): %s is a 3D knob; the 2D Gram parameters "
                                  "are fixed by its own gates (got %r)" % (_nm, _val))
         if gram_backend != "hmat":
-            raise ValueError("vim.Solve (2D): gram_backend must be 'hmat' (got %r)"
+            raise ValueError("radia.Solve (2D): gram_backend must be 'hmat' (got %r)"
                              % (gram_backend,))
         # The planar layer has no cyclic images, periodic seams, energy-Newton
         # controls or HEX pair rules.  Dropping them would solve one sector as
@@ -665,7 +666,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                 ("hex_glpair_n", hex_glpair_n, None),
                 ("hex_glpair_affine_n", hex_glpair_affine_n, None)):
             if _val != _default:
-                raise ValueError("vim.Solve (2D): %s is not supported by the planar layer "
+                raise ValueError("radia.Solve (2D): %s is not supported by the planar layer "
                                  "(got %r; leave it at %r)" % (_nm, _val, _default))
         # Same public soft-iron table contract and PCHIP B(H) law as 3D
         # (planar_materials.law_from_table), so validate before it reads it.
@@ -680,9 +681,9 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                 return arr.tolist()
             anchored = ({name: _anchored(values) for name, values in bh_table.items()}
                         if isinstance(bh_table, dict) else _anchored(bh_table))
-            _validate_bh_table(anchored, context="vim.Solve (2D)")
+            _validate_bh_table(anchored, context="radia.Solve (2D)")
             planar_falling = _bh_table_falling_magnetization(
-                anchored, context="vim.Solve (2D)")
+                anchored, context="radia.Solve (2D)")
         from ._vim2d import solve_planar_demag
         result = solve_planar_demag(
             mesh, mu_r=mu_r, H_ext=H_ext, bh_table=bh_table, magnets=magnets,
@@ -700,25 +701,25 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         return result
     if magnets is not None:
         raise NotImplementedError(
-            "vim.Solve: magnets= is the 2D planar source API; in 3D construct "
+            "radia.Solve: magnets= is the 2D planar source API; in 3D construct "
             "radia.MagnetizationSource and pass magnetization_sources=[...].")
     for source in sources:
         if source.mesh is mesh:
             raise ValueError(
-                "vim.Solve: a prescribed magnetization source and soft iron must use separate mesh "
+                "radia.Solve: a prescribed magnetization source and soft iron must use separate mesh "
                 "objects/HDiv spaces; using the same mesh would erase the PM/iron normal jump.")
         H_ext = H_ext + source.field_cf
     if linear_solver not in _LINEAR_SOLVERS:
-        raise ValueError("vim.Solve: linear_solver must be one of %s (got %r)"
+        raise ValueError("radia.Solve: linear_solver must be one of %s (got %r)"
                          % (sorted(_LINEAR_SOLVERS), linear_solver))
     if nonlinear_solver not in _NONLINEAR_SOLVERS:
-        raise ValueError("vim.Solve: nonlinear_solver must be one of %s (got %r)"
+        raise ValueError("radia.Solve: nonlinear_solver must be one of %s (got %r)"
                          % (sorted(_NONLINEAR_SOLVERS), nonlinear_solver))
     if preconditioner not in _PRECONDITIONERS:
-        raise ValueError("vim.Solve: preconditioner must be one of %s (got %r)"
+        raise ValueError("radia.Solve: preconditioner must be one of %s (got %r)"
                          % (sorted(_PRECONDITIONERS), preconditioner))
     if (mu_r is None) == (bh_table is None):
-        raise ValueError("vim.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table (nonlinear)")
+        raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table (nonlinear)")
     bh_falling_magnetization = None
     if bh_table is not None:
         _validate_bh_table(bh_table)
@@ -792,7 +793,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     smooth pairs and target-anchored radial Duffy integration for adjacent
     volume-boundary pairs.  The charge quotient remains B^T G B, so loop
     nullspaces are annihilated to roundoff on affine and mapped meshes alike.
-    The CALLER opens `with ng.TaskManager():` (same contract as vim.Solve)."""
+    The CALLER opens `with ng.TaskManager():` (same contract as radia.Solve)."""
     t_total = time.perf_counter()
     vertex_counts = (_volume_vertex_counts(mesh) if vertex_counts is None
                      else frozenset(vertex_counts))
@@ -806,7 +807,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         _ivtx = vertex_counts
         if _ivtx not in ({4}, {8}, {6}):
             raise NotImplementedError(
-                "vim.Solve: IMA image symmetry is wired for flat/Curve(2) pure-TET / pure-HEX / pure-WEDGE "
+                "radia.Solve: IMA image symmetry is wired for flat/Curve(2) pure-TET / pure-HEX / pure-WEDGE "
                 "BDM1/BDM2 Gram; MIXED / pyramid reduced models are not supported.  Got vertex counts %s."
                 % sorted(_ivtx))
         _planes = _image.parse_image_string(image)
@@ -827,7 +828,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     image_rot_angle = []
     if isinstance(cyclic_periodic_boundaries, str):
         raise TypeError(
-            "vim.Solve: cyclic_periodic_boundaries must be a pair of labels, "
+            "radia.Solve: cyclic_periodic_boundaries must be a pair of labels, "
             "not one string")
     cyclic_periodic_boundaries = (() if cyclic_periodic_boundaries is None
                                   else tuple(str(name) for name in
@@ -838,33 +839,33 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     if image_cyclic is not None:
         n_fold = int(image_cyclic)
         if n_fold < 2:
-            raise ValueError("vim.Solve: image_cyclic must be an N-fold count >= 2; got %r" % (image_cyclic,))
+            raise ValueError("radia.Solve: image_cyclic must be an N-fold count >= 2; got %r" % (image_cyclic,))
         if image_cyclic_alternating and n_fold % 2:
             raise ValueError(
-                "vim.Solve: image_cyclic_alternating needs an EVEN pole count (the (-1)^k pattern must "
+                "radia.Solve: image_cyclic_alternating needs an EVEN pole count (the (-1)^k pattern must "
                 "close around the ring); got N=%d" % n_fold)
         image_masks, image_signs, image_rot_angle = _image.cyclic_image_terms(
             image_planes, n_fold, bool(image_cyclic_alternating))
     if cyclic_periodic_boundaries:
         if image_cyclic is None:
             raise ValueError(
-                "vim.Solve: cyclic_periodic_boundaries requires image_cyclic=N")
+                "radia.Solve: cyclic_periodic_boundaries requires image_cyclic=N")
         if len(cyclic_periodic_boundaries) != 2 or (
                 cyclic_periodic_boundaries[0] == cyclic_periodic_boundaries[1]):
             raise ValueError(
-                "vim.Solve: cyclic_periodic_boundaries must name two distinct "
+                "radia.Solve: cyclic_periodic_boundaries must name two distinct "
                 "rotation-related sector faces")
         if image_cyclic_alternating:
             raise NotImplementedError(
-                "vim.Solve: connected antiperiodic HDiv sectors are not yet "
+                "radia.Solve: connected antiperiodic HDiv sectors are not yet "
                 "wired; FFAG guide-field sectors use periodic traces")
         if vertex_counts != {8}:
             raise NotImplementedError(
-                "vim.Solve: connected cyclic periodic traces are currently "
+                "radia.Solve: connected cyclic periodic traces are currently "
                 "wired for pure HEX BDM1/BDM2")
     elif image_cyclic is not None and labeled_periodic_boundaries:
         raise ValueError(
-            "vim.Solve: image_cyclic mesh has azimuthal periodic/cyclic "
+            "radia.Solve: image_cyclic mesh has azimuthal periodic/cyclic "
             "boundary labels %s; pass cyclic_periodic_boundaries=(min,max) "
             "so the HDiv traces are identified and the seam charge is removed"
             % (labeled_periodic_boundaries,))
@@ -879,7 +880,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         # (the analytic moments extended with TetMoment2 / degree-3 surface moments), not the Duffy.  Fail loud
         # (No-Fallbacks) until that lands.  [[hdiv-vim-sauter-schwab-cg]]
         raise NotImplementedError(
-            "vim.Solve: order>2 material solve is not yet production-clean -- order in {1,2} is exact "
+            "radia.Solve: order>2 material solve is not yet production-clean -- order in {1,2} is exact "
             "(analytic moments); the order>=3 Duffy quadrature is only ~1e-3 and the ill-conditioned "
             "high-degree basis makes the demag spectrum leave [0,1]. Use order in {1,2}.")
     _gp = _resolve_gram_params(gram_eps=gram_eps, far_quad=far_quad, ho_far_factor=ho_far_factor)
@@ -888,7 +889,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     operator_reused = operator_cache is not None
     if operator_reused:
         if not isinstance(operator_cache, dict):
-            raise TypeError("vim.Solve: internal operator cache must be owned by vim.HDivSolver")
+            raise TypeError("radia.Solve: internal operator cache must be owned by vim.HDivSolver")
         expected = dict(mesh=mesh, order=int(order), curve_order=curve_order, image=image,
                         image_cyclic=image_cyclic,
                         image_cyclic_alternating=bool(image_cyclic_alternating),
@@ -901,7 +902,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             matches = (cached is value) if key == "mesh" else (cached == value)
             if not matches:
                 raise ValueError(
-                    "vim.Solve: prepared operator mismatch for %s (cached=%r, requested=%r)"
+                    "radia.Solve: prepared operator mismatch for %s (cached=%r, requested=%r)"
                     % (key, cached, value))
         fes = operator_cache["fes"]
         H = operator_cache["charge_gram"]
@@ -919,8 +920,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         if curve_order is not None:
             # CURVED (isoparametric P2) demag solve: curve the geometry, then the curved-Duffy charge Gram.
             if int(curve_order) != 2:
-                raise NotImplementedError("vim.Solve: only curve_order=2 (isoparametric P2) is wired.")
-            _require_curve_order(mesh, int(curve_order), "vim.Solve")
+                raise NotImplementedError("radia.Solve: only curve_order=2 (isoparametric P2) is wired.")
+            _require_curve_order(mesh, int(curve_order), "radia.Solve")
         (fes, symmetry_constrained_dofs,
          periodic_slave_dofs) = _hdiv_space_with_image_constraints(
             mesh, order, image_planes, cyclic_periodic_boundaries)
@@ -1016,7 +1017,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         H.restore_geometry_mass_matrix()
     if bh_table is not None:
         if preconditioner != "mass-riesz" and nonlinear_solver != "energy-newton":
-            raise NotImplementedError("vim.Solve: nonlinear_solver=%r is wired only with "
+            raise NotImplementedError("radia.Solve: nonlinear_solver=%r is wired only with "
                                       "preconditioner='mass-riesz' for now" % (nonlinear_solver,))
         if nonlinear_solver == "forward-newton":
             # These options steer only the energy-Newton route; ignoring them
@@ -1027,7 +1028,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                     ("newton_reuse_tangent_steps", newton_reuse_tangent_steps, 1),
                     ("newton_cg_x0", newton_cg_x0, False)):
                 if _val != _default:
-                    raise ValueError("vim.Solve: %s is not supported by forward-newton "
+                    raise ValueError("radia.Solve: %s is not supported by forward-newton "
                                      "(got %r; leave it at %r)" % (_nm, _val, _default))
             from ._forward_newton import solve_forward_newton
             m, iters, stats = solve_forward_newton(
@@ -1057,7 +1058,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             solver_used = "picard-energy-cpp"
         else:                                                   # energy-Newton on the same charge Gram
             if newton_warmstart not in ("linear", "picard", "none"):
-                raise ValueError("vim.Solve: newton_warmstart must be 'linear', 'picard', or 'none' "
+                raise ValueError("radia.Solve: newton_warmstart must be 'linear', 'picard', or 'none' "
                                  "(got %r)" % (newton_warmstart,))
             m0 = None
             warm_iters = 0
@@ -1089,7 +1090,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     else:                                                       # uniform-scalar linear
         chi = float(mu_r) - 1.0
         if chi <= 0.0:
-            raise ValueError("vim.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
+            raise ValueError("radia.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
         if preconditioner == "jacobi":
             m, iters = _solve_linear_jacobi_cpp(H, None, n_face, h_ext, 1.0 / chi, tol, maxit)
             solver_used = "jacobi-cg"
@@ -1197,11 +1198,11 @@ def _build_invchi_mass(mesh, fes, mu_r, n_face):
     mats = list(mesh.GetMaterials())
     missing = sorted(set(mats) - set(mu_r))
     if missing:
-        raise ValueError("vim.Solve: mu_r dict missing region(s) %s; mesh materials are %s"
+        raise ValueError("radia.Solve: mu_r dict missing region(s) %s; mesh materials are %s"
                          % (missing, mats))
     bad = {r: mu_r[r] for r in mats if float(mu_r[r]) <= 1.0}
     if bad:
-        raise ValueError("vim.Solve: every region mu_r must be > 1 (got %s)" % bad)
+        raise ValueError("radia.Solve: every region mu_r must be > 1 (got %s)" % bad)
     invchi_cf = mesh.MaterialCF({r: 1.0 / (float(mu_r[r]) - 1.0) for r in mats})
     u, v = fes.TnT()
     a = ng.BilinearForm(fes); a += invchi_cf * u * v * ng.dx; a.Assemble()
@@ -1228,7 +1229,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
         mats = list(mesh.GetMaterials())
         missing = sorted(set(mats) - set(bh_table))
         if missing:
-            raise ValueError("vim.Solve: bh_table dict missing region(s) %s; mesh materials are %s"
+            raise ValueError("radia.Solve: bh_table dict missing region(s) %s; mesh materials are %s"
                              % (missing, mats))
         region_names = list(bh_table)
         name_to_ridx = {nm: k for k, nm in enumerate(region_names)}
@@ -1239,7 +1240,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
         for ridx, nm in enumerate(region_names):
             arr = np.asarray(bh_table[nm], float)
             if arr.ndim != 2 or arr.shape[1] != 2:
-                raise ValueError("vim.Solve: bh_table[%r] must be [[H,B], ...] (A/m, T)" % (nm,))
+                raise ValueError("radia.Solve: bh_table[%r] must be [[H,B], ...] (A/m, T)" % (nm,))
             f, _, _ = _bh_inverse_funcs(arr[:, 0], arr[:, 1])
             region_fields.append(f)
             _, nd0 = f(np.array([1e-12]))
@@ -1255,7 +1256,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
     else:
         arr = np.asarray(bh_table, float)
         if arr.ndim != 2 or arr.shape[1] != 2:
-            raise ValueError("vim.Solve: bh_table must be [[H,B], ...] (A/m, T)")
+            raise ValueError("radia.Solve: bh_table must be [[H,B], ...] (A/m, T)")
         fields, _, _ = _bh_inverse_funcs(arr[:, 0], arr[:, 1])
         _, nd0 = fields(np.array([1e-12]))
         invchi0_e = np.full(mesh.ne, max(float(nd0[0]), 1e-30))
@@ -1282,7 +1283,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
         _capture_cpp_solve_timings(res)
         it = int(res["iters"])
         if it >= int(cg_maxit):
-            raise RuntimeError("vim.Solve (Picard mass-Riesz inner W-CG): did NOT converge in %d iters "
+            raise RuntimeError("radia.Solve (Picard mass-Riesz inner W-CG): did NOT converge in %d iters "
                                "(n_face=%d); tighten gram_eps or raise maxit." % (cg_maxit, n_face))
         return np.asarray(res["m"], float), it
 
@@ -1343,7 +1344,7 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
     _capture_nonlinear_solve_stats(stats)
     if not require_convergence:
         return m, nit
-    raise RuntimeError("vim.Solve (Picard mass-Riesz): did NOT converge -- rel step=%.2e, "
+    raise RuntimeError("radia.Solve (Picard mass-Riesz): did NOT converge -- rel step=%.2e, "
                        "relative residual=%.2e, nl_tol=%.1e after %d iters.  Try "
                        "nonlinear_solver='energy-newton' for the robust co-energy Newton path."
                        % (rel_step, relative_residual, nl_tol, nit))
@@ -1410,7 +1411,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     from ._nonlinear import _EnergyMaterialQuadrature
     compensated_memory_mb = _checked_compensated_memory_mb(compensated_memory_mb)
     if compensated_memory_mb and inner_preconditioner != "mass-riesz":
-        raise ValueError("vim.Solve: compensated arithmetic requires explicit mass-riesz preconditioning")
+        raise ValueError("radia.Solve: compensated arithmetic requires explicit mass-riesz preconditioning")
 
     rhs_src = _geometry_mass_apply(H, h_ext)
     Id = ng.Id(3); uf, vf = fes.TnT()
@@ -1446,7 +1447,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
             raise RuntimeError("Invalid reference mass diagonal")
 
     if inner_preconditioner not in ("mass-riesz", "jacobi", "reference-diagonal"):
-        raise ValueError("vim.Solve: unsupported energy-newton inner preconditioner "
+        raise ValueError("radia.Solve: unsupported energy-newton inner preconditioner "
                          "(got %r)" % (inner_preconditioner,))
 
     def _solve_W(W_matrix, rhs, *, tol_override=None, x0=None,
@@ -1511,7 +1512,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
         it = int(res["iters"])
         if it >= int(cg_maxit):
             error = RuntimeError(
-                "vim.Solve (energy-Newton inner W-CG): did NOT converge in %d iters "
+                "radia.Solve (energy-Newton inner W-CG): did NOT converge in %d iters "
                 "(n_face=%d, context=%s, target=%.3e, preconditioner=%s); "
                 "inspect tangent conditioning, Gram accuracy and the iteration limit."
                 % (it, n_face, context, solve_tol, inner_preconditioner))
@@ -1559,7 +1560,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     nstage = max(1, int(continuation_steps))
     reuse_steps = max(1, int(reuse_tangent_steps))
     if warmstart not in ("linear", "picard", "none"):
-        raise ValueError("vim.Solve: warmstart must be 'linear', 'picard', or 'none' (got %r)" % (warmstart,))
+        raise ValueError("radia.Solve: warmstart must be 'linear', 'picard', or 'none' (got %r)" % (warmstart,))
     stats = {
         "nonlinear_inner_preconditioner": inner_preconditioner,
         "nonlinear_inner_tol": inner_tol,
@@ -1621,7 +1622,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
             N_m = _N_apply(m)
             R = _bH(H_cf) + N_m - rhs_stage
             if not np.isfinite(R).all() or not np.isfinite(E):
-                raise RuntimeError("vim.Solve (energy-Newton): non-finite residual or energy")
+                raise RuntimeError("radia.Solve (energy-Newton): non-finite residual or energy")
             if residual_scale is None:
                 residual_scale = float(np.linalg.norm(rhs_stage))
                 if residual_scale == 0:
@@ -1677,7 +1678,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                 stats["nonlinear_rejected_predicted_decrease"] = dec
                 _capture_nonlinear_solve_stats(stats)
                 error = RuntimeError(
-                    "vim.Solve (energy-Newton): Armijo line search failed at stage %d iteration %d; "
+                    "radia.Solve (energy-Newton): Armijo line search failed at stage %d iteration %d; "
                     "relative residual %.3e (target %.3e). No rejected step is accepted."
                     % (istage + 1, it + 1, relative_residual, nl_tol))
                 error.nonlinear_stats = dict(stats)
@@ -1703,7 +1704,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
             stats["nonlinear_converged_final_stage"] = False
             stats["nonlinear_convergence_mode"] = "iteration-limit"
             _capture_nonlinear_solve_stats(stats)
-            raise RuntimeError("vim.Solve (energy-Newton): did NOT converge -- relative residual=%.2e (tol %.1e), "
+            raise RuntimeError("radia.Solve (energy-Newton): did NOT converge -- relative residual=%.2e (tol %.1e), "
                                "%d settled iters after %d (returning M would be a silent wrong result).  For an "
                                "extreme-saturation / ill-conditioned case, increase continuation or use the "
                                "mass-Riesz preconditioner." % (relative_residual, nl_tol, settled, total_nit))

@@ -3,7 +3,7 @@
 Previously radia.Solve did not route mesh-backed soft iron through HDiv-VIM; selecting 'hdiv' raised
 NotImplementedError.  This locks the wiring (radia.vim.MeshSoftIron +
 radia.vim._radsolve.dispatch): a soft-iron container built from an NGSolve mesh, solved
-via radia.Solve(demag_backend='hdiv'), reproduces a direct radia.vim.Solve to
+via radia.Solve(demag_backend='hdiv'), reproduces a direct radia.Solve to
 machine precision and writes the per-element M back so radia.ObjM/radia.Field reflect it.
 
 With hdiv wired in, radia.Solve keeps a working soft-iron demag path: pure TET / HEX / WEDGE soft irons
@@ -34,12 +34,12 @@ def _tet_cube_mesh(maxh=L / 6):
 
 
 def test_radsolve_hdiv_equals_direct():
-    """radia.Solve(demag_backend='hdiv') on a MeshSoftIron container == direct vim.Solve
+    """radia.Solve(demag_backend='hdiv') on a MeshSoftIron container == direct radia.Solve
     (same mesh, same applied field) to machine precision, and writes M back onto the Radia elements."""
     radia.UtiDelAll()
     mesh = _tet_cube_mesh()
     with ng.TaskManager():
-        direct = vim.Solve(mesh, MU_R, ng.CoefficientFunction((0, 0, H0)))
+        direct = radia.Solve(mesh, MU_R, ng.CoefficientFunction((0, 0, H0)))
 
     iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0

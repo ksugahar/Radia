@@ -241,14 +241,30 @@ if "LinearMaterial" in globals():
 if "Solve" in globals():
     _cpp_Solve = globals()["Solve"]
 
-    def Solve(*args, **kwargs):   # noqa: F811  (thin wrapper: pick the soft-iron demag backend)
-        """Radia relaxation solve with the HDiv-VIM soft-iron backend (see set_demag_backend):
+    def Solve(*args, B_r=None, leaf=64, **kwargs):   # noqa: F811
+        """Solve on a mesh, an owning SoftIron body, or a native Radia source.
+
+        For a Netgen/NGSolve mesh, B_r selects a linear recoil material and
+        leaf controls HDiv charge-Gram compression.
+
+        Native Radia relaxation with the HDiv-VIM soft-iron backend:
           - mesh-BACKED pure TET / HEX / WEDGE soft iron (radia.vim.MeshSoftIron)
             -> FEEC HDiv-VIM (BDM1, default);
           - mesh-BACKED unsupported element mixes fail loud until HDiv support lands;
           - mesh-LESS surface-charge soft iron is retired and rejected by the C++ relaxation layer;
           - permanent magnets and legacy non-soft-iron operations stay on the C++ path.
         A per-call demag_backend=('hdiv'|'auto') overrides the global set_demag_backend choice."""
+        from ngsolve import Mesh
+
+        geometry = args[0] if args else kwargs.get("mesh")
+        if isinstance(geometry, Mesh):
+            from radia.vim._solve import hdiv_demag_solve
+
+            if any(name.startswith("_") for name in kwargs):
+                raise TypeError("Solve does not accept private operator-cache arguments; use HDivSolver for repeated solves")
+            return hdiv_demag_solve(*args, B_r=B_r, leaf=leaf, **kwargs)
+        if B_r is not None or leaf != 64:
+            raise TypeError("B_r and leaf apply to a mesh solve")
         if args and isinstance(args[0], SoftIron):
             iron, *solve_args = args
             if iron._planar_material is not None:

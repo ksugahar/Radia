@@ -1,6 +1,6 @@
 """ESRF #6 HEX BDM1 charge-Gram definiteness gate (the regression that reproduced the iteration-86 CG breakdown).
 
-Background (2026-09-05): ``vim.Solve`` on the ESRF example-6 quadrupole iron mesh (1648 Cubit HEX cells,
+Background (2026-09-05): ``radia.Solve`` on the ESRF example-6 quadrupole iron mesh (1648 Cubit HEX cells,
 592 trilinear-distorted, BDM1) failed in the chi0 warmstart of the energy-Newton path -- the production
 Jacobi CG hit ``p^T A p < 0`` at iteration 86 on compute-host and validation runtime alike -- because the charge Gram
 ``N = B^T G B`` itself was indefinite: ``lambda_min(M^-1 N)`` between -5e-3 and -2e-3 against the physical

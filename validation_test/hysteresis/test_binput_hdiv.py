@@ -7,7 +7,7 @@ with the collocation MMMM in 75a0086f).  Same synthetic play model, adapted phys
   (A) VIRGIN-CURVE CROSS-CHECK (the trusted-reference gate): on a monotone first-
       magnetization drive the play model IS a single-valued B(H) curve, so
       radia.SolveHysteresis (one step from the virgin state) must reproduce
-      vim.Solve(bh_table=<virgin curve sampled from the SAME model>) -- the production
+      radia.Solve(bh_table=<virgin curve sampled from the SAME model>) -- the production
       anhysteretic energy-Newton path -- in the volume-averaged M_z.  Runs on hex AND tet.
   (B) HYSTERETIC LOOP: a cyclic H_z drive yields a (H_internal, B) loop with nonzero
       enclosed area (dissipation, not single-valued); committed play states carry the
@@ -114,7 +114,7 @@ def test_A_virgin_ramp_matches_anhysteretic_reference(mesh_builder):
         mesh = mesh_builder()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         res = radia.SolveHysteresis(mesh, [[0.0, 0.0, H0]], material=mat)
-        ref = vim.Solve(mesh, bh_table=_virgin_bh_table(mat),
+        ref = radia.Solve(mesh, bh_table=_virgin_bh_table(mat),
                         H_ext=ng.CoefficientFunction((0.0, 0.0, H0)))
     Mz = float(res["steps"][0]["M_avg"][2])
     Mz_ref = float(ref["M_avg"][2])
@@ -228,7 +228,7 @@ def test_E_strong_coupling_block_loop():
 # EXACTLY the linear material mu_r = 200 (only the eta=0 reversible operator
 # is active), which pins two independent checks:
 #   (F1) a single sub-threshold step must match the plain LINEAR demag solve
-#        vim.Solve(mesh, mu_r, H_ext) -- a chi-based path that never touches
+#        radia.Solve(mesh, mu_r, H_ext) -- a chi-based path that never touches
 #        the MatHys* machinery (and is itself locked against analytic demag
 #        factors elsewhere);
 #   (F2) a full sub-threshold cycle must enclose ~ZERO area (no hysteresis
@@ -242,7 +242,7 @@ def test_F_subthreshold_linear_limit():
     with ng.TaskManager():
         mesh = _hex_cube(3)
         res = radia.SolveHysteresis(mesh, [[0.0, 0.0, H_SMALL]], play=(K, eta, tables))
-        lin = vim.Solve(mesh, 200.0, ng.CoefficientFunction((0.0, 0.0, H_SMALL)), order=1)
+        lin = radia.Solve(mesh, 200.0, ng.CoefficientFunction((0.0, 0.0, H_SMALL)), order=1)
 
     B_el = np.asarray(res["steps"][0]["B"], float)
     assert float(np.max(np.linalg.norm(B_el, axis=1))) < 0.30, (

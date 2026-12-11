@@ -14,7 +14,7 @@ import ngsolve as ng
 import numpy as np
 import radia
 from ngsolve.meshes import MakeStructured3DMesh
-from radia.vim import Solve
+from radia import Solve
 
 p = argparse.ArgumentParser()
 p.add_argument('--output', type=Path, required=True)

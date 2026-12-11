@@ -1631,7 +1631,7 @@ def demag_field_from_solution(demag, gfM, points, algorithm="direct"):
     Independent verification/reporting path: evaluates the exact analytic
     field of the BDM charge representation through the C++ evaluator of
     ``radia.Field``.  This is the ONE sanctioned coupling point to
-    the vim result-dict internals (the same keys ``vim.Solve`` stores).
+    the vim result-dict internals (the same keys ``radia.Solve`` stores).
     """
     if not isinstance(demag, DemagOperator):
         raise TypeError("demag_field_from_solution: demag must be a vim.DemagOperator")

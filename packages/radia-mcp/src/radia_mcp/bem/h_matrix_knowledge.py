@@ -110,10 +110,11 @@ Reference (this folder):
 
 ```python
 import ngsolve as ng
+import radia
 from radia import vim
 
 with ng.TaskManager():
-    result = vim.Solve(
+    result = radia.Solve(
         mesh,
         mu_r=1000.0,
         H_ext=applied_field,

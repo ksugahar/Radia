@@ -967,7 +967,7 @@ def build_esrf_hdiv_iron(number: int, *, image: str | None = None) -> Any:
     Example 5 additionally supports the notebook's two mirror planes through
     ``image="+x-z"``.  The returned CAD is then the positive-x/positive-z
     quarter only; the matching IMA string must also be passed to
-    :func:`radia.vim.Solve`.  Keeping the reduction here, next to the exact
+    :func:`radia.Solve`.  Keeping the reduction here, next to the exact
     source CAD, prevents validation runners from drifting to a differently cut
     geometry.
     """

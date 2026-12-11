@@ -298,12 +298,12 @@ def solve_hdiv(coil_script="", vol_file="",
         _log(f"MAT:nonlinear BH ({len(bh_data)} pts) (HDiv-VIM)")
     topology = "tet" if n_tet else ("hex" if n_hex else "wedge")
     _log(f"SOLVE:backend=hdiv (FEEC HDiv-VIM BDM{hdiv_order}/{topology}); "
-         "convergence contract: radia.vim.Solve defaults")
+         "convergence contract: radia.Solve defaults")
     t_solve_start = time.perf_counter()
     with _TM():
         res = radia.Solve(iron, sources=[coil_container], demag_backend="hdiv")
     t_solve = time.perf_counter() - t_solve_start
-    # The HDiv dispatch returns the radia.vim.Solve dict and raises on
+    # The HDiv dispatch returns the radia.Solve dict and raises on
     # non-convergence, so reaching this point is the convergence evidence.
     # Report the solver's own residual, never a placeholder.
     n_iter = int(res["iters"])
@@ -316,7 +316,7 @@ def solve_hdiv(coil_script="", vol_file="",
         residual_tolerance = res.get("nonlinear_residual_tolerance")
     else:
         residual = None
-        residual_kind = "linear HDiv-VIM solve (radia.vim.Solve raises above its tolerance)"
+        residual_kind = "linear HDiv-VIM solve (radia.Solve raises above its tolerance)"
         residual_tolerance = None
     solver_label = "HDiv-VIM"
 
@@ -364,7 +364,7 @@ def solve_hdiv(coil_script="", vol_file="",
         "residual_kind": residual_kind,
         "residual_tolerance": residual_tolerance,
         "converged": converged,
-        "convergence_contract": "radia.vim.Solve defaults (HDiv-VIM)",
+        "convergence_contract": "radia.Solve defaults (HDiv-VIM)",
         "material": material,
         "mu_r": mu_r if is_linear else None,
         "current": current,

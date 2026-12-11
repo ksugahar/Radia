@@ -28,7 +28,7 @@ def main():
     record=dict(schema='mixed-omega.mmm-sphere-crosscheck.v1',passed=False)
     try:
         import radia
-        from radia.vim import Solve
+        from radia import Solve
         import radia._radia_pybind as native
         ng.SetNumThreads(1)
         assert ng.__version__=='6.2.2608'

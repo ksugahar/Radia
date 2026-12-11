@@ -263,7 +263,7 @@ def hdiv_mmm_engine():
     mesh = build_iron_mesh()
     h0 = MODEL["applied_b_t"] / MU0
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=MODEL["mu_r"],
             H_ext=ng.CF((0.0, h0, 0.0)),

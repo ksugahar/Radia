@@ -7,7 +7,7 @@ This is the HDiv counterpart of the MMPM cube benchmark used in the
   * 1 m x 1 m x 1 m cube, centered at the origin
   * structured pure-hex or pure-wedge mesh, N x N x N
   * applied field H0 = 200 kA/m in +z
-  * BDM1 HDiv-VIM solve through radia.vim.Solve
+  * BDM1 HDiv-VIM solve through radia.Solve
   * HACApK charge-Gram stats recorded from the solver result
 
 The script is intentionally in validation_test, not tests: useful sizes are
@@ -140,7 +140,7 @@ def _make_hex_cube(n: int, size: float):
 
 def _solve_with_retry(mesh, solve_kwargs: dict[str, Any], retries: int):
     import ngsolve as ng
-    from radia.vim import Solve
+    from radia import Solve
 
     last: Exception | None = None
     for attempt in range(1, retries + 1):
@@ -151,7 +151,7 @@ def _solve_with_retry(mesh, solve_kwargs: dict[str, Any], retries: int):
             if "GetTrafo lattice evaluation unstable" not in str(exc):
                 raise
             last = exc
-    raise RuntimeError(f"vim.Solve failed after {retries} retries: {last}") from last
+    raise RuntimeError(f"radia.Solve failed after {retries} retries: {last}") from last
 
 
 def run_case(args: argparse.Namespace, n: int, material: str, bh_table: list[list[float]]) -> dict[str, Any]:
@@ -390,7 +390,7 @@ def main() -> int:
         "problem": {
             "geometry": "1 m cube centered at origin",
             "mesh": f"structured pure {args.mesh_kind} N x N x N",
-            "method": "BDM1 HDiv-VIM via radia.vim.Solve",
+            "method": "BDM1 HDiv-VIM via radia.Solve",
             "H_ext_A_per_m": args.h_ext,
             "mu_r_linear": args.mu_r,
             "bh_table_source": bh_source,

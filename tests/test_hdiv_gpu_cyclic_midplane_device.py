@@ -4,13 +4,14 @@ Guards: `image="-z"` with `image_cyclic` and the azimuthal periodic trace on the
 combine a mirror with a rotation, on the dense route at BDM1 and BDM2.
 Assumes: an annular HEX yoke, a field along +z, a mesh that is the mirror of its upper half. The ring is the same device
 route with every image removed. The CPU reference is its exact dense operators of the same reduced space with the mass on
-the device's material rule, because the default mass rule of `vim.Solve` under-integrates these cells (1.3e-5 in the mean at
+the device's material rule, because the default mass rule of `radia.Solve` under-integrates these cells (1.3e-5 in the mean at
 order 2). This is parity of one discretization, not independent accuracy.
 The limits are PROPOSED detectors, not adopted criteria. The checked-mesh receipt gate is not under test and is bypassed
 for scratch meshes. Optional GPU lane: skips visibly unless RADIA_HDIV_NATIVE_TEST_DIR is set; a configured lane loads the
 binding through the provenance-checked loader.
 """
 
+import radia
 import contextlib
 import importlib.util
 import os

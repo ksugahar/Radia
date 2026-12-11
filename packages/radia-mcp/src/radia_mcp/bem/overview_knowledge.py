@@ -1,5 +1,6 @@
 """BEM/MoM overview, decision tree, and lab stack."""
 
+import radia
 from radia_mcp.common.topics import overview_topic
 
 LAB_STACK = r"""
@@ -99,7 +100,7 @@ DECISION_TREE = r"""
 
 3. Which OPERATOR owns the solve?
    ├── HDiv-VIM magnetic material
-   │   → use vim.Solve / vim.HDivSolver.Solve named solver and Gram options
+   │   → use radia.Solve / vim.HDivSolver.Solve named solver and Gram options
    │   → HACApK compresses charge-Gram operators where that route selects it
    ├── PEEC or ngsolve.bem
    │   → use that formulation's named solver/preconditioner API

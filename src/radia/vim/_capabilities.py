@@ -7,6 +7,7 @@ derive one order from the other with an ad-hoc arithmetic rule.
 """
 from __future__ import annotations
 
+import radia
 from dataclasses import dataclass
 
 
@@ -17,7 +18,7 @@ class HDivCapability:
     hdiv_order: int
     geometry_orders: tuple[int, ...]
     recommended_geometry_order: int
-    # False for spaces that build a charge operator but are not a vim.Solve
+    # False for spaces that build a charge operator but are not a radia.Solve
     # order (broken RT0, the material-topology space).
     production_solve: bool = True
 
@@ -33,7 +34,7 @@ _CAPABILITIES = (
     # constant normal jump per facet, on straight affine TETs or HEXes.  It is
     # the operator space of radia.topology_optimization (DemagOperator on
     # HDiv(order=0, discontinuous=True)) and NOT a production solve order:
-    # vim.Solve refuses order 0.  The body-fitted solve is BDM1/BDM2.
+    # radia.Solve refuses order 0.  The body-fitted solve is BDM1/BDM2.
     HDivCapability(3, "tet", 0, (1,), 1, production_solve=False),
     HDivCapability(3, "tet", 1, (1, 2), 2),
     HDivCapability(3, "tet", 2, (1, 2), 2),

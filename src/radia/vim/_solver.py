@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import radia
 from math import pi
 
 from ._hysteresis import PlayHysteresisMaterial, SolveHysteresis
@@ -12,7 +13,7 @@ from ._vim import _require_curve_order
 class HDivSolver:
     """Own one 3D mesh and reuse its HDiv space and ChargeGram.
 
-    ``vim.Solve`` remains the convenient one-shot API.  Use this object for
+    ``radia.Solve`` remains the convenient one-shot API.  Use this object for
     load sweeps, nonlinear studies, history stepping, and coupled-body solves;
     geometry-only operators stay private to the object instead of travelling
     through result dictionaries.

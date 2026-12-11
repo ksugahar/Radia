@@ -942,7 +942,7 @@ def hdiv_vim(topic: str = "overview") -> str:
     Newton; cube & C-yoke <1-3% vs shipped Radia in ~6 iters), distorted-mesh mu_r-independence,
     CURVED + high-order (demag exact; field accuracy-per-DOF ~10-30x vs flat Radia), and SYMMETRY
     models 1/2,1/4,1/8 (loops automatic + image-method demag).  Production entry
-    radia.vim.Solve; the C++ _ChargeGramHMatrix kernel is the SOLE demag operator (the
+    radia.Solve; the C++ _ChargeGramHMatrix kernel is the SOLE demag operator (the
     dense Python Gram path + the analytic_gram/wilton_surface kwargs were REMOVED 2026-06-23).
     TaskManager is assumed: shared HACApK build paths and long C++ solve loops stand up or reuse
     NGSolve RegionTaskManager; direct diagnostic `.matvec()` calls plus Python/NGSolve assembly
@@ -1018,7 +1018,7 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
     MATERIAL REGION ONLY -- no air mesh, no Kelvin shell, no PML -- and
     this tool solves the open-boundary
     demagnetization problem on it with the charge-Gram H-matrix
-    (`radia.vim.Solve`).  Because the operator is an integral equation,
+    (`radia.Solve`).  Because the operator is an integral equation,
     changing the body only re-meshes the body: the optimization loop
     never pays for air remeshing or air DOFs.
 
@@ -1033,7 +1033,7 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
     volume-fraction Exodus carries one named material region per Sculpt
     block with a conformal interface; pass `mu_r` as
     "core=1000,shell=50" to give each its own permeability (the underlying
-    `vim.Solve` takes the same `{material: mu_r}` mapping).  A scalar
+    `radia.Solve` takes the same `{material: mu_r}` mapping).  A scalar
     applies to every region.
 
     Args:
@@ -1086,6 +1086,7 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
                                          f"'name=value,...', got {mu_r!r}"})
     try:
         import ngsolve as ng
+        import radia
         from radia import vim
     except ImportError as exc:
         return _json.dumps({"status": "error", "kind": "environment",
@@ -1106,7 +1107,7 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
                                  f"material exactly once; missing="
                                  f"{missing} unknown={unknown} "
                                  f"mesh_materials={present}"})
-            result = vim.Solve(mesh, mu_r=mu_arg,
+            result = radia.Solve(mesh, mu_r=mu_arg,
                                H_ext=ng.CF(tuple(h_vec)),
                                order=int(order), tol=float(tol))
             volumes = {mat: float(ng.Integrate(

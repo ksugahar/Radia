@@ -22,7 +22,7 @@ import pytest
 pytest.importorskip("ngsolve")
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "vim_legacy"))
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 import ngsolve as ng  # noqa: E402
 
 

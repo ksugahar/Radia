@@ -10,7 +10,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
 from netgen.occ import Box, Pnt, OCCGeometry  # noqa: E402
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 
 
 def _solve(mesh, direction, mu_r):

@@ -336,7 +336,7 @@ the fast test lane. The obsolete `RADIA_HDIV_HEX_CACHE_STATS` alias was removed.
 | Preconditioner A/B | Explicit `preconditioner` argument | Energy-Newton defaults to the componentwise maximum of the reference-mass and tangent diagonals. The result policy records when tangent scaling is active. |
 
 The native `stats()` surface records every effective C++ cache, quadrature,
-image-block, profiling, and MKL-thread choice. `vim.Solve` already embeds that
+image-block, profiling, and MKL-thread choice. `radia.Solve` already embeds that
 dictionary as `hmat_stats`, while the resolved Python preconditioner decision
 is carried separately. Thus a successful solve no longer leaves a hidden
 release-relevant HDiv path unreported. A/B validation must use subprocesses
@@ -651,7 +651,7 @@ a 1 GiB cap, #3 used 569.53125 MiB and took 95.50 s to materialize.  It gives
 relative, and the linear material recovery converges in 58 iterations to
 `9.59e-10` true residual with `4.48e-8` coefficient recovery error.
 
-The public `vim.Solve` path was also profiled on the same response mesh with
+The public `radia.Solve` path was also profiled on the same response mesh with
 `gram_backend="exact-dense"`, order 2, curve order 2, eight threads, and the
 same explicit 1 GiB cap.  Its zero-load setup completed in 149.71 s (149.16 s
 charge-Gram stage), used no H-matrix statistics, and required zero linear
@@ -770,7 +770,7 @@ Periodic low-order coupling; high-order Kelvin `auto` selects BDDC above
 | Priority | Item | Acceptance criterion |
 |---|---|---|
 | Resolved (2026-09-08, Sugahara) | Full-versus-IMA `radia.Field` roundoff | The curved TET BDM2 check passes at 10 eps and the HEX Gram ENERGY at 10 eps: the image-folded block and the explicit mirrored-neighbour block integrate the same pair.  The two HEX FIELD checks sit at `2.2e-14` and `5.7e-14`.  That is not the directed symmetrization -- with Neumaier-compensated subdomain accumulation the block no longer depends on the summation order -- but the per-term rounding of a numerical 6^6-point pair rule whose full and image evaluations traverse the reference domain in different node orders (map-of-mirrored-nodes against reflect-then-map).  Summed over ~1e6 terms that floor is `sqrt(n_points) eps`, which for this computation IS machine precision; Sugahara accepted it as such on 2026-09-08 and the tests guard `1.2e-13` with the derivation written into them.  A future exact-arithmetic claim would need a canonical pair orientation making the two traversals bit-identical, or an analytic near rule for affine pairs. |
-| Resolved (2026-09-07) | Remove production RT0 | The public `vim.Solve` refuses order 0 with a message naming the only legitimate use (test locked).  The order-0 capability rows stay because broken RT0 is the material-topology operator space of `radia.topology_optimization` (`HDiv(order=0, discontinuous=True)` through `DemagOperator`), which is a different contract from a production solve; the capability table says so. |
+| Resolved (2026-09-07) | Remove production RT0 | The public `radia.Solve` refuses order 0 with a message naming the only legitimate use (test locked).  The order-0 capability rows stay because broken RT0 is the material-topology operator space of `radia.topology_optimization` (`HDiv(order=0, discontinuous=True)` through `DemagOperator`), which is a different contract from a production solve; the capability table says so. |
 | P1 | Nonlinear C-yoke memory evidence | Four-level accuracy and repeated timing are closed on historical_cpu_worker and compute-host for `v4.95.71`. Add measured process peak memory to a future scaling campaign before making a memory-efficiency claim. reduced-A remains an independent third-formulation audit rather than the primary production route. |
 | P1 | ESRF #3 H-matrix three-engine evidence | Run the repaired `leaf=64` operator on development/build host or compute-host through the tracked nonlinear three-engine runner. Require all three engines to converge, no HDiv Gram-curvature breakdown, and pairwise field RMS within the runner's stated limit. |
 | #6 closed (2026-09-08), #7 open | ESRF #6 and #7 three-engine evidence | Run the new coil-yoke runner from the released native wheel on development/build host or compute-host. Require all three nonlinear formulations to converge, retain every input mesh/source hash, and meet the core-stencil RMS acceptance limit. |
@@ -818,7 +818,7 @@ worktree, then repeated with the exact `v4.95.70` timing wheel and the final
   `1.6020e-10` true relative residual. The real Example #6 diagnostic gives
   28 iterations and `5.3061e-8` at 705,838 DoFs with a uniform `1e-6` gauge;
   the released-wheel three-engine rerun remains open.
-- exact-dense ChargeGram entry, public `DemagOperator`/`vim.Solve`, and
+- exact-dense ChargeGram entry, public `DemagOperator`/`radia.Solve`, and
   configured-principal-submatrix semantics: 9 tests PASS in 5.87 s on validation host;
 - ESRF #3 exact-dense material diagnostic: PASS under its explicit 1 GiB cap.
   The historical parallel H-matrix failure at PCG iteration zero is explained

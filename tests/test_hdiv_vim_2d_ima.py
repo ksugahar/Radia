@@ -5,6 +5,7 @@ import ngsolve as ng
 import pytest
 from ngsolve.meshes import MakeStructured2DMesh
 
+import radia
 from radia import vim
 
 
@@ -29,9 +30,9 @@ def test_planar_quad_image_solve_and_field_match_full_to_roundoff(
     applied = ng.CoefficientFunction(field)
     probes = np.array([[2.0, 0.0], [1.5, 0.3], [0.2, 1.5]])
     with ng.TaskManager():
-        full = vim.Solve(
+        full = radia.Solve(
             _full_square(), order=order, mu_r=100.0, H_ext=applied, tol=1e-13)
-        half = vim.Solve(
+        half = radia.Solve(
             _right_half_square(), order=order, mu_r=100.0,
             H_ext=applied, image=image, tol=1e-13)
         full_field = full["body"].H_at(probes, full["m"])
@@ -55,7 +56,7 @@ def test_planar_quad_image_solve_and_field_match_full_to_roundoff(
 def test_charge_gram_exposes_only_persistent_operator_bindings():
     """The topology-resending pybind surface is intentionally not backward compatible."""
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             _right_half_square(), mu_r=100.0,
             H_ext=ng.CoefficientFunction((1.0, 0.0)), image="-x")
     gram = result["body"].G

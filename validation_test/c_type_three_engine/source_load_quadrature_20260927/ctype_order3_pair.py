@@ -64,7 +64,7 @@ def main():
                "coil": coil_manifest, "controls": {"mu_r": 1000.0, "bonus_intorder": 4,
                                                    "reduced_a_solver": "direct",
                                                    "source_trace_tolerance": 0.05},
-               "hdiv_note": "vim.Solve accepts BDM1/BDM2 only; stored BDM2 is the fixed reference",
+               "hdiv_note": "radia.Solve accepts BDM1/BDM2 only; stored BDM2 is the fixed reference",
                "acceptance": "HOLD: diagnostic, not three-engine acceptance", "runs": {}}
 
     def save():

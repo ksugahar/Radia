@@ -380,7 +380,7 @@ def _cpu_solve(path, order, **kw):
     radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
-        result = vim.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)
+        result = radia.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)
     return result, np.asarray(result["_m_coefficients"], dtype=np.float64)
 
 

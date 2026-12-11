@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import radia
 import importlib.util
 import json
 import os
@@ -177,7 +178,7 @@ def test_hybrid_undulator_hdiv_profile_separates_source_from_gram_setup():
     assert "source-field-compare" in text
     assert "--source-field-algorithm" in text
     assert "charge_gram_wall_s" in text
-    assert "vim.Solve(" in text
+    assert "radia.Solve(" in text
     assert "--gram-backend" in text
     assert "--exact-dense-memory-mb" in text
 

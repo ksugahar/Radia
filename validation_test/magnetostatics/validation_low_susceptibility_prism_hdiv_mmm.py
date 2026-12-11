@@ -19,6 +19,7 @@ from netgen.csg import CSGeometry, OrthoBrick, Pnt
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+import radia
 from radia import vim  # noqa: E402
 from radia.analytical_formulas import (  # noqa: E402
     linear_prism_average_flux_density,
@@ -82,7 +83,7 @@ def solve_level(maxh_m: float) -> dict[str, object]:
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=maxh_m))
 
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=MU_R,
             H_ext=ng.CoefficientFunction((H_EXT_A_PER_M, 0.0, 0.0)),

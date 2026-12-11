@@ -1,8 +1,9 @@
 """Golden: the HDiv-VIM 2D planar layer adopts the SHARED separate-body permanent-magnet source
-(radia.vim.Solve magnets=, via the shared planar_charges.magnet_field_cf).
+(radia.Solve magnets=, via the shared planar_charges.magnet_field_cf).
 
 A rigid PM disk magnetises a nearby soft-iron disk. Also: no magnet + no applied field -> M ~ 0.
 """
+import radia
 import numpy as np
 import pytest
 
@@ -10,7 +11,7 @@ ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen")
 from netgen.geom2d import SplineGeometry
 
-from radia.vim import Solve
+from radia import Solve
 
 MU0 = 4e-7 * np.pi
 A = 1.0
@@ -44,7 +45,7 @@ def test_hdiv_vim_no_source_gives_zero():
 
 
 def test_hdiv_vim_magnets_3d_rejected():
-    """magnets= is 2D-only in vim.Solve -- a 3D mesh must fail loud."""
+    """magnets= is 2D-only in radia.Solve -- a 3D mesh must fail loud."""
     pytest.importorskip("netgen.occ")
     from netgen.occ import Box, OCCGeometry
     with ng.TaskManager():

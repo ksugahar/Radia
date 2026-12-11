@@ -14,6 +14,7 @@ soft fringe.
 """
 from __future__ import annotations
 
+import radia
 from dataclasses import dataclass
 
 import numpy as np
@@ -73,7 +74,7 @@ class FFAGCyclicHDivExcitation:
     """One physically complete source and solve options for an FFAG quotient.
 
     ``source`` is deliberately a *full-ring* finite-filament source.  The
-    cyclic images supplied to :func:`radia.vim.Solve` represent repeated iron
+    cyclic images supplied to :func:`radia.Solve` represent repeated iron
     magnetization charges, not repeated impressed coils.  Keeping them in one
     immutable object prevents a sector solve and native orbit tracking from
     accidentally using different current systems.
@@ -119,7 +120,7 @@ class FFAGCyclicHDivExcitation:
         return self.contract.fold
 
     def solve_kwargs(self):
-        """Return the coupled coil/iron options for ``vim.Solve``.
+        """Return the coupled coil/iron options for ``radia.Solve``.
 
         The caller owns ``ngsolve.TaskManager`` and material/solver options;
         this method owns only the source and rotational-periodicity contract.

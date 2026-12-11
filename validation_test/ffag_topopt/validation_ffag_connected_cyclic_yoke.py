@@ -168,12 +168,12 @@ def run_validation(args):
     ng.SetNumThreads(args.threads)
     with ng.TaskManager():
         radia.UtiDelAll()
-        full_result = vim.Solve(
+        full_result = radia.Solve(
             full, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
             curve_order=args.geometry_order, tol=args.solve_tol)
         radia.UtiDelAll()
-        sector_result = vim.Solve(
+        sector_result = radia.Solve(
             sector, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, image_cyclic=args.fold,
             cyclic_periodic_boundaries=("periodic_min", "periodic_max"),

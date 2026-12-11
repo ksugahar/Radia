@@ -108,11 +108,11 @@ def test_hex_antisymmetric_image_plane_matches_full_cube():
     with ng.TaskManager():
         full = _hexbox(-A, A, -A, A, -A, A, 2, 2, 2)
         half = _hexbox(-A, A, -A, A, 0.0, A, 2, 2, 1)
-        r_full = vim.Solve(full, mu_r=MU_R, H_ext=Hz)
-        r_half = vim.Solve(half, mu_r=MU_R, H_ext=Hz, image='-z')     # z perpendicular to Hz -> '-'
+        r_full = radia.Solve(full, mu_r=MU_R, H_ext=Hz)
+        r_half = radia.Solve(half, mu_r=MU_R, H_ext=Hz, image='-z')     # z perpendicular to Hz -> '-'
         # the half cube spans x in [-A, A], so an x=0 image would overlap its own mirror
         with pytest.raises(ValueError, match="crosses the image plane x=0"):
-            vim.Solve(half, mu_r=MU_R, H_ext=Hz, image='+x')
+            radia.Solve(half, mu_r=MU_R, H_ext=Hz, image='+x')
     rel_mz = abs(r_half["M_avg"][2] - r_full["M_avg"][2]) / max(abs(r_full["M_avg"][2]), 1e-30)
     assert rel_mz < 5e-3, \
         f"hex half image='-z' Mz {r_half['M_avg'][2]:.6g} != full {r_full['M_avg'][2]:.6g} (rel {rel_mz:.2e})"
@@ -176,9 +176,9 @@ def test_hex_mixed_symmetric_antisymmetric_image_planes():
     Hz = ng.CoefficientFunction((0.0, 0.0, H0))
     radia.UtiDelAll()
     with ng.TaskManager():
-        full = vim.Solve(_hexbox(-A, A, -A, A, -A, A, 4, 4, 4), mu_r=MU_R, H_ext=Hz)
-        qtr = vim.Solve(_hexbox(0.0, A, -A, A, 0.0, A, 2, 4, 2), mu_r=MU_R, H_ext=Hz, image='+x-z')
-        octa = vim.Solve(_hexbox(0.0, A, 0.0, A, 0.0, A, 2, 2, 2), mu_r=MU_R, H_ext=Hz, image='+x+y-z')
+        full = radia.Solve(_hexbox(-A, A, -A, A, -A, A, 4, 4, 4), mu_r=MU_R, H_ext=Hz)
+        qtr = radia.Solve(_hexbox(0.0, A, -A, A, 0.0, A, 2, 4, 2), mu_r=MU_R, H_ext=Hz, image='+x-z')
+        octa = radia.Solve(_hexbox(0.0, A, 0.0, A, 0.0, A, 2, 2, 2), mu_r=MU_R, H_ext=Hz, image='+x+y-z')
     for r, name in [(qtr, '+x-z'), (octa, '+x+y-z')]:
         assert abs(r["M_avg"][0]) < 1.0 and abs(r["M_avg"][1]) < 1.0, \
             f"{name} full-domain transverse M_avg {r['M_avg'][:2]} should be ~0 (odd component cancels)"

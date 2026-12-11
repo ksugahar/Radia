@@ -72,7 +72,7 @@ def solve_shield(design: MagneticShieldDesign, *, order=1, tolerance=1e-9):
     import ngsolve as ng
     import radia.vim as vim
     mesh=build_plate_mesh(design); applied=np.asarray(design.applied_h,dtype=float)
-    result=vim.Solve(mesh,mu_r=design.mu_r,H_ext=ng.CF(tuple(applied)),order=order,tol=tolerance)
+    result=radia.Solve(mesh,mu_r=design.mu_r,H_ext=ng.CF(tuple(applied)),order=order,tol=tolerance)
     scattered=np.asarray(radia.Field(result, "h",np.asarray(design.probes),algorithm="direct"),dtype=float)
     total=scattered+applied
     direction=applied/np.linalg.norm(applied)

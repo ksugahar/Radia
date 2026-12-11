@@ -11,7 +11,6 @@ import radia.vim as vim
 
 def test_ngsolve_style_hdiv_vim_names_are_public():
     for name in (
-        "Solve",
         "HDivSolver",
         "DemagOperator",
         "H1HodgeDemagOperator",
@@ -34,9 +33,9 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
 def test_permanent_magnet_api_exposes_all_four_production_levels():
     import inspect
 
-    assert "B_r" in inspect.signature(vim.Solve).parameters
+    assert "B_r" in inspect.signature(radia.Solve).parameters
     assert callable(radia.MagnetizationSource)       # fixed/given M
-    assert callable(vim.Solve)                     # linear-recoil B_r + mu_r
+    assert callable(radia.Solve)                     # linear-recoil B_r + mu_r
     assert callable(radia.PlayHysteresisMaterial)    # simplified Play
     assert callable(radia.SolveHysteresis)
     assert callable(vim.EnergyStopMaterial)        # full B-input EnergyStop
@@ -70,7 +69,7 @@ def test_public_soft_iron_order_uses_bdm_terminology():
 def test_public_chargegram_leaf_defaults_are_high_order_safe():
     import inspect
 
-    assert inspect.signature(vim.Solve).parameters["leaf"].default == 64
+    assert inspect.signature(radia.Solve).parameters["leaf"].default == 64
     assert inspect.signature(vim.HDivSolver).parameters["leaf"].default == 64
     assert inspect.signature(radia.SolveHysteresis).parameters["leaf"].default == 64
     assert inspect.signature(vim.ChargeGram).parameters["leafsize"].default == 64

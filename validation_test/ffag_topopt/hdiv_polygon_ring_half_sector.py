@@ -67,6 +67,7 @@ def main():
     parser.add_argument('--order', type=int, choices=(1, 2), default=2)
     args = parser.parse_args()
     import ngsolve as ng
+    import radia
     from radia import vim
     mu_r, applied = 10.0, 1e5
     start = time.perf_counter()
@@ -79,7 +80,7 @@ def main():
         half_sector(path, args.stations, args.fold, args.chord, args.radial, args.height)
         mesh = ng.Mesh(str(path))
         with ng.TaskManager():
-            result = vim.Solve(mesh, mu_r=mu_r, H_ext=ng.CF((0, 0, applied)), order=args.order, tol=1e-10, image='-z', image_cyclic=args.fold,
+            result = radia.Solve(mesh, mu_r=mu_r, H_ext=ng.CF((0, 0, applied)), order=args.order, tol=1e-10, image='-z', image_cyclic=args.fold,
                                cyclic_periodic_boundaries=('sector_low', 'sector_high'))
         record.update(elements=mesh.ne, volume=ng.Integrate(ng.CF(1.0), mesh), ndof=int(result['ndof']), mean_m=[float(v) for v in result['M_avg']],
                       mean_mz=float(result['M_avg'][2]), elapsed_seconds=time.perf_counter() - start)

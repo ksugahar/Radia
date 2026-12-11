@@ -63,10 +63,10 @@ def test_prescribed_source_coupling_equals_explicit_native_field_and_stays_fixed
     original = source._coefficients.copy()
 
     with ng.TaskManager():
-        coupled = vim.Solve(
+        coupled = radia.Solve(
             iron_mesh, mu_r=20.0, magnetization_sources=source,
             order=1, tol=1.0e-9)
-        explicit = vim.Solve(
+        explicit = radia.Solve(
             iron_mesh, mu_r=20.0, H_ext=source.field_cf,
             order=1, tol=1.0e-9)
 
@@ -96,7 +96,7 @@ def test_prescribed_sources_superpose_and_same_mesh_is_rejected():
     assert np.allclose(actual, expected, rtol=5.0e-14, atol=1.0e-8)
 
     with ng.TaskManager(), pytest.raises(ValueError, match="separate mesh"):
-        vim.Solve(pm_mesh, mu_r=20.0, magnetization_sources=source_z, order=1)
+        radia.Solve(pm_mesh, mu_r=20.0, magnetization_sources=source_z, order=1)
 
 
 def test_prescribed_source_geometry_only_path_covers_production_3d_elements():

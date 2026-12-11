@@ -78,7 +78,7 @@ def _mean_mz(mesh, *, H_ext=None, material="pole", **kw):
     radia.UtiDelAll()
     if H_ext is None:
         H_ext = ng.CF((0.0, 0.0, H0))
-    result = vim.Solve(mesh, mu_r=MU_R, H_ext=H_ext, order=1, tol=1e-9, **kw)
+    result = radia.Solve(mesh, mu_r=MU_R, H_ext=H_ext, order=1, tol=1e-9, **kw)
     region = mesh.Materials(material)
     volume = float(ng.Integrate(ng.CF(1.0), mesh, definedon=region))
     return float(ng.Integrate(result["gfM"][2], mesh, definedon=region)) / volume

@@ -13,7 +13,7 @@ def test_hdiv_energy_newton_deep_saturation(request):
     """
     ng = pytest.importorskip("ngsolve")
     occ = pytest.importorskip("netgen.occ")
-    from radia.vim import Solve
+    from radia import Solve
 
     fields = [0, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 3e4, 1e5, 3e5, 1e6]
     flux = [0, 0.30, 0.60, 1.0, 1.45, 1.7, 1.9, 2.0, 2.05, 2.1, 2.15, 2.25, 2.5]

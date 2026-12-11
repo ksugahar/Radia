@@ -317,7 +317,7 @@ Load-only changes (air volume or face-flux load, iron Hodge projection,
 whole mixed-solver bonus, exact Kelvin exterior source) move gap-core B by
 less than 1e-6.  Raising the response order does move it: on Radia 5.0.1
 reduced-A vs mixed Omega goes from 0.162% at p = 2 to 0.052% at p = 3, while
-HDiv BDM2 (the highest order `vim.Solve` accepts) stays about 0.1% from
+HDiv BDM2 (the highest order `radia.Solve` accepts) stays about 0.1% from
 both.  The ~0.15% mixed Omega discrepancy on this mesh is response
 discretization.  One mesh only; details and element-wise error maps are in
 that folder.

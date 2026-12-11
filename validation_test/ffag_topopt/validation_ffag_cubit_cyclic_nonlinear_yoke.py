@@ -253,9 +253,9 @@ def run_validation(args):
     started = time.perf_counter()
     with ng.TaskManager():
         radia.UtiDelAll()
-        full_result = vim.Solve(full, **options)
+        full_result = radia.Solve(full, **options)
         radia.UtiDelAll()
-        sector_result = vim.Solve(
+        sector_result = radia.Solve(
             sector, image_cyclic=args.fold,
             cyclic_periodic_boundaries=("periodic_min", "periodic_max"),
             **options)

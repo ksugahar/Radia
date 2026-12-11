@@ -11,6 +11,7 @@ from __future__ import annotations
 
 __all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "prepare_hdiv_device_setup"]
 
+import radia
 import base64
 from importlib import metadata
 from pathlib import PureWindowsPath
@@ -913,7 +914,7 @@ class _DeviceImages:
         return _hdiv_space_with_image_constraints(mesh, order, [], self.periodic)[0]
 
     def checked_terms(self, mesh, order, family):
-        """Native Gram terms, or ``None``, after the ``vim.Solve`` mesh checks of a space without a compressed trace."""
+        """Native Gram terms, or ``None``, after the ``radia.Solve`` mesh checks of a space without a compressed trace."""
         if self.terms is None:
             return None
         if self.periodic and family != _HEX:
@@ -935,7 +936,7 @@ class _DeviceImages:
 
 
 def _device_image_terms(image=None, image_cyclic=None, image_cyclic_alternating=False):
-    """Mirror and cyclic terms of the device Gram, in the ``vim.Solve`` order and semantics.
+    """Mirror and cyclic terms of the device Gram, in the ``radia.Solve`` order and semantics.
 
     Returns ``None`` without images, else the int32 masks (bits 1 x, 2 y, 4 z), float64 signs
     and, for a cyclic list, the float64 rotation angles about +z. A mirror and a cyclic list
@@ -1242,7 +1243,7 @@ def _fe_sources(mesh, fes):
 
 
 def _applied_source(fespace, uniform, applied_field):
-    """The weak source: ``uniform @ H`` of a constant H in A/m, or the ``vim.Solve`` form of a CoefficientFunction."""
+    """The weak source: ``uniform @ H`` of a constant H in A/m, or the ``radia.Solve`` form of a CoefficientFunction."""
     import sys
     import numpy as np
     # A CoefficientFunction exists only once NGSolve is loaded; a constant field needs no NGSolve.

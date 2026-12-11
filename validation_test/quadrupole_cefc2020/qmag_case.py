@@ -89,7 +89,7 @@ def b_perp(field: np.ndarray) -> np.ndarray:
 
 
 def load_bh_table(path: Path = BH_PATH) -> list[list[float]]:
-    """The iron law as the ``[[H A/m, B T], ...]`` table consumed by ``vim.Solve(bh_table=...)``."""
+    """The iron law as the ``[[H A/m, B T], ...]`` table consumed by ``radia.Solve(bh_table=...)``."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if payload.get("columns") != ["H_A_per_m", "B_T"]:
         raise ValueError(f"{path}: expected columns [H_A_per_m, B_T], got {payload.get('columns')}")

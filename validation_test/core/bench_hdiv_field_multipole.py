@@ -50,7 +50,7 @@ def main():
     mesh = ng.Mesh(str(args.mesh))
     probes = 1.5 + np.random.default_rng(2048).random((args.count, 3))
     with ng.TaskManager():
-        state, setup_time = timed(lambda: vim.Solve(
+        state, setup_time = timed(lambda: radia.Solve(
             mesh, H_ext=ng.CF((0., 0., 1e5)), order=1, gram_eps=1e-10, tol=1e-11, mu_r=11.))
         near = _materialize_field_evaluator(state)
         direct_cpu, direct_seconds = timed(lambda: radia.Field(state, "h", probes, algorithm="direct"))

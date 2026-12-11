@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
+import radia
 from radia import vim
 from radia.vim import _image
 
@@ -59,7 +60,7 @@ def _yoke(path, cells, fold, levels, *, ring=False, inner=0.03, outer=0.05):
 
 def _solve(mesh, order, **images):
     with ng.TaskManager():
-        return vim.Solve(mesh, mu_r=MU_R, H_ext=ng.CoefficientFunction((0, 0, 1e5)), order=order, tol=1e-10, **images)
+        return radia.Solve(mesh, mu_r=MU_R, H_ext=ng.CoefficientFunction((0, 0, 1e5)), order=order, tol=1e-10, **images)
 
 
 @pytest.fixture(scope="module")
