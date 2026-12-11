@@ -69,6 +69,8 @@
 | `ObjCnt` | Use `Compound(members)` for owning sources |
 | `UtiDel` / `UtiDelAll` | Release owning objects by dropping their Python references |
 | `vim.MeshSoftIron` / `vim.VolSoftIron` | `radia.SoftIron(mesh_or_path, ...)` |
+| `planar_charges.exterior_field` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
+| `planar_charges.maxwell_force` / `maxwell_torque` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
