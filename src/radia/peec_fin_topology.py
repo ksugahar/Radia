@@ -225,8 +225,8 @@ def build_hybrid_surface_topology_from_straight_prism_step(
         _as_closed_ccw,
         analyze_section,
         graded_lane_arclengths,
-        outline_arclength,
-        outline_points_at,
+        _outline_arclength,
+        _outline_points_at,
     )
 
     if n_peri < 4 or n_stations < 3 or cad_units_per_meter <= 0:
@@ -275,8 +275,8 @@ def build_hybrid_surface_topology_from_straight_prism_step(
             # The same normalised arc-length positions are applied to every
             # station; constant section is asserted below anyway.
             closed = _as_closed_ccw(outline_m)
-            _, per = outline_arclength(closed)
-            uv_m = outline_points_at(closed, lane_fraction * per)
+            _, per = _outline_arclength(closed)
+            uv_m = _outline_points_at(closed, lane_fraction * per)
             ring = np.column_stack((uv_m[:, 0], uv_m[:, 1],
                                     np.full(n_peri, z / cad_units_per_meter)))
         else:

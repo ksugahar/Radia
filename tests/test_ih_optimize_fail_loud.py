@@ -22,7 +22,7 @@ class Context:
 
 
 def optimizer(monkeypatch, outcome, objective_fn=None):
-    monkeypatch.setattr("radia.ih_optimize.build_coil_from_spec", lambda _spec: object())
+    monkeypatch.setattr("radia.ih_optimize._build_coil_from_spec", lambda _spec: object())
     return IHOptimizer(
         Context(outcome), lambda _history: SPEC, objective_fn=objective_fn
     )

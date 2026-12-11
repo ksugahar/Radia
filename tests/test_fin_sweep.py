@@ -12,11 +12,11 @@ from radia.fin_section import analyze_section, resample_outline
 from radia.fin_sweep import (
     StationOutline,
     _is_straight_prism,
-    align_outline_origin,
+    _align_outline_origin,
     align_station_origins,
     build_fin_graph,
     parallel_transport_frames,
-    probe_points_3d,
+    _probe_points_3d,
     station_outlines_from_step,
 )
 
@@ -70,12 +70,12 @@ def test_parallel_transport_frames_are_orthonormal_and_smooth():
 def test_origin_registration_recovers_a_cyclic_shift():
     ref = resample_outline(_beak_outline(1.0), 1024)
     shifted = np.roll(ref, 137, axis=0)
-    aligned, shift = align_outline_origin(ref, shifted)
+    aligned, shift = _align_outline_origin(ref, shifted)
     assert shift == (1024 - 137) % 1024 or np.allclose(aligned, ref)
     assert np.allclose(aligned, ref)
     # slightly different section (fin shortened) still registers near zero
     other = np.roll(resample_outline(_beak_outline(0.7), 1024), 300, axis=0)
-    aligned, _ = align_outline_origin(ref, other)
+    aligned, _ = _align_outline_origin(ref, other)
     assert np.linalg.norm(aligned[0] - ref[0]) < 0.3e-3
 
 
@@ -127,7 +127,7 @@ def test_curved_sweep_lifts_rings_with_the_frame():
     ext = stations[0].to_xyz(f0.fin.extremity[None, :])[0]
     assert ext[2] > stations[0].centroid[2] + 3.9e-3
     assert len(result.graph.branches) == (n_st - 1) * 48 + (n_st - 2) * 48
-    probe = probe_points_3d(f0, stations[0], offset=1e-3, n=5)
+    probe = _probe_points_3d(f0, stations[0], offset=1e-3, n=5)
     assert probe.shape == (5, 3)
     normal0 = np.cross(stations[0].u_hat, stations[0].v_hat)
     assert np.max(np.abs((probe - stations[0].centroid) @ normal0)) < 1e-9
@@ -178,21 +178,21 @@ def test_cad_unit_scale_is_resolved_for_both_lab_numbering_conventions():
     """Every lab STEP declares millimetre in its header whatever its
     numbers mean, so only the extent can decide -- and it must."""
     from radia._b3d_shim import import_step
-    from radia.fin_sweep import resolve_cad_units_per_meter
+    from radia.fin_sweep import _resolve_cad_units_per_meter
 
     millimetre_numbered = import_step(
         str(FIXTURES / "beak_fin_straight.step")).solids()[0]
     metre_numbered = import_step(
         str(GOLDEN / "rect_torus_lofted_united.step")).solids()[0]
 
-    assert resolve_cad_units_per_meter(millimetre_numbered) == 1000.0
-    assert resolve_cad_units_per_meter(metre_numbered) == 1.0
+    assert _resolve_cad_units_per_meter(millimetre_numbered) == 1000.0
+    assert _resolve_cad_units_per_meter(metre_numbered) == 1.0
 
 
 def test_cad_unit_scale_refuses_an_ambiguous_extent():
     """A conductor of a few CAD units is plausible at BOTH scales; the
     resolver must say so instead of silently picking one."""
-    from radia.fin_sweep import resolve_cad_units_per_meter
+    from radia.fin_sweep import _resolve_cad_units_per_meter
 
     class _Corner:
         def __init__(self, v):
@@ -207,17 +207,17 @@ def test_cad_unit_scale_refuses_an_ambiguous_extent():
             return _Box()
 
     with pytest.raises(ValueError, match="ambiguous"):
-        resolve_cad_units_per_meter(_Solid())
+        _resolve_cad_units_per_meter(_Solid())
 
 
 def test_auto_resolution_measures_the_beak_tip_and_sizes_the_lanes():
     from radia.fin_sweep import (
         LANE_SPACING_PER_TIP_RADIUS,
         OUTLINE_SAMPLES_PER_LANE,
-        auto_fin_resolution,
+        _auto_fin_resolution,
     )
 
-    auto = auto_fin_resolution(FIXTURES / "beak_fin_straight.step")
+    auto = _auto_fin_resolution(FIXTURES / "beak_fin_straight.step")
     measured = auto["measured"]
 
     # Fixture geometry recovered from CAD alone, with no unit argument.
@@ -237,10 +237,10 @@ def test_auto_resolution_measures_the_beak_tip_and_sizes_the_lanes():
 def test_station_count_follows_the_section_change_not_the_sweep_length():
     """A prismatic fin is insensitive to the station count; a tapered one
     is not, and only the taper may raise it."""
-    from radia.fin_sweep import STATION_RELATIVE_CHANGE, auto_fin_resolution
+    from radia.fin_sweep import STATION_RELATIVE_CHANGE, _auto_fin_resolution
 
-    prismatic = auto_fin_resolution(FIXTURES / "beak_fin_straight.step")
-    tapered = auto_fin_resolution(FIXTURES / "beak_fin_tapered.step",
+    prismatic = _auto_fin_resolution(FIXTURES / "beak_fin_straight.step")
+    tapered = _auto_fin_resolution(FIXTURES / "beak_fin_tapered.step",
                                   max_branches=20000)
 
     assert prismatic["measured"]["fin_length_relative_span"] < 1e-6
@@ -268,10 +268,10 @@ def test_station_count_follows_the_section_change_not_the_sweep_length():
 def test_auto_resolution_refuses_to_exceed_the_branch_budget():
     """Fine lanes AND many stations is a cost the dense kernel cannot pay;
     it must say so rather than quietly coarsening one of them."""
-    from radia.fin_sweep import auto_fin_resolution
+    from radia.fin_sweep import _auto_fin_resolution
 
     with pytest.raises(ValueError, match="branches"):
-        auto_fin_resolution(FIXTURES / "beak_fin_tapered.step",
+        _auto_fin_resolution(FIXTURES / "beak_fin_tapered.step",
                             max_branches=2000)
 
 
@@ -280,10 +280,10 @@ def test_branch_budget_is_judged_on_the_pinned_discretisation():
     refused for the measured (unpinned) discretisation, and a pinned
     discretisation over the budget is still refused.
     Assumes: the measured tapered-fin discretisation exceeds 2000 branches."""
-    from radia.fin_sweep import auto_fin_resolution
+    from radia.fin_sweep import _auto_fin_resolution
 
     step = FIXTURES / "beak_fin_tapered.step"
-    pinned = auto_fin_resolution(step, max_branches=2000, n_lanes=32,
+    pinned = _auto_fin_resolution(step, max_branches=2000, n_lanes=32,
                                  n_stations=9)
     assert pinned["n_lanes"] == 32 and pinned["n_stations"] == 9
     assert pinned["rule"]["estimated_branches"] == (2 * 9 - 3) * 32, pinned["rule"]
@@ -291,7 +291,7 @@ def test_branch_budget_is_judged_on_the_pinned_discretisation():
         2 * pinned["rule"]["measured_stations"] - 3) > 2000, pinned["rule"]
     assert pinned["rule"]["pinned"] == ["n_lanes", "n_stations"], pinned["rule"]
     with pytest.raises(ValueError, match="branches"):
-        auto_fin_resolution(step, max_branches=2000, n_lanes=256, n_stations=9)
+        _auto_fin_resolution(step, max_branches=2000, n_lanes=256, n_stations=9)
 
 
 def test_branch_budget_holds_when_every_value_is_pinned():

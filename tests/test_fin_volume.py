@@ -16,9 +16,9 @@ def _shoelace(uv):
 
 @pytest.fixture(scope="module")
 def short_fin():
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import _solve_fin_volume
 
-    return solve_fin_volume(FIXTURES / "beak_fin_short.step", frequency=222e3,
+    return _solve_fin_volume(FIXTURES / "beak_fin_short.step", frequency=222e3,
                             sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
                             n_stations=7, lane_grading="uniform")
 
@@ -27,13 +27,13 @@ def test_volume_lattice_topology_and_tiling(short_fin):
     """Guards: the lattice is one connected graph whose longitudinal bars
     tile each section (dual areas sum to the lane polygon area, computed
     independently by the shoelace formula) and whose branch count follows
-    lattice_branch_count.
+    _lattice_branch_count.
     Assumes: beak_fin_short is star-shaped about each section centroid."""
-    from radia.fin_volume import LONGITUDINAL, lattice_branch_count
+    from radia.fin_volume import LONGITUDINAL, _lattice_branch_count
 
     lat, sweep = short_fin["lattice"], short_fin["sweep"]
     gates = lat.gates
-    assert gates["n_branches"] == lattice_branch_count(7, 16, 2) == len(lat.branches)
+    assert gates["n_branches"] == _lattice_branch_count(7, 16, 2) == len(lat.branches)
     assert gates["connected_components"] == 1
     assert gates["incidence_rank"] == gates["n_nodes"] - 1
     assert gates["min_signed_cell_area_m2"] > 0
@@ -70,7 +70,7 @@ def test_volume_lattice_rejects_points_outside_the_section():
     import dataclasses
 
     from radia.fin_sweep import fin_graph_from_step
-    from radia.fin_volume import build_volume_lattice
+    from radia.fin_volume import _build_volume_lattice
 
     sweep = fin_graph_from_step(FIXTURES / "beak_fin_short.step", n_lanes=16,
                                 n_stations=7, lane_grading="uniform")
@@ -78,13 +78,13 @@ def test_volume_lattice_rejects_points_outside_the_section():
     stations[3] = dataclasses.replace(stations[3], uv=0.5 * stations[3].uv)
     bad = dataclasses.replace(sweep, stations=tuple(stations))
     with pytest.raises(ValueError, match="outside their section"):
-        build_volume_lattice(bad, 3)
+        _build_volume_lattice(bad, 3)
 
 
 def test_branch_budget_refuses_actual_stations_before_the_lattice(monkeypatch):
     """Guards: the dense-kernel budget uses the stations actually placed
     (feature-aligned placement can add some), before any lattice is built.
-    Assumes: lattice_branch_count(29, 24, 6) = 11836 <= 12000 < 12702 (31)."""
+    Assumes: _lattice_branch_count(29, 24, 6) = 11836 <= 12000 < 12702 (31)."""
     from types import SimpleNamespace
     import radia.fin_sweep as fsw
     import radia.fin_volume as fv
@@ -96,11 +96,11 @@ def test_branch_budget_refuses_actual_stations_before_the_lattice(monkeypatch):
         raise AssertionError("lattice built")
 
     monkeypatch.setattr(fsw, "fin_graph_from_step", graph)
-    monkeypatch.setattr(fv, "build_volume_lattice", lattice)
+    monkeypatch.setattr(fv, "_build_volume_lattice", lattice)
     kw = dict(sigma=5.8e7, n_layers=6, n_lanes=24, n_stations=29)
     graph.actual = 31
     with pytest.raises(ValueError, match="31 stations after feature-aligned"):
-        fv.assemble_fin_volume("x.step", **kw)
+        fv._assemble_fin_volume("x.step", **kw)
     graph.actual = 29
     with pytest.raises(AssertionError, match="lattice built"):
-        fv.assemble_fin_volume("x.step", **kw)
+        fv._assemble_fin_volume("x.step", **kw)

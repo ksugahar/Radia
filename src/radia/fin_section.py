@@ -53,7 +53,7 @@ def _as_closed_ccw(xy):
     return p
 
 
-def outline_arclength(xy):
+def _outline_arclength(xy):
     """Cumulative arc length at each sample and the closed perimeter."""
     p = np.asarray(xy, dtype=float)
     seg = np.linalg.norm(np.roll(p, -1, axis=0) - p, axis=1)
@@ -63,11 +63,11 @@ def outline_arclength(xy):
 def resample_outline(xy, n):
     """Equal-arc-length resampling of a closed CCW polygon (cell centred)."""
     p = _as_closed_ccw(xy)
-    _s, per = outline_arclength(p)
-    return outline_points_at(p, (np.arange(int(n)) + 0.5) * per / int(n))
+    _s, per = _outline_arclength(p)
+    return _outline_points_at(p, (np.arange(int(n)) + 0.5) * per / int(n))
 
 
-def outline_points_at(xy, s_query):
+def _outline_points_at(xy, s_query):
     """Points on the closed polygon ``xy`` at arc lengths ``s_query``."""
     p = np.asarray(xy, dtype=float)
     seg = np.roll(p, -1, axis=0) - p
@@ -87,7 +87,7 @@ def _inward_normals(p):
     return np.column_stack((-tangent[:, 1], tangent[:, 0]))
 
 
-def local_thickness(xy):
+def _local_thickness(xy):
     """Distance from each sample along its inward normal to the outline."""
     p = _as_closed_ccw(xy)
     n = len(p)
@@ -324,9 +324,9 @@ def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
     if n < 64:
         raise ValueError("analyze_section needs a dense outline (>= 64 samples); "
                          "use resample_outline first")
-    s, per = outline_arclength(p)
+    s, per = _outline_arclength(p)
     ds = per / n
-    t = local_thickness(p)
+    t = _local_thickness(p)
     t_body = float(np.median(t))
     thin = t < fin_ratio * t_body
     runs = _circular_runs(thin)

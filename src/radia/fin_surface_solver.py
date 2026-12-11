@@ -63,7 +63,7 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
     """STEP -> fin-graded graph -> branch currents -> per-station fin metrics.
 
     Discretisation arguments left as ``None`` are measured from the
-    geometry (:func:`radia.fin_sweep.auto_fin_resolution`), and
+    geometry (:func:`radia.fin_sweep._auto_fin_resolution`), and
     ``cad_units_per_meter="auto"`` is resolved from the conductor extent
     when the STEP settles it -- so a beak-fin STEP needs nothing but the
     file, the frequency and the conductivity.  The values actually used
@@ -76,7 +76,7 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
     two-point polyline per branch).
     """
     from radia.fin_section import feature_panel_weights
-    from radia.fin_sweep import fin_graph_from_step, probe_points_3d
+    from radia.fin_sweep import fin_graph_from_step, _probe_points_3d
     from radia.peec_fin_topology import assemble_experimental_fin_peec
     from radia.peec_proximity import _biot_savart_H
 
@@ -135,7 +135,7 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
             lane_s = feat.analysis.arclength_of(feat.lane_uv)
             axial = fin.project(feat.lane_uv)
             offset = max(5.0 * delta, 4.0 * fin.tip_radius)
-            probe = probe_points_3d(feat, st, offset, n=probe_points)
+            probe = _probe_points_3d(feat, st, offset, n=probe_points)
             h = _biot_savart_H(probe, starts, ends, current)
             h_abs = np.sqrt(np.sum(np.abs(h) ** 2, axis=1))
             entry.update({

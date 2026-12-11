@@ -27,7 +27,7 @@ def _stub(monkeypatch, good_when_tilted):
         # One merged face across the conductor: 5x the march area, far centroid.
         return [("merged", np.asarray(point, float) + [0.0, 6.0, 0.0], 5.0)]
 
-    monkeypatch.setattr(fcm, "section_components", components)
+    monkeypatch.setattr(fcm, "_section_components", components)
     monkeypatch.setattr(fcm, "_containing", lambda comps, p, caps=(): comps[0])
 
 
@@ -73,9 +73,9 @@ def test_station_targets_bracket_each_fin_end(n):
     """Guards: every fin end gets a station pair +/- h/16 within one dense step,
     so the captured fin length no longer depends on the station count.
     Assumes: feature ends are located on the dense centerline areas."""
-    from radia.fin_cap_march import station_targets
+    from radia.fin_cap_march import _station_targets
 
-    t = station_targets(_fin_line(31.4, 68.9), n)
+    t = _station_targets(_fin_line(31.4, 68.9), n)
     h = 100.0 / (n - 1)
     assert t[0] == 0.0 and t[-1] == 100.0 and np.all(np.diff(t) > 0), t
     for e in (31.4, 68.9):
@@ -85,9 +85,9 @@ def test_station_targets_bracket_each_fin_end(n):
 
 
 def test_station_targets_without_features_are_equal_arc():
-    from radia.fin_cap_march import station_targets
+    from radia.fin_cap_march import _station_targets
 
-    np.testing.assert_array_equal(station_targets(_fin_line(200, 300), 7),
+    np.testing.assert_array_equal(_station_targets(_fin_line(200, 300), 7),
                                   np.linspace(0.0, 100.0, 7))
 
 
@@ -95,10 +95,10 @@ def test_station_targets_without_features_are_equal_arc():
 def test_station_targets_have_no_half_pair_or_near_cap_station(n):
     """Guards: a feature end within h/3 of a cap gets no pair, so no one-sided
     pair and no station nearly coincident with a cap; spacing >= 2h/16."""
-    from radia.fin_cap_march import station_targets
+    from radia.fin_cap_march import _station_targets
 
     h = 100.0 / (n - 1)
-    t = station_targets(_fin_line(h / 6, 60.3), n)
+    t = _station_targets(_fin_line(h / 6, 60.3), n)
     assert np.min(np.diff(t)) >= h / 8 * (1 - 1e-9), (n, np.min(np.diff(t)))
     assert t[1] > h / 4 and t[-2] < 100.0 - h / 4, t[:3]
     lo, hi = t[t < 60.3].max(), t[t > 60.3].min()
@@ -106,10 +106,10 @@ def test_station_targets_have_no_half_pair_or_near_cap_station(n):
 
 
 def test_station_targets_reject_features_closer_than_two_thirds_spacing():
-    from radia.fin_cap_march import MarchError, station_targets
+    from radia.fin_cap_march import MarchError, _station_targets
 
     with pytest.raises(MarchError, match="closer than 2h/3"):
-        station_targets(_fin_line(40.0, 41.0), 16)
+        _station_targets(_fin_line(40.0, 41.0), 16)
 
 
 def _rounded_rect(n=1024, a=3.0e-3, b=2.0e-3, r=0.4e-3, rot=0.0):
@@ -143,7 +143,7 @@ def test_outline_origin_is_frame_invariant(shape):
     old max-u origin chose different corners for 0/90/180/270 degrees), a
     corner for cornered sections and the farthest point along the anchor for
     smooth ones (a circle is accepted, not rejected)."""
-    from radia.fin_cap_march import outline_origin
+    from radia.fin_cap_march import _outline_origin
 
     if shape == "circle":
         t = np.linspace(0, 2 * np.pi, 1024, endpoint=False)
@@ -151,7 +151,7 @@ def test_outline_origin_is_frame_invariant(shape):
     else:
         uv = _rounded_rect() if shape == "rounded" else _rect()
     ref = np.array([0.6, 0.8])
-    picks = [outline_origin(uv @ _rot(th), ref @ _rot(th))
+    picks = [_outline_origin(uv @ _rot(th), ref @ _rot(th))
              for th in (0.0, np.pi / 2, np.pi, 1.5 * np.pi, 0.37)]
     assert len(set(picks)) == 1, picks
     p = uv[picks[0]] - uv.mean(axis=0)
@@ -164,7 +164,7 @@ def test_outline_origin_is_frame_invariant(shape):
 
 def test_outline_origin_rejects_anchor_along_tangent():
     """Guards: an anchor with no in-plane component fails loudly."""
-    from radia.fin_cap_march import MarchError, outline_origin
+    from radia.fin_cap_march import MarchError, _outline_origin
 
     with pytest.raises(MarchError, match="nearly along the station tangent"):
-        outline_origin(_rect(), np.array([0.1, 0.1]))
+        _outline_origin(_rect(), np.array([0.1, 0.1]))

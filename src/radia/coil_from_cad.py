@@ -3256,13 +3256,13 @@ def _filaments_from_walked_centerline(ng_solid, start_hint, *, sigma,
     +-1e-7 (falsely degenerate) while ``.mass`` stays correct.
     """
     from radia.coil_from_step import (extract_centerline,
-                                      scale_centerline_result,
+                                      _scale_centerline_result,
                                       to_coil_builder)
     from radia.peec_bundle import build_bundle_solver
     import numpy as np
 
     res = extract_centerline(ng_solid, start_hint=start_hint, verbose=False)
-    res = scale_centerline_result(res, 1.0 / cad_units_per_meter)
+    res = _scale_centerline_result(res, 1.0 / cad_units_per_meter)
 
     # Reconstruct CoilBuilder from centerline + profiles (metres).
     coil, _segs = to_coil_builder(res, current=1.0)
