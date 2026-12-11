@@ -91,11 +91,11 @@ def test_cylindrical_magnet_comparison():
 	print("Creating magnet in Radia...")
 	print("-" * 70)
 
-	from radia.round_bodies import cyl_mag
+	# Radia: ObjCylMag([x,y,z], radius, height, nseg, axis, [mx,my,mz])
 	# Magnetization in A/m, geometry in meters
 	n_phi = 32  # azimuthal subdivisions (32->0.5% error, 64->0.1%, 128->0.03%)
 
-	radia_mag = cyl_mag([0, 0, 0], radius, height, [0, 0, M_Am], axis='z', nseg=n_phi)
+	radia_mag = radia.ObjCylMag([0, 0, 0], radius, height, n_phi, 'z', [0, 0, M_Am])
 	print(f"[OK] Radia cylindrical magnet created (ID: {radia_mag})")
 	print(f"     Subdivisions: {n_phi} segments (azimuthal)")
 	print(f"     Magnetization: {M_Am:.0f} A/m")

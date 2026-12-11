@@ -985,7 +985,7 @@ PATTERNS: list[dict] = [
         "severity": "high",
         "first_seen": "2026-06-26",
         "last_seen": "2026-06-26",
-        "what": "Hexahedron/Prism given mag like [0,0,1] "
+        "what": "ObjCylMag/Hexahedron/Prism given mag like [0,0,1] "
                 "('1 T') return |B| ~ 1e-4 mT (microtesla) instead of "
                 "hundreds of mT; or a magpylib cross-check disagrees 100%.",
         "root_cause": "Radia magnetization is A/m, NOT Tesla. [0,0,1] = "
