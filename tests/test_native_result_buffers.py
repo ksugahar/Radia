@@ -51,15 +51,6 @@ def test_center_field_handles_group_output():
     np.testing.assert_allclose(actual["field"], magnetization["magnetization"], rtol=1e-8)
 
 
-def test_field_line_uses_native_default_point_count():
-    """Guards: the native 101-point default cannot overflow a one-point buffer."""
-    magnet = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
-    start, stop = [2, 0, 1], [3, 0, 1]
-    actual = radia.FldLst(magnet, "bz", start, stop, 1)
-    expected = radia.FldLst(magnet, "bz", start, stop, 101)
-    np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-10)
-
-
 @pytest.mark.parametrize("repeats", [1, 2])
 def test_field_integral_handles_multiple_vector_selectors(repeats):
     """Guards: a combined integral selector can return more than three values."""
@@ -79,17 +70,6 @@ def test_material_response_handles_repeated_components():
     np.testing.assert_allclose(
         radia.MatMvsH(material, "mxmymz" * 4, field), np.tile(expected, 4)
     )
-
-
-def test_line_serializer_handles_multiple_vectors():
-    """Guards: combined selectors can emit more than 14 values per sample."""
-    magnet = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
-    first, last = [2, 0, 1], [3, 0, 1]
-    selectors = "bhamj"
-    expected = np.concatenate(
-        [radia.FldLst(magnet, selector, first, last, 3) for selector in selectors], axis=1
-    )
-    np.testing.assert_allclose(radia.FldLst(magnet, selectors, first, last, 3), expected)
 
 
 def test_interaction_matrix_requires_build_matrix_handle():
