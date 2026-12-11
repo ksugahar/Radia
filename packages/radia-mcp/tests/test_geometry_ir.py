@@ -2,7 +2,8 @@
 edges, recipe solids) and the USD layer (point order, forms, knots, mirror references).
 
 Also guards the straight-field-line coordinates: the schema checks, a mirrored line resolved to the mirrored
-surface, and check_on_surface finding a line u = theta0 + iota v on the torus (and a line shifted off it).
+surface, check_on_surface finding a line u = theta0 + iota v on the torus (and a line shifted off it), and the USD
+stripe label theta - iota v on the display mesh against projected face centres.
 
 Assumes: an analytic torus (major 20 mm, minor 5 mm) interpolated by doubly periodic cubic splines stands in for a
 flux surface; the checks compare files with the IR, not with the torus.  The pxr read-back runs where pxr imports;
@@ -217,6 +218,41 @@ def test_usd_layer_text(ir, tmp_path):
     assert 'custom string radia:on_surface = "surface-a_m1"' in text, "mirrored line names the mirrored surface"
     assert f"custom double radia:theta0 = {THETA0!r}" in text
     assert text.count('def Mesh "geom"') == 2 and text.count('def Mesh "display"') == 2
+
+
+def _usda_list(block, decl):
+    m = re.search(re.escape(decl) + r" = \[(.*?)\]", block, re.S)
+    return m.group(1)
+
+
+def test_usd_stripes_follow_label(ir, tmp_path):
+    """The stripe label of each display face equals theta - iota v at its centre (within a tenth of a face), found
+    independently by projecting
+    the face's vertex mean onto the IR surface; colours alternate with floor(label * stripes)."""
+    pytest.importorskip("build123d")
+    from radia_mcp.geometry_ir.coordinates import SurfaceMap
+    from radia_mcp.geometry_ir.usd import STRIPE_COLOURS, STRIPE_MATERIAL
+
+    write_usd(ir, tmp_path / "scene.usda", display=(64, 192), stripes=4)
+    text = (tmp_path / "scene.usda").read_text(encoding="utf-8")
+    block = text.split('def Xform "surface_a"', 1)[1].split('def Mesh "display"', 1)[1].split("radia:stripes", 1)[0]
+    V = np.array([[float(x) for x in s.split(",")] for s in
+                  re.findall(r"\(([^()]*)\)", _usda_list(block, "point3f[] points"))])
+    idx = np.array([int(x) for x in _usda_list(block, "int[] faceVertexIndices").split(",")]).reshape(-1, 4)
+    lab = np.array([float(x) for x in _usda_list(block, "float[] primvars:fieldLineLabel").split(",")])
+    col = np.array([[float(x) for x in s.split(",")] for s in
+                    re.findall(r"\(([^()]*)\)", _usda_list(block, "color3f[] primvars:displayColor"))])
+    assert len(lab) == len(idx) == len(col) == 64 * 192
+    uv = SurfaceMap(ir["objects"][2]["surface"]).project(V[idx].mean(axis=1))
+    want = (uv[:, 0] - IOTA * uv[:, 1]) % 1.0
+    err = np.abs((lab - want + 0.5) % 1.0 - 0.5)
+    assert err.max() < 0.1 / 64, f"label vs projected theta - iota v: max {err.max():.3g}"
+    even = np.floor(lab * 4).astype(int) % 2 == 0
+    assert np.allclose(col[even], STRIPE_COLOURS[0], atol=1e-6) and np.allclose(col[~even], STRIPE_COLOURS[1], atol=1e-6)
+    assert text.count("rel material:binding") == 1 and f'def Material "{STRIPE_MATERIAL.rsplit("/", 1)[1]}"' in text
+    assert "primvars:fieldLineLabel" not in text.split('def Xform "patch"', 1)[1].split('def Xform', 1)[0],         "a surface without coordinates gets no stripes"
+    write_usd(ir, tmp_path / "plain.usda", display=(16, 48), stripes=0)
+    assert "fieldLineLabel" not in (tmp_path / "plain.usda").read_text(encoding="utf-8")
 
 
 def test_usd_read_back_pxr(ir, tmp_path):
