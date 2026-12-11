@@ -585,7 +585,7 @@ def solve_heat_axisym(wp_vol,
          f"{A_surf_axisym:.4e} m^2)")
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import _checked_heat_increment
+    from radia.ih_heat_transient import checked_heat_increment
     heat_input_history = []            # W, per step (end-of-step source)
     step_wall_seconds = []
 
@@ -612,7 +612,7 @@ def solve_heat_axisym(wp_vol,
             with TaskManager():
                 f_form.Assemble()
                 res_vec.data = f_form.vec - a_form.mat * gfT.vec
-                delta, relative = _checked_heat_increment(
+                delta, relative = checked_heat_increment(
                     mstar, inv, res_vec, fes_T.FreeDofs())
                 linear_true_residual_max = max(linear_true_residual_max, relative)
                 gfT.vec.data += float(dt) * delta

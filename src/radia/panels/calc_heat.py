@@ -249,13 +249,13 @@ def _resolve_boundary_role(mesh, selector, option_name, *, required):
 
 def _resolve_convection_roles(mesh, convection_map, selector, h_conv, t_ext):
     """Resolve uniform or exact-label convection into assembly records."""
-    from radia.ih_heat_boundaries import _load_convection_map, _normalize_convection_map
+    from radia.ih_heat_boundaries import load_convection_map, normalize_convection_map
 
     if convection_map is not None and convection_map != "":
         if str(selector or "").strip():
             raise ValueError("--convection-map and --convection-boundaries are mutually exclusive")
-        mapping = _load_convection_map(convection_map)
-        terms = _normalize_convection_map(mapping)
+        mapping = load_convection_map(convection_map)
+        terms = normalize_convection_map(mapping)
         available = set(mesh.GetBoundaries())
         missing = [term.label for term in terms if term.label not in available]
         if missing:
@@ -809,7 +809,7 @@ def solve_heat(wp_vol,
     n_steps = int(math.ceil(t_end / dt))
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import _checked_heat_increment
+    from radia.ih_heat_transient import checked_heat_increment
     heat_flux_audit = _boundary_role_audit(
         wp_mesh, heat_flux_names, q_cf=q_cf)
     convection_audit = _boundary_role_audit(wp_mesh, convection_names)
@@ -844,7 +844,7 @@ def solve_heat(wp_vol,
             f_form.Assemble()
             with TaskManager():
                 res_vec.data = f_form.vec - a_form.mat * gfT.vec
-                delta, relative = _checked_heat_increment(
+                delta, relative = checked_heat_increment(
                     mstar, inv, res_vec, fes_T.FreeDofs())
                 linear_true_residual_max = max(linear_true_residual_max, relative)
                 gfT.vec.data += float(dt) * delta
