@@ -811,7 +811,10 @@ def export_brep(shape, path: str) -> None:
     """Write a shape to a BRep file."""
     from OCP.BRepTools import BRepTools
     src = shape.wrapped if hasattr(shape, "wrapped") else shape
-    BRepTools.Write_s(src, str(path))
+    if src is None or src.IsNull():
+        raise ValueError("Cannot export an empty BRep shape")
+    if not BRepTools.Write_s(src, str(path)):
+        raise OSError(f"Could not write BRep shape to {path}")
 
 
 # ============================================================
