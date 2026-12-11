@@ -115,7 +115,7 @@ def main():
         # continuous-coil residual (sanity: A I should match Gz*z over the
         # full on-axis + off-axis target set)
         radia.UtiDelAll()
-        cont = radia.ObjCnt([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
+        cont = radia.Compound([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
         with ng.TaskManager():
             Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
                             dtype=float).reshape(-1, 3)[:, 2]
@@ -141,7 +141,7 @@ def main():
 
         # --- verify the DISCRETE wire coil on the axis -----------------------
         radia.UtiDelAll()
-        coil = radia.ObjCnt([ring(a, zc, cur) for zc, cur in wires])
+        coil = radia.Compound([ring(a, zc, cur) for zc, cur in wires])
         zc = np.linspace(-dsv, dsv, 41)
         axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
         with ng.TaskManager():
@@ -157,7 +157,7 @@ def main():
         # The coil field is axisymmetric (full rings), so a (rho, z) grid at a
         # single azimuth (phi = 0 -> y = 0) covers the whole DSV cylinder.
         # We measure how far Bz departs from the design Gz*z over that volume.
-        coil = radia.ObjCnt([ring(a, zcw, cur) for zcw, cur in wires])
+        coil = radia.Compound([ring(a, zcw, cur) for zcw, cur in wires])
         rho_g = np.linspace(0.0, 0.7 * a, 8)
         z_g = np.linspace(-dsv, dsv, 41)
         RG, ZG = np.meshgrid(rho_g, z_g, indexing="ij")

@@ -69,7 +69,7 @@ cube = soft_iron_box(
 print(f"  Created {size/mm:.0f}x{size/mm:.0f}x{size/mm:.0f} mm HDiv-VIM soft-iron cube")
 
 # Create container with cube and background field
-container = radia.ObjCnt([cube, bckg_cf])
+container = radia.Compound([cube, bckg_cf])
 print("  Container created with cube + BackgroundField")
 
 # ============================================================================
