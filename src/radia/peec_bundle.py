@@ -67,7 +67,7 @@ def build_bundle_solver(filament_paths, dw, dh, sigma, cell_wh=None):
     return solver, seg_indices, 0, 1
 
 
-def build_bundle_geometry(filament_paths, dw, dh, sigma, cell_wh=None):
+def _build_bundle_geometry(filament_paths, dw, dh, sigma, cell_wh=None):
     """Return series-chain geometry and connectivity without building R or L."""
     return _prepare_bundle(filament_paths, dw, dh, sigma, cell_wh, geometry_only=True)
 
