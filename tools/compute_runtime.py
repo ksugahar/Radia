@@ -347,7 +347,7 @@ def pack_job(spec_path: Path, lock: dict, output: Path) -> dict:
     contents, provenance = {}, []
     for source in spec["sources"]:
         repo, commit = Path(source["repository"]), source["commit"]
-        sha = subprocess.check_output(["git", "rev-parse", "--verify", commit + "^{commit}"], cwd=repo, text=True).strip()
+        sha = subprocess.check_output(["git", "rev-parse", "--verify", commit + "^{commit}"], cwd=repo, text=True, encoding="utf-8").strip()
         hashes = {}
         for target, tracked in source["files"].items():
             safe_member(Path("C:/temp/bundle-check"), target)

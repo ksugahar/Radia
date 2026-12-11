@@ -130,7 +130,7 @@ def test_explicit_cli_writes_proposal_only(baseline, tmp_path):
     conditions = tmp_path / "conditions.json"; conditions.write_text(json.dumps(record["conditions"]), encoding="utf-8")
     command = [sys.executable, str(Path(__file__).resolve().parents[1] / "tools/regression_lock.py"), "propose",
         "--baseline", str(path), "--actual", str(actual), "--conditions", str(conditions),
-        "--source-sha", subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[1], text=True).strip(), "--runtime-s", "0.4", "--reason", "Synthetic CLI exercise", "--out", str(tmp_path / "proposal")]
+        "--source-sha", subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[1], text=True, encoding="utf-8").strip(), "--runtime-s", "0.4", "--reason", "Synthetic CLI exercise", "--out", str(tmp_path / "proposal")]
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "proposal/proposal.json").is_file()
