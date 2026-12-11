@@ -36,7 +36,7 @@ Lab background (the source of this knowledge — three lab studies):
     (c) implementation + WPT application
         A VBA macro extracts (E, H) on a user-defined closed surface, a
         MATLAB post normalises node ordering to outward CCW, and writes a
-        Nastran-style Near_Field_Area_*.dat for an antenna near-field tool
+        bulk-data-style Near_Field_Area_*.dat for an antenna near-field tool
         to replay.  Table 1 of 2015_05_11 report documents the
         critical empirical fact: reconstruction OUTSIDE the surface
         is CORRECT for all four tested inner BCs (IABC, Z=120pi rad,
@@ -73,7 +73,7 @@ GridFunction, a set of basis coefficients, whatever.  Now you want to:
    simulation -- typical examples are
        - Feed it into ngsolve.bem for far-field radiation
        - Convert it into a Radia compound for `radia.Field()` queries
-       - Export as a Nastran-style `Near_Field_Area_*.dat` for an
+       - Export as a bulk-data-style `Near_Field_Area_*.dat` for an
          external MoM tool.
 
 3. **Persist**:  serialize the result to disk independent of the

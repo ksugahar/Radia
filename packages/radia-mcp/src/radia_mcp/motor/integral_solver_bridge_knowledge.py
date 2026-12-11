@@ -1,7 +1,8 @@
-"""legacy integral solver public motor corpus bridge for radia_mcp.motor.
+"""Commercial integral-method motor corpus bridge for radia_mcp.motor.
 
 This module is deliberately public-safe: it records only the public MCP
-surface and validation labels of legacy reference solver-mcp-server, not solver outputs,
+surface and validation labels of a commercial integral-method code's
+integration server, not solver outputs,
 private paths, product-run numeric references, or provenance.
 """
 
@@ -10,9 +11,9 @@ from radia_mcp.common.topics import section_text
 
 
 OVERVIEW = """\
-## legacy integral solver motor bridge for radia-motor
+## Integral-method motor bridge for radia-motor
 
-The legacy integral solver public MCP package now has a strong motor authoring corpus:
+The public integration server of a commercial integral-method code now has a strong motor authoring corpus:
 
 - 652 public motor input cases across 37 `application/motor/...` families.
 - 18 motor families expose an explicit observable contract
@@ -29,16 +30,16 @@ So the right reading is:
   independent anchors for back-EMF, cogging torque, Ld/Lq, MTPA,
   induction-machine slip loss, and reluctance torque.
 
-This bridge does not execute legacy integral solver. It gives radia-motor a shared public
-map so that prompt routing, validation planning, and example selection stay
-aligned with the legacy reference solver public corpus.
+This bridge does not execute the integral-method code. It gives radia-motor a
+shared public map so that prompt routing, validation planning, and example
+selection stay aligned with its public deck corpus.
 """
 
 
 COVERAGE_MATRIX = """\
-## legacy reference solver motor corpus -> radia-motor target matrix
+## Integral-method motor corpus -> radia-motor target matrix
 
-| legacy integral solver motor archetype | Public corpus status | radia-motor target |
+| Motor archetype | Public corpus status | radia-motor target |
 |---|---:|---|
 | SPM / BLDC / PM pickup | broad coverage; 18 observable-contract families include key PM decks | `back_emf`, `cogging_torque`, `ld_lq`, `mtpa` |
 | IPM | hairpin, interior-PM, fractional, and static-torque families | `ld_lq`, `mtpa`, `field_weakening`, `demag_margin` |
@@ -48,7 +49,7 @@ COVERAGE_MATRIX = """\
 | AFPM / axial flux | axial-flux and AFPM linearized-airgap families | `build123d_pmsm_field`, `airgap_machine_rotation` |
 | Wound-field / stepper / linear / hysteresis | specialist 10-case families | `power_angle`, `skew_factor`, `hysteresis_motor_loss` |
 
-Use the legacy reference solver corpus as runnable input-deck authoring patterns. Use radia-motor
+Use the deck corpus as runnable input-deck authoring patterns. Use radia-motor
 and radia-ngsolve as independent physics anchors that can turn those patterns
 from proxy-validated to stronger numeric-invariant stories.
 """
@@ -91,11 +92,11 @@ ROUTING_PLAYBOOK = """\
 
 When a user asks for a motor simulation:
 
-1. On the legacy reference solver side, call `legacy_reference_solver_motor_readiness()` to inspect breadth and gaps.
-2. Call `legacy_reference_solver_sample_decks_route(goal)` and prefer the first family if the
+1. On the integration-server side, inspect the motor corpus breadth and gaps.
+2. Route the goal to a sample-deck family and prefer the first family if the
    requested subtype is explicit (`SPM`, `IPM`, `IM`, `SRM`, `SynRM`, etc.).
-3. Call `legacy_reference_solver_local_simulation_handoff(goal)` when the next step is a
-   user-local legacy integral solver run.
+3. Request the local-simulation handoff when the next step is a user-local
+   run of the integral-method code.
 4. On the radia side, choose the independent anchor:
    - `ngsolve_usage("back_emf")` for PM flux-linkage / EMF.
    - `ngsolve_usage("cogging")` for PM/reluctance torque periodicity.
@@ -106,7 +107,7 @@ When a user asks for a motor simulation:
 
 The two servers should be used as a pair:
 
-- legacy integral solver MCP: authoring decks, syntax, product input patterns, public
+- Integral-method integration server: authoring decks, syntax, product input patterns, public
   validated examples, and local-runner handoff.
 - radia-motor / radia-ngsolve: independent physics checks, dq theory,
   field-solver recipes, and public-safe validation reductions.
@@ -114,7 +115,7 @@ The two servers should be used as a pair:
 
 
 RADIA_STRENGTHENING_QUEUE = """\
-## radia-motor strengthening queue from legacy reference solver motor gaps
+## radia-motor strengthening queue from deck-corpus motor gaps
 
 Near-term additions that would make both servers smarter:
 
@@ -128,11 +129,11 @@ Near-term additions that would make both servers smarter:
    - SRM/SynRM: torque periodicity and reluctance torque sign.
    - Hysteresis motor: loop-area loss positivity and frequency/material
      separation.
-3. Feed those reduced invariants back to legacy reference solver-mcp-server as quality-label
+3. Feed those reduced invariants back to the integration server as quality-label
    upgrade notes, without publishing solver logs or product-run raw values.
 
 That is the answer to "are we training radia-motor at the same time?":
-not automatically from an legacy reference solver release, but yes once this bridge and the
+not automatically from an integration-server release, but yes once this bridge and the
 corresponding radia tests are updated in the radia-mcp repo.
 """
 
@@ -174,7 +175,7 @@ The right claim is therefore:
 
 
 AGE_VS_FIELD_STRATEGY = """\
-## AGE vs 2D field quick check / legacy reference solver-like evaluator
+## AGE vs 2D field quick check / integral-method-like evaluator
 
 For 2D rotating machines, the main radia-motor path should be NGSolve AGE:
 
@@ -188,10 +189,10 @@ That is the natural backbone for SPM/IPM/IM/SRM/SynRM examples because it can
 handle conductors, nonlinear reluctivity, and controlled weak forms.
 
 A 2D Radia-style field-kernel / BEM-like evaluator would still be valuable, especially
-as an legacy integral solver bridge:
+as an integral-method bridge:
 
 - Fast PM and coil flux-linkage sweeps.
-- Boundary/source-panel intuition close to legacy integral solver-style input decks.
+- Boundary/source-panel intuition close to integral-method input decks.
 - Lightweight co-energy and pickup-flux regression anchors.
 - Good prompt-time authoring checks before a heavier AGE solve.
 
@@ -206,7 +207,7 @@ But a simple 2D field quick check would not automatically cover everything:
 So the practical strategy is hybrid:
 
 1. Use **NGSolve AGE** as the authoritative 2D motor solve path.
-2. Add a small **2D magnetic-circuit/BEM-like public validation backend** for legacy reference solver-like
+2. Add a small **2D magnetic-circuit/BEM-like public validation backend** for integral-method-like
    PM/coil/reluctance anchors, if we want fast deck-level feedback.
 3. Cross-check reduced quantities only: FLUM-like flux linkage, co-energy,
    torque sign/periodicity, back-EMF constants, Ld/Lq saliency, and slip-loss
@@ -308,5 +309,5 @@ SECTIONS = {
 
 
 def get_integral_solver_bridge(topic: str = "overview") -> str:
-    """Return public-safe legacy integral solver motor bridge knowledge for radia-motor."""
+    """Return public-safe integral-method motor bridge knowledge for radia-motor."""
     return section_text(topic, SECTIONS)

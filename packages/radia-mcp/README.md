@@ -163,9 +163,7 @@ not just a pile of scripts. Agreement with the closed form is typically **well u
 | **Force / torque** | weighted Maxwell-stress ("eggshell") force & torque, busbar Lorentz force (~1 %) |
 | **Multiphysics** | **electro-thermal** Joule heating (exact), **electro-thermo-mechanical** thermal-stress chain (exact), **magneto-mechanical** Lorentz→beam deflection vs Euler-Bernoulli (0.02 %) |
 
-Many cases are additionally cross-checked, internally, against a reference commercial FEM
-solver (three-way agreement analytic = open-source = commercial); the published numbers
-above are all against the **closed-form analytic**, the unimpeachable reference.
+The published numbers above are all against the **closed-form analytic**, the unimpeachable reference.
 
 ### Designer-facing, not textbook
 
