@@ -106,7 +106,7 @@ def test_state_space_lti_matches_closed_form_Y():
 def test_diffusive_quadrature_residues_positive():
     """Warburg diffusive-quadrature rungs are positive and log-spaced."""
     K = 6.8e6
-    xi, r = EX.diffusive_quadrature(K, n_aux=30)
+    xi, r = EX._diffusive_quadrature(K, n_aux=30)
     assert len(xi) == len(r) == 30
     assert np.all(r > 0)
     assert np.all(np.diff(np.log(xi)) > 0)  # strictly log-increasing poles

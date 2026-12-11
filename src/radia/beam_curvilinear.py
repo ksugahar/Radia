@@ -134,21 +134,6 @@ class BishopRMFFrame:
             + y * self.vertical[index]
         )
 
-    def vector_components(self, station: int, vector) -> np.ndarray:
-        """Return global-vector components in ``(x, y, s)`` order."""
-        index = int(station)
-        if index < 0 or index >= len(self.positions_m):
-            raise IndexError("station is outside the moving frame")
-        value = _finite_array(vector, "vector", shape=(3,))
-        return np.array(
-            [
-                np.dot(value, self.horizontal[index]),
-                np.dot(value, self.vertical[index]),
-                np.dot(value, self.tangent[index]),
-            ]
-        )
-
-
 def bishop_rmf_frame(
     positions_m,
     tangents,

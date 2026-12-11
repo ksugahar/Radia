@@ -54,14 +54,14 @@ def test_layer_closed_forms_against_quadrature_at_low_t():
         re = quad(lambda u: getattr(fun(np.array([u]))[0], which), 0, L)[0]
         return re
 
-    f_re = part(lambda u: SC.layer_values(u, t, L)[0], "real")
-    f_im = part(lambda u: SC.layer_values(u, t, L)[0], "imag")
+    f_re = part(lambda u: SC._layer_values(u, t, L)[0], "real")
+    f_im = part(lambda u: SC._layer_values(u, t, L)[0], "imag")
     assert complex(f_re, f_im) == pytest.approx(F0, rel=1e-9)
-    f2_re = part(lambda u: SC.layer_values(u, t, L)[0] ** 2, "real")
-    f2_im = part(lambda u: SC.layer_values(u, t, L)[0] ** 2, "imag")
+    f2_re = part(lambda u: SC._layer_values(u, t, L)[0] ** 2, "real")
+    f2_im = part(lambda u: SC._layer_values(u, t, L)[0] ** 2, "imag")
     assert complex(f2_re, f2_im) == pytest.approx(F2, rel=1e-9)
-    d2_re = part(lambda u: SC.layer_values(u, t, L)[1] ** 2, "real")
-    d2_im = part(lambda u: SC.layer_values(u, t, L)[1] ** 2, "imag")
+    d2_re = part(lambda u: SC._layer_values(u, t, L)[1] ** 2, "real")
+    d2_im = part(lambda u: SC._layer_values(u, t, L)[1] ** 2, "imag")
     assert complex(d2_re, d2_im) == pytest.approx(D2, rel=1e-9)
 
 

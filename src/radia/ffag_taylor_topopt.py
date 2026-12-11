@@ -85,7 +85,7 @@ class MultiMomentumSecondOrderTaylorMapObjective:
         return np.concatenate([item.response_band
                                for item in self.objectives])
 
-    def response_group_indices(self, groups) -> np.ndarray:
+    def _response_group_indices(self, groups) -> np.ndarray:
         """Return global design-response rows for selected metric groups."""
         requested = tuple(groups)
         allowed = ("normal_dipole", "R", "T")
@@ -112,7 +112,7 @@ class MultiMomentumSecondOrderTaylorMapObjective:
             design_response, name="multi-momentum design response").reshape(-1)
         if values.shape != self.response_target.shape:
             raise ValueError("design response does not match the objective")
-        rows = self.response_group_indices((group,))
+        rows = self._response_group_indices((group,))
         return float(np.max(np.abs(
             (values[rows] - self.response_target[rows])
             / self.response_band[rows])))
@@ -354,14 +354,14 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
     primary_groups = (("normal_dipole", "R", "T")
                       if primary_response_groups is None else
                       tuple(primary_response_groups))
-    primary_rows = objective.response_group_indices(primary_groups)
+    primary_rows = objective._response_group_indices(primary_groups)
     if (maximum_group_band_ratios is not None
             and not isinstance(maximum_group_band_ratios, Mapping)):
         raise TypeError("maximum_group_band_ratios must be a mapping")
     guards = ({} if maximum_group_band_ratios is None else
               dict(maximum_group_band_ratios))
     for name, value in guards.items():
-        objective.response_group_indices((name,))
+        objective._response_group_indices((name,))
         limit = float(value)
         if not np.isfinite(limit) or limit < 0.0:
             raise ValueError("group band-ratio limits must be finite and nonnegative")
@@ -379,7 +379,7 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
         del primary_response
         design_response = objective.transform(raw_response)
         for name, limit in guards.items():
-            rows = objective.response_group_indices((name,))
+            rows = objective._response_group_indices((name,))
             ratio = float(np.max(np.abs(
                 (design_response[rows] - full_target[rows])
                 / full_band[rows])))

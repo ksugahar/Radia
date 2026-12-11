@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 
-def diffusive_quadrature(K_SIBC, n_aux=30, f_lo=1e-3, f_hi=1e10):
+def _diffusive_quadrature(K_SIBC, n_aux=30, f_lo=1e-3, f_hi=1e10):
     """Approximate K_SIBC/sqrt(s) by n_aux first-order diagonal poles.
 
     Identity: 1/sqrt(s) = (1/pi) * integral_0^inf 1/(sqrt(xi) (s + xi)) dxi.
@@ -47,7 +47,7 @@ def build_state_space(g_n, tau_n, V, sigma, K_SIBC, c1, n_warburg_rungs=30):
     n_foster, n_warburg, n_integrator : int
     """
     n_foster = len(g_n)
-    xi_w, r_w = diffusive_quadrature(K_SIBC, n_aux=n_warburg_rungs)
+    xi_w, r_w = _diffusive_quadrature(K_SIBC, n_aux=n_warburg_rungs)
     n_warburg = len(xi_w)
     n_int = 1
 
@@ -146,7 +146,7 @@ def build_state_space_mimo(G_n, tau_n, V, sigma, K_mat, C1_mat,
     n_foster = len(poles)
 
     # Warburg tail K_mat/sqrt(s) via diffusive quadrature (unit-K weights)
-    xi_w, w_w = diffusive_quadrature(1.0, n_aux=n_warburg_rungs)
+    xi_w, w_w = _diffusive_quadrature(1.0, n_aux=n_warburg_rungs)
     for k in range(len(xi_w)):
         _append_matrix_residue(w_w[k] * K_mat, -xi_w[k], poles, Brows, Ccols)
     n_warburg = len(poles) - n_foster

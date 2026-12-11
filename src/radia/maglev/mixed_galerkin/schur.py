@@ -85,7 +85,7 @@ def box_layer_1d(t, L):
     return F0, F2, D2
 
 
-def layer_values(u, t, L):
+def _layer_values(u, t, L):
     """f(u) and f'(u) of the 1-D layer function at the points u (array)."""
     u = np.asarray(u, dtype=float)
     q = np.exp(-t * L)
@@ -137,7 +137,7 @@ def graded_axis_rule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
 
 def check_axis_rule(L, t, nodes, weights):
     """Relative errors of the rule on (int f, int f^2, int f'^2) at this t."""
-    f, df = layer_values(nodes, t, L)
+    f, df = _layer_values(nodes, t, L)
     F0, F2, D2 = box_layer_1d(t, L)
     got = (weights @ f, weights @ (f * f), weights @ (df * df))
     return tuple(abs(g - e) / abs(e) for g, e in zip(got, (F0, F2, D2)))
@@ -146,7 +146,7 @@ def check_axis_rule(L, t, nodes, weights):
 # ---------------------------------------------------------------------------
 # geometry
 # ---------------------------------------------------------------------------
-def box_of_mesh(mesh, rel_tol=1e-6):
+def _box_of_mesh(mesh, rel_tol=1e-6):
     """(origin, dims) of the axis-aligned box that the mesh fills.
 
     Raises if a boundary vertex is not on a face of the bounding box: the
@@ -214,7 +214,7 @@ class BoxMixedGalerkin:
 
         self.sigma = float(sigma)
         self.mu = float(mu)
-        self.origin, self.dims = box_of_mesh(mesh)
+        self.origin, self.dims = _box_of_mesh(mesh)
 
         lam, vecs, Mmass, free, fes, V = _dirichlet_eigenmodes(mesh, n_eigen, dirichlet_label)
         self.lam = lam
@@ -292,7 +292,7 @@ class BoxMixedGalerkin:
         t2 = t * t
         f1, d1 = [], []
         for L, u in zip(self.dims, self.nodes):
-            f, df = layer_values(u, t, float(L))
+            f, df = _layer_values(u, t, float(L))
             f1.append(f)
             d1.append(df)
         psi = f1[0][:, None, None] * f1[1][None, :, None] * f1[2][None, None, :]

@@ -2026,11 +2026,11 @@ class ShieldBEMSIBC:
 
 def _biot_savart_A(points, center, direction, length):
     """Vector potential A from a finite current filament (unit current)."""
-    from radia.biot_savart import a_filament
+    from radia.biot_savart import _a_filament
     points = np.atleast_2d(points)
     p1 = np.array(center) - 0.5 * length * np.array(direction)
     p2 = np.array(center) + 0.5 * length * np.array(direction)
-    return np.array([a_filament(p1, p2, pt) for pt in points])
+    return np.array([_a_filament(p1, p2, pt) for pt in points])
 
 
 # ====================================================================
