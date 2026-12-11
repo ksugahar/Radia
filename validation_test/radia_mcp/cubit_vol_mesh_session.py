@@ -108,8 +108,8 @@ try:
     try:
         vol_mesh.curve(probe, 6)
         bad["refused"] = False
-    except Exception as error:
-        bad["refused"] = "1-5" in str(error) and probe.GetCurveOrder() == 2
+    except ValueError as error:
+        bad["refused"] = probe.GetCurveOrder() == 2
         bad["message"] = str(error)
     vol_mesh.curve(probe, 3, refit=True)
     bad["curved_after"] = probe.GetCurveOrder()

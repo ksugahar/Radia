@@ -6,6 +6,7 @@ Assumes: Cubit and Netgen conversion are mocked.
 from hashlib import sha256
 import importlib
 import json
+from math import cos, pi, sin
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 import sys
@@ -87,3 +88,17 @@ def test_invalid_refit_choice_fails_before_cubit_access(converter, entry, order,
     args = {"Save": ("missing.cub5", "mesh.vol"), "curve": (None,)}.get(entry, ())
     with pytest.raises(ValueError, match="refit"):
         getattr(converter, entry)(*args, order=order, **options)
+
+
+def test_trimmed_sphere_uses_parameter_seam(converter, monkeypatch):
+    """Guards: a spherical patch can wrap in longitude without being a closed face."""
+    monkeypatch.setattr(converter, "_current_cubit", lambda: SimpleNamespace(
+        is_periodic=lambda entity, ident: False,
+    ))
+    surface = SimpleNamespace(
+        get_param_range_U=lambda: (0, pi / 2),
+        get_param_range_V=lambda: (-pi, pi),
+        position_from_u_v=lambda u, v: (cos(u) * cos(v), cos(u) * sin(v), sin(u)),
+    )
+    periods, _ = converter.measure_periods(10, surface)
+    assert periods == (0, 2 * pi)

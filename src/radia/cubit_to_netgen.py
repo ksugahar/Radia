@@ -12,7 +12,6 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from weakref import WeakKeyDictionary
 from math import dist, isfinite
 
 from netgen import meshing as ng
@@ -29,8 +28,32 @@ class LiveModel:
     failed: bool = False
 
 
-_live_meshes = WeakKeyDictionary()
+_live_meshes = {}
 _CELL_VERTICES = {"tet": 4, "hex": 8, "wedge": 6, "pyramid": 5}
+
+
+def _remember_live_mesh(mesh, state):
+    from ._radia_pybind import _cubit_mesh_identity
+
+    # NGSolve may own the native mesh after its original wrapper is collected.
+    for address, (alive, _) in tuple(_live_meshes.items()):
+        if not alive():
+            del _live_meshes[address]
+    address, alive = _cubit_mesh_identity(mesh)
+    _live_meshes[address] = alive, state
+
+
+def _live_state(mesh):
+    from ._radia_pybind import _cubit_mesh_identity
+
+    address, _ = _cubit_mesh_identity(mesh)
+    entry = _live_meshes.get(address)
+    if entry is not None:
+        alive, state = entry
+        if alive():
+            return state
+        # The allocator can reuse an address after the original mesh dies.
+        del _live_meshes[address]
 
 
 def _current_cubit():
@@ -94,7 +117,7 @@ def _curve(mesh, order, attach, *, refit):
 def curve(mesh, order, *, refit=None):
     order = _validate_order(order)
     refit = _validate_refit(order, refit)
-    state = _live_meshes.get(mesh)
+    state = _live_state(mesh)
     if state is None or state.failed:
         raise RuntimeError("A live, usable Cubit mesh is required; build the mesh again")
     if _fingerprint(_current_cubit()) != state.fingerprint:
@@ -109,7 +132,7 @@ def curve(mesh, order, *, refit=None):
 
 
 def is_live(mesh):
-    return (state := _live_meshes.get(mesh)) is not None and not state.failed
+    return (state := _live_state(mesh)) is not None and not state.failed
 
 
 def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
@@ -209,7 +232,7 @@ def query(cubit, kind, expression):
         raise
 
 
-def measure_periods(cubit, sid, surface):
+def measure_periods(sid, surface):
     ranges = (surface.get_param_range_U(), surface.get_param_range_V())
     periods, diagnostics = [], []
     for axis in range(2):
@@ -226,9 +249,8 @@ def measure_periods(cubit, sid, surface):
             raise RuntimeError(f"Ambiguous parameter seam on surface {sid} axis {axis}: {distances}")
         periods.append(high-low if all(cases) else 0.)
         diagnostics.append(distances)
-    periodic = cubit.is_periodic("surface", sid)
-    if periodic != any(periods):
-        raise RuntimeError(f"Endpoint seam disagrees with Cubit periodicity on {sid}: {diagnostics}")
+    # Trimmed faces can close in one parameter even when Cubit's entity-level
+    # periodicity flag is false. The callback needs the parameter seam.
     return tuple(periods), diagnostics
 
 
@@ -313,7 +335,7 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
             u_period, v_period, _ = SurfaceProperties(sid)
             periods = (u_period, v_period)
         else:
-            periods, _ = measure_periods(cubit, sid, surface)
+            periods, _ = measure_periods(sid, surface)
         by_index[index] = (surface,periods)
         by_id[sid] = index
         uv = {n:surface.u_v_from_position(xyz[n]) for n in dict.fromkeys(n for face in faces for n in face)}
@@ -431,5 +453,5 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
     if periodic:
         triangles, metadata["periodic_identification"] = apply_periodic(
             mesh, periodic, face_owner)
-    _live_meshes[mesh] = LiveModel(_fingerprint(cubit), attach, triangles)
+    _remember_live_mesh(mesh, LiveModel(_fingerprint(cubit), attach, triangles))
     return mesh, metadata

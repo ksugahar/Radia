@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cubit meshes can be curved again after NGSolve takes ownership, and trimmed Kelvin faces use the periodicity of each surface parameter.
 - Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
 
 ## 5.5.2
