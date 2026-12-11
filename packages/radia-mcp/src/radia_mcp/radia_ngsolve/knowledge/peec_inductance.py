@@ -457,7 +457,7 @@ matches, and which operations TRIP one of them.
 | build123d | ``sweep(profile, path)`` with curved path                 | 4 (OPEN) | Single BSPLINE lateral if profile is closed; if profile vertex aligns across stations, lateral is dominant -> Path 1 |
 | build123d | ``loft([profile_1, ..., profile_n])`` with consistent vertex count | 1 or Path 1 UV | Lofts preserve cross-section faces unless followed by ``Compound`` flattening |
 | FreeCAD Part Design | ``Pad`` / ``Revolution`` | 3 or 5 | Same topology as Cubit sweep |
-| Solidworks export AP214 | revolved sweep | 3 or 5 | Cap area heuristic picks the smallest; works |
+| Commercial CAD export AP214 | revolved sweep | 3 or 5 | Cap area heuristic picks the smallest; works |
 
 ## Concrete Cubit recipes (gapped torus, circle profile)
 
