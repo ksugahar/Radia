@@ -355,7 +355,7 @@ def lint_radia_script(filepath: str) -> str:
 
     Radia checks:
     - BackgroundField called with list instead of callable (CRITICAL)
-    - Missing UtiDelAll cleanup (HIGH)
+    - Manual registry cleanup (HIGH)
     - Removed APIs: FldUnits, FldBatch, old solver params (HIGH)
 
     NGSolve checks:
