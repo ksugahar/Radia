@@ -238,7 +238,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
             raise ValueError("--em-reference-temperature (the workpiece "
                              "temperature of the EM run) is required with "
                              "--em-table")
-        coupled, coupled_audit = ih_thermal.build_temperature_dependent_source(
+        coupled, coupled_audit = ih_thermal._build_temperature_dependent_source(
             source, table_path=args.em_table,
             target_xyz=np.c_[rz[:, 0], np.zeros(len(rz)), rz[:, 1]],
             q_ref=values.copy(), gf_target=gf_wp_q, dofs=vnrs,
@@ -585,7 +585,7 @@ def solve_heat_axisym(wp_vol,
          f"{A_surf_axisym:.4e} m^2)")
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import checked_heat_increment
+    from radia.ih_heat_transient import _checked_heat_increment
     heat_input_history = []            # W, per step (end-of-step source)
     step_wall_seconds = []
 
@@ -612,7 +612,7 @@ def solve_heat_axisym(wp_vol,
             with TaskManager():
                 f_form.Assemble()
                 res_vec.data = f_form.vec - a_form.mat * gfT.vec
-                delta, relative = checked_heat_increment(
+                delta, relative = _checked_heat_increment(
                     mstar, inv, res_vec, fes_T.FreeDofs())
                 linear_true_residual_max = max(linear_true_residual_max, relative)
                 gfT.vec.data += float(dt) * delta
@@ -652,7 +652,7 @@ def solve_heat_axisym(wp_vol,
         thresholds = sorted(set(thresholds) | {float(temperature_limit)})
     thermal_exposure = ih_thermal_post.thermal_exposure(
         wp_mesh, gfT, thresholds, axisymmetric=True)
-    limit_record = (ih_thermal_post.limit_check(thermal_exposure,
+    limit_record = (ih_thermal_post._limit_check(thermal_exposure,
                                                 temperature_limit)
                     if temperature_limit is not None else None)
     for entry in thermal_exposure["thresholds"]:

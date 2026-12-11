@@ -164,7 +164,7 @@ def _meridian_potential(coil, rz, closed):
     return dict(potential=np.r_[0j, np.cumsum(drop)], flux=flux, azimuth_samples=rings)
 
 
-def meridian_drive(args, rz, closed, cache_dir):
+def _meridian_drive(args, rz, closed, cache_dir):
     """Compute or load the coil's m=0 potential and linked flux on the generator."""
     if args.coil_solver != "peec" or not args.coil_step or args.backend != "cpu":
         raise ValueError("the regular IH route requires CPU PEEC and --coil-step")

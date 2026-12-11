@@ -276,7 +276,7 @@ def boundary_vertex_numbers(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     return np.asarray(sorted(out), dtype=int)
 
 
-def boundary_edges_2d(mesh, boundary_names: Iterable[str]) -> np.ndarray:
+def _boundary_edges_2d(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     """Vertex numbers of the segments on named boundaries of a 2D mesh."""
     from ngsolve import BND
 
@@ -288,7 +288,7 @@ def boundary_edges_2d(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     return np.asarray(segs, dtype=int)
 
 
-def median_edge_length(points: np.ndarray, tris: np.ndarray) -> float:
+def _median_edge_length(points: np.ndarray, tris: np.ndarray) -> float:
     """Median triangle edge length."""
     e = np.concatenate([
         np.linalg.norm(points[tris[:, 1]] - points[tris[:, 0]], axis=1),
@@ -302,7 +302,7 @@ def triangle_areas(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
     return 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
 
 
-def p1_surface_power(points: np.ndarray, tris: np.ndarray,
+def _p1_surface_power(points: np.ndarray, tris: np.ndarray,
                      q_nodal: np.ndarray) -> float:
     """Exact integral of a P1 field over flat triangles."""
     area = triangle_areas(points, tris)
@@ -325,7 +325,7 @@ def _axis_frame(axis: str):
     return _AXES[key]
 
 
-def rotate_about_axis(points: np.ndarray, theta: float, axis: str = "z"):
+def _rotate_about_axis(points: np.ndarray, theta: float, axis: str = "z"):
     """Rotate ``points`` by ``theta`` [rad] about the coordinate ``axis``."""
     iu, iw, _ = _axis_frame(axis)
     c, s = math.cos(theta), math.sin(theta)
@@ -336,7 +336,7 @@ def rotate_about_axis(points: np.ndarray, theta: float, axis: str = "z"):
     return out
 
 
-def to_meridian(points: np.ndarray, axis: str = "z") -> np.ndarray:
+def _to_meridian(points: np.ndarray, axis: str = "z") -> np.ndarray:
     """Map 3D points to meridian coordinates ``(r, a)``."""
     iu, iw, ia = _axis_frame(axis)
     return np.c_[np.hypot(points[:, iu], points[:, iw]), points[:, ia]]
@@ -415,7 +415,7 @@ class SurfaceP1Field:
         self._abc = (a, b, c)
         self._tree = cKDTree((a + b + c) / 3.0)
         self._k = int(min(candidates, len(self.tris)))
-        self.h_median = median_edge_length(self.points, self.tris)
+        self.h_median = _median_edge_length(self.points, self.tris)
 
     @classmethod
     def from_gridfunction(cls, mesh, gf, boundary_names):
@@ -429,12 +429,12 @@ class SurfaceP1Field:
     @property
     def power(self) -> float:
         """Integral of the field over the (flat) source triangles."""
-        return p1_surface_power(self.points, self.tris, self.values)
+        return _p1_surface_power(self.points, self.tris, self.values)
 
     @property
     def magnitude_power(self) -> float:
         """Integral of the P1 interpolant of ``|q|`` (normalisation scale)."""
-        return p1_surface_power(self.points, self.tris, np.abs(self.values))
+        return _p1_surface_power(self.points, self.tris, np.abs(self.values))
 
     def locate(self, query: np.ndarray):
         """Return (triangle index, barycentric, distance) for each query."""
@@ -582,7 +582,7 @@ class AxisymmetricSurfaceProfile:
         pts = np.asarray(points, float)
         tris = np.asarray(tris, int)
         vals = np.asarray(values, float)
-        h = median_edge_length(pts, tris)
+        h = _median_edge_length(pts, tris)
         self.h_median = h
         requested = float(bin_width) if bin_width else h / 4.0
         if requested <= 0:
@@ -612,7 +612,7 @@ class AxisymmetricSurfaceProfile:
 
         # Meridian position of every source vertex.
         used = np.unique(tris)
-        rz_v = to_meridian(pts[used], self.axis)
+        rz_v = _to_meridian(pts[used], self.axis)
         d_v, idx_v = self._tree.query(rz_v)
         self.max_sample_distance = float(d_v.max())
         if self.max_sample_distance > self.axisymmetry_tolerance:
@@ -690,7 +690,7 @@ class AxisymmetricSurfaceProfile:
             ch.centres = (np.arange(nb) + 0.5) * w
             ch.q = num / den
             ch.power = float(num.sum())
-        self.source_power = p1_surface_power(pts, tris, vals)
+        self.source_power = _p1_surface_power(pts, tris, vals)
         self.power = float(sum(ch.power for ch in self.chains))
 
     @classmethod
@@ -812,7 +812,7 @@ class AxisymmetricSurfaceProfile:
         return out, d
 
     def evaluate_xyz(self, xyz: np.ndarray, **kwargs):
-        return self.evaluate(to_meridian(np.asarray(xyz, float), self.axis),
+        return self.evaluate(_to_meridian(np.asarray(xyz, float), self.axis),
                              **kwargs)
 
     def audit(self) -> dict:
@@ -881,7 +881,7 @@ TRANSFER_POWER_HINT = (
 SIDECAR_POWER_TOLERANCE = 1.0e-3
 
 
-def check_tolerance(value, name, upper=0.5):
+def _check_tolerance(value, name, upper=0.5):
     """A relative tolerance must satisfy 0 < value <= upper."""
     v = float(value)
     if not (math.isfinite(v) and 0.0 < v <= upper):
@@ -889,7 +889,7 @@ def check_tolerance(value, name, upper=0.5):
     return v
 
 
-def boundaries_with_nonzero_field(mesh, gf) -> list[str]:
+def _boundaries_with_nonzero_field(mesh, gf) -> list[str]:
     """Boundary names on which a P1 field is not identically zero."""
     from ngsolve import BND
 
@@ -903,7 +903,7 @@ def boundaries_with_nonzero_field(mesh, gf) -> list[str]:
     return sorted(out)
 
 
-def resolve_em_heat_boundaries(em_mesh, gf_em, *, requested=None,
+def _resolve_em_heat_boundaries(em_mesh, gf_em, *, requested=None,
                                sidecar=None) -> tuple:
     """The EM boundaries that carry the heat source.
 
@@ -931,7 +931,7 @@ def resolve_em_heat_boundaries(em_mesh, gf_em, *, requested=None,
     raise ValueError(
         "the q_surf sidecar records no heated EM boundaries and "
         "--em-heat-boundaries was not given. The field is non-zero on "
-        f"{boundaries_with_nonzero_field(em_mesh, gf_em)}; state the heated "
+        f"{_boundaries_with_nonzero_field(em_mesh, gf_em)}; state the heated "
         "boundaries explicitly.")
 
 
@@ -973,7 +973,7 @@ class EMHeatSource:
         self.gf.Load(self.qsurf_sol)
         if self.q_scale != 1.0:
             self.gf.vec.data = self.q_scale * self.gf.vec
-        self.em_boundaries, self.boundary_rule = resolve_em_heat_boundaries(
+        self.em_boundaries, self.boundary_rule = _resolve_em_heat_boundaries(
             self.em_mesh, self.gf, requested=em_boundaries,
             sidecar=self.sidecar)
         self.surface = SurfaceP1Field.from_gridfunction(
@@ -1031,13 +1031,13 @@ class EMHeatSource:
         """
         from ngsolve import BND, CF, Integrate
 
-        tol = check_tolerance(power_tolerance, "power tolerance")
+        tol = _check_tolerance(power_tolerance, "power tolerance")
         vnrs = boundary_vertex_numbers(target_mesh, heat_names)
         pts = mesh_vertices(target_mesh)[vnrs]
         if meridian:
-            values, dist = self.values_at_meridian(pts[:, :2])
+            values, dist = self._values_at_meridian(pts[:, :2])
         else:
-            values, dist = self.values_at_xyz(pts, theta)
+            values, dist = self._values_at_xyz(pts, theta)
         vec = gf_target.vec.FV().NumPy()
         vec[:] = 0.0
         vec[vnrs] = values
@@ -1053,7 +1053,7 @@ class EMHeatSource:
                 "max_transfer_distance_m": float(dist.max()),
                 "power_balance": balance, "vertex_numbers": vnrs}
 
-    def values_at_xyz(self, xyz: np.ndarray, theta: float = 0.0):
+    def _values_at_xyz(self, xyz: np.ndarray, theta: float = 0.0):
         """Source values at thermal points ``xyz`` (body angle ``theta``).
 
         Ungated: use :meth:`transfer`, which also checks the power."""
@@ -1061,15 +1061,15 @@ class EMHeatSource:
         if self.profile is not None:
             return self.profile.evaluate_xyz(xyz, what="thermal heat-flux "
                                              "vertices")
-        world = rotate_about_axis(xyz, theta, self.axis) if theta else xyz
+        world = _rotate_about_axis(xyz, theta, self.axis) if theta else xyz
         return self.surface.evaluate(world,
                                      max_distance=self.transfer_tolerance,
                                      what="thermal heat-flux vertices")
 
-    def values_at_meridian(self, rz: np.ndarray):
+    def _values_at_meridian(self, rz: np.ndarray):
         """Circumferential average at meridian points (2D thermal mesh)."""
         if self.profile is None:
-            raise ValueError("values_at_meridian needs mode='phi-average'")
+            raise ValueError("_values_at_meridian needs mode='phi-average'")
         return self.profile.evaluate(np.asarray(rz, float),
                                      what="axisymmetric heat-flux vertices")
 
@@ -1203,12 +1203,12 @@ class RotatingSurfaceSource:
         n_fold = int(round(n_fold))
         self.period = 2 * math.pi          # of the body-frame source
         self.gf = gf_target
-        self.tol_step = check_tolerance(
+        self.tol_step = _check_tolerance(
             DEFAULT_ANGLE_STEP_TOLERANCE if angle_step_tolerance is None
             else angle_step_tolerance, "angle step tolerance", upper=1.0)
         self.vnrs = boundary_vertex_numbers(target_mesh, heat_names)
         pts = mesh_vertices(target_mesh)[self.vnrs]
-        r_max = float(np.max(to_meridian(pts, self.axis)[:, 0]))
+        r_max = float(np.max(_to_meridian(pts, self.axis)[:, 0]))
         if len(states) == 1:
             _, src = states[0]
             if src.mode != "direct":
@@ -1356,38 +1356,6 @@ def lumped_surface_p1(mesh, q_cf, region, *, bonus_intorder=4):
     return gf, on
 
 
-def scale_field_artifact(sol_path: str, out_path: str, factor: float) -> str:
-    """Write ``factor * field`` with a sidecar recording the scaling.
-
-    Used for current sweeps (q scales with I^2) so a rescaled source stays a
-    verifiable artifact instead of an anonymous coefficient vector.
-    """
-    record = read_field_sidecar(sol_path)
-    if record is None:
-        raise ValueError(f"{os.path.basename(sol_path)} has no sidecar; "
-                         "write one before scaling")
-    data = np.fromfile(sol_path, dtype="<f8")
-    if data.size != int(record["ndof"]):
-        raise ValueError("field size disagrees with its sidecar")
-    (float(factor) * data).astype("<f8").tofile(out_path)
-    extra = {k: v for k, v in record.items() if k not in {
-        "schema", "quantity", "unit", "space", "fes_order", "ndof",
-        "sol_file", "sol_sha256", "mesh_file", "mesh_sha256", "mesh_nv",
-        "mesh_ne", "mesh_dim", "mesh_curve_order", "boundaries",
-        "definedon"}}
-    if extra.get("P_wp_W") is not None:
-        extra["P_wp_W"] = float(extra["P_wp_W"]) * float(factor)
-    extra["scaled_from"] = {"sol_file": record["sol_file"],
-                            "sol_sha256": record["sol_sha256"],
-                            "factor": float(factor)}
-    from ngsolve import Mesh
-    mesh = Mesh(record["mesh_file"])
-    return write_field_sidecar(
-        out_path, mesh_path=record["mesh_file"], mesh=mesh,
-        fes_order=record["fes_order"], quantity=record["quantity"],
-        unit=record["unit"], boundaries=record["boundaries"], extra=extra,
-        definedon=record.get("definedon"))
-
 # ---------------------------------------------------------------------------
 # Temperature-dependent surface source (local surface-impedance model)
 # ---------------------------------------------------------------------------
@@ -1396,99 +1364,6 @@ HT_QUANTITY = "surface_tangential_H_amplitude"
 HT_UNIT = "A/m"
 INCIDENT_POTENTIAL_QUANTITY = "coil_incident_magnetic_scalar_potential"
 INCIDENT_FLUX_QUANTITY = "coil_incident_linked_magnetic_flux"
-
-
-def axisymmetrize_ht(ht_sol, target_sol, target_vol, *, source_contract,
-                     target_contract, target_boundaries, source_vol=None,
-                     bin_width=None, geometry_tolerance=None,
-                     moment_tolerance=DEFAULT_POWER_TOLERANCE):
-    """Save the meridian peak-amplitude equivalent of a PEEC-BEM Ht field.
-
-    The producer stores the square root of a lumped P1 field of |Ht|².
-    Recover that P1 field before cutting triangles. For spatially uniform
-    impedance its area integral is proportional to heating power.
-    """
-    from ngsolve import BND, GridFunction, H1, Integrate, x
-
-    from radia.vol_check import LoadCheckedMesh
-
-    record = read_field_sidecar(ht_sol)
-    if (record is None or record.get("producer") != "calc_inductance"
-            or record.get("unit") != HT_UNIT or record.get("fes_order") != 1):
-        raise ValueError("expected a calc_inductance P1 Ht artifact with sidecar")
-    frequency = float(record.get("frequency_Hz", 0.0))
-    source_names = record.get("boundaries", [])
-    target_names = list(target_boundaries)
-    if not math.isfinite(frequency) or frequency <= 0:
-        raise ValueError("the Ht sidecar needs a positive finite frequency")
-    if not source_names or not target_names:
-        raise ValueError("source and target heating boundaries are required")
-    if source_contract is None or target_contract is None:
-        raise ValueError("source and target .vol label contracts are required")
-    source_vol = source_vol if source_vol is not None else record["mesh_file"]
-    tolerance = check_tolerance(moment_tolerance, "moment_tolerance")
-    if os.path.normcase(os.path.realpath(ht_sol)) == os.path.normcase(
-            os.path.realpath(target_sol)):
-        raise ValueError("the source and target Ht files must differ")
-
-    source, source_check = LoadCheckedMesh(
-        source_vol, contract=source_contract, strict_labels=True,
-        required_boundaries=source_names)
-    target, target_check = LoadCheckedMesh(
-        target_vol, contract=target_contract, strict_labels=True,
-        required_boundaries=target_names)
-    for mesh_check in (source_check, target_check):
-        if not mesh_check["passed"]:
-            raise ValueError(f"Ht mesh failed check-vol: {mesh_check}")
-    if source.dim != 3 or target.dim != 2:
-        raise ValueError("Ht transfer requires a 3D source and a 2D meridian")
-    verify_field_pair(ht_sol, source_vol, source, 1, quantity=HT_QUANTITY)
-    ht = GridFunction(_h1(source, 1, record.get("definedon")))
-    ht.Load(os.path.abspath(ht_sol))
-    amplitude = ht.vec.FV().NumPy()[:source.nv]
-    tris = boundary_triangles(source, source_names)
-    if not np.all(np.isfinite(amplitude)) or np.any(amplitude < 0):
-        raise ValueError("the peak Ht amplitudes must be finite and nonnegative")
-    profile = AxisymmetricSurfaceProfile(
-        mesh_vertices(source), tris, amplitude**2, bin_width=bin_width,
-        axisymmetry_tolerance=geometry_tolerance)
-
-    ids = boundary_vertex_numbers(target, target_names)
-    points = mesh_vertices(target)
-    if np.any(points[:, 0] < 0):
-        raise ValueError("the target needs a nonnegative-r mesh")
-    squared, distance = profile.evaluate(points[ids, :2])
-    field = GridFunction(H1(target, order=1))
-    field.vec[:] = 0
-    field.vec.FV().NumPy()[ids] = np.sqrt(np.maximum(squared, 0.0))
-    region = target.Boundaries("|".join(target_names))
-    moment = float(Integrate(field * field * (2 * math.pi * x), target, BND,
-                             definedon=region, order=6))
-    reference = profile.source_power
-    error = abs(moment - reference)
-    if not math.isfinite(moment) or error > tolerance * abs(reference):
-        raise ValueError(
-            f"meridian Ht² integral {moment:g} A² vs source {reference:g} A² "
-            f"exceeds transfer tolerance {tolerance:.3%}")
-    audit = profile.audit()
-    audit.pop("source_power_W")
-    audit.pop("profile_power_W")
-    audit.update(source_squared_amplitude_integral_A2=reference,
-                 bin_squared_amplitude_integral_A2=profile.power,
-                 target_squared_amplitude_integral_A2=moment,
-                 max_target_to_meridian_m=float(distance.max()),
-                 moment_tolerance=tolerance)
-    field.Save(os.path.abspath(target_sol))
-    return write_field_sidecar(
-        target_sol, mesh_path=target_vol, mesh=target, fes_order=1,
-        quantity=HT_QUANTITY, unit=HT_UNIT, boundaries=target_names,
-        extra={"geometry": "axisymmetric-rz", "frequency_Hz": frequency,
-               "producer": "axisymmetrize_ht",
-               "convention": "square root of circumferential mean squared "
-                             "peak phasor amplitude",
-               "source_sol_sha256": record["sol_sha256"],
-               "source_mesh_sha256": record["mesh_sha256"],
-               "transfer": audit})
 
 
 FROZEN_HT_REFUSAL = (
@@ -1500,7 +1375,7 @@ FROZEN_HT_REFUSAL = (
     "axisymmetric coupled EM-thermal solver.")
 
 
-def load_impedance_table(path: str):
+def _load_impedance_table(path: str):
     """Load an (|H_t|, T) surface-impedance table written by calc_em_table.
 
     Returns a dict with ``H`` (A/m, peak), ``T`` (degC), ``q`` (W/m^2 at
@@ -1666,7 +1541,7 @@ class TemperatureDependentSource:
                 "table_T_excursion_C": self.table.max_T_excursion,
                 "table_H_excursion_ratio": self.table.max_H_excursion}
 
-def build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
+def _build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
                                        target_xyz, q_ref, gf_target, dofs,
                                        T_ref, H_scale=1.0, ht_sol="",
                                        azimuths=0, allow_extrapolation=False,
@@ -1702,14 +1577,14 @@ def build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
 
     if acknowledge_frozen_ht is not True:
         raise ValueError(FROZEN_HT_REFUSAL)
-    consistency_tolerance = check_tolerance(consistency_tolerance,
+    consistency_tolerance = _check_tolerance(consistency_tolerance,
                                             "EM table tolerance")
     if int(azimuths) < 0:
         raise ValueError("azimuths must be >= 0")
     if source.q_scale != 1.0:
         raise ValueError("with a temperature-dependent source, scale the "
                          "current with --ht-scale (|H_t| ~ I), not --q-scale")
-    table = ImpedanceTable(load_impedance_table(table_path),
+    table = ImpedanceTable(_load_impedance_table(table_path),
                            allow_extrapolation=allow_extrapolation)
     freq_table = float(table.table["meta"].get("frequency", 0.0))
     audit = {"table_frequency_Hz": freq_table}
@@ -1731,7 +1606,7 @@ def build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
         raise ValueError(f"impedance table is for {freq_table:g} Hz but "
                          f"the |H_t| field was solved at {f_ht:g} Hz")
     q_tab = table.q(H_v, np.full(H_v.shape, float(T_ref)))
-    P_tab = p1_surface_power(em.points, em.tris, q_tab)
+    P_tab = _p1_surface_power(em.points, em.tris, q_tab)
     audit["consistency"] = power_balance(
         P_tab, source.power_flat, consistency_tolerance,
         what="impedance table at the reference temperature against the "
@@ -1745,7 +1620,7 @@ def build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
     if azimuths and azimuths > 0:
         cols = []
         for k in range(int(azimuths)):
-            pts = rotate_about_axis(xyz, 2.0 * math.pi * k / azimuths,
+            pts = _rotate_about_axis(xyz, 2.0 * math.pi * k / azimuths,
                                     source.axis)
             vals, _ = h_field.evaluate(pts, max_distance=source.transfer_tolerance,
                                        what="ring samples of |H_t|")

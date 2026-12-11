@@ -70,7 +70,7 @@ def test_strong_bem_rejects_nonlinear_esim_instead_of_substituting_sibc():
 
 def test_unknown_impedance_model_is_not_treated_as_linear_sibc():
     with pytest.raises(ValueError, match="Unknown impedance model"):
-        IHDesignSpec(impedance_model="typo").impedance_model_cli()
+        IHDesignSpec(impedance_model="typo")._impedance_model_cli()
 
 
 def test_swapped_wp_vol_and_peec_step_are_repaired():

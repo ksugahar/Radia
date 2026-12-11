@@ -319,7 +319,7 @@ class AxisymEddyCurrent:
 # Coupled run
 # ---------------------------------------------------------------------------
 
-def element_mean_temperature(mesh, gfT, elements):
+def _element_mean_temperature(mesh, gfT, elements):
     """Revolved-volume mean of gfT over each listed element."""
     from ngsolve import Integrate, x as r
     num = np.asarray(Integrate(gfT * r, mesh, element_wise=True), float)
@@ -367,7 +367,7 @@ def run_coupled(mesh, *, frequency, workpiece, coils, dirichlet,
         # the table must cover every temperature in the elements, not only
         # their means
         em_material.evaluate(np.asarray(stepper._sampled_range()))
-        Tel = element_mean_temperature(mesh, gfT, wp_el)
+        Tel = _element_mean_temperature(mesh, gfT, wp_el)
         sig, mu = em_material.evaluate(Tel)
         delta = em.skin_depth(sig, mu)
         ratio, worst = em.skin_resolution(delta)

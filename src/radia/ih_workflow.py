@@ -75,7 +75,7 @@ def _prepared_surface(case):
 
 def _write_incident(case, surface, rz, closed):
     from radia.bem_loop_extension import _auto_material_ring
-    from radia.ih_meridian_coil import meridian_drive
+    from radia.ih_meridian_coil import _meridian_drive
 
     _, _, points, triangles = surface
     edges = np.sort(np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]],
@@ -86,7 +86,7 @@ def _write_incident(case, surface, rz, closed):
         raise ValueError("source topology must match the closed workpiece surface")
     anchor = _auto_material_ring(points, triangles)[0] if closed else None
     args = _coil_arguments(case)
-    potential, flux, audit = meridian_drive(args, rz, closed, case.get("coil_cache_dir"))
+    potential, flux, audit = _meridian_drive(args, rz, closed, case.get("coil_cache_dir"))
     return (potential, args.frequency, flux, anchor), audit
 
 

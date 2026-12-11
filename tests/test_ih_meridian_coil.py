@@ -34,16 +34,16 @@ def test_changing_meridian_or_cad_invalidates_the_corresponding_excitation(tmp_p
     monkeypatch.setattr(coil, "_meridian_potential", field)
     rz = np.array([[0., 0.], [.01, 0.], [.01, .02], [0., .02]])
     directory = tmp_path / "cache"
-    cold, _, audit = coil.meridian_drive(args, rz, False, directory)
+    cold, _, audit = coil._meridian_drive(args, rz, False, directory)
     assert not audit["incident_cache_hit"] and not audit["coil_cache_hit"]
-    warm, _, audit = coil.meridian_drive(args, rz, False, directory)
+    warm, _, audit = coil._meridian_drive(args, rz, False, directory)
     assert audit["incident_cache_hit"] and np.array_equal(cold, warm)
-    changed, _, audit = coil.meridian_drive(args, rz*2, False, directory)
+    changed, _, audit = coil._meridian_drive(args, rz*2, False, directory)
     assert not audit["incident_cache_hit"] and audit["coil_cache_hit"]
     assert np.array_equal(changed, 2*cold)
     assert len(packed) == 1 and len(evaluated) == 2
     step.write_bytes(b"changed geometry")
-    updated, _, audit = coil.meridian_drive(args, rz, False, directory)
+    updated, _, audit = coil._meridian_drive(args, rz, False, directory)
     assert not audit["coil_cache_hit"] and not audit["incident_cache_hit"]
     assert not np.array_equal(updated, cold)
     assert len(packed) == 2 and len(evaluated) == 3

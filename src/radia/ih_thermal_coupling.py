@@ -184,16 +184,3 @@ class ThermalQuadrature:
                 raise ValueError("Thermal Newton linear true residual exceeds 1e-6")
             x += increment
         raise ValueError("Thermal Newton failed; accepted temperature unchanged")
-
-    def native_config(self):
-        """Explicit quadrature contract for IH native kernels; no FE inference."""
-        return dict(thermal_material_mode='quadrature-enthalpy-v1',
-            thermal_temperature_axis_K=self.law.kelvin.tolist(),
-            thermal_basis=self.basis.tolist(), thermal_gradient=self.gradient.reshape(-1, self.basis.shape[1]).tolist(),
-            thermal_dimension=self.gradient.shape[1], thermal_volume_weights_m3=self.volume_weights.tolist(),
-            thermal_density_kg_per_m3=self.density.tolist(), thermal_cp_J_per_kgK=self.law.cp.tolist(),
-            thermal_kappa_W_per_mK=self.law.kappa.tolist(), thermal_boundary_basis=self.boundary_basis.tolist(),
-            thermal_boundary_weights_m2=self.boundary_weights.tolist(), thermal_convection_W_per_m2K=self.convection.tolist(),
-            thermal_emissivity=self.law.emissivity.tolist(), thermal_nonlinear_tolerance=1e-10,
-            thermal_energy_relative_limit=ENERGY_RELATIVE_LIMIT, thermal_energy_power_floor_W=POWER_FLOOR_W,
-            thermal_max_iterations=30)
