@@ -39,7 +39,7 @@ def _finite(value, name, *, nonnegative=False):
     return result
 
 
-def _normalize_convection_map(mapping) -> tuple[ConvectionBoundary, ...]:
+def normalize_convection_map(mapping) -> tuple[ConvectionBoundary, ...]:
     """Validate the exact-label JSON/Python convection map."""
     if mapping is None:
         return ()
@@ -72,7 +72,7 @@ def _normalize_convection_map(mapping) -> tuple[ConvectionBoundary, ...]:
     return tuple(result)
 
 
-def _load_convection_map(path_or_mapping) -> dict[str, dict[str, float]]:
+def load_convection_map(path_or_mapping) -> dict[str, dict[str, float]]:
     """Load and canonicalize a JSON/Python map, rejecting duplicate JSON keys."""
     if isinstance(path_or_mapping, (str, Path)):
         try:
@@ -80,9 +80,9 @@ def _load_convection_map(path_or_mapping) -> dict[str, dict[str, float]]:
                              object_pairs_hook=_pairs_no_duplicates)
         except json.JSONDecodeError as exc:
             raise ValueError(f"invalid convection-map JSON: {exc}") from exc
-        records = _normalize_convection_map(raw)
+        records = normalize_convection_map(raw)
     else:
-        records = _normalize_convection_map(path_or_mapping)
+        records = normalize_convection_map(path_or_mapping)
     return {record.label: {"h_W_m2K": record.h_W_m2K,
                            "ambient_C": record.ambient_C}
             for record in records}
