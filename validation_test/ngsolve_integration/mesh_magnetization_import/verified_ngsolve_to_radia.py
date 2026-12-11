@@ -383,8 +383,8 @@ with TaskManager():
     print("  Radia objects created: %d" % len(radia_objects))
 
     # Verify magnetization
-    all_M_radia = radia.ObjM(radia_container)
-    M_radia_list = [m[1] for m in all_M_radia]
+    all_M_radia = radia_container.magnetization
+    M_radia_list = all_M_radia
     M_radia_avg_z = np.mean([m[2] for m in M_radia_list])
     print("  Radia M_avg_z: %.4f (equivalent to A/m)" % M_radia_avg_z)
 

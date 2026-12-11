@@ -548,8 +548,8 @@ radia.FldVTS() is removed. Use radia.Field() for point evaluation only.
 ## Querying Magnetization
 
 ```python
-all_M = radia.ObjM(container)    # [[center, [Mx,My,Mz]], ...]
-radia.ObjSetM(obj, [Mx, My, Mz])  # Set magnetization manually
+all_M = container.magnetization  # One vector per element
+obj.magnetization = [Mx, My, Mz]  # Set magnetization manually
 ```
 
 ## CoilBuilder: Racetrack Coil for C-Type Dipole

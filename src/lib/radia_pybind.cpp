@@ -5120,7 +5120,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def_property("magnetization", [](const Object& object) -> py::object {
             auto value = radia_objects_ext::ObjM(object.Key());
             if (py::isinstance<py::dict>(value)) {
-                return value.cast<py::dict>()["magnetization"];
+                auto vector = value.cast<py::dict>()["magnetization"];
+                if (dynamic_cast<const radia_objects::Compound*>(&object) == nullptr) {
+                    return vector;
+                }
+                py::list vectors;
+                vectors.append(vector);
+                return vectors;
             }
             py::list vectors;
             for (auto row : value.cast<py::list>()) vectors.append(row.cast<py::tuple>()[1]);
@@ -5509,23 +5515,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
           py::arg("obj"), py::arg("opt") = "",
           "Duplicate object.");
 
-    m.def("ObjM", [](py::handle obj) {
-        return radia_objects_ext::ObjM(SourceKey(obj));
-    },
-          py::arg("obj"),
-          R"pbdoc(
-              Get object magnetization.
-
-              Returns:
-                  For single object: dict with 'center' and 'magnetization' tuples.
-                  For container: list of (center, magnetization) tuples.
-          )pbdoc");
-
-    m.def("ObjSetM", [](py::handle obj, py::array_t<double> magnetization) {
-        return radia_objects_ext::ObjSetM(SourceKey(obj), magnetization);
-    },
-          py::arg("obj"), py::arg("magnetization"),
-          "Set object magnetization.");
+    m.def("_test_native_object_magnetization", [](py::handle object) {
+        return radia_objects_ext::ObjM(SourceKey(object));
+    }, py::arg("object"));
 
     // ========================================================================
     // Extended Materials

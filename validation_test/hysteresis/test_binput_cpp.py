@@ -177,8 +177,8 @@ def test_cpp_binput_newton_solve():
         print(f"   Iterations: {int(n_iter)}")
         print(f"   Time: {t_solve*1e3:.1f} ms")
 
-        M_data = radia.ObjM(iron)
-        M_arr = np.array([m[1] for m in M_data])
+        M_data = iron.magnetization
+        M_arr = np.array(M_data)
         Mz_avg = np.nanmean(M_arr[:, 2])
 
         has_nan = np.any(np.isnan(M_arr))
@@ -230,8 +230,8 @@ def test_cpp_hysteresis_loop():
         try:
             result = radia.Solve(container, 1e-4, 200, 0)
             n_iter = int(result[3])
-            M_data = radia.ObjM(iron)
-            M_arr = np.array([m[1] for m in M_data])
+            M_data = iron.magnetization
+            M_arr = np.array(M_data)
             Mz_avg = np.nanmean(M_arr[:, 2])
             if np.isnan(Mz_avg):
                 has_nan = True
@@ -284,8 +284,8 @@ def test_cpp_binput_hantila_solve():
         print(f"   Iterations: {int(n_iter)}")
         print(f"   Time: {t_solve*1e3:.1f} ms")
 
-        M_data = radia.ObjM(iron)
-        M_arr = np.array([m[1] for m in M_data])
+        M_data = iron.magnetization
+        M_arr = np.array(M_data)
         has_nan = np.any(np.isnan(M_arr))
 
         if has_nan:
@@ -338,8 +338,8 @@ def test_cpp_hantila_hysteresis_loop():
                 t0 = time.time()
                 radia.Solve(container, 1e-4, max_iter, 0)
                 t_total += time.time() - t0
-                M_data = radia.ObjM(iron)
-                Mz_list.append(np.nanmean([m[1][2] for m in M_data]))
+                M_data = iron.magnetization
+                Mz_list.append(np.nanmean([m[2] for m in M_data]))
             except RuntimeError:
                 t_total += time.time() - t0
                 Mz_list.append(float('nan'))

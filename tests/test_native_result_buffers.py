@@ -20,7 +20,7 @@ def clean_registry():
 
 @pytest.mark.parametrize("layout", ["fixed", "mixed", "single", "nested"])
 def test_object_magnetization_matches_individual_objects(layout):
-    """Guards: ObjM sizes its result by output rows, including zero-DOF objects."""
+    """Guards: the native magnetization buffer sizes its result by output rows, including zero-DOF objects."""
     magnets = [
         radia.magnet_box([3 * i, 0, 0], [1, 1, 1], [0, 0, 1e5 + i])
         for i in range(5)
@@ -29,16 +29,16 @@ def test_object_magnetization_matches_individual_objects(layout):
         radia.MatApl(magnets[0], radia.LinearMaterial(1.5))
     else:
         assert magnets[0].ndof == 0
-    results = [radia.ObjM(magnet) for magnet in magnets]
+    results = [native._test_native_object_magnetization(magnet) for magnet in magnets]
     if layout == "single":
-        assert radia.ObjM(radia.ObjCnt(magnets[:1])) == results[0]
+        assert native._test_native_object_magnetization(radia.ObjCnt(magnets[:1])) == results[0]
         return
     if layout == "nested":
         group = radia.ObjCnt([radia.ObjCnt(magnets[:2]), radia.ObjCnt(magnets[2:])])
     else:
         group = radia.ObjCnt(magnets)
     expected = [(row["center"], row["magnetization"]) for row in results]
-    np.testing.assert_allclose(radia.ObjM(group), expected, rtol=1e-8, atol=1e-10)
+    np.testing.assert_allclose(native._test_native_object_magnetization(group), expected, rtol=1e-8, atol=1e-10)
 
 
 def test_center_field_handles_group_output():
@@ -46,10 +46,9 @@ def test_center_field_handles_group_output():
     first = radia.magnet_box([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
     second = radia.magnet_box([3, 0, 0], [1, 1, 1], [0, 0, 2e5])
     group = radia.ObjCnt([first, second])
-    magnetization = radia.ObjM(first)
     actual = native._test_native_center_field(group, "m")
-    np.testing.assert_allclose(actual["center"], magnetization["center"], atol=1e-10)
-    np.testing.assert_allclose(actual["field"], magnetization["magnetization"], rtol=1e-8)
+    np.testing.assert_allclose(actual["center"], first.center, atol=1e-10)
+    np.testing.assert_allclose(actual["field"], first.magnetization, rtol=1e-8)
 
 
 @pytest.mark.parametrize("repeats", [1, 2])

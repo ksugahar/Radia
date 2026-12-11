@@ -132,7 +132,7 @@ def test_rad_solve_demag_backend_hdiv_on_hex():
     top = radia.ObjCnt([iron, src])
     with ng.TaskManager():
         radia.Solve(top, 1e-6, 3000, 0, demag_backend="hdiv")    # explicit hdiv on hex -> now solves
-    M = np.array([m for (_c, m) in radia.ObjM(iron)], float)             # hdiv-solved M written back via ObjSetM
+    M = np.array(iron.magnetization, float)             # hdiv-solved M written back to the elements
     assert M.shape[0] == 64, f"expected 64 hex, got {M.shape[0]}"
     mz = float(M[:, 2].mean())
     assert mz > 1e2, f"hdiv-solved hex Mz not substantial: {mz}"       # mu_r=100, H0=1000 -> Mz ~3400
@@ -155,7 +155,7 @@ def test_rad_solve_auto_on_hex_uses_hdiv():
     assert isinstance(res, dict), type(res)
     assert res["n_el"] == 27
     assert res["order"] == 1
-    M = np.array([m for (_c, m) in radia.ObjM(iron)], float)
+    M = np.array(iron.magnetization, float)
     assert M.shape[0] == 27
     assert float(M[:, 2].mean()) > 1e2
     radia.UtiDelAll()

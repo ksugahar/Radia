@@ -41,12 +41,12 @@ def test_dipole_magnet():
 
 	# Upper pole (magnetized downward)
 	upper = radia.magnet_box([0, 0, gap/2 + block_size[2]/2], block_size, [0, 0, 0])
-	radia.ObjSetM(upper, [0, 0, -1000])
+	upper.magnetization = [0, 0, -1000]
 	print(f"   Upper pole created: ID={upper}")
 
 	# Lower pole (magnetized upward)
 	lower = radia.magnet_box([0, 0, -(gap/2 + block_size[2]/2)], block_size, [0, 0, 0])
-	radia.ObjSetM(lower, [0, 0, 1000])
+	lower.magnetization = [0, 0, 1000]
 	print(f"   Lower pole created: ID={lower}")
 
 	# Create container
@@ -89,22 +89,22 @@ def test_quadrupole():
 
 	# Pole 1: +X position, magnetized in +Y
 	p1 = radia.magnet_box([offset, 0, 0], size, [0, 0, 0])
-	radia.ObjSetM(p1, [0, 1000, 0])
+	p1.magnetization = [0, 1000, 0]
 	poles.append(p1)
 
 	# Pole 2: +Y position, magnetized in -X
 	p2 = radia.magnet_box([0, offset, 0], size, [0, 0, 0])
-	radia.ObjSetM(p2, [-1000, 0, 0])
+	p2.magnetization = [-1000, 0, 0]
 	poles.append(p2)
 
 	# Pole 3: -X position, magnetized in -Y
 	p3 = radia.magnet_box([-offset, 0, 0], size, [0, 0, 0])
-	radia.ObjSetM(p3, [0, -1000, 0])
+	p3.magnetization = [0, -1000, 0]
 	poles.append(p3)
 
 	# Pole 4: -Y position, magnetized in +X
 	p4 = radia.magnet_box([0, -offset, 0], size, [0, 0, 0])
-	radia.ObjSetM(p4, [1000, 0, 0])
+	p4.magnetization = [1000, 0, 0]
 	poles.append(p4)
 
 	container = radia.ObjCnt(poles)
@@ -150,7 +150,7 @@ def test_meshless_iron_core_rejected():
 	print(f"   Iron material applied")
 
 	# Set external field (simulating coil)
-	radia.ObjSetM(core, [0, 0, 500])
+	core.magnetization = [0, 0, 500]
 	print(f"   External field applied")
 
 	print("\n2. Verifying mesh-less relaxation is rejected...")
@@ -174,7 +174,7 @@ def test_field_integral():
 	print("\n1. Creating simple magnet...")
 	# 20x20x50 mm in meters
 	magnet = radia.magnet_box([0, 0, 0], [0.020, 0.020, 0.050], [0, 0, 0])
-	radia.ObjSetM(magnet, [0, 0, 1000])
+	magnet.magnetization = [0, 0, 1000]
 
 	print("\n2. Calculating field integrals...")
 

@@ -52,10 +52,10 @@ def test_radsolve_hdiv_equals_direct():
     assert rel < 1e-9, f"radia.Solve(hdiv) M_avg {res['M_avg'][2]:.3f} != direct {direct['M_avg'][2]:.3f} (rel {rel:.2e})"
 
     # write-back: radia.ObjM reflects the HDiv per-element M (element-mean ~ volume-avg within tet-size spread)
-    objm = radia.ObjM(iron)
-    mz_objm = float(np.mean([m[2] for (_c, m) in objm]))
+    objm = iron.magnetization
+    mz_objm = float(np.mean([m[2] for m in objm]))
     assert abs(mz_objm - res["M_avg"][2]) / abs(res["M_avg"][2]) < 0.05, \
-        f"ObjM write-back mean Mz {mz_objm:.1f} not consistent with solved M_avg {res['M_avg'][2]:.1f}"
+        f"Element write-back mean Mz {mz_objm:.1f} not consistent with solved M_avg {res['M_avg'][2]:.1f}"
     radia.UtiDelAll()
 
 
