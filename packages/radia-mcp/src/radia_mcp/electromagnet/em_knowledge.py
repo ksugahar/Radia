@@ -496,7 +496,6 @@ mu_cf = mesh.MaterialCF({
 coeff = mu_cf * kelvin_weight
 
 # Coil source field (Biot-Savart, no mesh needed)
-radia.UtiDelAll()
 coil_objs = coil_builder.to_radia()
 Hs = radia.FieldCoefficient(radia.Compound(coil_objs), 'h')
 

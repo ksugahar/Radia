@@ -618,11 +618,7 @@ MKL does not provide Bessel functions; use scipy.
 
 Without `add_port()`, `compute_port_impedance()` returns 0.
 
-## 4. Cleanup with UtiDelAll
-
-PEEC no longer owns magnetic-material Radia objects.
-
-## 5. Import Order (with Cubit)
+## 4. Import Order (with Cubit)
 
 If combining with Cubit panels, import order matters:
 ```python

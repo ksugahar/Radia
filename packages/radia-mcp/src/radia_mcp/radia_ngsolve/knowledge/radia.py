@@ -22,12 +22,10 @@ Python bindings (pybind11).
 ## Core Workflow
 
 ```
-1. radia.UtiDelAll()       # Clear previous objects
-2. Create geometry       # Hexahedron, magnet_box, etc.
-3. Apply materials       # LinearMaterial, NonlinearMaterial(formula=...), etc.
-4. radia.Solve(...)        # Compute magnetization
-5. radia.Field(...)          # Evaluate fields
-6. radia.UtiDelAll()       # Cleanup
+1. Create owning geometry
+2. Assign material where applicable
+3. Use radia.Solve to compute magnetization
+4. Use radia.Field to evaluate fields
 ```
 
 Note: Radia always uses meters. All coordinates are in meters.
@@ -68,7 +66,6 @@ RADIA_GEOMETRY = """
 import radia
 import numpy as np
 
-radia.UtiDelAll()
 
 # Rectangular permanent magnet: 20x20x10 mm, Br=1.2T in Z
 mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
@@ -298,7 +295,6 @@ import ngsolve as ng
 import radia
 from radia.vim import soft_iron_box
 
-radia.UtiDelAll()
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=4,
@@ -726,7 +722,6 @@ Convert Netgen/NGSolve meshes to Radia geometry objects.
 import radia
 from ngsolve import *
 
-radia.UtiDelAll()
 
 # Create/load NGSolve mesh
 from netgen.occ import Box, Pnt, OCCGeometry
@@ -775,7 +770,6 @@ charge/surface current analytical formulas are exact for constant M per element.
 import radia
 from ngsolve import *
 
-radia.UtiDelAll()
 
 # 1. NGSolve solves nonlinear problem -> M per element
 
@@ -805,11 +799,10 @@ RADIA_BEST_PRACTICES = """
 Radia always uses meters. All coordinates must be specified in meters.
 `radia.FldUnits()` has been removed. Do not call it.
 
-## 2. Always Clean Up
+## 2. Object Lifetime
 
-```python
-radia.UtiDelAll()     # At start of script AND at end
-```
+Keep geometry, materials, and sources alive through their owning Python objects.
+When references go out of scope, Radia releases the corresponding objects.
 
 ## 3. BackgroundField Requires Callable
 
@@ -2272,7 +2265,6 @@ Fixed magnetization -- no iterative solve needed.  Fastest pattern.
 
 ```python
 import radia
-radia.UtiDelAll()
 
 # Rectangular PM: 20x20x10 mm, Br=1.2T in Z
 # M = Br / mu_0 = 1.2 / (4*pi*1e-7) = 954930 A/m
@@ -2285,7 +2277,6 @@ verts = [[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],
 mag2 = radia.Hexahedron(verts, [0, 0, 954930])
 
 B = radia.Field(mag, 'b', [0, 0, 0.03])  # No Solve() needed!
-radia.UtiDelAll()
 ```
 
 **Example**: the cubic_polyhedron_magnet section of `docs/simple_problems/simple_problems.ipynb`
@@ -2322,7 +2313,6 @@ import ngsolve as ng
 import radia
 from radia.vim import soft_iron_box
 
-radia.UtiDelAll()
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=3,
@@ -2332,7 +2322,6 @@ system = radia.Compound([iron, source])
 with ng.TaskManager():
     result = radia.Solve(system)
 B = radia.Field(system, "b", [0.0, 0.0, 0.02])
-radia.UtiDelAll()
 ```
 
 The HDiv order and mesh, not an old relaxation method number, determine the
@@ -2370,13 +2359,11 @@ Use the NGSolve mesh directly for complex soft-iron geometries.
 import radia
 import radia.vim as vim
 
-radia.UtiDelAll()
 
 iron = radia.SoftIron(mesh, mu_r=1000)
 bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
 with ng.TaskManager():
     result = radia.Solve(iron, sources=[bkg], demag_backend="hdiv")
-radia.UtiDelAll()
 ```
 
 **Rule**: imported soft iron stays mesh-backed.  Use raw imported polyhedra for
@@ -2912,7 +2899,7 @@ RADIA_PEEC_CORE_PITFALLS = """
 
 1. **Coordinates in meters**: Radia always uses meters. `60mm` = `0.06`, not `60`.
 
-2. **Call `radia.UtiDelAll()` first**: Radia keeps global state. Previous objects persist.
+2. Keep the model and its sources in local scope so they are released after use.
 
 3. **NGSBEM: Use `Glue(wire.faces)` for surface mesh**:
    Volume mesh causes BEM cond=1e17 (singular). Surface-only gives cond=1e4.
