@@ -29,7 +29,7 @@ def _clear_radia_objects():
 
 
 def _field_for_current(current_density):
-    source = radia.ObjTetrahedronCurrent(VERTICES, current_density)
+    source = radia.TetrahedronCurrent(VERTICES, current_density)
     return np.asarray(radia.Field(source, "b", PROBE), dtype=float)
 
 
@@ -44,7 +44,7 @@ def test_tetrahedron_current_is_nonzero_and_linear():
 
 
 def test_tetrahedron_current_b_matches_curl_of_a():
-    source = radia.ObjTetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
+    source = radia.TetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
     point = np.asarray(PROBE, dtype=float)
     step = 1.0e-5
 
@@ -67,7 +67,7 @@ def test_tetrahedron_current_b_matches_curl_of_a():
 
 def test_tetrahedron_current_b_and_h_use_the_public_si_contract():
     """Current-source internal H must receive mu_0 exactly once for B."""
-    source = radia.ObjTetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
+    source = radia.TetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
     field_b = np.asarray(radia.Field(source, "b", PROBE), dtype=float)
     field_h = np.asarray(radia.Field(source, "h", PROBE), dtype=float)
     mu_0 = 4.0e-7 * np.pi
@@ -78,7 +78,7 @@ def test_tetrahedron_current_radiafield_matches_direct_field():
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Box, OCCGeometry, Pnt
 
-    source = radia.ObjTetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
+    source = radia.TetrahedronCurrent(VERTICES, [0.0, 0.0, 1.0e6])
     with ng.TaskManager():
         mesh = ng.Mesh(
             OCCGeometry(Box(Pnt(-0.1, -0.1, -0.1), Pnt(0.3, 0.3, 0.3))).GenerateMesh(
@@ -94,4 +94,4 @@ def test_tetrahedron_current_radiafield_matches_direct_field():
 @pytest.mark.parametrize("current_density", ([1.0, 2.0], [1.0, 2.0, 3.0, 4.0]))
 def test_tetrahedron_current_requires_three_components(current_density):
     with pytest.raises(RuntimeError, match="current_density must have 3 elements"):
-        radia.ObjTetrahedronCurrent(VERTICES, np.asarray(current_density, dtype=float))
+        radia.TetrahedronCurrent(VERTICES, np.asarray(current_density, dtype=float))
