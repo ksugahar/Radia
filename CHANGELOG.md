@@ -27,6 +27,7 @@
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |
 | `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
+| `ObjRaceTrk` | `RacetrackCoil` |
 
 Planar linear iron accepts a uniform material or a region-to-material
 mapping. Convert susceptibility to relative permeability with

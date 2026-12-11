@@ -92,7 +92,8 @@ def test_hidden_owners_leave_no_registry_entries(construction):
         elif construction == "filament":
             keys.append(radia.ObjFlmCur([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0))
         elif construction == "racetrack":
-            keys.append(radia.ObjRaceTrk([0, 0, 0], [0.1, 0.2], [0.1, 0.2], 0.1, 4, "man", "x", 1e5))
+            coil = radia.RacetrackCoil([0, 0, 0], [0.1, 0.2], [0.1, 0.2], 0.1, 4, "man", "x", 1e5)
+            del coil
         elif construction == "solve":
             material = radia.LinearMaterial(1.1)
             keys.append(material)

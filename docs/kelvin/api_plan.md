@@ -16,7 +16,7 @@ foundation is solid enough to design a general-purpose API on top.
 - Provide a **single source of truth** for the Kelvin nu modulation,
   the A_s pullback, and the L extraction.
 - Allow **arbitrary external sources** (Radia ArcCurrent, BoxCurrent,
-  ObjRaceTrk, CoilBuilder filaments, ...) via a uniform interface.
+  RacetrackCoil, CoilBuilder filaments, ...) via a uniform interface.
 - Make the validation harness represented by the retired
   `validate_radia_HB_kelvin.py` pattern reproducible through maintained
   `radia.kelvin_source` APIs and `validation_test/kelvin_source/`, so any
@@ -215,7 +215,7 @@ into <50 lines each, using the layered API.
 - `src/radia/kelvin_validate.py` with
   `compare_against_radia_self_inductance`
 - Standalone smoke script that runs the comparison on
-  `rad.ArcCurrent` (square section), `rad.ObjRaceTrk`, and
+  `rad.ArcCurrent` (square section), `rad.RacetrackCoil`, and
   `rad.BoxCurrent`. Each must achieve a documented FEM/Radia
   agreement target (e.g. <2% on the medium mesh).
 

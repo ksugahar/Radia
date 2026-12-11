@@ -348,10 +348,10 @@ B = radia.Field(coil, 'b', [0, 0, 50])  # Field on axis at z=50mm
 **Analytical Method**: Uses elliptic integral formulas for high accuracy.
 See [Elliptic Integral Formulas](#elliptic-integral-formulas-for-coils) for details.
 
-### ObjRaceTrk - Racetrack Coil
+### RacetrackCoil - Racetrack Coil
 
 ```python
-coil = radia.ObjRaceTrk(center, radii, heights, current, n_segments)
+coil = radia.RacetrackCoil(center, radii, lengths, height, n_segments, 'man', 'z', current_density)
 ```
 
 ### ObjFlmCur - Filament Conductor (Line Current)

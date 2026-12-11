@@ -48,7 +48,7 @@ def grid(side, coil):
     elements = [radia.ObjHexahedron((center + offsets).tolist(), [0., 0., 954930.])
                 for center in centers]
     if coil:
-        elements.append(radia.ObjRaceTrk([0.5, 0.5, 1.2], [0.5, 0.55], [0.6, 0.6],
+        elements.append(radia.RacetrackCoil([0.5, 0.5, 1.2], [0.5, 0.55], [0.6, 0.6],
                                         0.05, 16, "man", "z", 1e6))
     return radia.ObjCnt(elements), centers
 

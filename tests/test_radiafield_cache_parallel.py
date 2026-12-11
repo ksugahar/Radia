@@ -11,7 +11,7 @@ def test_parallel_cache_values_equal_direct_evaluation(inside_taskmanager):
     radia.UtiDelAll()
     arc = radia.ArcCurrent([0.5, 0.5, 1.3], [.05, .20], [0.0, 1.2], .15, 40, 'man', 'z', 5.44e5)
     bar = radia.BoxCurrent([0.5, 0.5, -0.3], [0.2, 0.6, 0.1], [0, 5.44e5, 0])
-    coil = radia.ObjCnt([arc, bar])
+    coil = radia.Compound([arc, bar])
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.3))
     rng = np.random.default_rng(7)
     # More points than one 256-point block, and not a multiple of it.

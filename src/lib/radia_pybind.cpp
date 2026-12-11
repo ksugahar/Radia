@@ -1320,7 +1320,7 @@ public:
                                   height, nseg, segmentation, axis, current_density)) {}
 };
 
-int ObjRaceTrk(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> lengths,
+int CreateRacetrackCoil(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> lengths,
                double h, int nseg, const std::string& man_auto, const std::string& axis, double j) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
@@ -1336,6 +1336,15 @@ int ObjRaceTrk(py::array_t<double> center, py::array_t<double> radii, py::array_
     check_error(err);
     return handle;
 }
+
+class RacetrackCoil : public Object {
+public:
+    RacetrackCoil(py::array_t<double> center, py::array_t<double> radii,
+                  py::array_t<double> lengths, double height, int nseg,
+                  const std::string& segmentation, const std::string& axis, double current_density)
+        : Object(CreateRacetrackCoil(std::move(center), std::move(radii), std::move(lengths),
+                                     height, nseg, segmentation, axis, current_density)) {}
+};
 
 /**
  * @brief Create filament current
@@ -5411,25 +5420,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("center"), py::arg("radii"), py::arg("phi"), py::arg("h"),
              py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
 
-    m.def("ObjRaceTrk", &radia_objects_ext::ObjRaceTrk,
-          py::arg("center"), py::arg("radii"), py::arg("lengths"), py::arg("h"),
-          py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"),
-          R"pbdoc(
-              Create racetrack coil.
-
-              Args:
-                  center: Center point [x, y, z]
-                  radii: Inner and outer radii [r_in, r_out]
-                  lengths: Straight section lengths [Lx, Ly]
-                  h: Height
-                  nseg: Number of segments in arcs
-                  man_auto: "man" (manual) or "auto" segment distribution
-                  axis: Coil axis ("x", "y", or "z")
-                  j: Current density in A/m^2
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects_ext::RacetrackCoil, Object>(
+        m, "RacetrackCoil", "Racetrack volume-current source with current density in A/m^2.")
+        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double>(),
+             py::arg("center"), py::arg("radii"), py::arg("lengths"), py::arg("h"),
+             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
 
     m.def("ObjFlmCur", &radia_objects_ext::ObjFlmCur,
           py::arg("points"), py::arg("current"),

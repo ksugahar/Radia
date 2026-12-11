@@ -341,7 +341,7 @@ def build_esrf_coils(number: int) -> list[CoilBuilder]:
             (150.0, 166.3, 0.0, 39.0, -256.0, 60.0),
         )
         coils: list[CoilBuilder] = []
-        # ObjRaceTrk[..., {Lx, 0}, ...] has straight sections along x.
+        # RacetrackCoil[..., {Lx, 0}, ...] has straight sections along x.
         xy_x_straight = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
         for ri, ro, straight, axial, j, zc in raw:
             radial = (ro - ri) * MM
@@ -355,7 +355,7 @@ def build_esrf_coils(number: int) -> list[CoilBuilder]:
             coils.extend((base, base.mirror("xy")))
         return coils
     if number == 5:
-        # ObjRaceTrk centre pc=[0,p6_y,0], L=[50,62.5] mm.
+        # RacetrackCoil centre pc=[0,p6_y,0], L=[50,62.5] mm.
         return [_rounded_rectangle(
             -2000.0, radius=22.5 * MM,
             straight_x=50 * MM, straight_y=62.5 * MM,
@@ -1315,7 +1315,7 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
     Implemented here for the two non-iron tutorial sources that give a sharp
     regression oracle without an iterative material solve.  Example 1 checks
     the published vector value.  Example 2 compares CoilBuilder against
-    Radia's native volume-current ``ObjRaceTrk`` representation.
+    Radia's native volume-current ``RacetrackCoil`` representation.
     """
 
     import radia
@@ -1357,25 +1357,25 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
         points = [[0., float(y), 0.] for y in ys]
 
         def native_profile() -> np.ndarray:
-            objects: list[int] = []
+            objects: list[radia.Object] = []
             for ri, ro, straight, height, j, zc in raw:
                 for z_sign in (1., -1.):
-                    objects.append(radia.ObjRaceTrk(
+                    objects.append(radia.RacetrackCoil(
                         [0., 0., z_sign * zc * MM],
                         [ri * MM, ro * MM], [straight * MM, 0.], height * MM,
                         3 if straight else 6, "man", "z", j * 1.0e6,
                     ))
-            return np.asarray(radia.Field(radia.ObjCnt(objects), "bz", points), dtype=float)
+            return np.asarray(radia.Field(radia.Compound(objects), "bz", points), dtype=float)
 
         radia.UtiDelAll()
         try:
             native = native_profile()
             radia.UtiDelAll()
-            builder_objects: list[int] = []
+            builder_objects: list[radia.Object] = []
             for coil in build_esrf_coils(2):
                 builder_objects.extend(coil.to_radia())
             builder = np.asarray(
-                radia.Field(radia.ObjCnt(builder_objects), "bz", points), dtype=float)
+                radia.Field(radia.Compound(builder_objects), "bz", points), dtype=float)
             delta = builder - native
             relative_l2 = float(np.linalg.norm(delta) / np.linalg.norm(native))
             peak_relative = float(abs(builder[0] - native[0]) / abs(native[0]))
