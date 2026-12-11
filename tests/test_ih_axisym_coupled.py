@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 
+from radia import MU0  # noqa: E402
 from radia import ih_axisym_coupled as C  # noqa: E402
 from radia.analytical_formulas.induction_heating import (  # noqa: E402
     cylinder_axial_eddy_loss,
@@ -56,7 +57,7 @@ def _slice(delta):
                                                (1.0e6, 1.0, 1e-5)])
 def test_eddy_loss_matches_the_bessel_solution(sigma, mu_r, rtol):
     f = 7000.0
-    delta = math.sqrt(2 / (2 * math.pi * f * C.MU0 * mu_r * sigma))
+    delta = math.sqrt(2 / (2 * math.pi * f * MU0 * mu_r * sigma))
     mesh = _slice(delta)
     em = C.AxisymEddyCurrent(mesh, frequency=f, workpiece="wp",
                              coils={"coil": 1000.0}, dirichlet="axis")

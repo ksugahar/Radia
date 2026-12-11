@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import cmath
 import importlib.util
 import math
@@ -15,8 +16,18 @@ MODULE_PATH = ROOT / "src" / "radia" / "lamination.py"
 SPEC = importlib.util.spec_from_file_location("radia_lamination_contract", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 LAMINATION = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(LAMINATION)
-MU0 = LAMINATION.MU0
+CONSTANTS_PATH = MODULE_PATH.with_name("_constants.py")
+CONSTANTS_SPEC = importlib.util.spec_from_file_location("radia_constants_contract", CONSTANTS_PATH)
+assert CONSTANTS_SPEC is not None and CONSTANTS_SPEC.loader is not None
+CONSTANTS = importlib.util.module_from_spec(CONSTANTS_SPEC)
+CONSTANTS_SPEC.loader.exec_module(CONSTANTS)
+MU0 = CONSTANTS.MU0
+LAMINATION._MU0 = MU0
+tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
+tree.body = [node for node in tree.body if not (
+    isinstance(node, ast.ImportFrom) and node.module == "radia"
+    and any(alias.name == "MU0" for alias in node.names))]
+exec(compile(tree, str(MODULE_PATH), "exec"), LAMINATION.__dict__)
 laminated_mu_eff = LAMINATION.laminated_mu_eff
 
 
