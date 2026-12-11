@@ -21,6 +21,29 @@ GATEWAY = re.compile(
     r'nl,out,nr,in,errorMessage,sizeof\(errorMessage\)\)\)\{'
     r'(?:diagnosticTrace\(STRING\);)?'
     r'mexErrMsgIdAndTxt\(STRING,STRING,errorMessage\);\}')
+IDENTIFIED_GATEWAY = re.compile(
+    r'charerrorMessage\[2048\]=\{0\};'
+    r'constchar\*identifier=STRING;'
+    r'if\(!radia_mex::checked\(dispatch,nl,out,nr,in,errorMessage,'
+    r'sizeof\(errorMessage\),&identifier\)\)\{'
+    r'mexErrMsgIdAndTxt\(identifier,STRING,errorMessage\);\}')
+SHARED_PROJECTION_PREFIX = (
+    '#ifdefRADIA_MEX_SHARED_GATEWAY'
+    'try{dispatchProjection(nl,out,nr,in);}'
+    'catch(conststd::exception&error){throwradia_mex::ProjectionError(error.what());}'
+    '#else'
+)
+
+
+def _recognized_gateway(name, body):
+    body = re.sub(r'\s+', '', body)
+    if name == 'mexFunction' and IDENTIFIED_GATEWAY.fullmatch(body):
+        return True
+    if name == 'RadiaProjectionGateway' and body.startswith(SHARED_PROJECTION_PREFIX):
+        if not body.endswith('#endif'):
+            return False
+        body = body[len(SHARED_PROJECTION_PREFIX):-len('#endif')]
+    return name in GATEWAY_NAMES and GATEWAY.fullmatch(body) is not None
 
 def inspect_text(source: str) -> list[str]:
     code = TOKENS.sub(lambda m: ' ' if m[0].startswith(('/',)) else 'STRING', source)
@@ -35,7 +58,7 @@ def inspect_text(source: str) -> list[str]:
         if not calls:
             continue
         covered.update(start + call.start() for call in calls)
-        if definition[1] not in GATEWAY_NAMES or not GATEWAY.fullmatch(re.sub(r'\s+', '', body)):
+        if not _recognized_gateway(definition[1], body):
             failures.append(f'{definition[1]}: error exit outside recognized POD-only gateway')
     if any(call.start() not in covered for call in ERROR.finditer(code)):
         failures.append('Unrecognized error exit outside a checked function definition')

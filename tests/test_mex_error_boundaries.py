@@ -30,3 +30,12 @@ def test_literals_and_comments_do_not_invent_error_exits():
 def test_new_source_file_cannot_escape_scan(tmp_path):
     (tmp_path/'new.cu').write_text('void helper(){Owner x;mexErrMsgTxt("failure");}')
     assert CHECK.audit(tmp_path)
+
+
+@pytest.mark.parametrize("source", ["cpu_mex/gateway.cpp", "radia_projection_host.cpp"])
+def test_current_gateway_rejects_nontrivial_local(source):
+    path = ROOT / "packages/radia-simulink/native" / source
+    code = path.read_text(encoding="utf-8")
+    mutated = code.replace("char errorMessage", "std::string owner; char errorMessage")
+    assert mutated != code
+    assert CHECK.inspect_text(mutated)
