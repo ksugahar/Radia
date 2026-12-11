@@ -17,7 +17,8 @@
     },
     {
       "path": "hdiv_tet_ho_oneside_reference_ab_20260708.json",
-      "sha256": "947526a0baeed463ce69d731f431274aa195d1b6cfb7c688d6e3da7e1cdb6955"
+      "sha256": "947526a0baeed463ce69d731f431274aa195d1b6cfb7c688d6e3da7e1cdb6955",
+      "canonical_lf_sha256": "78c9e21cfe94c594705aca5f9af36bf7bef1e58846c9fdc00a7469ed34078486"
     },
     {
       "path": "hdiv_wedge_all_fastbasis_applysolve_reference_scaling_20260708.json",
@@ -33,7 +34,8 @@
     },
     {
       "path": "hdiv_wedge_oneside_reference_ab_20260708.json",
-      "sha256": "7a88e2273545cf4d8840c283e271e77cecd83d155c364defd607df44f003cf0e"
+      "sha256": "7a88e2273545cf4d8840c283e271e77cecd83d155c364defd607df44f003cf0e",
+      "canonical_lf_sha256": "e58cc511a393c4dedb26d4e28bf2eb0a5dae46bce2c513bbc1bb982bae075b9d"
     },
     {
       "path": "hdiv_wedge_trans_cache_all_reference_ab_20260708.json",
