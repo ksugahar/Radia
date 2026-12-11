@@ -21,7 +21,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
     """Guards: solving after a nested edit uses the final model's interaction."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
-    source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
+    source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     members = [target] if mutation == "membership" else [target, source]
     inner = radia.ObjCnt(members)
     model = radia.ObjCnt([inner])
@@ -52,7 +52,7 @@ def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     """Guards: updating a fixed source refreshes its field and keeps the matrix."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
-    source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
+    source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     model = radia.ObjCnt([target, source])
     radia.Solve(model, 1e-9, 200)
     original = radia.ObjM(target)["magnetization"][2]

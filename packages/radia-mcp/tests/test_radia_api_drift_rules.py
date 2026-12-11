@@ -80,7 +80,7 @@ def test_magnetization_apm_ok():
 def test_dims_and_center_not_flagged_as_mag():
     # 3-nonzero dims / all-zero center must not look like a single-axis Br
     assert _h(check_magnetization_looks_tesla,
-              "g = rad.ObjRecMag([0,0,0],[0.02,0.02,0.02],[0,0,954930])") == []
+              "g = rad.magnet_box([0,0,0],[0.02,0.02,0.02],[0,0,954930])") == []
 
 
 def test_non_constructor_vector_ok():

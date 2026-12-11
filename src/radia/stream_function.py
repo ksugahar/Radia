@@ -26,7 +26,7 @@ Example
     from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
     obs = np.random.rand(M, 3)          # observation points
-    sources = [radia.ObjRecMag(...), ...] # N Radia objects (coils or magnets)
+    sources = [radia.magnet_box(...), ...] # N Radia objects (coils or magnets)
 
     entry = radia_field_kernel(obs, sources, component=2)   # A(i,j) = Bz(obs_i, src_j)
     res = aca_tsvd(M, N, entry, modes=40)

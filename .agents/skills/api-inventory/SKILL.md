@@ -20,7 +20,7 @@ wants it driven toward a **2-layer shape**:
   coil_builder, levitation, stream-function;
 - with all **PLUMBING delegated** to netgen/ngsolve (mesh gen/IO, geometry/CAD,
   visualization/mesh export, generic linalg) and the geometry PRIMITIVES
-  (`Hexahedron`/`ObjRecMag`/...) demoted from the user's hand-built-mesh API
+  (`Hexahedron`/`magnet_box`/...) demoted from the user's hand-built-mesh API
   to an internal representation behind `.vol` -> `soft_iron_from_mesh` + intent
   objects.
 

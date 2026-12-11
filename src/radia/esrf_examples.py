@@ -1325,7 +1325,7 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
         try:
             # The maintained SI binding accepts magnetization in A/m, whereas
             # the 2023 notebook supplies mu0*M in tesla.
-            handle = radia.ObjRecMag(
+            handle = radia.magnet_box(
                 [0., 0., 0.], [MM, MM, MM],
                 np.asarray([-0.5, 1.0, 0.7]) / MU0,
             )

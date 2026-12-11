@@ -505,7 +505,7 @@ The conversion strategy is:
   - For each face, the rho_m = mu_0 n . H contribution is registered
     as a radia.BackgroundField point source with the appropriate analytical
     monopole potential 1/(4 pi R).  In Radia's current API the
-    monopole source is approximated as an ObjRecMag of vanishing
+    monopole source is approximated as an magnet_box of vanishing
     thickness with M chosen to reproduce the field of a 1/(4 pi R)
     potential at finite distance.  See
     radia.equivalence_source._radia_monopole_proxy for the exact

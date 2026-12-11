@@ -38,6 +38,7 @@
 | `ObjPyramid` | `Pyramid` |
 | `ObjTetrahedron` / `ObjWedge` | `Tetrahedron` / `Prism` |
 | `ObjHexahedron` | `Hexahedron` |
+| `ObjRecMag` | `Hexahedron` with the eight block vertices |
 | `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
 | `ObjRaceTrk` | `RacetrackCoil` |
 | `ObjFlmCur` | `FilamentCurrent` |

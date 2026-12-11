@@ -101,8 +101,8 @@ def test_magnet_pair_matches_independent_box_surface_integral():
     gap = 0.01
     offset = 0.5 * (sides[2] + gap)
 
-    lower = radia.ObjRecMag([0.0, 0.0, -offset], sides, magnetization)
-    upper = radia.ObjRecMag([0.0, 0.0, +offset], sides, magnetization)
+    lower = radia.magnet_box([0.0, 0.0, -offset], sides, magnetization)
+    upper = radia.magnet_box([0.0, 0.0, +offset], sides, magnetization)
     system = radia.ObjCnt([lower, upper])
 
     # Independent reference: closed box in the air around the upper magnet.
