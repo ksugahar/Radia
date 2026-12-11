@@ -1003,10 +1003,10 @@ py::dict GetSolveStats() {
 // or simply: rad.Solve(obj, prec, maxiter, method, image='+x-z')
 
 /**
- * @brief Get interaction matrix as numpy array
+ * @brief Get the row-major interaction matrix as a NumPy array
  *
  * @param intrc_handle Interaction handle from BuildMatrix
- * @return Tuple (matrix as 2D numpy array, dof)
+ * @return Tuple (row-major matrix, dof), indexed by target row and source column
  */
 py::tuple GetInteractMatrix(int intrc_handle) {
     // First call to get DOF only
@@ -5121,13 +5121,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("GetInteractMatrix", &radia_solver::GetInteractMatrix,
           py::arg("intrc_handle"),
           R"pbdoc(
-              Get interaction matrix as numpy array.
+              Get the row-major interaction matrix as a NumPy array.
 
               Args:
-                  intrc_handle: Interaction handle from BuildMatrix()
+                  intrc_handle: Valid interaction handle returned by BuildMatrix().
 
               Returns:
-                  Tuple (matrix, dof) where matrix is (dof x dof) numpy array
+                  Tuple (matrix, dof). The (dof, dof) matrix uses target rows
+                  and source columns.
           )pbdoc");
 
     m.def("GetFaceGeom", &radia_solver::GetFaceGeom,
