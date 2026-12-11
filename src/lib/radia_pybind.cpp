@@ -1414,7 +1414,7 @@ int TrfOrnt(int obj, int trf) {
 
 namespace radia_material_ext {
 
-int MatPM(double Br, double Hc, py::array_t<double> easy_axis) {
+int PermanentMagnet(double Br, double Hc, py::array_t<double> easy_axis) {
     auto ea = easy_axis.unchecked<1>();
     double EA[3] = {ea(0), ea(1), ea(2)};
 
@@ -5364,7 +5364,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Materials
     // ========================================================================
 
-    m.def("MatPM", &radia_material_ext::MatPM,
+    m.def("PermanentMagnet", &radia_material_ext::PermanentMagnet,
           py::arg("Br"), py::arg("Hc"), py::arg("easy_axis"),
           R"pbdoc(
               Create permanent magnet material.
