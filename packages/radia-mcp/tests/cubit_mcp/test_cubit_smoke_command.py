@@ -35,7 +35,7 @@ def test_smoke_exports_through_the_worker_with_the_given_runtime(monkeypatch, tm
     code = smoke_test.run_smoke_test(order=3, cubit_bin="B", python="Y", timeout=7)
     assert code == 1
     assert calls == [("solver_ready_sample.jou", "smoke.vol", 3,
-                      {"cubit_bin": "B", "python": "Y", "timeout_s": 7})], calls
+                      {"refit": True, "cubit_bin": "B", "python": "Y", "timeout_s": 7})], calls
     out = capsys.readouterr().out
     assert "[FAIL] export failed: RuntimeError: boom" in out and "worker said no" in out, out
 
