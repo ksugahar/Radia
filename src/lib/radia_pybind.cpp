@@ -1569,7 +1569,7 @@ int AnisotropicMaterial(py::list data_par, py::list data_per) {
     return handle;
 }
 
-int MatSatLamTab(py::list mh_data, double packing_factor, py::array_t<double> normal) {
+int LaminatedMaterialFromTable(py::list mh_data, double packing_factor, py::array_t<double> normal) {
     std::vector<double> flat_data;
     for (const auto& pair : mh_data) {
         auto p = pair.cast<py::list>();
@@ -5498,20 +5498,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
           )pbdoc");
 
-    m.def("MatSatLamTab", &radia_material_ext::MatSatLamTab,
-          py::arg("mh_data"), py::arg("packing_factor"), py::arg("normal"),
-          R"pbdoc(
-              Create laminated nonlinear material.
-
-              Args:
-                  mh_data: M-H curve [[H, M], ...]
-                  packing_factor: Lamination packing factor (0-1)
-                  normal: Lamination normal vector [nx, ny, nz]
-
-              Returns:
-                  Material handle
-          )pbdoc");
-
     m.def("MatEnergyHysteresis", &radia_material_ext::MatEnergyHysteresis,
           py::arg("K"), py::arg("chi"), py::arg("f_k_tables"),
           py::arg("eps") = 1e-8,
@@ -5927,44 +5913,37 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Material Functions
     // ========================================================================
 
-    // MatSatLamFrm - Laminated saturable material (formula)
-    m.def("MatSatLamFrm", [](const py::list& ksi_ms1,
-                              const py::list& ksi_ms2,
-                              const py::list& ksi_ms3,
-                              double packing,
-                              const py::list& normal) -> int {
-        auto k1 = to_vector(ksi_ms1.cast<py::object>());
-        auto k2 = to_vector(ksi_ms2.cast<py::object>());
-        auto k3 = to_vector(ksi_ms3.cast<py::object>());
-        auto n = to_vector(normal.cast<py::object>());
-
-        if (k1.size() < 2) k1.resize(2, 0.0);
-        if (k2.size() < 2) k2.resize(2, 0.0);
-        if (k3.size() < 2) k3.resize(2, 0.0);
-        if (n.size() != 3) {
-            throw std::runtime_error("Normal must have 3 components");
+    m.def("LaminatedMaterial", [](
+        double packing_factor, const py::array_t<double>& normal,
+        const py::object& table, const py::object& formula) {
+        if (table.is_none() == formula.is_none()) {
+            throw py::value_error("Provide exactly one of table or formula");
         }
-
+        auto axis = normal.unchecked<1>();
+        if (axis.shape(0) != 3) {
+            throw py::value_error("Normal must have three components");
+        }
+        if (!table.is_none()) {
+            return radia_material_ext::LaminatedMaterialFromTable(
+                table.cast<py::list>(), packing_factor, normal);
+        }
+        auto pairs = formula.cast<py::list>();
+        if (pairs.size() != 3) {
+            throw py::value_error("Formula requires three coefficient pairs");
+        }
+        std::array<std::vector<double>, 3> coefficients;
+        for (std::size_t i = 0; i < coefficients.size(); ++i) {
+            coefficients[i] = to_vector(pairs[i].cast<py::object>());
+            coefficients[i].resize(2, 0.0);
+        }
+        double direction[3] = {axis(0), axis(1), axis(2)};
         int mat = 0;
-        int err = RadMatSatLamFrm(&mat, k1.data(), k2.data(), k3.data(), packing, n.data());
-        check_error(err);
+        check_error(RadMatSatLamFrm(&mat, coefficients[0].data(), coefficients[1].data(),
+                                   coefficients[2].data(), packing_factor, direction));
         return mat;
-    },
-    py::arg("ksi_ms1"), py::arg("ksi_ms2"), py::arg("ksi_ms3"),
-    py::arg("packing"), py::arg("normal"),
-    R"pbdoc(
-        Create laminated nonlinear material using formula.
-
-        Args:
-            ksi_ms1: [ksi1, ms1] first term
-            ksi_ms2: [ksi2, ms2] second term
-            ksi_ms3: [ksi3, ms3] third term
-            packing: Packing factor (0 < p <= 1)
-            normal: Lamination normal [nx, ny, nz]
-
-        Returns:
-            Material handle
-    )pbdoc");
+    }, py::arg("packing_factor"), py::arg("normal"), py::kw_only(),
+       py::arg("table") = py::none(), py::arg("formula") = py::none(),
+       "Create laminated material from [H, M] samples or three formula pairs.");
 
     // NOTE: Extended Conductor (CndHexahedron, CndWire, CndSpiral, CndDefinePort,
     // CndImpedanceSweep) and Coupled Solver (CplMagSetConductor, CplMagSweep)
