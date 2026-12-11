@@ -235,9 +235,9 @@ def _build_hcurl_vim(*, maxh_m, order, steps, outer_quad, x_pm=0.0):
             parent_order=order,
             current_gram_rtol=1.0e-10,
         )
-        interaction = basis.tet_volume_interaction(
+        interaction = basis.VolumeInteraction(
             mesh,
-            fes,
+            fes, formulation="tetrahedron",
             degree=max(order - 1, 0),
             projection_quad=max(order + 2, 5),
             outer_quad=outer_quad,

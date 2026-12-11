@@ -96,9 +96,9 @@ def run_family(
 
     stage = time.perf_counter()
     with ng.TaskManager():
-        interaction = basis.tet_volume_interaction(
+        interaction = basis.VolumeInteraction(
             mesh,
-            fes,
+            fes, formulation="tetrahedron",
             degree=5,
             projection_quad=7,
             outer_quad=outer_quad,

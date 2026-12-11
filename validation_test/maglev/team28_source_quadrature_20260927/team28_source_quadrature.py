@@ -151,8 +151,8 @@ def main():
 
     started = time.perf_counter()
     with ng.TaskManager():
-        interaction = production.tet_volume_interaction(
-            mesh, fes, degree=5, projection_quad=7, outer_quad=4,
+        interaction = production.VolumeInteraction(
+            mesh, fes, formulation="tetrahedron", degree=5, projection_quad=7, outer_quad=4,
             projection_tolerance=1.0e-10, materials="Al")
     system = production.assemble_vim(sigma=t28.SIGMA_AL, interaction=interaction)
     log("system", f"{time.perf_counter() - started:.1f}s")

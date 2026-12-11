@@ -5033,48 +5033,12 @@ class EddyBubbleHCurlBasis:
             interaction=interaction,
         )
 
-    def tet_volume_interaction(self, mesh, fes, **kwargs):
-        """Build the epsilon-free affine-tet inductance backend for this basis.
+    def VolumeInteraction(self, mesh, fes, **options):
+        """Build the volume interaction on this basis's reduced coordinates."""
+        from ._hcurl_tet_interaction import HCurlVolumeInteraction
 
-        The response vectors are the same compressed vectors that generated
-        ``current_basis``, so the analytic Gram and the sampled resistance/port
-        blocks share one reduced coordinate system.
-        """
-
-        from ._hcurl_tet_interaction import NgsolveHCurlTetVolumeInteraction
-
-        return NgsolveHCurlTetVolumeInteraction(
-            mesh,
-            fes,
-            self.response_basis.vectors,
-            self.current_basis,
-            **kwargs,
-        )
-
-    def cell_volume_interaction(self, mesh, fes, **kwargs):
-        """Build the epsilon-free 3-D affine, curved, or hp cell interaction."""
-
-        from ._hcurl_tet_interaction import NgsolveHCurlCellVolumeInteraction
-
-        return NgsolveHCurlCellVolumeInteraction(
-            mesh,
-            fes,
-            self.response_basis.vectors,
-            self.current_basis,
-            **kwargs,
-        )
-
-    def planar_volume_interaction(self, mesh, fes, **kwargs):
-        """Build the epsilon-free planar log interaction for TRIG/QUAD."""
-
-        from ._hcurl_planar_interaction import NgsolveHCurlPlanarVolumeInteraction
-
-        return NgsolveHCurlPlanarVolumeInteraction(
-            mesh,
-            fes,
-            self.response_basis.vectors,
-            self.current_basis,
-            **kwargs,
+        return HCurlVolumeInteraction(
+            mesh, fes, self.response_basis.vectors, self.current_basis, **options,
         )
 
     def couple_hdiv_mmm(
@@ -11116,11 +11080,9 @@ def NgsolveTopologyAwareHybridVIM(
             else float(kernel_epsilon)
         )
         if int(mesh.dim) == 3:
-            from ._hcurl_tet_interaction import (
-                NgsolveHCurlCellVolumeInteraction,
-            )
+            from ._hcurl_tet_interaction import HCurlVolumeInteraction
 
-            volume_interaction = NgsolveHCurlCellVolumeInteraction(
+            volume_interaction = HCurlVolumeInteraction(
                 mesh,
                 fes,
                 vectors,
@@ -11136,11 +11098,9 @@ def NgsolveTopologyAwareHybridVIM(
                 diagonal_bases=(volume,),
             )
         elif int(mesh.dim) == 2:
-            from ._hcurl_planar_interaction import (
-                NgsolveHCurlPlanarVolumeInteraction,
-            )
+            from ._hcurl_tet_interaction import HCurlVolumeInteraction
 
-            volume_interaction = NgsolveHCurlPlanarVolumeInteraction(
+            volume_interaction = HCurlVolumeInteraction(
                 mesh,
                 fes,
                 vectors,

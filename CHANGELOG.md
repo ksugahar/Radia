@@ -49,6 +49,7 @@
 | `TrfCmbL(t1, t2)` / `TrfCmbR(t1, t2)` | `t2 * t1` / `t1 * t2` (both return a new transformation) |
 | `TrfOrnt` | `obj.Transform(t)`, `obj.Move(vector)`, `obj.Rotate(point, axis, angle)`, or `obj.Mirror(point)` |
 | `vim.NgsolvePlanarHarmonicPorts` / `vim.NgsolveHDivRegularSolidHarmonicPorts` | `vim.HarmonicPorts(mesh, ...)` |
+| `vim.NgsolveHCurlPlanarVolumeInteraction` / `NgsolveHCurlCellVolumeInteraction` / `NgsolveHCurlTetVolumeInteraction` | `vim.HCurlVolumeInteraction(mesh, ...)`; pass `formulation="tetrahedron"` for the affine tetrahedron method |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

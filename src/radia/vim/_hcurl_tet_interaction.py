@@ -1937,7 +1937,27 @@ def SampleNgsolveHCurlCellSubtetVelocities(
     return result
 
 
-def NgsolveHCurlTetVolumeInteraction(
+def HCurlVolumeInteraction(mesh, fes, vectors, basis, *, formulation=None, **options):
+    """Build the volume interaction selected by mesh dimension.
+
+    The general cell formulation is the 3D default. Use
+    formulation="tetrahedron" for the affine tetrahedron-specific method.
+    """
+    dimension = int(mesh.dim)
+    if dimension == 2 and formulation is None:
+        from ._hcurl_planar_interaction import _planar_volume_interaction
+
+        build = _planar_volume_interaction
+    elif dimension == 3 and formulation is None:
+        build = _cell_volume_interaction
+    elif dimension == 3 and formulation == "tetrahedron":
+        build = _tet_volume_interaction
+    else:
+        raise ValueError(f"Unsupported HCurl volume formulation {formulation!r} for a {dimension}D mesh")
+    return build(mesh, fes, vectors, basis, **options)
+
+
+def _tet_volume_interaction(
     mesh,
     fes,
     vectors,
@@ -2057,7 +2077,7 @@ def NgsolveHCurlTetVolumeInteraction(
     )
 
 
-def NgsolveHCurlCellVolumeInteraction(
+def _cell_volume_interaction(
     mesh,
     fes,
     vectors,
@@ -2476,10 +2496,9 @@ def NgsolveHCurlCellVolumeInteraction(
 
 
 __all__ = [
+    "HCurlVolumeInteraction",
     "HCurlHMatrixOperator",
     "HCurlTetVolumeInteraction",
     "HCurlCellVolumeInteraction",
-    "NgsolveHCurlTetVolumeInteraction",
-    "NgsolveHCurlCellVolumeInteraction",
     "SampleNgsolveHCurlCellSubtetVelocities",
 ]

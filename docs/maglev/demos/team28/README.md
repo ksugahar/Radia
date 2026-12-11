@@ -86,8 +86,8 @@ the reduction.
 | 2-D | QUAD | edge | out-of-plane `Jz` | planar `-log(r)/(2 pi)` interaction |
 
 `NgsolveHCurlCellFamilies` records this contract, while
-`NgsolveHCurlCellVolumeInteraction` and
-`NgsolveHCurlPlanarVolumeInteraction` select the dimensionally correct
+`HCurlVolumeInteraction` and
+`HCurlVolumeInteraction` select the dimensionally correct
 epsilon-free kernel.  The 2-D path never falls back to the sampled 3-D
 Laplace kernel.  Its diagnostics also report net current because an absolute
 2-D inductance requires a consistent return-current/gauge convention.

@@ -222,19 +222,21 @@ def _small_hcurl_problem():
 def test_ngsolve_hcurl_tet_interaction_is_psd_and_epsilon_free():
     ng, mesh, fes, vectors, basis = _small_hcurl_problem()
     with ng.TaskManager():
-        interaction = vim.NgsolveHCurlTetVolumeInteraction(
+        interaction = vim.HCurlVolumeInteraction(
             mesh,
             fes,
             vectors,
             basis,
+            formulation="tetrahedron",
             materials="cond",
             outer_quad=4,
         )
-        dense = vim.NgsolveHCurlTetVolumeInteraction(
+        dense = vim.HCurlVolumeInteraction(
             mesh,
             fes,
             vectors,
             basis,
+            formulation="tetrahedron",
             materials="cond",
             outer_quad=4,
             matrix_free=False,
@@ -256,11 +258,12 @@ def test_ngsolve_hcurl_tet_interaction_is_psd_and_epsilon_free():
 def test_ngsolve_hcurl_tet_interaction_rejects_underfit_degree():
     ng, mesh, fes, vectors, basis = _small_hcurl_problem()
     with ng.TaskManager(), pytest.raises(ValueError, match="projection residual exceeds"):
-        vim.NgsolveHCurlTetVolumeInteraction(
+        vim.HCurlVolumeInteraction(
             mesh,
             fes,
             vectors,
             basis,
+            formulation="tetrahedron",
             degree=0,
             projection_tolerance=1.0e-12,
             materials="cond",
@@ -285,7 +288,7 @@ def test_p2_curved_hcurl_uses_reference_density_and_exact_geometry():
             intorder=4,
             materials="cond",
         )
-        interaction = vim.NgsolveHCurlCellVolumeInteraction(
+        interaction = vim.HCurlVolumeInteraction(
             mesh,
             fes,
             vectors,
@@ -314,7 +317,7 @@ def test_p2_curved_hcurl_uses_reference_density_and_exact_geometry():
 
 def test_public_hcurl_tet_interaction_names_are_exported():
     assert vim.HCurlTetVolumeInteraction.__name__ == "HCurlTetVolumeInteraction"
-    assert callable(vim.NgsolveHCurlTetVolumeInteraction)
+    assert callable(vim.HCurlVolumeInteraction)
 
 
 def test_custom_interaction_does_not_allocate_sampled_epsilon(monkeypatch):

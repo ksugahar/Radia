@@ -269,7 +269,7 @@ class HCurlPlanarVolumeInteraction:
         }
 
 
-def NgsolveHCurlPlanarVolumeInteraction(
+def _planar_volume_interaction(
     mesh,
     fes,
     vectors,
@@ -404,4 +404,4 @@ def NgsolveHCurlPlanarVolumeInteraction(
     )
 
 
-__all__ = ["HCurlPlanarVolumeInteraction", "NgsolveHCurlPlanarVolumeInteraction"]
+__all__ = ["HCurlPlanarVolumeInteraction"]
