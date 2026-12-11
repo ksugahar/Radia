@@ -12,7 +12,7 @@ from radia import vol_check as CHECK_MODULE
 LABEL_CONTRACT_SCHEMA = CHECK_MODULE.LABEL_CONTRACT_SCHEMA
 REPORT_SCHEMA = CHECK_MODULE.REPORT_SCHEMA
 LoadCheckedMesh = CHECK_MODULE.LoadCheckedMesh
-check_vol_boundary_domain_ownership = CHECK_MODULE.check_vol_boundary_domain_ownership
+_check_vol_boundary_domain_ownership = CHECK_MODULE._check_vol_boundary_domain_ownership
 check_label_contract = CHECK_MODULE.check_label_contract
 CheckMeshQuality = CHECK_MODULE.CheckMeshQuality
 check_main = CHECK_MODULE.main
@@ -240,7 +240,7 @@ def test_multidomain_boundary_ownership_gate_accepts_coverage_and_rejects_stale_
     assert good["boundary_domain_ownership"]["unreferenced_volume_domains"] == []
 
     _force_all_surface_owners(vol_path)
-    ownership = check_vol_boundary_domain_ownership(vol_path)
+    ownership = _check_vol_boundary_domain_ownership(vol_path)
     bad = LoadCheckedMesh(vol_path)[1]
 
     assert ownership["passed"] is False
@@ -294,7 +294,7 @@ endmesh
         encoding="ascii",
     )
 
-    ownership = check_vol_boundary_domain_ownership(vol_path)
+    ownership = _check_vol_boundary_domain_ownership(vol_path)
 
     assert ownership["passed"]
     assert ownership["exterior_surface_element_count"] == 2
@@ -308,7 +308,7 @@ endmesh
         "\n4 4 2 1 3 2 3 4\n\nvolumeelements",
     )
     vol_path.write_text(text, encoding="ascii")
-    duplicate = check_vol_boundary_domain_ownership(vol_path)
+    duplicate = _check_vol_boundary_domain_ownership(vol_path)
 
     assert duplicate["passed"] is False
     assert duplicate["duplicate_surface_connectivity_rows"] == [4]
@@ -340,7 +340,7 @@ endmesh
         encoding="ascii",
     )
 
-    ownership = check_vol_boundary_domain_ownership(vol_path)
+    ownership = _check_vol_boundary_domain_ownership(vol_path)
 
     assert ownership["passed"] is False
     assert ownership["missing_material_ids"] == [2]
@@ -562,7 +562,7 @@ def test_curved_pyramids_map_consistently_on_the_patched_runtime():
     """
     # Cubit `export vol` export: radius-1, height-2 cylinder, hexes above
     # z=0, tets below, 37 transition pyramids, order 2, LF line endings.
-    CHECK_MODULE.require_pyramid_netgen()
+    CHECK_MODULE._require_pyramid_netgen()
     result = LoadCheckedMesh(str(MIXED_CYLINDER))[1]
     pyramids = result["quality"]["curved_pyramid_map"]
 

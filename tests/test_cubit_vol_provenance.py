@@ -100,5 +100,5 @@ def test_trimmed_sphere_uses_parameter_seam(converter, monkeypatch):
         get_param_range_V=lambda: (-pi, pi),
         position_from_u_v=lambda u, v: (cos(u) * cos(v), cos(u) * sin(v), sin(u)),
     )
-    periods, _ = converter.measure_periods(10, surface)
+    periods, _ = converter._measure_periods(10, surface)
     assert periods == (0, 2 * pi)
