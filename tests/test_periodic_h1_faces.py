@@ -85,7 +85,7 @@ def test_other_space_rejected():
 @pytest.mark.parametrize('order',[2,3])
 @pytest.mark.parametrize('shape',['box','skew','rotated'])
 @pytest.mark.parametrize('scale',[.001,1.,10.])
-def test_nonuniform_harmonic_field(order, shape, scale, record_property):
+def test_nonuniform_harmonic_field(order, shape, scale, request):
     mesh = split_mesh(scale=scale,shape=shape)
     fes = ng.Compress(_periodic_h1_single_interface(ng.H1(mesh,order=order,dirichlet='outer')))
     u,v = fes.TnT()
@@ -100,13 +100,13 @@ def test_nonuniform_harmonic_field(order, shape, scale, record_property):
     g.vec.data -= a.mat.Inverse(fes.FreeDofs(),inverse='sparsecholesky')*(a.mat*g.vec)
     diff = ng.grad(g)-gradient
     error = (ng.Integrate(ng.InnerProduct(diff,diff),mesh)/ng.Integrate(ng.InnerProduct(gradient,gradient),mesh))**.5
-    record_property('relative_field_error',float(error))
+    request.node.user_properties.append(('relative_field_error', float(error)))
     assert error < 1e-11
 
 
 @pytest.mark.parametrize('order',[2,3])
 @pytest.mark.parametrize('ratio',[2.,100.,1000.])
-def test_discontinuous_permeability(order, ratio, record_property):
+def test_discontinuous_permeability(order, ratio, request):
     mesh = split_mesh()
     fes = ng.Compress(_periodic_h1_single_interface(ng.H1(mesh,order=order,dirichlet='outer')))
     mu = mesh.MaterialCF({'left':1.,'right':ratio})
@@ -124,12 +124,12 @@ def test_discontinuous_permeability(order, ratio, record_property):
     diff = mu*(ng.grad(g)-gradient)
     error = (ng.Integrate(ng.InnerProduct(diff,diff),mesh)/
              ng.Integrate(mu**2*ng.InnerProduct(gradient,gradient),mesh))**.5
-    record_property('relative_flux_error',float(error))
+    request.node.user_properties.append(('relative_flux_error', float(error)))
     assert error < 1e-10
 
 
 @pytest.mark.parametrize('order',[1,2,3])
-def test_nonlinear_constitutive_interface(order, record_property):
+def test_nonlinear_constitutive_interface(order, request):
     # Isolates the interface with a convex analytic law, not a tabulated-BH driver.
     import numpy as np
     from ngsolve.solvers import Newton
@@ -156,6 +156,6 @@ def test_nonlinear_constitutive_interface(order, record_property):
     diff = ng.grad(g)-gradient
     error = (ng.Integrate(ng.InnerProduct(diff,diff),mesh)/
              ng.Integrate(ng.InnerProduct(gradient,gradient),mesh))**.5
-    record_property('relative_nonlinear_field_error',float(error))
-    record_property('newton_iterations',int(iterations))
+    request.node.user_properties.append(('relative_nonlinear_field_error', float(error)))
+    request.node.user_properties.append(('newton_iterations', int(iterations)))
     assert error < 1e-10
