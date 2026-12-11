@@ -156,7 +156,7 @@ class TestUtilityFunctions:
 
 		# Should be able to create new objects
 		new_mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		assert new_mag > 0
+		assert isinstance(new_mag, radia.Object)
 
 
 class TestDataExport:
