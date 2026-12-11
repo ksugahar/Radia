@@ -15,7 +15,7 @@ first.
   packages/radia-mcp/
     src/radia_mcp/
       build123d/      — build123d-mcp
-      gmsh/           — gmsh-mcp
+      gmsh/           — radia-mcp.gmsh
     pyproject.toml    — entry points + extras
     CHANGELOG.md      — append a release entry
   ```

@@ -139,7 +139,7 @@ register_status_tool(
     server_name="blender-mcp", tool_name="blender_status",
     description="Solver-faithful 3-D model animation through an optional headless Blender worker",
     subpackage="radia_mcp.blender",
-    related_servers=["gmsh-mcp"],
+    related_servers=["radia-mcp.gmsh"],
     optional_deps=["h5py"],
 )
 

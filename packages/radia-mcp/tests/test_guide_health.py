@@ -240,14 +240,14 @@ def test_meta_related_mesh_chain_points_to_radia_ngsolve_registry():
     assert CATALOG["cubit-mcp"]["subpackage"] == "radia_mcp.cubit"
     assert "cubit-mcp" not in EXTERNAL_PACKAGES
 
-    for name in ("build123d-mcp", "gmsh-mcp", "cubit-mcp"):
+    for name in ("build123d-mcp", "radia-mcp.gmsh", "cubit-mcp"):
         related = radia_mcp_related(name)
         names = [r["name"] for r in related["related"]]
         assert "radia-mcp.ngsolve" in names, f"{name} related: {names}"
 
     reverse = radia_mcp_related("radia-mcp.ngsolve")
     reverse_names = [r["name"] for r in reverse["related"]]
-    for name in ("build123d-mcp", "gmsh-mcp"):
+    for name in ("build123d-mcp", "radia-mcp.gmsh"):
         assert name in reverse_names, f"radia-ngsolve related: {reverse_names}"
 
 
@@ -265,9 +265,9 @@ def test_meta_catalog_exposes_selftest_and_heavy_audit_commands():
         assert entry["selftest_command"] == f"{entry['entry_point']} --selftest", name
 
     cubit = radia_mcp_get("cubit-mcp")
-    gmsh = radia_mcp_get("gmsh-mcp")
+    gmsh = radia_mcp_get("radia-mcp.gmsh")
     assert cubit["audit_command"] == "radia-mcp serve cubit-mcp --selftest --audit-repo"
-    assert gmsh["audit_command"] == "radia-mcp serve gmsh-mcp --selftest --audit-repo"
+    assert gmsh["audit_command"] == "radia-mcp serve radia-mcp.gmsh --selftest --audit-repo"
     assert "audit_command" not in radia_mcp_get("radia-ngsolve")
 
 
