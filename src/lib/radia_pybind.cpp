@@ -2072,22 +2072,6 @@ void SetLengthRandomization(bool on) {
 // Replaced by Python-based PEEC topology solver (peec_topology.py)
 
 
-// ============================================================================
-// Additional Utility Functions
-// ============================================================================
-
-namespace radia_utility_ext {
-
-double UtiVer() {
-    double ver = 0;
-    int err = RadUtiVer(&ver);
-    check_error(err);
-    return ver;
-}
-
-} // namespace radia_utility_ext
-
-
 // FieldCoefficient is implemented in rad_ngsolve_radia_field.h and shared with MEX.
 
 
@@ -6032,9 +6016,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // ========================================================================
     // Extended Utility Functions
     // ========================================================================
-
-    m.def("UtiVer", &radia_utility_ext::UtiVer,
-          "Get Radia library version number.");
 
     // UtiDmp / UtiDmpPrs REMOVED (Phase B1, 2026-04-15) -
     // .rad save/load is no longer supported. Reconstruct objects from
