@@ -40,6 +40,18 @@ def test_exact_candidate_rejects_mutable_head(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='exact candidate'):
         m.plan(tmp_path, 'base', 'a'*40)
 
+
+def test_unclassified_native_collection_stays_out_of_source_only_hook():
+    paths = [
+        'tests/test_eddy_cross_epsilon.py',
+        'tests/test_hdiv_pyramid_material.py',
+        'tests/test_panel_surface_impedance.py',
+        'tests/test_periodic_h1_faces.py',
+        'tests/test_coverage_difference.py',
+    ]
+    selected, _, _ = _select(paths)
+    assert set(paths) & set(selected) == {paths[-1]}
+
 def test_existing_router_preserves_cpu_owner():
     import sys
     root = Path(__file__).parents[1]
