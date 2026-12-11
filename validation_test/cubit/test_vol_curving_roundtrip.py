@@ -73,7 +73,7 @@ for order in [2, 3]:
 
     # Export .vol via radia.cubit_to_netgen
     vol_path = os.path.join(OUT_DIR, f"sphere_roundtrip_o{order}.vol")
-    cubit_to_netgen.build(order=order).Save(vol_path)
+    cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
     sz = os.path.getsize(vol_path)
     print(f"  Exported: {vol_path} ({sz:,} bytes)")
 

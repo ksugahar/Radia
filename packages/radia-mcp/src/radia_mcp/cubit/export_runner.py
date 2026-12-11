@@ -112,6 +112,7 @@ def probe_worker(python: str | os.PathLike[str] | None = None, *, timeout_s: flo
 
 
 def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str], order: int, *,
+               refit: bool | None = None,
                cubit_bin: str | os.PathLike[str] | None = None,
                python: str | os.PathLike[str] | None = None,
                periodic: dict[str, Any] | None = None,
@@ -131,6 +132,8 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     """
     if int(order) != order or order < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")
+    if refit is not None and type(refit) is not bool:
+        raise ValueError("refit must be True or False")
     if not (isinstance(timeout_s, (int, float)) and math.isfinite(timeout_s) and timeout_s > 0):
         raise ValueError("timeout_s must be finite and positive")
     periodic_arguments(periodic)  # all nine fields or none; raises otherwise
@@ -162,7 +165,7 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
     lock = _claim(out)
     try:
         result = _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
-                                periodic, kelvin, timeout_s, kelvin_pairs)
+                                periodic, kelvin, timeout_s, kelvin_pairs, refit=refit)
     except BaseException as exc:
         release_error = _release(lock)
         if release_error:
@@ -215,7 +218,7 @@ def _sha256(path: Path) -> str:
 
 
 def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
-                   periodic, kelvin, timeout_s, kelvin_pairs=None) -> dict[str, Any]:
+                   periodic, kelvin, timeout_s, kelvin_pairs=None, *, refit=None) -> dict[str, Any]:
     token = uuid.uuid4().hex
     stage = out.parent / f".{out.name}.{token}.stage"
     stage.mkdir()
@@ -229,6 +232,8 @@ def _export_locked(journal_path, out, companion_path, order, bin_dir, probe,
                    "--journal", str(journal_path), "--out", str(staged),
                    "--order", str(int(order)), "--result", str(status_path),
                    "--token", token]
+        if refit is not None:
+            command.append("--refit" if refit else "--no-refit")
         if periodic:
             command += ["--periodic", json.dumps(periodic)]
         if kelvin.get("add_kelvin"):

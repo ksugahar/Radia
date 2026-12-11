@@ -64,9 +64,9 @@ try:
     rows = []
     for order in (2, 3, 1, 2):
         if rows:                       # the mesh was built at order 2
-            vol_mesh.curve(mesh, order)
+            vol_mesh.curve(mesh, order, refit=order >= 3)
         path = Path(work) / f"{case}_p{order}_{len(rows)}.vol"
-        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info).Save(str(path))
+        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info, refit=order >= 3).Save(str(path))
         if not path.is_file():
             raise RuntimeError(f"the .vol build failed at order {order}")
         filed = ng.Mesh(str(path))
@@ -97,7 +97,7 @@ try:
                 raise RuntimeError(f"Cubit refused {command!r}")
         # The refusal comes before any curving: the order stays at 2.
         try:
-            vol_mesh.curve(probe, 3)
+            vol_mesh.curve(probe, 3, refit=True)
             return {"refused": False, "message": "", "order_after": probe.GetCurveOrder()}
         except RuntimeError as error:
             return {"refused": "changed" in str(error) and probe.GetCurveOrder() == 2,
@@ -111,7 +111,7 @@ try:
     except Exception as error:
         bad["refused"] = "1-5" in str(error) and probe.GetCurveOrder() == 2
         bad["message"] = str(error)
-    vol_mesh.curve(probe, 3)
+    vol_mesh.curve(probe, 3, refit=True)
     bad["curved_after"] = probe.GetCurveOrder()
     result["bad_order"] = bad
     surface = min(cubit.get_entities("surface"))
@@ -141,7 +141,7 @@ try:
             raise RuntimeError(f"Cubit refused {undo!r}")
     # The first mesh was built before all of these edits.
     try:
-        vol_mesh.curve(mesh, 3)
+        vol_mesh.curve(mesh, 3, refit=True)
         result["changed_model_refused"] = False
     except RuntimeError as error:
         result["changed_model_refused"] = "changed" in str(error)

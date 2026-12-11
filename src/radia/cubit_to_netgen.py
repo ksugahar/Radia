@@ -46,6 +46,16 @@ def _validate_order(order):
     return int(order)
 
 
+def _validate_refit(order, refit):
+    if refit is not None and type(refit) is not bool:
+        raise ValueError("refit must be True or False")
+    if order >= 3 and refit is None:
+        raise ValueError("Curve order 3 or higher requires explicit refit=True or refit=False")
+    if order <= 2 and refit is True:
+        raise ValueError("refit=True requires curve order 3 or higher")
+    return refit is True
+
+
 def _fingerprint(cubit):
     nodes = tuple((i, tuple(cubit.get_nodal_coordinates(i)))
                   for i in cubit.parse_cubit_list("node", "all"))
@@ -73,23 +83,24 @@ def _fingerprint(cubit):
     return nodes, elements, geometry, groups
 
 
-def _curve(mesh, order, attach):
+def _curve(mesh, order, attach, *, refit):
     attach(mesh, order)
     mesh.Curve(order)
-    if order > 2:
+    if refit:
         return mesh.GeometricRefit()
     return {}
 
 
-def curve(mesh, order):
+def curve(mesh, order, *, refit=None):
     order = _validate_order(order)
+    refit = _validate_refit(order, refit)
     state = _live_meshes.get(mesh)
     if state is None or state.failed:
         raise RuntimeError("A live, usable Cubit mesh is required; build the mesh again")
     if _fingerprint(_current_cubit()) != state.fingerprint:
         raise RuntimeError("The Cubit model changed; build the mesh again")
     try:
-        _curve(mesh, order, state.attach)
+        _curve(mesh, order, state.attach, refit=refit)
         if state.triangles[0] and order > 1:
             mesh.CopyPeriodicCurvature(*state.triangles)
     except Exception:
@@ -101,8 +112,8 @@ def is_live(mesh):
     return (state := _live_meshes.get(mesh)) is not None and not state.failed
 
 
-def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None):
-    return build_with_metadata(order, periodic, kelvin_translation, kelvin_match)[0]
+def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
+    return build_with_metadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)[0]
 
 
 def _digest(path):
@@ -125,12 +136,14 @@ def _converter_identity():
     return {"version": radia_version, "git_sha": commit}
 
 
-def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_match=None):
+def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
     """Open a saved Cubit model and write its VOL and provenance JSON.
 
     The source is opened afresh in the initialized headless Cubit session.
     The destination and its companion must be unused. Returns the companion.
     """
+    order = _validate_order(order)
+    refit = _validate_refit(order, refit)
     source, output = Path(cub5).resolve(), Path(output).resolve()
     if source.suffix.lower() != ".cub5" or output.suffix.lower() != ".vol":
         raise ValueError("Expected a .cub5 source and .vol destination")
@@ -147,7 +160,7 @@ def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_m
         raise RuntimeError(f"Cubit could not open {source}")
     journal = cubit.get_cubfile_journal()
     journal_hash = sha256("\n".join(journal).encode("utf-8")).hexdigest() if journal else None
-    mesh, record = build_with_metadata(order, periodic, kelvin_translation, kelvin_match)
+    mesh, record = build_with_metadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)
     order = record["order"]
     with TemporaryDirectory(prefix=".cubit-vol-", dir=output.parent) as folder:
         staged_vol = Path(folder) / output.name
@@ -166,7 +179,7 @@ def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_m
             "converter": _converter_identity(),
             "fork": {name: version(name) for name in ("netgen-mesher-radia", "ngsolve-radia")},
             "options": {
-                "order": order, "refit": order > 2,
+                "order": order, "refit": refit,
                 "periodic": asdict(periodic) if periodic else None,
                 "kelvin_translation": kelvin_translation, "kelvin_match": kelvin_match,
             },
@@ -223,8 +236,9 @@ def unwrap(value, reference, period):
     return value + period * round((reference-value)/period) if period else value
 
 
-def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_match=None):
+def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
     order = _validate_order(order)
+    refit = _validate_refit(order, refit)
     cubit = _current_cubit()
     if not cubit.get_entities("volume") or not cubit.get_entities("surface"):
         raise ValueError("Cubit mesh conversion requires volume and surface geometry")
@@ -399,10 +413,10 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
         else:
             AttachCallbackGeometry(target,len(by_index),project,normal,tangent,edge_project,between)
 
-    refit = _curve(mesh, order, attach)
+    refit_report = _curve(mesh, order, attach, refit=refit)
     metadata = dict(export_passed=True, n_elements=len(mesh.Elements3D()),
                     n_points=len(xyz), order=order, boundaries=dict(boundaries),
-                    curving=dict(refit=refit))
+                    curving=dict(refit=refit_report))
     materials = defaultdict(float)
     for volume, domain in volumes.items():
         materials[blocks[domain-1][1]] += cubit.get_volume_volume(volume)

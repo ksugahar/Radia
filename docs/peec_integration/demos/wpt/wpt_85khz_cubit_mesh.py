@@ -54,7 +54,7 @@ def _export_vol_mesh(name, order=1):
     from ngsolve import Mesh
     from radia import cubit_to_netgen
     path = os.path.join(tempfile.mkdtemp(prefix="wpt_"), name + ".vol").replace("\\", "/")
-    cubit_to_netgen.build(order=order).Save(path)
+    cubit_to_netgen.build(order=order, refit=order >= 3).Save(path)
     return Mesh(path)
 
 

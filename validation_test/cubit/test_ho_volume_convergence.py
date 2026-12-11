@@ -470,7 +470,7 @@ def test_p_convergence(case_name, cad_volume, cad_area, is_flat, area_warn=False
     for order in range(1, 6):
         vol_path = os.path.join(OUT_DIR, f"{case_name}_o{order}.vol")
         try:
-            cubit_to_netgen.build(order=order).Save(vol_path)
+            cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
             checked = _check_exported_vol(vol_path, order)
             vol = checked["ngsolve_volume"]
             area = checked["ngsolve_area"]

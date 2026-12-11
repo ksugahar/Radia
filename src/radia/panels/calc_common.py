@@ -141,7 +141,7 @@ def export_mesh(cubit_mod, order=2, surface_only=False, split_quads=None):
     setup_paths()
     from ngsolve import Mesh as NGMesh  # load NGSolve before the converter
     from radia import cubit_to_netgen
-    return NGMesh(cubit_to_netgen.build(order=int(order)))
+    return NGMesh(cubit_to_netgen.build(order=int(order), refit=int(order) >= 3))
 
 
 # ============================================================

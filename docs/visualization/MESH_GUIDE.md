@@ -141,7 +141,7 @@ cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
 
 # Export to .vol (order 3 curved)
-cubit_to_netgen.build(order=3).Save("core.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
 
 # Load in NGSolve -> Radia
 mesh = Mesh("core.vol")
@@ -214,7 +214,7 @@ cubit.cmd("volume all size 0.005")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
-cubit_to_netgen.build(order=3).Save("core.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
 
 mesh_core = Mesh("core.vol")
 core_obj = netgen_mesh_to_radia(mesh_core,
@@ -304,7 +304,7 @@ NetgenCurver + ACIS CallbackGeometry. No SetGeomInfo, no STEP file, no
 `mesh.Curve()` call needed:
 
 ```python
-cubit_to_netgen.build(order=3).Save("mesh.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
 mesh = Mesh("mesh.vol")  # already curved to order 3
 ```
 

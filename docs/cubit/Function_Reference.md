@@ -72,7 +72,7 @@ fills the Kelvin pair from the dict `add_kelvin_cubit` returned.
 ### build_with_metadata
 
 ```python
-mesh, info = cubit_to_netgen.build_with_metadata(3)
+mesh, info = cubit_to_netgen.build_with_metadata(3, refit=True)
 ```
 
 Same arguments as `build`, but `order` has no default. Returns the mesh and a
@@ -103,7 +103,7 @@ source beside the other outputs as `model.vol.cub5`.
 ### curve
 
 ```python
-cubit_to_netgen.curve(mesh, 4)
+cubit_to_netgen.curve(mesh, 4, refit=True)
 ```
 
 Curves a mesh from `build` again at another order (1-5) while the Cubit
@@ -148,7 +148,7 @@ elements and support curving orders 1 through 5.
 Curved meshes come from the converter:
 
 ```python
-mesh = cubit_to_netgen.build(order=3)
+mesh = cubit_to_netgen.build(order=3, refit=True)
 ```
 
 The extension curves the mesh in-process after Cubit has supplied linear

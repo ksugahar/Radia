@@ -73,7 +73,7 @@ cubit.cmd("mesh volume all")
 
 # Convert with order 3 curving and save
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=3).Save("mesh.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
 
 # Load in NGSolve — no STEP file needed
 mesh = Mesh("mesh.vol")
@@ -158,7 +158,7 @@ cubit.cmd('block 1 name "iron"')
 cubit.cmd("block 2 add tet all in volume 2")
 cubit.cmd('block 2 name "air"')
 
-cubit_to_netgen.build(order=3).Save("mesh.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
 # mesh.GetMaterials() -> ('iron', 'air')
 ```
 

@@ -90,7 +90,7 @@ def export_vol(cubit, stem: str, order: int = 1) -> Path:
     out = out_dir / f"{stem}_o{order}.vol"
     cmd_path = str(out).replace("\\", "/")
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=order).Save(cmd_path)
+    cubit_to_netgen.build(order=order, refit=order >= 3).Save(cmd_path)
     if not out.is_file() or out.stat().st_size == 0:
         raise AssertionError(f"cubit_to_netgen did not create {out}")
     return out

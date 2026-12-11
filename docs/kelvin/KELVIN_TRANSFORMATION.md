@@ -391,7 +391,7 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
    ```python
    # external CPython: import the matched ngsolve before `import cubit`
    from radia import cubit_to_netgen
-   mesh = cubit_to_netgen.build(order=3, kelvin_translation=(0, 0, 0.15),
+   mesh = cubit_to_netgen.build(order=3, refit=True, kelvin_translation=(0, 0, 0.15),
                                 kelvin_match=1e-6 * 0.06)  # 1e-6 R, the mesh_from_cubit default
    mesh.Save("model.vol")
    ```

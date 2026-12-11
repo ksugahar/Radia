@@ -648,7 +648,7 @@ def build(options: argparse.Namespace) -> dict[str, object]:
             if stale.exists():
                 stale.unlink()
         started = time.perf_counter()
-        status = export_runner.run_export(journal, vol, export["order"], cubit_bin=options.cubit_bin,
+        status = export_runner.run_export(journal, vol, export["order"], refit=export["order"] >= 3, cubit_bin=options.cubit_bin,
                                           kelvin_pairs=export["kelvin_pairs"])
         runs[name] = {"journal": str(journal), "order": export["order"],
                       "kelvin_pairs": export["kelvin_pairs"], "status": status.get("status"),

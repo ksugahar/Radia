@@ -143,7 +143,7 @@ for case in plan:
     if not cubit.cmd('playback "' + case["journal"] + '"'):
         sys.exit(1)
     for order, target in case["exports"]:
-        mesh, companion = cubit_to_netgen.build_with_metadata(int(order), None, None, None)
+        mesh, companion = cubit_to_netgen.build_with_metadata(int(order), None, None, None, refit=int(order) >= 3)
         if mesh.ne <= 0:
             sys.exit(1)
         mesh.Save(target)

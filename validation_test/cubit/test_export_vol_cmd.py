@@ -99,7 +99,7 @@ def test_sphere_tet_orders():
 
     for order in [1, 2, 3, 4]:
         vol_path = os.path.join(OUT_DIR, f"sphere_o{order}.vol")
-        cubit_to_netgen.build(order=order).Save(vol_path)
+        cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
         sz = check_vol_file(vol_path)
         print(f"  order {order}: {sz:,} bytes")
 

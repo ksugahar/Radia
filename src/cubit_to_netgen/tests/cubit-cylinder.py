@@ -35,7 +35,7 @@ counts = {kind: getattr(cubit, f"get_{kind}_count")()
 assert all(count > 0 for count in counts.values()), counts
 orders = {}
 for order in (1, 2, 3, 4):
-    mesh = cubit_to_netgen.build(order=order)
+    mesh = cubit_to_netgen.build(order=order, refit=order >= 3)
     assert isinstance(mesh, Mesh) and mesh.GetCurveOrder() == order
     assert len(mesh.Elements3D()) == counts["tet"]
     assert all(len(element.vertices) == 4 for element in mesh.Elements3D())

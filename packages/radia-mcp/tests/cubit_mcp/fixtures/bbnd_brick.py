@@ -45,4 +45,4 @@ output = os.environ["BBND_OUTPUT"].replace("\\", "/")
 order = int(os.environ.get("BBND_ORDER", "2"))
 from radia_mcp.cubit import vol_mesh  # noqa: E402
 
-vol_mesh.mesh_from_cubit(order=order).Save(output)
+vol_mesh.mesh_from_cubit(order=order, refit=order >= 3).Save(output)

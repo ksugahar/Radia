@@ -23,7 +23,7 @@ def test_export_vol_uses_geometry_info_for_curved_cylinder():
     cubit.cmd("volume all scheme tetmesh")
     cubit.cmd("volume all size 0.2")
     cubit.cmd("mesh volume all")
-    cubit.cmd("block 1 add tet all")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "domain"')
     cubit.cmd("block 2 add tri all")
     cubit.cmd('block 2 name "boundary"')

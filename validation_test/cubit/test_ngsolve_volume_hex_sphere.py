@@ -100,7 +100,7 @@ def _evaluate_volume(mesh_type, build_func, mesh_size, orders):
     for order in orders:
         out = os.path.join(OUT_DIR, f"{mesh_type.lower()}_sphere_o{order}.vol")
         try:
-            cubit_to_netgen.build(order=order).Save(out.replace(os.sep, "/"))
+            cubit_to_netgen.build(order=order, refit=order >= 3).Save(out.replace(os.sep, "/"))
             mesh = NGMesh(out)
             vol = Integrate(CF(1), mesh)
             err = (vol - V_EXACT) / V_EXACT * 100
