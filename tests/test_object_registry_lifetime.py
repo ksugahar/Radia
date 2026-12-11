@@ -39,15 +39,15 @@ import radia
 from radia import _radia_pybind as native
 leaf = radia.magnet_box([0, 0, 0], [1, 1, 1], [0, 0, 1])
 try:
-    radia.ObjCntStuf(leaf)
+    native._test_native_container_members(leaf)
 except RuntimeError as exc:
     assert "Container" in str(exc), str(exc)
 else:
     raise AssertionError("ObjCntStuf accepted a leaf")
 empty = radia.ObjCnt([])
-assert radia.ObjCntStuf(empty) == []
+assert native._test_native_container_members(empty) == []
 group = radia.ObjCnt([leaf])
-assert radia.ObjCntStuf(group) == [native._test_registry_key(leaf)]
+assert native._test_native_container_members(group) == [native._test_registry_key(leaf)]
 '''
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=45)
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
@@ -115,9 +115,9 @@ def test_generated_contents_are_live_and_repeated_queries_reuse_keys():
     filament = radia.FilamentCurrent([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0)
     members = []
     try:
-        members = radia.ObjCntStuf(filament)
+        members = native._test_native_container_members(filament)
         assert len(members) == 2
-        assert radia.ObjCntStuf(filament) == members
+        assert native._test_native_container_members(filament) == members
         for member in members:
             assert np.all(np.isfinite(radia.Field(member, "b", [0.1, 0.2, 0.3])))
     finally:

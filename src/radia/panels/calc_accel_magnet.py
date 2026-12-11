@@ -339,7 +339,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
 
     # Create Radia coil objects (BoxCurrent, ArcCurrent) with exact formulas
     radia_coil_objs = coil.to_radia()
-    coil_container = radia.ObjCnt(radia_coil_objs)
+    coil_container = radia.Compound(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 
     # FieldCoefficient CoefficientFunction (exact analytical: BufVect 8-corner formula)

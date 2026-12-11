@@ -29,7 +29,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
     radia.Solve(model, 1e-9, 200)
 
     if mutation == "membership":
-        radia.ObjAddToCnt(inner, [source])
+        native._test_native_add_to_container(inner, [source])
     elif mutation == "transform":
         source.Move([3, 0, 0])
     else:

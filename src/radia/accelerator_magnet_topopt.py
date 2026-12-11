@@ -1489,7 +1489,7 @@ class CoilBuilderHDivSource:
         """Evaluate the source magnetic flux density in tesla."""
         return MU0 * self.h_field(points)
 
-    def to_radia_object(self, *, closure_tolerance=1.0e-9) -> int:
+    def to_radia_object(self, *, closure_tolerance=1.0e-9):
         """Materialize the same closed filaments as one native Radia object.
 
         ``CoilBuilderHDivSource`` owns the finite-filament representation used
@@ -1521,7 +1521,7 @@ class CoilBuilderHDivSource:
                 )
             points = np.vstack((segments[:, 0], segments[0, 0]))
             objects.append(radia.FilamentCurrent(points.tolist(), float(current)))
-        return int(radia.ObjCnt(objects))
+        return radia.Compound(objects)
 
     def coefficient_function(self):
         """Return the differentiable NGSolve source ``H`` field."""
