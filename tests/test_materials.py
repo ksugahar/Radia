@@ -22,7 +22,7 @@ class TestLinearMaterials:
 
 	def test_linear_isotropic_material(self):
 		"""Test linear isotropic material"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create linear isotropic material: LinearMaterial(mu_r)
 		# Single mu_r value for isotropic (same in all directions)
@@ -31,7 +31,7 @@ class TestLinearMaterials:
 
 	def test_linear_anisotropic_material(self):
 		"""Test linear anisotropic material"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create anisotropic material: different mu_r in parallel and perpendicular
 		mat = radia.LinearMaterial([2000, 500], [0, 0, 1])
@@ -39,7 +39,7 @@ class TestLinearMaterials:
 
 	def test_linear_material_no_remanence(self):
 		"""Test linear material without remanent magnetization"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Soft iron: high permeability, isotropic (no remanence)
 		# Use isotropic API: LinearMaterial(mu_r)
@@ -48,7 +48,7 @@ class TestLinearMaterials:
 
 	def test_material_application_to_magnet(self):
 		"""Test applying material to magnet"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create magnet
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -67,7 +67,7 @@ class TestNonlinearMaterials:
 
 	def test_saturation_material(self):
 		"""Test saturation material (M vs H curve)"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create simple saturation curve
 		# H and M values must be interleaved: [[H1, M1], [H2, M2], ...]
@@ -78,7 +78,7 @@ class TestNonlinearMaterials:
 
 	def test_nonlinear_material_application(self):
 		"""Test applying nonlinear material"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create magnet
 		mag = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
@@ -100,7 +100,7 @@ class TestMaterialOnGroups:
 
 	def test_material_on_container(self):
 		"""Test applying material to entire container"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create multiple objects
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -117,7 +117,7 @@ class TestMaterialOnGroups:
 
 	def test_different_materials_in_group(self):
 		"""Test that individual objects can have different materials"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create two magnets with different materials
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -141,7 +141,7 @@ class TestMaterialWithRelaxation:
 
 	def test_material_with_solve(self):
 		"""Test that material works with Solve() for nonlinear problems"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create iron core with nonlinear material
 		core = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])

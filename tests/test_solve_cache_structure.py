@@ -12,9 +12,9 @@ if not source_only:
 
 @pytest.fixture(autouse=True)
 def clean_registry():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     yield
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 @pytest.mark.parametrize("mutation", ["membership", "transform", "material"])

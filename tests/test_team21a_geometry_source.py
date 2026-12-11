@@ -57,7 +57,7 @@ def test_team21a_radia_mother_source_has_expected_opposed_coil_field():
         assert abs(center[1]) < 1.0e-4
         assert abs(center[2]) < 1.0e-7
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
 
 @pytest.mark.parametrize("model", [0, 1, 2, 3])

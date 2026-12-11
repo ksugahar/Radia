@@ -165,12 +165,12 @@ class TestNetgenMeshImport(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_field(self):
         """Test field from Netgen tetrahedral mesh."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -202,7 +202,7 @@ class TestNetgenMeshImport(unittest.TestCase):
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_demagnetization(self):
         """Test demagnetization factor for cube with Netgen tetrahedral mesh."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -210,7 +210,7 @@ class TestNetgenMeshImport(unittest.TestCase):
 
         # Create mesh with different densities
         for maxh in [0.4, 0.3, 0.25]:
-            radia.UtiDelAll()
+            radia._test_reset_registry()
 
             nodes, tets = create_netgen_tet_mesh(center, size, maxh=maxh)
 
@@ -241,7 +241,7 @@ class TestHexMeshImport(unittest.TestCase):
     """Test hexahedral mesh import via Hexahedron."""
 
     def setUp(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_single_hexahedron_field(self):
         """Test field from single Hexahedron."""
@@ -249,7 +249,7 @@ class TestHexMeshImport(unittest.TestCase):
         magnetization = [0.0, 0.0, 1.0e6]  # 1 MA/m in z
 
         # Hexahedron face-charge element
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         vertices = [
             [0.0, 0.0, 0.0],  # 0
             [1.0, 0.0, 0.0],  # 1
@@ -284,7 +284,7 @@ class TestHexMeshImport(unittest.TestCase):
 
     def test_cube_hex_mesh_demagnetization(self):
         """Test demagnetization factor for cube discretized with hexahedra."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         center = [0.0, 0.0, 0.0]
         size = [1.0, 1.0, 1.0]
@@ -322,12 +322,12 @@ class TestMeshImportSolver(unittest.TestCase):
     """Test mesh import with solver for soft magnetic materials."""
 
     def setUp(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_netgen_tet_mesh_with_material(self):
         """Test Netgen tetrahedral mesh with linear material and solver."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         center = [0.0, 0.0, 0.0]
         size = 1.0
@@ -366,7 +366,7 @@ class TestMeshImportSolver(unittest.TestCase):
         B_ext = MU_0 * 1000.0
 
         radia.set_demag_backend("auto")
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
         polyhedra = [radia.Hexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
         cube_hex = radia.Compound(polyhedra)
@@ -381,7 +381,7 @@ class TestMethodComparison(unittest.TestCase):
     """Test comparison between tetrahedral and hexahedral mesh accuracy."""
 
     def setUp(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     @unittest.skipIf(not NETGEN_AVAILABLE, "Netgen not available")
     def test_tet_vs_hex_accuracy(self):
@@ -401,7 +401,7 @@ class TestMethodComparison(unittest.TestCase):
         # Hexahedral mesh (Hexahedron)
         hex_results = []
         for n_div in [2, 3, 4]:
-            radia.UtiDelAll()
+            radia._test_reset_registry()
             nodes, hexs = create_cube_hex_mesh(center, [size, size, size], n_div)
             hex_objs = []
             for hex_idx in hexs:
@@ -423,7 +423,7 @@ class TestMethodComparison(unittest.TestCase):
         # Netgen tetrahedral mesh
         tet_results = []
         for maxh in [0.5, 0.4, 0.3]:
-            radia.UtiDelAll()
+            radia._test_reset_registry()
             nodes, tets = create_netgen_tet_mesh(center, size, maxh=maxh)
             tet_objs = []
             for tet_idx in tets:

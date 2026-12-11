@@ -56,7 +56,7 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
     ])
     mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=0.5))
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         coil = radia.BoxCurrent([0.0, 0.0, 0.0], [0.02, 0.20, 0.02],
                               [0.0, 2.0e6, 0.0])
@@ -99,7 +99,7 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
             source.Set(h_kelvin)
         assert np.isfinite(source.vec.FV().NumPy()).all()
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
 
 def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
@@ -114,7 +114,7 @@ def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
     point = np.array([0.64, 0.54, 0.47])
     mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=0.5))
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         # A full annular arc is one of the native Radia source types whose
         # scalar potential is locally single-valued away from its current body.
@@ -147,4 +147,4 @@ def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
         expected_h = np.asarray(h_kelvin(mesh(*point)), dtype=float)
         assert np.linalg.norm(-numerical_gradient - expected_h) / np.linalg.norm(expected_h) < 5.0e-4
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()

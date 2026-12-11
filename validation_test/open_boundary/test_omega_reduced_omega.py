@@ -104,7 +104,7 @@ class TestOmegaReducedOmegaKelvin:
 
     def test_phi_convention(self):
         """Verify H = -grad(Phi) for full-circle coil."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         coil = _build_coil(gap_deg=0.0)
         pt = np.array([0.0, 0.0, 0.0])
         eps = 1e-5

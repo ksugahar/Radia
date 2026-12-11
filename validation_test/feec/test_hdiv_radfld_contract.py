@@ -62,7 +62,7 @@ def _radia_container_from_mesh_M(mesh, M):
 
 def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
     """radia.Field on a solved SoftIron is exactly radia.Field, not constant-M write-back."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():
@@ -79,12 +79,12 @@ def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
     assert np.all(np.isfinite(bcollapsed))
     assert np.allclose(m_from_cells, res["M_avg"], rtol=1e-13, atol=1e-9)
     assert "field_contract" in res
-    radia.UtiDelAll(); _radsolve.clear_registry()
+    radia._test_reset_registry(); _radsolve.clear_registry()
 
 
 def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
     """An image solve evaluates the reflected RT1 solution and is repeatable to roundoff."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():
@@ -103,7 +103,7 @@ def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
     assert "M_avg_reduced" in half_res
     assert np.allclose(np.mean(np.asarray(half_res["M"], float), axis=0), half_res["M_avg_reduced"],
                        rtol=1e-13, atol=1e-9)
-    radia.UtiDelAll(); _radsolve.clear_registry()
+    radia._test_reset_registry(); _radsolve.clear_registry()
 
 
 def test_hdiv_image_demag_matches_explicit_full_to_roundoff():
@@ -137,7 +137,7 @@ def test_hdiv_image_radfld_matches_unconstrained_explicit_full_to_roundoff():
     The matching full and half meshes use the same affine hex reference rule.  The energy contract
     (10 eps) is locked separately; this is the application-level field contract.
     """
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     with ng.TaskManager():

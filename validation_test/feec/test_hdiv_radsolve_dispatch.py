@@ -36,7 +36,7 @@ def _tet_cube_mesh(maxh=L / 6):
 def test_radsolve_hdiv_equals_direct():
     """radia.Solve(demag_backend='hdiv') on a SoftIron container == direct radia.Solve
     (same mesh, same applied field) to machine precision, and writes M back onto the Radia elements."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     mesh = _tet_cube_mesh()
     with ng.TaskManager():
         direct = radia.Solve(mesh, MU_R, ng.CoefficientFunction((0, 0, H0)))
@@ -56,7 +56,7 @@ def test_radsolve_hdiv_equals_direct():
     mz_objm = float(np.mean([m[2] for m in objm]))
     assert abs(mz_objm - res["M_avg"][2]) / abs(res["M_avg"][2]) < 0.05, \
         f"Element write-back mean Mz {mz_objm:.1f} not consistent with solved M_avg {res['M_avg'][2]:.1f}"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 # (test_radsolve_hdiv_image_passed_through removed 2026-06-29 because the old case mixed several concerns.
@@ -69,7 +69,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
     no mesh association, so radia.Solve does NOT route it to HDiv-VIM."""
     from radia.vim import _radsolve
     radia.set_demag_backend("auto")
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     hexv = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
             [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
     obj = radia.Hexahedron([[c * 0.005 for c in v] for v in hexv], [0, 0, 0])
@@ -78,7 +78,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
     assert not _radsolve.is_registered(cont)        # mesh-less -> not HDiv-registered
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 100, 0)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
 
 
@@ -92,7 +92,7 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
             mapping=lambda x, y, z: (
                 0.01*(x-0.5)+shift, 0.01*(y-0.5), 0.01*(z-0.5)))
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     _radsolve.clear_registry()
     meshes = [body_mesh(-0.015), body_mesh(0.015)]
     applied = ng.CoefficientFunction((0.0, 0.0, H0))
@@ -130,5 +130,5 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
         np.testing.assert_allclose(
             got_body_b, expected_body_b, rtol=2.0e-13, atol=1.0e-14)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     _radsolve.clear_registry()

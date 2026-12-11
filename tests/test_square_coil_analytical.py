@@ -178,7 +178,7 @@ def test_square_coil_analytical():
 	passed = max_error_percent < tolerance_percent
 
 	# Cleanup
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 
 	print("\n" + "=" * 70)
 	if passed:

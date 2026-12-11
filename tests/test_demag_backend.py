@@ -71,7 +71,7 @@ def test_solverconfig_hdiv_and_auto_ok():
 def test_meshless_hex_soft_iron_rejected():
     """Hexahedron + LinearMaterial soft iron must use a mesh-backed HDiv route."""
     radia.set_demag_backend("auto")
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     L = 0.01
     hexv = [[-L, -L, -L], [L, -L, -L], [L, L, -L], [-L, L, -L],
             [-L, -L, L], [L, -L, L], [L, L, L], [-L, L, L]]
@@ -82,14 +82,14 @@ def test_meshless_hex_soft_iron_rejected():
     cont = radia.Compound([h, bkg])
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 1000, 0)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
 
 
 def _mesh_backed_top(mesh, ng):
     import radia
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         iron = radia.SoftIron(mesh, mu_r=20.0).container
     return radia.Compound([iron])
@@ -111,7 +111,7 @@ def test_mesh_backed_hex_is_hdiv_auto_eligible():
         hex_mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1, mapping=mp)
     assert _radsolve.is_hdiv_eligible(_mesh_backed_top(hex_mesh, ng))
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
 
 
@@ -131,7 +131,7 @@ def test_mesh_backed_wedge_is_hdiv_auto_eligible():
         pytest.skip("prism mesh did not produce pure wedges")
     assert _radsolve.is_hdiv_eligible(_mesh_backed_top(wedge_mesh, ng))
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
 
 
@@ -140,7 +140,7 @@ def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     meshes = [
         MakeStructured3DMesh(
             hexes=True, nx=1, ny=1, nz=1,
@@ -155,5 +155,5 @@ def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
     assert _radsolve.registered_iron_count(top) == 2
     assert _radsolve.is_hdiv_eligible(top)
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")

@@ -132,7 +132,7 @@ def test_meshless_soft_iron_solve_rejected():
 			radia.Solve(block, precision, max_iter, 0)
 		print("[OK] SUCCESS: Mesh-less soft-iron solve was rejected")
 	finally:
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 @pytest.mark.basic
 def test_transformation():
@@ -161,7 +161,7 @@ def test_cleanup():
 	print("Test 8: Memory Cleanup")
 	print("=" * 60)
 	# Delete all objects
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	print(f"[OK] SUCCESS: All objects deleted")
 
 def main():

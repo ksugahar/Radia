@@ -7,7 +7,7 @@ then provides correct code and verifies no findings.
 import pytest
 from radia_mcp.radia_ngsolve.rules import (
     check_objbckg_no_lambda,
-    check_missing_utidelall,
+    check_manual_registry_cleanup,
     check_hardcoded_absolute_paths,
     check_removed_fldunits,
     check_removed_fldbatch,
@@ -60,7 +60,8 @@ class TestMissingUtiDelAll:
             'if __name__ == "__main__":\n'
             '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
         )
-        findings = _run(check_missing_utidelall, code)
+        code += '    radia.UtiDelAll()\n'
+        findings = _run(check_manual_registry_cleanup, code)
         assert len(findings) == 1
         assert findings[0]['severity'] == 'HIGH'
 
@@ -69,9 +70,8 @@ class TestMissingUtiDelAll:
             'import radia\n'
             'if __name__ == "__main__":\n'
             '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
-            '    radia.UtiDelAll()\n'
         )
-        assert _run(check_missing_utidelall, code) == []
+        assert _run(check_manual_registry_cleanup, code) == []
 
     def test_skips_non_radia(self):
         code = (
@@ -79,7 +79,7 @@ class TestMissingUtiDelAll:
             'if __name__ == "__main__":\n'
             '    pass\n'
         )
-        assert _run(check_missing_utidelall, code) == []
+        assert _run(check_manual_registry_cleanup, code) == []
 
     def test_skips_init_py(self):
         code = (
@@ -87,7 +87,7 @@ class TestMissingUtiDelAll:
             'if __name__ == "__main__":\n'
             '    pass\n'
         )
-        assert _run(check_missing_utidelall, code, filepath="__init__.py") == []
+        assert _run(check_manual_registry_cleanup, code, filepath="__init__.py") == []
 
 
 class TestHardcodedAbsolutePaths:

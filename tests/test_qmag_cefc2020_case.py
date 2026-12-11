@@ -39,7 +39,7 @@ def qmag():
 @native
 def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
     radia = pytest.importorskip("radia")
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     coil, manifest = qmag.build_qmag_coils(3.0)
     assert len(manifest["coils"]) == 8
     points = qmag.observation_points()
@@ -59,7 +59,7 @@ def test_coil_set_is_a_quadrupole_with_the_documented_sign(qmag):
     assert on_axis[0, 0] > 0.0 and abs(on_axis[0, 1]) < 1.0e-9
     assert on_axis[1, 1] < 0.0 and abs(on_axis[1, 0]) < 1.0e-9
     assert math.isclose(on_axis[0, 0], -on_axis[1, 1], rel_tol=1.0e-9)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_iron_law_is_a_monotone_h_b_table(qmag):

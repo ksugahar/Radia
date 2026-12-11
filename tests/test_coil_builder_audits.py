@@ -28,7 +28,7 @@ def _racetrack(current=1000.0, width=0.004):
 
 
 def test_adaptive_radia_arc_matches_finite_filament_field():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         report = audit_coil_field_consistency(
             _racetrack(),
@@ -41,7 +41,7 @@ def test_adaptive_radia_arc_matches_finite_filament_field():
         assert report["field_consistent"]
         assert report["max_relative_error"] < 1.0e-3
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
 
 def test_coil_yoke_clearance_passes_separation_and_rejects_overlap():

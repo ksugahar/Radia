@@ -267,18 +267,18 @@ def pytest_configure(config):
 def radia_module():
     """Provides the radia module with clean state."""
     import radia
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     yield radia
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 @pytest.fixture
 def radia_clean():
     """Provides a clean radia state for each test."""
     import radia
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     yield radia
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 @pytest.fixture(scope="session")

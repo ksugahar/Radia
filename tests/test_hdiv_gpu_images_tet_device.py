@@ -577,7 +577,7 @@ def _cpu_solve(path, order, curve_order, **kw):
     import ngsolve as ng
     import radia
     from radia import vim
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     from radia.mesh_curve import load_vol
     with ng.TaskManager():
         mesh = load_vol(path)
@@ -627,7 +627,7 @@ def _ring_means(path, count, order, **kw):
     import ngsolve as ng
     import radia
     from radia.vim import _solve
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = _solve.hdiv_demag_solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)

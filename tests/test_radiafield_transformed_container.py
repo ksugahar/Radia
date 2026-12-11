@@ -135,13 +135,13 @@ rng = np.random.default_rng(0)
 pts = rng.uniform(-0.2, 0.2, size=(20000, 3))
 
 # Reference: PLAIN container evaluated at inverse-rotated points, fields rotated.
-radia.UtiDelAll()
+radia._test_reset_registry()
 cnt_plain = radia.Compound([build()])
 pts_local = (pts - ROT_CEN) @ R + ROT_CEN  # row-vector form of R^-1 (p - c) + c
 H_ref = np.asarray(radia.Field(cnt_plain, "h", pts_local)) @ R.T
 
 # Transformed container: batch evaluation (crashed before the fix).
-radia.UtiDelAll()
+radia._test_reset_registry()
 cnt = radia.Compound([build()])
 cnt.Rotate(ROT_CEN.tolist(), [0.0, 0.0, 1.0], ROT_ANGLE)
 H_batch = np.asarray(radia.Field(cnt, "h", pts))
@@ -206,7 +206,7 @@ def build():
 	objs.append(arc2)
 	return radia.Compound(objs)
 
-radia.UtiDelAll()
+radia._test_reset_registry()
 cnt = radia.Compound([build()])
 cnt.Rotate(ROT_CEN, [0.0, 0.0, 1.0], ROT_ANGLE)
 
@@ -251,7 +251,7 @@ class TestTransformPolyhedronApplied:
 	"""
 
 	def test_hexahedron_translation_applied(self):
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930.0])
 		probe = np.array([0.02, 0.003, 0.015])
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
@@ -260,10 +260,10 @@ class TestTransformPolyhedronApplied:
 		B_moved = np.asarray(radia.Field(mag, "b", (probe + shift).tolist()))
 		_assert_vec_close(B_moved, B_orig, 1e-10,
 		                  "translated hexahedron field does not follow the element")
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 	def test_hexahedron_rotation_applied(self):
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		mag = radia.magnet_box([0.02, 0, 0], [0.01, 0.01, 0.01], [954930.0, 0, 0])
 		probe = np.array([0.05, 0.004, 0.006])
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
@@ -273,10 +273,10 @@ class TestTransformPolyhedronApplied:
 		B_rot = np.asarray(radia.Field(mag, "b", (R @ probe).tolist()))
 		_assert_vec_close(B_rot, R @ B_orig, 1e-10,
 		                  "rotated hexahedron field mismatch")
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 	def test_container_of_hexahedra_translation_applied(self):
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		mag1 = radia.magnet_box([0, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
 		mag2 = radia.magnet_box([0.02, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
 		cnt = radia.Compound([mag1, mag2])
@@ -287,7 +287,7 @@ class TestTransformPolyhedronApplied:
 		B_moved = np.asarray(radia.Field(cnt, "b", (probe + shift).tolist()))
 		_assert_vec_close(B_moved, B_orig, 1e-10,
 		                  "translated container field does not follow the container")
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 
 if __name__ == "__main__":
