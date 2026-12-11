@@ -9,7 +9,7 @@ and fresh-process checks do not establish what existing clients have loaded.
 ## Standard client configuration
 
 The maintained baseline is `radia-mcp-meta`, `build123d-mcp`,
-`gmsh-mcp`, `radia-mcp-analysis`, and `radia-mcp-maglev`.
+`radia-mcp.gmsh`, `radia-mcp-analysis`, and `radia-mcp-maglev`.
 Additional servers are retained. Gmsh is for post-processing, not solver meshing.
 Cubit MCP is served by `radia-mcp serve cubit-mcp`; it is registered on
 request, not added by default. Existing external entries and their permissions

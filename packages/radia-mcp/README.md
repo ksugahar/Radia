@@ -302,7 +302,7 @@ shown below for reference; everything else is discoverable via meta.
 |---|---|---|---|
 | **★ meta** | `radia-mcp-meta` | direct | Cross-server catalog + health/golden gate — RECOMMENDED FIRST CALL |
 | **build123d** | `build123d-mcp` | direct + validation catalog | CAE side only (modeling itself: upstream [pzfreo/build123d-mcp](https://github.com/pzfreo/build123d-mcp)): `build123d_print_check`, `build123d_defeature`, `build123d_heal`, `build123d_build_plan`, `build123d_to_cubit_hex`, `cadquery_to_cubit_hex` |
-| **GMSH** | `gmsh-mcp` | direct | `lint_gmsh_script`, `gmsh_audit_summary`, references + examples |
+| **GMSH** | `radia-mcp.gmsh` | direct | `lint_gmsh_script`, `gmsh_audit_summary`, references + examples |
 | **Force** | `force` | direct + validation catalog | Common Motor/MagLev force layer: shared result normalization; static and peak/RMS phasor Lorentz/Maxwell force and torque; virtual work, coenergy and uniform/sampled air-gap torque; method selection, independent-method/action-reaction/lift-weight gates; and validation guidance (numerical tools require the `radia` extra). |
 | **differential-forms** | `differential-forms` | direct | Visual differential geometry for computational EM: intrinsic metric, curvature/holonomy, Cartan moving frames, k-forms, exterior derivative, **Hodge star, Whitney complex, de Rham, tree-cotree, FEEC**, and executable geometry/gauge gates. Distilled from Needham 2021/2026, Bossavit 1998, Whitney 1957, Kameari 2011, Arnold-Falk-Winther 2006, 新しい計算電磁気学 2003, and Codecasa 2010. |
 | **mathematica** | `radia-mcp-mathematica` | direct | Wolfram Mathematica subprocess bridge: evaluate expressions, execute tracked verification scripts with JSON reports, batch named identities in one kernel, and select a course/differential-forms/paper verification workflow, plus simplify, TeX, vector calculus, units, solve, integrate, differentiate, and status helpers. Pairs with `differential-forms` for symbolic verification of d²=0, Stokes, Whitney elements, Kelvin transform, Maxwell identities. Requires `wolframscript` on PATH. |
@@ -344,7 +344,7 @@ Continue, …):
     "radia-mcp-analysis":    {"command": "radia-mcp", "args": ["serve", "radia-mcp-analysis"]},
     "radia-mcp-maglev":      {"command": "radia-mcp", "args": ["serve", "radia-mcp-maglev"]},
     "build123d-mcp":         {"command": "radia-mcp", "args": ["serve", "build123d-mcp"]},
-    "gmsh-mcp":              {"command": "radia-mcp", "args": ["serve", "gmsh-mcp"]},
+    "radia-mcp.gmsh":              {"command": "radia-mcp", "args": ["serve", "radia-mcp.gmsh"]},
     "radia-mcp-mathematica": {"command": "radia-mcp", "args": ["serve", "radia-mcp-mathematica"]},
     "matlab-mcp-lab":        {"command": "radia-mcp", "args": ["serve", "matlab-mcp-lab"]},
     "optuna": {

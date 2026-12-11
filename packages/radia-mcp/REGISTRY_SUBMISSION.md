@@ -64,7 +64,7 @@ radia-mcp-pcb            # PCB coils, wireless power, PEEC
 radia-mcp-acoustic       # acoustic FEM/BEM routes
 radia-mcp-rna            # reluctance networks and hysteresis
 build123d-mcp            # Python-native parametric CAD
-gmsh-mcp                 # Gmsh inspection and post-processing
+radia-mcp.gmsh                 # Gmsh inspection and post-processing
 ```
 
 Every server runs as `radia-mcp serve <name>`. Start with `radia-mcp-meta` when

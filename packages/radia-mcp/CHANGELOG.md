@@ -7,6 +7,15 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Rename the catalog server `gmsh-mcp` to `radia-mcp.gmsh`, like `radia-mcp.guide`:
+  the Gmsh tools were always part of radia-mcp (module `radia_mcp.gmsh`; tool
+  names unchanged).  No alias is kept; `radia-mcp serve gmsh-mcp` now fails as
+  an unknown key.  Client configurations serve `radia-mcp.gmsh` instead.
+
+- Move the experimental conforming hex flux tubes from `radia.flux_tube_mesh`
+  to `radia_mcp.gmsh.flux_tube_mesh` (same functions).  They are a Gmsh
+  post-processing picture, not an analysis mesh.
+
 - Add `radia_mcp.geometry_ir`: field lines and flux surfaces held once as exact
   B-spline geometry in a JSON IR (metres), written to STEP through build123d /
   OCCT and to an OpenUSD text layer (NurbsCurves, NurbsPatch, mirrors as

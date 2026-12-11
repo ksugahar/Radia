@@ -72,7 +72,7 @@ PACKS = {
     },
     "radia-mcp.postprocess": {
         "subpackage": "radia_mcp.radia_postprocess",
-        "description": "Post-processing: Blender 3-D model animation (Gmsh inspection and sections stay in gmsh-mcp)",
+        "description": "Post-processing: Blender 3-D model animation (Gmsh inspection and sections stay in radia-mcp.gmsh)",
         "profiles": {
             "blender": ("blender",),
         },

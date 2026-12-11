@@ -14,10 +14,10 @@ In the Radia project, GMSH is used for VISUALIZATION ONLY,
 not mesh generation. Mesh generation uses Netgen or Cubit.
 
 Usage:
-    gmsh-mcp              # Start MCP server (stdio transport)
-    gmsh-mcp --selftest   # Run self-test
-    gmsh-mcp --selftest --audit-repo
-                                  # Run self-test plus durable repo-lane audit
+    radia-mcp serve radia-mcp.gmsh                         # Start MCP server (stdio transport)
+    radia-mcp serve radia-mcp.gmsh --selftest              # Run self-test
+    radia-mcp serve radia-mcp.gmsh --selftest --audit-repo
+                                                           # plus durable repo-lane audit
 """
 
 import errno
@@ -117,7 +117,7 @@ _RULE_REMEDIATIONS = {
 }
 
 # Create MCP server
-mcp = FastMCP("gmsh-mcp")
+mcp = FastMCP("radia-mcp.gmsh")
 _validation = CoarseToolRegistry(mcp, namespace="gmsh")
 
 # Resolve relative paths against current working directory
@@ -2216,7 +2216,7 @@ def _is_closed_stdout_error(exc: BaseException) -> bool:
 
 
 def main():
-    """Entry point for gmsh-mcp console script."""
+    """Entry point for `radia-mcp serve radia-mcp.gmsh`."""
     if '--selftest' in sys.argv[1:]:
         from radia_mcp.common.utf8_stdout import use_utf8_stdout
         use_utf8_stdout()
@@ -2616,14 +2616,14 @@ def gmsh_lic(path: str, png_out: str | None = None,
 # covers every Gmsh operation above (including the late visualization tools).
 register_status_tool(
     mcp,
-    server_name='gmsh-mcp', tool_name='gmsh_status',
+    server_name='radia-mcp.gmsh', tool_name='gmsh_status',
     description='GMSH MSH v4.2 inspect/validate + ParaView-parity post '
                 'verbs (derive/threshold/mirror/resample/CSV) + '
                 'post-display launch artifacts + visualization policy lint',
     subpackage='radia_mcp.gmsh',
     related_servers=["cubit-mcp"],
     optional_deps=["gmsh"],
-    audit_command="radia-mcp serve gmsh-mcp --selftest --audit-repo",
+    audit_command="radia-mcp serve radia-mcp.gmsh --selftest --audit-repo",
 )
 
 

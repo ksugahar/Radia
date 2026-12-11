@@ -48,7 +48,7 @@ _SERVER_IMPORTS = {
     "fem": lambda: importlib.import_module("radia_mcp.fem.server"),
     "force": lambda: importlib.import_module("radia_mcp.force.server"),
     "fusion-reactor": lambda: importlib.import_module("radia_mcp.fusion_reactor.server"),
-    "gmsh-mcp": lambda: importlib.import_module("radia_mcp.gmsh.server"),
+    "radia-mcp.gmsh": lambda: importlib.import_module("radia_mcp.gmsh.server"),
     "gnn": lambda: importlib.import_module("radia_mcp.gnn.server"),
     "induction-heating": lambda: importlib.import_module("radia_mcp.induction_heating.server"),
     "litz-wire": lambda: importlib.import_module("radia_mcp.litz_wire.server"),

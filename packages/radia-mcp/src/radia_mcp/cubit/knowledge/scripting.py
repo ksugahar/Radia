@@ -2771,7 +2771,7 @@ cubit.set_nodal_variable(node_ids, "J_magnitude", values)
 - No high-order interpolation — Cubit renders piecewise-linear on mesh facets
 - No vector field support — scalar only, one component at a time
 
-Result post-processing files belong to gmsh-mcp.
+Result post-processing files belong to radia-mcp.gmsh.
 """
 
 
