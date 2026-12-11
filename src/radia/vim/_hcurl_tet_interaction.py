@@ -17,9 +17,9 @@ import scipy.linalg as sla
 import scipy.sparse as sp
 
 import radia._radia_pybind as _rp
+from radia import MU0 as _MU0
 
 from ._eddy_hybrid import (
-    MU0,
     NgsolveHCurlCellFamilies,
     SampledCurrentBasis,
 )
@@ -1711,7 +1711,7 @@ class HCurlTetVolumeInteraction:
     outer_quadrature_points: int
     cell_count: int
     max_vandermonde_condition: float
-    mu: float = MU0
+    mu: float = _MU0
     name: str = "analytic-affine-tet-hcurl"
 
     def __post_init__(self) -> None:
@@ -1789,7 +1789,7 @@ class HCurlCellVolumeInteraction:
     dense_moment_pairs: int = 0
     charge_count: int = 0
     geometry_backend: str = "piecewise-affine-subtet"
-    mu: float = MU0
+    mu: float = _MU0
     name: str = "analytic-high-order-cell-subtet-hcurl"
 
     def __post_init__(self) -> None:
@@ -1954,7 +1954,7 @@ def NgsolveHCurlTetVolumeInteraction(
     hmatrix_leafsize: int = 32,
     hmatrix_eta: float = 2.0,
     materials=None,
-    mu: float = MU0,
+    mu: float = _MU0,
 ) -> HCurlTetVolumeInteraction:
     """Build the epsilon-free reduced volume interaction for an HCurl basis.
 
@@ -2082,7 +2082,7 @@ def NgsolveHCurlCellVolumeInteraction(
     matrix_free: bool = True,
     local_rank_rtol: float = 1.0e-13,
     materials=None,
-    mu: float = MU0,
+    mu: float = _MU0,
 ) -> HCurlCellVolumeInteraction:
     """Build an epsilon-free reduced interaction for TET/HEX/WEDGE/PYRAMID.
 

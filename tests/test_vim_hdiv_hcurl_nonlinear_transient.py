@@ -3,11 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from radia import MU0
 from radia.vim import (
     AssembleHybridVIM,
     CoupleHybridVIMWithHDivMMM,
     MagnetizationBasis,
-    MU0,
     SampledCurrentBasis,
     solve_hdiv_hcurl_nonlinear_transient,
     solve_hdiv_hcurl_transient,
