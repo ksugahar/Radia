@@ -42,7 +42,7 @@ def build(nsrc_side=6):
                      [cx - h, cy - h, cz + h], [cx + h, cy - h, cz + h],
                      [cx + h, cy + h, cz + h], [cx - h, cy + h, cz + h]]
                 objs.append(radia.Hexahedron(v, M))
-    return radia.ObjCnt(objs)
+    return radia.Compound(objs)
 
 
 def main():

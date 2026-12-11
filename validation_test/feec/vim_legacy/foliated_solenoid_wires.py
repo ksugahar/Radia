@@ -134,7 +134,7 @@ def _bz_radia(wires, currents, obs):
     for W, I in zip(wires, currents):
         pts = [[float(x), float(y), float(z)] for (x, y, z) in W]
         objs.append(radia.FilamentCurrent(pts, float(I)))
-    cnt = radia.ObjCnt(objs)
+    cnt = radia.Compound(objs)
     out = radia.Field(cnt, "bz", np.asarray(obs).reshape(-1, 3))
     radia.UtiDelAll()
     return np.array(out)
