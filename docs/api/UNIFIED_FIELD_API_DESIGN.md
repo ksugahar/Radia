@@ -60,7 +60,7 @@ with ngsolve.TaskManager():
     │                   │         │                   │
     │ - ObjRecMag       │         │ - PEECBuilder     │
     │ - ObjHexahedron   │         │ - PEECCircuit     │
-    │ - ObjTetrahedron  │         │ - SIBC skin effect│
+    │ - Tetrahedron  │         │ - SIBC skin effect│
     │ - LinearMaterial/Nonlin   │         │                   │
     └───────────────────┘         └───────────────────┘
 

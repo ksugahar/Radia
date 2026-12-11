@@ -79,7 +79,7 @@ def _create_tet_block_hys(size=0.02, K=None, chi=None, f_k_tables=None,
     elements = []
     for indices in tet_indices:
         verts = [v[i] for i in indices]
-        elem = radia.ObjTetrahedron(verts, [0, 0, 0])
+        elem = radia.Tetrahedron(verts, [0, 0, 0])
         elements.append(elem)
     iron = radia.ObjCnt(elements)
 

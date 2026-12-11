@@ -163,7 +163,7 @@ class TestPhiFieldSymmetry:
                 f"Phi should decay: |Phi({distances[i]})| = {Phi_values[i]} <= |Phi({distances[i+1]})| = {Phi_values[i+1]}"
 
 
-# Note: Use ObjTetrahedron and ObjHexahedron for creating elements.
+# Note: Use Tetrahedron and ObjHexahedron for creating elements.
 # For mesh import, use netgen_mesh_import.py which creates elements
 # using the internal ObjPolyhdr API.
 

@@ -525,7 +525,7 @@ int ObjHexahedron(py::list vertices, py::array_t<double> magnetization) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int ObjTetrahedron(py::list vertices, py::array_t<double> magnetization) {
+int CreateTetrahedron(py::list vertices, py::array_t<double> magnetization) {
     if (py::len(vertices) != 4) {
         throw std::runtime_error("Tetrahedron requires exactly 4 vertices");
     }
@@ -641,7 +641,7 @@ int CreateTetrahedronCurrent(py::list vertices, py::array_t<double> current_dens
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int ObjWedge(py::list vertices, py::array_t<double> magnetization) {
+int CreatePrism(py::list vertices, py::array_t<double> magnetization) {
     if (py::len(vertices) != 6) {
         throw std::runtime_error("Wedge requires exactly 6 vertices");
     }
@@ -818,6 +818,24 @@ private:
     }
 
     py::tuple members_;
+};
+
+class Hexahedron : public Object {
+public:
+    Hexahedron(py::list vertices, py::array_t<double> magnetization)
+        : Object(ObjHexahedron(std::move(vertices), std::move(magnetization))) {}
+};
+
+class Tetrahedron : public Object {
+public:
+    Tetrahedron(py::list vertices, py::array_t<double> magnetization)
+        : Object(CreateTetrahedron(std::move(vertices), std::move(magnetization))) {}
+};
+
+class Prism : public Object {
+public:
+    Prism(py::list vertices, py::array_t<double> magnetization)
+        : Object(CreatePrism(std::move(vertices), std::move(magnetization))) {}
 };
 
 class Pyramid : public Object {
@@ -1391,7 +1409,7 @@ int ObjFlmCur(py::list points, double current) {
 void ObjAddToCnt(int cnt, py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
-        handles.push_back(obj.cast<int>());
+        handles.push_back(SourceKey(obj));
     }
     int err = RadObjAddToCnt(cnt, handles.data(), static_cast<int>(handles.size()));
     check_error(err);
@@ -5053,18 +5071,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
-    m.def("ObjTetrahedron", &radia_objects::ObjTetrahedron,
-          py::arg("vertices"), py::arg("magnetization"),
-          R"pbdoc(
-              Create tetrahedral element from 4 vertices.
 
-              Args:
-                  vertices: List of 4 vertex coordinates [[x,y,z], ...]
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
 
     using MaterialArray = py::array_t<double>;
     using MaterialBatch = py::array_t<double, py::array::c_style | py::array::forcecast>;
@@ -5104,6 +5111,20 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
         .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
+        .def_property("magnetization", [](const Object& object) -> py::object {
+            auto value = radia_objects_ext::ObjM(object.Key());
+            if (py::isinstance<py::dict>(value)) {
+                return value.cast<py::dict>()["magnetization"];
+            }
+            py::list vectors;
+            for (auto row : value.cast<py::list>()) vectors.append(row.cast<py::tuple>()[1]);
+            return vectors;
+        }, [](const Object& object, py::array_t<double> value) {
+            if (value.ndim() != 1 || value.size() != 3) {
+                throw py::value_error("magnetization requires three components");
+            }
+            radia_objects_ext::ObjSetM(object.Key(), std::move(value));
+        })
         .def_property_readonly("volume", [](const Object& object) {
             double volume = 0.0;
             check_error(RadObjGeoVol(&volume, object.Key()));
@@ -5136,6 +5157,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<radia_objects::Compound, Object>(m, "Compound")
         .def(py::init<const py::iterable&>(), py::arg("members"))
+        .def_static("FromMesh", [](py::object mesh, py::object material, py::object magnetization) {
+            return py::module_::import("radia.netgen_mesh_import").attr("_compound_from_mesh")(
+                std::move(mesh), std::move(material), std::move(magnetization));
+        }, py::arg("mesh"), py::kw_only(), py::arg("material") = py::none(),
+           py::arg("magnetization") = py::make_tuple(0., 0., 0.))
         .def("Add", &radia_objects::Compound::Add, py::arg("member"))
         .def_property_readonly("members", &radia_objects::Compound::Members)
         .def("__len__", [](const radia_objects::Compound& compound) {
@@ -5145,32 +5171,23 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return py::iter(compound.Members());
         });
 
+    py::class_<radia_objects::Hexahedron, Object>(
+        m, "Hexahedron", "Eight-vertex hexahedron with magnetization in A/m.")
+        .def(py::init<py::list, py::array_t<double>>(),
+             py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
+
+    py::class_<radia_objects::Tetrahedron, Object>(m, "Tetrahedron", "Four-vertex tetrahedron with magnetization in A/m.")
+        .def(py::init<py::list, py::array_t<double>>(),
+             py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
+
     py::class_<radia_objects::TetrahedronCurrent, Object>(
         m, "TetrahedronCurrent", "Tetrahedron with a constant current density in A/m^2.")
         .def(py::init<py::list, py::array_t<double>>(),
              py::arg("vertices"), py::arg("current_density"));
 
-    m.def("ObjWedge", &radia_objects::ObjWedge,
-          py::arg("vertices"), py::arg("magnetization"),
-          R"pbdoc(
-              Create wedge/prism element from 6 vertices.
-
-              Wedge element with triangular top and bottom faces.
-              5 faces total: 2 triangular (top/bottom) + 3 quadrilateral (sides).
-              5 surface-face coefficients for fixed-magnetization field evaluation.
-
-              Vertex ordering (ELF MMB6T compatible):
-                  Bottom triangle: vertices 0, 1, 2 (CCW when viewed from below)
-                  Top triangle: vertices 3, 4, 5 (CCW when viewed from above)
-                  v3-v5 are directly above v0-v2 respectively.
-
-              Args:
-                  vertices: List of 6 vertex coordinates [[x,y,z], ...]
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects::Prism, Object>(m, "Prism", "Six-vertex triangular prism with magnetization in A/m.")
+        .def(py::init<py::list, py::array_t<double>>(),
+             py::arg("vertices"), py::arg("magnetization") = py::make_tuple(0., 0., 0.));
 
     py::class_<radia_objects::Pyramid, Object>(
         m, "Pyramid", "Five-vertex pyramid with fixed magnetization in A/m.")
@@ -5312,7 +5329,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Solver
     // ========================================================================
 
-    m.def("Solve", &radia_solver::Solve,
+    m.def("Solve", [](py::handle obj, double prec, int max_iter, int method, const std::string& image) {
+        return radia_solver::Solve(SourceKey(obj), prec, max_iter, method, image);
+    },
           py::arg("obj"), py::arg("prec"), py::arg("max_iter"), py::arg("method") = 0,
           py::arg("image") = "",
           R"pbdoc(
@@ -5372,7 +5391,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
               force; concatenate multiple bodies' clouds for the maglev inter-body force.
           )pbdoc");
 
-    m.def("BuildMatrix", &radia_solver::BuildMatrix,
+    m.def("BuildMatrix", [](py::handle obj, const std::string& image) {
+        return radia_solver::BuildMatrix(SourceKey(obj), image);
+    },
           py::arg("obj"), py::arg("image") = "",
           R"pbdoc(
               Build interaction matrix without solving.
@@ -5461,11 +5482,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("UtiDelAll", &radia_utility::UtiDelAll,
           "Delete all objects.");
 
-    m.def("ObjGeoVol", &radia_utility::ObjGeoVol,
+    m.def("ObjGeoVol", [](py::handle obj) {
+        return radia_utility::ObjGeoVol(SourceKey(obj));
+    },
           py::arg("obj"),
           "Get object geometry volume.");
 
-    m.def("ObjDegFre", &radia_utility::ObjDegFre,
+    m.def("ObjDegFre", [](py::handle obj) {
+        return radia_utility::ObjDegFre(SourceKey(obj));
+    },
           py::arg("obj"),
           "Get number of degrees of freedom.");
 
@@ -5550,11 +5575,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
           py::arg("cnt"),
           "Get list of object handles in container.");
 
-    m.def("ObjDpl", &radia_objects_ext::ObjDpl,
+    m.def("ObjDpl", [](py::handle obj, const std::string& opt) {
+        return radia_objects_ext::ObjDpl(SourceKey(obj), opt);
+    },
           py::arg("obj"), py::arg("opt") = "",
           "Duplicate object.");
 
-    m.def("ObjM", &radia_objects_ext::ObjM,
+    m.def("ObjM", [](py::handle obj) {
+        return radia_objects_ext::ObjM(SourceKey(obj));
+    },
           py::arg("obj"),
           R"pbdoc(
               Get object magnetization.
@@ -5564,11 +5593,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   For container: list of (center, magnetization) tuples.
           )pbdoc");
 
-    m.def("ObjSetM", &radia_objects_ext::ObjSetM,
+    m.def("ObjSetM", [](py::handle obj, py::array_t<double> magnetization) {
+        return radia_objects_ext::ObjSetM(SourceKey(obj), magnetization);
+    },
           py::arg("obj"), py::arg("magnetization"),
           "Set object magnetization.");
 
-    m.def("ObjScaleCur", &radia_objects_ext::ObjScaleCur,
+    m.def("ObjScaleCur", [](py::handle obj, double scale) {
+        return radia_objects_ext::ObjScaleCur(SourceKey(obj), scale);
+    },
           py::arg("obj"), py::arg("scale"),
           "Scale current in object by factor.");
 
@@ -5618,7 +5651,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // TrfMlt REMOVED (2026-01-31) - Use IMA symmetry instead
     // The shared-DOF approach was fundamentally incompatible with independent face coefficients.
 
-    m.def("TrfOrnt", &radia_transform::TrfOrnt,
+    m.def("TrfOrnt", [](py::object obj, int transform) {
+        const int result = radia_transform::TrfOrnt(SourceKey(obj), transform);
+        if (py::isinstance<Object>(obj)) return obj;
+        return py::cast(result);
+    },
           py::arg("obj"), py::arg("trf"),
           "Apply transformation to orient object (modifies in place).");
 
@@ -5719,7 +5756,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Solver Functions
     // ========================================================================
 
-    m.def("Solve", &radia_solver_ext::SolveWithNonlinearIteration,
+    m.def("Solve", [](py::handle obj, double prec, int max_iter, int method,
+                      int nonlinear_method, const std::string& image) {
+        return radia_solver_ext::SolveWithNonlinearIteration(
+            SourceKey(obj), prec, max_iter, method, nonlinear_method, image);
+    },
           py::arg("obj"), py::arg("prec"), py::arg("max_iter"),
           py::arg("method") = 0, py::kw_only(),
           py::arg("nonlinear_method"), py::arg("image") = "",
@@ -5885,11 +5926,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     )pbdoc");
 
     // ObjCenFld - Object center and field
-    m.def("ObjCenFld", [](int obj, const std::string& field_type) -> py::dict {
+    m.def("ObjCenFld", [](py::handle obj, const std::string& field_type) -> py::dict {
         NativeDoubleResult pending;
         int shape[21] = {};
         const char type = field_type.empty() ? 'B' : toupper(field_type[0]);
-        check_error(RadObjCenFld(nullptr, shape, obj, type));
+        check_error(RadObjCenFld(nullptr, shape, SourceKey(obj), type));
         const double* B = CenterFieldData(CenterFieldRows(shape));
 
         py::dict result;

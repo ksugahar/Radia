@@ -1554,7 +1554,7 @@ class ScalarPotentialSolver:
     def to_radia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
-        Creates Radia ObjTetrahedron/ObjHexahedron elements with per-element
+        Creates Radia Tetrahedron/ObjHexahedron elements with per-element
         magnetization from solve_hysteresis(). The resulting Radia objects
         evaluate B using exact analytical surface charge formulas -- no mesh
         needed in the gap region.

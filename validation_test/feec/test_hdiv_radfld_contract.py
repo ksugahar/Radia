@@ -50,9 +50,9 @@ def _radia_container_from_mesh_M(mesh, M):
         verts = [[float(c) for c in mesh.vertices[v.nr].point] for v in el.vertices]
         mag = [float(c) for c in m]
         if len(verts) == 4:
-            objs.append(radia.ObjTetrahedron(verts, mag))
+            objs.append(radia.Tetrahedron(verts, mag))
         elif len(verts) == 6:
-            objs.append(radia.ObjWedge(verts, mag))
+            objs.append(radia.Prism(verts, mag))
         elif len(verts) == 8:
             objs.append(radia.ObjHexahedron(verts, mag))
         else:

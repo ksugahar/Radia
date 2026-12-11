@@ -450,7 +450,7 @@ is exercised at high Rm against an external benchmark.
 
 | Role | Tool |
 |------|------|
-| IEM external field A_ext, B_ext | **Radia HDiv-VIM** (`rad.Field(obj,'a'|'b',pts)`; ObjHexahedron/ObjTetrahedron magnets) -- exact analytic, open boundary |
+| IEM external field A_ext, B_ext | **Radia HDiv-VIM** (`rad.Field(obj,'a'|'b',pts)`; ObjHexahedron/Tetrahedron magnets) -- exact analytic, open boundary |
 | reduced-potential FEM reaction field | **NGSolve** A-phi / T-Omega eddy-current solve on the conductor mesh |
 | coupling of Radia field into FEM | `rad.FieldCoefficient(obj, 'a'|'b')` CoefficientFunction (in `_radia_pybind.pyd`; supports an origin/u/v/w coordinate transform) -> `gf.Set(...)` / `Integrate(...)` directly; or `radia_mcp.fem.equivalence_source` (NearFieldSource) |
 

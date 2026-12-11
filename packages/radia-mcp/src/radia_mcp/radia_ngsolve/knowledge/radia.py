@@ -47,8 +47,8 @@ RADIA_GEOMETRY = """
 |----------|-------------|----------|
 | `ObjRecMag(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
 | `ObjHexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
-| `ObjTetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
-| `ObjWedge(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
+| `Tetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
+| `Prism(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
 | `Pyramid(vertices, M)` | 5-vertex square-base pyramid | fixed magnetization |
 | `ObjThckPgn(z, dz, polygon, axis, M)` | Extruded polygon | varies |
 | `ObjPolyhdr(vertices, faces, M)` | General polyhedron | varies |
@@ -720,9 +720,9 @@ from radia.netgen_mesh_import import netgen_mesh_to_radia
 
 | Element | Radia Object | DOF |
 |---------|-------------|-----|
-| Tetrahedron (ET.TET) | ObjTetrahedron | fixed magnetization export |
+| Tetrahedron (ET.TET) | Tetrahedron | fixed magnetization export |
 | Hexahedron (ET.HEX) | ObjHexahedron | fixed magnetization export |
-| Wedge (ET.PRISM) | ObjWedge | 5 DOF |
+| Wedge (ET.PRISM) | Prism | 5 DOF |
 | Pyramid | Pyramid | 5 DOF |
 
 ## Basic Usage
@@ -787,7 +787,7 @@ NGSolve FEM Solve -> M per element -> netgen_mesh_to_radia() -> Radia objects ->
 ```
 
 IMPORTANT: Do NOT use dipole approximation (m=M*V). Register elements as proper
-Radia ObjHexahedron/ObjTetrahedron with solved magnetization. Radia's surface
+Radia ObjHexahedron/Tetrahedron with solved magnetization. Radia's surface
 charge/surface current analytical formulas are exact for constant M per element.
 
 ```python
@@ -2277,7 +2277,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 | Object | Use |
 |--------|-----|
 | ObjRecMag | optimized rectangular fixed magnet/current source |
-| ObjHexahedron / ObjTetrahedron / ObjWedge / Pyramid | fixed magnetization on imported geometry |
+| ObjHexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
 | radia.vim.MeshSoftIron | mesh-backed soft iron for HDiv-VIM |
 
 Do not build new soft-iron workflows by applying magnetic material directly to

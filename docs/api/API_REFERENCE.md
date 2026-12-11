@@ -135,8 +135,8 @@ Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSol
 |--------------|-----|-------|-----|----------|
 | **Extruded Polygon** | `ObjThckPgn()` | N-gon extruded | 3 | General prism shapes |
 | **Hexahedron (face charge)** | `ObjHexahedron()` | 6 quad | 6 | Fixed-magnetization field kernels |
-| **Tetrahedron** | `ObjTetrahedron()` | 4 tri | 3 | Fixed-magnetization geometry import |
-| **Wedge/Prism (face charge)** | `ObjWedge()` | 5 | 5 | Fixed-magnetization hybrid meshes |
+| **Tetrahedron** | `Tetrahedron()` | 4 tri | 3 | Fixed-magnetization geometry import |
+| **Wedge/Prism (face charge)** | `Prism()` | 5 | 5 | Fixed-magnetization hybrid meshes |
 | **Pyramid (face charge)** | `Pyramid()` | 5 | 5 | Mesh transitions for field evaluation |
 | **General** | `ObjPolyhdr()` | custom | 3/5/6 | Arbitrary polyhedra |
 
@@ -153,7 +153,7 @@ import radia
 
 # Tetrahedron: just provide 4 vertices (faces auto-generated)
 tet_vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0.5,0.289,0.816]]
-tetra = radia.ObjTetrahedron(tet_vertices, [0, 0, 1e6])
+tetra = radia.Tetrahedron(tet_vertices, [0, 0, 1e6])
 
 # Hexahedron: just provide 8 vertices (faces auto-generated)
 hex_vertices = [
@@ -168,7 +168,7 @@ hexa = radia.ObjHexahedron(hex_vertices, [0, 0, 1e6])
 ```python
 from netgen_mesh_import import TETRA_FACES, HEX_FACES, WEDGE_FACES, PYRAMID_FACES
 
-# TETRA_FACES (1-indexed) - used internally by ObjTetrahedron
+# TETRA_FACES (1-indexed) - used internally by Tetrahedron
 [[1, 2, 3], [1, 4, 2], [2, 4, 3], [3, 4, 1]]
 
 # HEX_FACES (1-indexed) - used internally by ObjHexahedron
@@ -198,10 +198,10 @@ polygon = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
 hex_elem = radia.ObjThckPgn(-0.5, 1.0, polygon, 'z', [0, 0, 0])
 ```
 
-### ObjTetrahedron - Tetrahedral Element (Recommended)
+### Tetrahedron - Tetrahedral Element (Recommended)
 
 ```python
-obj = radia.ObjTetrahedron(vertices, magnetization)
+obj = radia.Tetrahedron(vertices, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -213,10 +213,10 @@ Creates a tetrahedron with face topology auto-generated internally.
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0.5,0.289,0.816]]
-tet = radia.ObjTetrahedron(vertices, [0, 0, 1e6])
+tet = radia.Tetrahedron(vertices, [0, 0, 1e6])
 
 # Without magnetization (for soft magnetic materials)
-tet2 = radia.ObjTetrahedron(vertices)
+tet2 = radia.Tetrahedron(vertices)
 ```
 
 **Vertex ordering**:
@@ -275,11 +275,11 @@ obj = radia.ObjPolyhdr(vertices, faces, magnetization)
 | `faces` | [[v1,v2,...], ...] | Face vertex indices (**1-indexed!**) |
 | `magnetization` | [Mx, My, Mz] | Initial magnetization |
 
-Use dedicated constructors (`ObjTetrahedron`, `ObjHexahedron`, `ObjWedge`, `Pyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
+Use dedicated constructors (`Tetrahedron`, `ObjHexahedron`, `Prism`, `Pyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0,0,1], [1,0,1], [0.5,0.866,1]]
-wedge = radia.ObjWedge(vertices, [0, 0, 1e6])
+wedge = radia.Prism(vertices, [0, 0, 1e6])
 ```
 
 ### ObjBckg - Background Field (Callback)
@@ -655,7 +655,7 @@ Phi = radia.Field(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 **Potential Field Notes (v1.4.2+)**:
 - **A (Vector Potential)**: Uses face-based integration `A = (1/4pi) * M x BufVect`
 - **Phi (Scalar Potential)**: Uses face-based integration `Phi = (1/4pi) * M . BufVect`
-- Both A and Phi are computed accurately for ObjHexahedron/ObjTetrahedron
+- Both A and Phi are computed accurately for ObjHexahedron/Tetrahedron
 - Maxwell relations verified: `curl(A) ∝ B`, `-grad(Phi) ∝ H`
 
 ### Field - Unified Field Computation (Batch)
@@ -1634,7 +1634,7 @@ planes; do not use the retired tetrahedral moment path as an exception.
 
 **Cause**: 0-indexed faces when using internal ObjPolyhdr API
 
-**Solution**: Use **1-indexed** faces (Radia convention). For Python users, prefer `ObjHexahedron` and `ObjTetrahedron` which auto-generate faces.
+**Solution**: Use **1-indexed** faces (Radia convention). For Python users, prefer `ObjHexahedron` and `Tetrahedron` which auto-generate faces.
 
 ### 4. Solver Not Converging
 

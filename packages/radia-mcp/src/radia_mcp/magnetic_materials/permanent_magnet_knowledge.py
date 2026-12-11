@@ -134,7 +134,7 @@ analytic cuboid field to ~1e-16 on-axis, even tighter than the old surface-curre
 ```python
 # Br = 1.2 T (NdFeB N42); M = Br / mu_0 in A/m = 954930
 M_x = 1.2 / (4 * math.pi * 1e-7)
-pm_obj = radia.ObjHexahedron(verts, [M_x, 0, 0])   # or ObjTetrahedron / ObjWedge (verts, M)
+pm_obj = radia.ObjHexahedron(verts, [M_x, 0, 0])   # or Tetrahedron / Prism (verts, M)
 ```
 All are fixed-M surface-charge elements; all evaluate the exact open boundary with no Solve.
 

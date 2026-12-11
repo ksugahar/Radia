@@ -3,14 +3,14 @@
 test_mesh_import.py - Test mesh import functionality for tetrahedral and hexahedral elements
 
 This test verifies:
-1. Tetrahedral elements from Netgen mesh (ObjTetrahedron)
+1. Tetrahedral elements from Netgen mesh (Tetrahedron)
 2. Hexahedral elements (ObjHexahedron)
 
 The tests verify that mesh import methods produce correct results.
 
 Author: Radia Development Team
 Created: 2025-12-05
-Updated: 2025-12-30 - Use ObjTetrahedron and ObjHexahedron APIs
+Updated: 2025-12-30 - Use Tetrahedron and ObjHexahedron APIs
 """
 
 import sys
@@ -184,7 +184,7 @@ class TestNetgenMeshImport(unittest.TestCase):
         polyhedra = []
         for tet_indices in tets:
             tet_verts = [nodes[i] for i in tet_indices]
-            obj = radia.ObjTetrahedron(tet_verts, magnetization)
+            obj = radia.Tetrahedron(tet_verts, magnetization)
             polyhedra.append(obj)
 
         container = radia.ObjCnt(polyhedra)
@@ -217,7 +217,7 @@ class TestNetgenMeshImport(unittest.TestCase):
             polyhedra = []
             for tet_indices in tets:
                 tet_verts = [nodes[i] for i in tet_indices]
-                obj = radia.ObjTetrahedron(tet_verts, magnetization)
+                obj = radia.Tetrahedron(tet_verts, magnetization)
                 polyhedra.append(obj)
 
             container = radia.ObjCnt(polyhedra)
@@ -339,7 +339,7 @@ class TestMeshImportSolver(unittest.TestCase):
         polyhedra = []
         for tet_indices in tets:
             tet_verts = [nodes[i] for i in tet_indices]
-            obj = radia.ObjTetrahedron(tet_verts, [0, 0, 0])  # Zero initial M
+            obj = radia.Tetrahedron(tet_verts, [0, 0, 0])  # Zero initial M
             polyhedra.append(obj)
 
         container = radia.ObjCnt(polyhedra)
@@ -428,7 +428,7 @@ class TestMethodComparison(unittest.TestCase):
             tet_objs = []
             for tet_idx in tets:
                 tet_verts = [nodes[i] for i in tet_idx]
-                obj = radia.ObjTetrahedron(tet_verts, magnetization)
+                obj = radia.Tetrahedron(tet_verts, magnetization)
                 tet_objs.append(obj)
             cube_tet = radia.ObjCnt(tet_objs)
             H_tet = radia.Field(cube_tet, 'h', center)
@@ -467,7 +467,7 @@ if __name__ == '__main__':
     print("=" * 70)
     print()
     print("Testing tetrahedral and hexahedral mesh import functionality")
-    print("Using ObjTetrahedron and ObjHexahedron APIs")
+    print("Using Tetrahedron and ObjHexahedron APIs")
     print()
 
     unittest.main(verbosity=2)

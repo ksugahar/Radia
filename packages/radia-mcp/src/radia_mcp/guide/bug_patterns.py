@@ -985,7 +985,7 @@ PATTERNS: list[dict] = [
         "severity": "high",
         "first_seen": "2026-06-26",
         "last_seen": "2026-06-26",
-        "what": "ObjCylMag/ObjHexahedron/ObjWedge given mag like [0,0,1] "
+        "what": "ObjCylMag/ObjHexahedron/Prism given mag like [0,0,1] "
                 "('1 T') return |B| ~ 1e-4 mT (microtesla) instead of "
                 "hundreds of mT; or a magpylib cross-check disagrees 100%.",
         "root_cause": "Radia magnetization is A/m, NOT Tesla. [0,0,1] = "
@@ -1033,7 +1033,7 @@ PATTERNS: list[dict] = [
                 "'Failed to generate ...', when running an older example.",
         "root_cause": "API signatures tightened: ArcCurrent needs 8 args "
                       "(center, radii, phi, h, nseg, man_auto, axis, j) -- "
-                      "old 6-arg calls omit 'man','z'. ObjHexahedron/ObjWedge "
+                      "old 6-arg calls omit 'man','z'. ObjHexahedron/Prism "
                       "now REQUIRE a magnetization arg (and the meshed-disk "
                       "core ring is a WEDGE, not a hex). NonlinearMaterial(formula=...) takes a "
                       "SINGLE nested list [[ksi,ms],...], not 3 positional "
@@ -1042,7 +1042,7 @@ PATTERNS: list[dict] = [
                      "current signature. Sites: simple_problems/arc_current_*, "
                      "smco_array, background_fields/*.",
         "prevention": "Read the pybind __doc__ signature before porting an "
-                      "old script; ArcCurrent('man','z'); ObjWedge(verts,[0,0,0]); "
+                      "old script; ArcCurrent('man','z'); Prism(verts,[0,0,0]); "
                       "NonlinearMaterial(formula=[[...],[...],[...]]).",
         "related": ["src/lib/radia_pybind.cpp",
                     "packages/radia-mcp/src/radia_mcp/radia_ngsolve/knowledge/radia.py"],

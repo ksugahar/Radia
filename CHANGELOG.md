@@ -34,8 +34,12 @@
 | `ObjArcPgnMag` | Removed from Python |
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |
+| `ObjTetrahedron` / `ObjWedge` | `Tetrahedron` / `Prism` |
 | `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
 | `ObjRaceTrk` | `RacetrackCoil` |
+
+`Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
+polyhedra from Netgen tetrahedra, prisms and hexahedra.
 
 Planar linear iron accepts a uniform material or a region-to-material
 mapping. Convert susceptibility to relative permeability with
