@@ -2970,7 +2970,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("track_reference_orbit_native", [](
             py::object iron_evaluator,
             double iron_scale,
-            int radia_object,
+            py::object radia_object,
             bool mirror_z,
             double magnetic_rigidity,
             py::array_t<double, py::array::c_style | py::array::forcecast>
@@ -3011,11 +3011,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
         const double* point_ptr = static_cast<const double*>(point_info.ptr);
         const double* direction_ptr =
             static_cast<const double*>(direction_info.ptr);
+        const int radia_key = radia_object.is_none() ? -1 : SourceKey(radia_object);
         rad_orbit::OrbitTrackResult tracked;
         {
             py::gil_scoped_release release;
             tracked = rad_orbit::TrackReferenceOrbit3D(
-                iron.get(), iron_scale, radia_object, mirror_z ? 1 : 0,
+                iron.get(), iron_scale, radia_key, mirror_z ? 1 : 0,
                 magnetic_rigidity, point_ptr, direction_ptr, exit_x_m,
                 step_m, maximum_path_m, planarity_tolerance_m,
                 station_count, positions_ptr, tangents_ptr, stations_ptr,
@@ -3043,7 +3044,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("track_reference_orbit_to_plane_native", [](
             py::object iron_evaluator,
             double iron_scale,
-            int radia_object,
+            py::object radia_object,
             bool mirror_z,
             py::array_t<double, py::array::c_style | py::array::forcecast>
                 constant_field_t,
@@ -3096,6 +3097,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         const double* direction_ptr =
             static_cast<const double*>(direction_info.ptr);
         const double* normal_ptr = static_cast<const double*>(normal_info.ptr);
+        const int radia_key = radia_object.is_none() ? -1 : SourceKey(radia_object);
         rad_orbit::OrbitTrackResult tracked;
         const auto selected_algorithm =
             rad_hdiv::HDivFieldEvaluator::ParseAlgorithm(iron_algorithm);
@@ -3107,7 +3109,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         {
             py::gil_scoped_release release;
             tracked = rad_orbit::TrackReferenceOrbit3DToPlane(
-                iron.get(), iron_scale, algorithm_code, radia_object,
+                iron.get(), iron_scale, algorithm_code, radia_key,
                 mirror_z ? 1 : 0, field_ptr, magnetic_rigidity, point_ptr,
                 direction_ptr, normal_ptr, exit_plane_offset_m, step_m,
                 maximum_path_m, planarity_tolerance_m, station_count,
@@ -5262,7 +5264,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Field Computation
     // ========================================================================
 
-    m.def("_source_key", &SourceKey, py::arg("source"));
 
     m.def("Field", [](py::handle obj, std::string field_type,
                        py::array_t<double, py::array::c_style | py::array::forcecast> points) {

@@ -1559,7 +1559,6 @@ def recover_periodic_planar_closed_orbit_native(
     max_evaluations = int(root_max_evaluations)
     iron_scale = float(iron_scale)
     iron_algorithm = str(iron_algorithm)
-    native_source_key = _native._source_key(radia_object)
     constant_field = np.ascontiguousarray(
         constant_field_t, dtype=float).reshape(-1)
     if (iron_algorithm not in ("auto", "direct", "tree")
@@ -1605,7 +1604,7 @@ def recover_periodic_planar_closed_orbit_native(
         start_tangent = np.ascontiguousarray(
             np.cos(alpha) * tangent_0 + np.sin(alpha) * radial_0)
         return _native.track_reference_orbit_to_plane_native(
-            iron_evaluator, iron_scale, native_source_key, bool(mirror_z),
+            iron_evaluator, iron_scale, radia_object, bool(mirror_z),
             constant_field, native_rigidity, start_position, start_tangent,
             tangent_1, 0.0, step, max_path, planarity_tolerance,
             int(station_count), iron_algorithm)
