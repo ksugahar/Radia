@@ -26,7 +26,6 @@ References:
 
 import numpy as np
 from scipy import linalg
-from scipy.integrate import solve_ivp
 from typing import Tuple, List, Dict, Callable, Optional, Union
 from dataclasses import dataclass, field
 
@@ -1811,34 +1810,6 @@ class KANInverseLaplace:
                 M[i] += x.real
 
         return M
-
-    def get_state_space(self) -> dict:
-        """
-        状態空間表現を取得
-
-        dx/dt = A @ x + B @ H
-        M = C @ x + D @ H + E @ dH/dt
-
-        where x_k corresponds to pole p_k
-        """
-        if not self._fitted:
-            raise ValueError("Model not fitted.")
-
-        n = len(self.poles)
-
-        # 対角状態空間 (各極が独立)
-        A = np.diag(self.poles)
-        B = self.residues.reshape(-1, 1)
-        C = np.ones((1, n))
-        D = np.array([[self.d]])
-        E = np.array([[self.e]])
-
-        return {
-            'A': A, 'B': B, 'C': C, 'D': D, 'E': E,
-            'n_states': n,
-            'poles': self.poles,
-            'residues': self.residues
-        }
 
     def summary(self):
         """モデルのサマリーを表示"""

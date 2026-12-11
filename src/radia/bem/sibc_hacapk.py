@@ -751,79 +751,6 @@ def _ss_block(va, vb, case, n_q):
     return La.T @ (weight[:, None] * Lb)
 
 
-def _ss_block_curved(p2a, p2b, case, n_q):
-    """Curved (P2 geometry) Galerkin SL block in PERMUTED indexing.
-
-    Same NGSolve-canonical permutation as _ss_block:
-      common_vertex: shared vertex at local 0 of both
-      common_edge:   shared edge from local 0 to local 1
-      identical:     T_a == T_b
-
-    Both p2a and p2b are (6, 3) P2 node arrays in the canonical
-    permutation: corners 0..2 in canonical order, mid-edges 3..5 in
-    [mid01, mid12, mid20].
-
-    Returns (3, 3) block where rows are P1 hat L_i^a (canonical local)
-    and cols are L_j^b (canonical local).
-    """
-    xi_a, eta_a, xi_b, eta_b, w_q = _ss_quad_pts(case, n_q)
-
-    # Curved physical positions and per-quadpt Jacobians
-    r_a, _, _, J_a = _eval_p2_geom(p2a, xi_a, eta_a)
-    r_b, _, _, J_b = _eval_p2_geom(p2b, xi_b, eta_b)
-
-    diff = r_a - r_b
-    r_dist = np.sqrt(np.sum(diff * diff, axis=1))
-    r_dist = np.where(r_dist == 0, 1e-300, r_dist)
-
-    # P1 hat values in reference coords (geom-order independent)
-    L0_a = 1.0 - xi_a - eta_a
-    L1_a = xi_a
-    L2_a = eta_a
-    L0_b = 1.0 - xi_b - eta_b
-    L1_b = xi_b
-    L2_b = eta_b
-    La = np.stack([L0_a, L1_a, L2_a], axis=1)
-    Lb = np.stack([L0_b, L1_b, L2_b], axis=1)
-
-    # Galerkin entry: 1/(4 pi r) * J_a(xi_a) * J_b(xi_b) * w_q
-    # (Sauter-Schwab w_q already absorbs the singular Jacobian factor;
-    # the per-quadpt J_a, J_b replace the constant 4*A_a*A_b of the flat
-    # version.)
-    weight = (J_a * J_b) / (4.0 * np.pi * r_dist) * w_q
-    return La.T @ (weight[:, None] * Lb)
-
-
-def _ss_block_dl_curved(p2a, p2b, case, n_q):
-    """Curved (P2 geometry) Galerkin DL block in PERMUTED indexing.
-
-    DL kernel ∂G/∂n_y = +(r-r')·n_y / (4*pi*|r-r'|^3) with n_y the unit
-    outward normal of T_b at r' (= curved-tri normal at quadpt).
-    """
-    xi_a, eta_a, xi_b, eta_b, w_q = _ss_quad_pts(case, n_q)
-
-    r_a, _, _, J_a            = _eval_p2_geom(p2a, xi_a, eta_a)
-    r_b, _, _, J_b, n_hat_b   = _eval_p2_geom_with_normal(p2b, xi_b, eta_b)
-
-    diff = r_a - r_b
-    r2 = np.sum(diff * diff, axis=1)
-    r_dist = np.sqrt(r2)
-    r_dist = np.where(r_dist == 0, 1e-300, r_dist)
-    dot_n = np.sum(diff * n_hat_b, axis=1)   # (Q,)
-
-    L0_a = 1.0 - xi_a - eta_a
-    L1_a = xi_a
-    L2_a = eta_a
-    L0_b = 1.0 - xi_b - eta_b
-    L1_b = xi_b
-    L2_b = eta_b
-    La = np.stack([L0_a, L1_a, L2_a], axis=1)
-    Lb = np.stack([L0_b, L1_b, L2_b], axis=1)
-
-    weight = dot_n / (4.0 * np.pi * r2 * r_dist) * J_a * J_b * w_q
-    return La.T @ (weight[:, None] * Lb)
-
-
 def _ss_common_vertex_block(va, vb, share_a, share_b, n_q=5):
     """SL block for vertex-shared pair, returning (3,3) in ORIGINAL indexing.
 
@@ -910,53 +837,6 @@ def _permute_p2_corners(p2_nodes, perm):
     return out
 
 
-def sl_pair_singular_curved(p2_a, p2_b, tri_a, tri_b, n_q=8):
-    """SL block for any singular pair using P2-curved geometry.
-
-    Returns (3, 3) block in tri_a (rows) x tri_b (cols) ORIGINAL local
-    indexing (matching the corner ordering passed in via tri_a/tri_b).
-    """
-    cls, _ = _share_class(tri_a, tri_b)
-    shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
-                    if int(tri_a[la]) == int(tri_b[lb])]
-
-    if cls == 'vertex':
-        la, lb = shared_pairs[0]
-        pa = (la, (la + 1) % 3, (la + 2) % 3)
-        pb = (lb, (lb + 1) % 3, (lb + 2) % 3)
-        p2a = _permute_p2_corners(p2_a, pa)
-        p2b = _permute_p2_corners(p2_b, pb)
-        M_perm = _ss_block_curved(p2a, p2b, "common_vertex", n_q)
-        M_orig = np.zeros((3, 3))
-        M_orig[np.ix_(pa, pb)] = M_perm
-        return M_orig
-    if cls == 'edge':
-        (la0, lb0), (la1, lb1) = shared_pairs
-        apex_a = ({0, 1, 2} - {la0, la1}).pop()
-        apex_b = ({0, 1, 2} - {lb0, lb1}).pop()
-        pa = (la0, la1, apex_a)
-        pb = (lb0, lb1, apex_b)
-        p2a = _permute_p2_corners(p2_a, pa)
-        p2b = _permute_p2_corners(p2_b, pb)
-        M_perm = _ss_block_curved(p2a, p2b, "common_edge", n_q)
-        M_orig = np.zeros((3, 3))
-        M_orig[np.ix_(pa, pb)] = M_perm
-        return M_orig
-    if cls == 'identical':
-        # Resolve perm: vb_in_va_order[la] = vb[perm_b[la]] == va[la]
-        perm_b = [None, None, None]
-        for la, lb in shared_pairs:
-            perm_b[la] = lb
-        p2b_in_va = _permute_p2_corners(p2_b, tuple(perm_b))
-        M_va = _ss_block_curved(p2_a, p2b_in_va, "identical", n_q)
-        # Permute cols back to vb original indexing
-        M_orig = np.zeros((3, 3))
-        for la in range(3):
-            M_orig[:, perm_b[la]] = M_va[:, la]
-        return M_orig
-    raise ValueError(f"sl_pair_singular_curved: non-singular cls={cls}")
-
-
 def _perm_parity_sign(perm):
     """+1 if perm is a cyclic (= even) permutation of (0, 1, 2),
     -1 if odd (one swap from cyclic).  For triangle permutations,
@@ -965,73 +845,6 @@ def _perm_parity_sign(perm):
     a, b, c = int(perm[0]), int(perm[1]), int(perm[2])
     cyclic_orderings = {(0, 1, 2), (1, 2, 0), (2, 0, 1)}
     return +1 if (a, b, c) in cyclic_orderings else -1
-
-
-def dl_pair_singular_curved(p2_a, p2_b, tri_a, tri_b, n_q=8):
-    """DL block for any singular pair using P2-curved geometry.
-
-    NOTE on orientation: when we permute corners to bring the SS rule's
-    canonical "shared vertex/edge at local 0/0-1" form, the resulting
-    canonical winding may differ from the element's NATURAL winding.
-    For SL (kernel = 1/r) this is irrelevant.  For DL (kernel
-    (r-r')*n_y/r^3) the n_y direction depends on the cross-product of
-    edge vectors, which flips sign if the canonical permutation is a
-    non-cyclic permutation of (0, 1, 2).  We detect non-cyclic perm
-    via _perm_parity_sign and negate the result accordingly so n_y
-    always points outward.
-    """
-    cls, _ = _share_class(tri_a, tri_b)
-    shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
-                    if int(tri_a[la]) == int(tri_b[lb])]
-
-    if cls == 'vertex':
-        la, lb = shared_pairs[0]
-        pa = (la, (la + 1) % 3, (la + 2) % 3)
-        pb = (lb, (lb + 1) % 3, (lb + 2) % 3)
-        # pa, pb are always cyclic perms (constructed via cyclic shift),
-        # so winding is preserved and no sign correction needed.
-        p2a = _permute_p2_corners(p2_a, pa)
-        p2b = _permute_p2_corners(p2_b, pb)
-        M_perm = _ss_block_dl_curved(p2a, p2b, "common_vertex", n_q)
-        # Sign: pa and pb both cyclic -> normals point outward -> +1
-        M_orig = np.zeros((3, 3))
-        M_orig[np.ix_(pa, pb)] = M_perm
-        return M_orig
-    if cls == 'edge':
-        (la0, lb0), (la1, lb1) = shared_pairs
-        apex_a = ({0, 1, 2} - {la0, la1}).pop()
-        apex_b = ({0, 1, 2} - {lb0, lb1}).pop()
-        pa = (la0, la1, apex_a)
-        pb = (lb0, lb1, apex_b)
-        # If pa or pb is non-cyclic, the canonical T_a/T_b winding is
-        # reversed from natural (= cross gives INWARD normal).  Flip the
-        # contribution sign for each non-cyclic perm.
-        sign_a = _perm_parity_sign(pa)
-        sign_b = _perm_parity_sign(pb)
-        p2a = _permute_p2_corners(p2_a, pa)
-        p2b = _permute_p2_corners(p2_b, pb)
-        M_perm = _ss_block_dl_curved(p2a, p2b, "common_edge", n_q)
-        # n_b only enters via dot_n in the kernel -> sign of n_b flips
-        # the kernel sign.  pa winding doesn't enter the kernel
-        # (dr_a/dxi etc. only set positions, not n).  So only sign_b
-        # affects DL.
-        M_perm *= sign_b
-        M_orig = np.zeros((3, 3))
-        M_orig[np.ix_(pa, pb)] = M_perm
-        return M_orig
-    if cls == 'identical':
-        perm_b = [None, None, None]
-        for la, lb in shared_pairs:
-            perm_b[la] = lb
-        sign_b = _perm_parity_sign(tuple(perm_b))
-        p2b_in_va = _permute_p2_corners(p2_b, tuple(perm_b))
-        M_va = _ss_block_dl_curved(p2_a, p2b_in_va, "identical", n_q)
-        M_va *= sign_b   # flip if T_b winding got reversed
-        M_orig = np.zeros((3, 3))
-        for la in range(3):
-            M_orig[:, perm_b[la]] = M_va[:, la]
-        return M_orig
-    raise ValueError(f"dl_pair_singular_curved: non-singular cls={cls}")
 
 
 def _sl_pair_singular(verts, tri_a, tri_b, n_q=5):
@@ -1816,9 +1629,8 @@ def _sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
 def _dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     """DL singular block (6x6) on P2-curved geometry, P2 Lagrange basis.
 
-    Sign correction logic mirrors `dl_pair_singular_curved` (P1): only the
-    n_b normal direction can flip under non-cyclic corner permutations of
-    T_b, so multiply by `_perm_parity_sign(pb)` for edge / identical cases.
+    Non-cyclic corner permutations of T_b can flip the n_b normal.
+    Apply `_perm_parity_sign(pb)` in the edge and identical cases.
     """
     cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)

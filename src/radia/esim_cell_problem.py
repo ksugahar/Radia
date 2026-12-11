@@ -704,35 +704,6 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         P_prime = P_ohmic + P_magnetic
         return float(P_prime), float(Q_prime), float(P_magnetic)
 
-    def get_dowell_ratio(self):
-        """
-        Get analytical R_ac/R_dc using Dowell's formula (linear material).
-
-        R_ac/R_dc = xi * (sinh(2*xi) + sin(2*xi)) / (cosh(2*xi) - cos(2*xi))
-
-        where xi = a / delta
-        """
-        xi = self.xi
-
-        if xi < 0.01:
-            return 1.0
-
-        try:
-            sh2 = np.sinh(2 * xi)
-            sn2 = np.sin(2 * xi)
-            ch2 = np.cosh(2 * xi)
-            cs2 = np.cos(2 * xi)
-
-            denom = ch2 - cs2
-            if abs(denom) < 1e-30:
-                return 1.0
-
-            return xi * (sh2 + sn2) / denom
-
-        except (OverflowError, FloatingPointError):
-            return xi  # High frequency limit
-
-
 class ESIMCellProblemSolver(AdaptiveDepth):
     """
     Solves the 1D Cell Problem for ESIM using finite differences.
