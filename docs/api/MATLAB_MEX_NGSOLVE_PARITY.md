@@ -40,7 +40,7 @@ they can validate the NGSolve/ngsolve.bem CQ-BEM and FSI routes without sharing
 a C++, pybind11, or MEX kernel with the solver under test.
 
 `radia.ObjTetrahedronCurrent` is part of the standalone MEX surface and is
-tested through the same object/field API as its pybind11 counterpart. The four
+compared with the Python `radia.TetrahedronCurrent` and `radia.Field` route. The four
 `KelvinRadia*` classes are intentionally different: they are NGSolve
 `CoefficientFunction` adapters rather than independent numerical kernels.
 MATLAB constructs that batch-only NGSolve composition through
