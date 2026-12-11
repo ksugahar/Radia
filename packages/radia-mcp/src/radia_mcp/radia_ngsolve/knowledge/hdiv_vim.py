@@ -346,7 +346,7 @@ _IMPLEMENTATION = r"""
 
 Primary Python entry points:
 
-- `radia.vim.MeshSoftIron(mesh, mu_r=... | bh_table=...)`
+- `radia.SoftIron(mesh, mu_r=... | bh_table=...)`
 - `radia.Solve(model, prec, maxiter, method, demag_backend="hdiv")`
 - `radia.Solve(mesh, mu_r=... | bh_table=..., H_ext=..., image=...)`
 - `radia.vim.HDivSolver(mesh, order=1|2, ...)` for repeated 3D loads,

@@ -9,7 +9,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
 
 ## Done
 
-- Mesh-backed `radia.vim.MeshSoftIron` integrates with `rad.Solve`.
+- Mesh-backed `radia.SoftIron` integrates with `rad.Solve`.
 - The charge-Gram backend is C++/HACApK based and TaskManager-aware.
 - `vim.HDivSolver` is the persistent 3D API for load sweeps, history, and
   coupled bodies.  It owns the HDiv space and ChargeGram; result mappings do
@@ -139,7 +139,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   CoefficientFunctions exchange body fields, each ChargeGram is built once,
   and nonconvergence is fail-loud.  This is also the production segmented-PM
   path for normal-discontinuous `B_r`.
-- A `rad.Solve` container with multiple eligible `vim.MeshSoftIron` bodies
+- A `rad.Solve` container with multiple eligible `radia.SoftIron` bodies
   dispatches to the same coupled solve.  Per-body magnetization is written back
   independently, while top-level `radia.Field` sums every persistent BDM1/BDM2 field
   and the ordinary Radia source objects.

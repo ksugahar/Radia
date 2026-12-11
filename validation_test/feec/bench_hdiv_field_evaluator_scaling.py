@@ -61,7 +61,7 @@ def main():
     mesh = MakeStructured3DMesh(
         hexes=True, nx=args.n, ny=args.n, nz=args.n,
         mapping=lambda x, y, z: (x-0.5, y-0.5, z-0.5))
-    iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
+    iron = radia.SoftIron(mesh, mu_r=1000.0).container
     source = radia.BackgroundField(lambda _point: [0.0, 0.0, 4.0e-7*np.pi*1.0e4])
     model = radia.Compound([iron, source])
     solve_started = time.perf_counter()

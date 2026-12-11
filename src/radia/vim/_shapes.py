@@ -2,17 +2,17 @@
 
 The mesh-less soft-iron capability (build the iron from a simple SHAPE, no external NGSolve mesh) is KEPT
 by these intent constructors.  Each internally STRUCTURE-MESHES the shape into a subdivided structured hex
-mesh and registers it via :func:`radia.vim.MeshSoftIron`, so ``radia.Solve`` auto-routes it to the FEEC HDiv-VIM
+mesh and registers it via :func:`radia.SoftIron`, so ``radia.Solve`` auto-routes it to the FEEC HDiv-VIM
 (BDM1).  This is the API-compatible replacement for the retired ``Hexahedron with a linear material +
 radia.Solve`` mesh-less surface-charge route.
 
 Why a constructor and not transparent ``Hexahedron`` interception: Radia exposes no per-element vertex
 getter, so a mesh-less handle's geometry is not recoverable at ``radia.Solve`` time -- the geometry must be
 given up front.  These constructors take the shape explicitly (the intent-based user layer of the
-"Reduce Proprietary API Surface" direction), build the mesh, and hand back a normal ``vim.MeshSoftIron``
+"Reduce Proprietary API Surface" direction), build the mesh, and hand back a normal ``radia.SoftIron``
 container.
 
-The returned container IS the subdivided mesh's Radia hex elements (built by ``vim.MeshSoftIron``), so
+The returned container IS the subdivided mesh's Radia hex elements (built by ``radia.SoftIron``), so
 ``radia.Solve(cont)`` -> HDiv-VIM BDM1 and ``radia.Field(cont, ...)`` reflects the resolved per-sub-element M --
 NO write-back plumbing is needed (the container already is the sub-mesh).  Exactly one of ``mu_r`` (linear)
 or ``bh_table`` (nonlinear ``[[H,B],...]``) per iron.  The caller opens ``with ng.TaskManager():``.
@@ -36,7 +36,7 @@ def soft_iron_box(center, size, mu_r=None, bh_table=None, nsub=4, material_filte
     center = (cx,cy,cz), size = (sx,sy,sz) in METERS; the box spans ``center +- size/2``.  nsub = the
     subdivision count per dimension (int, or (nx,ny,nz)) -- the BDM1 mesh resolution; nsub=4 (=64 hexes)
     gives the converged cube demag ~1/3.  Exactly one of ``mu_r`` (linear, > 1) or ``bh_table`` (nonlinear
-    [[H,B],...]).  Returns a :func:`radia.vim.MeshSoftIron` container (a mesh-backed hex iron): ``radia.Solve(cont)``
+    [[H,B],...]).  Returns a :func:`radia.SoftIron` container (a mesh-backed hex iron): ``radia.Solve(cont)``
     -> HDiv-VIM BDM1, ``radia.Field(cont, ...)`` reflects the resolved M.  (Caller opens ``with ng.TaskManager():``.)"""
     from ._radsolve import soft_iron_from_mesh as _mesh_soft_iron_impl
     cx, cy, cz = (float(v) for v in center)
@@ -62,7 +62,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
 
     vertices = 8 corners in the ``radia.Hexahedron`` CHEXA order (bottom face 0-3 CCW, top face 4-7 CCW),
     in METERS.  nsub = subdivisions per dimension.  Exactly one of ``mu_r`` / ``bh_table``.  Returns a
-    :func:`radia.vim.MeshSoftIron` container (radia.Solve -> HDiv-VIM BDM1)."""
+    :func:`radia.SoftIron` container (radia.Solve -> HDiv-VIM BDM1)."""
     from ._radsolve import soft_iron_from_mesh as _mesh_soft_iron_impl
     V = np.asarray(vertices, float)
     if V.shape != (8, 3):

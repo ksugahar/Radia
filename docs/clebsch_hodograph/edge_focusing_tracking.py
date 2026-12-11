@@ -535,7 +535,7 @@ def hdiv_build_iron_mesh(beta_deg, maxh_iron=0.014, edge_maxh=0.004, face_maxh=N
 
 def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
                         face_maxh=None, nx=81, ny=401, xmax=0.05, ymax=0.26):
-    """FEEC HDiv-VIM twin of ``fem_solve_midplane``: ``radia.vim.MeshSoftIron`` on the
+    """FEEC HDiv-VIM twin of ``fem_solve_midplane``: ``radia.SoftIron`` on the
     iron-only mesh + the same explicit CoilBuilder pair, ``radia.Solve`` auto-dispatch
     (BDM1), then one batch ``radia.Field`` mid-plane map (all points in the gap/air, so the
     analytic integrals are exact for the solved piecewise-constant M).  This is fully
@@ -546,7 +546,7 @@ def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
     radia.UtiDelAll()                                   # also clears the HDiv registry
     coils = fem_build_coil(float(np.radians(beta_deg)))
     mesh = hdiv_build_iron_mesh(beta_deg, maxh_iron, edge_maxh, face_maxh)
-    iron = vim.MeshSoftIron(mesh, mu_r=mu_r)
+    iron = radia.SoftIron(mesh, mu_r=mu_r).container
     top = radia.Compound([iron, coils])
     radia.Solve(top)                                    # auto -> FEEC HDiv-VIM (BDM1)
     xs = np.linspace(-xmax, xmax, nx)

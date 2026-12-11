@@ -55,7 +55,7 @@ RADIA_GEOMETRY = """
 
 ## Soft-Iron Policy
 
-- Use `radia.vim.MeshSoftIron` / `radia.Solve(..., demag_backend="hdiv")`
+- Use `radia.SoftIron` / `radia.Solve(..., demag_backend="hdiv")`
   for mesh-backed soft iron.
 - Raw mesh-less polyhedra remain useful for fixed magnetization and field
   evaluation, but they are not the production soft-iron solve path.
@@ -2258,7 +2258,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 |--------|-----|
 | magnet_box | optimized rectangular fixed magnet/current source |
 | Hexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
-| radia.vim.MeshSoftIron | mesh-backed soft iron for HDiv-VIM |
+| radia.SoftIron | mesh-backed soft iron for HDiv-VIM |
 
 Do not build new soft-iron workflows by applying magnetic material directly to
 raw imported polyhedra.  Keep the NGSolve mesh and use the HDiv-VIM path so the
@@ -2372,7 +2372,7 @@ import radia.vim as vim
 
 radia.UtiDelAll()
 
-iron = vim.MeshSoftIron(mesh, mu_r=1000)
+iron = radia.SoftIron(mesh, mu_r=1000)
 bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
 grp = radia.ObjCnt([iron, bkg])
 with ng.TaskManager():
@@ -2931,7 +2931,7 @@ RADIA_PEEC_CORE_PITFALLS = """
 
 6. **No mesh-less soft-iron shortcut**:
    raw Radia polyhedra are fine for fixed magnetization and field evaluation,
-   but new soft-iron workflows should use `radia.vim.MeshSoftIron`.
+   but new soft-iron workflows should use `radia.SoftIron`.
 
 7. **Image symmetry must be verified with a full-model check**:
    on a truly symmetric mesh, reduced-image `radia.Field` and an explicitly mirrored
@@ -3006,7 +3006,7 @@ RADIA_HDIV_SOFT_IRON = """
 The current Radia soft-iron route is mesh-backed HDiv-VIM:
 
 - keep the NGSolve mesh as the owner of material and boundary labels;
-- create `radia.vim.MeshSoftIron(mesh, mu_r=... | bh_table=...)`;
+- create `radia.SoftIron(mesh, mu_r=... | bh_table=...)`;
 - solve with `radia.Solve(..., demag_backend="hdiv")`;
 - evaluate the resulting model with `radia.Field` or pass fields back to NGSolve.
 

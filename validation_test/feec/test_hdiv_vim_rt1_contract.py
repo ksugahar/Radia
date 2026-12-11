@@ -26,7 +26,7 @@ from netgen.occ import Box, Sphere, OCCGeometry, Pnt  # noqa: E402
 
 import radia  # noqa: E402
 from radia import Solve
-from radia.vim import MeshSoftIron, DemagOperator, ChargeGram
+from radia.vim import DemagOperator, ChargeGram
 
 _HEXT = ng.CoefficientFunction((0, 0, 1e4))
 
@@ -140,7 +140,7 @@ def test_hex_soft_iron_auto_is_hdiv_eligible():
     mp = lambda x, y, z: (0.01 * (x - 0.5), 0.01 * (y - 0.5), 0.01 * (z - 0.5))  # noqa: E731
     with ng.TaskManager():
         hexm = MakeStructured3DMesh(hexes=True, nx=3, ny=3, nz=3, mapping=mp)
-    iron = MeshSoftIron(hexm, mu_r=1000.0)
+    iron = radia.SoftIron(hexm, mu_r=1000.0).container
     top = radia.Compound([iron])
     assert _radsolve.is_hdiv_eligible(top)
     radia.UtiDelAll()

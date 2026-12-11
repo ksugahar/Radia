@@ -45,7 +45,7 @@ def test_mesh_soft_iron_rejects_a_filter_it_cannot_solve():
     """rad.Solve solves the whole registered mesh; a strict subset must fail early."""
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
     with pytest.raises(NotImplementedError, match="material_filter selected"):
-        vim.MeshSoftIron(mesh, mu_r=100.0, material_filter=["nothing"])
+        radia.SoftIron(mesh, mu_r=100.0, material_filter=["nothing"]).container
 
 
 def test_required_curve_order_keeps_a_higher_order_geometry():
