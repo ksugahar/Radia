@@ -34,7 +34,7 @@ Prefer established public abstractions over proprietary plumbing.
 - Fail loudly on unsupported geometry, labels, ABI, convergence or backend state. Never silently substitute a numerically different route.
 ## Interfaces
 Python/MCP is the first-class AI interface. Operational workflows use MCP or human-AI collaboration through Cubit for CAD/mesh and masked blocks in the single Radia Simulink library; the effectiveness of MCP+LLM vs Simulink+MCP is an open research question. Standalone PySide/PyQt panels and notebook workbenches are retired; Radia installs no Cubit plugin, menu or toolbar, and normal Radia Python must not depend on Qt.
-Python API naming follows NGSolve: full CamelCase words, no abbreviations, and `import radia`, not the `rad` alias. New or changed public names use this style now; the remaining ESRF-era abbreviated names (`ObjCnt`, `TrfRot`, ...) are replaced in one planned sweep after 5.5.2 by the approved NGSolve-style object API, deleting the old names and updating every caller in the same change (no alias). Field evaluation converges on one shared CPU/GPU core.
+Python API naming follows NGSolve. Use full CamelCase names and `import radia`. Work with Python-owned objects through their methods and properties. Remove obsolete public names with their callers in the same change. CPU and GPU field evaluation share one core.
 
 ### Bibliography
 The bibliography is managed separately (private). Adopted validation records cite `validation_records/references.bib`.
