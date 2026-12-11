@@ -290,20 +290,18 @@ def solve_hdiv(coil_script="", vol_file="",
     if ima:
         return {"error": "IMA/image symmetry is not exposed by this panel yet. Run the full "
                          "HDiv-VIM model with --ima empty."}
-    import radia.vim as _vim
     if is_linear:
-        iron = _vim.MeshSoftIron(mesh, mu_r=float(mu_r), order=hdiv_order)
+        iron = radia.SoftIron(mesh, mu_r=float(mu_r), order=hdiv_order)
         _log(f"MAT:linear mu_r={mu_r} (HDiv-VIM)")
     else:
-        iron = _vim.MeshSoftIron(mesh, bh_table=bh_data, order=hdiv_order)
+        iron = radia.SoftIron(mesh, bh_table=bh_data, order=hdiv_order)
         _log(f"MAT:nonlinear BH ({len(bh_data)} pts) (HDiv-VIM)")
-    model = radia.Compound([iron, coil_container])
     topology = "tet" if n_tet else ("hex" if n_hex else "wedge")
     _log(f"SOLVE:backend=hdiv (FEEC HDiv-VIM BDM{hdiv_order}/{topology}); "
          "convergence contract: radia.vim.Solve defaults")
     t_solve_start = time.perf_counter()
     with _TM():
-        res = radia.Solve(model, demag_backend="hdiv")
+        res = radia.Solve(iron, sources=[coil_container], demag_backend="hdiv")
     t_solve = time.perf_counter() - t_solve_start
     # The HDiv dispatch returns the radia.vim.Solve dict and raises on
     # non-convergence, so reaching this point is the convergence evidence.
@@ -328,7 +326,7 @@ def solve_hdiv(coil_script="", vol_file="",
     # ============================================================
     # Step 5: Evaluate field at origin
     # ============================================================
-    B = radia.Field(model, 'b', [0, 0, 0])
+    B = radia.Field(iron, 'b', [0, 0, 0])
     B_mag = math.sqrt(B[0]**2 + B[1]**2 + B[2]**2)
     _log(f"FIELD:B(0)=({B[0]*1e3:.2f}, {B[1]*1e3:.2f}, {B[2]*1e3:.2f}) mT, "
          f"|B|={B_mag*1e3:.2f} mT")
@@ -341,7 +339,7 @@ def solve_hdiv(coil_script="", vol_file="",
     if msh_output:
         try:
             gmsh_file = _write_hdiv_vol_sol_msh(
-                msh_output, elements, model, radia)
+                msh_output, elements, iron, radia)
             _log(f"GMSH:{gmsh_file}")
         except Exception as e:
             _log(f"GMSH:export failed: {e}")
