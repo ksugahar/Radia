@@ -39,7 +39,7 @@ def run(case):
         field = radia.Field(coil, "b", points).reshape((*xx.shape, 3))
         probes = np.array([[-0.3, 0.1, 0.0], [0.0, 0.0, 0.0], [0.7, -0.1, 0.0]])
         base = radia.Field(coil, "b", probes)
-        radia.ObjScaleCur(coil, -1.0)
+        coil.ScaleCurrent(-1.0)
         reverse = radia.Field(coil, "b", probes)
         error = float(np.linalg.norm(reverse + base) / np.linalg.norm(base))
         checks = {"finite_field": bool(np.isfinite(field).all()),

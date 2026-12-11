@@ -57,7 +57,7 @@ def create_beam_steering_coil():
 	coil_segments = builder.to_radia()
 
 	# Combine all coils
-	coils_container = radia.ObjCnt(coil_segments)
+	coils_container = radia.Compound(coil_segments)
 
 	# Note: TrfZerPara was removed from API (2026-01-31).
 	# Symmetry hint is optional; field calculation is still correct without it.

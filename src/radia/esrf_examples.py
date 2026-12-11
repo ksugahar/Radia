@@ -790,7 +790,7 @@ def _example6_iron() -> Any:
             -thick / 2, thick, "outer_corner"),
     ]
     # RADIA_Example06 cuts g1+g2 at the positive-x end with the plane
-    # (x - z - 2 mm)=0 before reflecting it across x=0.  ObjGeoVol on its
+    # (x - z - 2 mm)=0 before reflecting it across x=0.  the volume property of its
     # mutated parent container misleadingly reports the pre-cut volume; the
     # transformed end-face polygons show the physical aperture moving from
     # z=20 mm at x=0 to z=28 mm at x=30 mm.  Apply both physical end cuts.

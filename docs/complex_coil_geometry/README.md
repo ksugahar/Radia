@@ -138,7 +138,7 @@ coil_segments = (CoilBuilder(current=1000)
 	.to_radia())
 
 # Combine into Radia container
-coils = radia.ObjCnt(coil_segments)
+coils = radia.Compound(coil_segments)
 ```
 
 ### Complex Example (8-Segment Beam Steering Magnet)
