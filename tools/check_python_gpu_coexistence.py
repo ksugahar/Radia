@@ -41,8 +41,8 @@ def source_identity(source_commit):
     if not re.fullmatch(r'[0-9a-f]{40}', source_commit):
         raise ValueError('An exact source commit is required')
     git = ['git', '-c', 'safe.directory=' + ROOT.as_posix(), '-C', str(ROOT)]
-    head = subprocess.check_output(git + ['rev-parse', 'HEAD'], text=True).strip()
-    dirty = subprocess.check_output(git + ['status', '--porcelain', '--untracked-files=all'], text=True)
+    head = subprocess.check_output(git + ['rev-parse', 'HEAD'], text=True, encoding="utf-8").strip()
+    dirty = subprocess.check_output(git + ['status', '--porcelain', '--untracked-files=all'], text=True, encoding="utf-8")
     if head != source_commit or dirty.strip():
         raise RuntimeError('Coexistence requires the clean exact source checkout')
 

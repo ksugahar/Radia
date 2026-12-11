@@ -126,7 +126,7 @@ MCP_STATIC_COMMANDS = (
 
 def dirty_paths():
     return subprocess.check_output(
-        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, text=True
+        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, text=True, encoding="utf-8"
     ).splitlines()
 
 
@@ -164,7 +164,7 @@ def _ci_only_lanes(changed, data=None, *, affected_owners=()):
 def build_source_plan(since, *, full=False, git=None):
     """Use the checked workflow projections, never a second path allowlist."""
     def run_git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True, stderr=subprocess.PIPE)
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8", stderr=subprocess.PIPE)
     git = git or run_git
     if full:
         base = git("merge-base", since, "HEAD").strip()
@@ -365,7 +365,7 @@ def main(argv=None):
             except Exception as error:
                 errors.append(f"MCP checks failed: {type(error).__name__}: {error}")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
     passed = bool(steps) and not errors and all(step["returncode"] == 0 for step in steps)
     report = {
         "schema": "radia.ci-precheck.v2", "head": head, "since": args.since,
