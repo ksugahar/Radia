@@ -10,10 +10,10 @@ DEFAULT = "PrcB->0.0001,PrcA->0.001"  # radTCompCriterium defaults
 
 @pytest.fixture(autouse=True)
 def restore_precision():
-    radia.FldLenRndSw("off")
+    radia.SetLengthRandomization(False)
     yield
-    radia.FldCmpPrc(DEFAULT)
-    radia.FldLenRndSw("on")
+    radia.SetFieldPrecision(DEFAULT)
+    radia.SetLengthRandomization(True)
 
 
 def arc():
@@ -41,7 +41,7 @@ def test_precision_does_not_change_the_arc_field():
         mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.5))
         point = mesh(0.2, 0.3, 0.4)
         plain = np.asarray(radia.FieldCoefficient(arc(), "b")(point))
-        radia.FldCmpPrc(DEFAULT)
+        radia.SetFieldPrecision(DEFAULT)
         tight = np.asarray(radia.FieldCoefficient(arc(), "b", precision=1e-9)(point))
     np.testing.assert_array_equal(plain, tight)
 

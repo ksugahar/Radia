@@ -34,19 +34,19 @@ def test_boundary_against_independent_elliptic_loop_formula(point):
     coarse=loop_reference(point[0],point[2],128)
     fine=loop_reference(point[0],point[2],256)
     np.testing.assert_allclose(coarse,fine,rtol=1e-8,atol=1e-12)
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     try:
         obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,2*np.pi],.105,40,'man','z',1e6)
         np.testing.assert_allclose(radia.Field(obj,'b',point),fine,rtol=1e-8,atol=1e-12)
     finally:
-        radia.FldLenRndSw('on')
+        radia.SetLengthRandomization(True)
 
 
 @pytest.mark.parametrize('angle', [1.7, 2*np.pi])
 @pytest.mark.parametrize('point', [[.035,0,0], [.07,0,0], [.035,0,.0525],
                                  [.07,0,.0525], [.05,0,.0525]])
 def test_finite_boundary_field_matches_two_sided_limit(angle, point):
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     try:
         obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,angle],.105,40,'man','z',1e6)
         point=np.asarray(point,dtype=float)
@@ -57,4 +57,4 @@ def test_finite_boundary_field_matches_two_sided_limit(angle, point):
         assert np.isfinite(near).all()
         np.testing.assert_allclose(actual,near.mean(axis=0),rtol=3e-5,atol=1e-9)
     finally:
-        radia.FldLenRndSw('on')
+        radia.SetLengthRandomization(True)

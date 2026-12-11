@@ -7,9 +7,9 @@ import radia
 @pytest.fixture(autouse=True)
 def exact_coordinates():
     # Geometry perturbation is a separate policy, not analytic kernel error.
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     yield
-    radia.FldLenRndSw('on')
+    radia.SetLengthRandomization(True)
 
 
 def reference_axis(rin, rout, height, current_density, z):
