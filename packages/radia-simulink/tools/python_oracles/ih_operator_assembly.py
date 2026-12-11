@@ -515,11 +515,11 @@ def _export_strong_panel_heat(workpiece, options, payload, run_dir, field_path):
     from ngsolve import H1, GridFunction, Mesh, NodeId, VERTEX
     from radia.panels.calc_inductance import _extract_bnd_only_inline
     from radia.bem_sibc_solver import _project_sibc_surface_heat
-    from radia.surface_impedance import PanelSurfaceImpedance, panel_mesh_identity
+    from radia.surface_impedance import PanelSurfaceImpedance, _panel_mesh_identity
     from radia.gmsh_post_export import GmshPostExport
     volume = Mesh(str(workpiece))
     surface = _extract_bnd_only_inline(volume, options.workpiece_label)
-    _, centroids = panel_mesh_identity(surface)
+    _, centroids = _panel_mesh_identity(surface)
     if not np.allclose(np.asarray(payload["esim_per_panel_centroids"]), centroids, rtol=0, atol=1e-12):
         raise RuntimeError("Strong ESIM heat surface order mismatch")
     z = PanelSurfaceImpedance(np.asarray(payload["esim_per_panel_Z_s_real"])
@@ -564,7 +564,7 @@ def _write_esim_panel_artifact(workpiece, options, payload, run_dir):
     """Bind converged material state to mesh and direct all-panel certificate."""
     from ngsolve import Mesh
     from radia.panels.calc_inductance import _extract_bnd_only_inline
-    from radia.surface_impedance import write_panel_impedance, read_panel_impedance
+    from radia.surface_impedance import write_panel_impedance, _read_panel_impedance
     genus = int(payload.get("wp_genus", 0))
     if genus not in (0, 1) or (genus == 1 and not payload.get("wp_loop_dof", False)):
         raise RuntimeError("Simulink ESIM requires a validated genus-0 or active genus-1 loop route")
@@ -602,7 +602,7 @@ def _write_esim_panel_artifact(workpiece, options, payload, run_dir):
     provenance["surface_sha256"] = data["surface_sha256"]
     data["provenance"] = provenance
     _write_json(artifact, data)
-    read_panel_impedance(artifact, surface, frequency_hz=options.frequency_hz)
+    _read_panel_impedance(artifact, surface, frequency_hz=options.frequency_hz)
     provenance.update(artifact_file=str(artifact), artifact_sha256=_sha256(artifact))
     return provenance
 

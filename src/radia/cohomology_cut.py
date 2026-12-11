@@ -356,10 +356,6 @@ class CohomologyCutSolver:
             raise RuntimeError("Call solve() first")
         return self._phi_gf
 
-    def get_mesh(self):
-        """Get the NGSolve mesh."""
-        return self._mesh
-
     def get_cohomology_basis(self):
         """Get list of HCurl GridFunctions (cohomology basis)."""
         return self._h_basis

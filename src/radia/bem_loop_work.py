@@ -111,14 +111,14 @@ def _check_strong_loop_size(bem_solver, loop_dof):
 def _p0_single_layer(bem_solver, areas, *, quadrature_bonus=4):
     from ngsolve import BND, BilinearForm, SurfaceL2, ds
     from ngsolve.bem import LaplaceSL
-    from .surface_impedance import panel_mesh_identity
+    from .surface_impedance import _panel_mesh_identity
 
     mesh = bem_solver.mesh
     if mesh.GetCurveOrder() > 1 or mesh.deformation is not None:
         raise ValueError("Loop work requires undeformed flat surface triangles")
     if not isinstance(quadrature_bonus, int) or quadrature_bonus < 0:
         raise ValueError("Loop work quadrature bonus must be a nonnegative integer")
-    identity, _ = panel_mesh_identity(mesh)
+    identity, _ = _panel_mesh_identity(mesh)
     frozen = getattr(bem_solver, "_loop_work_geometry_identity", identity)
     if frozen != identity:
         raise ValueError("Loop work geometry changed; rebuild the BIE solver")

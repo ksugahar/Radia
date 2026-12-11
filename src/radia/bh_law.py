@@ -25,7 +25,7 @@ def _magnetization_rises(H, B):
     return bool(np.all(np.diff(M) >= -1e-9 * scale))
 
 
-def bh_interpolation_kind(H, B):
+def _bh_interpolation_kind(H, B):
     """Which monotone PCHIP the table takes (see the module docstring)."""
     H = np.asarray(H, dtype=float)
     B = np.asarray(B, dtype=float)
@@ -44,7 +44,7 @@ def monotone_bh_pchip(H, B, extrapolate=None):
 
     H = np.asarray(H, dtype=float)
     B = np.asarray(B, dtype=float)
-    if bh_interpolation_kind(H, B) == FLUX_DENSITY_PCHIP:
+    if _bh_interpolation_kind(H, B) == FLUX_DENSITY_PCHIP:
         return PchipInterpolator(H, B, extrapolate=extrapolate)
     magnetization = PchipInterpolator(H, B / MU_0 - H, extrapolate=extrapolate)
     coefficients = MU_0 * np.array(magnetization.c, dtype=float)

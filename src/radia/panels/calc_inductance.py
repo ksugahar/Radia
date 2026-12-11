@@ -1468,8 +1468,8 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
 
     esim_seed_seconds = 0.0
     if panel_zs_file:
-        from radia.surface_impedance import read_panel_impedance
-        Z_s_wp = read_panel_impedance(panel_zs_file, wp_mesh,
+        from radia.surface_impedance import _read_panel_impedance
+        Z_s_wp = _read_panel_impedance(panel_zs_file, wp_mesh,
                                       frequency_hz=args.frequency).values
         esim_solver = None
         max_iter = 1
@@ -2212,8 +2212,8 @@ def _strong_workpiece_impedance(args, mesh, scalar_impedance, genus):
         raise ValueError("Strong panel Zs requires an in-tree P1 body backend")
     if not path:
         return scalar_impedance
-    from radia.surface_impedance import read_panel_impedance
-    return read_panel_impedance(path, mesh, frequency_hz=args.frequency)
+    from radia.surface_impedance import _read_panel_impedance
+    return _read_panel_impedance(path, mesh, frequency_hz=args.frequency)
 
 
 def _strong_panel_esim(args, mesh, solve_em, *, field_scale):

@@ -428,7 +428,7 @@ def _memoized_source(field):
             field.ClearCache()
 
 
-def memoize_linked_source(function):
+def _memoize_linked_source(function):
     """Memoise ``H_s`` for a nonlinear mixed Omega solve that keeps a volume
     ``total_source_h`` (the only case that re-evaluates the coil per step)."""
     @functools.wraps(function)

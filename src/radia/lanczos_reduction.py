@@ -1928,7 +1928,7 @@ class ACACircuitExtraction:
         self.V = None
         self.rank = 0
 
-    def aca_decompose(self, Z: np.ndarray) -> Tuple[np.ndarray, np.ndarray, int]:
+    def _aca_decompose(self, Z: np.ndarray) -> Tuple[np.ndarray, np.ndarray, int]:
         """
         ACA decomposition of impedance matrix.
 
@@ -2051,7 +2051,7 @@ class ACACircuitExtraction:
         # ACA on reference frequency (mid-band)
         ref_idx = n_freq // 2
         Z_ref = np.real(Z_samples[ref_idx])  # Use real part as reference
-        U, V, rank = self.aca_decompose(Z_ref)
+        U, V, rank = self._aca_decompose(Z_ref)
 
         print(f"ACA decomposition: rank = {rank} (from {n_ports}x{n_ports})")
 

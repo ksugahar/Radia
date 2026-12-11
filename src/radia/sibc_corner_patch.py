@@ -71,7 +71,7 @@ import numpy as np
 from radia import MU0 as _MU0
 
 
-def surface_potential(panel_current, panel_ds, *, surface_impedance,
+def _surface_potential(panel_current, panel_ds, *, surface_impedance,
                       axial_E_field, omega):
     """``A_z`` at each panel midpoint, from the global solve's own equation.
 
@@ -102,7 +102,7 @@ def _balanced_sum(terms):
     return items[0]
 
 
-def exterior_potential_cf(panel_xy, panel_ds, panel_current):
+def _exterior_potential_cf(panel_xy, panel_ds, panel_current):
     """``A_z`` in the air, as a CoefficientFunction over the panel currents.
 
     This is the same logarithmic kernel the global solve is built on, so the
@@ -139,7 +139,7 @@ def check_exterior_potential(panel_xy, panel_ds, panel_current, *,
     xy = np.asarray(panel_xy, dtype=float)
     ds = np.asarray(panel_ds, dtype=float)
     current = np.asarray(panel_current)
-    exact = surface_potential(current, ds, surface_impedance=surface_impedance,
+    exact = _surface_potential(current, ds, surface_impedance=surface_impedance,
                               axial_E_field=axial_E_field, omega=omega)
     take = np.linspace(0, len(xy) - 1, int(sample)).astype(int)
     offset = xy[take][:, None, :] - xy[None, :, :]
@@ -318,7 +318,7 @@ def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
         mesh.Curve(int(curve_order))
 
     if exterior_potential is None:
-        outer_cf = exterior_potential_cf(panel_xy, panel_ds, panel_current)
+        outer_cf = _exterior_potential_cf(panel_xy, panel_ds, panel_current)
         data_error = check_exterior_potential(
             panel_xy, panel_ds, panel_current,
             surface_impedance=surface_impedance,
@@ -336,7 +336,7 @@ def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
     boundary = {"outer": outer_cf}
 
     if x_cut is not None:
-        a_surface = surface_potential(
+        a_surface = _surface_potential(
             panel_current, panel_ds, surface_impedance=surface_impedance,
             axial_E_field=axial_E_field, omega=omega)
         a_top = _nearest_panel_value(panel_xy, a_surface, (x_cut, y_hi))
