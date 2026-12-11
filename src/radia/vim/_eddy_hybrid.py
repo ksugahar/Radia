@@ -2976,7 +2976,18 @@ class PlanarHarmonicPortSet:
         }
 
 
-def NgsolvePlanarHarmonicPorts(
+def HarmonicPorts(mesh, *, max_degree=3, center=None, radius=None):
+    """Build planar or solid harmonic-gradient training fields on a mesh."""
+    if mesh.dim == 2:
+        build = _planar_harmonic_ports
+    elif mesh.dim == 3:
+        build = _solid_harmonic_ports
+    else:
+        raise ValueError("HarmonicPorts requires a two- or three-dimensional mesh")
+    return build(mesh, max_degree=max_degree, center=center, radius=radius)
+
+
+def _planar_harmonic_ports(
     mesh,
     *,
     max_degree: int = 3,
@@ -3048,7 +3059,7 @@ def NgsolvePlanarHarmonicPorts(
     )
 
 
-def NgsolveHDivRegularSolidHarmonicPorts(
+def _solid_harmonic_ports(
     mesh,
     *,
     max_degree: int = 3,
@@ -11733,9 +11744,8 @@ __all__ = [
     "HDivMultipolePortSet",
     "HDivLocalPolynomialPortSet",
     "PlanarHarmonicPortSet",
-    "NgsolveHDivRegularSolidHarmonicPorts",
+    "HarmonicPorts",
     "NgsolveHDivLocalPolynomialTrainingPorts",
-    "NgsolvePlanarHarmonicPorts",
     "NgsolveHDivExternalFieldRHS",
     "HDivMMMReducedSolution",
     "HDivMMMReducedModel",

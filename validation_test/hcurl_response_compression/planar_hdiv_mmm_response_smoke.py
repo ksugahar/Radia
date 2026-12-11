@@ -78,7 +78,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         ng.CoefficientFunction((1.0, 0.0)),
         ng.CoefficientFunction((0.0, 1.0)),
     )
-    ports = vim.NgsolvePlanarHarmonicPorts(
+    ports = vim.HarmonicPorts(
         mesh,
         max_degree=args.harmonic_degree,
     )

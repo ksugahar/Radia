@@ -2216,9 +2216,8 @@ def test_hybrid_vim_public_names_are_exported():
         "HDivMultipolePortSet",
         "HDivLocalPolynomialPortSet",
         "PlanarHarmonicPortSet",
-        "NgsolveHDivRegularSolidHarmonicPorts",
+        "HarmonicPorts",
         "NgsolveHDivLocalPolynomialTrainingPorts",
-        "NgsolvePlanarHarmonicPorts",
         "NgsolveHDivExternalFieldRHS",
         "HDivMMMReducedSolution",
         "HDivMMMReducedModel",
@@ -3204,7 +3203,7 @@ def test_ngsolve_hdiv_mmm_response_reduction_uses_multipole_training_ports():
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     box.mat("body")
     mesh = ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=2.0))
-    ports = vim.NgsolveHDivRegularSolidHarmonicPorts(mesh, max_degree=2)
+    ports = vim.HarmonicPorts(mesh, max_degree=2)
 
     assert isinstance(ports, vim.HDivMultipolePortSet)
     assert ports.count == 8
@@ -3264,7 +3263,7 @@ def test_ngsolve_regular_solid_harmonic_ports_are_divergence_free():
 
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
     mesh = ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=2.0))
-    ports = vim.NgsolveHDivRegularSolidHarmonicPorts(mesh, max_degree=3)
+    ports = vim.HarmonicPorts(mesh, max_degree=3)
     fes = ng.HDiv(mesh, order=2)
     divergence_energies = []
     for field in ports.fields:
@@ -3367,7 +3366,7 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
         )
     geometry.SetMaterial(1, "body")
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.35))
-    ports = vim.NgsolvePlanarHarmonicPorts(mesh, max_degree=2)
+    ports = vim.HarmonicPorts(mesh, max_degree=2)
 
     assert isinstance(ports, vim.PlanarHarmonicPortSet)
     assert ports.count == 4
@@ -3408,7 +3407,7 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
         atol=1.0e-9,
     )
 
-    degree_three = vim.NgsolvePlanarHarmonicPorts(mesh, max_degree=3)
+    degree_three = vim.HarmonicPorts(mesh, max_degree=3)
     with pytest.raises(ValueError, match="order must be at least"):
         vim.NgsolvePlanarHDivMMMResponseReduction(
             mesh,
