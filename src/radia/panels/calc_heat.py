@@ -736,7 +736,7 @@ def solve_heat(wp_vol,
         rho_cp = CF(float(rho_v) * float(cp_v))
 
         a_form = BilinearForm(fes_T, symmetric=True)
-        a_form += K_cf * grad_dot(u, v) * dx
+        a_form += K_cf * _grad_dot(u, v) * dx
         for term in convection_terms:
             a_form += term["h_W_m2K"] * v * u * ds(term["selector"])
         a_form.Assemble()
@@ -1103,7 +1103,7 @@ def _probe_value(gf, mip):
     return float(getattr(val, "real", val))
 
 
-def grad_dot(u, v):
+def _grad_dot(u, v):
     """Return ``grad(u) . grad(v)`` as a NGSolve form expression.
     Helper to keep the BilinearForm body readable.
     """

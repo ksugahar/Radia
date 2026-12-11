@@ -320,7 +320,7 @@ def _compute_back_emf(mesh, fes, A_op_func, phase_regions, n_turns,
     return e
 
 
-def solve_motor_transient(
+def _solve_motor_transient(
     vol_file="",
     method="linearization",      # "linearization" | "coupled"
     fes_order=1,
@@ -658,7 +658,7 @@ def main():
     def run(args):
         global _LINEAR_SOLVER
         _LINEAR_SOLVER = args.linear_solver
-        return solve_motor_transient(
+        return _solve_motor_transient(
             vol_file=args.vol,
             method=args.method,
             fes_order=args.fes_order,

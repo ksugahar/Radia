@@ -15,7 +15,7 @@ if _this_dir not in sys.path:
 from calc_common import calc_main, progress, setup_paths  # noqa: E402
 
 
-def solve_motor_hdiv_reduced(
+def _solve_motor_hdiv_reduced(
     vol_file: str,
     mu_r: float,
     h_amplitude: float,
@@ -125,7 +125,7 @@ def main():
     parser = build_argparser()
 
     def run(args):
-        return solve_motor_hdiv_reduced(
+        return _solve_motor_hdiv_reduced(
             args.vol, args.mu_r, args.H_amplitude, args.field_angle_deg,
             args.rotor_angle_start_deg, args.rotor_angle_stop_deg,
             args.rotor_angle_steps, args.maxwell_radius, args.stack_length,

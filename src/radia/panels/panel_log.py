@@ -265,8 +265,3 @@ def panel_log_exception(prefix=""):
     panel_log(f"{prefix} EXCEPTION")
     for line in tb.rstrip().splitlines():
         panel_log(f"  {line}")
-
-
-def panel_log_path():
-    """Return the absolute path of the log file (for printing in UI)."""
-    return PANEL_LOG_PATH

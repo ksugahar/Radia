@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import sys
 
-from .panel_design_common import append_value, calc_script, json_output, msh_output
+from .panel_design_common import _append_value, calc_script, json_output, msh_output
 
 
 ANALYSIS_TRANSIENT = "Transient"
@@ -191,8 +191,8 @@ class MotorDesignSpec:
             "--linear-solver", self.linear_solver,
             "--output", json_output(stem, "_motor_lamination"),
         ]
-        append_value(cmd, "--vol", self.vol)
-        append_value(cmd, "--em-table", self.em_table)
+        _append_value(cmd, "--vol", self.vol)
+        _append_value(cmd, "--em-table", self.em_table)
         if self.lamination_mode in ("global", "full"):
             cmd += [
                 "--H-amplitude", str(self.h_amplitude),

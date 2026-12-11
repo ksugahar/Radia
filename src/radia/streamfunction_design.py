@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import sys
 
 from .panel_design_common import (
-    append_switch,
-    append_value,
+    _append_switch,
+    _append_value,
     calc_script,
     json_output,
     msh_output,
@@ -172,9 +172,9 @@ class StreamFunctionDesignSpec:
             "--output", json_output(self.coil_vol, f"_sf_{cli_method}"),
         ]
         if self.target_harmonic:
-            append_value(cmd, "--target-harmonic", self.target_harmonic)
+            _append_value(cmd, "--target-harmonic", self.target_harmonic)
         else:
-            append_value(cmd, "--target-cf", self.target_cf)
+            _append_value(cmd, "--target-cf", self.target_cf)
         self._append_pareto(cmd)
         self._append_manufacture(cmd)
         self._append_material_aware(cmd)
@@ -213,27 +213,27 @@ class StreamFunctionDesignSpec:
             "--peec-freq", str(self.peec_freq),
             "--flux-plane", self.flux_plane,
         ]
-        append_switch(cmd, "--optimize-levels", self.optimize_levels)
-        append_switch(cmd, "--pin-tiling", self.pin_tiling)
-        append_switch(cmd, "--distort", self.distort)
-        append_switch(cmd, "--peec", self.peec)
-        append_value(cmd, "--greedy-turns", self.greedy_turns)
-        append_value(cmd, "--greedy-target", self.greedy_target)
-        append_value(cmd, "--greedy-plot", self.greedy_plot)
-        append_value(cmd, "--target-inductance", self.target_inductance)
-        append_value(cmd, "--resonance-cap", self.resonance_cap)
-        append_value(cmd, "--step-output", self.step_output)
-        append_value(cmd, "--flux-plot", self.flux_plot)
-        append_value(cmd, "--steps-plot", self.steps_plot)
+        _append_switch(cmd, "--optimize-levels", self.optimize_levels)
+        _append_switch(cmd, "--pin-tiling", self.pin_tiling)
+        _append_switch(cmd, "--distort", self.distort)
+        _append_switch(cmd, "--peec", self.peec)
+        _append_value(cmd, "--greedy-turns", self.greedy_turns)
+        _append_value(cmd, "--greedy-target", self.greedy_target)
+        _append_value(cmd, "--greedy-plot", self.greedy_plot)
+        _append_value(cmd, "--target-inductance", self.target_inductance)
+        _append_value(cmd, "--resonance-cap", self.resonance_cap)
+        _append_value(cmd, "--step-output", self.step_output)
+        _append_value(cmd, "--flux-plot", self.flux_plot)
+        _append_value(cmd, "--steps-plot", self.steps_plot)
 
     def _append_material_aware(self, cmd: list[str]) -> None:
-        append_value(cmd, "--iron-vol", self.iron_vol)
+        _append_value(cmd, "--iron-vol", self.iron_vol)
         if self.iron_vol:
             cmd += ["--mu-r", str(self.mu_r), "--iron-mat", self.iron_mat]
-            append_switch(cmd, "--iron-exact-source", self.iron_exact_source)
-            append_value(cmd, "--iron-quad-order", self.iron_quad_order)
-        append_value(cmd, "--shield-vol", self.shield_vol)
-        append_value(cmd, "--shield-eval-vol", self.shield_eval_vol)
+            _append_switch(cmd, "--iron-exact-source", self.iron_exact_source)
+            _append_value(cmd, "--iron-quad-order", self.iron_quad_order)
+        _append_value(cmd, "--shield-vol", self.shield_vol)
+        _append_value(cmd, "--shield-eval-vol", self.shield_eval_vol)
         if self.shield_vol:
             cmd += ["--shield-weight", str(self.shield_weight)]
 

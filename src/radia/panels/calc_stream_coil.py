@@ -74,7 +74,7 @@ def _contour(psi, z, n_wires):
     return out
 
 
-def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
+def _design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
                        modes, aca_eps, method):
     """Design a cylindrical Gz gradient coil via stream function + (ACA+)+TSVD.
 
@@ -190,7 +190,7 @@ def main():
                         help="TSVD recompression method 2 or 3 (default 3)")
 
     def run(args):
-        return design_stream_coil(
+        return _design_stream_coil(
             radius=args.radius, length=args.length, gradient=args.gradient,
             dsv=args.dsv, n_rings=args.n_rings, n_wires=args.n_wires,
             modes=args.modes, aca_eps=args.aca_eps, method=args.method)

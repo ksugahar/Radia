@@ -27,7 +27,7 @@ def json_output(base_path: str | Path, suffix: str) -> str:
     return _with_suffix(base_path, suffix, ".json")
 
 
-def append_value(cmd: list[str], flag: str, value: object) -> None:
+def _append_value(cmd: list[str], flag: str, value: object) -> None:
     """Append ``flag value`` when *value* is meaningful."""
 
     if value is None:
@@ -38,6 +38,6 @@ def append_value(cmd: list[str], flag: str, value: object) -> None:
     cmd += [flag, text]
 
 
-def append_switch(cmd: list[str], flag: str, enabled: bool) -> None:
+def _append_switch(cmd: list[str], flag: str, enabled: bool) -> None:
     if enabled:
         cmd.append(flag)
