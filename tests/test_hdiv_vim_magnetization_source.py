@@ -146,7 +146,7 @@ def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
     try:
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
-        radia.UtiDel(analytic_magnet)
+        radia._test_delete_registry_object(analytic_magnet)
     projected = source.Field(points, "direct")
     assert np.allclose(projected, analytic, rtol=2.0e-13, atol=1.0e-7)
 
@@ -165,7 +165,7 @@ def test_prescribed_source_image_reconstructs_full_cuboid_to_roundoff():
     try:
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
-        radia.UtiDel(analytic_magnet)
+        radia._test_delete_registry_object(analytic_magnet)
     reduced = source.Field(points, "direct")
     assert np.allclose(reduced, analytic, rtol=2.0e-13, atol=1.0e-7)
 

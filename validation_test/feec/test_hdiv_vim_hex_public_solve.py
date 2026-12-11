@@ -126,7 +126,7 @@ def test_vim_solve_wedge_linear():
 def test_rad_solve_demag_backend_hdiv_on_hex():
     """The wrapper path: radia.Solve(demag_backend='hdiv') on a HEX soft_iron routes through _solve_via_hdiv
     -> radia.Solve and SOLVES (no TET-only raise), writing per-element M back to the iron handles."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         iron = radia.SoftIron(_cube(4), mu_r=MU_R).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
@@ -138,13 +138,13 @@ def test_rad_solve_demag_backend_hdiv_on_hex():
     mz = float(M[:, 2].mean())
     assert mz > 1e2, f"hdiv-solved hex Mz not substantial: {mz}"       # mu_r=100, H0=1000 -> Mz ~3400
     assert abs(float(M[:, 0].mean())) < 1e-2 * mz and abs(float(M[:, 1].mean())) < 1e-2 * mz
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_rad_solve_auto_on_hex_uses_hdiv():
     """The wrapper path with the production default: radia.Solve(auto) on HEX SoftIron returns the
     HDiv-VIM result dict and writes per-element M back."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
     with ng.TaskManager():
         iron = radia.SoftIron(_cube(3), mu_r=MU_R).container
@@ -159,13 +159,13 @@ def test_rad_solve_auto_on_hex_uses_hdiv():
     M = np.array(iron.magnetization, float)
     assert M.shape[0] == 27
     assert float(M[:, 2].mean()) > 1e2
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
 
 
 def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     """The user-intent bridge must not collapse an RT2 request back to RT1."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")
     with ng.TaskManager():
         iron = radia.SoftIron(_cube(2), mu_r=MU_R, order=2).container
@@ -178,5 +178,5 @@ def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     assert res["n_el"] == 8
     assert np.isfinite(res["M_avg"]).all()
     assert float(res["M_avg"][2]) > 1e2
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")

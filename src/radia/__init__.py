@@ -428,15 +428,19 @@ if "SolverConfig" in globals():
 if "UtiDelAll" in globals():
     _cpp_UtiDelAll = globals()["UtiDelAll"]
 
-    def UtiDelAll(*args, **kwargs):   # noqa: F811  (clears the HDiv mesh<->container registry too)
-        """Delete all Radia objects.  Also clears the HDiv-VIM mesh<->container registry
-        (radia.SoftIron), whose container handles are invalidated here."""
+    def _test_reset_registry(*args, **kwargs):
+        """Exercise the native reset and clear the registered solve state."""
         try:
             from radia.vim import _radsolve
             _radsolve.clear_registry()
         except Exception:
             pass
         return _cpp_UtiDelAll(*args, **kwargs)
+
+    UtiDelAll = _test_reset_registry
+
+if "UtiDel" in globals():
+    _test_delete_registry_object = globals()["UtiDel"]
 
 
 # Intent-based user-facing API (2-layer API; see CLAUDE.md "Reduce Proprietary API Surface").

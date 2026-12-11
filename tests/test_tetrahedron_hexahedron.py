@@ -14,7 +14,7 @@ class TestObjTetrahedron:
     """Tests for Tetrahedron API."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_basic_creation(self):
         """Test basic tetrahedron creation."""
@@ -68,7 +68,7 @@ class TestObjTetrahedron:
             [0, 0, 0], [0.1, 0, 0], [0.05, 0.0866, 0], [0.05, 0.0289, 0.0816]
         ]
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         tetra = radia.Tetrahedron(vertices, [0, 0, 954930])
         B1 = radia.Field(tetra, 'b', [0.05, 0.03, 0.2])
         B2 = radia.Field(tetra, 'b', [0.05, 0.03, 0.2])
@@ -80,7 +80,7 @@ class TestObjHexahedron:
     """Tests for Hexahedron API."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_basic_creation(self):
         """Test basic hexahedron creation."""
@@ -141,7 +141,7 @@ class TestObjHexahedron:
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         hex_obj = radia.Hexahedron(vertices, [0, 0, 954930])
         B1 = radia.Field(hex_obj, 'b', [0, 0, 0.15])
         B2 = radia.Field(hex_obj, 'b', [0, 0, 0.15])
@@ -153,7 +153,7 @@ class TestMaterialApplication:
     """Test material application to tetrahedra and hexahedra."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_tetrahedron_with_linear_material_requires_mesh_backed_hdiv(self):
         """Mesh-less soft iron must be modeled through the mesh-backed HDiv route."""
@@ -187,7 +187,7 @@ class TestContainer:
     """Test adding tetrahedra and hexahedra to containers."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_tetrahedra_in_container(self):
         """Test creating container with multiple tetrahedra."""

@@ -23,7 +23,7 @@ MU_0 = 4 * math.pi * 1e-7
 
 def build_coil(gap_deg, R=0.08, a=0.008, z=0.10, I=1000.0, nsec=200):
     """Build an ArcCurrent coil with given gap angle."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     arc_deg = 360.0 - gap_deg
     J0 = I / (2 * a) ** 2
     return radia.ArcCurrent(

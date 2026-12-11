@@ -11,7 +11,7 @@ import radia
 
 
 def main():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
     # Create magnet (meters, A/m)
     pm = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
@@ -23,7 +23,7 @@ def main():
     B = radia.Field(pm, "b", [0.02, 0, 0])
     print(f"B = {B}")
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 if __name__ == "__main__":

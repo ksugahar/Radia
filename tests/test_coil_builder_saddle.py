@@ -52,7 +52,7 @@ def test_saddle_closes_and_stays_on_the_cylinder():
 def test_saddle_pair_reproduces_the_golden_dipole_field():
     radia = pytest.importorskip("radia", reason="radia not installed")
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         objs = []
         for phi, sign in ((0.0, +1.0), (180.0, -1.0)):
@@ -61,7 +61,7 @@ def test_saddle_pair_reproduces_the_golden_dipole_field():
         src = radia.Compound(objs)
         B = np.array(radia.Field(src, 'b', [0.0, 0.0, 0.0]))
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     # golden band from the 2026-08-07 demo (cross-checked against an
     # independent filament Biot-Savart integration, rel 2.7e-3)
@@ -102,7 +102,7 @@ def test_saddle_rejects_geometric_nonsense():
 def test_current_sign_flips_the_field():
     radia = pytest.importorskip("radia", reason="radia not installed")
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         Bs = []
         for sign in (+1.0, -1.0):
@@ -110,7 +110,7 @@ def test_current_sign_flips_the_field():
                 arc_max_segment_length=5 * MM)
             src = radia.Compound(objs)
             Bs.append(np.array(radia.Field(src, 'b', [0.0, 0.0, 0.0])))
-            radia.UtiDelAll()
+            radia._test_reset_registry()
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
     assert np.allclose(Bs[0], -Bs[1], rtol=1e-12, atol=1e-15)

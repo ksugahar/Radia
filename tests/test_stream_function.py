@@ -685,7 +685,7 @@ def test_radia_field_kernel_magnets():
     permanent-magnet objects (not coils), via radia_field_kernel + radia.Field.
     Proves the solver is kernel-agnostic and reuses Radia's existing kernels."""
     import radia
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     try:
         # N small permanent-magnet cubes on a plane, M observation points above.
         xs = np.linspace(-0.04, 0.04, 6)
@@ -710,7 +710,7 @@ def test_radia_field_kernel_magnets():
         assert 1 <= res.k_aca <= min(M, N)
         assert _recon_err(A, res) < 1.0e-5
     finally:
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
 
 # --------------------------------------------------------------------------

@@ -43,7 +43,7 @@ def _offset_box(n=2):
 
 
 def _mean_magnetization(image_masks, image_signs, image_rot_angle, *, order=1):
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = _offset_box()
         fes = ng.HDiv(mesh, order=int(order))
@@ -111,7 +111,7 @@ def test_length_mismatch_is_rejected():
 
 
 def test_solve_cyclic_alternating_requires_even_pole_count():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = _offset_box()
         with pytest.raises(ValueError) as excinfo:

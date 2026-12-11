@@ -59,14 +59,14 @@ class TestPlayHysteresisMaterial:
     def test_create_play_material(self, play_fixture):
         """radia.PlayHysteresisMaterial returns valid handle."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         assert isinstance(mat, radia.Material)
 
     def test_forward_returns_nonzero_M(self, play_fixture):
         """Magnetization at moderate H returns ferromagnetic M."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         M = mat.Magnetization([500.0, 0, 0])
         M_mag = np.linalg.norm(M)
@@ -82,7 +82,7 @@ class TestPlayHysteresisMaterial:
             [-300.0, 400.0, 100.0],
         ]
         for H in H_tests:
-            radia.UtiDelAll()
+            radia._test_reset_registry()
             mat = radia.PlayHysteresisMaterial(K, eta, tables)
             M = mat.Magnetization(H)
             M_arr = np.array(M)
@@ -97,7 +97,7 @@ class TestPlayHysteresisLoop:
     def test_hysteresis_detected(self, play_fixture):
         """B-H loop shows hysteresis (rising != falling)."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         Hmax = 3000.0
@@ -123,7 +123,7 @@ class TestPlayStateManagement:
     def test_save_state_nonempty(self, play_fixture):
         """SaveState returns non-empty array."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         mat.Magnetization([1000.0, 0, 0])
         state = mat.SaveState()
@@ -134,7 +134,7 @@ class TestPlayStateManagement:
     def test_restore_recovers_state(self, play_fixture):
         """Restore after modification returns to saved state."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         # Drive to non-trivial state
@@ -155,7 +155,7 @@ class TestPlayStateManagement:
     def test_commit_state(self, play_fixture):
         """CommitState does not raise."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         mat.Magnetization([1000.0, 0, 0])
         mat.CommitState()  # Should not raise
@@ -167,7 +167,7 @@ class TestPlaySolverIntegration:
     def test_solve_with_play_material(self, play_fixture):
         """Mesh-less Play hysteresis solve is rejected; use mesh-backed HDiv."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         # Simple iron block
@@ -187,7 +187,7 @@ class TestPlayMonotoneLimits:
     def test_b_bounded_at_saturation(self, full_fixture):
         """B should be bounded at monotone limit for very large H."""
         K, eta, tables = full_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         H_values = [5000.0, 10000.0, 20000.0]
@@ -203,7 +203,7 @@ class TestPlayMonotoneLimits:
     def test_b_monotonically_increasing(self, full_fixture):
         """B(H) should be monotonically increasing (or saturated)."""
         K, eta, tables = full_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         H_sweep = np.linspace(100, 15000, 50)
@@ -221,14 +221,14 @@ class TestEnergyHysteresisMaterial:
     def test_create_energy_material(self, play_fixture):
         """EnergyHysteresisMaterial returns valid handle."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
         assert isinstance(mat, radia.Material)
 
     def test_energy_forward_returns_nonzero_M(self, play_fixture):
         """Energy model Magnetization at moderate H returns ferromagnetic M."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
         M = mat.Magnetization([500.0, 0, 0])
         M_mag = np.linalg.norm(M)
@@ -237,7 +237,7 @@ class TestEnergyHysteresisMaterial:
     def test_energy_state_save_restore(self, play_fixture):
         """Energy model state save/restore works."""
         K, eta, tables = play_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
 
         mat.Magnetization([1000.0, 0, 0])
@@ -353,7 +353,7 @@ class TestShapeFunctionIdentificationRegression:
         Symptom: M jumped from +1.5e6 to -1.5e6 A/m crossing H ~ H_mono_max.
         """
         K, eta, tables = full_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         H_sweep = np.linspace(0, 20000, 100)
@@ -393,7 +393,7 @@ class TestShapeFunctionIdentificationRegression:
         Hs = 800.0 * np.sin(np.linspace(0, 4 * np.pi, n))
 
         def drive(direction):
-            radia.UtiDelAll()
+            radia._test_reset_registry()
             mat = radia.EnergyHysteresisMaterial(K, chi_k, tables, 1e-8)
             B = np.zeros((n, 3))
             for i, h in enumerate(Hs):
@@ -445,13 +445,13 @@ class TestShapeFunctionIdentificationRegression:
         K, eta, tables = full_fixture
 
         # Path A: in-line drive
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat_A = radia.PlayHysteresisMaterial(K, eta, tables)
         mat_A.Magnetization([2000.0, 0, 0]); mat_A.CommitState()
         M_A = np.array(mat_A.Magnetization([2000.0, 500.0, -300.0]))
 
         # Path B: drive elsewhere, restore, probe
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat_B = radia.PlayHysteresisMaterial(K, eta, tables)
         mat_B.Magnetization([2000.0, 0, 0]); mat_B.CommitState()
         state = mat_B.SaveState()
@@ -481,7 +481,7 @@ class TestShapeFunctionIdentificationRegression:
         inverse, so both directions evaluate from the same play history.
         """
         K, eta, tables = full_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
         nu_rev = mat.ReversibleReluctivity()
 
@@ -527,7 +527,7 @@ class TestShapeFunctionIdentificationRegression:
         through positive saturation; B must stay positive.
         """
         K, eta, tables = full_fixture
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         # Approach saturation from below

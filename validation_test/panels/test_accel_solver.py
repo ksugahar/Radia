@@ -90,7 +90,7 @@ class TestCoilRadiaField:
     def test_radia_objects_created(self):
         from coil_builder import CoilBuilder
         mm = 1e-3
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
@@ -102,7 +102,7 @@ class TestCoilRadiaField:
         """FieldCoefficient('b') returns a 3-component CoefficientFunction."""
         from coil_builder import CoilBuilder
         mm = 1e-3
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
@@ -116,7 +116,7 @@ class TestCoilRadiaField:
         """FieldCoefficient('h') returns H-field CoefficientFunction."""
         from coil_builder import CoilBuilder
         mm = 1e-3
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
             .set_start([0, 0, 0])
             .set_cross_section(10*mm, 10*mm)
@@ -128,7 +128,7 @@ class TestCoilRadiaField:
 
     def test_solenoid_field_at_center(self):
         """Simple solenoid: B at center should be close to mu_0 * n * I."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         # Create a solenoid-like coil (single-turn loop approximated as arc)
         from coil_builder import CoilBuilder
         R = 0.05  # 50mm radius
@@ -160,7 +160,7 @@ class TestOmegaReducedLinear:
         from ngsolve import Mesh, TaskManager
         from netgen.occ import Sphere, Pnt, OCCGeometry
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         from coil_builder import CoilBuilder
         R_coil = 0.03
         coil = (CoilBuilder(current=1000)
@@ -227,7 +227,7 @@ class TestAFormulationLinear:
                              curl, dx, CF, TaskManager, Mesh)
         from netgen.occ import Sphere, Pnt, OCCGeometry
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         from coil_builder import CoilBuilder
         coil = (CoilBuilder(current=1000)
             .set_start([0.03, 0, 0])
@@ -275,7 +275,7 @@ class TestHysteresisMaterial:
     @pytest.fixture
     def play_material(self):
         """Create a simple Play hysteresis material."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         K = 3
         eta = np.array([0.0, 0.5, 1.0])
         # Simple linear shape functions
@@ -331,7 +331,7 @@ class TestHysteresisMaterial:
 
     def test_per_element_independent_handles(self):
         """Multiple material handles should have independent state."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         K = 2
         eta = np.array([0.0, 0.5])
         r = np.linspace(0, 2.0, 10)

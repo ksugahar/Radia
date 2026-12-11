@@ -23,9 +23,9 @@ PROBE = [0.035, 0.025, 0.18]
 
 @pytest.fixture(autouse=True)
 def _clear_radia_objects():
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     yield
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def _field_for_current(current_density):
@@ -38,7 +38,7 @@ def test_tetrahedron_current_is_nonzero_and_linear():
     assert np.all(np.isfinite(field))
     assert np.linalg.norm(field) > 1.0e-8
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     doubled = _field_for_current([0.0, 0.0, 2.0e6])
     np.testing.assert_allclose(doubled, 2.0 * field, rtol=1.0e-11, atol=1.0e-13)
 

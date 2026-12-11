@@ -47,31 +47,31 @@ def _rel(a, b):
 
 def test_hex_image_half_reproduces_full():
     """hex half (x in [0,A]) + image='+x' == full cube."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         full = radia.Solve(_box(-A, A, -A, A, -A, A, 4, 4, 4), mu_r=MU_R, H_ext=HCF)
         half = radia.Solve(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R, H_ext=HCF, image='+x')
     rel = _rel(half["M_avg"], full["M_avg"])
     assert rel < TOL, f"hex 1/2 image='+x' M_avg rel {rel:.2e} vs full (Mz {half['M_avg'][2]:.1f} != {full['M_avg'][2]:.1f})"
     assert abs(half["demag"] - full["demag"]) < 1e-3, f"hex 1/2 demag {half['demag']:.5f} != full {full['demag']:.5f}"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_hex_image_quarter_reproduces_full():
     """hex quarter (x,y in [0,A]) + image='+x+y' == full cube (multi-image fold: 3 masks)."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         full = radia.Solve(_box(-A, A, -A, A, -A, A, 4, 4, 4), mu_r=MU_R, H_ext=HCF)
         quarter = radia.Solve(_box(0.0, A, 0.0, A, -A, A, 2, 2, 4), mu_r=MU_R, H_ext=HCF, image='+x+y')
     rel = _rel(quarter["M_avg"], full["M_avg"])
     assert rel < TOL, f"hex 1/4 image='+x+y' M_avg rel {rel:.2e} vs full"
     assert abs(quarter["demag"] - full["demag"]) < 1e-3, f"hex 1/4 demag {quarter['demag']:.5f} != full {full['demag']:.5f}"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_wedge_image_half_reproduces_full():
     """wedge (prism) half (x in [0,A]) + image='+x' == full cube."""
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         full = radia.Solve(_box(-A, A, -A, A, -A, A, 3, 3, 3, hexes=False, prism=True),
                                     mu_r=MU_R, H_ext=HCF)
@@ -80,7 +80,7 @@ def test_wedge_image_half_reproduces_full():
     rel = _rel(half["M_avg"], full["M_avg"])
     assert rel < TOL, f"wedge 1/2 image='+x' M_avg rel {rel:.2e} vs full (Mz {half['M_avg'][2]:.1f} != {full['M_avg'][2]:.1f})"
     assert abs(half["demag"] - full["demag"]) < 1e-3, f"wedge 1/2 demag {half['demag']:.5f} != full {full['demag']:.5f}"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_radsolve_auto_hex_uses_hdiv_with_image():
@@ -89,7 +89,7 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
     from radia.vim import _radsolve
     MU0 = 4.0e-7 * math.pi
     radia.set_demag_backend("auto")
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         iron = radia.SoftIron(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R).container
         assert _radsolve.is_hdiv_eligible(iron)          # mesh-backed hex -> HDiv-eligible (the flip)
@@ -97,5 +97,5 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
         res = radia.Solve(radia.Compound([iron, bkg]), 1e-6, 2000, 0, image='+x')
     assert isinstance(res, dict) and "demag" in res, "auto hex+image did not route to the HDiv-VIM dispatch"
     assert 0.2 < res["demag"] < 0.45, f"hex demag {res['demag']:.4f} out of physical band"
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     radia.set_demag_backend("auto")

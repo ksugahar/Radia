@@ -10,7 +10,7 @@ Locks:
   (2) demag_backend='hdiv' on a MULTI-material .vol (yoke + air) returns a clean error (iron-only);
   (3) demag_backend='hdiv' with an IMA symmetry string returns a clean error (not supported yet).
 
-Also guards the 2026-06-17 coil-bug fix: this solver used to rad.UtiDelAll() AFTER building the coil
+Also guards the 2026-06-17 coil-bug fix: this solver used to rad._test_reset_registry() AFTER building the coil
 (destroying it); now the iron responds to the coil, so M_avg is large (~1e5 A/m), not ~0.
 
 Slow: each solve runs the real HDiv-VIM solver on a small tet yoke.

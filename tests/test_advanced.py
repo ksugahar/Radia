@@ -68,7 +68,7 @@ def test_dipole_magnet():
 	print(f"\n   [OK] Center field (Bz): {center_field[2]:.6f} T")
 
 	# Cleanup
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	print(f"\n   [OK] Test completed")
 
 def test_quadrupole():
@@ -127,7 +127,7 @@ def test_quadrupole():
 		prev_bx = field[0]
 
 	# Cleanup
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	print(f"\n   [OK] Test completed")
 
 def test_meshless_iron_core_rejected():
@@ -160,7 +160,7 @@ def test_meshless_iron_core_rejected():
 		radia.Solve(core, precision, max_iter, 0)
 
 	# Cleanup
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	print(f"\n   [OK] Test completed")
 
 def test_field_integral():
@@ -196,7 +196,7 @@ def test_field_integral():
 	print(f"   Int(Bz*dz) = {integral_bz:.6f} T*m")
 
 	# Cleanup
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	print(f"\n   [OK] Test completed")
 
 def main():

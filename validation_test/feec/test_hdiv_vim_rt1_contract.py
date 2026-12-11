@@ -136,14 +136,14 @@ def test_hex_soft_iron_auto_is_hdiv_eligible():
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     mp = lambda x, y, z: (0.01 * (x - 0.5), 0.01 * (y - 0.5), 0.01 * (z - 0.5))  # noqa: E731
     with ng.TaskManager():
         hexm = MakeStructured3DMesh(hexes=True, nx=3, ny=3, nz=3, mapping=mp)
     iron = radia.SoftIron(hexm, mu_r=1000.0).container
     top = radia.Compound([iron])
     assert _radsolve.is_hdiv_eligible(top)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_vim_solve_accepts_wedge_mesh_directly():

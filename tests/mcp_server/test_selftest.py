@@ -58,7 +58,7 @@ def test_bad_radia_has_findings():
     findings = _lint_file_radia(str(FIXTURES_DIR / "bad_radia_script.py"))
     rules_found = {f['rule'] for f in findings}
     assert 'objbckg-needs-callable' in rules_found
-    assert 'missing-utidelall' in rules_found
+    assert 'manual-registry-cleanup' in rules_found
     assert 'hardcoded-absolute-path' in rules_found
     assert 'removed-fldunits' in rules_found
     assert 'removed-fldbatch' in rules_found

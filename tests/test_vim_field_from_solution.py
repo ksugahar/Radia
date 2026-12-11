@@ -58,7 +58,7 @@ def test_custom_tree_options_are_validated_and_cached_by_configuration():
 
 def test_uniform_box_matches_radia_cpp():
     from netgen.occ import Box, OCCGeometry, Pnt
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     dims = np.array([0.04, 0.05, 0.03])
     center = 0.5 * dims
     M0 = np.array([2.0e5, -1.0e5, 3.0e5])
@@ -147,7 +147,7 @@ def test_uniform_box_matches_radia_cpp():
         got_m = fb.magnetization_from_solution(
             {"gfM": gfM, "order": 1, "curve_order": None}, mixed)
     expected_m = np.array([M0, [0.0, 0.0, 0.0], M0])
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     assert rel.max() < 2e-8
     assert A_relative_error.max() < 2e-7
     assert adaptive_relative_error.max() < 3e-5
@@ -276,7 +276,7 @@ def test_exact_vector_potential_equivalent_current():
     exact charge-kernel H right next to the body, not only in the far field.
     """
     from netgen.occ import Box, OCCGeometry, Pnt
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     mu0 = 4.0e-7 * np.pi
     lower, upper = np.array([0.0, 0.0, 0.0]), np.array([0.04, 0.03, 0.02])
     with ng.TaskManager():
@@ -354,7 +354,7 @@ def test_exact_vector_potential_equivalent_current():
         mirrored = far * np.array([1.0, 1.0, -1.0])
         symmetrized = np.asarray([symmetric(target(*p)) for p in far], float)
         reflected = np.asarray([exact(target(*p)) for p in mirrored], float)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
     far_scale = np.linalg.norm(reference_far, axis=1)
     assert (np.linalg.norm(exact_far - reference_far, axis=1) / far_scale).max() < 1e-9
@@ -370,7 +370,7 @@ def test_exact_vector_potential_equivalent_current():
 def test_exact_vector_potential_fails_loud_on_non_affine_space():
     """A quadratic (BDM2) magnetization is not an affine source -- raise."""
     from netgen.occ import Box, OCCGeometry, Pnt
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = ng.Mesh(
             OCCGeometry(Box(Pnt(0, 0, 0), Pnt(0.04, 0.03, 0.02))).GenerateMesh(
@@ -384,13 +384,13 @@ def test_exact_vector_potential_fails_loud_on_non_affine_space():
         radia.FieldCoefficient(solution, "a", construction="exact")
     with pytest.raises(ValueError, match="construction must be"):
         radia.FieldCoefficient(solution, "a", construction="analytic")
-    radia.UtiDelAll()
+    radia._test_reset_registry()
 
 
 def test_sphere_end_to_end_and_fail_loud():
     from netgen.occ import OCCGeometry, Pnt, Sphere
     rng = np.random.default_rng(3)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05)).GenerateMesh(maxh=0.02))
     iron = radia.SoftIron(mesh, mu_r=1000.0).container
@@ -424,4 +424,4 @@ def test_sphere_end_to_end_and_fail_loud():
     bad["order"] = 0
     with pytest.raises(NotImplementedError):
         radia.Field(bad, "h", far)
-    radia.UtiDelAll()
+    radia._test_reset_registry()

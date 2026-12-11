@@ -35,7 +35,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
     _vol(vol)
 
     def run(backend="hdiv"):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         with ng.TaskManager():
             iron = radia.SoftIron(vol, mu_r=MU_R)                  # intent object, no Hexahedron
             src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])    # applied H = H0
@@ -43,7 +43,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
             mz = sum(m[2] for (_c, m) in iron.magnetization()) / len(iron.magnetization())
             # field() returns total (iron+source); check it is finite at the centre
             bz = iron.field("b", [[0.0, 0.0, 0.0]])[0][2]
-        radia.UtiDelAll()
+        radia._test_reset_registry()
         return mz, bz
 
     mz_hdiv, bz = run()
@@ -54,7 +54,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
 def test_soft_iron_repr_and_auto(tmp_path):
     vol = tmp_path / "c.vol"
     _vol(vol)
-    radia.UtiDelAll()
+    radia._test_reset_registry()
     with ng.TaskManager():
         iron = radia.SoftIron(vol, mu_r=MU_R)
         assert "SoftIron" in repr(iron) and "mu_r=100" in repr(iron)
@@ -62,4 +62,4 @@ def test_soft_iron_repr_and_auto(tmp_path):
         src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
         res = iron.solve(source=src, backend="auto")
     assert isinstance(res, dict) and "M_avg" in res, "auto on a .vol iron should dispatch HDiv (dict result)"
-    radia.UtiDelAll()
+    radia._test_reset_registry()

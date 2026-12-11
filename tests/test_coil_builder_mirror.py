@@ -175,7 +175,7 @@ def test_mirror_xy_pair_midplane_field():
 	"""
 	import radia
 
-	radia.UtiDelAll()
+	radia._test_reset_registry()
 	try:
 		z0 = 0.05
 		upper = build_racetrack(+z0)
@@ -216,7 +216,7 @@ def test_mirror_xy_pair_midplane_field():
 		assert rel_y < ODD_PART_REL_TOL, (
 			f"midplane Bz odd-in-y part {rel_y:.3e} exceeds {ODD_PART_REL_TOL}")
 	finally:
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 
 def main():

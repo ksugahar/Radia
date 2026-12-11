@@ -26,11 +26,11 @@ class TestPhiFieldBasic:
 
     def setup_method(self):
         """Setup before each test."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
         """Cleanup after each test."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_phi_on_z_axis_recmag_vs_hexahedron(self):
         """Test that Phi matches between magnet_box and a hand-built Hexahedron on z-axis."""
@@ -110,10 +110,10 @@ class TestPhiFieldSymmetry:
     """Tests for Phi field symmetry properties."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_phi_symmetry_on_xy_axes(self):
         """Test Phi symmetry on x and y axes for z-magnetized block.
@@ -172,10 +172,10 @@ class TestPhiFieldConsistency:
     """Tests for consistency between A, B, and Phi fields."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_a_and_phi_both_nonzero(self):
         """Test that A and Phi are both computed (not zero) at off-axis points."""
@@ -231,10 +231,10 @@ class TestPhiFieldArbitraryHexahedron:
     """Tests for Phi field from arbitrary (non-rectangular) hexahedra."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_phi_skewed_hexahedron(self):
         """Test Phi from a skewed hexahedron."""

@@ -59,7 +59,7 @@ class TestRadNGSolve:
 		from radia import FieldCoefficient
 		import radia
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
 		# Create FieldCoefficient
@@ -86,7 +86,7 @@ class TestRadNGSolve:
 		assert callable(pf) and pf.dim == 1
 		print(f"  [OK] FieldCoefficient('phi') works, dim={pf.dim}")
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 	def test_integration_with_radia(self):
 		"""Test 3: Integration with Radia magnetic field"""
@@ -95,7 +95,7 @@ class TestRadNGSolve:
 		from radia import FieldCoefficient
 		import radia
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create a simple permanent magnet (M in A/m, Br=1.2T -> M=954930 A/m)
 		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
@@ -115,7 +115,7 @@ class TestRadNGSolve:
 		print(f"  [OK] Field at (0.05,0,0): Bz = {B_ext[2]:.6e} T")
 
 		# Cleanup
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		print(f"  [OK] Radia objects cleaned up")
 
 	def test_all_field_types(self):
@@ -125,7 +125,7 @@ class TestRadNGSolve:
 		from radia import FieldCoefficient
 		import radia
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
@@ -138,7 +138,7 @@ class TestRadNGSolve:
 			assert field.dim == expected_dim
 			print(f"  [OK] FieldCoefficient('{ftype}') works, dim={field.dim}")
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 
 # Standalone test function for non-pytest execution

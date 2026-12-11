@@ -27,11 +27,11 @@ class TestAFieldBasic:
 
     def setup_method(self):
         """Setup before each test."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
         """Cleanup after each test."""
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_a_off_axis_recmag_vs_hexahedron(self):
         """Test that A matches between magnet_box and a hand-built Hexahedron off-axis.
@@ -118,10 +118,10 @@ class TestAFieldSymmetryAxis:
     """Tests for A field behavior on symmetry axes."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_a_zero_on_z_axis_face_based(self):
         """Test that A is zero on z-axis for face-based method.
@@ -190,10 +190,10 @@ class TestAFieldDifferentMagnetizations:
     """Tests for A field with different magnetization directions."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_a_x_magnetized_block(self):
         """Test A field for x-magnetized block."""
@@ -249,10 +249,10 @@ class TestAFieldArbitraryHexahedron:
     """Tests for A field from arbitrary (non-rectangular) hexahedra."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_a_skewed_hexahedron(self):
         """Test A field from a skewed hexahedron."""

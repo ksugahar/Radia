@@ -63,7 +63,7 @@ class TestNGSolveIntegration:
         self.OrthoBrick = OrthoBrick
         self.Pnt = Pnt
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         # Create test magnet (permanent magnet)
         self.magnet_center = [0, 0, 0]  # meters
@@ -77,7 +77,7 @@ class TestNGSolveIntegration:
         yield
 
         # Cleanup
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_units_are_meters(self):
         """Test 1: Verify Radia always uses meters (FldUnits is deprecated)"""
@@ -268,12 +268,12 @@ class TestNGSolveFunctionSpaces:
         self.OrthoBrick = OrthoBrick
         self.Pnt = Pnt
 
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
         self.magnet = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.03], [0, 0, 1000.0])
 
         yield
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def _make_mesh(self):
         geo = self.CSGeometry()

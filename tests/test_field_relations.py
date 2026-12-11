@@ -77,10 +77,10 @@ class TestCurlAEqualsB:
     """Test that curl(A) is proportional to B."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_curl_a_proportional_to_b_hexahedron(self):
         """Test curl(A) / B ratio is consistent for Hexahedron."""
@@ -199,10 +199,10 @@ class TestGradPhiEqualsMinusH:
     """Test that -grad(Phi) is proportional to H."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_grad_phi_proportional_to_h_hexahedron(self):
         """Test -grad(Phi) / H ratio is consistent for Hexahedron."""
@@ -320,10 +320,10 @@ class TestBHRelation:
     """Test B = mu_0 * H relation in air region."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_b_equals_mu0_h_in_air(self):
         """Test B = mu_0 * H in air region (outside magnet)."""
@@ -393,10 +393,10 @@ class TestFieldRelationsConsistency:
     """Test overall consistency of field relations."""
 
     def setup_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def teardown_method(self):
-        radia.UtiDelAll()
+        radia._test_reset_registry()
 
     def test_recmag_hexahedron_ratio_consistency(self):
         """Test that curl(A)/B ratios are same for magnet_box and a hand-built Hexahedron."""

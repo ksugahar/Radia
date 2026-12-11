@@ -22,20 +22,20 @@ class TestGroupCreation:
 
 	def test_empty_group(self):
 		"""Test creating an empty group"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		group = radia.Compound([])
 		assert isinstance(group, radia.Compound) and len(group) == 0
 
 	def test_single_object_group(self):
 		"""Test group with single object"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		group = radia.Compound([mag])
 		assert isinstance(group, radia.Compound)
 
 	def test_multiple_objects_group(self):
 		"""Test group with multiple objects"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mags = []
 		for i in range(5):
@@ -51,7 +51,7 @@ class TestGroupCreation:
 
 	def test_nested_groups(self):
 		"""Test creating nested groups"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create two sub-groups
 		group1_mags = [
@@ -80,13 +80,13 @@ class TestGroupTransformations:
 
 	def test_translate_group_manually(self):
 		"""Test that creating magnets at translated positions gives correct field."""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Magnet at origin
 		mag1 = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 		H1 = radia.Field(mag1, 'h', [0.05, 0, 0])
 
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Same magnet at translated position
 		mag2 = radia.magnet_box([0, 1.0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
@@ -97,7 +97,7 @@ class TestGroupTransformations:
 
 	def test_rotate_group(self):
 		"""Test rotating entire group"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create asymmetric group
 		mag1 = radia.magnet_box([10, 0, 0], [5, 5, 5], [1, 0, 0])
@@ -114,7 +114,7 @@ class TestGroupTransformations:
 
 	def test_multiple_transformations(self):
 		"""Test combining multiple transformations"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		group = radia.Compound([mag])
@@ -135,7 +135,7 @@ class TestGroupMaterialApplication:
 
 	def test_material_to_group(self):
 		"""Test applying material to entire group"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create group without material
 		mags = []
@@ -159,7 +159,7 @@ class TestGroupFieldEvaluation:
 
 	def test_field_from_group_vs_individual(self):
 		"""Compare field from group vs sum of individual objects"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create individual magnets
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
@@ -182,7 +182,7 @@ class TestGroupFieldEvaluation:
 
 	def test_batch_field_from_group(self):
 		"""Test batch Field with groups"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mags = []
 		for i in range(5):
@@ -204,7 +204,7 @@ class TestGroupEdgeCases:
 
 	def test_group_with_duplicate_objects(self):
 		"""Test group containing same object multiple times"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
@@ -214,7 +214,7 @@ class TestGroupEdgeCases:
 
 	def test_deeply_nested_groups(self):
 		"""Test deeply nested group hierarchy"""
-		radia.UtiDelAll()
+		radia._test_reset_registry()
 
 		# Create deep nesting: group -> group -> group -> magnet
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
