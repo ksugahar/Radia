@@ -5,7 +5,7 @@ import itertools
 import numpy as np
 import pytest
 
-from radia.patch_recovery import _recover_vertex_patches, recover_mixed_omega_p1
+from radia.patch_recovery import _recover_vertex_patches, _recover_mixed_omega_p1
 
 
 def cube_tets(n=3):
@@ -74,7 +74,7 @@ def test_mixed_recovery_preserves_analytic_source_and_raw_fields():
         right_phi.Set(4*ng.x + 5*ng.y + 6*ng.z)
     result = {'fes': space, 'H_cf': raw, 'B_cf': mu*raw, 'mu_cf': mu,
               'phi_reduced': left_phi, 'phi_total': right_phi}
-    recovered = recover_mixed_omega_p1(mesh, result, reduced_materials=('reduced',),
+    recovered = _recover_mixed_omega_p1(mesh, result, reduced_materials=('reduced',),
                                       total_materials=('total',))
     assert recovered['raw_H_cf'] is raw
     assert result['H_cf'] is raw
@@ -84,7 +84,7 @@ def test_mixed_recovery_preserves_analytic_source_and_raw_fields():
         np.testing.assert_allclose(recovered['B_cf'](point), result['B_cf'](point), atol=1e-10)
     assert not recovered['diagnostics']['accuracy_accepted']
     with pytest.raises(ValueError, match='P1'):
-        recover_mixed_omega_p1(mesh, dict(result, fes=ng.H1(mesh, order=2)),
+        _recover_mixed_omega_p1(mesh, dict(result, fes=ng.H1(mesh, order=2)),
                               reduced_materials=('reduced',), total_materials=('total',))
 
 @pytest.mark.parametrize('rings', [0, -1, 1.5, True, float('nan')])
@@ -119,7 +119,7 @@ def test_condensed_solver_recovery_keeps_solution_and_source():
             dirichlet_boundary='fixed', order=1, inverse='sparsecholesky',
             mu_r_by_material={'reduced': 1., 'total': 2.})
         before = result['solution'].vec.FV().NumPy().copy()
-        recovered = recover_mixed_omega_p1(mesh, result, reduced_materials=('reduced',),
+        recovered = _recover_mixed_omega_p1(mesh, result, reduced_materials=('reduced',),
                                           total_materials=('total',))
     np.testing.assert_array_equal(result['solution'].vec.FV().NumPy(), before)
     for point in [mesh(-.3, .13, .21), mesh(.4, -.2, .1)]:
@@ -127,5 +127,5 @@ def test_condensed_solver_recovery_keeps_solution_and_source():
     for override, message in [({'nonlinear_stats': {}}, 'linear'),
                               ({'kelvin_materials': ('total',)}, 'linear')]:
         with pytest.raises(ValueError, match=message):
-            recover_mixed_omega_p1(mesh, dict(result, **override),
+            _recover_mixed_omega_p1(mesh, dict(result, **override),
                                   reduced_materials=('reduced',), total_materials=('total',))

@@ -22,7 +22,7 @@ from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa
 
 from radia.ffag_topopt import FFAGCyclicDensityMap  # noqa: E402
 from radia import MU0
-from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, demag_field_from_solution, demag_field_evaluator, density_gradient_from_s_gradient, density_discreteness, density_to_s, field_functional_load, gradient_pair_points, iron_only_verification_ready, iron_only_mesh, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only, track_sector_orbit, sector_linear_optics, combined_function_exit_metrics, combined_function_exit_metrics_from_field_response, combined_function_linear_optics, combined_function_transfer_map, combined_function_transfer_map_from_field_response, design_combined_function_transfer_map_target, design_achromatic_gradient_profile, straightened_bend_validation, isochronous_increment_targets, isochronous_total_field_bands, isochronous_profile_metrics, restore_projected_volume, transfer_map_reachability
+from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, demag_field_from_solution, demag_field_evaluator, density_gradient_from_s_gradient, density_discreteness, density_to_s, field_functional_load, gradient_pair_points, iron_only_verification_ready, iron_only_mesh, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only, track_sector_orbit, sector_linear_optics, combined_function_exit_metrics, combined_function_exit_metrics_from_field_response, combined_function_linear_optics, combined_function_transfer_map, combined_function_transfer_map_from_field_response, design_combined_function_transfer_map_target, design_achromatic_gradient_profile, straightened_bend_validation, isochronous_increment_targets, isochronous_total_field_bands, isochronous_profile_metrics, transfer_map_reachability
 
 
 def test_combined_function_sector_map_and_analytic_gradient_chain():
@@ -1233,37 +1233,6 @@ def test_optimize_density_rejects_projected_volume_over_budget():
             volume_fraction=0.5, initial_density=np.full(2, 0.5),
             density_projection=HeavisideProjection(beta=4.0, eta=0.3),
             max_iterations=1)
-
-
-def test_restore_projected_volume_repairs_beta_continuation_start():
-    rho = np.array([0.2, 0.45, 0.7, 0.9])
-    volumes = np.array([1.0, 2.0, 1.5, 0.5])
-    projection = HeavisideProjection(beta=8.0, eta=0.4)
-    before = float(volumes @ projection.apply(rho))
-    limit = 0.5 * float(volumes.sum())
-    assert before > limit
-
-    feasible, info = restore_projected_volume(
-        rho, volumes, 0.5, density_projection=projection)
-    after = float(volumes @ projection.apply(feasible))
-    assert info["changed"]
-    assert info["shift"] > 0.0
-    assert after <= limit + 1e-12
-    assert abs(after-limit) <= 1e-10
-    np.testing.assert_allclose(
-        feasible, np.clip(rho-info["shift"], 0.0, 1.0), atol=0.0)
-    # The scalar correction preserves the topology ranking.
-    assert np.all(np.diff(feasible) >= 0.0)
-
-
-def test_restore_projected_volume_leaves_feasible_design_unchanged():
-    rho = np.array([0.1, 0.2, 0.3])
-    feasible, info = restore_projected_volume(
-        rho, np.ones(3), 0.5,
-        density_projection=HeavisideProjection(beta=4.0))
-    np.testing.assert_array_equal(feasible, rho)
-    assert not info["changed"]
-    assert info["iterations"] == 0
 
 
 def test_optimize_density_retries_nonconverged_trial_with_smaller_move():

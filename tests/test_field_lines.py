@@ -29,7 +29,7 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     sys.modules.update(_BARE)
 
 from radia.field_lines import (_off_interfaces, flux_account, surface_crossings, trace_field_lines,
-                               write_field_lines_h5, write_field_lines_msh)
+                               write_field_lines_h5, _write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
 from radia.flux_seeding import surface_crossings as _seeding_crossings
 
@@ -161,7 +161,7 @@ def test_truncation_one_sided_tracing_and_untraced_seeds_are_warned():
 def test_closed_lines_are_written_without_duplicate_nodes(tmp_path):
     lines, _ = trace_field_lines(rotation, [[-0.2, 0, 0]], step_m=0.02, max_steps=400)
     assert lines[0].closed
-    out = write_field_lines_msh(tmp_path / "lines.msh", lines, length_scale=1e-3)
+    out = _write_field_lines_msh(tmp_path / "lines.msh", lines, length_scale=1e-3)
     n = len(lines[0].points_m)
     assert (out["n_nodes"], out["n_segments"]) == (n, n)
     assert 0 <= lines[0].closure_gap_m <= 0.02 / 1000
