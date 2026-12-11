@@ -3,7 +3,7 @@ import math
 import time
 
 
-def solve_weak_peec_gpu(args, cli):
+def _solve_weak_peec_gpu(args, cli):
 
     if (args.coil_solver != "peec" or args.coupling_mode != "weak" or
             args.coil_only or not args.vol or not args.coil_step):

@@ -12,21 +12,6 @@ Supports:
   - NGSolve/Netgen surface meshes
   - Manual node/face specification
 
-Usage:
-    from radia.peec_mesh_import import surface_mesh_to_peec
-
-    from ngsolve import Mesh
-
-    # Check the .vol label contract before creating the solver mesh.
-    mesh = Mesh('conductor.vol')
-    builder = surface_mesh_to_peec(mesh,
-                                    sigma=5.8e7,
-                                    thickness=1e-3)
-
-    # Build and solve
-    topo = builder.build_topology(include_star=True)
-    solver = PEECCircuitSolver(topo)
-
 Part of Radia project
 """
 
@@ -35,7 +20,7 @@ import numpy as np
 from os import PathLike
 
 
-def surface_mesh_to_peec(mesh_source, sigma=5.8e7, thickness=1e-3,
+def _surface_mesh_to_peec(mesh_source, sigma=5.8e7, thickness=1e-3,
                          ports=None, unit_scale=1.0, include_panels=True):
     """Convert a surface mesh to PEEC topology with panels and filaments.
 
@@ -221,7 +206,7 @@ def create_plate_mesh(center, size, divisions, sigma=5.8e7, thickness=1e-3,
             faces.append((n00, n11, n01))
 
     mesh_data = {'nodes': nodes, 'faces': faces}
-    return surface_mesh_to_peec(mesh_data, sigma=sigma, thickness=thickness,
+    return _surface_mesh_to_peec(mesh_data, sigma=sigma, thickness=thickness,
                                 ports=ports, include_panels=include_panels)
 
 

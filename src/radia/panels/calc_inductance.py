@@ -2931,12 +2931,12 @@ def run_inductance(args):
     if backend == "gpu":
         import sys
         try:
-            from radia.peec_bem_gpu import solve_weak_peec_gpu
+            from radia.peec_bem_gpu import _solve_weak_peec_gpu
         except ModuleNotFoundError as error:
             if error.name != "radia.peec_bem_gpu":
                 raise
             raise RuntimeError("radia-gpu is not installed") from error
-        return solve_weak_peec_gpu(args, sys.modules[__name__])
+        return _solve_weak_peec_gpu(args, sys.modules[__name__])
     if backend != "cpu":
         raise ValueError("Backend must be cpu or gpu")
     if getattr(args, "wp_loop_work_backend", None) == "device-hacapk":

@@ -117,7 +117,7 @@ def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
     message = "radia-gpu is not installed"
     if importlib.util.find_spec("radia.peec_bem_gpu") is not None:
         from radia import peec_bem_gpu
-        monkeypatch.setattr(peec_bem_gpu, "solve_weak_peec_gpu", fail_gpu)
+        monkeypatch.setattr(peec_bem_gpu, "_solve_weak_peec_gpu", fail_gpu)
         message = "GPU extension unavailable"
     with pytest.raises(RuntimeError, match=message):
         calc_inductance.run_inductance(args)
