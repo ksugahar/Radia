@@ -24,11 +24,13 @@ its own accuracy is guarded by test_cubit_vol_export_curving.py.
 """
 from __future__ import annotations
 
+import gc
 import json
 import math
 import os
 import subprocess
 from pathlib import Path
+from weakref import ref
 
 import pytest
 
@@ -36,6 +38,30 @@ from test_cubit_vol_export_curving import AIR_COIL, AIR_COIL_QUARTER, CYLINDER
 
 HERE = Path(__file__).resolve().parent
 SOURCE_ROOT = HERE.parents[1] / "packages" / "radia-mcp" / "src"
+
+
+def test_live_state_follows_native_mesh(monkeypatch):
+    """Guards: live state survives wrapper collection and releases dead mesh entries."""
+    import ngsolve
+    from netgen.meshing import Mesh
+    from radia import cubit_to_netgen as converter
+
+    monkeypatch.setattr(converter, "_live_meshes", {})
+    original = Mesh(dim=3)
+    wrapper = ref(original)
+    converter._remember_live_mesh(original, converter.LiveModel((), None))
+    mesh = ngsolve.Mesh(original)
+    del original
+    gc.collect()
+    assert wrapper() is None
+    assert converter.is_live(mesh.ngmesh)
+
+    unrelated = Mesh(dim=3)
+    assert not converter.is_live(unrelated)
+    del mesh
+    gc.collect()
+    converter._remember_live_mesh(unrelated, converter.LiveModel((), None))
+    assert len(converter._live_meshes) == 1
 
 
 def _session(tmp_path, case, journal):

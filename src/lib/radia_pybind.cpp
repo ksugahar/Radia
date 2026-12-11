@@ -16,6 +16,7 @@
 // with the EXP enum value in NGSolve's evalfunc.hpp.
 #include <fem.hpp>
 #include <comp.hpp>
+#include <meshing.hpp>
 #include <python_ngstd.hpp>
 #include "rad_blas.h"
 #include "rad_periodic_h1.hpp" // Preserves the base space's boundary flags.
@@ -2176,6 +2177,12 @@ void RadiaRecoverApplicationForTests();
 bool RadiaRegistryReadExcludesWriterForTests(int key);
 
 PYBIND11_MODULE(_radia_pybind, m) {
+    m.def("_cubit_mesh_identity", [](const std::shared_ptr<netgen::Mesh>& mesh) {
+        const auto address = reinterpret_cast<std::size_t>(mesh.get());
+        auto alive = [owner = std::weak_ptr<netgen::Mesh>(mesh)] { return !owner.expired(); };
+        return pybind11::make_tuple(address, pybind11::cpp_function(alive));
+    });
+
     m.def("_test_registry_size", &RadiaRegistrySizeForTests);
     m.def("_test_recover_application", &RadiaRecoverApplicationForTests);
     m.def("_test_registry_read_excludes_writer", &RadiaRegistryReadExcludesWriterForTests);
