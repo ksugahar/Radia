@@ -20,8 +20,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from radia import MU0
 from .isochronous_topopt import (
-    MU0,
     CombinedFunctionTransferMap,
     combined_function_transfer_map_from_field_response,
 )
