@@ -50,7 +50,7 @@ def grid(side, coil):
     if coil:
         elements.append(radia.RacetrackCoil([0.5, 0.5, 1.2], [0.5, 0.55], [0.6, 0.6],
                                         0.05, 16, "man", "z", 1e6))
-    return radia.ObjCnt(elements), centers
+    return radia.Compound(elements), centers
 
 
 def probe_points(count, region, side, centers):

@@ -24,7 +24,7 @@ def create_case(mesh_path):
                .add_straight(straight_y).add_arc(radius, 90.0)
                .add_straight(straight_x).add_arc(radius, 90.0))
     radia.UtiDelAll()
-    coil = radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
+    coil = radia.Compound(builder.to_radia(arc_max_segment_length=0.004))
     center = tuple((physical + offset).tolist())
     radius = float(report["kelvin_radius_m"])
     return {"mesh": mesh, "H_s": radia.FieldCoefficient(coil, "h"),

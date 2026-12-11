@@ -136,7 +136,7 @@ def _field_radia(loops, signs, I, obs):
     for p, s in zip(loops, signs):
         pts = [[float(q[0]), float(q[1]), float(q[2])] for q in p]
         objs.append(radia.FilamentCurrent(pts, float(I * s)))
-    cont = radia.ObjCnt(objs)
+    cont = radia.Compound(objs)
     B = np.asarray(radia.Field(cont, "b", obs.tolist()), dtype=float).reshape(-1, 3)
     radia.UtiDelAll()
     return B
