@@ -118,7 +118,7 @@ class _SourceField:
         values = np.asarray(points, dtype=float)
         single = values.shape == (3,)
         packed = np.ascontiguousarray(values.reshape(-1, 3))
-        field = self._mu0 * self._source.Field(packed, algorithm="direct")
+        field = self._mu0 * radia.Field(self._source, "h", packed, algorithm="direct")
         return field[0] if single else field
 
 
