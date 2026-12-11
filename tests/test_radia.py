@@ -84,7 +84,7 @@ def test_material():
 	mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 	print(f"[OK] SUCCESS: Created material")
 	print(f"  Material ID: {mat}")
-	assert mat > 0
+	assert isinstance(mat, radia.Material)
 
 	# Create object and apply material
 	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])

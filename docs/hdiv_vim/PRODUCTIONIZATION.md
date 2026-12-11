@@ -116,7 +116,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   internal surface charge.  Fixed segments use separate
   `MagnetizationSource` spaces; mutually coupled recoil segments belong to the
   multi-body block-coupling increment.
-- `vim.PlayHysteresisMaterial` remains the simplified engineering history
+- `radia.PlayHysteresisMaterial` remains the simplified engineering history
   level.  It must not be documented as the full energy-based irreversible-PM
   model.
 - `vim.EnergyStopMaterial` provides the C++/TaskManager vector B-input Stop law

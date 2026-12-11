@@ -254,7 +254,7 @@ operator or Jiles-Atherton's nonlinear ODE.
 
 ### Connection to radia material models
 
-This is the same family as Radia's `MatPlayHysteresis` and
+This is the same family as Radia's `radia.PlayHysteresisMaterial` and
 `EnergyHysteresisMaterial` — the **Play model** (commonly attributed to
 Mayergoyz / Bobbio) and the **Energy model** (Egger / Henrotte
 school) are both implementations of the energy-based friction
@@ -513,7 +513,7 @@ methodology stack** built entirely on lab-library papers:
 | Method | Status in radia / radia-mcp |
 |--------|------------------------------|
 | Henrotte basis (axisym magnetic) | ✓ implemented in `radia.axifem` |
-| Energy-based hysteresis | ✓ Play and Energy C++ models in radia (`MatPlayHysteresis`, `EnergyHysteresisMaterial`); ✓ **NGSolve-core B-input vector Play in `radia_ngsolve.hysteresis`** (physics-gated: analytic loop area `4 a eta (Bm-eta)`, Steinmetz `Bm^2` / Rayleigh `Bm^3` loss with k_h DERIVED not fitted, congruency, 2nd-law dissipation `sum_k a_k eta_k |dp_k| >= 0`) |
+| Energy-based hysteresis | ✓ Play and Energy C++ models in radia (`radia.PlayHysteresisMaterial`, `EnergyHysteresisMaterial`); ✓ **NGSolve-core B-input vector Play in `radia_ngsolve.hysteresis`** (physics-gated: analytic loop area `4 a eta (Bm-eta)`, Steinmetz `Bm^2` / Rayleigh `Bm^3` loss with k_h DERIVED not fitted, congruency, 2nd-law dissipation `sum_k a_k eta_k |dp_k| >= 0`) |
 | Dular-Henrotte source-field | ✗ not yet — currently use simple volumetric J_s |
 | Lange-Henrotte-Hameyer field-circuit | ✗ Stage-2 implementation planned (`calc_motor_transient.py`) |
 | Carstensen analytical Dowell | ✗ not yet — PEEC SIBC handles solid conductors only |

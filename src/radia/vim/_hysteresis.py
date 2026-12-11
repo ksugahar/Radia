@@ -86,59 +86,7 @@ from ._capabilities import validate_hdiv_configuration
 from radia import MU0 as _MU0
 
 
-class PlayHysteresisMaterial:
-    """radia.MatPlayHysteresis-backed material implementing the duck-typed protocol.
-
-    ONE C++ handle serves every element: the committed states live Python-side
-    (one flat array per element, from MatHysSaveState) and are restored into
-    the handle row-by-row INSIDE the C++ batch entries (MatHysForwardBatch /
-    MatHysCommitBatch), so a batched call costs two Python<->C++ crossings in
-    total instead of two per element.  The handle stays a pure evaluator:
-    forward never commits; commit advances every row exactly once.
-    """
-
-    permanent_magnet_model = "simplified-play"
-    permanent_magnet_level = 3
-
-    def __init__(self, K, eta, f_k_tables):
-        import radia
-        self._rad = radia
-        self._eta = np.asarray(eta, float).copy()
-        # Valid |B| range = the smallest shape-function table extent: the eta=0 operator sees
-        # |p_0| = |B| directly, and every f_k is EXTRAPOLATED beyond its table's largest r.
-        self._r_max = float(min(np.max(np.asarray(r, float)) for r, _ in f_k_tables))
-        self._h = radia.MatPlayHysteresis(int(K), self._eta, f_k_tables)
-        self._nu_rev = float(radia.MatHysGetNuRev(self._h))
-        self._virgin = np.asarray(radia.MatHysSaveState(self._h), float).copy()
-
-    @property
-    def nu_rev(self):
-        return self._nu_rev
-
-    def state0(self):
-        return self._virgin.copy()
-
-    def forward(self, B, states):
-        return np.asarray(self._rad.MatHysForwardBatch(
-            self._h, _f64(B), _f64(states)), float)
-
-    def commit(self, B, states):
-        return np.asarray(self._rad.MatHysCommitBatch(
-            self._h, _f64(B), _f64(states)), float)
-
-    def nu_bound(self):
-        """Certified upper bound on dH/dB: the C++ ComputeNuRev scan of the
-        virgin curve's maximum total slope.  Forward decomposes as
-        H = nu_rev*B + H_irr with every H_irr slope <= 0 by construction, so
-        nu_rev bounds dH/dB on every branch, not just at the origin."""
-        return self._nu_rev
-
-    def b_max(self):
-        """Largest |B| (Tesla) the model was identified for -- the extent of the
-        shape-function tables (the eta=0 operator evaluates f_0 at |p_0|=|B|).
-        Beyond it every f_k EXTRAPOLATES, carrying no identified information, so
-        SolveHysteresis raises rather than trusting an out-of-domain evaluation."""
-        return self._r_max
+from radia._radia_pybind import PlayHysteresisMaterial
 
 
 class EnergyStopMaterial:

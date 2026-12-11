@@ -17,7 +17,7 @@ OVERVIEW = r"""
 | `radia.LinearMaterial(mu_r)` | ◎ production | Linear isotropic | C++ |
 | `radia.LinearMaterial([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
 | `radia.NonlinearMaterial(table=BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
-| `radia.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
+| `radia.PlayHysteresisMaterial(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
 | **`radia.EnergyHysteresisMaterial(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
 | `radia.PermanentMagnet(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
 
@@ -26,9 +26,9 @@ OVERVIEW = r"""
 ```python
 radia.MatApl(iron_obj, hysteresis_mat)
 # ... solve quasi-static step ...
-state = radia.MatHysSaveState(hysteresis_mat)   # save (n_elem × K × 9 array)
-radia.MatHysRestoreState(hysteresis_mat, state)  # restore
-radia.MatHysCommitState(hysteresis_mat)          # commit converged step
+state = hysteresis_mat.SaveState()   # save (n_elem × K × 9 array)
+hysteresis_mat.RestoreState(state)  # restore
+hysteresis_mat.CommitState()          # commit converged step
 ```
 
 ## .hys file format (Radia native)
@@ -94,7 +94,7 @@ Scenario
 │
 ├── AC analysis with hysteresis loss
 │   ├── B-input (A-formulation, FE-friendly)
-│   │   └── radia.MatPlayHysteresis(K, eta, f_k_tables)
+│   │   └── radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 │   ├── Vector hysteresis / rotational losses
 │   │   └── radia.EnergyHysteresisMaterial(K, eta, f_k_tables)
 │   │        (energy-consistent; better for 2D / 3D)
@@ -114,7 +114,7 @@ Scenario
 │        Not via Mat class — via panel script
 │
 └── Time-domain transient with hysteresis (Picard / Newton)
-    └── radia.calc_motor_transient + radia.MatPlayHysteresis state mgmt
+    └── radia.calc_motor_transient + radia.PlayHysteresisMaterial state mgmt
         (commit_state after each converged time step)
 ```
 
@@ -124,7 +124,7 @@ Scenario
 |---------|---------|-----|
 | LinearMaterial called with anisotropic [μ_par, μ_perp] but axis missing | crash | Pass axis as 2nd arg |
 | NonlinearMaterial(table=...) missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
-| Play hysteresis without committed state | state ≠ closed loop | radia.MatHysCommitState after each step |
+| Play hysteresis without committed state | state ≠ closed loop | CommitState after each step |
 | Permanent magnet specified as [Br_x, Br_y, Br_z] in Tesla | wrong M (off by μ_0) | Use M in A/m, NOT Br in T |
 | Wrong material assigned to body (radia.MatApl missed) | linear default mu_r=1 | Verify radia.MatGetMat() returns expected handle |
 """

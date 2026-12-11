@@ -25,7 +25,7 @@ Measurement: H(t) trajectory vs B(t) trajectory → vector lissajous
 
 ★ THE benchmark for `radia_mcp.magnetic_materials.hysteresis_models`:
 - **EnergyHysteresisMaterial** (★ lab CORE method, B-input Stop+Energy)
-- MatPlayHysteresis (alternative)
+- radia.PlayHysteresisMaterial (alternative)
 - Compare with measured vector loci
 
 ## Reference
