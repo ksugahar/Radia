@@ -940,74 +940,55 @@ def _safe_kelvin_radius(rho, rho_min=None):
     return np.where(rho > floor, rho, floor)
 
 
-def kelvin_nu_factor_3d(points, center, R, rho_min=None):
-    """Numeric 3D spherical Kelvin reluctivity factor ``(rho'/R)^2``.
+def _kelvin_numeric_radius(points, center, radius, symmetry, rho_min):
+    """Return the regularized physical distance and conformal exponent."""
+    if points is None or center is None or radius is None:
+        raise ValueError("points, center and radius are required for this symmetry")
+    if symmetry == "axisym":
+        r, z = points
+        r = np.asarray(r, dtype=float)
+        z = np.asarray(z, dtype=float)
+        rho = np.sqrt(r ** 2 + (z - float(center)) ** 2)
+        power = 2
+    elif symmetry in ("3d", "2d_axial"):
+        p = np.asarray(points, dtype=float)
+        c = np.asarray(center, dtype=float)
+        dimension = 3 if symmetry == "3d" else 2
+        if p.ndim == 0 or c.ndim != 1 or p.shape[-1] < dimension or c.size < dimension:
+            raise ValueError(f"{symmetry} requires at least {dimension} coordinates")
+        if symmetry == "3d" and (p.shape[-1] != 3 or c.size != 3):
+            raise ValueError("3d requires exactly three coordinates")
+        p, c = p[..., :dimension], c[:dimension]
+        rho = np.sqrt(np.sum((p - c) ** 2, axis=-1))
+        power = 2 if symmetry == "3d" else 4
+    else:
+        raise ValueError(f"Unsupported Kelvin symmetry: {symmetry!r}")
+    return _safe_kelvin_radius(rho, rho_min), float(radius), power
 
-    This is the NumPy counterpart of :func:`kelvin_nu_factor_3d_cf` and is
-    intended for validation, preprocessing, and code paths that do not need an
-    NGSolve ``CoefficientFunction``.
+
+def KelvinReluctivityFactor(points=None, center=None, radius=None, *,
+                            symmetry="3d", rho_min=None):
+    """Evaluate the numeric Kelvin reluctivity factor.
+
+    Use three-coordinate points and center for spherical 3D geometry.
+    For axisym, pass points as (r, z) and center as the axial offset.
+    The factor excludes the axisymmetric integration weight r.
+    For 2d_axial, pass planar points and center. For 2d_inplane, the
+    factor is one and geometry arguments are unnecessary.
     """
-    p = np.asarray(points, dtype=float)
-    c = np.asarray(center, dtype=float)
-    rho = np.sqrt(np.sum((p - c) ** 2, axis=-1))
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (rho_safe / float(R)) ** 2
+    if symmetry == "2d_inplane":
+        return 1.0
+    rho, radius, power = _kelvin_numeric_radius(points, center, radius, symmetry, rho_min)
+    return (rho / radius) ** power
 
 
-def kelvin_mu_factor_3d(points, center, R, rho_min=None):
-    """Numeric 3D spherical Kelvin permeability factor ``(R/rho')^2``."""
-    p = np.asarray(points, dtype=float)
-    c = np.asarray(center, dtype=float)
-    rho = np.sqrt(np.sum((p - c) ** 2, axis=-1))
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (float(R) / rho_safe) ** 2
-
-
-def kelvin_nu_factor_axisym(r_coord, z_coord, z_offset, R, rho_min=None):
-    """Numeric axisymmetric Kelvin reluctivity factor ``(rho'/R)^2``.
-
-    ``rho' = sqrt(r^2 + (z-z_offset)^2)`` is the 3D spherical distance viewed
-    in the meridional plane.  This helper does not include the mandatory
-    axisymmetric integration weight ``r``; callers must keep that weight in the
-    weak form.
-    """
-    r = np.asarray(r_coord, dtype=float)
-    z = np.asarray(z_coord, dtype=float)
-    rho = np.sqrt(r ** 2 + (z - float(z_offset)) ** 2)
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (rho_safe / float(R)) ** 2
-
-
-def kelvin_mu_factor_axisym(r_coord, z_coord, z_offset, R, rho_min=None):
-    """Numeric axisymmetric Kelvin permeability factor ``(R/rho')^2``."""
-    r = np.asarray(r_coord, dtype=float)
-    z = np.asarray(z_coord, dtype=float)
-    rho = np.sqrt(r ** 2 + (z - float(z_offset)) ** 2)
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (float(R) / rho_safe) ** 2
-
-
-def kelvin_factor_2d_inplane():
-    """Numeric 2D cylindrical Kelvin factor for in-plane B/H problems: ``1``."""
-    return 1.0
-
-
-def kelvin_nu_factor_2d_axial(points, offset, R, rho_min=None):
-    """Numeric 2D axial Kelvin reluctivity factor ``(rho'/R)^4``."""
-    p = np.asarray(points, dtype=float)
-    o = np.asarray(offset, dtype=float)
-    rho = np.sqrt(np.sum((p[..., :2] - o[:2]) ** 2, axis=-1))
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (rho_safe / float(R)) ** 4
-
-
-def kelvin_mu_factor_2d_axial(points, offset, R, rho_min=None):
-    """Numeric 2D axial Kelvin permeability factor ``(R/rho')^4``."""
-    p = np.asarray(points, dtype=float)
-    o = np.asarray(offset, dtype=float)
-    rho = np.sqrt(np.sum((p[..., :2] - o[:2]) ** 2, axis=-1))
-    rho_safe = _safe_kelvin_radius(rho, rho_min)
-    return (float(R) / rho_safe) ** 4
+def KelvinPermeabilityFactor(points=None, center=None, radius=None, *,
+                             symmetry="3d", rho_min=None):
+    """Evaluate the numeric Kelvin permeability factor for the same geometry."""
+    if symmetry == "2d_inplane":
+        return 1.0
+    rho, radius, power = _kelvin_numeric_radius(points, center, radius, symmetry, rho_min)
+    return (radius / rho) ** power
 
 
 def kelvin_nu_factor_3d_cf(center, R, coords=None, rho_min=None):
