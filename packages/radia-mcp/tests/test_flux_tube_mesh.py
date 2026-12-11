@@ -27,7 +27,7 @@ import pytest
 from radia.flux_seeding import (annular_patch, balanced_equal_flux_seeds, planar_patch,
                                 ring_equal_flux_cells, spherical_cap_patch,
                                 surface_crossings)
-from radia.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census, flux_tube_report,
+from radia_mcp.gmsh.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census, flux_tube_report,
                                   hex_corner_jacobians, hex_jacobian_lower_bound,
                                   write_flux_tube_lines_pos, write_flux_tube_msh)
 
@@ -412,7 +412,7 @@ def test_skewed_centre_sectors_settle_and_unequal_centre_xi_is_rejected():
     """Guards: a centre cell far below the common even eta count gets its whole deficit in one
     pass (three 0.01-wide sectors beside a 0.97 one used to exhaust the pass limit at m = 40),
     and collapsed centre cells with different outer xi fail loudly instead of oscillating."""
-    from radia.flux_tube_mesh import _Canon, _conforming_lattice
+    from radia_mcp.gmsh.flux_tube_mesh import _Canon, _conforming_lattice
 
     def lattice(cells, m):
         key = _Canon()
