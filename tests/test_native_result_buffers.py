@@ -8,6 +8,7 @@ source_only = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
 pytestmark = pytest.mark.skipif(source_only, reason="requires the native Radia extension")
 if not source_only:
     import radia
+    from radia import _radia_pybind as native
 
 
 @pytest.fixture(autouse=True)
@@ -76,9 +77,9 @@ def test_interaction_matrix_requires_build_matrix_handle():
     """Guards: zero is rejected even with an interaction matrix in the cache."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
-    handle = radia.BuildMatrix(target)
-    matrix, dof = radia.GetInteractMatrix(handle)
+    interaction = radia.InteractionMatrix(target)
+    matrix, dof = interaction.ToDense(), interaction.ndof
     assert matrix.shape == (dof, dof)
     assert matrix.flags.c_contiguous
     with pytest.raises(RuntimeError, match="Element with that key does not exist"):
-        radia.GetInteractMatrix(0)
+        native._test_interaction_matrix_to_dense(0)

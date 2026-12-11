@@ -24,6 +24,7 @@
 | `MatSatLamTab` / `MatSatLamFrm` | `LaminatedMaterial` with `table=` or `formula=` |
 | `planar_aniso.solve_anisotropic_demag` / `planar_materials.chi_tensor` | `Solve(SoftIron(mesh, material=LinearMaterial(...)), H_external=...)` |
 | `FldLst` | `Field` on points sampled by the caller |
+| `BuildMatrix` / `GetInteractMatrix` / `GetFaceGeom` | `InteractionMatrix(obj)`, `ToDense()`, and `FaceGeometry()` |
 | `FldInt` | `IntegrateField` for finite B and H integrals |
 | `FldFrc` / `FldFrcShpRtg` | `Force` / `ForceSurface` |
 | `FldCmpPrc` / `FldCmpCrt` | `SetFieldPrecision` |
