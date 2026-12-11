@@ -57,7 +57,7 @@ for i in range(n_magnets):
 	magnets.append(mag)
 
 # Create group
-group = radia.ObjCnt(magnets)
+group = radia.Compound(magnets)
 
 print(f"Created group with {len(magnets)} magnets")
 print("[PASS] Test 1")

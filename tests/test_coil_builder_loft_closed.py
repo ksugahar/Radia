@@ -14,7 +14,7 @@ def test_closed_ring_matches_finite_section_analytic_field():
     expected=2*np.pi*1e-7*(100/24)*6*(np.arcsinh(22/3)-np.arcsinh(18/3))
     errors=[]
     for n in (32,64,128):
-        value=np.array(radia.Field(radia.ObjCnt(ring().to_radia_loft_filaments(16,16,n_arc=n,require_closed=True)),
+        value=np.array(radia.Field(radia.Compound(ring().to_radia_loft_filaments(16,16,n_arc=n,require_closed=True)),
                                'b',[-20,0,0]))
         assert np.linalg.norm(value[:2])<1e-15
         errors.append(abs(value[2]/expected-1))

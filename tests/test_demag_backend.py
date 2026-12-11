@@ -79,7 +79,7 @@ def test_meshless_hex_soft_iron_rejected():
     h.mat = radia.LinearMaterial(1000.0)
     H0 = 1000.0
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])   # uniform Bz = mu0*H0
-    cont = radia.ObjCnt([h, bkg])
+    cont = radia.Compound([h, bkg])
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 1000, 0)
     radia.UtiDelAll()
@@ -92,7 +92,7 @@ def _mesh_backed_top(mesh, ng):
     radia.UtiDelAll()
     with ng.TaskManager():
         iron = MeshSoftIron(mesh, mu_r=20.0)
-    return radia.ObjCnt([iron])
+    return radia.Compound([iron])
 
 
 def test_mesh_backed_hex_is_hdiv_auto_eligible():
@@ -150,7 +150,7 @@ def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
     ]
     with ng.TaskManager():
         irons = [MeshSoftIron(mesh, mu_r=20.0) for mesh in meshes]
-    top = radia.ObjCnt(irons)
+    top = radia.Compound(irons)
 
     assert _radsolve.registered_iron_count(top) == 2
     assert _radsolve.is_hdiv_eligible(top)

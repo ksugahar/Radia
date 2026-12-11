@@ -50,7 +50,7 @@ def test_dipole_magnet():
 	print(f"   Lower pole created: ID={lower}")
 
 	# Create container
-	container = radia.ObjCnt([upper, lower])
+	container = radia.Compound([upper, lower])
 	print(f"   Container created: ID={container}")
 
 	# Calculate field in the gap
@@ -107,7 +107,7 @@ def test_quadrupole():
 	p4.magnetization = [1000, 0, 0]
 	poles.append(p4)
 
-	container = radia.ObjCnt(poles)
+	container = radia.Compound(poles)
 	print(f"   Quadrupole created with 4 poles")
 
 	# Calculate field along X-axis

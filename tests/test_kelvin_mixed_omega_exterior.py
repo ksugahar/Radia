@@ -85,7 +85,7 @@ def _coil():
         builder = builder.add_arc(COIL_RADIUS, 90.0)
     if not builder.is_closed or builder.gap > 1.0e-12:
         raise RuntimeError("test coil path is open by %.3e m" % builder.gap)
-    return radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.05))
+    return radia.Compound(builder.to_radia(arc_max_segment_length=0.05))
 
 
 def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,

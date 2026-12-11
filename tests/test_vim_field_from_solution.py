@@ -394,7 +394,7 @@ def test_sphere_end_to_end_and_fail_loud():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05)).GenerateMesh(maxh=0.02))
     iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, 4e-7 * np.pi * 1000.0])
-    top = radia.ObjCnt([iron, bkg])
+    top = radia.Compound([iron, bkg])
     res = radia.Solve(top)
     assert "gfM" in res
     assert "_field_evaluator" in res

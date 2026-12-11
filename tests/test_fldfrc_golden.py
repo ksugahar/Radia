@@ -103,7 +103,7 @@ def test_magnet_pair_matches_independent_box_surface_integral():
 
     lower = radia.magnet_box([0.0, 0.0, -offset], sides, magnetization)
     upper = radia.magnet_box([0.0, 0.0, +offset], sides, magnetization)
-    system = radia.ObjCnt([lower, upper])
+    system = radia.Compound([lower, upper])
 
     # Independent reference: closed box in the air around the upper magnet.
     points, normals, areas = _box_surface_quadrature(

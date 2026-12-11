@@ -217,7 +217,7 @@ class TestMemoryManagement:
 			objects.append(mag)
 
 		# Create container
-		cnt = radia.ObjCnt(objects)
+		cnt = radia.Compound(objects)
 
 		# Should be able to compute field
 		H = radia.Field(cnt, 'h', [500, 0, 20])
