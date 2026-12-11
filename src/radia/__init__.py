@@ -425,3 +425,23 @@ from .lamination import laminated_mu_eff  # noqa: E402,F401
 
 # Register the HYPRE-free H1 AMG name in every fresh NGSolve process.
 from . import _preconditioners  # noqa: E402,F401
+
+
+from .planar_materials import PrandtlIshlinskiiMaterial
+
+
+def SolveHysteresis(mesh, h_steps, play=None, material=None, *, leaf=64, **kwargs):
+    """Solve a magnetic field history on a planar or 3D mesh."""
+    if any(name.startswith("_") for name in kwargs):
+        raise TypeError("SolveHysteresis cannot accept private solver options")
+    if mesh.dim == 2:
+        from .planar_hysteresis import _solve_hysteresis_demag
+        if play is not None or not isinstance(material, PrandtlIshlinskiiMaterial):
+            raise NotImplementedError("Planar hysteresis requires a uniaxial PrandtlIshlinskiiMaterial")
+        if leaf != 64:
+            raise ValueError("The planar dense solver does not use leaf size")
+        return _solve_hysteresis_demag(mesh, material, h_steps, **kwargs)
+    if mesh.dim != 3:
+        raise NotImplementedError("Hysteresis requires a planar or 3D mesh")
+    from .vim._hysteresis import SolveHysteresis as solve_hdiv
+    return solve_hdiv(mesh, h_steps, play, material, leaf=leaf, **kwargs)

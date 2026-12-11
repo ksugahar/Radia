@@ -12,14 +12,14 @@ moment operator amplifies loop content (loops are its near-null space, scaled
 by chi on inversion), and the loop |M| fraction measured on such operators
 was 5-40% at mu_r 1e3-1e4.
 
-Harness: a faithful mirror of vim.SolveHysteresis's Hantila iteration with one
+Harness: a faithful mirror of radia.SolveHysteresis's Hantila iteration with one
 lever -- before every material evaluation the element-averaged magnetization
 is polluted by an exact-loop field (seeded z0 in ker(B), element-averaged):
 
     M_fed = M_el + eps * (rms(M_el)/rms(L_el)) * L_el
 
 so eps IS the relative loop fraction fed to the law.  The eps = 0 leg must
-match the production vim.SolveHysteresis result (fidelity gate) -- this also
+match the production radia.SolveHysteresis result (fidelity gate) -- this also
 self-polices harness drift: if the production iteration changes, eps = 0
 fails first.  Material: the committed real K=40 Potter-Schmulian play fixture.
 
@@ -47,6 +47,7 @@ import scipy.sparse as sp                               # noqa: E402
 import ngsolve as ng                                    # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh         # noqa: E402
 
+import radia
 import radia.vim as vim                                 # noqa: E402
 from radia.vim._hysteresis import (PlayHysteresisMaterial,      # noqa: E402
                                    _solve_pointwise_B, MU0)
@@ -196,7 +197,7 @@ def test_loop_pollution_corrupts_binput_hysteresis():
         mesh = MakeStructured3DMesh(hexes=True, nx=NX, ny=NX, nz=NX,
                                     mapping=lambda x, y, z: (x - .5, y - .5, z - .5))
 
-        ref = vim.SolveHysteresis(mesh, h_steps,
+        ref = radia.SolveHysteresis(mesh, h_steps,
                                   material=PlayHysteresisMaterial(K, eta, tables))
         Hz = np.array([s["H_avg"][2] for s in ref["steps"]])
         Bz = np.array([s["B_avg"][2] for s in ref["steps"]])
@@ -232,7 +233,7 @@ def test_loop_pollution_corrupts_binput_hysteresis():
     c0 = by_eps[0.0]
     assert c0["status"] == "ok"
     assert abs(c0["area"] - area_ref) / area_ref < 2e-3, (
-        "harness drifted from vim.SolveHysteresis (eps=0 area %.6f vs %.6f)"
+        "harness drifted from radia.SolveHysteresis (eps=0 area %.6f vs %.6f)"
         % (c0["area"], area_ref))
     assert abs(c0["b_peak"] - bpk_ref) / bpk_ref < 2e-3
 

@@ -1,5 +1,5 @@
 """Golden lock for the SHARED 2D play-hysteresis demag (radia.planar_hysteresis + the
-planar_materials.PlayHysteresis operator) on the direct-N + Newton framework.
+PrandtlIshlinskiiMaterial operator) on the direct-N + Newton framework.
 
 Gates: play tangent (chi_inc == finite-diff); anhysteretic limit (eta=0 == linear demag); the full
 direct-N Newton disk loop == the independent scalar reference M = play(H_ext - D M), D=1/2; 2nd-cycle
@@ -13,8 +13,7 @@ pytest.importorskip("netgen")
 from netgen.geom2d import SplineGeometry
 
 import radia.planar_aniso as pa
-import radia.planar_hysteresis as ph
-from radia.planar_materials import PlayHysteresis
+import radia
 
 ETA = [0.1, 0.3, 0.6, 1.0, 1.6]
 W = [3.0, 2.0, 1.2, 0.6, 0.2]                 # sum = 7 -> anhysteretic chi0 = 7
@@ -45,7 +44,7 @@ def _scalar_ref(play, H_seq, D=0.5):
 
 
 def test_play_tangent():
-    play = PlayHysteresis(ETA, W)
+    play = radia.PrandtlIshlinskiiMaterial(ETA, W)
     p = play.advance(np.array([0.3]), play.fresh_state(1))
     H = np.array([0.5]); dh = 1e-6
     fd = (play.M(H + dh, p)[0] - play.M(H - dh, p)[0]) / (2 * dh)
@@ -54,32 +53,32 @@ def test_play_tangent():
 
 
 def test_anhysteretic_limit_is_linear_demag():
-    play = PlayHysteresis(np.zeros(3), [2.0, 3.0, 2.0])       # eta=0 -> chi = 7 anhysteretic
+    play = radia.PrandtlIshlinskiiMaterial(np.zeros(3), [2.0, 3.0, 2.0])       # eta=0 -> chi = 7 anhysteretic
     with ng.TaskManager():
         d = _disk(0.3)
-        r = ph.solve_hysteresis_demag(d, play, [1.0])         # single step, virgin
+        r = radia.SolveHysteresis(d, [1.0], material=play)         # single step, virgin
     cl = 7.0 / (1 + 7.0 / 2)
     assert abs(r["M_avg"][0] - cl) / cl < 1e-3, (r["M_avg"][0], cl)
 
 
 def test_full_loop_matches_scalar_reference():
-    play_full = PlayHysteresis(ETA, W)
-    play_ref = PlayHysteresis(ETA, W)
+    play_full = radia.PrandtlIshlinskiiMaterial(ETA, W)
+    play_ref = radia.PrandtlIshlinskiiMaterial(ETA, W)
     H = 3.0 * np.sin(np.linspace(0, 2 * np.pi, 49))
     with ng.TaskManager():
         d = _disk(0.3)
-        r = ph.solve_hysteresis_demag(d, play_full, H)
+        r = radia.SolveHysteresis(d, H, material=play_full)
     Mref = _scalar_ref(play_ref, H)
     rel = np.max(np.abs(r["M_avg"] - Mref)) / np.max(np.abs(Mref))
     assert rel < 1e-3, rel                                    # full N-Newton == 1D reference
 
 
 def test_loop_closes_second_cycle_and_has_hysteresis():
-    play = PlayHysteresis(ETA, W)
+    play = radia.PrandtlIshlinskiiMaterial(ETA, W)
     H = 3.0 * np.sin(np.linspace(0, 4 * np.pi, 97))           # 2 cycles
     with ng.TaskManager():
         d = _disk(0.3)
-        r = ph.solve_hysteresis_demag(d, play, H)
+        r = radia.SolveHysteresis(d, H, material=play)
     M = r["M_avg"]
     # cycle-2 closes: the state is periodic after the first cycle (compare the two half-way points)
     q = len(H) // 4
@@ -93,8 +92,8 @@ def test_loop_closes_second_cycle_and_has_hysteresis():
 
 def test_newton_fail_loud():
     """Newton fails loud if it cannot converge (No-Fallbacks)."""
-    play = PlayHysteresis(ETA, W)
+    play = radia.PrandtlIshlinskiiMaterial(ETA, W)
     with ng.TaskManager():
         d = _disk(0.4)
         with pytest.raises(RuntimeError, match="did NOT converge"):
-            ph.solve_hysteresis_demag(d, play, [2.0], newton_maxit=1, newton_tol=1e-14)
+            radia.SolveHysteresis(d, [2.0], material=play, newton_maxit=1, newton_tol=1e-14)

@@ -248,10 +248,10 @@ def _normalize_h_steps(h_steps):
             raw_steps = list(h_steps)
         except TypeError as exc:
             raise ValueError(
-                "vim.SolveHysteresis: h_steps must be a sequence of 3-vectors or "
+                "radia.SolveHysteresis: h_steps must be a sequence of 3-vectors or "
                 "3D NGSolve CoefficientFunctions") from exc
     if not raw_steps:
-        raise ValueError("vim.SolveHysteresis: h_steps must contain at least one step")
+        raise ValueError("radia.SolveHysteresis: h_steps must contain at least one step")
 
     normalized = []
     for index, value in enumerate(raw_steps):
@@ -266,7 +266,7 @@ def _normalize_h_steps(h_steps):
             continue
         if getattr(value, "dim", None) != 3:
             raise ValueError(
-                "vim.SolveHysteresis: step %d must be a 3-vector or a 3D "
+                "radia.SolveHysteresis: step %d must be a 3-vector or a 3D "
                 "NGSolve CoefficientFunction" % index)
         normalized.append((value, None, "CoefficientFunction(step=%d)" % index))
     return normalized
@@ -291,7 +291,7 @@ def _solve_pointwise_B(material, states, M, B0, tol=1e-12, maxit=200):
             return B, H
     worst = int(np.argmax(d))
     raise RuntimeError(
-        "vim.SolveHysteresis: pointwise B-inversion did not converge in %d fixed-point "
+        "radia.SolveHysteresis: pointwise B-inversion did not converge in %d fixed-point "
         "iterations (worst element %d, |M|=%.3e A/m).  B -> mu0*(H(B)+M) contracts at "
         "rate ~mu0*dH/dB, so deep saturation (differential mu_r -> 1) legitimately "
         "needs many iterations -- raise maxit for such drives; mu0*dH/dB >= 1 "
@@ -317,7 +317,7 @@ class _QuadratureCoupling:
         self.sample_field = ng.GridFunction(self.source_space)
         self.npoints = int(self.scalar_space.ndof)
         if self.npoints == 0:
-            raise RuntimeError("vim.SolveHysteresis: empty BDM2 integration-rule space")
+            raise RuntimeError("radia.SolveHysteresis: empty BDM2 integration-rule space")
 
         trial = self.source_space.TrialFunction()
         test = fes.TestFunction()
@@ -424,26 +424,26 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     C++ field evaluator satisfy `vim.FieldFromSolution(result, points)`.
     """
     if mesh.dim != 3:
-        raise ValueError("vim.SolveHysteresis: 3D meshes only (the 2D planar hysteresis "
+        raise ValueError("radia.SolveHysteresis: 3D meshes only (the 2D planar hysteresis "
                          "coupling is a separate increment)")
     _vtx = {len(el.vertices) for el in mesh.Elements(ng.VOL)}
     if _vtx not in ({4}, {8}, {6}):
         raise ValueError(
-            "vim.SolveHysteresis supports a pure-TET (4-vertex), pure-HEX (8-vertex), or "
+            "radia.SolveHysteresis supports a pure-TET (4-vertex), pure-HEX (8-vertex), or "
             "pure-WEDGE (6-vertex) mesh; got vertex counts %s." % sorted(_vtx))
     order = int(order)
     validate_hdiv_configuration(mesh.dim, _vtx, order, mesh.GetCurveOrder())
     if state_quadrature_order is not None and order != 2:
         raise ValueError(
-            "vim.SolveHysteresis: state_quadrature_order is a BDM2-only setting")
+            "radia.SolveHysteresis: state_quadrature_order is a BDM2-only setting")
     if (play is None) == (material is None):
-        raise ValueError("vim.SolveHysteresis: provide EXACTLY ONE of play=(K, eta, f_k_tables) "
+        raise ValueError("radia.SolveHysteresis: provide EXACTLY ONE of play=(K, eta, f_k_tables) "
                          "or material=<duck-typed B-input material>")
     if play is not None:
         material = PlayHysteresisMaterial(*play)
     h_step_records = _normalize_h_steps(h_steps)
     if initial_b_path is not None and initial_state is not None:
-        raise ValueError("vim.SolveHysteresis: initial_b_path and initial_state are mutually exclusive")
+        raise ValueError("radia.SolveHysteresis: initial_b_path and initial_state are mutually exclusive")
 
     # polarization reluctivity nu0 (H = nu0*M terms) from the material's certified
     # UPPER BOUND on dH/dB: with H = nu_B B and B = mu0 (H + M),
@@ -452,13 +452,13 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     if nu0 is None:
         x = _MU0 * float(material.nu_bound())
         if not (0.0 < x < 1.0):
-            raise ValueError("vim.SolveHysteresis: material.nu_bound() gives "
+            raise ValueError("radia.SolveHysteresis: material.nu_bound() gives "
                              "mu0*sup(dH/dB) = %.3e; the Hantila iteration needs "
                              "0 < mu0*dH/dB < 1 everywhere (differential mu_r > 1)" % x)
         nu0 = x / (1.0 - x)
     nu0 = float(nu0)
     if nu0 <= 0.0:
-        raise ValueError("vim.SolveHysteresis: nu0 must be positive (got %r)" % nu0)
+        raise ValueError("radia.SolveHysteresis: nu0 must be positive (got %r)" % nu0)
 
     # Optional out-of-range guard: a material identified only up to some |B|_max (e.g. the
     # play model's largest threshold) EXTRAPOLATES beyond it, and the demag-limited coupled
@@ -490,13 +490,13 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     if operator_reused:
         if not isinstance(_operator_cache, dict):
             raise TypeError(
-                "vim.SolveHysteresis: internal operator cache must be owned by vim.HDivSolver")
+                "radia.SolveHysteresis: internal operator cache must be owned by vim.HDivSolver")
         for key, value in cache_contract.items():
             cached = _operator_cache.get(key)
             matches = (cached is value) if key == "mesh" else (cached == value)
             if not matches:
                 raise ValueError(
-                    "vim.SolveHysteresis: prepared operator mismatch for %s "
+                    "radia.SolveHysteresis: prepared operator mismatch for %s "
                     "(cached=%r, requested=%r)" % (key, cached, value))
         fes = _operator_cache["fes"]
         H = _operator_cache["charge_gram"]
@@ -552,14 +552,14 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
                             else int(state_quadrature_order))
         if quadrature_order < 3:
             raise ValueError(
-                "vim.SolveHysteresis: BDM2 state_quadrature_order must be >= 3")
+                "radia.SolveHysteresis: BDM2 state_quadrature_order must be >= 3")
         coupling = _QuadratureCoupling(fes, quadrature_order)
         n_state_points = coupling.npoints
         constant_average = coupling.element_average(
             np.ones((n_state_points, 3), dtype=float), vol_el)
         if not np.allclose(constant_average, 1.0, rtol=1.0e-12, atol=1.0e-12):
             raise RuntimeError(
-                "vim.SolveHysteresis: BDM2 integration-rule measure does not match the mesh volume")
+                "radia.SolveHysteresis: BDM2 integration-rule measure does not match the mesh volume")
         state_layout = "quadrature"
 
         def _M_state(m_coefficients):
@@ -588,7 +588,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
         it = int(res["iters"])
         if it >= int(maxit):
             raise RuntimeError(
-                "vim.SolveHysteresis (inner W-CG): did NOT converge in %d iters (n_face=%d); "
+                "radia.SolveHysteresis (inner W-CG): did NOT converge in %d iters (n_face=%d); "
                 "tighten gram_eps or raise maxit." % (maxit, n_face))
         return np.asarray(res["m"], float), it
 
@@ -606,7 +606,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
 
     state0 = np.asarray(material.state0(), dtype=float)
     if state0.ndim != 1 or state0.size == 0 or not np.all(np.isfinite(state0)):
-        raise ValueError("vim.SolveHysteresis: material.state0() must be a finite non-empty 1D array")
+        raise ValueError("radia.SolveHysteresis: material.state0() must be a finite non-empty 1D array")
     states = np.tile(state0[None, :], (n_state_points, 1))
     B_cache = None                      # previous converged B at each material state point
     s_state = np.zeros((n_state_points, 3))
@@ -617,7 +617,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
         b_path = np.asarray(initial_b_path, dtype=float)
         if b_path.ndim != 2 or b_path.shape[1] != 3 or b_path.shape[0] < 1 or \
                 not np.all(np.isfinite(b_path)):
-            raise ValueError("vim.SolveHysteresis: initial_b_path must be a finite (n_init,3) array in T")
+            raise ValueError("radia.SolveHysteresis: initial_b_path must be a finite (n_init,3) array in T")
         for b_init in b_path:
             B_trial = np.repeat(b_init[None, :], n_state_points, axis=0)
             states = np.asarray(material.commit(B_trial, states), dtype=float)
@@ -625,30 +625,30 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
         s_state = -np.asarray(material.forward(B_cache, states), dtype=float)
     elif initial_state is not None:
         if not isinstance(initial_state, dict):
-            raise ValueError("vim.SolveHysteresis: initial_state must be the returned state dict")
+            raise ValueError("radia.SolveHysteresis: initial_state must be the returned state dict")
         try:
             states = np.asarray(initial_state["material_states"], dtype=float).copy()
             m = np.asarray(initial_state["m_coefficients"], dtype=float).copy()
             B_cache = np.asarray(initial_state["B"], dtype=float).copy()
         except KeyError as exc:
-            raise ValueError("vim.SolveHysteresis: initial_state is missing %s" % exc) from exc
+            raise ValueError("radia.SolveHysteresis: initial_state is missing %s" % exc) from exc
         expected_layout = initial_state.get("state_layout", "element-average")
         if expected_layout != state_layout:
             raise ValueError(
-                "vim.SolveHysteresis: initial state layout %r does not match %r"
+                "radia.SolveHysteresis: initial state layout %r does not match %r"
                 % (expected_layout, state_layout))
         if states.shape != (n_state_points, state0.size):
-            raise ValueError("vim.SolveHysteresis: initial material_states shape %s, expected %s" %
+            raise ValueError("radia.SolveHysteresis: initial material_states shape %s, expected %s" %
                              (states.shape, (n_state_points, state0.size)))
         if m.shape != (n_face,):
-            raise ValueError("vim.SolveHysteresis: initial m_coefficients shape %s, expected %s" %
+            raise ValueError("radia.SolveHysteresis: initial m_coefficients shape %s, expected %s" %
                              (m.shape, (n_face,)))
         if B_cache.shape != (n_state_points, 3):
-            raise ValueError("vim.SolveHysteresis: initial B shape %s, expected %s" %
+            raise ValueError("radia.SolveHysteresis: initial B shape %s, expected %s" %
                              (B_cache.shape, (n_state_points, 3)))
         if not (np.all(np.isfinite(states)) and np.all(np.isfinite(m)) and
                 np.all(np.isfinite(B_cache))):
-            raise ValueError("vim.SolveHysteresis: initial_state arrays must be finite")
+            raise ValueError("radia.SolveHysteresis: initial_state arrays must be finite")
         m_scale = max(float(initial_state.get("m_scale", 0.0)), float(np.linalg.norm(m)))
         M_initial = _M_state(m)
         H_initial = np.asarray(material.forward(B_cache, states), dtype=float)
@@ -710,7 +710,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             d_prev = d_now
         else:
             raise RuntimeError(
-                "vim.SolveHysteresis: step %d (H_ext=%s) did NOT converge -- rel step %.2e > "
+                "radia.SolveHysteresis: step %d (H_ext=%s) did NOT converge -- rel step %.2e > "
                 "nl_tol %.1e after %d polarization iters.  The Hantila iteration contracts "
                 "only when nu0 upper-bounds the material's dH/dM -- raise nu0 (is "
                 "material.nu_bound() a true upper bound for this drive?), or reduce the "
@@ -722,7 +722,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             b_peak = float(np.max(np.linalg.norm(B_cache, axis=1)))
             if b_peak > b_max * (1.0 + 1e-6):
                 raise RuntimeError(
-                    "vim.SolveHysteresis: step %d (H_ext=%s) drove |B|=%.3f T past the material's "
+                    "radia.SolveHysteresis: step %d (H_ext=%s) drove |B|=%.3f T past the material's "
                     "identified range b_max=%.3f T -- the material law would be EXTRAPOLATED there. "
                     "Reduce the applied field so peak |B| stays <= b_max, or supply a material "
                     "identified to higher B."

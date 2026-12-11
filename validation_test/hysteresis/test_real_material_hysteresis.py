@@ -30,6 +30,7 @@ pytest.importorskip("ngsolve")
 import ngsolve as ng                                    # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh         # noqa: E402
 
+import radia
 import radia.vim as vim                                 # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -82,7 +83,7 @@ def test_real_material_coupled_loop_matches_intrinsic():
     h_steps, n0 = _drive(H0=16.0e3, n_branch=48)     # in-range (~0.8 T, under b_max=1.9 T)
     with ng.TaskManager():
         mesh = _rod()
-        res = vim.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
 
     Hz = np.array([s["H_avg"][2] for s in res["steps"]])
     Bz = np.array([s["B_avg"][2] for s in res["steps"]])
@@ -115,7 +116,7 @@ def test_real_material_spatial_loss_nonuniform():
     with ng.TaskManager():
         mesh = MakeStructured3DMesh(hexes=True, nx=N, ny=N, nz=N,
                                     mapping=lambda x, y, z: (x - 0.5, y - 0.5, z - 0.5))
-        res = vim.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
         vol_el = np.asarray(ng.Integrate(ng.CoefficientFunction(1.0), mesh, element_wise=True), float)
 
     steps = res["steps"][n0:]

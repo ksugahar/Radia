@@ -68,8 +68,8 @@ well-conditioned for realistic `chi`.
     "hysteresis": """\
 # 2D Play-Hysteresis Demag
 
-`radia.planar_materials.PlayHysteresis` and
-`radia.planar_hysteresis.solve_hysteresis_demag(...)` implement a
+`radia.PrandtlIshlinskiiMaterial` and
+`radia.SolveHysteresis(mesh, h_steps, material=...)` implement a
 Prandtl-Ishlinskii style play operator on the shared direct-N demag operator.
 The incremental susceptibility is non-negative, so Newton on the shared
 operator stays well-conditioned; failures raise instead of falling back.
