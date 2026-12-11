@@ -5,7 +5,7 @@
 Locks the 2026-08-07 fix.  ``CoilSegment.euler_angles`` holds the NEGATED
 intrinsic ZXZ angles (a, b, c) of ``orientation``, so the local->world
 rotation is ``Rz(ea[2]) Rx(ea[1]) Rz(ea[0])`` -- which is exactly what
-``to_radia`` composes (TrfCmbR chains to the right).  The three
+``to_radia`` composes (transformations compose on the right).  The three
 ``to_occ_shape`` implementations applied the same three angles in the
 OPPOSITE order, i.e. ``Rz(ea[0]) Rx(ea[1]) Rz(ea[2])``.  Swapping the two
 Z angles is NOT the inverse rotation; it coincides with the correct one

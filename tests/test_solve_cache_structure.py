@@ -30,7 +30,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
     if mutation == "membership":
         radia.ObjAddToCnt(inner, [source])
     elif mutation == "transform":
-        radia.TrfOrnt(source, radia.TrfTrsl([3, 0, 0]))
+        source.Move([3, 0, 0])
     else:
         radia.MatApl(source, radia.LinearMaterial(1.7))
         with pytest.raises(RuntimeError, match="Mesh-less soft iron"):

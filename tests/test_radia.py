@@ -145,12 +145,12 @@ def test_transformation():
 	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
 
 	# Create translation transformation
-	trans = radia.TrfTrsl([10, 0, 0])
+	trans = radia.Translation([10, 0, 0])
 	print(f"[OK] SUCCESS: Created translation transformation")
-	assert trans > 0
+	assert isinstance(trans, radia.Transformation)
 
 	# Apply transformation
-	radia.TrfOrnt(block, trans)
+	block.Transform(trans)
 	print(f"[OK] SUCCESS: Applied transformation to object")
 
 @pytest.mark.basic

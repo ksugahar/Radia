@@ -357,11 +357,9 @@ Fixes that WORK (all in the matured runs):
   BDDC-preconditioned CG -- `Preconditioner(a, "bddc")` + `c.Update()` AFTER
   `a.Assemble()` + `solvers.CG(...)`, with a small eps (~1e-6 on the mass
   block) to keep BDDC well-conditioned on the air-singular operator.
-- **`rad.TrfOrnt` does NOT move an object for `rad.Field`** (no-op, returns 1
-  -> every pose yields an identical field, a spurious "rank-1" source).  Move
-  the magnet via the eval-frame transform
-  `rad.FieldCoefficient(obj,'a'|'b', origin=, u_axis=, v_axis=, w_axis=)`, or
-  rebuild the magnet at the new pose.
+- Use the owning object's `Move` or `Transform` method for a physical pose update.
+  For repeated evaluation with pose-dependent coordinates, use the frame parameters
+  of `radia.FieldCoefficient`.
 - **`rad.Field` inside a `FieldCoefficient` CF is NOT thread-safe under
   `TaskManager`** (the C++ field eval crashes).  Project the Radia source and
   assemble its LinearForm loads SERIALLY; wrap only the conductor-FES
