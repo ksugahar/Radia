@@ -65,10 +65,10 @@ def test_field_integral_handles_multiple_vector_selectors(repeats):
     """Guards: a combined integral selector can return more than three values."""
     magnet = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
     start, stop = [2, 0, 1], [3, 0, 1]
-    expected = radia.FldInt(magnet, "fin", "ib", start, stop) + radia.FldInt(
-        magnet, "fin", "ih", start, stop
+    expected = radia.IntegrateField(magnet, "b", start, stop) + radia.IntegrateField(
+        magnet, "h", start, stop
     )
-    actual = radia.FldInt(magnet, "fin", "ibih" * repeats, start, stop)
+    actual = radia.IntegrateField(magnet, "bh" * repeats, start, stop)
     np.testing.assert_allclose(actual, expected * repeats, rtol=1e-7, atol=1e-10)
 
 def test_material_response_handles_repeated_components():

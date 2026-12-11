@@ -532,7 +532,7 @@ field_values = radia.FldLst(obj, 'bz', start, end, n_points, 'arg')
 ## Field Integration
 
 ```python
-flux = radia.FldInt(obj, component, start, end, axis)
+field_integral = radia.IntegrateField(obj, component, start, end)
 ```
 
 ## Visualization (NGSolve-Through)
