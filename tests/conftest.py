@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pytest
 
+# Bind repository maintenance tools before tests that prepend package paths.
+import tools  # noqa: F401
+
 _SOURCE_ONLY = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
 if _SOURCE_ONLY:
     class _RejectNativeImports:
@@ -246,7 +249,7 @@ def pytest_configure(config):
                                    in sorted(_MISSING_REQUIRED.items())),
                    os.linesep, ALLOW_PARTIAL_ENV))
     threads = os.environ.get("RADIA_TEST_NGSOLVE_THREADS")
-    if threads is not None:
+    if threads is not None and not _SOURCE_ONLY and "ngsolve" not in _MISSING_REQUIRED:
         import ngsolve as ng
         ng.SetNumThreads(int(threads))
     config.addinivalue_line("markers", "basic: Basic functionality tests (fast)")
@@ -257,6 +260,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "golden: Golden/reference tests separated from the simple CI gate")
     config.addinivalue_line("markers", "benchmark: Performance benchmarks")
     config.addinivalue_line("markers", "ngsolve: Tests requiring NGSolve")
+    config.addinivalue_line("markers", "gpu_device: Requires the Radia GPU artifact and device")
     config.addinivalue_line("markers", "validation: Heavy validation_test suite")
 
 
@@ -289,9 +293,18 @@ def project_root():
 
 # ---------------------------------------------------------------
 # Auto-markers
+# Enable device cases only in the explicit device lane.
+def pytest_addoption(parser):
+    parser.addoption("--radia-gpu-device", action="store_true",
+                     help="include Radia GPU device cases")
 # ---------------------------------------------------------------
 def pytest_collection_modifyitems(config, items):
     """Add markers based on test location."""
+    if not config.getoption("--radia-gpu-device"):
+        device = [item for item in items if item.get_closest_marker("gpu_device")]
+        if device:
+            config.hook.pytest_deselected(items=device)
+            items[:] = [item for item in items if not item.get_closest_marker("gpu_device")]
     for item in items:
         nodeid = item.nodeid.replace("\\", "/")
         if "golden" in nodeid.lower():

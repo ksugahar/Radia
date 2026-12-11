@@ -31,6 +31,7 @@ NAMED_FILE = "tests/test_hdiv_environment_policy.py"
 def _pytest(args, broken=None, allow_partial=False):
     """Run pytest with `broken` shadowed by a module that fails on import."""
     env = dict(os.environ)
+    env["RADIA_TEST_NGSOLVE_THREADS"] = "1"
     if broken is not None:
         shadow = tempfile.mkdtemp()
         pathlib.Path(shadow, broken + ".py").write_text(

@@ -20,7 +20,7 @@ from validation_test.hmatrix_cuda.hdiv_hdf5 import write_hdiv_h5
 
 @pytest.mark.parametrize("family", ["pyramid", "tet-pyramid-hex"])
 @pytest.mark.parametrize("order", [1, 2])
-def test_ng_pyramid_mapped_material_mass(tmp_path, record_property, family, order):
+def test_ng_pyramid_mapped_material_mass(tmp_path, request, family, order):
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
     from radia.gpu import _native
@@ -52,15 +52,15 @@ def test_ng_pyramid_mapped_material_mass(tmp_path, record_property, family, orde
             staging.close()
         with pytest.raises(ValueError,match="closed"):
             staging.quadrature()
-        record_property("dofs",fes.ndof)
-        record_property("points",len(payload["weights"]))
+        request.node.user_properties.append(("dofs", fes.ndof))
+        request.node.user_properties.append(("points", len(payload["weights"])))
         E = csc_matrix((payload["evaluation_values"], payload["evaluation_row_indices"],
             payload["evaluation_column_offsets"]), shape=(payload["evaluation_rows"], fes.ndof)).tocsr()
         E.sort_indices()
         weights = np.ascontiguousarray(payload["weights"])
         assert np.all(weights > 0) and np.isfinite(weights).all()
         relative_mass = float(sparse_norm(E.T@diags(np.tile(weights, 3))@E-M)/sparse_norm(M))
-        record_property("relative_mass_error",relative_mass)
+        request.node.user_properties.append(("relative_mass_error", relative_mass))
         assert relative_mass <= 1e-11
         assert np.max(np.abs((E@x).reshape(3,-1).T-[.3,-.7,1.1])) <= 1e-11
         # Analytic H(M)=2*M reference for the standalone MEX publisher exchange below.
