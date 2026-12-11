@@ -197,7 +197,7 @@ class TestContainer:
         t1 = radia.Tetrahedron(vertices1, [0, 0, 954930])
         t2 = radia.Tetrahedron(vertices2, [0, 0, 954930])
 
-        container = radia.ObjCnt([t1, t2])
+        container = radia.Compound([t1, t2])
         assert container > 0
 
         # Field from container should be sum of individual fields
@@ -215,7 +215,7 @@ class TestContainer:
         tetra = radia.Tetrahedron(tetra_verts, [0, 0, 954930])
         hex_obj = radia.Hexahedron(hex_verts, [0, 0, 954930])
 
-        container = radia.ObjCnt([tetra, hex_obj])
+        container = radia.Compound([tetra, hex_obj])
         assert container > 0
 
         B = radia.Field(container, 'b', [0.15, 0, 0.2])

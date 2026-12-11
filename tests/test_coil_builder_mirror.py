@@ -182,9 +182,9 @@ def test_mirror_xy_pair_midplane_field():
 		lower = upper.mirror('xy')
 		explicit_lower = build_racetrack(-z0)
 
-		bz_up = radia.Field(radia.ObjCnt(upper.to_radia()), 'bz', [0, 0, 0])
-		bz_lo = radia.Field(radia.ObjCnt(lower.to_radia()), 'bz', [0, 0, 0])
-		bz_ex = radia.Field(radia.ObjCnt(explicit_lower.to_radia()), 'bz', [0, 0, 0])
+		bz_up = radia.Field(radia.Compound(upper.to_radia()), 'bz', [0, 0, 0])
+		bz_lo = radia.Field(radia.Compound(lower.to_radia()), 'bz', [0, 0, 0])
+		bz_ex = radia.Field(radia.Compound(explicit_lower.to_radia()), 'bz', [0, 0, 0])
 		print(f"  Bz(0,0,0): upper={bz_up:.6e}  mirror-lower={bz_lo:.6e}  "
 			f"explicit-lower={bz_ex:.6e}")
 		assert abs(bz_up) > 1e-6, "upper coil field unexpectedly small"
@@ -194,7 +194,7 @@ def test_mirror_xy_pair_midplane_field():
 		assert abs(bz_lo - bz_ex) < FIELD_REL_TOL * abs(bz_ex), (
 			"mirror('xy') lower != explicitly rebuilt lower loop at -z")
 
-		pair = radia.ObjCnt(upper.to_radia() + lower.to_radia())
+		pair = radia.Compound(upper.to_radia() + lower.to_radia())
 		b0 = radia.Field(pair, 'bz', [0, 0, 0])
 		assert abs(b0 - 2.0 * bz_up) < FIELD_REL_TOL * abs(b0), (
 			"pair central Bz must be twice the single-coil value")
