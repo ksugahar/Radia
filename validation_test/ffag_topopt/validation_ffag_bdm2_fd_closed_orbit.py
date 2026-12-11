@@ -139,7 +139,7 @@ def run_validation(args):
 
     import radia
     from radia.ffag_topopt import recover_periodic_planar_closed_orbit_native
-    from radia.isochronous_topopt import MU0
+    from radia import MU0
 
     print("[1/6] Building explicit full-ring BDM2 F/D source mesh", flush=True)
     cell_angle = 2.0 * math.pi / args.fold

@@ -40,7 +40,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve
-from radia.biot_savart import h_segments_batch, MU0
+from radia import MU0
+from radia.biot_savart import h_segments_batch
 
 
 # --------------------------------------------------------------------------

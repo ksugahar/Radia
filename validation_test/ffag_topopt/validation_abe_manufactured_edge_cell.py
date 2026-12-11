@@ -57,7 +57,8 @@ def run(args):
         build_multi_orbit_field_response_matrix,
     )
     from radia.ffag_topopt import build_ffag_cell_target_family
-    from radia.isochronous_topopt import MU0, uniform_field_load
+    from radia import MU0
+    from radia.isochronous_topopt import uniform_field_load
     from radia.topology_optimization import (
         hdiv_mmm_removal_group_responses,
         linearize_hdiv_mmm_element_generation,

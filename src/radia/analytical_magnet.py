@@ -47,7 +47,7 @@ from typing import List, Tuple
 
 # Physical constants
 PI = np.pi
-MU0 = 4.0 * np.pi * 1.0e-7  # H/m
+from radia import MU0 as _MU0
 
 
 # =============================================================================
@@ -88,7 +88,7 @@ class SphericalMagnet:
         self.radius = diameter / 2.0
         self.magnetization = np.array(magnetization, dtype=float)
         # Polarization J = mu0 * M [T]
-        self.polarization = MU0 * self.magnetization
+        self.polarization = _MU0 * self.magnetization
 
     def get_B(self, point: List[float]) -> List[float]:
         """
@@ -140,10 +140,10 @@ class SphericalMagnet:
 
         if r < self.radius:
             # Inside: H = B/mu0 - M
-            return list(B / MU0 - self.magnetization)
+            return list(B / _MU0 - self.magnetization)
         else:
             # Outside: H = B/mu0
-            return list(B / MU0)
+            return list(B / _MU0)
 
     def get_A(self, point: List[float]) -> List[float]:
         """
@@ -169,13 +169,13 @@ class SphericalMagnet:
 
         if r_m < radius_m:
             # Inside sphere: A = (mu0/3) * (M x r)
-            A = (MU0 / 3.0) * np.cross(self.magnetization, r_vec_m)
+            A = (_MU0 / 3.0) * np.cross(self.magnetization, r_vec_m)
         else:
             # Outside sphere: dipole field A = (mu0/4*pi) * (m x r) / r^3
             if r_m < 1e-15:
                 A = np.array([0.0, 0.0, 0.0])
             else:
-                A = (MU0 / (4.0 * PI)) * np.cross(m, r_vec_m) / (r_m ** 3)
+                A = (_MU0 / (4.0 * PI)) * np.cross(m, r_vec_m) / (r_m ** 3)
 
         return list(A)
 
@@ -355,7 +355,7 @@ class CuboidMagnet:
         self.half_dim = self.dimensions / 2.0
         self.magnetization = np.array(magnetization, dtype=float)
         # Polarization J = mu0 * M [T]
-        self.polarization = MU0 * self.magnetization
+        self.polarization = _MU0 * self.magnetization
 
     def _is_inside(self, point: np.ndarray) -> bool:
         """Check if point is inside the cuboid."""
@@ -413,10 +413,10 @@ class CuboidMagnet:
 
         if self._is_inside(p):
             # Inside: H = B/mu0 - M
-            return list(B / MU0 - self.magnetization)
+            return list(B / _MU0 - self.magnetization)
         else:
             # Outside: H = B/mu0
-            return list(B / MU0)
+            return list(B / _MU0)
 
     def get_A(self, point: List[float]) -> List[float]:
         """
@@ -470,7 +470,7 @@ class CuboidMagnet:
         M = self.magnetization  # [A/m]
 
         Ax, Ay, Az = 0.0, 0.0, 0.0
-        pf = MU0 / (4.0 * PI)
+        pf = _MU0 / (4.0 * PI)
 
         # Mz contribution: surface currents on 4 side faces
         # K = M x n = (0,0,Mz) x n
@@ -588,7 +588,7 @@ class CuboidMagnet:
         r4 = np.sqrt((x - a)**2 + (y + b)**2 + z**2)
 
         # Prefactor
-        pf = MU0 * I / (4.0 * PI)
+        pf = _MU0 * I / (4.0 * PI)
 
         # Ax contribution (from y-directed segments at y = +b and y = -b)
         # Segment at y = +b: from (-a, +b) to (+a, +b) -> contributes to Ax
@@ -623,7 +623,7 @@ class CuboidMagnet:
         r3 = np.sqrt(x**2 + (y + b)**2 + (z + c)**2)
         r4 = np.sqrt(x**2 + (y - b)**2 + (z + c)**2)
 
-        pf = MU0 * I / (4.0 * PI)
+        pf = _MU0 * I / (4.0 * PI)
 
         num_y = (r1 + b - y + eps) * (r2 + b + y + eps)
         den_y = (r3 + b + y + eps) * (r4 + b - y + eps)
@@ -654,7 +654,7 @@ class CuboidMagnet:
         r3 = np.sqrt((x + a)**2 + y**2 + (z + c)**2)
         r4 = np.sqrt((x - a)**2 + y**2 + (z + c)**2)
 
-        pf = MU0 * I / (4.0 * PI)
+        pf = _MU0 * I / (4.0 * PI)
 
         num_z = (r1 + c - z + eps) * (r2 + c - z + eps)
         den_z = (r3 + c + z + eps) * (r4 + c + z + eps)
@@ -833,8 +833,8 @@ class CurrentLoop:
         Hr, Hz = self._field_cylindrical(rho, z)
 
         # Convert H to B: B = mu0 * H
-        Br = MU0 * Hr
-        Bz = MU0 * Hz
+        Br = _MU0 * Hr
+        Bz = _MU0 * Hz
 
         # Convert to Cartesian (Bphi = 0 by symmetry)
         Bx_local = Br * np.cos(phi)
@@ -862,7 +862,7 @@ class CurrentLoop:
             [Hx, Hy, Hz] H-field in A/m
         """
         B = self.get_B(point)
-        return [B[0] / MU0, B[1] / MU0, B[2] / MU0]
+        return [B[0] / _MU0, B[1] / _MU0, B[2] / _MU0]
 
     def _vector_potential_cylindrical(self, rho: float, z: float) -> float:
         """
@@ -918,7 +918,7 @@ class CurrentLoop:
         E_val = ellipe(k_sq)
 
         # Standard formula: A_phi = (mu0*I / pi) * sqrt(a/rho) * [(1 - k^2/2)*K - E] / k
-        factor = (MU0 * I / PI) * np.sqrt(a / rho_m)
+        factor = (_MU0 * I / PI) * np.sqrt(a / rho_m)
         bracket = ((1.0 - k_sq / 2.0) * K_val - E_val) / k
 
         A_phi = factor * bracket

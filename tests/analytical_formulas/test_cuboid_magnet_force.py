@@ -9,7 +9,8 @@ import math
 import numpy as np
 import pytest
 
-from radia.analytical_formulas.cuboid_magnet_force import MU0, cuboid_magnet_force
+from radia import MU0
+from radia.analytical_formulas.cuboid_magnet_force import cuboid_magnet_force
 
 
 def _charge_quadrature(J1, s1, J2, s2, d, n=40):

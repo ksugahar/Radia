@@ -41,8 +41,8 @@ import time
 import numpy as np
 import ngsolve as ng
 
-MU0 = 4.0e-7 * math.pi
-NU0 = 1.0 / MU0
+from radia import MU0 as _MU0
+NU0 = 1.0 / _MU0
 
 
 def _sparsesolv():

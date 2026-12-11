@@ -16,10 +16,12 @@ from dataclasses import dataclass
 import ngsolve as ng
 import numpy as np
 
-from .force import force_torque_result
-from .vim._vim2d import _PlanarDemagBody, maxwell_torque_circle
+import radia
 
-MU0 = 4.0e-7 * np.pi
+from .force import force_torque_result
+from .vim._vim2d import _PlanarDemagBody
+
+from radia import MU0 as _MU0
 
 
 def _rotation(angle: float) -> np.ndarray:
@@ -92,9 +94,9 @@ class HDivReducedMotor:
         coefficients = self.body.solve_linear(self.chi, projected)
         magnetization_local = np.asarray(self.body.M_avg(coefficients), dtype=float)
         magnetization_global = rotation @ magnetization_local
-        coenergy = 0.5 * MU0 * float(
+        coenergy = 0.5 * _MU0 * float(
             coefficients @ (self.body.Mm @ projected)) * self.stack_length
-        torque_volume = MU0 * self.area * float(
+        torque_volume = _MU0 * self.area * float(
             magnetization_local[0] * field_local[1]
             - magnetization_local[1] * field_local[0]) * self.stack_length
         return HDivMotorState(
@@ -138,9 +140,8 @@ class HDivReducedMotor:
             return (self.source_field_global(points, state)
                     + state.field_global_A_per_m)
 
-        return self.stack_length * maxwell_torque_circle(
-            total_field, float(radius), n=int(circle_points),
-            center=tuple(self.center))
+        return self.stack_length * radia.Torque(
+            total_field, radia.Circle(self.center, radius), samples=circle_points)
 
     def virtual_work_torque(self, rotor_angle: float, field_global,
                             *, delta_angle: float = math.radians(0.25)) -> float:

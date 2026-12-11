@@ -8,7 +8,8 @@ error at this level (~0.1-0.2 % at order 4).
 import numpy as np
 import pytest
 
-from radia.analytical_formulas.spm_slotless_airgap import MU0, slotless_spm_airgap_field
+from radia import MU0
+from radia.analytical_formulas.spm_slotless_airgap import slotless_spm_airgap_field
 
 ngsolve = pytest.importorskip("ngsolve")
 
