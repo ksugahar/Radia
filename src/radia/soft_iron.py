@@ -10,9 +10,9 @@ Example::
 
     import radia
     iron = radia.SoftIron("yoke.vol", mu_r=1000)          # or bh_table=[[H,B],...]
-    coil = radia.ObjCnt(my_coilbuilder.to_radia())        # a mesh-free Biot-Savart source
-    iron.solve(source=coil)                             # mesh-backed -> HDiv-VIM
-    B = iron.field("b", [[0, 0, 0.05]])                 # total (iron + source) field, exact open bdry
+    coil = radia.Compound(my_coilbuilder.to_radia())
+    radia.Solve(iron, sources=[coil])
+    B = radia.Field(iron, "b", [[0, 0, 0.05]])
 """
 import os
 
@@ -70,7 +70,7 @@ class SoftIron:
         self.bh_table = bh_table
         self.order = int(order)
         self.result = None          # last solve() return (HDiv dict)
-        self._source = []           # last applied-field source members (for total-field queries)
+        self._solved_object = self.container
 
     def _solve_planar(self, *, H_external=(0.0, 0.0), sources=None, ngauss=6):
         from radia.planar_aniso import _solve_linear_material
@@ -138,24 +138,33 @@ class SoftIron:
         image : str, optional
             IMA mirror symmetry (e.g. ``"+x-z"``), passed to both backends.
         """
-        self._source = (list(source) if isinstance(source, (list, tuple))
-                        else ([source] if source is not None else []))
-        radia.set_demag_backend(backend)
-        try:
-            top = radia.ObjCnt([self.container] + self._source) if self._source else self.container
-            kw = {} if image is None else {"image": image}
-            self.result = radia.Solve(top, prec, maxiter, method, **kw)
-            return self.result
-        finally:
-            radia.set_demag_backend("auto")
+        return self._solve_spatial(
+            prec, maxiter, method, sources=source, image=image, demag_backend=backend,
+        )
+
+    def _solve_spatial(self, *args, sources=None, H_external=None, **kwargs):
+        if isinstance(sources, radia.Object):
+            sources = [sources]
+        elif sources is None:
+            sources = []
+        else:
+            sources = list(sources)
+        if any(not isinstance(source, radia.Object) for source in sources):
+            raise TypeError("SoftIron sources must be owning Radia objects")
+
+        top = radia.Compound([self.container, *sources]) if sources else self.container
+        if H_external is not None:
+            kwargs["H_external"] = H_external
+        self.result = radia.Solve(top, *args, **kwargs)
+        self._solved_object = top
+        return self.result
 
     def field(self, kind, points, include_source=True):
         """Field of the solved system (analytic open boundary).  ``kind`` = 'b'|'h'|'a'|'m'.
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
         if self._planar_material is not None:
             return self._field_planar(kind, points, include_source=include_source)
-        obj = (radia.ObjCnt([self.container] + self._source)
-               if include_source and self._source else self.container)
+        obj = self._solved_object if include_source else self.container
         return radia.Field(obj, kind, points)
 
     def magnetization(self):

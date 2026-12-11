@@ -249,10 +249,13 @@ if "Solve" in globals():
           - mesh-LESS surface-charge soft iron is retired and rejected by the C++ relaxation layer;
           - permanent magnets and legacy non-soft-iron operations stay on the C++ path.
         A per-call demag_backend=('hdiv'|'auto') overrides the global set_demag_backend choice."""
-        if args and isinstance(args[0], SoftIron) and args[0]._planar_material is not None:
-            if len(args) != 1:
-                raise TypeError("Planar Solve takes one positional SoftIron argument")
-            return args[0]._solve_planar(**kwargs)
+        if args and isinstance(args[0], SoftIron):
+            iron, *solve_args = args
+            if iron._planar_material is not None:
+                if solve_args:
+                    raise TypeError("Planar Solve takes one positional SoftIron argument")
+                return iron._solve_planar(**kwargs)
+            return iron._solve_spatial(*solve_args, **kwargs)
         backend_arg = kwargs.pop("demag_backend", _BACKEND_MISSING)
         backend = _demag_backend if backend_arg is _BACKEND_MISSING else _normalize_demag_backend(backend_arg)
         top = args[0] if args else None
@@ -297,8 +300,8 @@ if "Field" in globals():
         Wrap large batches in ``ngsolve.TaskManager()`` for parallel evaluation.
         Calls outside a task region run serially.
         """
-        if isinstance(obj, SoftIron) and obj._planar_material is not None:
-            return obj._field_planar(*args, **kwargs)
+        if isinstance(obj, SoftIron):
+            return obj.field(*args, **kwargs)
         try:
             from radia.vim import _radsolve
             record = _radsolve.field_solution_for(obj)
@@ -354,10 +357,25 @@ if "FieldCoefficient" in globals():
 
     def FieldCoefficient(radia_obj, field_type="b", *args, **kwargs):
         """Build an NGSolve coefficient from a Radia field source."""
-        if isinstance(radia_obj, SoftIron) and radia_obj._planar_material is not None:
-            if args or kwargs:
-                raise TypeError("Planar field coefficients do not accept mapping options")
-            return radia_obj._coefficient_planar(field_type)
+        if isinstance(radia_obj, SoftIron):
+            if radia_obj._planar_material is not None:
+                if args or kwargs:
+                    raise TypeError("Planar field coefficients do not accept mapping options")
+                return radia_obj._coefficient_planar(field_type)
+            from radia.vim import _radsolve
+            from radia.vim._field_batch import field_coefficient_from_solution
+
+            record = _radsolve.field_solution_for(radia_obj._solved_object)
+            if record is None:
+                raise ValueError("Solve SoftIron before building a field coefficient")
+            selector = str(field_type).lower()
+            if selector not in {"h", "hx", "hy", "hz"}:
+                raise NotImplementedError("3D SoftIron coefficients support H and its components")
+            result = sum(field_coefficient_from_solution(body, *args, **kwargs)
+                         for body in record["results"])
+            if source := record.get("source_object"):
+                result = result + _cpp_FieldCoefficient(source, "h")
+            return result if selector == "h" else result["xyz".index(selector[1])]
         return _cpp_FieldCoefficient(radia_obj, field_type, *args, **kwargs)
 
 
