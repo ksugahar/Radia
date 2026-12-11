@@ -76,7 +76,7 @@ import psutil
 # Radiaのインポート
 try:
     import radia
-    print(f"Radia version: {radia.UtiVer()}")
+    print(f"Radia version: {radia.__version__}")
 except ImportError as e:
     print(f"Error importing Radia: {e}")
     sys.exit(1)

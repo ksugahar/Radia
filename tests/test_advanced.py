@@ -208,7 +208,7 @@ def main():
 
 	try:
 		import radia
-		print(f"\nRadia version: {radia.UtiVer()}")
+		print(f"\nRadia version: {radia.__version__}")
 
 		tests = [
 			test_dipole_magnet,
