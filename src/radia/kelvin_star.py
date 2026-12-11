@@ -118,14 +118,14 @@ def _star_kelvin_jacobian(points, boundary, center):
     return (ratio**2)[..., None]*(np.eye(3) - 2.0*n[..., None]*(n - tangent)[..., None, :])
 
 
-def star_kelvin_nu(points, boundary, center, nu_0=NU_0):
+def _star_kelvin_nu(points, boundary, center, nu_0=NU_0):
     """The curl-curl tensor ``nu' = nu_0 J^T J / |det J|``, shape ``(..., 3, 3)``."""
     ratio, n, t = _frame(np.asarray(points, dtype=float) - np.asarray(center, dtype=float), boundary)
     cross = n[..., None]*t[..., None, :]
     return nu_0*(ratio**-2)[..., None]*(np.eye(3) - 2.0*(cross + np.swapaxes(cross, -1, -2)) + 4.0*t[..., None]*t[..., None, :])
 
 
-def star_kelvin_mu(points, boundary, center, mu_0=MU_0):
+def _star_kelvin_mu(points, boundary, center, mu_0=MU_0):
     """The scalar-potential tensor ``mu' = mu_0 J^-1 J^-T |det J|``, shape ``(..., 3, 3)``."""
     ratio, n, t = _frame(np.asarray(points, dtype=float) - np.asarray(center, dtype=float), boundary)
     cross = n[..., None]*t[..., None, :]
@@ -170,7 +170,7 @@ def star_kelvin_mu_cf(mesh, boundary, center, mu_0=MU_0, kelvin_mats=("kelvin",)
     return mesh.MaterialCF(values, default=mu_0*ng.Id(3))
 
 
-def star_kelvin_source_h_cf(field, boundary, center):
+def _star_kelvin_source_h_cf(field, boundary, center):
     """``H'(x) = s J^T H(T x)`` of an analytic source for a reduced exterior.
 
     ``field(X, Y, Z)`` returns the physical H as a 3-vector coefficient function of its coordinate arguments, so the

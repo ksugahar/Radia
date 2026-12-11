@@ -40,7 +40,7 @@ def test_axis_rule_matches_closed_forms():
     assert nodes.min() > 0.0 and nodes.max() < L
     assert weights.sum() == pytest.approx(L, rel=1e-13)
     for f in (1.0, 1e2, 1e4, 1e6, 1e8, 1e9):
-        e0, e2, d2 = SC.check_axis_rule(L, _t(f), nodes, weights)
+        e0, e2, d2 = SC._check_axis_rule(L, _t(f), nodes, weights)
         assert e0 < 1e-5 and e2 < 1e-5 and d2 < 3e-4, (f, e0, e2, d2)
 
 

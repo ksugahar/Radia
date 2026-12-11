@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from radia.kelvin_star import (
-    RoundedDiskBoundary, SphereBoundary, _star_kelvin_jacobian, star_kelvin_map, star_kelvin_mu, star_kelvin_nu, star_kelvin_physical_h,
+    RoundedDiskBoundary, SphereBoundary, _star_kelvin_jacobian, star_kelvin_map, _star_kelvin_mu, _star_kelvin_nu, star_kelvin_physical_h,
 )
 
 CENTER = np.array([0.8, 0.1, -0.2])
@@ -57,7 +57,7 @@ def test_the_tensors_are_the_hodge_stars_of_the_jacobian_and_inverse_to_each_oth
     points = _points(boundary)
     J = _star_kelvin_jacobian(points, boundary, CENTER)
     det = np.abs(np.linalg.det(J))[:, None, None]
-    nu, mu = star_kelvin_nu(points, boundary, CENTER, nu_0=1.0), star_kelvin_mu(points, boundary, CENTER, mu_0=1.0)
+    nu, mu = _star_kelvin_nu(points, boundary, CENTER, nu_0=1.0), _star_kelvin_mu(points, boundary, CENTER, mu_0=1.0)
     expected_nu = np.swapaxes(J, 1, 2)@J/det
     Ji = np.linalg.inv(J)
     expected_mu = Ji@np.swapaxes(Ji, 1, 2)*det
@@ -78,7 +78,7 @@ def test_the_boundary_conditions_hold_for_the_pulled_back_field(name):
     H_prime = -np.einsum("nji,nj->ni", _star_kelvin_jacobian(points, boundary, CENTER), H)
     tangent = np.cross(normal, rng.standard_normal(points.shape))
     tangential = np.max(np.abs(np.sum(tangent*(H_prime + H), axis=1)))
-    flux = np.einsum("ni,nij,nj->n", normal, star_kelvin_mu(points, boundary, CENTER, mu_0=1.0), H_prime) - np.sum(normal*H, axis=1)
+    flux = np.einsum("ni,nij,nj->n", normal, _star_kelvin_mu(points, boundary, CENTER, mu_0=1.0), H_prime) - np.sum(normal*H, axis=1)
     assert tangential <= 1e-10, f"{name}: tangential jump {tangential:.3e}"
     assert np.max(np.abs(flux)) <= 1e-10, f"{name}: normal flux jump {np.max(np.abs(flux)):.3e}"
     round_trip = star_kelvin_physical_h(H_prime, points, boundary, CENTER)
@@ -89,13 +89,13 @@ def test_the_sphere_is_the_isotropic_factor():
     boundary = BOUNDARIES["sphere"]
     points = _points(boundary)
     r = np.linalg.norm(points - CENTER, axis=1)[:, None, None]
-    assert np.max(np.abs(star_kelvin_mu(points, boundary, CENTER, mu_0=1.0) - (0.3/r)**2*np.eye(3))) <= 1e-12
+    assert np.max(np.abs(_star_kelvin_mu(points, boundary, CENTER, mu_0=1.0) - (0.3/r)**2*np.eye(3))) <= 1e-12
 
 
 def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Box, OCCGeometry, Pnt
-    from radia.kelvin_star import star_kelvin_mu_cf, star_kelvin_source_h_cf
+    from radia.kelvin_star import star_kelvin_mu_cf, _star_kelvin_source_h_cf
     block = Box(Pnt(0.65, -0.05, -0.3), Pnt(0.95, 0.25, -0.1))
     block.mat("kelvin")
     with ng.TaskManager():
@@ -104,11 +104,11 @@ def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
     assembled = star_kelvin_mu_cf(mesh, boundary, CENTER)
     probes = np.array([[0.70, 0.02, -0.15], [0.90, 0.20, -0.25], [0.81, 0.12, -0.28], [0.72, 0.21, -0.18]])
     uniform = ng.CF((0.0, 0.0, 1.0))
-    source = star_kelvin_source_h_cf(lambda X, Y, Z: ng.CF((X*0.0 + 0.0, Y*0.0 + 0.0, Z*0.0 + 1.0)), boundary, CENTER)
+    source = _star_kelvin_source_h_cf(lambda X, Y, Z: ng.CF((X*0.0 + 0.0, Y*0.0 + 0.0, Z*0.0 + 1.0)), boundary, CENTER)
     assert uniform.dim == source.dim == 3
     for point in probes:
         value = np.array(assembled(mesh(*point))).reshape(3, 3)
-        expected = star_kelvin_mu(point, boundary, CENTER)
+        expected = _star_kelvin_mu(point, boundary, CENTER)
         assert np.max(np.abs(value - expected)) <= 1e-12*np.max(np.abs(expected)), (point, value, expected)
         pulled = np.array(source(mesh(*point)))
         expected_h = -_star_kelvin_jacobian(point, boundary, CENTER).T@np.array([0.0, 0.0, 1.0])

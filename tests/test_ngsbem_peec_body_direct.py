@@ -35,11 +35,11 @@ def test_body_coupling_preserves_free_equations(monkeypatch, frequency, order):
     mesh = create_conductor_mesh(0.01, 0.01, 0.004, maxh=0.005)
     coupled = body.CoupledPEECBody(mesh, body_sigma=5.8e7, fem_order=order)
     for z in (0.01, -0.01):
-        coupled.add_filament_group(body.create_rectangular_loop_segments(
+        coupled._add_filament_group(body._create_rectangular_loop_segments(
             (0, 0, z), 0.03, 0.03))
     with ngs.TaskManager():
         impedance = coupled._compute_delta_Z(frequency)
-        permeability = coupled.compute_mu_eff(frequency)
+        permeability = coupled._compute_mu_eff(frequency)
         dc = coupled._compute_delta_Z(0)
     assert impedance.shape == (2, 2)
     assert np.all(np.isfinite(impedance))

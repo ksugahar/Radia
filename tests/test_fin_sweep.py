@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from radia.fin_section import analyze_section, resample_outline
+from radia.fin_section import analyze_section, _resample_outline
 from radia.fin_sweep import (
     StationOutline,
     _is_straight_prism,
@@ -44,7 +44,7 @@ def _stations(centroids, scales, n_outline=1024, roll=None):
     t, u, v = parallel_transport_frames(centroids)
     out = []
     for i, (c, sc) in enumerate(zip(centroids, scales)):
-        uv = resample_outline(_beak_outline(sc), n_outline)
+        uv = _resample_outline(_beak_outline(sc), n_outline)
         if roll is not None:
             uv = np.roll(uv, roll[i], axis=0)
         per = float(np.sum(np.linalg.norm(np.roll(uv, -1, axis=0) - uv, axis=1)))
@@ -68,13 +68,13 @@ def test_parallel_transport_frames_are_orthonormal_and_smooth():
 
 
 def test_origin_registration_recovers_a_cyclic_shift():
-    ref = resample_outline(_beak_outline(1.0), 1024)
+    ref = _resample_outline(_beak_outline(1.0), 1024)
     shifted = np.roll(ref, 137, axis=0)
     aligned, shift = _align_outline_origin(ref, shifted)
     assert shift == (1024 - 137) % 1024 or np.allclose(aligned, ref)
     assert np.allclose(aligned, ref)
     # slightly different section (fin shortened) still registers near zero
-    other = np.roll(resample_outline(_beak_outline(0.7), 1024), 300, axis=0)
+    other = np.roll(_resample_outline(_beak_outline(0.7), 1024), 300, axis=0)
     aligned, _ = _align_outline_origin(ref, other)
     assert np.linalg.norm(aligned[0] - ref[0]) < 0.3e-3
 

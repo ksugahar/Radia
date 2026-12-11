@@ -13,7 +13,7 @@ from radia.fin_section import (
     graded_lane_arclengths,
     _local_thickness,
     _outline_points_at,
-    resample_outline,
+    _resample_outline,
 )
 
 
@@ -36,7 +36,7 @@ def _rect(w, h):
 
 
 def test_local_thickness_of_rectangle():
-    p = resample_outline(_rect(6e-3, 2e-3), 400)
+    p = _resample_outline(_rect(6e-3, 2e-3), 400)
     t = _local_thickness(p)
     # skip the corner samples whose averaged tangent is diagonal
     interior = (np.abs(np.abs(p[:, 0]) - 3e-3) > 0.05e-3) & \
@@ -52,7 +52,7 @@ def test_local_thickness_of_rectangle():
                  np.sin(np.linspace(0, 2 * np.pi, 180, endpoint=False))],
 ])
 def test_plain_sections_have_no_fin(outline):
-    analysis = analyze_section(resample_outline(outline, 512))
+    analysis = analyze_section(_resample_outline(outline, 512))
     assert analysis.fins == ()
     assert analysis.primary is None
     # graded lanes degenerate to equal arc length
@@ -61,7 +61,7 @@ def test_plain_sections_have_no_fin(outline):
 
 
 def test_beak_fixture_geometry_is_recovered():
-    analysis = analyze_section(resample_outline(_beak_outline(), 2048))
+    analysis = analyze_section(_resample_outline(_beak_outline(), 2048))
     assert len(analysis.fins) == 1
     fin = analysis.primary
     assert analysis.body_thickness == pytest.approx(4e-3, rel=1e-3)
@@ -87,9 +87,9 @@ def test_beak_fixture_geometry_is_recovered():
 
 
 def test_masks_reproduce_fixture_thresholds_on_lanes():
-    analysis = analyze_section(resample_outline(_beak_outline(), 2048))
+    analysis = analyze_section(_resample_outline(_beak_outline(), 2048))
     fin = analysis.primary
-    lanes = resample_outline(analysis.outline, 256)
+    lanes = _resample_outline(analysis.outline, 256)
     assert np.array_equal(fin.fin_mask(lanes), lanes[:, 0] >= 1.6e-3 - 1e-5)
     assert np.array_equal(fin.tip_mask(lanes), lanes[:, 0] >= 3.5e-3 - 1e-5)
     on_arc = fin.on_tip_arc(analysis.arclength_of(lanes), analysis.perimeter)
@@ -97,7 +97,7 @@ def test_masks_reproduce_fixture_thresholds_on_lanes():
 
 
 def test_detection_is_rigid_motion_invariant():
-    outline = resample_outline(_beak_outline(), 2048)
+    outline = _resample_outline(_beak_outline(), 2048)
     base = analyze_section(outline).primary
     theta = 0.65
     rot = np.array([[math.cos(theta), -math.sin(theta)],
@@ -114,7 +114,7 @@ def test_detection_is_rigid_motion_invariant():
 def test_detection_is_stable_under_outline_density():
     tips, roots = [], []
     for n in (256, 512, 1024, 2048):
-        fin = analyze_section(resample_outline(_beak_outline(), n)).primary
+        fin = analyze_section(_resample_outline(_beak_outline(), n)).primary
         tips.append(fin.tip_radius)
         roots.append(fin.root_mid[0])
     assert np.allclose(tips, 0.25e-3, rtol=0.02)
@@ -136,7 +136,7 @@ def test_two_fins_are_separated():
         [(1.6e-3, 2e-3), (-1.6e-3, 2e-3)],
         left_part[np.argsort(-np.arctan2(left_part[:, 1], -(left_part[:, 0] + 3e-3)))],
     ])
-    analysis = analyze_section(resample_outline(outline, 2048))
+    analysis = analyze_section(_resample_outline(outline, 2048))
     assert len(analysis.fins) == 2
     axes = sorted(f.axis[0] for f in analysis.fins)
     assert axes[0] == pytest.approx(-1.0, abs=5e-3)
@@ -145,7 +145,7 @@ def test_two_fins_are_separated():
 
 
 def test_graded_lanes_put_more_cells_on_the_tip():
-    analysis = analyze_section(resample_outline(_beak_outline(), 2048))
+    analysis = analyze_section(_resample_outline(_beak_outline(), 2048))
     fin = analysis.primary
     for n_lanes in (64, 128, 256):
         s = graded_lane_arclengths(analysis, n_lanes, tip_lanes=8)
@@ -154,7 +154,7 @@ def test_graded_lanes_put_more_cells_on_the_tip():
         lanes = _outline_points_at(analysis.outline, s)
         on_arc = fin.on_tip_arc(analysis.arclength_of(lanes), analysis.perimeter)
         assert on_arc.sum() >= 7                      # ~tip_lanes cells on the arc
-        uniform = resample_outline(analysis.outline, n_lanes)
+        uniform = _resample_outline(analysis.outline, n_lanes)
         # at 256 lanes the uniform spacing is already finer than the tip target
         assert fin.tip_mask(lanes).sum() >= fin.tip_mask(uniform).sum()
         # spacing shrinks monotonically toward the tip along each face
@@ -167,7 +167,7 @@ def test_graded_lanes_put_more_cells_on_the_tip():
 
 
 def test_graded_lanes_reject_impossible_budget():
-    analysis = analyze_section(resample_outline(_beak_outline(), 1024))
+    analysis = analyze_section(_resample_outline(_beak_outline(), 1024))
     with pytest.raises(ValueError):
         graded_lane_arclengths(analysis, 8, tip_lanes=64, max_ratio=None)
     with pytest.raises(ValueError):
@@ -178,7 +178,7 @@ def test_graded_lanes_reject_impossible_budget():
 
 
 def test_feature_weights_conserve_arc_and_resist_half_cell_phase_shift():
-    analysis = analyze_section(resample_outline(_beak_outline(), 2048))
+    analysis = analyze_section(_resample_outline(_beak_outline(), 2048))
     fin = analysis.primary
     n_lanes = 128
     ds = analysis.perimeter / n_lanes
@@ -200,8 +200,8 @@ def test_feature_weights_conserve_arc_and_resist_half_cell_phase_shift():
 
 
 def test_feature_weights_reject_duplicate_lanes():
-    analysis = analyze_section(resample_outline(_beak_outline(), 512))
-    lanes = resample_outline(analysis.outline, 64)
+    analysis = analyze_section(_resample_outline(_beak_outline(), 512))
+    lanes = _resample_outline(analysis.outline, 64)
     lanes[10] = lanes[9]
     with pytest.raises(ValueError, match="ordered and distinct"):
         feature_panel_weights(analysis, analysis.primary, lanes)

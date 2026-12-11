@@ -135,7 +135,7 @@ def graded_axis_rule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
     return np.concatenate(nodes), np.concatenate(weights)
 
 
-def check_axis_rule(L, t, nodes, weights):
+def _check_axis_rule(L, t, nodes, weights):
     """Relative errors of the rule on (int f, int f^2, int f'^2) at this t."""
     f, df = _layer_values(nodes, t, L)
     F0, F2, D2 = box_layer_1d(t, L)

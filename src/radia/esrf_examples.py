@@ -266,7 +266,7 @@ def _get_esrf_example_spec(number: int) -> ESRFExampleSpec:
         raise ValueError("ESRF Radia example number must be in 1..7") from exc
 
 
-def list_esrf_example_specs() -> tuple[ESRFExampleSpec, ...]:
+def _list_esrf_example_specs() -> tuple[ESRFExampleSpec, ...]:
     return tuple(_SPECS[k] for k in sorted(_SPECS))
 
 
@@ -952,7 +952,7 @@ def build_esrf_cubit_hdiv_iron(number: int, *, image: str | None = None) -> Any:
     return iron
 
 
-def build_esrf_hdiv_iron(number: int, *, image: str | None = None) -> Any:
+def _build_esrf_hdiv_iron(number: int, *, image: str | None = None) -> Any:
     """Return iron CAD with same-material internal interfaces removed.
 
     The tutorial CAD intentionally retains constructive regions because they
@@ -1307,7 +1307,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
     return manifest
 
 
-def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[str, Any]:
+def _validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[str, Any]:
     """Run lightweight source-level checks against the original Radia model.
 
     Implemented here for the two non-iron tutorial sources that give a sharp

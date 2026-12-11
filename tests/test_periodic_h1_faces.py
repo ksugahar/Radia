@@ -5,7 +5,7 @@ import pytest
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 import ngsolve as ng
 from netgen.meshing import Mesh, MeshPoint, Pnt, Element3D, Element2D, FaceDescriptor, IdentificationType
-from radia.periodic_h1 import periodic_h1_single_interface as _periodic_h1_single_interface
+from radia.periodic_h1 import _periodic_h1_single_interface
 
 
 def split_mesh(identify=True, scale=1., shape='box'):

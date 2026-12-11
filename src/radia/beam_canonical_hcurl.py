@@ -505,7 +505,7 @@ class CanonicalHCurlElement:
         return gbx, gby, bs
 
     # -- interface traces (graded L1 contract) ---------------------------
-    def ay_trace_matrix(self, side):
+    def _ay_trace_matrix(self, side):
         """Tangential-trace map: rows = face (i, j) monomials of ``a_y``."""
         zeta_value = 1.0 if side > 0 else -1.0
         pairs = sorted({(i, j) for (i, j, _) in self.ay_exponents})
@@ -516,7 +516,7 @@ class CanonicalHCurlElement:
                 T[index[(i, j)], col] += self.basis[idx, col] * zeta_value**k
         return T
 
-    def b_value_trace_matrix(self, side):
+    def _b_value_trace_matrix(self, side):
         """Midplane ``a_s`` face trace: rows = (i, 0) monomials (b_m values)."""
         zeta_value = 1.0 if side > 0 else -1.0
         n_ay = len(self.ay_exponents)
@@ -672,7 +672,7 @@ class CanonicalHCurlChain:
         rows = []
         for e_left, e_right in self._interface_pairs():
             left, right = self.elements[e_left], self.elements[e_right]
-            for maker in ("ay_trace_matrix", "b_value_trace_matrix"):
+            for maker in ("_ay_trace_matrix", "_b_value_trace_matrix"):
                 Tp = getattr(left, maker)(+1)
                 Tm = getattr(right, maker)(-1)
                 if Tp.shape[0] != Tm.shape[0]:
@@ -788,9 +788,9 @@ class CanonicalHCurlChain:
             maximum_residual_t=float(np.max(per_point)),
             field_scale_t=float(np.max(np.sqrt(bx**2 + by**2 + bs**2))),
             maximum_interface_ay_jump=self._interface_jump(
-                coefficients, "ay_trace_matrix"),
+                coefficients, "_ay_trace_matrix"),
             maximum_interface_b_value_jump=self._interface_jump(
-                coefficients, "b_value_trace_matrix"),
+                coefficients, "_b_value_trace_matrix"),
             sample_count=int(n),
         )
         self._fit = fit
