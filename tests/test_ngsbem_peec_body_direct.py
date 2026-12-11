@@ -38,9 +38,9 @@ def test_body_coupling_preserves_free_equations(monkeypatch, frequency, order):
         coupled.add_filament_group(body.create_rectangular_loop_segments(
             (0, 0, z), 0.03, 0.03))
     with ngs.TaskManager():
-        impedance = coupled.compute_delta_Z(frequency)
+        impedance = coupled._compute_delta_Z(frequency)
         permeability = coupled.compute_mu_eff(frequency)
-        dc = coupled.compute_delta_Z(0)
+        dc = coupled._compute_delta_Z(0)
     assert impedance.shape == (2, 2)
     assert np.all(np.isfinite(impedance))
     assert np.isfinite(permeability)

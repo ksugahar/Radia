@@ -806,11 +806,11 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
                 .5*(M @ x)-DL @ x+SL @ ((M_inv @ (stiffness @ x))/(1j*omega*MU_0)))
     RHS = (M @ np.asarray(phi_inc_nodal, dtype=complex))
 
-    from .bem_loop_work import _loop_work_row, loop_faraday_terms
+    from .bem_loop_work import _loop_work_row, _loop_faraday_terms
     fE, e_loop, fP, p_loop, loop_source, work_diagnostics = _loop_work_row(
         bem_solver, pts, tris, tris_o, Tmap, gvecs, normals, areas, Theta,
         face_z, A_inc_fn, qT, phi_inc_nodal, _prepared_key=prepared_key)
-    row, f_alpha, loop_rhs = loop_faraday_terms(
+    row, f_alpha, loop_rhs = _loop_faraday_terms(
         fE, e_loop, fP, p_loop, loop_source, omega)
 
     # assemble + solve (Lagrange mean-zero gauge, production style)

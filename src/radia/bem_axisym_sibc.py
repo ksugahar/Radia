@@ -11,7 +11,7 @@ from scipy.linalg import solve
 from scipy.special import ellipe, ellipkm1
 
 from radia.bem_sibc_solver import _check_bie_solution
-from radia.bem_loop_work import loop_faraday_terms
+from radia.bem_loop_work import _loop_faraday_terms
 
 
 def _ring_layers(target, source, normal):
@@ -162,7 +162,7 @@ class AxisymmetricSIBC:
             electric_diagonal = weighted @ lift**2
             incident_work = ((flux[self.edges].mean(axis=1) * self.lengths) @ lift
                              - self._magnetic_row @ incident)
-            row, diagonal, rhs[n] = loop_faraday_terms(
+            row, diagonal, rhs[n] = _loop_faraday_terms(
                 electric_row, electric_diagonal, self._magnetic_row,
                 self._magnetic_diagonal, incident_work, omega)
             system[:n, n] = (

@@ -153,7 +153,7 @@ class ScalarBIE_SIBC:
         # Note: K has null space (constants), gauge fixes it
         return self._solve_with_gauge(self.K, -h_rhs)
 
-    def compute_rhs_direct(self, phi_inc_cf):
+    def _compute_rhs_direct(self, phi_inc_cf):
         """Compute RHS from known incident potential CoefficientFunction.
 
         Args:
@@ -205,7 +205,7 @@ class ScalarBIE_SIBC:
 
         # RHS
         if phi_inc_cf is not None:
-            rhs = self.compute_rhs_direct(phi_inc_cf)
+            rhs = self._compute_rhs_direct(phi_inc_cf)
         else:
             phi_inc_nodal = self.compute_phi_inc(H_inc_cf)
             rhs = self.M @ phi_inc_nodal
