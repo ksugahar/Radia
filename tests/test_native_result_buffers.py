@@ -28,7 +28,7 @@ def test_object_magnetization_matches_individual_objects(layout):
     if layout == "mixed":
         radia.MatApl(magnets[0], radia.LinearMaterial(1.5))
     else:
-        assert radia.ObjDegFre(magnets[0]) == 0
+        assert magnets[0].ndof == 0
     results = [radia.ObjM(magnet) for magnet in magnets]
     if layout == "single":
         assert radia.ObjM(radia.ObjCnt(magnets[:1])) == results[0]

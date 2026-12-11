@@ -1268,30 +1268,6 @@ void UtiDelAll() {
     check_error(err);
 }
 
-/**
- * @brief Get object geometry volume
- * @param obj Object handle
- * @return Volume
- */
-double ObjGeoVol(int obj) {
-    double v = 0;
-    int err = RadObjGeoVol(&v, obj);
-    check_error(err);
-    return v;
-}
-
-/**
- * @brief Get number of degrees of freedom
- * @param obj Object handle
- * @return Number of DOF
- */
-int ObjDegFre(int obj) {
-    int num = 0;
-    int err = RadObjDegFre(&num, obj);
-    check_error(err);
-    return num;
-}
-
 } // namespace radia_utility
 
 
@@ -1536,13 +1512,6 @@ void ObjSetM(int obj, py::array_t<double> magnetization) {
     check_error(err);
 }
 
-/**
- * @brief Scale current
- */
-void ObjScaleCur(int obj, double scale) {
-    int err = RadObjScaleCur(obj, scale);
-    check_error(err);
-}
 
 } // namespace radia_objects_ext
 
@@ -5457,18 +5426,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("UtiDelAll", &radia_utility::UtiDelAll,
           "Delete all objects.");
 
-    m.def("ObjGeoVol", [](py::handle obj) {
-        return radia_utility::ObjGeoVol(SourceKey(obj));
-    },
-          py::arg("obj"),
-          "Get object geometry volume.");
-
-    m.def("ObjDegFre", [](py::handle obj) {
-        return radia_utility::ObjDegFre(SourceKey(obj));
-    },
-          py::arg("obj"),
-          "Get number of degrees of freedom.");
-
     // ========================================================================
     // Extended Object Creation
     // ========================================================================
@@ -5566,12 +5523,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     },
           py::arg("obj"), py::arg("magnetization"),
           "Set object magnetization.");
-
-    m.def("ObjScaleCur", [](py::handle obj, double scale) {
-        return radia_objects_ext::ObjScaleCur(SourceKey(obj), scale);
-    },
-          py::arg("obj"), py::arg("scale"),
-          "Scale current in object by factor.");
 
     // ========================================================================
     // Transformations
