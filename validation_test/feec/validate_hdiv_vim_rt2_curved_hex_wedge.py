@@ -135,7 +135,7 @@ def _run(path: Path, topology: str, solve: bool) -> dict:
             source = MagnetizationSource(
                 mesh, prescribed, order=2, curve_order=2, curve_gauss=8)
             field_reference = _ngsolve_surface_field(source, mesh, points)
-        source_field = source.Field(points, algorithm="direct")
+        source_field = radia.Field(source, "h", points, algorithm="direct")
         reference_scale = np.maximum(np.linalg.norm(field_reference, axis=1), 1.0)
         reference_error = np.linalg.norm(source_field-field_reference, axis=1) / reference_scale
         record.update({

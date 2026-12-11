@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
             curve_order=(None if options.curve_order == 0 else options.curve_order),
         )
         points = _source_accuracy_points()
-        candidate_field = np.asarray(candidate.Field(points, algorithm="direct"), dtype=float)
+        candidate_field = np.asarray(radia.Field(candidate, "h", points, algorithm="direct"), dtype=float)
         reference_field = np.asarray(reference.Field(points, algorithm="direct"), dtype=float)
         payload = {
             "schema": "radia.validation.esrf-hybrid-undulator-fixed-source-field.v1",
@@ -181,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         fes = ng.HDiv(mesh, order=options.order)
         load = ng.LinearForm(fes)
-        load += source.field_cf * fes.TestFunction() * ng.dx
+        load += radia.FieldCoefficient(source, "h") * fes.TestFunction() * ng.dx
         started = time.perf_counter()
         with ng.TaskManager():
             load.Assemble()

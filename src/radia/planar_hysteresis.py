@@ -2,7 +2,7 @@
 
 A soft-magnetic body with a Prandtl-Ishlinskii play law (``PrandtlIshlinskiiMaterial``) is stepped
 through a sequence of applied fields; at each step the demagnetising fixed point M = play(H0 + N M) is
-solved by NEWTON on the dense demag operator N (``planar_aniso.demag_operator``, assembled on the SHARED
+solved by NEWTON on the dense demag operator N (``planar_aniso._dense_demag_operator``, assembled on the SHARED
 planar_charges kernel).  The play's INCREMENTAL susceptibility (>= 0 even on the descending branch) keeps
 the Newton Jacobian I - diag(chi_inc) N well-conditioned -- a secant-chi Picard would see negative chi
 near coercivity and break.  Because N comes from the shared kernel, this stays aligned with the
@@ -24,7 +24,7 @@ from __future__ import annotations
 import numpy as np
 
 from radia.planar_geometry import _extract_geometry
-from radia.planar_aniso import demag_operator
+from radia.planar_aniso import _dense_demag_operator
 
 from radia import MU0 as _MU0
 
@@ -54,7 +54,7 @@ def _solve_hysteresis_demag(mesh, play, H_ext_seq, ngauss=6, newton_tol=1e-10, n
     per-element magnetisation, n_el, ndof(=n).  The caller wraps TaskManager (mesh construction)."""
     _, _, centroids, areas = _extract_geometry(mesh)
     n = len(areas)
-    Nxx = demag_operator(mesh, centroids, ngauss)[0::2, 0::2]     # x-field from x-magnetisation block
+    Nxx = _dense_demag_operator(mesh, centroids, ngauss)[0::2, 0::2]     # x-field from x-magnetisation block
     w = areas / areas.sum()
     p = play.fresh_state(n)
     M = np.zeros(n)

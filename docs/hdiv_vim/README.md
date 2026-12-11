@@ -174,8 +174,8 @@ with ng.TaskManager():
         H_ext=coil_field,  # optional when the prescribed sources are sufficient
     )
 
-H_pm = pm.Field(points)  # A/m
-H_pm_cf = pm.field_cf    # native NGSolve CoefficientFunction
+H_pm = radia.Field(pm, "h", points)  # A/m
+H_pm_cf = radia.FieldCoefficient(pm, "h")    # native NGSolve CoefficientFunction
 ```
 
 `MagnetizationSource` performs a true mass-Riesz/L2 projection of `M_given`
