@@ -57,6 +57,7 @@
 | `cubit_hex_to_radia` | Convert with cubit-to-netgen and use `Compound.FromMesh` |
 | `netgen_mesh_to_radia` | `Compound.FromMesh(mesh, material=..., magnetization=..., material_filter=...)`; access individual elements through `.members` |
 | `ObjM` / `ObjSetM` | Read or assign `obj.magnetization`. Read an element's position through `obj.center` |
+| `ObjDpl` | `obj.Copy()` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

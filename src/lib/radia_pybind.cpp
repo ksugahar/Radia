@@ -103,6 +103,8 @@ using namespace pybind11::literals;
 
 namespace {
 
+void check_error(int errCode);
+
 // Each Python owner is responsible for one registry entry.
 class OwnedElement {
 public:
@@ -130,6 +132,7 @@ public:
 class Object : public OwnedElement {
 protected:
     explicit Object(int key) noexcept : OwnedElement(key) {}
+    explicit Object(OwnedElement&& element) noexcept : OwnedElement(std::move(element)) {}
 
 public:
     Object(Object&&) noexcept = default;
@@ -137,6 +140,22 @@ public:
 
     const py::object& GetMaterial() const noexcept { return material_; }
     void SetMaterial(py::object material);
+
+    py::object Copy() const {
+        int key = 0;
+        char options[] = "";
+        check_error(RadObjDpl(&key, Key(), options));
+        return AdoptCopy(OwnedElement(key));
+    }
+
+    virtual py::object AdoptCopy(OwnedElement&& element) const {
+        Object copy(std::move(element));
+        CopyMaterialTo(copy);
+        return py::cast(std::move(copy));
+    }
+
+protected:
+    void CopyMaterialTo(Object& copy) const { copy.material_ = material_; }
 
 private:
     py::object material_ = py::none();
@@ -792,9 +811,43 @@ public:
         members_ = std::move(next);
     }
 
+    py::object AdoptCopy(OwnedElement&& element) const override {
+        const int count = RadObjCntBorrowMembers(element.Key(), nullptr, 0);
+        if (count < 0 || static_cast<py::ssize_t>(count) != members_.size()) {
+            throw std::runtime_error("Copied compound has an unexpected member count");
+        }
+        std::vector<int> aliases(count);
+        std::vector<OwnedElement> owners;
+        owners.reserve(count);
+        if (count > 0 && RadObjCntBorrowMembers(element.Key(), aliases.data(), count) != count) {
+            throw std::runtime_error("Could not acquire copied compound members");
+        }
+        for (const int alias : aliases) owners.emplace_back(alias);
+
+        // Use the original native member order to pair the copied members,
+        // then arrange them in the original Python insertion order.
+        std::vector<int> original_order(count);
+        if (count > 0) check_error(RadObjCntStuf(original_order.data(), Key()));
+        std::unordered_map<int, py::ssize_t> positions;
+        for (py::ssize_t i = 0; i < members_.size(); ++i) {
+            positions.emplace(members_[i].cast<const Object&>().Key(), i);
+        }
+        py::tuple members(count);
+        for (int i = 0; i < count; ++i) {
+            const py::ssize_t index = positions.at(original_order[i]);
+            members[index] = members_[index].cast<const Object&>().AdoptCopy(std::move(owners[i]));
+        }
+        Compound copy(std::move(element), std::move(members));
+        CopyMaterialTo(copy);
+        return py::cast(std::move(copy));
+    }
+
 private:
     explicit Compound(py::tuple members)
         : Object(Create(members)), members_(std::move(members)) {}
+
+    Compound(OwnedElement&& element, py::tuple members)
+        : Object(std::move(element)), members_(std::move(members)) {}
 
     static py::tuple UniqueMembers(const py::iterable& members) {
         py::list unique;
@@ -1458,18 +1511,6 @@ py::list ObjCntStuf(int cnt) {
         result.append(objs[i]);
     }
     return result;
-}
-
-/**
- * @brief Duplicate object
- */
-int ObjDpl(int obj, const std::string& opt = "") {
-    int handle = 0;
-    char opt_str[256];
-    strcpy(opt_str, opt.c_str());
-    int err = RadObjDpl(&handle, obj, opt_str);
-    check_error(err);
-    return handle;
 }
 
 /**
@@ -5109,6 +5150,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("Mirror", &NativeTransformation::Mirror, py::arg("point"));
 
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
+        .def("Copy", &Object::Copy)
         .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
         .def_property_readonly("center", [](const Object& object) -> py::object {
             auto value = radia_objects_ext::ObjM(object.Key());
@@ -5508,12 +5550,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     },
           py::arg("cnt"),
           "Get list of object handles in container.");
-
-    m.def("ObjDpl", [](py::handle obj, const std::string& opt) {
-        return radia_objects_ext::ObjDpl(SourceKey(obj), opt);
-    },
-          py::arg("obj"), py::arg("opt") = "",
-          "Duplicate object.");
 
     m.def("_test_native_object_magnetization", [](py::handle object) {
         return radia_objects_ext::ObjM(SourceKey(object));

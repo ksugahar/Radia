@@ -85,9 +85,10 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             keys.extend((material, group))
             radia.MatApl(group, material)
         elif construction == "copy":
-            group = radia.ObjCnt([magnet])
-            keys.append(group)
-            keys.append(radia.ObjDpl(group))
+            group = radia.Compound([magnet])
+            duplicate = group.Copy()
+            assert len(duplicate) == 1
+            del duplicate, group
         elif construction == "filament":
             filament = radia.FilamentCurrent([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0)
             del filament

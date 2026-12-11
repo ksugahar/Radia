@@ -73,9 +73,9 @@ class TestObjectDuplication:
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Duplicate it
-		mag2 = radia.ObjDpl(mag1)
-		assert mag2 > 0
-		assert mag2 != mag1, "Duplicate should have different index"
+		mag2 = mag1.Copy()
+		assert isinstance(mag2, radia.Object)
+		assert radia._radia_pybind._test_registry_key(mag2) != radia._radia_pybind._test_registry_key(mag1)
 
 		# Both should produce same field at same point
 		H1 = radia.Field(mag1, 'h', [20, 0, 0])
@@ -93,7 +93,7 @@ class TestObjectDuplication:
 		radia.MatApl(mag1, mat)
 
 		# Duplicate
-		mag2 = radia.ObjDpl(mag1)
+		mag2 = mag1.Copy()
 
 		# Material should be duplicated too
 		H1 = radia.Field(mag1, 'h', [20, 0, 0])
@@ -108,11 +108,12 @@ class TestObjectDuplication:
 		# Create container
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
-		cnt1 = radia.ObjCnt([mag1, mag2])
+		cnt1 = radia.Compound([mag2, mag1])
 
 		# Duplicate container
-		cnt2 = radia.ObjDpl(cnt1)
-		assert cnt2 > 0
+		cnt2 = cnt1.Copy()
+		assert isinstance(cnt2, radia.Compound)
+		assert [member.center for member in cnt2] == [member.center for member in cnt1]
 
 		# Should produce same field
 		H1 = radia.Field(cnt1, 'h', [10, 0, 20])
