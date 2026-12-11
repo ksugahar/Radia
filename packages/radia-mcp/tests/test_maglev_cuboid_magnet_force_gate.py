@@ -18,13 +18,13 @@ def _gate(force, tol=5e-2, d=D):
 
 
 def test_radia_maxwell_stress_route_passes_against_closed_form():
-    rad = pytest.importorskip("radia")
-    rad.UtiDelAll()
-    m1 = rad.ObjRecMag([0, 0, 0], S1, [0, 0, 1 / MU0])
-    m2 = rad.ObjRecMag(D, S2, [0, 0, 1 / MU0])
-    plane = rad.FldFrcShpRtg([0, 0, 0.007], [1.0, 1.0])   # between the magnets, normal +z
-    force_on_2 = -np.asarray(rad.FldFrc(rad.ObjCnt([m1, m2]), plane))
-    rad.UtiDelAll()
+    radia = pytest.importorskip("radia")
+    radia.UtiDelAll()
+    m1 = radia.ObjRecMag([0, 0, 0], S1, [0, 0, 1 / MU0])
+    m2 = radia.ObjRecMag(D, S2, [0, 0, 1 / MU0])
+    plane = radia.FldFrcShpRtg([0, 0, 0.007], [1.0, 1.0])   # between the magnets, normal +z
+    force_on_2 = -np.asarray(radia.FldFrc(radia.ObjCnt([m1, m2]), plane))
+    radia.UtiDelAll()
     res = _gate(force_on_2.tolist(), tol=2e-2)
     assert res["status"] == "ok", res
     assert res["relative_difference"] < 2e-2, (res["computed_force_n"], res["reference_force_n"])

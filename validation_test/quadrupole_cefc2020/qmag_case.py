@@ -55,7 +55,7 @@ def build_qmag_coils(j_a_per_mm2: float, *, arc_segments: int = ARC_SEGMENTS) ->
     signs), so the +-y coils use axis ``y`` with ``[l_beam, l_transverse]`` and the +-x coils axis
     ``x`` with ``[l_transverse, l_beam]``.  The height is centred on the pole coordinate.
     """
-    import radia as rad
+    import radia
 
     j = float(j_a_per_mm2) * 1.0e6          # A/m^2
     objects, manifest = [], []
@@ -66,12 +66,12 @@ def build_qmag_coils(j_a_per_mm2: float, *, arc_segments: int = ARC_SEGMENTS) ->
             centre = [direction[0] * coil["centre_pole"], direction[1] * coil["centre_pole"], 0.0]
             lengths = ([coil["straight_transverse"], coil["straight_beam"]] if axis == "x"
                        else [coil["straight_beam"], coil["straight_transverse"]])
-            objects.append(rad.ObjRaceTrk(centre, list(coil["radii"]), lengths, coil["height"],
+            objects.append(radia.ObjRaceTrk(centre, list(coil["radii"]), lengths, coil["height"],
                                           int(arc_segments), "man", axis, sign * j))
             manifest.append({"pole_angle_deg": angle_deg, "axis": axis, "centre_m": centre, "coil": name,
                              "current_density_A_per_m2": sign * j,
                              **{k: (list(v) if isinstance(v, tuple) else v) for k, v in coil.items()}})
-    return rad.ObjCnt(objects), {"coils": manifest, "arc_segments": int(arc_segments),
+    return radia.ObjCnt(objects), {"coils": manifest, "arc_segments": int(arc_segments),
                                  "current_density_A_per_mm2": float(j_a_per_mm2)}
 
 

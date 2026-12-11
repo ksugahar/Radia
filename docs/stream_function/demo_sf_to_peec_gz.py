@@ -25,7 +25,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-import radia as rad
+import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 from radia.biot_savart import h_segments_batch, MU0
 
@@ -39,7 +39,7 @@ NSEG_RING = 120    # field-basis ring segments
 def _ring(a, z0, cur):
     t = np.linspace(0.0, 2.0 * np.pi, NSEG_RING + 1)
     pts = [[a * np.cos(tt), a * np.sin(tt), z0] for tt in t]
-    return rad.ObjFlmCur(pts, cur)
+    return radia.ObjFlmCur(pts, cur)
 
 
 def design_rings(n_rings, n_wires, k_modes=0):
@@ -54,7 +54,7 @@ def design_rings(n_rings, n_wires, k_modes=0):
     modes = min(M, N) if k_modes <= 0 else min(k_modes, M, N)
     res = aca_tsvd(M, N, entry, modes=modes, kmax=min(M, N), aca_eps=1e-8)
     I = pseudo_inverse_solve(res, GZ * zt, k_mode=res.modes)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     psi = np.concatenate([[0.0], np.cumsum(0.5 * (I[1:] + I[:-1]))])
     lo, hi = float(psi.min()), float(psi.max())
     dI = (hi - lo) / n_wires

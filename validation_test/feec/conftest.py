@@ -1,6 +1,6 @@
 """Test isolation for the HDiv/collocation demag-backend GLOBAL.
 
-``rad.set_demag_backend(...)`` mutates a module-global (``radia._demag_backend``).
+``radia.set_demag_backend(...)`` mutates a module-global (``radia._demag_backend``).
 A test that forces a backend must restore it, or it LEAKS into later tests -- which
 is exactly how ``validation_test/feec/`` went chronically CI-red: a retired
 hex/wedge HDiv test forced ``"hdiv"`` and tried to restore it by storing the
@@ -51,12 +51,12 @@ def hdiv_vim_dense_N_and_loops(mesh, eps=1e-9, leaf=64):
 @pytest.fixture(autouse=True)
 def _isolate_demag_backend():
     try:
-        import radia as rad
+        import radia
     except Exception:                      # radia unavailable -> feec tests skip anyway
         yield
         return
-    rad.set_demag_backend("auto")          # clean start, regardless of any prior leak
+    radia.set_demag_backend("auto")          # clean start, regardless of any prior leak
     try:
         yield
     finally:
-        rad.set_demag_backend("auto")      # clean end, regardless of test outcome
+        radia.set_demag_backend("auto")      # clean end, regardless of test outcome

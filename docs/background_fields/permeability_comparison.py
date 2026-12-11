@@ -14,7 +14,7 @@ Tests magnetizable cube (approximating sphere) in quadrupole background field wi
 
 import numpy as np
 import ngsolve as ng
-import radia as rd
+import radia
 from radia.vim import soft_iron_box
 
 mm = 1e-3  # 1 mm in meters
@@ -77,7 +77,7 @@ for mu_r in permeability_values:
 	print("\n[Step 1] Creating Geometry")
 	print("-" * 80)
 
-	rd.UtiDelAll()  # Clear all previous objects
+	radia.UtiDelAll()  # Clear all previous objects
 
 	# Simple cubic approximation of sphere: 10mm cube centered at origin
 	size = 2 * R_sphere  # 10mm cube
@@ -89,11 +89,11 @@ for mu_r in permeability_values:
 	print("\n[Step 2] Creating Quadrupole Background Field")
 	print("-" * 80)
 
-	bckg_cf = rd.ObjBckg(quadrupole_field)
+	bckg_cf = radia.ObjBckg(quadrupole_field)
 	print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 	# Container with cube and background field
-	container = rd.ObjCnt([cube, bckg_cf])
+	container = radia.ObjCnt([cube, bckg_cf])
 	print("  Container created")
 
 	# Solve
@@ -102,7 +102,7 @@ for mu_r in permeability_values:
 
 	print("  Solving...")
 	with ng.TaskManager():
-		solve_result = rd.Solve(container)
+		solve_result = radia.Solve(container)
 	n_iter = int(solve_result['iters'])
 	print(f"  Solve result: HDiv-VIM iterations={n_iter}")
 	print("  [OK] Solution converged (the HDiv-VIM solver fails loudly otherwise)")
@@ -122,7 +122,7 @@ for mu_r in permeability_values:
 		r = np.sqrt(pt[0]**2 + pt[1]**2 + pt[2]**2)
 
 		# Radia solution
-		B_radia = rd.Field(container, 'b', pt)
+		B_radia = radia.Field(container, 'b', pt)
 
 		# Analytical quadrupole field (positions already in meters)
 		B_analytical = np.array([gradient * pt[1], gradient * pt[0], 0.0])
@@ -255,4 +255,4 @@ print(f"\n{'=' * 80}")
 print("Test Complete")
 print(f"{'=' * 80}")
 
-rd.UtiDelAll()
+radia.UtiDelAll()

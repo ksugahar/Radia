@@ -10,7 +10,7 @@ Units: All geometry in meters (Radia always uses meters), current in Amperes.
 """
 
 import numpy as np
-import radia as rad
+import radia
 from radia.coil_builder import CoilBuilder
 
 # Set unit system to meters
@@ -57,7 +57,7 @@ def create_beam_steering_coil():
 	coil_segments = builder.to_radia()
 
 	# Combine all coils
-	coils_container = rad.ObjCnt(coil_segments)
+	coils_container = radia.ObjCnt(coil_segments)
 
 	# Note: TrfZerPara was removed from API (2026-01-31).
 	# Symmetry hint is optional; field calculation is still correct without it.
@@ -91,7 +91,7 @@ if __name__ == '__main__':
 	print(f"  Segments: {params['num_segments']}")
 
 	# Cleanup
-	rad.UtiDelAll()
+	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("[OK] Coil model test complete")

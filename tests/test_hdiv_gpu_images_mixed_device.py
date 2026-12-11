@@ -211,9 +211,9 @@ def _copy_frames(means, cells, images):
 def _cpu_means(path, cells, order, applied, images, **kw):
     """The mean over the copies of one CPU solve of the explicit mesh, and the largest distance of a copy from that mean."""
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia.vim import _solve
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = _solve.hdiv_demag_solve(mesh, H_ext=ng.CF(applied), order=order, gram_eps=1e-10, tol=1e-11, **kw)

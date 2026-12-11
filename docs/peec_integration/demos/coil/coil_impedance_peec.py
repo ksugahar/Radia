@@ -406,7 +406,7 @@ def run_peec_solver_analysis():
     instead of analytical formulas.
     """
     try:
-        import radia as rad
+        import radia
     except ImportError:
         print("Radia not available. Skipping PEEC solver analysis.")
         return None
@@ -437,7 +437,7 @@ def run_peec_solver_analysis():
     # Create PEEC loop conductor
     # CndLoop(center, radius, normal, cross_section, wire_width, wire_height, sigma, num_panels_around, num_panels_loop)
     # cross_section: 'r' = rectangular, 'c' = circular
-    coil_handle = rad.CndLoop(
+    coil_handle = radia.CndLoop(
         [0, 0, 0],              # center [x, y, z]
         loop_radius,            # radius [m]
         [0, 0, 1],              # normal vector (coil in xy-plane)
@@ -470,16 +470,16 @@ def run_peec_solver_analysis():
 
     for freq in frequencies:
         # Set frequency for PEEC solve
-        rad.CndSetFrequency(coil_handle, freq)
+        radia.CndSetFrequency(coil_handle, freq)
 
         # Set voltage excitation (1V)
-        rad.CndSetVoltage(coil_handle, 1.0, 0.0)
+        radia.CndSetVoltage(coil_handle, 1.0, 0.0)
 
         # Solve PEEC system
-        rad.CndSolve(coil_handle)
+        radia.CndSolve(coil_handle)
 
         # Get impedance
-        Z = rad.CndGetImpedance(coil_handle)  # Returns complex number
+        Z = radia.CndGetImpedance(coil_handle)  # Returns complex number
 
         omega = 2 * np.pi * freq
         R_peec = Z.real

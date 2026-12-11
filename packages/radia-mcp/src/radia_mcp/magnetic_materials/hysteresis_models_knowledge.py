@@ -81,22 +81,22 @@ where:
 ## Radia implementation
 
 ```python
-import radia as rad
+import radia
 from radia.hysteresis_io import load_hys_file
 
 K, eta, f_k_tables = load_hys_file('material.hys')
 
 # The "B-input Stop model based energy model" = MatEnergyHysteresis
 # with the conventional `f_k` shape functions
-hys_mat = rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
+hys_mat = radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
 
 # Apply to a body
-iron_obj = rad.ObjHexahedron(verts, [0, 0, 0])
-rad.MatApl(iron_obj, hys_mat)
+iron_obj = radia.ObjHexahedron(verts, [0, 0, 0])
+radia.MatApl(iron_obj, hys_mat)
 
 # Solve quasi-static step, commit state, repeat
-result = rad.Solve(iron_obj, 1e-4, 1000, 0)
-rad.MatHysCommitState(hys_mat)   # commit current step's state
+result = radia.Solve(iron_obj, 1e-4, 1000, 0)
+radia.MatHysCommitState(hys_mat)   # commit current step's state
 # ... next time step ...
 ```
 
@@ -477,7 +477,7 @@ PLAY_MODEL = r"""
 
 ## Status: PRODUCTION in Radia
 
-`rad.MatPlayHysteresis(K, eta, f_k_tables)` — B-input play model.
+`radia.MatPlayHysteresis(K, eta, f_k_tables)` — B-input play model.
 
 SHOWCASE NOTEBOOK: `docs/hysteresis/hysteresis_validation.ipynb` — the committed
 validation gallery (BQM circular/ellipsoid/B-input, Play<->Energy agreement,
@@ -554,7 +554,7 @@ ENERGY_BASED = r"""
 
 ## Status: PRODUCTION in Radia
 
-`rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)` — energy-based
+`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)` — energy-based
 B-input, Egger Schur complement Newton solver.
 
 ## Lineage (foundational papers in 05_Energy_Based/)
@@ -771,7 +771,7 @@ Substitute → small d×d Schur complement system:
 
 ## Implications for Radia
 
-`rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
+`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
 - The `eps=1e-6` default is exactly the regularization parameter ε.
 - The C++ implementation (`rad_mat_energy_hysteresis.cpp`) already
   uses Egger Schur complement for the inverse (this is the "Egger
@@ -2103,7 +2103,7 @@ Ishlinskii's material (Krasnoselskii §35) / Prandtl-Ishlinskii model
 
 ## 10. Implementation in Radia today
 
-`rad.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
+`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
 - `K = N` = number of fractions (10-30 typical)
 - `eta[k] = κ^k` = pinning thresholds in Tesla (log-spaced)
 - `f_k_tables[k] = (r_array, f_array)` = shape functions f_k(r)
@@ -2111,9 +2111,9 @@ Ishlinskii's material (Krasnoselskii §35) / Prandtl-Ishlinskii model
 - `eps` = Egger 2025 regularization
 
 State management:
-- `rad.MatHysSaveState(mat)` → ndarray of shape (K × 3, ) for vector
-- `rad.MatHysRestoreState(mat, state)` for time-step restart
-- `rad.MatHysCommitState(mat)` after Picard converges (snapshot J_p^k)
+- `radia.MatHysSaveState(mat)` → ndarray of shape (K × 3, ) for vector
+- `radia.MatHysRestoreState(mat, state)` for time-step restart
+- `radia.MatHysCommitState(mat)` after Picard converges (snapshot J_p^k)
 
 For .hys file format see `play` topic.  For radia hysteresis_io.py
 see `radia_status('overview')`.
@@ -3768,7 +3768,7 @@ superseded the naive Newton inversion.
 
 It is the SINGLE most complete derivation+implementation reference for
 the lab core method.  The three implementations map to:
-- **Vector Play** → `rad.MatPlayHysteresis` (the fast explicit path)
+- **Vector Play** → `radia.MatPlayHysteresis` (the fast explicit path)
 - **Variational** → Francois-Lavet 2013 + Egger 2025 (the FE-robust path)
 - **Angle-searching** → the "Full differential approach" / Henrotte
    2006 exact update

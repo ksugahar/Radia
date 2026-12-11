@@ -13,7 +13,7 @@ import traceback
 
 import ngsolve as ng
 import numpy as np
-import radia as rad
+import radia
 
 from case6_acceptance_contract import require_accepted_hdiv, verify_relocated_identity
 from esrf_coil_yoke import (average_observation_field, build_radia_coil_source,
@@ -45,7 +45,7 @@ def main():
     direct = json.loads(importlib.metadata.distribution('radia').read_text('direct_url.json') or '{}')
     if direct.get('dir_info', {}).get('editable'):
         raise RuntimeError('Use the non-editable repair wheel')
-    package = Path(rad.__file__).resolve().parent
+    package = Path(radia.__file__).resolve().parent
     runtime_identity = verify_relocated_identity(
         hdiv['implementation'], package, args.iron_mesh, args.wheel)
     fem_sha = _sha256(args.fem_mesh)
@@ -62,14 +62,14 @@ def main():
     points, field_points = observation_volume_quadrature(6, half_width_m=hdiv['observation_half_width_m'])
     if not np.array_equal(points, hdiv['observation_points_m']):
         raise RuntimeError('Observation points changed')
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, source = build_radia_coil_source(6)
     bh = np.asarray(get_esrf_bh_table(6), dtype=float)
     if source != hdiv['source'] or not np.array_equal(bh, hdiv['bh_table']):
         raise RuntimeError('Coil source or BH table differs from HDiv')
     engines = _load_shared_engines()
     # Importing a checkout adapter must not redirect the selected installed package.
-    if Path(rad.__file__).resolve().parent != package or any(Path(p).resolve() != package for p in rad.__path__):
+    if Path(radia.__file__).resolve().parent != package or any(Path(p).resolve() != package for p in radia.__path__):
         raise RuntimeError('Adapter redirected the installed package')
     common = dict(nonlinear=True, order=2, nonlinear_tolerance=2e-5,
                   nonlinear_maximum_iterations=200, nonlinear_verbose=True,

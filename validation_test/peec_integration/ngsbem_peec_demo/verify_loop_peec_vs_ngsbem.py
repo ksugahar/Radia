@@ -17,7 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src/radia'))
 
-import radia as rad  # DLL loader
+import radia  # DLL loader
 
 MU_0 = 4e-7 * np.pi
 

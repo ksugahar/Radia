@@ -19,7 +19,7 @@ Example
 -------
 >>> from ngsolve import Mesh
 >>> from netgen.occ import Box, OCCGeometry
->>> import radia as rad
+>>> import radia
 >>> from netgen_mesh_import import netgen_mesh_to_radia
 >>>
 >>> # Radia always uses meters
@@ -31,7 +31,7 @@ Example
 """
 
 import sys
-import radia as rad
+import radia
 from ngsolve import VOL, ET
 
 
@@ -127,14 +127,14 @@ def create_radia_hexahedron(vertices, magnetization=None):
 
     Notes
     -----
-    Uses rad.ObjHexahedron() which auto-generates face topology internally.
+    Uses radia.ObjHexahedron() which auto-generates face topology internally.
     """
     if magnetization is None:
         magnetization = [0, 0, 0]
 
     try:
         # Create hexahedron using new API (auto-generates faces)
-        poly_id = rad.ObjHexahedron(vertices, magnetization)
+        poly_id = radia.ObjHexahedron(vertices, magnetization)
         return poly_id
     except Exception as e:
         raise RuntimeError(
@@ -168,7 +168,7 @@ def create_radia_tetrahedron(vertices, magnetization=None):
 
     Notes
     -----
-    Uses rad.ObjTetrahedron() which auto-generates face topology internally.
+    Uses radia.ObjTetrahedron() which auto-generates face topology internally.
     Tetrahedra are always convex, making them ideal for Radia polyhedra.
     """
     if magnetization is None:
@@ -178,7 +178,7 @@ def create_radia_tetrahedron(vertices, magnetization=None):
         raise ValueError(f"Tetrahedron must have exactly 4 vertices, got {len(vertices)}")
 
     try:
-        obj_id = rad.ObjTetrahedron(vertices, magnetization)
+        obj_id = radia.ObjTetrahedron(vertices, magnetization)
         return obj_id
     except Exception as e:
         raise RuntimeError(f"Failed to create Radia tetrahedron: {e}")
@@ -204,8 +204,8 @@ def create_radia_wedge(vertices, magnetization=None):
 
     Notes
     -----
-    Uses rad.ObjWedge() which auto-generates face topology internally.  The NGSolve
-    ET.PRISM vertex order is the rad.ObjWedge order with no reordering (validated: a
+    Uses radia.ObjWedge() which auto-generates face topology internally.  The NGSolve
+    ET.PRISM vertex order is the radia.ObjWedge order with no reordering (validated: a
     uniform-M cube assembled from prisms matches a single ObjHexahedron to ~1e-15).
     """
     if magnetization is None:
@@ -215,7 +215,7 @@ def create_radia_wedge(vertices, magnetization=None):
         raise ValueError(f"Wedge must have exactly 6 vertices, got {len(vertices)}")
 
     try:
-        return rad.ObjWedge(vertices, magnetization)
+        return radia.ObjWedge(vertices, magnetization)
     except Exception as e:
         raise RuntimeError(f"Failed to create Radia wedge: {e}\nVertices: {vertices}")
 
@@ -402,7 +402,7 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
         Must be 'm'. Kept for API compatibility.
 
     combine : bool, default=True
-        If True, return rad.ObjCnt() container of all elements.
+        If True, return radia.ObjCnt() container of all elements.
         If False, return list of individual polyhedra object IDs.
 
     verbose : bool, default=True
@@ -446,7 +446,7 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
 
     >>> from ngsolve import Mesh
     >>> from netgen.occ import Box, OCCGeometry
-    >>> import radia as rad
+    >>> import radia
     >>> from netgen_mesh_import import netgen_mesh_to_radia
     >>>
     >>> # Radia always uses meters
@@ -482,7 +482,7 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
     - Supports tetrahedral (ET.TET) and optionally hexahedral (ET.HEX) elements
     - Vertex coordinates are extracted in Netgen's native units (meters)
     - Scaling applied automatically if units='mm'
-    - All tetrahedra are convex, suitable for rad.ObjTetrahedron()
+    - All tetrahedra are convex, suitable for radia.ObjTetrahedron()
     - Hexahedra may be concave (avoid except for structured cubic grids)
     - Progress printed every 100 elements if verbose=True
     """
@@ -608,7 +608,7 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
         if verbose:
             print(f"[Netgen Import] Combining into container...")
 
-        container = rad.ObjCnt(polyhedra)
+        container = radia.ObjCnt(polyhedra)
 
         if verbose:
             print(f"                [OK] Container object ID: {container}")
@@ -645,7 +645,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
         Default: None (no material applied, user must apply material separately)
 
     combine : bool, default=True
-        If True, return rad.ObjCnt() container of all elements.
+        If True, return radia.ObjCnt() container of all elements.
         If False, return list of individual hexahedron object IDs.
 
     verbose : bool, default=True
@@ -661,7 +661,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
     --------
     Basic usage with Cubit hex mesh:
 
-    >>> import radia as rad
+    >>> import radia
     >>> from netgen_mesh_import import cubit_hex_to_radia
     >>>
     >>> # Radia always uses meters
@@ -721,9 +721,9 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
         if verbose:
             print(f"[Cubit Hex Import] Applying material (mu_r = {mu_r})...")
 
-        mat = rad.MatLin(mu_r)
+        mat = radia.MatLin(mu_r)
         for obj_id in polyhedra:
-            rad.MatApl(obj_id, mat)
+            radia.MatApl(obj_id, mat)
 
         if verbose:
             print(f"                  [OK] Material applied to all elements")
@@ -733,7 +733,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
         if verbose:
             print(f"[Cubit Hex Import] Combining into container...")
 
-        container = rad.ObjCnt(polyhedra)
+        container = radia.ObjCnt(polyhedra)
 
         if verbose:
             print(f"                  [OK] Container object ID: {container}")

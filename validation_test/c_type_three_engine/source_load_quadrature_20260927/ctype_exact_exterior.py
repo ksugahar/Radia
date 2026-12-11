@@ -33,7 +33,7 @@ def main():
     rte = importlib.util.module_from_spec(spec)
     sys.modules["_rte"] = rte
     spec.loader.exec_module(rte)
-    import radia as rad
+    import radia
     from radia.kelvin_identify_ngsolve import detect_kelvin_offset
 
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
@@ -52,7 +52,7 @@ def main():
     gap_core = np.abs(points[:, 0]) <= float(reference["gap_core_half_length_m"]) + 1e-14
     stored = {name: rte.median_plane_projection(points, np.asarray(values))
               for name, values in reference["fields_T"].items()}
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = rte.build_coil()
     mesh = ng.Mesh(str(mesh_dir / "kelvin_domain.vol"))
     offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
@@ -60,8 +60,8 @@ def main():
     kelvin_radius = float(report["kelvin_radius_m"])
 
     payload = {"schema": "radia.validation.ctype-exact-exterior-source.v1",
-               "platform_class": platform.system(), "radia_version": getattr(rad, "__version__", None),
-               "radia_module": rad.__file__, "ngsolve": ng.__version__,
+               "platform_class": platform.system(), "radia_version": getattr(radia, "__version__", None),
+               "radia_module": radia.__file__, "ngsolve": ng.__version__,
                "script_sha256": sha256(__file__), "reference_sha256": sha256(reference_path),
                "mesh_result_sha256": sha256(report_path), "coil": coil_manifest,
                "controls": {"order": 2, "bonus_intorder": 4, "mu_r": 1000.0,

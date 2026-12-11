@@ -30,7 +30,7 @@ MEASURED 2026-08-26 (validation runtime, N=4 alternating signs, same 522 / 112 e
 import pytest
 
 pytest.importorskip("ngsolve")
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 import radia.vim as vim  # noqa: E402
 import ngsolve as ng  # noqa: E402
 
@@ -75,7 +75,7 @@ def _alternating_pole_mesh(sector_indices):
 
 
 def _mean_mz(mesh, *, H_ext=None, material="pole", **kw):
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     if H_ext is None:
         H_ext = ng.CF((0.0, 0.0, H0))
     result = vim.Solve(mesh, mu_r=MU_R, H_ext=H_ext, order=1, tol=1e-9, **kw)

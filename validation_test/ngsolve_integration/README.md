@@ -82,7 +82,7 @@ python demo_field_types.py
 `FieldCoefficient` is accessed as `radia.FieldCoefficient()` from the main radia module:
 
 ```python
-import radia as rad
+import radia
 
 # Create CoefficientFunction from Radia object
 B_cf = radia.FieldCoefficient(radia_obj, 'b')  # Magnetic field
@@ -156,7 +156,7 @@ Mixing these causes off-by-one errors that are difficult to debug.
 For large problems (N > 200 elements):
 
 ```python
-import radia as rad
+import radia
 
 # Batch field evaluation (auto-detected from input shape)
 import ngsolve
@@ -239,7 +239,7 @@ B_gf.Set(radia.FieldCoefficient(magnet, 'b'))
 
 **Solution:** Since v2.5.0, `FieldCoefficient` is integrated into the main `radia` module:
 ```python
-import radia as rad
+import radia
 B_cf = radia.FieldCoefficient(magnet, 'b')  # No separate module needed
 ```
 
