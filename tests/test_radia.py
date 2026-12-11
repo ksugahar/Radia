@@ -88,7 +88,7 @@ def test_material():
 
 	# Create object and apply material
 	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
-	radia.MatApl(block, mat)
+	block.mat = mat
 	print(f"[OK] SUCCESS: Applied material to object")
 
 @pytest.mark.basic
@@ -123,7 +123,7 @@ def test_meshless_soft_iron_solve_rejected():
 	try:
 		block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
 		mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
-		radia.MatApl(block, mat)
+		block.mat = mat
 
 		# Solve the system
 		precision = 0.001

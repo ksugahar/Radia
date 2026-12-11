@@ -150,7 +150,7 @@ mag_obj = radia.Compound.FromMesh(mesh,
 
 # Apply material and solve
 mat = radia.LinearMaterial(1000)  # mu_r = 1000
-radia.MatApl(mag_obj, mat)
+mag_obj.mat = mat
 radia.Solve(mag_obj, 0.0001, 1000, 1)
 ```
 
@@ -216,7 +216,7 @@ cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
 mesh_core = Mesh("core.vol")
 core_obj = radia.Compound.FromMesh(mesh_core)
 mat_iron = radia.LinearMaterial(1000)
-radia.MatApl(core_obj, mat_iron)
+core_obj.mat = mat_iron
 
 # ===============================
 # 2. Coil (Analytical Source)

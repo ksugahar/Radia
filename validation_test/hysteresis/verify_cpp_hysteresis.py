@@ -271,7 +271,7 @@ def test_solver_integration():
 
     iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
     mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, 1e-8)
-    radia.MatApl(iron, mat)
+    iron.mat = mat
 
     bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
     container = radia.ObjCnt([iron, bkg])

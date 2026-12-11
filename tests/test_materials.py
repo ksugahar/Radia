@@ -55,7 +55,7 @@ class TestLinearMaterials:
 
 		# Create and apply material (anisotropic, easy axis [1,1,1])
 		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])
-		radia.MatApl(mag, mat)
+		mag.mat = mat
 
 		# Compute field - should be non-zero
 		H = radia.Field(mag, 'h', [20, 0, 0])
@@ -88,7 +88,7 @@ class TestNonlinearMaterials:
 		mat = radia.NonlinearMaterial(table=HM_data)
 
 		# Apply to magnet
-		radia.MatApl(mag, mat)
+		mag.mat = mat
 
 		# Should be able to compute field
 		H = radia.Field(mag, 'h', [30, 0, 0])
@@ -105,11 +105,11 @@ class TestMaterialOnGroups:
 		# Create multiple objects
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mag2 = radia.magnet_box([15, 0, 0], [10, 10, 10], [0, 0, 1])
-		group = radia.ObjCnt([mag1, mag2])
+		group = radia.Compound([mag1, mag2])
 
 		# Apply material to group (anisotropic, easy axis [1,1,1])
 		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])
-		radia.MatApl(group, mat)
+		group.mat = mat
 
 		# Should compute field
 		H = radia.Field(group, 'h', [30, 0, 0])
@@ -122,11 +122,11 @@ class TestMaterialOnGroups:
 		# Create two magnets with different materials
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat1 = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
-		radia.MatApl(mag1, mat1)
+		mag1.mat = mat1
 
 		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat2 = radia.LinearMaterial([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
-		radia.MatApl(mag2, mat2)
+		mag2.mat = mat2
 
 		# Group them
 		group = radia.ObjCnt([mag1, mag2])
@@ -149,7 +149,7 @@ class TestMaterialWithRelaxation:
 		# Nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
 		mat = radia.NonlinearMaterial(table=HM_data)
-		radia.MatApl(core, mat)
+		core.mat = mat
 
 		# Solve (may fail if problem is simple, but shouldn't crash)
 		try:

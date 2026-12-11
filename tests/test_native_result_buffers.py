@@ -26,7 +26,7 @@ def test_object_magnetization_matches_individual_objects(layout):
         for i in range(5)
     ]
     if layout == "mixed":
-        radia.MatApl(magnets[0], radia.LinearMaterial(1.5))
+        magnets[0].mat = radia.LinearMaterial(1.5)
     else:
         assert magnets[0].ndof == 0
     results = [native._test_native_object_magnetization(magnet) for magnet in magnets]
@@ -75,7 +75,7 @@ def test_material_response_handles_repeated_components():
 def test_interaction_matrix_requires_build_matrix_handle():
     """Guards: zero is rejected even with an interaction matrix in the cache."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
-    radia.MatApl(target, radia.LinearMaterial(1.5))
+    native._test_native_apply_material(target, radia.LinearMaterial(1.5))
     interaction = radia.InteractionMatrix(target)
     matrix, dof = interaction.ToDense(), interaction.ndof
     assert matrix.shape == (dof, dof)

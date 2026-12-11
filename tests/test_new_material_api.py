@@ -19,7 +19,7 @@ def test_isotropic_linear_material(radia_clean):
 
     # Apply to a block
     block = rad.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
-    rad.MatApl(block, mat_iso)
+    block.mat = mat_iso
 
 
 @pytest.mark.basic
@@ -35,7 +35,7 @@ def test_anisotropic_linear_material(radia_clean):
 
     # Apply to a block
     block = rad.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 0])
-    rad.MatApl(block, mat_aniso)
+    block.mat = mat_aniso
 
 
 @pytest.mark.basic
@@ -51,4 +51,4 @@ def test_permanent_magnet_material(radia_clean):
 
     # Apply to a block and verify material assignment succeeds
     block = rad.magnet_box([0, 0, 0], [20, 20, 10], [0, 0, 0])
-    rad.MatApl(block, mat_pm)
+    block.mat = mat_pm

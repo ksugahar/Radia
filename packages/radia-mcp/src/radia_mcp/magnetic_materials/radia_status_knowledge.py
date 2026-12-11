@@ -24,7 +24,7 @@ OVERVIEW = r"""
 ## State management (Play / Energy)
 
 ```python
-radia.MatApl(iron_obj, hysteresis_mat)
+iron_obj.mat = hysteresis_mat
 # ... solve quasi-static step ...
 state = hysteresis_mat.SaveState()   # save (n_elem × K × 9 array)
 hysteresis_mat.RestoreState(state)  # restore
@@ -68,7 +68,7 @@ B = radia.Field(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
 ```python
 pm = radia.Hexahedron(pm_verts, [0, 0, 954930])
 iron = radia.Hexahedron(iron_verts, [0, 0, 0])
-radia.MatApl(iron, radia.LinearMaterial(1000))   # linear soft iron
+iron.mat = radia.LinearMaterial(1000)   # linear soft iron
 assembly = radia.ObjCnt([pm, iron])
 result = radia.Solve(assembly, 1e-4, 1000, 0)  # LU solver
 B = radia.Field(assembly, 'b', [0, 0, 0.05])

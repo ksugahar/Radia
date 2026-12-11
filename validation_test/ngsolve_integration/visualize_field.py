@@ -69,7 +69,7 @@ vertices = [
 ]
 
 magnet = radia.Hexahedron(vertices, [0, 0, 1.2])
-radia.MatApl(magnet, radia.PermanentMagnet(1.2, 900000, [0, 0, 1]))  # NdFeB
+magnet.mat = radia.PermanentMagnet(1.2, 900000, [0, 0, 1])  # NdFeB
 radia.Solve(magnet, 0.0001, 10000)
 
 print(f"Magnet created: object #{magnet}")

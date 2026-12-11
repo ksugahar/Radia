@@ -81,9 +81,9 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             keys.append(magnet)
         if construction == "material":
             material = radia.LinearMaterial(2.0)
-            group = radia.ObjCnt([magnet])
+            group = radia.Compound([magnet])
             keys.extend((material, group))
-            radia.MatApl(group, material)
+            group.mat = material
         elif construction == "copy":
             group = radia.Compound([magnet])
             duplicate = group.Copy()
@@ -98,7 +98,7 @@ def test_hidden_owners_leave_no_registry_entries(construction):
         elif construction == "solve":
             material = radia.LinearMaterial(1.1)
             keys.append(material)
-            radia.MatApl(magnet, material)
+            magnet.mat = material
             # The native route caches the interaction before it rejects
             # mesh-less soft iron. Check ownership on that rejected solve.
             with pytest.raises(RuntimeError, match="Mesh-less soft iron is not a supported solve path"):

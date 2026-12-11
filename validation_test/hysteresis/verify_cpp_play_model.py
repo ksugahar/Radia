@@ -222,7 +222,7 @@ radia.UtiDelAll()
 
 iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
 mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
-radia.MatApl(iron, mat)
+iron.mat = mat
 
 bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
 container = radia.ObjCnt([iron, bkg])

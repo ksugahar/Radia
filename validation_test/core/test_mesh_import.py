@@ -187,7 +187,7 @@ class TestNetgenMeshImport(unittest.TestCase):
             obj = radia.Tetrahedron(tet_verts, magnetization)
             polyhedra.append(obj)
 
-        container = radia.ObjCnt(polyhedra)
+        container = radia.Compound(polyhedra)
 
         # Test field at point outside
         test_point = [0.0, 0.0, 1.0]
@@ -220,7 +220,7 @@ class TestNetgenMeshImport(unittest.TestCase):
                 obj = radia.Tetrahedron(tet_verts, magnetization)
                 polyhedra.append(obj)
 
-            container = radia.ObjCnt(polyhedra)
+            container = radia.Compound(polyhedra)
 
             # Get H at center
             H = radia.Field(container, 'h', center)
@@ -301,7 +301,7 @@ class TestHexMeshImport(unittest.TestCase):
             obj = radia.Hexahedron(hex_verts, magnetization)
             polyhedra.append(obj)
 
-        container = radia.ObjCnt(polyhedra)
+        container = radia.Compound(polyhedra)
 
         # Get H at center
         H = radia.Field(container, 'h', center)
@@ -342,11 +342,11 @@ class TestMeshImportSolver(unittest.TestCase):
             obj = radia.Tetrahedron(tet_verts, [0, 0, 0])  # Zero initial M
             polyhedra.append(obj)
 
-        container = radia.ObjCnt(polyhedra)
+        container = radia.Compound(polyhedra)
 
         # Apply linear material (mu_r = 1000)
         mat = radia.LinearMaterial(1000)  # mu_r = 1000
-        radia.MatApl(container, mat)
+        container.mat = mat
 
         # External field
         H_ext = 1000.0  # A/m
@@ -369,8 +369,8 @@ class TestMeshImportSolver(unittest.TestCase):
         radia.UtiDelAll()
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
         polyhedra = [radia.Hexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
-        cube_hex = radia.ObjCnt(polyhedra)
-        radia.MatApl(cube_hex, radia.LinearMaterial(mu_r))
+        cube_hex = radia.Compound(polyhedra)
+        cube_hex.mat = radia.LinearMaterial(mu_r)
         grp_hex = radia.ObjCnt([cube_hex, radia.BackgroundField(lambda p: [0, 0, B_ext])])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):

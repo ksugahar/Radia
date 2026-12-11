@@ -5342,26 +5342,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
         or from the three [susceptibility, saturation magnetization] formula pairs.
     )pbdoc");
 
-    m.def("MatApl", [](py::object obj, py::object mat) {
-        if (py::isinstance<Object>(obj) && py::isinstance<Material>(mat)) {
-            obj.cast<Object&>().SetMaterial(std::move(mat));
-            return obj;
-        }
-        const int result = radia_material::MatApl(SourceKey(obj), MaterialKey(mat));
-        if (py::isinstance<Object>(obj)) return obj;
-        return py::cast(result);
-    },
-          py::arg("obj"), py::arg("mat"),
-          R"pbdoc(
-              Apply material to object.
-
-              Args:
-                  obj: Object handle
-                  mat: Material handle
-
-              Returns:
-                  Result object handle
-          )pbdoc");
+    m.def("_test_native_apply_material", [](py::handle object, const Material& material) {
+        radia_material::MatApl(SourceKey(object), material.Key());
+    }, py::arg("object"), py::arg("material"));
 
     // NOTE: MatSIBC binding removed (2026-02-13). Use Python SIBC instead.
 

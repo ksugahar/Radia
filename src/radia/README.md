@@ -37,7 +37,7 @@ mag_obj = create_radia_from_nastran(
 
 # Apply material
 mat = radia.NonlinearMaterial(formula=[[20000, 2], [0.1, 2], [0.1, 2]])
-radia.MatApl(mag_obj, mat)
+mag_obj.mat = mat
 ```
 
 **CTRIA3 Surface Meshes:**
@@ -98,7 +98,7 @@ obj = radia.Tetrahedron(vertices, [0, 0, 0])
 # 材料を適用
 chi = 999  # mu_r = 1000
 mat = radia.LinearMaterial(chi)
-radia.MatApl(obj, mat)
+obj.mat = mat
 ```
 
 **Note:** 内部的には `TETRA_FACES = [[1,3,2], [1,2,4], [2,3,4], [3,1,4]]` が自動的に適用されます。

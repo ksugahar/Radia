@@ -172,7 +172,7 @@ class TestPlaySolverIntegration:
 
         # Simple iron block
         mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.02], [0, 0, 0])
-        radia.MatApl(mag, mat)
+        mag.mat = mat
 
         bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
         container = radia.ObjCnt([mag, bkg])

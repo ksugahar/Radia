@@ -181,11 +181,11 @@ RADIA_MATERIALS = """
 ```python
 # Isotropic: scalar mu_r
 mat_iron = radia.LinearMaterial(1000)  # mu_r = 1000
-radia.MatApl(obj, mat_iron)
+obj.mat = mat_iron
 
 # Anisotropic: [mu_parallel, mu_perp], easy_axis
 mat_aniso = radia.LinearMaterial([5000, 100], [0, 0, 1])
-radia.MatApl(obj, mat_aniso)
+obj.mat = mat_aniso
 ```
 
 ## Nonlinear Materials
@@ -199,7 +199,7 @@ BH_STEEL = [
     [1000.0, 1.2], [5000.0, 1.7], [100000.0, 2.1]
 ]
 mat = radia.NonlinearMaterial(table=BH_STEEL)
-radia.MatApl(core, mat)
+core.mat = mat
 ```
 
 ### Tanh Formula (Analytical)
@@ -211,7 +211,7 @@ mat = radia.NonlinearMaterial(formula=[
     [133.11, 0.4268],   # [ksi2, ms2]
     [18.713, 0.4759]    # [ksi3, ms3]
 ])
-radia.MatApl(core, mat)
+core.mat = mat
 ```
 
 ### Standard Material Library
@@ -220,7 +220,7 @@ radia.MatApl(core, mat)
 # Pre-defined materials (name-based lookup)
 mat = radia.MatStd('NdFeB')   # Neodymium Iron Boron
 mat = radia.MatStd('Xc06')    # Low-carbon steel
-radia.MatApl(obj, mat)
+obj.mat = mat
 ```
 
 ## Hysteresis Materials
@@ -233,7 +233,7 @@ from radia.hysteresis_io import hys_to_play_radia
 # One-step from JMAG .hys file
 K, eta, f_k_tables = hys_to_play_radia('material.hys', K=20)
 mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
-radia.MatApl(iron, mat)
+iron.mat = mat
 ```
 
 ### Energy Model (Legacy)
@@ -243,7 +243,7 @@ from radia.hysteresis_io import hys_to_radia
 
 params = hys_to_radia('material.hys', K=20, eps=1e-8)
 mat = radia.EnergyHysteresisMaterial(**params)
-radia.MatApl(iron, mat)
+iron.mat = mat
 ```
 
 ### State Management (Both Models)
@@ -258,10 +258,10 @@ mat.CommitState()             # Commit as new reference
 
 ```python
 # Apply to single object
-radia.MatApl(hex_elem, mat)
+hex_elem.mat = mat
 
 # Apply to container (all children)
-radia.MatApl(container, mat)
+container.mat = mat
 ```
 """
 
@@ -742,7 +742,7 @@ container = radia.Compound.FromMesh(
 
 # Apply material and solve
 mat = radia.LinearMaterial(1000)
-radia.MatApl(container, mat)
+container.mat = mat
 ```
 
 ## Cubit .vol Import (Recommended)

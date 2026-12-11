@@ -164,7 +164,7 @@ class TestMaterialApplication:
 
         # Apply linear material (mu_r = 1000)
         mat = radia.LinearMaterial(1000)
-        radia.MatApl(tetra, mat)
+        tetra.mat = mat
 
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(tetra, 0.0001, 100, 0)
@@ -178,7 +178,7 @@ class TestMaterialApplication:
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
         hex_obj = radia.Hexahedron(vertices, [0, 0, 0])
-        radia.MatApl(hex_obj, radia.LinearMaterial(1000))
+        hex_obj.mat = radia.LinearMaterial(1000)
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(hex_obj, 0.0001, 100, 0)
 
