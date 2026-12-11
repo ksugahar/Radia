@@ -54,7 +54,7 @@ class TestErrorHandling:
 
 		try:
 			# Invalid mu_r array (wrong length)
-			mat = radia.MatLin([1000], [0, 0, 1])
+			mat = radia.LinearMaterial([1000], [0, 0, 1])
 			# Should fail
 			assert False, "Should have raised error for invalid mu_r array"
 		except:
@@ -89,7 +89,7 @@ class TestObjectDuplication:
 
 		# Create magnet with material
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mat = radia.MatLin([1000, 1], [1, 1, 1])  # Anisotropic, easy axis [1,1,1]
+		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Anisotropic, easy axis [1,1,1]
 		radia.MatApl(mag1, mat)
 
 		# Duplicate

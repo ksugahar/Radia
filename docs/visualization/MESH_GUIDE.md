@@ -151,7 +151,7 @@ mag_obj = netgen_mesh_to_radia(mesh,
                                 material_filter='core')
 
 # Apply material and solve
-mat = radia.MatLin(1000)  # mu_r = 1000
+mat = radia.LinearMaterial(1000)  # mu_r = 1000
 radia.MatApl(mag_obj, mat)
 radia.Solve(mag_obj, 0.0001, 1000, 1)
 ```
@@ -220,7 +220,7 @@ mesh_core = Mesh("core.vol")
 core_obj = netgen_mesh_to_radia(mesh_core,
                                  material={'magnetization': [0, 0, 0]},
                                  units='m')
-mat_iron = radia.MatLin(1000)
+mat_iron = radia.LinearMaterial(1000)
 radia.MatApl(core_obj, mat_iron)
 
 # ===============================

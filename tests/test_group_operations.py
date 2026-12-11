@@ -145,7 +145,7 @@ class TestGroupMaterialApplication:
 		group = radia.ObjCnt(mags)
 
 		# Apply material to group (anisotropic material with easy axis in [1,1,1] direction)
-		mat = radia.MatLin([1000, 1], [1, 1, 1])  # Easy axis direction
+		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Easy axis direction
 		radia.MatApl(group, mat)
 
 		# Field should be computed
@@ -163,10 +163,10 @@ class TestGroupFieldEvaluation:
 
 		# Create individual magnets
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		radia.MatApl(mag1, radia.MatLin([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
+		radia.MatApl(mag1, radia.LinearMaterial([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
 
 		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
-		radia.MatApl(mag2, radia.MatLin([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
+		radia.MatApl(mag2, radia.LinearMaterial([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
 
 		# Field from individual objects
 		H1 = np.array(radia.Field(mag1, 'h', [30, 0, 0]))
@@ -187,7 +187,7 @@ class TestGroupFieldEvaluation:
 		mags = []
 		for i in range(5):
 			mag = radia.magnet_box([i*15, 0, 0], [10, 10, 10], [0, 0, 1])
-			radia.MatApl(mag, radia.MatLin([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
+			radia.MatApl(mag, radia.LinearMaterial([1000, 1], [1, 1, 1]))  # Anisotropic, easy axis [1,1,1]
 			mags.append(mag)
 
 		group = radia.ObjCnt(mags)

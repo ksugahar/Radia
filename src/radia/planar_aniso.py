@@ -1,7 +1,7 @@
 """radia.planar_aniso -- 2D anisotropic-susceptibility linear demag solver.
 
 Grain-oriented (GO) silicon steel and other uniaxially-anisotropic laminations obey M = X.H with X a
-2x2 susceptibility tensor (``planar_materials.chi_tensor``: chi_par along the easy axis, chi_perp
+2x2 susceptibility tensor (``planar_materials._chi_tensor``: chi_par along the easy axis, chi_perp
 across it).  The production HDiv-VIM planar layer handles isotropic scalar chi; tensor chi is kept in
 this dense direct helper because a matrix-free Picard on M is ILL-CONDITIONED for a real chi (the demag
 operator X.N has spectral radius ~ chi_max/2, so the Picard diverges for chi>>2).  This assembles the demag
@@ -18,9 +18,6 @@ analytic M = (I + D X)^-1 X H0 (D = 1/2) to ~3e-4.
 2D moment methods are FEW-element (motor cross-section ~1e2-1e3 DOF), so the dense O(n^3) solve is
 cheap; for very large n use the scalar solvers (this is the tensor-chi niche).
 
-    import radia.planar_aniso as pa
-    r = pa.solve_anisotropic_demag(mesh, chi_par=5000, chi_perp=200, easy_deg=0.0, H0=(H0, 0))
-    r["M"]       # per-element magnetisation (n,2)     r["M_avg"]   # volume average (2,)
 """
 from __future__ import annotations
 
@@ -28,7 +25,7 @@ import numpy as np
 import ngsolve as ng
 
 from radia.planar_charges import charge_field, _gauss01
-from radia.planar_materials import chi_tensor, region_ids, check_regions
+from radia.planar_materials import region_ids, check_regions
 from radia.planar_geometry import _extract_geometry, _element_materials, _pm_hard_M
 
 from radia import MU0 as _MU0
@@ -81,27 +78,14 @@ def demag_operator(mesh, centroids=None, ngauss=6):
     return N
 
 
-def _X_from_mats(mats, chi_par, chi_perp, easy_deg):
-    """(n,2,2) per-element susceptibility from a per-element material-name list.  Scalars -> uniform;
-    dicts -> per region (each dict must cover the given ``mats`` -- the SOFT regions when PM is split off)."""
-    n = len(mats)
-    if isinstance(chi_par, dict) or isinstance(chi_perp, dict) or isinstance(easy_deg, dict):
-        names = set(mats)
-        cp = chi_par if isinstance(chi_par, dict) else {m: chi_par for m in names}
-        cq = chi_perp if isinstance(chi_perp, dict) else {m: chi_perp for m in names}
-        ea = easy_deg if isinstance(easy_deg, dict) else {m: easy_deg for m in names}
-        check_regions(mats, cp, "chi_par"); check_regions(mats, cq, "chi_perp")
-        check_regions(mats, ea, "easy_deg")
-        X = np.empty((n, 2, 2))
-        for name, ids in region_ids(mats).items():
-            X[ids] = chi_tensor(cp[name], cq[name], ea[name])
-        return X
-    return np.tile(chi_tensor(chi_par, chi_perp, easy_deg), (n, 1, 1))
-
-
-def _X_per_element(mesh, chi_par, chi_perp, easy_deg):
-    """(n,2,2) per-element susceptibility tensor over the whole mesh."""
-    return _X_from_mats(_element_materials(mesh), chi_par, chi_perp, easy_deg)
+def _X_from_mats(mats, material):
+    if not isinstance(material, dict):
+        return np.tile(material.tensor, (len(mats), 1, 1))
+    check_regions(mats, material, "material")
+    tensors = np.empty((len(mats), 2, 2))
+    for name, ids in region_ids(mats).items():
+        tensors[ids] = material[name].tensor
+    return tensors
 
 
 def _blockdiag_X(X):
@@ -113,22 +97,14 @@ def _blockdiag_X(X):
     return Xbd
 
 
-def solve_anisotropic_demag(mesh, chi_par, chi_perp, easy_deg=0.0, H0=(0.0, 0.0), *, pm=None, ngauss=6):
-    """Anisotropic linear soft-iron demag (M = X.H), X = uniaxial tensor (chi_par easy / chi_perp
-    across, easy axis ``easy_deg`` from +x).  Scalars = uniform; {region: value} dicts = per grade.
-    ``H0`` is the uniform applied field (2,).
-
-    ``pm`` = {region: [Mx,My]} embeds RIGID permanent magnets (design B: an anisotropic PM-motor rotor
-    with magnets inside the iron).  Those regions are fixed sources; only the soft subsystem is solved
-    (the shared direct-N gives the planar layer this anisotropic + PM capability).
-
-    Returns dict: M (n,2, ALL elements incl. PM), M_avg (2,), n_el, ndof, pm (bool)."""
+def _solve_linear_material(mesh, material, H0=(0.0, 0.0), *, pm=None, ngauss=6):
+    """Solve the planar tensor system, optionally with fixed regional magnets."""
     _, _, centroids, areas = _extract_geometry(mesh)
     n = len(areas)
     N = demag_operator(mesh, centroids, ngauss)
     H0v = np.asarray(H0, float)
     if not pm:
-        X = _X_per_element(mesh, chi_par, chi_perp, easy_deg)
+        X = _X_from_mats(_element_materials(mesh), material)
         Xbd = _blockdiag_X(X)
         M = np.linalg.solve(np.eye(2 * n) - Xbd @ N, Xbd @ np.tile(H0v, n)).reshape(n, 2)
         w = areas / areas.sum()
@@ -137,16 +113,14 @@ def solve_anisotropic_demag(mesh, chi_par, chi_perp, easy_deg=0.0, H0=(0.0, 0.0)
     # design B: soft (X) + hard (fixed-M PM) partition, solve the soft subsystem with the PM source
     mats = _element_materials(mesh)
     hard = set(pm)
-    for law in (chi_par, chi_perp, easy_deg):
-        if isinstance(law, dict) and (hard & set(law)):
-            raise ValueError("solve_anisotropic_demag: region(s) %s are BOTH pm and a soft chi law"
-                             % sorted(hard & set(law)))
+    if isinstance(material, dict) and (overlap := hard & set(material)):
+        raise ValueError(f"Regions cannot have both a linear material and fixed magnetization: {sorted(overlap)}")
     soft_ids = np.array([i for i, m in enumerate(mats) if m not in hard], int)
     hard_ids = np.array([i for i, m in enumerate(mats) if m in hard], int)
     if soft_ids.size == 0:
-        raise ValueError("solve_anisotropic_demag: pm covers every region -- no soft iron to solve")
+        raise ValueError("Planar linear solve: pm covers every region -- no soft iron to solve")
     M_hard = _pm_hard_M(mesh, pm, mats, n)
-    Xsoft = _blockdiag_X(_X_from_mats([mats[i] for i in soft_ids], chi_par, chi_perp, easy_deg))
+    Xsoft = _blockdiag_X(_X_from_mats([mats[i] for i in soft_ids], material))
     sdof = np.ravel([[2 * i, 2 * i + 1] for i in soft_ids])
     hdof = np.ravel([[2 * i, 2 * i + 1] for i in hard_ids])
     Nss = N[np.ix_(sdof, sdof)]

@@ -24,9 +24,9 @@ class TestLinearMaterials:
 		"""Test linear isotropic material"""
 		radia.UtiDelAll()
 
-		# Create linear isotropic material: MatLin(mu_r)
+		# Create linear isotropic material: LinearMaterial(mu_r)
 		# Single mu_r value for isotropic (same in all directions)
-		mat = radia.MatLin(1000)
+		mat = radia.LinearMaterial(1000)
 		assert mat > 0, "Linear material should have valid index"
 
 	def test_linear_anisotropic_material(self):
@@ -34,7 +34,7 @@ class TestLinearMaterials:
 		radia.UtiDelAll()
 
 		# Create anisotropic material: different mu_r in parallel and perpendicular
-		mat = radia.MatLin([2000, 500], [0, 0, 1])
+		mat = radia.LinearMaterial([2000, 500], [0, 0, 1])
 		assert mat > 0
 
 	def test_linear_material_no_remanence(self):
@@ -42,8 +42,8 @@ class TestLinearMaterials:
 		radia.UtiDelAll()
 
 		# Soft iron: high permeability, isotropic (no remanence)
-		# Use isotropic API: MatLin(mu_r)
-		mat = radia.MatLin(5000)
+		# Use isotropic API: LinearMaterial(mu_r)
+		mat = radia.LinearMaterial(5000)
 		assert mat > 0
 
 	def test_material_application_to_magnet(self):
@@ -54,7 +54,7 @@ class TestLinearMaterials:
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Create and apply material (anisotropic, easy axis [1,1,1])
-		mat = radia.MatLin([1000, 1], [1, 1, 1])
+		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])
 		radia.MatApl(mag, mat)
 
 		# Compute field - should be non-zero
@@ -108,7 +108,7 @@ class TestMaterialOnGroups:
 		group = radia.ObjCnt([mag1, mag2])
 
 		# Apply material to group (anisotropic, easy axis [1,1,1])
-		mat = radia.MatLin([1000, 1], [1, 1, 1])
+		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])
 		radia.MatApl(group, mat)
 
 		# Should compute field
@@ -121,11 +121,11 @@ class TestMaterialOnGroups:
 
 		# Create two magnets with different materials
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mat1 = radia.MatLin([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
+		mat1 = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
 		radia.MatApl(mag1, mat1)
 
 		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
-		mat2 = radia.MatLin([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
+		mat2 = radia.LinearMaterial([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
 		radia.MatApl(mag2, mat2)
 
 		# Group them

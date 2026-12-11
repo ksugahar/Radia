@@ -52,7 +52,7 @@ def solve_reference(points_m, mu_r, applied_b_t, segmentation):
     # The legacy API exposes the isotropic law through its anisotropic-shaped
     # signature.  An effectively zero remanence vector supplies the otherwise
     # mandatory easy axis without affecting this 0.1 T benchmark.
-    material = rad.MatLin([chi, chi], [1.0e-30, 0.0, 0.0])
+    material = rad.LinearMaterial([chi, chi], [1.0e-30, 0.0, 0.0])
     transverse = int(segmentation)
     longitudinal = 2 * transverse
     bars = [

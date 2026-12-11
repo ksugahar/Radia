@@ -49,7 +49,7 @@ Examples:
 | 27ZH95 (GO) | 0.005 | 1.6 | 2.8e-5 | 5e-5 | ~45000* | 2.03 T |
 
 (* GO permeability is HIGHLY anisotropic; ~50000 along rolling direction,
-~3000 perpendicular.  Use `rad.MatLin([mu_r_par, mu_r_perp], axis)`.)
+~3000 perpendicular.  Use `rad.LinearMaterial([mu_r_par, mu_r_perp], axis)`.)
 
 NOTE: For PRODUCTION analysis, ALWAYS use manufacturer datasheet
 constants rather than these approximate values.
@@ -106,10 +106,10 @@ constants are used.
 ## Anisotropy notes
 
 NO (Non-Oriented) steel: μ_r isotropic within ±5% in rolling vs
-transverse direction.  OK to use `MatLin(mu_r)` scalar.
+transverse direction.  OK to use `LinearMaterial(mu_r)` scalar.
 
 GO (Grain-Oriented) steel: μ_r anisotropic by factor 10-20.  MUST use
-`MatLin([mu_r_par, mu_r_perp], axis=rolling_axis)`.  For motor:
+`LinearMaterial([mu_r_par, mu_r_perp], axis=rolling_axis)`.  For motor:
 GO usually only in transformer or 1D-flux applications.
 
 ## Lamination thickness vs frequency

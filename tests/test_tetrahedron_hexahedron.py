@@ -163,14 +163,14 @@ class TestMaterialApplication:
         tetra = radia.ObjTetrahedron(vertices, [0, 0, 0])
 
         # Apply linear material (mu_r = 1000)
-        mat = radia.MatLin(1000)
+        mat = radia.LinearMaterial(1000)
         radia.MatApl(tetra, mat)
 
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(tetra, 0.0001, 100, 0)
 
     def test_hexahedron_soft_iron_requires_mesh_backed_hdiv(self):
-        """ObjHexahedron + MatLin soft iron is not a supported mesh-less solve path."""
+        """ObjHexahedron + LinearMaterial soft iron is not a supported mesh-less solve path."""
         radia.set_demag_backend("auto")
         s = 0.05
         vertices = [
@@ -178,7 +178,7 @@ class TestMaterialApplication:
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
         hex_obj = radia.ObjHexahedron(vertices, [0, 0, 0])
-        radia.MatApl(hex_obj, radia.MatLin(1000))
+        radia.MatApl(hex_obj, radia.LinearMaterial(1000))
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(hex_obj, 0.0001, 100, 0)
 

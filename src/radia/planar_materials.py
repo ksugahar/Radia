@@ -5,7 +5,7 @@ ONE source of truth for the material side so a new law is written ONCE:
   * B-H table parse/validate           -> ``hm_arrays`` (H, M, chi0)
   * anhysteretic isotropic scalar law  -> ``law_from_table`` (M_of_h, chi_sec, chi0)
   * per-region (multi-grade) laws      -> ``per_region_chi`` / ``per_region_law`` (element-mats list)
-  * anisotropic linear susceptibility  -> ``chi_tensor`` (easy-axis chi_par/chi_perp -> 2x2 X)
+  * anisotropic linear susceptibility  -> ``radia.LinearMaterial``
 
 The HDiv-VIM planar layer imposes M = X.H (X = chi I for isotropic) via a per-element
 (secant) susceptibility.  Dense planar helpers such as anisotropic and hysteresis solvers reuse the
@@ -172,16 +172,24 @@ class PlayHysteresis:
         return self._trial(H, p)
 
 
-def chi_tensor(chi_par, chi_perp, easy_deg=0.0):
-    """2x2 susceptibility tensor X for a uniaxially-anisotropic linear material: susceptibility
-    ``chi_par`` along the easy axis (angle ``easy_deg`` from +x) and ``chi_perp`` across it, so
-    M = X.H.  X = R diag(chi_par, chi_perp) R^T (symmetric positive-definite for chi_par,chi_perp>0).
-
-    The shared spec consumed by dense planar helpers and the HDiv-VIM roadmap; grain-oriented silicon
-    steel is the canonical use (chi_par >> chi_perp)."""
+def _chi_tensor(chi_par, chi_perp, axis):
+    """Build the planar susceptibility tensor from a unit easy axis."""
     if not (chi_par > 0.0 and chi_perp > 0.0):
-        raise ValueError("chi_tensor: chi_par, chi_perp must be > 0 (got %r, %r)" % (chi_par, chi_perp))
-    t = np.deg2rad(easy_deg)
-    c, s = np.cos(t), np.sin(t)
-    R = np.array([[c, -s], [s, c]])
-    return R @ np.diag([chi_par, chi_perp]) @ R.T
+        raise ValueError("planar susceptibilities must be positive")
+    c, s = axis
+    rotation = np.array([[c, -s], [s, c]])
+    return rotation @ np.diag([chi_par, chi_perp]) @ rotation.T
+
+
+class _PlanarLinearMaterial:
+    def __init__(self, mu_r, easy_axis):
+        self.axis = np.asarray(easy_axis, dtype=float)
+        if self.axis.shape != (2,) or not np.isclose(np.linalg.norm(self.axis), 1.0,
+                                                     rtol=0.0, atol=8 * np.finfo(float).eps):
+            raise ValueError("a planar easy axis must be a two-component unit vector")
+        mu = np.asarray(mu_r, dtype=float)
+        if mu.ndim == 0:
+            mu = np.repeat(mu, 2)
+        if mu.shape != (2,) or not np.all(np.isfinite(mu)):
+            raise ValueError("mu_r must be finite and scalar or [mu_par, mu_perp]")
+        self.tensor = _chi_tensor(*(mu - 1.0), self.axis)

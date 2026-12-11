@@ -25,7 +25,7 @@ def test_object_magnetization_matches_individual_objects(layout):
         for i in range(5)
     ]
     if layout == "mixed":
-        radia.MatApl(magnets[0], radia.MatLin(1.5))
+        radia.MatApl(magnets[0], radia.LinearMaterial(1.5))
     else:
         assert radia.ObjDegFre(magnets[0]) == 0
     results = [radia.ObjM(magnet) for magnet in magnets]
@@ -64,7 +64,7 @@ def test_field_integral_handles_multiple_vector_selectors(repeats):
 
 def test_material_response_handles_repeated_components():
     """Guards: the output can contain more than three selected components."""
-    material = radia.MatLin(1.5)
+    material = radia.LinearMaterial(1.5)
     field = [1.0, 2.0, 3.0]
     expected = radia.MatMvsH(material, "mxmymz", field)
     np.testing.assert_allclose(
@@ -75,7 +75,7 @@ def test_material_response_handles_repeated_components():
 def test_interaction_matrix_requires_build_matrix_handle():
     """Guards: zero is rejected even with an interaction matrix in the cache."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
-    radia.MatApl(target, radia.MatLin(1.5))
+    radia.MatApl(target, radia.LinearMaterial(1.5))
     handle = radia.BuildMatrix(target)
     matrix, dof = radia.GetInteractMatrix(handle)
     assert matrix.shape == (dof, dof)

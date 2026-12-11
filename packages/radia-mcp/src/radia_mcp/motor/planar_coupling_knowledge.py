@@ -58,8 +58,9 @@ already larger.
     "anisotropic": """\
 # Anisotropic GO-Steel Demag
 
-`radia.planar_aniso.solve_anisotropic_demag(...)` supports scalar or
-per-region `chi_par`, `chi_perp`, and `easy_deg`.  It assembles the dense
+`radia.Solve(radia.SoftIron(mesh, material=material), H_external=H0)` accepts a uniform
+`radia.LinearMaterial([mu_par, mu_perp], [cos(angle), sin(angle)])` or a region-to-material
+mapping. Relative permeability is `mu_r = 1 + chi`.  It assembles the dense
 planar demag operator `N` and solves `(I - X N) M = X H0` directly.  This is the
 right route for tensor susceptibility because a scalar Picard iteration is not
 well-conditioned for realistic `chi`.
