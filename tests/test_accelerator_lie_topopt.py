@@ -357,7 +357,7 @@ def test_design_orbit_exposes_continuous_global_xyz_frame_and_h_of_s():
     np.testing.assert_allclose(orbit.tangent_at(stations), tangents, atol=2.0e-15)
     # Counter-clockwise about bend_axis=+y bends toward +x: h < 0.
     np.testing.assert_allclose(
-        orbit.signed_curvature_at(0.5 * (stations[:-1] + stations[1:])),
+        orbit._signed_curvature_at(0.5 * (stations[:-1] + stations[1:])),
         -1.0 / radius,
         atol=2.0e-15,
     )
@@ -513,20 +513,20 @@ def test_symplectic_gate_is_normalized_by_each_degree_scale():
     from types import SimpleNamespace
 
     from radia.accelerator_lie_topopt import (
-        formal_symplectic_residual, normalized_symplectic_residual)
+        formal_symplectic_residual, _normalized_symplectic_residual)
 
     for scale in (1.0, 1.0e4, 1.0e8):
         T = np.zeros((6, 6, 6))
         T[0, 0, 0] = scale
         factors = dragt_finn_factorize_third_order(
             np.eye(6), T, np.zeros((6, 6, 6, 6)))
-        assert normalized_symplectic_residual(factors) < 1.0e-12
+        assert _normalized_symplectic_residual(factors) < 1.0e-12
     # The raw non-Hamiltonian map is not symplectic at any scale.
     raw = SimpleNamespace(
         R=np.eye(6), T=T, U=np.zeros((6, 6, 6, 6)),
         reconstructed_symplectic_residual=formal_symplectic_residual(
             np.eye(6), T, np.zeros((6, 6, 6, 6))))
-    assert normalized_symplectic_residual(raw) > 0.1
+    assert _normalized_symplectic_residual(raw) > 0.1
 
 
 def test_finite_amplitude_dragt_finn_application_is_symplectic():

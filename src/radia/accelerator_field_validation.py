@@ -110,7 +110,7 @@ class CurvilinearObservationTube:
             + y[None, :, None] * self.binormal[:, None, :]
         )
 
-    def vectors_to_local(self, global_vectors) -> np.ndarray:
+    def _vectors_to_local(self, global_vectors) -> np.ndarray:
         """Convert a sampled vector array to local ``(x,y,s)`` components."""
         values = np.asarray(global_vectors, dtype=float)
         expected = (self.station_count, self.transverse_point_count, 3)
@@ -215,13 +215,13 @@ def sample_field_engine(
     points = tube.global_points()
     b_global = _evaluate_vector_field(
         f"{engine.name}.B", engine.magnetic_flux_density, points)
-    b_local = tube.vectors_to_local(b_global)
+    b_local = tube._vectors_to_local(b_global)
     a_global = None
     a_local = None
     if engine.vector_potential is not None:
         a_global = _evaluate_vector_field(
             f"{engine.name}.A", engine.vector_potential, points)
-        a_local = tube.vectors_to_local(a_global)
+        a_local = tube._vectors_to_local(a_global)
     return MagnetFieldSample(
         engine_name=engine.name,
         tube=tube,
@@ -313,103 +313,6 @@ def compare_magnetic_flux_density(
     }
 
 
-def longitudinal_reversal_symmetry(
-    station_s: np.ndarray,
-    profile: np.ndarray,
-    *,
-    scale_floor: float = 1.0e-30,
-) -> dict:
-    """Measure the even-in-longitudinal-coordinate defect of a field profile.
-
-    Accelerator magnets with identical entrance and exit geometry must have an
-    even main-multipole profile about their longitudinal centre.  This check is
-    intentionally performed on a derived physical observable rather than on
-    mesh coordinates, so it catches a field evaluator that lost an exact image
-    operation or a full-domain discretization that developed a large spurious
-    odd component.
-    """
-
-    stations = np.asarray(station_s, dtype=float)
-    values = np.asarray(profile)
-    if stations.ndim != 1 or values.ndim != 1 or stations.size != values.size:
-        raise ValueError("station_s and profile must be equal-length 1-D arrays")
-    if stations.size < 2:
-        raise ValueError("at least two longitudinal stations are required")
-    if not np.isfinite(stations).all() or not np.isfinite(values).all():
-        raise ValueError("station_s and profile must be finite")
-    if not np.allclose(stations, -stations[::-1], rtol=1.0e-12, atol=1.0e-14):
-        raise ValueError("station_s must be symmetric about zero")
-    floor = float(scale_floor)
-    if not np.isfinite(floor) or floor <= 0.0:
-        raise ValueError("scale_floor must be positive and finite")
-
-    reversed_values = values[::-1]
-    difference = values - reversed_values
-    odd = 0.5 * difference
-    even = 0.5 * (values + reversed_values)
-    rms_scale = max(float(np.sqrt(np.mean(np.abs(values) ** 2))), floor)
-    maximum_scale = max(float(np.max(np.abs(values))), floor)
-    return {
-        "relative_rms_defect": float(np.sqrt(np.mean(np.abs(difference) ** 2)))
-        / rms_scale,
-        "relative_maximum_defect": float(np.max(np.abs(difference)))
-        / maximum_scale,
-        "odd_to_even_l2": float(np.linalg.norm(odd))
-        / max(float(np.linalg.norm(even)), floor),
-        "maximum_absolute_defect": float(np.max(np.abs(difference))),
-    }
-
-
-def project_straight_quadrupole_symmetry(
-    points, evaluator: ArrayFieldEvaluator, *, longitudinal_axis: int = 0
-) -> np.ndarray:
-    """Project a straight normal-quadrupole field onto its exact symmetry.
-
-    The projection averages the four rotations about the longitudinal axis
-    with the quadrupole character ``(-1)^k`` and the two longitudinal reversal
-    samples.  Transverse B is even through the magnet centre while the
-    longitudinal fringe component is odd.  This removes mesh-induced dipole,
-    skew, and longitudinal-asymmetry contamination without changing the exact
-    quadrupole component.
-    """
-
-    query = np.asarray(points, dtype=float)
-    if query.ndim != 2 or query.shape[1] != 3 or not np.all(np.isfinite(query)):
-        raise ValueError("points must be one finite (n, 3) array")
-    axis = int(longitudinal_axis)
-    if axis not in (0, 1, 2):
-        raise ValueError("longitudinal_axis must be 0, 1, or 2")
-    if not callable(evaluator):
-        raise TypeError("evaluator must be callable")
-    transverse = [index for index in range(3) if index != axis]
-    reversal = np.eye(3)
-    reversal[axis, axis] = -1.0
-    projected = np.zeros_like(query)
-    for reverse in (False, True):
-        parity = reversal if reverse else np.eye(3)
-        for quarter_turn in range(4):
-            angle = 0.5 * np.pi * quarter_turn
-            cosine, sine = np.cos(angle), np.sin(angle)
-            rotation = np.eye(3)
-            i, j = transverse
-            rotation[i, i] = cosine
-            rotation[i, j] = -sine
-            rotation[j, i] = sine
-            rotation[j, j] = cosine
-            transformed_points = query @ rotation.T
-            if reverse:
-                transformed_points = transformed_points @ reversal
-            sampled = np.asarray(evaluator(transformed_points), dtype=float)
-            if sampled.shape != query.shape or not np.all(np.isfinite(sampled)):
-                raise ValueError("evaluator must return one finite (n, 3) array")
-            # Column-vector form: P * chi_k * R^T * B(R P x).
-            mapped = ((-1.0) ** quarter_turn) * sampled @ rotation
-            if reverse:
-                mapped = mapped @ parity
-            projected += mapped
-    return projected / 8.0
-
-
 def transverse_multipole_spectrum(
     sample: MagnetFieldSample, maximum_order: int = 6
 ) -> np.ndarray:
@@ -439,78 +342,6 @@ def transverse_multipole_spectrum(
     if rank != maximum_order:
         raise ValueError("transverse offsets do not define a full-rank fit")
     return coefficients.T
-
-
-def compare_integrated_multipole_rows(
-    reference_rows: Sequence[dict],
-    candidate_rows: Sequence[dict],
-    main_order: int,
-) -> dict:
-    """Compare two integrated-multipole tables on the same reference circle.
-
-    The main harmonic is compared by relative complex-coefficient error.  The
-    remaining harmonics are reported as normal/skew accelerator-unit
-    differences; no universal pass band is assigned because acceptable higher
-    harmonics are magnet- and lattice-specific.
-    """
-
-    main_order = int(main_order)
-    if main_order < 1:
-        raise ValueError("main_order must be at least one")
-
-    def indexed(rows: Sequence[dict], name: str) -> dict[int, dict]:
-        result: dict[int, dict] = {}
-        for row in rows:
-            order = int(row["order"])
-            if order in result:
-                raise ValueError(f"{name} contains duplicate order {order}")
-            result[order] = row
-        if not result:
-            raise ValueError(f"{name} must not be empty")
-        return result
-
-    reference = indexed(reference_rows, "reference_rows")
-    candidate = indexed(candidate_rows, "candidate_rows")
-    common = sorted(set(reference) & set(candidate))
-    if main_order not in common:
-        raise ValueError(f"main_order {main_order} is absent from the common rows")
-
-    def coefficient(row: dict) -> complex:
-        return complex(
-            float(row["integrated_real_t_m_per_m_power"]),
-            float(row["integrated_imag_t_m_per_m_power"]),
-        )
-
-    reference_main = coefficient(reference[main_order])
-    candidate_main = coefficient(candidate[main_order])
-    main_relative_error = (
-        abs(candidate_main - reference_main) / abs(reference_main)
-        if abs(reference_main) > 1.0e-30 else None
-    )
-    harmonics = []
-    for order in common:
-        ref = reference[order]
-        cand = candidate[order]
-        harmonics.append({
-            "order": order,
-            "reference_normal_units": float(ref["normal_units_at_reference_radius"]),
-            "candidate_normal_units": float(cand["normal_units_at_reference_radius"]),
-            "normal_units_difference": float(
-                cand["normal_units_at_reference_radius"]
-                - ref["normal_units_at_reference_radius"]),
-            "reference_skew_units": float(ref["skew_units_at_reference_radius"]),
-            "candidate_skew_units": float(cand["skew_units_at_reference_radius"]),
-            "skew_units_difference": float(
-                cand["skew_units_at_reference_radius"]
-                - ref["skew_units_at_reference_radius"]),
-        })
-    return {
-        "main_order": main_order,
-        "main_reference_coefficient": [reference_main.real, reference_main.imag],
-        "main_candidate_coefficient": [candidate_main.real, candidate_main.imag],
-        "main_relative_error": main_relative_error,
-        "harmonics_at_reference_radius": harmonics,
-    }
 
 
 def radial_field_index(radius_m, main_field_t) -> tuple[np.ndarray, np.ndarray]:
