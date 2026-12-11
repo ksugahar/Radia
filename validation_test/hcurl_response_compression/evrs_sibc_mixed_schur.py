@@ -372,7 +372,7 @@ def _frequency_result(
     esim_configuration: dict[str, object] | None,
 ) -> dict[str, object]:
     s = 1j * 2.0 * np.pi * frequency
-    zs = vim.SkinImpedance(s, sigma, vim.MU0 * sibc_mu_r)
+    zs = vim.SkinImpedance(s, sigma, radia.MU0 * sibc_mu_r)
     z = system.impedance(s, surface_impedance=zs)
     y = system.port_admittance(s, rhs, surface_impedance=zs)
     s_bridge_surface = system.schur_complement_blocks(
@@ -393,7 +393,7 @@ def _frequency_result(
         s,
         surface_impedance=zs,
     )
-    k_sibc = surface_measure * np.sqrt(sigma / vim.MU0)
+    k_sibc = surface_measure * np.sqrt(sigma / radia.MU0)
     dtn_pole = 2.0 * np.pi * dtn_pole_hz
     schur_checks = _schur_solution_checks(
         system,

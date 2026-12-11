@@ -219,7 +219,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         mesh=mesh,
         magnetic_regions="cond",
         conductive_regions="cond",
-        mu=vim.MU0,
+        mu=radia.MU0,
         sigma=args.sigma,
         sibc="half-space",
     )

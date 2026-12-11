@@ -6,7 +6,7 @@ import radia.vim as vim
 
 SIGMA = 1.0e7
 THICKNESS_M = 0.5e-3
-MU = 100.0 * vim.MU0
+MU = 100.0 * radia.MU0
 
 
 def _volumetric_gate() -> vim.EddySIBCApplicability:
