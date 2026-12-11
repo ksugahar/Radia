@@ -123,7 +123,7 @@ def surface_current_average_maps(fes):
     return maps
 
 
-def strong_surface_impedance(impedance, triangle_count):
+def _strong_surface_impedance(impedance, triangle_count):
     """Validate tagged face values without accepting ambiguous nodal arrays."""
     from .surface_impedance import PanelSurfaceImpedance
     if isinstance(impedance, PanelSurfaceImpedance):
@@ -138,7 +138,7 @@ def strong_surface_impedance(impedance, triangle_count):
     return value
 
 
-def strong_impedance_metadata(impedance, areas):
+def _strong_impedance_metadata(impedance, areas):
     """Aggregate Z is diagnostic only; retain exact face values for exports."""
     from .surface_impedance import PanelSurfaceImpedance
     if not isinstance(impedance, PanelSurfaceImpedance):
@@ -154,7 +154,7 @@ def solve_complete_body(solver, poisson, phi_inc, impedance, omega, a_inc,
     if solver.order != 1 or solver.mesh.GetCurveOrder() > 1 or solver.mesh.deformation is not None:
         raise ValueError("Complete strong reaction requires undeformed flat P1 body panels")
     from .surface_impedance import PanelSurfaceImpedance
-    z = strong_surface_impedance(impedance, len(poisson._tri))
+    z = _strong_surface_impedance(impedance, len(poisson._tri))
     face_z = (z.values if isinstance(z, PanelSurfaceImpedance)
               else np.full(len(poisson._tri), z))
     # Exact equal-face values retain the adopted scalar arithmetic.

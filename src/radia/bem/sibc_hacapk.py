@@ -392,7 +392,7 @@ def _tri_gl_duffy(n):
     return arr
 
 
-def tri_quad(degree=5):
+def _tri_quad(degree=5):
     """Pick a triangle Gauss quadrature rule by polynomial degree.
 
     For degree <= 5 (resp. <= 7), use the Stroud symmetric 7-pt (resp.
@@ -408,7 +408,7 @@ def tri_quad(degree=5):
     return _tri_gl_duffy(n)
 
 
-def map_quad(verts, tri, q_xi_eta_w):
+def _map_quad(verts, tri, q_xi_eta_w):
     """Map reference-triangle quadrature to physical triangle.
 
     Args:
@@ -447,7 +447,7 @@ def map_quad(verts, tri, q_xi_eta_w):
 # ----------------------------------------------------------------------
 # Pairwise sharing detection
 # ----------------------------------------------------------------------
-def share_class(tri_a, tri_b):
+def _share_class(tri_a, tri_b):
     """Classify a pair of triangles by how many vertices they share.
 
     Returns:
@@ -916,7 +916,7 @@ def sl_pair_singular_curved(p2_a, p2_b, tri_a, tri_b, n_q=8):
     Returns (3, 3) block in tri_a (rows) x tri_b (cols) ORIGINAL local
     indexing (matching the corner ordering passed in via tri_a/tri_b).
     """
-    cls, _ = share_class(tri_a, tri_b)
+    cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
                     if int(tri_a[la]) == int(tri_b[lb])]
 
@@ -980,7 +980,7 @@ def dl_pair_singular_curved(p2_a, p2_b, tri_a, tri_b, n_q=8):
     via _perm_parity_sign and negate the result accordingly so n_y
     always points outward.
     """
-    cls, _ = share_class(tri_a, tri_b)
+    cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
                     if int(tri_a[la]) == int(tri_b[lb])]
 
@@ -1050,7 +1050,7 @@ def sl_pair_singular(verts, tri_a, tri_b, n_q=5):
     """
     va = verts[tri_a]
     vb = verts[tri_b]
-    cls, _shared = share_class(tri_a, tri_b)
+    cls, _shared = _share_class(tri_a, tri_b)
     shared_pairs = []
     for la in range(3):
         for lb in range(3):
@@ -1153,7 +1153,7 @@ def dl_pair_singular(verts, tri_a, tri_b, n_q=8):
     va = verts[tri_a]
     vb = verts[tri_b]
     n_b = _outward_normal(verts, tri_b)
-    cls, _ = share_class(tri_a, tri_b)
+    cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
                     if int(tri_a[la]) == int(tri_b[lb])]
 
@@ -1207,7 +1207,7 @@ def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
     n_v = len(verts)
     n_t = len(tris)
     DL = np.zeros((n_v, n_v), dtype=np.float64)
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
 
     # Pre-cache per-tri quadrature data + outward normals
     pts_cache = []
@@ -1215,7 +1215,7 @@ def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
     L_cache = []
     n_cache = []
     for t in range(n_t):
-        pts, w, L = map_quad(verts, tris[t], q)
+        pts, w, L = _map_quad(verts, tris[t], q)
         pts_cache.append(pts)
         w_cache.append(w)
         L_cache.append(L)
@@ -1225,7 +1225,7 @@ def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
         Va = tris[a]
         for b in range(n_t):
             Vb = tris[b]
-            cls, _ = share_class(Va, Vb)
+            cls, _ = _share_class(Va, Vb)
             n_b = n_cache[b]
             if cls == 'regular':
                 pts_a, w_a, La = pts_cache[a], w_cache[a], L_cache[a]
@@ -1447,7 +1447,7 @@ def _assemble_SL_dense_trafo(mesh, verts, tris, v_global, *,
             row_to_bnd[r] = bi
 
     # Pre-cache regular Gauss reference quadrature points.
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
     qxi  = q[:, 0].astype(np.float64)
     qeta = q[:, 1].astype(np.float64)
     qw_ref = q[:, 2].astype(np.float64)
@@ -1488,7 +1488,7 @@ def _assemble_SL_dense_trafo(mesh, verts, tris, v_global, *,
         for b in range(n_t):
             Vb = tris[b]
             bi_b = row_to_bnd[b]
-            cls, _ = share_class(Va, Vb)
+            cls, _ = _share_class(Va, Vb)
             if cls == 'regular':
                 pts_a, w_a, La = pts_cache[a], w_cache[a], L_cache[a]
                 pts_b, w_b, Lb = pts_cache[b], w_cache[b], L_cache[b]
@@ -1653,14 +1653,14 @@ def assemble_SL_dense(verts, tris, *, regular_quad_degree=11,
     n_v = len(verts)
     n_t = len(tris)
     SL = np.zeros((n_v, n_v), dtype=np.float64)
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
 
     # Pre-cache for speed: per-tri quadrature data
     pts_cache = []
     w_cache = []
     L_cache = []
     for t in range(n_t):
-        pts, w, L = map_quad(verts, tris[t], q)
+        pts, w, L = _map_quad(verts, tris[t], q)
         pts_cache.append(pts)
         w_cache.append(w)
         L_cache.append(L)
@@ -1669,7 +1669,7 @@ def assemble_SL_dense(verts, tris, *, regular_quad_degree=11,
         Va = tris[a]
         for b in range(n_t):
             Vb = tris[b]
-            cls, _ = share_class(Va, Vb)
+            cls, _ = _share_class(Va, Vb)
             if cls == 'regular':
                 pts_a, w_a, La = pts_cache[a], w_cache[a], L_cache[a]
                 pts_b, w_b, Lb = pts_cache[b], w_cache[b], L_cache[b]
@@ -1775,7 +1775,7 @@ def sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     Returns the (6, 6) block indexed by ORIGINAL local node ordering of
     p2_a (rows) x p2_b (cols).
     """
-    cls, _ = share_class(tri_a, tri_b)
+    cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
                     if int(tri_a[la]) == int(tri_b[lb])]
 
@@ -1820,7 +1820,7 @@ def dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     n_b normal direction can flip under non-cyclic corner permutations of
     T_b, so multiply by `_perm_parity_sign(pb)` for edge / identical cases.
     """
-    cls, _ = share_class(tri_a, tri_b)
+    cls, _ = _share_class(tri_a, tri_b)
     shared_pairs = [(la, lb) for la in range(3) for lb in range(3)
                     if int(tri_a[la]) == int(tri_b[lb])]
 
@@ -1883,7 +1883,7 @@ def assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
     n_t = len(tris)
     SL = np.zeros((n_dof, n_dof), dtype=np.float64)
 
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
     qxi  = q[:, 0].astype(np.float64)
     qeta = q[:, 1].astype(np.float64)
     qw_ref = q[:, 2].astype(np.float64)
@@ -1904,7 +1904,7 @@ def assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
         for b in range(n_t):
             Db = dofs_per_tri[b]
             Vb = tris[b]
-            cls, _ = share_class(Va, Vb)
+            cls, _ = _share_class(Va, Vb)
             if cls == 'regular':
                 pts_a, w_a, Na = pts_cache[a], w_cache[a], N_cache[a]
                 pts_b, w_b, Nb = pts_cache[b], w_cache[b], N_cache[b]
@@ -1931,7 +1931,7 @@ def assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
     n_t = len(tris)
     DL = np.zeros((n_dof, n_dof), dtype=np.float64)
 
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
     qxi  = q[:, 0].astype(np.float64)
     qeta = q[:, 1].astype(np.float64)
     qw_ref = q[:, 2].astype(np.float64)
@@ -1952,7 +1952,7 @@ def assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
         for b in range(n_t):
             Db = dofs_per_tri[b]
             Vb = tris[b]
-            cls, _ = share_class(Va, Vb)
+            cls, _ = _share_class(Va, Vb)
             if cls == 'regular':
                 pts_a, w_a, Na = pts_cache[a], w_cache[a], N_cache[a]
                 pts_b, w_b, Nb = pts_cache[b], w_cache[b], N_cache[b]
@@ -1981,7 +1981,7 @@ def assemble_mass_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
     n_t = len(tri_p2_nodes)
     M = np.zeros((n_dof, n_dof), dtype=np.float64)
 
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
     qxi  = q[:, 0].astype(np.float64)
     qeta = q[:, 1].astype(np.float64)
     qw_ref = q[:, 2].astype(np.float64)
@@ -2012,7 +2012,7 @@ def assemble_stiffness_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
     n_t = len(tri_p2_nodes)
     K = np.zeros((n_dof, n_dof), dtype=np.float64)
 
-    q = tri_quad(regular_quad_degree)
+    q = _tri_quad(regular_quad_degree)
     qxi  = q[:, 0].astype(np.float64)
     qeta = q[:, 1].astype(np.float64)
     qw_ref = q[:, 2].astype(np.float64)
