@@ -71,7 +71,7 @@ def build_qmag_coils(j_a_per_mm2: float, *, arc_segments: int = ARC_SEGMENTS) ->
             manifest.append({"pole_angle_deg": angle_deg, "axis": axis, "centre_m": centre, "coil": name,
                              "current_density_A_per_m2": sign * j,
                              **{k: (list(v) if isinstance(v, tuple) else v) for k, v in coil.items()}})
-    return radia.ObjCnt(objects), {"coils": manifest, "arc_segments": int(arc_segments),
+    return radia.Compound(objects), {"coils": manifest, "arc_segments": int(arc_segments),
                                  "current_density_A_per_mm2": float(j_a_per_mm2)}
 
 

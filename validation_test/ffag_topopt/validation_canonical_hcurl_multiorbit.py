@@ -307,7 +307,7 @@ def main(argv=None):
         iron_mesh = build_iron(float(options.iron_maxh))
         coil = build_coil(float(options.current))
         iron = radia.SoftIron(iron_mesh, bh_table=load_bh_table(), order=1).container
-        model = radia.ObjCnt([iron, coil])
+        model = radia.Compound([iron, coil])
         solution = radia.Solve(model)
     print(f"solve {time.perf_counter() - started:.1f} s "
           f"({iron_mesh.ne} elements); vertical region |y| <= "

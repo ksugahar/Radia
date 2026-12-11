@@ -83,11 +83,11 @@ Add a toroidal arc segment.
 
 Convert all segments to Radia objects (`BoxCurrent`, `ArcCurrent`) with transformations.
 
-Returns: `list[int]` — Radia object handles. Pass to `rad.ObjCnt(...)`.
+Returns a list of owning Radia objects. Pass to `radia.Compound(...)`.
 
 ```python
 coil_objects = coil.to_radia()
-container = rad.ObjCnt(coil_objects)
+container = radia.Compound(coil_objects)
 B = radia.Field(container, 'b', [0, 0, 0.1])
 ```
 

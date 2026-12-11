@@ -227,7 +227,7 @@ coil_obj = radia.ArcCurrent([0, 0, 0], [0.0495, 0.0505],
 # ===============================
 # 3. Combine and Solve
 # ===============================
-container = radia.ObjCnt([core_obj, coil_obj])
+container = radia.Compound([core_obj, coil_obj])
 radia.Solve(container, 0.0001, 1000, 1)
 
 # Field calculation
@@ -632,7 +632,7 @@ Conductors (coils / shields):
   PEEC: CAD -> Cubit -> cubit_to_netgen -> "coil.vol" -> PEEC solver
 
 Combined model (electromagnets, etc.):
-  Iron mesh + Coil source -> radia.ObjCnt() -> radia.Solve()
+  Iron mesh + Coil source -> radia.Compound() -> radia.Solve()
 
 High-order curving (Cubit):
   CAD -> Cubit -> cubit_to_netgen.build(order=N).Save("mesh.vol") -> Mesh("mesh.vol")

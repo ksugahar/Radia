@@ -42,7 +42,7 @@ def main():
                 elem = radia.magnet_box([x, y, z], [0.02, 0.02, 0.02], [0, 0, 1.2])
                 elements.append(elem)
 
-    magnet = radia.ObjCnt(elements)
+    magnet = radia.Compound(elements)
     print(f"\n[Setup] Created magnet array: {n**3} elements")
 
     # Create mesh

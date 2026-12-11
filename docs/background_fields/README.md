@@ -76,7 +76,7 @@ cube = soft_iron_box(
 )
 
 # Combine with background field
-system = radia.ObjCnt([cube, background])
+system = radia.Compound([cube, background])
 
 # Solve through the NGSolve-backed HDiv-VIM route
 with ng.TaskManager():

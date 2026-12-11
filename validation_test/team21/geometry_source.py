@@ -159,8 +159,8 @@ def build_mother_source(
                         * float(axial_weight),
                     )
                 )
-        coil_containers.append(radia.ObjCnt(filaments))
-    source = radia.ObjCnt(coil_containers)
+        coil_containers.append(radia.Compound(filaments))
+    source = radia.Compound(coil_containers)
     return source, tuple(coil_containers)
 
 

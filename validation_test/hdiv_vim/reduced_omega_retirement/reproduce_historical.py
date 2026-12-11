@@ -84,7 +84,7 @@ def build_coil() -> int:
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError("C-type CoilBuilder path is open by %.3e m" % builder.gap)
-    return radia.ObjCnt(builder.to_radia(arc_max_segment_length=0.004))
+    return radia.Compound(builder.to_radia(arc_max_segment_length=0.004))
 
 
 def shifted_omega_energy(mesh, h_cf, mu_cf, h_source, kelvin_h_source,

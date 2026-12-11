@@ -57,7 +57,7 @@ iron = soft_iron_box(
 )
 
 ext = radia.BackgroundField(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
-grp = radia.ObjCnt([iron, ext])
+grp = radia.Compound([iron, ext])
 with ng.TaskManager():
     result = radia.Solve(grp)
 ```
@@ -308,10 +308,10 @@ ext = radia.BackgroundField(quadrupole_field)
 
 **IMPORTANT**: The callback returns **B field in Tesla**, NOT H field in A/m.
 
-### ObjCnt - Container
+### Compound
 
 ```python
-group = radia.ObjCnt([obj1, obj2, ...])
+group = radia.Compound([obj1, obj2, ...])
 ```
 
 ### ArcCurrent - Arc/Circular Coil
@@ -1806,14 +1806,14 @@ pm = CuboidMagnet(
 )
 
 # Create Radia background field object
-bkg = radia.ObjBckgCF(pm)  # Uses pm.__call__() which returns get_B()
+bkg = radia.BackgroundField(pm)  # Uses pm.__call__() which returns get_B()
 
 # Create mesh-backed soft iron to solve
 from radia.vim import soft_iron_box
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.04, 0.04, 0.02), mu_r=1000.0, nsub=4)
 
-grp = radia.ObjCnt([iron, bkg])
+grp = radia.Compound([iron, bkg])
 radia.Solve(grp)
 ```
 

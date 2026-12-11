@@ -115,7 +115,7 @@ for radia_cfg in radia_configs:
 				elem = radia.Hexahedron(vertices, [0, 0, mag_value])
 				elements.append(elem)
 
-	magnet = radia.ObjCnt(elements)
+	magnet = radia.Compound(elements)
 	print(f"  Created magnet: {n_elem} elements")
 
 	for mesh_cfg in mesh_configs:

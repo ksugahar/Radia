@@ -168,8 +168,8 @@ results are embedded in the notebook; docs do not own a result sidecar.
 ## Containers
 
 ```python
-container = radia.ObjCnt([obj1, obj2, obj3])
-grp = radia.ObjCnt([container, background])
+container = radia.Compound([obj1, obj2, obj3])
+grp = radia.Compound([container, background])
 ```
 """
 
@@ -304,7 +304,7 @@ iron = soft_iron_box(
     mu_r=1000.0, nsub=4,
 )
 source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.1])
-system = radia.ObjCnt([iron, source])
+system = radia.Compound([iron, source])
 with ng.TaskManager():
     result = radia.Solve(system)
 ```
@@ -607,7 +607,7 @@ coil = (CoilBuilder(current=20000.0)
 
 coil.write_step("coil.step")       # OCC STEP export
 objs = coil.to_radia()             # Radia current objects
-container = radia.ObjCnt(objs)
+container = radia.Compound(objs)
 B = radia.Field(container, 'b', [0, 0, 0])
 ```
 
@@ -1810,7 +1810,7 @@ left  = radia.magnet_box([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M
 right = radia.magnet_box([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
 front = radia.magnet_box([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
 back  = radia.magnet_box([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
-coil = radia.ObjCnt([left, right, front, back])
+coil = radia.Compound([left, right, front, back])
 ```
 
 ## Solver Method Selection
@@ -2328,7 +2328,7 @@ iron = soft_iron_box(
     mu_r=1000.0, nsub=3,
 )
 source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.25])
-system = radia.ObjCnt([iron, source])
+system = radia.Compound([iron, source])
 with ng.TaskManager():
     result = radia.Solve(system)
 B = radia.Field(system, "b", [0.0, 0.0, 0.02])
@@ -2374,9 +2374,8 @@ radia.UtiDelAll()
 
 iron = radia.SoftIron(mesh, mu_r=1000)
 bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
-grp = radia.ObjCnt([iron, bkg])
 with ng.TaskManager():
-    result = radia.Solve(grp, demag_backend="hdiv")
+    result = radia.Solve(iron, sources=[bkg], demag_backend="hdiv")
 radia.UtiDelAll()
 ```
 

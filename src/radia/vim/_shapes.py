@@ -96,7 +96,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
 # the applied H_ext --
 #     iron = radia.vim.soft_iron_box(center=..., size=..., mu_r=1000)
 #     mag  = radia.vim.magnet_box(center=..., size=..., M=(0, 0, Br/MU0))
-#     res  = radia.Solve(radia.ObjCnt([iron, mag]))     # HDiv-VIM solves the iron in the magnet's field
+#     res  = radia.Solve(radia.Compound([iron, mag]))     # HDiv-VIM solves the iron in the magnet's field
 # (Br/MU0 converts a remanence Br [T] to the magnetization M [A/m]; MU0 = 4e-7*pi.)
 # A spatially distributed given M uses radia.MagnetizationSource(pm_mesh, M_given),
 # whose independent HDiv space supplies a native C++ field CF to the iron solve.

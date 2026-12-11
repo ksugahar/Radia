@@ -44,7 +44,7 @@ def build_coil():
         if not builder.is_closed:
             raise RuntimeError("CoilBuilder path did not close")
         objects.extend(builder.to_radia(arc_max_segment_length=0.5))
-    return radia.ObjCnt(objects)
+    return radia.Compound(objects)
 
 
 def build_mesh(maxh: float):

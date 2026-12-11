@@ -115,7 +115,7 @@ in the `.vol` (`SetBCName(...)` or via a Cubit sideset named
 
 ```python
 rad.UtiDelAll()
-container = build_pm_array(...)   # rad.ObjCnt of permanent magnets
+container = build_pm_array(...)   # radia.Compound of permanent magnets
 nfs = NearFieldSource.extract_radia(
     container,
     surface_skeleton=(centroids, normals, areas),   # e.g. from spherical_surface_mesh

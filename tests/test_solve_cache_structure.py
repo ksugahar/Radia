@@ -24,8 +24,8 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
     native._test_native_apply_material(target, radia.LinearMaterial(1.5))
     source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     members = [target] if mutation == "membership" else [target, source]
-    inner = radia.ObjCnt(members)
-    model = radia.ObjCnt([inner])
+    inner = native._test_native_compound(members)
+    model = native._test_native_compound([inner])
     radia.Solve(model, 1e-9, 200)
 
     if mutation == "membership":
@@ -36,14 +36,14 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
         source.mat = radia.LinearMaterial(1.7)
         with pytest.raises(RuntimeError, match="Mesh-less soft iron"):
             radia.Solve(model, 1e-9, 200)
-        fresh = radia.ObjCnt([inner])
+        fresh = native._test_native_compound([inner])
         with pytest.raises(RuntimeError, match="Mesh-less soft iron"):
             radia.Solve(fresh, 1e-9, 200)
         return
 
     radia.Solve(model, 1e-9, 200)
     actual = native._test_native_object_magnetization(target)["magnetization"][2]
-    fresh = radia.ObjCnt([inner])
+    fresh = native._test_native_compound([inner])
     radia.Solve(fresh, 1e-9, 200)
     expected = native._test_native_object_magnetization(target)["magnetization"][2]
     assert actual == pytest.approx(expected, rel=1e-7, abs=1e-8)
@@ -54,7 +54,7 @@ def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     native._test_native_apply_material(target, radia.LinearMaterial(1.5))
     source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
-    model = radia.ObjCnt([target, source])
+    model = native._test_native_compound([target, source])
     radia.Solve(model, 1e-9, 200)
     original = native._test_native_object_magnetization(target)["magnetization"][2]
 

@@ -190,7 +190,7 @@ def build_radia_coil_source(number: int) -> tuple[int, dict[str, object]]:
                 "radia_object_count": int(len(created)),
             }
         )
-    return radia.ObjCnt(objects), {
+    return radia.Compound(objects), {
         "authority": f"ESRF Example {case.number} CoilBuilder solid-current paths",
         "case": int(case.number),
         "source_is_meshed": False,
