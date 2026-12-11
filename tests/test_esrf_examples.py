@@ -93,7 +93,7 @@ def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
     remanence = get_esrf_example_spec(3).parameters_si["remanence_T"]
     np.testing.assert_allclose(np.linalg.norm(m, axis=1), remanence / MU0)
     np.testing.assert_allclose(m[:, (0, 2)], 0.0, atol=1.0e-12)
-    # The legacy source uses TrfZerPerp at x/y and TrfZerPara at z.  Thus the
+    # The legacy source applies perpendicular symmetry at x/y and parallel symmetry at z. The
     # x image preserves My, the z image reverses My, and the y image reverses
     # My.  This is a B-parity prescription, not one generic CAD reflection.
     signs = np.sign(m[:, 1]).astype(int).tolist()
