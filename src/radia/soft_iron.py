@@ -71,13 +71,28 @@ class SoftIron:
         self.order = int(order)
         self.result = None          # last solve() return (HDiv dict)
         self._solved_object = self.container
+        self._spatial_magnets = ()
 
     def _solve_planar(self, *, H_external=(0.0, 0.0), sources=None, ngauss=6):
         from radia.planar_aniso import _solve_linear_material
+
+        regional = sources if isinstance(sources, dict) else None
+        independent = () if sources is None or regional is not None else tuple(sources)
+        if any(not isinstance(source, radia.MagnetizationSource) or source.mesh.dim != 2
+               for source in independent):
+            raise TypeError("Planar SoftIron sources must be planar MagnetizationSource objects")
+        if any(source.magnetization.dtype.kind == "c" for source in independent):
+            raise NotImplementedError("Planar linear SoftIron requires real magnetization sources")
+
+        def applied_at_centroids(points):
+            return sum(source.Field(points) for source in independent)
+
         self.result = _solve_linear_material(
-            self._mesh, self._planar_material, H_external, pm=sources, ngauss=ngauss
+            self._mesh, self._planar_material, H_external, pm=regional, ngauss=ngauss,
+            applied_at_centroids=applied_at_centroids if independent else None,
         )
         self._planar_applied_field = tuple(H_external)
+        self._planar_sources = independent
         return self.result
 
     def _planar_charge_cloud(self):
@@ -101,6 +116,9 @@ class SoftIron:
         if field == "a":
             values = charge_az(*cloud, coords)
             values = values + radia.MU0 * (applied[0] * coords[:, 1] - applied[1] * coords[:, 0])
+            if include_source:
+                for source in self._planar_sources:
+                    values += radia.Field(source, "a", coords)
         elif field in {"b", "bx", "by", "h", "hx", "hy"}:
             values = charge_field(*cloud, coords) + applied
             if field[0] == "b":
@@ -109,6 +127,9 @@ class SoftIron:
                     if element >= 0:
                         values[index] += self.result["M"][element]
                 values *= radia.MU0
+            if include_source:
+                for source in self._planar_sources:
+                    values += radia.Field(source, field[0], coords)
             if len(field) == 2:
                 values = values[:, "xy".index(field[1])]
         else:
@@ -122,6 +143,8 @@ class SoftIron:
         if field not in {"h", "hx", "hy"}:
             raise NotImplementedError("Planar linear iron supports H field coefficients")
         coefficient = field_cf(*self._planar_charge_cloud()) + ngsolve.CF(self._planar_applied_field)
+        for source in self._planar_sources:
+            coefficient = coefficient + radia.FieldCoefficient(source, "h")
         return coefficient if field == "h" else coefficient["xy".index(field[1])]
 
     def solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
@@ -143,20 +166,35 @@ class SoftIron:
         )
 
     def _solve_spatial(self, *args, sources=None, H_external=None, **kwargs):
-        if isinstance(sources, radia.Object):
+        if isinstance(sources, (radia.Object, radia.MagnetizationSource)):
             sources = [sources]
         elif sources is None:
             sources = []
         else:
             sources = list(sources)
-        if any(not isinstance(source, radia.Object) for source in sources):
-            raise TypeError("SoftIron sources must be owning Radia objects")
+        native = []
+        magnets = []
+        for source in sources:
+            if isinstance(source, radia.Object):
+                native.append(source)
+            elif isinstance(source, radia.MagnetizationSource) and source.mesh.dim == 3:
+                magnets.append(source)
+            else:
+                raise TypeError("3D SoftIron requires owning Radia sources on 3D geometry")
+        top = radia.Compound([self.container, *native]) if native else self.container
+        if magnets:
+            import ngsolve
 
-        top = radia.Compound([self.container, *sources]) if sources else self.container
+            if H_external is not None and not isinstance(H_external, ngsolve.CoefficientFunction):
+                H_external = ngsolve.CoefficientFunction(tuple(H_external))
+            for source in magnets:
+                coefficient = radia.FieldCoefficient(source, "h")
+                H_external = coefficient if H_external is None else H_external + coefficient
         if H_external is not None:
             kwargs["H_external"] = H_external
         self.result = radia.Solve(top, *args, **kwargs)
         self._solved_object = top
+        self._spatial_magnets = tuple(magnets)
         return self.result
 
     def field(self, kind, points, include_source=True):
@@ -165,7 +203,11 @@ class SoftIron:
         if self._planar_material is not None:
             return self._field_planar(kind, points, include_source=include_source)
         obj = self._solved_object if include_source else self.container
-        return radia.Field(obj, kind, points)
+        values = radia.Field(obj, kind, points)
+        if include_source and str(kind).lower().startswith(("h", "b")):
+            for source in self._spatial_magnets:
+                values = values + radia.Field(source, kind, points)
+        return values
 
     def magnetization(self):
         """Return each volume element center and magnetization vector."""

@@ -37,7 +37,7 @@ Public API (NGSolve-aligned validated solve primitives):
          the rotational image arrays.  This pairs Q1 or curved-Q2 HEX
          surface-charge jumps; it is deliberately different from Solve's
          conforming Periodic(HDiv) trace.
-  MagnetizationSource(mesh, M_given, order=1)
+  radia.MagnetizationSource(mesh, M_given, order=1)
       -> a fixed/given magnetization L2-projected into its own HDiv space, with a persistent native C++
          H-field CoefficientFunction for coupling to a separate soft-iron Solve.
   SolveCoupled([CoupledBody(...), ...])
@@ -95,7 +95,6 @@ from ._field_batch import (  # noqa: F401  (batch exterior field of the BDM1/BDM
     field_from_solution as _field_from_solution_impl,
     vector_potential_coefficient_from_solution as _vector_potential_coefficient_from_solution_impl,
 )
-from ._magnetization_source import MagnetizationSource  # noqa: F401
 from ._coupled import (  # noqa: F401
     CoupledBody,
     CoupledHistoryBody,
@@ -347,7 +346,7 @@ __all__ = [
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "FieldFromSolution", "FieldCoefficientFromSolution",
-    "VectorPotentialCoefficientFromSolution", "MagnetizationSource",
+    "VectorPotentialCoefficientFromSolution",
     "CoupledBody", "SolveCoupled", "FieldFromCoupledSolution",
     "CoupledHistoryBody", "SolveCoupledHysteresis", "FieldFromCoupledHysteresis",
     "HDivCapability", "hdiv_capabilities",

@@ -93,7 +93,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   path is production; topology optimization on that topology remains blocked
   until the composite quadrature is differentiated consistently.
 - MCP `hdiv_vim` documents the live API and reduced-FEM coupling policy.
-- `vim.MagnetizationSource(mesh, M_given, order=1|2)` L2-projects fixed/given
+- `radia.MagnetizationSource(mesh, M_given, order=1|2)` L2-projects fixed/given
   3D magnetization into an independent HDiv space, builds only its C++ charge
   geometry/evaluator (no Gram H-matrix), and exposes a native NGSolve H-field
   CoefficientFunction.  `vim.Solve(..., magnetization_sources=[...])` assembles

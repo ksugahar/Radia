@@ -46,6 +46,8 @@ def _circle_stress(integrate, source, surface):
         raise NotImplementedError("Circle stress integration requires planar linear SoftIron")
     if source.result is None:
         raise ValueError("Solve SoftIron before integrating Maxwell stress")
+    if source._planar_sources:
+        raise NotImplementedError("Circle stress does not yet support independent planar sources")
     return integrate(source._mesh, source.result["M"], surface.radius,
                      H_ext=source._planar_applied_field, center=surface.center)
 

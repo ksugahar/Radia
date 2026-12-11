@@ -4,6 +4,7 @@ import time
 
 import ngsolve as ng
 import numpy as np
+from radia import MU0
 import radia._radia_pybind as _rp
 
 from . import _image
@@ -29,7 +30,7 @@ def _field_coefficient_algorithm(evaluator_stats, requested):
 
 
 class MagnetizationSource:
-    """Fixed 3D magnetization source for HDiv-VIM coupling.
+    """Fixed magnetization on a planar or 3D mesh.
 
     ``magnetization`` is L2-projected into a source-owned HDiv space.  The
     resulting normal-continuous field is converted once into an immutable C++
@@ -46,21 +47,29 @@ class MagnetizationSource:
 
     def __init__(self, mesh, magnetization, *, order=1, curve_order=None,
                  image=None, curve_gauss=8, field_cf_algorithm=None,
-                 field_tree_options=None):
+                 field_tree_options=None, ngauss=4):
+        if mesh.dim == 2:
+            if (order != 1 or curve_order is not None or image is not None
+                    or curve_gauss != 8 or field_cf_algorithm is not None
+                    or field_tree_options is not None):
+                raise NotImplementedError("Planar magnetization does not use 3D HDiv source options")
+            self._initialize_planar(mesh, magnetization, ngauss)
+            return
         started = time.perf_counter()
         if mesh.dim != 3:
-            raise ValueError("vim.MagnetizationSource: the prescribed-source API is 3D; "
-                             "use the planar magnets= path for 2D.")
+            raise ValueError("MagnetizationSource requires a two- or three-dimensional mesh")
+        if ngauss != 4:
+            raise ValueError("ngauss selects planar quadrature")
         order = int(order)
         if order not in (1, 2):
-            raise ValueError("vim.MagnetizationSource: order must be 1 or 2")
+            raise ValueError("radia.MagnetizationSource: order must be 1 or 2")
         if getattr(magnetization, "dim", None) is None:
             uniform = np.asarray(magnetization, dtype=float)
             if uniform.shape != (3,):
-                raise ValueError("vim.MagnetizationSource: a numeric magnetization must have length 3")
+                raise ValueError("radia.MagnetizationSource: a numeric magnetization must have length 3")
             magnetization = ng.CoefficientFunction(tuple(float(value) for value in uniform))
         if getattr(magnetization, "dim", None) != 3:
-            raise ValueError("vim.MagnetizationSource: magnetization must be a 3-vector "
+            raise ValueError("radia.MagnetizationSource: magnetization must be a 3-vector "
                              "NGSolve CoefficientFunction/GridFunction")
 
         if curve_order is None:
@@ -70,10 +79,10 @@ class MagnetizationSource:
             curve_order = None
         elif int(curve_order) != 2:
             raise NotImplementedError(
-                "vim.MagnetizationSource: only curve_order=2 is supported")
+                "radia.MagnetizationSource: only curve_order=2 is supported")
         else:
             curve_order = 2
-            _require_curve_order(mesh, 2, "vim.MagnetizationSource")
+            _require_curve_order(mesh, 2, "radia.MagnetizationSource")
 
         image_masks, image_signs = [], []
         if image is not None:
@@ -141,7 +150,77 @@ class MagnetizationSource:
             field_evaluator=evaluator_stats,
         )
 
+    def _initialize_planar(self, mesh, magnetization, ngauss):
+        from radia.planar_charges import field_cf, mn_edge_cloud
+
+        values = np.asarray(magnetization)
+        if values.shape == (2,):
+            values = np.broadcast_to(values, (mesh.ne, 2))
+        if values.shape != (mesh.ne, 2) or not np.all(np.isfinite(values)):
+            raise ValueError("Planar magnetization requires a finite 2-vector or one per element")
+        self.mesh = mesh
+        self.magnetization = values.copy()
+        self._cloud = mn_edge_cloud(mesh, self.magnetization, ngauss=int(ngauss))
+        positions, charges = self._cloud
+        coefficient = field_cf(positions, charges.real)
+        if np.iscomplexobj(charges):
+            coefficient = coefficient + 1j * field_cf(positions, charges.imag)
+        self.field_cf = coefficient
+
     def Field(self, points, algorithm="auto"):
-        """Evaluate the prescribed source field H (A/m) at ``points`` (N,3)."""
+        """Evaluate the prescribed source field H (A/m) at a batch of points."""
+        if self.mesh.dim == 2:
+            if algorithm not in {"auto", "direct"}:
+                raise NotImplementedError("Planar magnetization supports direct field evaluation")
+            from radia.planar_charges import charge_field
+
+            return self._planar_field(charge_field, points)
         points = np.ascontiguousarray(np.asarray(points, dtype=float).reshape(-1, 3))
         return np.asarray(self._field_evaluator.field(points, str(algorithm)), dtype=float) / (4.0*np.pi)
+
+    def _planar_field(self, evaluate, points):
+        positions, charges = self._cloud
+        values = evaluate(positions, charges.real, points)
+        if np.iscomplexobj(charges):
+            values = values + 1j * evaluate(positions, charges.imag, points)
+        return values
+
+    def _evaluate(self, field_type, points, *, algorithm="auto"):
+        selector = str(field_type).lower()
+        dimension = self.mesh.dim
+        axes = "xy" if dimension == 2 else "xyz"
+        coords = np.asarray(points, dtype=float)
+        single = coords.ndim == 1
+        if coords.ndim not in (1, 2) or coords.shape[-1] != dimension:
+            raise ValueError(f"Field points must have shape ({dimension},) or (N, {dimension})")
+        coords = coords.reshape(-1, dimension)
+        if dimension == 2 and selector in {"a", "az"}:
+            from radia.planar_charges import charge_az
+
+            values = self._planar_field(charge_az, coords)
+        elif selector and (selector == "h" or selector == "b"
+                           or (len(selector) == 2 and selector[0] in "hb" and selector[1] in axes)):
+            values = self.Field(coords, algorithm=algorithm)
+            if selector[0] == "b":
+                for index, point in enumerate(coords):
+                    mapped = self.mesh(*point)
+                    if mapped.nr >= 0:
+                        if dimension == 2:
+                            values[index] += self.magnetization[mapped.nr]
+                        else:
+                            values[index] += self.magnetization(mapped)
+                values *= MU0
+            if len(selector) == 2:
+                values = values[:, axes.index(selector[1])]
+        else:
+            raise NotImplementedError(f"Unsupported prescribed magnetization field {field_type!r}")
+        return values[0] if single else values
+
+    def _coefficient(self, field_type):
+        selector = str(field_type).lower()
+        axes = "xy" if self.mesh.dim == 2 else "xyz"
+        if selector == "h":
+            return self.field_cf
+        if len(selector) == 2 and selector[0] == "h" and selector[1] in axes:
+            return self.field_cf[axes.index(selector[1])]
+        raise NotImplementedError("Prescribed magnetization coefficients support H and its components")

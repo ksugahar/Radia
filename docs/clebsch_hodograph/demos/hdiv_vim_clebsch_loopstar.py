@@ -53,7 +53,8 @@ import numpy as np
 import ngsolve as ng
 from netgen.csg import CSGeometry, Sphere, Pnt
 
-from radia.vim import DemagOperator, MagnetizationSource
+from radia.vim import DemagOperator
+from radia import MagnetizationSource
 
 x, y, z = ng.x, ng.y, ng.z
 

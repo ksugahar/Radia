@@ -36,7 +36,7 @@ def test_prescribed_magnetization_is_l2_projected_and_native_field_matches_direc
         1.0e5*(1.0+ng.x), 2.0e5*ng.y, 3.0e5*(1.0+ng.z)))
 
     with ng.TaskManager():
-        source = vim.MagnetizationSource(pm_mesh, prescribed, order=1)
+        source = radia.MagnetizationSource(pm_mesh, prescribed, order=1)
         error2 = ng.Integrate(
             ng.InnerProduct(source.magnetization-prescribed,
                             source.magnetization-prescribed), pm_mesh)
@@ -59,7 +59,7 @@ def test_prescribed_source_coupling_equals_explicit_native_field_and_stays_fixed
     pm_mesh = _box_mesh(-0.5, -0.1)
     iron_mesh = _box_mesh(0.1, 0.5)
     with ng.TaskManager():
-        source = vim.MagnetizationSource(pm_mesh, (0.0, 0.0, 8.0e5), order=1)
+        source = radia.MagnetizationSource(pm_mesh, (0.0, 0.0, 8.0e5), order=1)
     original = source._coefficients.copy()
 
     with ng.TaskManager():
@@ -82,9 +82,9 @@ def test_prescribed_sources_superpose_and_same_mesh_is_rejected():
     pm_mesh = _box_mesh(-0.5, -0.1)
     iron_mesh = _box_mesh(0.1, 0.5)
     with ng.TaskManager():
-        source_z = vim.MagnetizationSource(
+        source_z = radia.MagnetizationSource(
             pm_mesh, ng.CoefficientFunction((0.0, 0.0, 5.0e5)), order=1)
-        source_y = vim.MagnetizationSource(
+        source_y = radia.MagnetizationSource(
             pm_mesh, ng.CoefficientFunction((0.0, 2.0e5, 0.0)), order=1)
 
     points = np.array([[0.2, 0.0, 0.0], [0.3, 0.05, 0.02]])
@@ -121,7 +121,7 @@ def test_prescribed_source_geometry_only_path_covers_production_3d_elements():
     prescribed = ng.CoefficientFunction((1.0e5, 2.0e5, 3.0e5))
     for name, mesh, order, curve_order, expected_kind in cases:
         with ng.TaskManager():
-            source = vim.MagnetizationSource(
+            source = radia.MagnetizationSource(
                 mesh, prescribed, order=order, curve_order=curve_order)
         assert source.stats["hmatrix_built"] is False, name
         assert source.stats["field_evaluator"]["source_kind"] == expected_kind, name
@@ -133,7 +133,7 @@ def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
     pm_mesh = _box_mesh(-0.5, -0.1)
     magnetization = (0.0, 0.0, 8.0e5)
     with ng.TaskManager():
-        source = vim.MagnetizationSource(pm_mesh, magnetization, order=1)
+        source = radia.MagnetizationSource(pm_mesh, magnetization, order=1)
 
     points = np.array([
         [-0.099, 0.0, 0.0],
@@ -155,7 +155,7 @@ def test_prescribed_source_image_reconstructs_full_cuboid_to_roundoff():
     half_mesh = _box_mesh(0.0, 0.2, maxh=0.2)
     magnetization = (0.0, 0.0, 8.0e5)
     with ng.TaskManager():
-        source = vim.MagnetizationSource(
+        source = radia.MagnetizationSource(
             half_mesh, magnetization, order=1, image="+x")
     assert source.stats["field_evaluator"]["image_count"] == 1
 
@@ -184,7 +184,7 @@ def test_curved_hex_wedge_rt2_field_matches_independent_ngsolve_boundary_integra
         pytest.skip(f"structured {kind} generator returned a different topology")
     curve_mesh(mesh, 2)
     with ng.TaskManager():
-        source = vim.MagnetizationSource(
+        source = radia.MagnetizationSource(
             mesh, (1.0e5, 2.0e5, 3.0e5), order=2, curve_order=2)
 
     points = np.asarray([[2.0, 0.0, 0.0], [0.0, 0.0, 2.0]])

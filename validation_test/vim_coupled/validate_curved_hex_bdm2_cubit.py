@@ -24,7 +24,8 @@ import numpy as np
 from radia.vol_check import LoadCheckedMesh
 
 import radia
-from radia.vim import FieldFromSolution, MagnetizationSource, Solve
+from radia.vim import FieldFromSolution, Solve
+from radia import MagnetizationSource
 from radia.vim._vim import _hex_mapping_affinity_report
 
 DEFAULT_MESH = Path(r"C:\temp\radia_hex_bdm2\curved_cylinder_hex_q2.vol")

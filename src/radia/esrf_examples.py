@@ -50,7 +50,7 @@ class ESRFFixedMagnetizationBlock:
     """One immutable permanent-magnet source body in an ESRF example.
 
     ``magnetization_A_m`` is the physical given magnetization used by
-    :class:`radia.vim.MagnetizationSource`; it is not a soft-material unknown.
+    :class:`radia.MagnetizationSource`; it is not a soft-material unknown.
     The CAD solid is deliberately retained with its source record so a Cubit
     source mesh can preserve a different vector in every segmented magnet.
     """
@@ -669,7 +669,7 @@ def esrf_fixed_magnetization_coefficient(mesh, number: int):
     The exact label check is intentional: mapping an alternating segmented PM
     field onto a one-material mesh produces a visually plausible but physically
     wrong source.  The resulting coefficient is fed directly to the
-    C++-backed :class:`radia.vim.MagnetizationSource` and its native field is
+    C++-backed :class:`radia.MagnetizationSource` and its native field is
     shared with the HDiv-MMM, reduced-A, and mixed-H1 response solves.
     """
     by_material = get_esrf_fixed_magnetization_by_material(number)
@@ -699,9 +699,9 @@ def build_esrf_fixed_magnetization_source(mesh, number: int, *, order: int = 2,
     coefficient.  A validation runner may request ``"tree"`` only after its
     direct-field certificate accepts the configured tree options.
     """
-    from . import vim
+    import radia
 
-    return vim.MagnetizationSource(
+    return radia.MagnetizationSource(
         mesh,
         esrf_fixed_magnetization_coefficient(mesh, number),
         order=int(order),
@@ -1012,7 +1012,7 @@ def get_esrf_cubit_mesh_policy(number: int) -> dict[str, Any]:
     magnet is neither an iron response unknown nor a volume-current coil: it
     has its own Cubit source mesh, carrying one material label per prescribed
     magnetization block, and is evaluated once by
-    :class:`radia.vim.MagnetizationSource`.  Coils are never solver-meshed:
+    :class:`radia.MagnetizationSource`.  Coils are never solver-meshed:
     their STEP is visualization/provenance only and the physical source is
     always supplied by :class:`CoilBuilder`.
 
@@ -1127,7 +1127,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
     A fixed PM source receives its own ``.vol`` because its prescribed
     magnetization belongs to a source-owned HDiv space.  In particular,
     Example #3's 24 alternating blocks must not be collapsed into one Cubit
-    material before :class:`radia.vim.MagnetizationSource` projects them.
+    material before :class:`radia.MagnetizationSource` projects them.
     The optional fixed-source size is intentionally independent of the soft
     iron response size.  A spatially uniform magnetization is represented
     exactly by an affine HDiv source cell, so its mesh may be coarser only
