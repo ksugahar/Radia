@@ -203,26 +203,21 @@ def load_mesh_to_radia(mesh, material_type='conductor'):
         Radia container object
     """
     import radia
-    from netgen_mesh_import import netgen_mesh_to_radia
 
-    # Use netgen_mesh_to_radia for direct conversion
+    # Build owning source elements directly from the mesh
     # This handles hex/tet elements automatically
     magnetization = [0, 0, 0]  # Zero initial magnetization
 
-    container = netgen_mesh_to_radia(
-        mesh,
-        material={'magnetization': magnetization},
-        units='m'  # Cubit exports in mm, but export_NGSolveCurvedMesh converts to m
-    )
+    container = radia.Compound.FromMesh(mesh, magnetization=magnetization)
 
-    if container is None:
+    if not container:
         print(f"  Warning: No elements found in mesh")
         return None
 
     # Apply material
     if material_type == 'ferrite':
         mat = radia.LinearMaterial(2000)  # mu_r = 2000
-        radia.MatApl(container, mat)
+        container.mat = mat
     elif material_type == 'shield':
         # Aluminum: will be handled by PEEC with sigma = 3.5e7
         pass

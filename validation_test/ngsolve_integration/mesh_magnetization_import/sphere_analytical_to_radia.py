@@ -43,7 +43,6 @@ from ngsolve import Mesh
 from ngsolve import TaskManager
 
 # Radia mesh import - use the module for correct mesh transfer!
-from netgen_mesh_import import netgen_mesh_to_radia
 
 print("=" * 70)
 print("Sphere: Analytical Magnetization to Radia Field Comparison")
@@ -132,13 +131,7 @@ with TaskManager():
     radia.UtiDelAll()
 
     # Use netgen_mesh_import for correct mesh transfer
-    radia_container = netgen_mesh_to_radia(
-        mesh,
-        material={'magnetization': [0, 0, M_z]},
-        units='m',
-        material_filter='magnetic',
-        verbose=True
-    )
+    radia_container = radia.Compound.FromMesh(mesh, magnetization=[0, 0, M_z], material_filter="magnetic")
 
     # Verify magnetization
     all_M_radia = radia.ObjM(radia_container)
