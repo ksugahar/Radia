@@ -119,8 +119,6 @@ def _trapezoid(x, y, z):
 
 @pytest.fixture(scope="module")
 def cuda():
-    if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
-        pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
     from radia.gpu import _native
     return _native("_hdiv_cuda")
 
@@ -214,6 +212,7 @@ _ENTRY_CASES = [("cut", "-x", None, False, (), None), ("cut", "+x", None, False,
 
 @pytest.mark.parametrize("order", (1, 2))
 @pytest.mark.parametrize("name,image,cyclic,alternating,seam,deform", _ENTRY_CASES)
+@pytest.mark.gpu_device
 def test_image_entries_match_cpu_charge_gram(meshes, request, cuda, name, image, cyclic, alternating, seam, deform, order):
     arguments, gram, _deformation = _gram_case(meshes[name], order, _terms(image, cyclic, alternating), seam=seam, deform=deform)
     n = arguments["charge_host"].size
@@ -243,6 +242,7 @@ def test_image_entries_match_cpu_charge_gram(meshes, request, cuda, name, image,
 
 @pytest.mark.parametrize("order", (1, 2))
 @pytest.mark.parametrize("sector,ring_name", (("sector", "ring1"), ("sector2", "ring2")))
+@pytest.mark.gpu_device
 def test_sector_cells_match_the_explicit_ring(meshes, request, cuda, sector, ring_name, order):
     """Guards: touching pairs of a one- and a two-cell sector take the rule of the explicit ring.
 
@@ -315,6 +315,7 @@ def prepared(monkeypatch):
     ("cut", 2, "dense", dict(image="-x")), ("cut", 1, "aca", dict(image="-x")), ("corner", 2, "dense", dict(image="-x-y")),
     ("gap", 2, "aca", dict(image="-x")), ("poles", 2, "dense", dict(image_cyclic=6)), ("poles", 2, "aca", dict(image_cyclic=6)),
     ("poles", 1, "dense", dict(image_cyclic=6)), ("bar", 1, "aca", dict(image="-x"))])
+@pytest.mark.gpu_device
 def test_image_operator_matches_cpu(meshes, request, cuda, name, order, compression, images):
     import ngsolve as ng
     from radia import hdiv_gpu
@@ -385,6 +386,7 @@ def _cpu_solve(path, order, **kw):
 
 
 @pytest.mark.parametrize("name,order,compression,images", _SOLVE_CASES)
+@pytest.mark.gpu_device
 def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name, order, compression, images):
     import ngsolve as ng
     from radia import vim
@@ -416,6 +418,7 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
 
 
 @pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x")), ("poles", 2, dict(image_cyclic=6))])
+@pytest.mark.gpu_device
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     _, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
     with prepared.PreparedHDivNonlinear.from_bh_table(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
@@ -434,6 +437,7 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
     ([8], [1.0], [], "0..7"),
     ([0]*64, [1.0]*64, [], "63"),
 ])
+@pytest.mark.gpu_device
 def test_invalid_image_lists_fail_loud(meshes, cuda, masks, signs, angles, text):
     arguments, _, _ = _gram_case(meshes["gap"], 1, _terms("-x"))
     arguments.update(image_masks=np.array(masks, dtype=np.int32), image_signs=np.array(signs, dtype=np.float64),
@@ -442,6 +446,7 @@ def test_invalid_image_lists_fail_loud(meshes, cuda, masks, signs, angles, text)
         _entries(cuda, arguments, np.array([0]), np.array([0]))
 
 
+@pytest.mark.gpu_device
 def test_a_field_probe_on_a_source_face_refuses(meshes, prepared):
     """Guards: the order-1 closed form is singular on a source face; the device raises where the CPU route returns NaN."""
     with prepared.PreparedHDivLinear(meshes["poles"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image_cyclic=6) as device:
@@ -450,6 +455,7 @@ def test_a_field_probe_on_a_source_face_refuses(meshes, prepared):
             device.field(state, np.array([[0.02, 0.03, 0.01]]), algorithm="direct")
 
 
+@pytest.mark.gpu_device
 def test_a_plus_plane_solve_and_a_labeled_seam_refuse(meshes, prepared):
     with pytest.raises(NotImplementedError, match="compressed normal trace"):
         prepared.PreparedHDivLinear(meshes["cut"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="+x")
