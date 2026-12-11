@@ -24,12 +24,16 @@ import subprocess
 import numpy as np
 import pytest
 
-from radia.flux_seeding import (annular_patch, balanced_equal_flux_seeds, planar_patch,
-                                ring_equal_flux_cells, spherical_cap_patch,
-                                surface_crossings)
-from radia_mcp.gmsh.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census, flux_tube_report,
-                                  hex_corner_jacobians, hex_jacobian_lower_bound,
-                                  write_flux_tube_lines_pos, write_flux_tube_msh)
+# The tubes are built from radia's seeding and field-line tracing; skip where radia is absent.
+_seeding = pytest.importorskip("radia.flux_seeding")
+annular_patch, balanced_equal_flux_seeds, planar_patch = (
+    _seeding.annular_patch, _seeding.balanced_equal_flux_seeds, _seeding.planar_patch)
+ring_equal_flux_cells, spherical_cap_patch, surface_crossings = (
+    _seeding.ring_equal_flux_cells, _seeding.spherical_cap_patch, _seeding.surface_crossings)
+
+from radia_mcp.gmsh.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census,  # noqa: E402
+                                           flux_tube_report, hex_corner_jacobians, hex_jacobian_lower_bound,
+                                           write_flux_tube_lines_pos, write_flux_tube_msh)
 
 MU0 = 4e-7 * np.pi
 A = 0.05
