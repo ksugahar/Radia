@@ -1790,7 +1790,7 @@ py::array_t<double> MatHysCommitBatch(
 
 namespace radia_solver_ext {
 
-py::tuple SolveNonl(int obj, double prec, int max_iter, int method, int nonl_method, const std::string& image = "") {
+py::tuple SolveWithNonlinearIteration(int obj, double prec, int max_iter, int method, int nonl_method, const std::string& image = "") {
     double D[4] = {0};
     int n = 4;
 
@@ -5598,9 +5598,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Solver Functions
     // ========================================================================
 
-    m.def("SolveNonl", &radia_solver_ext::SolveNonl,
+    m.def("Solve", &radia_solver_ext::SolveWithNonlinearIteration,
           py::arg("obj"), py::arg("prec"), py::arg("max_iter"),
-          py::arg("method"), py::arg("nonl_method"), py::arg("image") = "",
+          py::arg("method") = 0, py::kw_only(),
+          py::arg("nonlinear_method"), py::arg("image") = "",
           R"pbdoc(
               Solve with specific nonlinear iteration method.
 
@@ -5609,7 +5610,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   prec: Convergence precision
                   max_iter: Maximum iterations
                   method: Legacy C++ relaxation method; only 0=LU is supported
-                  nonl_method: Nonlinear method
+                  nonlinear_method: Nonlinear iteration method
                   image: Image symmetry string (e.g., "+x", "-z", "+x-z")
 
               Returns:
