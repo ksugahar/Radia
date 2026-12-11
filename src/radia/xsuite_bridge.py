@@ -81,7 +81,7 @@ class RadiaBatchFieldMap:
         return tuple(values[:, component].reshape(shape) for component in range(3))  # type: ignore[return-value]
 
 
-def build_spatial_boris_integrator(
+def _build_spatial_boris_integrator(
     fieldmap_callable: FieldMap,
     *,
     s_start_m: float,
@@ -160,7 +160,7 @@ def track_magnetic_fieldmap(
     trajectories and optional AABB exit events are returned for validation and
     MCP artifact construction.
     """
-    integrator = build_spatial_boris_integrator(
+    integrator = _build_spatial_boris_integrator(
         fieldmap_callable,
         s_start_m=s_start_m,
         s_end_m=s_end_m,

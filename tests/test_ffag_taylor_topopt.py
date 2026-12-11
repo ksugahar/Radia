@@ -52,8 +52,8 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
 
     assert objective.raw_offsets.tolist() == [0, 5, 10]
     assert objective.source_calibration_rows.tolist() == [0, 5]
-    assert objective.response_group_indices(("R",)).tolist() == [1, 2, 3, 7, 8, 9]
-    assert objective.response_group_indices(("normal_dipole", "T")).tolist() == [
+    assert objective._response_group_indices(("R",)).tolist() == [1, 2, 3, 7, 8, 9]
+    assert objective._response_group_indices(("normal_dipole", "T")).tolist() == [
         0, 4, 5, 6, 10, 11]
     assert objective.group_max_band_ratio(objective.transform(raw), "R") == 0.0
     assert jacobian.shape == (2 * first_rows, 10)
@@ -183,7 +183,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
         primary_response_groups=("R",),
         maximum_group_band_ratios={"normal_dipole": dipole_limit},
         fixed_active_elements=np.asarray([True, False, False]))
-    R_rows = objective.response_group_indices(("R",))
+    R_rows = objective._response_group_indices(("R",))
     np.testing.assert_allclose(
         captured["response_target"], objective.response_target[R_rows])
     np.testing.assert_allclose(

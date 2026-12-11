@@ -111,22 +111,13 @@ class HDivReducedMotor:
             linear_iterations=self.body.last_linear_iterations,
         )
 
-    def source_field_global(self, points, state: HDivMotorState) -> np.ndarray:
+    def _source_field_global(self, points, state: HDivMotorState) -> np.ndarray:
         """Evaluate the solved rotor field at global observation points."""
         points = np.ascontiguousarray(points, dtype=float).reshape(-1, 2)
         rotation = _rotation(state.rotor_angle_rad)
         local_points = (points-self.center) @ rotation + self.center
         local_field = self.body.H_at(local_points, state.coefficients)
         return local_field @ rotation.T
-
-    def source_field_cf(self, state: HDivMotorState, *, target_angle: float = 0.0):
-        """Native source H in another body's local frame for mutual coupling."""
-        return self.body.field_cf(
-            state.coefficients,
-            source_angle=state.rotor_angle_rad,
-            target_angle=float(target_angle),
-            center=tuple(self.center),
-        )
 
     def maxwell_torque(self, state: HDivMotorState, radius: float,
                        *, circle_points: int = 1440) -> float:
@@ -137,7 +128,7 @@ class HDivReducedMotor:
             raise ValueError("circle_points must be >= 8")
 
         def total_field(points):
-            return (self.source_field_global(points, state)
+            return (self._source_field_global(points, state)
                     + state.field_global_A_per_m)
 
         return self.stack_length * radia.Torque(

@@ -558,7 +558,7 @@ class AnglePeriodicMotorROM:
     def pm_flux(self, angle_rad: float, *, derivative: int = 0) -> np.ndarray:
         return self._eval(self.pm_flux_linkage_Wb, angle_rad, derivative)
 
-    def motion_flux_gradient(self, angle_rad: float) -> np.ndarray:
+    def _motion_flux_gradient(self, angle_rad: float) -> np.ndarray:
         if self.motion_flux_gradient_Wb_per_rad is None:
             return np.zeros(self.ports.n_generalized)
         return self._eval(self.motion_flux_gradient_Wb_per_rad, angle_rad)
@@ -584,7 +584,7 @@ class AnglePeriodicMotorROM:
         q = _vector(currents, self.ports.n_generalized, "currents")
         reluctance = 0.5 * float(q @ self.inductance(angle_rad, derivative=1) @ q)
         permanent_magnet = float(q @ self.pm_flux(angle_rad, derivative=1))
-        motional = float(q @ self.motion_flux_gradient(angle_rad))
+        motional = float(q @ self._motion_flux_gradient(angle_rad))
         cogging = self.cogging_coenergy(angle_rad, derivative=1)
         return {
             "reluctance": reluctance,
@@ -725,7 +725,7 @@ class AnglePeriodicMotorROM:
             omega_mid = 0.5 * (omega0 + omega1)
             temperature_mid = 0.5 * (state.temperature_K + temperature1)
             R_mid = self.resistance(theta_mid, temperature_mid)
-            motion = self.motion_flux_gradient(theta_mid)
+            motion = self._motion_flux_gradient(theta_mid)
             hflux1 = hflux0
             htorque = 0.0
             if self.hysteresis_port is not None:
@@ -839,7 +839,7 @@ class AnglePeriodicMotorROM:
         speed_voltage = omega_mid * (
             self.inductance(theta_mid, derivative=1) @ q_mid
             + self.pm_flux(theta_mid, derivative=1)
-            + self.motion_flux_gradient(theta_mid)
+            + self._motion_flux_gradient(theta_mid)
         )
         flux = (
             self.inductance(theta1) @ q1

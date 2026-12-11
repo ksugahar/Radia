@@ -229,7 +229,7 @@ def h_segments_cf(segments, current=1.0):
     return fields[0]
 
 
-def a_filament(p1, p2, obs_point, current=1.0):
+def _a_filament(p1, p2, obs_point, current=1.0):
     """Vector potential A at obs_point from a finite current filament.
 
     A = mu0/(4*pi) * I * direction * [arsinh((L-t)/d) + arsinh(t/d)]
