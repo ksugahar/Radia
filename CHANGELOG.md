@@ -34,6 +34,15 @@
   saturated materials.
 - SparseSolv AMG coarse factorization is reproducible across setups; with
   eight threads it could stagnate the outer solve.
+- `ObjArcPgnMag` crashed when a cross-section edge lay on the rotation axis
+  (a solid body of revolution without a bore).
+- `Solve` reused a cached interaction matrix after `ObjAddToCnt`, a
+  transformation or a material change on a member, and ignored the change.
+- `ObjM`, `ObjCenFld`, `FldLst`, `FldInt` and `MatMvsH` allocated their
+  output from a size estimate that could be smaller than the native result;
+  they now read the reported result shape.
+- `GetInteractMatrix` documents row-major layout and requires a matrix handle
+  from `BuildMatrix`.
 
 ### Removed
 
