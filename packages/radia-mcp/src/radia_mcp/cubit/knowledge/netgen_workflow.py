@@ -27,7 +27,7 @@ and this scalar HEX example does not certify all mixed-element/vector spaces.
 ### Path A: cubit_export_vol (recommended)
 ```
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3, refit=True).
 ```
 Uses the radia-mcp worker: Netgen `Mesh.Curve` with Cubit projection callbacks.
 
@@ -74,7 +74,7 @@ parameters in L2.  On a symmetric edge the normal part of that displacement
 is even, so an odd order adds nothing to the shape: the boundary error stalls
 from p=2 to p=3 and from p=4 to p=5.  This holds for Netgen 6.2.2606, 6.2.2607
 and the 2607 pre-release alike (OCC sphere, maxh=0.8: edge error 5.7e-4 at
-p=2, 6.0e-4 at p=3).  `cubit_export_vol` therefore refits Netgen's edge and face
+p=2, 6.0e-4 at p=3).  With `refit=True`, `cubit_export_vol` therefore refits Netgen's edge and face
 coefficients by minimising the distance to the CAD geometry
 (Radia `src/cubit_to_netgen/netgen_curving/geometric_refit.cpp`), keeping Netgen's basis and `.vol` layout.  A
 refit is kept only when the sampled distance decreases and the element
@@ -94,6 +94,23 @@ Order 2 is exported with Netgen's coefficients unchanged: an order-2 triangle
 has no face coefficients, so an edge refit bends its interior (torus: up to
 9x worse inside), and keeping every triangle within Netgen's distance cost
 about 35x Netgen's export time.
+
+### Choosing refit
+
+`refit` is the user's choice, with no default: every conversion at order >= 3
+(`cubit_export_vol`, `vol_mesh.mesh_from_cubit`, `vol_mesh.curve`,
+`radia.cubit_to_netgen.build`/`Save`/`curve`) needs `refit=True` or
+`refit=False` and raises without it; `refit=True` at order <= 2 raises too.
+The choice is stored in the `.vol` provenance (`options.refit`).
+- Cubit meshes: the refit usually helps (the sphere figures above), so
+  `refit=True` is the usual choice.
+- Meshes whose surfaces come from Netgen's OCC geometry: surface seams can
+  make the refit worse (reported, not yet measured here).
+- When unsure, curve the mesh both ways and keep the better one by a
+  quantity with a known answer (volume, boundary distance), on the mesh in
+  hand: the result depends on the mesh, not on a general rule.
+- The export log reports the accepted/tried refits and the maximum distance
+  before and after; few accepted refits means the refit changed little.
 
 ### Pyramids require the patched Netgen 6.2.2608 runtime
 
@@ -686,7 +703,7 @@ using the result as production evidence.
 3. **Do you need 3rd order or higher?**
    -> Use `cubit_export_vol` with higher order:
    ```
-   Cubit -> mesh -> cubit_export_vol(journal, "mesh.vol", order=3) -> Mesh("mesh.vol")
+   Cubit -> mesh -> cubit_export_vol(journal, "mesh.vol", order=3, refit=True) -> Mesh("mesh.vol")
    ```
    Works for ANY geometry shape — cylinder, sphere, torus, cone,
    Boolean operations, freeform surfaces, etc. Supports order 1-5.
@@ -733,7 +750,7 @@ import tempfile
 from ngsolve import Mesh
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 ```
 
@@ -805,7 +822,7 @@ cubit.cmd("block 1 add volume all")
 # Export with curving
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 # Verify
@@ -835,7 +852,7 @@ cubit.cmd("block 1 add volume all")
 # Works for any geometry — cylinder holes, fillets, chamfers, BSplines...
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 ```
 
@@ -873,7 +890,7 @@ cubit.cmd('block 1 name "domain"')
 # Step 3: Export with curving (no STEP, no OCC, no SetGeomInfo!)
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 # Step 4: Verify
@@ -912,7 +929,7 @@ cubit.cmd("block 1 add volume all")
 # Step 3: Export with curving
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 # Step 4: Verify
@@ -947,7 +964,7 @@ cubit.cmd("block 1 add volume all")
 # Step 3: Export with curving
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 # Step 4: Verify
@@ -1015,7 +1032,7 @@ cubit.cmd("block 1 add volume all")
 # Step 3: Export with curving — works for any geometry
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 # Step 4: Verify

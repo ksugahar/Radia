@@ -229,6 +229,34 @@ def test_bad_inputs_are_refused(tmp_path, monkeypatch):
         runner.run_export(journal, tmp_path / "m.vol", 0, cubit_bin=_cubit_bin(tmp_path))
 
 
+@pytest.mark.parametrize(("order", "refit", "message"), [
+    (3, None, "needs refit=True or refit=False"),
+    (5, None, "needs refit=True or refit=False"),
+    (2, True, "only to order >= 3"),
+    (3, 1, "True or False"),
+])
+def test_refit_choice_is_checked_before_cubit_runs(tmp_path, monkeypatch, order, refit, message):
+    calls = []
+    monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
+    with pytest.raises(ValueError, match=message):
+        runner.run_export(_journal(tmp_path), tmp_path / "m.vol", order, refit=refit,
+                          cubit_bin=_cubit_bin(tmp_path), python=sys.executable)
+    assert calls == [], calls
+
+
+@pytest.mark.parametrize(("refit", "flag"), [(True, "--refit"), (False, "--no-refit")])
+def test_tool_passes_the_users_refit_choice(tmp_path, monkeypatch, refit, flag):
+    calls = []
+    monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
+    out = json.loads(server.cubit_export_vol(str(_journal(tmp_path)), str(tmp_path / "m.vol"), 3, refit=refit,
+                                             cubit_bin=str(_cubit_bin(tmp_path)), worker_python=sys.executable))
+    assert out["status"] == "ok", out
+    assert flag in calls[1][0], calls[1][0]
+    out = json.loads(server.cubit_export_vol(str(_journal(tmp_path)), str(tmp_path / "n.vol"), 3,
+                                             cubit_bin=str(_cubit_bin(tmp_path)), worker_python=sys.executable))
+    assert out["status"] == "error" and out["kind"] == "input" and "refit" in json.dumps(out), out
+
+
 def test_worker_crash_without_status_is_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, [], None))
     result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 2, cubit_bin=_cubit_bin(tmp_path),

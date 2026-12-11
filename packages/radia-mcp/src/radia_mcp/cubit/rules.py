@@ -536,6 +536,73 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 	}]
 
 
+# Conversion calls that take the refit choice, with the position of ``order``.
+_REFIT_CALLS = {'build': 0, 'build_with_metadata': 0, 'mesh_from_cubit': 0, 'Save': 2,
+                'curve': 1, 'cubit_export_vol': 2, 'run_export': 2}
+_REFIT_OWNERS = ('cubit_to_netgen', 'vol_mesh', 'native', 'runner', '_runner')
+
+
+def _refit_call_order(node):
+	"""``(order node or None)`` for a conversion call that takes ``refit``, else ``False``."""
+	func = node.func
+	if isinstance(func, ast.Attribute):
+		name, owner = func.attr, func.value
+		owner_name = owner.id if isinstance(owner, ast.Name) else getattr(owner, 'attr', '')
+		if name not in _REFIT_CALLS or owner_name not in _REFIT_OWNERS:
+			return False
+	elif isinstance(func, ast.Name) and func.id in ('cubit_export_vol', 'mesh_from_cubit', 'run_export'):
+		name = func.id
+	else:
+		return False
+	for keyword in node.keywords:
+		if keyword.arg == 'order':
+			return keyword.value
+	position = _REFIT_CALLS[name]
+	return node.args[position] if len(node.args) > position else None
+
+
+def check_refit_choice(filepath: str, lines: List[str]) -> List[Dict]:
+	"""CRITICAL/MODERATE: a Cubit conversion at order >= 3 without the ``refit`` choice.
+
+	Order >= 3 needs ``refit=True`` or ``refit=False`` (no default) and raises
+	without it; ``refit=True`` at order <= 2 raises too.  A literal order is
+	checked exactly (CRITICAL); a computed order without ``refit`` is
+	reported as MODERATE, since it fails only when the order is >= 3.
+	"""
+	try:
+		tree = ast.parse('\n'.join(lines), filename=filepath)
+	except SyntaxError:
+		return []
+	findings = []
+	guide = 'See: cubit_lookup("Choosing refit").'
+	for node in ast.walk(tree):
+		if not isinstance(node, ast.Call):
+			continue
+		order = _refit_call_order(node)
+		if order is False:
+			continue
+		refit = next((k.value for k in node.keywords if k.arg == 'refit'), None)
+		literal = order.value if isinstance(order, ast.Constant) and type(order.value) is int else None
+		if literal is not None and literal <= 2:
+			if isinstance(refit, ast.Constant) and refit.value is True:
+				findings.append({'line': node.lineno, 'severity': 'CRITICAL', 'rule': 'refit-at-low-order',
+				                 'message': f'refit=True at order {literal} raises: the refit applies only '
+				                            f'to order >= 3. Drop it. {guide}'})
+			continue
+		if refit is not None or order is None:
+			continue
+		if literal is not None:
+			findings.append({'line': node.lineno, 'severity': 'CRITICAL', 'rule': 'refit-not-chosen',
+			                 'message': f'order {literal} needs refit=True or refit=False (no default; it '
+			                            'raises without). Cubit meshes: refit=True usually helps; when unsure, '
+			                            f'curve both ways and keep the better. {guide}'})
+		else:
+			findings.append({'line': node.lineno, 'severity': 'MODERATE', 'rule': 'refit-not-chosen',
+			                 'message': 'no refit choice: this raises when the order is >= 3. Pass '
+			                            f'refit=True or refit=False for those orders. {guide}'})
+	return findings
+
+
 def check_missing_block_names(filepath: str, lines: List[str]) -> List[Dict]:
 	"""LOW: Blocks registered without names (best practice)."""
 	findings = []
@@ -870,6 +937,7 @@ ALL_RULES = [
 	check_missing_boundary_block,
 	check_ambiguous_face_block,
 	check_manual_curve,
+	check_refit_choice,
 	check_missing_block_names,
 	check_non_ascii_bytes,
 	check_no_pyqt5_imports,
