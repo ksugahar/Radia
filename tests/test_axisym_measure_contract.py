@@ -30,8 +30,8 @@ GOVERNED = (
     ROOT / "src/radia/eddy_axisym_ring.py",
     ROOT / "validation_test/induction_heating/aphi_beak_section_sweep.py",
 )
-SANCTIONED = {"axi_volume_integral", "axi_section_integral",
-              "axi_meridian_line_integral", "axi_volume_beyond"}
+SANCTIONED = {"_axi_volume_integral", "_axi_section_integral",
+              "_axi_meridian_line_integral", "_axi_volume_beyond"}
 
 
 def _integrate_calls(path):
@@ -69,14 +69,14 @@ def test_axisymmetric_code_names_its_measure(path):
     assert not calls, (
         f"{path.name} calls Integrate directly at line(s) "
         f"{[line for line, _ in calls]}.  On a meridian mesh that is the "
-        f"plane measure.  Use radia.axisym_measure.axi_volume_integral for "
+        f"plane measure.  Use radia.axisym_measure._axi_volume_integral for "
         f"anything in the revolved solid (power, energy, mass, volume) or "
-        f"axi_section_integral for anything through the cross-section "
+        f"_axi_section_integral for anything through the cross-section "
         f"(current, flux), so the choice is visible in the source.")
 
 
 def test_volume_measure_is_pappus():
-    """``axi_volume_integral(1)`` over a rectangle is the torus it revolves to.
+    """``_axi_volume_integral(1)`` over a rectangle is the torus it revolves to.
 
     Pappus: the volume is the section area times the circumference travelled
     by its centroid.  A plain meridian integral would return the area instead,
@@ -85,15 +85,15 @@ def test_volume_measure_is_pappus():
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import MoveTo, OCCGeometry
 
-    from radia.axisym_measure import axi_section_integral, axi_volume_integral
+    from radia.axisym_measure import _axi_section_integral, _axi_volume_integral
 
     r0, width, height = 0.4, 0.008, 0.004
     face = MoveTo(r0, -0.5 * height).Rectangle(width, height).Face()
     face.faces.name = "ring"
     mesh = ng.Mesh(OCCGeometry(face, dim=2).GenerateMesh(maxh=0.001))
 
-    area = float(axi_section_integral(ng.CF(1.0), mesh).real)
-    volume = float(axi_volume_integral(ng.CF(1.0), mesh).real)
+    area = float(_axi_section_integral(ng.CF(1.0), mesh).real)
+    volume = float(_axi_volume_integral(ng.CF(1.0), mesh).real)
     pappus = width * height * 2.0 * math.pi * (r0 + 0.5 * width)
 
     assert area == pytest.approx(width * height, rel=1e-10)
@@ -115,7 +115,7 @@ def test_volume_measure_weights_the_outer_part_more():
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Glue, MoveTo, OCCGeometry
 
-    from radia.axisym_measure import axi_section_integral, axi_volume_integral
+    from radia.axisym_measure import _axi_section_integral, _axi_volume_integral
 
     r0, width, height = 0.4, 0.008, 0.004
     half = 0.5 * width
@@ -127,13 +127,13 @@ def test_volume_measure_weights_the_outer_part_more():
                                dim=2).GenerateMesh(maxh=0.001))
 
     one = ng.CF(1.0)
-    v_in = float(axi_volume_integral(
+    v_in = float(_axi_volume_integral(
         one, mesh, definedon=mesh.Materials("inner")).real)
-    v_out = float(axi_volume_integral(
+    v_out = float(_axi_volume_integral(
         one, mesh, definedon=mesh.Materials("outer")).real)
-    a_in = float(axi_section_integral(
+    a_in = float(_axi_section_integral(
         one, mesh, definedon=mesh.Materials("inner")).real)
-    a_out = float(axi_section_integral(
+    a_out = float(_axi_section_integral(
         one, mesh, definedon=mesh.Materials("outer")).real)
 
     # The meridian measure cannot tell the two halves apart at all.

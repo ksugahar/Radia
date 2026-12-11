@@ -113,17 +113,17 @@ class AxisymRingResult:
         Integrated in the revolved volume measure -- see
         :mod:`radia.axisym_measure` for why that has to be said out loud.
         """
-        from radia.axisym_measure import axi_volume_integral
+        from radia.axisym_measure import _axi_volume_integral
 
-        return float(axi_volume_integral(
+        return float(_axi_volume_integral(
             self.loss_density(), self.mesh,
             definedon=self.mesh.Materials(self.conductor)).real)
 
     def loss_beyond(self, r_m):
         """Dissipated power in the part of the ring beyond radius ``r_m``."""
-        from radia.axisym_measure import axi_volume_beyond
+        from radia.axisym_measure import _axi_volume_beyond
 
-        return float(axi_volume_beyond(
+        return float(_axi_volume_beyond(
             self.loss_density(), self.mesh, r_m,
             definedon=self.mesh.Materials(self.conductor)).real)
 
@@ -175,7 +175,7 @@ def _check_exterior_arc(mesh, radius, center_z):
         raise ValueError("the mesh has no boundary named 'outer'")
     if "axis" not in names:
         raise ValueError("the mesh has no boundary named 'axis'")
-    from radia.axisym_measure import axi_meridian_line_integral as line
+    from radia.axisym_measure import _axi_meridian_line_integral as line
 
     outer = mesh.Boundaries("outer")
     order = 2 * max(int(mesh.GetCurveOrder()), 1) + 4
@@ -323,25 +323,25 @@ def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
             f"{_EXTERIOR_TAIL_LIMIT:.0e}); move 'outer' away from the "
             "conductor or keep more modes")
 
-    from radia.axisym_measure import axi_section_integral, axi_volume_integral
+    from radia.axisym_measure import _axi_section_integral, _axi_volume_integral
 
     radius = ng.x
     j_phi = sigma_cf * (1.0 / (2.0 * np.pi * radius) - 1j * omega * gf_a)
     # Terminal current and section geometry are meridian-measure quantities:
     # the current flows THROUGH this cross-section.  Dissipation is not, and
     # goes through the volume measure instead.
-    current = complex(axi_section_integral(j_phi, mesh, definedon=region))
+    current = complex(_axi_section_integral(j_phi, mesh, definedon=region))
     if current == 0:
         raise RuntimeError("the solution carries no ring current")
-    area = float(axi_section_integral(ng.CF(1.0), mesh,
+    area = float(_axi_section_integral(ng.CF(1.0), mesh,
                                       definedon=region).real)
-    mean_radius = float(axi_section_integral(
+    mean_radius = float(_axi_section_integral(
         radius, mesh, definedon=region).real) / area
 
     scale = 1.0 / current
     terminal = 1.0 / current           # V = 1 was applied
     j_unit = ng.CF(complex(scale)) * j_phi
-    loss = float(axi_volume_integral((j_unit * ng.Conj(j_unit)).real
+    loss = float(_axi_volume_integral((j_unit * ng.Conj(j_unit)).real
                                      / (2.0 * float(sigma)), mesh,
                                      definedon=region).real)
     if not (np.isfinite(loss) and loss > 0):

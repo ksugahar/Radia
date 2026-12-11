@@ -293,7 +293,7 @@ def require_energy_admissible(L):
             "n_null": int(np.sum(np.abs(ev) <= tol))}
 
 
-def energy_receipt(L, branches, current):
+def _energy_receipt(L, branches, current):
     """Source-bound record of the admitted L and the solved current's energy.
 
     Hashes bind the receipt to the exact matrix and incidence; the
@@ -542,7 +542,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
     return {"sweep": sweep, "lattice": lat, "current": current,
             "R_ohm": r_total, "L_H": l_total, "coil_true_residual": residuals,
             "box_order": int(box_order), "inductance_energy": energy,
-            "energy_receipt": energy_receipt(topo["L"], lat.branches, current),
+            "energy_receipt": _energy_receipt(topo["L"], lat.branches, current),
             "coil_power_W": 0.5 * r_total * i2, "skin_depth_m": delta,
             "n_branches": int(len(lat.branches)), "n_nodes": int(len(lat.nodes)),
             "paths": paths, "I_fil": current, "backend": "cpu", "prima": prima}

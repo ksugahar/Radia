@@ -277,7 +277,7 @@ def project_source_interface_potential(
     }
 
 
-def project_source_physical_potential(
+def _project_source_physical_potential(
         mesh, H_s, physical_materials, *, order=2, inverse="sparsecholesky",
         gauge_epsilon=1.0e-12, relative_tolerance=None):
     """Project one globally consistent source scalar potential in physical space.

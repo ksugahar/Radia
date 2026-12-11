@@ -18,7 +18,7 @@ def _eddy_inverse_name():
     tree = ast.parse(source_path.read_text(encoding="utf-8"))
     function = next(
         node for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "eddy_operator")
+        if isinstance(node, ast.FunctionDef) and node.name == "_eddy_operator")
     inverse_calls = [
         node for node in ast.walk(function)
         if (isinstance(node, ast.Call)
@@ -72,12 +72,12 @@ def test_eddy_operator_factor_is_checked_and_rejects_a_singular_system():
     """The reused factor is verified once; a Neumann-only magnetostatic system
     (freq 0, no Dirichlet boundary) is singular and must raise, not solve."""
     from netgen.geom2d import unit_square
-    from radia.planar_eddy import eddy_operator
+    from radia.planar_eddy import _eddy_operator
 
     mesh = ng.Mesh(unit_square.GenerateMesh(maxh=0.25))
-    fes, inverse, omega = eddy_operator(mesh, 3.7e7, 50.0, order=2,
+    fes, inverse, omega = _eddy_operator(mesh, 3.7e7, 50.0, order=2,
                                         conductor="default", dirichlet="left|right|top|bottom")
     assert fes.ndof > 0 and omega == pytest.approx(2 * np.pi * 50.0)
     with pytest.raises(RuntimeError, match="planar eddy SparseCholesky factor"):
-        eddy_operator(ng.Mesh(unit_square.GenerateMesh(maxh=0.25)), 3.7e7, 0.0, order=2,
+        _eddy_operator(ng.Mesh(unit_square.GenerateMesh(maxh=0.25)), 3.7e7, 0.0, order=2,
                       conductor="default", dirichlet="")

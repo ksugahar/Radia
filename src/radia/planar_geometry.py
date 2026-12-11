@@ -15,7 +15,7 @@ from radia.planar_materials import (
 )
 
 
-def extract_geometry(mesh):
+def _extract_geometry(mesh):
     """NGSolve 2D mesh -> ``(verts, offsets, centroids, areas)``."""
     if mesh.dim != 2:
         raise ValueError("planar_geometry: mesh.dim must be 2 (got %d)" % mesh.dim)
@@ -59,7 +59,7 @@ def M_avg(M, areas):
 
 
 def _element_materials(mesh):
-    """Per-element material name in the same order as ``extract_geometry``."""
+    """Per-element material name in the same order as ``_extract_geometry``."""
     return [el.mat for el in mesh.Elements(ng.VOL)]
 
 
@@ -100,11 +100,6 @@ def per_region_law(mesh, bh_dict):
 
 
 # Private compatibility names for modules that share these helpers internally.
-_extract_geometry = extract_geometry
-_eval_Hext = _eval_Hext
 _M_avg = M_avg
-_element_materials = _element_materials
 _per_region_chi = per_region_chi
-_sub_geometry = _sub_geometry
-_pm_hard_M = _pm_hard_M
 _per_region_law = per_region_law

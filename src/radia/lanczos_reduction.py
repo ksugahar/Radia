@@ -1316,20 +1316,6 @@ class KANMaterialInterface:
         self.state_space = None
         self._n_internal = 0
 
-    def load_kan_model(self, model_path: str):
-        """
-        Load trained KAN model from file.
-
-        Parameters:
-            model_path: Path to saved KAN model (.pt file)
-        """
-        try:
-            import torch
-            self.kan_model = torch.load(model_path)
-            self._extract_structure()
-        except ImportError:
-            raise ImportError("PyKAN not installed. Install with: pip install pykan")
-
     def _extract_structure(self):
         """Extract KAN network structure for state-space conversion."""
         if self.kan_model is None:
@@ -1379,47 +1365,6 @@ class KANMaterialInterface:
         self._n_internal = n_poles
 
         return self
-
-    def from_cole_cole(self, mu_inf: float, mu_0: float,
-                        tau: float, alpha: float, n_poles: int = 5):
-        """
-        Create material model from Cole-Cole parameters.
-
-        mu*(s) = mu_inf + (mu_0 - mu_inf) / (1 + (s*tau)^alpha)
-
-        Parameters:
-            mu_inf: High-frequency permeability
-            mu_0: DC permeability
-            tau: Relaxation time [s]
-            alpha: Cole-Cole parameter (0 < alpha <= 1)
-            n_poles: Number of poles for approximation
-        """
-        omega = np.logspace(-2, 8, 200) / tau
-        s_samples = 1j * omega
-        mu_samples = mu_inf + (mu_0 - mu_inf) / (1 + (s_samples * tau)**alpha)
-
-        poles_init = -np.logspace(-1, 6, n_poles) / tau
-        poles, residues = self._vector_fit(s_samples, mu_samples, poles_init)
-
-        return self._from_pole_residue(poles, residues, d=mu_inf)
-
-    def _vector_fit(self, s: np.ndarray, f: np.ndarray,
-                     poles_init: np.ndarray, n_iter: int = 5):
-        """Simplified Vector Fitting algorithm."""
-        n_poles = len(poles_init)
-        n_samples = len(s)
-        poles = poles_init.copy()
-
-        for _ in range(n_iter):
-            A = np.zeros((n_samples, n_poles + 1), dtype=complex)
-            for k in range(n_poles):
-                A[:, k] = 1.0 / (s - poles[k])
-            A[:, -1] = 1.0
-
-            x, _, _, _ = np.linalg.lstsq(A, f, rcond=None)
-            residues = x[:-1]
-
-        return poles, residues
 
     def _evaluate_frequency(self, frequencies) -> np.ndarray:
         """Evaluate material response at given frequencies."""

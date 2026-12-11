@@ -330,7 +330,7 @@ def test_source_trace_rejects_a_non_exact_tangential_field_without_a_cut():
 def test_fixed_magnetization_source_uses_one_global_physical_potential():
     """A PM source preserves potential offsets across both material sides."""
     import ngsolve as ng
-    from radia.kelvin_solver import project_source_physical_potential
+    from radia.kelvin_solver import _project_source_physical_potential
 
     mesh = _two_region_mesh(maxh=0.35)
     # H_s = -grad(x) is globally exact across the reduced/total material
@@ -338,7 +338,7 @@ def test_fixed_magnetization_source_uses_one_global_physical_potential():
     # independently gauged surface traces.
     source_h = ng.CoefficientFunction((-1.0, 0.0, 0.0))
     with ng.TaskManager():
-        source = project_source_physical_potential(
+        source = _project_source_physical_potential(
             mesh,
             source_h,
             ("reduced", "total"),
@@ -356,11 +356,11 @@ def test_global_physical_source_potential_rejects_current_linked_field():
     """A non-exact source remains on the explicit cut/cohomology route."""
     import ngsolve as ng
     import pytest
-    from radia.kelvin_solver import project_source_physical_potential
+    from radia.kelvin_solver import _project_source_physical_potential
 
     mesh = _two_region_mesh(maxh=0.35)
     with ng.TaskManager(), pytest.raises(RuntimeError, match="globally exact"):
-        project_source_physical_potential(
+        _project_source_physical_potential(
             mesh,
             ng.CoefficientFunction((0.0, -ng.z, ng.y)),
             ("reduced", "total"),
@@ -715,7 +715,11 @@ def test_ngsolve_bh_coefficient_function_matches_scalar_pchip_and_vacuum_tail():
 
 @pytest.mark.parametrize("name,kwargs", [
     ("project_source_interface_potential", {"interface_boundary": "interface"}),
-    ("project_source_physical_potential", {"physical_materials": ("total",)}),
+    pytest.param(
+        "_project_source_physical_potential",
+        {"physical_materials": ("total",)},
+        id="project_source_physical_potential-kwargs1",
+    ),
     ("project_source_total_hodge", {"total_source_materials": ("total",)}),
 ])
 def test_source_projections_reject_retired_direct_backend_before_mesh_access(name, kwargs):

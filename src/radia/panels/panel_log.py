@@ -38,7 +38,7 @@ Example::
     [2026-04-12 14:30:37.901] [ksugahar@validation runtime         ] (ih-workbench) result: L=87.81 nH
 
 The user@host tag is captured **once at process start** (in
-``init_panel_log``) so it does not change mid-session even if
+``_init_panel_log``) so it does not change mid-session even if
 environment variables shift. This makes a multi-user log immediately
 self-explanatory: Kubota's runs on runtime host will be tagged
 ``[kubota@KUBOTA-PC      ]``, Sugahara's lab runs ``[ksugahar@validation runtime         ]``.
@@ -51,12 +51,12 @@ that run during it.
 
 Usage in any module::
 
-    from radia.panels.panel_log import panel_log, panel_log_exception
+    from radia.panels.panel_log import panel_log, _panel_log_exception
     panel_log("hello")  # auto-tagged with the importing module name
     try:
         ...
     except Exception:
-        panel_log_exception("solve failed")
+        _panel_log_exception("solve failed")
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ import traceback
 # file at C:\radia_panel_log.txt was owned by whoever created it first
 # (usually Administrator) and non-admin users silently lost every write
 # attempt (ACL: Users=ReadAndExecute), which killed Cubit startup when
-# `init_panel_log(truncate=True)` tried to rotate a file it couldn't
+# `_init_panel_log(truncate=True)` tried to rotate a file it couldn't
 # open.  C:\temp is the lab-policy scratch dir (CLAUDE.md Temp Directory
 # Policy) and the Users group already has CreateFiles on it, so a
 # per-user filename works without any ACL surgery.
@@ -114,7 +114,7 @@ def _init_panel_log_path():
 PANEL_LOG_PATH = _init_panel_log_path()
 
 
-# Component tag — set per-process via init_panel_log() or auto-detected
+# Component tag — set per-process via _init_panel_log() or auto-detected
 # from the calling module name. Width is fixed so columns line up.
 _COMPONENT_TAG = "radia       "
 
@@ -170,7 +170,7 @@ def _format_userhost():
     return f"{full:<20.20s}"
 
 
-def init_panel_log(component, *, truncate=False, banner=True):
+def _init_panel_log(component, *, truncate=False, banner=True):
     """Set the source-component tag for this process.
 
     Call once near the top of any Radia GUI / panel script.
@@ -238,7 +238,7 @@ def panel_log(msg):
     Never raises — all errors are swallowed (we cannot log a logging
     failure without infinite recursion).
 
-    If ``init_panel_log`` was never called the user@host tag is filled
+    If ``_init_panel_log`` was never called the user@host tag is filled
     in lazily on the first ``panel_log`` call so logs from forgotten
     init paths are still attributable.
     """
@@ -255,7 +255,7 @@ def panel_log(msg):
         pass
 
 
-def panel_log_exception(prefix=""):
+def _panel_log_exception(prefix=""):
     """Append the current exception's traceback to the panel debug log.
 
     Multi-line tracebacks are written line-by-line so they line up with

@@ -17,7 +17,7 @@ the axis, which is exactly when the model looks most trustworthy.  That has
 now cost this repository the same defect more than once.
 
 So there is no correct bare ``Integrate`` on an axisymmetric mesh here.  Use
-:func:`axi_volume_integral` or :func:`axi_section_integral`, whose names state
+:func:`_axi_volume_integral` or :func:`_axi_section_integral`, whose names state
 which measure was meant, and let ``tests/test_axisym_measure_contract.py``
 keep it that way.
 """
@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def axi_volume_integral(cf, mesh, *, definedon=None, order=10):
+def _axi_volume_integral(cf, mesh, *, definedon=None, order=10):
     """Integrate ``cf`` over the revolved solid: ``int cf 2 pi r dr dz``.
 
     This is the measure for every quantity that lives in the three-dimensional
@@ -47,7 +47,7 @@ def axi_volume_integral(cf, mesh, *, definedon=None, order=10):
                         order=order)
 
 
-def axi_section_integral(cf, mesh, *, definedon=None, order=10):
+def _axi_section_integral(cf, mesh, *, definedon=None, order=10):
     """Integrate ``cf`` over the meridian section: ``int cf dr dz``.
 
     This is the measure for a quantity carried *through* the cross-section --
@@ -59,7 +59,7 @@ def axi_section_integral(cf, mesh, *, definedon=None, order=10):
     return ng.Integrate(cf, mesh, definedon=definedon, order=order)
 
 
-def axi_meridian_line_integral(cf, mesh, *, definedon=None, order=10):
+def _axi_meridian_line_integral(cf, mesh, *, definedon=None, order=10):
     """Integrate ``cf`` along meridian boundary curves: ``int cf dl``.
 
     This is the measure for a property of the meridian *outline* itself -- the
@@ -71,9 +71,9 @@ def axi_meridian_line_integral(cf, mesh, *, definedon=None, order=10):
     return ng.Integrate(cf, mesh, ng.BND, definedon=definedon, order=order)
 
 
-def axi_volume_beyond(cf, mesh, r_m, *, definedon=None, order=10):
-    """:func:`axi_volume_integral` restricted to radii beyond ``r_m``."""
+def _axi_volume_beyond(cf, mesh, r_m, *, definedon=None, order=10):
+    """:func:`_axi_volume_integral` restricted to radii beyond ``r_m``."""
     import ngsolve as ng
 
-    return axi_volume_integral(cf * ng.IfPos(ng.x - float(r_m), 1.0, 0.0),
+    return _axi_volume_integral(cf * ng.IfPos(ng.x - float(r_m), 1.0, 0.0),
                                mesh, definedon=definedon, order=order)
