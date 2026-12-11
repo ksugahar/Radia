@@ -161,8 +161,8 @@ class MeridianESIMSource:
         self.cell_factory = cell_factory
         self._evaluate_impedance = getattr(cell_factory, "evaluate_impedance", None)
         self._panel_points = mesh(self.midpoints[:, 0], self.midpoints[:, 1])
-        self.esim_tolerance = ih_thermal.check_tolerance(esim_tolerance, "esim_tolerance")
-        self.power_tolerance = ih_thermal.check_tolerance(power_tolerance, "power_tolerance")
+        self.esim_tolerance = ih_thermal._check_tolerance(esim_tolerance, "esim_tolerance")
+        self.power_tolerance = ih_thermal._check_tolerance(power_tolerance, "power_tolerance")
         if int(max_iterations) != max_iterations or max_iterations < 1:
             raise ValueError("max_iterations must be a positive integer")
         self.max_iterations = int(max_iterations)

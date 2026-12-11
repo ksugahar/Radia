@@ -197,7 +197,7 @@ def thermal_exposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
     loc3 = np.r_[loc, np.zeros(3 - len(loc))]
     if not axisymmetric and mesh.dim == 3:
         out["T_max_meridian_m"] = [float(c) for c in
-                                   _it.to_meridian(loc3[None, :], axis)[0]]
+                                   _it._to_meridian(loc3[None, :], axis)[0]]
     for thr in sorted(float(t) for t in thresholds_C):
         hot = vals > thr
         entry = {"T_C": thr,
@@ -208,7 +208,7 @@ def thermal_exposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
             entry["bbox_min_m"] = [float(c) for c in X[hot].min(axis=0)]
             entry["bbox_max_m"] = [float(c) for c in X[hot].max(axis=0)]
             if not axisymmetric and mesh.dim == 3:
-                rz = _it.to_meridian(X[hot], axis)
+                rz = _it._to_meridian(X[hot], axis)
                 entry["meridian_min_m"] = [float(c) for c in rz.min(axis=0)]
                 entry["meridian_max_m"] = [float(c) for c in rz.max(axis=0)]
         out["thresholds"].append(entry)
@@ -231,13 +231,13 @@ def _ring_spread(mesh, gf, point, axis, n):
     r = math.hypot(point[iu], point[iw])
     tris = np.asarray([[v.nr for v in el.vertices][:3]
                        for el in mesh.Elements(BND)], int)
-    inset = min(0.25 * _it.median_edge_length(_it.mesh_vertices(mesh), tris),
+    inset = min(0.25 * _it._median_edge_length(_it.mesh_vertices(mesh), tris),
                 0.5 * r)
     q0 = np.array(point, float)
     if r > 0:
         q0[iu] *= (r - inset) / r
         q0[iw] *= (r - inset) / r
-    ring = np.concatenate([_it.rotate_about_axis(q0[None, :],
+    ring = np.concatenate([_it._rotate_about_axis(q0[None, :],
                                                  2 * math.pi * k / n, axis)
                            for k in range(n)])
     vals = _evaluate_points(mesh, gf, ring)
@@ -252,7 +252,7 @@ def _ring_spread(mesh, gf, point, axis, n):
     return rec
 
 
-def limit_check(exposure: dict, limit_C: float) -> dict:
+def _limit_check(exposure: dict, limit_C: float) -> dict:
     """Constraint record for an optimiser: violation volume above a limit."""
     for e in exposure["thresholds"]:
         if e["T_C"] == float(limit_C):
@@ -404,7 +404,7 @@ def _march(mesh, gf, origins, normals, threshold, span, step,
     return depth, status, surface, reentrant
 
 
-def surface_stations(mesh, boundary_names: Sequence[str],
+def _surface_stations(mesh, boundary_names: Sequence[str],
                      region_mask=None, edge_angle_deg: float = 30.0):
     """Stations on the named boundaries with unit inward normals.
 
@@ -433,9 +433,9 @@ def surface_stations(mesh, boundary_names: Sequence[str],
             np.minimum.at(worst, tris[:, k], cosang)
         edge = worst[idx] < math.cos(math.radians(edge_angle_deg))
         origins, normals = pts[idx], acc[idx]
-        h = _it.median_edge_length(pts, tris)
+        h = _it._median_edge_length(pts, tris)
     else:
-        segs = _it.boundary_edges_2d(mesh, boundary_names)
+        segs = _it._boundary_edges_2d(mesh, boundary_names)
         a, b = pts[segs[:, 0]], pts[segs[:, 1]]
         origins = 0.5 * (a + b)
         d = b - a
@@ -463,7 +463,7 @@ def case_depth(mesh, gf, threshold_C: float, *, span: float,
 
     Stations are either given (``origins``, ``normals``; unit inward
     normals in mesh coordinates) or taken from ``boundary_names`` with
-    :func:`surface_stations`.  For a 3D mesh ``origins`` may instead be
+    :func:`_surface_stations`.  For a 3D mesh ``origins`` may instead be
     meridian points ``(r, a)`` with meridian normals ``(n_r, n_a)`` about
     ``axis``, marched on ``n_phi`` azimuths each.  Every origin is projected
     onto the region boundary; a projection farther than
@@ -493,7 +493,7 @@ def case_depth(mesh, gf, threshold_C: float, *, span: float,
     if origins is None:
         if not boundary_names:
             raise ValueError("give stations or boundary_names")
-        origins, normals, h, edge = surface_stations(
+        origins, normals, h, edge = _surface_stations(
             mesh, boundary_names, rmask, edge_angle_deg)
     else:
         origins = np.asarray(origins, float)
@@ -523,9 +523,9 @@ def case_depth(mesh, gf, threshold_C: float, *, span: float,
         n3 = np.zeros((n_st, 3))
         o3[:, iu], o3[:, ia] = origins[:, 0], origins[:, 1]
         n3[:, iu], n3[:, ia] = normals[:, 0], normals[:, 1]
-        O = np.concatenate([_it.rotate_about_axis(o3, 2 * math.pi * k / n_phi,
+        O = np.concatenate([_it._rotate_about_axis(o3, 2 * math.pi * k / n_phi,
                                                   axis) for k in range(n_phi)])
-        N = np.concatenate([_it.rotate_about_axis(n3, 2 * math.pi * k / n_phi,
+        N = np.concatenate([_it._rotate_about_axis(n3, 2 * math.pi * k / n_phi,
                                                   axis) for k in range(n_phi)])
     else:
         O, N = origins, normals

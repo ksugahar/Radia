@@ -524,7 +524,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
 
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import checked_heat_increment
+    from radia.ih_heat_transient import _checked_heat_increment
     for step in range(1, n_steps + 1):
         t = step * float(dt)
 
@@ -576,7 +576,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
         f_form.Assemble()
         with TaskManager():
             res_vec.data = f_form.vec - a_form.mat * gfT.vec
-            delta, relative = checked_heat_increment(
+            delta, relative = _checked_heat_increment(
                 mstar, inv, res_vec, fes_T.FreeDofs())
             linear_true_residual_max = max(linear_true_residual_max, relative)
             gfT.vec.data += float(dt) * delta

@@ -121,11 +121,11 @@ def test_limit_check_is_an_optimiser_constraint():
     gf = GridFunction(H1(mesh, order=1))
     gf.Set(1000.0 * x)
     ex = ih_thermal_post.thermal_exposure(mesh, gf, [900.0], ring_samples=0)
-    rec = ih_thermal_post.limit_check(ex, 900.0)
+    rec = ih_thermal_post._limit_check(ex, 900.0)
     assert rec["exceeded"] and rec["excess_C"] == pytest.approx(100.0)
     assert rec["volume_above_m3"] == pytest.approx(0.1, abs=3e-3)
     with pytest.raises(ValueError):
-        ih_thermal_post.limit_check(ex, 800.0)
+        ih_thermal_post._limit_check(ex, 800.0)
 
 
 def test_heat_solver_reports_exposure_and_limit():
