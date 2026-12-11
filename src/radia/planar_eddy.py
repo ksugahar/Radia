@@ -29,32 +29,12 @@ from __future__ import annotations
 import numpy as np
 import ngsolve as ng
 from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, TaskManager,  # noqa: F401 (re-export)
-                     grad, dx, x, y, atan2, CF)
+                     grad, dx, x, y, CF)
 
 from radia.planar_geometry import _extract_geometry
-from radia.planar_charges import mn_edge_cloud
+import radia
 
 from radia import MU0 as _MU0
-
-
-# ---- iron field as an NGSolve source (shared: the same M.n log-charge cloud planar_charges uses) --
-
-def iron_field_cf(iron_mesh, M_elem, ngauss=2):
-    """The iron's out-of-plane vector potential A_z as an NGSolve CoefficientFunction:
-        A_z(x,y) = mu0/(2 pi) sum_q Q_q atan2(y - y_q, x - x_q),
-    Q_q the shared M.n edge-charge cloud (``planar_charges.mn_edge_cloud``; Q complex when M is a
-    phasor).  Exact (no interpolation), so it can be used directly in the eddy FEM RHS.
-
-    BRANCH-CUT: atan2 cuts along -x from each charge; place the iron so the conductor lies to one side
-    (the net cloud charge is zero, so a global 2 pi jump cancels, but a cut through the conductor would
-    corrupt the RHS integral).  The total field B = curl A_z is cut-free regardless.
-    """
-    Xq, Q = mn_edge_cloud(iron_mesh, M_elem, ngauss)      # Q complex if M complex
-    k = _MU0 / (2.0 * np.pi)
-    acc = CF(0j)
-    for i in range(len(Q)):
-        acc = acc + complex(Q[i]) * k * atan2(y - float(Xq[i, 1]), x - float(Xq[i, 0]))
-    return acc
 
 
 # ---- reduced-potential complex A_z eddy FEM (factored once) --------------------------------------
@@ -127,7 +107,8 @@ def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app
     M = np.zeros((nEl, 2), complex)
     hist = []
     for it in range(maxit):
-        A0 = applied_Az_cf + iron_field_cf(iron_mesh, M, ngauss=ngauss)
+        iron_source = radia.MagnetizationSource(iron_mesh, np.asarray(M, dtype=complex), ngauss=ngauss)
+        A0 = applied_Az_cf + radia.FieldCoefficient(iron_source, "a")
         gfu = eddy_reaction(fes, inv, w, sigma, A0, conductor=conductor)
         gB = grad(gfu)
         H_eddy = np.empty((nEl, 2), complex)

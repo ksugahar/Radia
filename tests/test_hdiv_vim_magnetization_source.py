@@ -48,10 +48,10 @@ def test_prescribed_magnetization_is_l2_projected_and_native_field_matches_direc
     assert np.sqrt(error2) < 1.0e-8
 
     points = np.array([[0.2, 0.0, 0.0], [0.3, 0.05, 0.02]])
-    direct = source.Field(points, algorithm="direct")
+    direct = radia.Field(source, "h", points, algorithm="direct")
     with ng.TaskManager():
         native_cf = np.asarray(
-            source.field_cf(iron_mesh(points[:, 0], points[:, 1], points[:, 2])), float)
+            radia.FieldCoefficient(source, "h")(iron_mesh(points[:, 0], points[:, 1], points[:, 2])), float)
     assert np.allclose(native_cf, direct, rtol=5.0e-14, atol=1.0e-8)
 
 
@@ -67,7 +67,7 @@ def test_prescribed_source_coupling_equals_explicit_native_field_and_stays_fixed
             iron_mesh, mu_r=20.0, magnetization_sources=source,
             order=1, tol=1.0e-9)
         explicit = radia.Solve(
-            iron_mesh, mu_r=20.0, H_ext=source.field_cf,
+            iron_mesh, mu_r=20.0, H_ext=radia.FieldCoefficient(source, "h"),
             order=1, tol=1.0e-9)
 
     assert coupled["magnetization_source_count"] == 1
@@ -88,10 +88,10 @@ def test_prescribed_sources_superpose_and_same_mesh_is_rejected():
             pm_mesh, ng.CoefficientFunction((0.0, 2.0e5, 0.0)), order=1)
 
     points = np.array([[0.2, 0.0, 0.0], [0.3, 0.05, 0.02]])
-    expected = source_z.Field(points, "direct") + source_y.Field(points, "direct")
+    expected = radia.Field(source_z, "h", points, algorithm="direct") + radia.Field(source_y, "h", points, algorithm="direct")
     with ng.TaskManager():
         actual = np.asarray(
-            (source_z.field_cf+source_y.field_cf)(
+            (radia.FieldCoefficient(source_z, "h")+radia.FieldCoefficient(source_y, "h"))(
                 iron_mesh(points[:, 0], points[:, 1], points[:, 2])), float)
     assert np.allclose(actual, expected, rtol=5.0e-14, atol=1.0e-8)
 
@@ -126,7 +126,7 @@ def test_prescribed_source_geometry_only_path_covers_production_3d_elements():
         assert source.stats["hmatrix_built"] is False, name
         assert source.stats["field_evaluator"]["source_kind"] == expected_kind, name
         assert source.stats["curve_order"] == curve_order, name
-        assert np.isfinite(source.Field([[1.0, 0.0, 0.0]], "direct")).all(), name
+        assert np.isfinite(radia.Field(source, "h", [[1.0, 0.0, 0.0]], algorithm="direct")).all(), name
 
 
 def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
@@ -147,7 +147,7 @@ def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
         radia._test_delete_registry_object(analytic_magnet)
-    projected = source.Field(points, "direct")
+    projected = radia.Field(source, "h", points, algorithm="direct")
     assert np.allclose(projected, analytic, rtol=2.0e-13, atol=1.0e-7)
 
 
@@ -166,7 +166,7 @@ def test_prescribed_source_image_reconstructs_full_cuboid_to_roundoff():
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
         radia._test_delete_registry_object(analytic_magnet)
-    reduced = source.Field(points, "direct")
+    reduced = radia.Field(source, "h", points, algorithm="direct")
     assert np.allclose(reduced, analytic, rtol=2.0e-13, atol=1.0e-7)
 
 
@@ -200,6 +200,6 @@ def test_curved_hex_wedge_rt2_field_matches_independent_ngsolve_boundary_integra
                 sigma*delta/(4.0*np.pi*radius**3), mesh, ng.BND, order=12))
 
     reference = np.asarray(reference, dtype=float)
-    actual = source.Field(points, "direct")
+    actual = radia.Field(source, "h", points, algorithm="direct")
     relative = np.linalg.norm(actual-reference, axis=1) / np.linalg.norm(reference, axis=1)
     assert relative.max() < 1.0e-5

@@ -20,7 +20,7 @@ def _field_coefficient_algorithm(evaluator_stats, requested):
     generic ``auto`` threshold is therefore not reached for a large prescribed
     source even when the surrounding form has millions of quadrature calls.
     Use the C++ tree explicitly once the charge cloud is large; scalar callers
-    retain the exact direct path through :meth:`MagnetizationSource.Field`.
+    retain the exact direct path through `radia.Field(source, "h", points)`.
     """
     if requested is not None:
         requested = str(requested)
@@ -121,7 +121,7 @@ class MagnetizationSource:
         self.mesh = mesh
         self.space = space
         self.magnetization = gf_m
-        self.field_cf = _rp._HDivFieldCoefficient(evaluator, coefficient_algorithm)
+        self._field_cf = _rp._HDivFieldCoefficient(evaluator, coefficient_algorithm)
         self.image = image
         self.order = order
         self.curve_order = curve_order
@@ -152,7 +152,7 @@ class MagnetizationSource:
         )
 
     def _initialize_planar(self, mesh, magnetization, ngauss):
-        from radia.planar_charges import field_cf, mn_edge_cloud
+        from radia.planar_charges import mn_edge_cloud
 
         values = np.asarray(magnetization)
         if values.shape == (2,):
@@ -162,13 +162,9 @@ class MagnetizationSource:
         self.mesh = mesh
         self.magnetization = values.copy()
         self._cloud = mn_edge_cloud(mesh, self.magnetization, ngauss=int(ngauss))
-        positions, charges = self._cloud
-        coefficient = field_cf(positions, charges.real)
-        if np.iscomplexobj(charges):
-            coefficient = coefficient + 1j * field_cf(positions, charges.imag)
-        self.field_cf = coefficient
+        self._field_cf = None
 
-    def Field(self, points, algorithm="auto"):
+    def _field(self, points, algorithm="auto"):
         """Evaluate the prescribed source field H (A/m) at a batch of points."""
         if self.mesh.dim == 2:
             if algorithm not in {"auto", "direct"}:
@@ -201,7 +197,7 @@ class MagnetizationSource:
             values = self._planar_field(_charge_az, coords)
         elif selector and (selector == "h" or selector == "b"
                            or (len(selector) == 2 and selector[0] in "hb" and selector[1] in axes)):
-            values = self.Field(coords, algorithm=algorithm)
+            values = self._field(coords, algorithm=algorithm)
             if selector[0] == "b":
                 for index, point in enumerate(coords):
                     mapped = self.mesh(*point)
@@ -220,8 +216,18 @@ class MagnetizationSource:
     def _coefficient(self, field_type):
         selector = str(field_type).lower()
         axes = "xy" if self.mesh.dim == 2 else "xyz"
-        if selector == "h":
-            return self.field_cf
-        if len(selector) == 2 and selector[0] == "h" and selector[1] in axes:
-            return self.field_cf[axes.index(selector[1])]
-        raise NotImplementedError("Prescribed magnetization coefficients support H and its components")
+        if self.mesh.dim == 2 and selector in {"a", "az"}:
+            from radia.planar_charges import _charge_az_coefficient
+
+            return _charge_az_coefficient(*self._cloud)
+        if selector != "h" and not (len(selector) == 2 and selector[0] == "h" and selector[1] in axes):
+            raise NotImplementedError("Prescribed magnetization coefficients support H and planar A_z")
+        if self._field_cf is None:
+            from radia.planar_charges import _charge_field_coefficient
+
+            positions, charges = self._cloud
+            coefficient = _charge_field_coefficient(positions, charges.real)
+            if np.iscomplexobj(charges):
+                coefficient = coefficient + 1j * _charge_field_coefficient(positions, charges.imag)
+            self._field_cf = coefficient
+        return self._field_cf if selector == "h" else self._field_cf[axes.index(selector[1])]

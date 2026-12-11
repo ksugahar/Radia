@@ -220,7 +220,7 @@ def test_quadratic_bdm2_field_matches_independent_volume_dipole_integral():
         ],
         dtype=float,
     )
-    analytic = np.asarray(source.Field(points, "direct"), dtype=float)
+    analytic = np.asarray(radia.Field(source, "h", points, algorithm="direct"), dtype=float)
     coordinate = ng.CoefficientFunction((ng.x, ng.y, ng.z))
     independent = np.zeros_like(analytic)
     for element in mesh.Elements(ng.VOL):

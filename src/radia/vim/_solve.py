@@ -623,7 +623,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                 raise ValueError("Fixed magnetization and soft iron require independent meshes")
             if source.magnetization.dtype.kind == "c":
                 raise NotImplementedError("Planar static demagnetization requires real magnetization sources")
-            H_ext = H_ext + source.field_cf
+            H_ext = H_ext + radia.FieldCoefficient(source, "h")
         image_masks, image_signs = [], []
         if image is not None:
             for axes, sign in _image.image_group(_image.parse_image_string(image)):
@@ -712,7 +712,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
             raise ValueError(
                 "radia.Solve: a prescribed magnetization source and soft iron must use separate mesh "
                 "objects/HDiv spaces; using the same mesh would erase the PM/iron normal jump.")
-        H_ext = H_ext + source.field_cf
+        H_ext = H_ext + radia.FieldCoefficient(source, "h")
     if linear_solver not in _LINEAR_SOLVERS:
         raise ValueError("radia.Solve: linear_solver must be one of %s (got %r)"
                          % (sorted(_LINEAR_SOLVERS), linear_solver))

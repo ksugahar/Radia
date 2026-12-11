@@ -118,7 +118,7 @@ def test_rt2_prescribed_magnetization_uses_the_native_field_path(kind):
     assert source.stats["order"] == 2
     assert source.stats["hmatrix_built"] is False
     assert source.stats["projection_relative_residual"] < 1e-12
-    field = np.asarray(source.Field(
+    field = np.asarray(radia.Field(source, "h",
         [[0.04, 0.0, 0.0], [0.0, 0.0, 0.04]], algorithm="direct"))
     assert field.shape == (2, 3)
     assert np.isfinite(field).all()

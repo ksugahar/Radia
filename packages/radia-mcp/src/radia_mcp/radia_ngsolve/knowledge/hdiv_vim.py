@@ -374,8 +374,8 @@ Primary Python entry points:
 - `radia.MagnetizationSource(pm_mesh, M_given, order=1|2)` followed by
   `radia.Solve(iron_mesh, ..., magnetization_sources=[source])` for fixed,
   spatially distributed permanent/given magnetization.  The source owns a
-  separate HDiv space, is L2-projected once, and exposes `source.field_cf` as
-  a native NGSolve CoefficientFunction plus `source.Field(points)` for batch H.
+  separate HDiv space, is L2-projected once, and exposes `radia.FieldCoefficient(source, 'h')` as
+  a native NGSolve CoefficientFunction plus `radia.Field(source, 'h', points)` for batch H.
   Its charge geometry is materialized in C++ without building a Gram H-matrix.
   Separate PM and iron spaces preserve their normal jump even at a touching
   interface.  Multiple sources superpose; their coefficients are not solve

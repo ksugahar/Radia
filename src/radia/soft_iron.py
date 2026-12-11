@@ -102,7 +102,7 @@ class SoftIron:
             raise NotImplementedError("Planar linear SoftIron requires real magnetization sources")
 
         def applied_at_centroids(points):
-            return sum(source.Field(points) for source in independent)
+            return sum(radia.Field(source, "h", points) for source in independent)
 
         if self._planar_material is None:
             if regional is not None:
@@ -174,14 +174,14 @@ class SoftIron:
 
     def _coefficient_planar(self, field_type):
         import ngsolve
-        from radia.planar_charges import field_cf
+        from radia.planar_charges import _charge_field_coefficient
         field = str(field_type).lower()
         if field not in {"h", "hx", "hy"}:
             raise NotImplementedError("Planar linear iron supports H field coefficients")
         if self.result is None:
             raise ValueError("Solve SoftIron before building a field coefficient")
         body = self.result.get("body")
-        demag = (field_cf(*self._planar_charge_cloud()) if body is None
+        demag = (_charge_field_coefficient(*self._planar_charge_cloud()) if body is None
                  else body.field_cf(self.result["m"]))
         coefficient = demag + ngsolve.CF(self._planar_applied_field)
         for source in self._planar_sources:

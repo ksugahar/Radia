@@ -119,7 +119,7 @@ def _charge_field(Xq, Q, P):
                                  np.ascontiguousarray(Q, float), P)
 
 
-def field_cf(Xq, Q):
+def _charge_field_coefficient(Xq, Q):
     """The 2D charge-cloud H field as an NGSolve CoefficientFunction (the CF twin of _charge_field):
         H(x,y) = (1/2 pi) sum_q Q_q (r - r_q) / |r - r_q|^2.
     For the HDiv-VIM, whose applied field is projected onto H(div) from a CF.  A big sum over charges
@@ -138,6 +138,17 @@ def field_cf(Xq, Q):
     return ng.CF((Hx, Hy))
 
 
+def _charge_az_coefficient(positions, charges):
+    """Represent the planar charge cloud's A_z with the atan2 branch convention."""
+    complex_field = np.iscomplexobj(charges)
+    potential = ng.CF(0j if complex_field else 0.0)
+    scale = _MU0 / (2.0 * np.pi)
+    scalar = complex if complex_field else float
+    for (xq, yq), charge in zip(positions, charges, strict=True):
+        potential = potential + scalar(charge) * scale * ng.atan2(ng.y - float(yq), ng.x - float(xq))
+    return potential
+
+
 def _magnet_field_coefficient(magnets, ngauss=4):
     """Combined H CoefficientFunction of PERMANENT-MAGNET bodies [(mesh, M_fixed), ...] -- the CF
     the HDiv-VIM adds to its applied field."""
@@ -145,7 +156,7 @@ def _magnet_field_coefficient(magnets, ngauss=4):
     for mesh, M in magnets:
         X, Q = mn_edge_cloud(mesh, M, ngauss)
         Xs.append(X); Qs.append(Q)
-    return field_cf(np.vstack(Xs), np.concatenate(Qs))
+    return _charge_field_coefficient(np.vstack(Xs), np.concatenate(Qs))
 
 
 def _maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):

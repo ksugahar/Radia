@@ -53,7 +53,7 @@ def _solve_summary(result: dict) -> dict:
 
 def _source_reference(mesh: ng.Mesh) -> dict:
     source = MagnetizationSource(mesh, (1.0e5, 2.0e5, 3.0e5), order=2, curve_order=2)
-    actual = np.asarray(source.Field(FIELD_POINTS, algorithm="direct"), dtype=float)
+    actual = np.asarray(radia.Field(source, "h", FIELD_POINTS, algorithm="direct"), dtype=float)
     position = ng.CF((ng.x, ng.y, ng.z))
     sigma = ng.InnerProduct(source.magnetization, ng.specialcf.normal(3))
     reference = []
