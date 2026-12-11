@@ -61,7 +61,7 @@ def _build_current_container():
 	                     0.01, 10, "auto", "z", 3.0e6)
 	arc2.Move([0.0, -0.1, 0.03])
 	objs.append(arc2)
-	return radia.ObjCnt(objs)
+	return radia.Compound(objs)
 
 
 def _rotation_matrix(axis, angle):
@@ -126,7 +126,7 @@ def build():
 	                     0.01, 10, "auto", "z", 3.0e6)
 	arc2.Move([0.0, -0.1, 0.03])
 	objs.append(arc2)
-	return radia.ObjCnt(objs)
+	return radia.Compound(objs)
 
 c, s = np.cos(ROT_ANGLE), np.sin(ROT_ANGLE)
 R = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
@@ -136,14 +136,14 @@ pts = rng.uniform(-0.2, 0.2, size=(20000, 3))
 
 # Reference: PLAIN container evaluated at inverse-rotated points, fields rotated.
 radia.UtiDelAll()
-cnt_plain = radia.ObjCnt([build()])
+cnt_plain = radia.Compound([build()])
 pts_local = (pts - ROT_CEN) @ R + ROT_CEN  # row-vector form of R^-1 (p - c) + c
 H_ref = np.asarray(radia.Field(cnt_plain, "h", pts_local)) @ R.T
 
 # Transformed container: batch evaluation (crashed before the fix).
 radia.UtiDelAll()
-cnt = radia.ObjCnt([build()])
-radia.TrfOrnt(cnt, radia.TrfRot(ROT_CEN.tolist(), [0.0, 0.0, 1.0], ROT_ANGLE))
+cnt = radia.Compound([build()])
+cnt.Rotate(ROT_CEN.tolist(), [0.0, 0.0, 1.0], ROT_ANGLE)
 H_batch = np.asarray(radia.Field(cnt, "h", pts))
 
 # Batch (parallel) must agree with single-point (serial classic path).
@@ -204,11 +204,11 @@ def build():
 	                     0.01, 10, "auto", "z", 3.0e6)
 	arc2.Move([0.0, -0.1, 0.03])
 	objs.append(arc2)
-	return radia.ObjCnt(objs)
+	return radia.Compound(objs)
 
 radia.UtiDelAll()
-cnt = radia.ObjCnt([build()])
-radia.TrfOrnt(cnt, radia.TrfRot(ROT_CEN, [0.0, 0.0, 1.0], ROT_ANGLE))
+cnt = radia.Compound([build()])
+cnt.Rotate(ROT_CEN, [0.0, 0.0, 1.0], ROT_ANGLE)
 
 box = Box(Pnt(-0.2, -0.2, -0.2), Pnt(0.2, 0.2, 0.2))
 box.mat("air")

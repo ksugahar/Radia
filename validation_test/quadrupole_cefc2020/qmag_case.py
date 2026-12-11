@@ -37,7 +37,7 @@ INNER_COIL = {"radii": (2.0 * MM, 15.0 * MM), "straight_beam": 60.0 * MM, "strai
 OUTER_COIL = {"radii": (15.0 * MM, 31.0 * MM), "straight_beam": 60.0 * MM, "straight_transverse": 26.0 * MM,
               "height": 20.0 * MM, "centre_pole": 60.0 * MM}
 POLE_ANGLES_DEG = (0.0, 90.0, 180.0, 270.0)      # +x, +y, -x, -y
-# Azimuthal current sign about each coil's own axis (+x, +y, -x, -y).  A positive ObjRaceTrk
+# Azimuthal current sign about each coil's own axis (+x, +y, -x, -y).  A positive RacetrackCoil
 # density gives a magnetic moment along the +axis, so the pattern below points every +-x moment
 # outward and every +-y moment inward: the quadrupole B_x = G x, B_y = -G y with G > 0.
 POLE_CURRENT_SIGN = (+1.0, -1.0, -1.0, +1.0)
@@ -50,7 +50,7 @@ OBSERVATION_RADIUS_M = 15.0 * MM
 def build_qmag_coils(j_a_per_mm2: float, *, arc_segments: int = ARC_SEGMENTS) -> tuple[int, dict]:
     """Return (Radia container, manifest) of the eight racetracks for current density ``j`` [A/mm^2].
 
-    ``ObjRaceTrk`` orders its two straight lengths cyclically after the axis (axis x: [l_y, l_z],
+    ``RacetrackCoil`` orders its two straight lengths cyclically after the axis (axis x: [l_y, l_z],
     axis y: [l_z, l_x], axis z: [l_x, l_y]; probed 2026-09-06 through the bore/return field
     signs), so the +-y coils use axis ``y`` with ``[l_beam, l_transverse]`` and the +-x coils axis
     ``x`` with ``[l_transverse, l_beam]``.  The height is centred on the pole coordinate.
@@ -66,7 +66,7 @@ def build_qmag_coils(j_a_per_mm2: float, *, arc_segments: int = ARC_SEGMENTS) ->
             centre = [direction[0] * coil["centre_pole"], direction[1] * coil["centre_pole"], 0.0]
             lengths = ([coil["straight_transverse"], coil["straight_beam"]] if axis == "x"
                        else [coil["straight_beam"], coil["straight_transverse"]])
-            objects.append(radia.ObjRaceTrk(centre, list(coil["radii"]), lengths, coil["height"],
+            objects.append(radia.RacetrackCoil(centre, list(coil["radii"]), lengths, coil["height"],
                                           int(arc_segments), "man", axis, sign * j))
             manifest.append({"pole_angle_deg": angle_deg, "axis": axis, "centre_m": centre, "coil": name,
                              "current_density_A_per_m2": sign * j,

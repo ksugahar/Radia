@@ -115,7 +115,7 @@ def test_square_coil_analytical():
 	seg_left = radia.BoxCurrent([-a, 0, 0], [wx, 2*a-wy, h], [0, -J_vertical, 0])
 
 	# Create container
-	coil = radia.ObjCnt([seg_bottom, seg_right, seg_top, seg_left])
+	coil = radia.Compound([seg_bottom, seg_right, seg_top, seg_left])
 
 	print(f"[OK] Square coil created (ID: {coil})")
 	print(f"     4 segments in counter-clockwise configuration")

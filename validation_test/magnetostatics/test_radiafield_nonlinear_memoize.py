@@ -17,7 +17,7 @@ def _coil():
     radia.UtiDelAll()
     arc = radia.ArcCurrent([-2.5, 0.0, 0.0], [.3, .6], [0.0, 1.2], .5, 40, 'man', 'z', 2.0e5)
     bar = radia.BoxCurrent([-2.2, 0.8, 0.0], [0.3, 0.8, 0.4], [0, 2.0e5, 0])
-    return radia.ObjCnt([arc, bar])
+    return radia.Compound([arc, bar])
 
 
 @pytest.fixture(scope="module")
