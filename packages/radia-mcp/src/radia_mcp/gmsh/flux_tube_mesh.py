@@ -642,6 +642,7 @@ def build_flux_tube_mesh(
     radial_centre: open tubes use spheres about it as levels; radial_max caps their radius.
     level_target_radius: move the outermost open level to this radius when it fits.
     Model-specific choices are the caller's; see the module docstring for what is checked.
+    With a radia.Field callable, call this inside `with ngsolve.TaskManager():`; outside one it runs serially.
     """
     t_start = time.perf_counter()
     m = int(cells_per_side)
