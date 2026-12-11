@@ -82,7 +82,7 @@ def device_level(path, order, args, checked, table, linear_expected, nonlinear_e
 
 def cpu_level(mesh, order, args, table, device, coefficients):
     import ngsolve as ng
-    from radia.vim import Solve
+    from radia import Solve
     applied = ng.CoefficientFunction((0, 0, args.field))
     with ng.TaskManager():
         start = time.perf_counter()

@@ -94,7 +94,7 @@ def main():
     try:
         mesh = ng.Mesh(str(args.iron))
         with ng.TaskManager():
-            result = vim.Solve(mesh, H_ext=radia.FieldCoefficient(coil, 'h'), bh_table=bh, **options)
+            result = radia.Solve(mesh, H_ext=radia.FieldCoefficient(coil, 'h'), bh_table=bh, **options)
             report['solve_returned_s'] = time.perf_counter()-start
             stats = dict(result['nonlinear_solve_stats'])
             report['nonlinear_stats'] = stats

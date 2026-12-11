@@ -356,7 +356,7 @@ def solve_hdiv_static(mesh_path: Path, *, order: int) -> dict[str, object]:
     started = time.perf_counter()
     mesh = ng.Mesh(str(mesh_path))
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=MU_R,
             H_ext=ng.CoefficientFunction((0.0, 0.0, H0_A_PER_M)),

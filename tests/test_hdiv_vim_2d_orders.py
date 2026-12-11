@@ -11,6 +11,7 @@ from netgen.meshing import (  # noqa: E402
     MeshPoint, Pnt,
 )
 
+import radia
 from radia import vim  # noqa: E402
 
 
@@ -49,7 +50,7 @@ def _mixed_tri_quad_mesh():
 def test_planar_rt2_q3_matches_ellipse_demag_and_native_field():
     mesh = _ellipse_mesh(3)
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh, order=2, mu_r=1000.0,
             H_ext=ng.CoefficientFunction((1.0e5, 0.0)), tol=1e-11)
         field = result["body"].H_at(
@@ -65,8 +66,8 @@ def test_planar_rt1_and_rt2_agree_on_the_same_q2_mesh():
     mesh = _ellipse_mesh(2)
     applied = ng.CoefficientFunction((1.0e5/np.sqrt(2.0), 1.0e5/np.sqrt(2.0)))
     with ng.TaskManager():
-        bdm1 = vim.Solve(mesh, order=1, mu_r=1000.0, H_ext=applied, tol=1e-11)
-        bdm2 = vim.Solve(mesh, order=2, mu_r=1000.0, H_ext=applied, tol=1e-11)
+        bdm1 = radia.Solve(mesh, order=1, mu_r=1000.0, H_ext=applied, tol=1e-11)
+        bdm2 = radia.Solve(mesh, order=2, mu_r=1000.0, H_ext=applied, tol=1e-11)
 
     np.testing.assert_allclose(bdm1["M_avg"], bdm2["M_avg"], rtol=5e-5)
     assert bdm2["ndof"] > bdm1["ndof"]
@@ -81,7 +82,7 @@ def test_planar_bdm1_rejects_q3_geometry():
 def test_planar_mixed_tri_quad_mesh_runs_the_advertised_order(order):
     mesh = _mixed_tri_quad_mesh()
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh, order=order, mu_r=10.0,
             H_ext=ng.CoefficientFunction((100.0, 0.0)), tol=1.0e-10)
 

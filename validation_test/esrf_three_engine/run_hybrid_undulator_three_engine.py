@@ -253,7 +253,7 @@ def _solve_hdiv(iron_mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
                 exact_dense_memory_mb: int | None) -> tuple[np.ndarray, dict[str, object]]:
     started = time.perf_counter()
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             iron_mesh,
             bh_table=bh_table,
             magnetization_sources=source,

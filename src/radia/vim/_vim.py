@@ -32,6 +32,7 @@ solve/field hot path.
 TaskManager: per the caller-wraps policy, this module does NOT open a TaskManager; the CALLER wraps the
 DemagOperator construction + DemagFactor / solve in `with TaskManager():` (the ngsolve.bem idiom).
 """
+import radia
 import numpy as np
 import scipy.sparse as sp
 
@@ -3061,7 +3062,7 @@ class DemagOperator:
     order-0 RT0 for the explicit broken-interface material-topology path;
     ``.mat`` is the analytic C++
     charge-Gram operator ``N = B^T G B``.  The same operator is used by
-    :func:`radia.vim.Solve`, so the diagnostic and material paths cannot drift
+    :func:`radia.Solve`, so the diagnostic and material paths cannot drift
     into separate research backends.  The caller wraps construction and
     ``DemagFactor`` in ``with TaskManager():``.
     """

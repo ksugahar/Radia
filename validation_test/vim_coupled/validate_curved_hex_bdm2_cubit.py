@@ -24,7 +24,7 @@ import numpy as np
 from radia.vol_check import LoadCheckedMesh
 
 import radia
-from radia.vim import Solve
+from radia import Solve
 from radia import MagnetizationSource
 from radia.vim._vim import _hex_mapping_affinity_report
 

@@ -5,14 +5,15 @@ For NON-uniform M (nonlinear, div M != 0) the VOLUME-involving Gram blocks (cell
 and a crude centroid-monopole leaves a residual.  The production C++ analytic charge Gram (PhiTet /
 TriPotential, exact) closes it while keeping the linear demag factor exact (-> 1/3 on sphere AND cube).
 The dense Python Gram path was removed, so the demag factor is taken through the production
-vim.Solve (the C++ charge-Gram H-matrix).
+radia.Solve (the C++ charge-Gram H-matrix).
 """
+import radia
 import pytest
 
 pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.csg")
 
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 import ngsolve as ng  # noqa: E402
 from netgen.csg import CSGeometry, Sphere, OrthoBrick, Pnt  # noqa: E402
 

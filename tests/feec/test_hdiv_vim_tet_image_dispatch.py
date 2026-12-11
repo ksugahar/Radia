@@ -100,7 +100,7 @@ def _full_sphere(maxh):
 
 def _field(mesh, order, curved, image):
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh, mu_r=MU_R, H_ext=_quadrupole(), order=order,
             curve_order=2 if curved else None, gram_eps=1e-12, tol=1e-12, image=image)
         return np.asarray(radia.Field(result, "h", OBSERVATION_POINTS, algorithm="direct"))

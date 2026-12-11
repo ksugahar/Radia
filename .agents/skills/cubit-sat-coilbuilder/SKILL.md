@@ -101,7 +101,7 @@ do not add artificial Cubit periodic faces: use a full-ring coil source and
 Only a redesigned continuous yoke that actually crosses the sector cuts uses
 the NGSolve periodic-trace route.  Create two exact rotationally matched Cubit
 surfaces, name them `periodic_min` and `periodic_max`, export curved-Q2
-geometry, and call `identify_ffag_cyclic_sector_vertices` before `vim.Solve`.
+geometry, and call `identify_ffag_cyclic_sector_vertices` before `radia.Solve`.
 The Q2-node rotation residual must be at most `1.0e-9` relative.  A close-looking
 legacy CAD face is not a periodic face.
 

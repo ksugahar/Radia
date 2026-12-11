@@ -722,6 +722,7 @@ def test_charge_gram_solve_is_translation_invariant(hexes):
     moved 1000 cell sizes 8.8e-7 away from the same solve at the origin.
     """
     from ngsolve.meshes import MakeStructured3DMesh
+    import radia
     from radia import vim
 
     def magnetization(offset):
@@ -729,7 +730,7 @@ def test_charge_gram_solve_is_translation_invariant(hexes):
             hexes=hexes,nx=2,ny=2,nz=2,
             mapping=lambda x,y,z:(offset+1.1*x-.15*y,.8*y+.08*z,.55*z))
         with TaskManager():
-            result=vim.Solve(mesh,mu_r=50.0,H_ext=ng.CF((0.3,0.2,1.0)),
+            result=radia.Solve(mesh,mu_r=50.0,H_ext=ng.CF((0.3,0.2,1.0)),
                              order=2)
         return np.asarray(result["M"])
 

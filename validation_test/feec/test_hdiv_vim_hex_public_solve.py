@@ -1,4 +1,4 @@
-"""Public-API gate: the production entry `radia.vim.Solve` now solves a PURE-HEX order-1 mesh
+"""Public-API gate: the production entry `radia.Solve` now solves a PURE-HEX order-1 mesh
 (LINEAR + NONLINEAR), not only tet.
 
 The hex RT1 charge Gram was wired at `ChargeGram(HDiv(hexmesh, order=1))` (golden
@@ -27,7 +27,8 @@ import radia  # noqa: E402
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
-from radia.vim import Solve, MeshSoftIron  # noqa: E402
+from radia import Solve
+from radia.vim import MeshSoftIron
 from radia.vim._vim import (  # noqa: E402
     _Q2_LATTICE_2D,
     _Q2_LATTICE_3D,
@@ -83,7 +84,7 @@ def _hdiv_hex_run(mesh, **kw):
 
 
 def test_vim_solve_hex_linear():
-    """vim.Solve on a pure-hex cube: exact demag 1/3 and transverse ~0."""
+    """radia.Solve on a pure-hex cube: exact demag 1/3 and transverse ~0."""
     res = _hdiv_hex_run(_cube(6), mu_r=MU_R, H_ext=ng.CoefficientFunction((0, 0, H0)))
     assert res["nonlinear"] is False
     assert abs(res["demag"] - 1.0 / 3.0) < 5e-3, f"hex cube demag {res['demag']} off 1/3"
@@ -94,7 +95,7 @@ def test_vim_solve_hex_linear():
 
 
 def test_vim_solve_hex_nonlinear():
-    """vim.Solve on a pure-hex cube with a BH table: energy-Newton converges."""
+    """radia.Solve on a pure-hex cube with a BH table: energy-Newton converges."""
     res = _hdiv_hex_run(_cube(6), bh_table=BH, H_ext=ng.CoefficientFunction((0, 0, H0)))
     assert res["nonlinear"] is True
     assert res["preconditioner_requested"] == "auto"
@@ -124,7 +125,7 @@ def test_vim_solve_wedge_linear():
 
 def test_rad_solve_demag_backend_hdiv_on_hex():
     """The wrapper path: radia.Solve(demag_backend='hdiv') on a HEX soft_iron routes through _solve_via_hdiv
-    -> vim.Solve and SOLVES (no TET-only raise), writing per-element M back to the iron handles."""
+    -> radia.Solve and SOLVES (no TET-only raise), writing per-element M back to the iron handles."""
     radia.UtiDelAll()
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(4), mu_r=MU_R)

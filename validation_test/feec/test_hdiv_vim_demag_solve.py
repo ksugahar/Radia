@@ -1,4 +1,4 @@
-"""Golden test: radia.vim.Solve -- the production linear/nonlinear HDiv-VIM
+"""Golden test: radia.Solve -- the production linear/nonlinear HDiv-VIM
 soft-iron applied-field demag solve used by rad.Solve.
 
 Locks:
@@ -10,6 +10,7 @@ Locks:
   (5) NONLINEAR: a saturating BH table reproduces the analytic uniform-sphere fixed point
       M = Mof(H0 - D M), via the C++ charge-Gram matrix-free Newton.
 """
+import radia
 import numpy as np
 import pytest
 
@@ -18,7 +19,7 @@ pytest.importorskip("netgen.csg")
 import ngsolve as ng  # noqa: E402
 from netgen.csg import CSGeometry, Sphere, Pnt  # noqa: E402
 
-from radia.vim import Solve  # noqa: E402
+from radia import Solve
 
 
 def _sphere(h=0.45):
@@ -134,7 +135,7 @@ def test_requires_exactly_one_material_spec():
 
 
 def test_nonlinear_sphere_vs_analytic_fixed_point():
-    """NONLINEAR vim.Solve (uniform field + a real BH table) reproduces the analytic uniform-sphere
+    """NONLINEAR radia.Solve (uniform field + a real BH table) reproduces the analytic uniform-sphere
     fixed point M = Mof(H0 - D M) (D = demag factor ~ 1/3) on the saturating sphere."""
     chi0, Msat, H0 = 1000.0, 1.0e6, 2.0e5
     Hs = np.concatenate([[0.0], np.logspace(-1, 7, 60)])

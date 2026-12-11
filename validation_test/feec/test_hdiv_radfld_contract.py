@@ -110,9 +110,9 @@ def test_hdiv_image_demag_matches_explicit_full_to_roundoff():
     """The IMA Gram/energy itself equals the explicit full-domain Gram to roundoff on the matching mesh."""
     Hz = ng.CoefficientFunction((0.0, 0.0, H0))
     with ng.TaskManager():
-        full = vim.Solve(_hexbox(-A, A, -A, A, -A, A, 1, 1, 2), mu_r=MU_R, H_ext=Hz,
+        full = radia.Solve(_hexbox(-A, A, -A, A, -A, A, 1, 1, 2), mu_r=MU_R, H_ext=Hz,
                          gram_eps=1e-12, tol=1e-12)
-        half = vim.Solve(_hexbox(-A, A, -A, A, 0.0, A, 1, 1, 1), mu_r=MU_R, H_ext=Hz,
+        half = radia.Solve(_hexbox(-A, A, -A, A, 0.0, A, 1, 1, 1), mu_r=MU_R, H_ext=Hz,
                          image="-z", gram_eps=1e-12, tol=1e-12)
     assert abs(half["demag"] - full["demag"]) < 10.0 * np.finfo(float).eps
 
@@ -166,12 +166,12 @@ def test_hdiv_multicell_hex_image_field_matches_full_to_roundoff():
     """
     H = ng.CoefficientFunction((0.0, 0.0, H0))
     with ng.TaskManager():
-        full = vim.Solve(
+        full = radia.Solve(
             _hexbox(-A, A, -A, A, -A, A, 2, 2, 2),
             mu_r=MU_R, H_ext=H, gram_eps=1e-14, leaf=256,
             tol=1e-14, maxit=10000,
         )
-        half = vim.Solve(
+        half = radia.Solve(
             _hexbox(0.0, A, -A, A, -A, A, 1, 2, 2),
             mu_r=MU_R, H_ext=H, image="+x", gram_eps=1e-14, leaf=256,
             tol=1e-14, maxit=10000,

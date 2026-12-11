@@ -108,16 +108,16 @@ def run_validation(args):
         ring, cell = ng.Mesh(str(paths["ring"])), ng.Mesh(str(paths["cell"]))
         external = ng.CF((0.0, 0.0, args.applied_field_am))
         radia.UtiDelAll()
-        cpu_ring = vim.Solve(ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps, tol=args.solve_tol)
+        cpu_ring = radia.Solve(ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps, tol=args.solve_tol)
         cpu_ring_mz = _mean_mz(cpu_ring, ring)
         cpu_ring_h = np.asarray(radia.Field(cpu_ring, "h", probes, algorithm="direct"), float)
         radia.UtiDelAll()
-        cpu_cell = vim.Solve(cell, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, image_cyclic=args.fold,
+        cpu_cell = radia.Solve(cell, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, image_cyclic=args.fold,
                              gram_eps=args.gram_eps, tol=args.solve_tol)
         cpu_cell_mz = _mean_mz(cpu_cell, cell)
         cpu_cell_x = np.asarray(cpu_cell["_m_coefficients"], dtype=float)
         radia.UtiDelAll()
-        cpu_saturating = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps,
+        cpu_saturating = radia.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps,
                                    tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_saturating_mz = _mean_mz(cpu_saturating, ring)
         cpu_saturating_h = np.asarray(radia.Field(cpu_saturating, "h", probes, algorithm="direct"), float)

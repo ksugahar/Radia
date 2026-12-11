@@ -4,6 +4,7 @@ import numpy as np
 import ngsolve as ng
 from netgen.occ import OCCGeometry, Pnt, Sphere
 
+import radia
 from radia import vim
 
 
@@ -21,7 +22,7 @@ def test_curved_sphere_matches_the_analytic_linear_recoil_load_line():
     mesh.Curve(2)
 
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=mu_rec,
             B_r=B_r,

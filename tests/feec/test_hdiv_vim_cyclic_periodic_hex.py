@@ -11,6 +11,7 @@ from netgen.meshing import (  # noqa: E402
     Mesh as NetgenMesh, MeshPoint,
 )
 
+import radia
 import radia.vim as vim  # noqa: E402
 from radia.ffag_topopt import (  # noqa: E402
     build_ffag_cyclic_density_map,
@@ -239,7 +240,7 @@ def test_labeled_cyclic_seam_cannot_silently_use_images_only():
     mesh = _connected_sector_mesh()
     with ng.TaskManager(), pytest.raises(
             ValueError, match="cyclic_periodic_boundaries"):
-        vim.Solve(
+        radia.Solve(
             mesh, mu_r=100.0, H_ext=ng.CF((0.0, 0.0, 1.0e5)),
             order=1, image_cyclic=6)
 

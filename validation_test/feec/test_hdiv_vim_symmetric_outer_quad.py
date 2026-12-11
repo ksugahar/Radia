@@ -113,7 +113,7 @@ def test_symmetric_nonlinear_matches_product(monkeypatch):
     iterations than product-64, well under 100, drives M -> Msat at deep saturation, and matches demag -- across
     a moderate drive and deep saturation.  A regression that under-resolves the energy Hessian (the 195-vs-<100
     iter blowup the degree-3 product-27 rule caused) fails here."""
-    from radia.vim import Solve
+    from radia import Solve
     mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=0.6))
     for H0, deep in ((5000.0, False), (3e6, True)):
         Hext = ng.CoefficientFunction((0, 0, H0))

@@ -11,6 +11,7 @@ field.  ``check_periodic_seam_orientation`` rejects such meshes.
 contract on every face type.
 """
 
+import radia
 import numpy as np
 
 
@@ -31,7 +32,7 @@ def periodic_seam_vertex_map(ngmesh, boundary_vertices, boundaries):
         else:
             continue
         if vertex_map.get(master, slave) != slave:
-            raise ValueError("vim.Solve: seam vertex %d is identified with two vertices" % master)
+            raise ValueError("radia.Solve: seam vertex %d is identified with two vertices" % master)
         vertex_map[master] = slave
     return vertex_map
 
@@ -53,7 +54,7 @@ def periodic_seam_misoriented_faces(mesh, boundaries):
     faces = _seam_faces(mesh, boundaries)
     empty = [name for name in boundaries if not faces[name]]
     if empty:
-        raise ValueError("vim.Solve: periodic seam boundaries %s have no faces" % empty)
+        raise ValueError("radia.Solve: periodic seam boundaries %s have no faces" % empty)
     vertex_map = periodic_seam_vertex_map(
         mesh.ngmesh, {name: {v for face in faces[name] for v in face} for name in boundaries}, boundaries)
     slave_faces = {frozenset(face) for face in faces[second]}
@@ -62,14 +63,14 @@ def periodic_seam_misoriented_faces(mesh, boundaries):
         try:
             image = [vertex_map[v] for v in face]
         except KeyError as missing:
-            raise ValueError("vim.Solve: seam vertex %s has no PERIODIC partner" % missing) from None
+            raise ValueError("radia.Solve: seam vertex %s has no PERIODIC partner" % missing) from None
         if frozenset(image) not in slave_faces:
-            raise ValueError("vim.Solve: the image of seam face %s is not a face of %r" % (face, second))
+            raise ValueError("radia.Solve: the image of seam face %s is not a face of %r" % (face, second))
         order_master, order_image = np.argsort(face), np.argsort(image)
         if not np.array_equal(order_master, order_image):
             misoriented += 1
     if len(faces[first]) != len(faces[second]):
-        raise ValueError("vim.Solve: the seam boundaries %r and %r have %d and %d faces"
+        raise ValueError("radia.Solve: the seam boundaries %r and %r have %d and %d faces"
                          % (first, second, len(faces[first]), len(faces[second])))
     return misoriented, len(faces[first])
 
@@ -79,7 +80,7 @@ def check_periodic_seam_orientation(mesh, boundaries):
     misoriented, total = periodic_seam_misoriented_faces(mesh, boundaries)
     if misoriented:
         raise ValueError(
-            "vim.Solve: %d of %d periodic seam face pairs order their vertex numbers differently from their image; "
+            "radia.Solve: %d of %d periodic seam face pairs order their vertex numbers differently from their image; "
             "NGSolve Periodic(HDiv) would tie those faces to the wrong face or face-mode orientation and silently "
             "change the reduced space. Renumber the mesh with radia.vim.renumber_periodic_seam(mesh, %r) first."
             % (misoriented, total, tuple(boundaries)))
