@@ -668,7 +668,7 @@ class FFAGSoftEdgeCellSpec:
         bf_stop = bf_start + self.focusing_length_m
         return ((bd_start, bd_stop), (bf_start, bf_stop))
 
-    def sampled_profiles(self, *, n_segments=256, periodic_images=2):
+    def _sampled_profiles(self, *, n_segments=256, periodic_images=2):
         """Return midpoint ``s,ds,B0(s),G(s)`` with overlapping fringes."""
         count = int(n_segments)
         images = int(periodic_images)
@@ -789,7 +789,7 @@ def build_ffag_cell_reference(
         raise TypeError("spec must be an FFAGSoftEdgeCellSpec")
     energy = float(kinetic_energy_mev)
     rigidity = magnetic_rigidity_from_kinetic_energy(energy)
-    _, lengths, b0, gradient = spec.sampled_profiles(
+    _, lengths, b0, gradient = spec._sampled_profiles(
         n_segments=n_segments)
     b0_integral = float(b0 @ lengths)
     gradient_integral = float(gradient @ lengths)
