@@ -17,9 +17,9 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
 import radia  # noqa: E402
 from radia.vim._nonlinear import _bh_table_funcs  # noqa: E402
 
+from radia import MU0
 from radia.esrf_examples import (  # noqa: E402
     MM,
-    MU0,
     build_esrf_coils,
     build_esrf_cubit_hdiv_iron,
     build_esrf_fixed_magnetization_blocks,

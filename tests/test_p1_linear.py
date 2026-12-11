@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-from radia.p1_linear import MU0, solve_p1_linear
+from radia import MU0
+from radia.p1_linear import solve_p1_linear
 from radia.p1_newton import solve_p1_newton
 
 POINTS = np.array([[0.0, 0.0, 0.3], [0.4, 0.0, 0.0], [0.0, 0.4, 0.0]])

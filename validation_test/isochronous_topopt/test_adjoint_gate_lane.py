@@ -18,10 +18,8 @@ pytest.importorskip("radia")
 from netgen.occ import OCCGeometry, Pnt, Sphere  # noqa: E402
 from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa: E402
 
-from radia.isochronous_topopt import (  # noqa: E402
-    MU0, DensityAdjointVIM, demag_field_from_solution, field_functional_load,
-    gradient_pair_points, orbit_arc_points, uniform_field_load,
-)
+from radia import MU0
+from radia.isochronous_topopt import DensityAdjointVIM, demag_field_from_solution, field_functional_load, gradient_pair_points, orbit_arc_points, uniform_field_load
 
 
 @pytest.fixture(scope="module")
