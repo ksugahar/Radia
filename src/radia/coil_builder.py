@@ -102,7 +102,7 @@ class CoilSegment(ABC):
 		for identity and for 180-degree poses, which is why it stayed
 		unnoticed, but it mirrors every tilted arc about its arc centre and
 		is simply wrong for a general orientation.  ``to_radia`` composes
-		the same angles in the correct order (TrfCmbR chains right), which
+		the same angles in the correct order (transformations compose on the right), which
 		is why the FIELD was right while the STEP was not.
 		"""
 		from netgen.occ import Axis, Pnt, Vec, X, Z

@@ -112,7 +112,7 @@ TOPICS: dict[str, str] = {
         "the geometric angle (dK 0.55x; edge-angle bookkeeping ASSUMES the coil follows the pole "
         "contour); rigid whole-coil rotation breaks MMF topology (B0 3x collapse). RADIA NOTE: "
         "CoilBuilder.mirror('xy') now performs a true geometric mirror and is locked by a "
-        "pointwise geometry/field regression; rad.FieldCoefficient on a TrfOrnt-wrapped container "
+        "pointwise geometry/field regression; rad.FieldCoefficient on a transformed container "
         "still causes 0xC0000374 heap corruption, so bake transforms into primitives. "
         "(docs/clebsch_hodograph/edge_focusing_tracking.ipynb + "
         "validation_test/clebsch_hodograph/edge_focusing_fem_results.json; "
@@ -950,8 +950,8 @@ rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Field):
     unchanged, and the magnetic moment follows the axial-vector rule.  Its geometry and field
     symmetry are locked by tests/test_coil_builder_mirror.py.  This study still builds both
     loops explicitly so its reference geometry does not depend on that helper.
-  - rad.FieldCoefficient on a TrfOrnt-wrapped CONTAINER crashes the process with 0xC0000374 heap
-    corruption (rad.Field on the same container is fine; TrfOrnt on PRIMITIVES inside a container
+  - rad.FieldCoefficient on a transformed CONTAINER crashes the process with 0xC0000374 heap
+    corruption (rad.Field on the same container is fine; transforms on primitive objects inside a container
     is fine -- CoilBuilder.to_radia relies on that).  Bake transformations into segment
     geometry instead.
 Regression locks: tests/test_coil_builder_mirror.py and

@@ -102,10 +102,10 @@ class TestGroupTransformations:
 		# Create asymmetric group
 		mag1 = radia.magnet_box([10, 0, 0], [5, 5, 5], [1, 0, 0])
 		mag2 = radia.magnet_box([20, 0, 0], [5, 5, 5], [1, 0, 0])
-		group = radia.ObjCnt([mag1, mag2])
+		group = radia.Compound([mag1, mag2])
 
 		# Rotate 90 degrees around z-axis
-		radia.TrfOrnt(group, radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi/2))
+		group.Rotate([0, 0, 0], [0, 0, 1], np.pi/2)
 
 		# After rotation, magnets should be along y-axis
 		# Field at rotated position should make sense
@@ -117,13 +117,13 @@ class TestGroupTransformations:
 		radia.UtiDelAll()
 
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		group = radia.ObjCnt([mag])
+		group = radia.Compound([mag])
 
 		# Translate
-		radia.TrfOrnt(group, radia.TrfTrsl([10, 0, 0]))
+		group.Move([10, 0, 0])
 
 		# Rotate
-		radia.TrfOrnt(group, radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi/4))
+		group.Rotate([0, 0, 0], [0, 0, 1], np.pi/4)
 
 		# Should still compute field
 		H = radia.Field(group, 'h', [20, 0, 0])
