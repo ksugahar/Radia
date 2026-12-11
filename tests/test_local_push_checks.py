@@ -47,6 +47,7 @@ def test_unclassified_native_collection_stays_out_of_source_only_hook():
         'tests/test_hdiv_pyramid_material.py',
         'tests/test_panel_surface_impedance.py',
         'tests/test_periodic_h1_faces.py',
+        'tests/test_partial_collection_is_refused.py',
         'tests/test_coverage_difference.py',
     ]
     selected, _, _ = _select(paths)
