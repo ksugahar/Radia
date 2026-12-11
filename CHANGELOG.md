@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Closed STEP coil spines use Radia's checked BRep bridge to Netgen.
+- Direct HDiv fields from prism meshes use more accurate triangular quadrature.
 
 - Cubit meshes can be curved again after NGSolve takes ownership, and trimmed Kelvin faces use the periodicity of each surface parameter.
 - Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
