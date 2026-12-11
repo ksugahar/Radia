@@ -149,8 +149,8 @@ for el in elements:
 - `netgen_mesh_to_radia()`: Convert entire mesh to Radia geometry (recommended)
 - `extract_elements()`: Extract element data for custom processing
 - `compute_element_centroid()`: Compute centroid from vertex list
-- `create_radia_tetrahedron()`: Create single Radia tetrahedron
-- `create_radia_hexahedron()`: Create single Radia hexahedron
+- `radia.Tetrahedron(...)`: Create single Radia tetrahedron
+- `radia.Hexahedron(...)`: Create single Radia hexahedron
 - `TETRA_FACES`, `HEX_FACES`, `WEDGE_FACES`, `PYRAMID_FACES`: Face topology constants
 
 ### 2. Radia Magnetization is in A/m (NOT Tesla)
