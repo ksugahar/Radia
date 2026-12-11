@@ -122,20 +122,16 @@ def magnet_field_cf(magnets, ngauss=4):
     return field_cf(np.vstack(Xs), np.concatenate(Qs))
 
 
-def maxwell_torque_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440):
-    """Maxwell torque per unit length on a circle Rc in air from a cloud + uniform applied H_ext."""
-    return _rp.PlanarMaxwellTorqueCircle(np.ascontiguousarray(Xq, float),
-                                         np.ascontiguousarray(Q, float),
-                                         float(Rc), float(center[0]), float(center[1]), int(n),
-                                         float(H_ext[0]), float(H_ext[1]))
-
-
 def maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
     """Maxwell-stress torque per unit length about ``center`` on a circle of radius Rc in air, for
     the magnetization M_elem on ``mesh`` in a UNIFORM applied field H_ext.  The reluctance/alignment
     torque = mu0 A (M x H0); Rc must enclose the body and lie in air."""
     Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
-    return maxwell_torque_cloud(Xq, Q, Rc, H_ext=H_ext, center=center, n=n)
+    return _rp.PlanarMaxwellTorqueCircle(
+        np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float),
+        float(Rc), float(center[0]), float(center[1]), int(n),
+        float(H_ext[0]), float(H_ext[1]),
+    )
 
 
 # ---- Maxwell-stress FORCE (maglev levitation / actuator) -----------------------------------------
@@ -153,20 +149,9 @@ def maxwell_force_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440):
 def maxwell_force(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
     """Maxwell-stress force per unit length (Fx,Fy) on a circle Rc (air, enclosing the body) for the
     magnetization M_elem in a UNIFORM applied field.  NOTE a uniform field exerts ZERO net force
-    (only torque) -- use force_between(...) for the maglev inter-body / field-gradient force."""
+    (only torque)."""
     Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
     return maxwell_force_cloud(Xq, Q, Rc, H_ext=H_ext, center=center, n=n)
-
-
-def force_between(bodies, Rc, center, n=1440, ngauss=4):
-    """Inter-body force per unit length on the body enclosed by the circle (Rc, center) in air.
-    ``bodies`` = list of (mesh, M_elem); ALL bodies' M.n clouds are summed (the circle must enclose
-    exactly ONE of them).  The maglev / actuator force: F on body A in the field of body B."""
-    Xs, Qs = [], []
-    for mesh, M in bodies:
-        X, Q = mn_edge_cloud(mesh, M, ngauss)
-        Xs.append(X); Qs.append(Q)
-    return maxwell_force_cloud(np.vstack(Xs), np.concatenate(Qs), Rc, center=center, n=n)
 
 
 # ---- out-of-plane vector potential A_z (for the reduced-FEM eddy / maglev coupling) --------------
