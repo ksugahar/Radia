@@ -26,12 +26,9 @@ occ = pytest.importorskip("netgen.occ")
 
 from ngsolve import CoefficientFunction, Mesh, TaskManager, sqrt, x, y  # noqa: E402
 
-from radia.force_ngsolve import (  # noqa: E402
-    MU0,
-    air_gap_maxwell_torque_2d,
-    air_gap_maxwell_torque_arkkio_2d,
-    air_gap_maxwell_torque_line_2d,
-)
+import radia  # noqa: E402
+from radia.force_ngsolve import _line_torque  # noqa: E402
+
 
 B0 = 0.8
 C_AMP = 0.35
@@ -70,7 +67,7 @@ def _prescribed_field():
 
 
 def _exact_line_torque(radius):
-    return (STACK / MU0) * radius**2 * B0 * C_AMP * math.pi * math.cos(DELTA)
+    return (STACK / radia.MU0) * radius**2 * B0 * C_AMP * math.pi * math.cos(DELTA)
 
 
 def test_line_torque_matches_the_closed_form():
@@ -78,7 +75,7 @@ def test_line_torque_matches_the_closed_form():
     mesh = _annulus_mesh(0.048, 0.052, mid)
     field = _prescribed_field()
     with TaskManager():
-        torque = air_gap_maxwell_torque_line_2d(
+        torque = radia.AirGapTorque(
             field, mesh, mesh.Boundaries("airgap_mid"), stack_length_m=STACK
         )
     assert torque == pytest.approx(_exact_line_torque(mid), rel=2e-3)
@@ -89,13 +86,13 @@ def test_arkkio_average_matches_its_own_closed_form():
     mesh = _annulus_mesh(inner, outer, mid, maxh=0.003)
     field = _prescribed_field()
     with TaskManager():
-        torque = air_gap_maxwell_torque_arkkio_2d(
-            field, mesh, mesh.Materials("airgap"),
+        torque = radia.AirGapTorque(
+            field, mesh, mesh.Materials("airgap"), method="arkkio",
             inner_radius_m=inner, outer_radius_m=outer, stack_length_m=STACK,
         )
     # int r * (B_r B_phi) * r dr dphi / (r_out - r_in)
     radial_factor = (outer**3 - inner**3) / (3.0 * (outer - inner))
-    exact = (STACK / MU0) * radial_factor * B0 * C_AMP * math.pi * math.cos(DELTA)
+    exact = (STACK / radia.MU0) * radial_factor * B0 * C_AMP * math.pi * math.cos(DELTA)
     assert torque == pytest.approx(exact, rel=2e-3)
 
 
@@ -107,8 +104,8 @@ def test_arkkio_converges_to_the_contour_value_as_the_gap_thins():
         inner, outer = mid - half_span, mid + half_span
         mesh = _annulus_mesh(inner, outer, mid, maxh=max(half_span / 2.0, 0.0015))
         with TaskManager():
-            arkkio = air_gap_maxwell_torque_arkkio_2d(
-                field, mesh, mesh.Materials("airgap"),
+            arkkio = radia.AirGapTorque(
+                field, mesh, mesh.Materials("airgap"), method="arkkio",
                 inner_radius_m=inner, outer_radius_m=outer, stack_length_m=STACK,
             )
         errors.append(abs(arkkio / _exact_line_torque(mid) - 1.0))
@@ -121,37 +118,37 @@ def test_selector_dispatches_and_rejects_mismatched_arguments():
     mesh = _annulus_mesh(inner, outer, mid, maxh=0.003)
     field = _prescribed_field()
     with TaskManager():
-        by_selector = air_gap_maxwell_torque_2d(
+        by_selector = radia.AirGapTorque(
             field, mesh, mesh.Boundaries("airgap_mid"),
             method="line", stack_length_m=STACK,
         )
-        direct = air_gap_maxwell_torque_line_2d(
+        direct = _line_torque(
             field, mesh, mesh.Boundaries("airgap_mid"), stack_length_m=STACK
         )
     assert by_selector == pytest.approx(direct, rel=1e-12)
 
     with pytest.raises(ValueError):
-        air_gap_maxwell_torque_2d(
+        radia.AirGapTorque(
             field, mesh, mesh.Materials("airgap"), method="arkkio"
         )
     with pytest.raises(ValueError):
-        air_gap_maxwell_torque_2d(
+        radia.AirGapTorque(
             field, mesh, mesh.Boundaries("airgap_mid"),
             method="line", inner_radius_m=inner, outer_radius_m=outer,
         )
     with pytest.raises(ValueError):
-        air_gap_maxwell_torque_2d(field, mesh, mesh.Materials("airgap"), method="nope")
+        radia.AirGapTorque(field, mesh, mesh.Materials("airgap"), method="nope")
 
 
 def test_nonpositive_inputs_fail_loudly():
     mesh = _annulus_mesh(0.048, 0.052, 0.05)
     field = _prescribed_field()
     with pytest.raises(ValueError):
-        air_gap_maxwell_torque_line_2d(
+        radia.AirGapTorque(
             field, mesh, mesh.Boundaries("airgap_mid"), stack_length_m=0.0
         )
     with pytest.raises(ValueError):
-        air_gap_maxwell_torque_arkkio_2d(
-            field, mesh, mesh.Materials("airgap"),
+        radia.AirGapTorque(
+            field, mesh, mesh.Materials("airgap"), method="arkkio",
             inner_radius_m=0.052, outer_radius_m=0.048,
         )
