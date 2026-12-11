@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Public-safe tests for the legacy integral solver bridge knowledge in radia-motor."""
+"""Public-safe tests for the integral-method bridge knowledge in radia-motor."""
 
 import os
 import sys
@@ -9,7 +9,7 @@ _SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from radia_mcp.motor.commercial_analysis_package_bridge_knowledge import get_integral_solver_bridge  # noqa: E402
+from radia_mcp.motor.integral_solver_bridge_knowledge import get_integral_solver_bridge  # noqa: E402
 
 
 def test_run_artifact_contract_keeps_mao_as_primary_result_log():

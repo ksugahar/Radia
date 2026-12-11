@@ -57,7 +57,7 @@ def main() -> None:
     parser.add_argument(
         "--strict-rotation",
         action="store_true",
-        help="Require the queue's declared rotation, or the built-in full source-tool rotation if none is declared.",
+        help="Require the queue's declared rotation; the run fails if the queue declares none.",
     )
     args = parser.parse_args()
 

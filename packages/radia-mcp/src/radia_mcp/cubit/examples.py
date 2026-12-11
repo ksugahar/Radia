@@ -568,7 +568,7 @@ _CUBIT_QUERIES = [
 	"thin shell mesh",
 	"mesh quality metric",
 	"mesh refinement",
-	"commercial_analysis_package export",
+	"solver deck export",
 	"high order curving",
 	"polyhedron scheme",
 	"multi sweep source target",

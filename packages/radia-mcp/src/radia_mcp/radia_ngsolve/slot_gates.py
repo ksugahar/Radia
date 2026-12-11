@@ -1178,7 +1178,7 @@ def one_port_match_quality_gate(s11=None, reflection_coefficient=None, vswr=None
     """Convert one one-port match descriptor into VSWR, return loss, and mismatch loss.
 
     Exactly one of ``s11``, ``reflection_coefficient``, ``vswr``, or
-    ``return_loss_db`` must be supplied.  This gate is useful before a commercial EM solver,
+    ``return_loss_db`` must be supplied.  This gate is useful before an RF solver,
     Touchstone, VNA, or open-solver port row is promoted into a circuit or
     motor-drive protection validation record.
     """
@@ -1266,7 +1266,7 @@ def touchstone_port_metadata_gate(
 ):
     """Check Touchstone option-line and port metadata before parsing rows.
 
-    commercial EM solver, VNA, and notebook exports can all produce plausible S-parameter
+    RF solver, VNA, and notebook exports can all produce plausible S-parameter
     values while silently swapping ports, losing the reference impedance, or
     mixing RI/MA/DB numeric columns.  This gate keeps the table contract ahead
     of row-level passivity, reciprocity, and match checks.
@@ -1406,7 +1406,7 @@ def farfield_pattern_metadata_gate(
 ):
     """Check far-field/radiation-pattern table metadata before row values.
 
-    commercial EM solver, ngsolve.bem, antenna notebooks, and measurement exports can all report
+    RF solvers, ngsolve.bem, antenna notebooks, and measurement exports can all report
     plausible gain/directivity numbers while mixing angle units, theta/phi cuts,
     polarization bases, or power normalizations.  This public-safe gate keeps
     those table contracts visible before comparing far-field rows.
@@ -1741,7 +1741,7 @@ def rf_result_export_package_gate(
     required_kinds=("touchstone_metadata", "touchstone_row", "farfield_metadata", "farfield_lobe"),
     frequency_rtol=1.0e-12,
 ):
-    """Check that commercial EM solver RF result artifacts belong to one export package."""
+    """Check that RF solver result artifacts belong to one export package."""
 
     rows_in = list(artifacts)
     if not rows_in:
@@ -1780,7 +1780,7 @@ def rf_result_export_package_gate(
         if not isinstance(row, dict):
             raise ValueError("each artifact must be a dictionary")
         kind = _norm(_first(row, ("kind", "artifact_kind", "type")))
-        project_id = _first(row, ("project_id", "commercial_em_solver_project_id", "model_id"))
+        project_id = _first(row, ("project_id", "model_id"))
         run_id = _first(row, ("run_id", "solver_run_id", "study_id"))
         export_id = _first(row, ("export_id", "result_set_id", "dataset_id"))
         source_tool = _first(row, ("source_tool", "tool", "source"))
@@ -1814,7 +1814,7 @@ def rf_result_export_package_gate(
             missing_frequency.append(index)
         else:
             frequencies.append(float(frequency))
-        if source_tool_norm not in {"commercial_em_solver", "commercial_em_solver_studio", "commercial_em_solver_studio_suite"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -1858,7 +1858,8 @@ def rf_result_export_package_gate(
         "export_ids_unique": len(unique_export_ids) == 1,
         "frequencies_present": not missing_frequency,
         "frequencies_match": bool(frequencies) and max_frequency_rel_span <= tolerance,
-        "source_tool_is_commercial_em_solver": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "upstream_gate_status_ok": not bad_upstream_status,
         "upstream_gate_policy_known": not bad_upstream_policy,
@@ -1902,7 +1903,7 @@ def rf_result_export_package_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Run after Touchstone and far-field sub-gates so commercial EM solver notebook rows "
+            "Run after Touchstone and far-field sub-gates so RF notebook rows "
             "cannot mix S-parameter and radiation evidence from different "
             "project/run/export/frequency packages."
         ),
@@ -1919,9 +1920,9 @@ def rf_export_manifest_solver_ready_gate(
     required_file_kinds=("touchstone", "farfield"),
     frequency_rtol=1.0e-12,
 ):
-    """Check a commercial EM solver export manifest before row-level result gates consume it.
+    """Check an RF solver export manifest before row-level result gates consume it.
 
-    A manifest is the handoff object between commercial EM solver automation/export and public
+    A manifest is the handoff object between RF solver automation/export and public
     result validation.  It should freeze identity, solver kind, frequency grid,
     design frequency, file kinds, and the minimal normalization metadata needed
     by Touchstone and far-field gates.
@@ -1934,7 +1935,7 @@ def rf_export_manifest_solver_ready_gate(
     if tolerance < 0.0:
         raise ValueError("frequency_rtol must be non-negative")
 
-    project_id = _first(manifest, ("project_id", "commercial_em_solver_project_id", "model_id"))
+    project_id = _first(manifest, ("project_id", "model_id"))
     run_id = _first(manifest, ("run_id", "solver_run_id", "study_id"))
     export_id = _first(manifest, ("export_id", "result_set_id", "dataset_id"))
     source_tool = _first(manifest, ("source_tool", "tool", "source"))
@@ -1979,7 +1980,7 @@ def rf_export_manifest_solver_ready_gate(
             missing_file_paths.append(index)
         if status_norm not in {"ok", "pass", "passed", "verified", "exported"}:
             missing_file_status.append({"index": index, "kind": kind, "status": status})
-        if file_source_norm not in {"commercial_em_solver", "commercial_em_solver_studio", "commercial_em_solver_studio_suite"}:
+        if not file_source_norm or file_source_norm != source_tool_norm:
             bad_file_source.append({"index": index, "kind": kind, "source_tool": file_source})
         if kind == "touchstone":
             if not item.get("data_format") or item.get("z0_ohm") is None or not item.get("port_order"):
@@ -2010,7 +2011,7 @@ def rf_export_manifest_solver_ready_gate(
         "project_id_present": bool(project_id),
         "run_id_present": bool(run_id),
         "export_id_present": bool(export_id),
-        "source_tool_is_commercial_em_solver": source_tool_norm in {"commercial_em_solver", "commercial_em_solver_studio", "commercial_em_solver_studio_suite"},
+        "source_tool_recorded": bool(source_tool_norm),
         "solver_kind_known": solver_kind in allowed_solver_kinds,
         "frequency_unit_normalized_to_hz": frequency_unit in {"hz", "frequency_hz"},
         "frequency_grid_present": bool(grid),
@@ -2021,7 +2022,7 @@ def rf_export_manifest_solver_ready_gate(
         "required_file_kinds_present": set(required).issubset(set(file_kind_counts)),
         "file_paths_present": not missing_file_paths,
         "file_status_ok": not missing_file_status,
-        "file_source_tool_is_commercial_em_solver": not bad_file_source,
+        "file_source_tool_matches_manifest": not bad_file_source,
         "touchstone_metadata_present": not touchstone_missing_metadata,
         "farfield_metadata_present": not farfield_missing_metadata,
     }
@@ -2061,7 +2062,7 @@ def rf_export_manifest_solver_ready_gate(
         "checks": checks,
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
-            "Run before commercial EM solver result row gates so solver-ready notebooks receive "
+            "Run before RF result row gates so solver-ready notebooks receive "
             "one normalized export manifest instead of inferring project, run, "
             "frequency, port, or far-field metadata from filenames."
         ),
@@ -2078,7 +2079,7 @@ def touchstone_row_solver_ready_preflight_gate(
 ):
     """Bundle public-safe Touchstone row checks before solver reuse.
 
-    This is the compact row-level preflight used for commercial EM solver, VNA, and open RF
+    This is the compact row-level preflight used for RF solver, VNA, and open RF
     examples before a Touchstone row is promoted into a solver-ready validation
     record.  It intentionally keeps format, reference impedance, S-matrix
     passivity/reciprocity, and S11 match quality in one payload.
@@ -2218,7 +2219,7 @@ def touchstone_frequency_grid_interpolation_gate(
         "require_bracket": require,
         "checks": checks,
         "notes": [
-            "Use the lower/upper bracket, not only the nearest row, before interpolating commercial_em_solver/Touchstone evidence.",
+            "Use the lower/upper bracket, not only the nearest row, before interpolating Touchstone evidence.",
             "A solver-ready row can still fail when the sweep is too coarse around the design frequency.",
         ],
     }
@@ -2251,7 +2252,7 @@ def touchstone_frequency_unit_normalization_gate(
 ):
     """Normalize raw Touchstone sweep frequencies to Hz before grid checks.
 
-    commercial EM solver and Touchstone exports often store compact raw frequency columns such as
+    RF solver and Touchstone exports often store compact raw frequency columns such as
     ``1.0`` with an option-line unit like ``GHz``.  This gate keeps the raw
     column, declared unit, normalized Hz grid, design frequency, and optional
     selected design-row index together before interpolation or row reuse.
@@ -2393,11 +2394,11 @@ def touchstone_solver_ready_manifest_gate(
     require_parameter_set_artifact=False,
     required_kinds=("port_metadata", "frequency_grid", "design_row"),
 ):
-    """Check that commercial EM solver Touchstone metadata, sweep grid, and design row align.
+    """Check that Touchstone metadata, sweep grid, and design row align.
 
     This is a Touchstone-only manifest for cases where no far-field export is
     involved.  It keeps port metadata, frequency-grid bracketing, and the
-    selected S-parameter design row tied to one commercial EM solver project/run/export before a
+    selected S-parameter design row tied to one project/run/export before a
     row is reused by an equivalent-circuit, BEM, or notebook validation.
     """
 
@@ -2459,7 +2460,7 @@ def touchstone_solver_ready_manifest_gate(
         "port_metadata": {"touchstone_port_metadata_gate"},
         "frequency_grid": {
             "touchstone_frequency_grid_interpolation_gate",
-            "commercial_em_solver_touchstone_design_frequency_grid_contract",
+            "touchstone_design_frequency_grid_contract",
         },
         "design_row": {
             "touchstone_row_solver_ready_preflight_gate",
@@ -2622,32 +2623,26 @@ def touchstone_solver_ready_manifest_gate(
         if not isinstance(row, dict):
             raise ValueError("each artifact must be a dictionary")
         kind = _norm(_first(row, ("kind", "artifact_kind", "type")))
-        project_id = _first(row, ("project_id", "commercial_em_solver_project_id", "model_id"))
+        project_id = _first(row, ("project_id", "model_id"))
         run_id = _first(row, ("run_id", "solver_run_id", "simulation_id"))
         export_id = _first(row, ("export_id", "result_id", "dataset_id"))
         model_input_artifact_id = _first(row, (
             "model_input_artifact_id",
-            "commercial_em_solver_project_artifact_id",
             "project_artifact_id",
             "input_project_artifact_id",
             "model_artifact_id",
-            "commercial_em_solver_model_artifact_id",
         ))
         model_input_digest = _first(row, (
             "model_input_digest",
-            "commercial_em_solver_project_digest",
             "project_digest",
             "input_project_digest",
             "model_digest",
-            "commercial_em_solver_model_digest",
         ))
         model_input_path = _first(row, (
             "model_input_path",
-            "commercial_em_solver_project_path",
             "project_path",
             "input_project_path",
             "model_path",
-            "commercial_em_solver_model_path",
         ))
         parameter_set_artifact_id = _first(row, (
             "parameter_set_artifact_id",
@@ -2689,7 +2684,6 @@ def touchstone_solver_ready_manifest_gate(
         touchstone_export_method = _first(row, (
             "touchstone_export_method",
             "sparameter_export_method",
-            "commercial_em_solver_export_method",
             "result_export_method",
             "export_method",
         ))
@@ -2728,7 +2722,6 @@ def touchstone_solver_ready_manifest_gate(
         result_tree_path = _first(row, (
             "result_tree_path",
             "touchstone_result_tree_path",
-            "commercial_em_solver_result_tree_path",
             "result_item_path",
             "monitor_path",
             "result_path",
@@ -2736,7 +2729,6 @@ def touchstone_solver_ready_manifest_gate(
         result_item_id = _first(row, (
             "result_item_id",
             "touchstone_result_item_id",
-            "commercial_em_solver_result_item_id",
             "monitor_id",
             "result_tree_item_id",
             "result_id",
@@ -2746,7 +2738,6 @@ def touchstone_solver_ready_manifest_gate(
             "solver_configuration_artifact_id",
             "simulation_setup_artifact_id",
             "study_solver_setup_artifact_id",
-            "commercial_em_solver_solver_setup_artifact_id",
         ))
         mesh_setup_artifact_id = _first(row, (
             "mesh_setup_artifact_id",
@@ -2754,7 +2745,6 @@ def touchstone_solver_ready_manifest_gate(
             "mesh_revision_id",
             "adaptive_mesh_artifact_id",
             "mesh_configuration_artifact_id",
-            "commercial_em_solver_mesh_setup_artifact_id",
         ))
         port_definition_artifact_id = _first(row, (
             "port_definition_artifact_id",
@@ -2762,14 +2752,12 @@ def touchstone_solver_ready_manifest_gate(
             "port_metadata_artifact_id",
             "discrete_port_artifact_id",
             "waveguide_port_artifact_id",
-            "commercial_em_solver_port_definition_artifact_id",
         ))
         excitation_setup_artifact_id = _first(row, (
             "excitation_setup_artifact_id",
             "port_excitation_artifact_id",
             "source_setup_artifact_id",
             "stimulus_artifact_id",
-            "commercial_em_solver_excitation_setup_artifact_id",
         ))
         source_tool = _first(row, ("source_tool", "tool", "source"))
         source_tool_norm = _norm(source_tool)
@@ -3074,7 +3062,7 @@ def touchstone_solver_ready_manifest_gate(
                 missing_objective_observable_family.append(index)
         else:
             objective_observable_families.append(_norm(objective_observable_family))
-        if source_tool_norm not in {"commercial_em_solver", "commercial_em_solver_studio", "commercial_em_solver_studio_suite"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "kind": kind, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -3651,7 +3639,8 @@ def touchstone_solver_ready_manifest_gate(
         "parameter_set_path_consistent_when_present": len(unique_parameter_set_paths) <= 1,
         "objective_observable_id_consistent_when_present": len(unique_objective_observable_ids) <= 1,
         "objective_observable_family_consistent_when_present": len(unique_objective_observable_families) <= 1,
-        "source_tool_is_commercial_em_solver": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "design_frequencies_present": not missing_frequency,
         "design_frequencies_unique": len(unique_design_frequencies) == 1,
@@ -4612,7 +4601,7 @@ def touchstone_solver_ready_manifest_gate(
             "port-mode basis, port-mode basis schema, incident-wave convention, "
             "power-balance basis, Touchstone export method, export recipe/macro/script "
             "artifact id/digest/path, solver setup artifact, "
-            "commercial EM solver result-tree path/item identity, mesh setup artifact, port definition "
+            "result-tree path/item identity, mesh setup artifact, port definition "
             "artifact, excitation setup artifact, frequency-grid id, interpolation "
             "policy, raw Touchstone file identity, Touchstone observable "
             "id/family, optional Touchstone row index/frequency identity, "
@@ -4806,7 +4795,7 @@ def shared_solver_session_health_gate(
     shared_engine_eval_timeout_mode="",
     matlab_process_count=None,
     matlab_mcp_server_count=None,
-    matlab_integration_candidate_count=None,
+    bridge_candidate_count=None,
     session_selection_basis="",
     agentic_profile_schema="",
     recommended_first_calls=None,
@@ -4892,7 +4881,7 @@ def shared_solver_session_health_gate(
     passive_port_owner_pid_int = positive_int_or_none(passive_port_owner_pid)
     matlab_process_count_int = positive_int_or_none(matlab_process_count)
     matlab_mcp_server_count_int = positive_int_or_none(matlab_mcp_server_count)
-    matlab_integration_candidate_count_int = positive_int_or_none(matlab_integration_candidate_count)
+    bridge_candidate_count_int = positive_int_or_none(bridge_candidate_count)
     shared_eval_timeout = positive_float_or_none(shared_engine_eval_timeout_s)
     shared_eval_path = str(shared_engine_eval or "").strip()
 
@@ -4938,8 +4927,8 @@ def shared_solver_session_health_gate(
     if version_text:
         checks["version_recorded"] = True
     if out_fields:
-        checks["matlab_integration_core_fields_present"] = {"connected", "status", "reason"}.issubset(out_field_keys)
-        checks["matlab_integration_version_field_not_required"] = (
+        checks["bridge_core_fields_present"] = {"connected", "status", "reason"}.issubset(out_field_keys)
+        checks["bridge_version_field_not_required"] = (
             "version" not in out_field_keys
             and bool(matlab_version_source_text)
             and bool(solver_version_source_text)
@@ -4975,14 +4964,14 @@ def shared_solver_session_health_gate(
         checks["passive_worker_pid_recorded"] = passive_worker_pid_int is not None
         if passive_matlab_parent_pid is not None:
             checks["passive_matlab_parent_pid_recorded"] = passive_matlab_parent_pid_int is not None
-            checks["matlab_integration_matlab_parent_is_server"] = (
+            checks["bridge_matlab_parent_is_server"] = (
                 passive_matlab_parent_pid_int is not None
                 and passive_server_pid_int is not None
                 and passive_matlab_parent_pid_int == passive_server_pid_int
             )
         if passive_worker_parent_pid is not None:
             checks["passive_worker_parent_pid_recorded"] = passive_worker_parent_pid_int is not None
-            checks["worker_parent_is_matlab_integration_matlab"] = (
+            checks["worker_parent_is_bridge_matlab"] = (
                 passive_worker_parent_pid_int is not None
                 and passive_matlab_pid_int is not None
                 and passive_worker_parent_pid_int == passive_matlab_pid_int
@@ -5065,22 +5054,22 @@ def shared_solver_session_health_gate(
         for value in (
             matlab_process_count,
             matlab_mcp_server_count,
-            matlab_integration_candidate_count,
+            bridge_candidate_count,
         )
     ) or bool(selection_basis_text)
     if multi_process_context_requested:
         basis_norm = selection_basis_text.lower()
         checks["matlab_process_count_recorded"] = matlab_process_count_int is not None
         checks["matlab_mcp_server_count_recorded"] = matlab_mcp_server_count_int is not None
-        checks["matlab_integration_candidate_count_recorded"] = matlab_integration_candidate_count_int is not None
+        checks["bridge_candidate_count_recorded"] = bridge_candidate_count_int is not None
         checks["session_selection_basis_recorded"] = bool(selection_basis_text)
         checks["selection_uses_parent_or_port_chain"] = (
             "parent" in basis_norm or "port" in basis_norm or "connection" in basis_norm
         )
-        if matlab_process_count_int is not None and matlab_integration_candidate_count_int is not None:
+        if matlab_process_count_int is not None and bridge_candidate_count_int is not None:
             checks["multiple_matlab_processes_do_not_create_ambiguity"] = (
-                matlab_integration_candidate_count_int >= 1
-                and matlab_process_count_int >= matlab_integration_candidate_count_int
+                bridge_candidate_count_int >= 1
+                and matlab_process_count_int >= bridge_candidate_count_int
                 and checks["selection_uses_parent_or_port_chain"]
             )
     profile_contract_requested = any(
@@ -5153,7 +5142,7 @@ def shared_solver_session_health_gate(
         "shared_engine_eval_timeout_mode": shared_eval_timeout_mode_text,
         "matlab_process_count": matlab_process_count_int,
         "matlab_mcp_server_count": matlab_mcp_server_count_int,
-        "matlab_integration_candidate_count": matlab_integration_candidate_count_int,
+        "bridge_candidate_count": bridge_candidate_count_int,
         "session_selection_basis": selection_basis_text,
         "agentic_profile_schema": profile_schema_text,
         "recommended_first_calls": first_calls,
@@ -5399,7 +5388,7 @@ def owned_solver_model_tag_lifecycle_gate(
             return None
         return converted if converted >= 0 else None
 
-    status_text = _norm(_first(artifact, ("status", "session_status", "matlab_integration_status"), ""))
+    status_text = _norm(_first(artifact, ("status", "session_status", "bridge_status"), ""))
     artifact_id = str(_first(artifact, ("artifact_id", "model_artifact_id", "result_artifact_id"), "")).strip()
     model_tag = str(_first(artifact, ("model_tag", "tag", "temporary_model_tag"), "")).strip()
     owner = str(_first(artifact, ("model_tag_owner", "tag_owner", "owner"), "")).strip()
@@ -5438,7 +5427,7 @@ def owned_solver_model_tag_lifecycle_gate(
         "model_tag_owner_recorded": bool(owner),
         "started_no_new_process": not bool(artifact.get("started_new_process", False))
         and not bool(artifact.get("started_new_matlab", False))
-        and not bool(artifact.get("started_new_private_reference_solver", False)),
+        and not bool(artifact.get("started_new_solver", False)),
         "killed_no_process": not bool(artifact.get("killed_process", False)),
         "tag_was_created_and_visible": created_present,
         "owned_tag_removed_after_probe": removed_after,
@@ -6654,7 +6643,7 @@ def solver_result_table_metadata_gate(
 ):
     """Check solver result-table metadata before interpreting numeric rows.
 
-    This is a solver-independent companion to private reference solver ``mphglobal``/``mphtable``,
+    This is a solver-independent companion to commercial FE global/table evaluations,
     MATLAB tables, CSV exports, and measurement logs.  It verifies that columns,
     units, an independent sweep axis, row count, optional source label, and
     optional dataset/solution/sweep/parameter/objective/solver-configuration/study/table identity,
@@ -7466,7 +7455,6 @@ def solver_result_table_metadata_gate(
             "derived_value_convention_schema_id",
             "derivedValueConventionSchemaId",
             "multiphysics_derived_value_convention_schema_id",
-            "comsolDerivedValueConventionSchemaId",
             "field_convention_schema_id",
             "fieldConventionSchemaId",
         )
@@ -7479,7 +7467,6 @@ def solver_result_table_metadata_gate(
             "derived_value_convention_schema_id",
             "derivedValueConventionSchemaId",
             "multiphysics_derived_value_convention_schema_id",
-            "comsolDerivedValueConventionSchemaId",
             "field_convention_schema_id",
             "fieldConventionSchemaId",
         )
@@ -7496,7 +7483,6 @@ def solver_result_table_metadata_gate(
             "derived_value_postprocess_row_convention_schema_id",
             "derivedValuePostprocessRowConventionSchemaId",
             "multiphysics_postprocess_row_convention_schema_id",
-            "comsolPostprocessRowConventionSchemaId",
         )
         + collect_string_values_from(
             execution,
@@ -7507,7 +7493,6 @@ def solver_result_table_metadata_gate(
             "derived_value_postprocess_row_convention_schema_id",
             "derivedValuePostprocessRowConventionSchemaId",
             "multiphysics_postprocess_row_convention_schema_id",
-            "comsolPostprocessRowConventionSchemaId",
         )
     )
     result_postprocess_row_convention_schema_id = (
@@ -7676,14 +7661,12 @@ def solver_result_table_metadata_gate(
     multiphysics_versions = unique_strings(
         collect_string_values(
             "multiphysics_version",
-            "comsolVersion",
             "solver_version",
             "solverVersion",
         )
         + collect_string_values_from(
             execution,
             "multiphysics_version",
-            "comsolVersion",
             "solver_version",
             "solverVersion",
         )
@@ -8377,7 +8360,7 @@ def solver_result_table_metadata_gate(
 def two_port_s_to_yz_equivalent_gate(s11, s21, s12=None, s22=None, z0=50.0, tol=1.0e-9):
     """Convert a two-port S row to Y/Z matrices and equivalent pi/T values.
 
-    This is a public-safe Touchstone post-processing gate for commercial EM solver and
+    This is a public-safe Touchstone post-processing gate for RF solver and
     ngsolve.bem style port data.  The reference impedance is part of the
     physical contract: the same S row gives different admittance/impedance
     elements when ``z0`` changes.
@@ -8463,7 +8446,7 @@ def two_port_s_to_yz_equivalent_gate(s11, s21, s12=None, s22=None, z0=50.0, tol=
 def two_port_abcd_cascade_gate(abcd_list, z0=50.0, expect_lossless=False, tol=1.0e-9):
     """Cascade two-port ABCD matrices and check the resulting S-parameters.
 
-    This is a compact public gate for commercial_em_solver/Touchstone post-processing and open
+    This is a compact public gate for Touchstone post-processing and open
     RF examples: if each section is reciprocal, the determinant of the product
     stays one and the converted S-matrix should remain reciprocal.  Lossless
     cascades may additionally require ``|S11|^2 + |S21|^2 = 1``.
@@ -8548,7 +8531,7 @@ def abcd_cascade_solver_ready_manifest_gate(
     required_kinds=("port_metadata", "abcd_cascade"),
     frequency_rtol=1.0e-12,
 ):
-    """Check that commercial EM solver ABCD cascade evidence belongs to one export package.
+    """Check that ABCD cascade evidence belongs to one export package.
 
     This is the manifest-level companion to ``two_port_abcd_cascade_gate``.
     It keeps port metadata and the ordered ABCD cascade tied to one
@@ -8576,11 +8559,11 @@ def abcd_cascade_solver_ready_manifest_gate(
     expected_policies = {
         "port_metadata": {
             "touchstone_port_metadata_gate",
-            "commercial_em_solver_touchstone_port_metadata_contract",
+            "touchstone_port_metadata_contract",
         },
         "abcd_cascade": {
             "two_port_abcd_cascade_gate",
-            "commercial_em_solver_abcd_cascade_touchstone_contract",
+            "abcd_cascade_touchstone_contract",
         },
         "touchstone_row": {
             "touchstone_row_solver_ready_preflight_gate",
@@ -8617,7 +8600,7 @@ def abcd_cascade_solver_ready_manifest_gate(
         if not isinstance(row, dict):
             raise ValueError("each artifact must be a dictionary")
         kind = _norm(_first(row, ("kind", "artifact_kind", "type")))
-        project_id = _first(row, ("project_id", "commercial_em_solver_project_id", "model_id"))
+        project_id = _first(row, ("project_id", "model_id"))
         run_id = _first(row, ("run_id", "solver_run_id", "simulation_id"))
         export_id = _first(row, ("export_id", "result_id", "dataset_id"))
         source_tool = _first(row, ("source_tool", "tool", "source"))
@@ -8648,7 +8631,7 @@ def abcd_cascade_solver_ready_manifest_gate(
             missing_export_id.append(index)
         else:
             export_ids.append(str(export_id))
-        if source_tool_norm not in {"commercial_em_solver", "commercial_em_solver_studio", "commercial_em_solver_studio_suite"}:
+        if not source_tool_norm:
             bad_source_tool.append({"index": index, "kind": kind, "source_tool": source_tool})
         if not path:
             missing_paths.append(index)
@@ -8724,7 +8707,8 @@ def abcd_cascade_solver_ready_manifest_gate(
         "run_ids_unique": len(unique_run_ids) == 1,
         "export_ids_present": not missing_export_id,
         "export_ids_unique": len(unique_export_ids) == 1,
-        "source_tool_is_commercial_em_solver": not bad_source_tool,
+        "source_tool_recorded": not bad_source_tool,
+        "source_tool_unique": len({_norm(d["source_tool"]) for d in details}) == 1,
         "paths_present": not missing_paths,
         "design_frequencies_present": not missing_frequency,
         "design_frequencies_unique": len(unique_design_frequencies) == 1,
@@ -16434,7 +16418,7 @@ def coaxial_pm_force_gap_sweep_gate(
 ):
     """Check a PM force-gap sweep against the dipole-limit fourth-power law.
 
-    This is a public-safe preflight for legacy integral solver, radia-ngsolve, or other
+    This is a public-safe preflight for integral-method codes, radia-ngsolve, or other
     magnetostatic force tables before comparing detailed BEM/FEM runs.  In the
     far-field dipole limit the axial force magnitude scales as ``1 / gap**4``.
     """
@@ -16515,7 +16499,7 @@ def maxwell_stress_surface_package_gate(
 ):
     """Check a Maxwell-stress force/torque package before reading values.
 
-    This is a public-safe pre-value gate for legacy integral solver, NGSolve, or other
+    This is a public-safe pre-value gate for integral-method codes, NGSolve, or other
     magnetostatic workflows.  It verifies that the stress surface, solve
     command, and observable rows are one package with a closed surface and an
     explicit Maxwell-stress method before numerical force/torque comparisons.
@@ -17142,11 +17126,11 @@ def pm_drive_loss_bucket_efficiency_gate(rows, loss_columns=None, tol=1.0e-9):
         raise ValueError("rows must not be empty")
     if loss_columns is None:
         motor_fem_style = ("P_cu_W", "P_iron_W", "P_magnet_W", "P_mechanical_loss_W")
-        legacy_reference_solver_style = ("copper_loss_w", "iron_loss_w", "magnet_loss_w", "mechanical_loss_w")
+        snake_case_style = ("copper_loss_w", "iron_loss_w", "magnet_loss_w", "mechanical_loss_w")
         if all(name in table[0] for name in motor_fem_style):
             loss_columns = motor_fem_style
-        elif all(name in table[0] for name in legacy_reference_solver_style):
-            loss_columns = legacy_reference_solver_style
+        elif all(name in table[0] for name in snake_case_style):
+            loss_columns = snake_case_style
         else:
             loss_columns = motor_fem_style
     loss_columns = tuple(str(name) for name in loss_columns)
@@ -17743,8 +17727,6 @@ def pm_demag_package_identity_gate(
 
     expected_policies = {
         "run_result": {
-            "legacy_reference_solver_python_run_result_parse",
-            "legacy_reference_solver_python_run_result_parse_path",
             "run_result_loadline_handoff",
         },
         "loadline_metadata": {"pm_loadline_metadata_gate"},
@@ -19253,9 +19235,8 @@ def pm_demag_margin_screening_package_gate(
             "panels cannot mix temperatures, magnets, material states, cases, or "
             "load/fault/demag step identities, field-probe family, observation "
             "axis/sign convention, probe method, and probe geometry/output-artifact "
-            "identity.  For legacy integral solver demag screening, the material-state artifact "
-            "id and digest should also travel with HBRM/HBCN-derived B-H/recoil "
-            "state."
+            "identity.  For integral-method demag screening, the material-state artifact "
+            "id and digest should also travel with the B-H/recoil state."
         ),
     }
 

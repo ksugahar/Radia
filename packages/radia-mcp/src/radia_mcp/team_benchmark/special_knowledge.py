@@ -94,7 +94,7 @@ Helmholtz / full-wave is NOT a radia focus area.
 
 If you need to validate a full-wave Maxwell solver:
 - Use ngsolve.bem with Helmholtz kernel
-- These problems are standard benchmarks for HF tools (commercial EM solver, commercial MoM, commercial EM solver)
+- These problems are standard benchmarks for commercial HF solvers
 
 ## References
 

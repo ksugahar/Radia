@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Fast tests for legacy reference solver-seeded radia-motor triple-check planning."""
+"""Fast tests for deck-corpus-seeded radia-motor triple-check planning."""
 
 import json
 import os
@@ -79,7 +79,9 @@ def test_triple_check_plan_requires_hdiv_mmm_hcurl_eddy_bubble():
         "hdiv_mmm_hcurl_eddy_bubble",
     ]
     assert plan["standard_comparison"]["optional_auxiliary_lanes"] == []
-    assert "route_deck_family" in plan["source_mcp_seed"]["calls"][0]
+    assert plan["source_mcp_seed"]["steps"][0] == (
+        "route the goal to a motor deck family: IPM hairpin motor flux linkage and MTPA"
+    )
     assert "application/motor/emdlab_ipm_hairpin_10/eip001/eip001.mai" in (
         plan["source_mcp_seed"]["representative_public_decks"]
     )

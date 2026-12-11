@@ -514,16 +514,6 @@ EXTERNAL_PACKAGES: dict[str, dict[str, Any]] = {
             "matlab-mcp-lab",
         ],
     },
-    "legacy_reference_solver-legacy_reference_solver-mcp": {
-        "pypi": "mcp-server-legacy_reference_solver",
-        "github": "https://github.com/ksugahar/mcp-server-legacy_reference_solver",
-        "install": "pip install mcp-server-legacy_reference_solver",
-        "description": "legacy integral solver suite BEM electromagnetic analysis docs "
-                       "(legacy reference solver magnetostatic / legacy electrostatic solver electrostatic / "
-                       "BEAM particle tracking) — 16 tools + 1 prompt "
-                       "over help HTM, examples, vendor wiki, ctypes API.",
-        "related": ["radia-mcp.ngsolve", "motor", "mor"],
-    },
 }
 
 

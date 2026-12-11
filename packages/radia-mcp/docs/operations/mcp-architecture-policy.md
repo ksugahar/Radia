@@ -6,7 +6,7 @@
 
 ## 2. Three-Layer Naming Convention
 1. **Standalone External Software MCPs**: `{software}-mcp`
-   - Examples: `build123d-mcp`, `radia-mcp.gmsh`, `blender-mcp`, `cubit-mcp`, `optuna-mcp`, `matlab-mcp`, `private_reference_solver-mcp`, `private_reference_solver-mcp`, `commercial_em_solver-mcp`, `legacy_field_solver-mcp`, `femm-mcp`, `emdlab-mcp`, `legacy_reference_solver-legacy_reference_solver-mcp`, `solidworks-mcp`.
+   - Examples: `build123d-mcp`, `radia-mcp.gmsh`, `blender-mcp`, `cubit-mcp`, `optuna-mcp`, `matlab-mcp`, `femm-mcp`, `emdlab-mcp`, and other commercial-solver integration servers.
 2. **Software Knowledge Inside `radia-mcp`**: `radia-mcp.{software}`
    - Examples: `radia-mcp.mathematica`, `radia-mcp.ngsolve`, `radia-mcp.matlab`.
    - Avoids collision with official/external `{software}-mcp` servers while clarifying Radia-side integration knowledge.
