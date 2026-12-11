@@ -974,7 +974,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
 
         return float(P_prime), float(Q_prime), float(P_magnetic)
 
-    def generate_esi_table(self, H0_values, tol=1e-6, max_iter=None):
+    def _generate_esi_table(self, H0_values, tol=1e-6, max_iter=None):
         """
         Generate ESI table for a range of H0 values.
 
@@ -1144,7 +1144,7 @@ class ESITable:
         # H0 range: from 1 A/m to 100,000 A/m (log-spaced)
         H0_values = np.logspace(0, 5, n_points)
 
-        table = solver.generate_esi_table(H0_values)
+        table = solver._generate_esi_table(H0_values)
         self._load_table(table)
 
         # Store parameters
@@ -1224,7 +1224,7 @@ def generate_esi_table_from_bh_curve(bh_curve, sigma, frequency, n_points=50):
     H0_values = np.logspace(0, 5, n_points)
 
     # Generate table
-    table = solver.generate_esi_table(H0_values)
+    table = solver._generate_esi_table(H0_values)
 
     # Create ESITable with parameters stored
     esi_table = ESITable(table_data=table)

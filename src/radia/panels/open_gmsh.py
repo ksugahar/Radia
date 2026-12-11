@@ -47,10 +47,10 @@ def _import_panel_log():
     if here not in sys.path:
         sys.path.insert(0, here)
     try:
-        from panel_log import (init_panel_log, panel_log,
-                               panel_log_exception)
-        init_panel_log("gmsh-launch", truncate=False, banner=False)
-        return panel_log, panel_log_exception
+        from panel_log import (_init_panel_log, panel_log,
+                               _panel_log_exception)
+        _init_panel_log("gmsh-launch", truncate=False, banner=False)
+        return panel_log, _panel_log_exception
     except Exception:
         return (lambda _msg: None), (lambda _prefix="": None)
 
@@ -73,7 +73,7 @@ def _gmsh5_identity(gmsh):
 
 
 def main(argv):
-    panel_log, panel_log_exception = _import_panel_log()
+    panel_log, _panel_log_exception = _import_panel_log()
 
     if len(argv) < 2:
         panel_log("open_gmsh.py: missing .geo/.msh argument")
@@ -105,19 +105,19 @@ def main(argv):
                 if os.path.isfile(sibling):
                     validate_native_msh_fields(sibling)
     except (OSError, ValueError):
-        panel_log_exception("open_gmsh.py: native field preflight rejected input")
+        _panel_log_exception("open_gmsh.py: native field preflight rejected input")
         return 5
 
     try:
         import gmsh
     except ImportError:
-        panel_log_exception("open_gmsh.py: gmsh import failed")
+        _panel_log_exception("open_gmsh.py: gmsh import failed")
         return 4
 
     try:
         identity = _gmsh5_identity(gmsh)
     except RuntimeError:
-        panel_log_exception("open_gmsh.py: unsupported Gmsh runtime")
+        _panel_log_exception("open_gmsh.py: unsupported Gmsh runtime")
         return 6
     panel_log(f"open_gmsh.py: runtime {identity}")
 
@@ -147,7 +147,7 @@ def main(argv):
                         panel_log(f"open_gmsh.py: merged "
                                   f"{os.path.basename(sibling)}")
                     except Exception:
-                        panel_log_exception(
+                        _panel_log_exception(
                             f"open_gmsh.py: merge {os.path.basename(sibling)}")
 
         panel_log("open_gmsh.py: entering fltk.run")
@@ -156,7 +156,7 @@ def main(argv):
         panel_log("open_gmsh.py: gmsh.finalize OK (window closed)")
         return 0
     except Exception:
-        panel_log_exception("open_gmsh.py: gmsh raised")
+        _panel_log_exception("open_gmsh.py: gmsh raised")
         try:
             gmsh.finalize()
         except Exception:

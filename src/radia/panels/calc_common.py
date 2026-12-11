@@ -420,7 +420,7 @@ def progress(tag, msg):
 # Cached panel_log function -- resolved lazily on first progress() call
 # so we don't pay the import cost on every line, and so calc_*.py
 # modules that import this file BEFORE calc_main() runs still work
-# (panel_log's init_panel_log is called from calc_main).  When
+# (panel_log's _init_panel_log is called from calc_main).  When
 # panel_log is unavailable (e.g. pytest direct import without going
 # through calc_main), the no-op shim keeps progress() side-effect-free.
 _progress_panel_log_fn = None
@@ -482,12 +482,12 @@ def calc_main(solve_func, parser):
     # are interleaved with Cubit / IH window lines under one Cubit
     # session.
     try:
-        from panel_log import init_panel_log, panel_log
+        from panel_log import _init_panel_log, panel_log
         # Use the entry-point script name (e.g. calc_inductance.py)
         # as the component tag, truncated to 12 chars.
         _entry = os.path.basename(sys.argv[0])
         _tag = os.path.splitext(_entry)[0].replace("calc_", "")
-        init_panel_log(_tag, truncate=False, banner=False)
+        _init_panel_log(_tag, truncate=False, banner=False)
         panel_log(f"calc_main: {_entry} args={vars(args)}")
     except Exception:
         def panel_log(_msg):
