@@ -267,7 +267,7 @@ if "Solve" in globals():
             raise TypeError("B_r and leaf apply to a mesh solve")
         if args and isinstance(args[0], SoftIron):
             iron, *solve_args = args
-            if iron._planar_material is not None:
+            if iron._dimension == 2:
                 if solve_args:
                     raise TypeError("Planar Solve takes one positional SoftIron argument")
                 return iron._solve_planar(**kwargs)
@@ -386,7 +386,7 @@ if "FieldCoefficient" in globals():
             from radia.vim._field_batch import coefficient_from_result
             return coefficient_from_result(radia_obj, field_type, *args, **kwargs)
         if isinstance(radia_obj, SoftIron):
-            if radia_obj._planar_material is not None:
+            if radia_obj._dimension == 2:
                 if args or kwargs:
                     raise TypeError("Planar field coefficients do not accept mapping options")
                 return radia_obj._coefficient_planar(field_type)

@@ -296,6 +296,7 @@ def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
     pytest.importorskip("radia._radia_pybind")
     out = _run(tmp_path, """
         import gzip, shutil
+        import radia
         from netgen.csg import CSGeometry, Sphere as CSphere, Pnt as CPnt
         from ngsolve.meshes import MakeStructured3DMesh
         from radia import vim

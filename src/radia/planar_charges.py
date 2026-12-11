@@ -43,10 +43,10 @@ def _circle_stress(integrate, source, surface, *, time_average=False):
     from radia.soft_iron import SoftIron
     if not isinstance(surface, Circle):
         raise NotImplementedError("Planar stress integration requires a Circle")
-    if isinstance(source, SoftIron) and source._planar_material is not None:
+    if isinstance(source, SoftIron) and source._dimension == 2:
         if source.result is None:
             raise ValueError("Solve SoftIron before integrating Maxwell stress")
-        if not source._planar_sources and not time_average:
+        if source.result.get("body") is None and not source._planar_sources and not time_average:
             return integrate(source._mesh, source.result["M"], surface.radius,
                              H_ext=source._planar_applied_field, center=surface.center)
     elif not isinstance(source, radia.MagnetizationSource) or source.mesh.dim != 2:
