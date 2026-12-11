@@ -5,7 +5,7 @@ import numpy as np
 from scipy.linalg import solve_banded
 
 
-def add_depth_arguments(parser):
+def _add_depth_arguments(parser):
     parser.add_argument('--esim-cell-max-iter', type=int, default=200,
                         help='Bounded nonlinear iterations per ESIM depth mesh')
     parser.add_argument('--esim-cell-mesh-tol', type=float, default=1e-3,

@@ -26,7 +26,7 @@ def _solve_cell(solver, field):
     return value, time.perf_counter() - started
 
 
-def finite_cell_configuration(solver):
+def _finite_cell_configuration(solver):
     """Fingerprint inputs/state of the fixed finite-slab/cylinder cell law."""
     names = (
         'half_thickness', 'sigma', 'frequency', 'omega', 'rho', 'n_nodes',
@@ -80,7 +80,7 @@ class PanelESIMEvaluator:
         self.mode = mode
         self.tolerance = float(interpolation_tol)
         self.max_table_cells = int(max_table_cells)
-        self.configuration = configuration or (lambda: finite_cell_configuration(solver))
+        self.configuration = configuration or (lambda: _finite_cell_configuration(solver))
         self.identity = self._identity()
         self.cache = {}
         self.knots = []
@@ -174,7 +174,7 @@ class PanelESIMEvaluator:
             knots.extend(self._refine(float(a), float(b))[:-1])
         self.knots = knots + [high]
 
-    def interpolation_table(self, minimum, maximum):
+    def _interpolation_table(self, minimum, maximum):
         """Return the current log-field table for a resident device evaluator."""
         if self.mode != 'table':
             raise ValueError('Resident ESIM evaluation requires table mode')

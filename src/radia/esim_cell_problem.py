@@ -158,23 +158,6 @@ class BHCurveInterpolator:
         """
         return self.mu(H_abs) / mu_0
 
-    def differential_mu(self, H_abs):
-        """
-        Get differential permeability dB/dH.
-
-        Parameters:
-            H_abs: Absolute value of magnetic field [A/m]
-
-        Returns:
-            mu_diff: Differential permeability [H/m]
-        """
-        # Use finite difference
-        dH = max(H_abs * 0.001, 1.0)
-        B1 = self.B(H_abs - dH/2)
-        B2 = self.B(H_abs + dH/2)
-        return (B2 - B1) / dH
-
-
 class ComplexPermeabilityInterpolator:
     """
     Interpolator for complex permeability mu = mu' - j*mu".

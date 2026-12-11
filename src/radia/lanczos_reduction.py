@@ -200,71 +200,13 @@ class LanczosReducer:
                 # R not positive definite - fall back to standard
                 return self.lanczos_symmetric(L, k)
 
-    def truncate_lanczos(self, result: LanczosResult,
-                         tol: float = None,
-                         keep_tridiagonal: bool = True) -> LanczosResult:
-        """
-        Truncate Lanczos basis based on eigenvalue decay.
-
-        Parameters:
-            result: Full Lanczos result
-            tol: Truncation tolerance (default: self.tol)
-            keep_tridiagonal: If True, keep tridiagonal structure (sparse circuit)
-                              If False, diagonalize (dense but decoupled)
-
-        Returns:
-            Truncated LanczosResult
-        """
-        if tol is None:
-            tol = self.tol
-
-        # Eigendecomposition of T to determine truncation rank
-        eigvals, eigvecs = linalg.eigh(result.T)
-
-        # Sort by magnitude
-        idx = np.argsort(np.abs(eigvals))[::-1]
-        eigvals_sorted = eigvals[idx]
-
-        # Find truncation rank
-        total = np.sum(np.abs(eigvals_sorted))
-        cumsum = np.cumsum(np.abs(eigvals_sorted))
-        k_trunc = np.searchsorted(cumsum / total, 1.0 - tol) + 1
-
-        if self.max_rank is not None:
-            k_trunc = min(k_trunc, self.max_rank)
-        k_trunc = max(1, min(k_trunc, result.rank))
-
-        if keep_tridiagonal:
-            # Keep tridiagonal structure - just truncate
-            return LanczosResult(
-                Q=result.Q[:, :k_trunc],
-                alpha=result.alpha[:k_trunc],
-                beta=result.beta[:k_trunc-1] if k_trunc > 1 else np.array([]),
-                T=result.T[:k_trunc, :k_trunc],
-                rank=k_trunc
-            )
-        else:
-            # Diagonalize - transform to eigenbasis
-            eigvecs_sorted = eigvecs[:, idx]
-            Q_new = result.Q @ eigvecs_sorted[:, :k_trunc]
-            T_new = np.diag(eigvals_sorted[:k_trunc])
-
-            return LanczosResult(
-                Q=Q_new,
-                alpha=eigvals_sorted[:k_trunc],
-                beta=np.zeros(k_trunc - 1),  # Diagonal after eigenvector transform
-                T=T_new,
-                rank=k_trunc
-            )
-
-
 # ACAPlus class was removed (2026-01-17)
 # Reason: ACA+ doesn't reduce element count in standard SPICE netlists.
 # Lanczos-only approach is used for all model order reduction.
 # See design decision in module docstring.
 
 
-def generate_peec_matrices(n_segments: int = 10, length: float = 0.1,
+def _generate_peec_matrices(n_segments: int = 10, length: float = 0.1,
                             width: float = 0.01, sigma: float = 5.8e7):
     """
     Generate physically realistic PEEC matrices for a straight conductor.
@@ -338,7 +280,7 @@ def generate_peec_matrices(n_segments: int = 10, length: float = 0.1,
     return L, R, P, centers
 
 
-def generate_magnetic_coupling(loop_centers: np.ndarray,
+def _generate_magnetic_coupling(loop_centers: np.ndarray,
                                 mag_centers: np.ndarray,
                                 segment_length: float = 0.002,
                                 coupling_strength: float = 0.1) -> np.ndarray:
@@ -390,7 +332,7 @@ def generate_magnetic_coupling(loop_centers: np.ndarray,
     return L_LM
 
 
-def generate_magnetic_impedance(n_M: int, L_self: float,
+def _generate_magnetic_impedance(n_M: int, L_self: float,
                                  off_diag_ratio: float = 0.1) -> np.ndarray:
     """
     Generate magnetic material impedance matrix Z_MM.
@@ -411,25 +353,6 @@ def generate_magnetic_impedance(n_M: int, L_self: float,
         Z_MM[i, i+1] = L_self * off_diag_ratio
         Z_MM[i+1, i] = L_self * off_diag_ratio
     return Z_MM
-
-
-def symmetrize_magnetic_block(Z_MM: np.ndarray) -> np.ndarray:
-    """
-    Symmetrize magnetic block impedance matrix.
-
-    For PEEC-magnetic coupling, the magnetic block must be symmetric to ensure
-    proper energy conservation and passivity of the coupled system.
-
-    The symmetrization follows the approach:
-        Z_MM_sym = 0.5 * (Z_MM + Z_MM.T)
-
-    Parameters:
-        Z_MM: magnetic impedance matrix (may be slightly asymmetric)
-
-    Returns:
-        Symmetrized Z_MM matrix
-    """
-    return 0.5 * (Z_MM + Z_MM.T)
 
 
 class LCResonantPRIMA:
@@ -1028,7 +951,7 @@ class LoopStarMagneticPRIMA:
             'k_total': k_L_actual + k_S_actual + k_M_actual
         }
 
-    def compute_schur_impedance(self, reduced: dict, s: complex) -> complex:
+    def _compute_schur_impedance(self, reduced: dict, s: complex) -> complex:
         """
         Compute port impedance via block-structured reduced system solve.
 
@@ -1095,7 +1018,7 @@ class LoopStarMagneticPRIMA:
 
         return Z_port
 
-    def compute_impedance_sweep(self, reduced: dict,
+    def _compute_impedance_sweep(self, reduced: dict,
                                  frequencies: np.ndarray) -> np.ndarray:
         """
         Compute port impedance over frequency range.
@@ -1110,7 +1033,7 @@ class LoopStarMagneticPRIMA:
         Z = np.zeros(len(frequencies), dtype=complex)
         for i, f in enumerate(frequencies):
             s = 2j * np.pi * f
-            Z[i] = self.compute_schur_impedance(reduced, s)
+            Z[i] = self._compute_schur_impedance(reduced, s)
         return Z
 
     def compute_impedance_direct(self,
@@ -1178,7 +1101,7 @@ class LoopStarMagneticPRIMA:
         return Z
 
 
-def demo_loop_star_magnetic_prima():
+def _demo_loop_star_magnetic_prima():
     """Demonstrate hierarchical PRIMA for Loop-Star-Magnetic system."""
     print("=" * 60)
     print("Hierarchical PRIMA for Loop-Star-Magnetic System")
@@ -1196,7 +1119,7 @@ def demo_loop_star_magnetic_prima():
     print(f"  Loop: {n_L}, Star: {n_S}, Magnetic: {n_M}")
 
     # Generate Loop matrices (PEEC inductance/resistance)
-    L, R, P_loop, centers = generate_peec_matrices(n_L, length=0.05, width=0.005)
+    L, R, P_loop, centers = _generate_peec_matrices(n_L, length=0.05, width=0.005)
 
     # Generate Star potential coefficient matrix
     # P acts like 1/C, so larger P = smaller capacitance
@@ -1228,10 +1151,10 @@ def demo_loop_star_magnetic_prima():
             K_LS[i, j] = 0.1 * np.exp(-dist * 3) * P[0, 0]
 
     # Generate Magnetic matrices
-    Z_MM = generate_magnetic_impedance(n_M, L[0, 0], off_diag_ratio=0.1)
+    Z_MM = _generate_magnetic_impedance(n_M, L[0, 0], off_diag_ratio=0.1)
 
     # Generate Loop-Magnetic coupling
-    K_LM = generate_magnetic_coupling(
+    K_LM = _generate_magnetic_coupling(
         centers, np.linspace(0.01, 0.04, n_M),
         segment_length=0.05/n_L, coupling_strength=0.5
     )
@@ -1274,7 +1197,7 @@ def demo_loop_star_magnetic_prima():
             L, R, P, K_LS, K_LM, Z_MM,
             k_L=k_L, k_S=k_S, k_M=k_M
         )
-        Z_red = prima.compute_impedance_sweep(reduced, frequencies)
+        Z_red = prima._compute_impedance_sweep(reduced, frequencies)
 
         Z_red_mag = np.abs(Z_red)
         f_res_red_idx = np.argmax(Z_red_mag)
@@ -1289,7 +1212,7 @@ def demo_loop_star_magnetic_prima():
     # Detailed comparison
     print("\n--- Frequency Response (k_L=15, k_S=8, k_M=8) ---")
     reduced = prima.reduce_full_system(L, R, P, K_LS, K_LM, Z_MM, k_L=15, k_S=8, k_M=8)
-    Z_red = prima.compute_impedance_sweep(reduced, frequencies)
+    Z_red = prima._compute_impedance_sweep(reduced, frequencies)
 
     test_freqs = [f_res_actual * 0.5, f_res_actual, f_res_actual * 2]
     print("\nFrequency (MHz) | |Z_ref| | |Z_red| | Error %")
@@ -1329,129 +1252,6 @@ class RationalKrylovLC:
 
     def __init__(self, tol: float = 1e-10):
         self.tol = tol
-
-    def reduce_with_shifts(self, M: np.ndarray, D: np.ndarray, K: np.ndarray,
-                            B: np.ndarray, shifts: List[complex],
-                            vectors_per_shift: int = 2) -> dict:
-        """
-        Rational Krylov reduction with multiple expansion points.
-
-        Parameters:
-            M, D, K: Second-order system matrices
-            B: Input matrix
-            shifts: List of complex frequency shifts (s values)
-            vectors_per_shift: Number of Krylov vectors per shift
-
-        Returns:
-            Reduced system dictionary
-        """
-        n = M.shape[0]
-        if B.ndim == 1:
-            B = B.reshape(-1, 1)
-
-        Q_list = []
-
-        for sigma in shifts:
-            # At shift sigma: (sigma^2 M + sigma D + K) x = b
-            # Solve for x to get Krylov vector
-            A_shift = sigma**2 * M + sigma * D + K
-
-            try:
-                A_lu = linalg.lu_factor(A_shift)
-                def solve_shift(b):
-                    return linalg.lu_solve(A_lu, b)
-            except linalg.LinAlgError:
-                A_inv = np.linalg.pinv(A_shift)
-                def solve_shift(b):
-                    return A_inv @ b
-
-            # Generate Krylov vectors at this shift
-            v = solve_shift(B[:, 0])
-            if np.linalg.norm(v) > self.tol:
-                v = v / np.linalg.norm(v)
-                Q_list.append(v.real)
-                if vectors_per_shift > 1 and np.linalg.norm(v.imag) > self.tol:
-                    v_imag = v.imag / np.linalg.norm(v.imag)
-                    Q_list.append(v_imag)
-
-            # Additional vectors via iteration
-            for _ in range(vectors_per_shift - 2):
-                w = solve_shift(M @ v)
-                # Orthogonalize
-                for q in Q_list:
-                    w = w - (q @ w.real) * q
-                if np.linalg.norm(w) > self.tol:
-                    w = w / np.linalg.norm(w)
-                    Q_list.append(w.real)
-                    v = w
-
-        if not Q_list:
-            # Fallback to standard Arnoldi
-            Q_list.append(B[:, 0] / np.linalg.norm(B[:, 0]))
-
-        # Orthogonalize full basis (QR)
-        Q_raw = np.column_stack(Q_list)
-        Q, _ = np.linalg.qr(Q_raw)
-
-        # Project matrices
-        M_red = Q.T @ M @ Q
-        D_red = Q.T @ D @ Q
-        K_red = Q.T @ K @ Q
-        B_red = Q.T @ B
-
-        return {
-            'Q': Q,
-            'M_red': M_red,
-            'D_red': D_red,
-            'K_red': K_red,
-            'B_red': B_red,
-            'n_original': n,
-            'n_reduced': Q.shape[1],
-            'shifts': shifts
-        }
-
-    def auto_shifts_from_resonance(self, M: np.ndarray, K: np.ndarray,
-                                    n_shifts: int = 5) -> List[complex]:
-        """
-        Automatically determine shifts from undamped resonance frequencies.
-
-        Solves generalized eigenvalue: K @ v = omega^2 @ M @ v
-        Then places shifts at s = j*omega for dominant modes.
-
-        Parameters:
-            M: Mass matrix
-            K: Stiffness matrix
-            n_shifts: Number of shifts to generate
-
-        Returns:
-            List of complex shifts
-        """
-        try:
-            # Solve generalized eigenvalue problem
-            # K @ v = lambda @ M @ v where lambda = omega^2
-            eigvals, _ = linalg.eigh(K, M)
-
-            # omega^2 values (should be positive for stable system)
-            omega_sq = eigvals[eigvals > 0]
-            omega = np.sqrt(omega_sq)
-
-            # Take lowest n_shifts frequencies
-            omega = np.sort(omega)[:n_shifts]
-
-            # Shifts at s = j*omega (on imaginary axis)
-            shifts = [1j * w for w in omega]
-
-            # Also add DC (s=0) and some real damped shifts
-            shifts.insert(0, 1e-6)  # Near DC
-            shifts.append(omega[0] * 0.5j)  # Below first resonance
-
-            return shifts[:n_shifts]
-
-        except linalg.LinAlgError:
-            # Fallback: estimate from diagonal
-            omega_est = np.sqrt(K[0, 0] / M[0, 0])
-            return [1e-6, 0.5j * omega_est, 1j * omega_est,
-                    1.5j * omega_est, 2j * omega_est][:n_shifts]
 
     def compute_impedance(self, reduced: dict, frequencies: np.ndarray) -> np.ndarray:
         """Compute impedance from reduced system."""
@@ -1545,7 +1345,7 @@ class KANMaterialInterface:
         except AttributeError:
             self._n_internal = 10  # Default
 
-    def from_pole_residue(self, poles: np.ndarray, residues: np.ndarray,
+    def _from_pole_residue(self, poles: np.ndarray, residues: np.ndarray,
                           d: complex = 0, e: complex = 0):
         """
         Create material model from pole-residue (Vector Fitting) form.
@@ -1581,24 +1381,6 @@ class KANMaterialInterface:
 
         return self
 
-    def from_debye_relaxation(self, mu_inf: float, delta_mu: List[float],
-                               tau: List[float]):
-        """
-        Create material model from Debye relaxation parameters.
-
-        mu*(s) = mu_inf + sum_k delta_mu_k / (1 + s*tau_k)
-
-        Parameters:
-            mu_inf: High-frequency permeability mu_inf
-            delta_mu: List of relaxation strengths
-            tau: List of relaxation times [s]
-        """
-        n_modes = len(delta_mu)
-        poles = np.array([-1.0 / t for t in tau])
-        residues = np.array([dm / t for dm, t in zip(delta_mu, tau)])
-
-        return self.from_pole_residue(poles, residues, d=mu_inf)
-
     def from_cole_cole(self, mu_inf: float, mu_0: float,
                         tau: float, alpha: float, n_poles: int = 5):
         """
@@ -1620,7 +1402,7 @@ class KANMaterialInterface:
         poles_init = -np.logspace(-1, 6, n_poles) / tau
         poles, residues = self._vector_fit(s_samples, mu_samples, poles_init)
 
-        return self.from_pole_residue(poles, residues, d=mu_inf)
+        return self._from_pole_residue(poles, residues, d=mu_inf)
 
     def _vector_fit(self, s: np.ndarray, f: np.ndarray,
                      poles_init: np.ndarray, n_iter: int = 5):
@@ -1640,7 +1422,7 @@ class KANMaterialInterface:
 
         return poles, residues
 
-    def evaluate_frequency(self, frequencies) -> np.ndarray:
+    def _evaluate_frequency(self, frequencies) -> np.ndarray:
         """Evaluate material response at given frequencies."""
         if self.state_space is None:
             raise ValueError("No state-space model loaded")
@@ -1930,7 +1712,7 @@ class KANInverseLaplace:
         (エネルギー散逸が非負)
         """
         # 現在のモデル評価
-        f_model = self.evaluate_frequency_response(s)
+        f_model = self._evaluate_frequency_response(s)
 
         # 受動性違反をチェック
         passivity_violation = np.any(f_model.real < 0)
@@ -1942,7 +1724,7 @@ class KANInverseLaplace:
             if scale > 0:
                 self.residues = self.residues / scale * np.abs(self.residues)
 
-    def evaluate_frequency_response(self, s: np.ndarray) -> np.ndarray:
+    def _evaluate_frequency_response(self, s: np.ndarray) -> np.ndarray:
         """
         有理関数モデルの周波数応答を評価
 
@@ -2104,204 +1886,6 @@ class PRIMAWithKANMaterial:
     def set_magnetic_material(self, kan_material: KANMaterialInterface):
         """Set KAN model for complex permeability mu*."""
         self.kan_mu = kan_material
-
-    def set_dielectric_material(self, kan_material: KANMaterialInterface):
-        """Set KAN model for complex permittivity eps*."""
-        self.kan_eps = kan_material
-
-    def build_augmented_system(self,
-                                L: np.ndarray, R: np.ndarray, P: np.ndarray,
-                                K_LS: np.ndarray, K_LM: np.ndarray,
-                                Z_MM_base: np.ndarray,
-                                port_indices: List[int] = None) -> dict:
-        """
-        Build augmented system with KAN material states.
-
-        State vector: x = [I_L, Q_S, M, z_mu, z_eps]
-        """
-        n_L = L.shape[0]
-        n_S = P.shape[0]
-        n_M = Z_MM_base.shape[0]
-
-        n_mu = self.kan_mu.n_internal_states if self.kan_mu else 0
-        n_eps = self.kan_eps.n_internal_states if self.kan_eps else 0
-
-        n_total = n_L + n_S + n_M + n_mu + n_eps
-
-        if port_indices is None:
-            port_indices = [0]
-
-        i_L = 0
-        i_S = n_L
-        i_M = n_L + n_S
-        i_mu = n_L + n_S + n_M
-        i_eps = n_L + n_S + n_M + n_mu
-
-        # Build descriptor system: E @ dx/dt = A @ x + B @ u
-        E = np.zeros((n_total, n_total))
-        A = np.zeros((n_total, n_total))
-
-        # Loop: L @ dI/dt = -R @ I - K_LS @ Q + V
-        E[i_L:i_S, i_L:i_S] = L
-        A[i_L:i_S, i_L:i_S] = -R
-        A[i_L:i_S, i_S:i_M] = -K_LS
-
-        # Star: algebraic constraint
-        A[i_S:i_M, i_L:i_S] = K_LS.T
-        A[i_S:i_M, i_S:i_M] = P
-
-        # Magnetic
-        A[i_M:i_mu, i_L:i_S] = -K_LM.T
-        A[i_M:i_mu, i_M:i_mu] = Z_MM_base
-
-        # KAN mu* dynamics
-        if self.kan_mu:
-            ss_mu = self.kan_mu.get_state_matrices()
-            E[i_mu:i_eps, i_mu:i_eps] = np.eye(n_mu)
-            A[i_mu:i_eps, i_mu:i_eps] = ss_mu['A'].real
-            # KAN input: average of M values -> z_mu dynamics
-            # A[i_mu:i_eps, i_M:i_mu] is [n_mu x n_M]
-            B_mu = ss_mu['B'].real.flatten()  # [n_mu]
-            A[i_mu:i_eps, i_M:i_mu] = np.outer(B_mu, np.ones(n_M)) / n_M
-            # KAN output: couple back to M equation
-            # A[i_M:i_mu, i_mu:i_eps] is [n_M x n_mu]
-            C_mu = ss_mu['C'].real.flatten()  # [n_mu]
-            A[i_M:i_mu, i_mu:i_eps] = np.outer(np.ones(n_M), C_mu) * np.mean(np.diag(Z_MM_base))
-
-        # KAN eps* dynamics
-        if self.kan_eps:
-            ss_eps = self.kan_eps.get_state_matrices()
-            E[i_eps:, i_eps:] = np.eye(n_eps)
-            A[i_eps:, i_eps:] = ss_eps['A'].real
-            B_eps = ss_eps['B'].real.flatten()  # [n_eps]
-            A[i_eps:, i_S:i_M] = np.outer(B_eps, np.ones(n_S)) / n_S
-
-        B = np.zeros((n_total, 1))
-        for idx in port_indices:
-            B[idx, 0] = 1.0
-
-        C = np.zeros((1, n_total))
-        for idx in port_indices:
-            C[0, idx] = 1.0
-
-        return {
-            'E': E, 'A': A, 'B': B, 'C': C,
-            'n_L': n_L, 'n_S': n_S, 'n_M': n_M,
-            'n_mu': n_mu, 'n_eps': n_eps,
-            'n_total': n_total,
-            'port_indices': port_indices
-        }
-
-    def reduce_augmented_system(self, aug_system: dict,
-                                 k_L: int = 10, k_S: int = 5, k_M: int = 5,
-                                 k_kan: int = 3) -> dict:
-        """Apply PRIMA reduction to augmented system."""
-        E = aug_system['E']
-        A = aug_system['A']
-        B = aug_system['B']
-        n_total = aug_system['n_total']
-
-        s0 = 0
-        k_total = k_L + k_S + k_M + k_kan
-
-        A_shift = A - s0 * E
-        try:
-            lu = linalg.lu_factor(A_shift)
-            def solve_shift(b):
-                return linalg.lu_solve(lu, E @ b)
-        except linalg.LinAlgError:
-            A_inv = np.linalg.pinv(A_shift)
-            def solve_shift(b):
-                return A_inv @ E @ b
-
-        Q = np.zeros((n_total, k_total))
-        v = np.linalg.solve(A_shift, B[:, 0])
-        if np.linalg.norm(v) > self.tol:
-            v = v / np.linalg.norm(v)
-        Q[:, 0] = v
-
-        for j in range(1, k_total):
-            w = solve_shift(Q[:, j-1])
-            for i in range(j):
-                h = np.dot(Q[:, i], w)
-                w = w - h * Q[:, i]
-            h_norm = np.linalg.norm(w)
-            if h_norm < self.tol:
-                Q = Q[:, :j]
-                break
-            Q[:, j] = w / h_norm
-
-        E_red = Q.T @ E @ Q
-        A_red = Q.T @ A @ Q
-        B_red = Q.T @ B
-        C_red = aug_system['C'] @ Q
-
-        return {
-            'E_red': E_red, 'A_red': A_red,
-            'B_red': B_red, 'C_red': C_red,
-            'Q': Q,
-            'k_total': Q.shape[1],
-            'original': aug_system
-        }
-
-    def simulate_transient(self, reduced: dict,
-                           t_span: Tuple[float, float],
-                           v_source: Callable[[float], float],
-                           t_eval: np.ndarray = None) -> dict:
-        """Run transient simulation on reduced system."""
-        E_red = reduced['E_red']
-        A_red = reduced['A_red']
-        B_red = reduced['B_red']
-        C_red = reduced['C_red']
-        k = reduced['k_total']
-
-        E_rank = np.linalg.matrix_rank(E_red)
-
-        if E_rank == k:
-            E_inv = np.linalg.inv(E_red)
-            A_ode = E_inv @ A_red
-            B_ode = E_inv @ B_red
-
-            def ode_func(t, x):
-                return A_ode @ x + B_ode.flatten() * v_source(t)
-
-            x0 = np.zeros(k)
-            sol = solve_ivp(ode_func, t_span, x0, t_eval=t_eval,
-                           method='BDF', dense_output=True)
-
-            return {
-                't': sol.t,
-                'x': sol.y.T,
-                'y': (C_red @ sol.y).flatten(),
-                'success': sol.success
-            }
-        else:
-            raise NotImplementedError(
-                f"DAE system (E rank {E_rank} < {k}). "
-                "Use specialized DAE solver."
-            )
-
-    def compute_impedance_with_kan(self, reduced: dict,
-                                    frequencies: np.ndarray) -> np.ndarray:
-        """Compute impedance including KAN material dynamics."""
-        E_red = reduced['E_red']
-        A_red = reduced['A_red']
-        B_red = reduced['B_red']
-        C_red = reduced['C_red']
-
-        n_freq = len(frequencies)
-        Z = np.zeros(n_freq, dtype=complex)
-
-        for i, f in enumerate(frequencies):
-            s = 2j * np.pi * f
-            try:
-                G = np.linalg.inv(s * E_red - A_red)
-                Z[i] = (C_red @ G @ B_red)[0, 0]
-            except np.linalg.LinAlgError:
-                Z[i] = np.nan
-
-        return Z
-
 
 # =============================================================================
 # ACA-based Sparse Circuit Extraction
@@ -2787,31 +2371,6 @@ class ACACircuitExtraction:
 
         return netlist
 
-    def compute_sparse_impedance(self, s: complex) -> np.ndarray:
-        """
-        Compute impedance using sparse (low-rank) representation.
-
-        Z(s) ≈ U @ D(s) @ V.T
-
-        where D(s) is diagonal containing mode transfer functions.
-
-        Parameters
-        ----------
-        s : complex
-            Complex frequency
-
-        Returns
-        -------
-        Z : np.ndarray
-            Approximate impedance matrix
-        """
-        if self.U is None or self.V is None:
-            raise ValueError("Run aca_decompose first")
-
-        # Simple reconstruction (extend for frequency-dependent D)
-        return self.U @ self.V.T
-
-
 class PyKANSurfaceImpedance:
     """
     PyKAN-based Surface Impedance Learning for Nonlinear Magnetic Materials.
@@ -3031,115 +2590,6 @@ class PyKANSurfaceImpedance:
 
         return Zs.reshape(H.shape)
 
-    def to_spice_pwl(self, H_values: np.ndarray, f_ref: float,
-                      element_name: str = "Zskin") -> str:
-        """
-        Export to SPICE PWL (Piece-Wise Linear) format.
-
-        Creates a behavioral model using PWL sources for R(H) and L(H).
-
-        Parameters
-        ----------
-        H_values : np.ndarray
-            H field values for PWL table [A/m]
-        f_ref : float
-            Reference frequency [Hz]
-        element_name : str
-            Base name for SPICE elements
-
-        Returns
-        -------
-        spice : str
-            SPICE netlist string
-        """
-        if not self.is_trained:
-            raise ValueError("Model not trained. Call train_from_esim_data first.")
-
-        omega_ref = 2 * np.pi * f_ref
-        Zs = self.predict(H_values, np.full_like(H_values, f_ref))
-        Rs = np.real(Zs)
-        Xs = np.imag(Zs)
-        Ls = Xs / omega_ref  # X_s = omega * L_s
-
-        lines = []
-        lines.append(f"* PyKAN Surface Impedance Model")
-        lines.append(f"* Reference frequency: {f_ref/1e3:.1f} kHz")
-        lines.append(f"* H range: {H_values.min():.1f} - {H_values.max():.1f} A/m")
-        lines.append(f"")
-        lines.append(f".SUBCKT {element_name} in out H_sense")
-        lines.append(f"")
-
-        # R(H) as PWL table
-        lines.append(f"* Surface Resistance R_s(H)")
-        pwl_R = " ".join([f"{H:.3e},{R:.6e}" for H, R in zip(H_values, Rs)])
-        lines.append(f"B{element_name}_R in mid I=V(H_sense)*PWL({pwl_R})")
-        lines.append(f"")
-
-        # L(H) as PWL table
-        lines.append(f"* Surface Inductance L_s(H) at f_ref = {f_ref/1e3:.1f} kHz")
-        pwl_L = " ".join([f"{H:.3e},{L:.6e}" for H, L in zip(H_values, Ls)])
-        lines.append(f"L{element_name} mid out 1")  # 1H placeholder
-        lines.append(f"* Note: For frequency-dependent L, use Verilog-A")
-        lines.append(f"")
-
-        lines.append(f".ENDS {element_name}")
-
-        return '\n'.join(lines)
-
-    def to_verilog_a(self, name: str = "kan_zskin") -> str:
-        """
-        Export to Verilog-A behavioral model.
-
-        Implements frequency-dependent Z_s(H, f) using KAN evaluation.
-
-        Parameters
-        ----------
-        name : str
-            Module name
-
-        Returns
-        -------
-        verilog_a : str
-            Verilog-A code string
-        """
-        lines = []
-        lines.append(f"// PyKAN Surface Impedance Model")
-        lines.append(f"// Trained KAN: (H, f) -> (R_s, X_s)")
-        lines.append(f"`include \"disciplines.vams\"")
-        lines.append(f"")
-        lines.append(f"module {name}(p, n, H_sense);")
-        lines.append(f"    inout p, n;")
-        lines.append(f"    input H_sense;")
-        lines.append(f"    electrical p, n, H_sense;")
-        lines.append(f"")
-        lines.append(f"    // Normalization parameters")
-        lines.append(f"    parameter real H_min = {self.H_min:.6e};")
-        lines.append(f"    parameter real H_max = {self.H_max:.6e};")
-        lines.append(f"    parameter real f_min = {self.f_min:.6e};")
-        lines.append(f"    parameter real f_max = {self.f_max:.6e};")
-        lines.append(f"    parameter real Z_scale = {self.Z_scale:.6e};")
-        lines.append(f"")
-        lines.append(f"    real H_norm, f_norm, Rs, Xs;")
-        lines.append(f"")
-        lines.append(f"    analog begin")
-        lines.append(f"        // Get normalized inputs")
-        lines.append(f"        H_norm = (V(H_sense) - H_min) / (H_max - H_min + 1e-10);")
-        lines.append(f"        // Note: Frequency from $freq in Spectre")
-        lines.append(f"        f_norm = ($freq - f_min) / (f_max - f_min + 1e-10);")
-        lines.append(f"")
-        lines.append(f"        // KAN evaluation (simplified polynomial approximation)")
-        lines.append(f"        // TODO: Export actual KAN spline coefficients")
-        lines.append(f"        Rs = Z_scale * (0.1 + 0.5*H_norm + 0.3*f_norm);")
-        lines.append(f"        Xs = Z_scale * (0.05 + 0.2*H_norm + 0.6*f_norm);")
-        lines.append(f"")
-        lines.append(f"        // Surface impedance: V = Z_s * I")
-        lines.append(f"        V(p, n) <+ Rs * I(p, n);")
-        lines.append(f"        V(p, n) <+ Xs / (2*`M_PI*$freq) * ddt(I(p, n));")
-        lines.append(f"    end")
-        lines.append(f"endmodule")
-
-        return '\n'.join(lines)
-
     def plot_comparison(self, H_test: np.ndarray, f_test: np.ndarray,
                         Zs_true: np.ndarray, save_path: str = None):
         """
@@ -3305,7 +2755,7 @@ class SchurACACircuitExtraction:
 
             # Magnetic block with KAN material
             if kan_mu:
-                mu_s = kan_mu.evaluate_frequency([np.abs(s)/(2*np.pi)])[0]
+                mu_s = kan_mu._evaluate_frequency([np.abs(s)/(2*np.pi)])[0]
                 Z[n_L+n_S:, n_L+n_S:] = Z_MM * mu_s
             else:
                 Z[n_L+n_S:, n_L+n_S:] = Z_MM
@@ -3433,4 +2883,4 @@ class SchurACACircuitExtraction:
 
 
 if __name__ == "__main__":
-    demo_loop_star_magnetic_prima()
+    _demo_loop_star_magnetic_prima()

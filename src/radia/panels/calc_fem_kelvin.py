@@ -26,7 +26,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, depth_controls
 
 import numpy as np
 
@@ -1778,7 +1778,7 @@ def build_argparser():
                              "ESIM nonlinear path.")
     parser.add_argument("--max-iter", type=int, default=15,
                         help="Max Karl iterations")
-    add_depth_arguments(parser)
+    _add_depth_arguments(parser)
     parser.add_argument("--esim-per-panel", action="store_true",
                         help="Per-BND-DOF ESIM Karl (v4.48.0+): one ESIM "
                              "cell solve per H1 workpiece-boundary DOF "

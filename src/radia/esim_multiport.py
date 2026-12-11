@@ -194,56 +194,6 @@ class ESIMMultiportSolver:
 
         return Z_s, Y_s
 
-    def solve_primal(self, H0_list, **kw):
-        """Return Z_s (primal / impedance formulation)."""
-        Z_s, _ = self.solve(H0_list, **kw)
-        return Z_s
-
-    def solve_dual(self, H0_list, **kw):
-        """
-        Return Y_s = Z_s^{-1} (dual / admittance formulation).
-
-        Preferred for high-frequency or low-conductivity cases where
-        |Z_s| >> 1 causes poor conditioning in the Robin BC coefficient
-        (jomega / Z_s -> 0, bilinear form loses the surface term).
-        """
-        _, Y_s = self.solve(H0_list, **kw)
-        return Y_s
-
-    def robin_coeffs(self, H0_list, omega, formulation='primal', **kw):
-        """
-        Return NGSolve Robin BC coefficients for the tensor SIBC.
-
-        For a flat workpiece (normal in z-direction):
-          a += coeff_xx * u.Trace()[0] * v.Trace()[0] * ds(bnd)
-          a += coeff_yy * u.Trace()[1] * v.Trace()[1] * ds(bnd)
-
-        Parameters
-        ----------
-        H0_list : sequence of 2 floats
-            Operating-point field amplitudes [A/m].
-        omega : float
-            Angular frequency 2*pi*f [rad/s].
-        formulation : 'primal' or 'dual'
-            'primal': coeff = j*omega / Z_s  (standard NGSolve convention)
-            'dual':   coeff = j*omega * Y_s  (equivalent, better for large |Z_s|)
-
-        Returns
-        -------
-        coeff_xx, coeff_yy : complex
-            Robin BC coefficients for x and y tangential components.
-        """
-        Z_s, Y_s = self.solve(H0_list, **kw)
-        if formulation == 'primal':
-            coeff_xx = 1j * omega / Z_s[0, 0]
-            coeff_yy = 1j * omega / Z_s[1, 1]
-        elif formulation == 'dual':
-            coeff_xx = 1j * omega * Y_s[0, 0]
-            coeff_yy = 1j * omega * Y_s[1, 1]
-        else:
-            raise ValueError(f"formulation must be 'primal' or 'dual', got {formulation!r}")
-        return coeff_xx, coeff_yy
-
     # ------------------------------------------------------------------
     # Convenience constructors
     # ------------------------------------------------------------------

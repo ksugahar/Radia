@@ -58,7 +58,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, depth_controls
 
 import numpy as np
 
@@ -319,7 +319,7 @@ def main():
     parser.add_argument("--curie-exp", type=float, default=0.5,
                         help="Exponent in the Curie factor (1-T/Tc)^exp "
                              "(default 0.5, mean-field-ish).")
-    add_depth_arguments(parser)
+    _add_depth_arguments(parser)
     parser.add_argument("--n-nodes", type=int, default=100,
                         help="ESIM cell-problem 1D mesh nodes")
     parser.add_argument("--num-skin-depths", type=float, default=10.0,

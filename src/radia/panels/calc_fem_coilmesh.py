@@ -30,7 +30,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, depth_controls
 
 import numpy as np
 
@@ -904,7 +904,7 @@ def build_argparser():
     parser.add_argument("--bh-file", default="",
                         help="BH table (2-col H[A/m] B[T]); required "
                              "for --impedance-model esim.")
-    add_depth_arguments(parser)
+    _add_depth_arguments(parser)
     parser.add_argument("--esim-max-iter", type=int, default=15,
                         help="ESIM Karl iteration max.")
     parser.add_argument("--esim-tol", type=float, default=1e-3,

@@ -391,14 +391,6 @@ class ESIMWorkpiece:
         """Return the total surface area [m^2]."""
         return sum(p.area for p in self.panels)
 
-    def get_panel_centers(self):
-        """Return array of panel center coordinates."""
-        return np.array([p.center for p in self.panels])
-
-    def get_panel_normals(self):
-        """Return array of panel normal vectors."""
-        return np.array([p.normal for p in self.panels])
-
     def set_tangential_field(self, panel_id, H_tangential):
         """
         Set the tangential magnetic field for a panel.
@@ -412,12 +404,6 @@ class ESIMWorkpiece:
         # Update surface impedance from ESI table
         H_abs = abs(H_tangential)
         self.panels[panel_id].Z_surface = self.esi_table.get_impedance(H_abs)
-
-    def update_all_impedances(self):
-        """Update surface impedances for all panels based on current H field."""
-        for panel in self.panels:
-            H_abs = abs(panel.H_tangential)
-            panel.Z_surface = self.esi_table.get_impedance(H_abs)
 
     def compute_power_losses(self):
         """
