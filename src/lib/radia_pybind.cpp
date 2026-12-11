@@ -117,6 +117,22 @@ private:
     int key_;
 };
 
+class Object : public OwnedElement {
+protected:
+    explicit Object(int key) noexcept : OwnedElement(key) {}
+
+public:
+    Object(Object&&) noexcept = default;
+    virtual ~Object() = default;
+};
+
+int SourceKey(py::handle object) {
+    if (py::isinstance<Object>(object)) {
+        return object.cast<const Object&>().Key();
+    }
+    return object.cast<int>();
+}
+
 /**
  * @brief Convert Python list/array to std::vector<double>
  */
@@ -544,7 +560,7 @@ int ObjTetrahedron(py::list vertices, py::array_t<double> magnetization) {
  * @param current_density Current density vector [Jx, Jy, Jz] in A/m^2
  * @return Object handle
  */
-int ObjTetrahedronCurrent(py::list vertices, py::array_t<double> current_density) {
+int CreateTetrahedronCurrent(py::list vertices, py::array_t<double> current_density) {
     if (py::len(vertices) != 4) {
         throw std::runtime_error("Tetrahedron current source requires exactly 4 vertices");
     }
@@ -732,6 +748,62 @@ int ObjPyramid(py::list vertices, py::array_t<double> magnetization) {
  * @param objects List of object handles
  * @return Container handle
  */
+class Compound : public Object {
+public:
+    explicit Compound(const py::iterable& members)
+        : Compound(UniqueMembers(members)) {}
+
+    const py::tuple& Members() const noexcept { return members_; }
+
+    void Add(py::object member) {
+        int key = member.cast<const Object&>().Key();
+        for (auto existing : members_) {
+            if (existing.cast<const Object&>().Key() == key) return;
+        }
+        if (!RadObjCntCanAdd(Key(), &key, 1)) {
+            throw py::value_error("Cannot add this member to the compound");
+        }
+        py::tuple next(members_.size() + 1);
+        for (py::ssize_t i = 0; i < members_.size(); ++i) next[i] = members_[i];
+        next[members_.size()] = member;
+        check_error(RadObjAddToCnt(Key(), &key, 1));
+        members_ = std::move(next);
+    }
+
+private:
+    explicit Compound(py::tuple members)
+        : Object(Create(members)), members_(std::move(members)) {}
+
+    static py::tuple UniqueMembers(const py::iterable& members) {
+        py::list unique;
+        std::unordered_set<int> keys;
+        for (auto member : members) {
+            if (keys.insert(member.cast<const Object&>().Key()).second) unique.append(member);
+        }
+        return py::tuple(unique);
+    }
+
+    static int Create(const py::tuple& members) {
+        if (members.size() > INT_MAX) {
+            throw py::value_error("Too many compound members");
+        }
+        std::vector<int> keys;
+        keys.reserve(members.size());
+        for (auto member : members) keys.push_back(member.cast<const Object&>().Key());
+        int key = 0;
+        check_error(RadObjCnt(&key, keys.data(), static_cast<int>(keys.size())));
+        return key;
+    }
+
+    py::tuple members_;
+};
+
+class TetrahedronCurrent : public Object {
+public:
+    TetrahedronCurrent(py::list vertices, py::array_t<double> current_density)
+        : Object(CreateTetrahedronCurrent(std::move(vertices), std::move(current_density))) {}
+};
+
 int ObjCnt(py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
@@ -2062,11 +2134,11 @@ private:
     }
 };
 
-py::array_t<double> Force(int obj, const ForceSurface& surface) {
+py::array_t<double> Force(py::handle obj, const ForceSurface& surface) {
     double f[6] = {0};
     int nf = 6;
 
-    int err = RadFldFrc(f, &nf, obj, surface.Key());
+    int err = RadFldFrc(f, &nf, SourceKey(obj), surface.Key());
     check_error(err);
 
     py::array_t<double> result(nf);
@@ -4858,22 +4930,36 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
-    m.def("ObjTetrahedronCurrent", &radia_objects::ObjTetrahedronCurrent,
-          py::arg("vertices"), py::arg("current_density"),
-          R"pbdoc(
-              Create a tetrahedral constant-current-density source.
+    py::class_<Object>(m, "Object", "Base class for native Radia objects.")
+        .def_property_readonly("volume", [](const Object& object) {
+            double volume = 0.0;
+            check_error(RadObjGeoVol(&volume, object.Key()));
+            return volume;
+        })
+        .def_property_readonly("ndof", [](const Object& object) {
+            int ndof = 0;
+            check_error(RadObjDegFre(&ndof, object.Key()));
+            return ndof;
+        })
+        .def("ScaleCurrent", [](const Object& object, double factor) {
+            check_error(RadObjScaleCur(object.Key(), factor));
+        }, py::arg("factor"));
 
-              This source has zero magnetization. It is suitable for a
-              tetrahedralized winding pack with an explicitly prescribed
-              current-density vector.
+    py::class_<radia_objects::Compound, Object>(m, "Compound")
+        .def(py::init<const py::iterable&>(), py::arg("members"))
+        .def("Add", &radia_objects::Compound::Add, py::arg("member"))
+        .def_property_readonly("members", &radia_objects::Compound::Members)
+        .def("__len__", [](const radia_objects::Compound& compound) {
+            return compound.Members().size();
+        })
+        .def("__iter__", [](const radia_objects::Compound& compound) {
+            return py::iter(compound.Members());
+        });
 
-              Args:
-                  vertices: List of 4 vertex coordinates [[x,y,z], ...]
-                  current_density: Current density vector [Jx, Jy, Jz] in A/m^2
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects::TetrahedronCurrent, Object>(
+        m, "TetrahedronCurrent", "Tetrahedron with a constant current density in A/m^2.")
+        .def(py::init<py::list, py::array_t<double>>(),
+             py::arg("vertices"), py::arg("current_density"));
 
     m.def("ObjWedge", &radia_objects::ObjWedge,
           py::arg("vertices"), py::arg("magnetization"),
@@ -4959,7 +5045,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Field Computation
     // ========================================================================
 
-    m.def("Field", &radia_field::Field,
+    m.def("Field", [](py::handle obj, std::string field_type,
+                       py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+        return radia_field::Field(SourceKey(obj), std::move(field_type), std::move(points));
+    },
           py::arg("obj"), py::arg("field_type"), py::arg("points"),
           R"pbdoc(
               Compute field at single point or multiple points.
@@ -5724,7 +5813,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Field Functions
     // ========================================================================
 
-    m.def("IntegrateField", [](int obj, std::string field,
+    m.def("IntegrateField", [](py::handle obj, std::string field,
                                const py::list& p1, const py::list& p2) -> py::object {
         auto v1 = to_vector(p1.cast<py::object>());
         auto v2 = to_vector(p2.cast<py::object>());
@@ -5745,7 +5834,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 ++i;
         }
         char finite_segment[] = "fin";
-        check_error(RadFldInt(nullptr, &nf, obj, finite_segment, field.data(),
+        check_error(RadFldInt(nullptr, &nf, SourceKey(obj), finite_segment, field.data(),
                               v1.data(), v2.data()));
         int columns = 0, rows = 0;
         const double* result = RadDoubleResultView(nf, &columns, &rows);
@@ -5906,14 +5995,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
     py::class_<SharedRadiaField,
                std::shared_ptr<SharedRadiaField>,
                ngfem::CoefficientFunction>(m, "FieldCoefficient")
-        .def(py::init([](int object, const std::string& field_type,
+        .def(py::init([](py::handle object, const std::string& field_type,
                          std::optional<std::vector<double>> origin,
                          std::optional<std::vector<double>> u_axis,
                          std::optional<std::vector<double>> v_axis,
                          std::optional<std::vector<double>> w_axis,
                          std::optional<double> precision, const std::string& units) {
                  return std::make_shared<SharedRadiaField>(
-                     radia::ngsolve_bridge::CoefficientSource::Retain(object), field_type,
+                     radia::ngsolve_bridge::CoefficientSource::Retain(SourceKey(object)), field_type,
                      std::move(origin), std::move(u_axis), std::move(v_axis), std::move(w_axis),
                      precision, units);
              }),
@@ -5925,6 +6014,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("w_axis") = py::none(),
              py::arg("precision") = py::none(),
              py::arg("units") = "m",
+             py::keep_alive<1, 2>(),
              R"pbdoc(
                  NGSolve CoefficientFunction for Radia field evaluation.
 
