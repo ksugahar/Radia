@@ -10,7 +10,7 @@
 
 ### Python API migration
 
-- Naming phase 1 made 288 implementation names private and removed 78 unused names, including an orphaned supporting type.
+- Naming phase 1 made 285 implementation names private and removed 78 unused names, including an orphaned supporting type.
   - `radia.accelerator_field_validation` removed `compare_integrated_multipole_rows`, `longitudinal_reversal_symmetry`, `project_straight_quadrupole_symmetry`.
   - `radia.analysis` removed `PEECAnalysisSolver.compute_loop_star_from_topology`, `UnifiedAnalysis.compute_wpt_coupling`.
   - `radia.beam_curvilinear` removed `BishopRMFFrame.vector_components`.
