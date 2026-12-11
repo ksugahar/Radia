@@ -64,6 +64,10 @@
 | `vim.FieldFromSolution` / `FieldFromCoupledSolution` / `FieldFromCoupledHysteresis` | `radia.Field(result, "h", points)` |
 | `vim.FieldCoefficientFromSolution` / `VectorPotentialCoefficientFromSolution` | `radia.FieldCoefficient(result, "h")` / `radia.FieldCoefficient(result, "a")` |
 | `vim.PlanarSolve` | Solve through the regular entry on a planar mesh |
+| `Fld` / `RadiaField` | `Field` / `FieldCoefficient` |
+| `kelvin_nu_factor_*` and `kelvin_mu_factor_*` | `KelvinReluctivityFactor` and `KelvinPermeabilityFactor`; select symmetry and set `coefficient=True` for symbolic evaluation |
+| `ObjCnt` | Use `Compound(members)` for owning sources |
+| `UtiDel` / `UtiDelAll` | Release owning objects by dropping their Python references |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
@@ -74,8 +78,12 @@ argument for numeric Kelvin factors, or add `coefficient=True` for NGSolve.
 Planar linear iron accepts a uniform material or a region-to-material
 mapping. Convert susceptibility to relative permeability with
 `mu_r = 1 + chi`, and pass the planar easy direction as a two-component
-unit vector. `Force` and `Torque` accept a `Circle` for solved planar
-linear iron.
+unit vector. `Force` and `Torque` integrate stress on a `Circle` for planar
+sources. Pass `time_average=True` for peak-amplitude phasors.
+
+HACApK retains its H-matrix operators and exposes `HACApKMaxThreads` for its
+thread limit. The unused hierarchical LU arithmetic and the retired standalone
+sample have been removed.
 
 ## 5.5.2
 
