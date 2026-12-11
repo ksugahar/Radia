@@ -64,9 +64,9 @@ Use Build.ps1's current propagation paths, not historical .ccl/plugin recipes.
   performance evidence belongs in validation_test with result JSON; do not
   launch the entire suite merely because compilation finished.
 - Record source SHA, interpreter/runtime versions, target and artifact hashes.
-  Follow release-quad for deployment; every runtime, the build host
-  included, consumes verified radia wheels (only radia-mcp stays editable on
-  the build host).
+  Follow release-quad for deployment; the build host runs a non-editable
+  radia wheel rebuilt automatically from `main`, every other runtime consumes
+  verified release wheels, and only radia-mcp stays editable on the build host.
   MCP client reconnection is separate from file installation.
 
 ## Other distributions

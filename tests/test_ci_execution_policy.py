@@ -310,8 +310,9 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "`radia-gpu` is released after `radia` only with a passing GB200 run at its SHA" in normalized
     assert "There is no Windows GPU distribution" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
-    assert ("Deployment follows release: radia is installed from its verified release wheel everywhere, "
-            "the build host included, never as an editable install") in normalized
+    assert ("Deployment follows release: radia is never an editable install; the build host runs a "
+            "non-editable wheel rebuilt automatically from `main`") in normalized
+    assert "every other host runs the verified release wheel" in normalized
     assert "radia-mcp uses an editable development install on the build host" in normalized
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
