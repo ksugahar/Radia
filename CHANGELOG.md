@@ -63,6 +63,7 @@
 | `vim.MagnetizationSource` | `radia.MagnetizationSource` accepts prescribed magnetization on planar or 3D meshes |
 | `vim.FieldFromSolution` / `FieldFromCoupledSolution` / `FieldFromCoupledHysteresis` | `radia.Field(result, "h", points)` |
 | `vim.FieldCoefficientFromSolution` / `VectorPotentialCoefficientFromSolution` | `radia.FieldCoefficient(result, "h")` / `radia.FieldCoefficient(result, "a")` |
+| `vim.PlanarSolve` | Solve through the regular entry on a planar mesh |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
