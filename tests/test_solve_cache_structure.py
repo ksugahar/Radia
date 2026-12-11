@@ -7,6 +7,7 @@ source_only = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
 pytestmark = pytest.mark.skipif(source_only, reason="requires the native Radia extension")
 if not source_only:
     import radia
+    from radia import _radia_pybind as native
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +20,7 @@ def clean_registry():
 @pytest.mark.parametrize("mutation", ["membership", "transform", "material"])
 def test_solve_rebuilds_interaction_after_structure_change(mutation):
     """Guards: solving after a nested edit uses the final model's interaction."""
-    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    target = native._test_native_extrusion(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
     source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     members = [target] if mutation == "membership" else [target, source]
@@ -50,7 +51,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
 
 def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     """Guards: updating a fixed source refreshes its field and keeps the matrix."""
-    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    target = native._test_native_extrusion(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
     source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     model = radia.ObjCnt([target, source])

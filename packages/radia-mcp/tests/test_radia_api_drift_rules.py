@@ -68,7 +68,7 @@ def test_matsatisofrm_single_nested_ok():
 # ── magnetization that looks like Br (Tesla) instead of A/m ──
 def test_magnetization_tesla_flagged():
     f = _h(check_magnetization_looks_tesla,
-           "g = rad.ObjCylMag([0,0,0],r,h,16,'z',[0,0,1.0])")
+           "g = radia.Hexahedron(vertices,[0,0,1.0])")
     assert len(f) == 1 and f[0]["rule"] == "magnetization-looks-tesla"
 
 

@@ -75,7 +75,7 @@ def test_material_response_handles_repeated_components():
 
 def test_interaction_matrix_requires_build_matrix_handle():
     """Guards: zero is rejected even with an interaction matrix in the cache."""
-    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    target = native._test_native_extrusion(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     radia.MatApl(target, radia.LinearMaterial(1.5))
     interaction = radia.InteractionMatrix(target)
     matrix, dof = interaction.ToDense(), interaction.ndof

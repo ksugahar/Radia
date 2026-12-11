@@ -4,7 +4,7 @@ Cylinders use extruded regular polygons and spheres use stacked disks.
 
 UNITS
 -----
-Magnetization is in A/m (Radia 4.32 ObjRecMag/ObjThckPgn convention).  For a
+Magnetization is in A/m.  For a
 remanence Br [T] pass ``M = Br / mu0`` (mu0 = 4*pi*1e-7), i.e. Br * 7.9577e5.
 
 VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.py):
@@ -16,7 +16,7 @@ VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.
 import math
 import radia
 
-# perpendicular-plane axes for each extrusion axis (ObjThckPgn polygon lives here)
+# Work-plane axes for each extrusion axis
 _PERP = {"z": (0, 1), "x": (1, 2), "y": (2, 0)}
 
 
@@ -24,6 +24,28 @@ def _ngon(cu, cv, R, n):
     """Regular n-gon of circum-radius R centred at (cu, cv) in a 2D plane."""
     return [[cu + R * math.cos(2.0 * math.pi * i / n),
              cv + R * math.sin(2.0 * math.pi * i / n)] for i in range(n)]
+
+
+def _mesh_disk(axial_center, height, polygon, axis, magnetization):
+    from netgen.occ import Axes, OCCGeometry, Pnt, Vec, WorkPlane, X, Y, Z
+    from ngsolve import Mesh
+
+    axis_index = "xyz".index(axis)
+    local_x = _PERP[axis][0]
+    directions = X, Y, Z
+    origin = [0.0, 0.0, 0.0]
+    origin[axis_index] = axial_center - height / 2.0
+    displacement = [0.0, 0.0, 0.0]
+    displacement[axis_index] = height
+    plane = WorkPlane(Axes(Pnt(*origin), n=directions[axis_index],
+                           h=directions[local_x])).MoveTo(*polygon[0])
+    for point in polygon[1:]:
+        plane = plane.LineTo(*point)
+    solid = plane.Close().Face().Extrude(Vec(*displacement))
+    points_u, points_v = zip(*polygon)
+    maxh = max(height, max(points_u) - min(points_u), max(points_v) - min(points_v))
+    mesh = Mesh(OCCGeometry(solid).GenerateMesh(maxh=maxh))
+    return radia.Compound.FromMesh(mesh, magnetization=magnetization)
 
 
 def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
@@ -41,7 +63,7 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
         nseg: number of polygon sides (>= 3).
 
     Returns:
-        Radia object handle.
+        Owning Radia compound.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -51,14 +73,14 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
     iu, iv = _PERP[axis]
     ia = {"x": 0, "y": 1, "z": 2}[axis]
     poly = _ngon(center[iu], center[iv], radius, nseg)
-    return radia.ObjThckPgn(center[ia], height, poly, axis, list(magnetization))
+    return _mesh_disk(center[ia], height, poly, axis, magnetization)
 
 
 def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
     """Solid sphere magnet as a stack of extruded polygonal disks.
 
-    Each z-slice is an ObjThckPgn N-gon of radius sqrt(R^2 - z_mid^2); the stack
-    is wrapped in an ObjCnt.  Staircase error O(1/nz^2) + faceting O(1/nseg^2)
+    Each z-slice is a meshed polygon of radius sqrt(R^2 - z_mid^2). The slices
+    are assembled into an owning Radia compound.  Staircase error O(1/nz^2) + faceting O(1/nseg^2)
     (nz=80, nseg=48 -> ~6e-4 on the centre field).
 
     Args:
@@ -70,7 +92,7 @@ def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
         axis: stacking axis "x" | "y" | "z".
 
     Returns:
-        Radia container (ObjCnt) handle.
+        Owning Radia compound.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -88,6 +110,5 @@ def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
         if rk < 1.0e-9:
             continue
         poly = _ngon(center[iu], center[iv], rk, nseg)
-        disks.append(radia.ObjThckPgn(center[ia] + amid, dz, poly, axis,
-                                    list(magnetization)))
-    return radia.ObjCnt(disks)
+        disks.append(_mesh_disk(center[ia] + amid, dz, poly, axis, magnetization))
+    return radia.Compound(disks)
