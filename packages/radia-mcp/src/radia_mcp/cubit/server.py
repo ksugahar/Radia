@@ -203,7 +203,7 @@ cubit.cmd("block 1 add volume all")
 # Export with curving through cubit_export_vol (radia.cubit_to_netgen)
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = math.pi * R**2 * H
@@ -234,7 +234,7 @@ cubit.cmd("block 1 add volume all")
 
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = 4/3 * math.pi * R**3
@@ -265,7 +265,7 @@ cubit.cmd("block 1 add volume all")
 
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = 2 * math.pi**2 * R_MAJOR * R_MINOR**2
@@ -296,7 +296,7 @@ cubit.cmd("block 1 add volume all")
 
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = 1/3 * math.pi * R_BASE**2 * H
@@ -332,7 +332,7 @@ cubit.cmd("block 1 add volume all")
 
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = math.pi * R**2 * H
@@ -368,7 +368,7 @@ cubit.cmd("block 1 add volume all")
 # Export with curving through cubit_export_vol (radia.cubit_to_netgen)
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 expected_vol = BRICK_SIZE**3 - math.pi * R_HOLE**2 * BRICK_SIZE
@@ -434,7 +434,7 @@ cubit.cmd('block 1 name "domain"')
 # --- Export with curving through cubit_export_vol (radia.cubit_to_netgen) ---
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 # --- Solve Poisson equation ---
@@ -753,6 +753,7 @@ def cubit_check_vol(vol_path: str,
 def cubit_export_vol(journal_path: str,
                      out_path: str,
                      order: int = 2,
+                     refit: bool | None = None,
                      cubit_bin: str = "",
                      worker_python: str = "",
                      timeout_s: float = 1800.0,
@@ -778,6 +779,11 @@ def cubit_export_vol(journal_path: str,
 	    journal_path: Cubit `.jou` that builds, meshes and labels the model.
 	    out_path: New `.vol` path; an existing file is never overwritten.
 	    order: Geometric order (1 = linear, 2..N curved).
+	    refit: Geometric refit of the curving coefficients to the CAD geometry.
+	        Required (True or False, no default) when order >= 3; must be left
+	        unset or False when order <= 2.  It usually helps Cubit meshes;
+	        it can make a mesh worse, so compare both on the mesh when in doubt
+	        (`cubit_lookup("Choosing refit")`).
 	    cubit_bin: Cubit bin directory (default $RADIA_CUBIT_BIN, then discovery).
 	    worker_python: Absolute worker interpreter (default
 	        $RADIA_CUBIT_WORKER_PYTHON, then this server's interpreter).
@@ -804,7 +810,7 @@ def cubit_export_vol(journal_path: str,
 		          "kelvin_sym_y": kelvin_sym_y, "kelvin_sym_z": kelvin_sym_z}
 	try:
 		result = _runner.run_export(journal_path, out_path, int(order),
-		                            refit=int(order) >= 3,
+		                            refit=refit,
 		                            cubit_bin=cubit_bin or None,
 		                            python=worker_python or None,
 		                            periodic=periodic or None,
@@ -1726,7 +1732,7 @@ cubit.cmd('block 1 name "domain"')
 # === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 # === VERIFY ===
@@ -1765,7 +1771,7 @@ cubit.cmd("block 1 add volume all")
 # === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 vol = Integrate(CF(1), mesh)
@@ -1838,7 +1844,7 @@ cubit.cmd('block 1 name "domain"')
 # === EXPORT WITH CURVING (cubit_export_vol, radia.cubit_to_netgen) ===
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order={CURVE_ORDER}, refit=True).
 mesh = Mesh(vol_path)
 
 vol = Integrate(CF(1), mesh)
@@ -2040,14 +2046,14 @@ def get_lint_rules() -> str:
 			'severity': 'HIGH',
 			'description': 'mesh.Curve() on a mesh from vol_mesh.mesh_from_cubit skips the model check, the refit and the periodic copy.',
 			'trigger': 'mesh = Mesh(vol_mesh.mesh_from_cubit(2)); mesh.Curve(3)',
-			'fix': 'vol_mesh.curve(mesh, 3)',
+			'fix': 'vol_mesh.curve(mesh, 3, refit=True)',
 		},
 		{
 			'rule': 'curve-without-export-vol',
 			'severity': 'MODERATE',
 			'description': 'Manual mesh.Curve() is not needed. cubit_export_vol embeds curving in .vol; an in-memory Cubit mesh changes order with vol_mesh.curve.',
 			'trigger': 'mesh.Curve(3) without cubit_export_vol or cubit_to_netgen',
-			'fix': 'cubit_export_vol(journal, "mesh.vol", order=3) then mesh = Mesh("mesh.vol"), or vol_mesh.curve(mesh, 3) on a mesh from vol_mesh.mesh_from_cubit',
+			'fix': 'cubit_export_vol(journal, "mesh.vol", order=3, refit=True) then mesh = Mesh("mesh.vol"), or vol_mesh.curve(mesh, 3, refit=True) on a mesh from vol_mesh.mesh_from_cubit',
 		},
 		{
 			'rule': 'missing-block-names',

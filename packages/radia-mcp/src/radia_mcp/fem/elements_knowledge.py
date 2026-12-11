@@ -140,7 +140,7 @@ mesh.Curve(p)   # geometric refinement matching FE order
 For Cubit-generated mesh:
 ```python
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=3).Save("model.vol")   # exports with curved nodes
+cubit_to_netgen.build(order=3, refit=True).Save("model.vol")   # exports with curved nodes
 ```
 
 ## References (this folder)

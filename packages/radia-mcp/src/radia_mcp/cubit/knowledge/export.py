@@ -83,11 +83,11 @@ The converter writes only `.vol`. Other formats are converted from the checked
 ```python
 # Netgen .vol (recommended for NGSolve FEM computation)
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3, refit=True).
 
 # Netgen .vol supports order 1-5
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=5).
+# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=5, refit=True).
 ```
 
 ## In-memory mesh, curved again at another order
@@ -97,8 +97,9 @@ environment, never the MCP server or Cubit's embedded Python),
 `radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=..., periodic=...)`
 runs the same conversion as `cubit_export_vol` (`radia.cubit_to_netgen.build`)
 and returns the `netgen.meshing.Mesh` instead of writing it. The mesh keeps the Cubit geometry, so
-`vol_mesh.curve(mesh, p)` curves it again (with the geometric refit and the
-periodic coefficient copy) for a p-convergence study without exporting again.
+`vol_mesh.curve(mesh, p, refit=...)` curves it again (with the geometric refit
+when `refit=True`, and the periodic coefficient copy; order >= 3 needs the
+`refit` choice, see `netgen_workflow_guide`, "Choosing refit") for a p-convergence study without exporting again.
 It refuses a mesh whose Cubit model changed since it was built; use
 `vol_mesh.curve`, never NGSolve's `mesh.Curve(p)`, which skips the model
 check, the refit and the periodic copy.
@@ -141,7 +142,7 @@ cubit.cmd('sideset 1 name "outer"')
 
 # Export (surface elements extracted automatically from volume faces)
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "sphere.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "sphere.vol", order=3, refit=True).
 ```
 
 **Note**: `block 2 add tri all` is NOT needed for cubit_export_vol.
@@ -184,7 +185,7 @@ import tempfile
 from ngsolve import Mesh
 vol_path = tempfile.mktemp(suffix='.vol')
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
 mesh = Mesh(vol_path)
 ```
 
@@ -319,7 +320,7 @@ EXPORT_DECISION_GUIDE = """
   cubit.cmd("block 1 add volume all")
   vol_path = tempfile.mktemp(suffix='.vol')
   # Curved .vol export runs outside Cubit: save this model as a journal,
-  # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3).
+  # then call the MCP tool cubit_export_vol(journal_path, "{vol_path}", order=3, refit=True).
   mesh = Mesh(vol_path)
   ```
   Works for ANY geometry shape. No STEP files, no OCC, no SetGeomInfo.

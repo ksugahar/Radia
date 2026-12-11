@@ -282,7 +282,7 @@ edge orientation to be inconsistent.
 import tempfile
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=3).Save(vol_path)
+cubit_to_netgen.build(order=3, refit=True).Save(vol_path)
 mesh = Mesh(vol_path)
 
 # For manual mesh construction (rare), call explicitly:
@@ -513,7 +513,7 @@ NGBEM_CUBIT_WORKFLOW = """
 1. Cubit: Create geometry (torus, cylinder, helix, ...)
 2. Cubit: Tet or hex mesh
 3. Cubit: Define blocks (domain, conductor surface)
-4. Python: cubit_to_netgen.build(order=3).Save("mesh.vol")
+4. Python: cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
 5. Python: ngsolve.bem LaplaceSL -> inductance extraction
 ```
 

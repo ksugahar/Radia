@@ -4856,7 +4856,7 @@ import tempfile
 from ngsolve import Mesh
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=3).Save(vol_path)
+cubit_to_netgen.build(order=3, refit=True).Save(vol_path)
 mesh = Mesh(vol_path)
 # ACIS CallbackGeometry: no STEP, no OCC, no seam problems
 ```
