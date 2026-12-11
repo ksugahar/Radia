@@ -126,7 +126,7 @@ def velocity_from_kinetic_voltage(
     )
 
 
-def uniform_magnetic_trajectory(
+def _uniform_magnetic_trajectory(
     species: ParticleSpecies,
     kinetic_voltage_v: float,
     times_s: object,
@@ -398,7 +398,7 @@ def _momentum_scaled_velocity(
     return SPEED_OF_LIGHT_M_S * scaled / gamma
 
 
-def track_two_momentum_exit_dispersion(
+def _track_two_momentum_exit_dispersion(
     species: ParticleSpecies,
     initial_position_m: Sequence[float],
     nominal_velocity_m_s: Sequence[float],
@@ -570,7 +570,7 @@ def _fit_five_momentum_exit_optics(
     }
 
 
-def track_five_momentum_exit_optics(
+def _track_five_momentum_exit_optics(
     species: ParticleSpecies,
     initial_position_m: Sequence[float],
     nominal_velocity_m_s: Sequence[float],

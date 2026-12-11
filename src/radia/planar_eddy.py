@@ -39,7 +39,7 @@ from radia import MU0 as _MU0
 
 # ---- reduced-potential complex A_z eddy FEM (factored once) --------------------------------------
 
-def eddy_operator(fem_mesh, sigma, freq, order=4, conductor="conductor", dirichlet="outer"):
+def _eddy_operator(fem_mesh, sigma, freq, order=4, conductor="conductor", dirichlet="outer"):
     """Assemble + factor the reduced-A_z eddy system ONCE.  Returns (fes, inv, w).
 
     System (iteration-independent): int grad(u).grad(v) + j w mu0 sigma int_cond u v.  The RHS
@@ -103,7 +103,7 @@ def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app
     """
     _, _, centroids, areas = _extract_geometry(iron_mesh)
     nEl = len(areas)
-    fes, inv, w = eddy_operator(fem_mesh, sigma, freq, order=order, conductor=conductor)
+    fes, inv, w = _eddy_operator(fem_mesh, sigma, freq, order=order, conductor=conductor)
     M = np.zeros((nEl, 2), complex)
     hist = []
     for it in range(maxit):

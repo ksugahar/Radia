@@ -13,10 +13,10 @@ from radia.particle_tracking import (
     TrackingPlane,
     _speed_from_kinetic_voltage,
     track_lorentz_ivp,
-    track_two_momentum_exit_dispersion,
+    _track_two_momentum_exit_dispersion,
     _fit_five_momentum_exit_optics,
-    track_five_momentum_exit_optics,
-    uniform_magnetic_trajectory,
+    _track_five_momentum_exit_optics,
+    _uniform_magnetic_trajectory,
     velocity_from_kinetic_voltage,
 )
 
@@ -45,7 +45,7 @@ def test_uniform_magnetic_orbit_matches_closed_form_and_preserves_energy():
         magnetic_flux_density_t=_uniform_bz,
         relativistic=False,
     )
-    exact = uniform_magnetic_trajectory(
+    exact = _uniform_magnetic_trajectory(
         ELECTRON, 100.0, times, magnetic_flux_density_t=1.0e-3
     )
     np.testing.assert_allclose(result["position_m"], exact["position_m"], atol=2.0e-11)
@@ -56,10 +56,10 @@ def test_uniform_magnetic_orbit_matches_closed_form_and_preserves_energy():
 def test_charge_sign_reverses_magnetic_deflection():
     positron = ParticleSpecies(abs(ELECTRON.charge_c), ELECTRON.mass_kg)
     times = [0.0, 5.0e-9]
-    electron = uniform_magnetic_trajectory(
+    electron = _uniform_magnetic_trajectory(
         ELECTRON, 10.0, times, magnetic_flux_density_t=1.0e-3
     )
-    positive = uniform_magnetic_trajectory(
+    positive = _uniform_magnetic_trajectory(
         positron, 10.0, times, magnetic_flux_density_t=1.0e-3
     )
     assert electron["position_m"][-1, 1] > 0.0
@@ -122,7 +122,7 @@ def test_exit_plane_reports_exact_position_and_velocity():
 
 
 def test_two_momenta_have_zero_exit_dispersion_in_zero_field():
-    result = track_two_momentum_exit_dispersion(
+    result = _track_two_momentum_exit_dispersion(
         ELECTRON,
         (0.0, 0.1, 0.0),
         (2.0, 0.0, 0.0),
@@ -137,7 +137,7 @@ def test_two_momenta_have_zero_exit_dispersion_in_zero_field():
 
 
 def test_two_momentum_exit_dispersion_detects_magnetic_separation():
-    result = track_two_momentum_exit_dispersion(
+    result = _track_two_momentum_exit_dispersion(
         ELECTRON,
         (0.0, 0.0, 0.0),
         (2.0e6, 0.0, 0.0),
@@ -175,7 +175,7 @@ def test_five_momentum_fit_recovers_quadratic_exit_optics():
 
 
 def test_five_momenta_have_zero_exit_optics_in_zero_field():
-    result = track_five_momentum_exit_optics(
+    result = _track_five_momentum_exit_optics(
         ELECTRON,
         (0.0, 0.1, 0.0),
         (2.0, 0.0, 0.0),
@@ -214,7 +214,7 @@ def test_five_momentum_fit_rejects_a_noncanonical_sample_count():
 def test_five_momentum_track_rejects_invalid_offsets_before_tracking(
         offsets, message):
     with pytest.raises(ValueError, match=message):
-        track_five_momentum_exit_optics(
+        _track_five_momentum_exit_optics(
             ELECTRON,
             (0.0, 0.0, 0.0),
             (2.0, 0.0, 0.0),

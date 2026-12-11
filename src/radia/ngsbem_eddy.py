@@ -1664,56 +1664,6 @@ class ShieldBEMSIBC:
         W = MU_0 / (2.0 * self._omega) * np.abs(np.imag(J.conj() @ VJ))
         return W
 
-    def compute_A_scattered(self, obs_points):
-        """Compute vector potential from shield eddy currents at external points.
-
-        A_scat(r) = mu_0/(4*pi) * integral_S J(r')/|r-r'| dS'
-
-        Uses NGSolve Integrate with the solved HDivSurface current distribution.
-        Same approach as compute_vector_potential() in ngsbem_peec.py.
-
-        Must call solve() first.
-
-        Args:
-            obs_points: (N, 3) array of observation points [m]
-
-        Returns:
-            A_scat: (N, 3) complex array of vector potential [T*m]
-        """
-        from ngsolve import GridFunction, x, y, z, sqrt, Integrate
-
-        if not self._solved:
-            raise RuntimeError("Call solve() first")
-
-        obs_points = np.atleast_2d(obs_points)
-        n_obs = len(obs_points)
-        A = np.zeros((n_obs, 3), dtype=complex)
-
-        bnd = self.mesh.Boundaries("surface")
-        fes = self._fes
-
-        active_dofs = self._loop.active_dofs
-
-        for part_label, get_part in [('real', np.real), ('imag', np.imag)]:
-            gf_J = GridFunction(fes)
-            for k in range(len(self._J_full)):
-                gf_J.vec[active_dofs[k]] = float(get_part(self._J_full[k]))
-
-            for i in range(n_obs):
-                rx, ry, rz = obs_points[i]
-                dist = sqrt((x - rx)**2 + (y - ry)**2 + (z - rz)**2 + 1e-30)
-                kernel = 1.0 / dist
-                for comp in range(3):
-                    val = MU_0 / (4 * np.pi) * Integrate(
-                        gf_J[comp] * kernel, self.mesh,
-                        definedon=bnd, order=5)
-                    if part_label == 'real':
-                        A[i, comp] += val
-                    else:
-                        A[i, comp] += 1j * val
-
-        return A
-
     def _precompute_excitation_geometry(self, topology_dict):
         """Precompute geometry-only part of excitation RHS for all filaments.
 

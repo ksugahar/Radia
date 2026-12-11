@@ -1,7 +1,7 @@
 """export_particle_tracks_msh: Lorentz tracks -> GMSH line elements.
 
 The fixture track is the CLOSED-FORM uniform-B orbit from
-radia.particle_tracking.uniform_magnetic_trajectory (numpy only, no
+radia.particle_tracking._uniform_magnetic_trajectory (numpy only, no
 scipy), wrapped in the radia-time-domain-lorentz-track/v1 schema that
 track_lorentz_ivp emits -- so the exporter is tested against exact
 circle geometry, and the schema contract is locked without the 'beam'
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from radia.gmsh_post_export import export_particle_tracks_msh  # noqa: E402
 from radia.particle_tracking import (  # noqa: E402
     ParticleSpecies,
-    uniform_magnetic_trajectory,
+    _uniform_magnetic_trajectory,
 )
 
 QE = 1.602176634e-19
@@ -34,7 +34,7 @@ def _circle_track(n=65, voltage=100.0, bz=1.0e-3):
     omega = abs(ELECTRON.charge_c) * bz / ELECTRON.mass_kg
     period = 2.0 * math.pi / omega
     times = np.linspace(0.0, period, n)
-    closed = uniform_magnetic_trajectory(
+    closed = _uniform_magnetic_trajectory(
         ELECTRON, voltage, times, magnetic_flux_density_t=bz)
     speed2 = np.sum(closed["velocity_m_s"] ** 2, axis=1)
     return {
