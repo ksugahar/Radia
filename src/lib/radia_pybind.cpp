@@ -1304,7 +1304,7 @@ namespace radia_objects_ext {
 /**
  * @brief Create extruded polygon block
  */
-int CreateNativeExtrusion(double xc, double lx, py::list polygon, const std::string& axis, py::array_t<double> magnetization) {
+int ObjThckPgn(double xc, double lx, py::list polygon, const std::string& axis, py::array_t<double> magnetization) {
     std::vector<double> flat_verts;
     for (const auto& pt : polygon) {
         auto coord = to_vector(pt.cast<py::object>());
@@ -1328,6 +1328,23 @@ int CreateNativeExtrusion(double xc, double lx, py::list polygon, const std::str
 
 /**
  * @brief Create cylindrical magnet
+ */
+int ObjCylMag(py::array_t<double> center, double r, double h, int nseg,
+              const std::string& axis, py::array_t<double> magnetization) {
+    auto c = center.unchecked<1>();
+    auto m = magnetization.unchecked<1>();
+    double P[3] = {c(0), c(1), c(2)};
+    double M[3] = {m(0), m(1), m(2)};
+    char a = axis[0];
+
+    int handle = 0;
+    int err = RadObjCylMag(&handle, P, r, h, nseg, a, M);
+    check_error(err);
+    return handle;
+}
+
+/**
+ * @brief Create rectangular current block
  */
 int CreateBoxCurrent(py::array_t<double> center, py::array_t<double> dimensions, py::array_t<double> current_density) {
     auto c = center.unchecked<1>();
@@ -5456,9 +5473,39 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Object Creation
     // ========================================================================
 
-    m.def("_test_native_extrusion", &radia_objects_ext::CreateNativeExtrusion,
-          py::arg("xc"), py::arg("lx"), py::arg("polygon"),
-          py::arg("axis"), py::arg("magnetization"));
+    m.def("ObjThckPgn", &radia_objects_ext::ObjThckPgn,
+          py::arg("xc"), py::arg("lx"), py::arg("polygon"), py::arg("axis"), py::arg("magnetization"),
+          R"pbdoc(
+              Create extruded polygon block.
+
+              Args:
+                  xc: Center position along extrusion axis
+                  lx: Length along extrusion axis
+                  polygon: List of 2D polygon vertices [[y1,z1], [y2,z2], ...]
+                  axis: Extrusion axis ("x", "y", or "z")
+                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
+
+              Returns:
+                  Object handle
+          )pbdoc");
+
+    m.def("ObjCylMag", &radia_objects_ext::ObjCylMag,
+          py::arg("center"), py::arg("r"), py::arg("h"), py::arg("nseg"),
+          py::arg("axis"), py::arg("magnetization"),
+          R"pbdoc(
+              Create cylindrical magnet.
+
+              Args:
+                  center: Center point [x, y, z]
+                  r: Radius
+                  h: Height
+                  nseg: Number of segments (polygonal approximation)
+                  axis: Cylinder axis ("x", "y", or "z")
+                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
+
+              Returns:
+                  Object handle
+          )pbdoc");
 
     using Array = py::array_t<double>;
     py::class_<radia_objects_ext::BoxCurrent, Object>(
