@@ -3023,12 +3023,12 @@ def _bd_shape_to_netgen_solid(bd_shape):
     """
     import os
     import tempfile
-    import build123d as bd
     from netgen.occ import OCCGeometry
+    from radia._b3d_shim import export_brep
     tmp = tempfile.NamedTemporaryFile(suffix=".brep", delete=False)
     tmp.close()
     try:
-        bd.export_brep(bd_shape, tmp.name)
+        export_brep(bd_shape, tmp.name)
         ng_shape = OCCGeometry(tmp.name).shape
     finally:
         try:
