@@ -46,7 +46,7 @@ def test_research_34_dictionary_and_duplicate_response_reduction():
                                       {"tau": 1e-4}) for i in range(3)]
     cfg = active_basis_refit_config(active, n_epochs=1, n_restarts=1)
     model = YAdmittanceURN(freqs, cfg)
-    model.initialize_from_active_bases(active)
+    model._initialize_from_active_bases(active)
     target = model.predict(freqs)
     before = {k: v.clone() for k, v in model.state_dict().items()}
     assert len(redundant_y_bases(model, freqs)) == 3
@@ -83,7 +83,7 @@ def test_equal_time_constants_with_different_exponents_are_not_duplicates():
     active = [YAdmittanceURNActiveBasis(i, 'cole_cole', i, 1, 1,
               {'tau': 1e-4, 'alpha': alpha}) for i, alpha in enumerate([0.1, 0.8])]
     model = YAdmittanceURN(freqs, active_basis_refit_config(active))
-    model.initialize_from_active_bases(active)
+    model._initialize_from_active_bases(active)
     assert redundant_y_bases(model, freqs) == []
 
 
@@ -95,7 +95,7 @@ def test_reduction_ranks_removal_in_fitting_metric_not_magnitude(monkeypatch):
               {'tau': tau}) for i, (tau, gate) in enumerate([(1e-4, 1), (1e-2, 10)])]
     cfg = active_basis_refit_config(active, loss_mode='log_components')
     model = YAdmittanceURN(freqs, cfg)
-    model.initialize_from_active_bases(active)
+    model._initialize_from_active_bases(active)
     target = model.predict(freqs)
     omega = torch.tensor(2*np.pi*freqs, dtype=torch.float64)
     scores = []
@@ -108,7 +108,7 @@ def test_reduction_ranks_removal_in_fitting_metric_not_magnitude(monkeypatch):
     expected = int(np.argmin(scores))
     wrong_importance = np.ones(2)
     wrong_importance[1-expected] = 0.0
-    monkeypatch.setattr(model, 'output_ablation_importance', lambda *args: wrong_importance)
+    monkeypatch.setattr(model, '_output_ablation_importance', lambda *args: wrong_importance)
     _, trace = reduce_y_admittance_urn(model, freqs, target, uncertainty_ohm=1e6,
                                      refit_epochs=1, refit_restarts=1)
     removal = trace['trials'][1]['removed_basis']
@@ -316,7 +316,7 @@ def test_initialize_from_model_embeds_smaller_dictionary_response():
     small = YAdmittanceURN(freqs, small_cfg, z_data=z_true)
     large = YAdmittanceURN(freqs, large_cfg, z_data=z_true)
 
-    large.initialize_from_model(small, extra_gate=1.0e-12)
+    large._initialize_from_model(small, extra_gate=1.0e-12)
 
     np.testing.assert_allclose(large.predict(freqs), small.predict(freqs), rtol=1.0e-8)
 

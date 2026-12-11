@@ -478,7 +478,7 @@ class YAdmittanceURN(nn.Module):
             _initial_raw_constant(2.0, c.q_min, c.q_max, c.n_coil_antiresonance)
         )
 
-    def initialize_from_active_bases(
+    def _initialize_from_active_bases(
         self, active_bases: list[YAdmittanceURNActiveBasis]
     ) -> None:
         """Initialize this attention-free model from selected active bases."""
@@ -602,7 +602,7 @@ class YAdmittanceURN(nn.Module):
                 )
             )
 
-    def initialize_from_model(
+    def _initialize_from_model(
         self,
         source: "YAdmittanceURN",
         *,
@@ -826,7 +826,7 @@ class YAdmittanceURN(nn.Module):
         with torch.no_grad():
             return self(omega).detach().cpu().numpy()
 
-    def output_ablation_importance(
+    def _output_ablation_importance(
         self, freqs_hz: np.ndarray | list[float] | None = None
     ) -> np.ndarray:
         """Return output-ablation importance ``I_i`` for every basis."""
@@ -874,7 +874,7 @@ class YAdmittanceURN(nn.Module):
         """Return bases selected by output ablation."""
 
         cutoff = self.config.active_threshold if threshold is None else float(threshold)
-        importance = self.output_ablation_importance(freqs_hz)
+        importance = self._output_ablation_importance(freqs_hz)
         summaries = self.parameter_summary()
         active: list[YAdmittanceURNActiveBasis] = []
         for item, imp in zip(summaries, importance, strict=True):
@@ -1000,7 +1000,7 @@ def train_y_admittance_urn(
         torch.manual_seed(int(cfg.seed) + 7919 * restart)
         model = YAdmittanceURN(freqs, cfg, z_data=z_arr)
         if warm_start_model is not None:
-            model.initialize_from_model(warm_start_model)
+            model._initialize_from_model(warm_start_model)
         elif restart > 0:
             # The dictionary initialisation is deterministic (log-grid tau,
             # constant gates), so without a perturbation every restart would
@@ -1270,7 +1270,7 @@ def refit_y_admittance_active_bases(
     for restart in range(cfg.n_restarts):
         torch.manual_seed(int(cfg.seed) + 7919 * restart)
         model = YAdmittanceURN(freqs, cfg, z_data=z_arr)
-        model.initialize_from_active_bases(active)
+        model._initialize_from_active_bases(active)
         optimizer = optim.Adam(model.parameters(), lr=cfg.lr)
         history: list[dict[str, float]] = []
         for epoch in range(cfg.n_epochs):
@@ -1295,7 +1295,7 @@ def refit_y_admittance_active_bases(
         if final_value < best_loss:
             best_loss = final_value
             best_model = YAdmittanceURN(freqs, cfg, z_data=z_arr)
-            best_model.initialize_from_active_bases(active)
+            best_model._initialize_from_active_bases(active)
             best_model.load_state_dict(model.state_dict())
             best_history = history
 

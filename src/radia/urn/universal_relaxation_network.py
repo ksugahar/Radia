@@ -38,42 +38,42 @@ from dataclasses import dataclass
 try:
     from .relaxation_basis_library import (
         # Debye family (RC parallel)
-        debye, cole_cole, cole_davidson, havriliak_negami, debye_two_site,
+        debye, cole_cole, cole_davidson, havriliak_negami, _debye_two_site,
         # CPE (RC ladder)
-        cpe, cpe_bounded,
+        cpe, _cpe_bounded,
         # Diffusion (RC ladder)
-        warburg_infinite, warburg_finite, gerischer,
+        _warburg_infinite, _warburg_finite, _gerischer,
         # Transmission line
-        transmission_line_open, transmission_line_short,
+        _transmission_line_open, _transmission_line_short,
         # Skin effect (RL ladder)
-        skin_effect_dowell, skin_effect_cylindrical, multilayer_winding,
+        _skin_effect_dowell, _skin_effect_cylindrical, _multilayer_winding,
         # Magnetic (RL network)
         magnetic_debye, magnetic_cole_cole, two_relaxation_permeability,
         # RLC resonance
-        rlc_series, rlc_parallel, piezoelectric_bvd,
+        _rlc_series, _rlc_parallel, _piezoelectric_bvd,
         # Viscoelastic
-        maxwell_element, voigt_element, standard_linear_solid,
+        _maxwell_element, _voigt_element, _standard_linear_solid,
         # Registry
         BASIS_FUNCTIONS
     )
 except ImportError:  # pragma: no cover - keeps direct script execution usable
     from relaxation_basis_library import (
     # Debye family (RC parallel)
-    debye, cole_cole, cole_davidson, havriliak_negami, debye_two_site,
+    debye, cole_cole, cole_davidson, havriliak_negami, _debye_two_site,
     # CPE (RC ladder)
-    cpe, cpe_bounded,
+    cpe, _cpe_bounded,
     # Diffusion (RC ladder)
-    warburg_infinite, warburg_finite, gerischer,
+    _warburg_infinite, _warburg_finite, _gerischer,
     # Transmission line
-    transmission_line_open, transmission_line_short,
+    _transmission_line_open, _transmission_line_short,
     # Skin effect (RL ladder)
-    skin_effect_dowell, skin_effect_cylindrical, multilayer_winding,
+    _skin_effect_dowell, _skin_effect_cylindrical, _multilayer_winding,
     # Magnetic (RL network)
     magnetic_debye, magnetic_cole_cole, two_relaxation_permeability,
     # RLC resonance
-    rlc_series, rlc_parallel, piezoelectric_bvd,
+    _rlc_series, _rlc_parallel, _piezoelectric_bvd,
     # Viscoelastic
-    maxwell_element, voigt_element, standard_linear_solid,
+    _maxwell_element, _voigt_element, _standard_linear_solid,
     # Registry
     BASIS_FUNCTIONS
     )
@@ -317,7 +317,7 @@ class UniversalRelaxationNetwork(nn.Module):
         nn.init.xavier_uniform_(self.attention_fc2.weight, gain=0.5)
         nn.init.zeros_(self.attention_fc2.bias)
 
-    def compute_attention_weights(self, omega: torch.Tensor) -> torch.Tensor:
+    def _compute_attention_weights(self, omega: torch.Tensor) -> torch.Tensor:
         """
         Compute frequency-dependent attention weights.
 
@@ -371,7 +371,7 @@ class UniversalRelaxationNetwork(nn.Module):
 
         # Compute frequency-dependent attention weights (NEW - reviewer feedback)
         if self.config.use_attention:
-            attention = self.compute_attention_weights(omega)  # [N, n_basis]
+            attention = self._compute_attention_weights(omega)  # [N, n_basis]
             basis_idx = 0  # Track which basis we're on
         else:
             attention = None
@@ -448,7 +448,7 @@ class UniversalRelaxationNetwork(nn.Module):
             Aw = torch.exp(self.warburg_log_Aw)
             weights = self._get_weight(self.warburg_weight_mag, self.warburg_weight_phase)
             for k in range(self.config.n_warburg):
-                basis_contrib = weights[k] * warburg_infinite(omega_norm, Aw[k])
+                basis_contrib = weights[k] * _warburg_infinite(omega_norm, Aw[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -460,7 +460,7 @@ class UniversalRelaxationNetwork(nn.Module):
             tau_g = torch.exp(self.ger_log_tau)
             weights = self._get_weight(self.ger_weight_mag, self.ger_weight_phase)
             for k in range(self.config.n_gerischer):
-                basis_contrib = weights[k] * gerischer(omega_norm, R_g[k], tau_g[k])
+                basis_contrib = weights[k] * _gerischer(omega_norm, R_g[k], tau_g[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -473,7 +473,7 @@ class UniversalRelaxationNetwork(nn.Module):
             C = torch.exp(self.rlc_log_C)
             weights = self._get_weight(self.rlc_weight_mag, self.rlc_weight_phase)
             for k in range(self.config.n_rlc):
-                basis_contrib = weights[k] * rlc_series(omega, R[k], L[k], C[k]) / self.Z_ref
+                basis_contrib = weights[k] * _rlc_series(omega, R[k], L[k], C[k]) / self.Z_ref
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -486,7 +486,7 @@ class UniversalRelaxationNetwork(nn.Module):
             weights = self._get_weight(self.skin_weight_mag, self.skin_weight_phase)
             for k in range(self.config.n_skin_effect):
                 # Skin effect uses physical omega
-                basis_contrib = weights[k] * skin_effect_dowell(omega, R_dc[k], delta[k]) / self.Z_ref
+                basis_contrib = weights[k] * _skin_effect_dowell(omega, R_dc[k], delta[k]) / self.Z_ref
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -563,7 +563,7 @@ class UniversalRelaxationNetwork(nn.Module):
 
         return Z_total * self.Z_ref
 
-    def get_sparsity_loss(self) -> torch.Tensor:
+    def _get_sparsity_loss(self) -> torch.Tensor:
         """L1 penalty on all weight magnitudes (series and parallel branches)."""
         total = torch.tensor(0.0)
 
@@ -721,7 +721,7 @@ def train_urn(
             loss_fit = torch.mean(torch.abs(rel_err) ** 2)
 
             # Sparsity loss
-            loss_sparse = config.sparsity_weight * model.get_sparsity_loss() / Z_ref
+            loss_sparse = config.sparsity_weight * model._get_sparsity_loss() / Z_ref
 
             loss = loss_fit + loss_sparse
 
@@ -889,34 +889,7 @@ class URNEnsemble:
 
         return mean_pred, std_pred
 
-    def predict_interval(self, freqs: np.ndarray,
-                          confidence: float = 0.95) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Predict with confidence intervals.
-
-        Args:
-            freqs: Frequency array (Hz)
-            confidence: Confidence level (default 95%)
-
-        Returns:
-            (mean, lower_bound, upper_bound) for magnitude
-        """
-        mean_pred, std_pred = self.predict(freqs)
-
-        # For magnitude-based intervals
-        mean_mag = np.abs(mean_pred)
-        std_mag = np.abs(std_pred)
-
-        # Approximate confidence interval (assuming normal distribution)
-        from scipy import stats
-        z_score = stats.norm.ppf((1 + confidence) / 2)
-
-        lower = mean_mag - z_score * std_mag
-        upper = mean_mag + z_score * std_mag
-
-        return mean_pred, lower, upper
-
-    def get_mechanism_consensus(self, threshold: float = 0.05) -> Dict[str, Dict]:
+    def _get_mechanism_consensus(self, threshold: float = 0.05) -> Dict[str, Dict]:
         """
         Get consensus on active mechanisms across ensemble.
 
@@ -999,7 +972,7 @@ class URNEnsemble:
         coverage = np.mean(abs_error <= 2 * np.abs(std_pred))
 
         # Mechanism consensus
-        consensus = self.get_mechanism_consensus()
+        consensus = self._get_mechanism_consensus()
 
         return {
             'mean_rel_error': float(np.mean(rel_error)),
@@ -1012,7 +985,7 @@ class URNEnsemble:
         }
 
 
-def train_urn_with_uncertainty(
+def _train_urn_with_uncertainty(
     freqs: np.ndarray,
     Z_data: np.ndarray,
     config: Optional[URNUncertaintyConfig] = None,
@@ -1316,7 +1289,7 @@ class AdaptiveURN:
         }
 
 
-def train_adaptive_urn(
+def _train_adaptive_urn(
     freqs: np.ndarray,
     Z_data: np.ndarray,
     config: Optional[AdaptiveURNConfig] = None,
@@ -1589,43 +1562,6 @@ class HierarchicalURN(nn.Module):
 
         return Z_total
 
-    def forward_cascade(self, omega: torch.Tensor, Z_data: torch.Tensor) -> Tuple[torch.Tensor, Dict]:
-        """
-        Forward pass with cascade residual information.
-
-        Returns both prediction and intermediate residuals for analysis.
-
-        Args:
-            omega: Angular frequency
-            Z_data: Target impedance data (for residual computation)
-
-        Returns:
-            Tuple of (prediction, residuals_dict)
-        """
-        Z_inf = (self.Z_inf_real + 1j * self.Z_inf_imag) * self.Z_ref
-
-        # Level 1
-        Z1 = self.level1(omega)
-        residual1 = Z_data - Z_inf - Z1
-
-        # Level 2: Fit residual from level 1
-        Z2 = self.level2(omega, residual=None)
-        residual2 = residual1 - Z2
-
-        # Level 3: Fit residual from level 2
-        Z3 = self.level3(omega, residual=None)
-        residual3 = residual2 - Z3
-
-        Z_total = Z_inf + Z1 + Z2 + Z3
-
-        residuals = {
-            'level1': residual1,
-            'level2': residual2,
-            'level3': residual3,
-        }
-
-        return Z_total, residuals
-
     def get_level_contributions(self, omega: torch.Tensor) -> Dict[str, np.ndarray]:
         """
         Get individual level contributions.
@@ -1690,7 +1626,7 @@ class HierarchicalURN(nn.Module):
         return active
 
 
-def train_hierarchical_urn(
+def _train_hierarchical_urn(
     freqs: np.ndarray,
     Z_data: np.ndarray,
     config: Optional[HierarchicalURNConfig] = None,
@@ -1809,7 +1745,7 @@ def train_hierarchical_urn(
     return best_model
 
 
-def test_hierarchical_urn():
+def _test_hierarchical_urn():
     """Test Hierarchical URN with multi-scale data."""
     print("\n" + "=" * 70)
     print("Test: Hierarchical URN (Multi-Scale Time Decomposition)")
@@ -1852,7 +1788,7 @@ def test_hierarchical_urn():
         sparsity_weight=0.008,
     )
 
-    model = train_hierarchical_urn(freqs, Z_data, config, verbose=True)
+    model = _train_hierarchical_urn(freqs, Z_data, config, verbose=True)
 
     # Evaluate fit
     omega_torch = torch.tensor(omega, dtype=torch.float64)
@@ -2233,36 +2169,6 @@ class AttentionURN(nn.Module):
 
         return Z_total
 
-    def get_attention_weights(self, omega: torch.Tensor) -> np.ndarray:
-        """Get attention weights at given frequencies."""
-        with torch.no_grad():
-            attn = self.attention(omega)
-            return attn.numpy()
-
-    def get_basis_contributions(self, omega: torch.Tensor) -> Dict[str, np.ndarray]:
-        """
-        Get individual basis contributions at given frequencies.
-
-        Returns dict with frequency array and contribution per basis.
-        """
-        with torch.no_grad():
-            basis_responses = self.basis_bank.get_all_basis_responses(omega)
-            gates = self.attention(omega)
-
-            amplitude = torch.abs(self.basis_amplitude)
-            phase = self.basis_phase
-            scaling = amplitude * torch.exp(1j * phase)
-
-            scaled_bases = basis_responses * scaling.unsqueeze(0)
-            contributions = gates * scaled_bases * self.Z_ref
-
-            return {
-                'frequencies': omega.numpy() / (2 * np.pi),
-                'contributions': contributions.numpy(),
-                'gates': gates.numpy(),
-                'basis_info': self.basis_bank.get_basis_info()
-            }
-
     def get_dominant_bases(self, omega: torch.Tensor, threshold: float = 0.1) -> List[Dict]:
         """
         Get dominant basis functions at each frequency.
@@ -2333,7 +2239,7 @@ class AttentionURN(nn.Module):
             return self(omega).numpy()
 
 
-def train_attention_urn(freqs: np.ndarray, Z_data: np.ndarray,
+def _train_attention_urn(freqs: np.ndarray, Z_data: np.ndarray,
                         config: AttentionURNConfig = None,
                         verbose: bool = True) -> AttentionURN:
     """
@@ -2453,7 +2359,7 @@ def train_attention_urn(freqs: np.ndarray, Z_data: np.ndarray,
     return best_model
 
 
-def test_attention_urn():
+def _test_attention_urn():
     """Test Attention-based URN with frequency-dependent data."""
     print("\n" + "=" * 70)
     print("Test: Attention-based URN (Frequency-Dependent Basis Selection)")
@@ -2508,7 +2414,7 @@ def test_attention_urn():
         attention_entropy_weight=0.001,  # Lower gate penalty
     )
 
-    model = train_attention_urn(freqs, Z_data, config, verbose=True)
+    model = _train_attention_urn(freqs, Z_data, config, verbose=True)
 
     # Evaluate fit
     Z_pred = model.predict(freqs)
@@ -2778,12 +2684,12 @@ class GeneralizedRelaxation(nn.Module):
             torch.zeros(n_elements, dtype=torch.float64)
         )
 
-    def get_alpha(self) -> torch.Tensor:
+    def _get_alpha(self) -> torch.Tensor:
         """Get constrained alpha values."""
         a_min, a_max = self.config.alpha_range
         return a_min + (a_max - a_min) * torch.sigmoid(self.alpha_raw)
 
-    def get_beta(self) -> torch.Tensor:
+    def _get_beta(self) -> torch.Tensor:
         """Get constrained beta values."""
         b_min, b_max = self.config.beta_range
         return b_min + (b_max - b_min) * torch.sigmoid(self.beta_raw)
@@ -2799,8 +2705,8 @@ class GeneralizedRelaxation(nn.Module):
             Complex impedance contribution (n_freq,)
         """
         tau = 10 ** self.log_tau  # (n_elements,)
-        alpha = self.get_alpha()   # (n_elements,)
-        beta = self.get_beta()     # (n_elements,)
+        alpha = self._get_alpha()   # (n_elements,)
+        beta = self._get_beta()     # (n_elements,)
 
         # Z = w / (1 + (j*omega*tau)^alpha)^beta
         omega_tau = omega.unsqueeze(1) * tau.unsqueeze(0)  # (n_freq, n_elements)
@@ -2824,8 +2730,8 @@ class GeneralizedRelaxation(nn.Module):
         """Get learned parameters for each element."""
         params = []
         tau = 10 ** self.log_tau
-        alpha = self.get_alpha()
-        beta = self.get_beta()
+        alpha = self._get_alpha()
+        beta = self._get_beta()
         weights = self.weight_real + 1j * self.weight_imag
 
         for i in range(self.n_elements):
@@ -2872,7 +2778,7 @@ class GeneralizedCPE(nn.Module):
             torch.zeros(n_elements, dtype=torch.float64)
         )
 
-    def get_n(self) -> torch.Tensor:
+    def _get_n(self) -> torch.Tensor:
         """Get constrained n values."""
         n_min, n_max = self.config.n_range
         return n_min + (n_max - n_min) * torch.sigmoid(self.n_raw)
@@ -2888,7 +2794,7 @@ class GeneralizedCPE(nn.Module):
             Complex impedance contribution (n_freq,)
         """
         Q = 10 ** self.log_Q  # (n_elements,)
-        n = self.get_n()       # (n_elements,)
+        n = self._get_n()       # (n_elements,)
 
         # Z = w / (Q * (j*omega)^n)
         omega_expanded = omega.unsqueeze(1)  # (n_freq, 1)
@@ -2909,7 +2815,7 @@ class GeneralizedCPE(nn.Module):
         """Get learned parameters for each element."""
         params = []
         Q = 10 ** self.log_Q
-        n = self.get_n()
+        n = self._get_n()
         weights = self.weight_real + 1j * self.weight_imag
 
         for i in range(self.n_elements):
@@ -2980,7 +2886,7 @@ class LearnableExponentURN(nn.Module):
 
         return active
 
-    def classify_relaxation_type(self, alpha: float, beta: float) -> str:
+    def _classify_relaxation_type(self, alpha: float, beta: float) -> str:
         """Classify relaxation type based on exponents."""
         if abs(alpha - 1.0) < 0.1 and abs(beta - 1.0) < 0.1:
             return "Debye"
@@ -2997,7 +2903,7 @@ class LearnableExponentURN(nn.Module):
 
         for p in self.relaxation.get_parameters():
             if p['weight_magnitude'] > 0.1:
-                relax_type = self.classify_relaxation_type(p['alpha'], p['beta'])
+                relax_type = self._classify_relaxation_type(p['alpha'], p['beta'])
                 f_c = 1 / (2 * np.pi * p['tau'])
                 interpretations.append({
                     'type': relax_type,
@@ -3035,7 +2941,7 @@ class LearnableExponentURN(nn.Module):
             return self(omega).numpy()
 
 
-def train_learnable_exponent_urn(freqs: np.ndarray, Z_data: np.ndarray,
+def _train_learnable_exponent_urn(freqs: np.ndarray, Z_data: np.ndarray,
                                   config: LearnableExponentConfig = None,
                                   verbose: bool = True) -> LearnableExponentURN:
     """Train URN with learnable exponents."""
@@ -3131,7 +3037,7 @@ def train_learnable_exponent_urn(freqs: np.ndarray, Z_data: np.ndarray,
     return best_model
 
 
-def test_learnable_exponent_urn():
+def _test_learnable_exponent_urn():
     """Test Learnable Exponent URN."""
     print("\n" + "=" * 70)
     print("Test: Learnable Exponent URN (Havriliak-Negami Discovery)")
@@ -3171,7 +3077,7 @@ def test_learnable_exponent_urn():
         sparsity_weight=0.003,
     )
 
-    model = train_learnable_exponent_urn(freqs, Z_data, config, verbose=True)
+    model = _train_learnable_exponent_urn(freqs, Z_data, config, verbose=True)
 
     # Evaluate
     Z_pred = model.predict(freqs)
@@ -3230,7 +3136,7 @@ class SymbolicDiscovery:
         self.discovered_components = []
         self.symbolic_expression = None
 
-    def snap_to_known(self, value: float) -> Tuple[float, str, str]:
+    def _snap_to_known(self, value: float) -> Tuple[float, str, str]:
         """
         Snap a value to nearest known physical value.
 
@@ -3264,8 +3170,8 @@ class SymbolicDiscovery:
         if hasattr(self.model, 'relaxation'):
             for p in self.model.relaxation.get_parameters():
                 if p['weight_magnitude'] > 0.1:
-                    alpha_snap, alpha_sym, alpha_meaning = self.snap_to_known(p['alpha'])
-                    beta_snap, beta_sym, beta_meaning = self.snap_to_known(p['beta'])
+                    alpha_snap, alpha_sym, alpha_meaning = self._snap_to_known(p['alpha'])
+                    beta_snap, beta_sym, beta_meaning = self._snap_to_known(p['beta'])
 
                     component = {
                         'type': 'relaxation',
@@ -3297,7 +3203,7 @@ class SymbolicDiscovery:
         if hasattr(self.model, 'cpe'):
             for p in self.model.cpe.get_parameters():
                 if p['weight_magnitude'] > 0.1:
-                    n_snap, n_sym, n_meaning = self.snap_to_known(p['n'])
+                    n_snap, n_sym, n_meaning = self._snap_to_known(p['n'])
 
                     component = {
                         'type': 'cpe',
@@ -3368,7 +3274,7 @@ class SymbolicDiscovery:
 
         return "; ".join(suggestions) if suggestions else "Simple resistor"
 
-    def print_report(self):
+    def _print_report(self):
         """Print human-readable discovery report."""
         print("\n" + "=" * 60)
         print("SYMBOLIC DISCOVERY REPORT")
@@ -3401,7 +3307,7 @@ class SymbolicDiscovery:
         print(f"Overall expression: Z(omega) = {self.symbolic_expression}")
         print(f"\nCircuit suggestion: {self._suggest_circuit()}")
 
-    def to_latex(self) -> str:
+    def _to_latex(self) -> str:
         """Generate LaTeX expression."""
         if not self.discovered_components:
             self.analyze()
@@ -3432,7 +3338,7 @@ class SymbolicDiscovery:
         return "Z(\\omega) = " + " + ".join(latex_terms) if latex_terms else "0"
 
 
-def test_symbolic_discovery():
+def _test_symbolic_discovery():
     """Test symbolic discovery functionality."""
     print("\n" + "=" * 70)
     print("Test: Symbolic Discovery (Automatic Expression Generation)")
@@ -3470,15 +3376,15 @@ def test_symbolic_discovery():
         sparsity_weight=0.005,
     )
 
-    model = train_learnable_exponent_urn(freqs, Z_data, config, verbose=True)
+    model = _train_learnable_exponent_urn(freqs, Z_data, config, verbose=True)
 
     # Symbolic discovery
     discovery = SymbolicDiscovery(model)
-    discovery.print_report()
+    discovery._print_report()
 
     # LaTeX output
     print("\nLaTeX expression:")
-    print(discovery.to_latex())
+    print(discovery._to_latex())
 
     # Evaluate fit
     Z_pred = model.predict(freqs)
@@ -3494,7 +3400,7 @@ def test_symbolic_discovery():
 # TEST FUNCTIONS
 # =============================================================================
 
-def test_ferrite_permeability():
+def _test_ferrite_permeability():
     """Test on ferrite mu(f) data."""
     print("=" * 70)
     print("Test: Ferrite Complex Permeability")
@@ -3534,7 +3440,7 @@ def test_ferrite_permeability():
     print(f"\nFit: max_err = {rel_err.max()*100:.2f}%, mean_err = {rel_err.mean()*100:.2f}%")
 
 
-def test_skin_effect_conductor():
+def _test_skin_effect_conductor():
     """Test on conductor with skin effect."""
     print("\n" + "=" * 70)
     print("Test: Conductor Skin Effect")
@@ -3580,7 +3486,7 @@ def test_skin_effect_conductor():
     print(f"\nFit: max_err = {rel_err.max()*100:.2f}%, mean_err = {rel_err.mean()*100:.2f}%")
 
 
-def test_electrochemistry_diffusion():
+def _test_electrochemistry_diffusion():
     """Test on electrochemical impedance with diffusion."""
     print("\n" + "=" * 70)
     print("Test: Electrochemical Impedance (Randles Circuit)")
@@ -3625,7 +3531,7 @@ def test_electrochemistry_diffusion():
     print(f"\nFit: max_err = {rel_err.max()*100:.2f}%, mean_err = {rel_err.mean()*100:.2f}%")
 
 
-def test_spice_generation():
+def _test_spice_generation():
     """Test SPICE netlist generation."""
     print("\n" + "=" * 70)
     print("Test: SPICE Netlist Generation")
@@ -3650,7 +3556,7 @@ def test_spice_generation():
     print(netlist)
 
 
-def test_uncertainty_quantification():
+def _test_uncertainty_quantification():
     """Test uncertainty quantification with ensemble."""
     print("\n" + "=" * 70)
     print("Test: Uncertainty Quantification")
@@ -3692,7 +3598,7 @@ def test_uncertainty_quantification():
     )
 
     print("\nTraining ensemble...")
-    ensemble = train_urn_with_uncertainty(freqs, Z_noisy, config, verbose=True)
+    ensemble = _train_urn_with_uncertainty(freqs, Z_noisy, config, verbose=True)
 
     # Get predictions with uncertainty
     mean_pred, std_pred = ensemble.predict(freqs)
@@ -3717,7 +3623,7 @@ def test_uncertainty_quantification():
             print(f"    {pname} = {pval:.3e} +/- {pstd:.3e}")
 
 
-def test_adaptive_urn():
+def _test_adaptive_urn():
     """Test Adaptive URN with KAN-like grid refinement."""
     print("\n" + "=" * 70)
     print("Test: Adaptive URN (KAN-like Grid Refinement)")
@@ -3758,7 +3664,7 @@ def test_adaptive_urn():
     )
 
     print("\nTraining Adaptive URN...")
-    adaptive = train_adaptive_urn(freqs, Z_data, config, verbose=True)
+    adaptive = _train_adaptive_urn(freqs, Z_data, config, verbose=True)
 
     # Show refinement history
     summary = adaptive.get_refinement_summary()
@@ -3796,16 +3702,16 @@ if __name__ == '__main__':
     print("Automatic discovery of relaxation mechanisms from impedance data")
     print("=" * 70)
 
-    test_ferrite_permeability()
-    test_skin_effect_conductor()
-    test_electrochemistry_diffusion()
-    test_spice_generation()
-    test_uncertainty_quantification()
-    test_adaptive_urn()       # KAN Priority 1: Adaptive refinement
-    test_hierarchical_urn()   # KAN Priority 2: Hierarchical multi-scale
-    test_attention_urn()      # KAN Priority 3: Attention-based selection
-    test_learnable_exponent_urn()  # KAN Priority 4: Learnable exponents
-    test_symbolic_discovery()      # KAN Priority 5: Symbolic discovery
+    _test_ferrite_permeability()
+    _test_skin_effect_conductor()
+    _test_electrochemistry_diffusion()
+    _test_spice_generation()
+    _test_uncertainty_quantification()
+    _test_adaptive_urn()       # KAN Priority 1: Adaptive refinement
+    _test_hierarchical_urn()   # KAN Priority 2: Hierarchical multi-scale
+    _test_attention_urn()      # KAN Priority 3: Attention-based selection
+    _test_learnable_exponent_urn()  # KAN Priority 4: Learnable exponents
+    _test_symbolic_discovery()      # KAN Priority 5: Symbolic discovery
 
     print("\n" + "=" * 70)
     print("Summary")
