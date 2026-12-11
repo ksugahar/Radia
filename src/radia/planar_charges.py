@@ -38,18 +38,36 @@ class Circle:
         self.radius = radius
 
 
-def _circle_stress(integrate, source, surface):
+def _circle_stress(integrate, source, surface, *, time_average=False):
+    import radia
     from radia.soft_iron import SoftIron
     if not isinstance(surface, Circle):
         raise NotImplementedError("Planar stress integration requires a Circle")
-    if not isinstance(source, SoftIron) or source._planar_material is None:
-        raise NotImplementedError("Circle stress integration requires planar linear SoftIron")
-    if source.result is None:
-        raise ValueError("Solve SoftIron before integrating Maxwell stress")
-    if source._planar_sources:
-        raise NotImplementedError("Circle stress does not yet support independent planar sources")
-    return integrate(source._mesh, source.result["M"], surface.radius,
-                     H_ext=source._planar_applied_field, center=surface.center)
+    if isinstance(source, SoftIron) and source._planar_material is not None:
+        if source.result is None:
+            raise ValueError("Solve SoftIron before integrating Maxwell stress")
+        if not source._planar_sources and not time_average:
+            return integrate(source._mesh, source.result["M"], surface.radius,
+                             H_ext=source._planar_applied_field, center=surface.center)
+    elif not isinstance(source, radia.MagnetizationSource) or source.mesh.dim != 2:
+        raise NotImplementedError("Circle stress requires a solved planar body or planar magnetization")
+
+    angles = np.linspace(0.0, 2.0 * np.pi, 1440, endpoint=False)
+    normals = np.column_stack((np.cos(angles), np.sin(angles)))
+    offsets = surface.radius * normals
+    H = radia.Field(source, "h", offsets + surface.center)
+    if np.iscomplexobj(H) and not time_average:
+        raise ValueError("Phasor stress requires time_average=True")
+    conjugate = H.conj()
+    normal_field = np.einsum("ij,ij->i", conjugate, normals)
+    intensity = np.einsum("ij,ij->i", H, conjugate)
+    traction = (H * normal_field[:, None] - 0.5 * intensity[:, None] * normals).real
+    weight = radia.MU0 * 2.0 * np.pi * surface.radius / len(angles)
+    if time_average:
+        weight *= 0.5
+    if integrate is maxwell_force:
+        return weight * traction.sum(axis=0)
+    return float(weight * np.sum(offsets[:, 0] * traction[:, 1] - offsets[:, 1] * traction[:, 0]))
 
 
 def _gauss01(n):
