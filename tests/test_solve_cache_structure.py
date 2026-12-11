@@ -20,7 +20,7 @@ def clean_registry():
 @pytest.mark.parametrize("mutation", ["membership", "transform", "material"])
 def test_solve_rebuilds_interaction_after_structure_change(mutation):
     """Guards: solving after a nested edit uses the final model's interaction."""
-    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    target = native._analytic_extrusion(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     native._test_native_apply_material(target, radia.LinearMaterial(1.5))
     source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     members = [target] if mutation == "membership" else [target, source]
@@ -51,7 +51,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
 
 def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     """Guards: updating a fixed source refreshes its field and keeps the matrix."""
-    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    target = native._analytic_extrusion(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
     native._test_native_apply_material(target, radia.LinearMaterial(1.5))
     source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     model = native._test_native_compound([target, source])

@@ -4,7 +4,7 @@ Cylinders use extruded regular polygons and spheres use stacked disks.
 
 UNITS
 -----
-Magnetization is in A/m (Radia 4.32 ObjRecMag/ObjThckPgn convention).  For a
+Magnetization is in A/m.  For a
 remanence Br [T] pass ``M = Br / mu0`` (mu0 = 4*pi*1e-7), i.e. Br * 7.9577e5.
 
 VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.py):
@@ -15,8 +15,9 @@ VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.
 
 import math
 import radia
+from ._radia_pybind import _analytic_extrusion
 
-# perpendicular-plane axes for each extrusion axis (ObjThckPgn polygon lives here)
+# Perpendicular-plane axes used by the analytic extrusion.
 _PERP = {"z": (0, 1), "x": (1, 2), "y": (2, 0)}
 
 
@@ -41,7 +42,7 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
         nseg: number of polygon sides (>= 3).
 
     Returns:
-        Radia object handle.
+        Owning Radia object.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -51,14 +52,14 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
     iu, iv = _PERP[axis]
     ia = {"x": 0, "y": 1, "z": 2}[axis]
     poly = _ngon(center[iu], center[iv], radius, nseg)
-    return radia.ObjThckPgn(center[ia], height, poly, axis, list(magnetization))
+    return _analytic_extrusion(center[ia], height, poly, axis, list(magnetization))
 
 
 def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
     """Solid sphere magnet as a stack of extruded polygonal disks.
 
-    Each z-slice is an ObjThckPgn N-gon of radius sqrt(R^2 - z_mid^2); the stack
-    is wrapped in an ObjCnt.  Staircase error O(1/nz^2) + faceting O(1/nseg^2)
+    Each z-slice is an extruded N-gon of radius sqrt(R^2 - z_mid^2); the stack
+    is wrapped in an owning compound.  Staircase error O(1/nz^2) + faceting O(1/nseg^2)
     (nz=80, nseg=48 -> ~6e-4 on the centre field).
 
     Args:
@@ -70,7 +71,7 @@ def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
         axis: stacking axis "x" | "y" | "z".
 
     Returns:
-        Radia container (ObjCnt) handle.
+        Owning Radia compound.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -88,6 +89,6 @@ def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
         if rk < 1.0e-9:
             continue
         poly = _ngon(center[iu], center[iv], rk, nseg)
-        disks.append(radia.ObjThckPgn(center[ia] + amid, dz, poly, axis,
+        disks.append(_analytic_extrusion(center[ia] + amid, dz, poly, axis,
                                     list(magnetization)))
-    return radia.ObjCnt(disks)
+    return radia.Compound(disks)

@@ -136,6 +136,7 @@ protected:
 
 public:
     Object(Object&&) noexcept = default;
+    static Object Adopt(int key) { return Object(key); }
     virtual ~Object() = default;
 
     const py::object& GetMaterial() const noexcept { return material_; }
@@ -1333,7 +1334,7 @@ namespace radia_objects_ext {
 /**
  * @brief Create extruded polygon block
  */
-int ObjThckPgn(double xc, double lx, py::list polygon, const std::string& axis, py::array_t<double> magnetization) {
+Object AnalyticExtrusion(double xc, double lx, py::list polygon, const std::string& axis, py::array_t<double> magnetization) {
     std::vector<double> flat_verts;
     for (const auto& pt : polygon) {
         auto coord = to_vector(pt.cast<py::object>());
@@ -1352,13 +1353,13 @@ int ObjThckPgn(double xc, double lx, py::list polygon, const std::string& axis, 
     int handle = 0;
     int err = RadObjThckPgn(&handle, xc, lx, flat_verts.data(), nv, a, M);
     check_error(err);
-    return handle;
+    return Object::Adopt(handle);
 }
 
 /**
  * @brief Create cylindrical magnet
  */
-int ObjCylMag(py::array_t<double> center, double r, double h, int nseg,
+Object AnalyticCylinder(py::array_t<double> center, double r, double h, int nseg,
               const std::string& axis, py::array_t<double> magnetization) {
     auto c = center.unchecked<1>();
     auto m = magnetization.unchecked<1>();
@@ -1369,7 +1370,7 @@ int ObjCylMag(py::array_t<double> center, double r, double h, int nseg,
     int handle = 0;
     int err = RadObjCylMag(&handle, P, r, h, nseg, a, M);
     check_error(err);
-    return handle;
+    return Object::Adopt(handle);
 }
 
 /**
@@ -5455,39 +5456,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Object Creation
     // ========================================================================
 
-    m.def("ObjThckPgn", &radia_objects_ext::ObjThckPgn,
-          py::arg("xc"), py::arg("lx"), py::arg("polygon"), py::arg("axis"), py::arg("magnetization"),
-          R"pbdoc(
-              Create extruded polygon block.
-
-              Args:
-                  xc: Center position along extrusion axis
-                  lx: Length along extrusion axis
-                  polygon: List of 2D polygon vertices [[y1,z1], [y2,z2], ...]
-                  axis: Extrusion axis ("x", "y", or "z")
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
-
-    m.def("ObjCylMag", &radia_objects_ext::ObjCylMag,
+    m.def("_analytic_extrusion", &radia_objects_ext::AnalyticExtrusion,
+          py::arg("xc"), py::arg("lx"), py::arg("polygon"), py::arg("axis"),
+          py::arg("magnetization"));
+    m.def("_test_analytic_cylinder", &radia_objects_ext::AnalyticCylinder,
           py::arg("center"), py::arg("r"), py::arg("h"), py::arg("nseg"),
-          py::arg("axis"), py::arg("magnetization"),
-          R"pbdoc(
-              Create cylindrical magnet.
-
-              Args:
-                  center: Center point [x, y, z]
-                  r: Radius
-                  h: Height
-                  nseg: Number of segments (polygonal approximation)
-                  axis: Cylinder axis ("x", "y", or "z")
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
+          py::arg("axis"), py::arg("magnetization"));
 
     using Array = py::array_t<double>;
     py::class_<radia_objects_ext::BoxCurrent, Object>(
