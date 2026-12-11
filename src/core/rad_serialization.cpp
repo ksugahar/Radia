@@ -424,9 +424,7 @@ void radTSend::OutFieldCompRes(char* FieldChar, radTField* FieldArray, double* A
 //#ifdef __JAVA__
 #if defined __JAVA__ || defined ALPHA__DLL__ || defined ALPHA__LIB__
 
-	std::vector<double> vTotOutArray(14*Np);
-	double *TotOutArray = vTotOutArray.data();
-	double *t = TotOutArray;
+	std::vector<double> values;
 	int nv = 0;
 
 	radTField* FieldPtr = FieldArray;
@@ -435,7 +433,7 @@ void radTSend::OutFieldCompRes(char* FieldChar, radTField* FieldArray, double* A
 		nv = 0;
 		if(ArgArray != nullptr) // Argument Needed
 		{
-			*(t++) = ArgArray[i]; nv++;
+			values.push_back(ArgArray[i]); nv++;
 		}
 
 		while(*BufChar != '\0') 
@@ -443,49 +441,48 @@ void radTSend::OutFieldCompRes(char* FieldChar, radTField* FieldArray, double* A
 			char* BufChar_p_1 = BufChar+1;
 			if(*(BufChar)=='B' || *(BufChar)=='b')
 			{
-				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { *(t++) = FieldPtr->B.x; nv++;}
-				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { *(t++) = FieldPtr->B.y; nv++;}
-				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { *(t++) = FieldPtr->B.z; nv++;}
-				else { *(t++) = FieldPtr->B.x; *(t++) = FieldPtr->B.y; *(t++) = FieldPtr->B.z; nv += 3;}
+				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { values.push_back(FieldPtr->B.x); nv++;}
+				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { values.push_back(FieldPtr->B.y); nv++;}
+				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { values.push_back(FieldPtr->B.z); nv++;}
+				else { values.push_back(FieldPtr->B.x); values.push_back(FieldPtr->B.y); values.push_back(FieldPtr->B.z); nv += 3;}
 			}
 			else if(*(BufChar)=='H' || *(BufChar)=='h')
 			{
-				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { *(t++) = FieldPtr->H.x; nv++;}
-				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { *(t++) = FieldPtr->H.y; nv++;}
-				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { *(t++) = FieldPtr->H.z; nv++;}
-				else { *(t++) = FieldPtr->H.x; *(t++) = FieldPtr->H.y; *(t++) = FieldPtr->H.z; nv += 3;}
+				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { values.push_back(FieldPtr->H.x); nv++;}
+				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { values.push_back(FieldPtr->H.y); nv++;}
+				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { values.push_back(FieldPtr->H.z); nv++;}
+				else { values.push_back(FieldPtr->H.x); values.push_back(FieldPtr->H.y); values.push_back(FieldPtr->H.z); nv += 3;}
 			}
 			else if(*(BufChar)=='A' || *(BufChar)=='a')
 			{
-				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { *(t++) = FieldPtr->A.x; nv++;}
-				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { *(t++) = FieldPtr->A.y; nv++;}
-				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { *(t++) = FieldPtr->A.z; nv++;}
-				else { *(t++) = FieldPtr->A.x; *(t++) = FieldPtr->A.y; *(t++) = FieldPtr->A.z; nv += 3;}
+				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { values.push_back(FieldPtr->A.x); nv++;}
+				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { values.push_back(FieldPtr->A.y); nv++;}
+				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { values.push_back(FieldPtr->A.z); nv++;}
+				else { values.push_back(FieldPtr->A.x); values.push_back(FieldPtr->A.y); values.push_back(FieldPtr->A.z); nv += 3;}
 			}
 			else if(*(BufChar)=='M' || *(BufChar)=='m')
 			{
-				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { *(t++) = FieldPtr->M.x; nv++;}
-				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { *(t++) = FieldPtr->M.y; nv++;}
-				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { *(t++) = FieldPtr->M.z; nv++;}
-				else { *(t++) = FieldPtr->M.x; *(t++) = FieldPtr->M.y; *(t++) = FieldPtr->M.z; nv += 3;}
+				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { values.push_back(FieldPtr->M.x); nv++;}
+				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { values.push_back(FieldPtr->M.y); nv++;}
+				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { values.push_back(FieldPtr->M.z); nv++;}
+				else { values.push_back(FieldPtr->M.x); values.push_back(FieldPtr->M.y); values.push_back(FieldPtr->M.z); nv += 3;}
 			}
 			else if(*(BufChar)=='J' || *(BufChar)=='j')
 			{
-				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { *(t++) = FieldPtr->J.x; nv++;}
-				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { *(t++) = FieldPtr->J.y; nv++;}
-				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { *(t++) = FieldPtr->J.z; nv++;}
-				else { *(t++) = FieldPtr->J.x; *(t++) = FieldPtr->J.y; *(t++) = FieldPtr->J.z; nv += 3;}
+				if(*BufChar_p_1=='x' || *BufChar_p_1=='X') { values.push_back(FieldPtr->J.x); nv++;}
+				else if(*BufChar_p_1=='y' || *BufChar_p_1=='Y') { values.push_back(FieldPtr->J.y); nv++;}
+				else if(*BufChar_p_1=='z' || *BufChar_p_1=='Z') { values.push_back(FieldPtr->J.z); nv++;}
+				else { values.push_back(FieldPtr->J.x); values.push_back(FieldPtr->J.y); values.push_back(FieldPtr->J.z); nv += 3;}
 			}
-			else if(*(BufChar)=='P' || *(BufChar)=='p')	{ *(t++) = FieldPtr->Phi; nv++;}
+			else if(*(BufChar)=='P' || *(BufChar)=='p')	{ values.push_back(FieldPtr->Phi); nv++;}
 			BufChar++;
 		}
 		FieldPtr++;
 		BufChar = ActualInitCharPtr;
 	}
 	int Dims[] = { nv, Np};
-	MultiDimArrayOfDouble(TotOutArray, Dims, 2);
+	MultiDimArrayOfDouble(values.data(), Dims, 2);
 
-	// RAII: automatic cleanup via vTotOutArray
 #endif
 }
 
@@ -510,8 +507,8 @@ void radTSend::OutFieldIntCompRes(char* FieldIntChar, radTField* FieldArray, dou
 			   (((*BufChar == 'X') || (*BufChar == 'x') ||
 			     (*BufChar == 'Y') || (*BufChar == 'y') ||
 				 (*BufChar == 'Z') || (*BufChar == 'z')) &&
-				(*BufCharPrev != 'B') && (*BufCharPrev != 'b') &&
-				(*BufCharPrev != 'H') && (*BufCharPrev != 'h'))) ItemCount++;
+				(!BufCharPrev || (*BufCharPrev != 'B' && *BufCharPrev != 'b' &&
+				 *BufCharPrev != 'H' && *BufCharPrev != 'h')))) ItemCount++;
 
 			if((*BufChar == 'I') || (*BufChar == 'i')) I_used = 1;
 			BufCharPrev = BufChar;
@@ -534,13 +531,8 @@ void radTSend::OutFieldIntCompRes(char* FieldIntChar, radTField* FieldArray, dou
 
 #if defined __JAVA__ || defined ALPHA__DLL__ || defined ALPHA__LIB__
 
-	//double TotOutArray[10];
-	//double *t = TotOutArray;
-	//int nv = 0;
 
-	std::vector<double> vTotOutArray(10*Np);
-	double *TotOutArray = vTotOutArray.data();
-	double *t = TotOutArray;
+	std::vector<double> values;
 	int nv = 0;
 
 	radTField* FieldPtr = FieldArray;
@@ -549,65 +541,62 @@ void radTSend::OutFieldIntCompRes(char* FieldIntChar, radTField* FieldArray, dou
 		nv = 0;
 		if(ArgArray != nullptr) // Argument Needed
 		{
-			*(t++) = ArgArray[i]; nv++;
+			values.push_back(ArgArray[i]); nv++;
 		}
 
 		while(*BufChar != '\0') 
 		{
 			char* BufChar_pl_1 = BufChar+1;
-			char* BufChar_mi_1 = BufChar-1;
+			const char previous = BufChar == ActualInitCharPtr ? '\0' : BufChar[-1];
 
 			if((*BufChar =='I') || (*BufChar == 'i'))
 			{
-				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { *(t++) = FieldPtr->Ib.x; nv++;}
-				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { *(t++) = FieldPtr->Ib.y; nv++;}
-				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { *(t++) = FieldPtr->Ib.z; nv++;}
+				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { values.push_back(FieldPtr->Ib.x); nv++;}
+				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { values.push_back(FieldPtr->Ib.y); nv++;}
+				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { values.push_back(FieldPtr->Ib.z); nv++;}
 				else if((*BufChar_pl_1 != 'B') && (*BufChar_pl_1 != 'b') &&
 					(*BufChar_pl_1 != 'H') && (*BufChar_pl_1 != 'h') &&
 					(*BufChar_pl_1 != 'X') && (*BufChar_pl_1 != 'x') &&
 					(*BufChar_pl_1 != 'Y') && (*BufChar_pl_1 != 'y') &&
 					(*BufChar_pl_1 != 'Z') && (*BufChar_pl_1 != 'z')) 
-				{ *(t++) = FieldPtr->Ib.x; *(t++) = FieldPtr->Ib.y; *(t++) = FieldPtr->Ib.z; nv += 3; break;}
+				{ values.push_back(FieldPtr->Ib.x); values.push_back(FieldPtr->Ib.y); values.push_back(FieldPtr->Ib.z); nv += 3; break;}
 			}
 			else if((*BufChar == 'B') || (*BufChar == 'b'))
 			{
-				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { *(t++) = FieldPtr->Ib.x; nv++;}
-				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { *(t++) = FieldPtr->Ib.y; nv++;}
-				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { *(t++) = FieldPtr->Ib.z; nv++;}
-				else { *(t++) = FieldPtr->Ib.x; *(t++) = FieldPtr->Ib.y; *(t++) = FieldPtr->Ib.z; nv += 3;}
+				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { values.push_back(FieldPtr->Ib.x); nv++;}
+				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { values.push_back(FieldPtr->Ib.y); nv++;}
+				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { values.push_back(FieldPtr->Ib.z); nv++;}
+				else { values.push_back(FieldPtr->Ib.x); values.push_back(FieldPtr->Ib.y); values.push_back(FieldPtr->Ib.z); nv += 3;}
 			}
 			else if((*BufChar == 'H') || (*BufChar == 'h'))
 			{
-				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { *(t++) = FieldPtr->Ih.x; nv++;}
-				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { *(t++) = FieldPtr->Ih.y; nv++;}
-				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { *(t++) = FieldPtr->Ih.z; nv++;}
-				else { *(t++) = FieldPtr->Ih.x; *(t++) = FieldPtr->Ih.y; *(t++) = FieldPtr->Ih.z; nv += 3;}
+				if((*BufChar_pl_1 == 'X') || (*BufChar_pl_1 == 'x')) { values.push_back(FieldPtr->Ih.x); nv++;}
+				else if((*BufChar_pl_1 == 'Y') || (*BufChar_pl_1 == 'y')) { values.push_back(FieldPtr->Ih.y); nv++;}
+				else if((*BufChar_pl_1 == 'Z') || (*BufChar_pl_1 == 'z')) { values.push_back(FieldPtr->Ih.z); nv++;}
+				else { values.push_back(FieldPtr->Ih.x); values.push_back(FieldPtr->Ih.y); values.push_back(FieldPtr->Ih.z); nv += 3;}
 			}
 			else if(((*BufChar == 'X') || (*BufChar == 'x')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
-				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) { *(t++) = FieldPtr->Ib.x; nv++;}
+				(previous != 'I') && (previous != 'i') &&
+				(previous != 'B') && (previous != 'b') &&
+				(previous != 'H') && (previous != 'h')) { values.push_back(FieldPtr->Ib.x); nv++;}
 			else if(((*BufChar == 'Y') || (*BufChar == 'y')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
-				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) { *(t++) = FieldPtr->Ib.y; nv++;}
+				(previous != 'I') && (previous != 'i') &&
+				(previous != 'B') && (previous != 'b') &&
+				(previous != 'H') && (previous != 'h')) { values.push_back(FieldPtr->Ib.y); nv++;}
 			else if(((*BufChar == 'Z') || (*BufChar == 'z')) &&
-				(*BufChar_mi_1 != 'I') && (*BufChar_mi_1 != 'i') &&
-				(*BufChar_mi_1 != 'B') && (*BufChar_mi_1 != 'b') &&
-				(*BufChar_mi_1 != 'H') && (*BufChar_mi_1 != 'h')) { *(t++) = FieldPtr->Ib.z; nv++;}
+				(previous != 'I') && (previous != 'i') &&
+				(previous != 'B') && (previous != 'b') &&
+				(previous != 'H') && (previous != 'h')) { values.push_back(FieldPtr->Ib.z); nv++;}
 				BufChar++;
 		}
 		FieldPtr++;
 		BufChar = ActualInitCharPtr;
 	}
 
-	//int Dims[] = { nv};
-	//MultiDimArrayOfDouble(TotOutArray, Dims, 1);
 
 	int Dims[] = { nv, Np};
-	MultiDimArrayOfDouble(TotOutArray, Dims, 2);
+	MultiDimArrayOfDouble(values.data(), Dims, 2);
 
-	// RAII: automatic cleanup via vTotOutArray
 #endif
 }
 
@@ -666,8 +655,7 @@ void radTSend::OutMagnetizCompRes(char* MagnChar, TVector3d& M_vect)
 //#ifdef __JAVA__
 #if defined __JAVA__ || defined ALPHA__DLL__ || defined ALPHA__LIB__
 
-	double TotOutArray[10];
-	double *t = TotOutArray;
+	std::vector<double> values;
 	int nv = 0;
 
 	while (*BufChar != '\0') 
@@ -678,15 +666,15 @@ void radTSend::OutMagnetizCompRes(char* MagnChar, TVector3d& M_vect)
 			if((*(BufChar_pl_1)!='x') && (*(BufChar_pl_1)!='X') &&
 			   (*(BufChar_pl_1)!='y') && (*(BufChar_pl_1)!='Y') &&
 			   (*(BufChar_pl_1)!='z') && (*(BufChar_pl_1)!='Z'))
-			{ *(t++) = M_vect.x; *(t++) =M_vect.y; *(t++) = M_vect.z; nv += 3;}
+			{ values.push_back(M_vect.x); values.push_back(M_vect.y); values.push_back(M_vect.z); nv += 3;}
 		}
-		else if((*(BufChar)=='X') || (*(BufChar)=='x')) { *(t++) = M_vect.x; nv++;}
-		else if((*(BufChar)=='Y') || (*(BufChar)=='y')) { *(t++) = M_vect.y; nv++;}
-		else if((*(BufChar)=='Z') || (*(BufChar)=='z')) { *(t++) = M_vect.z; nv++;}
+		else if((*(BufChar)=='X') || (*(BufChar)=='x')) { values.push_back(M_vect.x); nv++;}
+		else if((*(BufChar)=='Y') || (*(BufChar)=='y')) { values.push_back(M_vect.y); nv++;}
+		else if((*(BufChar)=='Z') || (*(BufChar)=='z')) { values.push_back(M_vect.z); nv++;}
 		BufChar++;
 	}
 	int Dims[] = { nv};
-	MultiDimArrayOfDouble(TotOutArray, Dims, 1);
+	MultiDimArrayOfDouble(values.data(), Dims, 1);
 #endif
 }
 
