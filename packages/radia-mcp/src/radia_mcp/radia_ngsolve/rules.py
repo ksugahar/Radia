@@ -903,9 +903,9 @@ def check_hardcoded_absolute_paths(filepath: str, lines: List[str]) -> List[Dict
 
 
 check_removed_fldunits = _line_pattern_rule(
-    "check_removed_fldunits", "HIGH: rad.FldUnits() has been removed.",
+    "check_removed_fldunits", "HIGH: radia.FldUnits() has been removed.",
     r'(?:rad\.)?FldUnits\s*\(', 'HIGH', 'removed-fldunits',
-    'rad.FldUnits() removed. Radia always uses meters.', skip_comments=True)
+    'radia.FldUnits() removed. Radia always uses meters.', skip_comments=True)
 
 
 check_removed_fldbatch = _line_pattern_rule(
