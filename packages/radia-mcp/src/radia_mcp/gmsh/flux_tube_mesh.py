@@ -56,7 +56,7 @@ from typing import Callable
 import numpy as np
 from numpy.typing import NDArray
 
-from .field_lines import trace_field_lines
+from radia.field_lines import trace_field_lines
 
 STATUS = "experimental"
 EPS = 1e-9
@@ -1000,7 +1000,7 @@ def write_flux_tube_msh(path, mesh: FluxTubeMesh, length_scale: float = 1.0) -> 
     """Write the tubes as a Gmsh MSH 4.2 file: one volume entity per tube, physical group
     "flux_tubes", element data "tube" (the seed cell). Coordinates are divided by
     length_scale (1e-3 writes millimetres)."""
-    from .gmsh_post_export import (DataField, ElementBlock, Entity, NodeBlock, PayloadV42,
+    from radia.gmsh_post_export import (DataField, ElementBlock, Entity, NodeBlock, PayloadV42,
                                    PhysicalGroup, _emit_v42_msh)
     payload = PayloadV42(groups=[PhysicalGroup(3, 1, "flux_tubes")])
     pts = np.asarray(mesh.nodes_m, float) / float(length_scale)
