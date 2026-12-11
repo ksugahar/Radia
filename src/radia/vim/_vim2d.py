@@ -359,7 +359,10 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     if isinstance(mu_r, dict):
         regions = [element.mat for element in mesh.Elements(ng.VOL)]
         susceptibility = per_region_chi(regions, mu_r)
-        m = body.solve_weighted(1.0 / susceptibility, mu_ext)
+        if np.all(susceptibility == susceptibility[0]):
+            m = body.solve_linear(susceptibility[0], mu_ext)
+        else:
+            m = body.solve_weighted(1.0 / susceptibility, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     elif mu_r is not None:
         if not mu_r > 1.0:
