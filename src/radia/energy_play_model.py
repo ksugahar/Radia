@@ -11,10 +11,10 @@ components, enabling:
 Reference: docs/research/ENERGY_BASED_B_INPUT_DERIVATION.md
 
 Usage:
-    from radia.hysteresis_io import load_hys, build_shape_functions
+    from radia.hysteresis_io import _load_hys, build_shape_functions
     from radia.energy_play_model import EnergyBasedPlayModel
 
-    loops = load_hys("material.hys")
+    loops = _load_hys("material.hys")
     eta, f_k_tables, _ = build_shape_functions(loops)
     model = EnergyBasedPlayModel(eta, f_k_tables)
 

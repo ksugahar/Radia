@@ -26,7 +26,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import _add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, _depth_controls
 
 import numpy as np
 
@@ -1891,7 +1891,7 @@ def main():
             peec_nhinc=args.peec_nhinc,
             peec_n_peri=args.peec_n_peri,
             esim_per_panel=args.esim_per_panel,
-            esim_cell_controls=depth_controls(args),
+            esim_cell_controls=_depth_controls(args),
             Backend=args.backend,
         )
 

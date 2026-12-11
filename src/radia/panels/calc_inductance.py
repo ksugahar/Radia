@@ -49,7 +49,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import _add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, _depth_controls
 
 import numpy as np
 
@@ -1478,7 +1478,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # cylindrical workpiece slice of radius `half_thickness`.
         # The converged H0=5 A/m seed initializes the outer Karl loop.
         esim_solver = mat_wp.create_esim_solver(
-            args.frequency, args.half_thickness, geometry='cylinder', **depth_controls(args))
+            args.frequency, args.half_thickness, geometry='cylinder', **_depth_controls(args))
         from radia.esim_cell_problem import require_esim_converged
         seed_started = time.perf_counter()
         seed_result = require_esim_converged(
@@ -2225,7 +2225,7 @@ def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
     material = EMMaterial(name='wp', sigma=args.sigma, mu_r=args.mu_r,
                           bh_curve=load_bh_file(args.bh_file))
     cell = material.create_esim_solver(args.frequency, args.half_thickness,
-                                      geometry='cylinder', **depth_controls(args))
+                                      geometry='cylinder', **_depth_controls(args))
     seed = complex(require_esim_converged(cell.solve(5.), 'Strong ESIM seed')['Z'])
     evaluator = PanelESIMEvaluator(cell, mode=(getattr(args, 'esim_panel_evaluator', None) or 'table'),
         interpolation_tol=float(args.esim_tol)/10,

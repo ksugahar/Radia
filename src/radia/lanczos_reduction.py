@@ -833,7 +833,7 @@ class LoopStarMagneticPRIMA:
         self.tol = tol
         self.lanczos = LanczosReducer(tol=tol)
 
-    def reduce_full_system(self,
+    def _reduce_full_system(self,
                            L: np.ndarray, R: np.ndarray, P: np.ndarray,
                            K_LS: np.ndarray, K_LM: np.ndarray, Z_MM: np.ndarray,
                            port_indices: List[int] = None,
@@ -961,7 +961,7 @@ class LoopStarMagneticPRIMA:
             [-K_ML_red          0           Z_MM_red   ] [M  ]   [0]
 
         Parameters:
-            reduced: Output from reduce_full_system()
+            reduced: Output from _reduce_full_system()
             s: Complex frequency
 
         Returns:
@@ -1024,7 +1024,7 @@ class LoopStarMagneticPRIMA:
         Compute port impedance over frequency range.
 
         Parameters:
-            reduced: Output from reduce_full_system()
+            reduced: Output from _reduce_full_system()
             frequencies: Array of frequencies [Hz]
 
         Returns:
@@ -1193,7 +1193,7 @@ def _demo_loop_star_magnetic_prima():
     print("-" * 65)
 
     for k_L, k_S, k_M in [(5, 3, 3), (10, 5, 5), (15, 8, 8), (20, 10, 10)]:
-        reduced = prima.reduce_full_system(
+        reduced = prima._reduce_full_system(
             L, R, P, K_LS, K_LM, Z_MM,
             k_L=k_L, k_S=k_S, k_M=k_M
         )
@@ -1211,7 +1211,7 @@ def _demo_loop_star_magnetic_prima():
 
     # Detailed comparison
     print("\n--- Frequency Response (k_L=15, k_S=8, k_M=8) ---")
-    reduced = prima.reduce_full_system(L, R, P, K_LS, K_LM, Z_MM, k_L=15, k_S=8, k_M=8)
+    reduced = prima._reduce_full_system(L, R, P, K_LS, K_LM, Z_MM, k_L=15, k_S=8, k_M=8)
     Z_red = prima._compute_impedance_sweep(reduced, frequencies)
 
     test_freqs = [f_res_actual * 0.5, f_res_actual, f_res_actual * 2]

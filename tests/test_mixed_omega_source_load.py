@@ -291,7 +291,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
 
     monkeypatch.setattr(kelvin, "project_source_total_hodge", hodge)
     monkeypatch.setattr(kelvin, "project_source_interface_potential", stop)
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "validate_mesh_labels",
+    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
                         lambda self, *args: None)
     domain = StaticElectromagnetMixedDomain(
         reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
@@ -331,7 +331,7 @@ def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit,
         raise RuntimeError("surface_flux Hodge projection: boundary tangential residual 0.2")
 
     monkeypatch.setattr(kelvin, "project_source_total_hodge", hodge)
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "validate_mesh_labels",
+    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
                         lambda self, *args: None)
     domain = StaticElectromagnetMixedDomain(
         reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))

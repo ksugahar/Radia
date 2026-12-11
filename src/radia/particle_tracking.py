@@ -85,7 +85,7 @@ class TrackingPlane:
         return normal / np.linalg.norm(normal)
 
 
-def speed_from_kinetic_voltage(
+def _speed_from_kinetic_voltage(
     species: ParticleSpecies,
     kinetic_voltage_v: float,
     *,
@@ -121,7 +121,7 @@ def velocity_from_kinetic_voltage(
     norm = float(np.linalg.norm(unit))
     if norm == 0.0:
         raise ValueError("direction must be nonzero")
-    return unit / norm * speed_from_kinetic_voltage(
+    return unit / norm * _speed_from_kinetic_voltage(
         species, kinetic_voltage_v, relativistic=relativistic
     )
 
@@ -140,7 +140,7 @@ def uniform_magnetic_trajectory(
     bz = float(magnetic_flux_density_t)
     if not np.isfinite(bz) or bz == 0.0:
         raise ValueError("magnetic_flux_density_t must be finite and nonzero")
-    speed = speed_from_kinetic_voltage(
+    speed = _speed_from_kinetic_voltage(
         species, kinetic_voltage_v, relativistic=False
     )
     omega = -species.charge_c * bz / species.mass_kg
@@ -484,7 +484,7 @@ def track_two_momentum_exit_dispersion(
     }
 
 
-def fit_five_momentum_exit_optics(
+def _fit_five_momentum_exit_optics(
     relative_momentum_offsets: Sequence[float],
     transverse_positions_m: Sequence[float],
     transverse_angles_rad: Sequence[float],
@@ -678,7 +678,7 @@ def track_five_momentum_exit_optics(
         )
         tracks.append(track)
 
-    result = fit_five_momentum_exit_optics(
+    result = _fit_five_momentum_exit_optics(
         offsets,
         positions,
         angles,

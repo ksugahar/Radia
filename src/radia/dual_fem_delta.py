@@ -101,7 +101,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
     import ngsolve as ng
     from netgen import occ
     from radia.dual_fem_geometry import (_audit_curved_kelvin_mesh, _curve_analytic_ellipsoid,
-                                         ellipsoid_boundary_residuals)
+                                         _ellipsoid_boundary_residuals)
     from radia.kelvin_geometry import add_kelvin_exterior_domain, ground_kelvin_scalar_mesh
 
     started = perf_counter()
@@ -156,7 +156,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
         mesh.Curve(curve_order)
     audit = _audit_curved_kelvin_mesh(
         mesh, offset, radius, deformation_order=curve_order if vol_path else None)
-    audit["boundary_levelset_rms"] = ellipsoid_boundary_residuals(
+    audit["boundary_levelset_rms"] = _ellipsoid_boundary_residuals(
         mesh, axes, offset, radius, integration_order)
     if audit["failed_tetrahedra_by_material"]:
         raise ValueError(f"Folded or singular tetrahedra: {audit['failed_tetrahedra_by_material']}")

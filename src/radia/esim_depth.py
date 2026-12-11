@@ -14,7 +14,7 @@ def _add_depth_arguments(parser):
                         help='Maximum ESIM probe mesh nodes; unresolved cells fail')
 
 
-def depth_controls(args):
+def _depth_controls(args):
     return dict(cell_max_iter=getattr(args, 'esim_cell_max_iter', 200),
                 mesh_tol=getattr(args, 'esim_cell_mesh_tol', 1e-3),
                 max_nodes=getattr(args, 'esim_cell_max_nodes', 32769))
@@ -30,7 +30,7 @@ def depth_mesh(length, delta, count, cylinder=False):
     return length - depth[::-1] if cylinder else depth
 
 
-def linear_cell(solver, H0, mu):
+def _linear_cell(solver, H0, mu):
     """Conservative nonuniform control volumes, row scaled before band solve.
 
     exp(+i omega t): -rho div(grad H) + i omega mu H = 0.

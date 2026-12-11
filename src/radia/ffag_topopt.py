@@ -466,7 +466,7 @@ def validate_ffag_cyclic_sector_contract(
         count, antiperiodic, crosses, formulation, identified, paired, mode)
 
 
-def expand_ffag_cyclic_coil_source(
+def _expand_ffag_cyclic_coil_source(
         sector_source: CoilBuilderHDivSource,
         contract: FFAGCyclicSectorContract) -> CoilBuilderHDivSource:
     """Materialize the full-ring coil source required by an FFAG sector solve.
@@ -505,7 +505,7 @@ def build_ffag_cyclic_hdiv_excitation(
         raise TypeError(
             "FFAG periodic_boundaries must be a pair of names, not one string")
     return FFAGCyclicHDivExcitation(
-        expand_ffag_cyclic_coil_source(sector_source, contract), contract,
+        _expand_ffag_cyclic_coil_source(sector_source, contract), contract,
         tuple(str(name).strip() for name in periodic_boundaries))
 
 
@@ -2122,7 +2122,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
     """
     from .topology_optimization import (
         solve_hdiv_mmm_active_elements,
-        validate_hdiv_mmm_active_state,
+        _validate_hdiv_mmm_active_state,
     )
 
     if not isinstance(target_family, (
@@ -2190,7 +2190,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
             recycle_size=int(generation_options.get("recycle_size", 0)))[0]
     else:
         state = np.asarray(initial_state, dtype=float).reshape(-1).copy()
-        validate_hdiv_mmm_active_state(
+        _validate_hdiv_mmm_active_state(
             charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
             active_elements=active, state=state,
             solve_tolerance=solve_tolerance)

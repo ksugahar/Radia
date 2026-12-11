@@ -30,7 +30,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import _add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, _depth_controls
 
 import numpy as np
 
@@ -998,7 +998,7 @@ def main():
             esim_tol=args.esim_tol,
             esim_relax=args.esim_relax,
             esim_per_panel=args.esim_per_panel,
-            esim_cell_controls=depth_controls(args),
+            esim_cell_controls=_depth_controls(args),
         )
         return result
 

@@ -98,7 +98,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
     from .kelvin_solver import (
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
         solve_magnetostatic_matching_trace_total_reduced_omega,
-        audit_mixed_omega_constitutive_field, _matching_trace_direct_inverse)
+        _audit_mixed_omega_constitutive_field, _matching_trace_direct_inverse)
     from .bh_law import _bh_interpolation_kind
     from .scalar_potential_solver import _build_bh_spline_law
 
@@ -370,7 +370,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
         raise MixedOmegaNewtonNotConverged(f"mixed Omega Newton: {reason}", {"nonlinear_stats": stats})
     result.update(mu_cf=physical_mu, B_cf=field_b, nonlinear_stats=stats, system=None,
                   assembled_energy=None, linear_residual=None)
-    result["constitutive_field_audit"] = audit_mixed_omega_constitutive_field(
+    result["constitutive_field_audit"] = _audit_mixed_omega_constitutive_field(
         mesh, iron_h, iron_b, table, nonlinear, integration_order=integration_order)
     if observation_points is not None:
         points = np.asarray(observation_points, dtype=float).reshape(-1, 3)

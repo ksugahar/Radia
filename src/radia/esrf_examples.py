@@ -257,7 +257,7 @@ def get_esrf_bh_table(number: int, *, sample_count: int = 221,
     return table.tolist()
 
 
-def get_esrf_example_spec(number: int) -> ESRFExampleSpec:
+def _get_esrf_example_spec(number: int) -> ESRFExampleSpec:
     """Return one immutable example contract."""
 
     try:
@@ -528,7 +528,7 @@ def _example3_fixed_magnetization_blocks() -> list[ESRFFixedMagnetizationBlock]:
     magnets: list[tuple[Any, tuple[float, float, float], tuple[str, ...]]] = []
     base_axes = tuple(
         tuple(float(component) for component in axis)
-        for axis in get_esrf_example_spec(3).parameters_si["base_magnet_easy_axes"]
+        for axis in _get_esrf_example_spec(3).parameters_si["base_magnet_easy_axes"]
     )
     base_index = 0
     y = 0.25 * lp[1]
@@ -559,7 +559,7 @@ def _example3_fixed_magnetization_blocks() -> list[ESRFFixedMagnetizationBlock]:
     magnets = _mirror_example3_blocks(
         magnets, Y, X, 1, "mirror_y", "perpendicular"
     )
-    remanence = float(get_esrf_example_spec(3).parameters_si["remanence_T"])
+    remanence = float(_get_esrf_example_spec(3).parameters_si["remanence_T"])
     return [
         ESRFFixedMagnetizationBlock(
             index=index,
@@ -609,7 +609,7 @@ def _example3_occ() -> dict[str, Any]:
                                   "permanent_magnet")}
 
 
-def build_esrf_fixed_magnetization_blocks(
+def _build_esrf_fixed_magnetization_blocks(
     number: int,
 ) -> list[ESRFFixedMagnetizationBlock]:
     """Return fixed-magnetization source blocks for PM ESRF examples.
@@ -623,7 +623,7 @@ def build_esrf_fixed_magnetization_blocks(
         return _example3_fixed_magnetization_blocks()
     if number == 1:
         vector = tuple(float(value) / _MU0
-                       for value in get_esrf_example_spec(1).parameters_si[
+                       for value in _get_esrf_example_spec(1).parameters_si[
                            "magnetization_T"])
         return [ESRFFixedMagnetizationBlock(
             index=0, remanence_T=float(np.linalg.norm(np.asarray(vector)) * _MU0),
@@ -634,7 +634,7 @@ def build_esrf_fixed_magnetization_blocks(
         from netgen.occ import Pnt, Sphere
 
         vector = tuple(float(value) / _MU0
-                       for value in get_esrf_example_spec(4).parameters_si[
+                       for value in _get_esrf_example_spec(4).parameters_si[
                            "magnetization_T"])
         sphere = Sphere(Pnt(0, 0, 0), MM)
         sphere.name = "permanent_magnet"
@@ -647,7 +647,7 @@ def build_esrf_fixed_magnetization_blocks(
     return []
 
 
-def get_esrf_fixed_magnetization_by_material(
+def _get_esrf_fixed_magnetization_by_material(
     number: int,
 ) -> dict[str, tuple[float, float, float]]:
     """Return the immutable PM vector for every Cubit source material.
@@ -658,11 +658,11 @@ def get_esrf_fixed_magnetization_by_material(
     """
     return {
         block.material_name: block.magnetization_A_m
-        for block in build_esrf_fixed_magnetization_blocks(number)
+        for block in _build_esrf_fixed_magnetization_blocks(number)
     }
 
 
-def esrf_fixed_magnetization_coefficient(mesh, number: int):
+def _esrf_fixed_magnetization_coefficient(mesh, number: int):
     """Build an NGSolve material coefficient for a fixed PM source mesh.
 
     The exact label check is intentional: mapping an alternating segmented PM
@@ -671,7 +671,7 @@ def esrf_fixed_magnetization_coefficient(mesh, number: int):
     C++-backed :class:`radia.MagnetizationSource` and its native field is
     shared with the HDiv-MMM, reduced-A, and mixed-H1 response solves.
     """
-    by_material = get_esrf_fixed_magnetization_by_material(number)
+    by_material = _get_esrf_fixed_magnetization_by_material(number)
     actual = {str(material) for material in mesh.GetMaterials()}
     expected = set(by_material)
     if actual != expected:
@@ -702,7 +702,7 @@ def build_esrf_fixed_magnetization_source(mesh, number: int, *, order: int = 2,
 
     return radia.MagnetizationSource(
         mesh,
-        esrf_fixed_magnetization_coefficient(mesh, number),
+        _esrf_fixed_magnetization_coefficient(mesh, number),
         order=int(order),
         curve_order=curve_order,
         field_cf_algorithm=field_cf_algorithm,
@@ -1001,7 +1001,7 @@ def _coil_source_manifest(coil: CoilBuilder, index: int) -> dict[str, Any]:
     }
 
 
-def get_esrf_cubit_mesh_policy(number: int) -> dict[str, Any]:
+def _get_esrf_cubit_mesh_policy(number: int) -> dict[str, Any]:
     """Return the solver-specific Cubit element-family contract.
 
     The HDiv-MMM/BDM2 response mesh is air-mesh-free and contains only soft
@@ -1021,7 +1021,7 @@ def get_esrf_cubit_mesh_policy(number: int) -> dict[str, Any]:
     convergence lane remains an optional analytic-sphere cross-check.
     """
 
-    spec = get_esrf_example_spec(number)
+    spec = _get_esrf_example_spec(number)
     has_iron = spec.model_class in {
         "hybrid_permanent_magnet", "iron_dominated_dipole", "quadrupole"
     }
@@ -1133,11 +1133,11 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
     after a direct-field certificate against the retained reference source.
     """
 
-    spec = get_esrf_example_spec(number)
+    spec = _get_esrf_example_spec(number)
     root = Path(output_dir).resolve() / f"example_{number}_{spec.slug}"
     root.mkdir(parents=True, exist_ok=True)
     coils = build_esrf_coils(number)
-    fixed_magnetization_blocks = build_esrf_fixed_magnetization_blocks(number)
+    fixed_magnetization_blocks = _build_esrf_fixed_magnetization_blocks(number)
     shapes = build_esrf_occ(number)
     files: dict[str, str] = {}
     counts: dict[str, int] = {}
@@ -1154,7 +1154,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
         fixed_magnetization_source_mesh_size_m = mesh_size_m
     if not float(fixed_magnetization_source_mesh_size_m) > 0.0:
         raise ValueError("fixed_magnetization_source_mesh_size_m must be positive")
-    mesh_policy = get_esrf_cubit_mesh_policy(number)
+    mesh_policy = _get_esrf_cubit_mesh_policy(number)
     solver_categories = sorted(category for category in files
                                if category not in {"coil", "magnet"})
     lines = ["reset"]

@@ -21,7 +21,7 @@ from radia.ffag_topopt import (
     build_ffag_cell_target_family,
     build_ffag_fixed_design_orbit_target_family,
     enge_fringe_integrals,
-    expand_ffag_cyclic_coil_source,
+    _expand_ffag_cyclic_coil_source,
     magnetic_rigidity_from_kinetic_energy,
     recover_periodic_planar_closed_orbit,
     recover_periodic_planar_closed_orbit_native,
@@ -101,7 +101,7 @@ def test_ffag_cyclic_contract_expands_the_coil_source_to_the_full_ring():
     ])
     sector = CoilBuilderHDivSource(((loop, 900.0),))
     periodic = validate_ffag_cyclic_sector_contract(12)
-    ring = expand_ffag_cyclic_coil_source(sector, periodic)
+    ring = _expand_ffag_cyclic_coil_source(sector, periodic)
 
     assert ring.segment_count == 12*sector.segment_count
     np.testing.assert_allclose(
@@ -109,7 +109,7 @@ def test_ffag_cyclic_contract_expands_the_coil_source_to_the_full_ring():
         np.full(12, 900.0))
     antiperiodic = validate_ffag_cyclic_sector_contract(
         12, field_antiperiodic=True)
-    alternating = expand_ffag_cyclic_coil_source(sector, antiperiodic)
+    alternating = _expand_ffag_cyclic_coil_source(sector, antiperiodic)
     np.testing.assert_allclose(
         [current for _segments, current in alternating.segment_groups],
         [900.0, -900.0]*6)
@@ -1113,7 +1113,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
     validation_calls=[]
     fake_initial_solve=topopt.solve_hdiv_mmm_active_elements
     monkeypatch.setattr(
-        topopt,"validate_hdiv_mmm_active_state",
+        topopt,"_validate_hdiv_mmm_active_state",
         lambda **kwargs:validation_calls.append(
             np.asarray(kwargs["state"]).copy()) or 0.0)
     monkeypatch.setattr(

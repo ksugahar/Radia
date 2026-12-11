@@ -58,7 +58,7 @@ import os
 import sys
 import time
 
-from radia.esim_depth import _add_depth_arguments, depth_controls
+from radia.esim_depth import _add_depth_arguments, _depth_controls
 
 import numpy as np
 
@@ -240,7 +240,7 @@ def run(args):
         material, args.frequency, H_grid, T_grid, sigma_at,
         n_nodes=args.n_nodes, num_skin_depths=args.num_skin_depths,
         curie_temp=args.curie_temp, curie_exp=args.curie_exp,
-        esim_cell_controls=depth_controls(args))
+        esim_cell_controls=_depth_controls(args))
     build_time_s = time.perf_counter() - t0
 
     out_path = args.em_table_output
@@ -258,7 +258,7 @@ def run(args):
         "curie_temp": float(args.curie_temp),
         "curie_exp": float(args.curie_exp),
         "n_nodes": args.n_nodes,
-        "esim_cell_controls": depth_controls(args),
+        "esim_cell_controls": _depth_controls(args),
         "num_skin_depths": args.num_skin_depths,
         "build_time_s": build_time_s,
         "schema_version": EM_TABLE_SCHEMA_VERSION,
