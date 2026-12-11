@@ -2,6 +2,7 @@
 Assumes: native Netgen fixtures preserve the adopted analytic discretizations.
 """
 import importlib.util
+import os
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -10,6 +11,11 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+
+_requires_native = pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="Requires the native Radia runtime",
+)
 
 
 def source_module(name, relative):
@@ -51,6 +57,7 @@ def test_hiruma_normalizer_rejects_gmsh_without_loading_mesh(tmp_path, monkeypat
         hiruma._load(tmp_path/'display.msh')
 
 
+@_requires_native
 def test_checked_vol_surface_extraction_uses_ngsolve_boundary_semantics(tmp_path):
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
@@ -89,6 +96,7 @@ def recording_builder(monkeypatch):
     return Builder
 
 
+@_requires_native
 def test_ngsolve_2d_mesh_builds_volume_cells_as_surface_panels(recording_builder):
     from ngsolve.meshes import MakeStructured2DMesh
     mesh = MakeStructured2DMesh(quads=True, nx=1, ny=1)
@@ -137,6 +145,7 @@ def test_demo_rejects_non_si_contract_before_native_loading(tmp_path, monkeypatc
 
 
 @pytest.mark.parametrize('kind,node_count,edge_count', [('wire',11,10),('coil',36,36)])
+@_requires_native
 def test_netgen_centerlines_preserve_existing_analytic_discretizations(kind, node_count, edge_count):
     import ngsolve as ng
     path = ROOT/'validation_test/peec_integration/verification/netgen_mesh_generation'/f'circular_{kind}_centerline.vol'
