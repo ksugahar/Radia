@@ -103,74 +103,60 @@ def design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
     Gz = float(gradient)
     dsv_h = float(dsv)
 
-    radia.UtiDelAll()
-    try:
-        # --- ring basis -----------------------------------------------------
-        z_ring = np.linspace(-L / 2, L / 2, n_rings)
-        basis = [_ring(radia, a, zr, 1.0) for zr in z_ring]
-        N = len(basis)
-
-        # --- on-axis + OFF-AXIS volume target -------------------------------
-        # The ring basis produces an axisymmetric field, so off-axis target
-        # points at a SINGLE azimuth (here phi=0 -> y=0) fully constrain the
-        # field over the DSV cylinder without breaking symmetry.  Sample
-        # rho in {0, 0.4a, 0.7a} x z in the DSV and require Bz = Gz*z.
-        zt = np.linspace(-dsv_h, dsv_h, 25)
-        rho_t = np.array([0.0, 0.4 * a, 0.7 * a])    # target radii (phi = 0)
-        RHO, ZT = np.meshgrid(rho_t, zt, indexing="ij")
-        rho_flat = RHO.ravel()
-        z_flat = ZT.ravel()
-        obs = np.column_stack([rho_flat, np.zeros_like(rho_flat), z_flat])
-        M = obs.shape[0]
-        B_target = Gz * z_flat                        # Bz = Gz*z (rho-indep.)
-
-        entry = radia_field_kernel(obs, basis, component=2, field="b")
-        n_modes = min(M, N) if modes <= 0 else min(modes, M, N)
-        res = aca_tsvd(M, N, entry, modes=n_modes, kmax=min(M, N),
-                       aca_eps=aca_eps, method=method)
-        k_use = res.modes if modes <= 0 else min(modes, res.modes)
-        I = pseudo_inverse_solve(res, B_target, k_mode=k_use)  # ring currents
-
-        # continuous-coil residual (sanity: A I should match Gz*z over the
-        # full on-axis + off-axis target set)
-        radia.UtiDelAll()
-        cont = radia.ObjCnt([_ring(radia, a, zr, ii)
-                           for zr, ii in zip(z_ring, I)])
-        Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
-                        dtype=float).reshape(-1, 3)[:, 2]
-        cont_res = float(np.linalg.norm(Bc - B_target)
-                         / np.linalg.norm(B_target))
-        radia.UtiDelAll()
-
-        # --- contour psi(z) = cumulative current -> equal-current wires -----
-        psi = np.concatenate([[0.0],
-                              np.cumsum(0.5 * (I[1:] + I[:-1]))])  # cumtrapz
-        wires = _contour(psi, z_ring, n_wires)
-
-        # --- verify the DISCRETE wire coil on the axis ----------------------
-        radia.UtiDelAll()
-        coil = radia.ObjCnt([_ring(radia, a, zc, cur) for zc, cur in wires])
-        zc = np.linspace(-dsv_h, dsv_h, 41)
-        axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
-        Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
-                        dtype=float).reshape(-1, 3)[:, 2]
-        G_fit = float(np.dot(zc, Bz) / np.dot(zc, zc))
-        nonlin = float(np.max(np.abs(Bz - G_fit * zc))
-                       / (np.max(np.abs(Bz)) + 1e-30))
-        radia.UtiDelAll()
-
-        return {
-            "k_aca": int(res.k_aca),
-            "modes": int(k_use),
-            "n_wires": int(len(wires)),
-            "fitted_dBdz": G_fit,
-            "gradient_nonlinearity": nonlin,
-            "continuous_residual": cont_res,
-            "wire_z": [float(zw) for zw, _ in wires],
-            "wire_I": [float(cur) for _, cur in wires],
-        }
-    finally:
-        radia.UtiDelAll()
+    # --- ring basis -----------------------------------------------------
+    z_ring = np.linspace(-L / 2, L / 2, n_rings)
+    basis = [_ring(radia, a, zr, 1.0) for zr in z_ring]
+    N = len(basis)
+    # --- on-axis + OFF-AXIS volume target -------------------------------
+    # The ring basis produces an axisymmetric field, so off-axis target
+    # points at a SINGLE azimuth (here phi=0 -> y=0) fully constrain the
+    # field over the DSV cylinder without breaking symmetry.  Sample
+    # rho in {0, 0.4a, 0.7a} x z in the DSV and require Bz = Gz*z.
+    zt = np.linspace(-dsv_h, dsv_h, 25)
+    rho_t = np.array([0.0, 0.4 * a, 0.7 * a])    # target radii (phi = 0)
+    RHO, ZT = np.meshgrid(rho_t, zt, indexing="ij")
+    rho_flat = RHO.ravel()
+    z_flat = ZT.ravel()
+    obs = np.column_stack([rho_flat, np.zeros_like(rho_flat), z_flat])
+    M = obs.shape[0]
+    B_target = Gz * z_flat                        # Bz = Gz*z (rho-indep.)
+    entry = radia_field_kernel(obs, basis, component=2, field="b")
+    n_modes = min(M, N) if modes <= 0 else min(modes, M, N)
+    res = aca_tsvd(M, N, entry, modes=n_modes, kmax=min(M, N),
+                   aca_eps=aca_eps, method=method)
+    k_use = res.modes if modes <= 0 else min(modes, res.modes)
+    I = pseudo_inverse_solve(res, B_target, k_mode=k_use)  # ring currents
+    # continuous-coil residual (sanity: A I should match Gz*z over the
+    # full on-axis + off-axis target set)
+    cont = radia.Compound([_ring(radia, a, zr, ii)
+                       for zr, ii in zip(z_ring, I)])
+    Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
+                    dtype=float).reshape(-1, 3)[:, 2]
+    cont_res = float(np.linalg.norm(Bc - B_target)
+                     / np.linalg.norm(B_target))
+    # --- contour psi(z) = cumulative current -> equal-current wires -----
+    psi = np.concatenate([[0.0],
+                          np.cumsum(0.5 * (I[1:] + I[:-1]))])  # cumtrapz
+    wires = _contour(psi, z_ring, n_wires)
+    # --- verify the DISCRETE wire coil on the axis ----------------------
+    coil = radia.Compound([_ring(radia, a, zc, cur) for zc, cur in wires])
+    zc = np.linspace(-dsv_h, dsv_h, 41)
+    axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
+    Bz = np.asarray(radia.Field(coil, "b", axis.tolist()),
+                    dtype=float).reshape(-1, 3)[:, 2]
+    G_fit = float(np.dot(zc, Bz) / np.dot(zc, zc))
+    nonlin = float(np.max(np.abs(Bz - G_fit * zc))
+                   / (np.max(np.abs(Bz)) + 1e-30))
+    return {
+        "k_aca": int(res.k_aca),
+        "modes": int(k_use),
+        "n_wires": int(len(wires)),
+        "fitted_dBdz": G_fit,
+        "gradient_nonlinearity": nonlin,
+        "continuous_residual": cont_res,
+        "wire_z": [float(zw) for zw, _ in wires],
+        "wire_I": [float(cur) for _, cur in wires],
+    }
 
 
 def main():
