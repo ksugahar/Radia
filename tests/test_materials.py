@@ -27,7 +27,7 @@ class TestLinearMaterials:
 		# Create linear isotropic material: LinearMaterial(mu_r)
 		# Single mu_r value for isotropic (same in all directions)
 		mat = radia.LinearMaterial(1000)
-		assert mat > 0, "Linear material should have valid index"
+		assert isinstance(mat, radia.Material)
 
 	def test_linear_anisotropic_material(self):
 		"""Test linear anisotropic material"""
@@ -35,7 +35,7 @@ class TestLinearMaterials:
 
 		# Create anisotropic material: different mu_r in parallel and perpendicular
 		mat = radia.LinearMaterial([2000, 500], [0, 0, 1])
-		assert mat > 0
+		assert isinstance(mat, radia.Material)
 
 	def test_linear_material_no_remanence(self):
 		"""Test linear material without remanent magnetization"""
@@ -44,7 +44,7 @@ class TestLinearMaterials:
 		# Soft iron: high permeability, isotropic (no remanence)
 		# Use isotropic API: LinearMaterial(mu_r)
 		mat = radia.LinearMaterial(5000)
-		assert mat > 0
+		assert isinstance(mat, radia.Material)
 
 	def test_material_application_to_magnet(self):
 		"""Test applying material to magnet"""
@@ -74,7 +74,7 @@ class TestNonlinearMaterials:
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
 
 		mat = radia.NonlinearMaterial(table=HM_data)
-		assert mat > 0
+		assert isinstance(mat, radia.Material)
 
 	def test_nonlinear_material_application(self):
 		"""Test applying nonlinear material"""

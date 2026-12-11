@@ -66,9 +66,9 @@ def test_material_response_handles_repeated_components():
     """Guards: the output can contain more than three selected components."""
     material = radia.LinearMaterial(1.5)
     field = [1.0, 2.0, 3.0]
-    expected = radia.MatMvsH(material, "mxmymz", field)
+    expected = material.Magnetization(field, component="mxmymz")
     np.testing.assert_allclose(
-        radia.MatMvsH(material, "mxmymz" * 4, field), np.tile(expected, 4)
+        material.Magnetization(field, component="mxmymz" * 4), np.tile(expected, 4)
     )
 
 

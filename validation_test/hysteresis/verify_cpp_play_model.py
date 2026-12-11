@@ -75,13 +75,13 @@ def test(name, condition, detail=''):
 # =================================================================
 # Test 1: Material creation + Forward B->H
 # =================================================================
-print('\n=== Test 1: MatPlayHysteresis creation + Forward B->H ===')
+print('\n=== Test 1: radia.PlayHysteresisMaterial creation + Forward B->H ===')
 K, eta, f_k_tables = load_fixture(use_subset=True)
 radia.UtiDelAll()
 tables = _to_tables_arg(f_k_tables)
-cpp_mat = radia.MatPlayHysteresis(K, eta.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta.tolist(), tables)
 
-# MatMvsH at various H -> should return reasonable M
+# Magnetization at various H -> should return reasonable M
 H_tests = [
     np.array([100.0, 0.0, 0.0]),
     np.array([500.0, 200.0, 0.0]),
@@ -91,8 +91,8 @@ H_tests = [
 
 for H in H_tests:
     radia.UtiDelAll()
-    cpp_mat = radia.MatPlayHysteresis(K, eta.tolist(), tables)
-    M_cpp = np.array(radia.MatMvsH(cpp_mat, 'm', list(H)))
+    cpp_mat = radia.PlayHysteresisMaterial(K, eta.tolist(), tables)
+    M_cpp = np.array(cpp_mat.Magnetization(list(H)))
     H_mag = np.linalg.norm(H)
     M_mag = np.linalg.norm(M_cpp)
     dot = np.dot(M_cpp, H)
@@ -110,7 +110,7 @@ print('\n=== Test 2: C++ Play vs Python play_hysteron ===')
 K, eta_arr, f_k_tables = load_fixture(use_subset=True)
 radia.UtiDelAll()
 tables = _to_tables_arg(f_k_tables)
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 
 # Build Python interpolants
 f_k_interps = []
@@ -138,10 +138,10 @@ for i, Bx in enumerate(B_sweep):
 # C++ Play model: apply same H sequence with state accumulation
 # Single material, ascending H values (auto-commit between calls)
 radia.UtiDelAll()
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 B_cpp = np.zeros(n_steps)
 for i, H_val in enumerate(H_py):
-    M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+    M = cpp_mat.Magnetization([H_val, 0, 0])
     B_cpp[i] = MU_0 * (H_val + M[0])
 
 # For ascending from zero, B_cpp should be close to B_sweep
@@ -162,7 +162,7 @@ test('C++ Play matches Python Play < 5%', rel_err < 5.0, f'{rel_err:.3f}%')
 # =================================================================
 print('\n=== Test 3: B-H loop with Play model ===')
 radia.UtiDelAll()
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 
 Hmax = 3000.0
 n_loop = 200
@@ -171,7 +171,7 @@ H_drive = Hmax * np.sin(t)
 
 B_loop = np.zeros(n_loop)
 for i, H_val in enumerate(H_drive):
-    M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+    M = cpp_mat.Magnetization([H_val, 0, 0])
     B_loop[i] = MU_0 * (H_val + M[0])
 
 # Check hysteresis
@@ -193,22 +193,22 @@ test('Hysteresis detected', hyst_width > 0.001, f'{hyst_width:.4f} T')
 # =================================================================
 print('\n=== Test 4: State Save/Restore/Commit ===')
 radia.UtiDelAll()
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 
 # Evaluate at some H to get non-zero state
-M1 = radia.MatMvsH(cpp_mat, 'm', [1000.0, 0, 0])
+M1 = cpp_mat.Magnetization([1000.0, 0, 0])
 
 # Save state
-state = radia.MatHysSaveState(cpp_mat)
+state = cpp_mat.SaveState()
 print(f'  State size: {len(state)} doubles')
 test('State is non-empty', len(state) > 0, f'{len(state)} doubles')
 
 # Evaluate at different H
-M2 = radia.MatMvsH(cpp_mat, 'm', [2000.0, 0, 0])
+M2 = cpp_mat.Magnetization([2000.0, 0, 0])
 
 # Restore state
-radia.MatHysRestoreState(cpp_mat, state)
-M1_restored = radia.MatMvsH(cpp_mat, 'm', [1000.0, 0, 0])
+cpp_mat.RestoreState(state)
+M1_restored = cpp_mat.Magnetization([1000.0, 0, 0])
 
 M1_err = np.linalg.norm(np.array(M1) - np.array(M1_restored))
 test('Restore recovers original M', M1_err < 1.0, f'err={M1_err:.6f} A/m')
@@ -221,7 +221,7 @@ print('\n=== Test 5: Solver integration (MatApl + Solve) ===')
 radia.UtiDelAll()
 
 iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
-mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 radia.MatApl(iron, mat)
 
 bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
@@ -245,15 +245,15 @@ print('\n=== Test 6: Performance ===')
 radia.UtiDelAll()
 K_full, eta_full, f_k_tables_full = load_fixture(use_subset=False)
 tables_full = _to_tables_arg(f_k_tables_full)
-cpp_mat = radia.MatPlayHysteresis(K_full, eta_full.tolist(), tables_full)
+cpp_mat = radia.PlayHysteresisMaterial(K_full, eta_full.tolist(), tables_full)
 
 H = [500.0, 200.0, 0.0]
 n_eval = 100
-radia.MatMvsH(cpp_mat, 'm', H)  # warmup
+cpp_mat.Magnetization(H)  # warmup
 
 t0 = time.perf_counter()
 for _ in range(n_eval):
-    radia.MatMvsH(cpp_mat, 'm', H)
+    cpp_mat.Magnetization(H)
 t_cpp = (time.perf_counter() - t0) / n_eval * 1000
 
 print(f'  K = {K_full}, n_eval = {n_eval}')
@@ -268,7 +268,7 @@ print('\n=== Test 7: Monotone limit (B_mono_max constraint) ===')
 radia.UtiDelAll()
 K, eta_arr, f_k_tables = load_fixture(use_subset=True)
 tables = _to_tables_arg(f_k_tables)
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 
 # Find B_mono_max empirically: sweep Forward and check where dH/dB <= 0
 f_k_interps_7 = []
@@ -303,8 +303,8 @@ H_large_values = [H_mono_py * 0.5, H_mono_py * 0.9, H_mono_py * 1.5, H_mono_py *
 B_results = []
 for H_val in H_large_values:
     radia.UtiDelAll()
-    cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
-    M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+    cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
+    M = cpp_mat.Magnetization([H_val, 0, 0])
     B_val = MU_0 * (H_val + M[0])
     B_results.append(B_val)
     print(f'  H={H_val:10.1f} A/m -> B={B_val:.4f} T')
@@ -327,7 +327,7 @@ print('\n=== Test 8: C++ Play vs Python across full monotone range ===')
 radia.UtiDelAll()
 K, eta_arr, f_k_tables = load_fixture(use_subset=True)
 tables = _to_tables_arg(f_k_tables)
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 
 # Use full monotone range (up to B_mono_max)
 B_mono_test = min(B_mono_py * 0.95, 1.5)  # 95% of monotone limit
@@ -344,10 +344,10 @@ for i, Bx in enumerate(B_sweep8):
 
 # C++ Inverse
 radia.UtiDelAll()
-cpp_mat = radia.MatPlayHysteresis(K, eta_arr.tolist(), tables)
+cpp_mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)
 B_cpp8 = np.zeros(n_steps8)
 for i, H_val in enumerate(H_py8):
-    M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+    M = cpp_mat.Magnetization([H_val, 0, 0])
     B_cpp8[i] = MU_0 * (H_val + M[0])
 
 err8 = np.abs(B_cpp8 - B_sweep8)

@@ -118,6 +118,15 @@ private:
     int key_;
 };
 
+class Material : public OwnedElement {
+public:
+    explicit Material(int key) : OwnedElement(key) {
+        if (key <= 0) throw std::runtime_error("Material creation did not produce a native entry");
+    }
+    Material(Material&&) noexcept = default;
+    virtual ~Material() = default;
+};
+
 class Object : public OwnedElement {
 protected:
     explicit Object(int key) noexcept : OwnedElement(key) {}
@@ -125,6 +134,12 @@ protected:
 public:
     Object(Object&&) noexcept = default;
     virtual ~Object() = default;
+
+    const py::object& GetMaterial() const noexcept { return material_; }
+    void SetMaterial(py::object material);
+
+private:
+    py::object material_ = py::none();
 };
 
 int SourceKey(py::handle object) {
@@ -132,6 +147,12 @@ int SourceKey(py::handle object) {
         return object.cast<const Object&>().Key();
     }
     return object.cast<int>();
+}
+
+int MaterialKey(py::handle material) {
+    return py::isinstance<Material>(material)
+        ? material.cast<const Material&>().Key()
+        : material.cast<int>();
 }
 
 /**
@@ -915,6 +936,12 @@ py::object Field(int obj, std::string field_type,
 // ============================================================================
 // Material Functions
 // ============================================================================
+
+void Object::SetMaterial(py::object material) {
+    int applied = 0;
+    check_error(RadMatApl(&applied, Key(), material.cast<const Material&>().Key()));
+    material_ = std::move(material);
+}
 
 namespace radia_material {
 
@@ -1949,6 +1976,36 @@ py::array_t<double> MatHysCommitBatch(
     }
     return out;
 }
+
+class PlayHysteresisMaterial : public Material {
+public:
+    PlayHysteresisMaterial(int K, py::array_t<double> eta, const py::list& tables)
+        : Material(MatPlayHysteresis(K, std::move(eta), tables)),
+          nu_rev_(MatHysGetNuRev(Key())), virgin_(MatHysSaveState(Key())) {
+        r_max_ = std::numeric_limits<double>::infinity();
+        for (const auto& item : tables) {
+            auto coordinates = item.cast<py::tuple>()[0].cast<py::array_t<double>>();
+            auto range = coordinates.unchecked<1>();
+            double extent = range(0);
+            for (py::ssize_t i = 1; i < range.shape(0); ++i) extent = std::max(extent, range(i));
+            r_max_ = std::min(r_max_, extent);
+        }
+    }
+
+    double NuBound() const noexcept { return nu_rev_; }
+    double BMax() const noexcept { return r_max_; }
+    py::array_t<double> Virgin() const {
+        auto input = virgin_.unchecked<1>();
+        py::array_t<double> output(input.shape(0));
+        std::copy_n(input.data(0), input.shape(0), output.mutable_data());
+        return output;
+    }
+
+private:
+    double nu_rev_;
+    py::array_t<double> virgin_;
+    double r_max_;
+};
 
 } // namespace radia_material_ext
 
@@ -5009,6 +5066,34 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
+    using MaterialArray = py::array_t<double>;
+    using MaterialBatch = py::array_t<double, py::array::c_style | py::array::forcecast>;
+    py::class_<Material>(m, "Material")
+        .def("Magnetization", [](const Material& material, MaterialArray H, const std::string& component) {
+            return radia_material_ext::MatMvsH(material.Key(), component, std::move(H));
+        }, py::arg("H"), py::arg("component") = "m")
+        .def("SaveState", [](const Material& material) {
+            return radia_material_ext::MatHysSaveState(material.Key());
+        })
+        .def("RestoreState", [](const Material& material, MaterialArray state) {
+            radia_material_ext::MatHysRestoreState(material.Key(), std::move(state));
+        }, py::arg("state"))
+        .def("CommitState", [](const Material& material) {
+            radia_material_ext::MatHysCommitState(material.Key());
+        })
+        .def("ReversibleReluctivity", [](const Material& material) {
+            return radia_material_ext::MatHysGetNuRev(material.Key());
+        })
+        .def("Irreversible", [](const Material& material, MaterialArray B) {
+            return radia_material_ext::MatHysIrreversible(material.Key(), std::move(B));
+        }, py::arg("B"))
+        .def("ForwardBatch", [](const Material& material, MaterialBatch B, MaterialBatch states) {
+            return radia_material_ext::MatHysForwardBatch(material.Key(), std::move(B), std::move(states));
+        }, py::arg("B"), py::arg("states"))
+        .def("CommitBatch", [](const Material& material, MaterialBatch B, MaterialBatch states) {
+            return radia_material_ext::MatHysCommitBatch(material.Key(), std::move(B), std::move(states));
+        }, py::arg("B"), py::arg("states"));
+
     using NativeTransformation = radia_transform::Transformation;
     py::class_<NativeTransformation>(m, "Transformation")
         .def("__mul__", &NativeTransformation::Multiply, py::is_operator());
@@ -5018,6 +5103,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("Mirror", &NativeTransformation::Mirror, py::arg("point"));
 
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
+        .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
         .def_property_readonly("volume", [](const Object& object) {
             double volume = 0.0;
             check_error(RadObjGeoVol(&volume, object.Key()));
@@ -5165,7 +5251,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Materials
     // ========================================================================
 
-    m.def("LinearMaterial", &radia_material::LinearMaterial,
+    m.def("LinearMaterial", [](py::object mu_r, py::object easy_axis) {
+        return Material(radia_material::LinearMaterial(std::move(mu_r), std::move(easy_axis)));
+    },
           py::arg("mu_r"), py::arg("easy_axis") = py::none(),
           R"pbdoc(
               Create linear magnetic material.
@@ -5188,16 +5276,24 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw py::value_error("Provide exactly one of table or formula");
         }
         if (!table.is_none()) {
-            return radia_material::NonlinearMaterialFromTable(table.cast<py::list>());
+            return Material(radia_material::NonlinearMaterialFromTable(table.cast<py::list>()));
         }
-        return radia_material_ext::NonlinearMaterialFromFormula(formula.cast<py::list>());
+        return Material(radia_material_ext::NonlinearMaterialFromFormula(formula.cast<py::list>()));
     }, py::kw_only(), py::arg("table") = py::none(), py::arg("formula") = py::none(),
     R"pbdoc(
         Create an isotropic nonlinear material from [H, B] samples in A/m and T
         or from the three [susceptibility, saturation magnetization] formula pairs.
     )pbdoc");
 
-    m.def("MatApl", &radia_material::MatApl,
+    m.def("MatApl", [](py::object obj, py::object mat) {
+        if (py::isinstance<Object>(obj) && py::isinstance<Material>(mat)) {
+            obj.cast<Object&>().SetMaterial(std::move(mat));
+            return obj;
+        }
+        const int result = radia_material::MatApl(SourceKey(obj), MaterialKey(mat));
+        if (py::isinstance<Object>(obj)) return obj;
+        return py::cast(result);
+    },
           py::arg("obj"), py::arg("mat"),
           R"pbdoc(
               Apply material to object.
@@ -5355,7 +5451,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Utility
     // ========================================================================
 
-    m.def("UtiDel", &radia_utility::UtiDel,
+    m.def("UtiDel", [](py::handle obj) {
+        return radia_utility::UtiDel(
+            py::isinstance<Material>(obj) ? MaterialKey(obj) : SourceKey(obj));
+    },
           py::arg("obj"),
           "Delete object.");
 
@@ -5530,7 +5629,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Materials
     // ========================================================================
 
-    m.def("PermanentMagnet", &radia_material_ext::PermanentMagnet,
+    m.def("PermanentMagnet", [](double Br, double Hc, MaterialArray axis) {
+        return Material(radia_material_ext::PermanentMagnet(Br, Hc, std::move(axis)));
+    },
           py::arg("Br"), py::arg("Hc"), py::arg("easy_axis"),
           R"pbdoc(
               Create permanent magnet material.
@@ -5545,7 +5646,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
           )pbdoc");
 
 
-    m.def("AnisotropicMaterial", &radia_material_ext::AnisotropicMaterial,
+    m.def("AnisotropicMaterial", [](py::list parallel, py::list perpendicular) {
+        return Material(radia_material_ext::AnisotropicMaterial(std::move(parallel), std::move(perpendicular)));
+    },
           py::arg("data_par"), py::arg("data_per"),
           R"pbdoc(
               Create nonlinear anisotropic material.
@@ -5558,7 +5661,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
           )pbdoc");
 
-    m.def("EnergyHysteresisMaterial", &radia_material_ext::EnergyHysteresisMaterial,
+    m.def("EnergyHysteresisMaterial", [](int K, MaterialArray chi, py::list tables, double eps) {
+        return Material(radia_material_ext::EnergyHysteresisMaterial(K, std::move(chi), std::move(tables), eps));
+    },
           py::arg("K"), py::arg("chi"), py::arg("f_k_tables"),
           py::arg("eps") = 1e-8,
           R"pbdoc(
@@ -5593,146 +5698,22 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
           )pbdoc");
 
-    m.def("MatPlayHysteresis", &radia_material_ext::MatPlayHysteresis,
-          py::arg("K"), py::arg("eta"), py::arg("f_k_tables"),
-          R"pbdoc(
-              Create direct B-input play hysteresis material.
-
-              Unlike energy-based hysteresis, this model evaluates B->H directly
-              in O(K) without Newton iteration. Shape functions f_k can be negative
-              (sign-unconstrained). Inverse (H->B) uses Newton with analytical Jacobian.
-
-              Args:
-                  K: Number of play operators
-                  eta: Play thresholds [Tesla], array of K values
-                  f_k_tables: List of K tuples (r_array, f_array), shape function tables.
-                      r_array: |p| grid points [0, r_max], monotonically increasing.
-                      f_array: f_k(|p|) shape function values (can be negative).
-
-              Returns:
-                  Material handle
-          )pbdoc");
-
-    m.def("MatMvsH", &radia_material_ext::MatMvsH,
-          py::arg("obj"), py::arg("component"), py::arg("h_field"),
-          R"pbdoc(
-              Get magnetization from material at given H field.
-
-              Args:
-                  obj: Material handle
-                  component: "mx", "my", "mz", or "abs" for magnitude
-                  h_field: H field [Hx, Hy, Hz] in A/m
-
-              Returns:
-                  Magnetization component(s)
-          )pbdoc");
-
-    m.def("MatHysSaveState", &radia_material_ext::MatHysSaveState,
-          py::arg("mat"),
-          R"pbdoc(
-              Save internal state of a hysteresis material (Energy or Play model).
-
-              Returns the full state (prev, pinning, current vectors for all K
-              operators) as a flat numpy array. Use with MatHysRestoreState() to
-              save/restore state during Picard iteration.
-
-              Args:
-                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
-
-              Returns:
-                  numpy array of state values (length K*9)
-          )pbdoc");
-
-    m.def("MatHysRestoreState", &radia_material_ext::MatHysRestoreState,
-          py::arg("mat"), py::arg("state"),
-          R"pbdoc(
-              Restore internal state of a hysteresis material (Energy or Play model).
-
-              Args:
-                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
-                  state: State array from MatHysSaveState()
-          )pbdoc");
-
-    m.def("MatHysCommitState", &radia_material_ext::MatHysCommitState,
-          py::arg("mat"),
-          R"pbdoc(
-              Commit current state for the next time step.
-
-              After Picard iteration converges, call this to commit the converged
-              state as the reference for the next quasi-static step.
-
-              Args:
-                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
-          )pbdoc");
-
-    m.def("MatHysGetNuRev", &radia_material_ext::MatHysGetNuRev,
-          py::arg("mat"),
-          R"pbdoc(
-              Get reversible reluctivity nu_rev for energy-based decomposition.
-
-              H(B) = nu_rev * B + H_irr(B, history)
-
-              nu_rev is computed automatically at material construction as the
-              maximum dH/dB on the virgin curve. Used by Hantila solver for
-              the constant stiffness matrix (LU factored once).
-
-              Args:
-                  mat: Material handle from MatPlayHysteresis()
-
-              Returns:
-                  float: nu_rev in A/m/T
-          )pbdoc");
-
-    m.def("MatHysIrreversible", &radia_material_ext::MatHysIrreversible,
-          py::arg("mat"), py::arg("B"),
-          R"pbdoc(
-              Compute irreversible field H_irr(B) = H(B) - nu_rev * B.
-
-              For Hantila polarization method:
-              - Constant matrix: nu_rev (LU factored once)
-              - Nonlinear residual: H_irr (updated each iteration)
-
-              Args:
-                  mat: Material handle from MatPlayHysteresis()
-                  B: numpy array [Bx, By, Bz] in Tesla
-
-              Returns:
-                  numpy array [Hx_irr, Hy_irr, Hz_irr] in A/m
-          )pbdoc");
-
-    m.def("MatHysForwardBatch", &radia_material_ext::MatHysForwardBatch,
-          py::arg("mat"), py::arg("B"), py::arg("states"),
-          R"pbdoc(
-              Batched Forward: H[i] = nu_rev * B[i] + H_irr(B[i]; states[i]).
-
-              Restores each row's COMMITTED state before evaluating, so the call
-              is pure w.r.t. the states (nothing commits).  Serial C++ loop with
-              the GIL released -- the batched replacement for a per-row Python
-              MatHysRestoreState + MatHysIrreversible loop.
-
-              Args:
-                  mat: Material handle from MatPlayHysteresis()
-                  B: (n, 3) flux densities in Tesla
-                  states: (n, state_len) committed states from MatHysSaveState()
-
-              Returns:
-                  (n, 3) magnetic field H in A/m
-          )pbdoc");
-
-    m.def("MatHysCommitBatch", &radia_material_ext::MatHysCommitBatch,
-          py::arg("mat"), py::arg("B"), py::arg("states"),
-          R"pbdoc(
-              Batched commit: for each row, restore states[i], play to B[i],
-              commit, and return the new committed state row.
-
-              Args:
-                  mat: Material handle from MatPlayHysteresis()
-                  B: (n, 3) converged flux densities in Tesla
-                  states: (n, state_len) committed states to advance
-
-              Returns:
-                  (n, state_len) new committed states
-          )pbdoc");
+    using NativePlay = radia_material_ext::PlayHysteresisMaterial;
+    auto native_play = py::class_<NativePlay, Material>(m, "PlayHysteresisMaterial")
+        .def(py::init<int, MaterialArray, const py::list&>(),
+             py::arg("K"), py::arg("eta"), py::arg("f_k_tables"))
+        .def_property_readonly("nu_rev", &NativePlay::NuBound)
+        .def("nu_bound", &NativePlay::NuBound)
+        .def("state0", &NativePlay::Virgin)
+        .def("b_max", &NativePlay::BMax)
+        .def("forward", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
+            return radia_material_ext::MatHysForwardBatch(material.Key(), std::move(B), std::move(states));
+        })
+        .def("commit", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
+            return radia_material_ext::MatHysCommitBatch(material.Key(), std::move(B), std::move(states));
+        });
+    native_play.attr("permanent_magnet_model") = "simplified-play";
+    native_play.attr("permanent_magnet_level") = 3;
 
     // ========================================================================
     // Extended Solver Functions
@@ -5984,8 +5965,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw py::value_error("Normal must have three components");
         }
         if (!table.is_none()) {
-            return radia_material_ext::LaminatedMaterialFromTable(
-                table.cast<py::list>(), packing_factor, normal);
+            return Material(radia_material_ext::LaminatedMaterialFromTable(
+                table.cast<py::list>(), packing_factor, normal));
         }
         auto pairs = formula.cast<py::list>();
         if (pairs.size() != 3) {
@@ -6000,7 +5981,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         int mat = 0;
         check_error(RadMatSatLamFrm(&mat, coefficients[0].data(), coefficients[1].data(),
                                    coefficients[2].data(), packing_factor, direction));
-        return mat;
+        return Material(mat);
     }, py::arg("packing_factor"), py::arg("normal"), py::kw_only(),
        py::arg("table") = py::none(), py::arg("formula") = py::none(),
        "Create laminated material from [H, M] samples or three formula pairs.");

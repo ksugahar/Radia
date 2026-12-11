@@ -96,7 +96,7 @@ radia.MatApl(iron_obj, hys_mat)
 
 # Solve quasi-static step, commit state, repeat
 result = radia.Solve(iron_obj, 1e-4, 1000, 0)
-radia.MatHysCommitState(hys_mat)   # commit current step's state
+hys_mat.CommitState()   # commit current step's state
 # ... next time step ...
 ```
 
@@ -301,7 +301,7 @@ Need: magnetic hysteresis in FE solver
 │
 ├── Speed CRITICAL, scalar approximation OK, no rotational losses?
 │   └── Use Play model (B-input, O(K) forward eval; in Radia as
-│       MatPlayHysteresis). Vector mode also supported by directional
+│       radia.PlayHysteresisMaterial). Vector mode also supported by directional
 │       superposition.
 │
 ├── Need TRUE vector hysteresis (rotational losses, motor 2D)?
@@ -464,7 +464,7 @@ still prefer the Energy-based method (`lab_core_production`).
 ## Radia status
 **NOT implemented**.  Recommended path:
 1. Use `NonlinearMaterial(table=...)` for DC analysis
-2. Use `MatPlayHysteresis` for AC analysis (better FE behaviour than JA)
+2. Use `radia.PlayHysteresisMaterial` for AC analysis (better FE behaviour than JA)
 3. Use Energy-Based via `EnergyHysteresisMaterial` for vector AC
 
 JA was the lab-historical first choice but Play / Energy-Based have
@@ -477,7 +477,7 @@ PLAY_MODEL = r"""
 
 ## Status: PRODUCTION in Radia
 
-`radia.MatPlayHysteresis(K, eta, f_k_tables)` — B-input play model.
+`radia.PlayHysteresisMaterial(K, eta, f_k_tables)` — B-input play model.
 
 SHOWCASE NOTEBOOK: `docs/hysteresis/hysteresis_validation.ipynb` — the committed
 validation gallery (BQM circular/ellipsoid/B-input, Play<->Energy agreement,
@@ -1150,7 +1150,7 @@ major loop -- a clear physical violation.
 
 ## Cross-reference with lab core
 
-The lab's `MatPlayHysteresis` and `EnergyHysteresisMaterial` Radia
+The lab's `radia.PlayHysteresisMaterial` and `EnergyHysteresisMaterial` Radia
 classes use the **input-INDEPENDENT** shape function by default
 (simpler calibration).  For silicon steel where the dc-bias
 asymmetry matters (motor stator with PWM-driven harmonics, DC-bias
@@ -1520,7 +1520,7 @@ C^0([0,T]) is Lipschitz continuous.  P also maps W^{1,p}(0,T) →
 W^{1,p}(0,T) for any p ∈ [1, ∞].
 
 **Practical use**: this is the formal guarantee that Radia's
-`MatPlayHysteresis` will not blow up in a transient solve as long
+`radia.PlayHysteresisMaterial` will not blow up in a transient solve as long
 as the f_k shape functions in the .hys file are Lipschitz.
 
 ## Stop (Krasnoselskii §3, Visintin §III.3)
@@ -1586,7 +1586,7 @@ continuum of hysterons indexed by yield threshold η ∈ [0, η_max],
 with weight function w(η).  This is **mathematically equivalent
 to the classical Preisach model** when w(η) is suitably chosen.
 
-**Engineering implication**: the K=20-30 used in `MatPlayHysteresis`
+**Engineering implication**: the K=20-30 used in `radia.PlayHysteresisMaterial`
 is a finite-element-style discretization of an Ishlinskii continuum.
 Doubling K halves the calibration error (similar to FE p-refinement).
 
@@ -1625,7 +1625,7 @@ approximation of Visintin's asymptotic homogenization.
 
 | Lab code/method | Mathematical foundation cite |
 |-----------------|------------------------------|
-| `MatPlayHysteresis` (Radia C++) | Krasnoselskii §2 + Visintin §III.2 |
+| `radia.PlayHysteresisMaterial` (Radia C++) | Krasnoselskii §2 + Visintin §III.2 |
 | `EnergyHysteresisMaterial` (Radia C++) | Bergqvist 1997 + Visintin §III.4 (PI model) |
 | Bergqvist friction analogy | Krasnoselskii §39 + Visintin §III.4 |
 | Forward eval `H(B) = Σ f_k P_k(B)` | Prandtl-Ishlinskii (Visintin §III.4) |
@@ -1760,7 +1760,7 @@ realized as some rheological model.
 
 This is the **equivalence theorem** that gives meaning to the
 "K play operators in parallel" decomposition used in
-`MatPlayHysteresis` and `EnergyHysteresisMaterial`.
+`radia.PlayHysteresisMaterial` and `EnergyHysteresisMaterial`.
 
 ## Bergqvist-Henrotte mechanical analogy (the EM translation)
 
@@ -2111,9 +2111,9 @@ Ishlinskii's material (Krasnoselskii §35) / Prandtl-Ishlinskii model
 - `eps` = Egger 2025 regularization
 
 State management:
-- `radia.MatHysSaveState(mat)` → ndarray of shape (K × 3, ) for vector
-- `radia.MatHysRestoreState(mat, state)` for time-step restart
-- `radia.MatHysCommitState(mat)` after Picard converges (snapshot J_p^k)
+- `mat.SaveState()` → ndarray of shape (K × 3, ) for vector
+- `mat.RestoreState(state)` for time-step restart
+- `mat.CommitState()` after Picard converges (snapshot J_p^k)
 
 For .hys file format see `play` topic.  For radia hysteresis_io.py
 see `radia_status('overview')`.
@@ -2256,7 +2256,7 @@ For dc-biased silicon steel, options in priority order:
    limitation (it is the necessary fix per the Matsuo-Shimasaki 2005
    representation theorem).
 2. Implement Matsuo combination C_5 manually by alternating
-   `MatPlayHysteresis` and a future `MatStopHysteresis`.
+   `radia.PlayHysteresisMaterial` and a future `MatStopHysteresis`.
 3. `EnergyHysteresisMaterial` ONLY if it uses a Henrotte-style nonlinear
    reversible spring with the friction bound in H (kappa in A/m). That
    structure CAN break equal vertical chords. A B-input stop whose
@@ -2638,7 +2638,7 @@ adequate for engineering accuracy on:
 
 ## Why this matters for Radia
 
-If you're running a long transient with `MatPlayHysteresis` (or
+If you're running a long transient with `radia.PlayHysteresisMaterial` (or
 the energy-based variant) and seeing slow convergence to steady
 state — implement the Kitao 2012 TP-EEC scheme:
 
@@ -2648,10 +2648,10 @@ state — implement the Kitao 2012 TP-EEC scheme:
 3. Iterate periods until ||q|| + ||r|| < tol
 
 For a Radia + NGSolve transient solve:
-- `MatHysSaveState(mat)` returns the K×3 state array
+- `mat.SaveState()` returns the K×3 state array
 - After full period, snapshot state at t = 0 and t = T
 - Apply correction (10) to each hysteron
-- `MatHysRestoreState(mat, corrected_state)`
+- `mat.RestoreState(corrected_state)`
 - Continue next period
 
 This pattern is NOT yet implemented in Radia; flagged as a future
@@ -2816,7 +2816,7 @@ This paper demonstrates that **both forward (B-input) AND inverse
 - **Newton-Raphson inversion** between them takes ~5-10 iterations
    per FE element per time step
 
-For `MatPlayHysteresis` in Radia:
+For `radia.PlayHysteresisMaterial` in Radia:
 - The forward direction (B → H, using stored f_k shape functions)
    is direct O(K)
 - The inverse direction (H → B) requires Newton-Raphson with the
@@ -2825,7 +2825,7 @@ For `MatPlayHysteresis` in Radia:
 
 For ferrite at MHz frequencies, the equivalent circuit decomposition
 (slow + fast + residual loss) is the production recipe — implement
-as a wrapper around `MatPlayHysteresis` for power electronics
+as a wrapper around `radia.PlayHysteresisMaterial` for power electronics
 simulations.
 
 ## Reference
@@ -3768,7 +3768,7 @@ superseded the naive Newton inversion.
 
 It is the SINGLE most complete derivation+implementation reference for
 the lab core method.  The three implementations map to:
-- **Vector Play** → `radia.MatPlayHysteresis` (the fast explicit path)
+- **Vector Play** → `radia.PlayHysteresisMaterial` (the fast explicit path)
 - **Variational** → Francois-Lavet 2013 + Egger 2025 (the FE-robust path)
 - **Angle-searching** → the "Full differential approach" / Henrotte
    2006 exact update

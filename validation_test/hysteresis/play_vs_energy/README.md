@@ -6,7 +6,7 @@ material types in Radia, both built from the same Play shape functions
 
 | Material | Class | Inverse algorithm |
 |----------|-------|-------------------|
-| Type 6 | `radTPlayHysteresisMaterial` (`MatPlayHysteresis`) | Newton on B (state-dependent Jacobian) + bisection fallback |
+| Type 6 | `radTPlayHysteresisMaterial` (`radia.PlayHysteresisMaterial`) | Newton on B (state-dependent Jacobian) + bisection fallback |
 | Type 5 | `radTEnergyHysteresisMaterial` (`EnergyHysteresisMaterial`) | K independent per-particle Newtons (Egger framework) |
 
 **Forward (B → H) is algebraically identical between the two** — both compute

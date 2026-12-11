@@ -95,7 +95,7 @@ def test_cpp_material_inverse():
     """Test 1: C++ Inverse: H -> M material evaluation with real data.
 
     In B-input convention: Forward = B -> H, Inverse = H -> B.
-    MatMvsH gives M from H (Inverse direction).
+    Magnetization gives M from H (Inverse direction).
     """
     print("=" * 70)
     print("  Test 1: C++ Inverse H -> M (real B-input data)")
@@ -117,13 +117,13 @@ def test_cpp_material_inverse():
     ]
 
     all_pass = True
-    virgin_state = radia.MatHysSaveState(mat)
+    virgin_state = mat.SaveState()
 
     for H_list in H_tests:
         H_vec = np.array(H_list, dtype=float)
 
-        radia.MatHysRestoreState(mat, virgin_state)
-        M_fwd = np.array(radia.MatMvsH(mat, 'm', H_vec.tolist()))
+        mat.RestoreState(virgin_state)
+        M_fwd = np.array(mat.Magnetization(H_vec.tolist()))
         B_fwd = MU_0 * (H_vec + M_fwd)
 
         M_mag = np.linalg.norm(M_fwd)

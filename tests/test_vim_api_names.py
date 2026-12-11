@@ -23,7 +23,6 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
         "VolSoftIron",
         "PlanarSolve",
         "EnergyStopMaterial",
-        "PlayHysteresisMaterial",
         "MagnetizationSource",
         "FieldCoefficientFromSolution",
         "CoupledBody",
@@ -43,11 +42,11 @@ def test_permanent_magnet_api_exposes_all_four_production_levels():
     assert "B_r" in inspect.signature(vim.Solve).parameters
     assert callable(vim.MagnetizationSource)       # fixed/given M
     assert callable(vim.Solve)                     # linear-recoil B_r + mu_r
-    assert callable(vim.PlayHysteresisMaterial)    # simplified Play
+    assert callable(radia.PlayHysteresisMaterial)    # simplified Play
     assert callable(radia.SolveHysteresis)
     assert callable(vim.EnergyStopMaterial)        # full B-input EnergyStop
     assert vim.MagnetizationSource.permanent_magnet_level == 1
-    assert vim.PlayHysteresisMaterial.permanent_magnet_level == 3
+    assert radia.PlayHysteresisMaterial.permanent_magnet_level == 3
     assert vim.EnergyStopMaterial.permanent_magnet_level == 4
 
 

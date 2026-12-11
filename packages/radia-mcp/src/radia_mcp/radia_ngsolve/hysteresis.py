@@ -3,7 +3,7 @@ r"""Energy-based (vector Play) magnetic hysteresis for the radia-ngsolve core.
 
 This brings the lab's energy-consistent hysteresis lineage -- Henrotte-Nicolet-Hameyer 2006,
 Francois-Lavet et al. 2013, Jacques 2018 (see motor.henrotte_lineage_knowledge) -- into the NGSolve
-FE core.  The Radia C++ side already has ``MatPlayHysteresis`` / ``EnergyHysteresisMaterial`` (fed by
+FE core.  The Radia C++ side already has ``radia.PlayHysteresisMaterial`` / ``EnergyHysteresisMaterial`` (fed by
 ``radia.hysteresis_io``); this is the Python/NGSolve-side B-input vector Play operator, usable both
 standalone (B-H loop post-processing, iron-loss from the real loop area) and, per Gauss point, inside
 a hysteresis-aware FE solve.

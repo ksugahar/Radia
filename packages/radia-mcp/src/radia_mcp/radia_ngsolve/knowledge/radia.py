@@ -232,7 +232,7 @@ from radia.hysteresis_io import hys_to_play_radia
 
 # One-step from JMAG .hys file
 K, eta, f_k_tables = hys_to_play_radia('material.hys', K=20)
-mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
+mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 radia.MatApl(iron, mat)
 ```
 
@@ -249,9 +249,9 @@ radia.MatApl(iron, mat)
 ### State Management (Both Models)
 
 ```python
-state = radia.MatHysSaveState(mat)       # Save play operator states
-radia.MatHysRestoreState(mat, state)     # Restore to saved state
-radia.MatHysCommitState(mat)             # Commit as new reference
+state = mat.SaveState()       # Save play operator states
+mat.RestoreState(state)     # Restore to saved state
+mat.CommitState()             # Commit as new reference
 ```
 
 ## Material Application
@@ -2175,7 +2175,7 @@ Uses the Hantila (1975) polarization method adapted for vector potential:
     H = (B/mu_0 - R_prev) / (1 + alpha)
 
 This derives H from B **without needing the Forward(B->H) operator**.
-Only the Inverse operator `radia.MatMvsH(handle, 'm', H_vec)` is used.
+Only the Inverse operator `handle.Magnetization(H_vec)` is used.
 
 - LHS (constant): nu_alpha * curl(A).curl(v) [iron] + nu_0 * curl(A).curl(v) [air]
   where nu_alpha = 1/(mu_0*(1+alpha))
@@ -2438,7 +2438,7 @@ evaluation are separate from the spatial field solve.
 |------|-------------|
 | One history on one mesh | `radia.SolveHysteresis(mesh, h_steps, ...)` |
 | Continuation and geometry reuse | `radia.vim.HDivSolver(mesh).SolveHysteresis(...)` |
-| Material object | `radia.vim.PlayHysteresisMaterial(K, eta, f_k_tables)` |
+| Material object | `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` |
 | JMAG / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
 
 ```python
@@ -2448,7 +2448,7 @@ from radia import vim
 from radia.hysteresis_io import hys_to_play_radia
 
 K, eta, tables = hys_to_play_radia("material.hys", K=20)
-material = vim.PlayHysteresisMaterial(K, eta, tables)
+material = radia.PlayHysteresisMaterial(K, eta, tables)
 h_steps = [
     [0.0, 0.0, 0.0],
     [0.0, 0.0, 2.0e5],
@@ -2487,8 +2487,8 @@ with ng.TaskManager():
   fail loudly.
 - Raw `ObjRecMag` / `ObjHexahedron` plus `MatApl` is not a production
   soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
-- The low-level `radia.MatPlayHysteresis`, `radia.MatMvsH`, and
-  `MatHysSaveState/RestoreState/CommitState` functions remain useful for
+- The low-level `radia.PlayHysteresisMaterial`, `Magnetization`, and
+  `SaveState/RestoreState/CommitState` functions remain useful for
   constitutive material checks. They do not replace the mesh-backed field
   solver.
 - The energy-stop model is a separate intentional model with stricter shape

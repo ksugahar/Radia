@@ -339,7 +339,7 @@ def new_magnetic_material_simulation(material_type: str) -> str:
             "3. .hys file format for Radia Play/Energy:\n"
             "   → magnetic_materials_radia_status('overview')\n"
             "4. Transient solver:\n"
-            "   → calc_motor_transient.py + MatPlayHysteresis state mgmt\n"
+            "   → calc_motor_transient.py + radia.PlayHysteresisMaterial state mgmt\n"
         ),
         "demag_sizing": (
             "Demagnetization-factor-based sizing:\n"

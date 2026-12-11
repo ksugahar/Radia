@@ -112,7 +112,7 @@ def test_A_virgin_ramp_matches_anhysteretic_reference(mesh_builder):
     K, eta, tables = _synthetic_play()
     with ng.TaskManager():
         mesh = mesh_builder()
-        mat = vim.PlayHysteresisMaterial(K, eta, tables)
+        mat = radia.PlayHysteresisMaterial(K, eta, tables)
         res = radia.SolveHysteresis(mesh, [[0.0, 0.0, H0]], material=mat)
         ref = vim.Solve(mesh, bh_table=_virgin_bh_table(mat),
                         H_ext=ng.CoefficientFunction((0.0, 0.0, H0)))
@@ -286,7 +286,7 @@ def test_F_subthreshold_cycle_has_no_hysteresis():
 # ==========================================================================
 def test_G_out_of_range_drive_fails_loud():
     K, eta, tables = _synthetic_play()
-    mat = vim.PlayHysteresisMaterial(K, eta, tables)
+    mat = radia.PlayHysteresisMaterial(K, eta, tables)
     b_max = mat.b_max()
     assert b_max > 1.5, "synthetic play table extent unexpectedly small (%.3f T)" % b_max
     # A huge single step: the cube demag caps B, but mu_r=200 with no saturation

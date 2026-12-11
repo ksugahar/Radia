@@ -83,14 +83,14 @@ def test_real_material_coupled_loop_matches_intrinsic():
     h_steps, n0 = _drive(H0=16.0e3, n_branch=48)     # in-range (~0.8 T, under b_max=1.9 T)
     with ng.TaskManager():
         mesh = _rod()
-        res = radia.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, material=radia.PlayHysteresisMaterial(K, eta, tables))
 
     Hz = np.array([s["H_avg"][2] for s in res["steps"]])
     Bz = np.array([s["B_avg"][2] for s in res["steps"]])
     iters = [int(s["iters"]) for s in res["steps"]]
     peakB = float(np.abs(Bz).max())
     area = _loop_area(Hz[n0:], Bz[n0:])
-    area0 = _intrinsic_loop(vim.PlayHysteresisMaterial(K, eta, tables), peakB)
+    area0 = _intrinsic_loop(radia.PlayHysteresisMaterial(K, eta, tables), peakB)
     rel = abs(area - area0) / area0
 
     assert 0.5 < peakB < 1.9, "rod drive out of the intended in-range band (peak %.3f T)" % peakB
@@ -116,7 +116,7 @@ def test_real_material_spatial_loss_nonuniform():
     with ng.TaskManager():
         mesh = MakeStructured3DMesh(hexes=True, nx=N, ny=N, nz=N,
                                     mapping=lambda x, y, z: (x - 0.5, y - 0.5, z - 0.5))
-        res = radia.SolveHysteresis(mesh, h_steps, material=vim.PlayHysteresisMaterial(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, material=radia.PlayHysteresisMaterial(K, eta, tables))
         vol_el = np.asarray(ng.Integrate(ng.CoefficientFunction(1.0), mesh, element_wise=True), float)
 
     steps = res["steps"][n0:]

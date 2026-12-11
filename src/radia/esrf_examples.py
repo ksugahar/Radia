@@ -217,8 +217,7 @@ def _formula_bh_table(number: int, sample_count: int,
                                    int(sample_count) - 1)]
     rows = []
     for abscissa in mu0_h:
-        mu0_m = float(np.asarray(radia.MatMvsH(
-            material, "m", [float(abscissa), 0.0, 0.0]), dtype=float)[0])
+        mu0_m = float(np.asarray(material.Magnetization([float(abscissa), 0.0, 0.0]), dtype=float)[0])
         rows.append((float(abscissa / MU0), float(abscissa + mu0_m)))
     return tuple(rows)
 
