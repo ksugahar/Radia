@@ -1,6 +1,6 @@
 """calc_accel_hdiv.solve_hdiv for the FEEC HDiv-VIM panel path.
 
-The accelerator-magnet HDiv-VIM panel drives radia.vim.MeshSoftIron + rad.Solve, which
+The accelerator-magnet HDiv-VIM panel drives radia.SoftIron + rad.Solve, which
 routes a mesh-backed pure TET/HEX/WEDGE soft iron to HDiv-VIM RT1 or RT2.  The HDiv-VIM is KELVIN-less and iron-only, so the .vol
 must contain only the 'yoke' volume material, and IMA symmetry is not supported there.
 

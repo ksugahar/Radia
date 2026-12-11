@@ -163,9 +163,9 @@ from .kelvin_identify_ngsolve import (
 #
 # DEFAULT = "auto":
 #   - mesh-BACKED pure TET / HEX / WEDGE soft iron
-#     (radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=, order=1|2) + rad.Solve) -> HDiv-VIM (BDM1/BDM2).
+#     (radia.SoftIron(mesh, mu_r=/bh_table=, order=1|2) + rad.Solve) -> HDiv-VIM (BDM1/BDM2).
 #   - mesh-BACKED unsupported element mixes fail loud until HDiv coverage is added.
-#   - mesh-LESS surface-charge soft iron is retired; build a mesh and use MeshSoftIron/SoftIron.
+#   - mesh-LESS surface-charge soft iron is retired; build a mesh and use SoftIron.
 #   - permanent-magnet field objects and legacy non-soft-iron C++ operations are unchanged.
 # set_demag_backend("hdiv") is accepted for explicitness.
 # set_demag_backend("auto"/None) restores the split.
@@ -214,7 +214,7 @@ if "ObjCnt" in globals():
 
         The underlying C++ ObjCntStuf helper is not safe to probe on arbitrary non-container handles, so
         the Solve wrapper uses this Python-side record when deciding whether a container includes a
-        MeshSoftIron body.
+        SoftIron body.
         """
         h = _cpp_ObjCnt(*args, **kwargs)
         members = args[0] if args else kwargs.get("objs", None)
@@ -248,7 +248,7 @@ if "Solve" in globals():
         leaf controls HDiv charge-Gram compression.
 
         Native Radia relaxation with the HDiv-VIM soft-iron backend:
-          - mesh-BACKED pure TET / HEX / WEDGE soft iron (radia.vim.MeshSoftIron)
+          - mesh-BACKED pure TET / HEX / WEDGE soft iron (radia.SoftIron)
             -> FEEC HDiv-VIM (BDM1, default);
           - mesh-BACKED unsupported element mixes fail loud until HDiv support lands;
           - mesh-LESS surface-charge soft iron is retired and rejected by the C++ relaxation layer;
@@ -292,8 +292,8 @@ if "Solve" in globals():
         if backend == "hdiv":
             raise ValueError(
                 "demag_backend='hdiv' needs a mesh-backed soft iron built via "
-                "radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=); this body is mesh-less.  "
-                "Build it via radia.vim.MeshSoftIron or radia.SoftIron.")
+                "radia.SoftIron(mesh, mu_r=/bh_table=); this body is mesh-less.  "
+                "Build it via radia.SoftIron or radia.SoftIron.")
         if "method" not in kwargs and len(args) < 4:
             # The legacy C++ relaxation path retained only its symmetric LU
             # method.  Supply that default here as well as in the native ABI so
@@ -430,7 +430,7 @@ if "UtiDelAll" in globals():
 
     def UtiDelAll(*args, **kwargs):   # noqa: F811  (clears the HDiv mesh<->container registry too)
         """Delete all Radia objects.  Also clears the HDiv-VIM mesh<->container registry
-        (radia.vim.MeshSoftIron), whose container handles are invalidated here."""
+        (radia.SoftIron), whose container handles are invalidated here."""
         try:
             from radia.vim import _radsolve
             _radsolve.clear_registry()

@@ -5,7 +5,7 @@
 container's ``mu_r`` (stored on each element) and its source NGSolve mesh are NOT
 recoverable from a Radia container handle (Radia exposes no per-element vertex /
 material getter), so this bridge keeps a registry populated at build time by
-:func:`radia.vim.MeshSoftIron`:
+:func:`radia.SoftIron`:
 
     {iron_container -> dict(mesh, mu_r, bh_table, handles)}
 
@@ -132,14 +132,14 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     stores the written-back magnetization on the owning elements.
     """
     if (mu_r is None) == (bh_table is None):
-        raise ValueError("vim.MeshSoftIron: give exactly one of mu_r (linear) or bh_table (nonlinear)")
+        raise ValueError("radia.SoftIron: give exactly one of mu_r (linear) or bh_table (nonlinear)")
     vertices = _mesh_element_vertices(mesh, material_filter=material_filter)
     # radia.Solve dispatches radia.Solve on the whole registered mesh, so a filter
     # that drops elements could never be solved (and would fail only at
     # radia.Solve with an element-count mismatch).  Reject it here.
     if material_filter is not None and len(vertices) != int(mesh.ne):
         raise NotImplementedError(
-            "vim.MeshSoftIron: material_filter selected %d of %d volume elements; the HDiv "
+            "radia.SoftIron: material_filter selected %d of %d volume elements; the HDiv "
             "solve uses the whole mesh, so give the iron region its own mesh"
             % (len(vertices), int(mesh.ne)))
     order = int(order)
@@ -150,7 +150,7 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     handles = cont.members
     if len(vertices) != len(handles):
         raise RuntimeError(
-            f"vim.MeshSoftIron: mesh import produced {len(handles)} Radia handles but "
+            f"radia.SoftIron: mesh import produced {len(handles)} Radia handles but "
             f"{len(vertices)} element vertex records; material_filter/order drift?"
         )
     # Carry the material on each element used for magnetization write-back.
@@ -183,7 +183,7 @@ def soft_iron_from_vol(vol_path, mu_r=None, bh_table=None, material_filter=None,
 
 def is_registered(top):
     """True if ``top`` (a radia.Solve object handle) IS, or CONTAINS, a soft-iron body registered via
-    ``vim.MeshSoftIron``.  Used by radia.Solve to find a mesh-backed soft iron, route the default
+    ``radia.SoftIron``.  Used by radia.Solve to find a mesh-backed soft iron, route the default
     'auto' split (pure TET/HEX/WEDGE -> HDiv-VIM; unsupported meshes fail loud), and leave everything else
     (mesh-less soft iron / fixed-M PM) on the C++ solve.  Read-only, never raises."""
     if _is_registered(top):
@@ -231,7 +231,7 @@ def _find_registered_irons(top):
     else:
         raise NotImplementedError(
             "demag_backend='hdiv': radia.Solve received no HDiv-registered soft-iron body.  Build the "
-            "iron via radia.vim.MeshSoftIron(mesh, mu_r=/bh_table=) so radia.Solve can dispatch "
+            "iron via radia.SoftIron(mesh, mu_r=/bh_table=) so radia.Solve can dispatch "
             "the FEEC HDiv-VIM, or call radia.Solve(mesh, ...) directly.")
 
 

@@ -393,7 +393,7 @@ def test_sphere_end_to_end_and_fail_loud():
     radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05)).GenerateMesh(maxh=0.02))
-    iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
+    iron = radia.SoftIron(mesh, mu_r=1000.0).container
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, 4e-7 * np.pi * 1000.0])
     top = radia.Compound([iron, bkg])
     res = radia.Solve(top)

@@ -18,8 +18,6 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
         "CoupledHDivHCurlLocalESIMSolution",
         "SolveCoupledLocalESIMSurfaceVIM",
         "ChargeGram",
-        "MeshSoftIron",
-        "VolSoftIron",
         "EnergyStopMaterial",
         "CoupledBody",
         "SolveCoupled",

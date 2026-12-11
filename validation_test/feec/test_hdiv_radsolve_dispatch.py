@@ -1,7 +1,7 @@
 """Gate-2: radia.Solve dispatches the FEEC HDiv-VIM backend (demag_backend='hdiv').
 
 Previously radia.Solve did not route mesh-backed soft iron through HDiv-VIM; selecting 'hdiv' raised
-NotImplementedError.  This locks the wiring (radia.vim.MeshSoftIron +
+NotImplementedError.  This locks the wiring (radia.SoftIron +
 radia.vim._radsolve.dispatch): a soft-iron container built from an NGSolve mesh, solved
 via radia.Solve(demag_backend='hdiv'), reproduces a direct radia.Solve to
 machine precision and writes the per-element M back so radia.ObjM/radia.Field reflect it.
@@ -34,17 +34,17 @@ def _tet_cube_mesh(maxh=L / 6):
 
 
 def test_radsolve_hdiv_equals_direct():
-    """radia.Solve(demag_backend='hdiv') on a MeshSoftIron container == direct radia.Solve
+    """radia.Solve(demag_backend='hdiv') on a SoftIron container == direct radia.Solve
     (same mesh, same applied field) to machine precision, and writes M back onto the Radia elements."""
     radia.UtiDelAll()
     mesh = _tet_cube_mesh()
     with ng.TaskManager():
         direct = radia.Solve(mesh, MU_R, ng.CoefficientFunction((0, 0, H0)))
 
-    iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
+    iron = radia.SoftIron(mesh, mu_r=MU_R).container
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0
     cont = radia.Compound([iron, bkg])
-    # No set_demag_backend: a mesh-backed TET soft iron (MeshSoftIron) auto-routes to HDiv-VIM RT1.
+    # No set_demag_backend: a mesh-backed TET soft iron (SoftIron) auto-routes to HDiv-VIM RT1.
     with ng.TaskManager():
         res = radia.Solve(cont, 1e-6, 1000, 0)
 
@@ -65,7 +65,7 @@ def test_radsolve_hdiv_equals_direct():
 
 
 def test_meshless_hex_soft_iron_not_registered_fails_loud():
-    """A hex soft iron built the mesh-less way (Hexahedron + LinearMaterial, NOT via MeshSoftIron) has
+    """A hex soft iron built the mesh-less way (Hexahedron + LinearMaterial, NOT via SoftIron) has
     no mesh association, so radia.Solve does NOT route it to HDiv-VIM."""
     from radia.vim import _radsolve
     radia.set_demag_backend("auto")
@@ -103,8 +103,8 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
     with ng.TaskManager():
         direct = vim.SolveCoupled(specs, H_ext=applied)
         irons = [
-            vim.MeshSoftIron(meshes[0], mu_r=40.0),
-            vim.MeshSoftIron(meshes[1], mu_r=80.0),
+            radia.SoftIron(meshes[0], mu_r=40.0).container,
+            radia.SoftIron(meshes[1], mu_r=80.0).container,
         ]
         background = radia.BackgroundField(lambda _p: [0.0, 0.0, MU0*H0])
         top = radia.Compound([*irons, background])

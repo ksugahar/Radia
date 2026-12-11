@@ -306,7 +306,7 @@ def main(argv=None):
     with ng.TaskManager():
         iron_mesh = build_iron(float(options.iron_maxh))
         coil = build_coil(float(options.current))
-        iron = vim.MeshSoftIron(iron_mesh, bh_table=load_bh_table(), order=1)
+        iron = radia.SoftIron(iron_mesh, bh_table=load_bh_table(), order=1).container
         model = radia.ObjCnt([iron, coil])
         solution = radia.Solve(model)
     print(f"solve {time.perf_counter() - started:.1f} s "

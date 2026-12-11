@@ -68,6 +68,7 @@
 | `kelvin_nu_factor_*` and `kelvin_mu_factor_*` | `KelvinReluctivityFactor` and `KelvinPermeabilityFactor`; select symmetry and set `coefficient=True` for symbolic evaluation |
 | `ObjCnt` | Use `Compound(members)` for owning sources |
 | `UtiDel` / `UtiDelAll` | Release owning objects by dropping their Python references |
+| `vim.MeshSoftIron` / `vim.VolSoftIron` | `radia.SoftIron(mesh_or_path, ...)` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

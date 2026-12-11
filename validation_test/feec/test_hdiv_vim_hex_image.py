@@ -91,7 +91,7 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
     radia.set_demag_backend("auto")
     radia.UtiDelAll()
     with ng.TaskManager():
-        iron = vim.MeshSoftIron(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R)
+        iron = radia.SoftIron(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R).container
         assert _radsolve.is_hdiv_eligible(iron)          # mesh-backed hex -> HDiv-eligible (the flip)
         bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
         res = radia.Solve(radia.Compound([iron, bkg]), 1e-6, 2000, 0, image='+x')

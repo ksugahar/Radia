@@ -2,7 +2,7 @@
 Accelerator magnet HDiv-VIM solver for the electromagnet panel.
 
 Pipeline:
-  Netgen .vol mesh -> NGSolve read -> radia.vim.MeshSoftIron -> radia.Solve
+  Netgen .vol mesh -> NGSolve read -> radia.SoftIron -> radia.Solve
 
 User workflow:
   1. Write coil Python script (defines build_coil() -> CoilBuilder)
@@ -173,7 +173,7 @@ def _extract_elements_from_mesh(mesh, material_name="yoke"):
 def solve_hdiv(coil_script="", vol_file="",
               mat=None, ima="",
               msh_output="", demag_backend="hdiv", hdiv_order=1):
-    """HDiv-VIM solver: Netgen .vol mesh -> MeshSoftIron -> radia.Solve.
+    """HDiv-VIM solver: Netgen .vol mesh -> SoftIron -> radia.Solve.
 
     Args:
         coil_script: Path to Python script with build_coil()
@@ -185,7 +185,7 @@ def solve_hdiv(coil_script="", vol_file="",
         ima: IMA string e.g. '+x-z' for quarter model ('' = no IMA)
         msh_output: Optional GMSH .msh output path
         demag_backend: only 'hdiv' is exposed by this panel
-            (the FEEC HDiv-VIM via radia.vim.MeshSoftIron + radia.Solve).
+            (the FEEC HDiv-VIM via radia.SoftIron + radia.Solve).
             The 'hdiv' backend is KELVIN-LESS and iron-only: the .vol must
             contain ONLY the 'yoke' volume material (no air / kelvin elements),
             and IMA symmetry is not supported there yet (both -> fail-loud).
