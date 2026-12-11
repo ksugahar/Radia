@@ -68,42 +68,120 @@
     {
       "path": "validation_test/solver_benchmarks/bench_peec_dense.py",
       "sha256": "70ea7e99c667b4c1b68f50650f4349af0b0c77073bfbc0d9a94a94320a113779",
-      "chars": 9066
+      "chars": 9066,
+      "source_binding": {
+        "status": "unverified",
+        "reason": "The recorded SHA-256 matched none of the searched Git revisions or byte variants.",
+        "searched_revisions": [
+          "d431474e3690bfc7ffda92f278b0a7dc08017a33",
+          "495b0b6ec282c01a7c555882321062a8d374e459"
+        ],
+        "searched_variants": [
+          "blob",
+          "lf",
+          "crlf",
+          "lf_no_bom",
+          "lf_with_bom"
+        ]
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/bench_peec_hacapk.py",
       "sha256": "2dec4cd9f03f3b5d77e8a7a24ff7931db10890ddf130b61bfa1ea2ea62577e92",
-      "chars": 15618
+      "chars": 15618,
+      "source_binding": {
+        "status": "unverified",
+        "reason": "The recorded SHA-256 matched none of the searched Git revisions or byte variants.",
+        "searched_revisions": [
+          "d431474e3690bfc7ffda92f278b0a7dc08017a33",
+          "495b0b6ec282c01a7c555882321062a8d374e459"
+        ],
+        "searched_variants": [
+          "blob",
+          "lf",
+          "crlf",
+          "lf_no_bom",
+          "lf_with_bom"
+        ]
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/bench_peec_mna_crossover.py",
       "sha256": "e5e78326820c50129e3dfab8898f893b61c237fee24c66c16975bc53523afd41",
-      "chars": 16598
+      "chars": 16598,
+      "source_binding": {
+        "status": "unverified",
+        "reason": "The recorded SHA-256 matched none of the searched Git revisions or byte variants.",
+        "searched_revisions": [
+          "d431474e3690bfc7ffda92f278b0a7dc08017a33",
+          "495b0b6ec282c01a7c555882321062a8d374e459"
+        ],
+        "searched_variants": [
+          "blob",
+          "lf",
+          "crlf",
+          "lf_no_bom",
+          "lf_with_bom"
+        ]
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/validate_peec_circuit_hacapk.py",
       "sha256": "8ea626630200e66ae416879028f960f834ffaaeb74ed4ffcd517cf63d7b62e6e",
-      "chars": 3715
+      "chars": 3715,
+      "source_binding": {
+        "status": "verified",
+        "matching_revision": "d431474e3690bfc7ffda92f278b0a7dc08017a33"
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/compare_peec_dense_vs_hacapk.py",
       "sha256": "7244e708f254cb8c4a226b6a4446940d406f227ab599d87a95e41958ab6db314",
-      "chars": 9419
+      "chars": 9419,
+      "source_binding": {
+        "status": "verified",
+        "matching_revision": "d431474e3690bfc7ffda92f278b0a7dc08017a33"
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/findings_peec_mna_crossover.md",
       "sha256": "22fa753ae9eb3ca7f3cdc363b7734ed08aeddedc8517e0cc61f91995ba55c818",
-      "chars": 7726
+      "chars": 7726,
+      "source_binding": {
+        "status": "unverified",
+        "reason": "The recorded SHA-256 matched none of the searched Git revisions or byte variants.",
+        "searched_revisions": [
+          "2af0349feb66baf4ce1a69c77c260ecddaab8534",
+          "98bafdfc8a77e766cc61d50be8893984803b4228",
+          "d431474e3690bfc7ffda92f278b0a7dc08017a33",
+          "495b0b6ec282c01a7c555882321062a8d374e459"
+        ],
+        "searched_variants": [
+          "blob",
+          "lf",
+          "crlf",
+          "lf_no_bom",
+          "lf_with_bom"
+        ]
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/comparison_peec_dense_vs_hacapk.md",
       "sha256": "38419c98f5d207c5e41c0463e317b018d55fa571c2b3fa71fa8a67fd22d8fb7e",
-      "chars": 1539
+      "chars": 1539,
+      "source_binding": {
+        "status": "verified",
+        "matching_revision": "d431474e3690bfc7ffda92f278b0a7dc08017a33"
+      }
     },
     {
       "path": "validation_test/solver_benchmarks/comparison_peec_dense_vs_hacapk.tex",
       "sha256": "f9b91d35b5875b9ce674b79cc22c1e8d1d48ca0a2aadcc4f84a91b2059fba0fc",
-      "chars": 1154
+      "chars": 1154,
+      "source_binding": {
+        "status": "verified",
+        "matching_revision": "d431474e3690bfc7ffda92f278b0a7dc08017a33"
+      }
     }
   ]
 }
