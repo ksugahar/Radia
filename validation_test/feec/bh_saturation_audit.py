@@ -9,7 +9,7 @@ import hashlib
 import importlib.metadata
 import importlib.util
 import json
-from math import pi
+import runpy
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +24,7 @@ def load_curve_helpers(source=SOURCE):
     tree = ast.parse(Path(source).read_text(encoding='utf-8'))
     functions = {'_validate_bh_table', '_bh_table_funcs', '_bh_inverse_funcs',
                  '_bh_inverse_data', '_bh_inverse_payload'}
-    constants = {'_MU0', '_CHI_DIFF_FLOOR'}
+    constants = {'_CHI_DIFF_FLOOR'}
     nodes = [node for node in tree.body if
              (isinstance(node, ast.FunctionDef) and node.name in functions)
              or (isinstance(node, ast.Assign) and any(
@@ -33,7 +33,8 @@ def load_curve_helpers(source=SOURCE):
     law_spec = importlib.util.spec_from_file_location('radia_bh_law', ROOT / 'src/radia/bh_law.py')
     law = importlib.util.module_from_spec(law_spec)
     law_spec.loader.exec_module(law)
-    namespace = {'np': np, 'pi': pi, 'monotone_bh_pchip': law.monotone_bh_pchip}
+    mu0 = runpy.run_path(str(ROOT / 'src/radia/_constants.py'))['MU0']
+    namespace = {'np': np, '_MU0': mu0, 'monotone_bh_pchip': law.monotone_bh_pchip}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), namespace)
     for name in functions | constants:
         if name not in namespace:
