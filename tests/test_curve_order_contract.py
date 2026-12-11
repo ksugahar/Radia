@@ -211,6 +211,7 @@ def test_load_vol_keeps_only_a_restored_occ_geometry(tmp_path):
     """
     out = _run(tmp_path, """
         import gzip, shutil
+        import radia
         from netgen.csg import CSGeometry, Sphere as CSphere, Pnt as CPnt
         from ngsolve.meshes import MakeStructured3DMesh
         g = CSGeometry(); g.Add(CSphere(CPnt(0, 0, 0), 1.0)); g.GenerateMesh(maxh=0.5).Save("sphere_csg.vol")
@@ -323,7 +324,7 @@ def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
                     if entry == "solve":
                         vim.Solve(m, mu_r=100.0, H_ext=H, order=1, curve_order=2)
                     else:
-                        vim.MagnetizationSource(m, (0.0, 0.0, 1.0e5), order=1, curve_order=2)
+                        radia.MagnetizationSource(m, (0.0, 0.0, 1.0e5), order=1, curve_order=2)
                 res[entry] = ["ran", m.GetCurveOrder()]
             except CurveOrderError as error:
                 res[entry] = ["refused", m.GetCurveOrder(), "straight_curve_order" in str(error)]

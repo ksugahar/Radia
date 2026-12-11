@@ -60,6 +60,7 @@
 | `ObjDpl` | `obj.Copy()` |
 | `MatApl` | `obj.mat = material` |
 | `ObjAddToCnt` / `ObjCntSize` / `ObjCntStuf` | `compound.Add(obj)`, `len(compound)`, and `compound.members` or iteration |
+| `vim.MagnetizationSource` | `radia.MagnetizationSource` accepts prescribed magnetization on planar or 3D meshes |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

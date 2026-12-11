@@ -22,7 +22,8 @@ import numpy as np
 import ngsolve as ng
 import radia
 
-from radia.vim import ChargeGram, FieldFromSolution, MagnetizationSource, Solve
+from radia.vim import ChargeGram, FieldFromSolution, Solve
+from radia import MagnetizationSource
 
 
 def _sha256(path: Path) -> str:

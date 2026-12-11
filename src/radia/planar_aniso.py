@@ -97,16 +97,20 @@ def _blockdiag_X(X):
     return Xbd
 
 
-def _solve_linear_material(mesh, material, H0=(0.0, 0.0), *, pm=None, ngauss=6):
+def _solve_linear_material(mesh, material, H0=(0.0, 0.0), *, pm=None, ngauss=6,
+                           applied_at_centroids=None):
     """Solve the planar tensor system, optionally with fixed regional magnets."""
     _, _, centroids, areas = _extract_geometry(mesh)
     n = len(areas)
     N = demag_operator(mesh, centroids, ngauss)
     H0v = np.asarray(H0, float)
+    applied = np.broadcast_to(H0v, (n, 2))
+    if applied_at_centroids is not None:
+        applied = applied + applied_at_centroids(centroids)
     if not pm:
         X = _X_from_mats(_element_materials(mesh), material)
         Xbd = _blockdiag_X(X)
-        M = np.linalg.solve(np.eye(2 * n) - Xbd @ N, Xbd @ np.tile(H0v, n)).reshape(n, 2)
+        M = np.linalg.solve(np.eye(2 * n) - Xbd @ N, Xbd @ applied.ravel()).reshape(n, 2)
         w = areas / areas.sum()
         return {"M": M, "M_avg": np.array([w @ M[:, 0], w @ M[:, 1]]), "n_el": n, "ndof": 2 * n,
                 "pm": False, "linear_solver": "dense-aniso-2d"}
@@ -125,7 +129,7 @@ def _solve_linear_material(mesh, material, H0=(0.0, 0.0), *, pm=None, ngauss=6):
     hdof = np.ravel([[2 * i, 2 * i + 1] for i in hard_ids])
     Nss = N[np.ix_(sdof, sdof)]
     Nsh = N[np.ix_(sdof, hdof)]
-    rhs = Xsoft @ (np.tile(H0v, len(soft_ids)) + Nsh @ M_hard[hard_ids].ravel())
+    rhs = Xsoft @ (applied[soft_ids].ravel() + Nsh @ M_hard[hard_ids].ravel())
     Msoft = np.linalg.solve(np.eye(2 * len(soft_ids)) - Xsoft @ Nss, rhs).reshape(-1, 2)
     M = np.zeros((n, 2))
     M[soft_ids] = Msoft

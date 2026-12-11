@@ -20,7 +20,8 @@ import scipy.sparse as sp
 from ngsolve.meshes import MakeStructured3DMesh
 
 import radia
-from radia.vim import FieldFromSolution, MagnetizationSource, Solve
+from radia.vim import FieldFromSolution, Solve
+from radia import MagnetizationSource
 from radia.vim import _vim as vim_core
 
 HALF_WIDTH = 0.02

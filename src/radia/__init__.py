@@ -302,6 +302,8 @@ if "Field" in globals():
         """
         if isinstance(obj, SoftIron):
             return obj.field(*args, **kwargs)
+        if isinstance(obj, MagnetizationSource):
+            return obj._evaluate(*args, **kwargs)
         try:
             from radia.vim import _radsolve
             record = _radsolve.field_solution_for(obj)
@@ -357,6 +359,10 @@ if "FieldCoefficient" in globals():
 
     def FieldCoefficient(radia_obj, field_type="b", *args, **kwargs):
         """Build an NGSolve coefficient from a Radia field source."""
+        if isinstance(radia_obj, MagnetizationSource):
+            if args or kwargs:
+                raise TypeError("A prescribed magnetization coefficient takes a field selector")
+            return radia_obj._coefficient(field_type)
         if isinstance(radia_obj, SoftIron):
             if radia_obj._planar_material is not None:
                 if args or kwargs:
@@ -371,10 +377,14 @@ if "FieldCoefficient" in globals():
             selector = str(field_type).lower()
             if selector not in {"h", "hx", "hy", "hz"}:
                 raise NotImplementedError("3D SoftIron coefficients support H and its components")
-            result = sum(field_coefficient_from_solution(body, *args, **kwargs)
-                         for body in record["results"])
+            coefficients = iter(record["results"])
+            result = field_coefficient_from_solution(next(coefficients), *args, **kwargs)
+            for body in coefficients:
+                result = result + field_coefficient_from_solution(body, *args, **kwargs)
             if source := record.get("source_object"):
                 result = result + _cpp_FieldCoefficient(source, "h")
+            for source in radia_obj._spatial_magnets:
+                result = result + FieldCoefficient(source, "h")
             return result if selector == "h" else result["xyz".index(selector[1])]
         return _cpp_FieldCoefficient(radia_obj, field_type, *args, **kwargs)
 
@@ -456,3 +466,6 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *, leaf=64, **kwarg
         raise NotImplementedError("Hysteresis requires a planar or 3D mesh")
     from .vim._hysteresis import SolveHysteresis as solve_hdiv
     return solve_hdiv(mesh, h_steps, play, material, leaf=leaf, **kwargs)
+
+
+from .vim._magnetization_source import MagnetizationSource  # noqa: E402,F401
