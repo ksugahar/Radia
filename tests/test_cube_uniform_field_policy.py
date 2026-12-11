@@ -51,6 +51,7 @@ def test_hdiv_cube_evidence_manifest_pins_parseable_json():
         payload = path.read_bytes()
         json.loads(payload.decode("utf-8-sig"))
         if "canonical_lf_sha256" in artifact:
+            assert artifact["original_line_endings"] == "CRLF", path
             assert hashlib.sha256(payload).hexdigest() == artifact["canonical_lf_sha256"], path
             payload = payload.replace(b"\n", b"\r\n")
         assert hashlib.sha256(payload).hexdigest() == artifact["sha256"], path
