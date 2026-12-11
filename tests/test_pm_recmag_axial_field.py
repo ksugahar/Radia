@@ -3,7 +3,7 @@ radia rectangular permanent-magnet field vs the closed-form on-axis field of a u
 magnetized rectangular block (cuboid).
 
 The canonical rectangular PM is now ``radia.magnet_box`` -- a fixed-M surface-charge
-``ObjHexahedron`` (the Python-facing surface-current ``ObjRecMag`` constructor was retired;
+``Hexahedron`` (the Python-facing surface-current ``ObjRecMag`` constructor was retired;
 ``radia.ObjRecMag`` is a thin shim forwarding to ``magnet_box``).  For a uniformly magnetized
 block the surface-charge field IS the exact analytic (Kennelly & Joch / surface-charge K&J)
 cuboid field, so it reproduces the closed form to machine precision -- in fact tighter than

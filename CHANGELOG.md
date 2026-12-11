@@ -35,6 +35,7 @@
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |
 | `ObjTetrahedron` / `ObjWedge` | `Tetrahedron` / `Prism` |
+| `ObjHexahedron` | `Hexahedron` |
 | `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
 | `ObjRaceTrk` | `RacetrackCoil` |
 | `ObjFlmCur` | `FilamentCurrent` |

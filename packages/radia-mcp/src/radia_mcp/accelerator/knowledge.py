@@ -217,7 +217,7 @@ iron meshing — perfect for parametric studies of end-pole ∆.
 A Radia workflow:
 1. Use the analytical formula r(z) = ∆ · (1/2 - z/L_f)^(1/n) to
    generate the pole tip surface
-2. Use Radia ObjHexahedron / ObjPolyhedron with magnetization
+2. Use Radia Hexahedron / ObjPolyhedron with magnetization
    M_s from the saturation curve
 3. Sweep over ∆ values, evaluate the integrated multipoles via
    rad.Field() along beam trajectory

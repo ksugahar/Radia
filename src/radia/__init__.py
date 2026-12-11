@@ -391,14 +391,14 @@ if "UtiDelAll" in globals():
 
 # Intent-based user-facing API (2-layer API; see CLAUDE.md "Reduce Proprietary API Surface").
 # radia.SoftIron("yoke.vol", mu_r=) exposes the HDiv-VIM soft-iron path behind one
-# .vol-driven object; the ObjHexahedron/... primitives become an internal representation detail.
+# .vol-driven object; the Hexahedron/... primitives become an internal representation detail.
 from .soft_iron import SoftIron  # noqa: E402,F401
 # radia.magnet_box(center, dimensions, magnetization) -- the ObjRecMag substitute on a fixed-M
-# surface-charge ObjHexahedron; a permanent magnet, no Solve.
+# surface-charge Hexahedron; a permanent magnet, no Solve.
 from .magnet import magnet_box  # noqa: E402,F401
 # Script-side ObjRecMag: the SOLE definition now that the C++ surface-current ObjRecMag
 # constructor is retired (un-exposed from the extension). It forwards to the fixed-M
-# ObjHexahedron magnet_box so production / other solvers / examples / tests
+# Hexahedron magnet_box so production / other solvers / examples / tests
 # keep working unchanged.
 from .magnet import ObjRecMag  # noqa: E402,F401
 from .planar_charges import Circle as Circle  # noqa: E402,F401

@@ -1,8 +1,8 @@
 """Golden: radia.magnet_box -- the fixed-M permanent-magnet substitute for the retiring ObjRecMag.
 
 A uniformly magnetized rectangular block has the IDENTICAL external field whether modeled as a
-surface-current ObjRecMag or as a fixed-M surface-charge ObjHexahedron (sigma = M.n).  magnet_box builds
-the ObjHexahedron from (center, dimensions, magnetization) -- same call shape as ObjRecMag -- so
+surface-current ObjRecMag or as a fixed-M surface-charge Hexahedron (sigma = M.n).  magnet_box builds
+the Hexahedron from (center, dimensions, magnetization) -- same call shape as ObjRecMag -- so
 permanent magnets survive the ObjRecMag retirement (CLAUDE.md "Reduce Proprietary API Surface").
 
 The Python-facing surface-current ObjRecMag constructor has now been RETIRED (un-exposed from the

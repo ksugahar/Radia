@@ -127,14 +127,14 @@ def create_radia_hexahedron(vertices, magnetization=None):
 
     Notes
     -----
-    Uses radia.ObjHexahedron() which auto-generates face topology internally.
+    Uses radia.Hexahedron() which auto-generates face topology internally.
     """
     if magnetization is None:
         magnetization = [0, 0, 0]
 
     try:
         # Create hexahedron using new API (auto-generates faces)
-        poly_id = radia.ObjHexahedron(vertices, magnetization)
+        poly_id = radia.Hexahedron(vertices, magnetization)
         return poly_id
     except Exception as e:
         raise RuntimeError(
@@ -206,7 +206,7 @@ def create_radia_wedge(vertices, magnetization=None):
     -----
     Uses radia.Prism() which auto-generates face topology internally.  The NGSolve
     ET.PRISM vertex order is the radia.Prism order with no reordering (validated: a
-    uniform-M cube assembled from prisms matches a single ObjHexahedron to ~1e-15).
+    uniform-M cube assembled from prisms matches a single Hexahedron to ~1e-15).
     """
     if magnetization is None:
         magnetization = [0, 0, 0]
@@ -643,7 +643,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
     Convert Cubit hexahedral mesh data to Radia geometry for CplMag solver.
 
     This function takes hex element data (list of vertex lists) from Cubit
-    and creates Radia ObjHexahedron objects suitable for CplMag (PEEC-magnetic coupling).
+    and creates Radia Hexahedron objects suitable for CplMag (PEEC-magnetic coupling).
 
     Parameters
     ----------

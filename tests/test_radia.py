@@ -70,7 +70,7 @@ def test_basic_geometry():
 	block = radia.magnet_box([0, 0, 0], [10, 10, 10], magnetization)
 	print(f"[OK] SUCCESS: Created rectangular block")
 	print(f"  Block ID: {block}")
-	assert block > 0
+	assert isinstance(block, radia.Object)
 	print(f"[OK] SUCCESS: Magnetization set to {magnetization}")
 
 @pytest.mark.basic

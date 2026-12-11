@@ -26,7 +26,7 @@ print("="*70)
 print("NGSolve Integration Demo: Basic Field Evaluation")
 print("="*70)
 
-# Create a simple rectangular magnet using ObjHexahedron
+# Create a simple rectangular magnet using Hexahedron
 # Size: 40mm x 40mm x 60mm (0.04 x 0.04 x 0.06 m), magnetization 1.2 T in z-direction
 cx, cy, cz = 0, 0, 0
 dx, dy, dz = 0.02, 0.02, 0.03  # Half-dimensions
@@ -45,7 +45,7 @@ vertices = [
 # Br = 1.2 T  ->  M = 1.2 / (4*pi*1e-7) = 954930 A/m
 MU_0 = 4 * np.pi * 1e-7
 Mr = 1.2 / MU_0  # 954930 A/m
-magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.Hexahedron(vertices, [0, 0, Mr])
 
 # A permanent magnet has FIXED magnetization -- no radia.Solve() is needed.
 # (radia.Solve builds the demagnetization interaction matrix for soft-magnetic

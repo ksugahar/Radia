@@ -5,7 +5,7 @@ Verification script for the Maxwell relation B = curl(A) using Radia and NGSolve
 ## Purpose
 
 This script verifies that:
-1. Vector potential A is correctly computed by Radia for ObjHexahedron permanent magnets
+1. Vector potential A is correctly computed by Radia for Hexahedron permanent magnets
 2. The Maxwell relation B = curl(A) holds with proper unit handling
 3. The FieldCoefficient integration (now in the main radia module) correctly handles coordinate unit conversion
 
@@ -57,7 +57,7 @@ python verify_curl_A_equals_B.py
 
 ## Workflow
 
-1. Create hexahedral permanent magnet using ObjHexahedron
+1. Create hexahedral permanent magnet using Hexahedron
 2. Create NGSolve mesh in air region outside magnet
 3. Project A onto HCurl space using FieldCoefficient
 4. Compute curl(A) using NGSolve curl() operator

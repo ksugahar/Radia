@@ -1643,7 +1643,7 @@ class VectorPotentialSolver:
     def to_radia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
-        Creates Radia Tetrahedron/ObjHexahedron elements with per-element
+        Creates Radia Tetrahedron/Hexahedron elements with per-element
         magnetization from solve_hysteresis(). The resulting Radia objects
         evaluate B using exact analytical surface charge formulas -- no mesh
         needed in the gap region.

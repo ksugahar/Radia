@@ -54,7 +54,7 @@ def _radia_container_from_mesh_M(mesh, M):
         elif len(verts) == 6:
             objs.append(radia.Prism(verts, mag))
         elif len(verts) == 8:
-            objs.append(radia.ObjHexahedron(verts, mag))
+            objs.append(radia.Hexahedron(verts, mag))
         else:
             raise AssertionError(f"unsupported element with {len(verts)} vertices")
     return radia.ObjCnt(objs)

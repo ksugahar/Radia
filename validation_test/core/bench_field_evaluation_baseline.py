@@ -45,7 +45,7 @@ def grid(side, coil):
     offsets = half * np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
                                [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]])
     centers = (np.indices((side, side, side)).reshape(3, -1).T + 0.5) / side
-    elements = [radia.ObjHexahedron((center + offsets).tolist(), [0., 0., 954930.])
+    elements = [radia.Hexahedron((center + offsets).tolist(), [0., 0., 954930.])
                 for center in centers]
     if coil:
         elements.append(radia.RacetrackCoil([0.5, 0.5, 1.2], [0.5, 0.55], [0.6, 0.6],

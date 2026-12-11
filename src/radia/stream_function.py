@@ -1141,7 +1141,7 @@ def radia_field_kernel(obs_points, sources, component=2, field="b"):
     import radia
 
     obs = np.ascontiguousarray(obs_points, dtype=float).reshape(-1, 3)
-    src = [int(s) for s in sources]
+    src = list(sources)
     comp = int(component)
 
     def entry(i, j):

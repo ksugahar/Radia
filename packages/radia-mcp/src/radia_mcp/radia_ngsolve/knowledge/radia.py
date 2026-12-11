@@ -23,7 +23,7 @@ Python bindings (pybind11).
 
 ```
 1. radia.UtiDelAll()       # Clear previous objects
-2. Create geometry       # ObjHexahedron, ObjRecMag, etc.
+2. Create geometry       # Hexahedron, ObjRecMag, etc.
 3. Apply materials       # LinearMaterial, NonlinearMaterial(formula=...), etc.
 4. radia.Solve(...)        # Compute magnetization
 5. radia.Field(...)          # Evaluate fields
@@ -46,7 +46,7 @@ RADIA_GEOMETRY = """
 | Function | Description | DOF Type |
 |----------|-------------|----------|
 | `ObjRecMag(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
-| `ObjHexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
+| `Hexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
 | `Tetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
 | `Prism(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
 | `Pyramid(vertices, M)` | 5-vertex square-base pyramid | fixed magnetization |
@@ -80,7 +80,7 @@ verts = [
     [-0.01, -0.01, 0.005], [0.01, -0.01, 0.005],
     [0.01, 0.01, 0.005], [-0.01, 0.01, 0.005]
 ]
-hex_elem = radia.ObjHexahedron(verts, [0, 0, 0])
+hex_elem = radia.Hexahedron(verts, [0, 0, 0])
 ```
 
 ## Current Sources
@@ -721,7 +721,7 @@ from radia.netgen_mesh_import import netgen_mesh_to_radia
 | Element | Radia Object | DOF |
 |---------|-------------|-----|
 | Tetrahedron (ET.TET) | Tetrahedron | fixed magnetization export |
-| Hexahedron (ET.HEX) | ObjHexahedron | fixed magnetization export |
+| Hexahedron (ET.HEX) | Hexahedron | fixed magnetization export |
 | Wedge (ET.PRISM) | Prism | 5 DOF |
 | Pyramid | Pyramid | 5 DOF |
 
@@ -787,7 +787,7 @@ NGSolve FEM Solve -> M per element -> netgen_mesh_to_radia() -> Radia objects ->
 ```
 
 IMPORTANT: Do NOT use dipole approximation (m=M*V). Register elements as proper
-Radia ObjHexahedron/Tetrahedron with solved magnetization. Radia's surface
+Radia Hexahedron/Tetrahedron with solved magnetization. Radia's surface
 charge/surface current analytical formulas are exact for constant M per element.
 
 ```python
@@ -861,7 +861,7 @@ ext = radia.BackgroundField([0, 0, B_value])
 
 ## 7. Hexahedra Must Be Convex
 
-- ObjHexahedron requires convex shapes
+- Hexahedron requires convex shapes
 - Non-convex hexahedra cause incorrect surface normals
 - For complex shapes, use tetrahedra
 
@@ -2277,7 +2277,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 | Object | Use |
 |--------|-----|
 | ObjRecMag | optimized rectangular fixed magnet/current source |
-| ObjHexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
+| Hexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
 | radia.vim.MeshSoftIron | mesh-backed soft iron for HDiv-VIM |
 
 Do not build new soft-iron workflows by applying magnetic material directly to
@@ -2298,11 +2298,11 @@ radia.UtiDelAll()
 # M = Br / mu_0 = 1.2 / (4*pi*1e-7) = 954930 A/m
 mag = radia.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
 
-# Or use ObjHexahedron with 8 vertices for arbitrary shapes
+# Or use Hexahedron with 8 vertices for arbitrary shapes
 s = 0.01  # half-size in meters
 verts = [[-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],
          [-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]]
-mag2 = radia.ObjHexahedron(verts, [0, 0, 954930])
+mag2 = radia.Hexahedron(verts, [0, 0, 954930])
 
 B = radia.Field(mag, 'b', [0, 0, 0.03])  # No Solve() needed!
 radia.UtiDelAll()
@@ -2485,7 +2485,7 @@ with ng.TaskManager():
 - Use `HDivSolver` when continuation and charge-Gram reuse matter.
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
-- Raw `ObjRecMag` / `ObjHexahedron` plus `MatApl` is not a production
+- Raw `ObjRecMag` / `Hexahedron` plus `MatApl` is not a production
   soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
 - The low-level `radia.PlayHysteresisMaterial`, `Magnetization`, and
   `SaveState/RestoreState/CommitState` functions remain useful for

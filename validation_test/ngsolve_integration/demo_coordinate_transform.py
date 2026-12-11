@@ -26,7 +26,7 @@ print("="*70)
 print("NGSolve Integration Demo: Coordinate Transformation")
 print("="*70)
 
-# Create a simple rectangular magnet at origin using ObjHexahedron
+# Create a simple rectangular magnet at origin using Hexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m, Magnetization in z-direction
 cx, cy, cz = 0, 0, 0
 dx, dy, dz = 0.02, 0.02, 0.03  # Half-dimensions
@@ -45,7 +45,7 @@ vertices = [
 # Br = 1.2 T  ->  M = 1.2 / (4*pi*1e-7) = 954930 A/m
 MU_0 = 4 * np.pi * 1e-7
 Mr = 1.2 / MU_0  # 954930 A/m
-magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.Hexahedron(vertices, [0, 0, Mr])
 
 # A permanent magnet has FIXED magnetization -- no radia.Solve() is needed
 # (a bare PM has no soft-magnetic material, so there is no demagnetization

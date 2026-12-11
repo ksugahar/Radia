@@ -41,7 +41,7 @@ def build(nsrc_side=6):
                      [cx + h, cy + h, cz - h], [cx - h, cy + h, cz - h],
                      [cx - h, cy - h, cz + h], [cx + h, cy - h, cz + h],
                      [cx + h, cy + h, cz + h], [cx - h, cy + h, cz + h]]
-                objs.append(radia.ObjHexahedron(v, M))
+                objs.append(radia.Hexahedron(v, M))
     return radia.ObjCnt(objs)
 
 
@@ -82,7 +82,7 @@ def main():
     out = dict(timestamp=datetime.now().isoformat(), platform_class=platform.system(),
                benchmark="radfld_batch_parallel_scaling",
                problem=dict(cores=cores, N_src=216, N_obs=N, field="b",
-                            geometry="216 ObjHexahedron sources, 8000 far obs points",
+                            geometry="216 Hexahedron sources, 8000 far obs points",
                             radia_version=radia.__version__, python_version=platform.python_version(),
                             platform=platform.platform(),
                             note="bare = serial evaluation without a caller TaskManager"),

@@ -134,7 +134,7 @@ Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSol
 | Element Type | API | Faces | DOF | Use Case |
 |--------------|-----|-------|-----|----------|
 | **Extruded Polygon** | `ObjThckPgn()` | N-gon extruded | 3 | General prism shapes |
-| **Hexahedron (face charge)** | `ObjHexahedron()` | 6 quad | 6 | Fixed-magnetization field kernels |
+| **Hexahedron (face charge)** | `Hexahedron()` | 6 quad | 6 | Fixed-magnetization field kernels |
 | **Tetrahedron** | `Tetrahedron()` | 4 tri | 3 | Fixed-magnetization geometry import |
 | **Wedge/Prism (face charge)** | `Prism()` | 5 | 5 | Fixed-magnetization hybrid meshes |
 | **Pyramid (face charge)** | `Pyramid()` | 5 | 5 | Mesh transitions for field evaluation |
@@ -160,7 +160,7 @@ hex_vertices = [
     [-0.5,-0.5,-0.5], [0.5,-0.5,-0.5], [0.5,0.5,-0.5], [-0.5,0.5,-0.5],  # bottom
     [-0.5,-0.5,0.5], [0.5,-0.5,0.5], [0.5,0.5,0.5], [-0.5,0.5,0.5]       # top
 ]
-hexa = radia.ObjHexahedron(hex_vertices, [0, 0, 1e6])
+hexa = radia.Hexahedron(hex_vertices, [0, 0, 1e6])
 ```
 
 ### Face Topology Constants (for advanced usage)
@@ -171,7 +171,7 @@ from netgen_mesh_import import TETRA_FACES, HEX_FACES, WEDGE_FACES, PYRAMID_FACE
 # TETRA_FACES (1-indexed) - used internally by Tetrahedron
 [[1, 2, 3], [1, 4, 2], [2, 4, 3], [3, 4, 1]]
 
-# HEX_FACES (1-indexed) - used internally by ObjHexahedron
+# HEX_FACES (1-indexed) - used internally by Hexahedron
 [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [3, 4, 8, 7], [1, 5, 8, 4], [2, 3, 7, 6]]
 ```
 
@@ -223,10 +223,10 @@ tet2 = radia.Tetrahedron(vertices)
 - v1, v2, v3: Base triangle (counter-clockwise from below)
 - v4: Apex (top vertex)
 
-### ObjHexahedron - Hexahedral Element (Recommended)
+### Hexahedron - Hexahedral Element (Recommended)
 
 ```python
-obj = radia.ObjHexahedron(vertices, magnetization)
+obj = radia.Hexahedron(vertices, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -242,10 +242,10 @@ vertices = [
     [-s,-s,-s], [s,-s,-s], [s,s,-s], [-s,s,-s],  # bottom face
     [-s,-s,s], [s,-s,s], [s,s,s], [-s,s,s]        # top face
 ]
-hex_obj = radia.ObjHexahedron(vertices, [0, 0, 1e6])
+hex_obj = radia.Hexahedron(vertices, [0, 0, 1e6])
 
 # Without magnetization (for soft magnetic materials)
-hex2 = radia.ObjHexahedron(vertices)
+hex2 = radia.Hexahedron(vertices)
 ```
 
 **Vertex ordering**:
@@ -275,7 +275,7 @@ obj = radia.ObjPolyhdr(vertices, faces, magnetization)
 | `faces` | [[v1,v2,...], ...] | Face vertex indices (**1-indexed!**) |
 | `magnetization` | [Mx, My, Mz] | Initial magnetization |
 
-Use dedicated constructors (`Tetrahedron`, `ObjHexahedron`, `Prism`, `Pyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
+Use dedicated constructors (`Tetrahedron`, `Hexahedron`, `Prism`, `Pyramid`) when available; reserve `ObjPolyhdr` for custom polyhedra.
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0,0,1], [1,0,1], [0.5,0.866,1]]
@@ -655,7 +655,7 @@ Phi = radia.Field(magnet, 'p', [0, 0, 0.1])  # Scalar potential Phi
 **Potential Field Notes (v1.4.2+)**:
 - **A (Vector Potential)**: Uses face-based integration `A = (1/4pi) * M x BufVect`
 - **Phi (Scalar Potential)**: Uses face-based integration `Phi = (1/4pi) * M . BufVect`
-- Both A and Phi are computed accurately for ObjHexahedron/Tetrahedron
+- Both A and Phi are computed accurately for Hexahedron/Tetrahedron
 - Maxwell relations verified: `curl(A) ∝ B`, `-grad(Phi) ∝ H`
 
 ### Field - Unified Field Computation (Batch)
@@ -1634,7 +1634,7 @@ planes; do not use the retired tetrahedral moment path as an exception.
 
 **Cause**: 0-indexed faces when using internal ObjPolyhdr API
 
-**Solution**: Use **1-indexed** faces (Radia convention). For Python users, prefer `ObjHexahedron` and `Tetrahedron` which auto-generate faces.
+**Solution**: Use **1-indexed** faces (Radia convention). For Python users, prefer `Hexahedron` and `Tetrahedron` which auto-generate faces.
 
 ### 4. Solver Not Converging
 
@@ -1696,7 +1696,7 @@ A_xm = radia.Field(magnet, 'a', [point[0]-h, point[1], point[2]])
 
 See `validation_test/ngsolve_integration/verify_curl_A_equals_B/` for a complete verification script that:
 
-1. Creates a permanent magnet using ObjHexahedron
+1. Creates a permanent magnet using Hexahedron
 2. Projects A onto HCurl space
 3. Computes curl(A) using NGSolve
 4. Compares with B projected onto HDiv space

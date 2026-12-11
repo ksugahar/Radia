@@ -77,7 +77,7 @@ for i in range(n):
                 [cx - hdx, cy + hdy, cz + hdz],  # vertex 8
             ]
 
-            elem = radia.ObjHexahedron(vertices, [0, 0, 1.2])
+            elem = radia.Hexahedron(vertices, [0, 0, 1.2])
             elements.append(elem)
 
 magnet = radia.ObjCnt(elements)

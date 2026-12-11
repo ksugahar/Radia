@@ -4,13 +4,13 @@ test_mesh_import.py - Test mesh import functionality for tetrahedral and hexahed
 
 This test verifies:
 1. Tetrahedral elements from Netgen mesh (Tetrahedron)
-2. Hexahedral elements (ObjHexahedron)
+2. Hexahedral elements (Hexahedron)
 
 The tests verify that mesh import methods produce correct results.
 
 Author: Radia Development Team
 Created: 2025-12-05
-Updated: 2025-12-30 - Use Tetrahedron and ObjHexahedron APIs
+Updated: 2025-12-30 - Use Tetrahedron and Hexahedron APIs
 """
 
 import sys
@@ -238,17 +238,17 @@ class TestNetgenMeshImport(unittest.TestCase):
 
 
 class TestHexMeshImport(unittest.TestCase):
-    """Test hexahedral mesh import via ObjHexahedron."""
+    """Test hexahedral mesh import via Hexahedron."""
 
     def setUp(self):
         radia.UtiDelAll()
 
     def test_single_hexahedron_field(self):
-        """Test field from single ObjHexahedron."""
+        """Test field from single Hexahedron."""
 
         magnetization = [0.0, 0.0, 1.0e6]  # 1 MA/m in z
 
-        # ObjHexahedron face-charge element
+        # Hexahedron face-charge element
         radia.UtiDelAll()
         vertices = [
             [0.0, 0.0, 0.0],  # 0
@@ -260,7 +260,7 @@ class TestHexMeshImport(unittest.TestCase):
             [1.0, 1.0, 1.0],  # 6
             [0.0, 1.0, 1.0],  # 7
         ]
-        hex_polyhdr = radia.ObjHexahedron(vertices, magnetization)
+        hex_polyhdr = radia.Hexahedron(vertices, magnetization)
 
         # Test field at points
         test_points = [
@@ -298,7 +298,7 @@ class TestHexMeshImport(unittest.TestCase):
         polyhedra = []
         for hex_indices in hexahedra:
             hex_verts = [nodes[i] for i in hex_indices]
-            obj = radia.ObjHexahedron(hex_verts, magnetization)
+            obj = radia.Hexahedron(hex_verts, magnetization)
             polyhedra.append(obj)
 
         container = radia.ObjCnt(polyhedra)
@@ -308,7 +308,7 @@ class TestHexMeshImport(unittest.TestCase):
 
         N_zz = -H[2] / magnetization[2]
 
-        print(f"\nHexahedral mesh (ObjHexahedron) demagnetization test:")
+        print(f"\nHexahedral mesh (Hexahedron) demagnetization test:")
         print(f"  N divisions: {n_div} (total {len(hexahedra)} hexahedra)")
         print(f"  H at center: {H}")
         print(f"  N_zz computed: {N_zz:.6f}")
@@ -358,7 +358,7 @@ class TestMeshImportSolver(unittest.TestCase):
             radia.Solve(grp, 0.001, 100, 1, demag_backend="hdiv")
 
     def test_hex_mesh_soft_iron_requires_mesh_backed_hdiv(self):
-        """A hexahedral soft-iron mesh built as raw ObjHexahedron elements is not a supported solve path."""
+        """A hexahedral soft-iron mesh built as raw Hexahedron elements is not a supported solve path."""
         center = [0.0, 0.0, 0.0]
         size = [1.0, 1.0, 1.0]
         n_div = 3
@@ -368,7 +368,7 @@ class TestMeshImportSolver(unittest.TestCase):
         radia.set_demag_backend("auto")
         radia.UtiDelAll()
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
-        polyhedra = [radia.ObjHexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
+        polyhedra = [radia.Hexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
         cube_hex = radia.ObjCnt(polyhedra)
         radia.MatApl(cube_hex, radia.LinearMaterial(mu_r))
         grp_hex = radia.ObjCnt([cube_hex, radia.BackgroundField(lambda p: [0, 0, B_ext])])
@@ -398,7 +398,7 @@ class TestMethodComparison(unittest.TestCase):
         print(f"  Theoretical N_zz: {N_theoretical:.6f}")
         print()
 
-        # Hexahedral mesh (ObjHexahedron)
+        # Hexahedral mesh (Hexahedron)
         hex_results = []
         for n_div in [2, 3, 4]:
             radia.UtiDelAll()
@@ -406,7 +406,7 @@ class TestMethodComparison(unittest.TestCase):
             hex_objs = []
             for hex_idx in hexs:
                 hex_verts = [nodes[i] for i in hex_idx]
-                obj = radia.ObjHexahedron(hex_verts, magnetization)
+                obj = radia.Hexahedron(hex_verts, magnetization)
                 hex_objs.append(obj)
             cube_hex = radia.ObjCnt(hex_objs)
             H_hex = radia.Field(cube_hex, 'h', center)
@@ -443,7 +443,7 @@ class TestMethodComparison(unittest.TestCase):
             })
 
         # Print comparison table - Hexahedral
-        print("Hexahedral mesh (ObjHexahedron):")
+        print("Hexahedral mesh (Hexahedron):")
         print(f"{'N':^5} | {'#Hex':^6} | {'N_hex':^10} | {'Err%':^10}")
         print("-" * 40)
         for r in hex_results:
@@ -467,7 +467,7 @@ if __name__ == '__main__':
     print("=" * 70)
     print()
     print("Testing tetrahedral and hexahedral mesh import functionality")
-    print("Using Tetrahedron and ObjHexahedron APIs")
+    print("Using Tetrahedron and Hexahedron APIs")
     print()
 
     unittest.main(verbosity=2)

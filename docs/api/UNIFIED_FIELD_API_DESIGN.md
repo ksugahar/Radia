@@ -59,7 +59,7 @@ with ngsolve.TaskManager():
     │ (Biot-Savart/HDiv)│         │ (Loop-Star)       │
     │                   │         │                   │
     │ - ObjRecMag       │         │ - PEECBuilder     │
-    │ - ObjHexahedron   │         │ - PEECCircuit     │
+    │ - Hexahedron   │         │ - PEECCircuit     │
     │ - Tetrahedron  │         │ - SIBC skin effect│
     │ - LinearMaterial/Nonlin   │         │                   │
     └───────────────────┘         └───────────────────┘

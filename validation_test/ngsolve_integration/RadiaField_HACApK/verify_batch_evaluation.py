@@ -57,7 +57,7 @@ print('-' * 70)
 
 radia.UtiDelAll()
 
-# Create rectangular magnet using ObjHexahedron
+# Create rectangular magnet using Hexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
 cx, cy, cz = 0, 0, 0
 dx, dy, dz = 0.02, 0.02, 0.03  # Half-dimensions
@@ -72,7 +72,7 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = radia.ObjHexahedron(vertices, [0, 0, 1.2])
+magnet = radia.Hexahedron(vertices, [0, 0, 1.2])
 
 print('  Magnet created')
 print('  Center: [0, 0, 0] m')

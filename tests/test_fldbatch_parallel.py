@@ -27,7 +27,7 @@ def run_test():
         [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
         [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
     ]
-    magnet = radia.ObjHexahedron(vertices, [0, 0, 1e6])  # 1 MA/m magnetization
+    magnet = radia.Hexahedron(vertices, [0, 0, 1e6])  # 1 MA/m magnetization
     print(f"\n[Setup] Created hexahedral magnet: {magnet}")
 
     # Test different point counts
