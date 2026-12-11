@@ -4478,7 +4478,7 @@ def _planar_response_field_names(fields, supplied_names, prefix: str) -> tuple[s
 
 @dataclass(frozen=True)
 class _PlanarHDivMMMReducedModel(HDivMMMReducedModel):
-    """Protected response-POD reduction of a production PlanarDemagBody."""
+    """Protected response-POD reduction of a production planar HDiv body."""
 
     mesh: object
     body: object
@@ -4620,9 +4620,9 @@ def _planar_hdiv_response_reduction(
         "training",
     )
     if body is None:
-        from ._vim2d import PlanarDemagBody
+        from ._vim2d import _PlanarDemagBody
 
-        body = PlanarDemagBody(
+        body = _PlanarDemagBody(
             mesh,
             order=order,
             rt=rt,

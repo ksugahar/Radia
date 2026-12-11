@@ -893,7 +893,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     operator_reused = operator_cache is not None
     if operator_reused:
         if not isinstance(operator_cache, dict):
-            raise TypeError("radia.Solve: internal operator cache must be owned by vim.HDivSolver")
+            raise TypeError("radia.Solve: internal operator cache must be owned by radia.SoftIron")
         expected = dict(mesh=mesh, order=int(order), curve_order=curve_order, image=image,
                         image_cyclic=image_cyclic,
                         image_cyclic_alternating=bool(image_cyclic_alternating),

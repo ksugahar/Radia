@@ -438,7 +438,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     if operator_reused:
         if not isinstance(_operator_cache, dict):
             raise TypeError(
-                "radia.SolveHysteresis: internal operator cache must be owned by vim.HDivSolver")
+                "radia.SolveHysteresis: internal operator cache must be owned by radia.SoftIron")
         for key, value in cache_contract.items():
             cached = _operator_cache.get(key)
             matches = (cached is value) if key == "mesh" else (cached == value)

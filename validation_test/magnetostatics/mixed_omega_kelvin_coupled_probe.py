@@ -66,7 +66,7 @@ def main():
     if args.backend=='gpu':dlls.extend(os.add_dll_directory(str(x.resolve())) for x in args.gpu_dll_directory)
     elif args.gpu_dll_directory:raise ValueError('GPU DLL directories require --backend gpu')
     import radia
-    from radia.vim import HDivSolver, CoupledBody, SolveCoupled
+    from radia.vim import CoupledBody, SolveCoupled
     if args.backend=='gpu':
         from radia_simulink.csr import solve_spd
         import radia_simulink
@@ -412,8 +412,8 @@ def main():
             body=Sphere(Pnt(0,0,.85),args.radius);body.mat('iron')
             with ng.TaskManager():
                 body_mesh=ng.Mesh(OCCGeometry(body).GenerateMesh(maxh=args.radius))
-                body_solver=HDivSolver(body_mesh,order=1)
-                result=body_solver.Solve(mu_r=100.,H_ext=applied,linear_solver='cpp-cg',preconditioner='mass-riesz',tol=1e-11)
+                body_solver=radia.SoftIron(body_mesh,order=1)
+                result=radia.Solve(body_solver, mu_r=100.,H_ext=applied,linear_solver='cpp-cg',preconditioner='mass-riesz',tol=1e-11)
             coordinates=np.asarray([vertex.point for vertex in body_mesh.vertices],dtype=np.float64)
             cells=np.asarray([[vertex.nr for vertex in element.vertices] for element in body_mesh.Elements(ng.VOL)],dtype=np.int64)
             record['mmm_mesh_sha256']=hashlib.sha256(coordinates.tobytes()+cells.tobytes()).hexdigest()
@@ -522,7 +522,7 @@ def main():
                 state,lift,projection,mean=fem(applied+field)
                 external=applied+reaction_voxel(state)
                 with ng.TaskManager():
-                    result=body_solver.Solve(mu_r=100.,H_ext=external,linear_solver='cpp-cg',preconditioner='mass-riesz',tol=1e-11)
+                    result=radia.Solve(body_solver, mu_r=100.,H_ext=external,linear_solver='cpp-cg',preconditioner='mass-riesz',tol=1e-11)
                 step=float(np.linalg.norm(result['_m_coefficients']-old)/np.linalg.norm(result['_m_coefficients']))
                 record['history'].append(dict(iteration=iteration,relative_step=step,mean_H=mean.tolist(),seconds=time.perf_counter()-iteration_started))
                 print(json.dumps(record['history'][-1]),flush=True)

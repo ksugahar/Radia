@@ -10,8 +10,8 @@ import radia.vim as vim
 
 
 def test_ngsolve_style_hdiv_vim_names_are_public():
+    assert callable(radia.SoftIron)
     for name in (
-        "HDivSolver",
         "DemagOperator",
         "H1HodgeDemagOperator",
         "HDivMMMReducedSolution",
@@ -68,7 +68,7 @@ def test_public_chargegram_leaf_defaults_are_high_order_safe():
     import inspect
 
     assert inspect.signature(radia.Solve).parameters["leaf"].default == 64
-    assert inspect.signature(vim.HDivSolver).parameters["leaf"].default == 64
+    assert inspect.signature(radia.SoftIron).parameters["leaf"].default == 64
     assert inspect.signature(radia.SolveHysteresis).parameters["leaf"].default == 64
     assert inspect.signature(vim.ChargeGram).parameters["leafsize"].default == 64
     assert inspect.signature(vim.DemagOperator).parameters["leafsize"].default == 64

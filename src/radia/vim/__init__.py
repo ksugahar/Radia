@@ -14,7 +14,7 @@ Public API (NGSolve-aligned validated solve primitives):
          matching the NGSolve convention that solve/operator objects use short CamelCase names inside
          their owning namespace.  Scalar recoil mu_r plus a constant/spatial B_r selects the level-2
          linear permanent-magnet law.
-  HDivSolver(mesh, order=1|2, ...)
+  radia.SoftIron(mesh, order=1|2, ...) for repeated loads
       -> persistent 3D solve object for load sweeps, history, and coupled
          bodies.  It owns the HDiv space and geometry-only ChargeGram; result
          dictionaries contain no reusable-operator handle.
@@ -58,7 +58,7 @@ Permanent-magnet levels are canonical: (1) MagnetizationSource fixed/given M,
           IMA contributions directly; `M_avg_reduced` is the
          reduced-domain diagnostic and `M_avg` is the physical full-domain average.  Unconstrained explicit
          full-solve `rad.Field` parity is a separate 10-eps validation target, not a percent-level tolerance.
-  Solve(...) on a 2D mesh, or PlanarDemagBody(...)
+  radia.Solve(...) on a 2D mesh
       -> the 2D planar tri/quad layer.
 
 NOTE: the production HDiv-VIM solve requires Radia's C++/pybind core for the
@@ -74,10 +74,8 @@ from ._vim import (  # noqa: F401  (ngsolve.bem-style operator + .mat)
     build_charge_gram as _charge_gram_impl,
     mesh_conformity_report,
 )
-from ._solver import HDivSolver  # noqa: F401
 from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_seam  # noqa: F401  (Periodic(HDiv) seam contract)
 from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; radia.Solve dispatches here)
-    PlanarDemagBody,
     maxwell_torque_circle,
 )
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
@@ -252,8 +250,8 @@ for _new, _old in [
 
 __all__ = [
     "mesh_conformity_report",
-    "HDivSolver", "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
-    "PlanarDemagBody", "maxwell_torque_circle",
+    "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
+    "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",
     "EnergyStopMaterial",

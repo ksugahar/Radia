@@ -240,8 +240,14 @@ if "Solve" in globals():
             from radia.vim._solve import hdiv_demag_solve
 
             if any(name.startswith("_") for name in kwargs):
-                raise TypeError("Solve does not accept private operator-cache arguments; use HDivSolver for repeated solves")
+                raise TypeError("Solve does not accept private operator-cache arguments; use SoftIron for repeated solves")
             return hdiv_demag_solve(*args, B_r=B_r, leaf=leaf, **kwargs)
+        if args and isinstance(geometry, SoftIron) and geometry._spatial_solver is not None:
+            if leaf != 64:
+                raise TypeError("Set leaf when constructing a reusable SoftIron body")
+            if any(name.startswith("_") for name in kwargs):
+                raise TypeError("Solve does not accept private operator-cache arguments")
+            return geometry._solve_reusable(*args[1:], B_r=B_r, **kwargs)
         if B_r is not None or leaf != 64:
             raise TypeError("B_r and leaf apply to a mesh solve")
         if args and isinstance(args[0], SoftIron):
@@ -369,6 +375,19 @@ if "FieldCoefficient" in globals():
                 if args or kwargs:
                     raise TypeError("Planar field coefficients do not accept mapping options")
                 return radia_obj._coefficient_planar(field_type)
+            if radia_obj._spatial_solver is not None:
+                if radia_obj.result is None:
+                    raise ValueError("Solve SoftIron before building a field coefficient")
+                selector = str(field_type).lower()
+                solved = radia_obj.result
+                coefficient = FieldCoefficient(solved, selector, *args, **kwargs)
+                applied = radia_obj._cached_applied_field
+                if applied is not None and selector in {"h", "hx", "hy", "hz"}:
+                    from ngsolve import CoefficientFunction
+                    if not isinstance(applied, CoefficientFunction):
+                        applied = CoefficientFunction(tuple(applied))
+                    coefficient = coefficient + (applied if selector == "h" else applied["xyz".index(selector[1])])
+                return coefficient
             from radia.vim import _radsolve
             from radia.vim._field_batch import field_coefficient_from_solution
 
@@ -455,6 +474,10 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *, leaf=64, **kwarg
     """Solve a magnetic field history on a planar or 3D mesh."""
     if any(name.startswith("_") for name in kwargs):
         raise TypeError("SolveHysteresis cannot accept private solver options")
+    if isinstance(mesh, SoftIron):
+        if leaf != 64:
+            raise TypeError("Set leaf when constructing a reusable SoftIron body")
+        return mesh._solve_history(h_steps, play, material, **kwargs)
     if mesh.dim == 2:
         from .planar_hysteresis import _solve_hysteresis_demag
         if play is not None or not isinstance(material, PrandtlIshlinskiiMaterial):

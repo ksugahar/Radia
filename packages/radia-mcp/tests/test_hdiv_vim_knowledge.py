@@ -8,7 +8,7 @@ def test_hdiv_vim_knowledge_distinguishes_fixed_and_evolving_pm_paths():
     assert "MagnetizationSource" in implementation
     assert "fixed-M source" in implementation
     assert "EnergyStopMaterial" in implementation
-    assert "HDivSolver" in implementation
+    assert "SoftIron" in implementation
     assert "initial_b_path" in implementation
     assert "initial_state" in implementation
     assert "SolveCoupledHysteresis([history_pm, ...]" in implementation

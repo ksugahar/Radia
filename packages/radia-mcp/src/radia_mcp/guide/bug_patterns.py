@@ -1231,7 +1231,7 @@ PATTERNS: list[dict] = [
                      "at a few exterior points (catches any sign/derivative error in the "
                      "A-channel).  The polar closure assert (going 2 pi around must return to "
                      "the anchor, Gauss/zero-total-charge) catches cut crossings.",
-        "prevention": "Use radia.vim PlanarDemagBody.Az_at only for one-sided evaluation sets "
+        "prevention": "Use radia.Field with the planar vector-potential selector only for one-sided evaluation sets "
                       "(docstring caveat); for surrounding rings build the SINGLE-VALUED polar "
                       "construction dA/dphi = mu0 r H_r anchored on the cut-free +x axis "
                       "(docs/electric_machine/planar_vim_motor_helpers.py::"
