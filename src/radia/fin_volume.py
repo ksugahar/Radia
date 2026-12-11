@@ -384,7 +384,7 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     return sweep, lat, builder, topo, energy
 
 
-def _solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
+def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
                      n_lanes, n_stations, n_outline=None, lane_grading=None,
                      tip_lanes=None, exponent=2.0, route="auto",
                      cad_units_per_meter="auto", max_branches=None,
