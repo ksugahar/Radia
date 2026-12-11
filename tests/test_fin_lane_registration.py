@@ -17,7 +17,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from radia.fin_cap_march import MarchError, _outline_origin, _section_frames
-from radia.fin_section import resample_outline
+from radia.fin_section import _resample_outline
 from radia.fin_sweep import (
     StationOutline,
     align_station_origins,
@@ -40,7 +40,7 @@ def _rounded_rect(a=3.0e-3, b=2.0e-3, r=0.4e-3, n=N_OUT):
     t = np.linspace(0.0, 2 * np.pi, 8192, endpoint=False)
     c, s = np.cos(t), np.sin(t)
     p = np.column_stack([np.sign(c) * (a - r), np.sign(s) * (b - r)]) + r * np.column_stack([c, s])
-    return resample_outline(p, n)
+    return _resample_outline(p, n)
 
 
 def _beak(n=N_OUT):
@@ -53,7 +53,7 @@ def _beak(n=N_OUT):
     pts += [(3.75 + 0.25 * math.cos(x), 0.25 * math.sin(x))
             for x in np.linspace(a0, a1, 48)[1:-1]]
     pts += [tu, (1.6, 0.7), (1.6, 2), (-4, 2)]
-    return resample_outline(np.array(pts) * 1e-3, n)
+    return _resample_outline(np.array(pts) * 1e-3, n)
 
 
 def _path(kind, n):

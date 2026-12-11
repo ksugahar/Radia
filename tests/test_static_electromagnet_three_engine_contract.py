@@ -10,7 +10,7 @@ from radia.electromagnet_validation import (
     esrf_radia_seven_case_contract,
     require_static_electromagnet_three_engine_contract,
 )
-from radia.esrf_examples import build_esrf_coils, list_esrf_example_specs
+from radia.esrf_examples import build_esrf_coils, _list_esrf_example_specs
 from radia.static_electromagnet import StaticElectromagnetMixedDomain
 
 
@@ -60,7 +60,7 @@ def test_esrf_seven_case_corpus_is_source_traceable_and_physical():
 
 def test_esrf_validation_registry_cannot_drift_from_source_definitions():
     registry = esrf_radia_seven_case_contract()["cases"]
-    sources = list_esrf_example_specs()
+    sources = _list_esrf_example_specs()
     assert [(case["number"], case["slug"], case["source_notebook"])
             for case in registry] == [
         (source.number, source.slug, source.source_notebook)

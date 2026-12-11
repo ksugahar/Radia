@@ -54,7 +54,7 @@ def _apply_dirichlet_inverse(matrix, inverse, fes, field):
 # Biot-Savart functions removed. Use ngsolve.bem MaxwellDL(J*dC) instead.
 
 
-def create_rectangular_loop_segments(center, width, height, axis='z'):
+def _create_rectangular_loop_segments(center, width, height, axis='z'):
     """Create wire segments for a rectangular loop.
 
     Args:
@@ -152,7 +152,7 @@ class CoupledPEECBody:
         self._R_peec = None
         self._hz_inc_gfs = None  # Cached GridFunctions for Hz_inc
 
-    def add_filament_group(self, segments, L_self=None, R_dc=None):
+    def _add_filament_group(self, segments, L_self=None, R_dc=None):
         """Add a group of wire segments representing one coil/filament.
 
         Args:
@@ -187,7 +187,7 @@ class CoupledPEECBody:
 
         n_groups = len(self._filament_groups)
         if n_groups == 0:
-            raise RuntimeError("No filament groups. Call add_filament_group().")
+            raise RuntimeError("No filament groups. Call _add_filament_group().")
 
         # Create H1 space for source field projection
         fes = H1(self.body_mesh, order=self.fem_order, complex=True)
@@ -301,7 +301,7 @@ class CoupledPEECBody:
         n_freqs = len(freqs)
 
         if n_groups == 0:
-            raise RuntimeError("No filament groups. Call add_filament_group().")
+            raise RuntimeError("No filament groups. Call _add_filament_group().")
 
         if self._hz_inc_gfs is None:
             self._prepare_coupling()
@@ -334,7 +334,7 @@ class CoupledPEECBody:
 
         return Z_all
 
-    def compute_mu_eff(self, freq, group_idx=0):
+    def _compute_mu_eff(self, freq, group_idx=0):
         """Compute effective permeability from FEM solution (diagnostic).
 
         mu_eff = mu_r * <Hz_total> / <Hz_inc>

@@ -106,7 +106,7 @@ class MultiMomentumSecondOrderTaylorMapObjective:
             offset += item.response_target.size
         return np.asarray(rows, dtype=np.int64)
 
-    def group_max_band_ratio(self, design_response, group) -> float:
+    def _group_max_band_ratio(self, design_response, group) -> float:
         """Evaluate one response group's global multi-momentum minimax ratio."""
         values = _finite_array(
             design_response, name="multi-momentum design response").reshape(-1)

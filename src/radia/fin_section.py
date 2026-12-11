@@ -60,7 +60,7 @@ def _outline_arclength(xy):
     return np.r_[0.0, np.cumsum(seg)[:-1]], float(np.sum(seg))
 
 
-def resample_outline(xy, n):
+def _resample_outline(xy, n):
     """Equal-arc-length resampling of a closed CCW polygon (cell centred)."""
     p = _as_closed_ccw(xy)
     _s, per = _outline_arclength(p)
@@ -309,7 +309,7 @@ def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
 
     Args:
         xy: (n, 2) closed outline, reasonably dense (>= ~256 samples for a
-            0.25 mm tip on a 23 mm perimeter; use :func:`resample_outline`).
+            0.25 mm tip on a 23 mm perimeter; use :func:`_resample_outline`).
         fin_ratio: a sample is "thin" when its local thickness is below
             ``fin_ratio * median(thickness)``.
         gap_factor: thin runs separated by less than ``gap_factor`` times the
@@ -323,7 +323,7 @@ def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
     n = len(p)
     if n < 64:
         raise ValueError("analyze_section needs a dense outline (>= 64 samples); "
-                         "use resample_outline first")
+                         "use _resample_outline first")
     s, per = _outline_arclength(p)
     ds = per / n
     t = _local_thickness(p)

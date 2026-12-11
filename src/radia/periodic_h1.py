@@ -1,7 +1,7 @@
 """Face-consistent H1 space for one explicit 3D periodic interface."""
 
 
-def periodic_h1_single_interface(base_space):
+def _periodic_h1_single_interface(base_space):
     """Return a Periodic H1 space matching faces by all their corner IDs.
 
     The mesh must already have one bijective periodic vertex identification.
@@ -13,5 +13,5 @@ def periodic_h1_single_interface(base_space):
     is not supported. Multi-interface, adaptive, and parallel-distributed spaces
     are outside the verified scope.
     """
-    from ._radia_pybind import _periodic_h1_single_interface
-    return _periodic_h1_single_interface(base_space)
+    from . import _radia_pybind
+    return _radia_pybind._periodic_h1_single_interface(base_space)

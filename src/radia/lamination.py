@@ -30,7 +30,7 @@ def laminated_mu_eff(
     return _MU0 * (fill * mu_r * factor + (1.0 - fill))
 
 
-def laminated_mu_perpendicular(mu_r: float, fill: float = 1.0) -> float:
+def _laminated_mu_perpendicular(mu_r: float, fill: float = 1.0) -> float:
     """Return the static normal permeability of a steel/vacuum layered stack.
 
     Normal B is continuous across the layers. Averaging H gives
