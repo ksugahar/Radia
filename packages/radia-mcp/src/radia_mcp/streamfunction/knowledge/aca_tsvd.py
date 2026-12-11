@@ -138,7 +138,7 @@ The solver embeds NO field kernel.  A(i,j) is a caller callback, so the same
 machinery serves every Radia source family using Radia's already-implemented
 field computation:
 
-  coils (thin wires)            -> Biot-Savart (ObjFlmCur, ArcCurrent)
+  coils (thin wires)            -> Biot-Savart (FilamentCurrent, ArcCurrent)
   permanent magnets / soft iron -> HDiv-VIM surface-charge field
                                    (ObjRecMag, ObjHexahedron, ...)
 
@@ -383,7 +383,7 @@ Maxwell pair).  Verifies on-axis dBz/dz + DSV volume nonuniformity.
 ## 2D transverse -- demo_coil_design_gx.py (cylindrical Gx gradient)
 Target Bz = Gx*x is NOT axisymmetric -> genuine 2D surface psi(phi,z) fingerprint.
 Per-node quad loops on the cylinder; A(i,j)=Bz via an EXACT numpy Biot-Savart
-segment kernel (NOT rad.ObjFlmCur -- it has a ~10x-wrong-Bz bug for small TILTED
+segment kernel (NOT rad.FilamentCurrent -- it has a ~10x-wrong-Bz bug for small TILTED
 loops at phi=90 deg; full rings are unaffected).  marching-squares contour ->
 ~68 saddle loops; reconstructed Bz matches Gx*x to ~0.8% RMS.  k_aca reaches
 min(M,N) here (the transverse target is full-rank, unlike the low-rank Gz case).

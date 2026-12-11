@@ -39,7 +39,7 @@ def test_joint_path_and_section_convergence():
 def test_bend_exit_and_next_straight_are_continuous(monkeypatch):
     c=coil().add_straight(10)
     calls=[]
-    monkeypatch.setattr(radia,'ObjFlmCur',lambda p,i: calls.append((p,i)) or len(calls))
+    monkeypatch.setattr(radia,'FilamentCurrent',lambda p,i: calls.append((p,i)) or len(calls))
     c.to_radia_loft_filaments(2,3,n_arc=8)
     assert len(calls)==6
     assert all(len(p)==10 for p,i in calls)
@@ -73,6 +73,6 @@ def test_rigid_transform_covariance():
 def test_unsupported_or_degenerate_arc_rejected_before_allocation(monkeypatch,angle,radius):
     def fail(*args):
         pytest.fail('allocated invalid conductor')
-    monkeypatch.setattr(radia,'ObjFlmCur',fail)
+    monkeypatch.setattr(radia,'FilamentCurrent',fail)
     with pytest.raises(ValueError):
         coil(angle,radius).to_radia_loft_filaments(2,2)

@@ -24,7 +24,7 @@ def test_closed_ring_matches_finite_section_analytic_field():
 
 def test_closed_paths_snap_without_adding_return_wire(monkeypatch):
     calls=[]
-    monkeypatch.setattr(radia,'ObjFlmCur',lambda p,i: calls.append((p,i)) or len(calls))
+    monkeypatch.setattr(radia,'FilamentCurrent',lambda p,i: calls.append((p,i)) or len(calls))
     ring().to_radia_loft_filaments(2,3,n_arc=16,require_closed=True)
     assert len(calls)==6
     assert sum(i for p,i in calls)==pytest.approx(100)
@@ -38,6 +38,6 @@ def test_invalid_closure_rejected_before_allocation(monkeypatch,kind):
         coil.add_loft_straight(RectProfile(4,6),20)
     else:
         coil.add_loft_arc(RectProfile(8,10),20,360)
-    monkeypatch.setattr(radia,'ObjFlmCur',lambda *a: pytest.fail('premature allocation'))
+    monkeypatch.setattr(radia,'FilamentCurrent',lambda *a: pytest.fail('premature allocation'))
     with pytest.raises(ValueError):
         coil.to_radia_loft_filaments(1,1,require_closed=True)

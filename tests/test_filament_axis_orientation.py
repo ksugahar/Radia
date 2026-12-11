@@ -1,4 +1,4 @@
-"""test_filament_axis_orientation.py -- regression for the ObjFlmCur
+"""test_filament_axis_orientation.py -- regression for the FilamentCurrent
 axis-parallel segment bug (fixed 2026-05-29).
 
 Bug: radTFlmLinCur's constructor special-cased a segment lying exactly
@@ -76,7 +76,7 @@ def test_filament_loop_onaxis_bz_phi_independent():
     for pd in PHIS_DEG:
         pts = _quad_loop_pts(math.radians(pd))
         radia.UtiDelAll()
-        h = radia.ObjFlmCur(pts, 1.0)
+        h = radia.FilamentCurrent(pts, 1.0)
         vals.append(radia.Field(h, 'b', obs)[2])
     radia.UtiDelAll()
 
@@ -102,7 +102,7 @@ def test_filament_negx_segment_matches_reference():
     end = [-0.057402, 0.138582, -0.0125]
 
     radia.UtiDelAll()
-    h = radia.ObjFlmCur([start, end], 1.0)
+    h = radia.FilamentCurrent([start, end], 1.0)
     Bz = radia.Field(h, 'b', obs)[2]
     radia.UtiDelAll()
 
@@ -114,7 +114,7 @@ def test_filament_negx_segment_matches_reference():
 
     # The same wire traversed +x with reversed current must give the same field.
     radia.UtiDelAll()
-    h_rev = radia.ObjFlmCur([end, start], -1.0)
+    h_rev = radia.FilamentCurrent([end, start], -1.0)
     Bz_rev = radia.Field(h_rev, 'b', obs)[2]
     radia.UtiDelAll()
     assert abs(Bz - Bz_rev) <= RTOL * abs(Bz_ref)
@@ -136,7 +136,7 @@ def test_filament_axis_aligned_all_six_directions():
         start = [c[i] - d[i] / 2 for i in range(3)]
         end = [c[i] + d[i] / 2 for i in range(3)]
         radia.UtiDelAll()
-        h = radia.ObjFlmCur([start, end], 1.0)
+        h = radia.FilamentCurrent([start, end], 1.0)
         B = np.array(radia.Field(h, 'b', obs))
         radia.UtiDelAll()
         B_ref = MU0 * h_filament(start, end, obs, 1.0)
@@ -163,7 +163,7 @@ def test_filament_full_circle_matches_loop_formula():
     obs = [0.0, 0.0, d]
 
     radia.UtiDelAll()
-    h = radia.ObjFlmCur(pts, I)
+    h = radia.FilamentCurrent(pts, I)
     Bz = radia.Field(h, 'b', obs)[2]
     radia.UtiDelAll()
 

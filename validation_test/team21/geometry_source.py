@@ -151,7 +151,7 @@ def build_mother_source(
                 z_value = z_center + 0.5 * SPEC.coil_axial_length_m * axial_node
                 points = [[x_value, y_value, z_value] for x_value, y_value in loop_xy]
                 filaments.append(
-                    radia.ObjFlmCur(
+                    radia.FilamentCurrent(
                         points,
                         sign
                         * ampere_turns_peak

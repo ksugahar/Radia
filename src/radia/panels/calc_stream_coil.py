@@ -10,13 +10,13 @@ A Gz gradient (target Bz = Gz*z) is axisymmetric, so the surface current on
 the cylinder (radius a) is purely azimuthal and the stream function reduces to
 psi(z).  The natural basis is a set of full azimuthal current RINGS at
 z_1..z_N (radius a).  The coupling A(i,j) = Bz at field point i from unit ring
-j is Radia's Biot-Savart (radia.ObjFlmCur ring + radia.Field via
+j is Radia's Biot-Savart (radia.FilamentCurrent ring + radia.Field via
 radia_field_kernel).  We solve the underdetermined system  A I = Gz*z  with the
 TSVD-regularised pseudo-inverse (ACA+ accelerated) for the continuous ring
 current density I(z); the stream function psi(z) = cumulative integral of I.
 
 Contouring psi(z) at equal current spacing gives discrete equal-current wire
-rings (a generalised Maxwell pair); we build them as radia.ObjFlmCur rings and
+rings (a generalised Maxwell pair); we build them as radia.FilamentCurrent rings and
 verify the on-axis gradient linearity.
 
 Off-axis volume target: an on-axis-only target leaves the off-axis (volume)
@@ -27,7 +27,7 @@ Bz = Gz*z over the whole DSV cylinder without breaking symmetry.
 
 Using full rings (the correct reduced model for the axisymmetric Gz problem)
 also keeps every field evaluation in Radia's reliable full-ring path; the known
-radia.ObjFlmCur orientation bug only affects small TILTED loops, not full rings.
+radia.FilamentCurrent orientation bug only affects small TILTED loops, not full rings.
 
 Called as a subprocess (Layer 3 panel / test) -- prints a JSON object as the
 last stdout line.  Example::
@@ -48,10 +48,10 @@ NSEG = 120  # polygon segments per ring (>=72 keeps polygon error < 1e-3)
 
 
 def _ring(radia, a, z0, current):
-    """Build a full azimuthal current ring (radia.ObjFlmCur) at z=z0, radius a."""
+    """Build a full azimuthal current ring (radia.FilamentCurrent) at z=z0, radius a."""
     t = np.linspace(0.0, 2.0 * np.pi, NSEG + 1)
     pts = [[a * np.cos(tt), a * np.sin(tt), z0] for tt in t]
-    return radia.ObjFlmCur(pts, current)
+    return radia.FilamentCurrent(pts, current)
 
 
 def _contour(psi, z, n_wires):

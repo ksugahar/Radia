@@ -305,7 +305,7 @@ extra lever on top.
 `validation_test/stream_function/verify_coil_field_independent.py` designs an
 MRI-gradient-scale coil (cylinder r = 0.15 m, L = 0.5 m, DSV r = 0.05 m) and
 checks the field **two ways** -- the numpy straight-segment Biot-Savart used in
-the designer **and** Radia's C++ `rad.ObjFlmCur` + `radia.Field` (a separate
+the designer **and** Radia's C++ `rad.FilamentCurrent` + `radia.Field` (a separate
 codebase).  They agree to 8–11 digits (uniform 3.5e-11, Gx 1.1e-8); the
 `abe`-confined Gx coil reaches **1.0 %** nonlinearity on the short former,
 cross-validated.  See the [demo ledger](demos.md).
