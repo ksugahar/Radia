@@ -327,10 +327,10 @@ EXP int CALL RadObjCntBorrowMembers(int cnt, int* aliases, int capacity);
 */
 EXP int CALL RadBuildMatrix(int* n, int ElemKey, const char* image);
 
-/** Gets the interaction matrix built by BuildMatrix or Solve.
-@param pMatrix [out] flat array to receive matrix data (column-major), or nullptr to query size
+/** Gets the interaction matrix from a BuildMatrix handle.
+@param pMatrix [out] flat array to receive matrix data in row-major order (target row, source column), or nullptr to query size
 @param pDOF [out] number of DOF (matrix is pDOF x pDOF)
-@param InteractElemKey [in] interaction handle from BuildMatrix, or 0 for last cached matrix
+@param InteractElemKey [in] valid interaction handle returned by BuildMatrix
 @return integer error code
 */
 EXP int CALL RadGetInteractMatrix(double* pMatrix, int* pDOF, int InteractElemKey);
