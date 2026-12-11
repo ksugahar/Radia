@@ -1,6 +1,6 @@
 """Asking the mesh beats rebuilding what it already knows.
 
-`boundaries_touching_materials` answers "which of these boundaries has a face
+`_boundaries_touching_materials` answers "which of these boundaries has a face
 on an element of one of these materials?" with region algebra. The obvious
 alternative -- walk every volume element, then every face of every element,
 into a dictionary of sets -- is what the solver used to do, and it cost 2.05 s
@@ -60,13 +60,13 @@ def two_material_mesh():
 
 def test_it_agrees_with_walking_every_face(two_material_mesh):
     """The region answer is the exhaustive answer, on a real mesh."""
-    from radia.kelvin_solver import boundaries_touching_materials
+    from radia.kelvin_solver import _boundaries_touching_materials
 
     mesh = two_material_mesh
     names = sorted(set(mesh.GetBoundaries()))
     assert names, "the fixture lost its boundary names"
     for materials in (("lower",), ("upper",), ("lower", "upper")):
-        fast = boundaries_touching_materials(mesh, names, materials)
+        fast = _boundaries_touching_materials(mesh, names, materials)
         slow = _brute_force(mesh, names, materials)
         assert fast == slow, (materials, sorted(fast), sorted(slow))
 
@@ -74,37 +74,37 @@ def test_it_agrees_with_walking_every_face(two_material_mesh):
 def test_the_geometry_it_reports_is_the_geometry_that_is_there(
         two_material_mesh):
     """Not merely self-consistent: the answers match the stacked boxes."""
-    from radia.kelvin_solver import boundaries_touching_materials
+    from radia.kelvin_solver import _boundaries_touching_materials
 
     mesh = two_material_mesh
-    assert "bottom" in boundaries_touching_materials(
+    assert "bottom" in _boundaries_touching_materials(
         mesh, ("bottom", "top"), ("lower",))
-    assert "top" not in boundaries_touching_materials(
+    assert "top" not in _boundaries_touching_materials(
         mesh, ("bottom", "top"), ("lower",))
-    assert "top" in boundaries_touching_materials(
+    assert "top" in _boundaries_touching_materials(
         mesh, ("bottom", "top"), ("upper",))
-    assert "bottom" not in boundaries_touching_materials(
+    assert "bottom" not in _boundaries_touching_materials(
         mesh, ("bottom", "top"), ("upper",))
     # The sides run the full height, so they touch both.
-    assert "side" in boundaries_touching_materials(mesh, ("side",), ("lower",))
-    assert "side" in boundaries_touching_materials(mesh, ("side",), ("upper",))
+    assert "side" in _boundaries_touching_materials(mesh, ("side",), ("lower",))
+    assert "side" in _boundaries_touching_materials(mesh, ("side",), ("upper",))
 
 
 def test_unknown_names_are_ignored_not_raised(two_material_mesh):
     """A scan over the mesh's own elements would simply never match them."""
-    from radia.kelvin_solver import boundaries_touching_materials
+    from radia.kelvin_solver import _boundaries_touching_materials
 
     mesh = two_material_mesh
-    got = boundaries_touching_materials(
+    got = _boundaries_touching_materials(
         mesh, ("bottom", "a-boundary-that-is-not-here"), ("lower",))
     assert got == {"bottom"}
 
 
 def test_an_unknown_material_selects_nothing(two_material_mesh):
     """An empty material selection cannot silently mean 'everything'."""
-    from radia.kelvin_solver import boundaries_touching_materials
+    from radia.kelvin_solver import _boundaries_touching_materials
 
     mesh = two_material_mesh
     names = sorted(set(mesh.GetBoundaries()))
-    assert boundaries_touching_materials(mesh, names, ("not-a-material",)) == set()
-    assert boundaries_touching_materials(mesh, names, ()) == set()
+    assert _boundaries_touching_materials(mesh, names, ("not-a-material",)) == set()
+    assert _boundaries_touching_materials(mesh, names, ()) == set()

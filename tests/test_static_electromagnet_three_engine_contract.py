@@ -101,21 +101,21 @@ def test_mixed_h1_domain_requires_interfaces_and_kelvin_vertex_gauge():
         total_materials=("iron", "kelvin"),
         nonlinear_materials=("iron",),
     )
-    domain.validate_mesh_labels(
+    domain._validate_mesh_labels(
         ("air", "iron", "kelvin"),
         ("iron_air_interface", "kelvin_int"),
         ("GND",),
     )
     assert domain.as_dict()["reduced_total_interface"] == "iron_air_interface"
     with pytest.raises(ValueError, match="missing_boundaries"):
-        domain.validate_mesh_labels(("air", "iron", "kelvin"), (), ("GND",))
+        domain._validate_mesh_labels(("air", "iron", "kelvin"), (), ("GND",))
     with pytest.raises(ValueError, match="missing_bbboundaries"):
-        domain.validate_mesh_labels(
+        domain._validate_mesh_labels(
             ("air", "iron", "kelvin"),
             ("iron_air_interface", "kelvin_int"),
         )
     with pytest.raises(ValueError, match="exhaustive declared material partition"):
-        domain.validate_mesh_labels(
+        domain._validate_mesh_labels(
             ("air", "iron", "kelvin", "coil"),
             ("iron_air_interface", "kelvin_int"),
             ("GND",),

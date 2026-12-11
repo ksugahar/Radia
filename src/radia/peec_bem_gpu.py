@@ -105,7 +105,7 @@ def _solve_weak_peec_gpu(args, cli):
         from radia.esim_cell_problem import require_esim_converged
         from radia.esim_panel_evaluator import PanelESIMEvaluator
         cell = body_material.create_esim_solver(
-            args.frequency,args.half_thickness,geometry="cylinder",**cli.depth_controls(args))
+            args.frequency,args.half_thickness,geometry="cylinder",**cli._depth_controls(args))
         seed = complex(require_esim_converged(cell.solve(5.0),"GPU BEM ESIM seed cell solve")["Z"])
         panel_z = np.full(len(triangles),seed,dtype=np.complex128)
         evaluator = PanelESIMEvaluator(cell,mode="table",interpolation_tol=args.esim_tol/10,
