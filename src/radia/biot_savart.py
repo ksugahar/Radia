@@ -8,7 +8,6 @@ Two APIs:
   2. CoefficientFunction (FEM source, IH coil field):
      biot_savart_wire(segments) -> CF(dim=3) H field (BiotSavartCF multipole)
      biot_savart_loop(center, radius) -> CF
-     biot_savart_coilbuilder(path) -> CF
 
 BiotSavartCF returns H field (A/m). Multiply by mu_0 for B (Tesla).
 """
@@ -65,23 +64,6 @@ def h_filament(p1, p2, obs_point, current=1.0):
     cos_a2 = np.dot(e_l, r - p2) / r2_mag
 
     return current * INV_4PI / d * (cos_a1 - cos_a2) * e_perp
-
-
-def h_segments(segments, obs_point, current=1.0):
-    """H-field at obs_point from multiple wire segments.
-
-    Args:
-        segments: list of (p1, p2) endpoint tuples
-        obs_point: observation point [x, y, z]
-        current: current [A]
-
-    Returns:
-        H-field vector (3,) in A/m
-    """
-    H = np.zeros(3)
-    for p1, p2 in segments:
-        H += h_filament(p1, p2, obs_point, current)
-    return H
 
 
 def h_segments_batch(segments, obs_points, current=1.0):
@@ -347,28 +329,4 @@ def biot_savart_loop(center=(0, 0, 0), radius=0.030, normal=(0, 0, 1),
         segments.append((tuple(p1), tuple(p2)))
 
     return biot_savart_wire(segments, current=current, center=tuple(center),
-                            order=order, n_quad=n_quad)
-
-
-def biot_savart_coilbuilder(coil_path, current=1.0, order=15, n_quad=10):
-    """Create H-field CoefficientFunction from CoilBuilder path.
-
-    Args:
-        coil_path: (N, 3) array of coil center line vertices [m]
-        current: total current [A]
-        order: multipole expansion order
-        n_quad: quadrature points per segment
-
-    Returns:
-        CoefficientFunction (dim=3) giving H field [A/m]
-    """
-    path = np.asarray(coil_path, dtype=float)
-    if path.ndim != 2 or path.shape[1] != 3:
-        raise ValueError(f"coil_path must be (N, 3), got {path.shape}")
-
-    segments = [(tuple(path[i]), tuple(path[i + 1]))
-                for i in range(len(path) - 1)]
-    center = tuple(path.mean(axis=0))
-
-    return biot_savart_wire(segments, current=current, center=center,
                             order=order, n_quad=n_quad)

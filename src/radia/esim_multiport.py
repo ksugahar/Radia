@@ -244,29 +244,6 @@ class ESIMMultiportSolver:
         )
         return cls(freq, [port_rolling, port_transverse])
 
-    @classmethod
-    def from_z_scalars(cls, freq, Z_xx, Z_yy):
-        """
-        Build a solver from pre-computed scalar impedances.
-
-        Useful for testing or when Z_s values come from measurement.
-        """
-
-        class _ConstantSolver:
-            def __init__(self, Z_val):
-                self._Z = Z_val
-            def solve(self, H0, **kw):
-                return {'Z': self._Z, 'converged': True, 'iterations': 0}
-
-        obj = cls.__new__(cls)
-        obj.freq = float(freq)
-        obj._solvers = [_ConstantSolver(Z_xx), _ConstantSolver(Z_yy)]
-        obj.ports = [
-            ESIMPort('x', 1.0, (1, 0, 0), mu_r=1.0),
-            ESIMPort('y', 1.0, (0, 1, 0), mu_r=1.0),
-        ]
-        return obj
-
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------

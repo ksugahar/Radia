@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 
 import radia
-from radia.biot_savart import h_filament, h_segments
+from radia.biot_savart import h_filament
 
 MU0 = 4.0e-7 * math.pi
 
