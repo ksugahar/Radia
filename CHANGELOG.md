@@ -5,6 +5,31 @@
 - Cubit meshes can be curved again after NGSolve takes ownership, and trimmed Kelvin faces use the periodicity of each surface parameter.
 - Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
 
+### Python API migration
+
+| Previous Python entry | Replacement |
+|---|---|
+| `MatLin` | `LinearMaterial(mu_r, easy_axis=None)` |
+| `MatSatAniso` | `AnisotropicMaterial` for the 3D nonlinear saturation law |
+| `MatPM` | `PermanentMagnet` |
+| `MatSatIsoTab` / `MatSatIsoFrm` | `NonlinearMaterial(table=...)` or `NonlinearMaterial(formula=...)` |
+| `planar_aniso.solve_anisotropic_demag` / `planar_materials.chi_tensor` | `Solve(SoftIron(mesh, material=LinearMaterial(...)), H_external=...)` |
+| `FldLst` | `Field` on points sampled by the caller |
+| `FldInt` | `IntegrateField` for finite B and H integrals |
+| `FldFrc` / `FldFrcShpRtg` | `Force` / `ForceSurface` |
+| `FldCmpPrc` / `FldCmpCrt` | `SetFieldPrecision` |
+| `FldLenTol` / `FldLenRndSw` | `SetLengthTolerance` / `SetLengthRandomization` |
+| `SolveNonl` | `Solve` with the nonlinear iteration selection |
+| `UtiVer` | `radia.__version__` |
+| `force_ngsolve.air_gap_maxwell_torque_2d` and its line and Arkkio variants | `AirGapTorque` |
+| `ObjArcPgnMag` | Removed from Python |
+
+Planar linear iron accepts a uniform material or a region-to-material
+mapping. Convert susceptibility to relative permeability with
+`mu_r = 1 + chi`, and pass the planar easy direction as a two-component
+unit vector. `Force` and `Torque` accept a `Circle` for solved planar
+linear iron.
+
 ## 5.5.2
 
 ### Faster
