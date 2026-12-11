@@ -7,6 +7,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
+import radia
 from radia import vim  # noqa: E402
 
 
@@ -27,7 +28,7 @@ def test_hdiv_solver_reuses_geometry_without_exposing_private_cache():
             mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 2.0e4)), tol=1.0e-10)
 
     assert "_operator_cache" not in inspect.signature(vim.Solve).parameters
-    assert "_operator_cache" not in inspect.signature(vim.SolveHysteresis).parameters
+    assert "_operator_cache" not in inspect.signature(radia.SolveHysteresis).parameters
     assert "_operator_cache" not in first
     assert "_operator_cache" not in second
     with pytest.raises(TypeError, match="HDivSolver"):
@@ -148,7 +149,7 @@ def test_energy_stop_pm_and_nonlinear_iron_commit_one_physical_step():
     with ng.TaskManager():
         result = vim.SolveCoupledHysteresis(
             [pm], [iron], [[0.0, 0.0, 0.0]], tol=2.0e-6, maxit=12)
-        replay = vim.SolveHysteresis(
+        replay = radia.SolveHysteresis(
             pm.mesh,
             [vim.FieldCoefficientFromSolution(result["bodies"][0])],
             material=material, initial_b_path=initial_b_path,

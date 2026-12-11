@@ -333,10 +333,11 @@ constitutive reference direction is B-input (`B -> H`), and the field history
 is advanced on one conforming NGSolve mesh:
 
 ```python
+import radia
 from radia import vim
 
 with ng.TaskManager():
-    result = vim.SolveHysteresis(
+    result = radia.SolveHysteresis(
         mesh,
         h_steps,
         play=(K, eta, f_k_tables),
@@ -2435,13 +2436,14 @@ evaluation are separate from the spatial field solve.
 
 | Need | Entry point |
 |------|-------------|
-| One history on one mesh | `radia.vim.SolveHysteresis(mesh, h_steps, ...)` |
+| One history on one mesh | `radia.SolveHysteresis(mesh, h_steps, ...)` |
 | Continuation and geometry reuse | `radia.vim.HDivSolver(mesh).SolveHysteresis(...)` |
 | Material object | `radia.vim.PlayHysteresisMaterial(K, eta, f_k_tables)` |
 | JMAG / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
 
 ```python
 import ngsolve as ng
+import radia
 from radia import vim
 from radia.hysteresis_io import hys_to_play_radia
 
@@ -2454,7 +2456,7 @@ h_steps = [
 ]
 
 with ng.TaskManager():
-    result = vim.SolveHysteresis(
+    result = radia.SolveHysteresis(
         mesh,
         h_steps,
         material=material,

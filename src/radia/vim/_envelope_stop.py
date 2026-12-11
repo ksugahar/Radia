@@ -212,7 +212,7 @@ _IIG_SLOPES = np.diff(IIg, axis=0) / np.diff(zg)[:, None]
 
 
 # ---------------------------------------------------------------------------
-# Vector material (radia.vim.SolveHysteresis duck-typed protocol)
+# Vector material (radia.SolveHysteresis duck-typed protocol)
 # ---------------------------------------------------------------------------
 
 
@@ -226,7 +226,7 @@ class EnvelopeStopVector3D:
 
     ``theta`` is always explicit.  ``b_max_T`` records the largest flux
     density covered by the caller's coefficient validation and is consumed by
-    :func:`radia.vim.SolveHysteresis`'s fail-loud range gate.
+    :func:`radia.SolveHysteresis`'s fail-loud range gate.
     """
 
     permanent_magnet_model = "b-input-envelope-stop-c4even"

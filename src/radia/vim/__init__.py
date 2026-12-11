@@ -89,7 +89,6 @@ from ._radsolve import (  # noqa: F401  (.vol/mesh -> both-backend iron)
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
     PlayHysteresisMaterial,
-    SolveHysteresis as _solve_hysteresis_impl,
 )
 from ._envelope_stop import EnvelopeStopVector3D  # noqa: F401
 from ._field_batch import (  # noqa: F401  (batch exterior field of the BDM1/BDM2 solution)
@@ -253,15 +252,6 @@ def Solve(*args, **kwargs):
     return _solve_impl(*args, **kwargs)
 
 
-def SolveHysteresis(*args, **kwargs):
-    """Quasi-static B-input history solve on one HDiv geometry."""
-    if any(name.startswith("_") for name in kwargs):
-        raise TypeError(
-            "vim.SolveHysteresis does not accept private operator-cache arguments; "
-            "use vim.HDivSolver.SolveHysteresis for continuation")
-    return _solve_hysteresis_impl(*args, **kwargs)
-
-
 def ChargeGram(*args, **kwargs):
     """NGSolve-style charge-Gram builder for an HDiv finite element space.
 
@@ -338,7 +328,6 @@ def FieldFromCoupledHysteresis(*args, **kwargs):
 
 for _new, _old in [
     (Solve, _solve_impl),
-    (SolveHysteresis, _solve_hysteresis_impl),
     (ChargeGram, _charge_gram_impl),
     (MeshSoftIron, _mesh_soft_iron_impl),
     (VolSoftIron, _vol_soft_iron_impl),
@@ -364,7 +353,7 @@ __all__ = [
     "PlanarDemagBody", "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",
-    "SolveHysteresis", "EnergyStopMaterial", "PlayHysteresisMaterial",
+    "EnergyStopMaterial", "PlayHysteresisMaterial",
     "EnvelopeStopVector3D",
     "FieldFromSolution", "FieldCoefficientFromSolution",
     "VectorPotentialCoefficientFromSolution", "MagnetizationSource",

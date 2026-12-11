@@ -125,7 +125,7 @@ def per_region_law(mats, bh_dict):
 
 # ---- anisotropic linear susceptibility (GO / oriented laminations) -------------------------------
 
-class PlayHysteresis:
+class PrandtlIshlinskiiMaterial:
     """Prandtl-Ishlinskii scalar play-hysteresis operator (shared by both planar demag solvers).
 
     K play operators with thresholds ``eta`` (increasing) and weights ``w``: for input h (the signed
@@ -137,18 +137,18 @@ class PlayHysteresis:
     STATE IS EXTERNAL (functional): the solver holds p (n_site, K) and threads it, so the operator is
     reusable/immutable.  eta=0 (all thresholds) reduces to the linear anhysteretic chi = sum w_k.
 
-        play = PlayHysteresis(eta=[0.1,0.3,0.6], w=[3,2,1])
+        play = PrandtlIshlinskiiMaterial(eta=[0.1,0.3,0.6], w=[3,2,1])
         p = play.fresh_state(n);  M = play.M(H, p);  chi = play.chi_inc(H, p);  p = play.advance(H, p)
     """
     def __init__(self, eta, w):
         self.eta = np.asarray(eta, float)
         self.w = np.asarray(w, float)
         if self.eta.shape != self.w.shape or self.eta.ndim != 1 or len(self.eta) < 1:
-            raise ValueError("PlayHysteresis: eta, w must be equal-length 1D arrays")
+            raise ValueError("PrandtlIshlinskiiMaterial: eta, w must be equal-length 1D arrays")
         if np.any(self.eta < 0) or np.any(np.diff(self.eta) < 0):
-            raise ValueError("PlayHysteresis: eta must be >= 0 and non-decreasing")
+            raise ValueError("PrandtlIshlinskiiMaterial: eta must be >= 0 and non-decreasing")
         if np.any(self.w < 0):
-            raise ValueError("PlayHysteresis: weights w must be >= 0 (monotone loop)")
+            raise ValueError("PrandtlIshlinskiiMaterial: weights w must be >= 0 (monotone loop)")
         self.chi0 = float(self.w.sum())               # anhysteretic initial susceptibility
 
     def fresh_state(self, n):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Per-step timing benchmark for vim.SolveHysteresis (B-input play, hex cube).
+"""Per-step timing benchmark for radia.SolveHysteresis (B-input play, hex cube).
 
 The measurement behind the SA-26-0xx section-7 %TODO(hysteresis-timing): the
 same 1 m cube, +-200 kA/m, 20-step full loop as the committed goldens
@@ -85,13 +85,14 @@ def run_case(n: int) -> dict:
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     import radia.vim as vim
+    import radia
 
     K, eta, tables = _synthetic_play()
     h_steps = _drive()
     with ng.TaskManager():
         mesh = MakeStructured3DMesh(hexes=True, nx=n, ny=n, nz=n,
                                     mapping=lambda x, y, z: (x - 0.5, y - 0.5, z - 0.5))
-        res = vim.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
 
     t_steps = [float(s["t_step_s"]) for s in res["steps"]]
     iters = [int(s["iters"]) for s in res["steps"]]

@@ -8,6 +8,7 @@ import numpy as np
 import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
+import radia
 from radia import vim
 
 
@@ -37,15 +38,15 @@ _SOLVE_OPTIONS = dict(gram_eps=1.0e-8, nl_tol=3.0e-5)
 def test_reverse_field_causes_irreversible_loss_and_restart_is_reproducible():
     drive = [[0.0, 0.0, 0.0], [0.0, 0.0, -1.2e5], [0.0, 0.0, 0.0]]
     with ng.TaskManager():
-        full = vim.SolveHysteresis(
+        full = radia.SolveHysteresis(
             _mesh(), drive, material=_material(),
             initial_b_path=_INITIAL_B_PATH, **_SOLVE_OPTIONS,
         )
-        first = vim.SolveHysteresis(
+        first = radia.SolveHysteresis(
             _mesh(), drive[:2], material=_material(),
             initial_b_path=_INITIAL_B_PATH, **_SOLVE_OPTIONS,
         )
-        restarted = vim.SolveHysteresis(
+        restarted = radia.SolveHysteresis(
             _mesh(), drive[2:], material=_material(),
             initial_state=first["state"], **_SOLVE_OPTIONS,
         )
@@ -80,7 +81,7 @@ def test_reverse_field_causes_irreversible_loss_and_restart_is_reproducible():
 def test_spatial_coefficient_function_is_an_applied_field_step():
     with ng.TaskManager():
         field = ng.CoefficientFunction((0.0, 0.0, 2.0e4 * (ng.x + 0.5)))
-        result = vim.SolveHysteresis(
+        result = radia.SolveHysteresis(
             _mesh(), [field], material=_material(),
             initial_b_path=_INITIAL_B_PATH, **_SOLVE_OPTIONS,
         )

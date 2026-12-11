@@ -6,7 +6,7 @@ with the collocation MMMM in 75a0086f).  Same synthetic play model, adapted phys
 
   (A) VIRGIN-CURVE CROSS-CHECK (the trusted-reference gate): on a monotone first-
       magnetization drive the play model IS a single-valued B(H) curve, so
-      vim.SolveHysteresis (one step from the virgin state) must reproduce
+      radia.SolveHysteresis (one step from the virgin state) must reproduce
       vim.Solve(bh_table=<virgin curve sampled from the SAME model>) -- the production
       anhysteretic energy-Newton path -- in the volume-averaged M_z.  Runs on hex AND tet.
   (B) HYSTERETIC LOOP: a cyclic H_z drive yields a (H_internal, B) loop with nonzero
@@ -40,6 +40,7 @@ import ngsolve as ng                      # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
 import radia.vim as vim                   # noqa: E402  (imports radia's C++ core)
+import radia
 
 MU_0 = 4.0 * np.pi * 1e-7
 HERE = Path(__file__).resolve().parent
@@ -112,7 +113,7 @@ def test_A_virgin_ramp_matches_anhysteretic_reference(mesh_builder):
     with ng.TaskManager():
         mesh = mesh_builder()
         mat = vim.PlayHysteresisMaterial(K, eta, tables)
-        res = vim.SolveHysteresis(mesh, [[0.0, 0.0, H0]], material=mat)
+        res = radia.SolveHysteresis(mesh, [[0.0, 0.0, H0]], material=mat)
         ref = vim.Solve(mesh, bh_table=_virgin_bh_table(mat),
                         H_ext=ng.CoefficientFunction((0.0, 0.0, H0)))
     Mz = float(res["steps"][0]["M_avg"][2])
@@ -136,7 +137,7 @@ def test_B_cyclic_loop_hysteretic():
     h_steps = np.zeros((hz.size, 3)); h_steps[:, 2] = hz
     with ng.TaskManager():
         mesh = _hex_cube(3)
-        res = vim.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
 
     assert res["permanent_magnet_model"] == "simplified-play"
     assert res["permanent_magnet_level"] == 3
@@ -192,7 +193,7 @@ def test_E_strong_coupling_block_loop():
     h_steps = np.zeros((hz.size, 3)); h_steps[:, 2] = hz
     with ng.TaskManager():
         mesh = _hex_cube(4)
-        res = vim.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
 
     Hz_int = np.array([s["H_avg"][2] for s in res["steps"]])
     Bz = np.array([s["B_avg"][2] for s in res["steps"]])
@@ -240,7 +241,7 @@ def test_F_subthreshold_linear_limit():
     K, eta, tables = _synthetic_play()
     with ng.TaskManager():
         mesh = _hex_cube(3)
-        res = vim.SolveHysteresis(mesh, [[0.0, 0.0, H_SMALL]], play=(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, [[0.0, 0.0, H_SMALL]], play=(K, eta, tables))
         lin = vim.Solve(mesh, 200.0, ng.CoefficientFunction((0.0, 0.0, H_SMALL)), order=1)
 
     B_el = np.asarray(res["steps"][0]["B"], float)
@@ -264,7 +265,7 @@ def test_F_subthreshold_cycle_has_no_hysteresis():
     h_steps = np.zeros((hz.size, 3)); h_steps[:, 2] = hz
     with ng.TaskManager():
         mesh = _hex_cube(3)
-        res = vim.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
+        res = radia.SolveHysteresis(mesh, h_steps, play=(K, eta, tables))
 
     B_all = np.concatenate([np.asarray(s["B"], float) for s in res["steps"]])
     assert float(np.max(np.linalg.norm(B_all, axis=1))) < 0.30, (
@@ -293,7 +294,7 @@ def test_G_out_of_range_drive_fails_loud():
     with ng.TaskManager():
         mesh = _hex_cube(3)
         with pytest.raises(RuntimeError, match="identified range"):
-            vim.SolveHysteresis(mesh, [[0.0, 0.0, 8.0e5]], material=mat)
+            radia.SolveHysteresis(mesh, [[0.0, 0.0, 8.0e5]], material=mat)
 
 
 if __name__ == "__main__":

@@ -122,7 +122,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
 - `vim.EnergyStopMaterial` provides the C++/TaskManager vector B-input Stop law
   for an evolving permanent-magnet state.  Shape tables are checked for the
   monotonicity needed by the convex branch energy; trial evaluation is pure,
-  state advances only after convergence, and `vim.SolveHysteresis` returns an
+  state advances only after convergence, and `radia.SolveHysteresis` returns an
   explicit restart state.  Applied steps may be uniform vectors or arbitrary
   three-dimensional NGSolve CoefficientFunctions.  The final state also owns
   the persistent C++ field evaluator used by `vim.FieldFromSolution`.
@@ -131,7 +131,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   remanence loss, and split-run restart agreement.
 - `validation_test/hysteresis/test_linear_recoil_permanent_magnet.py` locks the
   level-2 curved-sphere load line against its analytic `N=I/3` solution.
-- `vim.SolveHysteresis(..., order=2)` keeps constitutive state at NGSolve
+- `radia.SolveHysteresis(..., order=2)` keeps constitutive state at NGSolve
   integration-rule points and records that layout/order in restart state.  BDM1
   retains the established element-average state contract.
 - `vim.CoupledBody` and `vim.SolveCoupled` couple independent linear-recoil PM,

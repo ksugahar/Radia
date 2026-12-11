@@ -5,6 +5,7 @@ implementation-shaped snake_case names are intentionally not compatibility
 aliases.
 """
 
+import radia
 import radia.vim as vim
 
 
@@ -21,7 +22,6 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
         "MeshSoftIron",
         "VolSoftIron",
         "PlanarSolve",
-        "SolveHysteresis",
         "EnergyStopMaterial",
         "PlayHysteresisMaterial",
         "MagnetizationSource",
@@ -44,6 +44,7 @@ def test_permanent_magnet_api_exposes_all_four_production_levels():
     assert callable(vim.MagnetizationSource)       # fixed/given M
     assert callable(vim.Solve)                     # linear-recoil B_r + mu_r
     assert callable(vim.PlayHysteresisMaterial)    # simplified Play
+    assert callable(radia.SolveHysteresis)
     assert callable(vim.EnergyStopMaterial)        # full B-input EnergyStop
     assert vim.MagnetizationSource.permanent_magnet_level == 1
     assert vim.PlayHysteresisMaterial.permanent_magnet_level == 3
@@ -77,6 +78,6 @@ def test_public_chargegram_leaf_defaults_are_high_order_safe():
 
     assert inspect.signature(vim.Solve).parameters["leaf"].default == 64
     assert inspect.signature(vim.HDivSolver).parameters["leaf"].default == 64
-    assert inspect.signature(vim.SolveHysteresis).parameters["leaf"].default == 64
+    assert inspect.signature(radia.SolveHysteresis).parameters["leaf"].default == 64
     assert inspect.signature(vim.ChargeGram).parameters["leafsize"].default == 64
     assert inspect.signature(vim.DemagOperator).parameters["leafsize"].default == 64
