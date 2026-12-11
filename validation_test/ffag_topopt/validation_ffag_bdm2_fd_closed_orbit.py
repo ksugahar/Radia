@@ -230,8 +230,8 @@ def run_validation(args):
     f_gradient = _band_mean(gradient, phase, args.f_band_start, args.f_band_stop)
     d_gradient = _band_mean(gradient, phase, args.d_band_start, args.d_band_stop)
     orbit_points = np.ascontiguousarray(orbit.orbit.positions[:-1], dtype=float)
-    direct_field = MU0 * source.Field(orbit_points, algorithm="direct")
-    tree_field = MU0 * source.Field(orbit_points, algorithm="tree")
+    direct_field = MU0 * radia.Field(source, "h", orbit_points, algorithm="direct")
+    tree_field = MU0 * radia.Field(source, "h", orbit_points, algorithm="tree")
     field_scale = max(
         float(np.max(np.linalg.norm(direct_field, axis=1))), np.finfo(float).tiny
     )

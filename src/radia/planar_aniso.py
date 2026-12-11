@@ -62,7 +62,7 @@ def _element_clouds(mesh, ngauss):
     return clouds
 
 
-def demag_operator(mesh, centroids=None, ngauss=6):
+def _dense_demag_operator(mesh, centroids=None, ngauss=6):
     """Dense demag operator N (2n x 2n): (N @ M_flat)[i] = field at centroid i from magnetisation M
     (M_flat = [Mx0,My0,Mx1,My1,...]).  Built column-by-column via the shared _charge_field kernel."""
     if centroids is None:
@@ -102,7 +102,7 @@ def _solve_linear_material(mesh, material, H0=(0.0, 0.0), *, pm=None, ngauss=6,
     """Solve the planar tensor system, optionally with fixed regional magnets."""
     _, _, centroids, areas = _extract_geometry(mesh)
     n = len(areas)
-    N = demag_operator(mesh, centroids, ngauss)
+    N = _dense_demag_operator(mesh, centroids, ngauss)
     H0v = np.asarray(H0, float)
     applied = np.broadcast_to(H0v, (n, 2))
     if applied_at_centroids is not None:

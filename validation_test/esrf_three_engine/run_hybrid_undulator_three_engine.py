@@ -150,10 +150,10 @@ def _relative_rms(reference: np.ndarray, candidate: np.ndarray) -> float:
 def _source_tree_accuracy(source, points: np.ndarray) -> tuple[np.ndarray, dict[str, float]]:
     """Evaluate exact and tree fields, preserving their cost as evidence."""
     direct_started = time.perf_counter()
-    direct = np.asarray(source.Field(points, algorithm="direct"), dtype=float)
+    direct = np.asarray(radia.Field(source, "h", points, algorithm="direct"), dtype=float)
     direct_wall_s = time.perf_counter() - direct_started
     tree_started = time.perf_counter()
-    tree = np.asarray(source.Field(points, algorithm="tree"), dtype=float)
+    tree = np.asarray(radia.Field(source, "h", points, algorithm="tree"), dtype=float)
     tree_wall_s = time.perf_counter() - tree_started
     return direct, {
         "tree_vs_direct_relative_rms": _relative_rms(direct, tree),
@@ -180,7 +180,7 @@ def _source_mesh_direct_accuracy(candidate, reference, points: np.ndarray) -> di
     reference_wall_s = time.perf_counter() - reference_started
     candidate_started = time.perf_counter()
     candidate_field = np.asarray(
-        candidate.Field(points, algorithm="direct"), dtype=float
+        radia.Field(candidate, "h", points, algorithm="direct"), dtype=float
     )
     candidate_wall_s = time.perf_counter() - candidate_started
     return {
@@ -272,7 +272,7 @@ def _solve_hdiv(iron_mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
         demag_h = np.asarray(
             radia.Field(result, "h", points, algorithm="direct"), dtype=float
         )
-    source_h = np.asarray(source.Field(points, algorithm="direct"), dtype=float)
+    source_h = np.asarray(radia.Field(source, "h", points, algorithm="direct"), dtype=float)
     nonlinear_stats = dict(result.get("nonlinear_solve_stats", {}))
     nonlinear_stats["converged"] = bool(
         nonlinear_stats.get("nonlinear_converged_final_stage", False)
@@ -314,7 +314,7 @@ def _solve_reduced_a(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
         kelvin_radius=float(kelvin_radius),
         kelvin_center=kelvin_center,
     )
-    solver.set_source_cf(MU0 * source.field_cf)
+    solver.set_source_cf(MU0 * radia.FieldCoefficient(source, "h"))
     with ng.TaskManager():
         solution = solver.solve_nonlinear(
             bh_table,
@@ -349,7 +349,7 @@ def _solve_mixed_omega(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
     with ng.TaskManager():
         result = solve_static_electromagnet_mixed_total_reduced_omega(
             mesh,
-            source.field_cf,
+            radia.FieldCoefficient(source, "h"),
             MIXED_DOMAIN,
             float(kelvin_radius),
             kelvin_center,
@@ -572,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
     source_points = source_accuracy_points()
     output = options.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    source_h_samples = np.asarray(source.Field(source_points, algorithm="direct"), dtype=float)
+    source_h_samples = np.asarray(radia.Field(source, "h", source_points, algorithm="direct"), dtype=float)
     if source.field_cf_algorithm == "tree":
         _, source_tree_metrics = _source_tree_accuracy(source, source_points)
         source_tree_relative_rms = source_tree_metrics["tree_vs_direct_relative_rms"]

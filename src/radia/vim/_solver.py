@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import radia
 from math import pi
 
 from ._hysteresis import PlayHysteresisMaterial, SolveHysteresis
@@ -59,7 +58,6 @@ class _SpatialIronSolver:
         self.exact_dense_memory_mb = exact_dense_memory_mb
         self._material_caches = {}
         self._history_caches = {}
-        self._last_result = None
         self._operator_build_count = 0
 
     def _geometry_options(self):
@@ -79,22 +77,6 @@ class _SpatialIronSolver:
     def operator_build_count(self):
         """Number of ChargeGram builds owned by this solver."""
         return int(self._operator_build_count)
-
-    @property
-    def last_result(self):
-        return self._last_result
-
-    @property
-    def fes(self):
-        if self._last_result is None:
-            raise RuntimeError("Reusable SoftIron has not solved a problem yet")
-        return self._last_result["gfM"].space
-
-    @property
-    def charge_gram(self):
-        if self._last_result is None:
-            raise RuntimeError("Reusable SoftIron has not solved a problem yet")
-        return self._last_result["_charge_gram"]
 
     def Solve(self, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
               magnetization_sources=None, tol=1e-8, maxit=4000,
@@ -125,7 +107,6 @@ class _SpatialIronSolver:
         if cache is None:
             self._operator_build_count += 1
         self._material_caches[cache_key] = new_cache
-        self._last_result = result
         return result
 
     @staticmethod
@@ -174,5 +155,4 @@ class _SpatialIronSolver:
         if cache is None:
             self._operator_build_count += 1
         self._history_caches[nu0] = result._operator_cache
-        self._last_result = result
         return result

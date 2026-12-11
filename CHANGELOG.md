@@ -73,10 +73,14 @@
 | `vim.HDivSolver` | Create a reusable `radia.SoftIron(mesh, order=..., ...)`; use `radia.Solve(iron, ...)` or `radia.SolveHysteresis(iron, ...)` |
 | `vim.PlanarDemagBody` | Use `radia.Solve` with a planar mesh or `SoftIron`, and use `Field`, `FieldCoefficient` and `Torque` for results |
 | `planar_charges.exterior_field` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
-| `planar_charges.maxwell_force` / `maxwell_torque` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
+| `planar_charges.maxwell_force` / `maxwell_torque` / `vim.maxwell_torque_circle` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
+
+The planar and 3D prescribed-magnetization routes use `Field(source, ...)`
+and `FieldCoefficient(source, ...)`. Planar out-of-plane vector potential
+uses selector `"a"`. Import vacuum permeability from `radia.MU0`.
 
 Use `KelvinReluctivityFactor` or `KelvinPermeabilityFactor` with a symmetry
 argument for numeric Kelvin factors, or add `coefficient=True` for NGSolve.
