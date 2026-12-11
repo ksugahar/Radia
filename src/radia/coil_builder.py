@@ -534,7 +534,7 @@ class CoilBuilder:
 		...	 .to_radia())
 		>>>
 		>>> import radia
-		>>> coils = radia.ObjCnt(coil_radia_objects)
+		>>> coils = radia.Compound(coil_radia_objects)
 	"""
 
 	def __init__(self, current):
@@ -2264,24 +2264,14 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 
 	wire_field=np.zeros((len(points),3),dtype=float)
 	solid_objects=[]
-	solid_container=None
-	try:
-		for builder in builders:
-			segments,current=builder.to_wire_segments(n_arc=n_arc)
-			wire_field+=MU0*h_segments_batch(
-				segments,points,current=float(current))
-			solid_objects.extend(builder.to_radia(
-				arc_max_segment_length=arc_max_segment_length))
-		solid_container=radia.ObjCnt(solid_objects)
-		solid_field=np.asarray(radia.Field(solid_container,"b",points),dtype=float)
-	finally:
-		# The audit owns only the temporary Radia source objects it creates.
-		# Never clear the caller's global Radia registry with UtiDelAll().
-		if solid_container is not None:
-			radia.UtiDel(solid_container)
-		else:
-			for obj in reversed(solid_objects):
-				radia.UtiDel(obj)
+	for builder in builders:
+		segments,current=builder.to_wire_segments(n_arc=n_arc)
+		wire_field+=MU0*h_segments_batch(
+			segments,points,current=float(current))
+		solid_objects.extend(builder.to_radia(
+			arc_max_segment_length=arc_max_segment_length))
+	solid_container=radia.Compound(solid_objects)
+	solid_field=np.asarray(radia.Field(solid_container,"b",points),dtype=float)
 	if solid_field.shape!=(len(points),3) or not np.all(np.isfinite(solid_field)):
 		raise RuntimeError("Radia solid-current field returned invalid values")
 	difference=solid_field-wire_field

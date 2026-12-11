@@ -85,7 +85,7 @@ def helmholtz_pair(center, radius, current, axis="z", nseg=48):
         nseg: polygon sides per loop.
 
     Returns:
-        Radia container (ObjCnt) of the two loops.
+        Owning Radia compound of the two loops.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -93,7 +93,7 @@ def helmholtz_pair(center, radius, current, axis="z", nseg=48):
     ia = _IA[axis]
     c0 = list(center); c0[ia] = center[ia] - 0.5 * radius
     c1 = list(center); c1[ia] = center[ia] + 0.5 * radius
-    return radia.ObjCnt([
+    return radia.Compound([
         radia.FilamentCurrent(_loop_points(c0, radius, axis, nseg), current),
         radia.FilamentCurrent(_loop_points(c1, radius, axis, nseg), current),
     ])
@@ -113,7 +113,7 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
         nseg: polygon sides per loop.
 
     Returns:
-        Radia container (ObjCnt) of the ``nturns`` loops.
+        Owning Radia compound of the ``nturns`` loops.
     """
     axis = axis.lower()
     if axis not in _PERP:
@@ -129,7 +129,7 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
         c = list(center)
         c[ia] = center[ia] + frac * length
         loops.append(radia.FilamentCurrent(_loop_points(c, radius, axis, nseg), current))
-    return radia.ObjCnt(loops)
+    return radia.Compound(loops)
 
 
 def loop_axial_field(radius, current, z):
