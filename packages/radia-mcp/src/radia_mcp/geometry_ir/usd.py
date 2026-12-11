@@ -9,6 +9,10 @@ A mirror is an Xform that references its base prim with the exact linear map as 
 Straight-field-line coordinates travel as attributes on both the Xform and ``geom``: a flux surface carries
 ``radia:coordinates`` and ``radia:rotational_transform_per_turn`` (mirrors repeat their base's), a line on it
 ``radia:on_surface`` (resolved to the mirror surface for a mirrored line) and ``radia:theta0``.
+On such a surface the display Mesh is striped by the field-line label theta - iota v: per face (uniform) the label
+in [0, 1) at the face's parameter centre (``primvars:fieldLineLabel``) and two alternating colours, ``stripes`` bands
+per revolution of theta (``primvars:displayColor``), shown through one UsdPreviewSurface material that reads
+displayColor.  Every field line on the surface runs along one band (label = theta0).
 """
 
 import hashlib
@@ -92,7 +96,7 @@ def _curve(o, width, sem=None):
     return L + _tag(o, "    ", sem) + ["}"]
 
 
-def _patch(o, display, sem=None):
+def _patch(o, display, sem=None, stripes=0):
     s = o["surface"]
     C = np.asarray(s["control_points_m"], float)
     nu, nv = C.shape[:2]
@@ -117,12 +121,50 @@ def _patch(o, display, sem=None):
         jv = range(mv if wv else mv - 1)
         q = [(i * mv + j, ((i + 1) % mu) * mv + j, ((i + 1) % mu) * mv + (j + 1) % mv, i * mv + (j + 1) % mv)
              for i in iu for j in jv]
-        L += ['def Mesh "display"', "{", f"    point3f[] points = {_arr(V)}",
+        iota = (sem or {}).get("radia:rotational_transform_per_turn")
+        striped = bool(stripes) and iota is not None
+        L += ['def Mesh "display"' + (' (\n    prepend apiSchemas = ["MaterialBindingAPI"]\n)' if striped else ""), "{",
+              f"    point3f[] points = {_arr(V)}",
               f'    int[] faceVertexCounts = [{", ".join("4" for _ in q)}]',
               f'    int[] faceVertexIndices = [{", ".join(str(a) for t in q for a in t)}]',
               '    uniform token subdivisionScheme = "none"', "    uniform bool doubleSided = true",
-              f'    custom string radia:display_of = "{o["id"]}"', "}"]
+              f'    custom string radia:display_of = "{o["id"]}"']
+        if striped:
+            lab = stripe_labels(uu, vv, iu, jv, mu, mv, (u1 - u0), (v1 - v0), u0, v0, iota)
+            col = np.where((np.floor(lab * stripes).astype(int) % 2)[:, None] == 0, STRIPE_COLOURS[0], STRIPE_COLOURS[1])
+            L += [f'    float[] primvars:fieldLineLabel = [{", ".join("%.9g" % x for x in lab)}] (',
+                  '        interpolation = "uniform"', "    )",
+                  f"    color3f[] primvars:displayColor = {_arr(col)} (", '        interpolation = "uniform"', "    )",
+                  f"    custom int radia:stripes = {int(stripes)}",
+                  f"    rel material:binding = <{STRIPE_MATERIAL}>"]
+        L += ["}"]
     return L
+
+
+STRIPE_MATERIAL = "/World/Looks/FluxSurfaceStripes"
+STRIPE_COLOURS = ((0.93, 0.62, 0.18), (0.22, 0.42, 0.78))
+
+
+def stripe_labels(uu, vv, iu, jv, mu, mv, du_span, dv_span, u0, v0, iota):
+    """Label theta - iota v (mod 1) at each display face's parameter centre, faces in the Mesh's order.
+
+    theta and v count revolutions from the knot-domain start; one display step is span / count."""
+    hu, hv = du_span / mu, dv_span / mv
+    U = np.array([(uu[i] - u0 + 0.5 * hu) / du_span for i in iu for _ in jv])
+    W = np.array([(vv[j] - v0 + 0.5 * hv) / dv_span for _ in iu for j in jv])
+    return (U - iota * W) % 1.0
+
+
+def _looks():
+    m = STRIPE_MATERIAL.rsplit("/", 1)[1]
+    return ['    def Scope "Looks"', "    {", f'        def Material "{m}"', "        {",
+            f"            token outputs:surface.connect = <{STRIPE_MATERIAL}/Surface.outputs:surface>",
+            '            def Shader "Surface"', "            {", '                uniform token info:id = "UsdPreviewSurface"',
+            f"                color3f inputs:diffuseColor.connect = <{STRIPE_MATERIAL}/Colour.outputs:result>",
+            "                float inputs:roughness = 0.6", "                token outputs:surface", "            }",
+            '            def Shader "Colour"', "            {", '                uniform token info:id = "UsdPrimvarReader_float3"',
+            '                string inputs:varname = "displayColor"', "                float3 outputs:result", "            }",
+            "        }", "    }"]
 
 
 def _solid_mesh(o, tolerance_mm):
@@ -149,8 +191,9 @@ def ir_sha256(ir):
     return hashlib.sha256(json.dumps(ir, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_mm=0.01):
-    """Write the IR as a .usda layer. ``display`` = (nu, nv) samples of each flux surface's display mesh or None."""
+def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_mm=0.01, stripes=16):
+    """Write the IR as a .usda layer. ``display`` = (nu, nv) samples of each flux surface's display mesh or None;
+    ``stripes`` = label bands per revolution on surfaces with coordinates (0: no stripes)."""
     validate(ir)
     by = {o["id"]: o for o in ir["objects"]}
     names = {}
@@ -169,7 +212,7 @@ def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_
         if o["kind"] in CURVE_KINDS:
             return _curve(o, curve_width_m, sem[o["id"]])
         if o["kind"] == "flux_surface":
-            return _patch(o, display, sem[o["id"]])
+            return _patch(o, display, sem[o["id"]], stripes)
         return _solid_mesh(o, solid_tolerance_mm)
 
     for kind, group in GROUPS.items():
@@ -193,6 +236,8 @@ def write_usd(ir, path, display=(128, 512), curve_width_m=3e-4, solid_tolerance_
                                                   '            over "geom"', "            {"]
                 out += _tag(o, "                ", sem[o["id"]]) + ["            }", "        }"]
         out += ["    }"]
+    if stripes and display and any("radia:rotational_transform_per_turn" in a for a in sem.values()):
+        out += _looks()
     out += ["}", ""]
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out))
