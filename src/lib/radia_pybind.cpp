@@ -5722,69 +5722,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Extended Field Functions
     // ========================================================================
 
-    // FldLst - Field along line segment
-    m.def("FldLst", [](int obj, const std::string& field_id,
-                       const py::list& p1, const py::list& p2,
-                       int np, const std::string& arg_opt = "noarg",
-                       double start = 0.0) -> py::object {
-        auto v1 = to_vector(p1.cast<py::object>());
-        auto v2 = to_vector(p2.cast<py::object>());
-        if (v1.size() != 3 || v2.size() != 3) {
-            throw std::runtime_error("Points must have 3 coordinates");
-        }
-
-        if (np < 0) throw py::value_error("np must be nonnegative");
-        NativeDoubleResult pending;
-        int count = 0;
-
-        char id_cstr[16];
-        strncpy(id_cstr, field_id.c_str(), 15);
-        id_cstr[15] = '\0';
-
-        char arg_cstr[16];
-        strncpy(arg_cstr, arg_opt.c_str(), 15);
-        arg_cstr[15] = '\0';
-
-        check_error(RadFldLst(nullptr, &count, obj, id_cstr, v1.data(), v2.data(),
-                              np, arg_cstr, start));
-        if (np == 0) return py::list();
-        int columns = 0, rows = 0;
-        const double* result = RadDoubleResultView(count, &columns, &rows);
-        if (!result || columns <= 0 || rows <= 0)
-            throw std::runtime_error("Unexpected field line result shape");
-
-        py::list out;
-        const bool scalar = columns == 1 && arg_opt == "noarg";
-        for (int i = 0; i < rows; ++i) {
-            if (scalar) {
-                out.append(result[i]);
-            } else {
-                py::list row;
-                for (int j = 0; j < columns; ++j)
-                    row.append(result[i * columns + j]);
-                out.append(row);
-            }
-        }
-        return out;
-    },
-    py::arg("obj"), py::arg("field_id"), py::arg("p1"), py::arg("p2"),
-    py::arg("np"), py::arg("arg_opt") = "noarg", py::arg("start") = 0.0,
-    R"pbdoc(
-        Compute field along line segment.
-
-        Args:
-            obj: Object handle
-            field_id: Field type ("bx", "by", "bz", "b", "hx", etc.)
-            p1: Start point [x, y, z]
-            p2: End point [x, y, z]
-            np: Number of points
-            arg_opt: "arg" to include position, "noarg" for values only
-            start: Starting position for arg
-
-        Returns:
-            List of field values or [position, values] pairs
-    )pbdoc");
-
     m.def("IntegrateField", [](int obj, std::string field,
                                const py::list& p1, const py::list& p2) -> py::object {
         auto v1 = to_vector(p1.cast<py::object>());
