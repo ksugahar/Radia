@@ -89,8 +89,8 @@
     "total_meridian_steps": 0.355126399997971,
     "shared_esim_table": 5.224385900000925
   },
-  "status": "current",
-  "stale_reason": null,
+  "status": "stale",
+  "stale_reason": "Dense loop SIBC factorization was unified in the covered solver; re-certification is pending.",
   "superseded_by": null,
   "private": false,
   "supersedes": [
