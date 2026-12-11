@@ -22,6 +22,8 @@ MCP_PREFIX = 'packages/radia-mcp/'
 HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'sparsesolv')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
 NATIVE_TEST_IMPORTS = {'radia', 'ngsolve', 'netgen', 'cubit', '_radia_pybind'}
+# This harness runs real native collection in a child pytest process.
+NATIVE_SUBPROCESS_TESTS = {'tests/test_partial_collection_is_refused.py'}
 
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -130,7 +132,7 @@ def imports_native_at_collection(root, path):
 def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None):
     """Compose the existing tier and MCP selectors with lane-local fallbacks."""
     rules = data['impact_rules']
-    heavy = set().union(*(tier.profile_paths(data, name) for name in HEAVY_PROFILES))
+    heavy = NATIVE_SUBPROCESS_TESTS.union(*(tier.profile_paths(data, name) for name in HEAVY_PROFILES))
     light = set().union(*(tier.profile_paths(data, name) for name in
                          ('fast-contracts', 'repo-contracts', 'native-build-contracts')))
     routing = json.loads((root / 'tools/ci_runner_routing.json').read_text(encoding='utf-8'))
