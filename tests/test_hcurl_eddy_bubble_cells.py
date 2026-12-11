@@ -223,7 +223,7 @@ def test_affine_3d_cell_family_uses_epsilon_free_subtet_interaction(
         intorder=4,
         materials="cond",
     )
-    interaction = vim.NgsolveHCurlCellVolumeInteraction(
+    interaction = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -255,7 +255,7 @@ def test_hcurl_cell_cluster_derivative_closes_piola_scaling(family):
     basis = vim.NgsolveHCurlCurlBasis(
         mesh, fes, vectors, intorder=4, materials="cond"
     )
-    interaction = vim.NgsolveHCurlCellVolumeInteraction(
+    interaction = vim.HCurlVolumeInteraction(
         mesh, fes, vectors, basis, degree=0, projection_quad=4,
         outer_quad=4, materials="cond", projection_tolerance=1.0e-10,
     )
@@ -285,7 +285,7 @@ def test_hcurl_cell_activation_derivative_groups_subtets_by_parent(family):
     basis = vim.NgsolveHCurlCurlBasis(
         mesh, fes, vectors, intorder=4, materials="cond"
     )
-    interaction = vim.NgsolveHCurlCellVolumeInteraction(
+    interaction = vim.HCurlVolumeInteraction(
         mesh, fes, vectors, basis, degree=0, projection_quad=4,
         outer_quad=4, materials="cond", projection_tolerance=1.0e-10,
     )
@@ -319,7 +319,7 @@ def test_warped_hex_uses_uniform_h_refinement_until_both_residuals_pass():
         intorder=4,
         materials="cond",
     )
-    interaction = vim.NgsolveHCurlCellVolumeInteraction(
+    interaction = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -359,7 +359,7 @@ def test_warped_order1_hex_uses_direct_q2_reference_density_by_default():
         materials="cond",
     )
 
-    interaction = vim.NgsolveHCurlCellVolumeInteraction(
+    interaction = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -399,7 +399,7 @@ def test_affine_order1_hex_uses_direct_backend_and_matches_legacy_subtet():
         materials="cond",
     )
 
-    direct = vim.NgsolveHCurlCellVolumeInteraction(
+    direct = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -412,7 +412,7 @@ def test_affine_order1_hex_uses_direct_backend_and_matches_legacy_subtet():
         projection_tolerance=1.0e-12,
         geometry_tolerance=1.0e-12,
     )
-    subtet = vim.NgsolveHCurlCellVolumeInteraction(
+    subtet = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -426,7 +426,7 @@ def test_affine_order1_hex_uses_direct_backend_and_matches_legacy_subtet():
         projection_tolerance=1.0e-12,
         geometry_tolerance=1.0e-12,
     )
-    automatic = vim.NgsolveHCurlCellVolumeInteraction(
+    automatic = vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -461,7 +461,7 @@ def test_hex_geometry_backend_rejects_unknown_policy():
     basis = vim.NgsolveHCurlCurlBasis(mesh, fes, vectors, intorder=4)
 
     with pytest.raises(ValueError, match="hex_geometry_backend"):
-        vim.NgsolveHCurlCellVolumeInteraction(
+        vim.HCurlVolumeInteraction(
             mesh,
             fes,
             vectors,
@@ -485,7 +485,7 @@ def test_p6_non_tet_uses_high_order_analytic_moments(
 ):
     mesh = _single_cell_mesh(family)
     fes, basis = _eddy_basis(mesh, order=6)
-    interaction = basis.cell_volume_interaction(mesh, fes, materials="cond")
+    interaction = basis.VolumeInteraction(mesh, fes, materials="cond")
     info = interaction.diagnostics()
 
     assert info["polynomial_degree"] == degree
@@ -522,7 +522,7 @@ def test_p6_pyramid_apex_refinement_reaches_strict_projection_gate():
 def test_p7_hex_caps_analytic_degree_and_accepts_measured_residual():
     mesh = _single_cell_mesh("hex")
     fes, basis = _eddy_basis(mesh, order=7)
-    interaction = basis.cell_volume_interaction(mesh, fes, materials="cond")
+    interaction = basis.VolumeInteraction(mesh, fes, materials="cond")
     info = interaction.diagnostics()
 
     assert info["required_polynomial_degree"] == 21
@@ -542,11 +542,11 @@ def test_generic_tet_cell_interaction_matches_native_tet_path():
     vectors = field.vec.FV().NumPy().copy()
     basis = vim.NgsolveHCurlCurlBasis(mesh, fes, vectors, intorder=4)
 
-    generic = vim.NgsolveHCurlCellVolumeInteraction(
+    generic = vim.HCurlVolumeInteraction(
         mesh, fes, vectors, basis, degree=0, projection_quad=4, outer_quad=4
     )
-    native = vim.NgsolveHCurlTetVolumeInteraction(
-        mesh, fes, vectors, basis, degree=0, projection_quad=4, outer_quad=4
+    native = vim.HCurlVolumeInteraction(
+        mesh, fes, vectors, basis, formulation="tetrahedron", degree=0, projection_quad=4, outer_quad=4
     )
 
     np.testing.assert_allclose(generic.matrix, native.matrix, rtol=2.0e-14)
@@ -581,7 +581,7 @@ def _constant_planar_current_interaction(mesh):
         intorder=6,
         materials="cond",
     )
-    return vim.NgsolveHCurlPlanarVolumeInteraction(
+    return vim.HCurlVolumeInteraction(
         mesh,
         fes,
         vectors,
@@ -609,7 +609,7 @@ def test_planar_log_interaction_agrees_for_one_quad_and_two_trigs():
 def test_planar_eddy_bubble_feeds_log_vim_system(family):
     mesh = _single_cell_mesh(family)
     fes, basis = _eddy_basis(mesh)
-    interaction = basis.planar_volume_interaction(
+    interaction = basis.VolumeInteraction(
         mesh,
         fes,
         degree=3,

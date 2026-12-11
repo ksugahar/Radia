@@ -230,9 +230,9 @@ def run_case(maxh_m, outer_quad, export_model=None):
     started = time.perf_counter()
     ng, mesh, fes, basis = _build_eddy_basis(maxh_m)
     with ng.TaskManager():
-        interaction = basis.tet_volume_interaction(
+        interaction = basis.VolumeInteraction(
             mesh,
-            fes,
+            fes, formulation="tetrahedron",
             degree=5,
             projection_quad=7,
             outer_quad=outer_quad,
@@ -325,9 +325,9 @@ def run_height_sweep(
     started = time.perf_counter()
     ng, mesh, fes, basis = _build_eddy_basis(maxh_m)
     with ng.TaskManager():
-        interaction = basis.tet_volume_interaction(
+        interaction = basis.VolumeInteraction(
             mesh,
-            fes,
+            fes, formulation="tetrahedron",
             degree=5,
             projection_quad=7,
             outer_quad=outer_quad,

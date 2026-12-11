@@ -216,13 +216,11 @@ from ._hcurl_tet_interaction import (  # noqa: F401
     HCurlHMatrixOperator,
     HCurlTetVolumeInteraction,
     HCurlCellVolumeInteraction,
-    NgsolveHCurlTetVolumeInteraction,
-    NgsolveHCurlCellVolumeInteraction,
+    HCurlVolumeInteraction,
     SampleNgsolveHCurlCellSubtetVelocities,
 )
 from ._hcurl_planar_interaction import (  # noqa: F401
     HCurlPlanarVolumeInteraction,
-    NgsolveHCurlPlanarVolumeInteraction,
 )
 from ._eddy_foster import (  # noqa: F401
     HCurlEddyFosterModel,
@@ -395,9 +393,9 @@ __all__ = [
     "HACApKSampledPlanarLogInteraction", "NGSolveProjectedOperator",
     "NGSolveProjectedInteraction", "CoupledReducedOperator",
     "HCurlHMatrixOperator", "HCurlTetVolumeInteraction", "HCurlCellVolumeInteraction",
-    "NgsolveHCurlTetVolumeInteraction", "NgsolveHCurlCellVolumeInteraction",
+    "HCurlVolumeInteraction",
     "SampleNgsolveHCurlCellSubtetVelocities",
-    "HCurlPlanarVolumeInteraction", "NgsolveHCurlPlanarVolumeInteraction",
+    "HCurlPlanarVolumeInteraction",
     "HCurlEddyFosterModel", "HCurlEddyFosterModelFromVIM",
     "CurrentMagneticFluxDensitySamples", "MagnetizationCurrentCoupling",
     "EVRSTMethodAlgebra", "ReducedPortAdmittance", "ReducedPortImpedance",

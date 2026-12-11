@@ -196,9 +196,9 @@ def _run_hcurl_case(
 
     interaction_started = time.perf_counter()
     with ng.TaskManager():
-        interaction = basis.tet_volume_interaction(
+        interaction = basis.VolumeInteraction(
             mesh,
-            fes,
+            fes, formulation="tetrahedron",
             degree=max(order - 1, 0),
             projection_quad=max(order + 2, 4),
             outer_quad=max(order + 2, 4),
