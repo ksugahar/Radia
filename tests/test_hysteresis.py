@@ -216,20 +216,20 @@ class TestPlayMonotoneLimits:
 
 
 class TestEnergyHysteresisMaterial:
-    """Test MatEnergyHysteresis (Type 5) basic operations."""
+    """Test EnergyHysteresisMaterial (Type 5) basic operations."""
 
     def test_create_energy_material(self, play_fixture):
-        """MatEnergyHysteresis returns valid handle."""
+        """EnergyHysteresisMaterial returns valid handle."""
         K, eta, tables = play_fixture
         radia.UtiDelAll()
-        mat = radia.MatEnergyHysteresis(K, eta, tables, 1e-8)
+        mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
         assert mat > 0
 
     def test_energy_forward_returns_nonzero_M(self, play_fixture):
         """Energy model MatMvsH at moderate H returns ferromagnetic M."""
         K, eta, tables = play_fixture
         radia.UtiDelAll()
-        mat = radia.MatEnergyHysteresis(K, eta, tables, 1e-8)
+        mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
         M = radia.MatMvsH(mat, 'm', [500.0, 0, 0])
         M_mag = np.linalg.norm(M)
         assert M_mag > 0, "Energy model M should be nonzero"
@@ -238,7 +238,7 @@ class TestEnergyHysteresisMaterial:
         """Energy model state save/restore works."""
         K, eta, tables = play_fixture
         radia.UtiDelAll()
-        mat = radia.MatEnergyHysteresis(K, eta, tables, 1e-8)
+        mat = radia.EnergyHysteresisMaterial(K, eta, tables, 1e-8)
 
         radia.MatMvsH(mat, 'm', [1000.0, 0, 0])
         state = radia.MatHysSaveState(mat)
@@ -394,7 +394,7 @@ class TestShapeFunctionIdentificationRegression:
 
         def drive(direction):
             radia.UtiDelAll()
-            mat = radia.MatEnergyHysteresis(K, chi_k, tables, 1e-8)
+            mat = radia.EnergyHysteresisMaterial(K, chi_k, tables, 1e-8)
             B = np.zeros((n, 3))
             for i, h in enumerate(Hs):
                 Hv = h * np.asarray(direction)

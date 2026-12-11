@@ -84,7 +84,7 @@ def _create_tet_block_hys(size=0.02, K=None, chi=None, f_k_tables=None,
     iron = radia.ObjCnt(elements)
 
     tables = _to_tables_arg(f_k_tables)
-    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
     for elem in elements:
         radia.MatApl(elem, mat)
 
@@ -106,7 +106,7 @@ def test_cpp_material_inverse():
     eps = 1e-8
 
     tables = _to_tables_arg(f_k_tables)
-    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
     H_tests = [
         [0.0, 0.0, 100],

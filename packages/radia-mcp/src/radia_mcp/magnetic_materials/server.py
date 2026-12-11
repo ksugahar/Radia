@@ -58,7 +58,7 @@ def magnetic_materials_hysteresis(topic: str = "lab_core") -> str:
                                 (Bergqvist/Henrotte/Francois-Lavet/Jacques)
             "efficient_eval" - Egger 2025 regularization + Schur complement
                                 → O(K) inverse operator (the computational
-                                recipe behind MatEnergyHysteresis)
+                                recipe behind EnergyHysteresisMaterial)
             "preisach"       - Preisach formalism (Everett function, FORC)
             "vector"         - Vector hysteresis (E&S, vector Preisach, RSST)
             "input_dependent_shape" - Matsuo trilogy: w(B)·g_0 product form

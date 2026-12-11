@@ -8,7 +8,7 @@ iron_loss / silicon_steel / permanent_magnet knowledge into running code.
 OVERVIEW = r"""
 # Radia magnetic material implementation status
 
-★ **Lab core method = MatEnergyHysteresis (B-input Stop + Energy)**.
+★ **Lab core method = EnergyHysteresisMaterial (B-input Stop + Energy)**.
   For any new hysteresis-aware FE work, start with this.  See
   `magnetic_materials_hysteresis('lab_core')` for the formulation.
 
@@ -18,7 +18,7 @@ OVERVIEW = r"""
 | `radia.LinearMaterial([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
 | `radia.NonlinearMaterial(table=BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
 | `radia.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
-| **`radia.MatEnergyHysteresis(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
+| **`radia.EnergyHysteresisMaterial(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
 | `radia.PermanentMagnet(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
 
 ## State management (Play / Energy)
@@ -96,7 +96,7 @@ Scenario
 │   ├── B-input (A-formulation, FE-friendly)
 │   │   └── radia.MatPlayHysteresis(K, eta, f_k_tables)
 │   ├── Vector hysteresis / rotational losses
-│   │   └── radia.MatEnergyHysteresis(K, eta, f_k_tables)
+│   │   └── radia.EnergyHysteresisMaterial(K, eta, f_k_tables)
 │   │        (energy-consistent; better for 2D / 3D)
 │   └── H-input (Omega-formulation)
 │       └── Stop model (TODO; not yet in Radia)
@@ -137,7 +137,7 @@ TODO_LIST = r"""
 1. **Jiles-Atherton Mat class** (`MatJilesAtherton(Ms, k, c, alpha, a)`)
    — many users have JA-fitted data from JMAG / Femtet
 2. **Stop model** (`MatStopHysteresis`) — H-input for Omega-formulation
-3. **Vector Energy-Based** (2D / 3D vector mode for MatEnergyHysteresis)
+3. **Vector Energy-Based** (2D / 3D vector mode for EnergyHysteresisMaterial)
    — currently only scalar superposition
 
 ## Medium priority

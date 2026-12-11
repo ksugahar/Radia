@@ -2025,7 +2025,7 @@ Bx, By, Bz = B_cf(mip)[0], B_cf(mip)[1], B_cf(mip)[2]
 What this solves:
 - Coil-excited iron yoke (any mu_r) with open-boundary (Kelvin transform)
 - Leakage field, field uniformity, shimming analysis
-- Future: hysteresis (MatEnergyHysteresis) with same API
+- Future: hysteresis (EnergyHysteresisMaterial) with same API
 
 The automatic total/reduced selection and scalar-potential convention are
 covered by `validation_test/open_boundary/test_omega_reduced_omega.py`.
