@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 # ---- B-H table -> anhysteretic isotropic law ----------------------------------------------------
@@ -32,7 +32,7 @@ def hm_arrays(bh_table):
         H = np.concatenate([[0.0], H]); Bt = np.concatenate([[0.0], Bt])
     if np.any(np.diff(H) <= 0):
         raise ValueError("bh_table H column must be strictly increasing")
-    M = Bt / MU0 - H
+    M = Bt / _MU0 - H
     if np.any(M < -1e-9):
         raise ValueError("bh_table implies negative magnetization (B < mu0 H) -- not a soft iron")
     return H, M, M[1] / H[1]
@@ -43,14 +43,14 @@ def _pchip_magnetization(H, M):
     the FEM routes), M = B/mu0 - h, saturated at M[-1] beyond Hmax.  Monotone PCHIP of a rising M keeps
     dM/dH >= 0 without overshoot and gives a C1 curve; chi_sec(0) is its limit."""
     from radia.bh_law import monotone_bh_pchip
-    B = monotone_bh_pchip(H, MU0 * (H + M))
-    chi_origin = float(B.derivative()(0.0)) / MU0 - 1.0
+    B = monotone_bh_pchip(H, _MU0 * (H + M))
+    chi_origin = float(B.derivative()(0.0)) / _MU0 - 1.0
     Hmax, Mmax = float(H[-1]), float(M[-1])
 
     def M_of_h(h):
         h = np.asarray(h, float)
         a = np.minimum(h, Hmax)
-        return np.where(h > Hmax, Mmax, B(a) / MU0 - a)
+        return np.where(h > Hmax, Mmax, B(a) / _MU0 - a)
 
     def chi_sec(h):
         h = np.asarray(h, float)

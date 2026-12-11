@@ -22,10 +22,10 @@ from typing import Iterable
 import numpy as np
 
 
-MU0 = 4.0e-7 * np.pi
+from radia import MU0 as _MU0
 
 
-def SkinDepth(frequency_hz: float, sigma: float, mu: float = MU0) -> float:
+def SkinDepth(frequency_hz: float, sigma: float, mu: float = _MU0) -> float:
     """Return the plane-conductor skin depth in metres.
 
     ``delta = sqrt(2 / (omega * mu * sigma))``.  This helper is deliberately
@@ -65,7 +65,7 @@ class EddySIBCApplicability:
     frequency_hz: float
     sigma: float
     characteristic_thickness_m: float
-    mu: float = MU0
+    mu: float = _MU0
     min_thickness_to_skin_depth: float = 3.0
     characteristic_curvature_radius_m: float | None = None
     min_curvature_radius_to_skin_depth: float = 3.0
@@ -436,7 +436,7 @@ def SampledCurrentMagneticField(
     coefficients,
     points,
     *,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
     target_block_size: int | None = None,
     source_block_size: int | None = None,
@@ -5073,7 +5073,7 @@ class EddyBubbleHCurlBasis:
         eddy_system: "HybridVIMSystem | None" = None,
         sigma: float | None = None,
         material_model: object | None = None,
-        mu: float = MU0,
+        mu: float = _MU0,
         kernel_epsilon: float = 0.0,
     ) -> "HCurlVIMHDivMMMSystem":
         """Couple this reduced eddy basis to an HDiv-MMM magnetization basis."""
@@ -5335,7 +5335,7 @@ class SampledLaplaceInteraction:
     caller deliberately supplies this backend for a small-ROM comparison.
     """
 
-    mu: float = MU0
+    mu: float = _MU0
     kernel_epsilon: float = 1.0
     name: str = "sampled-laplace"
 
@@ -5373,7 +5373,7 @@ class HACApKSampledLaplaceInteraction:
     diagonal blocks use the sampled Laplace reference quadrature.
     """
 
-    mu: float = MU0
+    mu: float = _MU0
     kernel_epsilon: float = 1.0
     aca_eps: float = 1.0e-11
     leaf_size: int = 64
@@ -5472,7 +5472,7 @@ class HACApKSampledLaplaceInteraction:
 class HACApKSampledPlanarLogInteraction:
     """Projected HACApK cross interaction for a 2-D ``-log(r/L)`` kernel."""
 
-    mu: float = MU0
+    mu: float = _MU0
     kernel_epsilon: float = 1.0
     reference_length: float = 1.0
     aca_eps: float = 1.0e-11
@@ -6556,7 +6556,7 @@ def CurrentMagneticFluxDensitySamples(
     current_basis: SampledCurrentBasis,
     target_points,
     *,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
     target_block_size: int | None = None,
     source_block_size: int | None = None,
@@ -6658,7 +6658,7 @@ def MagnetizationCurrentCoupling(
     magnetization_basis: SampledMagnetizationBasis,
     current_basis: SampledCurrentBasis,
     *,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
 ) -> np.ndarray:
     """Return the rectangular coupling ``C_ij = int M_i dot B[J_j] dV``.
@@ -7716,7 +7716,7 @@ class HCurlVIMHDivMMMSolution:
         target_points,
         *,
         block: str | None = None,
-        mu: float = MU0,
+        mu: float = _MU0,
         kernel_epsilon: float = 0.0,
     ) -> np.ndarray:
         """Evaluate the retained eddy-current ``B`` field at target points.
@@ -8561,7 +8561,7 @@ class CoupledHDivHybridVIMSystem:
         eddy_operator=None,
         surface_impedance=None,
         sigma: float | None = None,
-        mu: float = MU0,
+        mu: float = _MU0,
         coupling_scale=None,
         adjoint_coupling_scale=None,
         mixed_galerkin_keep_blocks=None,
@@ -9160,7 +9160,7 @@ def CoupleHDivMagnetizationToEVRS(
     *,
     eddy_system: HybridVIMSystem | None = None,
     material_model: object | None = None,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
 ) -> CoupledHDivEVRSSystem:
     """Build the named HDiv-MMM / EVRS eddy-current coupling container."""
@@ -9189,7 +9189,7 @@ def CoupleHCurlVIMWithHDivMMM(
     *,
     eddy_system: HybridVIMSystem | None = None,
     material_model: object | None = None,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
 ) -> HCurlVIMHDivMMMSystem:
     """Build the production-named HCurl-VIM / HDiv-MMM mixed system.
@@ -9226,7 +9226,7 @@ def CoupleHybridVIMWithHDivMMM(
     conductivity: float | None = None,
     eddy_block_roles: dict[str, str] | None = None,
     eddy_rhs_contract: str = "raw",
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
 ) -> CoupledHDivHybridVIMSystem:
     """Couple a full hybrid HCurl-VIM eddy system to HDiv-MMM."""
@@ -9270,7 +9270,7 @@ def CoupleEddyBubbleHCurlBasisWithHDivMMM(
     eddy_system: HybridVIMSystem | None = None,
     sigma: float | None = None,
     material_model: object | None = None,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float = 0.0,
 ) -> HCurlVIMHDivMMMSystem:
     """Couple a production eddy-bubbled HCurl basis to HDiv-MMM."""
@@ -9321,7 +9321,7 @@ def _sampled_current_basis_diagnostics(basis: SampledCurrentBasis) -> dict[str, 
 def AssembleHybridVIM(
     *bases: SampledCurrentBasis,
     sigma: float | None = None,
-    mu: float = MU0,
+    mu: float = _MU0,
     kernel_epsilon: float | None = None,
     interaction=None,
 ) -> HybridVIMSystem:
@@ -10591,7 +10591,7 @@ def SolveCoupledLocalESIMSurfaceVIM(
     magnetic_rhs=None,
     eddy_rhs=None,
     eddy_operator=None,
-    mu: float = MU0,
+    mu: float = _MU0,
     coupling_scale=None,
     adjoint_coupling_scale=None,
     mixed_galerkin_keep_blocks=None,
@@ -10954,7 +10954,7 @@ class TopologyAwareHybridVIM:
         magnetic_operator=None,
         magnetic_rhs=None,
         hdiv_reduction: HDivMMMReducedModel | None = None,
-        mu: float = MU0,
+        mu: float = _MU0,
         kernel_epsilon: float = 0.0,
     ) -> CoupledHDivHybridVIMSystem:
         """Couple this tri-block HCurl-VIM system to an HDiv-MMM branch."""
@@ -11337,7 +11337,7 @@ def NgsolveHCurlVIMHDivMMM(
     material_model: object | None = None,
     magnetic_operator=None,
     magnetic_rhs=None,
-    mu: float = MU0,
+    mu: float = _MU0,
     coupling_kernel_epsilon: float = 0.0,
 ) -> CoupledHDivHybridVIMSystem:
     """Build the one-call HCurl-VIM / HDiv-MMM production mixed system."""
@@ -11474,7 +11474,7 @@ def NgsolveBDMEddyBubbleVIM(
     interaction=None,
     hcurl_interaction_max_subtets: int = 512,
     material_model: SharedMeshMaterialModel | None = None,
-    mu: float = MU0,
+    mu: float = _MU0,
     coupling_kernel_epsilon: float = 0.0,
 ) -> CoupledHDivHybridVIMSystem:
     """Build the production BDM-MMM plus eddy-bubble HCurl-VIM system.
@@ -11586,7 +11586,7 @@ def NgsolveBDMEddyBubbleVIM(
     )
 
 
-def SkinImpedance(s, sigma: float, mu: float = MU0):
+def SkinImpedance(s, sigma: float, mu: float = _MU0):
     """Half-space SIBC impedance ``Zs = sqrt(mu*s/sigma)``.
 
     The principal square-root branch gives positive real part for
@@ -11606,7 +11606,7 @@ def SkinImpedance(s, sigma: float, mu: float = MU0):
     return func(s, sigma, mu)
 
 
-def SIBCAdmittanceTail(s, surface_measure: float, sigma: float, mu: float = MU0):
+def SIBCAdmittanceTail(s, surface_measure: float, sigma: float, mu: float = _MU0):
     """Return the leading SIBC admittance tail ``S sqrt(sigma/(mu s))``.
 
     ``surface_measure`` is perimeter for 2-D per-unit-length reductions and
@@ -11698,7 +11698,7 @@ def ExternalVectorPotentialRHS(basis: SampledCurrentBasis, vector_potential) -> 
 
 
 __all__ = [
-    "MU0",
+    "_MU0",
     "SkinDepth",
     "EddySIBCApplicability",
     "EddyTracePolynomialDim",

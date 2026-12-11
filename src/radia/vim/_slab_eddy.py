@@ -16,7 +16,7 @@ from typing import Iterable
 import numpy as np
 
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 _HALF_SPACE_SIBC_MIN_THICKNESS_TO_SKIN_DEPTH = 6.0
 
 
@@ -50,7 +50,7 @@ def _positive_frequency(frequency_hz: float) -> float:
 
 def _skin_depth(slab: ConductiveSlab, frequency_hz: float) -> float:
     omega = 2.0 * math.pi * _positive_frequency(frequency_hz)
-    permeability = MU0 * slab.relative_permeability
+    permeability = _MU0 * slab.relative_permeability
     return math.sqrt(2.0 / (omega * permeability * slab.conductivity_s_per_m))
 
 
@@ -120,7 +120,7 @@ def solve_parallel_slab_reduced(
         raise ValueError("the P1 reduced solve is a volumetric finite-thickness model")
 
     omega = 2.0 * math.pi * _positive_frequency(frequency_hz)
-    permeability = MU0 * slab.relative_permeability
+    permeability = _MU0 * slab.relative_permeability
     gamma_squared = 1.0j * omega * permeability * slab.conductivity_s_per_m
     h = slab.thickness_m / elements
 

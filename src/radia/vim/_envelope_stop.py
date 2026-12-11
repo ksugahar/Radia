@@ -22,7 +22,7 @@ __all__ = [
     "envelope_stop_full_design",
 ]
 
-MU0 = 4.0e-7 * np.pi
+from radia import MU0 as _MU0
 
 # ---------------------------------------------------------------------------
 # I-spline shape bases
