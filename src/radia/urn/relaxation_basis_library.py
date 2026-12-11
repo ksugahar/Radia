@@ -38,7 +38,7 @@ from dataclasses import dataclass
 # HELPER FUNCTIONS
 # =============================================================================
 
-def safe_power(base: torch.Tensor, exp: torch.Tensor) -> torch.Tensor:
+def _safe_power(base: torch.Tensor, exp: torch.Tensor) -> torch.Tensor:
     """Safe complex power for fractional exponents."""
     mag = torch.abs(base)
     phase = torch.angle(base)
@@ -71,7 +71,7 @@ def cole_cole(omega: torch.Tensor, tau: torch.Tensor, alpha: torch.Tensor) -> to
     Parameters: 0 < alpha <= 1 (alpha=1 -> Debye)
     """
     alpha = torch.clamp(alpha, 0.1, 1.0)
-    return 1.0 / (1.0 + safe_power(1j * omega * tau, alpha))
+    return 1.0 / (1.0 + _safe_power(1j * omega * tau, alpha))
 
 
 def cole_davidson(omega: torch.Tensor, tau: torch.Tensor, beta: torch.Tensor) -> torch.Tensor:
@@ -97,10 +97,10 @@ def havriliak_negami(omega: torch.Tensor, tau: torch.Tensor,
     """
     alpha = torch.clamp(alpha, 0.1, 1.0)
     beta = torch.clamp(beta, 0.1, 1.0)
-    return 1.0 / safe_power(1.0 + safe_power(1j * omega * tau, alpha), beta)
+    return 1.0 / _safe_power(1.0 + _safe_power(1j * omega * tau, alpha), beta)
 
 
-def debye_two_site(omega: torch.Tensor, tau1: torch.Tensor, tau2: torch.Tensor,
+def _debye_two_site(omega: torch.Tensor, tau1: torch.Tensor, tau2: torch.Tensor,
                    f: torch.Tensor) -> torch.Tensor:
     """
     Two-Site Debye Model
@@ -129,10 +129,10 @@ def cpe(omega: torch.Tensor, Q: torch.Tensor, n: torch.Tensor) -> torch.Tensor:
     - n=0: resistor (R = 1/Q)
     """
     n = torch.clamp(n, 0.01, 0.99)
-    return 1.0 / (Q * safe_power(1j * omega, n))
+    return 1.0 / (Q * _safe_power(1j * omega, n))
 
 
-def cpe_bounded(omega: torch.Tensor, R_0: torch.Tensor, tau: torch.Tensor,
+def _cpe_bounded(omega: torch.Tensor, R_0: torch.Tensor, tau: torch.Tensor,
                 n: torch.Tensor) -> torch.Tensor:
     """
     Bounded CPE (finite DC resistance)
@@ -141,7 +141,7 @@ def cpe_bounded(omega: torch.Tensor, R_0: torch.Tensor, tau: torch.Tensor,
     Circuit: R_0 in parallel with CPE (finite at DC)
     """
     n = torch.clamp(n, 0.1, 0.99)
-    return R_0 / (1.0 + safe_power(1j * omega * tau, n))
+    return R_0 / (1.0 + _safe_power(1j * omega * tau, n))
 
 
 # =============================================================================
@@ -150,7 +150,7 @@ def cpe_bounded(omega: torch.Tensor, R_0: torch.Tensor, tau: torch.Tensor,
 # Circuit: Semi-infinite = infinite RC ladder
 # Finite = truncated RC ladder with termination
 
-def warburg_infinite(omega: torch.Tensor, Aw: torch.Tensor) -> torch.Tensor:
+def _warburg_infinite(omega: torch.Tensor, Aw: torch.Tensor) -> torch.Tensor:
     """
     Warburg Impedance (Semi-infinite diffusion)
     Formula: Aw / sqrt(j*omega) = Aw * (1-j) / sqrt(2*omega)
@@ -161,7 +161,7 @@ def warburg_infinite(omega: torch.Tensor, Aw: torch.Tensor) -> torch.Tensor:
     return Aw / torch.sqrt(1j * omega + 1e-15)
 
 
-def warburg_finite(omega: torch.Tensor, R_d: torch.Tensor,
+def _warburg_finite(omega: torch.Tensor, R_d: torch.Tensor,
                    tau_d: torch.Tensor) -> torch.Tensor:
     """
     Finite-Length Warburg (tanh form)
@@ -173,7 +173,7 @@ def warburg_finite(omega: torch.Tensor, R_d: torch.Tensor,
     return R_d * torch.tanh(s) / s
 
 
-def gerischer(omega: torch.Tensor, R_g: torch.Tensor, tau_g: torch.Tensor) -> torch.Tensor:
+def _gerischer(omega: torch.Tensor, R_g: torch.Tensor, tau_g: torch.Tensor) -> torch.Tensor:
     """
     Gerischer Element
     Formula: R_g / sqrt(1 + j*omega*tau_g)
@@ -188,7 +188,7 @@ def gerischer(omega: torch.Tensor, R_g: torch.Tensor, tau_g: torch.Tensor) -> to
 # =============================================================================
 # Circuit: Cascaded T or Pi sections of R and C
 
-def transmission_line_open(omega: torch.Tensor, R: torch.Tensor,
+def _transmission_line_open(omega: torch.Tensor, R: torch.Tensor,
                            C: torch.Tensor, length: torch.Tensor) -> torch.Tensor:
     """
     RC Transmission Line (Open termination)
@@ -201,7 +201,7 @@ def transmission_line_open(omega: torch.Tensor, R: torch.Tensor,
     return Z0 / torch.tanh(gamma * length + 1e-10)
 
 
-def transmission_line_short(omega: torch.Tensor, R: torch.Tensor,
+def _transmission_line_short(omega: torch.Tensor, R: torch.Tensor,
                             C: torch.Tensor, length: torch.Tensor) -> torch.Tensor:
     """
     RC Transmission Line (Short termination)
@@ -220,7 +220,7 @@ def transmission_line_short(omega: torch.Tensor, R: torch.Tensor,
 # Circuit: RL ladder with Dowell coefficients [3, 5, 7, 9, 11, ...]
 # Each stage: R_k in series with L_k to ground
 
-def skin_effect_dowell(omega: torch.Tensor, R_dc: torch.Tensor,
+def _skin_effect_dowell(omega: torch.Tensor, R_dc: torch.Tensor,
                        delta_ref: torch.Tensor) -> torch.Tensor:
     """
     Skin Effect - Dowell Formula
@@ -234,7 +234,7 @@ def skin_effect_dowell(omega: torch.Tensor, R_dc: torch.Tensor,
     return R_dc * z / torch.tanh(z + 1e-10)
 
 
-def skin_effect_cylindrical(omega: torch.Tensor, R_dc: torch.Tensor,
+def _skin_effect_cylindrical(omega: torch.Tensor, R_dc: torch.Tensor,
                             radius: torch.Tensor, delta: torch.Tensor) -> torch.Tensor:
     """
     Skin Effect - Cylindrical Conductor (approximation)
@@ -247,7 +247,7 @@ def skin_effect_cylindrical(omega: torch.Tensor, R_dc: torch.Tensor,
     return R_dc * (kr / 2.0) * ratio
 
 
-def multilayer_winding(omega: torch.Tensor, R_dc: torch.Tensor,
+def _multilayer_winding(omega: torch.Tensor, R_dc: torch.Tensor,
                        delta_ref: torch.Tensor, n_layers: torch.Tensor) -> torch.Tensor:
     """
     Multi-Layer Winding (Dowell extended)
@@ -295,7 +295,7 @@ def magnetic_cole_cole(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Te
     Circuit: RL ladder (Foster network for permeability)
     """
     alpha = torch.clamp(alpha, 0.1, 1.0)
-    return mu_inf + (mu_s - mu_inf) / (1.0 + safe_power(1j * omega * tau, alpha))
+    return mu_inf + (mu_s - mu_inf) / (1.0 + _safe_power(1j * omega * tau, alpha))
 
 
 def two_relaxation_permeability(omega: torch.Tensor, mu_dc: torch.Tensor,
@@ -309,7 +309,7 @@ def two_relaxation_permeability(omega: torch.Tensor, mu_dc: torch.Tensor,
     return mu_dc / ((1.0 + 1j * omega / omega_1) * (1.0 + 1j * omega / omega_2))
 
 
-def domain_wall_relaxation(omega: torch.Tensor, mu_dw: torch.Tensor,
+def _domain_wall_relaxation(omega: torch.Tensor, mu_dw: torch.Tensor,
                             omega_dw: torch.Tensor, beta: torch.Tensor) -> torch.Tensor:
     """
     Domain Wall Relaxation (Cole-Cole type)
@@ -332,10 +332,10 @@ def domain_wall_relaxation(omega: torch.Tensor, mu_dw: torch.Tensor,
         - Soft magnetic composites
     """
     beta = torch.clamp(beta, 0.3, 1.0)
-    return mu_dw / (1.0 + safe_power(1j * omega / omega_dw, beta))
+    return mu_dw / (1.0 + _safe_power(1j * omega / omega_dw, beta))
 
 
-def spin_rotation_relaxation(omega: torch.Tensor, mu_spin: torch.Tensor,
+def _spin_rotation_relaxation(omega: torch.Tensor, mu_spin: torch.Tensor,
                               omega_spin: torch.Tensor) -> torch.Tensor:
     """
     Spin Rotation Relaxation (Debye type)
@@ -359,7 +359,7 @@ def spin_rotation_relaxation(omega: torch.Tensor, mu_spin: torch.Tensor,
     return mu_spin / (1.0 + 1j * omega / omega_spin)
 
 
-def ferromagnetic_resonance(omega: torch.Tensor, mu_0_r: torch.Tensor,
+def _ferromagnetic_resonance(omega: torch.Tensor, mu_0_r: torch.Tensor,
                             omega_0: torch.Tensor, alpha_G: torch.Tensor) -> torch.Tensor:
     """
     Ferromagnetic Resonance (FMR) - Landau-Lifshitz-Gilbert form
@@ -395,7 +395,7 @@ def ferromagnetic_resonance(omega: torch.Tensor, mu_0_r: torch.Tensor,
     return mu_0_r * omega_0**2 / (denominator + 1e-15)
 
 
-def domain_wall_resonance(omega: torch.Tensor, chi_dw: torch.Tensor,
+def _domain_wall_resonance(omega: torch.Tensor, chi_dw: torch.Tensor,
                            omega_dw: torch.Tensor, gamma_dw: torch.Tensor) -> torch.Tensor:
     """
     Domain Wall Resonance (oscillatory domain wall motion)
@@ -427,7 +427,7 @@ def domain_wall_resonance(omega: torch.Tensor, chi_dw: torch.Tensor,
     return chi_dw * omega_dw**2 / (denominator + 1e-15)
 
 
-def snoek_limit_model(omega: torch.Tensor, mu_s: torch.Tensor,
+def _snoek_limit_model(omega: torch.Tensor, mu_s: torch.Tensor,
                       f_cutoff: torch.Tensor) -> torch.Tensor:
     """
     Snoek's Limit Permeability Model
@@ -463,7 +463,7 @@ def snoek_limit_model(omega: torch.Tensor, mu_s: torch.Tensor,
 # =============================================================================
 # These are direct circuit representations
 
-def rlc_series(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
+def _rlc_series(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
                C: torch.Tensor) -> torch.Tensor:
     """
     RLC Series Resonance
@@ -474,7 +474,7 @@ def rlc_series(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
     return R + 1j * omega * L + 1.0 / (1j * omega * C + 1e-15)
 
 
-def rlc_parallel(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
+def _rlc_parallel(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
                  C: torch.Tensor) -> torch.Tensor:
     """
     RLC Parallel Resonance
@@ -486,7 +486,7 @@ def rlc_parallel(omega: torch.Tensor, R: torch.Tensor, L: torch.Tensor,
     return 1.0 / (Y + 1e-15)
 
 
-def piezoelectric_bvd(omega: torch.Tensor, C_0: torch.Tensor, R_m: torch.Tensor,
+def _piezoelectric_bvd(omega: torch.Tensor, C_0: torch.Tensor, R_m: torch.Tensor,
                       L_m: torch.Tensor, C_m: torch.Tensor) -> torch.Tensor:
     """
     Piezoelectric (Butterworth-Van Dyke) Model
@@ -507,7 +507,7 @@ def piezoelectric_bvd(omega: torch.Tensor, C_0: torch.Tensor, R_m: torch.Tensor,
 # Dashpot (viscosity eta) -> Resistor (R = eta)
 # Mass (M) -> Inductor (L = M)
 
-def maxwell_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> torch.Tensor:
+def _maxwell_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> torch.Tensor:
     """
     Maxwell Model (Electrical Analog)
     Mechanical: spring-dashpot in series
@@ -519,7 +519,7 @@ def maxwell_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> to
     return R / (1.0 + 1j * omega * R * C)
 
 
-def voigt_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> torch.Tensor:
+def _voigt_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> torch.Tensor:
     """
     Voigt/Kelvin Model (Electrical Analog)
     Mechanical: spring-dashpot in parallel
@@ -530,7 +530,7 @@ def voigt_element(omega: torch.Tensor, R: torch.Tensor, C: torch.Tensor) -> torc
     return R / (1.0 + 1j * omega * R * C)
 
 
-def standard_linear_solid(omega: torch.Tensor, R_1: torch.Tensor, R_2: torch.Tensor,
+def _standard_linear_solid(omega: torch.Tensor, R_1: torch.Tensor, R_2: torch.Tensor,
                           C: torch.Tensor) -> torch.Tensor:
     """
     Standard Linear Solid (Zener Model - Electrical Analog)
@@ -574,7 +574,7 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
         'circuit': 'RC ladder (generalized Foster)'
     },
     'debye_two_site': {
-        'func': debye_two_site,
+        'func': _debye_two_site,
         'params': ['tau1', 'tau2', 'f'],
         'category': 'Debye family',
         'circuit': 'Two RC parallel stages'
@@ -588,7 +588,7 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
         'circuit': 'RC ladder (Valsa approximation, 5-10 stages)'
     },
     'cpe_bounded': {
-        'func': cpe_bounded,
+        'func': _cpe_bounded,
         'params': ['R_0', 'tau', 'n'],
         'category': 'CPE',
         'circuit': 'R_0 || CPE ladder'
@@ -596,19 +596,19 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 3: Diffusion (RC Ladder)
     'warburg_infinite': {
-        'func': warburg_infinite,
+        'func': _warburg_infinite,
         'params': ['Aw'],
         'category': 'Diffusion',
         'circuit': 'RC ladder (n=0.5 CPE, 5-10 stages)'
     },
     'warburg_finite': {
-        'func': warburg_finite,
+        'func': _warburg_finite,
         'params': ['R_d', 'tau_d'],
         'category': 'Diffusion',
         'circuit': 'RC ladder with open termination'
     },
     'gerischer': {
-        'func': gerischer,
+        'func': _gerischer,
         'params': ['R_g', 'tau_g'],
         'category': 'Diffusion',
         'circuit': 'RC ladder with R termination'
@@ -616,13 +616,13 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 4: Transmission Line
     'tl_open': {
-        'func': transmission_line_open,
+        'func': _transmission_line_open,
         'params': ['R', 'C', 'length'],
         'category': 'Transmission line',
         'circuit': 'N-section RC ladder (open end)'
     },
     'tl_short': {
-        'func': transmission_line_short,
+        'func': _transmission_line_short,
         'params': ['R', 'C', 'length'],
         'category': 'Transmission line',
         'circuit': 'N-section RC ladder (shorted end)'
@@ -630,19 +630,19 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 5: Skin Effect (RL Ladder)
     'skin_dowell': {
-        'func': skin_effect_dowell,
+        'func': _skin_effect_dowell,
         'params': ['R_dc', 'delta_ref'],
         'category': 'Skin effect',
         'circuit': 'RL ladder (Dowell: a_k = 3,5,7,9,11)'
     },
     'skin_cylindrical': {
-        'func': skin_effect_cylindrical,
+        'func': _skin_effect_cylindrical,
         'params': ['R_dc', 'radius', 'delta'],
         'category': 'Skin effect',
         'circuit': 'RL ladder (modified for round wire)'
     },
     'multilayer_winding': {
-        'func': multilayer_winding,
+        'func': _multilayer_winding,
         'params': ['R_dc', 'delta_ref', 'n_layers'],
         'category': 'Skin effect',
         'circuit': 'RL ladder with proximity correction'
@@ -668,31 +668,31 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
         'circuit': 'Two RL stages (domain wall + spin)'
     },
     'domain_wall_relaxation': {
-        'func': domain_wall_relaxation,
+        'func': _domain_wall_relaxation,
         'params': ['mu_dw', 'omega_dw', 'beta'],
         'category': 'Magnetic',
         'circuit': 'RL ladder (distributed domain wall motion)'
     },
     'spin_rotation': {
-        'func': spin_rotation_relaxation,
+        'func': _spin_rotation_relaxation,
         'params': ['mu_spin', 'omega_spin'],
         'category': 'Magnetic',
         'circuit': 'L_spin || R_spin (single Debye)'
     },
     'fmr': {
-        'func': ferromagnetic_resonance,
+        'func': _ferromagnetic_resonance,
         'params': ['mu_0_r', 'omega_0', 'alpha_G'],
         'category': 'Magnetic',
         'circuit': 'RLC parallel (Landau-Lifshitz-Gilbert)'
     },
     'domain_wall_resonance': {
-        'func': domain_wall_resonance,
+        'func': _domain_wall_resonance,
         'params': ['chi_dw', 'omega_dw', 'gamma_dw'],
         'category': 'Magnetic',
         'circuit': 'RLC series (oscillatory domain wall)'
     },
     'snoek_limit': {
-        'func': snoek_limit_model,
+        'func': _snoek_limit_model,
         'params': ['mu_s', 'f_cutoff'],
         'category': 'Magnetic',
         'circuit': 'RL parallel (Snoek-limited)'
@@ -700,19 +700,19 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 7: RLC Resonance
     'rlc_series': {
-        'func': rlc_series,
+        'func': _rlc_series,
         'params': ['R', 'L', 'C'],
         'category': 'Resonance',
         'circuit': 'R-L-C series'
     },
     'rlc_parallel': {
-        'func': rlc_parallel,
+        'func': _rlc_parallel,
         'params': ['R', 'L', 'C'],
         'category': 'Resonance',
         'circuit': 'R || L || C'
     },
     'piezo_bvd': {
-        'func': piezoelectric_bvd,
+        'func': _piezoelectric_bvd,
         'params': ['C_0', 'R_m', 'L_m', 'C_m'],
         'category': 'Resonance',
         'circuit': 'C_0 || (R_m + L_m + C_m)'
@@ -720,19 +720,19 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 8: Viscoelastic (Mechanical-Electrical Analog)
     'maxwell': {
-        'func': maxwell_element,
+        'func': _maxwell_element,
         'params': ['R', 'C'],
         'category': 'Viscoelastic',
         'circuit': 'R in series with C (parallel form)'
     },
     'voigt': {
-        'func': voigt_element,
+        'func': _voigt_element,
         'params': ['R', 'C'],
         'category': 'Viscoelastic',
         'circuit': 'R || C'
     },
     'sls': {
-        'func': standard_linear_solid,
+        'func': _standard_linear_solid,
         'params': ['R_1', 'R_2', 'C'],
         'category': 'Viscoelastic',
         'circuit': 'R_1 || (R_2 + C)'
@@ -740,7 +740,7 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 }
 
 
-def list_basis_functions():
+def _list_basis_functions():
     """Print available basis functions with circuit equivalents."""
     categories = {}
     for name, info in BASIS_FUNCTIONS.items():
@@ -772,4 +772,4 @@ def list_basis_functions():
 
 
 if __name__ == '__main__':
-    list_basis_functions()
+    _list_basis_functions()
