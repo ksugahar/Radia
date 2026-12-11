@@ -320,7 +320,7 @@ class PlanarDesignOrbit:
         derivative /= np.linalg.norm(derivative, axis=1)[:, None]
         return derivative[0] if scalar else derivative.reshape(np.shape(s_m) + (3,))
 
-    def signed_curvature_at(self, s_m) -> np.ndarray | float:
+    def _signed_curvature_at(self, s_m) -> np.ndarray | float:
         """Evaluate the segment-averaged design curvature ``h(s)``."""
         scalar, segment, _ = self._segment_coordinates(s_m)
         result = self.signed_curvature[np.asarray(segment, dtype=np.int64)]

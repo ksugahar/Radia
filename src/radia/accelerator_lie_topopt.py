@@ -981,7 +981,7 @@ def _normalized_symplectic_residual_gate(tolerance: float) -> float:
     return max(_NORMALIZED_SYMPLECTIC_RESIDUAL_GATE, float(tolerance))
 
 
-def normalized_symplectic_residual(factorization) -> float:
+def _normalized_symplectic_residual(factorization) -> float:
     """Reconstructed symplectic residual divided by each degree's own scale.
 
     The coefficient residual of degree k is a sum of products of the map
@@ -2183,7 +2183,7 @@ def third_order_lie_map_from_multipoles(
     if (
         factorization.maximum_generator_symmetry_defect > tolerance
         or factorization.relative_reconstruction_error > tolerance
-        or normalized_symplectic_residual(factorization)
+        or _normalized_symplectic_residual(factorization)
         > _normalized_symplectic_residual_gate(tolerance)
     ):
         raise RuntimeError(
@@ -2345,7 +2345,7 @@ def fourth_order_lie_map_from_multipoles(
     if (
         factorization.maximum_generator_symmetry_defect > tolerance
         or factorization.relative_reconstruction_error > tolerance
-        or normalized_symplectic_residual(factorization)
+        or _normalized_symplectic_residual(factorization)
         > _normalized_symplectic_residual_gate(tolerance)
     ):
         raise RuntimeError(
@@ -2729,7 +2729,7 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
     if (
         factorization.maximum_generator_symmetry_defect > tolerance
         or factorization.relative_reconstruction_error > tolerance
-        or normalized_symplectic_residual(factorization)
+        or _normalized_symplectic_residual(factorization)
         > _normalized_symplectic_residual_gate(tolerance)
     ):
         raise RuntimeError(
@@ -2738,8 +2738,8 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
             f"{factorization.maximum_generator_symmetry_defect:.17g}, "
             "relative_reconstruction_error="
             f"{factorization.relative_reconstruction_error:.17g}, "
-            "normalized_symplectic_residual="
-            f"{normalized_symplectic_residual(factorization):.17g} "
+            "normalized symplectic residual="
+            f"{_normalized_symplectic_residual(factorization):.17g} "
             f"(gate {_normalized_symplectic_residual_gate(tolerance):.1e}), "
             f"factorization_tolerance={tolerance:.17g}"
         )
@@ -3854,7 +3854,7 @@ def _canonical_trajectory_from_samples(
         vertical=np.ascontiguousarray(vertical),
         tangent=np.ascontiguousarray(tangent),
         reference_curvature_per_m=np.ascontiguousarray(
-            orbit.signed_curvature_at(s_values)
+            orbit._signed_curvature_at(s_values)
         ),
         integrator=str(integrator),
         accepted_steps=int(accepted_steps),
@@ -4302,7 +4302,7 @@ def track_b_coefficient_cartesian_s(
             field_mesh=field_mesh,
         )
         evaluation_count += 1
-        metric = 1.0 + float(orbit.signed_curvature_at(design_s)) * x_value
+        metric = 1.0 + float(orbit._signed_curvature_at(design_s)) * x_value
         longitudinal = float(np.dot(direction, tangent))
         if metric <= 0.0:
             raise RuntimeError("B-map RK reached a nonpositive curvilinear metric")
@@ -4833,7 +4833,7 @@ def track_canonical_hamiltonian_s(
         vertical=np.ascontiguousarray(vertical),
         tangent=np.ascontiguousarray(tangent),
         reference_curvature_per_m=np.ascontiguousarray(
-            orbit.signed_curvature_at(s_values)
+            orbit._signed_curvature_at(s_values)
         ),
         integrator=method,
         accepted_steps=int(accepted_steps),
