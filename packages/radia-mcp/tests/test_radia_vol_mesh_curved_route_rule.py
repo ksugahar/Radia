@@ -5,7 +5,6 @@ Assumes: a plain Mesh(".vol") of a CAD-free file borrows the process geometry, a
 a Cubit export cannot be curved after export; radia.mesh_curve.load_vol is the
 supported load (docs/ngsolve_integration/curve_order.md).
 """
-import radia
 from radia_mcp.radia_ngsolve.rules import ALL_RULES, check_vol_mesh_into_curved_route
 
 
