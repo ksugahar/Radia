@@ -2195,7 +2195,7 @@ magnetic scalar potential for current-driven coils (ArcCurrent).** The
 C++ `rad_arc_current.cpp` uses an incorrect solid-angle integrand for
 arc coils (not full-loop); the returned phi has `grad(phi) != H`
 (ratio 19-32x empirically at multiple probe points). For magnetized
-bodies with prescribed magnetization, `H = -grad(phi)` holds.
+bodies (ObjRecMag, ObjCylMag with M), `H = -grad(phi)` holds.
 
 Workarounds for a current-driven coil source:
 
