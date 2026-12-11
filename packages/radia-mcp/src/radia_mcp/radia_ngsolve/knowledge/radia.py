@@ -470,7 +470,7 @@ print(stats['t_hmatrix_build'])     # retained low-level H-matrix counter
 | Operation | File | Method |
 |-----------|------|--------|
 | Interaction matrix build | `rad_interaction.cpp` | `ParallelFor` |
-| Field computation (Field, FldLst) | `rad_field_unified.cpp` | `ParallelFor` |
+| Field computation (Field) | `rad_field_unified.cpp` | `ParallelFor` |
 | Analytical poly integrals | `rad_poly_analytical.cpp` | `ParallelFor` |
 | Scalar potential batch | `rad_material_impl.cpp` | `ParallelFor` |
 | Vector potential batch | `rad_material_impl.cpp` | `ParallelFor` |
@@ -525,8 +525,10 @@ H = radia.Field(mag, 'h', [0, 0, 0.05])        # [Hx, Hy, Hz]
 ## Field Along a Line
 
 ```python
-field_values = radia.FldLst(obj, 'bz', start, end, n_points, 'arg')
-# Returns n_points field values along line from start to end
+import numpy as np
+
+points = np.linspace(start, end, n_points)
+field_values = radia.Field(obj, "bz", points)
 ```
 
 ## Field Integration
@@ -884,7 +886,7 @@ print(result["iters"], result["linear_solver"], result["preconditioner"])
 
 - Do NOT evaluate ON element surfaces (singularity)
 - Offset evaluation points slightly from boundaries
-- Use radia.FldLst for systematic field profiles
+- Use radia.Field with caller-sampled points for systematic field profiles
 
 ## 11. Keep demonstration and validation evidence separate
 

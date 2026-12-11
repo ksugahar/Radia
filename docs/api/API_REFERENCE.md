@@ -610,7 +610,7 @@ Returns a dictionary after `radia.Solve()`:
 | Operation | Parallelization |
 |-----------|-----------------|
 | Interaction matrix build | `ParallelFor` |
-| Field computation (`Field`, `FldLst`) | `ParallelFor` |
+| Field computation (`Field`) | `ParallelFor` |
 | Analytical polygon integrals | `ParallelFor` |
 
 ### NGSolve Compatibility
@@ -710,10 +710,14 @@ result = radia.ClassifyPoints(magnet, points)
 # classification: [0, 1, 2] = [inside, near, far]
 ```
 
-### FldLst - Field Along Line
+### Field Along a Line
 
 ```python
-field_list = radia.FldLst(obj, component, p1, p2, n_points, 'arg')
+import numpy as np
+
+points = np.linspace(p1, p2, n_points)
+field_values = radia.Field(obj, component, points)
+distances = np.linalg.norm(points - points[0], axis=1)
 ```
 
 ### ObjM - Get Magnetization
