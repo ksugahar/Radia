@@ -16,7 +16,7 @@ import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 import radia._radia_pybind as _rp  # noqa: E402
 
-from radia.vim import ChargeGram, MagnetizationSource, Solve
+from radia.vim import ChargeGram, Solve
 from tests._ngsolve_2607 import curve_mesh  # noqa: E402
 
 
@@ -112,7 +112,7 @@ def test_curved_rt2_nonlinear_material_uses_energy_newton(kind):
 def test_rt2_prescribed_magnetization_uses_the_native_field_path(kind):
     mesh = _cube(kind)
     with ng.TaskManager():
-        source = MagnetizationSource(mesh, (0.0, 0.0, 1.0e5), order=2)
+        source = radia.MagnetizationSource(mesh, (0.0, 0.0, 1.0e5), order=2)
 
     assert source.stats["order"] == 2
     assert source.stats["hmatrix_built"] is False
