@@ -14,8 +14,8 @@ in the lab folder. Follow
 Host-specific skill names and runtime mappings are private configuration.
 
 Use `verify-deploy` to confirm fresh imports and exact wheel and native artifact
-identity. Editable installs exist only on the build host; every other runtime
-receives verified wheels only. Resolve explicit host/interpreter bindings
+identity. Every runtime, the build host included, receives verified radia wheels
+only; the one editable install is radia-mcp on the build host. Resolve explicit host/interpreter bindings
 before mutation; preserve existing environments, other packages and active jobs.
 
 MCP follows its [independent runtime policy](../../../packages/radia-mcp/docs/operations/mcp-runtime-policy.md).

@@ -5,8 +5,8 @@ description: Verify that a Radia deployment runtime holds the exact verified rel
 
 # Verify deployed Radia
 
-Deployment runtimes run verified wheels only; editable installs exist only on
-the build host. Follow
+Deployment runtimes, the build host included, run verified radia wheels only;
+the one editable install is radia-mcp on the build host. Follow
 [verified-wheel deployment](../../../docs/operations/validation-wheel-deployment.md).
 
 Use the reviewed `tools/release_quad.py phase9` with explicit private host,
