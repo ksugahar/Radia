@@ -8,7 +8,7 @@ Compares Cu sphere leading time-constant tau_1 vs Stoll analytical
     Kelvin sphere script)
   - axifem P2 triangle FE (AxiHenrotteStiffnessBFI + Periodic)
   - mu_eff = mu_0 * (R_K / rho')^2 in the "kelvin" material region
-    via radia.kelvin_source.kelvin_mu_factor_axisym_cf
+    via radia.kelvin_source.KelvinPermeabilityFactor
 
 KNOWN axifem caveat (logged for Phase B3.2): AxiHenrotteStiffnessBFI
 samples mu at the element CENTROID (axi_henrotte_integrators.cpp:710),
@@ -48,7 +48,7 @@ from radia.axifem import (
     H1Henrotte, AxiHenrotteStiffnessBFI, AxiHenrotteSigmaMassBFI,
 )
 from radia_mcp.cubit.kelvin import add_kelvin_2d_axisym
-from radia.kelvin_source import kelvin_mu_factor_axisym_cf, build_material_cf
+from radia.kelvin_source import KelvinPermeabilityFactor, build_material_cf
 
 R_SPHERE = 10.0e-3
 R_K = 50.0e-3
@@ -144,7 +144,7 @@ def run_one(maxh, maxh_kelvin):
     )
     fes = Periodic(fes_pre)
 
-    mu_factor = kelvin_mu_factor_axisym_cf(z_offset=5 * R_K, R=R_K)
+    mu_factor = KelvinPermeabilityFactor(center=5 * R_K, radius=R_K, symmetry="axisym", coefficient=True)
     mu_cf = build_material_cf(
         mesh, MU0, mu_factor, outer_keyword="kelvin")
     sigma_cf = mesh.MaterialCF({"conductor": SIGMA_CU}, default=0.0)

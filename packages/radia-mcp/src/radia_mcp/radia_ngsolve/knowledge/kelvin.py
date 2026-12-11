@@ -336,8 +336,8 @@ nu_cf = mesh.MaterialCF(nu_dict, default=NU_0)
 
 Alternatively use the centralized helper (radia 4.5.16+):
 ```python
-from radia.kelvin_source import kelvin_nu_factor_3d_cf, build_material_cf
-nu_factor = kelvin_nu_factor_3d_cf(center=(kx, ky, kz), R=R)
+from radia.kelvin_source import KelvinReluctivityFactor, build_material_cf
+nu_factor = KelvinReluctivityFactor(center=(kx, ky, kz), radius=R, coefficient=True)
 nu_cf = build_material_cf(mesh, NU_0, nu_factor, outer_keyword="kelvin")
 ```
 
@@ -570,7 +570,7 @@ and uses H1 scalar FES with u = r * A_phi substitution.
 
 **Same recipe also works with `axihenrotte`** (Phase B3, 2026-05-12).
 Substitute `H1Henrotte(...)` for `H1(...)`, wrap with `Periodic(...)`,
-pass `kelvin_mu_factor_axisym_cf` to `AxiHenrotteStiffnessBFI`, and set
+pass `KelvinPermeabilityFactor` to `AxiHenrotteStiffnessBFI`, and set
 `check_unused=False` on the BilinearForm.  Sphere Cu R=10 mm hits
 Stoll to -0.001 % with this configuration.  See
 `axifem_documentation(topic="kelvin")` for the canonical recipe and
@@ -1756,15 +1756,15 @@ should point to that validation lane rather than historical archive JSON.
 
 | Formulation | Helper                       | Factor     | At rho'=0 |
 |-------------|------------------------------|------------|-----------|
-| 3D A-form   | kelvin_nu_factor_3d_cf(c, R) | (rho'/R)^2 | vanishes  |
-| 3D Omega/H  | kelvin_mu_factor_3d_cf(c, R) | (R/rho')^2 | diverges  |
+| 3D A-form   | KelvinReluctivityFactor(center=c, radius=R, coefficient=True) | (rho'/R)^2 | vanishes  |
+| 3D Omega/H  | KelvinPermeabilityFactor(center=c, radius=R, coefficient=True) | (R/rho')^2 | diverges  |
 
 ### Axisymmetric (r, z) -- 3D sphere viewed in meridional plane
 
 | Formulation | Helper                                | Factor     |
 |-------------|---------------------------------------|------------|
-| Axisym A    | kelvin_nu_factor_axisym_cf(z_off, R)  | (rho'/R)^2 |
-| Axisym Ω/H  | kelvin_mu_factor_axisym_cf(z_off, R)  | (R/rho')^2 |
+| Axisym A    | KelvinReluctivityFactor(center=z_off, radius=R, symmetry="axisym", coefficient=True)  | (rho'/R)^2 |
+| Axisym Ω/H  | KelvinPermeabilityFactor(center=z_off, radius=R, symmetry="axisym", coefficient=True)  | (R/rho')^2 |
 
 **!! CRITICAL AXISYM CAVEAT:** NGSolve has NO built-in axisymmetric
 mode. The caller MUST write the r-weight explicitly:
@@ -1785,14 +1785,14 @@ actually uses (not on "A-form vs Omega-form").
 
 | Case          | Helper                           | Factor     |
 |---------------|----------------------------------|------------|
-| In-plane B/H  | kelvin_factor_2d_inplane_cf()    | 1 (identity) |
-| Axial B_z (nu)| kelvin_nu_factor_2d_axial_cf(o,R)| (rho'/R)^4 |
-| Axial H_z (mu)| kelvin_mu_factor_2d_axial_cf(o,R)| (R/rho')^4 |
+| In-plane B/H  | KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True)    | 1 (identity) |
+| Axial B_z (nu)| KelvinReluctivityFactor(center=o, radius=R, symmetry="2d_axial", coefficient=True)| (rho'/R)^4 |
+| Axial H_z (mu)| KelvinPermeabilityFactor(center=o, radius=R, symmetry="2d_axial", coefficient=True)| (R/rho')^4 |
 
 **In-plane is the common case** (most 2D magnetostatic setups): both
 2D Omega-form with scalar phi (H in-plane) and 2D A-form with
 A = A_z(x, y) z_hat (B in-plane, B_z = 0) land here -- Kelvin factor
-is literally 1. Use `kelvin_factor_2d_inplane_cf()`.
+is literally 1. Use `KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True)`.
 
 The axial helpers are for the rare case where B or H genuinely has a
 z-component (e.g. 2D A-form with in-plane A gives B_z z_hat).
@@ -1827,10 +1827,9 @@ Mu = CoefficientFunction([mu_dict[m] for m in mesh.GetMaterials()])
 ### After (centralized helpers):
 
 ```python
-from radia.kelvin_source import kelvin_mu_factor_3d_cf, build_material_cf
+from radia.kelvin_source import KelvinPermeabilityFactor, build_material_cf
 
-mu_kelvin_factor = kelvin_mu_factor_3d_cf(center=(0.0, 0.0, offset_z),
-                                            R=kelvin_radius)
+mu_kelvin_factor = KelvinPermeabilityFactor(center=(0.0, 0.0, offset_z), radius=kelvin_radius, coefficient=True)
 Mu = build_material_cf(
     mesh, mu0, mu_kelvin_factor,
     outer_keyword="air_outer",
@@ -1843,9 +1842,9 @@ mu_kelvin = mu0 * mu_kelvin_factor
 ### A-formulation axisym (Z-offset Kelvin):
 
 ```python
-from radia.kelvin_source import kelvin_nu_factor_axisym_cf, build_material_cf
+from radia.kelvin_source import KelvinReluctivityFactor, build_material_cf
 
-nu_kelvin_factor = kelvin_nu_factor_axisym_cf(z_offset=z_offset, R=a)
+nu_kelvin_factor = KelvinReluctivityFactor(center=z_offset, radius=a, symmetry="axisym", coefficient=True)
 nu_cf = build_material_cf(
     mesh, nu0, nu_kelvin_factor,
     overrides={m: nu0 / mu_r for m in mesh.GetMaterials() if "magnetic" in m.lower()},
@@ -2113,7 +2112,7 @@ three materials ("iron", "air_inner", "air_outer") plus
 ("kelvin_ext") identified periodically with "kelvin_int".
 
 ```python
-from radia.kelvin_source import kelvin_mu_factor_3d_cf
+from radia.kelvin_source import KelvinPermeabilityFactor
 
 # (1) Source fields from Radia → H1 GridFunction (smooth, C0).
 #     radia.Field('phi') returns Phi where H = -grad(Phi).
@@ -2132,7 +2131,7 @@ Omega_s_cf = ...  # H1 GridFunction from -radia.Field('phi')
 Bs_cf = ...       # mu0 * H1 GridFunction from radia.Field('h')
 
 # (2) Kelvin material (Nagamine canonical):
-mu_kelvin_factor = kelvin_mu_factor_3d_cf(center=c_out, R=R_K)
+mu_kelvin_factor = KelvinPermeabilityFactor(center=c_out, radius=R_K, coefficient=True)
 Mu = CF([mat_dict[m] for m in mesh.GetMaterials()])
 # mat_dict = {"iron": mu_r*MU_0, "air_inner": MU_0,
 #             "air_outer": MU_0 * mu_kelvin_factor}
