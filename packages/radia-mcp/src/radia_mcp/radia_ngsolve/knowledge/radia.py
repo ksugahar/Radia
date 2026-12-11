@@ -2441,7 +2441,7 @@ with ng.TaskManager():
 - Use `SoftIron` when continuation and charge-Gram reuse matter.
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
-- Raw `magnet_box` / `Hexahedron` plus `MatApl` is not a production
+- Raw `magnet_box` / `Hexahedron` with `obj.mat = material` is not a production
   soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
 - The low-level `radia.PlayHysteresisMaterial`, `Magnetization`, and
   `SaveState/RestoreState/CommitState` functions remain useful for
