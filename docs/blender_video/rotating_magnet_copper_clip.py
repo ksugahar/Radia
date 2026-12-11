@@ -68,7 +68,6 @@ def check_closed_form():
     P = np.random.default_rng(0).uniform(-4 * HALF, 4 * HALF, (40, 3))
     with ng.TaskManager():
         ref = np.asarray(radia.Field(mag, "b", P.tolist()), float).reshape(-1, 3)
-    radia.UtiDelAll()
     err = np.abs(b_cube_local(P) - ref).max() / np.abs(ref).max()
     if err > 1e-9:
         raise RuntimeError(f"closed-form cube differs from radia.Field by {err:.2e} (relative)")
@@ -105,7 +104,6 @@ def solve(frames, maxh, n_grid):
         g = GridFunction(fesS)
         g.Set(radia.FieldCoefficient(mag, "a", **rme._pose(s)))
         As.append(g)
-    radia.UtiDelAll()
     with TaskManager():
         Abf = BilinearForm(fes, symmetric=True)
         Abf += (msig + dt * Kterm) * dx

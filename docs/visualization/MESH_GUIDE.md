@@ -198,7 +198,6 @@ import cubit
 import numpy as np
 import radia
 
-radia.UtiDelAll()
 
 # ===============================
 # 1. Iron Core (Volume Mesh via Cubit)

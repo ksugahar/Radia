@@ -54,7 +54,6 @@ def design_rings(n_rings, n_wires, k_modes=0):
     modes = min(M, N) if k_modes <= 0 else min(k_modes, M, N)
     res = aca_tsvd(M, N, entry, modes=modes, kmax=min(M, N), aca_eps=1e-8)
     I = pseudo_inverse_solve(res, GZ * zt, k_mode=res.modes)
-    radia.UtiDelAll()
     psi = np.concatenate([[0.0], np.cumsum(0.5 * (I[1:] + I[:-1]))])
     lo, hi = float(psi.min()), float(psi.max())
     dI = (hi - lo) / n_wires

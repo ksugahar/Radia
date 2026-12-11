@@ -294,7 +294,6 @@ Expected Workflow:
 """)
 
     # Cleanup
-    radia.UtiDelAll()
 
     print("\n" + "=" * 70)
     print("Mesh generation complete. Full PEEC + HDiv-VIM/reduced FEM implementation pending.")

@@ -200,5 +200,3 @@ print("4. Background field correctly applied via callback")
 print("\n" + "=" * 70)
 print("Test Complete")
 print("=" * 70)
-
-radia.UtiDelAll()
