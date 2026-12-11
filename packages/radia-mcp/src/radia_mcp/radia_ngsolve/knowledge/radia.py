@@ -49,7 +49,7 @@ RADIA_GEOMETRY = """
 | `ObjHexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
 | `ObjTetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
 | `ObjWedge(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
-| `ObjPyramid(vertices, M)` | 5-vertex square-base pyramid | fixed magnetization |
+| `Pyramid(vertices, M)` | 5-vertex square-base pyramid | fixed magnetization |
 | `ObjThckPgn(z, dz, polygon, axis, M)` | Extruded polygon | varies |
 | `ObjPolyhdr(vertices, faces, M)` | General polyhedron | varies |
 
@@ -722,7 +722,7 @@ from radia.netgen_mesh_import import netgen_mesh_to_radia
 | Tetrahedron (ET.TET) | ObjTetrahedron | fixed magnetization export |
 | Hexahedron (ET.HEX) | ObjHexahedron | fixed magnetization export |
 | Wedge (ET.PRISM) | ObjWedge | 5 DOF |
-| Pyramid | ObjPyramid | 5 DOF |
+| Pyramid | Pyramid | 5 DOF |
 
 ## Basic Usage
 
@@ -2276,7 +2276,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 | Object | Use |
 |--------|-----|
 | ObjRecMag | optimized rectangular fixed magnet/current source |
-| ObjHexahedron / ObjTetrahedron / ObjWedge / ObjPyramid | fixed magnetization on imported geometry |
+| ObjHexahedron / ObjTetrahedron / ObjWedge / Pyramid | fixed magnetization on imported geometry |
 | radia.vim.MeshSoftIron | mesh-backed soft iron for HDiv-VIM |
 
 Do not build new soft-iron workflows by applying magnetic material directly to

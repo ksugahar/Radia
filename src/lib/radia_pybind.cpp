@@ -702,7 +702,7 @@ int ObjWedge(py::list vertices, py::array_t<double> magnetization) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int ObjPyramid(py::list vertices, py::array_t<double> magnetization) {
+int CreatePyramid(py::list vertices, py::array_t<double> magnetization) {
     if (py::len(vertices) != 5) {
         throw std::runtime_error("Pyramid requires exactly 5 vertices");
     }
@@ -797,6 +797,12 @@ private:
     }
 
     py::tuple members_;
+};
+
+class Pyramid : public Object {
+public:
+    Pyramid(py::list vertices, py::array_t<double> magnetization)
+        : Object(CreatePyramid(std::move(vertices), std::move(magnetization))) {}
 };
 
 class TetrahedronCurrent : public Object {
@@ -4984,27 +4990,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
-    m.def("ObjPyramid", &radia_objects::ObjPyramid,
-          py::arg("vertices"), py::arg("magnetization"),
-          R"pbdoc(
-              Create pyramid element from 5 vertices.
-
-              Square-base pyramid: 1 quadrilateral base + 4 triangular sides (5 faces total).
-              Retained for fixed-magnetization field evaluation.  Mesh-backed
-              magnetic-material solves route through HDiv-VIM.
-
-              Vertex convention (matches netgen_mesh_import.PYRAMID_FACES):
-                  v0..v3 = base quad, v4 = apex.
-                  Base : (v0, v3, v2, v1) -- outward normal away from the apex.
-                  Sides: (v0,v1,v4) (v1,v2,v4) (v2,v3,v4) (v3,v0,v4).
-
-              Args:
-                  vertices: List of 5 vertex coordinates [[x,y,z], ...] (base v0..v3, then apex v4)
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects::Pyramid, Object>(
+        m, "Pyramid", "Five-vertex pyramid with fixed magnetization in A/m.")
+        .def(py::init<py::list, py::array_t<double>>(),
+             py::arg("vertices"), py::arg("magnetization"));
 
     m.def("ObjCnt", &radia_objects::ObjCnt,
           py::arg("objects"),

@@ -23,6 +23,8 @@
 | `UtiVer` | `radia.__version__` |
 | `force_ngsolve.air_gap_maxwell_torque_2d` and its line and Arkkio variants | `AirGapTorque` |
 | `ObjArcPgnMag` | Removed from Python |
+| `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
+| `ObjPyramid` | `Pyramid` |
 
 Planar linear iron accepts a uniform material or a region-to-material
 mapping. Convert susceptibility to relative permeability with
