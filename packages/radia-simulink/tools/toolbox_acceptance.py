@@ -45,7 +45,7 @@ def prepare(inputs, scratch):
 
     def field(boxes, points):
         magnets = [radia.magnet_box(row[:3], row[3:6], row[6:9]) for row in boxes]
-        model = magnets[0] if len(magnets) == 1 else radia.ObjCnt(magnets)
+        model = magnets[0] if len(magnets) == 1 else radia.Compound(magnets)
         with ngsolve.TaskManager():
             return np.asarray(radia.Field(model, "b", np.ascontiguousarray(points)), dtype="<f8")
 

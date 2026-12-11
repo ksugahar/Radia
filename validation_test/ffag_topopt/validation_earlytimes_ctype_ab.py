@@ -430,7 +430,7 @@ def run_case(options, iron_maxh):
                 bh_table=load_bh_table(),
                 order=1,
             ).container
-            model = radia.ObjCnt([iron, coil])
+            model = radia.Compound([iron, coil])
             solution = radia.Solve(model)
         solve_wall = time.perf_counter() - solve_started
         b_point, b_batch = make_symmetric_b_field(solution, coil)

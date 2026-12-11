@@ -498,7 +498,7 @@ coeff = mu_cf * kelvin_weight
 # Coil source field (Biot-Savart, no mesh needed)
 radia.UtiDelAll()
 coil_objs = coil_builder.to_radia()
-Hs = radia.FieldCoefficient(radia.ObjCnt(coil_objs), 'h')
+Hs = radia.FieldCoefficient(radia.Compound(coil_objs), 'h')
 
 # Omega-reduced formulation
 fes = Periodic(H1(mesh, order=2, dirichlet="kelvin_ext"))

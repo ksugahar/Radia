@@ -23,7 +23,7 @@ def test_radia_maxwell_stress_route_passes_against_closed_form():
     m1 = radia.magnet_box([0, 0, 0], S1, [0, 0, 1 / MU0])
     m2 = radia.magnet_box(D, S2, [0, 0, 1 / MU0])
     plane = radia.ForceSurface([0, 0, 0.007], [1.0, 1.0])   # between the magnets, normal +z
-    force_on_2 = -np.asarray(radia.Force(radia.ObjCnt([m1, m2]), plane))
+    force_on_2 = -np.asarray(radia.Force(radia.Compound([m1, m2]), plane))
     radia.UtiDelAll()
     res = _gate(force_on_2.tolist(), tol=2e-2)
     assert res["status"] == "ok", res

@@ -81,16 +81,15 @@ import radia
 import radia.vim as vim
 
 iron = radia.SoftIron(mesh, mu_r=1000)
-model = radia.ObjCnt([iron, source])
-result = radia.Solve(model, 1e-3, 100, 2, demag_backend="hdiv")
-field = radia.Field(model, "b", [0, 0, 0.02])
+result = radia.Solve(iron, sources=[source], demag_backend="hdiv")
+field = radia.Field(iron, "b", [0, 0, 0.02])
 ```
 
 For direct VIM use, call `radia.Solve(mesh, mu_r=... | bh_table=...,
 H_ext=..., image=...)`.
 
 `radia.Solve` also accepts a container with multiple independently registered
-`radia.SoftIron` bodies.  Eligible pure TET/HEX/WEDGE bodies dispatch through
+native compounds from `radia.SoftIron` bodies. Eligible pure TET/HEX/WEDGE bodies dispatch through
 `vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `radia.Field` on
 the top container sums all persistent C++ BDM1/BDM2 fields plus ordinary Radia
 source objects.  A single registered iron retains the ordinary `radia.Solve`

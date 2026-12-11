@@ -291,7 +291,7 @@ def main(argv=None):
         iron_mesh = build_iron(float(options.iron_maxh))
         coil = build_coil(float(options.current))
         iron = radia.SoftIron(iron_mesh, bh_table=load_bh_table(), order=1).container
-        model = radia.ObjCnt([iron, coil])
+        model = radia.Compound([iron, coil])
         solution = radia.Solve(model)
     solve_wall = time.perf_counter() - started
     print(f"solve {solve_wall:.1f} s ({iron_mesh.ne} elements)")

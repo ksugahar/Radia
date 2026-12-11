@@ -5514,6 +5514,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("_test_native_add_to_container", &radia_objects_ext::ObjAddToCnt,
           py::arg("container"), py::arg("objects"));
 
+    m.def("_test_native_compound", &radia_objects::ObjCnt, py::arg("members"));
+
     m.def("_test_native_container_members", [](py::handle object) {
         return radia_objects_ext::ObjCntStuf(SourceKey(object));
     }, py::arg("object"));
