@@ -122,7 +122,7 @@ The `coil_builder` module provides a modern, elegant interface for building comp
 
 ```python
 from radia.coil_builder import CoilBuilder
-import radia as rad
+import radia
 
 # Radia always uses meters
 mm = 1e-3  # unit conversion factor
@@ -138,7 +138,7 @@ coil_segments = (CoilBuilder(current=1000)
 	.to_radia())
 
 # Combine into Radia container
-coils = rad.ObjCnt(coil_segments)
+coils = radia.ObjCnt(coil_segments)
 ```
 
 ### Complex Example (8-Segment Beam Steering Magnet)
@@ -278,7 +278,7 @@ Run `python field_map.py` when a checked GMSH field artifact is also needed.
 The examples demonstrate field calculation at multiple points:
 
 ```python
-import radia as rad
+import radia
 
 # Radia always uses meters
 mm = 1e-3

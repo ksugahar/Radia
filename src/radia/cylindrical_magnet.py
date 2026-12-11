@@ -30,8 +30,8 @@ Usage:
     B = cyl.get_B([5, 0, 15])  # Returns [Bx, By, Bz] in Tesla
 
     # Use as background field with Radia
-    import radia as rad
-    bckg = rad.ObjBckg(cyl.get_B)
+    import radia
+    bckg = radia.ObjBckg(cyl.get_B)
 """
 
 import numpy as np
@@ -650,7 +650,7 @@ class CylindricalMagnet:
 
     def __call__(self, point: List[float]) -> List[float]:
         """
-        Callable interface for use with rad.ObjBckg().
+        Callable interface for use with radia.ObjBckg().
 
         Parameters:
             point: [x, y, z] observation point (in constructor length units)

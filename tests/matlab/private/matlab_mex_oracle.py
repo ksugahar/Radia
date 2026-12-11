@@ -2,19 +2,19 @@
 
 import numpy as np
 import ngsolve as ng
-import radia as rad
+import radia
 from radia import _radia_pybind as native
 
 
 def rectangular_current_volume(container_depth):
-    handles = [rad.ObjRecCur([0, 0, 0], [1, 2, 3], [0, 0, 1])]
+    handles = [radia.ObjRecCur([0, 0, 0], [1, 2, 3], [0, 0, 1])]
     try:
         for _ in range(container_depth):
-            handles.append(rad.ObjCnt([handles[-1]]))
-        return float(rad.ObjGeoVol(handles[-1]))
+            handles.append(radia.ObjCnt([handles[-1]]))
+        return float(radia.ObjGeoVol(handles[-1]))
     finally:
         for handle in reversed(handles):
-            rad.UtiDel(handle)
+            radia.UtiDel(handle)
 
 
 def bem_matvec(coordinates, entries, x):

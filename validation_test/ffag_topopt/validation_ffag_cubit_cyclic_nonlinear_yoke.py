@@ -189,7 +189,7 @@ def run_validation(args):
     import ngsolve as ng
     from radia.vol_check import LoadCheckedMesh
 
-    import radia as rad
+    import radia
     from radia import vim
     from radia.ffag_topopt import (
         build_ffag_cyclic_density_map,
@@ -251,9 +251,9 @@ def run_validation(args):
     ng.SetNumThreads(args.threads)
     started = time.perf_counter()
     with ng.TaskManager():
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         full_result = vim.Solve(full, **options)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         sector_result = vim.Solve(
             sector, image_cyclic=args.fold,
             cyclic_periodic_boundaries=("periodic_min", "periodic_max"),
@@ -324,7 +324,7 @@ def run_validation(args):
             "python": platform.python_version(),
             "numpy": np.__version__,
             "ngsolve": ng.__version__,
-            "radia": rad.__version__,
+            "radia": radia.__version__,
             "cubit": build_report["cubit"]["cubit_version"],
         },
         "model": {

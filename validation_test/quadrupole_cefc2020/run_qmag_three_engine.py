@@ -32,7 +32,7 @@ sys.path.insert(0, str(HERE))
 
 import ngsolve as ng  # noqa: E402
 import numpy as np  # noqa: E402
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
 from run_qmag_hdiv import _load_engines, parse_case  # noqa: E402
@@ -56,10 +56,10 @@ def implementation_identity() -> dict:
     """
     import subprocess
 
-    module = Path(rad.__file__).resolve()
+    module = Path(radia.__file__).resolve()
     native = module.parent / "_radia_pybind.pyd"
     identity = {
-        "radia_version": getattr(rad, "__version__", None),
+        "radia_version": getattr(radia, "__version__", None),
         "radia_module": str(module),
         "native_extension": str(native) if native.is_file() else None,
         "native_sha256": _sha256(native) if native.is_file() else None,
@@ -141,7 +141,7 @@ def main(argv=None) -> int:
         if not fem_mesh(*map(float, point)):
             raise RuntimeError(f"observation point outside the FEM mesh: {point.tolist()}")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(case["current_density_A_per_mm2"])
     engines = _load_engines()
     material = Q.load_bh_table() if case["nonlinear"] else float(case["mu_r"])
@@ -217,7 +217,7 @@ def main(argv=None) -> int:
     report = {
         "schema": SCHEMA, "generated_at_utc": datetime.now(timezone.utc).isoformat(), "platform_class": platform.system(),
         "implementation": implementation_identity(),
-        "radia_version": getattr(rad, "__version__", None), "radia_file": rad.__file__, "case": case,
+        "radia_version": getattr(radia, "__version__", None), "radia_file": radia.__file__, "case": case,
         "fem_mesh": {"path": str(fem_path), "sha256": _sha256(fem_path), "report_sha256": _sha256(report_path),
                      "ne": int(fem_mesh.ne), "kelvin_center": kelvin_center, "kelvin_radius": kelvin_radius,
                      "order": int(options.fem_order)},

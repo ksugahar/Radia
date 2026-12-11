@@ -14,7 +14,7 @@ import pytest
 if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1":
     pytest.skip("needs the compiled Radia and the Netgen/NGSolve fork", allow_module_level=True)
 
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 from radia.vim._nonlinear import _bh_table_funcs  # noqa: E402
 
 from radia.esrf_examples import (  # noqa: E402

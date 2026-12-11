@@ -122,7 +122,7 @@ GMSH `.msh` is used only for visualization output (not as input to NGSolve).
 from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
 from radia.netgen_mesh_import import netgen_mesh_to_radia
-import radia as rad
+import radia
 
 # Cubit initialization
 cubit.init(['cubit', '-nojournal', '-batch'])
@@ -151,9 +151,9 @@ mag_obj = netgen_mesh_to_radia(mesh,
                                 material_filter='core')
 
 # Apply material and solve
-mat = rad.MatLin(1000)  # mu_r = 1000
-rad.MatApl(mag_obj, mat)
-rad.Solve(mag_obj, 0.0001, 1000, 1)
+mat = radia.MatLin(1000)  # mu_r = 1000
+radia.MatApl(mag_obj, mat)
+radia.Solve(mag_obj, 0.0001, 1000, 1)
 ```
 
 ### 2.2 Workflow 2: Conductor (Surface Mesh / PEEC)
@@ -186,7 +186,7 @@ For simple coils without surface mesh, use analytical current sources:
 import numpy as np
 
 # Circular coil: R=50mm, 1mm cross-section, J=1e6 A/m^2
-coil = rad.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
                      [-np.pi, np.pi], 0.001, 100, 1e6)
 ```
 
@@ -199,9 +199,9 @@ from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
 import numpy as np
 from radia.netgen_mesh_import import netgen_mesh_to_radia
-import radia as rad
+import radia
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # ===============================
 # 1. Iron Core (Volume Mesh via Cubit)
@@ -220,20 +220,20 @@ mesh_core = Mesh("core.vol")
 core_obj = netgen_mesh_to_radia(mesh_core,
                                  material={'magnetization': [0, 0, 0]},
                                  units='m')
-mat_iron = rad.MatLin(1000)
-rad.MatApl(core_obj, mat_iron)
+mat_iron = radia.MatLin(1000)
+radia.MatApl(core_obj, mat_iron)
 
 # ===============================
 # 2. Coil (Analytical Source)
 # ===============================
-coil_obj = rad.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil_obj = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
                          [-np.pi, np.pi], 0.001, 100, 1e6)
 
 # ===============================
 # 3. Combine and Solve
 # ===============================
-container = rad.ObjCnt([core_obj, coil_obj])
-rad.Solve(container, 0.0001, 1000, 1)
+container = radia.ObjCnt([core_obj, coil_obj])
+radia.Solve(container, 0.0001, 1000, 1)
 
 # Field calculation
 B = radia.Field(container, 'b', [0, 0, 0.1])
@@ -368,7 +368,7 @@ The Netgen GUI renders **surface elements**, not volume elements directly:
 
 ```python
 # 1. Export to VTS
-import radia as rad
+import radia
 
 # 2. Open in ParaView
 
@@ -633,11 +633,11 @@ Magnetic materials (permanent magnets / iron cores):
   CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
 
 Conductors (coils / shields):
-  Analytical: rad.ObjArcCur(), rad.ObjRaceTrk(), rad.ObjFlmCur()
+  Analytical: radia.ObjArcCur(), radia.ObjRaceTrk(), radia.ObjFlmCur()
   PEEC: CAD -> Cubit -> cubit_to_netgen -> "coil.vol" -> PEEC solver
 
 Combined model (electromagnets, etc.):
-  Iron mesh + Coil source -> rad.ObjCnt() -> rad.Solve()
+  Iron mesh + Coil source -> radia.ObjCnt() -> radia.Solve()
 
 High-order curving (Cubit):
   CAD -> Cubit -> cubit_to_netgen.build(order=N).Save("mesh.vol") -> Mesh("mesh.vol")

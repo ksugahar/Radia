@@ -32,13 +32,13 @@ PANELS = REPO / "src" / "radia" / "panels"
 SAMPLE_BH = PANELS / "samples" / "em_sample_bh.txt"
 MU0 = 4e-7 * math.pi
 
-rad = pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 ng = pytest.importorskip("ngsolve")
 if str(PANELS) not in sys.path:
     sys.path.insert(0, str(PANELS))
 
 SOURCE = """
-import radia as rad
+import radia
 
 
 class UniformSource:
@@ -48,7 +48,7 @@ class UniformSource:
         return [], None
 
     def to_radia(self):
-        return [rad.ObjBckg(lambda point: [0.0, 0.0, {b0}])]
+        return [radia.ObjBckg(lambda point: [0.0, 0.0, {b0}])]
 
 
 def build_coil():

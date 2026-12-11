@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-rad = pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 
 from radia import vim
 from radia.vim import _field_batch as fb
@@ -57,7 +57,7 @@ def test_custom_tree_options_are_validated_and_cached_by_configuration():
 
 def test_uniform_box_matches_radia_cpp():
     from netgen.occ import Box, OCCGeometry, Pnt
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     dims = np.array([0.04, 0.05, 0.03])
     center = 0.5 * dims
     M0 = np.array([2.0e5, -1.0e5, 3.0e5])
@@ -66,10 +66,10 @@ def test_uniform_box_matches_radia_cpp():
         gfM = ng.GridFunction(ng.HDiv(mesh, order=1))
         gfM.Set(ng.CoefficientFunction(tuple(M0)))
         _B, gram, _mass = vim.ChargeGram(gfM.space, eps=1e-12)
-    box = rad.ObjRecMag(center.tolist(), dims.tolist(), M0.tolist())
+    box = radia.ObjRecMag(center.tolist(), dims.tolist(), M0.tolist())
     pts = np.array([[0.10, 0.03, 0.02], [-0.05, 0.02, 0.04],
                     [0.02, 0.12, -0.04], [0.08, -0.04, 0.09]])
-    H_rad = np.asarray(rad.Field(box, "h", pts))
+    H_rad = np.asarray(radia.Field(box, "h", pts))
     solution = {
         "gfM": gfM,
         "order": 1,
@@ -80,7 +80,7 @@ def test_uniform_box_matches_radia_cpp():
     H_rt = vim.FieldFromSolution(solution, pts)
     rel = (np.linalg.norm(H_rt - H_rad, axis=1)
            / np.maximum(np.linalg.norm(H_rad, axis=1), 1e-30))
-    A_rad = np.asarray(rad.Field(box, "a", pts))
+    A_rad = np.asarray(radia.Field(box, "a", pts))
     with ng.TaskManager():
         A_coefficient = vim.VectorPotentialCoefficientFromSolution(
             solution, construction="quadrature", integration_order=8
@@ -146,7 +146,7 @@ def test_uniform_box_matches_radia_cpp():
         got_m = fb.magnetization_from_solution(
             {"gfM": gfM, "order": 1, "curve_order": None}, mixed)
     expected_m = np.array([M0, [0.0, 0.0, 0.0], M0])
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     assert rel.max() < 2e-8
     assert A_relative_error.max() < 2e-7
     assert adaptive_relative_error.max() < 3e-5
@@ -275,7 +275,7 @@ def test_exact_vector_potential_equivalent_current():
     exact charge-kernel H right next to the body, not only in the far field.
     """
     from netgen.occ import Box, OCCGeometry, Pnt
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     mu0 = 4.0e-7 * np.pi
     lower, upper = np.array([0.0, 0.0, 0.0]), np.array([0.04, 0.03, 0.02])
     with ng.TaskManager():
@@ -353,7 +353,7 @@ def test_exact_vector_potential_equivalent_current():
         mirrored = far * np.array([1.0, 1.0, -1.0])
         symmetrized = np.asarray([symmetric(target(*p)) for p in far], float)
         reflected = np.asarray([exact(target(*p)) for p in mirrored], float)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     far_scale = np.linalg.norm(reference_far, axis=1)
     assert (np.linalg.norm(exact_far - reference_far, axis=1) / far_scale).max() < 1e-9
@@ -369,7 +369,7 @@ def test_exact_vector_potential_equivalent_current():
 def test_exact_vector_potential_fails_loud_on_non_affine_space():
     """A quadratic (BDM2) magnetization is not an affine source -- raise."""
     from netgen.occ import Box, OCCGeometry, Pnt
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(
             OCCGeometry(Box(Pnt(0, 0, 0), Pnt(0.04, 0.03, 0.02))).GenerateMesh(
@@ -383,19 +383,19 @@ def test_exact_vector_potential_fails_loud_on_non_affine_space():
         vim.VectorPotentialCoefficientFromSolution(solution, construction="exact")
     with pytest.raises(ValueError, match="construction must be"):
         vim.VectorPotentialCoefficientFromSolution(solution, construction="analytic")
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_sphere_end_to_end_and_fail_loud():
     from netgen.occ import OCCGeometry, Pnt, Sphere
     rng = np.random.default_rng(3)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05)).GenerateMesh(maxh=0.02))
     iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
-    bkg = rad.ObjBckg(lambda p: [0.0, 0.0, 4e-7 * np.pi * 1000.0])
-    top = rad.ObjCnt([iron, bkg])
-    res = rad.Solve(top)
+    bkg = radia.ObjBckg(lambda p: [0.0, 0.0, 4e-7 * np.pi * 1000.0])
+    top = radia.ObjCnt([iron, bkg])
+    res = radia.Solve(top)
     assert "gfM" in res
     assert "_field_evaluator" in res
     evaluator = res["_field_evaluator"]
@@ -413,7 +413,7 @@ def test_sphere_end_to_end_and_fail_loud():
     H_an = (3.0 * (rh @ mz)[:, None] * rh - mz[None, :]) / (4.0 * np.pi * r ** 3)[:, None]
     H_lin = vim.FieldFromSolution(res, far)
     assert res["_field_evaluator"] is evaluator
-    H_col = np.asarray(rad.Field(iron, "h", far))
+    H_col = np.asarray(radia.Field(iron, "h", far))
     scale = np.linalg.norm(H_an, axis=1).mean()
     assert np.linalg.norm(H_lin - H_an, axis=1).max() / scale < 2e-2   # facet multipole tail
     assert np.linalg.norm(H_lin - H_col, axis=1).max() / scale < 2e-3  # same solution
@@ -423,4 +423,4 @@ def test_sphere_end_to_end_and_fail_loud():
     bad["order"] = 0
     with pytest.raises(NotImplementedError):
         vim.FieldFromSolution(bad, far)
-    rad.UtiDelAll()
+    radia.UtiDelAll()

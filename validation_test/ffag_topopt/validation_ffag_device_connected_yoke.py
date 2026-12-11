@@ -180,14 +180,14 @@ def _public(run):
 def _nonlinear_case(paths, checked, probes, args):
     """The saturating yoke: the device sector against the device ring and against the CPU ring, on the compressed route."""
     import ngsolve as ng
-    import radia as rad
+    import radia
     import radia.vim as vim
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
 
     ring = ng.Mesh(str(paths["ring"]))
     keep = apply_cyclic_q2_geometry(ring, args)
     with ng.TaskManager():
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_ring = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
                              curve_order=2, tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_mean = _mean_tangential_magnetization(cpu_ring, ring)
@@ -213,7 +213,7 @@ def _nonlinear_case(paths, checked, probes, args):
 
 def _case(cells, args, contracts):
     import ngsolve as ng
-    import radia as rad
+    import radia
     import radia.vim as vim
     from device_scale import checked_inputs
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
@@ -231,10 +231,10 @@ def _case(cells, args, contracts):
     ring, sector = ng.Mesh(str(paths["ring"])), ng.Mesh(str(paths["sector"]))
     keep = apply_cyclic_q2_geometry(ring, args), apply_cyclic_q2_geometry(sector, args)
     with ng.TaskManager():
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_ring = vim.Solve(ring, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps,
                              leaf=args.leaf, curve_order=2, tol=args.solve_tol)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_sector = vim.Solve(sector, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, image_cyclic=args.fold,
                                cyclic_periodic_boundaries=SEAM, curve_order=2, gram_eps=args.gram_eps, leaf=args.leaf,
                                tol=args.solve_tol)

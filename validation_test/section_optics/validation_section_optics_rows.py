@@ -57,7 +57,7 @@ from validation_canonical_hcurl_ctype import (  # noqa: E402
     frame_axes, sample_frame_cloud,
 )
 
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 from radia import _radia_pybind as _native  # noqa: E402
 from radia.accelerator_lie_topopt import (  # noqa: E402
     _fourth_order_lie_map_from_vector_potential_polynomials,
@@ -125,7 +125,7 @@ def main(argv=None):
     options = parser.parse_args(argv)
 
     started = time.perf_counter()
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     loops = coil_filaments()
     groups = [(np.stack((loop[:-1], loop[1:]), axis=1),
@@ -158,7 +158,7 @@ def main(argv=None):
           f"{time.perf_counter()-started:.0f} s", flush=True)
 
     entry, heading, exit_x = orbit_entrance()
-    coil = rad.ObjCnt([rad.ObjFlmCur(loop.tolist(), AMPERE_TURNS / 2.0)
+    coil = radia.ObjCnt([radia.ObjFlmCur(loop.tolist(), AMPERE_TURNS / 2.0)
                        for loop in loops])
     positions, tangents, stations, curvature, _l, oop, _s = (
         _native.track_reference_orbit_native(
@@ -252,7 +252,7 @@ def main(argv=None):
 
     summary = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "radia_version": getattr(rad, "__version__", "unknown"),
+        "radia_version": getattr(radia, "__version__", "unknown"),
         "python_version": platform.python_version(),
         "platform": platform.platform(),
         "platform_class": platform.system(),
@@ -273,7 +273,7 @@ def main(argv=None):
                               encoding="utf-8")
     print(f"\nwrote {options.output.name}; total "
           f"{time.perf_counter()-started:.0f} s")
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     failures = []
     if not (row_gate < ROW_GATE):
         failures.append(f"row gate {row_gate:.3e} >= {ROW_GATE:.0e}")

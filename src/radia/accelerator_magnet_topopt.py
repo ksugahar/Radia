@@ -1503,7 +1503,7 @@ class CoilBuilderHDivSource:
         check keeps manually constructed sources from silently acquiring an
         unphysical closing segment at the pybind boundary.
         """
-        import radia as rad
+        import radia
 
         tolerance = float(closure_tolerance)
         if not np.isfinite(tolerance) or tolerance < 0.0:
@@ -1520,8 +1520,8 @@ class CoilBuilderHDivSource:
                     f"{maximum_join:.6e} m, closure {closure_gap:.6e} m)"
                 )
             points = np.vstack((segments[:, 0], segments[0, 0]))
-            objects.append(rad.ObjFlmCur(points.tolist(), float(current)))
-        return int(rad.ObjCnt(objects))
+            objects.append(radia.ObjFlmCur(points.tolist(), float(current)))
+        return int(radia.ObjCnt(objects))
 
     def coefficient_function(self):
         """Return the differentiable NGSolve source ``H`` field."""

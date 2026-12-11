@@ -202,7 +202,7 @@ def load_mesh_to_radia(mesh, material_type='conductor'):
     Returns:
         Radia container object
     """
-    import radia as rad
+    import radia
     from netgen_mesh_import import netgen_mesh_to_radia
 
     # Use netgen_mesh_to_radia for direct conversion
@@ -221,8 +221,8 @@ def load_mesh_to_radia(mesh, material_type='conductor'):
 
     # Apply material
     if material_type == 'ferrite':
-        mat = rad.MatLin(2000)  # mu_r = 2000
-        rad.MatApl(container, mat)
+        mat = radia.MatLin(2000)  # mu_r = 2000
+        radia.MatApl(container, mat)
     elif material_type == 'shield':
         # Aluminum: will be handled by PEEC with sigma = 3.5e7
         pass
@@ -238,7 +238,7 @@ def analyze_wpt_system():
     Analyze WPT system using PEEC plus a separate HDiv-VIM / reduced-FEM
     magnetic-material response.
     """
-    import radia as rad
+    import radia
 
 
     print("=" * 70)
@@ -299,7 +299,7 @@ Expected Workflow:
 """)
 
     # Cleanup
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
     print("\n" + "=" * 70)
     print("Mesh generation complete. Full PEEC + HDiv-VIM/reduced FEM implementation pending.")

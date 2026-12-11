@@ -21,7 +21,7 @@ Usage (PEEC / Radia C++ bridge)::
 
     mat = EMMaterial.from_name("copper")
     builder.add_segment(n1, n2, w, h, sigma=mat.sigma)
-    radia_mat = mat.create_radia_material()  # rad.MatLin or rad.MatSatIsoTab
+    radia_mat = mat.create_radia_material()  # radia.MatLin or radia.MatSatIsoTab
 """
 
 from __future__ import annotations
@@ -211,13 +211,13 @@ class EMMaterial:
     def create_radia_material(self):
         """Create a Radia material handle (MatLin or MatSatIsoTab).
 
-        Requires ``import radia as rad`` to be available.
+        Requires ``import radia`` to be available.
         """
-        import radia as rad
+        import radia
 
         if self.bh_curve is not None:
-            return rad.MatSatIsoTab(self.bh_curve)
-        return rad.MatLin(self.mu_r)
+            return radia.MatSatIsoTab(self.bh_curve)
+        return radia.MatLin(self.mu_r)
 
     # ------------------------------------------------------------------
     # BH curve access (for callers that need raw data)

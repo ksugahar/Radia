@@ -11,7 +11,7 @@ lock lives in test_hdiv_vim_hex_public_solve.py; wedge spectrum/cube locks live 
 test_hdiv_vim_wedge_spectrum.py.
 
 This test LOCKS the production fail-loud boundaries (No-Fallbacks: the raise IS
-the feature), the BDM1/BDM2 happy paths, and the rad.Solve 'auto' split.
+the feature), the BDM1/BDM2 happy paths, and the radia.Solve 'auto' split.
 
 NGSolve + Netgen required.  See docs/hdiv_vim/README.md.
 """
@@ -24,7 +24,7 @@ pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Sphere, OCCGeometry, Pnt  # noqa: E402
 
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 from radia.vim import Solve, MeshSoftIron, DemagOperator, ChargeGram  # noqa: E402
 
 _HEXT = ng.CoefficientFunction((0, 0, 1e4))
@@ -127,7 +127,7 @@ def test_rt2_curved_geometry_is_wired():
 
 # ---------------------------------------------------------------- pure HEX/WEDGE -> HDiv-VIM eligibility
 def test_hex_soft_iron_auto_is_hdiv_eligible():
-    """rad.Solve 'auto' now routes a HEX mesh-backed soft iron to HDiv-VIM.
+    """radia.Solve 'auto' now routes a HEX mesh-backed soft iron to HDiv-VIM.
 
     Keep this contract cheap: test the read-only dispatch predicate here; the actual solve is locked in
     test_hdiv_vim_hex_public_solve.py.
@@ -135,14 +135,14 @@ def test_hex_soft_iron_auto_is_hdiv_eligible():
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim import _radsolve
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     mp = lambda x, y, z: (0.01 * (x - 0.5), 0.01 * (y - 0.5), 0.01 * (z - 0.5))  # noqa: E731
     with ng.TaskManager():
         hexm = MakeStructured3DMesh(hexes=True, nx=3, ny=3, nz=3, mapping=mp)
     iron = MeshSoftIron(hexm, mu_r=1000.0)
-    top = rad.ObjCnt([iron])
+    top = radia.ObjCnt([iron])
     assert _radsolve.is_hdiv_eligible(top)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_vim_solve_accepts_wedge_mesh_directly():

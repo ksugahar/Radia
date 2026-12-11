@@ -38,7 +38,7 @@ Radia's `ObjBckg` function allows you to define arbitrary background magnetic fi
 ### Using Callback Function for Background Field
 
 ```python
-import radia as rd
+import radia
 import ngsolve as ng
 import numpy as np
 from radia.vim import soft_iron_box
@@ -64,7 +64,7 @@ def quadrupole_field(pos):
 	return [Bx, By, Bz]
 
 # Create background field source
-background = rd.ObjBckg(quadrupole_field)
+background = radia.ObjBckg(quadrupole_field)
 
 # Create mesh-backed soft iron through the current HDiv-VIM intent API
 mm = 1e-3
@@ -76,14 +76,14 @@ cube = soft_iron_box(
 )
 
 # Combine with background field
-system = rd.ObjCnt([cube, background])
+system = radia.ObjCnt([cube, background])
 
 # Solve through the NGSolve-backed HDiv-VIM route
 with ng.TaskManager():
-    rd.Solve(system)
+    radia.Solve(system)
 
 # Evaluate total field (object + background)
-B_total = rd.Field(system, 'b', [20*mm, 0, 0])
+B_total = radia.Field(system, 'b', [20*mm, 0, 0])
 ```
 
 ## Background Field Function Requirements
@@ -168,7 +168,7 @@ def sextupole_field(pos):
 
 ## Limitations and Notes
 
-1. **Binary Serialization**: `rd.DumpBin`/`rd.Parse` not supported for callback functions
+1. **Binary Serialization**: `radia.DumpBin`/`radia.Parse` not supported for callback functions
 2. **B→H Conversion**: Callback returns B (Tesla), Radia automatically converts to H = B/μ₀
    - Verified working for standalone background field sources
    - Test scripts validate this conversion
@@ -182,7 +182,7 @@ def sextupole_field(pos):
 |---------|-------------------------------|---------------------|
 | Direction | Python → Radia | Radia → NGSolve |
 | Use Case | Add external fields to Radia | Use Radia fields in NGSolve FEM |
-| Function | `rd.ObjBckg()` | `radia.FieldCoefficient()` |
+| Function | `radia.ObjBckg()` | `radia.FieldCoefficient()` |
 | Input | Python callback | Radia object |
 | Output | Radia field source | NGSolve CoefficientFunction |
 | Location | `docs/background_fields/` | `validation_test/ngsolve_integration/` |

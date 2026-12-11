@@ -142,7 +142,7 @@ def _mean_tangential_magnetization(result, mesh):
 
 def run_validation(args):
     import ngsolve as ng
-    import radia as rad
+    import radia
     import radia.vim as vim
     from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
 
@@ -166,12 +166,12 @@ def run_validation(args):
     started = time.perf_counter()
     ng.SetNumThreads(args.threads)
     with ng.TaskManager():
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         full_result = vim.Solve(
             full, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
             curve_order=args.geometry_order, tol=args.solve_tol)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         sector_result = vim.Solve(
             sector, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, image_cyclic=args.fold,

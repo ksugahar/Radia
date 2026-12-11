@@ -145,8 +145,8 @@ LU_RADIA = r"""
 The retained C++ relaxation ABI accepts dense LU:
 
 ```python
-import radia as rad
-rad.Solve(legacy_object, 1e-4, 1000, 0)
+import radia
+radia.Solve(legacy_object, 1e-4, 1000, 0)
 ```
 
 This compatibility path uses LAPACK through MKL. Factorization is not a guarantee
@@ -154,7 +154,7 @@ of a valid answer: singularity, conditioning and the true residual still matter.
 This is not the HDiv-VIM solver. New soft-iron models must be mesh-backed and
 use `radia.vim.Solve` or `radia.vim.HDivSolver.Solve`, whose `linear_solver`,
 `preconditioner`, `gram_eps`, `leaf`, and `eta` options are named independently
-of the legacy method integer. Do not recommend retired `rad.Solve` methods 1 or 2.
+of the legacy method integer. Do not recommend retired `radia.Solve` methods 1 or 2.
 """
 
 

@@ -374,9 +374,9 @@ def _cpu_equation(path, order, terms, rhs):
 
 def _cpu_solve(path, order, **kw):
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia import vim
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = vim.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)

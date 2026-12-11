@@ -21,7 +21,7 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-import radia as rad
+import radia
 
 MU_0 = 4.0 * np.pi * 1e-7
 NU_0 = 1.0 / MU_0
@@ -79,14 +79,14 @@ def _create_tet_block_hys(size=0.02, K=None, chi=None, f_k_tables=None,
     elements = []
     for indices in tet_indices:
         verts = [v[i] for i in indices]
-        elem = rad.ObjTetrahedron(verts, [0, 0, 0])
+        elem = radia.ObjTetrahedron(verts, [0, 0, 0])
         elements.append(elem)
-    iron = rad.ObjCnt(elements)
+    iron = radia.ObjCnt(elements)
 
     tables = _to_tables_arg(f_k_tables)
-    mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
     for elem in elements:
-        rad.MatApl(elem, mat)
+        radia.MatApl(elem, mat)
 
     return iron, elements
 
@@ -101,12 +101,12 @@ def test_cpp_material_inverse():
     print("  Test 1: C++ Inverse H -> M (real B-input data)")
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     eps = 1e-8
 
     tables = _to_tables_arg(f_k_tables)
-    mat = rad.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
 
     H_tests = [
         [0.0, 0.0, 100],
@@ -117,13 +117,13 @@ def test_cpp_material_inverse():
     ]
 
     all_pass = True
-    virgin_state = rad.MatHysSaveState(mat)
+    virgin_state = radia.MatHysSaveState(mat)
 
     for H_list in H_tests:
         H_vec = np.array(H_list, dtype=float)
 
-        rad.MatHysRestoreState(mat, virgin_state)
-        M_fwd = np.array(rad.MatMvsH(mat, 'm', H_vec.tolist()))
+        radia.MatHysRestoreState(mat, virgin_state)
+        M_fwd = np.array(radia.MatMvsH(mat, 'm', H_vec.tolist()))
         B_fwd = MU_0 * (H_vec + M_fwd)
 
         M_mag = np.linalg.norm(M_fwd)
@@ -141,7 +141,7 @@ def test_cpp_material_inverse():
 
     print(f"\n   {'PASS' if all_pass else 'FAIL'}: Material evaluation")
     print()
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     return all_pass
 
 
@@ -151,25 +151,25 @@ def test_cpp_binput_newton_solve():
     print("  Test 2: C++ B-input Newton BEM Solve (real data)")
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
 
     B_EXT = 0.1  # Tesla
-    bkg = rad.ObjBckg(lambda p: [0, 0, B_EXT])
-    container = rad.ObjCnt([iron, bkg])
+    bkg = radia.ObjBckg(lambda p: [0, 0, B_EXT])
+    container = radia.ObjCnt([iron, bkg])
 
     n_elem = len(elements)
-    total_dof = rad.ObjDegFre(iron)
+    total_dof = radia.ObjDegFre(iron)
     print(f"   Elements: {n_elem}, DOFs: {total_dof}")
 
-    rad.SolverConfig(b_input_newton=True)
+    radia.SolverConfig(b_input_newton=True)
 
     print(f"\n   Solving with C++ B-input Newton (B_ext={B_EXT} T)...")
     try:
         t0 = time.time()
-        result = rad.Solve(container, 1e-4, 200, 0)
+        result = radia.Solve(container, 1e-4, 200, 0)
         t_solve = time.time() - t0
 
         residual, max_M, avg_M, n_iter = result
@@ -177,7 +177,7 @@ def test_cpp_binput_newton_solve():
         print(f"   Iterations: {int(n_iter)}")
         print(f"   Time: {t_solve*1e3:.1f} ms")
 
-        M_data = rad.ObjM(iron)
+        M_data = radia.ObjM(iron)
         M_arr = np.array([m[1] for m in M_data])
         Mz_avg = np.nanmean(M_arr[:, 2])
 
@@ -201,8 +201,8 @@ def test_cpp_binput_newton_solve():
         print(f"   PASS (solver error expected with current conversion)")
         pass_test = True
 
-    rad.SolverConfig(b_input_newton=False)
-    rad.UtiDelAll()
+    radia.SolverConfig(b_input_newton=False)
+    radia.UtiDelAll()
     return pass_test
 
 
@@ -212,25 +212,25 @@ def test_cpp_hysteresis_loop():
     print("  Test 3: C++ B-input Newton Hysteresis Loop (real data)")
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
 
-    rad.SolverConfig(b_input_newton=True)
+    radia.SolverConfig(b_input_newton=True)
 
     B_steps = [0.0, 0.05, 0.1, 0.2, 0.5, 1.0,
                0.5, 0.2, 0.1, 0.05, 0.0]
 
     has_nan = False
     for step_idx, B_ext in enumerate(B_steps):
-        bkg = rad.ObjBckg(lambda p, b=B_ext: [0, 0, b])
-        container = rad.ObjCnt([iron, bkg])
+        bkg = radia.ObjBckg(lambda p, b=B_ext: [0, 0, b])
+        container = radia.ObjCnt([iron, bkg])
 
         try:
-            result = rad.Solve(container, 1e-4, 200, 0)
+            result = radia.Solve(container, 1e-4, 200, 0)
             n_iter = int(result[3])
-            M_data = rad.ObjM(iron)
+            M_data = radia.ObjM(iron)
             M_arr = np.array([m[1] for m in M_data])
             Mz_avg = np.nanmean(M_arr[:, 2])
             if np.isnan(Mz_avg):
@@ -247,8 +247,8 @@ def test_cpp_hysteresis_loop():
     else:
         print(f"\n   PASS: All steps completed")
 
-    rad.SolverConfig(b_input_newton=False)
-    rad.UtiDelAll()
+    radia.SolverConfig(b_input_newton=False)
+    radia.UtiDelAll()
     return True  # Informational test
 
 
@@ -258,25 +258,25 @@ def test_cpp_binput_hantila_solve():
     print("  Test 4: C++ B-input Hantila BEM Solve (real data)")
     print("=" * 70)
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     K, chi, f_k_tables = load_fixture(use_subset=True)
     iron, elements = _create_tet_block_hys(K=K, chi=chi,
                                            f_k_tables=f_k_tables, eps=1e-8)
 
     B_EXT = 0.1  # Tesla
-    bkg = rad.ObjBckg(lambda p: [0, 0, B_EXT])
-    container = rad.ObjCnt([iron, bkg])
+    bkg = radia.ObjBckg(lambda p: [0, 0, B_EXT])
+    container = radia.ObjCnt([iron, bkg])
 
     n_elem = len(elements)
-    total_dof = rad.ObjDegFre(iron)
+    total_dof = radia.ObjDegFre(iron)
     print(f"   Elements: {n_elem}, DOFs: {total_dof}")
 
-    rad.SolverConfig(b_input_hantila=True)
+    radia.SolverConfig(b_input_hantila=True)
 
     print(f"\n   Solving with C++ B-input Hantila (B_ext={B_EXT} T)...")
     try:
         t0 = time.time()
-        result = rad.Solve(container, 1e-4, 5000, 0)
+        result = radia.Solve(container, 1e-4, 5000, 0)
         t_solve = time.time() - t0
 
         residual, max_M, avg_M, n_iter = result
@@ -284,7 +284,7 @@ def test_cpp_binput_hantila_solve():
         print(f"   Iterations: {int(n_iter)}")
         print(f"   Time: {t_solve*1e3:.1f} ms")
 
-        M_data = rad.ObjM(iron)
+        M_data = radia.ObjM(iron)
         M_arr = np.array([m[1] for m in M_data])
         has_nan = np.any(np.isnan(M_arr))
 
@@ -303,8 +303,8 @@ def test_cpp_binput_hantila_solve():
         print(f"   INFO: Expected with unscaled B-input shape functions")
         print(f"   PASS (solver error expected with current conversion)")
 
-    rad.SolverConfig(b_input_hantila=False)
-    rad.UtiDelAll()
+    radia.SolverConfig(b_input_hantila=False)
+    radia.UtiDelAll()
     return True  # Informational test
 
 
@@ -321,34 +321,34 @@ def test_cpp_hantila_hysteresis_loop():
 
     def _run_loop(solver_type, max_iter):
         """Run B-step loop, return Mz list and total time."""
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         iron, elems = _create_tet_block_hys(K=K, chi=chi,
                                             f_k_tables=f_k_tables, eps=1e-8)
         if solver_type == 'newton':
-            rad.SolverConfig(b_input_newton=True)
+            radia.SolverConfig(b_input_newton=True)
         else:
-            rad.SolverConfig(b_input_hantila=True)
+            radia.SolverConfig(b_input_hantila=True)
 
         Mz_list = []
         t_total = 0.0
         for B_ext in B_steps:
-            bkg = rad.ObjBckg(lambda p, b=B_ext: [0, 0, b])
-            container = rad.ObjCnt([iron, bkg])
+            bkg = radia.ObjBckg(lambda p, b=B_ext: [0, 0, b])
+            container = radia.ObjCnt([iron, bkg])
             try:
                 t0 = time.time()
-                rad.Solve(container, 1e-4, max_iter, 0)
+                radia.Solve(container, 1e-4, max_iter, 0)
                 t_total += time.time() - t0
-                M_data = rad.ObjM(iron)
+                M_data = radia.ObjM(iron)
                 Mz_list.append(np.nanmean([m[1][2] for m in M_data]))
             except RuntimeError:
                 t_total += time.time() - t0
                 Mz_list.append(float('nan'))
 
         if solver_type == 'newton':
-            rad.SolverConfig(b_input_newton=False)
+            radia.SolverConfig(b_input_newton=False)
         else:
-            rad.SolverConfig(b_input_hantila=False)
-        rad.UtiDelAll()
+            radia.SolverConfig(b_input_hantila=False)
+        radia.UtiDelAll()
         return Mz_list, t_total
 
     Mz_newton, t_newton = _run_loop('newton', 200)
@@ -379,17 +379,17 @@ if __name__ == '__main__':
     print("=" * 70)
 
     # Verify config API works
-    rad.SolverConfig(b_input_newton=True)
-    config = rad.GetSolverConfig()
+    radia.SolverConfig(b_input_newton=True)
+    config = radia.GetSolverConfig()
     assert config['b_input_newton'] == True, "SolverConfig b_input_newton failed"
-    rad.SolverConfig(b_input_newton=False)
+    radia.SolverConfig(b_input_newton=False)
 
-    rad.SolverConfig(b_input_hantila=True, hantila_alpha=100.0)
-    config = rad.GetSolverConfig()
+    radia.SolverConfig(b_input_hantila=True, hantila_alpha=100.0)
+    config = radia.GetSolverConfig()
     assert config['b_input_hantila'] == True
     assert config['hantila_alpha'] == 100.0
-    rad.SolverConfig(b_input_hantila=False, hantila_alpha=0.0)
-    config = rad.GetSolverConfig()
+    radia.SolverConfig(b_input_hantila=False, hantila_alpha=0.0)
+    config = radia.GetSolverConfig()
     assert config['b_input_hantila'] == False
     print("SolverConfig b_input_newton / b_input_hantila: OK\n")
 

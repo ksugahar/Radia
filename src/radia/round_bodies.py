@@ -14,7 +14,7 @@ VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.
 """
 
 import math
-import radia as rad
+import radia
 
 # perpendicular-plane axes for each extrusion axis (ObjThckPgn polygon lives here)
 _PERP = {"z": (0, 1), "x": (1, 2), "y": (2, 0)}
@@ -51,7 +51,7 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
     iu, iv = _PERP[axis]
     ia = {"x": 0, "y": 1, "z": 2}[axis]
     poly = _ngon(center[iu], center[iv], radius, nseg)
-    return rad.ObjThckPgn(center[ia], height, poly, axis, list(magnetization))
+    return radia.ObjThckPgn(center[ia], height, poly, axis, list(magnetization))
 
 
 def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
@@ -88,6 +88,6 @@ def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
         if rk < 1.0e-9:
             continue
         poly = _ngon(center[iu], center[iv], rk, nseg)
-        disks.append(rad.ObjThckPgn(center[ia] + amid, dz, poly, axis,
+        disks.append(radia.ObjThckPgn(center[ia] + amid, dz, poly, axis,
                                     list(magnetization)))
-    return rad.ObjCnt(disks)
+    return radia.ObjCnt(disks)

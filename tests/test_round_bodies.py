@@ -6,7 +6,7 @@ import sys
 import math
 import pytest
 
-rad = pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 
 _SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     "src", "radia")
@@ -26,50 +26,50 @@ def _cyl_axial_analytic(R, L, z):
 
 
 def test_cylinder_axial_z():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     R, L = 10.0, 20.0
     c = round_bodies.cyl_mag([0, 0, 0], R, L, [0, 0, M], axis="z", nseg=72)
     for z in (0.0, 5.0, 10.0, 20.0, 30.0):
-        b = rad.Field(c, "bz", [0, 0, z])
+        b = radia.Field(c, "bz", [0, 0, z])
         a = _cyl_axial_analytic(R, L, z)
         assert abs(b - a) / abs(a) < 3e-3, (z, b, a)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_cylinder_axis_x():
     """axis='x' cylinder: on-axis Bx == the same axial closed form (symmetry)."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     R, L = 10.0, 20.0
     c = round_bodies.cyl_mag([0, 0, 0], R, L, [M, 0, 0], axis="x", nseg=72)
     for x in (0.0, 10.0, 30.0):
-        b = rad.Field(c, "bx", [x, 0, 0])
+        b = radia.Field(c, "bx", [x, 0, 0])
         a = _cyl_axial_analytic(R, L, x)
         assert abs(b - a) / abs(a) < 3e-3, (x, b, a)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_sphere_center_demag():
     """Uniformly magnetized sphere center field == (2/3)Br (demag N=1/3)."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     s = round_bodies.sphere_mag([0, 0, 0], 10.0, [0, 0, M], nz=80, nseg=48)
-    b = rad.Field(s, "bz", [0, 0, 0])
+    b = radia.Field(s, "bz", [0, 0, 0])
     a = 2.0 / 3.0 * BR
     assert abs(b - a) / a < 2e-3, (b, a)
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_arc_polygon_solid_cylinder():
     """Guards: revolving an axis edge keeps face storage owned by the builder."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     try:
         radius, length = 10.0, 20.0
         profile = [[0, -10], [radius, -10], [radius, 10], [0, 10]]
-        magnet = rad.ObjArcPgnMag(
+        magnet = radia.ObjArcPgnMag(
             [0, 0], "z", profile, [0, 2 * math.pi], 72, "nosym", [0, 0, M]
         )
         for z in (0.0, 5.0, 20.0):
-            actual = rad.Field(magnet, "bz", [0, 0, z])
+            actual = radia.Field(magnet, "bz", [0, 0, z])
             expected = _cyl_axial_analytic(radius, length, z)
             assert actual == pytest.approx(expected, rel=3e-3), (z, actual, expected)
     finally:
-        rad.UtiDelAll()
+        radia.UtiDelAll()

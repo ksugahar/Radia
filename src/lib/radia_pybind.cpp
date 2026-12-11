@@ -1000,8 +1000,8 @@ py::dict GetSolveStats() {
 }
 
 // PreRelax REMOVED (2026-01-31) - Use BuildMatrix() instead
-// The new API is: rad.BuildMatrix(obj, image='+x-z')
-// or simply: rad.Solve(obj, prec, maxiter, method, image='+x-z')
+// The new API is: radia.BuildMatrix(obj, image='+x-z')
+// or simply: radia.Solve(obj, prec, maxiter, method, image='+x-z')
 
 /**
  * @brief Get the row-major interaction matrix as a NumPy array
@@ -2207,10 +2207,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
         It follows NGSolve design patterns for clean, efficient bindings.
 
         Example:
-            import radia as rad
+            import radia
 
             # Create rectangular magnet (all coordinates in meters)
-            magnet = rad.magnet_box([0,0,0], [0.04, 0.04, 0.02], [0, 0, 954930])
+            magnet = radia.magnet_box([0,0,0], [0.04, 0.04, 0.02], [0, 0, 954930])
 
             # Compute field
             B = radia.Field(magnet, 'b', [0.05, 0, 0])
@@ -4938,12 +4938,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
               Example:
                   # Uniform field
-                  ext = rad.ObjBckg(lambda p: [0, 0, 0.1])  # 0.1 T in z
+                  ext = radia.ObjBckg(lambda p: [0, 0, 0.1])  # 0.1 T in z
 
                   # Quadrupole field
                   def quad(p):
                       return [10*p[1], 10*p[0], 0]
-                  ext = rad.ObjBckg(quad)
+                  ext = radia.ObjBckg(quad)
           )pbdoc");
 
     // ========================================================================
@@ -4995,8 +4995,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
 
               Example:
-                  mat = rad.MatLin(1000)  # Isotropic mu_r=1000
-                  mat = rad.MatLin([5000, 100], [0, 0, 1])  # Anisotropic
+                  mat = radia.MatLin(1000)  # Isotropic mu_r=1000
+                  mat = radia.MatLin([5000, 100], [0, 0, 1])  # Anisotropic
           )pbdoc");
 
     m.def("MatSatIsoTab", &radia_material::MatSatIsoTab,
@@ -5106,9 +5106,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Interaction matrix handle (for GetInteractMatrix)
 
               Example:
-                  >>> handle = rad.BuildMatrix(model, image='+x-z')
-                  >>> matrix, dof = rad.GetInteractMatrix(handle)
-                  >>> rad.Solve(model, 0.0001, 100, 0)  # Uses cached matrix
+                  >>> handle = radia.BuildMatrix(model, image='+x-z')
+                  >>> matrix, dof = radia.GetInteractMatrix(handle)
+                  >>> radia.Solve(model, 0.0001, 100, 0)  # Uses cached matrix
           )pbdoc");
 
     m.def("GetSolveStats", &radia_solver::GetSolveStats,
@@ -5654,10 +5654,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   hantila_relax (float): Hantila under-relaxation (0=full step, default: 0)
 
               Example:
-                  rad.SolverConfig(relax_param=0.3)
-                  rad.SolverConfig(newton_method=True, newton_damping=True,
+                  radia.SolverConfig(relax_param=0.3)
+                  radia.SolverConfig(newton_method=True, newton_damping=True,
                                    keep_magnetization=True)
-                  rad.SolverConfig(b_input_newton=True)  # B-input hysteresis stepping
+                  radia.SolverConfig(b_input_newton=True)  # B-input hysteresis stepping
 
               HDiv, PEEC, and BEM H-matrix controls belong to their respective
               solver constructors or solve calls, not this legacy LU-state API.
@@ -5676,8 +5676,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // Image symmetry functions REMOVED (2026-01-31)
     // SetIMASymmetry, BuildIMAMatrix, etc. are replaced by the unified API:
-    //   rad.Solve(obj, prec, maxiter, method, image='+x-z')
-    //   rad.BuildMatrix(obj, image='+x-z')
+    //   radia.Solve(obj, prec, maxiter, method, image='+x-z')
+    //   radia.BuildMatrix(obj, image='+x-z')
     // The 'image' parameter specifies mirror symmetry: "+x", "-z", "+x-z", etc.
 
     // ========================================================================
@@ -5897,7 +5897,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         Args:
             opt: Options string like "PrcB->1e-6,PrcA->1e-5,..."
 
-        Arc-current B and H (rad.ObjArcCur, CoilBuilder arcs) use a fixed
+        Arc-current B and H (radia.ObjArcCur, CoilBuilder arcs) use a fixed
         round-off-level angular quadrature that is not adjustable here.
     )pbdoc");
 

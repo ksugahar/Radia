@@ -2608,8 +2608,8 @@ def _write_scan_map_json(path, args, scan):
     import platform
     from datetime import datetime, timezone
     try:
-        import radia as _r
-        rv = getattr(_r, "__version__", None)
+        import radia
+        rv = getattr(radia, "__version__", None)
     except Exception:                                  # noqa: BLE001
         rv = None
     doc = {

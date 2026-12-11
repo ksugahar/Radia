@@ -10,7 +10,7 @@ at points outside the cube.
 
 import numpy as np
 import ngsolve as ng
-import radia as rd
+import radia
 from radia.vim import soft_iron_box
 
 mm = 1e-3  # 1 mm in meters
@@ -55,11 +55,11 @@ def quadrupole_field(pos):
 	Bz = 0.0
 	return [Bx, By, Bz]
 
-bckg_cf = rd.ObjBckg(quadrupole_field)
+bckg_cf = radia.ObjBckg(quadrupole_field)
 print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 # Container with cube and background field
-container = rd.ObjCnt([cube, bckg_cf])
+container = radia.ObjCnt([cube, bckg_cf])
 print("  Container created")
 
 # ============================================================================
@@ -71,7 +71,7 @@ print("-" * 80)
 
 print("  Solving...")
 with ng.TaskManager():
-	solve_result = rd.Solve(container)
+	solve_result = radia.Solve(container)
 n_iter = int(solve_result['iters'])
 print(f"  Solve result: HDiv-VIM iterations={n_iter}")
 print("  [OK] Solution converged (the HDiv-VIM solver fails loudly otherwise)")
@@ -116,7 +116,7 @@ for pt in test_points:
 	r = np.sqrt(pt[0]**2 + pt[1]**2 + pt[2]**2)
 
 	# Radia solution
-	B_radia = rd.Field(container, 'b', pt)
+	B_radia = radia.Field(container, 'b', pt)
 
 	# Analytical quadrupole field (positions already in meters)
 	B_analytical = np.array([gradient * pt[1], gradient * pt[0], 0.0])
@@ -226,4 +226,4 @@ print("\n" + "=" * 80)
 print("Test Complete")
 print("=" * 80)
 
-rd.UtiDelAll()
+radia.UtiDelAll()
