@@ -439,7 +439,8 @@ def solve_coupled_smoke(
     )
     interaction_options = {}
     if interaction_mode == "sampled":
-        interaction_options["interaction"] = vim.HACApKSampledLaplaceInteraction(
+        interaction_options["interaction"] = vim.HACApKSampledInteraction(
+            dimension=3,
             mu=MU0,
             kernel_epsilon=0.25 * maxh_m,
             cross_only=False,

@@ -213,7 +213,7 @@ these diagonal H-matrix blocks and `HybridVIMSystem.solve` uses GMRES on
 and mixed-Galerkin calls remain available as deliberate small-ROM verification
 or condensation paths.
 
-`HACApKSampledLaplaceInteraction` closes the former dense cross-block gap.  It
+`HACApKSampledInteraction` closes the former dense cross-block gap.  It
 builds one stable sampled Laplace H-matrix over the volume, conductor-cycle
 bridge, and surface-Omega/SIBC quadrature points, registers the three reduced
 current-component maps once, and applies every reciprocal cross block through

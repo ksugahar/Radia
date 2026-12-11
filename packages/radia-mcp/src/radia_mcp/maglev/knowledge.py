@@ -618,7 +618,7 @@ GMRES.  `matrix_free=False`, `to_dense()`, Schur complements, and mixed
 Galerkin orthogonalization are explicit small-ROM verification or condensation
 paths.  They are not the default production solve path.
 
-`HACApKSampledLaplaceInteraction` also removes the former dense cross-block
+`HACApKSampledInteraction` also removes the former dense cross-block
 remainder.  One stable sampled Laplace H-matrix spans the HCurl volume,
 conductor-cycle bridge, and surface-Omega/SIBC quadrature points; native C++
 component CSR maps project it to every reciprocal reduced cross block in one

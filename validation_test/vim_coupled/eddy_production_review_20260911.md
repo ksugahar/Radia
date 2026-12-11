@@ -18,7 +18,7 @@ kernel epsilon. These are block-local properties, not a claim about every
 block of a hybrid system.
 
 In `NgsolveHybridVIMFromHCurl`, `_eddy_hybrid.py` constructs
-`HACApKSampledLaplaceInteraction` or `HACApKSampledPlanarLogInteraction` around
+`HACApKSampledInteraction` around
 the analytic volume block. The sampled operator receives either an explicit
 epsilon or `_default_kernel_epsilon`. Only the volume diagonal is replaced;
 bridge/surface diagonals and cross interactions still use sampled kernels.

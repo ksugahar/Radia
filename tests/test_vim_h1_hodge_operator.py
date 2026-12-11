@@ -140,7 +140,8 @@ def test_h1_hodge_bdm2_reduction_feeds_hcurl_eddy_bubble_on_mapped_hexes():
             intorder=3,
             kernel_epsilon=0.1,
             coupling_kernel_epsilon=0.1,
-            interaction=vim.HACApKSampledLaplaceInteraction(
+            interaction=vim.HACApKSampledInteraction(
+                dimension=3,
                 mu=4.0e-7 * np.pi,
                 kernel_epsilon=0.1,
                 cross_only=False,
