@@ -452,8 +452,8 @@ if "Force" in globals():
     def Force(obj, surface, *, time_average=False):
         """Integrate Maxwell stress on a rectangular or planar circular surface."""
         if isinstance(surface, Circle):
-            from .planar_charges import _circle_stress, maxwell_force
-            return _circle_stress(maxwell_force, obj, surface, time_average=time_average)
+            from .planar_charges import _circle_stress, _maxwell_force
+            return _circle_stress(_maxwell_force, obj, surface, time_average=time_average)
         if time_average:
             raise NotImplementedError("Time-averaged stress requires a planar Circle")
         return _cpp_Force(obj, surface)
@@ -461,8 +461,8 @@ if "Force" in globals():
 
 def Torque(obj, surface, *, time_average=False):
     """Integrate the torque per unit length on a planar circle."""
-    from .planar_charges import _circle_stress, maxwell_torque
-    return _circle_stress(maxwell_torque, obj, surface, time_average=time_average)
+    from .planar_charges import _circle_stress, _maxwell_torque
+    return _circle_stress(_maxwell_torque, obj, surface, time_average=time_average)
 
 
 from .force_ngsolve import AirGapTorque  # noqa: E402,F401

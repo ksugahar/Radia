@@ -1,5 +1,5 @@
 """Golden: the HDiv-VIM 2D planar layer adopts the SHARED separate-body permanent-magnet source
-(radia.Solve magnets=, via the shared planar_charges.magnet_field_cf).
+(radia.Solve magnets=, via the shared planar_charges._magnet_field_coefficient).
 
 A rigid PM disk magnetises a nearby soft-iron disk. Also: no magnet + no applied field -> M ~ 0.
 """

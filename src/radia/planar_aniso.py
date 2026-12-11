@@ -24,7 +24,7 @@ from __future__ import annotations
 import numpy as np
 import ngsolve as ng
 
-from radia.planar_charges import charge_field, _gauss01
+from radia.planar_charges import _charge_field, _gauss01
 from radia.planar_materials import region_ids, check_regions
 from radia.planar_geometry import _extract_geometry, _element_materials, _pm_hard_M
 
@@ -64,7 +64,7 @@ def _element_clouds(mesh, ngauss):
 
 def demag_operator(mesh, centroids=None, ngauss=6):
     """Dense demag operator N (2n x 2n): (N @ M_flat)[i] = field at centroid i from magnetisation M
-    (M_flat = [Mx0,My0,Mx1,My1,...]).  Built column-by-column via the shared charge_field kernel."""
+    (M_flat = [Mx0,My0,Mx1,My1,...]).  Built column-by-column via the shared _charge_field kernel."""
     if centroids is None:
         _, _, centroids, _ = _extract_geometry(mesh)
     clouds = _element_clouds(mesh, ngauss)
@@ -72,7 +72,7 @@ def demag_operator(mesh, centroids=None, ngauss=6):
     N = np.zeros((2 * n, 2 * n))
     for j, (Xq, NWL) in enumerate(clouds):
         for d in range(2):
-            H = charge_field(Xq, np.ascontiguousarray(NWL[:, d]), centroids)   # (n,2) field at centroids
+            H = _charge_field(Xq, np.ascontiguousarray(NWL[:, d]), centroids)   # (n,2) field at centroids
             N[0::2, 2 * j + d] = H[:, 0]
             N[1::2, 2 * j + d] = H[:, 1]
     return N

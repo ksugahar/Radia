@@ -78,14 +78,13 @@ operator stays well-conditioned; failures raise instead of falling back.
 # API Quick Reference
 
 ```python
-import radia.planar_charges as pc
-import radia.planar_eddy as pe
-from radia import Solve
+import radia
 
 with ngsolve.TaskManager():
-    r = Solve(iron_mesh, mu_r=200.0, H_ext=ngsolve.CF((H0, 0.0)))
-    H = pc.exterior_field(iron_mesh, r["M"], points)
-    torque = pc.maxwell_torque(iron_mesh, r["M"], Rc, H_ext=(H0, 0.0))
+    iron = radia.SoftIron(iron_mesh, mu_r=200.0)
+    radia.Solve(iron, H_external=(H0, 0.0))
+    H = radia.Field(iron, "h", points, include_source=False)
+    torque = radia.Torque(iron, radia.Circle((0.0, 0.0), Rc))
 ```
 """,
     "validation": """\

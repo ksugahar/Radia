@@ -10,9 +10,7 @@ The hot loops (charge-cloud field, circle torque integral) are C++
 (radia._radia_pybind.PlanarChargeField / PlanarMaxwellTorqueCircle); this module builds the M.n
 cloud and calls them.
 
-    from radia.planar_charges import maxwell_torque, exterior_field
-    T = maxwell_torque(mesh, M_elem, Rc=0.05, H_ext=(H0x, H0y))   # reluctance torque, unit length
-    H = exterior_field(mesh, M_elem, P)                            # H at points P (n,2), in air
+For planar sources, use radia.MagnetizationSource, radia.Field, radia.Force and radia.Torque.
 """
 from __future__ import annotations
 
@@ -65,7 +63,7 @@ def _circle_stress(integrate, source, surface, *, time_average=False):
     weight = radia.MU0 * 2.0 * np.pi * surface.radius / len(angles)
     if time_average:
         weight *= 0.5
-    if integrate is maxwell_force:
+    if integrate is _maxwell_force:
         return weight * traction.sum(axis=0)
     return float(weight * np.sum(offsets[:, 0] * traction[:, 1] - offsets[:, 1] * traction[:, 0]))
 
@@ -114,33 +112,15 @@ def mn_edge_cloud(mesh, M_elem, ngauss=4):
     return np.vstack(Xs), np.concatenate(Qs)
 
 
-def charge_field(Xq, Q, P):
+def _charge_field(Xq, Q, P):
     """H at points P (n,2) from a point-charge cloud (Xq (nq,2), Q (nq,)).  C++ hot loop."""
     P = np.ascontiguousarray(np.asarray(P, float).reshape(-1, 2))
     return _rp.PlanarChargeField(np.ascontiguousarray(Xq, float),
                                  np.ascontiguousarray(Q, float), P)
 
 
-def exterior_field(mesh, M_elem, P, ngauss=4):
-    """Exterior H (in air) at points P (n,2) of the magnetization M_elem on ``mesh``."""
-    Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
-    return charge_field(Xq, Q, P)
-
-
-def magnet_field(magnets, P, ngauss=4):
-    """Combined H at P (n,2) of a list of PERMANENT-MAGNET bodies [(mesh, M_fixed), ...] (each a
-    RIGID / fixed magnetization) -- the source a soft-iron body reacts to.  Planar solvers add
-    magnet_field(magnets, iron_centroids) to their applied field (a hard PM does not demagnetize,
-    so this is a one-way source; no iteration)."""
-    P = np.ascontiguousarray(np.asarray(P, float).reshape(-1, 2))
-    H = np.zeros((len(P), 2))
-    for mesh, M in magnets:
-        H = H + exterior_field(mesh, M, P, ngauss=ngauss)
-    return H
-
-
 def field_cf(Xq, Q):
-    """The 2D charge-cloud H field as an NGSolve CoefficientFunction (the CF twin of charge_field):
+    """The 2D charge-cloud H field as an NGSolve CoefficientFunction (the CF twin of _charge_field):
         H(x,y) = (1/2 pi) sum_q Q_q (r - r_q) / |r - r_q|^2.
     For the HDiv-VIM, whose applied field is projected onto H(div) from a CF.  A big sum over charges
     -- keep the cloud modest."""
@@ -158,7 +138,7 @@ def field_cf(Xq, Q):
     return ng.CF((Hx, Hy))
 
 
-def magnet_field_cf(magnets, ngauss=4):
+def _magnet_field_coefficient(magnets, ngauss=4):
     """Combined H CoefficientFunction of PERMANENT-MAGNET bodies [(mesh, M_fixed), ...] -- the CF
     the HDiv-VIM adds to its applied field."""
     Xs, Qs = [], []
@@ -168,7 +148,7 @@ def magnet_field_cf(magnets, ngauss=4):
     return field_cf(np.vstack(Xs), np.concatenate(Qs))
 
 
-def maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
+def _maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
     """Maxwell-stress torque per unit length about ``center`` on a circle of radius Rc in air, for
     the magnetization M_elem on ``mesh`` in a UNIFORM applied field H_ext.  The reluctance/alignment
     torque = mu0 A (M x H0); Rc must enclose the body and lie in air."""
@@ -182,7 +162,7 @@ def maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440
 
 # ---- Maxwell-stress FORCE (maglev levitation / actuator) -----------------------------------------
 
-def maxwell_force_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440):
+def _maxwell_force_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440):
     """Force per unit length (Fx,Fy) on a circle Rc in air from a cloud + uniform applied H_ext.
     A uniform field gives ~0 net force; CONCATENATE several bodies' clouds (with the circle
     enclosing ONE) for the inter-body force."""
@@ -192,28 +172,17 @@ def maxwell_force_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440):
         float(H_ext[0]), float(H_ext[1])), float)
 
 
-def maxwell_force(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
+def _maxwell_force(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440, ngauss=4):
     """Maxwell-stress force per unit length (Fx,Fy) on a circle Rc (air, enclosing the body) for the
     magnetization M_elem in a UNIFORM applied field.  NOTE a uniform field exerts ZERO net force
     (only torque)."""
     Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
-    return maxwell_force_cloud(Xq, Q, Rc, H_ext=H_ext, center=center, n=n)
+    return _maxwell_force_cloud(Xq, Q, Rc, H_ext=H_ext, center=center, n=n)
 
 
 # ---- out-of-plane vector potential A_z (for the reduced-FEM eddy / maglev coupling) --------------
 
-def charge_az(Xq, Q, P):
+def _charge_az(Xq, Q, P):
     """A_z at points P (n,2) from a point-charge cloud: A_z = mu0/(2pi) sum Q atan2(dy,dx).  C++."""
     P = np.ascontiguousarray(np.asarray(P, float).reshape(-1, 2))
     return _rp.PlanarChargeAz(np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float), P)
-
-
-# ---- COMPLEX (eddy-current phasor) field + TIME-AVERAGED torque (IM / maglev) --------------------
-
-def field_complex(Xq, Qc, P):
-    """Complex H at P from a COMPLEX point-charge cloud (phasors): the log-grad kernel is linear, so
-    H = Field(Re Q) + 1j Field(Im Q).  Two real C++ calls."""
-    Qc = np.asarray(Qc)
-    Hr = charge_field(Xq, np.ascontiguousarray(Qc.real, float), P)
-    Hi = charge_field(Xq, np.ascontiguousarray(Qc.imag, float), P)
-    return Hr + 1j * Hi
