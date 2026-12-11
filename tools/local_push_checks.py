@@ -21,6 +21,7 @@ SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
 MCP_PREFIX = 'packages/radia-mcp/'
 HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'sparsesolv')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
+NATIVE_TEST_IMPORTS = {'radia', 'ngsolve', 'netgen', 'cubit', '_radia_pybind'}
 
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -89,6 +90,42 @@ def documentation(path):
         or (path.startswith(MCP_PREFIX + 'src/') and '/knowledge/' in path)
     )
 
+def collection_imports(path):
+    """Yield unconditional imports executed when a test module is loaded."""
+    for node in ast.parse(path.read_text(encoding='utf-8-sig')).body:
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            yield node.module or ''
+        else:
+            value = node.value if isinstance(node, (ast.Assign, ast.Expr)) else None
+            if not (isinstance(value, ast.Call)
+                    and isinstance(value.func, ast.Attribute)
+                    and isinstance(value.func.value, ast.Name)
+                    and value.func.value.id == 'pytest'
+                    and value.func.attr == 'importorskip'
+                    and value.args and isinstance(value.args[0], ast.Constant)
+                    and isinstance(value.args[0].value, str)):
+                continue
+            yield value.args[0].value
+
+
+def imports_native_at_collection(root, path):
+    """Follow test helpers imported at collection, without executing them."""
+    pending = [path]
+    seen = {path}
+    while pending:
+        for module in collection_imports(pending.pop()):
+            package = module.split('.', 1)[0]
+            if package in NATIVE_TEST_IMPORTS:
+                return True
+            if package in {'tests', 'validation_test'}:
+                helper = root.joinpath(*module.split('.')).with_suffix('.py')
+                if helper.is_file() and helper not in seen:
+                    seen.add(helper)
+                    pending.append(helper)
+    return False
+
 
 def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None):
     """Compose the existing tier and MCP selectors with lane-local fallbacks."""
@@ -103,6 +140,15 @@ def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None
     selected = set(tier.select_impact_tests(
         [], paths, previous_manifest=previous, manifest=data
     )) - heavy
+    # Explicit light declarations remain enforceable by the source-only guard.
+    # Unclassified tests with unconditional native imports need a native lane.
+    heavy.update(
+        path for path in (selected | set(paths)) - light - heavy
+        if path.startswith(('tests/', 'packages/radia-simulink/tests/'))
+        and Path(path).name.startswith('test_') and path.endswith('.py')
+        and (root / path).is_file() and imports_native_at_collection(root, root / path)
+    )
+    selected -= heavy
     package_tests = set()
     unmapped = {}
     for path in paths:
