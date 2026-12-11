@@ -1022,7 +1022,7 @@ class ScalarBIESIBCSolver:
         }
 
 
-def telegen_extract_coil_LR(solver, phi_vec, current, omega, Z_s):
+def _telegen_extract_coil_LR(solver, phi_vec, current, omega, Z_s):
     """Telegen extraction of self-inductance L and resistance R for a
     closed-loop coil driven by a cut-surface BEM-SIBC solve.
 
@@ -1068,7 +1068,7 @@ def telegen_extract_coil_LR(solver, phi_vec, current, omega, Z_s):
     """
     if abs(current) < 1e-30:
         raise ValueError(
-            "telegen_extract_coil_LR: prescribed current is zero")
+            "_telegen_extract_coil_LR: prescribed current is zero")
     I2 = abs(current) ** 2
 
     gamma = (Z_s / (1j * omega * MU_0)

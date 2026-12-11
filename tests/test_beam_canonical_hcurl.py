@@ -322,7 +322,7 @@ def test_periodic_chain_spline_dimension_and_cohomology():
                                  np.zeros(n))
     b_before = ring.magnetic_flux_density_frame(x, y, s)
     a_before = ring.vector_potential_frame(x, y, s)
-    ring.set_ring_circulation(1.6e-4)      # linked flux, T*m^2
+    ring._set_ring_circulation(1.6e-4)      # linked flux, T*m^2
     b_after = ring.magnetic_flux_density_frame(x, y, s)
     a_after = ring.vector_potential_frame(x, y, s)
     # Cohomology mode: pure circulation, zero field.
@@ -334,9 +334,9 @@ def test_periodic_chain_spline_dimension_and_cohomology():
     with pytest.raises(ValueError, match="periodic"):
         open_chain = CanonicalHCurlChain(
             np.linspace(0.0, 0.08, 9), HW, HH, order_x=6, order_s=2)
-        open_chain.set_ring_circulation(1.0e-4)
+        open_chain._set_ring_circulation(1.0e-4)
     with pytest.raises(ValueError, match="circulation must be finite"):
-        ring.set_ring_circulation(np.nan)
+        ring._set_ring_circulation(np.nan)
 
 
 def test_lie_element_spoly_arrays_match_pointwise_coefficients():
