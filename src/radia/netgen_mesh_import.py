@@ -13,7 +13,6 @@ Functions
 ---------
 netgen_mesh_to_radia : Convert NGSolve mesh to Radia geometry
 extract_tetrahedra : Extract tetrahedral elements from mesh
-create_radia_tetrahedron : Create single tetrahedron in Radia
 
 Example
 -------
@@ -97,127 +96,6 @@ PYRAMID_FACES = [
     [3, 4, 5],     # Triangle face (v2-v3-v4)
     [4, 1, 5]      # Triangle face (v3-v0-v4)
 ]
-
-
-def create_radia_hexahedron(vertices, magnetization=None):
-    """
-    Create a single hexahedral (brick) polyhedron in Radia.
-
-    WARNING: Hexahedral elements may cause numerical issues in Radia fixed-magnetization path.
-    Tetrahedral meshes are recommended for better stability.
-
-    Parameters
-    ----------
-    vertices : list of list
-        8 vertices: [[x1,y1,z1], ..., [x8,y8,z8]]
-        Vertices should follow standard hexahedron numbering
-    magnetization : list, optional
-        Magnetization vector [Mx, My, Mz] in Tesla
-        Default: [0, 0, 0]
-
-    Returns
-    -------
-    int
-        Radia object ID
-
-    Raises
-    ------
-    RuntimeError
-        If Radia polyhedron creation fails
-
-    Notes
-    -----
-    Uses radia.Hexahedron() which auto-generates face topology internally.
-    """
-    if magnetization is None:
-        magnetization = [0, 0, 0]
-
-    try:
-        # Create hexahedron using new API (auto-generates faces)
-        poly_id = radia.Hexahedron(vertices, magnetization)
-        return poly_id
-    except Exception as e:
-        raise RuntimeError(
-            f"Failed to create Radia hexahedron: {e}\n"
-            f"Vertices: {vertices}"
-        )
-
-
-def create_radia_tetrahedron(vertices, magnetization=None):
-    """
-    Create a single tetrahedral polyhedron in Radia.
-
-    Parameters
-    ----------
-    vertices : list of list
-        4 vertices: [[x1,y1,z1], [x2,y2,z2], [x3,y3,z3], [x4,y4,z4]]
-        Coordinates should be in meters.
-    magnetization : list, optional
-        Magnetization vector [Mx, My, Mz] in Tesla.
-        Default: [0, 0, 0] (no magnetization)
-
-    Returns
-    -------
-    int
-        Radia object ID
-
-    Raises
-    ------
-    RuntimeError
-        If Radia polyhedron creation fails
-
-    Notes
-    -----
-    Uses radia.Tetrahedron() which auto-generates face topology internally.
-    Tetrahedra are always convex, making them ideal for Radia polyhedra.
-    """
-    if magnetization is None:
-        magnetization = [0, 0, 0]
-
-    if len(vertices) != 4:
-        raise ValueError(f"Tetrahedron must have exactly 4 vertices, got {len(vertices)}")
-
-    try:
-        obj_id = radia.Tetrahedron(vertices, magnetization)
-        return obj_id
-    except Exception as e:
-        raise RuntimeError(f"Failed to create Radia tetrahedron: {e}")
-
-
-def create_radia_wedge(vertices, magnetization=None):
-    """
-    Create a single wedge (triangular prism, 6 vertices) polyhedron in Radia.
-
-    Parameters
-    ----------
-    vertices : list of list
-        6 vertices: [[x1,y1,z1], ..., [x6,y6,z6]] in NGSolve ET.PRISM order
-        (bottom triangle v0,v1,v2 then top triangle v3,v4,v5, with v[i+3] above v[i]).
-        Coordinates in meters.
-    magnetization : list, optional
-        Magnetization vector [Mx, My, Mz] in A/m.  Default: [0, 0, 0].
-
-    Returns
-    -------
-    int
-        Radia object ID
-
-    Notes
-    -----
-    Uses radia.Prism() which auto-generates face topology internally.  The NGSolve
-    ET.PRISM vertex order is the radia.Prism order with no reordering (validated: a
-    uniform-M cube assembled from prisms matches a single Hexahedron to ~1e-15).
-    """
-    if magnetization is None:
-        magnetization = [0, 0, 0]
-
-    if len(vertices) != 6:
-        raise ValueError(f"Wedge must have exactly 6 vertices, got {len(vertices)}")
-
-    try:
-        return radia.Prism(vertices, magnetization)
-    except Exception as e:
-        raise RuntimeError(f"Failed to create Radia wedge: {e}\nVertices: {vertices}")
 
 
 def compute_element_centroid(vertices):
@@ -419,8 +297,8 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
         Must be 'm'. Kept for API compatibility.
 
     combine : bool, default=True
-        If True, return radia.ObjCnt() container of all elements.
-        If False, return list of individual polyhedra object IDs.
+        If True, return an owning Compound of all elements.
+        If False, return a list of individual owning polyhedra.
 
     verbose : bool, default=True
         If True, print progress information during conversion.
@@ -443,9 +321,8 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
 
     Returns
     -------
-    int or list
-        - If combine=True: Radia container object ID (int)
-        - If combine=False: List of individual polyhedron object IDs (list of int)
+    radia.Compound or list[radia.Object]
+        The owning compound or element list, according to combine.
 
     Raises
     ------
@@ -598,11 +475,11 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
         element_type = element['element_type']
         try:
             if element_type == 'TET':
-                obj_id = create_radia_tetrahedron(vertices, magnetization)
+                obj_id = radia.Tetrahedron(vertices, magnetization)
             elif element_type == 'HEX':
-                obj_id = create_radia_hexahedron(vertices, magnetization)
+                obj_id = radia.Hexahedron(vertices, magnetization)
             elif element_type == 'WEDGE':
-                obj_id = create_radia_wedge(vertices, magnetization)
+                obj_id = radia.Prism(vertices, magnetization)
             else:
                 raise ValueError(f"Unknown element type: {element_type}")
 
@@ -625,140 +502,15 @@ def netgen_mesh_to_radia(mesh, material=None, units='m', combine=True, verbose=T
         if verbose:
             print(f"[Netgen Import] Combining into container...")
 
-        container = radia.ObjCnt(polyhedra)
+        container = radia.Compound(polyhedra)
 
         if verbose:
-            print(f"                [OK] Container object ID: {container}")
+            print(f"                [OK] Compound elements: {len(container)}")
 
         return container
     else:
         if verbose:
-            print(f"[Netgen Import] Returning list of {len(polyhedra)} object IDs")
-
-        return polyhedra
-
-
-def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True, verbose=True):
-    """
-    Convert Cubit hexahedral mesh data to Radia geometry for CplMag solver.
-
-    This function takes hex element data (list of vertex lists) from Cubit
-    and creates Radia Hexahedron objects suitable for CplMag (PEEC-magnetic coupling).
-
-    Parameters
-    ----------
-    hex_elements : list of list
-        List of hexahedral elements, each element is a list of 8 vertices:
-        [[[x1,y1,z1], [x2,y2,z2], ..., [x8,y8,z8]], ...]
-        Vertices should be in meters.
-
-    magnetization : list, optional
-        Initial magnetization vector [Mx, My, Mz] in A/m.
-        Default: [0, 0, 0] (soft magnetic material, no remanent magnetization)
-
-    mu_r : float, optional
-        Relative permeability for soft magnetic material.
-        If provided, creates and applies LinearMaterial(mu_r) to all elements.
-        Default: None (no material applied, user must apply material separately)
-
-    combine : bool, default=True
-        If True, return radia.ObjCnt() container of all elements.
-        If False, return list of individual hexahedron object IDs.
-
-    verbose : bool, default=True
-        If True, print progress information during conversion.
-
-    Returns
-    -------
-    int or list
-        - If combine=True: Radia container object ID (int)
-        - If combine=False: List of individual hexahedron object IDs (list of int)
-
-    Examples
-    --------
-    Basic usage with Cubit hex mesh:
-
-    >>> import radia
-    >>> from netgen_mesh_import import cubit_hex_to_radia
-    >>>
-    >>> # Radia always uses meters
-    >>>
-    >>> # Hex elements from Cubit (or manual creation)
-    >>> hex_elements = [
-    ...     [[-0.01,-0.01,-0.01], [0.01,-0.01,-0.01], [0.01,0.01,-0.01], [-0.01,0.01,-0.01],
-    ...      [-0.01,-0.01,0.01], [0.01,-0.01,0.01], [0.01,0.01,0.01], [-0.01,0.01,0.01]],
-    ... ]
-    >>>
-    >>> # Create Radia objects with mu_r=1000
-    >>> core = cubit_hex_to_radia(hex_elements, mu_r=1000)
-
-    Notes
-    -----
-    - All coordinates must be in meters
-    - Vertices should follow standard hexahedron numbering convention
-    - Multi-element meshes enable proper magnetic demagnetization coupling
-    - Legacy CplMag APIs (CndLoop, CplMagCreate, etc.) have been removed.
-      Use PEECBuilder for conductor PEEC and HDiv-VIM / reduced FEM for
-      magnetic material coupling.
-
-    See Also
-    --------
-    netgen_mesh_to_radia : For Netgen mesh import
-    create_radia_hexahedron : Create single hexahedron
-    """
-    if magnetization is None:
-        magnetization = [0, 0, 0]
-
-    if verbose:
-        print(f"[Cubit Hex Import] Processing {len(hex_elements)} hexahedral elements...")
-
-    polyhedra = []
-
-    for i, vertices in enumerate(hex_elements):
-        if len(vertices) != 8:
-            raise ValueError(
-                f"Element {i}: Expected 8 vertices for hexahedron, got {len(vertices)}"
-            )
-
-        try:
-            obj_id = create_radia_hexahedron(vertices, magnetization)
-            polyhedra.append(obj_id)
-        except RuntimeError as e:
-            raise RuntimeError(f"Failed to create hexahedron for element {i}: {e}")
-
-        if verbose and (i + 1) % 100 == 0:
-            print(f"                  Progress: {i+1}/{len(hex_elements)}", end='\r')
-
-    if verbose:
-        print(f"                  Progress: {len(hex_elements)}/{len(hex_elements)}")
-        print(f"                  [OK] Created {len(polyhedra)} hexahedra")
-
-    # Apply material if mu_r is specified
-    if mu_r is not None:
-        if verbose:
-            print(f"[Cubit Hex Import] Applying material (mu_r = {mu_r})...")
-
-        mat = radia.LinearMaterial(mu_r)
-        for obj_id in polyhedra:
-            radia.MatApl(obj_id, mat)
-
-        if verbose:
-            print(f"                  [OK] Material applied to all elements")
-
-    # Return result
-    if combine:
-        if verbose:
-            print(f"[Cubit Hex Import] Combining into container...")
-
-        container = radia.ObjCnt(polyhedra)
-
-        if verbose:
-            print(f"                  [OK] Container object ID: {container}")
-
-        return container
-    else:
-        if verbose:
-            print(f"[Cubit Hex Import] Returning list of {len(polyhedra)} object IDs")
+            print(f"[Netgen Import] Returning {len(polyhedra)} owning elements")
 
         return polyhedra
 
@@ -769,10 +521,6 @@ __all__ = [
     'netgen_mesh_to_radia',
     'extract_elements',
     'compute_element_centroid',
-    'create_radia_tetrahedron',
-    'create_radia_hexahedron',
-    'create_radia_wedge',
-    'cubit_hex_to_radia',
     'TETRA_FACES',
     'HEX_FACES',
     'WEDGE_FACES',

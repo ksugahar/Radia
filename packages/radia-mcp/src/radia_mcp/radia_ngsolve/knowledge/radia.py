@@ -764,18 +764,6 @@ mesh = Mesh("mesh.vol")
 container = netgen_mesh_to_radia(mesh, material={'magnetization': [0, 0, 0]}, units='m')
 ```
 
-## Cubit Direct Import
-
-```python
-from radia.netgen_mesh_import import cubit_hex_to_radia
-
-# After Cubit meshing
-container = cubit_hex_to_radia(
-    cubit_mesh_data,
-    magnetization=[0, 0, 0]
-)
-```
-
 ## NGSolve Magnetization -> Radia Open Boundary Field Evaluation
 
 NGSolve FEM solves M(x) inside bounded domains but cannot easily compute fields
