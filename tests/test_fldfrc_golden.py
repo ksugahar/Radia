@@ -1,7 +1,7 @@
-"""Golden tests for the C++ Maxwell-stress force API (radia.FldFrc).
+"""Golden tests for the C++ Maxwell-stress force API (radia.Force).
 
-``radia.FldFrc(obj, shape)`` integrates the magnetic Maxwell stress over the
-rectangle created by ``radia.FldFrcShpRtg(center, [Lx, Ly])``.  The rectangle
+``radia.Force(obj, shape)`` integrates the magnetic Maxwell stress over the
+rectangle created by ``radia.ForceSurface(center, [Lx, Ly])``.  The rectangle
 lies in the plane z = center[2] and carries the normal +z, so the returned
 three-vector is
 
@@ -44,9 +44,9 @@ def test_uniform_background_matches_analytic_maxwell_pressure():
     b0 = 1.0
     side = 0.1
     obj = radia.ObjBckg(lambda p: [0.0, 0.0, b0])
-    shape = radia.FldFrcShpRtg([0.0, 0.0, 0.0], [side, side])
+    shape = radia.ForceSurface([0.0, 0.0, 0.0], [side, side])
 
-    force = np.asarray(radia.FldFrc(obj, shape))
+    force = np.asarray(radia.Force(obj, shape))
 
     expected_fz = b0 * b0 * side * side / (2.0 * MU0)  # 3978.8736 N
     assert force.shape == (3,)
@@ -58,9 +58,9 @@ def test_uniform_background_matches_analytic_maxwell_pressure():
 def test_fldfrc_returns_force_only_three_components():
     """The API returns [Fx, Fy, Fz] -- Torque_ is never set by ComputeFieldForce."""
     obj = radia.ObjBckg(lambda p: [0.0, 0.0, 0.5])
-    shape = radia.FldFrcShpRtg([0.0, 0.0, 0.0], [0.05, 0.05])
-    force = np.asarray(radia.FldFrc(obj, shape))
-    assert force.shape == (3,), "FldFrc returns force only, not force+torque"
+    shape = radia.ForceSurface([0.0, 0.0, 0.0], [0.05, 0.05])
+    force = np.asarray(radia.Force(obj, shape))
+    assert force.shape == (3,), "Force returns force only, not force+torque"
 
 
 def _box_surface_quadrature(lower, upper, order):
@@ -89,11 +89,11 @@ def _box_surface_quadrature(lower, upper, order):
 
 
 def test_magnet_pair_matches_independent_box_surface_integral():
-    """Cross-engine check: C++ FldFrc vs the numpy radia.force kernel.
+    """Cross-engine check: C++ Force vs the numpy radia.force kernel.
 
     Two coaxial cuboid magnets magnetised +z attract.  A closed box drawn in the
     air around the UPPER magnet gives the force on it; the mid-plane rectangle
-    handed to FldFrc carries n = +z and therefore reports the force on the LOWER
+    handed to Force carries n = +z and therefore reports the force on the LOWER
     magnet, which is the same magnitude with the opposite sign.
     """
     magnetization = [0.0, 0.0, 954929.6585]  # A/m  (Br = 1.2 T)
@@ -116,8 +116,8 @@ def test_magnet_pair_matches_independent_box_surface_integral():
     assert reference[2] == pytest.approx(-21.9079, rel=2e-4)
     assert np.hypot(reference[0], reference[1]) < 1e-9 * abs(reference[2])
 
-    shape = radia.FldFrcShpRtg([0.0, 0.0, 0.0], [0.2, 0.2])
-    force = np.asarray(radia.FldFrc(system, shape))
+    shape = radia.ForceSurface([0.0, 0.0, 0.0], [0.2, 0.2])
+    force = np.asarray(radia.Force(system, shape))
 
     # Force on the -z side of the rectangle = force on the lower magnet.
     assert force[2] == pytest.approx(-reference[2], rel=5e-3)

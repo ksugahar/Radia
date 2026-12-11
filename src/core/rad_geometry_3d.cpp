@@ -302,7 +302,7 @@ void radTg3d::NormStressTensor(radTField* FieldPtr)
 	// the SI stress is
 	//     T = mu_0 * (H H - 0.5 |H|^2 I)   [Pa]
 	// and the prefactor is mu_0, NOT 1/mu_0.  Writing 1/mu_0 here scales the
-	// whole rad.FldFrc API by 1/mu_0^2 ~ 6.33e11 (verified 2026-09-10 against
+	// whole rad.Force API by 1/mu_0^2 ~ 6.33e11 (verified 2026-09-10 against
 	// the exact uniform-field result and against radia.force; locked by
 	// tests/test_fldfrc_golden.py).
 	const double ConForStrTensInSI = 4*3.14159265358979*1.E-07;
