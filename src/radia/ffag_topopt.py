@@ -1146,7 +1146,7 @@ def differentiate_recovered_planar_orbit_shape_native(
         -np.sin(alpha)*tangent_0 + np.cos(alpha)*radial_0)
     # C++ integrates dt/ds = t x B/(B rho); the charge sign enters there.
     native_rigidity = rigidity/curvature_sign
-    tracked = _native.track_reference_orbit_to_plane_native(
+    tracked = _native._TrackReferenceOrbitToPlane(
         iron_evaluator, iron_scale, -1, False, constant_field,
         native_rigidity, np.ascontiguousarray(radius*radial_0),
         np.ascontiguousarray(entrance_tangent), tangent_1, 0.0,
@@ -1603,7 +1603,7 @@ def recover_periodic_planar_closed_orbit_native(
         start_position = np.ascontiguousarray(radius * radial_0)
         start_tangent = np.ascontiguousarray(
             np.cos(alpha) * tangent_0 + np.sin(alpha) * radial_0)
-        return _native.track_reference_orbit_to_plane_native(
+        return _native._TrackReferenceOrbitToPlane(
             iron_evaluator, iron_scale, radia_object, bool(mirror_z),
             constant_field, native_rigidity, start_position, start_tangent,
             tangent_1, 0.0, step, max_path, planarity_tolerance,

@@ -52,7 +52,7 @@ def test_native_tracker_matches_scipy_reference():
     radia._test_reset_registry()
     container = _mirrored_pair()
     positions, tangents, stations, curvature, length, oop_m, oop_t = (
-        _native.track_reference_orbit_native(
+        _native._TrackReferenceOrbit(
             None, 0.0, container, False, RIGIDITY, ENTRANCE, DIRECTION,
             EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33))
     ref_position, ref_tangent, ref_length = _scipy_reference(
@@ -78,12 +78,12 @@ def test_native_tracker_mirror_matches_explicit_pair():
     pair = _mirrored_pair()
     upper_only = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
-    explicit = _native.track_reference_orbit_native(
+    explicit = _native._TrackReferenceOrbit(
         None, 0.0, pair, False, RIGIDITY, ENTRANCE, DIRECTION,
         EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     # 0.5 * (B_up(r) + M B_up(Mr)) is exactly half the explicit pair field,
     # so halving the rigidity reproduces the same trajectory.
-    symmetrized = _native.track_reference_orbit_native(
+    symmetrized = _native._TrackReferenceOrbit(
         None, 0.0, upper_only, True, 0.5 * RIGIDITY, ENTRANCE,
         DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     assert float(np.max(np.abs(explicit[0] - symmetrized[0]))) < 1.0e-12
@@ -96,7 +96,7 @@ def test_native_tracker_planarity_gate_trips_on_asymmetric_field():
     upper_only = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     with pytest.raises(RuntimeError, match="left the bend plane"):
-        _native.track_reference_orbit_native(
+        _native._TrackReferenceOrbit(
             None, 0.0, upper_only, False, RIGIDITY, ENTRANCE,
             DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     radia._test_reset_registry()
@@ -117,7 +117,7 @@ def test_native_general_plane_tracker_recovers_uniform_field_sector():
     radial_1 = rotation @ radial_0
     tangent_1 = rotation @ tangent_0
     positions, tangents, stations, curvature, length, oop_m, oop_t = (
-        _native.track_reference_orbit_to_plane_native(
+        _native._TrackReferenceOrbitToPlane(
             None, 0.0, -1, False,
             np.array([0.0, 0.0, bending_field]), -rigidity,
             radius * radial_0, tangent_0, tangent_1, 0.0,
