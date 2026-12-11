@@ -115,6 +115,6 @@ def test_solve_cyclic_alternating_requires_even_pole_count():
     with ng.TaskManager():
         mesh = _offset_box()
         with pytest.raises(ValueError) as excinfo:
-            vim.Solve(mesh, mu_r=MU_R, H_ext=HCF, order=1,
+            radia.Solve(mesh, mu_r=MU_R, H_ext=HCF, order=1,
                       image_cyclic=5, image_cyclic_alternating=True)
     assert "EVEN" in str(excinfo.value)

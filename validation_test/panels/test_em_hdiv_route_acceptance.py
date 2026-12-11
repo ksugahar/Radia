@@ -3,7 +3,7 @@
 ``calc_accel_hdiv.solve_hdiv`` is what the Simulink Electromagnet block runs
 for the HDiv-VIM method.  It must report the solver's own convergence data
 (not placeholders) and must not accept FEM iteration options it cannot apply.
-The independent reference is ``radia.vim.Solve`` called directly on the same
+The independent reference is ``radia.Solve`` called directly on the same
 mesh, B-H table and coil field; the soft iron must also strengthen the coil
 field at a nearby point.
 """
@@ -78,11 +78,12 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     assert result["residual_kind"] == "nonlinear_final_relative_residual"
     assert result["residual"] is not None and result["residual"] > 0.0
     assert result["residual"] <= result["residual_tolerance"]
-    assert result["convergence_contract"] == "radia.vim.Solve defaults (HDiv-VIM)"
+    assert result["convergence_contract"] == "radia.Solve defaults (HDiv-VIM)"
     with pytest.raises(TypeError):
         solve_hdiv(coil_script=str(coil), vol_file=str(vol), mat=material, tol=1e-3)
 
     # Independent reference: the production solve on the same inputs.
+    import radia
     import radia.vim as vim
     import importlib.util
 
@@ -93,7 +94,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     source = radia.Compound(module.build_coil().to_radia())
     mesh = ngsolve.Mesh(str(vol))
     with ngsolve.TaskManager():
-        direct = vim.Solve(mesh, H_ext=radia.FieldCoefficient(source, "h"), bh_table=bh_table)
+        direct = radia.Solve(mesh, H_ext=radia.FieldCoefficient(source, "h"), bh_table=bh_table)
     assert np.allclose(result["M_avg"], direct["M_avg"], rtol=1e-9, atol=1e-6)
     assert result["iterations"] == int(direct["iters"])
     # Both final residuals are the solver's own and meet its tolerance; at

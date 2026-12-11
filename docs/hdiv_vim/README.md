@@ -86,14 +86,14 @@ result = radia.Solve(model, 1e-3, 100, 2, demag_backend="hdiv")
 field = radia.Field(model, "b", [0, 0, 0.02])
 ```
 
-For direct VIM use, call `radia.vim.Solve(mesh, mu_r=... | bh_table=...,
+For direct VIM use, call `radia.Solve(mesh, mu_r=... | bh_table=...,
 H_ext=..., image=...)`.
 
 `radia.Solve` also accepts a container with multiple independently registered
 `vim.MeshSoftIron` bodies.  Eligible pure TET/HEX/WEDGE bodies dispatch through
 `vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `radia.Field` on
 the top container sums all persistent C++ BDM1/BDM2 fields plus ordinary Radia
-source objects.  A single registered iron retains the ordinary `vim.Solve`
+source objects.  A single registered iron retains the ordinary `radia.Solve`
 result shape.
 
 ## Permanent-magnet model ladder
@@ -105,7 +105,7 @@ and field machinery.
 | Level | Model | Production API | Use when |
 |---|---|---|---|
 | 1 | Fixed/given magnetization | `radia.MagnetizationSource(mesh, M_given)` | The manufactured magnetization distribution is prescribed and does not change. |
-| 2 | Linear recoil/demagnetization | `vim.Solve(mesh, mu_r=mu_rec, B_r=B_r, H_ext=...)` | Reversible load-line motion and self-demagnetization are needed, but no hysteretic state is required. |
+| 2 | Linear recoil/demagnetization | `radia.Solve(mesh, mu_r=mu_rec, B_r=B_r, H_ext=...)` | Reversible load-line motion and self-demagnetization are needed, but no hysteretic state is required. |
 | 3 | Simplified Play hysteresis | `radia.PlayHysteresisMaterial(...)` with `radia.SolveHysteresis(...)` | A compact engineering history model is sufficient. |
 | 4 | Full B-input EnergyStop | `vim.EnergyStopMaterial(...)` with `radia.SolveHysteresis(...)` | Irreversible demagnetization, vector/rotational histories, convex energy structure, and explicit restart state are required. |
 
@@ -130,7 +130,7 @@ space.
 
 ```python
 with ng.TaskManager():
-    pm = vim.Solve(
+    pm = radia.Solve(
         pm_mesh,
         mu_r=1.05,                         # recoil relative permeability
         B_r=ng.CoefficientFunction((0, 0, 1.2)),  # T, spatial CF allowed
@@ -168,7 +168,7 @@ import radia.vim as vim
 
 with ng.TaskManager():
     pm = radia.MagnetizationSource(pm_mesh, M_given, order=1)
-    result = vim.Solve(
+    result = radia.Solve(
         iron_mesh,
         mu_r=1000,
         magnetization_sources=[pm],
@@ -233,7 +233,7 @@ constitutive initializer for a manufactured magnet state, not a substitute for
 modelling the magnetizing fixture.  Reverse-field/unload and restart are locked
 by `validation_test/hysteresis/test_energy_stop_irreversible_pm.py`.
 The returned final state owns the same persistent C++ field evaluator as
-`vim.Solve`, so `radia.Field` evaluates its external demagnetizing field
+`radia.Solve`, so `radia.Field` evaluates its external demagnetizing field
 without collapsing the BDM1/BDM2 magnetization to element constants.
 
 This history-dependent path currently solves PM self-demagnetization under an

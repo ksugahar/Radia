@@ -16,7 +16,8 @@ import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 import radia._radia_pybind as _rp  # noqa: E402
 
-from radia.vim import ChargeGram, Solve
+from radia import Solve
+from radia.vim import ChargeGram
 from tests._ngsolve_2607 import curve_mesh  # noqa: E402
 
 

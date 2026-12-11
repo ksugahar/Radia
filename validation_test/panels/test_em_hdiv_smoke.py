@@ -7,6 +7,7 @@ numerical solver.  The command generated for the HDiv-VIM method must call
 
 from __future__ import annotations
 
+import radia
 import json
 import subprocess
 import sys
@@ -69,7 +70,7 @@ def test_hdiv_material_modes_parse(material, mu_r, bh_file, hys_file):
 
 
 def test_hdiv_command_does_not_offer_fem_iteration_options():
-    """HDiv-VIM owns its solver and convergence contract (radia.vim.Solve).
+    """HDiv-VIM owns its solver and convergence contract (radia.Solve).
 
     The DesignSpec must not expose or send options the route cannot apply,
     and the CLI must reject them instead of ignoring them.

@@ -1,9 +1,10 @@
 """Constitutive-law helpers for the production HDiv-VIM nonlinear solver.
 
-The public nonlinear entry point is :func:`radia.vim.Solve`.  This module
+The public nonlinear entry point is :func:`radia.Solve`.  This module
 contains the constitutive curves and consistent tangent helpers consumed by
 ``radia.vim._solve``; it contains constitutive helpers only.
 """
+import radia
 import warnings
 from math import pi
 
@@ -62,7 +63,7 @@ def _tensor_tangent_cfs(gfH, chi0, Msat, Id):
 _MU0 = 4e-7 * pi
 
 
-def _validate_bh_table(table, *, context="vim.Solve"):
+def _validate_bh_table(table, *, context="radia.Solve"):
     """Validate the public soft-iron ``[[H, B], ...]`` contract.
 
     The nonlinear HDiv law is an origin-anchored, single-valued soft-iron
@@ -90,7 +91,7 @@ def _validate_bh_table(table, *, context="vim.Solve"):
             raise ValueError(f"{label} B values must be non-decreasing")
 
 
-def _bh_table_falling_magnetization(table, *, context="vim.Solve", inverse=True):
+def _bh_table_falling_magnetization(table, *, context="radia.Solve", inverse=True):
     """Warn about, and return, table rows where M = B/mu0 - H falls.
 
     Soft iron has dB/dH >= mu0.  Where a table's slope drops below mu0 the
@@ -264,7 +265,7 @@ def _bh_inverse_data(Harr, Barr):
             last = mval
     Hgrid, Mgrid = Hs[keep], Ms[keep]
     if len(Mgrid) < 2:
-        raise ValueError("vim.Solve: inverse BH table did not produce a monotone M(H) curve")
+        raise ValueError("radia.Solve: inverse BH table did not produce a monotone M(H) curve")
     Hof = PchipInterpolator(Mgrid, Hgrid)                     # |H| given |M|
     Wco = Hof.antiderivative()
     Hder = Hof.derivative()
@@ -329,13 +330,13 @@ class _EnergyMaterialQuadrature:
             name: bh_table for name in self.mesh.GetMaterials()}
         missing = set(self.mesh.GetMaterials()) - set(tables)
         if missing:
-            raise ValueError("vim.Solve: bh_table missing regions %s" % sorted(missing))
+            raise ValueError("radia.Solve: bh_table missing regions %s" % sorted(missing))
         names = list(tables)
         self.curves = []
         for name in names:
             arr = np.asarray(tables[name], dtype=float)
             if arr.ndim != 2 or arr.shape[1] != 2:
-                raise ValueError("vim.Solve: bh_table must contain [[H,B], ...]")
+                raise ValueError("radia.Solve: bh_table must contain [[H,B], ...]")
             self.curves.append(_bh_inverse_funcs(arr[:, 0], arr[:, 1]))
         region = ng.GridFunction(self.space)
         region.Interpolate(self.mesh.MaterialCF({name: i for i, name in enumerate(names)}))
@@ -343,7 +344,7 @@ class _EnergyMaterialQuadrature:
         initial_slopes = {name: float(curve[0](np.array([0.0]))[1][0])
                           for name, curve in zip(names, self.curves)}
         if any(not np.isfinite(value) or value <= 0 for value in initial_slopes.values()):
-            raise ValueError("vim.Solve: inverse BH needs a positive finite zero-field tangent")
+            raise ValueError("radia.Solve: inverse BH needs a positive finite zero-field tangent")
         self.initial_reluctivity = self.mesh.MaterialCF(initial_slopes)
         self.field = self.secant * self.m_field
         # Keep one grid-function evaluation per quadrature point. Extracting
@@ -377,7 +378,7 @@ class _EnergyMaterialQuadrature:
                 energy[selected] = wco(magnitude[selected])
             if not (np.isfinite(energy).all() and np.isfinite(local_secant).all()
                     and np.isfinite(local_differential).all()):
-                raise RuntimeError("vim.Solve: non-finite material quadrature state")
+                raise RuntimeError("radia.Solve: non-finite material quadrature state")
             unit = np.divide(local, magnitude[:, None], out=np.zeros_like(local),
                              where=magnitude[:, None] > 0)
             tensor = (local_secant[:, None, None] * np.eye(3)

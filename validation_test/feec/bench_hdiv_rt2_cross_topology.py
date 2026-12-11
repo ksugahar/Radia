@@ -22,7 +22,7 @@ from ngsolve.meshes import MakeStructured3DMesh
 import numpy as np
 
 import radia
-from radia.vim import Solve
+from radia import Solve
 
 
 _CASES = {

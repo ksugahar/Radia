@@ -16,7 +16,7 @@ pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.csg")
 import ngsolve as ng                                       # noqa: E402
 from netgen.csg import CSGeometry, Sphere, OrthoBrick, Pnt  # noqa: E402
-from radia.vim import Solve              # noqa: E402
+from radia import Solve
 
 _H0 = 1000.0
 

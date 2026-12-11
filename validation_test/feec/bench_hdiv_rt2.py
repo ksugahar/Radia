@@ -26,7 +26,7 @@ from netgen.occ import Box, OCCGeometry, Pnt
 import numpy as np
 
 import radia
-from radia.vim import Solve
+from radia import Solve
 
 
 def _require_compute_host() -> str:

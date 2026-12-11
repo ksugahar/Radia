@@ -582,7 +582,7 @@ def _cpu_solve(path, order, curve_order, **kw):
     with ng.TaskManager():
         mesh = load_vol(path)
         extra = dict(curve_order=2) if curve_order == 2 else {}
-        result = vim.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **extra, **kw)
+        result = radia.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **extra, **kw)
     return np.asarray(result["_m_coefficients"], dtype=np.float64), result
 
 

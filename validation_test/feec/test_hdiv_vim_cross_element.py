@@ -38,6 +38,7 @@ pytest.importorskip("ngsolve")
 import ngsolve as ng                                    # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh         # noqa: E402
 
+import radia
 import radia.vim as vim                                 # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -76,7 +77,7 @@ CASES = [
 def _solve_mavg(mesh_builder):
     with ng.TaskManager():
         mesh = mesh_builder()
-        r = vim.Solve(mesh, MU_R, ng.CoefficientFunction((0.0, 0.0, H0)), order=1)
+        r = radia.Solve(mesh, MU_R, ng.CoefficientFunction((0.0, 0.0, H0)), order=1)
     return float(r["M_avg"][2]), int(r["ndof"]), int(mesh.GetNE(ng.VOL))
 
 

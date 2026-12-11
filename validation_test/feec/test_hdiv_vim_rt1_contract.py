@@ -25,7 +25,8 @@ import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Sphere, OCCGeometry, Pnt  # noqa: E402
 
 import radia  # noqa: E402
-from radia.vim import Solve, MeshSoftIron, DemagOperator, ChargeGram  # noqa: E402
+from radia import Solve
+from radia.vim import MeshSoftIron, DemagOperator, ChargeGram
 
 _HEXT = ng.CoefficientFunction((0, 0, 1e4))
 
@@ -146,7 +147,7 @@ def test_hex_soft_iron_auto_is_hdiv_eligible():
 
 
 def test_vim_solve_accepts_wedge_mesh_directly():
-    """vim.Solve now accepts pure-tet, pure-hex, AND pure-WEDGE/prism (6-vertex) via the C++
+    """radia.Solve now accepts pure-tet, pure-hex, AND pure-WEDGE/prism (6-vertex) via the C++
     wedge-mode charge Gram (2026-07-04, memory hdiv-tet-hex-coupling-pyramid-gated).  A prism-meshed cube
     solves and returns the ~1/3 cube demag factor (the C++ wedge Gram is eig(M_mass^-1 N) in [0,1]:
     0.992/0.998 @ n=2/3 in the de-risk)."""

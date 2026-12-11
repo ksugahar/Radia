@@ -2,12 +2,13 @@
 
 Material energy, gradient and tangent action at a state of known saturation,
 with central finite differences of the device energy and gradient, a near-root
-state, then the whole Newton solve against ``radia.vim.Solve``. The two routes
+state, then the whole Newton solve against ``radia.Solve``. The two routes
 share the charge-Gram near/far profile and quadrature, so this is operator and
 implementation parity, not independent physical accuracy: for that use
 ``validate_nonlinear_sphere.py``. The limits are those of the retired host-route
 checks and are proposed, not adopted.
 """
+import radia
 from pathlib import Path
 import argparse
 import hashlib
@@ -93,7 +94,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     import ngsolve as ng
     from radia.hdiv_gpu import PreparedHDivNonlinear
-    from radia.vim import Solve
+    from radia import Solve
     ng.SetNumThreads(args.threads)
     table = bh_table()
     result = dict(schema="radia.hdiv-device-nonlinear.v1", accepted=False, units="SI",

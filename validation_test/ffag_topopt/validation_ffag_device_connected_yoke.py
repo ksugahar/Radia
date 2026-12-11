@@ -189,7 +189,7 @@ def _nonlinear_case(paths, checked, probes, args):
     keep = apply_cyclic_q2_geometry(ring, args)
     with ng.TaskManager():
         radia.UtiDelAll()
-        cpu_ring = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
+        cpu_ring = radia.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
                              curve_order=2, tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_mean = _mean_tangential_magnetization(cpu_ring, ring)
         cpu_h = np.asarray(radia.Field(cpu_ring, "h", probes, algorithm="direct"), float)
@@ -233,10 +233,10 @@ def _case(cells, args, contracts):
     keep = apply_cyclic_q2_geometry(ring, args), apply_cyclic_q2_geometry(sector, args)
     with ng.TaskManager():
         radia.UtiDelAll()
-        cpu_ring = vim.Solve(ring, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps,
+        cpu_ring = radia.Solve(ring, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps,
                              leaf=args.leaf, curve_order=2, tol=args.solve_tol)
         radia.UtiDelAll()
-        cpu_sector = vim.Solve(sector, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, image_cyclic=args.fold,
+        cpu_sector = radia.Solve(sector, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, image_cyclic=args.fold,
                                cyclic_periodic_boundaries=SEAM, curve_order=2, gram_eps=args.gram_eps, leaf=args.leaf,
                                tol=args.solve_tol)
         cpu_ring_x = np.array(cpu_ring["_m_coefficients"], dtype=float)

@@ -20,7 +20,7 @@ import scipy.sparse as sp
 from ngsolve.meshes import MakeStructured3DMesh
 
 import radia
-from radia.vim import Solve
+from radia import Solve
 from radia import MagnetizationSource
 from radia.vim import _vim as vim_core
 

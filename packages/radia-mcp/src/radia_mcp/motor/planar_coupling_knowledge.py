@@ -13,7 +13,7 @@ SECTIONS: dict[str, str] = {
 Radia uses the HDiv-VIM planar route for soft-iron demag and keeps the
 surrounding planar helpers method-neutral:
 
-- `radia.vim._vim2d` / `radia.vim.Solve`: planar HDiv-VIM soft-iron demag.
+- `radia.vim._vim2d` / `radia.Solve`: planar HDiv-VIM soft-iron demag.
 - `radia.planar_charges`: exterior field, vector potential, Maxwell torque,
   inter-body force, and fixed permanent-magnet source fields.
 - `radia.planar_materials`: B-H tables, per-region material laws, and
@@ -80,7 +80,7 @@ operator stays well-conditioned; failures raise instead of falling back.
 ```python
 import radia.planar_charges as pc
 import radia.planar_eddy as pe
-from radia.vim import Solve
+from radia import Solve
 
 with ngsolve.TaskManager():
     r = Solve(iron_mesh, mu_r=200.0, H_ext=ngsolve.CF((H0, 0.0)))

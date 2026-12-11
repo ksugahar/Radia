@@ -57,8 +57,8 @@ def test_curved_rt2_material_solve_and_field_match_full_model_to_roundoff():
         ho_far_factor=float("inf"),
     )
     with ng.TaskManager():
-        full = vim.Solve(_mirror_pair(True), **kwargs)
-        half = vim.Solve(_mirror_pair(False), image="+x", **kwargs)
+        full = radia.Solve(_mirror_pair(True), **kwargs)
+        half = radia.Solve(_mirror_pair(False), image="+x", **kwargs)
         full_field = radia.Field(full, "h", observations)
         half_field = radia.Field(half, "h", observations)
 

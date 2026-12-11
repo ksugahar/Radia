@@ -60,7 +60,7 @@ of the projected `kelvin_int` trace: 2.8e-7.
 ## Response order (`ctype_order3_pair.py`, `order3_pair.json`)
 
 All engines recomputed on 5.0.1 (the stored `20260908` fields came from an
-older release; drift 1.7e-4 HDiv, 2.4e-4 reduced-A). `vim.Solve` accepts only
+older release; drift 1.7e-4 HDiv, 2.4e-4 reduced-A). `radia.Solve` accepts only
 BDM1/BDM2, so HDiv-MMM stays at BDM2.
 
 | gap-core relative RMS | p = 2 | p = 3 |

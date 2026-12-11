@@ -96,14 +96,14 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
 - `radia.MagnetizationSource(mesh, M_given, order=1|2)` L2-projects fixed/given
   3D magnetization into an independent HDiv space, builds only its C++ charge
   geometry/evaluator (no Gram H-matrix), and exposes a native NGSolve H-field
-  CoefficientFunction.  `vim.Solve(..., magnetization_sources=[...])` assembles
+  CoefficientFunction.  `radia.Solve(..., magnetization_sources=[...])` assembles
   that field into the iron weak form; source coefficients stay immutable and
   PM/iron normal jumps remain representable because their spaces are separate.
 - Prescribed sources cover BDM1/BDM2 TET/HEX/WEDGE, Curve(2), and IMA.
   Planar 2D continues to use `magnets=[(mesh, M), ...]`.
 - The permanent-magnet material ladder is one canonical four-level contract:
   (1) fixed/given `MagnetizationSource`; (2) linear recoil
-  `vim.Solve(mu_r=mu_rec, B_r=B_r, ...)`; (3) simplified
+  `radia.Solve(mu_r=mu_rec, B_r=B_r, ...)`; (3) simplified
   `PlayHysteresisMaterial`; and (4) full B-input `EnergyStopMaterial`.  Do not
   add parallel backend names for these levels.
 - The linear-recoil path accepts a constant or spatial NGSolve `B_r` in tesla

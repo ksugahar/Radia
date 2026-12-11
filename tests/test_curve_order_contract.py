@@ -287,7 +287,7 @@ def test_radia_routes_never_curve_and_straight_order_is_explicit(tmp_path):
 
 
 def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
-    """Guards: vim.Solve / MagnetizationSource refuse an uncurved mesh; the path seam refuses too.
+    """Guards: radia.Solve / MagnetizationSource refuse an uncurved mesh; the path seam refuses too.
 
     Assumes: after a CSG GenerateMesh, a plain Mesh() of a CAD-free .vol (with or without
     trailing text or a fake CSG tail, gzipped or not) is bound to that CSG geometry, and Curve
@@ -322,7 +322,7 @@ def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
             try:
                 with ng.TaskManager():
                     if entry == "solve":
-                        vim.Solve(m, mu_r=100.0, H_ext=H, order=1, curve_order=2)
+                        radia.Solve(m, mu_r=100.0, H_ext=H, order=1, curve_order=2)
                     else:
                         radia.MagnetizationSource(m, (0.0, 0.0, 1.0e5), order=1, curve_order=2)
                 res[entry] = ["ran", m.GetCurveOrder()]
@@ -340,13 +340,13 @@ def test_public_entries_never_curve_a_borrowed_geometry(tmp_path):
         stored = load_vol("q2_nocad.vol")
         before = [ng.Integrate(one, stored, ng.BND), ng.Integrate(one, stored)]
         with ng.TaskManager():
-            vim.Solve(stored, mu_r=100.0, H_ext=H, order=1, curve_order=2)
+            radia.Solve(stored, mu_r=100.0, H_ext=H, order=1, curve_order=2)
         after = [ng.Integrate(one, stored, ng.BND), ng.Integrate(one, stored)]
         res["stored"] = [stored.GetCurveOrder(), max(abs(a/b - 1) for a, b in zip(after, before)), rel(stored)]
         cad = load_vol("occ_flat.vol")
         with ng.TaskManager():
             action = ensure_curve_order(cad, 2, vol_path="occ_flat.vol")["action"]
-            vim.Solve(cad, mu_r=100.0, H_ext=H, order=1, curve_order=2)
+            radia.Solve(cad, mu_r=100.0, H_ext=H, order=1, curve_order=2)
         res["cad"] = [action, cad.GetCurveOrder(), rel(cad)]
         print(json.dumps(res))
     """)

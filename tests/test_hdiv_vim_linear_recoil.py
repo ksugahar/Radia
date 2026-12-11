@@ -31,10 +31,10 @@ def test_linear_recoil_is_exactly_the_shifted_symmetric_hdiv_system(order):
     )
 
     with ng.TaskManager():
-        permanent_magnet = vim.Solve(
+        permanent_magnet = radia.Solve(
             mesh, mu_r=mu_rec, B_r=B_r, H_ext=H_applied, order=order, tol=1.0e-10
         )
-        shifted_linear = vim.Solve(
+        shifted_linear = radia.Solve(
             mesh, mu_r=mu_rec, H_ext=equivalent_H, order=order, tol=1.0e-10
         )
 
@@ -67,7 +67,7 @@ def test_linear_recoil_accepts_spatial_remanence_and_zero_applied_field():
     ))
 
     with ng.TaskManager():
-        result = vim.Solve(mesh, mu_r=1.08, B_r=distributed_B_r, tol=1.0e-9)
+        result = radia.Solve(mesh, mu_r=1.08, B_r=distributed_B_r, tol=1.0e-9)
 
     assert result["_B_r"] is distributed_B_r
     assert np.isfinite(result["_m_coefficients"]).all()
@@ -81,8 +81,8 @@ def test_planar_linear_recoil_uses_the_same_material_law():
     equivalent_H = ng.CoefficientFunction(tuple(B_r)) / (MU0 * (mu_rec - 1.0))
 
     with ng.TaskManager():
-        permanent_magnet = vim.Solve(mesh, mu_r=mu_rec, B_r=B_r)
-        shifted_linear = vim.Solve(mesh, mu_r=mu_rec, H_ext=equivalent_H)
+        permanent_magnet = radia.Solve(mesh, mu_r=mu_rec, B_r=B_r)
+        shifted_linear = radia.Solve(mesh, mu_r=mu_rec, H_ext=equivalent_H)
 
     np.testing.assert_allclose(
         permanent_magnet["m"], shifted_linear["m"], rtol=2.0e-13, atol=1.0e-8
@@ -108,4 +108,4 @@ def test_planar_linear_recoil_uses_the_same_material_law():
 )
 def test_linear_recoil_rejects_ambiguous_material_contracts(kwargs, message):
     with pytest.raises((ValueError, NotImplementedError), match=message):
-        vim.Solve(_hex_mesh(), **kwargs)
+        radia.Solve(_hex_mesh(), **kwargs)

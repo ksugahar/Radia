@@ -1,5 +1,6 @@
 """Prescribed magnetization projected into an independent HDiv source space."""
 
+import radia
 import time
 
 import ngsolve as ng
@@ -35,7 +36,7 @@ class MagnetizationSource:
     ``magnetization`` is L2-projected into a source-owned HDiv space.  The
     resulting normal-continuous field is converted once into an immutable C++
     charge evaluator; no ChargeGram H-matrix is built.  A separate iron mesh
-    and HDiv space must be passed to :func:`vim.Solve`, so a physical jump of
+    and HDiv space must be passed to :func:`radia.Solve`, so a physical jump of
     normal magnetization at a PM/iron interface remains representable.
 
     The caller follows the ordinary NGSolve convention and constructs the

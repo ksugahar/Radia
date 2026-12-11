@@ -45,7 +45,7 @@ excitation = build_ffag_cyclic_hdiv_excitation(
     sector_source, contract,
     periodic_boundaries=("periodic_min", "periodic_max"),
 )
-result = vim.Solve(
+result = radia.Solve(
     sector_mesh,
     **excitation.solve_kwargs(),
     order=2,

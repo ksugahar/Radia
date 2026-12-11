@@ -44,8 +44,9 @@ def test_public_solve_refuses_order_zero():
     import ngsolve as ng
     import pytest
     from ngsolve.meshes import MakeStructured3DMesh
+    import radia
     from radia import vim
     mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1)
     with pytest.raises(ValueError, match="order must be 1"):
         with ng.TaskManager():
-            vim.Solve(mesh, H_ext=ng.CoefficientFunction((0, 0, 1.0e4)), order=0, mu_r=100.0)
+            radia.Solve(mesh, H_ext=ng.CoefficientFunction((0, 0, 1.0e4)), order=0, mu_r=100.0)

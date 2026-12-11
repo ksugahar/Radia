@@ -16,7 +16,7 @@ fes_bdm = HDiv(mesh, order=p)           # BDM, the NGSolve default
 fes_rt  = HDiv(mesh, order=p, RT=True)  # Raviart--Thomas
 ```
 
-Radia's established `vim.Solve`, `PlanarDemagBody`, `MagnetizationSource`,
+Radia's established `radia.Solve`, `PlanarDemagBody`, `MagnetizationSource`,
 nonlinear material, IMA, charge-Gram, and persistent-field production paths
 construct the first form and therefore use **BDM1/BDM2**, not RT1/RT2.
 Historical Radia names and filenames containing `rt1` or `rt2` are legacy
@@ -348,7 +348,7 @@ Primary Python entry points:
 
 - `radia.vim.MeshSoftIron(mesh, mu_r=... | bh_table=...)`
 - `radia.Solve(model, prec, maxiter, method, demag_backend="hdiv")`
-- `radia.vim.Solve(mesh, mu_r=... | bh_table=..., H_ext=..., image=...)`
+- `radia.Solve(mesh, mu_r=... | bh_table=..., H_ext=..., image=...)`
 - `radia.vim.HDivSolver(mesh, order=1|2, ...)` for repeated 3D loads,
   history, and coupled bodies.  It owns the HDiv space and geometry-only
   ChargeGram; result mappings do not contain a reusable-operator token.
@@ -372,7 +372,7 @@ Primary Python entry points:
   fixed segments already use separate MagnetizationSource objects, while
   mutually coupled recoil segments require the multi-body block formulation.
 - `radia.MagnetizationSource(pm_mesh, M_given, order=1|2)` followed by
-  `radia.vim.Solve(iron_mesh, ..., magnetization_sources=[source])` for fixed,
+  `radia.Solve(iron_mesh, ..., magnetization_sources=[source])` for fixed,
   spatially distributed permanent/given magnetization.  The source owns a
   separate HDiv space, is L2-projected once, and exposes `source.field_cf` as
   a native NGSolve CoefficientFunction plus `source.Field(points)` for batch H.
@@ -527,7 +527,7 @@ fractions PARTITION the body and Sculpt builds a CONFORMAL hex interface
 between the regions (shared nodes -- an STL route would have to boolean
 two surfaces).  When the supplied `.vol` carries those region names as
 its materials, `hdiv_vim_demag_eval(mu_r="core=1000,shell=50")` feeds the
-per-region mapping that `vim.Solve` already understands.
+per-region mapping that `radia.Solve` already understands.
 
 Two measurement facts for interpreting multi-material results
 (2026-08-10):
@@ -666,7 +666,7 @@ For reduced models, record:
 
 ## Cyclic (N-fold rotational) images -- the machine-sector reduction
 
-`vim.Solve(..., image_cyclic=N)` folds the other `N-1` poles of a rotationally
+`radia.Solve(..., image_cyclic=N)` folds the other `N-1` poles of a rotationally
 symmetric machine in as ROTATED images about `+z`, so ONE sector reproduces the
 whole ring.  `image_cyclic_alternating=True` gives the alternating N/S pattern
 (even `N` only) -- alternation rides `image_signs` as `(-1)^k` because the surface

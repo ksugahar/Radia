@@ -80,6 +80,7 @@ def run_case(n: int, mode: str) -> dict:
     import numpy as np
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
+    import radia
     import radia.vim as vim
 
     if mode == "naive":
@@ -87,7 +88,7 @@ def run_case(n: int, mode: str) -> dict:
     mapping = _nonlattice_map if mode == "nonlattice" else _lattice_map
     with ng.TaskManager():
         mesh = MakeStructured3DMesh(hexes=True, nx=n, ny=n, nz=n, mapping=mapping)
-        res = vim.Solve(mesh, MU_R, ng.CoefficientFunction((0.0, 0.0, H0)), order=1)
+        res = radia.Solve(mesh, MU_R, ng.CoefficientFunction((0.0, 0.0, H0)), order=1)
 
     return dict(
         N=int(n), mode=mode, ndof=int(res["ndof"]), n_el=int(res["n_el"]),

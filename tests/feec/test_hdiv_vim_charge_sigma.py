@@ -28,6 +28,7 @@ pytest.importorskip("netgen")
 
 from netgen.occ import OCCGeometry, Sphere, Pnt  # noqa: E402
 
+import radia
 from radia import vim  # noqa: E402
 
 
@@ -160,7 +161,7 @@ def test_vim_solve_accepts_explicit_exact_dense_backend():
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(
             Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=0.8))
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=20.0,
             H_ext=ng.CoefficientFunction((0.0, 0.0, 1.0)),

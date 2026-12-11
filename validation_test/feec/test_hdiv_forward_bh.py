@@ -3,7 +3,7 @@ import json
 import numpy as np
 import ngsolve as ng
 from netgen.occ import Sphere, Pnt, OCCGeometry
-from radia.vim import Solve
+from radia import Solve
 
 MU0 = 4e-7 * np.pi
 

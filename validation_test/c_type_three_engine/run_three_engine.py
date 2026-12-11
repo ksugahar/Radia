@@ -285,7 +285,7 @@ def solve_hdiv(
     source_h = radia.FieldCoefficient(coil, "h")
     kwargs = {"bh_table": material} if nonlinear else {"mu_r": float(material)}
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             H_ext=source_h,
             order=order,

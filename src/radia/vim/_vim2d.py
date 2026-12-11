@@ -10,7 +10,7 @@ matrix-free demag operator N = B^T G B.
   from the charge quadrature clouds, and volume-average magnetization.
 * ``maxwell_torque_circle`` -- Maxwell-stress torque on a circle in air (real fields, or complex
   phasors -> the TIME-AVERAGED torque).
-* ``vim.Solve`` -- the shared solve entry with 2D mesh dispatch.
+* ``radia.Solve`` -- the shared solve entry with 2D mesh dispatch.
 
 Validation lineage (2026-07-03, distilled from the planar HDiv-VIM research layer; details in
 memory ``hdiv-vim-tri-quad-motor``): disk deep-saturation vs the analytic fixed point
@@ -24,6 +24,7 @@ direct ``PlanarDemagBody`` use remains parallel and deterministic.
 """
 from __future__ import annotations
 
+import radia
 import numpy as np
 import ngsolve as ng
 import scipy.sparse as sp
@@ -329,7 +330,7 @@ def maxwell_torque_circle(H_total_at, Rc, n=1440, center=(0.0, 0.0)):
 def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=None, order=1, eta=2.0,
                        cg_tol=1e-10, cg_maxit=5000, nl_tol=1e-6, nl_maxit=300,
                        image_masks=None, image_signs=None):
-    """The ``vim.Solve`` 2D dispatch target: single-region planar soft-iron demag solve.
+    """The ``radia.Solve`` 2D dispatch target: single-region planar soft-iron demag solve.
 
     ``magnets`` is an optional list of SEPARATE-body PERMANENT MAGNETS [(pm_mesh, M_fixed), ...]
     whose RIGID field (the shared planar_charges.magnet_field_cf) is added to the applied field before
@@ -343,13 +344,13 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     built ONCE, a rigid rotation of the body is only a new H_ext).  The caller wraps TaskManager.
     """
     if H_ext is None:
-        raise ValueError("vim.Solve: H_ext (2-component CoefficientFunction) is required")
+        raise ValueError("radia.Solve: H_ext (2-component CoefficientFunction) is required")
     if (mu_r is None) == (bh_table is None):
-        raise ValueError("vim.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table "
+        raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table "
                          "(nonlinear)")
     if isinstance(mu_r, dict) or isinstance(bh_table, dict):
         raise NotImplementedError(
-            "vim.Solve: per-region (dict) materials are not wired for the 2D layer yet; "
+            "radia.Solve: per-region (dict) materials are not wired for the 2D layer yet; "
             "the first increment is a single soft-iron region")
     if magnets:
         from radia.planar_charges import magnet_field_cf
@@ -360,7 +361,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     mu_ext = body.project(H_ext)
     if mu_r is not None:
         if not mu_r > 1.0:
-            raise ValueError("vim.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
+            raise ValueError("radia.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
         m = body.solve_linear(mu_r - 1.0, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     else:

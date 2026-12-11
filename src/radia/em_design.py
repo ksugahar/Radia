@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import radia
 from dataclasses import dataclass
 import sys
 
@@ -71,7 +72,7 @@ class EMDesignSpec:
             })
         elif self.method == METHOD_HDIV:
             # HDiv-VIM owns its solver and convergence contract
-            # (radia.vim.Solve); the FEM iteration options do not apply.
+            # (radia.Solve); the FEM iteration options do not apply.
             fields.update({
                 "vol", "coil_script", "material", "sigma", "mu_r",
                 "bh_file", "hys_file", "fes_order", "ima",
@@ -156,7 +157,7 @@ class EMDesignSpec:
             raise ValueError(
                 "HDiv-VIM does not apply the FEM options "
                 + ", ".join(changed)
-                + "; its convergence contract is radia.vim.Solve's. Reset them "
+                + "; its convergence contract is radia.Solve's. Reset them "
                 "or choose the Omega or A-Phi method.")
         stem = self.vol or self.coil_script
         cmd = [

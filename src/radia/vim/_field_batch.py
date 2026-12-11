@@ -18,6 +18,7 @@ one TaskManager region, and selects a quadrupole treecode for sufficiently large
 target-source work.  Flat tet leaves retain the analytic kernel; curved tet
 leaves retain P2 geometry and integrate the BDM1/BDM2 charge polynomial directly.
 """
+import radia
 import hashlib
 import time
 
@@ -117,7 +118,7 @@ def _materialize_field_evaluator(res, tree_options=None):
     if gfM is None:
         raise ValueError(
             "radia.Field: res carries no 'gfM' GridFunction -- pass the dict "
-            "returned by vim.Solve/rad.Solve unmodified.")
+            "returned by radia.Solve/rad.Solve unmodified.")
     if int(res.get("order", -1)) not in (1, 2):
         raise NotImplementedError(
             "radia.Field: production supports HDiv order in {1,2} "
@@ -154,7 +155,7 @@ def _materialize_field_evaluator(res, tree_options=None):
     if gram is None or coefficients is None:
         raise ValueError(
             "radia.Field: result does not carry the configured C++ operator and solution vector; "
-            "pass the current vim.Solve/rad.Solve result unmodified.")
+            "pass the current radia.Solve/rad.Solve result unmodified.")
     evaluator, stats = _create_field_evaluator(
         gram, coefficients, int(res.get("order", 1)))
     res["_field_evaluator"] = evaluator
@@ -199,7 +200,7 @@ def field_from_solution(res, points, algorithm="multipole", *, tree_options=None
     ``rad.Field`` on the write-back elements (the O(h) bumps measured at standoff ~
     element size disappear identically; see the module docstring).
 
-    ``res`` is the dict returned by ``vim.Solve`` / ``rad.Solve`` on a MeshSoftIron
+    ``res`` is the dict returned by ``radia.Solve`` / ``rad.Solve`` on a MeshSoftIron
     (it must carry the ``gfM`` GridFunction; order 1 or 2 on the production topology).
     Iron contribution only:
 
@@ -541,7 +542,7 @@ def vector_potential_coefficient_from_solution(
     if gfM is None:
         raise ValueError(
             "radia.FieldCoefficient: res carries no "
-            "'gfM' GridFunction -- pass the dict returned by vim.Solve/"
+            "'gfM' GridFunction -- pass the dict returned by radia.Solve/"
             "rad.Solve unmodified."
         )
     if construction not in ("auto", "exact", "quadrature"):

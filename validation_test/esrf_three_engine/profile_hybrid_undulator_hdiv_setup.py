@@ -40,6 +40,7 @@ SOURCE_OVERLAY = _configure_source_overlay()
 
 import ngsolve as ng
 import numpy as np
+import radia
 from radia import vim
 from radia.esrf_examples import build_esrf_fixed_magnetization_source
 
@@ -209,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
     started = time.perf_counter()
     with ng.TaskManager():
-        result = vim.Solve(
+        result = radia.Solve(
             mesh,
             mu_r=1000.0,
             H_ext=ng.CoefficientFunction((0.0, 0.0, 0.0)),
