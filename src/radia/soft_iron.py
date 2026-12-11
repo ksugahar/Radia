@@ -77,6 +77,7 @@ class SoftIron:
         self.result = _solve_linear_material(
             self._mesh, self._planar_material, H_external, pm=sources, ngauss=ngauss
         )
+        self._planar_applied_field = tuple(H_external)
         return self.result
 
     def solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
