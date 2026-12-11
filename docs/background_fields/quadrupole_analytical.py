@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Simple test to verify B->H conversion in rad.ObjBckg()
+Simple test to verify B->H conversion in rad.BackgroundField()
 
 Tests that quadrupole background field defined in Tesla is correctly
 converted to H field internally.
@@ -15,7 +15,7 @@ from radia.vim import soft_iron_box
 mm = 1e-3  # 1 mm in meters
 
 print("=" * 70)
-print("ObjBckg B->H Conversion Test")
+print("BackgroundField B->H Conversion Test")
 print("=" * 70)
 
 # Parameters
@@ -25,14 +25,14 @@ print("\nParameters:")
 print(f"  Quadrupole gradient: {gradient} T/m")
 
 # ============================================================================
-# Test 1: Create quadrupole background field using ObjBckg
+# Test 1: Create quadrupole background field using BackgroundField
 # ============================================================================
 
-print("\n[Test 1] Quadrupole Background Field (ObjBckg)")
+print("\n[Test 1] Quadrupole Background Field (BackgroundField)")
 print("-" * 70)
 
 def quadrupole_field_callback(gradient):
-	"""Create quadrupole field callback for radia.ObjBckg.
+	"""Create quadrupole field callback for radia.BackgroundField.
 
 	Returns a callable(pos) -> [Bx, By, Bz] in Tesla.
 	"""
@@ -52,8 +52,8 @@ def quadrupole_field_callback(gradient):
 	return field
 
 quad_field = quadrupole_field_callback(gradient)
-bckg_cf = radia.ObjBckg(quad_field)
-print("  ObjBckg created with quadrupole field")
+bckg_cf = radia.BackgroundField(quad_field)
+print("  BackgroundField created with quadrupole field")
 
 # ============================================================================
 # Test 2: Create simple cubic element
@@ -70,7 +70,7 @@ print(f"  Created {size/mm:.0f}x{size/mm:.0f}x{size/mm:.0f} mm HDiv-VIM soft-iro
 
 # Create container with cube and background field
 container = radia.ObjCnt([cube, bckg_cf])
-print("  Container created with cube + ObjBckg")
+print("  Container created with cube + BackgroundField")
 
 # ============================================================================
 # Test 3: Solve and verify field
@@ -192,7 +192,7 @@ print("\n" + "=" * 70)
 print("Summary")
 print("=" * 70)
 
-print("\n1. ObjBckg callback returns B in Tesla")
+print("\n1. BackgroundField callback returns B in Tesla")
 print("2. Internal conversion: H = B / mu_0 = B x 795774.715459")
 print("3. B/H = mu_0 verified at multiple far-field points and components")
 print("4. Background field correctly applied via callback")

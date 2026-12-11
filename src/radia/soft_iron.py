@@ -130,7 +130,7 @@ class SoftIron:
         Parameters
         ----------
         source : Radia handle | sequence of handles, optional
-            The applied-field object(s) -- a coil container, ``radia.ObjBckg``, a permanent magnet, ...
+            The applied-field object(s) -- a coil container, ``radia.BackgroundField``, a permanent magnet, ...
             Combined with the iron for the solve.  ``None`` = self-demag only (M stays 0 without a source).
         backend : {"auto", "hdiv"}
             ``"auto"`` dispatches to the HDiv-VIM for supported mesh-backed soft iron;

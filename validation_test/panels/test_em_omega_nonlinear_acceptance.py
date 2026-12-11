@@ -48,7 +48,7 @@ class UniformSource:
         return [], None
 
     def to_radia(self):
-        return [radia.ObjBckg(lambda point: [0.0, 0.0, {b0}])]
+        return [radia.BackgroundField(lambda point: [0.0, 0.0, {b0}])]
 
 
 def build_coil():

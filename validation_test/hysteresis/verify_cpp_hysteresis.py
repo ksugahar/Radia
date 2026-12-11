@@ -273,7 +273,7 @@ def test_solver_integration():
     mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, 1e-8)
     radia.MatApl(iron, mat)
 
-    bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+    bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
     container = radia.ObjCnt([iron, bkg])
 
     try:

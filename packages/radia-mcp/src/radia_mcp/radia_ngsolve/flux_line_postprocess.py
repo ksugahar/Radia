@@ -148,7 +148,7 @@ def trace_flux_line(B_func: Callable,
 
     Example:
         >>> import radia
-        >>> obj = radia.ObjBckg(lambda p: [0.0, 0.1, 0.0])
+        >>> obj = radia.BackgroundField(lambda p: [0.0, 0.1, 0.0])
         >>> def B(x, y):
         ...     bx, by, _ = radia.Field(obj, 'b', [x, y, 0.0])
         ...     return (bx, by)

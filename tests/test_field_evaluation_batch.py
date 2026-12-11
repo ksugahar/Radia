@@ -53,7 +53,7 @@ def background(point):
     threads.append(threading.get_ident())
     return [point[0], 0., 0.]
 
-source = radia.ObjCnt([radia.ObjCnt([radia.ObjBckg(background)])])
+source = radia.ObjCnt([radia.ObjCnt([radia.BackgroundField(background)])])
 points = np.column_stack((np.linspace(-.2, .2, 128), np.zeros((128, 2))))
 with ng.TaskManager():
     result = radia.Field(source, 'b', points)

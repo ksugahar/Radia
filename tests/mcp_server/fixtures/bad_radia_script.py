@@ -25,7 +25,7 @@ radia.SetHACApKParams(1e-4, 10, 2.0)
 sys.path.insert(0, 'build/Release')
 
 # Rule: objbckg-needs-callable (CRITICAL)
-bkg = radia.ObjBckg([0, 0, 0.1])
+bkg = radia.BackgroundField([0, 0, 0.1])
 
 if __name__ == "__main__":
     pm = radia.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])

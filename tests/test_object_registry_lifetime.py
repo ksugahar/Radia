@@ -58,13 +58,12 @@ def test_background_callback_releases_native_references():
 
     before = sys.getrefcount(callback)
     ref = weakref.ref(callback)
-    source = radia.ObjBckg(callback)
-    copy = radia.ObjDpl(source)
+    source = radia.BackgroundField(callback)
+    copy = source.Copy()
     try:
         assert sys.getrefcount(callback) == before + 2
     finally:
-        radia.UtiDel(copy)
-        radia.UtiDel(source)
+        del copy, source
     assert sys.getrefcount(callback) == before
     del callback
     gc.collect()

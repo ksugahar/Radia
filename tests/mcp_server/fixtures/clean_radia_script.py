@@ -17,7 +17,7 @@ def main():
     pm = radia.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
     # Background field with callable
-    bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+    bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
 
     # Compute field
     B = radia.Field(pm, "b", [0.02, 0, 0])

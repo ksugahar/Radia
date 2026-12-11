@@ -354,7 +354,7 @@ def lint_radia_script(filepath: str) -> str:
     Lint a single Python script for Radia + NGSolve convention violations.
 
     Radia checks:
-    - ObjBckg called with list instead of callable (CRITICAL)
+    - BackgroundField called with list instead of callable (CRITICAL)
     - Missing UtiDelAll cleanup (HIGH)
     - Removed APIs: FldUnits, FldBatch, old solver params (HIGH)
 
@@ -1380,7 +1380,7 @@ def radia_usage(topic: str = "all") -> str:
             "field"          - rad.Field, batch evaluation, A field
             "removed_apis"   - Removed APIs reference (FldEnr/ObjDivMag/UtiDmp/...)
             "ngsolve"        - FieldCoefficient CF, netgen_mesh_to_radia
-            "background"     - ObjBckg, Biot-Savart source
+            "background"     - BackgroundField, Biot-Savart source
             "ima"            - Image Method of Analysis
             "best_practices" - lab best practices, incl. #11 storing
                                numerical-experiment results as JSON

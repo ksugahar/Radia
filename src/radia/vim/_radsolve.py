@@ -250,7 +250,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
     for iron, reg in zip(irons, registrations):
         _clear_image_field_handles(iron, reg)
 
-    # applied field H_ext = the source members' H field (coils / ObjBckg), as an NGSolve CF
+    # applied field H_ext = the source members' H field (coils / BackgroundField), as an NGSolve CF
     if sources:
         H_ext = radia.FieldCoefficient(radia.ObjCnt(list(sources)), 'h')
     else:
