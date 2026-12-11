@@ -141,8 +141,7 @@ def test_tet_source_near_touching_interface_matches_uniform_cuboid_field():
         [0.2, 0.0, 0.0],
         [0.2, 0.1, 0.1],
     ])
-    analytic_magnet = vim.magnet_box(
-        center=(-0.3, 0.0, 0.0), size=(0.4, 0.4, 0.4), M=magnetization)
+    analytic_magnet = radia.magnet_box((-0.3, 0.0, 0.0), (0.4, 0.4, 0.4), magnetization)
     try:
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:
@@ -160,8 +159,7 @@ def test_prescribed_source_image_reconstructs_full_cuboid_to_roundoff():
     assert source.stats["field_evaluator"]["image_count"] == 1
 
     points = np.array([[0.3, 0.0, 0.0], [0.4, 0.1, 0.05], [-0.3, 0.0, 0.0]])
-    analytic_magnet = vim.magnet_box(
-        center=(0.0, 0.0, 0.0), size=(0.4, 0.4, 0.4), M=magnetization)
+    analytic_magnet = radia.magnet_box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), magnetization)
     try:
         analytic = np.asarray(radia.Field(analytic_magnet, "h", points), float)
     finally:

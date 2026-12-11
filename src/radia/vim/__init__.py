@@ -85,7 +85,6 @@ from ._coupled import (  # noqa: F401
     solve_coupled_hysteresis as _solve_coupled_hysteresis_impl,
     solve_coupled as _solve_coupled_impl,
 )
-from ._shapes import soft_iron_box, soft_iron_hex, magnet_box, magnet_hex  # noqa: F401  (mesh-less-SHAPE intent constructors: soft iron -> HDiv-VIM; PM -> analytic)
 from ._capabilities import HDivCapability, hdiv_capabilities  # noqa: F401
 from ._eddy_hybrid import (  # noqa: F401  (reduced HCurl/T + surface-Omega/SIBC eddy-current VIM primitives)
     SkinDepth,
@@ -248,8 +247,6 @@ for _new, _old in [
 __all__ = [
     "mesh_conformity_report",
     "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
-    "soft_iron_box", "soft_iron_hex",
-    "magnet_box", "magnet_hex",
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "CoupledBody", "SolveCoupled",

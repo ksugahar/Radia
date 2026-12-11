@@ -1,13 +1,4 @@
-"""radia.vim mesh-less-SHAPE intent constructors: soft_iron_box / soft_iron_hex -> auto -> HDiv-VIM.
-
-Item (b) of the HDiv-only gate (CLAUDE.md DIRECTION 2026-07-04): the mesh-less soft-iron capability is KEPT
-via intent constructors that STRUCTURE-MESH a simple shape (subdivided structured hex mesh) and register it
-through radia.SoftIron, so radia.Solve auto-routes it to the FEEC HDiv-VIM (RT1). The returned
-container IS the sub-mesh, so radia.Field reflects the resolved per-sub-element M (no write-back plumbing).
-
-VALIDATED 2026-07-05: box demag 0.33284 (== the earlier full-hex HDiv ground truth), box==hex(box corners)
-to 0.0 (trilinear CHEXA order correct), nonlinear bh_table path works.
-"""
+"""Structured Netgen mesh and Radia hexahedron validation for 3D magnetostatics."""
 import math
 
 import numpy as np
@@ -27,17 +18,44 @@ H0 = 1.0e4
 PROBE = [0.0, 0.0, 3 * A]
 
 
+def _centered_cube(nsub, z_center=0.0):
+    from ngsolve.meshes import MakeStructured3DMesh
+
+    return MakeStructured3DMesh(
+        hexes=True, nx=nsub, ny=nsub, nz=nsub,
+        mapping=lambda x, y, z: (2*A*(x-0.5), 2*A*(y-0.5), z_center+2*A*(z-0.5)),
+    )
+
+
+def _mapped_hexahedron_mesh(vertices, nsub):
+    from ngsolve.meshes import MakeStructured3DMesh
+
+    corners = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+                        [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]])
+    vertices = np.asarray(vertices, dtype=float)
+
+    def map_vertex(x, y, z):
+        x, y, z = (np.asarray(axis, dtype=float) for axis in (x, y, z))
+        point = np.zeros(x.shape + (3,))
+        for vertex, (i, j, k) in zip(vertices, corners, strict=True):
+            weight = (x if i else 1-x) * (y if j else 1-y) * (z if k else 1-z)
+            point += weight[..., None] * vertex
+        return point[..., 0], point[..., 1], point[..., 2]
+
+    return MakeStructured3DMesh(hexes=True, nx=nsub, ny=nsub, nz=nsub, mapping=map_vertex)
+
+
 def test_soft_iron_box_auto_routes_to_hdiv():
-    """soft_iron_box -> radia.Solve auto -> HDiv-VIM (dict return with demag), cube demag ~1/3, Mz_avg
+    """Structured hex mesh -> radia.Solve auto -> HDiv-VIM (dict return with demag), cube demag ~1/3, Mz_avg
     matches a direct full-hex HDiv solve; radia.Field reflects the resolved field."""
     radia._test_reset_registry()
     with ng.TaskManager():
-        cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
+        cont = radia.SoftIron(_centered_cube(4), mu_r=MU_R).container
         from radia.vim import _radsolve
         assert _radsolve.is_hdiv_eligible(cont)       # mesh-backed hex sub-mesh -> HDiv-eligible
         res = radia.Solve(radia.Compound([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
         B = np.array(radia.Field(cont, 'b', PROBE), float)
-    assert isinstance(res, dict) and "demag" in res, "soft_iron_box did not auto-route to the HDiv-VIM"
+    assert isinstance(res, dict) and "demag" in res, "Mesh-backed cube did not auto-route to the HDiv-VIM"
     assert 0.30 < res["demag"] < 0.36, f"box demag {res['demag']:.4f} not ~1/3 (energy demag)"
     # Mz_avg matches the direct full-hex HDiv ground truth (~36111) to a few %
     assert 3.4e4 < res["M_avg"][2] < 3.8e4, f"box Mz_avg {res['M_avg'][2]:.1f} out of band"
@@ -46,28 +64,28 @@ def test_soft_iron_box_auto_routes_to_hdiv():
 
 
 def test_soft_iron_hex_box_corners_equals_box():
-    """soft_iron_hex given the 8 corners of the SAME box == soft_iron_box -- locks the trilinear CHEXA
+    """The trilinear map of the eight cube vertices matches its direct mesh; this locks the CHEXA
     corner ordering (a twisted order would change the mesh -> a different demag)."""
     radia._test_reset_registry()
     with ng.TaskManager():
-        box = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
+        box = radia.SoftIron(_centered_cube(4), mu_r=MU_R).container
         rb = radia.Solve(radia.Compound([box, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
         radia._test_reset_registry()
         verts = [[-A, -A, -A], [A, -A, -A], [A, A, -A], [-A, A, -A],
                  [-A, -A, A], [A, -A, A], [A, A, A], [-A, A, A]]
-        hexi = vim.soft_iron_hex(verts, mu_r=MU_R, nsub=4)
+        hexi = radia.SoftIron(_mapped_hexahedron_mesh(verts, 4), mu_r=MU_R).container
         rh = radia.Solve(radia.Compound([hexi, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
     assert abs(rh["demag"] - rb["demag"]) < 1e-3, \
-        f"soft_iron_hex(box corners) demag {rh['demag']:.5f} != soft_iron_box {rb['demag']:.5f} (trilinear order?)"
+        f"Trilinear cube demag {rh['demag']:.5f} != direct cube {rb['demag']:.5f} (trilinear order?)"
     radia._test_reset_registry()
 
 
 def test_soft_iron_box_nonlinear():
-    """soft_iron_box with a bh_table (nonlinear) auto-routes to the HDiv-VIM energy-Newton path."""
+    """The mesh-backed cube with a B-H table (nonlinear) auto-routes to the HDiv-VIM energy-Newton path."""
     radia._test_reset_registry()
     BH = [[0, 0], [100, 0.5], [1000, 1.2], [10000, 1.8], [100000, 2.0]]
     with ng.TaskManager():
-        cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), bh_table=BH, nsub=3)
+        cont = radia.SoftIron(_centered_cube(3), bh_table=BH).container
         res = radia.Solve(radia.Compound([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * 5 * H0])]), 1e-6, 2000, 0)
     assert isinstance(res, dict) and res.get("nonlinear") is True, "box bh_table did not run the nonlinear HDiv path"
     assert res["M_avg"][2] > 1.0e5, f"nonlinear box Mz_avg {res['M_avg'][2]:.1f} too small (expect saturated)"
@@ -75,15 +93,14 @@ def test_soft_iron_box_nonlinear():
 
 
 def test_soft_iron_box_input_validation():
-    """Fail-loud (No-Fallbacks) on bad input: both/neither of mu_r/bh_table, non-positive size."""
+    """Material input must be complete, and an element must have eight vertices."""
+    mesh = _centered_cube(4)
+    with pytest.raises(ValueError, match="EXACTLY ONE"):
+        radia.Solve(radia.SoftIron(mesh), H_external=(0.0, 0.0, 0.0))
     with pytest.raises(ValueError):
-        vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A))                 # neither
-    with pytest.raises(ValueError):
-        vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=1000, bh_table=[[0, 0], [1, 1]])
-    with pytest.raises(ValueError):
-        vim.soft_iron_box(center=(0, 0, 0), size=(0.0, 2 * A, 2 * A), mu_r=1000)          # non-positive size
-    with pytest.raises(ValueError):
-        vim.soft_iron_hex(np.zeros((4, 3)), mu_r=1000)                                    # not 8x3
+        radia.SoftIron(mesh, mu_r=1000, bh_table=[[0, 0], [1, 1]])
+    with pytest.raises(ValueError, match="requires exactly 8 vertices"):
+        radia.Hexahedron(np.zeros((4, 3)).tolist(), [0, 0, 0])
 
 
 # --------------------------------------------------------------------------------------------------
@@ -134,32 +151,31 @@ def test_image_masks_numpy_robust():
 def test_magnet_box_field():
     """magnet_box builds a uniform PERMANENT-MAGNET box (radia.magnet_box) with an analytic external field."""
     radia._test_reset_registry()
-    mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
+    mag = radia.magnet_box((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
     B = np.array(radia.Field(mag, 'b', [0, 0, 3 * A]), float)
     assert abs(B[2]) > 1e-3, f"magnet_box PM field Bz {B[2]:.2e} implausibly small"
     radia._test_reset_registry()
 
 
 def test_magnet_drives_soft_iron_via_hdiv():
-    """A magnet_box (PM source) + soft_iron_box in one container: radia.Solve auto-routes the iron to the
+    """A magnet_box (PM source) and mesh-backed iron in one container: radia.Solve auto-routes the iron to the
     HDiv-VIM with the magnet's field as the applied H_ext; the iron magnetizes (non-zero M)."""
     from radia.vim import _radsolve
     radia._test_reset_registry(); _radsolve.clear_registry()
     with ng.TaskManager():
-        mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
-        iron = vim.soft_iron_box(center=(0, 0, 4 * A), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=3)
+        mag = radia.magnet_box((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
+        iron = radia.SoftIron(_centered_cube(3, z_center=4*A), mu_r=MU_R).container
         res = radia.Solve(radia.Compound([iron, mag]), 1e-6, 2000, 0)             # auto: iron -> HDiv, PM = source
-    assert isinstance(res, dict) and "demag" in res, "PM + soft_iron_box did not route to the HDiv-VIM"
+    assert isinstance(res, dict) and "demag" in res, "PM and mesh-backed iron did not route to the HDiv-VIM"
     assert abs(res["M_avg"][2]) > 10.0, f"iron did not magnetize in the PM field (Mz_avg {res['M_avg'][2]:.1f})"
     radia._test_reset_registry(); _radsolve.clear_registry()
 
 
 def test_magnet_input_validation():
-    """Fail-loud (No-Fallbacks) on bad PM input: non-positive size, non-8x3 hex vertices."""
-    with pytest.raises(ValueError):
-        vim.magnet_box(center=(0, 0, 0), size=(0.0, A, A), M=(0, 0, 1.0))     # non-positive size
-    with pytest.raises(ValueError):
-        vim.magnet_hex(np.zeros((4, 3)), M=(0, 0, 1.0))                        # not 8x3
+    """A fixed-magnet element must have eight vertices."""
+    with pytest.raises(ValueError, match="requires exactly 8 vertices"):
+        radia.Hexahedron(np.zeros((4, 3)).tolist(), [0, 0, 1.0])
+
 
 
 def test_hex_mixed_symmetric_antisymmetric_image_planes():
