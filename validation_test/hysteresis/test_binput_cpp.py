@@ -158,7 +158,7 @@ def test_cpp_binput_newton_solve():
 
     B_EXT = 0.1  # Tesla
     bkg = radia.BackgroundField(lambda p: [0, 0, B_EXT])
-    container = radia.ObjCnt([iron, bkg])
+    container = radia.Compound([iron, bkg])
 
     n_elem = len(elements)
     total_dof = iron.ndof
@@ -225,7 +225,7 @@ def test_cpp_hysteresis_loop():
     has_nan = False
     for step_idx, B_ext in enumerate(B_steps):
         bkg = radia.BackgroundField(lambda p, b=B_ext: [0, 0, b])
-        container = radia.ObjCnt([iron, bkg])
+        container = radia.Compound([iron, bkg])
 
         try:
             result = radia.Solve(container, 1e-4, 200, 0)
@@ -265,7 +265,7 @@ def test_cpp_binput_hantila_solve():
 
     B_EXT = 0.1  # Tesla
     bkg = radia.BackgroundField(lambda p: [0, 0, B_EXT])
-    container = radia.ObjCnt([iron, bkg])
+    container = radia.Compound([iron, bkg])
 
     n_elem = len(elements)
     total_dof = iron.ndof
@@ -333,7 +333,7 @@ def test_cpp_hantila_hysteresis_loop():
         t_total = 0.0
         for B_ext in B_steps:
             bkg = radia.BackgroundField(lambda p, b=B_ext: [0, 0, b])
-            container = radia.ObjCnt([iron, bkg])
+            container = radia.Compound([iron, bkg])
             try:
                 t0 = time.time()
                 radia.Solve(container, 1e-4, max_iter, 0)

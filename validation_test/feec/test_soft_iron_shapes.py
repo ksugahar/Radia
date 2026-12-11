@@ -35,7 +35,7 @@ def test_soft_iron_box_auto_routes_to_hdiv():
         cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
         from radia.vim import _radsolve
         assert _radsolve.is_hdiv_eligible(cont)       # mesh-backed hex sub-mesh -> HDiv-eligible
-        res = radia.Solve(radia.ObjCnt([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
+        res = radia.Solve(radia.Compound([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
         B = np.array(radia.Field(cont, 'b', PROBE), float)
     assert isinstance(res, dict) and "demag" in res, "soft_iron_box did not auto-route to the HDiv-VIM"
     assert 0.30 < res["demag"] < 0.36, f"box demag {res['demag']:.4f} not ~1/3 (energy demag)"
@@ -51,12 +51,12 @@ def test_soft_iron_hex_box_corners_equals_box():
     radia.UtiDelAll()
     with ng.TaskManager():
         box = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=4)
-        rb = radia.Solve(radia.ObjCnt([box, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
+        rb = radia.Solve(radia.Compound([box, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
         radia.UtiDelAll()
         verts = [[-A, -A, -A], [A, -A, -A], [A, A, -A], [-A, A, -A],
                  [-A, -A, A], [A, -A, A], [A, A, A], [-A, A, A]]
         hexi = vim.soft_iron_hex(verts, mu_r=MU_R, nsub=4)
-        rh = radia.Solve(radia.ObjCnt([hexi, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
+        rh = radia.Solve(radia.Compound([hexi, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])]), 1e-6, 2000, 0)
     assert abs(rh["demag"] - rb["demag"]) < 1e-3, \
         f"soft_iron_hex(box corners) demag {rh['demag']:.5f} != soft_iron_box {rb['demag']:.5f} (trilinear order?)"
     radia.UtiDelAll()
@@ -68,7 +68,7 @@ def test_soft_iron_box_nonlinear():
     BH = [[0, 0], [100, 0.5], [1000, 1.2], [10000, 1.8], [100000, 2.0]]
     with ng.TaskManager():
         cont = vim.soft_iron_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), bh_table=BH, nsub=3)
-        res = radia.Solve(radia.ObjCnt([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * 5 * H0])]), 1e-6, 2000, 0)
+        res = radia.Solve(radia.Compound([cont, radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * 5 * H0])]), 1e-6, 2000, 0)
     assert isinstance(res, dict) and res.get("nonlinear") is True, "box bh_table did not run the nonlinear HDiv path"
     assert res["M_avg"][2] > 1.0e5, f"nonlinear box Mz_avg {res['M_avg'][2]:.1f} too small (expect saturated)"
     radia.UtiDelAll()
@@ -148,7 +148,7 @@ def test_magnet_drives_soft_iron_via_hdiv():
     with ng.TaskManager():
         mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
         iron = vim.soft_iron_box(center=(0, 0, 4 * A), size=(2 * A, 2 * A, 2 * A), mu_r=MU_R, nsub=3)
-        res = radia.Solve(radia.ObjCnt([iron, mag]), 1e-6, 2000, 0)             # auto: iron -> HDiv, PM = source
+        res = radia.Solve(radia.Compound([iron, mag]), 1e-6, 2000, 0)             # auto: iron -> HDiv, PM = source
     assert isinstance(res, dict) and "demag" in res, "PM + soft_iron_box did not route to the HDiv-VIM"
     assert abs(res["M_avg"][2]) > 10.0, f"iron did not magnetize in the PM field (Mz_avg {res['M_avg'][2]:.1f})"
     radia.UtiDelAll(); _radsolve.clear_registry()

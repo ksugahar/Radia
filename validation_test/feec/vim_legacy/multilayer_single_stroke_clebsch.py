@@ -70,7 +70,7 @@ def _boustrophedon(radia):
 def _same_handed_stack(radia):
     """M SAME-handed helices (the naive multi-layer; each carries axial lead I
     -> net M*I, uncancelled)."""
-    return radia.ObjCnt([radia.FilamentCurrent(_layer_pts(R0 + m * DR, +1), I)
+    return radia.Compound([radia.FilamentCurrent(_layer_pts(R0 + m * DR, +1), I)
                        for m in range(M)])
 
 

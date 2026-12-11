@@ -129,7 +129,7 @@ def test_rad_solve_demag_backend_hdiv_on_hex():
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(4), mu_r=MU_R)
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
-    top = radia.ObjCnt([iron, src])
+    top = radia.Compound([iron, src])
     with ng.TaskManager():
         radia.Solve(top, 1e-6, 3000, 0, demag_backend="hdiv")    # explicit hdiv on hex -> now solves
     M = np.array(iron.magnetization, float)             # hdiv-solved M written back to the elements
@@ -148,7 +148,7 @@ def test_rad_solve_auto_on_hex_uses_hdiv():
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(3), mu_r=MU_R)
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
-    top = radia.ObjCnt([iron, src])
+    top = radia.Compound([iron, src])
     with ng.TaskManager():
         res = radia.Solve(top, 1e-6, 3000, 0)
 
@@ -169,7 +169,7 @@ def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(2), mu_r=MU_R, order=2)
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
-    top = radia.ObjCnt([iron, src])
+    top = radia.Compound([iron, src])
     with ng.TaskManager():
         res = radia.Solve(top, 1e-7, 3000, 0)
 

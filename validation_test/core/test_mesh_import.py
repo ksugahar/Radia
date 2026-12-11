@@ -352,7 +352,7 @@ class TestMeshImportSolver(unittest.TestCase):
         H_ext = 1000.0  # A/m
         B_ext = MU_0 * H_ext
         ext_field = radia.BackgroundField(lambda p: [0, 0, B_ext])
-        grp = radia.ObjCnt([container, ext_field])
+        grp = radia.Compound([container, ext_field])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):
             radia.Solve(grp, 0.001, 100, 1, demag_backend="hdiv")
@@ -371,7 +371,7 @@ class TestMeshImportSolver(unittest.TestCase):
         polyhedra = [radia.Hexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]
         cube_hex = radia.Compound(polyhedra)
         cube_hex.mat = radia.LinearMaterial(mu_r)
-        grp_hex = radia.ObjCnt([cube_hex, radia.BackgroundField(lambda p: [0, 0, B_ext])])
+        grp_hex = radia.Compound([cube_hex, radia.BackgroundField(lambda p: [0, 0, B_ext])])
 
         with self.assertRaisesRegex(ValueError, "mesh-backed soft iron"):
             radia.Solve(grp_hex, 0.001, 100, 1, demag_backend="hdiv")
@@ -408,7 +408,7 @@ class TestMethodComparison(unittest.TestCase):
                 hex_verts = [nodes[i] for i in hex_idx]
                 obj = radia.Hexahedron(hex_verts, magnetization)
                 hex_objs.append(obj)
-            cube_hex = radia.ObjCnt(hex_objs)
+            cube_hex = radia.Compound(hex_objs)
             H_hex = radia.Field(cube_hex, 'h', center)
             N_hex = -H_hex[2] / magnetization[2]
             err_hex = abs(N_hex - N_theoretical) / N_theoretical * 100
@@ -430,7 +430,7 @@ class TestMethodComparison(unittest.TestCase):
                 tet_verts = [nodes[i] for i in tet_idx]
                 obj = radia.Tetrahedron(tet_verts, magnetization)
                 tet_objs.append(obj)
-            cube_tet = radia.ObjCnt(tet_objs)
+            cube_tet = radia.Compound(tet_objs)
             H_tet = radia.Field(cube_tet, 'h', center)
             N_tet = -H_tet[2] / magnetization[2]
             err_tet = abs(N_tet - N_theoretical) / N_theoretical * 100

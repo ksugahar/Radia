@@ -108,7 +108,7 @@ class TestCoilRadiaField:
             .set_cross_section(10*mm, 10*mm)
             .add_straight(100*mm))
         objs = coil.to_radia()
-        container = radia.ObjCnt(objs)
+        container = radia.Compound(objs)
         B_cf = radia.FieldCoefficient(container, 'b')
         assert B_cf.dim == 3
 
@@ -122,7 +122,7 @@ class TestCoilRadiaField:
             .set_cross_section(10*mm, 10*mm)
             .add_straight(100*mm))
         objs = coil.to_radia()
-        container = radia.ObjCnt(objs)
+        container = radia.Compound(objs)
         H_cf = radia.FieldCoefficient(container, 'h')
         assert H_cf.dim == 3
 
@@ -137,7 +137,7 @@ class TestCoilRadiaField:
             .set_cross_section(0.005, 0.005)
             .add_arc(R, 360))
         objs = coil.to_radia()
-        container = radia.ObjCnt(objs)
+        container = radia.Compound(objs)
 
         # B at center of loop: mu_0 * I / (2R) for thin loop
         B_analytical = MU_0 * 1000 / (2 * R)
@@ -168,7 +168,7 @@ class TestOmegaReducedLinear:
             .set_cross_section(0.003, 0.003)
             .add_arc(R_coil, 360))
         objs = coil.to_radia()
-        container = radia.ObjCnt(objs)
+        container = radia.Compound(objs)
         H_s = radia.FieldCoefficient(container, 'h')
         B_s = radia.FieldCoefficient(container, 'b')
 
@@ -234,7 +234,7 @@ class TestAFormulationLinear:
             .set_cross_section(0.003, 0.003)
             .add_arc(0.03, 360))
         objs = coil.to_radia()
-        container = radia.ObjCnt(objs)
+        container = radia.Compound(objs)
         B_s = radia.FieldCoefficient(container, 'b')
 
         sphere = Sphere(Pnt(0, 0, 0), 0.08)

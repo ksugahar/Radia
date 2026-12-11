@@ -140,7 +140,7 @@ def test_hex_soft_iron_auto_is_hdiv_eligible():
     with ng.TaskManager():
         hexm = MakeStructured3DMesh(hexes=True, nx=3, ny=3, nz=3, mapping=mp)
     iron = MeshSoftIron(hexm, mu_r=1000.0)
-    top = radia.ObjCnt([iron])
+    top = radia.Compound([iron])
     assert _radsolve.is_hdiv_eligible(top)
     radia.UtiDelAll()
 

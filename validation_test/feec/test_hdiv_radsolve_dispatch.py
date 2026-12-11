@@ -43,7 +43,7 @@ def test_radsolve_hdiv_equals_direct():
 
     iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0
-    cont = radia.ObjCnt([iron, bkg])
+    cont = radia.Compound([iron, bkg])
     # No set_demag_backend: a mesh-backed TET soft iron (MeshSoftIron) auto-routes to HDiv-VIM RT1.
     with ng.TaskManager():
         res = radia.Solve(cont, 1e-6, 1000, 0)
@@ -74,7 +74,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
             [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
     obj = radia.Hexahedron([[c * 0.005 for c in v] for v in hexv], [0, 0, 0])
     obj.mat = radia.LinearMaterial(1000.0)
-    cont = radia.ObjCnt([obj])
+    cont = radia.Compound([obj])
     assert not _radsolve.is_registered(cont)        # mesh-less -> not HDiv-registered
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 100, 0)
@@ -107,7 +107,7 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
             vim.MeshSoftIron(meshes[1], mu_r=80.0),
         ]
         background = radia.BackgroundField(lambda _p: [0.0, 0.0, MU0*H0])
-        top = radia.ObjCnt([*irons, background])
+        top = radia.Compound([*irons, background])
         result = radia.Solve(top, 1.0e-6, 1000, 0)
 
     assert result["hdiv_body_count"] == 2

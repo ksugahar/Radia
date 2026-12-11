@@ -54,7 +54,7 @@ def _rings(radia, n):
         th = np.linspace(0, 2 * math.pi, 72, endpoint=True)
         o.append(radia.FilamentCurrent(
             [[R * math.cos(a), R * math.sin(a), float(z)] for a in th], I))
-    return radia.ObjCnt(o)
+    return radia.Compound(o)
 
 
 def _helix(radia, n, ns=72):
@@ -77,7 +77,7 @@ def _rings_rungs(radia, n):
     for k in range(n - 1):
         o.append(radia.FilamentCurrent(
             [[R, 0.0, float(zs[k])], [R, 0.0, float(zs[k + 1])]], I))
-    return radia.ObjCnt(o)
+    return radia.Compound(o)
 
 
 def _fld(radia, obj, pts):

@@ -63,7 +63,7 @@ def main():
         mapping=lambda x, y, z: (x-0.5, y-0.5, z-0.5))
     iron = vim.MeshSoftIron(mesh, mu_r=1000.0)
     source = radia.BackgroundField(lambda _point: [0.0, 0.0, 4.0e-7*np.pi*1.0e4])
-    model = radia.ObjCnt([iron, source])
+    model = radia.Compound([iron, source])
     solve_started = time.perf_counter()
     with ng.TaskManager():
         result = radia.Solve(model, 1.0e-6, 2000, 0)

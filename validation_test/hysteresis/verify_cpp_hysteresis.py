@@ -274,7 +274,7 @@ def test_solver_integration():
     iron.mat = mat
 
     bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
-    container = radia.ObjCnt([iron, bkg])
+    container = radia.Compound([iron, bkg])
 
     try:
         result = radia.Solve(container, 0.001, 100, 1)

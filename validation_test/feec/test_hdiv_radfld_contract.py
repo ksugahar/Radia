@@ -57,7 +57,7 @@ def _radia_container_from_mesh_M(mesh, M):
             objs.append(radia.Hexahedron(verts, mag))
         else:
             raise AssertionError(f"unsupported element with {len(verts)} vertices")
-    return radia.ObjCnt(objs)
+    return radia.Compound(objs)
 
 
 def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
@@ -68,7 +68,7 @@ def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
     with ng.TaskManager():
         mesh = _hexbox(-A, A, -A, A, -A, A, 3, 3, 3)
         iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
-        top = radia.ObjCnt([iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
+        top = radia.Compound([iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
         res = radia.Solve(top, 1e-6, 2000, 0)
         bcollapsed = _field(_radia_container_from_mesh_M(mesh, res["M"]))
         bgot = _field(iron)
@@ -90,7 +90,7 @@ def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
     with ng.TaskManager():
         half_mesh = _hexbox(-A, A, -A, A, 0.0, A, 2, 2, 1)
         half_iron = vim.MeshSoftIron(half_mesh, mu_r=MU_R)
-        top = radia.ObjCnt([half_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
+        top = radia.Compound([half_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
         half_res = radia.Solve(top,
                              1e-6, 2000, 0, image="-z")
         b_half = _field(half_iron)
@@ -143,13 +143,13 @@ def test_hdiv_image_radfld_matches_unconstrained_explicit_full_to_roundoff():
     with ng.TaskManager():
         full_mesh = _hexbox(-A, A, -A, A, -A, A, 1, 1, 2)
         full_iron = vim.MeshSoftIron(full_mesh, mu_r=MU_R)
-        full_top = radia.ObjCnt([full_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
+        full_top = radia.Compound([full_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
         radia.Solve(full_top, 1e-6, 2000, 0)
         b_full = _field(full_iron)
 
         half_mesh = _hexbox(-A, A, -A, A, 0.0, A, 1, 1, 1)
         half_iron = vim.MeshSoftIron(half_mesh, mu_r=MU_R)
-        half_top = radia.ObjCnt([half_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
+        half_top = radia.Compound([half_iron, radia.BackgroundField(lambda _p: [0.0, 0.0, MU0 * H0])])
         radia.Solve(half_top, 1e-6, 2000, 0, image="-z")
         b_half = _field(half_iron)
 
