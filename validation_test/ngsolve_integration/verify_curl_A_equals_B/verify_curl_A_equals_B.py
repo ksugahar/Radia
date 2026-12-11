@@ -13,7 +13,7 @@ This demonstrates the correct usage of radia.FieldCoefficient for vector potenti
 and magnetic field evaluation in NGSolve finite element spaces.
 
 IMPLEMENTATION STATUS (2025-12-31):
-Vector potential A is now implemented for ALL ObjHexahedron/ObjTetrahedron elements
+Vector potential A is now implemented for ALL ObjHexahedron/Tetrahedron elements
 using FACE INTEGRATION (not dipole approximation).
 
 The implementation computes:
@@ -37,7 +37,7 @@ due to Radia's internal coordinate handling).
 
 Author: Radia Development Team
 Date: 2025-12-13
-Updated: 2025-12-31 (Implemented face-based A field for all ObjHexahedron/ObjTetrahedron elements)
+Updated: 2025-12-31 (Implemented face-based A field for all ObjHexahedron/Tetrahedron elements)
 """
 import sys
 import os
@@ -322,7 +322,7 @@ with TaskManager():
     print('  - NGSolve curl() operator to compute curl(A)')
     print()
     print('IMPLEMENTATION STATUS (2025-12-27):')
-    print('  Vector potential A is now implemented for ObjHexahedron/ObjTetrahedron')
+    print('  Vector potential A is now implemented for ObjHexahedron/Tetrahedron')
     print('  permanent magnets using the analytical formula from radTRecMag.')
     print()
     print('  The A values are correctly computed for ObjHexahedron.')

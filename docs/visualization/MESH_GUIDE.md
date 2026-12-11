@@ -35,9 +35,9 @@ Volume elements -- tetrahedra, hexahedra, wedges -- fill the interior of a 3-D d
 
 | Element Type | GMSH Element | Radia API | Use Case |
 |----------|---------|----------|------|
-| Tetrahedron | Tet4 | `ObjTetrahedron()` | Complex shapes |
+| Tetrahedron | Tet4 | `Tetrahedron()` | Complex shapes |
 | Hexahedron | Hex8 | `ObjHexahedron()` | Structured grid |
-| Wedge/Prism | Wedge6 | `ObjWedge()` | Transition elements |
+| Wedge/Prism | Wedge6 | `Prism()` | Transition elements |
 
 **GMSH generation**:
 ```python

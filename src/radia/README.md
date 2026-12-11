@@ -73,9 +73,9 @@ from netgen_mesh_import import (
 )
 ```
 
-**ObjTetrahedron API (推奨):**
+**Tetrahedron API (推奨):**
 
-v1.4.0以降、`ObjTetrahedron` を使用すると面定義を省略できます。
+v1.4.0以降、`Tetrahedron` を使用すると面定義を省略できます。
 
 ```python
 import radia
@@ -93,7 +93,7 @@ vertices = [
 ]
 
 # 四面体オブジェクトを作成 (面は自動生成)
-obj = radia.ObjTetrahedron(vertices, [0, 0, 0])
+obj = radia.Tetrahedron(vertices, [0, 0, 0])
 
 # 材料を適用
 chi = 999  # mu_r = 1000
@@ -135,7 +135,7 @@ M_avg_z = np.mean([m[2] for m in M_list])
 
 **重要な注意事項:**
 
-1. **1-indexed**: Radia の内部 `ObjPolyhdr` API は **1-indexed** の面定義を要求します (Python では `ObjHexahedron`/`ObjTetrahedron` を使用)
+1. **1-indexed**: Radia の内部 `ObjPolyhdr` API は **1-indexed** の面定義を要求します (Python では `ObjHexahedron`/`Tetrahedron` を使用)
 2. **単位**: Radia always uses meters - 座標はメートル単位にする
 3. **ObjM の戻り値**: コンテナに対する `ObjM` は `[[center1, M1], [center2, M2], ...]` を返す
 

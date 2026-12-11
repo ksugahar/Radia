@@ -23,8 +23,8 @@ Example::
     B  = radia.Field(pm, 'b', [0, 0, 0.03])                                 # no Solve needed
 
 General (non-box) permanent magnets do not need a helper -- build the element directly with the
-magnetization in the constructor: ``radia.ObjHexahedron(verts, M)`` / ``radia.ObjTetrahedron(verts, M)`` /
-``radia.ObjWedge(verts, M)`` (fixed-M surface-charge elements; all evaluate the exact open
+magnetization in the constructor: ``radia.ObjHexahedron(verts, M)`` / ``radia.Tetrahedron(verts, M)`` /
+``radia.Prism(verts, M)`` (fixed-M surface-charge elements; all evaluate the exact open
 boundary field with no Solve).
 """
 import radia
