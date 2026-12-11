@@ -12,6 +12,8 @@ from radia_mcp.radia_ngsolve.rules import (
     check_matsatisofrm_multiple_lists,
     check_magnetization_looks_tesla,
     check_cp932_stdout_rewrap,
+    check_objbckg_no_lambda,
+    check_manual_registry_cleanup,
     ALL_RULES,
 )
 
@@ -98,5 +100,32 @@ def test_cp932_stdout_rewrap_flagged():
 def test_rules_registered():
     for r in (check_solve_result_bad_index, check_objarccur_missing_axis,
               check_matsatisofrm_multiple_lists, check_magnetization_looks_tesla,
-              check_cp932_stdout_rewrap):
+              check_cp932_stdout_rewrap, check_objbckg_no_lambda,
+              check_manual_registry_cleanup):
         assert r in ALL_RULES
+
+
+# ── Background field: removed name and list argument ──
+def test_background_field_list_flagged():
+    f = _h(check_objbckg_no_lambda, "ext = radia.BackgroundField([0, 0, 1.0])")
+    assert [x["rule"] for x in f] == ["objbckg-needs-callable"], f
+
+
+def test_removed_objbckg_flagged():
+    f = _h(check_objbckg_no_lambda, "ext = radia.ObjBckg(lambda p: [0, 0, 1.0])")
+    assert [x["rule"] for x in f] == ["objbckg-needs-callable"], f
+
+
+def test_background_field_callable_ok():
+    assert _h(check_objbckg_no_lambda,
+              "ext = radia.BackgroundField(lambda p: [0, 0, 1.0])") == []
+
+
+# ── Manual registry cleanup ──
+def test_utidelall_flagged():
+    f = _h(check_manual_registry_cleanup, "radia.UtiDelAll()\nradia.UtiDel(obj)")
+    assert [x["rule"] for x in f] == ["manual-registry-cleanup"] * 2, f
+
+
+def test_dropping_references_ok():
+    assert _h(check_manual_registry_cleanup, "del magnet\n# radia.UtiDelAll()") == []
