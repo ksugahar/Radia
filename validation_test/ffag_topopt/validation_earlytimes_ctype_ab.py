@@ -425,11 +425,11 @@ def run_case(options, iron_maxh):
                 pole_half_width_m=options.pole_half_width,
             )
             coil = build_coil(options.current)
-            iron = vim.MeshSoftIron(
+            iron = radia.SoftIron(
                 iron_mesh,
                 bh_table=load_bh_table(),
                 order=1,
-            )
+            ).container
             model = radia.ObjCnt([iron, coil])
             solution = radia.Solve(model)
         solve_wall = time.perf_counter() - solve_started

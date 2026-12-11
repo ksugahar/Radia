@@ -1,7 +1,7 @@
 """The demag-backend API: Radia soft iron uses FEEC HDiv-VIM.
 
 Default is "auto": mesh-BACKED pure TET / HEX / WEDGE soft iron
-(radia.vim.MeshSoftIron) is eligible for FEEC HDiv-VIM BDM1. Permanent-magnet
+(radia.SoftIron) is eligible for FEEC HDiv-VIM BDM1. Permanent-magnet
 field-only objects are unaffected. The
 mesh-backed HDiv routing is locked by validation_test/feec/test_hdiv_radsolve_dispatch.py."""
 import math
@@ -87,11 +87,11 @@ def test_meshless_hex_soft_iron_rejected():
 
 
 def _mesh_backed_top(mesh, ng):
-    from radia.vim import MeshSoftIron
+    import radia
 
     radia.UtiDelAll()
     with ng.TaskManager():
-        iron = MeshSoftIron(mesh, mu_r=20.0)
+        iron = radia.SoftIron(mesh, mu_r=20.0).container
     return radia.Compound([iron])
 
 
@@ -138,7 +138,7 @@ def test_mesh_backed_wedge_is_hdiv_auto_eligible():
 def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
     ng = pytest.importorskip("ngsolve")
     from ngsolve.meshes import MakeStructured3DMesh
-    from radia.vim import MeshSoftIron, _radsolve
+    from radia.vim import _radsolve
 
     radia.UtiDelAll()
     meshes = [
@@ -149,7 +149,7 @@ def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
         for shift in (-0.02, 0.02)
     ]
     with ng.TaskManager():
-        irons = [MeshSoftIron(mesh, mu_r=20.0) for mesh in meshes]
+        irons = [radia.SoftIron(mesh, mu_r=20.0).container for mesh in meshes]
     top = radia.Compound(irons)
 
     assert _radsolve.registered_iron_count(top) == 2

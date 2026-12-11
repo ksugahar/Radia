@@ -200,7 +200,7 @@ def field_from_solution(res, points, algorithm="multipole", *, tree_options=None
     ``rad.Field`` on the write-back elements (the O(h) bumps measured at standoff ~
     element size disappear identically; see the module docstring).
 
-    ``res`` is the dict returned by ``radia.Solve`` / ``rad.Solve`` on a MeshSoftIron
+    ``res`` is the dict returned by ``radia.Solve`` / ``rad.Solve`` on a SoftIron
     (it must carry the ``gfM`` GridFunction; order 1 or 2 on the production topology).
     Iron contribution only:
 

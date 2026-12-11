@@ -51,10 +51,10 @@ Public API (NGSolve-aligned validated solve primitives):
 Permanent-magnet levels are canonical: (1) MagnetizationSource fixed/given M,
 (2) Solve with recoil mu_r+B_r, (3) PlayHysteresisMaterial, and
 (4) EnergyStopMaterial.  They are physical model levels, not compatibility aliases.
-  MeshSoftIron(mesh, mu_r=/bh_table=, order=1|2) / VolSoftIron(path, mu_r=/bh_table=, order=1|2)
+  radia.SoftIron(mesh_or_path, mu_r=/bh_table=, order=1|2)
       -> method-layer constructors for mesh-backed Radia soft iron.  For ordinary user code prefer the
          user-intent API `rad.SoftIron(geometry, mu_r=...).solve(...)`.  When `rad.Solve(..., image=...)`
-          is used on a MeshSoftIron, `rad.Field(iron, ...)` evaluates the solved BDM field and its reflected
+          is used on a SoftIron, `rad.Field(iron, ...)` evaluates the solved BDM field and its reflected
           IMA contributions directly; `M_avg_reduced` is the
          reduced-domain diagnostic and `M_avg` is the physical full-domain average.  Unconstrained explicit
          full-solve `rad.Field` parity is a separate 10-eps validation target, not a percent-level tolerance.
@@ -79,10 +79,6 @@ from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_s
 from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; radia.Solve dispatches here)
     PlanarDemagBody,
     maxwell_torque_circle,
-)
-from ._radsolve import (  # noqa: F401  (.vol/mesh -> both-backend iron)
-    soft_iron_from_mesh as _mesh_soft_iron_impl,
-    soft_iron_from_vol as _vol_soft_iron_impl,
 )
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
@@ -233,22 +229,6 @@ def ChargeGram(*args, **kwargs):
     return _charge_gram_impl(*args, **kwargs)
 
 
-def MeshSoftIron(*args, **kwargs):
-    """Build a mesh-backed Radia soft iron container from an NGSolve mesh.
-
-    User-facing workflows should usually use ``rad.SoftIron(mesh, ...)``.
-    """
-    return _mesh_soft_iron_impl(*args, **kwargs)
-
-
-def VolSoftIron(*args, **kwargs):
-    """Build a mesh-backed Radia soft iron container from a Netgen ``.vol`` file.
-
-    User-facing workflows should usually use ``rad.SoftIron(path, ...)``.
-    """
-    return _vol_soft_iron_impl(*args, **kwargs)
-
-
 def SolveCoupled(*args, **kwargs):
     """Mutually coupled independent HDiv bodies with cached ChargeGrams."""
     return _solve_coupled_impl(*args, **kwargs)
@@ -261,8 +241,6 @@ def SolveCoupledHysteresis(*args, **kwargs):
 
 for _new, _old in [
     (ChargeGram, _charge_gram_impl),
-    (MeshSoftIron, _mesh_soft_iron_impl),
-    (VolSoftIron, _vol_soft_iron_impl),
     (SolveCoupled, _solve_coupled_impl),
     (SolveCoupledHysteresis, _solve_coupled_hysteresis_impl),
 ]:
@@ -275,7 +253,6 @@ for _new, _old in [
 __all__ = [
     "mesh_conformity_report",
     "HDivSolver", "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
-    "MeshSoftIron", "VolSoftIron",
     "PlanarDemagBody", "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",

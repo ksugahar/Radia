@@ -28,7 +28,7 @@ import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
 from radia import Solve
-from radia.vim import MeshSoftIron
+import radia
 from radia.vim._vim import (  # noqa: E402
     _Q2_LATTICE_2D,
     _Q2_LATTICE_3D,
@@ -128,7 +128,7 @@ def test_rad_solve_demag_backend_hdiv_on_hex():
     -> radia.Solve and SOLVES (no TET-only raise), writing per-element M back to the iron handles."""
     radia.UtiDelAll()
     with ng.TaskManager():
-        iron = MeshSoftIron(_cube(4), mu_r=MU_R)
+        iron = radia.SoftIron(_cube(4), mu_r=MU_R).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
     top = radia.Compound([iron, src])
     with ng.TaskManager():
@@ -142,12 +142,12 @@ def test_rad_solve_demag_backend_hdiv_on_hex():
 
 
 def test_rad_solve_auto_on_hex_uses_hdiv():
-    """The wrapper path with the production default: radia.Solve(auto) on HEX MeshSoftIron returns the
+    """The wrapper path with the production default: radia.Solve(auto) on HEX SoftIron returns the
     HDiv-VIM result dict and writes per-element M back."""
     radia.UtiDelAll()
     radia.set_demag_backend("auto")
     with ng.TaskManager():
-        iron = MeshSoftIron(_cube(3), mu_r=MU_R)
+        iron = radia.SoftIron(_cube(3), mu_r=MU_R).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
     top = radia.Compound([iron, src])
     with ng.TaskManager():
@@ -168,7 +168,7 @@ def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     radia.UtiDelAll()
     radia.set_demag_backend("auto")
     with ng.TaskManager():
-        iron = MeshSoftIron(_cube(2), mu_r=MU_R, order=2)
+        iron = radia.SoftIron(_cube(2), mu_r=MU_R, order=2).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
     top = radia.Compound([iron, src])
     with ng.TaskManager():

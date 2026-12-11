@@ -2,7 +2,7 @@
 
 Item (b) of the HDiv-only gate (CLAUDE.md DIRECTION 2026-07-04): the mesh-less soft-iron capability is KEPT
 via intent constructors that STRUCTURE-MESH a simple shape (subdivided structured hex mesh) and register it
-through vim.MeshSoftIron, so radia.Solve auto-routes it to the FEEC HDiv-VIM (RT1). The returned
+through radia.SoftIron, so radia.Solve auto-routes it to the FEEC HDiv-VIM (RT1). The returned
 container IS the sub-mesh, so radia.Field reflects the resolved per-sub-element M (no write-back plumbing).
 
 VALIDATED 2026-07-05: box demag 0.33284 (== the earlier full-hex HDiv ground truth), box==hex(box corners)
