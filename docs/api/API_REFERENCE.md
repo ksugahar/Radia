@@ -1554,23 +1554,19 @@ P_magnetic = (omega * mu_0 * mu"_r / 2) * integral |H|^2 dV
 
 ## Transformations
 
-### TrfTrsl - Translation
+### Transformations
 
 ```python
-radia.TrfTrsl(obj, [dx, dy, dz])
+translation = radia.Translation([dx, dy, dz])
+rotation = radia.Rotation([x, y, z], [nx, ny, nz], angle)
+obj.Transform(translation * rotation)
+obj.Move([dx, dy, dz])
+obj.Rotate([x, y, z], [nx, ny, nz], angle)
+obj.Mirror([x, y, z])
 ```
 
-### TrfRot - Rotation
-
-```python
-radia.TrfRot(obj, [x, y, z], [nx, ny, nz], angle)
-```
-
-### TrfOrnt - Apply Transformation
-
-```python
-radia.TrfOrnt(obj, trf)  # Apply transformation to orient object
-```
+Composition creates a new transformation and applies the right operand first.
+Mirror reflects through the specified point.
 
 ### Image Symmetry (IMA)
 

@@ -2,16 +2,16 @@
 Unit tests for radtransform.cpp - Transformation operations
 
 Tests transformation creation and application:
-- Translation (TrfTrsl)
-- Rotation (TrfRot)
-- Combined transformations (TrfCmbL)
-- Transformation application (TrfOrnt)
+- Translation (Translation)
+- Rotation (Rotation)
+- Combined transformations (composition)
+- Transformation application (Transform)
 
-TrfOrnt(obj, tr) MOVES the field source: subsequent field evaluations see the
+Transform(obj, tr) MOVES the field source: subsequent field evaluations see the
 object at the transformed position (classic Radia semantics; the field of the
 moved object, not an extra copy).  Until 2026-07-10 polyhedron elements
 (Hexahedron etc., incl. radia.magnet_box) silently IGNORED their transform
-list, which is why older revisions of this file claimed TrfOrnt "adds a
+list, which is why older revisions of this file claimed Transform "adds a
 symmetry copy" -- that description matched the bug, not the intended
 behavior.  See tests/test_radiafield_transformed_container.py for the full
 regression suite of that fix.
@@ -34,11 +34,11 @@ class TestTranslation:
 		radia.UtiDelAll()
 
 		# Create translation vector (in meters)
-		tr = radia.TrfTrsl([0.010, 0.020, 0.030])
-		assert tr > 0, "Translation should have valid index"
+		tr = radia.Translation([0.010, 0.020, 0.030])
+		assert isinstance(tr, radia.Transformation), "Translation must return an owning transformation"
 
 	def test_apply_translation(self):
-		"""TrfOrnt translation moves the source: the field at the translated
+		"""Transform translation moves the source: the field at the translated
 		observation point equals the field of a magnet built at the
 		translated position."""
 		radia.UtiDelAll()
@@ -49,16 +49,16 @@ class TestTranslation:
 
 		radia.UtiDelAll()
 
-		# Magnet at origin, then TrfOrnt-translated by the same offset
+		# Magnet at origin, then Transform-translated by the same offset
 		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
-		radia.TrfOrnt(mag, radia.TrfTrsl([0, 0, 0.05]))
+		mag.Move([0, 0, 0.05])
 		H_moved = radia.Field(mag, 'h', [0.05, 0, 0.05])
 
 		assert np.linalg.norm(np.subtract(H_moved, H_ref)) <= \
 			1e-10 * np.linalg.norm(H_ref)
 
 	def test_multiple_translations(self):
-		"""Two successive TrfOrnt translations compose (total offset)."""
+		"""Two successive Transform translations compose (total offset)."""
 		radia.UtiDelAll()
 
 		mag_ref = radia.magnet_box([0.010, 0.020, 0], [0.01, 0.01, 0.01],
@@ -68,8 +68,8 @@ class TestTranslation:
 		radia.UtiDelAll()
 
 		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
-		radia.TrfOrnt(mag, radia.TrfTrsl([0.010, 0, 0]))
-		radia.TrfOrnt(mag, radia.TrfTrsl([0, 0.020, 0]))
+		mag.Move([0.010, 0, 0])
+		mag.Move([0, 0.020, 0])
 
 		H = radia.Field(mag, 'h', [0.010, 0.020, 0.030])
 		assert len(H) == 3
@@ -85,11 +85,11 @@ class TestRotation:
 		radia.UtiDelAll()
 
 		# Rotation around z-axis by 90 degrees
-		tr = radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi/2)
-		assert tr > 0
+		tr = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi/2)
+		assert isinstance(tr, radia.Transformation)
 
 	def test_apply_rotation_90deg(self):
-		"""TrfOrnt 90-degree rotation moves the source: the rotated model
+		"""Transform 90-degree rotation moves the source: the rotated model
 		reproduces the field of a magnet built directly at the rotated
 		position/orientation."""
 		radia.UtiDelAll()
@@ -102,14 +102,14 @@ class TestRotation:
 
 		# Magnet along x-axis with x-magnetization, rotated +90deg about z
 		mag = radia.magnet_box([0.01, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
-		radia.TrfOrnt(mag, radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi / 2))
+		mag.Rotate([0, 0, 0], [0, 0, 1], np.pi / 2)
 		H_rot = radia.Field(mag, 'h', [0, 0.015, 0])
 
 		assert np.linalg.norm(np.subtract(H_rot, H_ref)) <= \
 			1e-9 * np.linalg.norm(H_ref)
 
 	def test_rotation_180deg(self):
-		"""TrfOrnt 180-degree rotation about z moves the magnet to -x."""
+		"""Transform 180-degree rotation about z moves the magnet to -x."""
 		radia.UtiDelAll()
 
 		mag_ref = radia.magnet_box([-0.010, 0, 0], [0.005, 0.005, 0.005],
@@ -119,8 +119,8 @@ class TestRotation:
 		radia.UtiDelAll()
 
 		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
-		tr = radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi)
-		radia.TrfOrnt(mag, tr)
+		tr = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi)
+		mag.Transform(tr)
 
 		H = radia.Field(mag, 'h', [-0.015, 0, 0])
 		assert len(H) == 3
@@ -134,8 +134,8 @@ class TestRotation:
 		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 
 		# Rotate around point [0.010, 0, 0] (magnet center)
-		tr = radia.TrfRot([0.010, 0, 0], [0, 0, 1], np.pi/2)
-		radia.TrfOrnt(mag, tr)
+		tr = radia.Rotation([0.010, 0, 0], [0, 0, 1], np.pi/2)
+		mag.Transform(tr)
 
 		# Verify field computation succeeds
 		H = radia.Field(mag, 'h', [0.010, 0, 0.020])
@@ -146,21 +146,21 @@ class TestCombinedTransformations:
 	"""Test combining multiple transformations"""
 
 	def test_combine_two_translations(self):
-		"""Test TrfCmbL with two translations: creation succeeds and the
+		"""Test composition with two translations: creation succeeds and the
 		combined transform can be applied and evaluated."""
 		radia.UtiDelAll()
 
 		# Create two translations (in meters)
-		tr1 = radia.TrfTrsl([0.010, 0, 0])
-		tr2 = radia.TrfTrsl([0, 0.020, 0])
+		tr1 = radia.Translation([0.010, 0, 0])
+		tr2 = radia.Translation([0, 0.020, 0])
 
 		# Combine them
-		tr_combined = radia.TrfCmbL(tr1, tr2)
-		assert tr_combined > 0
+		tr_combined = tr2 * tr1
+		assert isinstance(tr_combined, radia.Transformation)
 
 		# Apply to magnet (moves the source by the combined offset)
 		mag = radia.magnet_box([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
-		radia.TrfOrnt(mag, tr_combined)
+		mag.Transform(tr_combined)
 
 		# Verify field computation succeeds
 		H = radia.Field(mag, 'h', [0.010, 0.020, 0.020])
@@ -172,35 +172,25 @@ class TestCombinedTransformations:
 		radia.UtiDelAll()
 
 		# First rotate, then translate (in meters)
-		tr_rot = radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi/2)
-		tr_trsl = radia.TrfTrsl([0.050, 0, 0])
+		tr_rot = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi/2)
+		tr_trsl = radia.Translation([0.050, 0, 0])
 
 		# Combine
-		tr_combined = radia.TrfCmbL(tr_rot, tr_trsl)
+		tr_combined = tr_trsl * tr_rot
 
 		# Apply to magnet (moves the source)
 		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
-		radia.TrfOrnt(mag, tr_combined)
+		mag.Transform(tr_combined)
 
 		# Verify field computation succeeds
 		H = radia.Field(mag, 'h', [0.050, 0.010, 0])
 		assert len(H) == 3
 
-	# test_multiply_transformation REMOVED (2026-01-31)
-	# TrfMlt has been removed - use IMA symmetry instead
-	# See docs/solver/IMA_SYMMETRY_DESIGN.md for the correct approach
-
-
-# TestInversion REMOVED (2026-03-06)
-# TrfInv() takes no arguments in current API - it creates an identity/inversion
-# transform, not an inverse of a specific transform handle. The previous test
-# incorrectly passed a transform handle to TrfInv().
-
 
 class TestTransformationOnGroups:
 	"""Test transformations applied to groups (containers).
 
-	TrfOrnt on a group moves ALL members together; field evaluation applies
+	Transform on a group moves ALL members together; field evaluation applies
 	the group transform to the observation point / field without mutating
 	any member (thread-safe for batch evaluation -- see
 	tests/test_radiafield_transformed_container.py).
@@ -214,15 +204,15 @@ class TestTransformationOnGroups:
 		                       [0, 0, 954930])
 		mag2r = radia.magnet_box([0.010, 0.050, 0], [0.005, 0.005, 0.005],
 		                       [0, 0, 954930])
-		group_ref = radia.ObjCnt([mag1r, mag2r])
+		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0.005, 0.050, 0.020])
 
 		radia.UtiDelAll()
 
 		mag1 = radia.magnet_box([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
 		mag2 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
-		group = radia.ObjCnt([mag1, mag2])
-		radia.TrfOrnt(group, radia.TrfTrsl([0, 0.050, 0]))
+		group = radia.Compound([mag1, mag2])
+		group.Move([0, 0.050, 0])
 
 		H = radia.Field(group, 'h', [0.005, 0.050, 0.020])
 		assert len(H) == 3
@@ -235,15 +225,15 @@ class TestTransformationOnGroups:
 
 		mag1r = radia.magnet_box([0, 0.010, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		mag2r = radia.magnet_box([0, 0.020, 0], [0.005, 0.005, 0.005], [0, 1, 0])
-		group_ref = radia.ObjCnt([mag1r, mag2r])
+		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0, 0.015, 0])
 
 		radia.UtiDelAll()
 
 		mag1 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		mag2 = radia.magnet_box([0.020, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
-		group = radia.ObjCnt([mag1, mag2])
-		radia.TrfOrnt(group, radia.TrfRot([0, 0, 0], [0, 0, 1], np.pi/2))
+		group = radia.Compound([mag1, mag2])
+		group.Rotate([0, 0, 0], [0, 0, 1], np.pi/2)
 
 		H = radia.Field(group, 'h', [0, 0.015, 0])
 		assert len(H) == 3
@@ -251,13 +241,6 @@ class TestTransformationOnGroups:
 			1e-9 * np.linalg.norm(H_ref)
 
 
-# TestTransformationSymmetry REMOVED (2026-01-31)
-# TrfMlt has been removed - use IMA symmetry instead
-# See docs/solver/IMA_SYMMETRY_DESIGN.md for the correct approach
-#
-# For symmetric structures (quadrupole, arrays), use:
-# 1. Explicit element creation (recommended)
-# 2. IMA symmetry for plane symmetry with SetIMASymmetry() and BuildIMAMatrix()
 
 
 if __name__ == "__main__":

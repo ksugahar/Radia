@@ -256,9 +256,8 @@ def fem_build_coil(beta_rad=0.0):
     (a z-plane pair adds Bz on the mid-plane).  Explicit construction keeps this
     validation geometry independent of the CoilBuilder.mirror() implementation;
     mirror() itself is covered by tests/test_coil_builder_mirror.py.  Do not wrap
-    the container with radia.TrfOrnt: radia.FieldCoefficient on a
-        TrfOrnt-wrapped container crashes with 0xC0000374 heap corruption
-    (plain containers assemble fine).
+    the container in a separate transform. The reference geometry places each
+    loop explicitly.
     """
     import radia
     radia.UtiDelAll()

@@ -1,5 +1,5 @@
 """
-Regression tests: field evaluation on TrfOrnt-transformed containers/elements
+Regression tests: field evaluation on transformed containers/elements
 and FieldCoefficient CoefficientFunction evaluation during NGSolve assembly.
 
 Locks the 2026-07-10/11 fixes for two native-crash mechanisms (0xC0000374 /
@@ -8,10 +8,10 @@ Locks the 2026-07-10/11 fixes for two native-crash mechanisms (0xC0000374 /
 1. radTGroup::B_genComp propagated the group's transforms by MUTATING every
    child's g3dListOfTransform (push_front + restore).  The batch field
    kernel (radia.Field with an (N,3) array) evaluates points from parallel
-   TaskManager threads, so a TrfOrnt-wrapped container corrupted the heap.
+   TaskManager threads, so a transformed container corrupted the heap.
    Groups now inherit the non-mutating radTg3d::B_genComp (NestedFor_B).
    The same fix removed radTPolyhedron::B_genComp, which silently IGNORED
-   the element's own transform list (TrfOrnt on a hexahedron evaluated the
+   the element's own transform list (Transform on a hexahedron evaluated the
    untransformed field).
 
 2. RadiaFieldCF::Evaluate round-tripped through Python radia.Field, whose batch
@@ -45,7 +45,7 @@ ROT_ANGLE = -0.349  # rad, about +z
 
 
 def _build_current_container():
-	"""Container of TrfOrnt-positioned current elements (CoilBuilder-style)."""
+	"""Container of transformed current elements (CoilBuilder-style)."""
 	objs = []
 	bar1 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
 	bar1.Move([0.08, 0.0, 0.03])
@@ -94,7 +94,7 @@ def _run_subprocess(script):
 
 
 class TestBatchFldTransformedContainer:
-	"""Batch radia.Field on a TrfOrnt-wrapped container (the crash path).
+	"""Batch radia.Field on a transformed container (the crash path).
 
 	Runs in a subprocess: before the 2026-07-10 fix this died with
 	0xC0000374 / 0xC0000005 inside the batch ParallelFor.
@@ -169,7 +169,7 @@ print("BATCH-TRF-OK maxrel=%.3e scale=%.6e" % (err, scale))
 
 
 class TestRadiaFieldCFTransformedContainer:
-	"""FieldCoefficient CoefficientFunction on a TrfOrnt-wrapped container.
+	"""FieldCoefficient CoefficientFunction on a transformed container.
 
 	The original crash site: NGSolve LinearForm assembly batch-evaluates the
 	CF, which delegates to radia.Field batch.  Runs in a subprocess.
@@ -243,8 +243,8 @@ print("CF-TRF-OK |f|=%.6e" % nrm)
 		assert "CF-TRF-OK" in res.stdout
 
 
-class TestTrfOrntPolyhedronApplied:
-	"""TrfOrnt on a polyhedron element must move its field (it was silently
+class TestTransformPolyhedronApplied:
+	"""Transform on a polyhedron element must move its field (it was silently
 	ignored by the removed radTPolyhedron::B_genComp override).
 
 	Single-point evaluations are serial and safe in-process.
@@ -256,7 +256,7 @@ class TestTrfOrntPolyhedronApplied:
 		probe = np.array([0.02, 0.003, 0.015])
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
 		shift = np.array([0.05, 0.0, 0.0])
-		radia.TrfOrnt(mag, radia.TrfTrsl(shift.tolist()))
+		mag.Move(shift.tolist())
 		B_moved = np.asarray(radia.Field(mag, "b", (probe + shift).tolist()))
 		_assert_vec_close(B_moved, B_orig, 1e-10,
 		                  "translated hexahedron field does not follow the element")
@@ -269,7 +269,7 @@ class TestTrfOrntPolyhedronApplied:
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
 		angle = 0.5 * np.pi
 		R = _rotation_matrix([0, 0, 1], angle)
-		radia.TrfOrnt(mag, radia.TrfRot([0, 0, 0], [0, 0, 1], angle))
+		mag.Rotate([0, 0, 0], [0, 0, 1], angle)
 		B_rot = np.asarray(radia.Field(mag, "b", (R @ probe).tolist()))
 		_assert_vec_close(B_rot, R @ B_orig, 1e-10,
 		                  "rotated hexahedron field mismatch")
@@ -279,11 +279,11 @@ class TestTrfOrntPolyhedronApplied:
 		radia.UtiDelAll()
 		mag1 = radia.magnet_box([0, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
 		mag2 = radia.magnet_box([0.02, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
-		cnt = radia.ObjCnt([mag1, mag2])
+		cnt = radia.Compound([mag1, mag2])
 		probe = np.array([0.01, 0.005, 0.02])
 		B_orig = np.asarray(radia.Field(cnt, "b", probe.tolist()))
 		shift = np.array([0.0, 0.06, 0.0])
-		radia.TrfOrnt(cnt, radia.TrfTrsl(shift.tolist()))
+		cnt.Move(shift.tolist())
 		B_moved = np.asarray(radia.Field(cnt, "b", (probe + shift).tolist()))
 		_assert_vec_close(B_moved, B_orig, 1e-10,
 		                  "translated container field does not follow the container")

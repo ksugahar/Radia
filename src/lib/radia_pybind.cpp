@@ -5525,63 +5525,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
           "Set object magnetization.");
 
     // ========================================================================
-    // Transformations
-    // ========================================================================
-
-    m.def("TrfTrsl", &radia_transform::TrfTrsl,
-          py::arg("vector"),
-          R"pbdoc(
-              Create translation transformation.
-
-              Args:
-                  vector: Translation vector [vx, vy, vz]
-
-              Returns:
-                  Transformation handle
-          )pbdoc");
-
-    m.def("TrfRot", &radia_transform::TrfRot,
-          py::arg("point"), py::arg("vector"), py::arg("phi"),
-          R"pbdoc(
-              Create rotation transformation.
-
-              Args:
-                  point: Point on rotation axis [x, y, z]
-                  vector: Rotation axis vector [vx, vy, vz]
-                  phi: Rotation angle in radians
-
-              Returns:
-                  Transformation handle
-          )pbdoc");
-
-    // TrfPlSym REMOVED (2026-01-31) - Use IMA symmetry instead
-
-    m.def("TrfInv", &radia_transform::TrfInv,
-          "Create inversion transformation (point reflection through origin).");
-
-    m.def("TrfCmbL", &radia_transform::TrfCmbL,
-          py::arg("orig_trf"), py::arg("trf"),
-          "Combine transformations: orig_trf = trf * orig_trf (left multiply).");
-
-    m.def("TrfCmbR", &radia_transform::TrfCmbR,
-          py::arg("orig_trf"), py::arg("trf"),
-          "Combine transformations: orig_trf = orig_trf * trf (right multiply).");
-
-    // TrfMlt REMOVED (2026-01-31) - Use IMA symmetry instead
-    // The shared-DOF approach was fundamentally incompatible with independent face coefficients.
-
-    m.def("TrfOrnt", [](py::object obj, int transform) {
-        const int result = radia_transform::TrfOrnt(SourceKey(obj), transform);
-        if (py::isinstance<Object>(obj)) return obj;
-        return py::cast(result);
-    },
-          py::arg("obj"), py::arg("trf"),
-          "Apply transformation to orient object (modifies in place).");
-
-    // TrfZerPara REMOVED (2026-01-31) - Use IMA symmetry instead
-    // TrfZerPerp REMOVED (2026-01-31) - Use IMA symmetry instead
-
-    // ========================================================================
     // Extended Materials
     // ========================================================================
 
