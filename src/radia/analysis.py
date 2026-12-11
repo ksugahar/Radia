@@ -397,49 +397,6 @@ class PEECAnalysisSolver(AnalysisSolver):
 
         self._is_built = False
 
-    def compute_loop_star_from_topology(self, incidence_matrix: np.ndarray):
-        """
-        Compute Loop-Star transformation from mesh incidence matrix.
-
-        The incidence matrix A (n_nodes x n_edges) encodes mesh topology.
-        Loop-Star decomposition uses spanning tree analysis:
-        - Tree edges -> Star (irrotational) basis
-        - Co-tree edges -> Loop (solenoidal) basis
-
-        Parameters:
-            incidence_matrix: Node-edge incidence matrix A
-
-        Returns:
-            T_LS: Loop-Star transformation matrix [n_edges x (n_loops + n_stars)]
-        """
-        A = np.asarray(incidence_matrix)
-        n_nodes, n_edges = A.shape
-
-        # Number of independent loops (Euler formula)
-        # n_loops = n_edges - n_nodes + n_connected_components
-        # For simply connected mesh: n_loops = n_edges - n_nodes + 1
-
-        # Find spanning tree using graph algorithm
-        # Tree edges define Star basis, co-tree edges define Loop basis
-
-        # Simplified implementation: use rank analysis
-        # Rank of A = n_nodes - n_connected_components
-        rank_A = np.linalg.matrix_rank(A)
-        n_tree = rank_A  # Tree edges (Star)
-        n_cotree = n_edges - n_tree  # Co-tree edges (Loop)
-
-        # For full implementation, need to:
-        # 1. Find spanning tree edges (using BFS/DFS)
-        # 2. Build Loop basis from fundamental cycles
-        # 3. Build Star basis from tree gradients
-
-        # Placeholder: return identity (no transformation)
-        # Full implementation requires mesh topology from conductor solver
-        self._n_loops = n_cotree
-        self._n_stars = n_tree
-
-        return np.eye(n_edges)  # Identity for now
-
     def build(self) -> bool:
         """Build the PRIMA-reduced series model from the PEEC matrices.
 
@@ -1395,34 +1352,6 @@ class UnifiedAnalysis:
         if not self._is_configured:
             raise RuntimeError("Model not configured. Call set_multiport_model() first.")
         return self._solver.solve_frequency_multiport(frequencies)
-
-    def compute_wpt_coupling(self, L1: float, L2: float, M: float) -> dict:
-        """
-        Compute WPT coupling parameters from inductances.
-
-        Parameters:
-            L1: Transmitter self-inductance [H]
-            L2: Receiver self-inductance [H]
-            M: Mutual inductance [H]
-
-        Returns:
-            dict with:
-                k: Coupling coefficient
-                n: Turns ratio equivalent (sqrt(L2/L1))
-                M_max: Maximum possible M (geometric mean)
-        """
-        k = M / np.sqrt(L1 * L2) if L1 > 0 and L2 > 0 else 0.0
-        n = np.sqrt(L2 / L1) if L1 > 0 else 1.0
-        M_max = np.sqrt(L1 * L2)
-
-        return {
-            'k': k,
-            'n': n,
-            'M': M,
-            'M_max': M_max,
-            'L1': L1,
-            'L2': L2
-        }
 
     def find_resonant_frequency(self, L: float, C: float) -> float:
         """
