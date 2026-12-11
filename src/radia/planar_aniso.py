@@ -31,7 +31,7 @@ from radia.planar_charges import charge_field, _gauss01
 from radia.planar_materials import chi_tensor, region_ids, check_regions
 from radia.planar_geometry import _extract_geometry, _element_materials, _pm_hard_M
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 def _element_clouds(mesh, ngauss):

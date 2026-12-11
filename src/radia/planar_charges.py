@@ -21,7 +21,7 @@ import ngsolve as ng
 
 import radia._radia_pybind as _rp
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 def _gauss01(n):

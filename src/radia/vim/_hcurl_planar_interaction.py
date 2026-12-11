@@ -8,7 +8,8 @@ import numpy as np
 
 import radia._radia_pybind as _rp
 
-from ._eddy_hybrid import MU0, SampledCurrentBasis
+from radia import MU0 as _MU0
+from ._eddy_hybrid import SampledCurrentBasis
 from ._vim import (
     _EMPTY_F64,
     _EMPTY_I32,
@@ -209,7 +210,7 @@ class HCurlPlanarVolumeInteraction:
     family_counts: dict[str, int]
     max_vandermonde_condition: float
     net_current_per_mode: np.ndarray
-    mu: float = MU0
+    mu: float = _MU0
     name: str = "analytic-planar-log-hcurl"
 
     def __post_init__(self) -> None:
@@ -278,7 +279,7 @@ def NgsolveHCurlPlanarVolumeInteraction(
     projection_order: int | None = None,
     projection_tolerance: float = 1.0e-9,
     materials=None,
-    mu: float = MU0,
+    mu: float = _MU0,
     eps: float = 1.0e-12,
     leafsize: int = 64,
     eta: float = 2.0,

@@ -34,7 +34,7 @@ from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, TaskManager,  #
 from radia.planar_geometry import _extract_geometry
 from radia.planar_charges import mn_edge_cloud
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 # ---- iron field as an NGSolve source (shared: the same M.n log-charge cloud planar_charges uses) --
@@ -50,7 +50,7 @@ def iron_field_cf(iron_mesh, M_elem, ngauss=2):
     corrupt the RHS integral).  The total field B = curl A_z is cut-free regardless.
     """
     Xq, Q = mn_edge_cloud(iron_mesh, M_elem, ngauss)      # Q complex if M complex
-    k = MU0 / (2.0 * np.pi)
+    k = _MU0 / (2.0 * np.pi)
     acc = CF(0j)
     for i in range(len(Q)):
         acc = acc + complex(Q[i]) * k * atan2(y - float(Xq[i, 1]), x - float(Xq[i, 0]))
@@ -70,7 +70,7 @@ def eddy_operator(fem_mesh, sigma, freq, order=4, conductor="conductor", dirichl
     u, v = fes.TnT()
     af = BilinearForm(fes, symmetric=True)
     af += grad(u) * grad(v) * dx
-    af += 1j * w * MU0 * sigma * u * v * dx(conductor)
+    af += 1j * w * _MU0 * sigma * u * v * dx(conductor)
     af.Assemble()
     inv = af.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
     _check_factor(af.mat, inv, fes)
@@ -100,7 +100,7 @@ def eddy_reaction(fes, inv, w, sigma, applied_Az_cf, conductor="conductor"):
     Returns the complex GridFunction A_r (the eddy reaction)."""
     v = fes.TestFunction()
     lf = LinearForm(fes)
-    lf += -1j * w * MU0 * sigma * applied_Az_cf * v * dx(conductor)
+    lf += -1j * w * _MU0 * sigma * applied_Az_cf * v * dx(conductor)
     lf.Assemble()
     gfu = GridFunction(fes)
     gfu.vec.data = inv * lf.vec
@@ -133,7 +133,7 @@ def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app
         H_eddy = np.empty((nEl, 2), complex)
         for i, (px, py) in enumerate(centroids):
             g = gB(fem_mesh(px, py))                       # eddy reaction B_r = curl A_r, at the iron
-            H_eddy[i] = (g[1] / MU0, -g[0] / MU0)          # H = B/mu0 (Bx=dA_r/dy, By=-dA_r/dx)
+            H_eddy[i] = (g[1] / _MU0, -g[0] / _MU0)          # H = B/mu0 (Bx=dA_r/dy, By=-dA_r/dx)
         M_new = iron_solve(np.asarray(H_app, complex) + H_eddy)
         d = np.linalg.norm(M_new - M) / max(np.linalg.norm(M_new), 1e-300)
         hist.append(float(d))

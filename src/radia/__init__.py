@@ -16,6 +16,10 @@ __version__ = "5.5.2"
 # at {sys.prefix}/Library/bin/ (following NGSolve pattern)
 import os
 import sys
+from math import pi as _pi
+
+MU0 = 4.0e-7 * _pi  # Vacuum permeability in H/m.
+del _pi
 
 from ._fe_sdk_identity import verify_fork_distributions as _verify_fork_distributions
 
