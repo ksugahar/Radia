@@ -24,7 +24,7 @@ import time
 import numpy as np
 from scipy.linalg import solve as scipy_solve
 from ._residual_gate import RELATIVE_LIMIT, residual_scale
-from .surface_impedance import PanelSurfaceImpedance, assemble_panel_impedance_stiffness
+from .surface_impedance import PanelSurfaceImpedance, _assemble_panel_impedance_stiffness
 
 MU_0 = 4e-7 * np.pi
 
@@ -486,8 +486,8 @@ class ScalarBIESIBCSolver:
                 f"Lagrange basis assembler.")
         from radia.bem.sibc_hacapk import (
             extract_surface_p2_lagrange,
-            assemble_SL_dense_curved_p2, assemble_DL_dense_curved_p2,
-            assemble_mass_curved_p2, assemble_stiffness_curved_p2,
+            _assemble_SL_dense_curved_p2, _assemble_DL_dense_curved_p2,
+            _assemble_mass_curved_p2, _assemble_stiffness_curved_p2,
         )
 
         verts, tris, v_global, tri_p2, dofs_per_tri, n_dof, dof_coords = \
@@ -512,10 +512,10 @@ class ScalarBIESIBCSolver:
             0)
 
 
-        self.M = assemble_mass_curved_p2(
+        self.M = _assemble_mass_curved_p2(
             tri_p2, dofs_per_tri, n_dof,
             regular_quad_degree=intree_regular_quad_degree)
-        self.K = assemble_stiffness_curved_p2(
+        self.K = _assemble_stiffness_curved_p2(
             tri_p2, dofs_per_tri, n_dof,
             regular_quad_degree=intree_regular_quad_degree)
 
@@ -551,7 +551,7 @@ class ScalarBIESIBCSolver:
         if isinstance(Z_s, PanelSurfaceImpedance):
             if self._intree_lagrange_p2 or self.order != 1:
                 raise ValueError("Panel Z_s supports surface P1 only")
-            return assemble_panel_impedance_stiffness(self.fes, Z_s)
+            return _assemble_panel_impedance_stiffness(self.fes, Z_s)
         return _uniform_surface_impedance(Z_s, self.ndof) * self.K
 
     def solve(self, phi_inc_cf, Z_s, omega, *, _prepared_key=None):
@@ -1099,7 +1099,7 @@ def telegen_extract_coil_LR(solver, phi_vec, current, omega, Z_s):
 
 
 
-def surface_euler_characteristic(mesh):
+def _surface_euler_characteristic(mesh):
     """Euler characteristic chi = V - E + F of a closed triangulated surface.
 
     ``chi == 2`` -> genus 0 (sphere-like).  ``chi == 0`` -> genus 1 (torus).
@@ -1143,7 +1143,7 @@ def surface_euler_characteristic(mesh):
     return len(verts) - len(edges) + n_faces
 
 
-def H_from_surface_J_complex(obs_points, src_centroids, src_areas,
+def _H_from_surface_J_complex(obs_points, src_centroids, src_areas,
                              src_J_complex):
     """Vectorised Biot-Savart H from a complex surface-current source.
 
@@ -1764,7 +1764,7 @@ def extract_surface_J_from_phi(mesh, phi_vec_complex, order=1):
     return np.array(centroids), np.array(areas), np.array(J_s)
 
 
-def A_from_surface_J(obs_points, src_centroids, src_areas, src_J,
+def _A_from_surface_J(obs_points, src_centroids, src_areas, src_J,
                      chunk_size=4096):
     """Magnetic vector potential at obs points from surface current density.
 
@@ -1813,7 +1813,7 @@ def flux_linkage_in_filaments(filament_paths, src_centroids, src_areas, src_J):
     Args:
         filament_paths: list of K filament polylines, each a list of
             ``(p1, p2)`` endpoint tuples (3-vectors in meters).
-        src_centroids, src_areas, src_J: panel data for A_from_surface_J.
+        src_centroids, src_areas, src_J: panel data for _A_from_surface_J.
 
     Returns:
         (K,) complex (or real) array of flux linkages.
@@ -1826,7 +1826,7 @@ def flux_linkage_in_filaments(filament_paths, src_centroids, src_areas, src_J):
                          for p1, p2 in path])
         dls = np.array([np.asarray(p2, float) - np.asarray(p1, float)
                         for p1, p2 in path])
-        A_mid = A_from_surface_J(mids, src_centroids, src_areas, src_J)
+        A_mid = _A_from_surface_J(mids, src_centroids, src_areas, src_J)
         Phi[k] = np.sum(A_mid * dls)
     return Phi
 

@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 
 from radia.bem_complete_reaction import (electric_incident_vertex_load,
-    surface_source_reaction_load, surface_current_average_maps)
+    _surface_source_reaction_load, _surface_current_average_maps)
 from radia.bem_sibc_solver import (SurfacePoissonPhiInc,
-    H_from_surface_J_complex, A_from_surface_J)
+    _H_from_surface_J_complex, _A_from_surface_J)
 from radia.bem_coupled_solver import extract_element_J
 
 
@@ -29,7 +29,7 @@ def test_average_maps_match_native_real_and_complex(surfaces):
     rng = np.random.default_rng(214)
     with ng.TaskManager():
         fes = ng.HDivSurface(mesh, order=1)
-        maps = surface_current_average_maps(fes)
+        maps = _surface_current_average_maps(fes)
         coefficients = rng.normal(size=fes.ndof)+1j*rng.normal(size=fes.ndof)
         real, imag = ng.GridFunction(fes), ng.GridFunction(fes)
         real.vec.FV().NumPy()[:] = coefficients.real
@@ -60,17 +60,17 @@ def test_complete_reaction_transpose_matches_explicit_source_work(surfaces):
     source_j = rng.normal(size=source_centers.shape)+1j*rng.normal(size=source_centers.shape)
     omega = 2*np.pi*50000
     hload = electric_incident_vertex_load(poisson, z, total_h)
-    incident_h = H_from_surface_J_complex(points, source_centers, source_area, source_j)
+    incident_h = _H_from_surface_J_complex(points, source_centers, source_area, source_j)
     incident_phi, _ = poisson(incident_h)
     incident_ht = -np.einsum('tkd,tk->td', poisson._g, incident_phi[tri])
-    incident_a = A_from_surface_J(centers, source_centers, source_area, source_j)
+    incident_a = _A_from_surface_J(centers, source_centers, source_area, source_j)
     explicit = np.sum(area*z*np.einsum('td,td->t', incident_ht, total_h))
     explicit += 1j*omega*np.sum(area*np.einsum('td,td->t', incident_a, body_j))
-    load = surface_source_reaction_load(source_centers, source_area, points,
+    load = _surface_source_reaction_load(source_centers, source_area, points,
         centers, area, body_j, hload, omega, pair_budget=17)
     transpose = np.sum(source_j*load)
     assert transpose == pytest.approx(explicit, rel=1e-12, abs=1e-20)
-    whole = surface_source_reaction_load(source_centers, source_area, points,
+    whole = _surface_source_reaction_load(source_centers, source_area, points,
         centers, area, body_j, hload, omega)
     np.testing.assert_allclose(load, whole, rtol=1e-13, atol=1e-21)
 
@@ -115,7 +115,7 @@ def test_strong_output_uses_port_reaction_and_coil_loss_change(monkeypatch):
 @pytest.mark.parametrize("coil_model", ["ideal-surface", "resistive-filaments"])
 def test_coupled_iteration_matches_independent_three_loop_circuit(coil_model):
     from radia.bem_complete_reaction import (MU_0, _iterate_complete_current,
-                                             surface_coil_reaction_rhs)
+                                             _surface_coil_reaction_rhs)
     from radia.peec_bundle import solve_loop_bundle
     omega = 2*np.pi*50000
     inductance = np.array([[.4, .1], [.1, .5]])*1e-6
@@ -141,7 +141,7 @@ def test_coupled_iteration_matches_independent_three_loop_circuit(coil_model):
         saddle[:2, 2] = saddle[2, :2] = 1
 
         def mapped(emf):
-            rhs = np.r_[surface_coil_reaction_rhs(emf, omega), 1.]
+            rhs = np.r_[_surface_coil_reaction_rhs(emf, omega), 1.]
             return np.linalg.solve(saddle, rhs)[:2]
     else:
         def mapped(emf):
