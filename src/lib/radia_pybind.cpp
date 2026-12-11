@@ -1105,9 +1105,9 @@ py::tuple Solve(int obj, double prec, int max_iter, int method, const std::strin
  *
  * @param obj Object or container handle
  * @param image Image symmetry string (e.g., "+x", "-z", "+x-z") or empty
- * @return Interaction matrix handle (for GetInteractMatrix)
+ * @return Interaction matrix handle (for ReadDenseInteractionMatrix)
  */
-int BuildMatrix(int obj, const std::string& image = "") {
+int CreateInteractionMatrix(int obj, const std::string& image = "") {
     int handle = 0;
     const char* img = image.empty() ? nullptr : image.c_str();
     int err = RadBuildMatrix(&handle, obj, img);
@@ -1157,17 +1157,17 @@ py::dict GetSolveStats() {
     return result;
 }
 
-// PreRelax REMOVED (2026-01-31) - Use BuildMatrix() instead
-// The new API is: radia.BuildMatrix(obj, image='+x-z')
+// PreRelax REMOVED (2026-01-31) - Use InteractionMatrix() instead
+// The new API is: radia.InteractionMatrix(obj, image='+x-z')
 // or simply: radia.Solve(obj, prec, maxiter, method, image='+x-z')
 
 /**
  * @brief Get the row-major interaction matrix as a NumPy array
  *
- * @param intrc_handle Interaction handle from BuildMatrix
+ * @param intrc_handle Interaction handle from CreateInteractionMatrix
  * @return Tuple (row-major matrix, dof), indexed by target row and source column
  */
-py::tuple GetInteractMatrix(int intrc_handle) {
+int InteractionMatrixDof(int intrc_handle) {
     // First call to get DOF only
     int dof = 0;
     int err = RadGetInteractMatrix(nullptr, &dof, intrc_handle);
@@ -1177,9 +1177,14 @@ py::tuple GetInteractMatrix(int intrc_handle) {
         throw std::runtime_error("No interaction matrix built");
     }
 
+    return dof;
+}
+
+py::array_t<double> ReadDenseInteractionMatrix(int intrc_handle) {
+    int dof = InteractionMatrixDof(intrc_handle);
     // Allocate and get matrix
     std::vector<double> matrix_data(static_cast<size_t>(dof) * dof);
-    err = RadGetInteractMatrix(matrix_data.data(), &dof, intrc_handle);
+    int err = RadGetInteractMatrix(matrix_data.data(), &dof, intrc_handle);
     check_error(err);
 
     // Create numpy array from row-major FlatInteract data
@@ -1194,15 +1199,15 @@ py::tuple GetInteractMatrix(int intrc_handle) {
         }
     }
 
-    return py::make_tuple(result, dof);
+    return result;
 }
 
 /**
  * @brief Get per-DOF hex face geometry as a numpy array
- * @param intrc_handle Interaction handle from BuildMatrix
+ * @param intrc_handle Interaction handle from CreateInteractionMatrix
  * @return numpy array (dof x 11): [elem_local, area, cx,cy,cz, nx,ny,nz(outward), ecx,ecy,ecz] per DOF
  */
-py::array_t<double> GetFaceGeom(int intrc_handle) {
+py::array_t<double> ReadInteractionFaceGeometry(int intrc_handle) {
     int dof = 0;
     int err = RadGetFaceGeom(nullptr, &dof, intrc_handle);
     check_error(err);
@@ -1220,6 +1225,20 @@ py::array_t<double> GetFaceGeom(int intrc_handle) {
             r(i, j) = data[(size_t)i * 11 + (size_t)j];
     return result;
 }
+
+class InteractionMatrix : public OwnedElement {
+public:
+    InteractionMatrix(py::object source, const std::string& image)
+        : OwnedElement(CreateInteractionMatrix(SourceKey(source), image)),
+          source_(std::move(source)) {}
+
+    int Dof() const { return InteractionMatrixDof(Key()); }
+    py::array_t<double> ToDense() const { return ReadDenseInteractionMatrix(Key()); }
+    py::array_t<double> FaceGeometry() const { return ReadInteractionFaceGeometry(Key()); }
+
+private:
+    py::object source_;
+};
 
 } // namespace radia_solver
 
@@ -1557,7 +1576,7 @@ int TrfRot(py::array_t<double> point, py::array_t<double> vector, double phi) {
 }
 
 // TrfPlSym REMOVED (2026-01-31) - Use Image symmetry instead
-// Use: Solve(..., image="+x") or BuildMatrix(obj, image="+x")
+// Use: Solve(..., image="+x") or CreateInteractionMatrix(obj, image="+x")
 
 int TrfInv() {
     int handle = 0;
@@ -1582,7 +1601,7 @@ int TrfCmbR(int orig_trf, int trf) {
 
 // TrfMlt REMOVED (2026-01-31) - Use Image symmetry instead
 // TrfMlt shared DOFs between original and virtual elements, which is incorrect for independent face coefficients.
-// Use: Solve(..., image="+x-z") or BuildMatrix(obj, image="+x-z")
+// Use: Solve(..., image="+x-z") or CreateInteractionMatrix(obj, image="+x-z")
 
 int TrfOrnt(int obj, int trf) {
     int handle = 0;
@@ -1593,7 +1612,7 @@ int TrfOrnt(int obj, int trf) {
 
 // TrfZerPara REMOVED (2026-01-31) - Use Image symmetry instead
 // TrfZerPerp REMOVED (2026-01-31) - Use Image symmetry instead
-// Use: Solve(..., image="+x-z") or BuildMatrix(obj, image="+x-z")
+// Use: Solve(..., image="+x-z") or CreateInteractionMatrix(obj, image="+x-z")
 
 class Transformation : public OwnedElement {
 public:
@@ -2181,7 +2200,7 @@ double GetHantilaRelax() {
 }
 
 // SetIMASymmetry, BuildIMAMatrix REMOVED (2026-01-31)
-// Use BuildMatrix(obj, image="+x-z") or Solve(obj, ..., image="+x-z") instead
+// Use CreateInteractionMatrix(obj, image="+x-z") or Solve(obj, ..., image="+x-z") instead
 
 // ---- Unified SolverConfig / GetSolverConfig ----
 
@@ -5385,28 +5404,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
               force; concatenate multiple bodies' clouds for the maglev inter-body force.
           )pbdoc");
 
-    m.def("BuildMatrix", [](py::handle obj, const std::string& image) {
-        return radia_solver::BuildMatrix(SourceKey(obj), image);
-    },
-          py::arg("obj"), py::arg("image") = "",
-          R"pbdoc(
-              Build interaction matrix without solving.
-
-              This allows inspection of the matrix before solving. The matrix is
-              cached for subsequent Solve() calls with the same object and image.
-
-              Args:
-                  obj: Object or container handle
-                  image: Image symmetry string (e.g., "+x", "-z", "+x-z")
-
-              Returns:
-                  Interaction matrix handle (for GetInteractMatrix)
-
-              Example:
-                  >>> handle = radia.BuildMatrix(model, image='+x-z')
-                  >>> matrix, dof = radia.GetInteractMatrix(handle)
-                  >>> radia.Solve(model, 0.0001, 100, 0)  # Uses cached matrix
-          )pbdoc");
+    py::class_<radia_solver::InteractionMatrix>(m, "InteractionMatrix")
+        .def(py::init<py::object, const std::string&>(),
+             py::arg("obj"), py::arg("image") = "")
+        .def_property_readonly("ndof", &radia_solver::InteractionMatrix::Dof)
+        .def("ToDense", &radia_solver::InteractionMatrix::ToDense)
+        .def("FaceGeometry", &radia_solver::InteractionMatrix::FaceGeometry);
+    m.def("_test_interaction_matrix_to_dense", &radia_solver::ReadDenseInteractionMatrix);
 
     m.def("GetSolveStats", &radia_solver::GetSolveStats,
           R"pbdoc(
@@ -5420,39 +5424,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                     - nonl_iterations: Nonlinear iterations
           )pbdoc");
 
-    // PreRelax REMOVED (2026-01-31) - Use BuildMatrix() instead
+    // PreRelax REMOVED (2026-01-31) - Use InteractionMatrix() instead
 
-    m.def("GetInteractMatrix", &radia_solver::GetInteractMatrix,
-          py::arg("intrc_handle"),
-          R"pbdoc(
-              Get the row-major interaction matrix as a NumPy array.
 
-              Args:
-                  intrc_handle: Valid interaction handle returned by BuildMatrix().
-
-              Returns:
-                  Tuple (matrix, dof). The (dof, dof) matrix uses target rows
-                  and source columns.
-          )pbdoc");
-
-    m.def("GetFaceGeom", &radia_solver::GetFaceGeom,
-          py::arg("intrc_handle"),
-          R"pbdoc(
-              Get per-DOF hex face geometry of an interaction matrix, in the matrix DOF order.
-
-              Rows align 1:1 with GetInteractMatrix.  Each row (stride 11) is
-              [elem_local, area, cx,cy,cz, nx,ny,nz(outward), ecx,ecy,ecz]: the face area,
-              face centroid, outward unit normal, and owning-element center.  Non-hex DOFs
-              (tet/wedge) get elem_local = -1 and zeros.  Lets Python form the div(B)=0
-              constraint (Sum_f area_f*sigma_f = 0 per element), the uniform-field RHS
-              (n . H), and the dipole moment (Sum_f sigma_f*area_f*(c_f - c_e)).
-
-              Args:
-                  intrc_handle: Interaction handle from BuildMatrix()
-
-              Returns:
-                  numpy array (dof x 11).
-          )pbdoc");
 
     m.def("HACApKMaxThreads", []() { return std::max(1, ngcore::TaskManager::GetMaxThreads()); },
           "Maximum thread count configured for the NGSolve TaskManager.");
@@ -5811,7 +5785,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Image symmetry functions REMOVED (2026-01-31)
     // SetIMASymmetry, BuildIMAMatrix, etc. are replaced by the unified API:
     //   radia.Solve(obj, prec, maxiter, method, image='+x-z')
-    //   radia.BuildMatrix(obj, image='+x-z')
+    //   radia.InteractionMatrix(obj, image='+x-z')
     // The 'image' parameter specifies mirror symmetry: "+x", "-z", "+x-z", etc.
 
     // ========================================================================
