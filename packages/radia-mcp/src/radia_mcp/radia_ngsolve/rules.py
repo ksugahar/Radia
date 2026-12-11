@@ -1566,7 +1566,7 @@ check_matsatisofrm_multiple_lists = _line_pattern_rule(
 def check_magnetization_looks_tesla(filepath: str, lines: List[str]) -> List[Dict]:
     """LOW: magnetization vector looks like Br (Tesla); Radia uses A/m."""
     findings = []
-    ctor = re.compile(r'Obj(?:CylMag|Hexahedron|Wedge|RecMag)\s*\(')
+    ctor = re.compile(r'\b(?:Tetrahedron|Hexahedron|Prism|Pyramid|ObjRecMag)\s*\(')
     vec = re.compile(r'\[\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)\s*\]')
     for i, line in enumerate(lines, 1):
         s = line.strip()
