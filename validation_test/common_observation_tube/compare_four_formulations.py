@@ -329,7 +329,7 @@ def omega_reduced_omega_engine(order=2):
         y,
     )
 
-    from radia.kelvin_source import build_material_cf, kelvin_mu_factor_3d_cf
+    from radia.kelvin_source import build_material_cf, KelvinPermeabilityFactor
 
     radius = 0.12
     offset = (0.30, 0.0, 0.0)
@@ -338,7 +338,7 @@ def omega_reduced_omega_engine(order=2):
     mu = build_material_cf(
         mesh,
         MU0,
-        kelvin_mu_factor_3d_cf(center=offset, R=radius),
+        KelvinPermeabilityFactor(center=offset, radius=radius, coefficient=True),
         outer_keyword="air_outer",
         overrides={"iron": MODEL["mu_r"] * MU0},
     )

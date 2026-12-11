@@ -65,7 +65,7 @@ This module exposes helpers for two DIFFERENT concepts:
    - In-plane (Hx, Hy) or in-plane B (e.g. 2D A-form with
      A = A_z z_hat, so curl(A) is in-plane): the z-slot is NEVER
      contracted; the effective Kelvin factor is **1 (identity)**.
-     This is the COMMON case. Helper: kelvin_factor_2d_inplane_cf().
+     This is the COMMON case. Helper: KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True).
    - Axial B_z (e.g. 2D A-form with A in-plane, so curl(A) = B_z z_hat)
      or axial H_z: nu_zz / mu_zz enter; factor is (rho'/R)^4 or
      (R/rho')^4 respectively. Helper: kelvin_{nu,mu}_factor_2d_axial_cf.
@@ -967,219 +967,82 @@ def _kelvin_numeric_radius(points, center, radius, symmetry, rho_min):
 
 
 def KelvinReluctivityFactor(points=None, center=None, radius=None, *,
-                            symmetry="3d", rho_min=None):
-    """Evaluate the numeric Kelvin reluctivity factor.
+                            symmetry="3d", rho_min=None, coefficient=False, coordinates=None):
+    """Evaluate the Kelvin reluctivity factor.
 
     Use three-coordinate points and center for spherical 3D geometry.
     For axisym, pass points as (r, z) and center as the axial offset.
     The factor excludes the axisymmetric integration weight r.
     For 2d_axial, pass planar points and center. For 2d_inplane, the
     factor is one and geometry arguments are unnecessary.
+
+    Set coefficient=True for an NGSolve coefficient using the default spatial
+    coordinates or pass a tuple of coordinate functions via coordinates.
     """
     if symmetry == "2d_inplane":
-        return 1.0
-    rho, radius, power = _kelvin_numeric_radius(points, center, radius, symmetry, rho_min)
+        return _kelvin_inplane_factor(coefficient)
+    rho, radius, power = _kelvin_factor_arguments(
+        points, center, radius, symmetry, rho_min, coefficient, coordinates
+    )
     return (rho / radius) ** power
 
 
 def KelvinPermeabilityFactor(points=None, center=None, radius=None, *,
-                             symmetry="3d", rho_min=None):
-    """Evaluate the numeric Kelvin permeability factor for the same geometry."""
+                             symmetry="3d", rho_min=None, coefficient=False, coordinates=None):
+    """Evaluate the Kelvin permeability factor on the same geometry as KelvinReluctivityFactor."""
     if symmetry == "2d_inplane":
-        return 1.0
-    rho, radius, power = _kelvin_numeric_radius(points, center, radius, symmetry, rho_min)
+        return _kelvin_inplane_factor(coefficient)
+    rho, radius, power = _kelvin_factor_arguments(
+        points, center, radius, symmetry, rho_min, coefficient, coordinates
+    )
     return (radius / rho) ** power
 
 
-def kelvin_nu_factor_3d_cf(center, R, coords=None, rho_min=None):
-    """3D spherical Kelvin nu factor (rho'/R)^2 as NGSolve CF.
+def _kelvin_coefficient_radius(center, radius, symmetry, coordinates, rho_min):
+    """Return the regularized Kelvin distance using NGSolve coordinates."""
+    from ngsolve import IfPos, sqrt, x, y, z
 
-    Multiply by nu_0 to produce the Kelvin exterior-domain reluctivity:
-        nu_ext = nu_0 * kelvin_nu_factor_3d_cf(...)
-
-    Vanishes at rho'=0 (image of physical infinity), equals nu_0 at
-    rho'=R (continuous with air domain). Reference: Nagamine CEFC 2026
-    eq. (9).
-
-    Args:
-        center: (cx, cy, cz) -- Kelvin sphere center in world coords.
-        R: Kelvin sphere radius.
-        coords: optional 3-tuple of NGSolve CFs (default: (x, y, z)).
-        rho_min: minimum rho' for regularization.  If None, uses 1e-10
-            (legacy behaviour). Set to the Kelvin-region mesh element
-            size (e.g. maxh_kelvin) to cap the metric and stabilize
-            higher-order (order >= 3) FEM.
-
-    Returns:
-        NGSolve CoefficientFunction.
-    """
-    from ngsolve import x, y, z, sqrt, IfPos
-    if coords is None:
-        coords = (x, y, z)
-    if rho_min is None:
-        rho_min = 1e-10
-    cx, cy, cz = center
-    rho2 = (coords[0] - cx) ** 2 + (coords[1] - cy) ** 2 + (coords[2] - cz) ** 2
-    rho_prime = sqrt(rho2)
-    rho_safe = IfPos(rho_prime - rho_min, rho_prime, rho_min)
-    return (rho_safe / R) ** 2
+    if center is None or radius is None:
+        raise ValueError("center and radius are required for this symmetry")
+    cutoff = 1e-10 if rho_min is None else float(rho_min)
+    defaults = (x, y, z) if symmetry == "3d" else (x, y)
+    if coordinates is None:
+        coordinates = defaults
+    if len(coordinates) != len(defaults):
+        raise ValueError(f"{symmetry} requires {len(defaults)} coordinate functions")
+    coords = tuple(default if coord is None else coord
+                   for coord, default in zip(coordinates, defaults))
+    if symmetry == "3d":
+        cx, cy, cz = center
+        rho = sqrt((coords[0] - cx)**2 + (coords[1] - cy)**2 + (coords[2] - cz)**2)
+        power = 2
+    elif symmetry == "axisym":
+        rho = sqrt(coords[0]**2 + (coords[1] - center)**2)
+        power = 2
+    elif symmetry == "2d_axial":
+        cx, cy = center
+        rho = sqrt((coords[0] - cx)**2 + (coords[1] - cy)**2)
+        power = 4
+    else:
+        raise ValueError(f"Unsupported Kelvin symmetry: {symmetry!r}")
+    return IfPos(rho - cutoff, rho, cutoff), radius, power
 
 
-def kelvin_mu_factor_3d_cf(center, R, coords=None, rho_min=None):
-    """3D spherical Kelvin mu factor (R/rho')^2 as NGSolve CF.
-
-    Multiply by mu_0 to produce the Kelvin exterior-domain permeability:
-        mu_ext = mu_0 * kelvin_mu_factor_3d_cf(...)
-
-    Diverges at rho'=0 (mu_r -> infinity at image of infinity), equals
-    mu_0 at rho'=R. Reciprocal of kelvin_nu_factor_3d_cf.
-
-    Args:
-        center, R, coords: see kelvin_nu_factor_3d_cf.
-        rho_min: minimum rho' for regularization.  Caps the mu factor
-            at (R/rho_min)^2.  Set to the Kelvin-region mesh element
-            size to stabilize higher-order FEM (order >= 3).
-            Default None -> 1e-10 (legacy).
-    """
-    from ngsolve import x, y, z, sqrt, IfPos
-    if coords is None:
-        coords = (x, y, z)
-    if rho_min is None:
-        rho_min = 1e-10
-    cx, cy, cz = center
-    rho2 = (coords[0] - cx) ** 2 + (coords[1] - cy) ** 2 + (coords[2] - cz) ** 2
-    rho_prime = sqrt(rho2)
-    rho_safe = IfPos(rho_prime - rho_min, rho_prime, rho_min)
-    return (R / rho_safe) ** 2
+def _kelvin_factor_arguments(points, center, radius, symmetry, rho_min, coefficient, coordinates):
+    if coefficient:
+        if points is not None:
+            raise ValueError("Use coordinates rather than points for a coefficient function")
+        return _kelvin_coefficient_radius(center, radius, symmetry, coordinates, rho_min)
+    if coordinates is not None:
+        raise ValueError("coordinates requires coefficient=True")
+    return _kelvin_numeric_radius(points, center, radius, symmetry, rho_min)
 
 
-def kelvin_nu_factor_axisym_cf(z_offset, R, r_coord=None, z_coord=None):
-    """Axisym (r,z) Kelvin nu factor (rho'/R)^2 with Z-offset.
-
-    rho' = sqrt(r^2 + (z - z_offset)^2)  (3D spherical distance in the
-    meridional plane; this is 3D sphere Kelvin viewed axisymmetrically).
-
-    NGSolve axisym convention: r = x, z = y. Pass explicit r_coord /
-    z_coord when your mesh uses a different embedding.
-
-    Multiply by nu_0 for A-formulation nu_ext.
-
-    IMPORTANT -- NGSolve has no built-in axisymmetric mode. The r-weight
-    from the axisymmetric volume element (2 pi r dr dz) must be written
-    explicitly by the caller:
-
-        a += nu_cf * grad(u) * grad(v) * r_coord * dx
-
-    The Kelvin factor returned here ONLY handles the sphere-inversion
-    pullback; it does NOT absorb the r-weight. A common bug is to drop
-    the ``* r_coord`` factor and get results that are off by O(r) near
-    the axis.
-    """
-    from ngsolve import x, y, sqrt, IfPos
-    if r_coord is None:
-        r_coord = x
-    if z_coord is None:
-        z_coord = y
-    z_local = z_coord - z_offset
-    rho_prime = sqrt(r_coord ** 2 + z_local ** 2)
-    rho_safe = IfPos(rho_prime - 1e-10, rho_prime, 1e-10)
-    return (rho_safe / R) ** 2
-
-
-def kelvin_mu_factor_axisym_cf(z_offset, R, r_coord=None, z_coord=None):
-    """Axisym (r,z) Kelvin mu factor (R/rho')^2. Reciprocal of nu factor.
-
-    Same r-weight caveat as kelvin_nu_factor_axisym_cf: the caller must
-    write ``* r_coord * dx`` explicitly (NGSolve has no built-in axisym
-    mode). This helper only returns the sphere-inversion pullback.
-    """
-    from ngsolve import x, y, sqrt, IfPos
-    if r_coord is None:
-        r_coord = x
-    if z_coord is None:
-        z_coord = y
-    z_local = z_coord - z_offset
-    rho_prime = sqrt(r_coord ** 2 + z_local ** 2)
-    rho_safe = IfPos(rho_prime - 1e-10, rho_prime, 1e-10)
-    return (R / rho_safe) ** 2
-
-
-def kelvin_factor_2d_inplane_cf():
-    """2D Kelvin factor for IN-PLANE (Bx, By) / (Hx, Hy) problems: 1.
-
-    Under 2D cylindrical Kelvin inversion k(rho,phi,z) = (R^2/rho, phi, z)
-    the bilinear form ``integral(coeff * grad(u) . grad(v)) dA`` is
-    INVARIANT when grad(u) is in-plane: the gradient factor (rho'/R)^2
-    and the volume factor (R/rho')^4 cancel with the in-plane metric,
-    leaving the coefficient unmodulated.
-
-    Nagamine CEFC 2026 eq. 12 gives the full anisotropic tensor
-    ``nu' = diag(1, 1, (rho'/R)^4) nu`` (and reciprocal for mu'). The
-    z-slot -- (rho'/R)^4 for nu, (R/rho')^4 for mu -- only enters the
-    bilinear form when the problem involves the Z-component of B or H.
-    For the **common** 2D magnetostatic setups below, the z-slot is
-    never contracted and this helper returns literally **1**:
-
-    - Omega-form with scalar potential phi(x, y): grad(phi) = H in-plane
-    - A-form with A = A_z(x, y) z_hat: curl(A) = B in-plane
-
-    This helper is the uniform-API counterpart of the 3D/axisym factor
-    helpers, so ``build_material_cf(mesh, mu0, kelvin_factor_2d_inplane_cf())``
-    composes without special-casing. Kelvin factor IS 1 here, not absent.
-
-    """
-    from ngsolve import CoefficientFunction
-    return CoefficientFunction(1.0)
-
-
-def kelvin_nu_factor_2d_axial_cf(offset, R, x_coord=None, y_coord=None):
-    """2D Kelvin nu factor for AXIAL (B_z) problems: (rho'/R)^4.
-
-    Nagamine CEFC 2026 eq. 12, z-slot of ``nu' = diag(1, 1, (rho'/R)^4) nu``.
-    Applies when B has a z-component -- e.g. 2D A-formulation with an
-    in-plane vector potential A = (A_x(x,y), A_y(x,y), 0), for which
-    curl(A) = B_z z_hat and nu_zz contracts into the bilinear form.
-
-    For the common A = A_z z_hat case (B in-plane, B_z=0), use
-    kelvin_factor_2d_inplane_cf() instead -- the axial slot does NOT
-    enter the bilinear form there.
-
-    rho' = sqrt((x - x_off)^2 + (y - y_off)^2)
-
-    Args:
-        offset: (x_off, y_off) -- Kelvin circle center in world coords.
-        R: Kelvin radius.
-
-    Returns:
-        NGSolve CoefficientFunction (rho'/R)^4.
-    """
-    from ngsolve import x, y, sqrt, IfPos
-    if x_coord is None:
-        x_coord = x
-    if y_coord is None:
-        y_coord = y
-    xo, yo = offset
-    rho_prime = sqrt((x_coord - xo) ** 2 + (y_coord - yo) ** 2)
-    rho_safe = IfPos(rho_prime - 1e-10, rho_prime, 1e-10)
-    return (rho_safe / R) ** 4
-
-
-def kelvin_mu_factor_2d_axial_cf(offset, R, x_coord=None, y_coord=None):
-    """2D Kelvin mu factor for AXIAL (H_z) problems: (R/rho')^4.
-
-    Reciprocal of kelvin_nu_factor_2d_axial_cf. Applies when H has a
-    z-component -- unusual in standard 2D magnetostatics (where the
-    common in-plane-H case uses factor = 1).
-    """
-    from ngsolve import x, y, sqrt, IfPos
-    if x_coord is None:
-        x_coord = x
-    if y_coord is None:
-        y_coord = y
-    xo, yo = offset
-    rho_prime = sqrt((x_coord - xo) ** 2 + (y_coord - yo) ** 2)
-    rho_safe = IfPos(rho_prime - 1e-10, rho_prime, 1e-10)
-    return (R / rho_safe) ** 4
+def _kelvin_inplane_factor(coefficient):
+    if coefficient:
+        from ngsolve import CoefficientFunction
+        return CoefficientFunction(1.0)
+    return 1.0
 
 
 def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
@@ -1198,14 +1061,14 @@ def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
         # A-formulation axisym with Z-offset:
         nu_cf = build_material_cf(
             mesh, nu0,
-            kelvin_nu_factor_axisym_cf(z_offset, a),
+            KelvinReluctivityFactor(center=z_offset, radius=a, symmetry="axisym", coefficient=True),
             overrides={"magnetic": nu0 / mu_r},
         )
 
         # Omega-formulation 3D sphere:
         mu_cf = build_material_cf(
             mesh, mu0,
-            kelvin_mu_factor_3d_cf(center, R),
+            KelvinPermeabilityFactor(center=center, radius=R, coefficient=True),
             overrides={"magnetic": mu_r * mu0},
         )
 

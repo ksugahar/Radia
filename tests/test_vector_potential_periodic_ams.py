@@ -86,7 +86,7 @@ def test_periodic_kelvin_ams_matches_direct(kelvin_mesh):
     pytest.importorskip("radia.sparsesolv_ngsolve")
     from ngsolve import InnerProduct, curl, dx
     from ngsolve.krylovspace import CGSolver
-    from radia.kelvin_source import kelvin_nu_factor_3d_cf
+    from radia.kelvin_source import KelvinReluctivityFactor
 
     solver = _solver(kelvin_mesh)
     fes = solver._make_hcurl_space("GND")
@@ -97,7 +97,7 @@ def test_periodic_kelvin_ams_matches_direct(kelvin_mesh):
     a = ng.BilinearForm(fes, symmetric=True)
     for material in ("air", "iron"):
         a += nu*InnerProduct(curl(u), curl(v))*dx(material) + eps*InnerProduct(u, v)*dx(material)
-    a += (nu_air*kelvin_nu_factor_3d_cf(OFFSET, 1.0)*InnerProduct(curl(u), curl(v))
+    a += (nu_air*KelvinReluctivityFactor(center=OFFSET, radius=1.0, coefficient=True)*InnerProduct(curl(u), curl(v))
           + eps*InnerProduct(u, v))*dx("kelvin")
     f = ng.LinearForm(fes)
     f += InnerProduct(ng.CF((0, 0, 1.0))*kelvin_mesh.MaterialCF({"iron": 1.0}, default=0.0),
