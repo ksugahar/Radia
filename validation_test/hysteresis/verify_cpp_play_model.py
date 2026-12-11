@@ -6,7 +6,7 @@ Tests:
 3. B-H loop: hysteresis detection
 4. Forward/Inverse round-trip: Forward(Inverse(H)) == H
 5. State Save/Restore/Commit lifecycle
-6. Solver integration: MatApl + Solve on magnet_box
+6. Solver integration: material assignment and Solve on a magnet_box
 """
 
 import sys
@@ -211,7 +211,7 @@ test('Restore recovers original M', M1_err < 1.0, f'err={M1_err:.6f} A/m')
 # =================================================================
 # Test 5: Solver integration
 # =================================================================
-print('\n=== Test 5: Solver integration (MatApl + Solve) ===')
+print('\n=== Test 5: Solver integration (material assignment and Solve) ===')
 
 iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
 mat = radia.PlayHysteresisMaterial(K, eta_arr.tolist(), tables)

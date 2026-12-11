@@ -5,6 +5,104 @@
 - Cubit meshes can be curved again after NGSolve takes ownership, and trimmed Kelvin faces use the periodicity of each surface parameter.
 - Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
 
+### Python API migration
+
+| Previous Python entry | Replacement |
+|---|---|
+| `MatLin` | `LinearMaterial(mu_r, easy_axis=None)` |
+| `MatSatAniso` | `AnisotropicMaterial` for the 3D nonlinear saturation law |
+| `MatPM` | `PermanentMagnet` |
+| `MatEnergyHysteresis` | `EnergyHysteresisMaterial` |
+| `MatPlayHysteresis` / `vim.PlayHysteresisMaterial` | `radia.PlayHysteresisMaterial` |
+| `MatMvsH` | `material.Magnetization(H)` |
+| `MatHysSaveState` / `MatHysRestoreState` / `MatHysCommitState` | `material.SaveState()` / `RestoreState(state)` / `CommitState()` |
+| `MatHysGetNuRev` / `MatHysIrreversible` | `material.ReversibleReluctivity()` / `Irreversible(B)` |
+| `MatHysForwardBatch` / `MatHysCommitBatch` | `material.ForwardBatch(B, states)` / `CommitBatch(B, states)` |
+| `planar_materials.PlayHysteresis` | `PrandtlIshlinskiiMaterial` |
+| `vim.SolveHysteresis` / `planar_hysteresis.solve_hysteresis_demag` | `radia.SolveHysteresis` |
+| `MatSatIsoTab` / `MatSatIsoFrm` | `NonlinearMaterial(table=...)` or `NonlinearMaterial(formula=...)` |
+| `MatSatLamTab` / `MatSatLamFrm` | `LaminatedMaterial` with `table=` or `formula=` |
+| `planar_aniso.solve_anisotropic_demag` / `planar_materials.chi_tensor` | `Solve(SoftIron(mesh, material=LinearMaterial(...)), H_external=...)` |
+| `FldLst` | `Field` on points sampled by the caller |
+| `BuildMatrix` / `GetInteractMatrix` / `GetFaceGeom` | `InteractionMatrix(obj)`, `ToDense()`, and `FaceGeometry()` |
+| `FldInt` | `IntegrateField` for finite B and H integrals |
+| `FldFrc` / `FldFrcShpRtg` | `Force` / `ForceSurface` |
+| `FldCmpPrc` / `FldCmpCrt` | `SetFieldPrecision` |
+| `FldLenTol` / `FldLenRndSw` | `SetLengthTolerance` / `SetLengthRandomization` |
+| `SolveNonl` | `Solve` with the nonlinear iteration selection |
+| `UtiVer` | `radia.__version__` |
+| `force_ngsolve.air_gap_maxwell_torque_2d` and its line and Arkkio variants | `AirGapTorque` |
+| `ObjCenFld` | `obj.center` and `Field(obj, field, obj.center)` |
+| `ObjArcPgnMag` | Removed from Python |
+| `ObjThckPgn` / `ObjCylMag` | Use external CAD and a Netgen mesh with `Compound.FromMesh` for general shapes |
+| `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
+| `ObjPyramid` | `Pyramid` |
+| `ObjTetrahedron` / `ObjWedge` | `Tetrahedron` / `Prism` |
+| `ObjHexahedron` | `Hexahedron` |
+| `ObjRecMag` | `Hexahedron` with the eight block vertices |
+| `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
+| `ObjRaceTrk` | `RacetrackCoil` |
+| `ObjFlmCur` | `FilamentCurrent` |
+| `ObjBckg` | `BackgroundField` |
+| `ObjGeoVol` / `ObjDegFre` | `obj.volume` / `obj.ndof` |
+| `ObjScaleCur` | `obj.ScaleCurrent(factor)` |
+| `TrfTrsl` / `TrfRot` / `TrfInv` | `Translation` / `Rotation` / `Mirror(point)` |
+| `TrfCmbL(t1, t2)` / `TrfCmbR(t1, t2)` | `t2 * t1` / `t1 * t2` (both return a new transformation) |
+| `TrfPlSym` / `TrfMlt` / `TrfZerPara` / `TrfZerPerp` | Already retired. Use image symmetry through `Solve(image=...)` or `InteractionMatrix(image=...)` |
+| `TrfOrnt` | `obj.Transform(t)`, `obj.Move(vector)`, `obj.Rotate(point, axis, angle)`, or `obj.Mirror(point)` |
+| `vim.NgsolvePlanarHarmonicPorts` / `vim.NgsolveHDivRegularSolidHarmonicPorts` | `vim.HarmonicPorts(mesh, ...)` |
+| `vim.NgsolveHCurlPlanarVolumeInteraction` / `NgsolveHCurlCellVolumeInteraction` / `NgsolveHCurlTetVolumeInteraction` | `vim.HCurlVolumeInteraction(mesh, ...)`; pass `formulation="tetrahedron"` for the affine tetrahedron method |
+| `vim.HACApKSampledLaplaceInteraction` / `HACApKSampledPlanarLogInteraction` | `vim.HACApKSampledInteraction(mesh, ...)`, or pass `dimension=3` or `dimension=2` for pre-sampled data |
+| `vim.NgsolvePlanarHDivMMMResponseReduction` / `NgsolveHDivMMMResponseReduction` / `NgsolveBDMHDivMMMResponseReduction` | `vim.HDivMMMResponseReduction(mesh, fes=None, ...)` |
+| `vim.PlanarHDivMMMReducedModel` / `PlanarHDivMMMReducedSolution` | `vim.HDivMMMReducedModel` / `HDivMMMReducedSolution` returned by the reduction |
+| `create_radia_tetrahedron` / `create_radia_hexahedron` / `create_radia_wedge` | `Tetrahedron` / `Hexahedron` / `Prism` |
+| `cubit_hex_to_radia` | Convert with cubit-to-netgen and use `Compound.FromMesh` |
+| `netgen_mesh_to_radia` | `Compound.FromMesh(mesh, material=..., magnetization=..., material_filter=...)`; access individual elements through `.members` |
+| `ObjM` / `ObjSetM` | Read or assign `obj.magnetization`. Read an element's position through `obj.center` |
+| `ObjDpl` | `obj.Copy()` |
+| `MatApl` | `obj.mat = material` |
+| `ObjAddToCnt` / `ObjCntSize` / `ObjCntStuf` | `compound.Add(obj)`, `len(compound)`, and `compound.members` or iteration |
+| `vim.MagnetizationSource` | `radia.MagnetizationSource` accepts prescribed magnetization on planar or 3D meshes |
+| `vim.FieldFromSolution` / `FieldFromCoupledSolution` / `FieldFromCoupledHysteresis` | `radia.Field(result, "h", points)` |
+| `vim.FieldCoefficientFromSolution` / `VectorPotentialCoefficientFromSolution` | `radia.FieldCoefficient(result, "h")` / `radia.FieldCoefficient(result, "a")` |
+| `vim.Solve` / `vim.PlanarSolve` | `radia.Solve(mesh_or_iron, ...)` |
+| `Fld` / `RadiaField` | `Field` / `FieldCoefficient` |
+| `kelvin_nu_factor_*` and `kelvin_mu_factor_*` | `KelvinReluctivityFactor` and `KelvinPermeabilityFactor`; select symmetry and set `coefficient=True` for symbolic evaluation |
+| `ObjCnt` | Use `Compound(members)` for owning sources |
+| `UtiDel` / `UtiDelAll` | Release owning objects by dropping their Python references |
+| `vim.MeshSoftIron` / `vim.VolSoftIron` | `radia.SoftIron(mesh_or_path, ...)` |
+| `vim.soft_iron_box` / `vim.soft_iron_hex` | Generate the mesh in Netgen and pass it to `radia.SoftIron(mesh, ...)` |
+| `vim.magnet_hex` / `vim.magnet_box` | Use `Hexahedron(vertices, magnetization)` for fixed-magnet elements. The existing top-level `radia.magnet_box` remains available |
+| `vim.HDivSolver` | Create a reusable `radia.SoftIron(mesh, order=..., ...)`; use `radia.Solve(iron, ...)` or `radia.SolveHysteresis(iron, ...)` |
+| `vim.PlanarDemagBody` | Use `radia.Solve` with a planar mesh or `SoftIron`, and use `Field`, `FieldCoefficient` and `Torque` for results |
+| `planar_charges.exterior_field` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
+| `planar_charges.maxwell_force` / `maxwell_torque` / `vim.maxwell_torque_circle` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
+| `lie_apply_dragt_finn_batch` | Internal `_ApplyDragtFinnMapBatch` binding |
+| `lie_dragt_finn_factorize` | Internal `_DragtFinnFactorize` binding |
+| `lie_map_tensors_spoly` | Internal `_LieMapTensorsSPolynomial` binding |
+| `track_reference_orbit_native` | Internal `_TrackReferenceOrbit` binding |
+| `track_reference_orbit_to_plane_native` | Internal `_TrackReferenceOrbitToPlane` binding |
+
+`Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
+polyhedra from Netgen tetrahedra, prisms and hexahedra.
+
+The planar and 3D prescribed-magnetization routes use `Field(source, ...)`
+and `FieldCoefficient(source, ...)`. Planar out-of-plane vector potential
+uses selector `"a"`. Import vacuum permeability from `radia.MU0`.
+
+Use `KelvinReluctivityFactor` or `KelvinPermeabilityFactor` with a symmetry
+argument for numeric Kelvin factors, or add `coefficient=True` for NGSolve.
+
+Planar linear iron accepts a uniform material or a region-to-material
+mapping. Convert susceptibility to relative permeability with
+`mu_r = 1 + chi`, and pass the planar easy direction as a two-component
+unit vector. `Force` and `Torque` integrate stress on a `Circle` for planar
+sources. Pass `time_average=True` for peak-amplitude phasors.
+
+HACApK retains its H-matrix operators and exposes `HACApKMaxThreads` for its
+thread limit. The unused hierarchical LU arithmetic and the retired standalone
+sample have been removed.
+
 ## 5.5.2
 
 ### Faster
