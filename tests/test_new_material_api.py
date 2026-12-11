@@ -2,7 +2,7 @@
 Test material API:
 - MatLin(mu_r) - isotropic linear material
 - MatLin([mu_r_par, mu_r_perp], [ex, ey, ez]) - anisotropic linear material
-- MatPM(Br, Hc, [mx, my, mz]) - permanent magnet with demagnetization
+- PermanentMagnet(Br, Hc, [mx, my, mz]) - permanent magnet with demagnetization
 """
 
 import pytest
@@ -42,13 +42,13 @@ def test_anisotropic_linear_material(radia_clean):
 
 @pytest.mark.basic
 def test_permanent_magnet_material(radia_clean):
-    """Test MatPM(Br, Hc, [mx, my, mz]) for NdFeB N52."""
+    """Test PermanentMagnet(Br, Hc, [mx, my, mz]) for NdFeB N52."""
     rad = radia_clean
 
     Br = 1.43  # Tesla
     Hc = 876000  # A/m
     mag_axis = [0, 0, 1]
-    mat_pm = rad.MatPM(Br, Hc, mag_axis)
+    mat_pm = rad.PermanentMagnet(Br, Hc, mag_axis)
     assert isinstance(mat_pm, int)
     assert mat_pm > 0
 
