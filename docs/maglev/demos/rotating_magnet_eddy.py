@@ -81,7 +81,6 @@ def project_source(fesS, steps):
         p = _pose(int(st))
         gA.Set(radia.FieldCoefficient(mag, 'a', **p)); As[:, j] = gA.vec.FV().NumPy().copy()
         gB.Set(radia.FieldCoefficient(mag, 'b', **p)); Be[:, j] = gB.vec.FV().NumPy().copy()
-    radia.UtiDelAll()
     return As, Be
 
 

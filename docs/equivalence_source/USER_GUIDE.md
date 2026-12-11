@@ -114,7 +114,6 @@ in the `.vol` (`SetBCName(...)` or via a Cubit sideset named
 ### 4.3 From a Radia container — `extract_radia`
 
 ```python
-rad.UtiDelAll()
 container = build_pm_array(...)   # radia.Compound of permanent magnets
 nfs = NearFieldSource.extract_radia(
     container,

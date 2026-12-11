@@ -260,7 +260,6 @@ def fem_build_coil(beta_rad=0.0):
     loop explicitly.
     """
     import radia
-    radia.UtiDelAll()
     up = _fem_coil_path(+1, beta_rad)
     lo = _fem_coil_path(-1, beta_rad)
     return radia.Compound(up.to_radia() + lo.to_radia())
@@ -340,7 +339,6 @@ def fem_solve_midplane(beta_deg, mu_r=1000.0, order=2, nx=81, ny=401,
             except Exception:
                 pass
     ne = int(mesh.ne)
-    radia.UtiDelAll()
     return xs, ys, Bz, ne
 
 
@@ -543,7 +541,6 @@ def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
     for separating the model deficit from discretization error (2026-07-13)."""
     import radia
     from radia import vim
-    radia.UtiDelAll()                                   # also clears the HDiv registry
     coils = fem_build_coil(float(np.radians(beta_deg)))
     mesh = hdiv_build_iron_mesh(beta_deg, maxh_iron, edge_maxh, face_maxh)
     iron = radia.SoftIron(mesh, mu_r=mu_r).container
@@ -556,7 +553,6 @@ def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
     with ng.TaskManager():
         Bz = np.asarray(radia.Field(top, "b", pts))[:, 2].reshape(X.shape)
     ne = int(mesh.ne)
-    radia.UtiDelAll()
     return xs, ys, Bz, ne
 
 

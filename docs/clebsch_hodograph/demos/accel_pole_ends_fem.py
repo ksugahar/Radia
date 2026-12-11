@@ -188,7 +188,6 @@ def build_coil():
     import radia
     from radia.coil_builder import CoilBuilder
 
-    radia.UtiDelAll()
     z_coil = GAP / 2 + COIL_H / 2
     # the 180 arcs curve toward -x, so start at x = +COIL_R -> the two straights
     # land at x = +-COIL_R, i.e. the racetrack is centred on x = 0 (verified: Hs_x=0
@@ -289,7 +288,6 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
     z_pole = np.array([float(np.interp(-psi_pole, -psi[i], zc)) for i in range(len(yc))])
     end_lift = float(np.max(z_pole) - GAP / 2)        # how far the equipotential lifts
 
-    radia.UtiDelAll()
 
     main = abs(complex(*mp[1]))                       # integrated dipole bbar_1
     allowed = (1, 3, 5)                               # dipole-allowed normals
