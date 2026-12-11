@@ -482,7 +482,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                  A normal-discontinuous segmented magnet requires separate body spaces so its internal
                  surface charge is retained.  ``mu_r`` is the recoil permeability and must be > 1; the
                  rigid mu_r=1 limit is ``vim.MagnetizationSource``.
-      bh_table : [[H,B], ..] (A/m, T; the MatSatIsoTab data) -> NONLINEAR isotropic soft iron (ONE
+      bh_table : [[H,B], ..] (A/m, T; the NonlinearMaterial(table=...) data) -> NONLINEAR isotropic soft iron (ONE
                  region), OR a dict {material_name: [[H,B], ..]} for PER-REGION nonlinear soft iron.
                  N = B^T G B is geometry-only, so per-region nonlinear enters ONLY through the per-element
                  constitutive law + warmstart.

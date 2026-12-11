@@ -123,12 +123,12 @@ def _bh_table_falling_magnetization(table, *, context="vim.Solve", inverse=True)
 
 
 def _bh_table_funcs(Harr, Barr):
-    """Build M(H) + the production B(H)/B'(H) from a REAL [[H,B]] table (the same data Radia's MatSatIsoTab
+    """Build M(H) + the production B(H)/B'(H) from a REAL [[H,B]] table (the same data Radia's NonlinearMaterial(table=...)
     consumes): monotone C1 interpolation of M (radia.bh_law) -> smooth dM/dH >= 0 for Newton when the
     tabulated M rises.  M(H) = B(|H|)/mu0 - |H|.
 
     BEYOND the table (|H| > H_max) the curve SATURATES: B extends with slope mu0 (mu_r -> 1), so
-    M -> M(H_max) = const and dM/dH -> 0 -- the physical saturation, matching Radia's MatSatIsoTab
+    M -> M(H_max) = const and dM/dH -> 0 -- the physical saturation, matching Radia's NonlinearMaterial(table=...)
     linear-B extension.  (Without this, PCHIP polynomial extrapolation blows up: M >> M_sat.)
     Returns (Mof, Bpch, Bder, Hmax, Mmax)."""
     Harr = np.asarray(Harr, float)

@@ -36,7 +36,7 @@ mag_obj = create_radia_from_nastran(
 )
 
 # Apply material
-mat = radia.MatSatIsoFrm([20000, 2], [0.1, 2], [0.1, 2])
+mat = radia.NonlinearMaterial(formula=[[20000, 2], [0.1, 2], [0.1, 2]])
 radia.MatApl(mag_obj, mat)
 ```
 

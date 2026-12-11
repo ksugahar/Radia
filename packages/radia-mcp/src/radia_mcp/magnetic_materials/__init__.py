@@ -6,7 +6,7 @@ Topics covered:
 - Silicon steel database (JIS grades + commercial constants)
 - Permanent magnet datasheets (NdFeB, SmCo, Ferrite, AlNiCo)
 - Demagnetization factor (Osborn 1945 + numerical)
-- Radia implementation status (MatPlay, MatEnergy, MatSatIsoTab)
+- Radia implementation status (MatPlay, MatEnergy, NonlinearMaterial(table=...))
 
 Distilled from public-safe curated corpus (151 files, 2.7 GB).
 """

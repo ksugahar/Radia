@@ -1375,7 +1375,7 @@ def radia_usage(topic: str = "all") -> str:
             "all"            - Complete documentation
             "overview"       - Architecture, Radia fields vs HDiv-VIM vs BEM
             "elements"       - ObjRecMag, ObjHexahedron, ObjTetrahedron, ObjWedge, ObjPyramid
-            "materials"      - MatLin, MatSatIsoTab, hysteresis, permanent magnets
+            "materials"      - MatLin, NonlinearMaterial(table=...), hysteresis, permanent magnets
             "solver"         - rad.Solve, SolverConfig, LU/BiCGSTAB/HACApK
             "field"          - rad.Field, batch evaluation, A field
             "removed_apis"   - Removed APIs reference (FldEnr/ObjDivMag/UtiDmp/...)

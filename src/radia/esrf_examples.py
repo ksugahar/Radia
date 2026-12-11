@@ -160,8 +160,8 @@ _SPECS = {
 }
 
 
-# Original Radia nonlinear material laws.  ``MatSatIsoFrm`` and
-# ``MatSatIsoTab`` use legacy Radia units: the field abscissa is mu0*H [T]
+# Original Radia nonlinear material laws.  ``NonlinearMaterial(formula=...)`` and
+# ``NonlinearMaterial(table=...)`` use legacy Radia units: the field abscissa is mu0*H [T]
 # and the ordinate is the polarization mu0*M [T].  HDiv-MMM instead accepts
 # the conventional total B-H table ``[H [A/m], B [T]]``.  Keep the conversion
 # in this source-traceable module so validation scripts do not silently mix
@@ -212,7 +212,7 @@ def _formula_bh_table(number: int, sample_count: int,
     import radia
 
     parameters = _FORMULA_MATERIALS[number]
-    material = radia.MatSatIsoFrm([list(pair) for pair in parameters])
+    material = radia.NonlinearMaterial(formula=[list(pair) for pair in parameters])
     mu0_h = np.r_[0.0, np.geomspace(1.0e-10, maximum_mu0_h_t,
                                    int(sample_count) - 1)]
     rows = []
@@ -227,7 +227,7 @@ def get_esrf_bh_table(number: int, *, sample_count: int = 221,
                       maximum_mu0_h_t: float = 10.0) -> list[list[float]]:
     """Return the original example iron law as ``[H A/m, total B T]``.
 
-    Examples 5 and 6 use the original three-term ``MatSatIsoFrm`` law, sampled
+    Examples 5 and 6 use the original three-term ``NonlinearMaterial(formula=...)`` law, sampled
     in legacy Radia and converted without fitting.  Examples 3 and 7 use the
     tabulated laws embedded in their notebooks.  The other examples contain
     no soft iron and therefore reject this request.

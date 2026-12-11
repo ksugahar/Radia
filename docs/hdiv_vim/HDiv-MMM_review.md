@@ -394,7 +394,7 @@ law between table nodes:
 | FEM | `ng.BSpline(2, ...)`, piecewise linear |
 | HDiv-MMM | SciPy `PchipInterpolator`, monotone cubic |
 
-At table nodes they agreed to 1.7e-16. Against the analytic `MatSatIsoFrm`
+At table nodes they agreed to 1.7e-16. Against the analytic `NonlinearMaterial(formula=...)`
 law over B = 1.7 to 2.1 T, the measured interpolation errors were:
 
 | Route | Maximum relative error | RMS relative error |

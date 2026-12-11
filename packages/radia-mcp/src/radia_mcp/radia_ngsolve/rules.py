@@ -1567,10 +1567,10 @@ def check_objarccur_missing_axis(filepath: str, lines: List[str]) -> List[Dict]:
 
 
 check_matsatisofrm_multiple_lists = _line_pattern_rule(
-    "check_matsatisofrm_multiple_lists", "HIGH: MatSatIsoFrm takes ONE nested list, not 3 positional lists.",
-    r'MatSatIsoFrm\(\s*\[[^\[\]]*\]\s*,\s*\[', 'HIGH', 'matsatisofrm-multiple-lists',
-    'MatSatIsoFrm takes a SINGLE nested list [[ksi1,ms1],[ksi2,ms2],...], not 3 positional lists -> '
-    'TypeError. Wrap them: MatSatIsoFrm([[..],[..],[..]]).', skip_comments=True)
+    "check_matsatisofrm_multiple_lists", "HIGH: The old isotropic material constructors were removed.",
+    r'\bMatSatIso(?:Frm|Tab)\s*\(', 'HIGH', 'matsatisofrm-multiple-lists',
+    'Use radia.NonlinearMaterial(formula=[[ksi, Ms], ...]) or '
+    'radia.NonlinearMaterial(table=[[H, B], ...]).', skip_comments=True)
 
 
 def check_magnetization_looks_tesla(filepath: str, lines: List[str]) -> List[Dict]:

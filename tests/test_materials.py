@@ -73,7 +73,7 @@ class TestNonlinearMaterials:
 		# H and M values must be interleaved: [[H1, M1], [H2, M2], ...]
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
 
-		mat = radia.MatSatIsoTab(HM_data)
+		mat = radia.NonlinearMaterial(table=HM_data)
 		assert mat > 0
 
 	def test_nonlinear_material_application(self):
@@ -85,7 +85,7 @@ class TestNonlinearMaterials:
 
 		# Create nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500]]
-		mat = radia.MatSatIsoTab(HM_data)
+		mat = radia.NonlinearMaterial(table=HM_data)
 
 		# Apply to magnet
 		radia.MatApl(mag, mat)
@@ -148,7 +148,7 @@ class TestMaterialWithRelaxation:
 
 		# Nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]
-		mat = radia.MatSatIsoTab(HM_data)
+		mat = radia.NonlinearMaterial(table=HM_data)
 		radia.MatApl(core, mat)
 
 		# Solve (may fail if problem is simple, but shouldn't crash)

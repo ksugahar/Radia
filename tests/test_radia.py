@@ -80,8 +80,8 @@ def test_material():
 	print("\n" + "=" * 60)
 	print("Test 4: Material Definition")
 	print("=" * 60)
-	# Create a material (Steel37 equivalent using MatSatIsoFrm)
-	mat = radia.MatSatIsoFrm([[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
+	# Create a material (Steel37 equivalent using NonlinearMaterial(formula=...))
+	mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 	print(f"[OK] SUCCESS: Created material")
 	print(f"  Material ID: {mat}")
 	assert mat > 0
@@ -122,7 +122,7 @@ def test_meshless_soft_iron_solve_rejected():
 	# Create a simple magnetic system
 	try:
 		block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
-		mat = radia.MatSatIsoFrm([[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
+		mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 		radia.MatApl(block, mat)
 
 		# Solve the system
