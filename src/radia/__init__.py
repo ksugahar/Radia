@@ -387,6 +387,25 @@ from .magnet import magnet_box  # noqa: E402,F401
 # ObjHexahedron magnet_box so production / other solvers / examples / tests
 # keep working unchanged.
 from .magnet import ObjRecMag  # noqa: E402,F401
+from .planar_charges import Circle as Circle  # noqa: E402,F401
+
+if "Force" in globals():
+    _cpp_Force = Force
+
+    def Force(obj, surface):
+        """Integrate Maxwell stress on a rectangular or planar circular surface."""
+        if isinstance(surface, Circle):
+            from .planar_charges import _circle_stress, maxwell_force
+            return _circle_stress(maxwell_force, obj, surface)
+        return _cpp_Force(obj, surface)
+
+
+def Torque(obj, surface):
+    """Integrate the torque per unit length on a planar circle."""
+    from .planar_charges import _circle_stress, maxwell_torque
+    return _circle_stress(maxwell_torque, obj, surface)
+
+
 from .force_ngsolve import AirGapTorque  # noqa: E402,F401
 from .lamination import laminated_mu_eff  # noqa: E402,F401
 
