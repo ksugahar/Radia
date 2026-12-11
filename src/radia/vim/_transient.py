@@ -17,7 +17,8 @@ import json
 from pathlib import Path
 import numpy as np
 
-from ._eddy_hybrid import MU0, SurfaceImpedanceGram
+from radia import MU0 as _MU0
+from ._eddy_hybrid import SurfaceImpedanceGram
 from ._nonlinear import _bh_inverse_funcs
 
 
@@ -224,7 +225,7 @@ def solve_hdiv_hcurl_nonlinear_transient(
     eddy_rhs=None,
     initial_magnetization=None,
     initial_eddy=None,
-    mu: float = MU0,
+    mu: float = _MU0,
     surface_impedance=None,
     residual_tolerance: float = 1.0e-8,
     nonlinear_max_iterations: int = 40,
@@ -573,7 +574,7 @@ def solve_hdiv_hcurl_transient(
     eddy_rhs=None,
     initial_magnetization=None,
     initial_eddy=None,
-    mu: float = MU0,
+    mu: float = _MU0,
     surface_impedance=None,
     solver: str = "dense",
     residual_tolerance: float = 1.0e-10,

@@ -25,7 +25,7 @@ import numpy as np
 
 import radia._radia_pybind as _rp
 
-MU0 = 4.0e-7 * np.pi
+from radia import MU0 as _MU0
 _FIELD_TREE_LEAF = 32
 _FIELD_TREE_THETA = 0.05
 _FIELD_TREE_MIN_SOURCES = 256
@@ -174,8 +174,8 @@ def field_from_solution(res, points, algorithm="multipole", *, tree_options=None
     (it must carry the ``gfM`` GridFunction; order 1 or 2 on the production topology).
     Iron contribution only:
 
-        B outside the iron = MU0 * (H_ext + H_demag)
-        B inside  the iron = MU0 * (H_ext + H_demag + M)
+        B outside the iron = _MU0 * (H_ext + H_demag)
+        B inside  the iron = _MU0 * (H_ext + H_demag + M)
 
     ``algorithm="direct"`` is the exact discrete source sum.  The default ``"multipole"`` expands admissible affine hosts and uses exact
     evaluation for the remaining pairs. The explicit ``"auto"`` route uses direct evaluation for ordinary batches and considers the

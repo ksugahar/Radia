@@ -83,7 +83,7 @@ from ._solve import (_f64, _h_solve_mass_riesz, _resolve_gram_params,
 from ._vim import build_charge_gram
 from ._capabilities import validate_hdiv_configuration
 
-MU0 = 4.0e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 class PlayHysteresisMaterial:
@@ -281,10 +281,10 @@ def _solve_pointwise_B(material, states, M, B0, tol=1e-12, maxit=200):
     more iterations, hence the generous default budget."""
     B = np.asarray(B0, float).copy()
     M = np.asarray(M, float)
-    floor = MU0 * (np.linalg.norm(M, axis=1) + 1.0)
+    floor = _MU0 * (np.linalg.norm(M, axis=1) + 1.0)
     for _ in range(maxit):
         H = material.forward(B, states)
-        Bn = MU0 * (H + M)
+        Bn = _MU0 * (H + M)
         d = np.linalg.norm(Bn - B, axis=1)
         B = Bn
         if np.all(d <= tol * np.maximum(np.linalg.norm(B, axis=1), floor)):
@@ -450,7 +450,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     # H = [mu0 nu_B / (1 - mu0 nu_B)] M, and nu_B -> dH/dM is monotone increasing,
     # so a sup bound on dH/dB maps to the sup bound on dH/dM that contraction needs.
     if nu0 is None:
-        x = MU0 * float(material.nu_bound())
+        x = _MU0 * float(material.nu_bound())
         if not (0.0 < x < 1.0):
             raise ValueError("vim.SolveHysteresis: material.nu_bound() gives "
                              "mu0*sup(dH/dB) = %.3e; the Hantila iteration needs "
@@ -692,7 +692,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             M_el = _state_to_element(M_state)
             # material update (BATCHED): pointwise B-inversion from the COMMITTED states ->
             # full-vector H_mat (recoil anti-parallel H/M is representable).
-            B0 = MU0 * (M_state + Hext_state) if B_cache is None else B_cache
+            B0 = _MU0 * (M_state + Hext_state) if B_cache is None else B_cache
             B_cache, H_state = _solve_pointwise_B(material, states, M_state, B0)
             s_state = nu0 * M_state - H_state
             B_el = _state_to_element(B_cache)

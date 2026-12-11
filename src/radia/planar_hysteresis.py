@@ -27,7 +27,7 @@ import numpy as np
 from radia.planar_geometry import _extract_geometry
 from radia.planar_aniso import demag_operator
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 def _newton(play, Nxx, H0, p, m_init, tol, maxit):

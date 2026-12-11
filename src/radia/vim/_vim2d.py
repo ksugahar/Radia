@@ -33,7 +33,7 @@ from ._capabilities import validate_hdiv_configuration
 import radia._radia_pybind as _rp
 from radia.planar_materials import law_from_table as _law_from_table
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 class PlanarDemagBody:
     """One planar soft-iron body on the matrix-free C++ 2D charge Gram.
@@ -323,7 +323,7 @@ def maxwell_torque_circle(H_total_at, Rc, n=1440, center=(0.0, 0.0)):
         acc = 0.5 * float((Hr * np.conj(Ht)).real.sum())
     else:
         acc = float((Hr * Ht).sum())
-    return MU0 * Rc * Rc * (2 * np.pi / n) * acc
+    return _MU0 * Rc * Rc * (2 * np.pi / n) * acc
 
 
 def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=None, order=1, eta=2.0,
