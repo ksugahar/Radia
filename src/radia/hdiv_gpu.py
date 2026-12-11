@@ -11,7 +11,6 @@ from __future__ import annotations
 
 __all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "prepare_hdiv_device_setup"]
 
-import radia
 import base64
 from importlib import metadata
 from pathlib import PureWindowsPath
