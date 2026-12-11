@@ -129,8 +129,21 @@ def test_2d_fail_loud_contract():
             Solve(mesh, 1000.0, H, linear_solver="cpp-cg")
         with pytest.raises(ValueError, match="3D knob"):
             Solve(mesh, 1000.0, H, gram_eps=1e-6)
-        with pytest.raises(NotImplementedError, match="per-region"):
-            Solve(mesh, {"default": 1000.0}, H)
+
+    previous_threads = ng.GetNumThreads()
+    try:
+        ng.SetNumThreads(1)
+        with ng.TaskManager():
+            uniform = Solve(mesh, 1000.0, H)
+            regional = Solve(mesh, {"default": 1000.0}, H)
+            np.testing.assert_array_equal(regional["m"], uniform["m"])
+            np.testing.assert_array_equal(regional["M"], uniform["M"])
+            with pytest.raises(ValueError, match="mesh regions.*default.*have no mu_r"):
+                Solve(mesh, {"unknown_region": 1000.0}, H)
+    finally:
+        ng.SetNumThreads(previous_threads)
+
+    with ng.TaskManager():
         with pytest.raises(ValueError, match="EXACTLY ONE"):
             Solve(mesh, 1000.0, H, bh_table=_bh_table())
         # Cyclic images and energy-Newton controls have no planar
