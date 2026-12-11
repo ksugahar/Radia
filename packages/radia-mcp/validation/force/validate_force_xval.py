@@ -1889,11 +1889,11 @@ def validate_anti_helmholtz_axial_gradient():
     r_xy = sqrt(x * x + y * y + 1e-12)
     phi = CoefficientFunction((-y, x, 0)) / r_xy
     J0 = NI / ((2 * dR) * (2 * hw))
-    Jmag = CoefficientFunction([J0 if m == "coil_p" else (-J0 if m == "coil_m" else 0.0)
+    J_coil = CoefficientFunction([J0 if m == "coil_p" else (-J0 if m == "coil_m" else 0.0)
                                 for m in mesh.GetMaterials()])
     a_bf = BilinearForm(fes)
     a_bf += NU0 * curl(u) * curl(v) * dx + 1e-6 * NU0 * u * v * dx
-    f = LinearForm(fes); f += InnerProduct(Jmag * phi, v) * dx
+    f = LinearForm(fes); f += InnerProduct(J_coil * phi, v) * dx
     a_bf.Assemble(); f.Assemble()
     gfu = GridFunction(fes)
     gfu.vec.data = a_bf.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec

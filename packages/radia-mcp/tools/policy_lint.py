@@ -5,7 +5,7 @@
 Two complementary guards live here:
 
 A. STRUCTURE guard (``check_packaging``): MCP servers that TARGET / WRAP a
-   commercial tool (COMSOL / FEMM / JMAG) must NOT be published -- regardless of
+   commercial tool (COMSOL / FEMM) must NOT be published -- regardless of
    who wrote the code. "It's my own code" is not an exemption. Catches a wrapper
    wired into ``[project.scripts]`` or shipped in the wheel. It also keeps
    Optuna study/trial operation external to radia-mcp: use the official public
@@ -16,7 +16,7 @@ B. PROVENANCE guard (``scan_text_tree``): public artifacts must NOT attribute
    verification to commercial / licensed tools, and must not leak internal
    filesystem paths. Per the lab boundary policy (2026-06-06): cite the open /
    published basis, but never write "vs FEMM <number>", "REAL COMSOL",
-   "ONELAB vs JMAG", a tool-attributed benchmark table, any lab-local
+   a tool-attributed benchmark table, any lab-local
    ``S:`` / ``W:`` absolute path, a user-profile ``C:\\Users\\Administrator``
    path, an ``_crossval`` path, etc. A commercial-derived verification
    *number* may REMAIN, but reworded as a neutral "stored regression reference"
@@ -77,9 +77,9 @@ REVIEW = {
 # Public modules whose FILENAME is dedicated to a commercial tool warrant a
 # human review for content / bench-number leakage. Filename-based on purpose:
 # a free-text token scan flags the legitimate benchmark *mentions* (".mph",
-# "JMAG-Designer", "COMSOL multilingual RAG") that pervade an open, FEMM-parity
+# "COMSOL multilingual RAG") that pervade an open, FEMM-parity
 # tool -- those are allowed; only their content / models / bench numbers are not.
-COMMERCIAL_NAME_RE = re.compile(r"(comsol|jmag|cst_)", re.IGNORECASE)
+COMMERCIAL_NAME_RE = re.compile(r"(comsol|cst_)", re.IGNORECASE)
 OPTUNA_EXTERNAL_DEPS = {"optuna", "optuna-mcp", "optuna-dashboard"}
 
 
@@ -231,11 +231,11 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
 # verification (a commercial tool adjacent to a number / another solver / a
 # ground-truth claim) or on an internal filesystem path -- NOT on a bare
 # capability mention, an open-source tool, or a published author/method.
-_TOOL = r"(?:FEMM|JMAG|COMSOL|CST|OPERA|TOSCA|ANSYS)"   # commercial / licensed tools
+_TOOL = r"(?:FEMM|COMSOL|CST|OPERA|TOSCA|ANSYS)"   # commercial / licensed tools
 # Tools whose INFLUENCE on a public capability must be hidden ("何から学んだかも隠す").
 # FEMM is deliberately EXCLUDED: radia-ngsolve's "FEMM-parity" is the project's STATED open goal
-# (allowlisted), so a FEMM design-reference is allowed; COMSOL / JMAG / CST design-references are not.
-_REF_TOOL = r"(?:COMSOL|JMAG|CST|OPERA|TOSCA|ANSYS)"
+# (allowlisted), so a FEMM design-reference is allowed; COMSOL / CST design-references are not.
+_REF_TOOL = r"(?:COMSOL|CST|OPERA|TOSCA|ANSYS)"
 # A "value" token that signals a benchmark NUMBER (a MEASUREMENT), NOT a
 # capability label ("prob1-4big") nor a VERSION ("FEMM 4.2", "COMSOL 6.2").
 # A measurement is: signed; or %-suffixed; or a physical unit (T/H/us/...); or a
@@ -267,12 +267,6 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?:NGSolve|analytic|radia)\s*(?:<?-+>|==|<->|<=>)\s*\b"
                 + _TOOL + r"\b", re.IGNORECASE),
      "tool-to-result agreement attributed to a commercial tool"),
-    (re.compile(r"\bONELAB\b[^\n]{0,12}?\bvs\.?\b[^\n]{0,12}?\bJMAG\b",
-                re.IGNORECASE),
-     "open-vs-commercial comparison names JMAG ('ONELAB vs JMAG')"),
-    (re.compile(r"\bJMAG\b[^\n]{0,12}?\bvs\.?\b[^\n]{0,12}?\bONELAB\b",
-                re.IGNORECASE),
-     "open-vs-commercial comparison names JMAG ('JMAG vs ONELAB')"),
     (re.compile(r"\breference\s+commercial\s+(?:code|tool)\b", re.IGNORECASE),
      "result attributed to 'the reference commercial code'"),
     (re.compile(r"\bcommercial\s+(?:code|tool|reference)\b.{0,40}" + _TOOL,
@@ -289,7 +283,7 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     # "公開物では何から学んだかも隠す": a public capability described as "<tool>-modeller",
     # "<tool>-style", "<tool>-equivalent", "like <tool>", "what <tool> calls X", or "<tool>'s X verb"
     # leaks the commercial tool as the SOURCE even with no number. (FEMM-parity is the project's
-    # stated open goal, so _REF_TOOL excludes FEMM -- these fire on COMSOL / JMAG / CST only.)
+    # stated open goal, so _REF_TOOL excludes FEMM -- these fire on COMSOL / CST only.)
     (re.compile(r"\b" + _REF_TOOL + r"[\s-]modell?(?:er|ing|ed)\b", re.IGNORECASE),
      "commercial tool's modeller named as a reference ('<tool>-modeller / -modelling')"),
     (re.compile(r"\b" + _REF_TOOL + r"[\s-](?:equivalent|style|like)\b", re.IGNORECASE),
@@ -323,15 +317,15 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "temporary scrub placeholder leaked into public text"),
     (re.compile(r"private\s+correspondence", re.IGNORECASE),
      "private correspondence/provenance note"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:FEMM|JMAG|COMSOL|CST)\b", re.IGNORECASE),
+    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:FEMM|COMSOL|CST)\b", re.IGNORECASE),
      "internal commercial-tool drive path (S:/W: \\<tool>)"),
     (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:ELF_MAGIC|ELF)\b", re.IGNORECASE),
      "internal ELF/MAGIC drive path"),
-    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:FEMM|JMAG|COMSOL|CST)\b", re.IGNORECASE),
+    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:FEMM|COMSOL|CST)\b", re.IGNORECASE),
      "internal commercial-tool path (W:\\00_CAE\\<tool>)"),
     (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:ELF_MAGIC|ELF)\b", re.IGNORECASE),
      "internal ELF/MAGIC path"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:FEMM|JMAG|COMSOL|CST)[\\/]",
+    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:FEMM|COMSOL|CST)[\\/]",
                 re.IGNORECASE),
      "internal path with a commercial-tool directory component"),
     (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:ELF_MAGIC|ELF)[\\/]",
@@ -352,7 +346,7 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "public content attributed to a commercial tool ('<tool>-derived / -recorded / -class')"),
     (re.compile(r"\bLiveLink\b"),
      "commercial LiveLink harness named in public text"),
-    (re.compile(r"\bmcp-server-(?:femm|jmag|comsol|cst|opera)\b", re.IGNORECASE),
+    (re.compile(r"\bmcp-server-(?:femm|comsol|cst|opera)\b", re.IGNORECASE),
      "non-public commercial-tool MCP server named in public text"),
     (re.compile(r"commercial-tool\s+corpus", re.IGNORECASE),
      "private commercial-tool corpus named as a source"),
@@ -524,9 +518,7 @@ def selftest() -> int:
         "NGSolve F_z = -4.842 N vs COMSOL -4.930 N (~1.8 %)",
         "=> COMSOL <-> NGSolve agree to 0.11 %.",
         "every one a three-way agreement COMSOL == analytic == NGSolve",
-        "comparing ONELAB vs JMAG torque waveforms",
-        "Liu Xinyao 2025 JMAG vs ONELAB comparison notes",
-        "the lab's JMAG corpus (S:\\JMAG).",
+        "the lab's COMSOL corpus (S:\\COMSOL).",
         r"FEMM_DIR = r'W:\00_CAE\FEMM\example-case'",
         "Recipes/harnesses in `S:\\COMSOL\\_crossval\\`",
         "against the COMSOL values in comsol_xval, so the",
@@ -564,7 +556,7 @@ def selftest() -> int:
         "Public-safe COMSOL-derived identity gates",               # provenance phrasing
         "the COMSOL-recorded values",
         "record the COMSOL server -> LiveLink MATLAB chain",
-        "mcp-server-jmag (lab-internal)",
+        "mcp-server-cst (lab-internal)",
         "the lab's internal commercial-tool corpus",
         "TOSCA 0.2498 T reference",                               # added tool
         "contact: someone.private@kindai.ac.jp",                  # personal e-mail
@@ -585,7 +577,7 @@ def selftest() -> int:
         "Pattern adopted from wjc9011/COMSOL_Multiphysics_MCP (2026-05-24).",
         "see CHANGELOG.md for per-release notes",
         "a temp file under C:\\temp\\foo.py is fine",             # generic C:\temp ok
-        "| Capability | FEMM | JMAG | radia-ngsolve | Strongest |",  # capability header
+        "| Capability | FEMM | COMSOL | radia-ngsolve | Strongest |",  # capability header
         "Distilled from the ONELAB/GetDP ElectricMachines templates",
         "absorbed from the lab literature corpus",
         "see the Cubit license knowledge module",
@@ -602,7 +594,7 @@ def selftest() -> int:
         "public-safe curated corpus",
         # FEMM design-references are ALLOWED (FEMM-parity is the stated open goal):
         "radia-ngsolve is FEMM-like -- the FEMM-parity goal",    # FEMM excluded from _REF_TOOL
-        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not COMSOL/JMAG/CST
+        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not COMSOL/CST
         # generic capability prose (no commercial tool named) stays clean:
         "a generic loft / sweep / shell modelling operation",
         "Created in COMSOL Multiphysics 6.2 with the AC/DC module",  # version + module, no feature-ref

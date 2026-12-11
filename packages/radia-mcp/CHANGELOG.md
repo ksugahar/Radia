@@ -213,7 +213,7 @@ crystallized as its own package.
 - Generated working files default to `RADIA_MCP_TEMP`, else `C:\temp` on
   Windows, else the OS temporary directory (`radia_mcp.common.scratch`).
 - `motor_tritool_cross_reference` compares radia-ngsolve with the open 2D
-  yardstick only; the `jmag_only` topic became `open_gaps`.
+  yardstick only; the vendor-only topic became `open_gaps`.
 - `execute_build123d`, `execute_cadquery`, `preview_shape_in_cubit` and
   `build123d_to_cubit_hex` execute user scripts in an isolated interpreter
   with a timeout, so `sys.exit`, a kernel crash or a hang no longer stops the
@@ -677,8 +677,8 @@ crystallized as its own package.
   mesh, material assignment, and optional set semantics without confusing a
   downstream importer limitation with an exporter defect.
 - cubit: synchronized executable knowledge with the solver-neutral
-  `export nastran_bdf` command and retained `export jmag_nastran` only as an
-  explicit legacy-journal compatibility path.
+  `export nastran_bdf` command and retained a vendor-specific Nastran export
+  only as an explicit legacy-journal compatibility path.
 
 ## [1.4.45] - 2026-08-27
 
@@ -1506,8 +1506,8 @@ Released 2026-06-02.  Bumped in lockstep with the radia 4.89.0 triple
 Released 2026-06-01.
 
 The cubit / radia_ngsolve knowledge now documents the renamed Cubit
-plugin commands (`export netgen / gmsh / vtk / femeem / meg` + `export
-jmag_nastran`) instead of the old `radia_export` verb, matching
+plugin commands (`export netgen / gmsh / vtk / femeem / meg` + a vendor-specific Nastran
+export) instead of the old `radia_export` verb, matching
 cubit-mesh-export 0.11.0 / radia 4.88.0.
 
 ## 0.97.0 — SF-coil RegularizedTSVD + single-stroke field_aware + sheet-metal distort + bug-pattern catalog
