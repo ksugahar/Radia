@@ -13,6 +13,11 @@
 | `MatSatAniso` | `AnisotropicMaterial` for the 3D nonlinear saturation law |
 | `MatPM` | `PermanentMagnet` |
 | `MatEnergyHysteresis` | `EnergyHysteresisMaterial` |
+| `MatPlayHysteresis` / `vim.PlayHysteresisMaterial` | `radia.PlayHysteresisMaterial` |
+| `MatMvsH` | `material.Magnetization(H)` |
+| `MatHysSaveState` / `MatHysRestoreState` / `MatHysCommitState` | `material.SaveState()` / `RestoreState(state)` / `CommitState()` |
+| `MatHysGetNuRev` / `MatHysIrreversible` | `material.ReversibleReluctivity()` / `Irreversible(B)` |
+| `MatHysForwardBatch` / `MatHysCommitBatch` | `material.ForwardBatch(B, states)` / `CommitBatch(B, states)` |
 | `planar_materials.PlayHysteresis` | `PrandtlIshlinskiiMaterial` |
 | `vim.SolveHysteresis` / `planar_hysteresis.solve_hysteresis_demag` | `radia.SolveHysteresis` |
 | `MatSatIsoTab` / `MatSatIsoFrm` | `NonlinearMaterial(table=...)` or `NonlinearMaterial(formula=...)` |

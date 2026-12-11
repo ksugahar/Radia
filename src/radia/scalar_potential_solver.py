@@ -1384,7 +1384,7 @@ class ScalarPotentialSolver:
         nel = len(list(self.mesh.Elements(VOL)))
 
         # Save states before iteration
-        saved_states = [radia.MatHysSaveState(h) for h in handles]
+        saved_states = [h.SaveState() for h in handles]
 
         phi_gf = GridFunction(fes, name='phi_hysteresis')
         B_old = np.zeros(len(iron_els))
@@ -1411,7 +1411,7 @@ class ScalarPotentialSolver:
 
             # Restore states before Forward(H)
             for h, s in zip(handles, saved_states):
-                radia.MatHysRestoreState(h, s)
+                h.RestoreState(s)
 
             # Evaluate M and update polarization residual R = M - alpha*H
             B_new = np.zeros(len(iron_els))
@@ -1423,7 +1423,7 @@ class ScalarPotentialSolver:
                     H_val = [0.0, 0.0, 0.0]
 
                 # Forward(H) -> M
-                M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
+                M_val = list(handles[idx].Magnetization(H_val))
                 B_vec = [MU_0 * (H_val[i] + M_val[i]) for i in range(3)]
                 B_mag = msqrt(B_vec[0]**2 + B_vec[1]**2 + B_vec[2]**2)
                 B_new[idx] = B_mag
@@ -1461,7 +1461,7 @@ class ScalarPotentialSolver:
         # Commit converged states for next step
         if converged:
             for h in handles:
-                radia.MatHysCommitState(h)
+                h.CommitState()
 
         # Store final results (M from last iteration's R: M = R + alpha*H)
         self._phi_gf = phi_gf
@@ -1481,7 +1481,7 @@ class ScalarPotentialSolver:
                 H_val = [float(H_cf(mip)[i]) for i in range(3)]
             except Exception:
                 H_val = [0.0, 0.0, 0.0]
-            M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
+            M_val = list(handles[idx].Magnetization(H_val))
             self._M_per_element[el_nr] = M_val
 
         return phi_gf
@@ -1782,7 +1782,7 @@ class ScalarPotentialSolver:
         H_mag = msqrt(H_vec[0]**2 + H_vec[1]**2 + H_vec[2]**2)
         if H_mag < 1e-10:
             return 0.0, 1.0
-        M = radia.MatMvsH(mat_handle, 'm', H_vec)
+        M = mat_handle.Magnetization(H_vec)
         B = [MU_0 * (H_vec[i] + M[i]) for i in range(3)]
         B_mag = msqrt(B[0]**2 + B[1]**2 + B[2]**2)
         mu_r = B_mag / (MU_0 * H_mag)

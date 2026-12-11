@@ -88,7 +88,6 @@ from ._radsolve import (  # noqa: F401  (.vol/mesh -> both-backend iron)
 )
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
-    PlayHysteresisMaterial,
 )
 from ._envelope_stop import EnvelopeStopVector3D  # noqa: F401
 from ._field_batch import (  # noqa: F401  (batch exterior field of the BDM1/BDM2 solution)
@@ -353,7 +352,7 @@ __all__ = [
     "PlanarDemagBody", "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",
-    "EnergyStopMaterial", "PlayHysteresisMaterial",
+    "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "FieldFromSolution", "FieldCoefficientFromSolution",
     "VectorPotentialCoefficientFromSolution", "MagnetizationSource",

@@ -106,7 +106,7 @@ and field machinery.
 |---|---|---|---|
 | 1 | Fixed/given magnetization | `vim.MagnetizationSource(mesh, M_given)` | The manufactured magnetization distribution is prescribed and does not change. |
 | 2 | Linear recoil/demagnetization | `vim.Solve(mesh, mu_r=mu_rec, B_r=B_r, H_ext=...)` | Reversible load-line motion and self-demagnetization are needed, but no hysteretic state is required. |
-| 3 | Simplified Play hysteresis | `vim.PlayHysteresisMaterial(...)` with `radia.SolveHysteresis(...)` | A compact engineering history model is sufficient. |
+| 3 | Simplified Play hysteresis | `radia.PlayHysteresisMaterial(...)` with `radia.SolveHysteresis(...)` | A compact engineering history model is sufficient. |
 | 4 | Full B-input EnergyStop | `vim.EnergyStopMaterial(...)` with `radia.SolveHysteresis(...)` | Irreversible demagnetization, vector/rotational histories, convex energy structure, and explicit restart state are required. |
 
 Level 2 uses the recoil law
@@ -269,7 +269,7 @@ body owns one `HDivSolver`; its ChargeGram is built once and reused across
 outer iterations and history steps.  Add further independently meshed
 `CoupledHistoryBody` objects to the first list for segmented stateful magnets.
 
-For level 3, construct `vim.PlayHysteresisMaterial(K, eta, f_k_tables)` and
+For level 3, construct `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` and
 pass it as `material=` to the same `SolveHysteresis` stepping API.  It retains
 branch history and is useful as the simplified engineering model.  It is not
 the level-4 claim: EnergyStop additionally fixes every vector Stop state to a

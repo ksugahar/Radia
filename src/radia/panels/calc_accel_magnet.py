@@ -448,12 +448,12 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         n_yoke = len(yoke_elem_indices)
         hys_mat_handles = []
         for _ in range(n_yoke):
-            h = radia.MatPlayHysteresis(K_hys, eta, f_k_tables)
+            h = radia.PlayHysteresisMaterial(K_hys, eta, f_k_tables)
             hys_mat_handles.append(h)
         _log(f"HYS:{n_yoke} per-element Play materials created")
 
         # Get nu_rev from first handle (same for all - same material)
-        nu_rev = radia.MatHysGetNuRev(hys_mat_handles[0])
+        nu_rev = hys_mat_handles[0].ReversibleReluctivity()
         _log(f"HYS:nu_rev={nu_rev:.4e}")
 
         is_hysteresis = True
@@ -595,14 +595,14 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         #   H = nu_rev * B + H_irr(B)
         #   LHS: int nu_rev * curl(A) . curl(v) dx  (factored ONCE)
         #   RHS: -int (nu_rev * B_s + H_irr) . curl(v) dx
-        #   Update: B = curl(A_r) + B_s → H_irr = MatHysIrreversible(mat, B)
+        #   Update: B = curl(A_r) + B_s → H_irr = mat.Irreversible(B)
         #
         # Omega-reduced:
         #   M = alpha * H + R(H),  alpha = 1/(mu_0*nu_rev) - 1
         #   LHS: int mu_eff * grad(Omega) . grad(v) dx  (factored ONCE)
         #        where mu_eff = mu_0*(1+alpha) = 1/nu_rev
         #   RHS: int mu_eff * H_s . grad(v) + mu_0 * R . grad(v) dx
-        #   Update: H = H_s - grad(Omega) → M = MatMvsH(mat, H), R = M - alpha*H
+        #   Update: H = H_s - grad(Omega) → M = Magnetization(mat, H), R = M - alpha*H
         # ==========================================================
         yoke_elem_indices = [nr for nr, m in elem_mat.items()
                              if "yoke" in m.lower()]
@@ -656,7 +656,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
             H_s_step = scale * H_s
 
             # Save hysteresis state at step start
-            saved_states = [radia.MatHysSaveState(h) for h in hys_mat_handles]
+            saved_states = [h.SaveState() for h in hys_mat_handles]
 
             for iteration in range(max_iter):
                 t0_iter = time.perf_counter()
@@ -694,14 +694,12 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
                         # B = curl(A_r) + B_s → H_irr from Play Forward
                         B_total_cf = curl(gfu) + B_s_step
                         B_vec = [float(c) for c in B_total_cf(mp)]
-                        resid_new = np.array(radia.MatHysIrreversible(
-                            hys_mat_handles[j], B_vec), dtype=float)
+                        resid_new = np.array(hys_mat_handles[j].Irreversible(B_vec), dtype=float)
                     else:
-                        # H = H_s - grad(Omega) → M from MatMvsH, R = M - alpha*H
+                        # H = H_s - grad(Omega) → M from Magnetization, R = M - alpha*H
                         H_total_cf = H_s_step - grad(gfu)
                         H_vec = [float(c) for c in H_total_cf(mp)]
-                        M_vec = np.array(radia.MatMvsH(
-                            hys_mat_handles[j], H_vec), dtype=float)
+                        M_vec = np.array(hys_mat_handles[j].Magnetization(H_vec), dtype=float)
                         resid_new = M_vec - alpha_hys * np.array(H_vec)
 
                     # Convergence check
@@ -734,7 +732,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
 
             # Commit hysteresis state for next step
             for h in hys_mat_handles:
-                radia.MatHysCommitState(h)
+                h.CommitState()
 
             # Record step result
             try:

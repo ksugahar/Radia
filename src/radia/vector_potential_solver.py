@@ -1451,7 +1451,7 @@ class VectorPotentialSolver:
         nel = len(list(self.mesh.Elements(VOL)))
 
         # Save material states before iteration
-        saved_states = [radia.MatHysSaveState(h) for h in handles]
+        saved_states = [h.SaveState() for h in handles]
 
         A_gf = GridFunction(fes, name='A_hysteresis')
         A_gf.vec[:] = 0
@@ -1491,7 +1491,7 @@ class VectorPotentialSolver:
 
             # Restore states before Forward(H)
             for h, s in zip(handles, saved_states):
-                radia.MatHysRestoreState(h, s)
+                h.RestoreState(s)
 
             # Derive H from B, Forward(H) -> M, update R
             B_new = np.zeros(len(iron_els))
@@ -1508,7 +1508,7 @@ class VectorPotentialSolver:
                          for i in range(3)]
 
                 # Forward(H) -> M
-                M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
+                M_val = list(handles[idx].Magnetization(H_val))
 
                 B_mag = msqrt(B_val[0]**2 + B_val[1]**2 + B_val[2]**2)
                 B_new[idx] = B_mag
@@ -1546,7 +1546,7 @@ class VectorPotentialSolver:
         # Commit converged states for next time step
         if converged:
             for h in handles:
-                radia.MatHysCommitState(h)
+                h.CommitState()
 
         # Store results
         self._A_gf = A_gf
@@ -1570,7 +1570,7 @@ class VectorPotentialSolver:
             R_prev = [R_gf.vec[d * nel + el_nr] for d in range(3)]
             H_val = [(B_val[i] / MU_0 - R_prev[i]) / (1 + alpha)
                      for i in range(3)]
-            M_val = list(radia.MatMvsH(handles[idx], 'm', H_val))
+            M_val = list(handles[idx].Magnetization(H_val))
             self._M_per_element[el_nr] = M_val
 
         return A_gf

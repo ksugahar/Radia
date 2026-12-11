@@ -403,7 +403,7 @@ Primary Python entry points:
   each PM trial restarts from its own committed state and all states commit
   together only after the coupled fixed point converges.  Do not confuse this
   with fixed-M `MagnetizationSource`.
-- `radia.vim.PlayHysteresisMaterial(K, eta, f_k_tables)` implements the
+- `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` implements the
   simplified engineering Play level through the same `SolveHysteresis`
   stepping protocol.  It carries branch history, but it is not the full
   EnergyStop claim.  Level 4 adds fixed-domain vector Stop states, convex

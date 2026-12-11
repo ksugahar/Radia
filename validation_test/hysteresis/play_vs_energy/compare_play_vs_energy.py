@@ -32,8 +32,8 @@ Outputs:
     figures/compare_play_vs_energy.png
 
 Note: Radia exposes only the Play formulation directly (Type 6 =
-MatPlayHysteresis). The energy form's nu_rev and H_irr are accessed via
-MatHysGetNuRev / MatHysIrreversible. The full Picard inverse is implemented
+radia.PlayHysteresisMaterial). The energy form's nu_rev and H_irr are accessed via
+ReversibleReluctivity / Irreversible. The full Picard inverse is implemented
 in the MATLAB reference bie.BInputEnergyModel for clarity; in Radia it is
 used INTERNALLY by Hantila-coupled solvers (b_input_hantila=True path).
 """
@@ -67,9 +67,9 @@ def main():
 
     radia.UtiDelAll()
     tables_py = [(t[0].tolist(), t[1].tolist()) for t in f_tables]
-    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
+    mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
 
-    nu_rev = radia.MatHysGetNuRev(mat)
+    nu_rev = mat.ReversibleReluctivity()
     print(f"  Radia computed nu_rev = {nu_rev:.4e} A/m/T  (mu_rev = {1/(nu_rev*MU_0):.1f})")
 
     # =================================================================
@@ -77,7 +77,7 @@ def main():
     # The Play form (H = sum f_k) and the Energy form
     # (H = nu_rev*B + H_irr where H_irr = sum g_k = sum f_k - nu_rev*B)
     # must give identical H for the same B. Verify via Radia's
-    # MatHysIrreversible() which returns H_irr(B) directly.
+    # Irreversible() which returns H_irr(B) directly.
     # =================================================================
     print("\n=== Part 1: Forward equivalence (Play vs rev/irrev) ===")
     n = 400
@@ -85,21 +85,21 @@ def main():
     B_traj = Bm * np.sin(np.linspace(0, 4 * np.pi, n))
 
     # Drive B through the Play forward indirectly: use inverse round-trip.
-    # A cleaner path: drive H through MatMvsH, extract B and compare to
+    # A cleaner path: drive H through Magnetization, extract B and compare to
     # explicit (nu_rev * B + H_irr).
     H_play_form = np.zeros(n)
     H_energy_form = np.zeros(n)
     radia.UtiDelAll()
-    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
+    mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
     for i, B in enumerate(B_traj):
         # Play inverse: H_target = ? we need Forward(B). Use the equivalence
-        # H = nu_rev * B + H_irr(B). MatHysIrreversible gives H_irr.
-        H_irr = radia.MatHysIrreversible(mat, [float(B), 0.0, 0.0])
+        # H = nu_rev * B + H_irr(B). Irreversible gives H_irr.
+        H_irr = mat.Irreversible([float(B), 0.0, 0.0])
         H_irr_x = float(H_irr[0])
         H_play_form[i] = nu_rev * B + H_irr_x       # rev/irrev assembly
         H_energy_form[i] = H_irr_x + nu_rev * B     # same thing, different order
         # Also commit to advance Play state
-        radia.MatHysCommitState(mat)
+        mat.CommitState()
 
     err_fwd = np.abs(H_play_form - H_energy_form)
     print(f"  Sinusoidal B sweep, n={n}, Bm={Bm} T")
@@ -113,19 +113,19 @@ def main():
     H_traj = Hm * np.sin(np.linspace(0, 4 * np.pi, n))
 
     radia.UtiDelAll()
-    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
+    mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
     B_inv = np.zeros(n)
     H_irr_traj = np.zeros(n)
     nu_rev_check = np.zeros(n)  # should be constant
     t0 = time.perf_counter()
     for i, H in enumerate(H_traj):
-        Mv = radia.MatMvsH(mat, 'm', [float(H), 0.0, 0.0])
-        radia.MatHysCommitState(mat)
+        Mv = mat.Magnetization([float(H), 0.0, 0.0])
+        mat.CommitState()
         B_inv[i] = MU_0 * (H + float(Mv[0]))
         # After commit, query Hantila quantities
-        H_irr_v = radia.MatHysIrreversible(mat, [float(B_inv[i]), 0.0, 0.0])
+        H_irr_v = mat.Irreversible([float(B_inv[i]), 0.0, 0.0])
         H_irr_traj[i] = float(H_irr_v[0])
-        nu_rev_check[i] = radia.MatHysGetNuRev(mat)
+        nu_rev_check[i] = mat.ReversibleReluctivity()
     t_inverse = time.perf_counter() - t0
 
     print(f"  H sweep Hm={Hm} A/m, n={n}")

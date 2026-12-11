@@ -406,7 +406,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
 def hys_to_play_radia(filepath, K=None):
     """Convert .hys file to Play model parameters.
 
-    Returns (K, eta, f_k_tables) ready for rad.MatPlayHysteresis().
+    Returns (K, eta, f_k_tables) ready for radia.PlayHysteresisMaterial().
 
     Parameters
     ----------

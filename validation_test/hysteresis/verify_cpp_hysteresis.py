@@ -110,8 +110,8 @@ def test_material_creation():
         tables = _to_tables_arg(f_k_tables)
         cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
-        # MatMvsH: H -> M (Inverse direction in B-input convention)
-        M_cpp = np.array(radia.MatMvsH(cpp_mat, 'm', list(H)))
+        # Magnetization: H -> M (Inverse direction in B-input convention)
+        M_cpp = np.array(cpp_mat.Magnetization(list(H)))
         B_cpp = MU_0 * (H + M_cpp)
 
         H_mag = np.linalg.norm(H)
@@ -152,8 +152,8 @@ def test_bh_loop():
 
     B_values = np.zeros(n_steps)
     for i, H_val in enumerate(H_drive):
-        # MatMvsH: H -> M (Inverse direction)
-        M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+        # Magnetization: H -> M (Inverse direction)
+        M = cpp_mat.Magnetization([H_val, 0, 0])
         B_values[i] = MU_0 * (H_val + M[0])
 
     # Check hysteresis: ascending vs descending at H~0
@@ -239,7 +239,7 @@ def test_cpp_vs_python_play():
 
     B_cpp = np.zeros(n_steps)
     for i, H_val in enumerate(H_py):
-        M = radia.MatMvsH(cpp_mat, 'm', [H_val, 0, 0])
+        M = cpp_mat.Magnetization([H_val, 0, 0])
         B_cpp[i] = MU_0 * (H_val + M[0])
 
     # Report
@@ -306,11 +306,11 @@ def test_performance():
     cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
     # Warm up
-    radia.MatMvsH(cpp_mat, 'm', H)
+    cpp_mat.Magnetization(H)
 
     t0 = time.perf_counter()
     for _ in range(n_eval):
-        radia.MatMvsH(cpp_mat, 'm', H)
+        cpp_mat.Magnetization(H)
     t_cpp = (time.perf_counter() - t0) / n_eval * 1000
 
     print(f"  K = {K}, n_eval = {n_eval}")

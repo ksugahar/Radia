@@ -657,7 +657,7 @@ simulation. The Play model is recommended (faster, no sign constraints).
 from radia.hysteresis_io import load_hys_file
 
 K, eta, f_k_tables = load_hys_file('material.hys')
-mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
+mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 # K: number of play operators
 # eta: ndarray[K], play thresholds in Tesla
 # f_k_tables: list of (r_array, f_array) tuples (shape functions)
@@ -688,11 +688,11 @@ Both models support state save/restore for quasi-static stepping:
 radia.MatApl(iron, mat)
 
 # After each converged time step:
-radia.MatHysCommitState(mat)           # Commit state for next step
+mat.CommitState()           # Commit state for next step
 
 # Save/restore for branching or checkpointing:
-state = radia.MatHysSaveState(mat)     # Save (ndarray, length K*9)
-radia.MatHysRestoreState(mat, state)   # Restore
+state = mat.SaveState()     # Save (ndarray, length K*9)
+mat.RestoreState(state)   # Restore
 ```
 
 ## Integration with Hantila Solver
@@ -712,7 +712,7 @@ for step, H_ext in enumerate(excitation_sequence):
 
     # Commit converged state
     for h in handles:
-        radia.MatHysCommitState(h)
+        h.CommitState()
 
     # Extract B at gap center
     B_gap = radia.Field(iron, 'b', [0, 0, 0])

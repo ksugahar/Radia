@@ -284,49 +284,49 @@ class TestHysteresisMaterial:
         for k in range(K):
             f = 1000.0 * (k + 1) * r  # linear
             f_k_tables.append((r.tolist(), f.tolist()))
-        mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
+        mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
         return mat
 
     def test_create_play_material(self, play_material):
         assert play_material > 0
 
     def test_nu_rev_positive(self, play_material):
-        nu_rev = radia.MatHysGetNuRev(play_material)
+        nu_rev = play_material.ReversibleReluctivity()
         assert nu_rev > 0
 
     def test_irreversible_at_zero(self, play_material):
         """H_irr at B=0 should be zero (virgin state)."""
-        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 0])
+        H_irr = play_material.Irreversible([0, 0, 0])
         assert np.linalg.norm(H_irr) < 1e-10
 
     def test_irreversible_nonzero_after_excitation(self, play_material):
         """After B excitation, H_irr should be non-zero."""
         # Drive to B = [0, 0, 1.0]
-        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 1.0])
+        H_irr = play_material.Irreversible([0, 0, 1.0])
         assert np.linalg.norm(H_irr) > 0
 
     def test_state_save_restore(self, play_material):
         """State save/restore should preserve play operator states."""
         # Excite
-        radia.MatHysIrreversible(play_material, [0, 0, 0.5])
-        state = radia.MatHysSaveState(play_material)
+        play_material.Irreversible([0, 0, 0.5])
+        state = play_material.SaveState()
         assert len(state) > 0
 
         # Excite further
-        radia.MatHysIrreversible(play_material, [0, 0, 1.5])
+        play_material.Irreversible([0, 0, 1.5])
 
         # Restore
-        radia.MatHysRestoreState(play_material, state)
-        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 0.5])
+        play_material.RestoreState(state)
+        H_irr = play_material.Irreversible([0, 0, 0.5])
         # Should be consistent with the saved state
         assert math.isfinite(np.linalg.norm(H_irr))
 
     def test_commit_state(self, play_material):
         """Commit advances the state reference for next step."""
-        radia.MatHysIrreversible(play_material, [0, 0, 1.0])
-        radia.MatHysCommitState(play_material)
+        play_material.Irreversible([0, 0, 1.0])
+        play_material.CommitState()
         # After commit, a new evaluation should use committed state
-        H_irr = radia.MatHysIrreversible(play_material, [0, 0, 1.0])
+        H_irr = play_material.Irreversible([0, 0, 1.0])
         assert math.isfinite(np.linalg.norm(H_irr))
 
     def test_per_element_independent_handles(self):
@@ -338,12 +338,12 @@ class TestHysteresisMaterial:
         f_k_tables = [(r.tolist(), (500 * r).tolist()),
                        (r.tolist(), (300 * r).tolist())]
 
-        mat1 = radia.MatPlayHysteresis(K, eta, f_k_tables)
-        mat2 = radia.MatPlayHysteresis(K, eta, f_k_tables)
+        mat1 = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
+        mat2 = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 
         # Excite mat1 only
-        H1 = radia.MatHysIrreversible(mat1, [0, 0, 1.0])
-        H2 = radia.MatHysIrreversible(mat2, [0, 0, 0.0])
+        H1 = mat1.Irreversible([0, 0, 1.0])
+        H2 = mat2.Irreversible([0, 0, 0.0])
 
         # mat1 should have non-zero H_irr, mat2 should be ~zero
         assert np.linalg.norm(H1) > np.linalg.norm(H2)

@@ -6,6 +6,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
+import radia
 from radia import vim  # noqa: E402
 from tests._ngsolve_2607 import curve_mesh  # noqa: E402
 
@@ -43,7 +44,7 @@ def _play_material():
     radius = np.linspace(0.0, 1.5, 31)
     slope = 1.0/(MU0*80.0)
     eta = np.asarray([0.0, 0.25])
-    return vim.PlayHysteresisMaterial(
+    return radia.PlayHysteresisMaterial(
         2, eta,
         [(radius, slope*radius), (radius, -0.12*slope*radius)])
 
