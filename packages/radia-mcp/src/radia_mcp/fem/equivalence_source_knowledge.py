@@ -499,7 +499,7 @@ suitable for `radia.Field()` queries:
 The conversion strategy is:
 
   - For each face, the J_s = n x H contribution is registered as a
-    radia.ObjCurrentLoop or an equivalent ObjArcRack approximation
+    radia.ArcCurrent loop approximation
     (small triangle treated as a planar current loop with effective
     moment J_s * dS).
   - For each face, the rho_m = mu_0 n . H contribution is registered
