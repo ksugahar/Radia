@@ -12,7 +12,7 @@ Provides tools for both Radia (field/PEEC C++ core) and NGSolve (FEM/BEM):
 App-specific knowledge is in separate servers:
 - ih: Induction heating (SIBC, ESIM, Karl iteration)
 - cubit-mcp: Cubit scripting/mesh export (radia_mcp.cubit)
-- gmsh-mcp: GMSH post-processing
+- radia-mcp.gmsh: GMSH post-processing
 
 Usage:
     radia-ngsolve              # Start MCP server (stdio transport)

@@ -18,7 +18,7 @@ from urllib.request import url2pathname
 from . import __version__
 
 BASELINE = {key: key for key in (
-    "radia-mcp.guide", "build123d-mcp", "gmsh-mcp", "radia-mcp.mathematica",
+    "radia-mcp.guide", "build123d-mcp", "radia-mcp.gmsh", "radia-mcp.mathematica",
 )}
 
 

@@ -5598,7 +5598,7 @@ register_status_tool(
     server_name='cubit-mcp',
     description='Cubit mesh scripting, hex/tet workflow, export formats',
     subpackage='radia_mcp.cubit',
-    related_servers=["build123d-mcp", "gmsh-mcp"],
+    related_servers=["build123d-mcp", "radia-mcp.gmsh"],
     audit_command="radia-mcp serve cubit-mcp --selftest --audit-repo",
     tool_name="cubit_status",
 )

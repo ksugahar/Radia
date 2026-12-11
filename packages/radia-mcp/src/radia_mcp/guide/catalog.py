@@ -34,7 +34,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "description": "lab CAE tools for build123d STEP parts (print checks, FEM prep, Cubit); modeling itself uses upstream pzfreo/build123d-mcp",
         "primary_tools": ["build123d_print_check", "build123d_defeature",
                             "build123d_build_plan", "build123d_to_cubit_hex"],
-        "related": ["cubit-mcp", "gmsh-mcp", "radia-mcp.ngsolve"],
+        "related": ["cubit-mcp", "radia-mcp.gmsh", "radia-mcp.ngsolve"],
         "tags": ["cad"],
     },
     "cubit-mcp": {
@@ -44,11 +44,11 @@ CATALOG: dict[str, dict[str, Any]] = {
                        "worker, and the check-vol gate",
         "primary_tools": ["cubit_exec", "cubit_probe", "cubit_export_vol",
                           "cubit_check_vol", "cubit_doctor", "cubit_docs"],
-        "related": ["build123d-mcp", "gmsh-mcp", "radia-mcp.ngsolve"],
+        "related": ["build123d-mcp", "radia-mcp.gmsh", "radia-mcp.ngsolve"],
         "audit_command": "radia-mcp serve cubit-mcp --selftest --audit-repo",
         "tags": ["cad", "mesh"],
     },
-    "gmsh-mcp": {
+    "radia-mcp.gmsh": {
         "subpackage": "radia_mcp.gmsh",
         "description": "GMSH MSH v4.2 inspect/validate + post-display "
                        "launch artifacts + visualization-only policy lint",
@@ -58,7 +58,7 @@ CATALOG: dict[str, dict[str, Any]] = {
                           "gmsh_write_post_launch_artifact",
                           "gmsh_usage", "gmsh_reference"],
         "related": ["blender-mcp", "build123d-mcp", "cubit-mcp", "radia-mcp.ngsolve"],
-        "audit_command": "radia-mcp serve gmsh-mcp --selftest --audit-repo",
+        "audit_command": "radia-mcp serve radia-mcp.gmsh --selftest --audit-repo",
         "tags": ["mesh"],
     },
     "blender-mcp": {
@@ -66,7 +66,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "description": "Solver-faithful 3-D model animation through an optional "
                        "headless Blender worker (write + separate reopen check)",
         "primary_tools": ["blender_field_animation", "blender_field_lines", "blender_usage"],
-        "related": ["gmsh-mcp"],
+        "related": ["radia-mcp.gmsh"],
         "tags": ["mesh"],
     },
     # ============================================================
@@ -84,7 +84,7 @@ CATALOG: dict[str, dict[str, Any]] = {
             "cubit-mcp",
             "fem",
             "force",
-            "gmsh-mcp",
+            "radia-mcp.gmsh",
             "matlab-mcp-lab",
             "acoustic-fembem",
             "radia-mcp.mathematica",
