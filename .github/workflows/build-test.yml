@@ -389,7 +389,7 @@ jobs:
         shell: pwsh
         working-directory: ${{ github.workspace }}
         run: |
-          & "${{ github.workspace }}\Build_Wheel.ps1" -DryRun
+          & "${{ github.workspace }}\Build_Wheel.ps1"
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Wheel build failed"
             exit $LASTEXITCODE
