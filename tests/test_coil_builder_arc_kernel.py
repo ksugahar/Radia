@@ -20,7 +20,7 @@ def test_builder_arc_matches_rigidly_transformed_kernel(angle, angles):
         source = radia.ObjCnt(objects)
         phi = np.deg2rad(angle)
         limits = [0., phi] if phi > 0 else [2*np.pi+phi, 2*np.pi]
-        reference = radia.ObjArcCur([0,0,0], [radius-width/2, radius+width/2],
+        reference = radia.ArcCurrent([0,0,0], [radius-width/2, radius+width/2],
             limits, height, 4, 'man', 'z', np.sign(phi)*current/(width*height))
         local = np.array([[0,0,0], [.002,.003,.005], [.03,.004,.01]])
         expected = np.array([radia.Field(reference,'b',p) for p in local])@frame.T

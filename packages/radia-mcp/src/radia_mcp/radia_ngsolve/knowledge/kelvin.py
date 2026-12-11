@@ -2091,7 +2091,7 @@ masquerading as FEM error. The 2D axisym FEM reference
 sub-0.02% accuracy and is the authoritative reference.
 
 **gap > 0 (gapped coil) is OUT OF SCOPE** for Omega-reduced-Omega.
-ObjArcCur with arc < 360 deg has no return path, so div(J) != 0 at
+ArcCurrent with arc < 360 deg has no return path, so div(J) != 0 at
 the terminals and Omega_s is uncontrolled near the cut surface.  The
 12% x-axis error at gap=5 deg is a formulation limitation, not
 a discretization issue.
@@ -2107,7 +2107,7 @@ Retired scripts:
 
 ## Recipe (Radia + NGSolve)
 
-Given: coil object `coil` = radia.ObjArcCur, and a Kelvin mesh with
+Given: coil object `coil` = radia.ArcCurrent, and a Kelvin mesh with
 three materials ("iron", "air_inner", "air_outer") plus
 `iron_surf` = iron-air interface, Kelvin outer sphere offset
 ("kelvin_ext") identified periodically with "kelvin_int".
@@ -2191,7 +2191,7 @@ radia.Field(obj, 'a',   pt)   # vector potential      (any source)
 ```
 
 **!! CRITICAL GOTCHA: radia.Field(..., 'phi', pt) does NOT return the
-magnetic scalar potential for current-driven coils (ObjArcCur).** The
+magnetic scalar potential for current-driven coils (ArcCurrent).** The
 C++ `rad_arc_current.cpp` uses an incorrect solid-angle integrand for
 arc coils (not full-loop); the returned phi has `grad(phi) != H`
 (ratio 19-32x empirically at multiple probe points). For magnetized

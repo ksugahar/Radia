@@ -22,11 +22,11 @@ MU_0 = 4 * math.pi * 1e-7
 
 
 def build_coil(gap_deg, R=0.08, a=0.008, z=0.10, I=1000.0, nsec=200):
-    """Build an ObjArcCur coil with given gap angle."""
+    """Build an ArcCurrent coil with given gap angle."""
     radia.UtiDelAll()
     arc_deg = 360.0 - gap_deg
     J0 = I / (2 * a) ** 2
-    return radia.ObjArcCur(
+    return radia.ArcCurrent(
         [0, 0, z],
         [R - a, R + a],
         [0, math.radians(arc_deg)],

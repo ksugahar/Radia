@@ -15,7 +15,7 @@ foundation is solid enough to design a general-purpose API on top.
   helper** instead of 50 lines of OCC + periodic-BC bookkeeping.
 - Provide a **single source of truth** for the Kelvin nu modulation,
   the A_s pullback, and the L extraction.
-- Allow **arbitrary external sources** (Radia ObjArcCur, ObjRecCur,
+- Allow **arbitrary external sources** (Radia ArcCurrent, BoxCurrent,
   ObjRaceTrk, CoilBuilder filaments, ...) via a uniform interface.
 - Make the validation harness represented by the retired
   `validate_radia_HB_kelvin.py` pattern reproducible through maintained
@@ -138,7 +138,7 @@ def solve_reduced_A_kelvin(
 
 ```python
 def compare_against_radia_self_inductance(
-        radia_obj_handle,                 # rad.ObjArcCur / RecCur / ...
+        radia_obj_handle,                 # rad.ArcCurrent / RecCur / ...
         coil_label="coil",                # mesh material containing coil
         kelvin_offset=(0.15, 0, 0),
         kelvin_R=0.06,
@@ -215,8 +215,8 @@ into <50 lines each, using the layered API.
 - `src/radia/kelvin_validate.py` with
   `compare_against_radia_self_inductance`
 - Standalone smoke script that runs the comparison on
-  `rad.ObjArcCur` (square section), `rad.ObjRaceTrk`, and
-  `rad.ObjRecCur`. Each must achieve a documented FEM/Radia
+  `rad.ArcCurrent` (square section), `rad.ObjRaceTrk`, and
+  `rad.BoxCurrent`. Each must achieve a documented FEM/Radia
   agreement target (e.g. <2% on the medium mesh).
 
 ### M4 -- documentation + porting (~ 1-2 days)

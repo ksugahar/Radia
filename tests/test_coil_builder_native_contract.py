@@ -18,11 +18,11 @@ def test_native_export_rejects_unsupported_geometry_before_allocation(monkeypatc
     else:
         coil.add_arc(.02, 90, profile=CircleProfile(.002))
     created=[]
-    original = radia.ObjRecCur
+    original = radia.BoxCurrent
     def record_allocation(*args, **kwargs):
         created.append(args)
         return original(*args, **kwargs)
-    monkeypatch.setattr(radia, 'ObjRecCur', record_allocation)
+    monkeypatch.setattr(radia, 'BoxCurrent', record_allocation)
     with pytest.raises(NotImplementedError, match='segment 1'):
         coil.to_radia()
     assert created==[]
@@ -38,8 +38,8 @@ def test_rectangular_profile_dimensions_must_match_native_geometry(monkeypatch, 
         coil.add_straight(.02, profile=profile)
     def unexpected_allocation(*args, **kwargs):
         pytest.fail('native allocation before geometry validation')
-    monkeypatch.setattr(radia, 'ObjRecCur', unexpected_allocation)
-    monkeypatch.setattr(radia, 'ObjArcCur', unexpected_allocation)
+    monkeypatch.setattr(radia, 'BoxCurrent', unexpected_allocation)
+    monkeypatch.setattr(radia, 'ArcCurrent', unexpected_allocation)
     with pytest.raises(ValueError, match='segment 0: profile and native dimensions'):
         coil.to_radia()
 
@@ -80,7 +80,7 @@ def test_invalid_tail_does_not_allocate_valid_prefix(monkeypatch, fault):
         kwargs['arc_max_segment_length']=0
     def unexpected(*args, **kwargs):
         pytest.fail('allocated native object before complete preflight')
-    monkeypatch.setattr(radia,'ObjRecCur',unexpected)
-    monkeypatch.setattr(radia,'ObjArcCur',unexpected)
+    monkeypatch.setattr(radia,'BoxCurrent',unexpected)
+    monkeypatch.setattr(radia,'ArcCurrent',unexpected)
     with pytest.raises(ValueError):
         coil.to_radia(**kwargs)

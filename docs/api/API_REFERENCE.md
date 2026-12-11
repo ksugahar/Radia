@@ -316,10 +316,10 @@ ext = radia.ObjBckg(quadrupole_field)
 group = radia.ObjCnt([obj1, obj2, ...])
 ```
 
-### ObjArcCur - Arc/Circular Coil
+### ArcCurrent - Arc/Circular Coil
 
 ```python
-coil = radia.ObjArcCur(center, radii, angles, height, n_sectors, j_azim)
+coil = radia.ArcCurrent(center, radii, angles, height, n_sectors, j_azim)
 ```
 
 | Parameter | Type | Description |
@@ -341,7 +341,7 @@ angles = [-np.pi, np.pi]  # Full circle
 height = 1.0  # 1mm height
 j_azim = 1000.0  # A/mm^2 (equivalent to 1000A total current)
 
-coil = radia.ObjArcCur(center, radii, angles, height, 100, j_azim)
+coil = radia.ArcCurrent(center, radii, angles, height, 100, j_azim)
 B = radia.Field(coil, 'b', [0, 0, 50])  # Field on axis at z=50mm
 ```
 
