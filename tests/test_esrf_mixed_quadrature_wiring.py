@@ -24,7 +24,16 @@ def compile_functions(nodes, namespace):
 @pytest.mark.parametrize("order", [1, 2])
 def test_hybrid_material_controls_reach_solver_and_checkpoint(order):
     calls = {}
+    source = object()
+    coefficient = object()
+
+    def field_coefficient(value, selector):
+        assert value is source
+        assert selector == "h"
+        return coefficient
+
     def solve(*args, **kwargs):
+        assert args[1] is coefficient
         calls.update(kwargs)
         return {"B_cf": object(), "fes": SimpleNamespace(ndof=10),
                 "nonlinear_stats": {"converged": True},
@@ -34,13 +43,14 @@ def test_hybrid_material_controls_reach_solver_and_checkpoint(order):
                 and n.name == "_solve_mixed_omega")
     ns = {"np": np, "ng": SimpleNamespace(TaskManager=nullcontext),
           "time": SimpleNamespace(perf_counter=lambda: 0),
+          "radia": SimpleNamespace(FieldCoefficient=field_coefficient),
           "MIXED_DOMAIN": object(), "MIXED_DOMAIN_LABEL": "mixed Omega",
           "solve_static_electromagnet_mixed_total_reduced_omega": solve,
           "_evaluate_cf": lambda *args: np.ones((2, 3))}
     compile_functions([node], ns)
     bonus = 8
     _, diag = ns["_solve_mixed_omega"](
-        SimpleNamespace(ne=2, nv=8), SimpleNamespace(field_cf=object()), "BH", None,
+        SimpleNamespace(ne=2, nv=8), source, "BH", None,
         order=order, kelvin_radius=.18, kelvin_center=(0, 0, 0),
         nonlinear_tolerance=2e-5, nonlinear_maximum_iterations=80,
         source_potential_tolerance=.05, bonus_intorder=12, material_bonus_intorder=bonus)
