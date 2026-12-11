@@ -1139,9 +1139,10 @@ class VectorPotentialSolver:
         phys_mats = [m for m in all_mats if m != self._kelvin_region]
         kelvin_nu = None
         if self._kelvin_region:
-            from radia.kelvin_source import kelvin_nu_factor_3d_cf
-            kelvin_nu = nu_air * kelvin_nu_factor_3d_cf(
-                self._kelvin_center, self._kelvin_radius)
+            from radia.kelvin_source import KelvinReluctivityFactor
+            kelvin_nu = nu_air * KelvinReluctivityFactor(
+                center=self._kelvin_center, radius=self._kelvin_radius, coefficient=True,
+            )
 
         A_gf = GridFunction(fes, name='A_picard')
         A_gf.vec[:] = 0
@@ -1690,9 +1691,10 @@ class VectorPotentialSolver:
         nu_0 = 1.0 / MU_0
         nu_dict = {d: nu_0 / mr for d, mr in self._mu_r_dict.items()}
         if self._kelvin_region:
-            from radia.kelvin_source import kelvin_nu_factor_3d_cf
-            nu_dict[self._kelvin_region] = nu_0 * kelvin_nu_factor_3d_cf(
-                self._kelvin_center, self._kelvin_radius)
+            from radia.kelvin_source import KelvinReluctivityFactor
+            nu_dict[self._kelvin_region] = nu_0 * KelvinReluctivityFactor(
+                center=self._kelvin_center, radius=self._kelvin_radius, coefficient=True,
+            )
         return self.mesh.MaterialCF(nu_dict, default=nu_0)
 
     def _make_hcurl_space(self, dirichlet):

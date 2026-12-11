@@ -987,12 +987,13 @@ class ScalarPotentialSolver:
         higher-order FEM (order >= 3) near the GND vertex at rho'=0.
         """
         from ngsolve import CF
-        from radia.kelvin_source import kelvin_mu_factor_3d_cf
+        from radia.kelvin_source import KelvinPermeabilityFactor
 
         rho_min = self._estimate_kelvin_maxh()
-        kelvin_factor = kelvin_mu_factor_3d_cf(
-            center=self._kelvin_center, R=self._kelvin_radius,
-            rho_min=rho_min)
+        kelvin_factor = KelvinPermeabilityFactor(
+            center=self._kelvin_center, radius=self._kelvin_radius,
+            rho_min=rho_min, coefficient=True,
+        )
 
         mat_dict = {}
         for m in set(self.mesh.GetMaterials()):

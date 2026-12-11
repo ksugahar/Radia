@@ -284,13 +284,13 @@ The Python API is organized in 5 layers:
 
 | Function | Formula | Use case |
 |----------|---------|----------|
-| `kelvin_nu_factor_3d_cf(center, R)` | `(rho'/R)^2` | A-formulation, HCurl, 3D |
-| `kelvin_mu_factor_3d_cf(center, R)` | `(R/rho')^2` | Omega/H-form, H1, 3D |
-| `kelvin_nu_factor_axisym_cf(z_offset, R)` | `(rho'/R)^2` | Axisymmetric A-form |
-| `kelvin_mu_factor_axisym_cf(z_offset, R)` | `(R/rho')^2` | Axisymmetric Omega/H-form |
-| `kelvin_factor_2d_inplane_cf()` | **1** | 2D in-plane (common case) |
-| `kelvin_nu_factor_2d_axial_cf(offset, R)` | `(rho'/R)^4` | 2D axial nu_zz (rare) |
-| `kelvin_mu_factor_2d_axial_cf(offset, R)` | `(R/rho')^4` | 2D axial mu_zz (rare) |
+| `KelvinReluctivityFactor(center=center, radius=R, coefficient=True)` | `(rho'/R)^2` | A-formulation, HCurl, 3D |
+| `KelvinPermeabilityFactor(center=center, radius=R, coefficient=True)` | `(R/rho')^2` | Omega/H-form, H1, 3D |
+| `KelvinReluctivityFactor(center=z_offset, radius=R, symmetry="axisym", coefficient=True)` | `(rho'/R)^2` | Axisymmetric A-form |
+| `KelvinPermeabilityFactor(center=z_offset, radius=R, symmetry="axisym", coefficient=True)` | `(R/rho')^2` | Axisymmetric Omega/H-form |
+| `KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True)` | **1** | 2D in-plane (common case) |
+| `KelvinReluctivityFactor(center=offset, radius=R, symmetry="2d_axial", coefficient=True)` | `(rho'/R)^4` | 2D axial nu_zz (rare) |
+| `KelvinPermeabilityFactor(center=offset, radius=R, symmetry="2d_axial", coefficient=True)` | `(R/rho')^4` | 2D axial mu_zz (rare) |
 | `build_material_cf(mesh, default, kelvin_cf, overrides)` | Material-indexed CF builder | All formulations |
 
 #### Source Evaluation Helpers
@@ -492,7 +492,7 @@ print(f"L = {result['L']*1e9:.2f} nH")
 ```python
 from ngsolve import *
 from radia.kelvin_source import (
-    kelvin_nu_factor_3d_cf,
+    KelvinReluctivityFactor,
     build_material_cf,
 )
 
@@ -501,7 +501,7 @@ mesh = Mesh("model.vol")
 nu0 = 1 / (4e-7 * pi)
 nu_cf = build_material_cf(
     mesh, nu0,
-    kelvin_nu_factor_3d_cf(center=(0, 0, 0.15), R=0.06),
+    KelvinReluctivityFactor(center=(0, 0, 0.15), radius=0.06, coefficient=True),
     overrides={"iron": nu0 / 1000},   # mu_r = 1000
 )
 
@@ -514,11 +514,11 @@ a += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=4)
 ### 6.2 Axisymmetric with Z-Offset
 
 ```python
-from radia.kelvin_source import kelvin_nu_factor_axisym_cf
+from radia.kelvin_source import KelvinReluctivityFactor
 
 nu_cf = build_material_cf(
     mesh, nu0,
-    kelvin_nu_factor_axisym_cf(z_offset=0.15, R=0.06),
+    KelvinReluctivityFactor(center=0.15, radius=0.06, symmetry="axisym", coefficient=True),
 )
 
 # Remember the r-weight!
@@ -867,7 +867,7 @@ inner: (r, z)         →   kext: (r, z + z_offset)
 ν_outer = ν_0 (ρ'/a)^2     (a = Kelvin radius)
 ```
 
-API: `radia.kelvin_source.kelvin_nu_factor_axisym_cf(z_offset, R)`.
+API: `radia.kelvin_source.KelvinReluctivityFactor(center=z_offset, radius=R, symmetry="axisym", coefficient=True)`.
 
 ### 7.8 Anisotropic Permeability Support
 

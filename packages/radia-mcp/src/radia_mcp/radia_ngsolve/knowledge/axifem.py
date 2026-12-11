@@ -510,7 +510,7 @@ intended canonical use:
       fes = Periodic(H1Henrotte(mesh, order=2,
                                 dirichlet="axis|axis_ext",
                                 dirichlet_bbnd="GND"))
-      mu_factor = kelvin_mu_factor_axisym_cf(z_offset=z_off, R=R_K)
+      mu_factor = KelvinPermeabilityFactor(center=z_off, radius=R_K, symmetry="axisym", coefficient=True)
       mu_cf     = build_material_cf(mesh, MU0, mu_factor,
                                     outer_keyword="kelvin")
 
@@ -634,7 +634,7 @@ from radia.axifem import (
 )
 from radia_mcp.cubit.kelvin import add_kelvin_2d_axisym
 from radia.kelvin_source import (
-    kelvin_mu_factor_axisym_cf, build_material_cf,
+    KelvinPermeabilityFactor, build_material_cf,
 )
 
 # 1. Build interior half-disc on x >= 0:
@@ -667,7 +667,7 @@ fes = Periodic(H1Henrotte(
 # 4. Material coefficient: mu_0 inside, mu_0 * (rho'/R_K)^2 in the
 #    "kelvin" region (NOTE the helper returns mu_factor, not nu_factor;
 #    AxiHenrotteStiffnessBFI multiplies by mu, not nu).
-mu_factor = kelvin_mu_factor_axisym_cf(z_offset=5 * R_K, R=R_K)
+mu_factor = KelvinPermeabilityFactor(center=5 * R_K, radius=R_K, symmetry="axisym", coefficient=True)
 mu_cf = build_material_cf(mesh, MU0, mu_factor, outer_keyword="kelvin")
 sigma_cf = mesh.MaterialCF({"conductor": SIGMA_CU}, default=0.0)
 
@@ -712,8 +712,8 @@ The standard `H1` axisym Kelvin recipe in `kelvin.a_formulation` uses
 `nu_kelvin = nu_0 * (rho'/R)^2` (reluctivity). `AxiHenrotteStiffnessBFI`
 multiplies the integrand by `mu`, not `nu`, so the *correct* factor for
 the Kelvin region is `mu_kelvin = mu_0 * (R/rho')^2` —
-`kelvin_mu_factor_axisym_cf` returns exactly this (note `(R/rho')^2`,
-NOT `(rho'/R)^2`). If you accidentally pass `kelvin_nu_factor_axisym_cf`
+`KelvinPermeabilityFactor` returns exactly this (note `(R/rho')^2`,
+NOT `(rho'/R)^2`). If you accidentally pass `KelvinReluctivityFactor`
 you get `(rho'/R)^2` and τ blows up by orders of magnitude near rho'=0.
 
 ### Element-centroid `mu` sampling — pick `z_offset = 5·R_K`

@@ -87,7 +87,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
                          specialcf, x, y, z, grad, sqrt, TaskManager)
 
     # Pull the Kelvin reluctivity helper from radia.kelvin_source.
-    from radia.kelvin_source import (kelvin_mu_factor_3d_cf, build_material_cf)
+    from radia.kelvin_source import (KelvinPermeabilityFactor, build_material_cf)
 
     mu0 = 4.0 * math.pi * 1.0e-7
 
@@ -163,8 +163,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
          f"slaved={slaved}")
 
     # ---- Material reluctivity (Mu) ----
-    mu_kelvin_factor = kelvin_mu_factor_3d_cf(center=tuple(offset),
-                                              R=R_kelvin)
+    mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
     Mu = build_material_cf(
         mesh, mu0, mu_kelvin_factor,
         outer_keyword="kelvin",

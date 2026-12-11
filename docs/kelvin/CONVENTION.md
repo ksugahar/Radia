@@ -122,7 +122,7 @@ the problem uses**, not on whether it's "A-form" vs "Ω-form":
   * 2D Ω-form with scalar `φ(x,y)` (H in-plane), and
   * 2D A-form with `A = A_z(x,y) ẑ` (B in-plane, `B_z = 0`).
   
-  Use `kelvin_factor_2d_inplane_cf()`.
+  Use `KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True)`.
 
 - **Axial case** — Kelvin factor = `(ρ'/R)⁴` (for `ν_zz`) or `(R/ρ')⁴`
   (for `μ_zz`). Covers the rare situation where B or H genuinely has a
@@ -138,33 +138,22 @@ below cover the primary use case. Axisymmetric and 2D are reductions.
 
 ```python
 from radia.kelvin_source import (
-    # 3D (primary case, isotropic):
-    kelvin_nu_factor_3d_cf,        # (rho'/R)^2 -- A-formulation, HCurl
-    kelvin_mu_factor_3d_cf,        # (R/rho')^2 -- Omega / H-formulation, H1
-
-    # Axisymmetric (r,z); 3D sphere viewed in the meridional plane:
-    kelvin_nu_factor_axisym_cf,
-    kelvin_mu_factor_axisym_cf,
-
-    # 2D cylindrical (anisotropic tensor, see section above):
-    kelvin_factor_2d_inplane_cf,        # = 1; common case
-    kelvin_nu_factor_2d_axial_cf,       # (rho'/R)^4; rare (B_z ≠ 0)
-    kelvin_mu_factor_2d_axial_cf,       # (R/rho')^4; rare (H_z ≠ 0)
-
-    build_material_cf,                   # {material: value} CF builder
+    KelvinPermeabilityFactor,
+    KelvinReluctivityFactor,
+    build_material_cf,
 )
 
 # 3D A-formulation:
 nu_cf = build_material_cf(
     mesh, nu0,
-    kelvin_nu_factor_3d_cf(center=(0, 0, 0), R=0.1),
+    KelvinReluctivityFactor(center=(0, 0, 0), radius=0.1, coefficient=True),
     overrides={"magnetic": nu0 / mu_r},
 )
 
 # 3D Omega-formulation (reciprocal):
 mu_cf = build_material_cf(
     mesh, mu0,
-    kelvin_mu_factor_3d_cf(center=(0, 0, 0), R=0.1),
+    KelvinPermeabilityFactor(center=(0, 0, 0), radius=0.1, coefficient=True),
     overrides={"magnetic": mu_r * mu0},
 )
 
@@ -172,7 +161,7 @@ mu_cf = build_material_cf(
 from ngsolve import x as r_coord
 nu_cf = build_material_cf(
     mesh, nu0,
-    kelvin_nu_factor_axisym_cf(z_offset=0.15, R=0.06),
+    KelvinReluctivityFactor(center=0.15, radius=0.06, symmetry="axisym", coefficient=True),
     overrides={"magnetic": nu0 / mu_r},
 )
 a += nu_cf * grad(u) * grad(v) * r_coord * dx   # * r_coord is mandatory

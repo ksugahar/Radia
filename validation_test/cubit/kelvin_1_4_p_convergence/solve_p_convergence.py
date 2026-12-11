@@ -87,9 +87,8 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     # 3D_sphere_with_Kelvin.py setup.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__),
                                      "..", "..", "..", "src", "radia"))
-    from kelvin_source import (kelvin_mu_factor_3d_cf, build_material_cf)
-    mu_kelvin_factor = kelvin_mu_factor_3d_cf(center=tuple(offset),
-                                               R=R_kelvin)
+    from kelvin_source import (KelvinPermeabilityFactor, build_material_cf)
+    mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
     mu_cf = build_material_cf(
         mesh, mu0, mu_kelvin_factor,
         outer_keyword="kelvin",

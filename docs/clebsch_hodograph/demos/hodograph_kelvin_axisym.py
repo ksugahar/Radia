@@ -37,7 +37,7 @@ from ngsolve import (Mesh, H1, Periodic, GridFunction, grad, InnerProduct,
                      TaskManager, Integrate, VOL, BND, specialcf)
 from netgen.occ import (Circle, MoveTo, Glue, Vertex, Pnt, OCCGeometry,
                         IdentificationType)
-from radia.kelvin_source import kelvin_mu_factor_axisym_cf, build_material_cf
+from radia.kelvin_source import KelvinPermeabilityFactor, build_material_cf
 
 
 def _geometry(sphere_r, kelvin_r, offset_z):
@@ -83,8 +83,7 @@ def solve(mu_r=100.0, order=3, maxh=0.03, sphere_r=0.5, kelvin_r=1.0,
     with TaskManager():
         mesh = Mesh(geo.GenerateMesh(maxh=maxh, grading=0.7))
         mesh.Curve(order)
-        mu_fac = kelvin_mu_factor_axisym_cf(z_offset=offset_z, R=kelvin_r,
-                                            r_coord=x, z_coord=y)
+        mu_fac = KelvinPermeabilityFactor(center=offset_z, radius=kelvin_r, coordinates=(x, y), symmetry="axisym", coefficient=True)
         Mu = build_material_cf(mesh, mu0, mu_fac, outer_keyword="air_outer",
                                overrides={"magnetic": mu_r * mu0})
 
