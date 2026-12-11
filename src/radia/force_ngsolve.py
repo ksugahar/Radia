@@ -24,9 +24,7 @@ MU0 = 4.0e-7 * math.pi
 
 __all__ = [
     "MU0",
-    "air_gap_maxwell_torque_2d",
-    "air_gap_maxwell_torque_arkkio_2d",
-    "air_gap_maxwell_torque_line_2d",
+    "AirGapTorque",
     "maxwell_surface_force",
     "time_average_maxwell_surface_force",
 ]
@@ -158,7 +156,7 @@ def _polar_air_gap_components(magnetic_flux_density, center_xy):
     return radius, radial, tangential
 
 
-def air_gap_maxwell_torque_line_2d(
+def _line_torque(
     magnetic_flux_density,
     mesh,
     boundary,
@@ -178,7 +176,7 @@ def air_gap_maxwell_torque_line_2d(
     This is the classic single-contour Maxwell torque.  It is NOT Arkkio's
     method: Arkkio averages the same integrand over the radial thickness of the
     gap, which is what buys the reduced mesh sensitivity -- see
-    :func:`air_gap_maxwell_torque_arkkio_2d`.
+    :func:`_arkkio_torque`.
     """
 
     permeability = float(permeability_H_per_m)
@@ -200,7 +198,7 @@ def air_gap_maxwell_torque_line_2d(
     return (length / permeability) * float(getattr(value, "real", value))
 
 
-def air_gap_maxwell_torque_arkkio_2d(
+def _arkkio_torque(
     magnetic_flux_density,
     mesh,
     region,
@@ -220,7 +218,7 @@ def air_gap_maxwell_torque_arkkio_2d(
     over the annulus instead of reading one contour is the whole point of
     Arkkio's method (Arkkio 1987): it removes the sensitivity to which contour
     the mesh happens to place elements on.  As the annulus thins about a radius
-    R this converges to :func:`air_gap_maxwell_torque_line_2d` at R.
+    R this converges to :func:`_line_torque` at R.
     """
 
     permeability = float(permeability_H_per_m)
@@ -241,7 +239,7 @@ def air_gap_maxwell_torque_arkkio_2d(
     return (length / (permeability * span)) * float(getattr(value, "real", value))
 
 
-def air_gap_maxwell_torque_2d(
+def AirGapTorque(
     magnetic_flux_density,
     mesh,
     domain,
@@ -261,11 +259,15 @@ def air_gap_maxwell_torque_2d(
     so a validation lane can quote both from one solve.
     """
 
+    if mesh.dim != 2:
+        raise NotImplementedError("AirGapTorque requires a two-dimensional mesh")
     key = str(method).strip().lower()
+    if key == "band":
+        raise NotImplementedError("AirGapTorque does not implement method='band'")
     if key == "line":
         if inner_radius_m is not None or outer_radius_m is not None:
             raise ValueError("radii apply only to method='arkkio'")
-        return air_gap_maxwell_torque_line_2d(
+        return _line_torque(
             magnetic_flux_density,
             mesh,
             domain,
@@ -278,7 +280,7 @@ def air_gap_maxwell_torque_2d(
             raise ValueError(
                 "method='arkkio' requires inner_radius_m and outer_radius_m"
             )
-        return air_gap_maxwell_torque_arkkio_2d(
+        return _arkkio_torque(
             magnetic_flux_density,
             mesh,
             domain,
