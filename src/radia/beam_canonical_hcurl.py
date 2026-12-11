@@ -600,7 +600,7 @@ class CanonicalHCurlChain:
     on-orbit circulation of ``a_s`` cannot vanish although the centre gauge
     forces it to -- is carried by ONE explicit global DOF: a constant
     covariant ``a_s`` (a zero-field harmonic 1-form) set through
-    :meth:`set_ring_circulation` from the gauge-invariant loop integral.
+    :meth:`_set_ring_circulation` from the gauge-invariant loop integral.
     It never enters the Lie/A-RK dynamics (a constant in ``H`` exerts no
     force); it only restores the flux observable.
     """
@@ -809,7 +809,7 @@ class CanonicalHCurlChain:
                 worst = max(worst, float(np.max(np.abs(left - right))))
         return worst
 
-    def set_ring_circulation(self, circulation_t_m2):
+    def _set_ring_circulation(self, circulation_t_m2):
         """Set the ring's cohomology DOF from the gauge-invariant loop flux.
 
         ``circulation_t_m2`` is the design-orbit loop integral of the source

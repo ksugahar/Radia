@@ -12,7 +12,7 @@ faceting error is O(1/nseg^2).
 UNITS
 -----
 Current is in Amperes (Radia ``FilamentCurrent`` convention).  Returned helper fields
-(:func:`loop_axial_field`, :func:`helmholtz_center_field`) are in Tesla.
+(:func:`_loop_axial_field`, :func:`_helmholtz_center_field`) are in Tesla.
 
 VERIFIED (run via PowerShell -- see tests/test_coils.py, and the ELF/MAGIC
 cross-check in private-runtime-path):
@@ -132,7 +132,7 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
     return radia.Compound(loops)
 
 
-def loop_axial_field(radius, current, z):
+def _loop_axial_field(radius, current, z):
     """On-axis flux density [T] of a single circular loop, distance ``z`` from
     its plane:  B = mu0 I R^2 / (2 (R^2 + z^2)^{3/2})  (closed form)."""
     return _MU0 * current * radius * radius / (2.0 * (radius * radius + z * z) ** 1.5)
@@ -153,7 +153,7 @@ def solenoid_axial_field(radius, length, nturns, current, z):
     return 0.5 * _MU0 * n * current * (a - b)
 
 
-def helmholtz_center_field(radius, current):
+def _helmholtz_center_field(radius, current):
     """Centre flux density [T] of an ideal Helmholtz pair (separation = radius):
     B = (4/5)^{3/2} mu0 I / R."""
     return (0.8 ** 1.5) * _MU0 * current / radius
