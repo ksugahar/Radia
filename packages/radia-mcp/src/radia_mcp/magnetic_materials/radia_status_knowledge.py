@@ -126,7 +126,7 @@ Scenario
 | NonlinearMaterial(table=...) missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
 | Play hysteresis without committed state | state ≠ closed loop | CommitState after each step |
 | Permanent magnet specified as [Br_x, Br_y, Br_z] in Tesla | wrong M (off by μ_0) | Use M in A/m, NOT Br in T |
-| Wrong material assigned to body (radia.MatApl missed) | linear default mu_r=1 | Verify radia.MatGetMat() returns expected handle |
+| Material never assigned to the body (`obj.mat = material` missed) | linear default mu_r=1 | Check that `obj.mat` is the material you built |
 """
 
 

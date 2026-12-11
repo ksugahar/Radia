@@ -210,15 +210,6 @@ mat = radia.NonlinearMaterial(formula=[
 core.mat = mat
 ```
 
-### Standard Material Library
-
-```python
-# Pre-defined materials (name-based lookup)
-mat = radia.MatStd('NdFeB')   # Neodymium Iron Boron
-mat = radia.MatStd('Xc06')    # Low-carbon steel
-obj.mat = mat
-```
-
 ## Hysteresis Materials
 
 ### Play Model (Recommended)
