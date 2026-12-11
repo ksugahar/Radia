@@ -242,7 +242,7 @@ radia.MatApl(iron, mat)
 from radia.hysteresis_io import hys_to_radia
 
 params = hys_to_radia('material.hys', K=20, eps=1e-8)
-mat = radia.MatEnergyHysteresis(**params)
+mat = radia.EnergyHysteresisMaterial(**params)
 radia.MatApl(iron, mat)
 ```
 

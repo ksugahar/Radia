@@ -666,7 +666,7 @@ mat = radia.MatPlayHysteresis(K, eta, f_k_tables)
 ## Energy Model
 
 ```python
-mat = radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
+mat = radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)
 # Same parameters + eps convergence tolerance
 # Requires non-negative, monotonically increasing shape functions
 ```

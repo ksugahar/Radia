@@ -1682,7 +1682,7 @@ py::array_t<double> MatMvsH(int obj, const std::string& component, py::array_t<d
  * @param eps Regularization parameter for smoothed norm (default 1e-8)
  * @return Material handle
  */
-int MatEnergyHysteresis(int K, py::array_t<double> chi,
+int EnergyHysteresisMaterial(int K, py::array_t<double> chi,
                          py::list f_k_tables, double eps) {
     auto a_chi = chi.unchecked<1>();
 
@@ -5558,7 +5558,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
           )pbdoc");
 
-    m.def("MatEnergyHysteresis", &radia_material_ext::MatEnergyHysteresis,
+    m.def("EnergyHysteresisMaterial", &radia_material_ext::EnergyHysteresisMaterial,
           py::arg("K"), py::arg("chi"), py::arg("f_k_tables"),
           py::arg("eps") = 1e-8,
           R"pbdoc(
@@ -5637,7 +5637,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               save/restore state during Picard iteration.
 
               Args:
-                  mat: Material handle from MatEnergyHysteresis() or MatPlayHysteresis()
+                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
 
               Returns:
                   numpy array of state values (length K*9)
@@ -5649,7 +5649,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               Restore internal state of a hysteresis material (Energy or Play model).
 
               Args:
-                  mat: Material handle from MatEnergyHysteresis() or MatPlayHysteresis()
+                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
                   state: State array from MatHysSaveState()
           )pbdoc");
 
@@ -5662,7 +5662,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               state as the reference for the next quasi-static step.
 
               Args:
-                  mat: Material handle from MatEnergyHysteresis() or MatPlayHysteresis()
+                  mat: Material handle from EnergyHysteresisMaterial() or MatPlayHysteresis()
           )pbdoc");
 
     m.def("MatHysGetNuRev", &radia_material_ext::MatHysGetNuRev,

@@ -2,7 +2,7 @@
 r"""Energy-based (vector Play) hysteresis in the radia-ngsolve core -- physics-gated.
 
 Locks the lab-canonical energy-based hysteresis (Henrotte 2006 / Francois-Lavet 2013 / Jacques 2018;
-the same B-input vector Play model as Radia's MatPlayHysteresis / MatEnergyHysteresis, see
+the same B-input vector Play model as Radia's MatPlayHysteresis / EnergyHysteresisMaterial, see
 radia.hysteresis_io) now available in the NGSolve core (radia_ngsolve.hysteresis).  Every property is
 gated against a closed form or an exact physical law -- no fitted coefficients:
 

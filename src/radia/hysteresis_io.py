@@ -335,7 +335,7 @@ def convert_play_to_energy(eta, f_k_tables):
 
     Refactor 2026-05-XX: After consolidating Type 5 (energy hysteresis)
     as a thin subclass of Type 6 (Play model), the "chi" parameter of
-    MatEnergyHysteresis is numerically identical to the Play threshold
+    EnergyHysteresisMaterial is numerically identical to the Play threshold
     eta_k. The conversion is therefore a no-op pass-through; the
     function is retained for backward-compatible call sites.
 
@@ -350,7 +350,7 @@ def convert_play_to_energy(eta, f_k_tables):
     -------
     params : dict
         Keys: 'K', 'chi', 'f_k_tables'
-        Ready for rad.MatEnergyHysteresis(**params).
+        Ready for rad.EnergyHysteresisMaterial(**params).
     """
     K = len(f_k_tables)
     chi = eta.copy()  # numerically identical to eta in the unified Type 5/6 formulation
@@ -369,7 +369,7 @@ def convert_play_to_energy(eta, f_k_tables):
 def hys_to_radia(filepath, K=None, eps=1e-8):
     """Convert .hys file to energy-based hysteresis parameters.
 
-    Returns a dict of parameters ready for rad.MatEnergyHysteresis().
+    Returns a dict of parameters ready for rad.EnergyHysteresisMaterial().
 
     Parameters
     ----------
@@ -384,7 +384,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
     -------
     params : dict
         Keys: 'K', 'chi', 'f_k_tables', 'eps'.
-        Usage: rad.MatEnergyHysteresis(**params)
+        Usage: rad.EnergyHysteresisMaterial(**params)
     """
     loops = load_hys(filepath)
     eta, f_k_tables, Bplay = build_shape_functions(loops)
