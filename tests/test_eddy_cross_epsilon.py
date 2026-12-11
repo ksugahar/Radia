@@ -45,11 +45,6 @@ def test_epsilon_bias_decreases_against_analytic_oracle(evidence, pair):
     assert abs(shifts[-1]) > 1000 * max(abs(r["quadrature_relative_error"]) for r in records)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Known sampled volume-volume ACA error floor: native candidate "
-    "966adc2e5 misses the explicit 1e-8 cross-block acceptance budget even "
-    "at aca_eps=1e-10; dense-leaf evaluation passes."
-))
 def test_compressed_volume_cross_meets_explicit_accuracy_budget(evidence):
     record = next(r for r in evidence["records"] if r["pair"] == "volume-volume"
                   and r["quadrature_order"] == 5 and r["epsilon_m"] == 0.3
