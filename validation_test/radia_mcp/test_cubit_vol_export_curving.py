@@ -89,6 +89,7 @@ def _export(tmp_path, journal_text, name, order, **kwargs):
     journal.write_text(journal_text, encoding="utf-8")
     vol = tmp_path / f"{name}_p{order}.vol"
     result = json.loads(server.cubit_export_vol(str(journal), str(vol), order,
+                                                refit=order >= 3,
                                                 cubit_bin=rt["RADIA_CUBIT_BIN"],
                                                 worker_python=rt["RADIA_CUBIT_WORKER_PYTHON"], **kwargs))
     assert result["status"] == "ok", result
