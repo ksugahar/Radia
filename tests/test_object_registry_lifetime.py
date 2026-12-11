@@ -43,7 +43,7 @@ try:
 except RuntimeError as exc:
     assert "Container" in str(exc), str(exc)
 else:
-    raise AssertionError("ObjCntStuf accepted a leaf")
+    raise AssertionError("The native compound member query accepted a leaf")
 empty = native._test_native_compound([])
 assert native._test_native_container_members(empty) == []
 group = native._test_native_compound([leaf])

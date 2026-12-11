@@ -12,7 +12,7 @@ Tests:
 1. Material creation + H->M evaluation with real shape functions
 2. B-H loop: hysteresis detection (ascending != descending)
 3. C++ energy model vs Python Play model comparison (diagnostic)
-4. Solver integration: MatApl + Solve on magnet_box
+4. Solver integration: material assignment and Solve on a magnet_box
 5. Performance: C++ timing for K=80 real operators
 
 NOTE on Test 3 (C++ vs Python Play):
@@ -258,7 +258,7 @@ def test_cpp_vs_python_play():
 def test_solver_integration():
     """Test 4: Apply hysteresis material to element and run Solve()."""
     print("\n" + "=" * 60)
-    print("Test 4: Solver integration (MatApl + Solve)")
+    print("Test 4: Solver integration (material assignment and Solve)")
     print("=" * 60)
 
 
