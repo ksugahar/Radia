@@ -413,7 +413,7 @@ def _march(solid_w, start, *, cap_end=None, max_length=None, quick=False):
     return np.array(pts), np.array(tans), np.array(areas), "length limit", spent
 
 
-def find_terminal_caps(solid_w):
+def _find_terminal_caps(solid_w):
     """The two planar terminal faces of one conductor solid.
 
     Raises :class:`MarchError` unless exactly two caps qualify; the
@@ -462,9 +462,9 @@ def find_terminal_caps(solid_w):
     return tuple(caps)
 
 
-def march_centerline(solid_w) -> Centerline:
+def _march_centerline(solid_w) -> Centerline:
     """Cap A -> cap B section centroids of one conductor solid."""
-    cap_a, cap_b = find_terminal_caps(solid_w)
+    cap_a, cap_b = _find_terminal_caps(solid_w)
     pts, tans, areas, why, spent = _march(solid_w, cap_a, cap_end=cap_b)
     if why != "cap":
         raise MarchError(
@@ -478,7 +478,7 @@ def march_centerline(solid_w) -> Centerline:
 # stations
 # ----------------------------------------------------------------------
 
-def sample_face_outline(fw, n):
+def _sample_face_outline(fw, n):
     """(n, 3) equal-arc-length samples of a face's outer wire and its length.
 
     The start point is wherever OCC puts the wire seam; orientation and the
@@ -580,7 +580,7 @@ def outline_origin(uv, ref):
     return int(tie[len(tie) // 2] % n)
 
 
-def transport_vector(vec, t_from, t_to):
+def _transport_vector(vec, t_from, t_to):
     """Rotate ``vec`` by the minimal rotation taking unit ``t_from`` to
     ``t_to`` (parallel transport across one station step)."""
     axis = np.cross(t_from, t_to)
@@ -621,7 +621,7 @@ def section_frames(points, tangents):
     u = np.empty_like(t)
     u[0] = u0 / np.linalg.norm(u0)
     for i in range(1, len(t)):
-        ui = transport_vector(u[i - 1], t[i - 1], t[i])
+        ui = _transport_vector(u[i - 1], t[i - 1], t[i])
         ui = ui - float(ui @ t[i]) * t[i]
         u[i] = ui / np.linalg.norm(ui)
     return u, np.cross(t, u)
@@ -701,7 +701,7 @@ def station_targets(line: Centerline, n_stations):
     return t
 
 
-def station_sections(solid_w, line: Centerline, n_stations):
+def _station_sections(solid_w, line: Centerline, n_stations):
     """Feature-aligned stations (see station_targets): list of (face, centroid, tangent, area)."""
     s = line.arclength
     targets = station_targets(line, n_stations)
@@ -720,6 +720,6 @@ def station_sections(solid_w, line: Centerline, n_stations):
     return out
 
 
-def stations_for_turning(line: Centerline) -> int:
+def _stations_for_turning(line: Centerline) -> int:
     """Station count that keeps the per-station tangent turn <= STATION_TURN_DEG."""
     return int(math.ceil(line.total_turn_deg / STATION_TURN_DEG)) + 1

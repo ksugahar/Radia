@@ -766,14 +766,6 @@ class GmshPostExport:
         self._fields = fields_backup
         return result
 
-    def get_materials(self):
-        """Return list of material names in the mesh."""
-        is_surface = _is_surface_mesh(self.mesh)
-        if is_surface:
-            return list(self.mesh.GetBoundaries())
-        else:
-            return list(self.mesh.GetMaterials())
-
     def _resolve_data(self, data, ncomp, cell_data):
         """Validate field data; keep CoefficientFunctions for lazy eval.
 
@@ -1521,7 +1513,7 @@ def save_vol_sol_pair(vol_path, sol_path, mesh_ngmesh, gf):
 # it without duplicating ~200 lines of .msh-formatting code.
 
 
-def extract_tri6_surface(mesh_surf):
+def _extract_tri6_surface(mesh_surf):
     """Extract Tri6 (curved) surface mesh from an NGSolve mesh.
 
     Returns:
@@ -1609,7 +1601,7 @@ def write_combined_msh_v42(filename, mesh_surf, J_nodes,
     Phase E.1 (2026-04-15): builds a PayloadV42 and emits via
     _emit_v42_msh (shared with GmshPostExport.write).
     """
-    surf_nodes, surf_elems, wire_edges = extract_tri6_surface(mesh_surf)
+    surf_nodes, surf_elems, wire_edges = _extract_tri6_surface(mesh_surf)
     nv_surf = len(surf_nodes)
     nv_vol = len(vol_nodes)
     surf_offset = nv_vol

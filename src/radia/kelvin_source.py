@@ -306,7 +306,7 @@ KELVIN_FORMS = {
 KELVIN_SOLUTION_FORMS = tuple(sorted(KELVIN_FORMS))
 
 
-def kelvin_form_degree_and_twist(form):
+def _kelvin_form_degree_and_twist(form):
     """Resolve a form name, or an explicit ``(degree, twisted)`` pair."""
     if isinstance(form, str):
         if form not in KELVIN_FORMS:
@@ -353,7 +353,7 @@ def kelvin_transform_form(values, points_target, centre_target, radius, form):
     reflection are evaluated there.  Because the inversion is an involution
     this one routine covers Kelvin -> physical and physical -> Kelvin.
     """
-    degree, twisted = kelvin_form_degree_and_twist(form)
+    degree, twisted = _kelvin_form_degree_and_twist(form)
     p = np.asarray(points_target, dtype=float).reshape(-1, 3)
     delta = p - np.asarray(centre_target, dtype=float)
     rho = np.sqrt(np.sum(delta * delta, axis=1))

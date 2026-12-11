@@ -2714,7 +2714,7 @@ def audit_mixed_omega_constitutive_field(mesh, H_cf, B_cf, bh_table,
     }
 
 
-def inductance_from_energy(gfu, nu_cf, mesh, I_total,
+def _inductance_from_energy(gfu, nu_cf, mesh, I_total,
                             material_filter=None, order=10):
     """Extract self-inductance from the magnetic energy integral.
 

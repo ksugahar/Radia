@@ -237,7 +237,7 @@ def _slab_disk(point, normal, in_plane_radius, thickness):
     return Cylinder(Pnt(*base), Dir(*n), in_plane_radius, thickness)
 
 
-def cross_section_pieces(solid, point, normal, in_plane_radius=None,
+def _cross_section_pieces(solid, point, normal, in_plane_radius=None,
                          thickness=None):
     """Slice the solid with a thin slab and return the connected pieces.
 
@@ -313,7 +313,7 @@ def _piece_bbox_uv(sub_solid, point, normal):
     return float(us.min()), float(us.max()), float(vs.min()), float(vs.max())
 
 
-def classify_profile(area, bbox_uv):
+def _classify_profile(area, bbox_uv):
     """Classify a cross-section by its area + plane-local bbox.
 
     bbox_uv = (u_min, u_max, v_min, v_max).
@@ -416,7 +416,7 @@ def _axis_agnostic_seed(solid):
     for ai in list(np.argsort(-ext)):
         if ext[ai] <= 0:
             continue
-        pieces = cross_section_pieces(solid, center, axes[ai],
+        pieces = _cross_section_pieces(solid, center, axes[ai],
                                       in_plane_radius=slab_r, thickness=thick)
         if pieces:
             p_on = np.asarray(pieces[0][0], dtype=float)
@@ -431,7 +431,7 @@ def _axis_agnostic_seed(solid):
     # single-piece section area (smallest cut == perpendicular to the wire).
     best = None  # (area, centroid, normal)
     for ti in range(3):
-        pieces = cross_section_pieces(solid, p_on, axes[ti],
+        pieces = _cross_section_pieces(solid, p_on, axes[ti],
                                       in_plane_radius=slab_r, thickness=thick)
         c, area, _sub = pick_local_piece(pieces, p_on, max_dist=slab_r)
         if c is None or area is None or area <= 0:
@@ -539,7 +539,7 @@ def _turn_search(solid, p_last, t_in, recent_points, recent_areas,
     rho = 2.0 * max(float(recent_wh_max), float(step_size))
 
     def _local_piece(point, normal, radius):
-        pieces = cross_section_pieces(
+        pieces = _cross_section_pieces(
             solid, point, normal,
             in_plane_radius=radius, thickness=slab_thickness)
         return pick_local_piece(pieces, point, max_dist=0.8 * radius)
@@ -549,7 +549,7 @@ def _turn_search(solid, p_last, t_in, recent_points, recent_areas,
         # halted the march is connected to the outgoing member and its
         # centroid is pulled onto it.  Verify it is material.
         p_fwd = p_last + step_size * t_in
-        pieces = cross_section_pieces(
+        pieces = _cross_section_pieces(
             solid, p_fwd, t_in,
             in_plane_radius=slab_radius, thickness=slab_thickness)
         c_a, _a_a, _s_a = pick_local_piece(pieces, p_fwd, max_dist=None)
@@ -635,7 +635,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
     section.
     """
     def _try_at(p_try, t_try, max_dist):
-        pieces = cross_section_pieces(
+        pieces = _cross_section_pieces(
             solid, p_try, t_try,
             in_plane_radius=slab_radius, thickness=slab_thickness)
         return pick_local_piece(pieces, p_try, max_dist=max_dist)
@@ -677,7 +677,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
     if c is None:
         raise RuntimeError("seed plane has no usable cross-section")
     bbox = _piece_bbox_uv(sub, c, t)
-    prof = classify_profile(area, bbox)
+    prof = _classify_profile(area, bbox)
     points.append(c); tangents.append(t.copy())
     profiles.append(prof); polygons.append(np.array(bbox)); areas.append(area)
 
@@ -723,7 +723,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
             break
 
         bbox = _piece_bbox_uv(sub, c, t)
-        prof = classify_profile(area, bbox)
+        prof = _classify_profile(area, bbox)
         points.append(c); tangents.append(t.copy())
         profiles.append(prof)
         polygons.append(np.array(bbox)); areas.append(area)
