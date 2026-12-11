@@ -110,7 +110,7 @@ def _solve_weak_peec_gpu(args, cli):
         panel_z = np.full(len(triangles),seed,dtype=np.complex128)
         evaluator = PanelESIMEvaluator(cell,mode="table",interpolation_tol=args.esim_tol/10,
                                      max_table_cells=args.esim_table_max_cells)
-        esim = {"prepare_table":evaluator.interpolation_table,"max_iterations":args.esim_max_iter,
+        esim = {"prepare_table":evaluator._interpolation_table,"max_iterations":args.esim_max_iter,
                 "relaxation":args.esim_relax,"tolerance":args.esim_tol}
     from radia.gpu import _native
     _peec_bem_cuda = _native("_peec_bem_cuda")

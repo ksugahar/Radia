@@ -177,42 +177,6 @@ class InductionHeatingCoil:
             H += h_filament(p1, p2, point, current=1.0)
         return (complex(current) * MU0 * H).astype(complex)
 
-    def compute_field_batch(self, points):
-        """
-        Compute B field at multiple points.
-
-        Parameters:
-            points: List of [x, y, z] coordinates [m]
-
-        Returns:
-            B_list: List of complex B field vectors
-        """
-        return [self.compute_field_at_point(p) for p in points]
-
-    def compute_tangential_field(self, point, normal):
-        """
-        Compute tangential magnetic field H_t at a point on a surface.
-
-        Parameters:
-            point: [x, y, z] coordinates [m]
-            normal: [nx, ny, nz] surface normal (outward)
-
-        Returns:
-            H_t: Complex tangential H field magnitude [A/m]
-        """
-        B = self.compute_field_at_point(point)
-        H = B / mu_0  # H = B/mu_0 in air
-
-        # Tangential component: H_t = H - (H . n) * n
-        normal = np.array(normal)
-        normal = normal / np.linalg.norm(normal)
-
-        H_normal = np.dot(H, normal) * normal
-        H_tangential = H - H_normal
-
-        # Return magnitude of tangential field
-        return np.linalg.norm(H_tangential)
-
     @property
     def num_panels(self):
         """Get number of surface panels in the coil model."""
@@ -400,35 +364,6 @@ class ESIMCoupledSolver:
         self.R_coil = None            # Coil AC resistance [Ohm]
         self.M_mutual = None          # Mutual inductance [H]
 
-    def compute_coil_field_on_workpiece(self):
-        """
-        Compute the B field from coil at all workpiece panel centers.
-
-        Returns:
-            B_fields: Dict {panel_id: complex B vector}
-            H_tangential: Dict {panel_id: complex H_t magnitude}
-        """
-        B_fields = {}
-        H_tangential = {}
-
-        for panel in self.workpiece.panels:
-            center = panel.center
-            normal = panel.normal
-
-            # Compute B at panel center
-            B = self.coil.compute_field_at_point(center.tolist())
-            B_fields[panel.panel_id] = B
-
-            # Extract tangential H
-            H = B / mu_0
-            H_n = np.dot(H, normal) * normal
-            H_t = H - H_n
-            H_t_mag = np.linalg.norm(H_t)
-
-            H_tangential[panel.panel_id] = H_t_mag
-
-        return B_fields, H_tangential
-
     def solve(self, tol=1e-4, max_iter=50, relaxation=0.5, verbose=True):
         """Reject the former incident-only iteration; it had no reaction field."""
         raise NotImplementedError(
@@ -444,25 +379,7 @@ class ESIMCoupledSolver:
         """
         return self.workpiece.get_power_distribution()
 
-    def get_field_distribution(self):
-        """
-        Get the field distribution over the workpiece surface.
-
-        Returns:
-            field_data: List of dicts with panel field information
-        """
-        field_data = []
-        for panel in self.workpiece.panels:
-            field_data.append({
-                'panel_id': panel.panel_id,
-                'center': panel.center.tolist(),
-                'normal': panel.normal.tolist(),
-                'H_tangential': float(abs(panel.H_tangential)),
-                'Z_surface': complex(panel.Z_surface),
-            })
-        return field_data
-
-    def compute_coil_self_impedance(self):
+    def _compute_coil_self_impedance(self):
         """
         Compute the coil self-impedance Z_coil = R_coil + j*omega*L_coil.
 
@@ -573,7 +490,7 @@ class ESIMCoupledSolver:
 
         return self.Z_coil_self
 
-    def compute_reflected_impedance(self, P_workpiece, Q_workpiece):
+    def _compute_reflected_impedance(self, P_workpiece, Q_workpiece):
         """Return 2*(P+jQ)/|I_peak|^2 from independently supplied average power.
 
         Power alone does not identify mutual inductance or a coupling factor.
@@ -589,7 +506,7 @@ class ESIMCoupledSolver:
         self.coupling_factor = None
         return self.Z_reflected
 
-    def compute_total_impedance(self):
+    def _compute_total_impedance(self):
         """
         Compute total system impedance seen from the power source.
 
@@ -603,12 +520,12 @@ class ESIMCoupledSolver:
             Z_total: Complex total impedance [Ohm]
         """
         if self.Z_coil_self is None:
-            self.compute_coil_self_impedance()
+            self._compute_coil_self_impedance()
 
         if self.Z_reflected is None:
             # Use current power values
             P_total, Q_total = self.workpiece.compute_power_losses()
-            self.compute_reflected_impedance(P_total, Q_total)
+            self._compute_reflected_impedance(P_total, Q_total)
 
         self.Z_total = self.Z_coil_self + self.Z_reflected
 
@@ -623,7 +540,7 @@ class ESIMCoupledSolver:
         """
         # Ensure impedances are computed
         if self.Z_total is None:
-            self.compute_total_impedance()
+            self._compute_total_impedance()
 
         summary = {
             # Coil self-impedance
@@ -805,7 +722,7 @@ class WPTCoupledSolver:
         # Impedance matrix
         self.Z_matrix = None  # 2x2 complex impedance matrix
 
-    def compute_inductances(self, n_segments=100):
+    def _compute_inductances(self, n_segments=100):
         """
         Compute all inductance values using Neumann integral.
 
@@ -830,7 +747,7 @@ class WPTCoupledSolver:
 
         return self.L1, self.L2, self.M, self.k
 
-    def compute_ac_resistance(self, coil, wire_length=None):
+    def _compute_ac_resistance(self, coil, wire_length=None):
         """
         Compute AC resistance of a coil including skin effect.
 
@@ -872,7 +789,7 @@ class WPTCoupledSolver:
 
         return R_ac
 
-    def compute_mutual_resistance(self, n_segments=100):
+    def _compute_mutual_resistance(self, n_segments=100):
         """
         Compute mutual resistance (Rm) due to proximity effect between two coils.
 
@@ -919,13 +836,13 @@ class WPTCoupledSolver:
 
         # Compute mutual inductance if not done
         if self.M is None:
-            self.compute_inductances(n_segments)
+            self._compute_inductances(n_segments)
 
         # Compute AC resistances if not already done
         if self.R1 is None:
-            self.R1 = self.compute_ac_resistance(self.coil1)
+            self.R1 = self._compute_ac_resistance(self.coil1)
         if self.R2 is None:
-            self.R2 = self.compute_ac_resistance(self.coil2)
+            self.R2 = self._compute_ac_resistance(self.coil2)
 
         # Wire lengths
         if self.coil1.coil_type == 'loop':
@@ -1152,17 +1069,17 @@ class WPTCoupledSolver:
         """
         # Compute inductances if not done
         if self.L1 is None or self.L2 is None or self.M is None:
-            self.compute_inductances()
+            self._compute_inductances()
 
         # Compute resistances
         if self.R1 is None:
-            self.R1 = self.compute_ac_resistance(self.coil1)
+            self.R1 = self._compute_ac_resistance(self.coil1)
         if self.R2 is None:
-            self.R2 = self.compute_ac_resistance(self.coil2)
+            self.R2 = self._compute_ac_resistance(self.coil2)
 
         # Compute mutual resistance
         if include_mutual_resistance and self.Rm is None:
-            self.compute_mutual_resistance()
+            self._compute_mutual_resistance()
 
         # Build impedance matrix
         Z11 = self.R1 + 1j * self.omega * self.L1
@@ -1181,7 +1098,7 @@ class WPTCoupledSolver:
 
         return self.Z_matrix
 
-    def compute_resonant_capacitors(self, topology='SS'):
+    def _compute_resonant_capacitors(self, topology='SS'):
         """
         Compute resonant capacitors for the given topology.
 
@@ -1192,7 +1109,7 @@ class WPTCoupledSolver:
             C1, C2: Capacitances [F] for primary and secondary
         """
         if self.L1 is None or self.L2 is None:
-            self.compute_inductances()
+            self._compute_inductances()
 
         omega = self.omega
 
@@ -1218,7 +1135,7 @@ class WPTCoupledSolver:
 
         return C1, C2
 
-    def compute_transfer_efficiency(self, R_load):
+    def _compute_transfer_efficiency(self, R_load):
         """
         Compute power transfer efficiency for a given load resistance.
 
@@ -1262,7 +1179,7 @@ class WPTCoupledSolver:
 
         return eta, P_load, P_in
 
-    def compute_optimal_load(self):
+    def _compute_optimal_load(self):
         """
         Compute the optimal load resistance for maximum efficiency.
 
@@ -1302,23 +1219,23 @@ class WPTCoupledSolver:
             result: Dict with all analysis results
         """
         # Compute inductances
-        self.compute_inductances(n_segments)
+        self._compute_inductances(n_segments)
 
         # Compute impedance matrix
         self.compute_impedance_matrix()
 
         # Compute resonant capacitors
-        C1, C2 = self.compute_resonant_capacitors(topology)
+        C1, C2 = self._compute_resonant_capacitors(topology)
 
         # Compute optimal load
-        R_load_opt, eta_max = self.compute_optimal_load()
+        R_load_opt, eta_max = self._compute_optimal_load()
 
         # Use specified or optimal load
         if R_load is None:
             R_load = R_load_opt
 
         # Compute efficiency at operating point
-        eta, P_load, P_in = self.compute_transfer_efficiency(R_load)
+        eta, P_load, P_in = self._compute_transfer_efficiency(R_load)
 
         # Quality factors
         Q1 = self.omega * self.L1 / self.R1
