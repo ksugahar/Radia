@@ -543,6 +543,10 @@ def trace_field_lines(
 ) -> tuple[list[FieldLine], dict]:
     """Trace field lines from seeds through any callable field.
 
+    With radia.Field as the field evaluator, evaluation runs serially unless
+    the caller wraps tracing in ``with ngsolve.TaskManager():``.
+    trace_field_lines never opens a TaskManager itself.
+
     step_m is the maximum arc-length step (metres); it halves down to
     step_m / 64. extent_m = {"min": [x, y, z], "max": [x, y, z]} stops
     lines at a box. stagnation_T is the |B| at or below which a line stops
