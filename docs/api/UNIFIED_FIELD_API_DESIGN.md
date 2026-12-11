@@ -47,7 +47,7 @@ with ngsolve.TaskManager():
     │                                                         │
     │   radTg3d?          -> Static field (Biot-Savart/fixed M) │
     │   radTConductor?    -> AC field (PEEC Loop-Star)       │
-    │   ObjCnt?           -> Sum all sources                 │
+    │   Compound?         -> Sum all sources                 │
     │                                                         │
     └────────────────────────┬────────────────────────────────┘
                              │

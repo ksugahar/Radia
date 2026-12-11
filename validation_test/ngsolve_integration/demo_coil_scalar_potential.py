@@ -86,7 +86,7 @@ def build_radia_coil(N=100, I=1.0, h=0.020,
     back = radia.magnet_box([0, -(a_in + a_out) / 2, 0],
                          [bore_xy, a_out - a_in, h], mag)
 
-    coil = radia.ObjCnt([left, right, front, back])
+    coil = radia.Compound([left, right, front, back])
     return coil
 
 

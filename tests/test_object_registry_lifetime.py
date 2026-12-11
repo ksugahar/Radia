@@ -44,9 +44,9 @@ except RuntimeError as exc:
     assert "Container" in str(exc), str(exc)
 else:
     raise AssertionError("ObjCntStuf accepted a leaf")
-empty = radia.ObjCnt([])
+empty = native._test_native_compound([])
 assert native._test_native_container_members(empty) == []
-group = radia.ObjCnt([leaf])
+group = native._test_native_compound([leaf])
 assert native._test_native_container_members(group) == [native._test_registry_key(leaf)]
 '''
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=45)

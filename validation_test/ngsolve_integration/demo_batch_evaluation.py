@@ -80,7 +80,7 @@ for i in range(n):
             elem = radia.Hexahedron(vertices, [0, 0, 1.2])
             elements.append(elem)
 
-magnet = radia.ObjCnt(elements)
+magnet = radia.Compound(elements)
 
 # Create mesh
 print(f"\n[2] Creating NGSolve mesh")

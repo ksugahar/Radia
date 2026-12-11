@@ -136,7 +136,7 @@ def build_coil() -> tuple[int, dict[str, object]]:
     objects = builder.to_radia(arc_max_segment_length=0.004)
     if not objects:
         raise RuntimeError("C-type CoilBuilder produced no Radia current objects")
-    return radia.ObjCnt(objects), {
+    return radia.Compound(objects), {
         "authority": "ESRF Example 5 rounded rectangular solid current",
         "current_A": -2000.0,
         "radius_m": radius,

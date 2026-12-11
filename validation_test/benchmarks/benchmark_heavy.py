@@ -56,7 +56,7 @@ def create_complex_magnet():
 		magnets.append(mag)
 
 	# Create container
-	return radia.ObjCnt(magnets)
+	return radia.Compound(magnets)
 
 def benchmark_large_grid(grid_size, z_plane, test_name):
 	"""Benchmark with complex magnet and large grid"""

@@ -439,7 +439,7 @@ _RADIA_RECIPE = r"""
 For pure-Radia (HDiv-VIM) problems where you've solved magnetostatics
 with `radia.Solve()` and have a Radia container handle, the workflow
 mirrors the NGSolve recipe but uses `radia.Field()` for surface sampling
-and `radia.ObjCnt` for re-radiation.
+and `radia.Compound` for re-radiation.
 
 ## Extracting an NFS from a Radia container
 
@@ -452,7 +452,7 @@ discretised as a Netgen / GMSH triangle mesh.
     from radia.equivalence_source import NearFieldSource
 
     # Solved Radia model
-    container = radia.ObjCnt([magnet, iron, coil])
+    container = radia.Compound([magnet, iron, coil])
     radia.Solve(container, 1e-4, 1000, 0)
 
     # Define extraction sphere

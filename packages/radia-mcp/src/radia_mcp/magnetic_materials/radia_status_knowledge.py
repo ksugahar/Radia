@@ -69,7 +69,7 @@ B = radia.Field(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
 pm = radia.Hexahedron(pm_verts, [0, 0, 954930])
 iron = radia.Hexahedron(iron_verts, [0, 0, 0])
 iron.mat = radia.LinearMaterial(1000)   # linear soft iron
-assembly = radia.ObjCnt([pm, iron])
+assembly = radia.Compound([pm, iron])
 result = radia.Solve(assembly, 1e-4, 1000, 0)  # LU solver
 B = radia.Field(assembly, 'b', [0, 0, 0.05])
 ```

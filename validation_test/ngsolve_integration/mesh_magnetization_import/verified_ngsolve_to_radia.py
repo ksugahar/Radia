@@ -379,7 +379,7 @@ with TaskManager():
             if i < 5:
                 print("  Error creating element %d: %s" % (i, e))
 
-    radia_container = radia.ObjCnt(radia_objects)
+    radia_container = radia.Compound(radia_objects)
     print("  Radia objects created: %d" % len(radia_objects))
 
     # Verify magnetization
@@ -412,7 +412,7 @@ with TaskManager():
             radia_objects_new.append(tet)
         except:
             pass
-    radia_container = radia.ObjCnt(radia_objects_new)
+    radia_container = radia.Compound(radia_objects_new)
     print("    NGSolve mesh (%d elements): recreated" % len(radia_objects_new))
 
     # Debug: Check a few elements
