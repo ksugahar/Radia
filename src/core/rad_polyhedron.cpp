@@ -710,7 +710,7 @@ void radTPolyhedron::B_comp_tetrahedron_analytical(radTField* FieldPtr)
 		// Each triangular face contributes to the total vector potential.
 		//
 		// NOTE: On symmetry axes, the face-based integration may give A=0 due to
-		// symmetric cancellation. This differs from ObjRecMag which uses an
+		// symmetric cancellation. The surface-current block uses an
 		// 8-corner BufVect formula that doesn't cancel. This is mathematically
 		// correct behavior for the face-based approach.
 		// =====================================================================
@@ -1411,9 +1411,9 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		// Each quadrilateral face is split into 2 triangles for integration.
 		//
 		// NOTE: On symmetry axes, the face-based integration may give A=0 due to
-		// symmetric cancellation. This differs from ObjRecMag which uses an
+		// symmetric cancellation. The surface-current block uses an
 		// 8-corner BufVect formula that doesn't cancel. For rectangular blocks,
-		// use ObjRecMag instead for consistent A field on symmetry axes.
+		// use the surface-current block for consistent A field on symmetry axes.
 		// =====================================================================
 		if(FldKey.A_)
 		{
@@ -2662,7 +2662,7 @@ TVector3d radTPolyhedron::FieldFromPointCharge(const TVector3d& obs, double char
 
 //-------------------------------------------------------------------------
 // radTPolyhedron::B_genComp override REMOVED (2026-07-10).  It ignored
-// g3dListOfTransform, so a TrfOrnt applied to a polyhedron element (hex/
+// g3dListOfTransform, so a transform applied to a polyhedron element (hex/
 // tet/wedge/pyramid) silently evaluated the UNTRANSFORMED field.  The base
 // radTg3d::B_genComp dispatches identically for the no-transform case and
 // applies the transforms via NestedFor_B otherwise.
@@ -2688,7 +2688,7 @@ void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
 		// (Sigma[0..3]), so its field is evaluated from the four face charges
 		// via the face-count-generic field path.
 		// A permanent-magnet / unsolved tet has Sigma == 0 and keeps the analytical magnetization-based field
-		// (M supplied in ObjTetrahedron).
+		// (M supplied during tetrahedron construction).
 		bool tetSigmaIsZero = true;
 		for(int i = 0; i < AmOfFaces; i++) { if(Sigma[i] != 0.0) { tetSigmaIsZero = false; break; } }
 		if(UseFaceChargeDOF && !tetSigmaIsZero)
@@ -3662,7 +3662,7 @@ void radTPolyhedron::DefineRelAndAbsTol(double* RelAbsTol)
 // radTPolyhedron::CheckForSpecialShapes (polyhedron->RecMag box-detection optimization)
 // REMOVED 2026-06-28: it rebuilt a magnetization radTRecCur from a box polyhedron, defeating
 // the surface-charge surface-charge representation; it was gated by RecognizeRecMagsInPolyhedrons (default
-// off) so never ran. radTRecCur is retained only as the ObjRecCur/ObjArcCur current-source kernel.
+// off) so never ran. radTRecCur is retained as the box and arc current-source kernel.
 
 //-------------------------------------------------------------------------
 

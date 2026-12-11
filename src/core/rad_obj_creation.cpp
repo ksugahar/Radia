@@ -332,7 +332,7 @@ int radTApplication::SetExtrudedPolygon(double* FirstPoi, long lenFirstPoi, doub
 		double Magn[] = { InMagn[0], InMagn[1], InMagn[2]}; //OC180210 to prevent InMagn from modification on output
 
 		// Disabled auto-conversion to RecMag for transparency in research use (2025-12-15)
-		// Users should explicitly choose between ObjThckPgn (ExtrPolygon) and ObjRecMag
+		// Users should explicitly choose between an extruded polygon and a rectangular magnet
 		// if(CheckIfExtrudedPolygonIsRecMag(ArrayOfPoints2d, lenArrayOfPoints2d)) //OC190210
 		if(false) // Auto-conversion disabled - always use ExtrPolygon
 		{//code from void RecMag(double xc, double yc, double zc, double Lx, double Ly, double Lz, double Mx, double My, double Mz) in radinter.cpp
@@ -589,7 +589,7 @@ int radTApplication::SetPolyhedron1(TVector3d* ArrayOfPoints, int lenArrayOfPoin
 			VolLimByPgnsPtr = nullptr;  // Ownership transferred to radThg
 			// RecognizeRecMagsInPolyhedrons / CheckForSpecialShapes (polyhedron->RecMag box
 			// optimization) REMOVED 2026-06-28: magnetization rectangular blocks stay surface-charge
-			// surface-charge polyhedra (radTRecCur kept only as the ObjRecCur/ObjArcCur current kernel).
+			// surface-charge polyhedra (radTRecCur serves the box and arc current kernels).
 			int ElemKey = AddElementToContainer(hg);
 			if(SendingIsRequired) Send.Int(ElemKey);
 			return ElemKey;
@@ -622,7 +622,7 @@ int radTApplication::SetPolyhedron2(TVector3d** ArrayOfFaces, int* ArrayOfNumOfP
 			VolLimByPgnsPtr = nullptr;  // Ownership transferred to radThg
 			// RecognizeRecMagsInPolyhedrons / CheckForSpecialShapes (polyhedron->RecMag box
 			// optimization) REMOVED 2026-06-28: magnetization rectangular blocks stay surface-charge
-			// surface-charge polyhedra (radTRecCur kept only as the ObjRecCur/ObjArcCur current kernel).
+			// surface-charge polyhedra (radTRecCur serves the box and arc current kernels).
 			int ElemKey = AddElementToContainer(hg);
 			if(SendingIsRequired) Send.Int(ElemKey);
 			return ElemKey;

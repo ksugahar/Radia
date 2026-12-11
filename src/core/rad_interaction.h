@@ -700,7 +700,7 @@ inline void radTInteraction::ResetM()
 		g3dRelaxPtr->Magn = ((radTMaterial*)(g3dRelaxPtrVect[i]->MaterHandle.rep))->RemMagn;
 		NewMagnArray[i] = g3dRelaxPtr->Magn;
 
-		// Initialize field with external field (from ObjBckg or ObjBckgCF)
+		// Initialize field with external field (uniform or callback-based)
 		// This allows relaxation to iterate from external field as starting point
 		NewFieldArray[i] = ExternFieldArray[i];
 	}

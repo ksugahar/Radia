@@ -194,7 +194,7 @@ public:
 		CompCriterium.BasedOnPrecLevel = 0;
 		SendingIsRequired = 1;
 		TreatRecMagsAsExtrPolygons = TreatExtrPgnsAsPolyhedrons = 0;
-		TreatRecMagsAsPolyhedrons = 1;  // Default ON: keep ObjRecMag on the polyhedron field path
+		TreatRecMagsAsPolyhedrons = 1;  // Default ON: use the polyhedron field path for rectangular magnets
 		RecognizeRecMagsInPolyhedrons = 0; // Disable: keep hexahedra as polyhedra for face-based field evaluation
 		MemAllocForIntrctMatrTotAtOnce = 0;
 		NonlinearMethod = 1;  // Default: mucal2 (B-change/Newton) for faster convergence
@@ -385,7 +385,7 @@ public:
 	// Point classification and batch field computation.
 	// parallel=false runs the point loop serially in the calling thread --
 	// REQUIRED when the caller is already inside a TaskManager job (e.g.
-	// NGSolve assembly workers evaluating RadiaField): ngcore CreateJob uses
+	// NGSolve assembly workers evaluating Radia field coefficients): ngcore CreateJob uses
 	// static job state, so a nested ParallelFor from a worker corrupts the
 	// running job (0xC0000374/0xC0000005).
 	void ClassifyPoints(int* classification, int* nearest_elem, int n_points,
