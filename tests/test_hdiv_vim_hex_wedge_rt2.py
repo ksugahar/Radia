@@ -4,6 +4,7 @@ The filename is a legacy label from before the NGSolve BDM/RT distinction was
 made explicit in Radia documentation.
 """
 
+import radia
 import numpy as np
 import pytest
 import scipy.linalg as sla
@@ -15,9 +16,7 @@ import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 import radia._radia_pybind as _rp  # noqa: E402
 
-from radia.vim import (  # noqa: E402
-    ChargeGram, FieldFromSolution, MagnetizationSource, Solve,
-)
+from radia.vim import ChargeGram, MagnetizationSource, Solve
 from tests._ngsolve_2607 import curve_mesh  # noqa: E402
 
 
@@ -70,8 +69,8 @@ def test_rt2_charge_solve_and_field_pipeline(kind, expected_fes_dofs,
     assert abs(result["demag"] - 1.0 / 3.0) < 5e-3
     assert result["iters"] < 50
 
-    field = np.asarray(FieldFromSolution(
-        result, np.asarray([[0.04, 0.0, 0.0], [0.0, 0.0, 0.04]]),
+    field = np.asarray(radia.Field(
+        result, "h", np.asarray([[0.04, 0.0, 0.0], [0.0, 0.0, 0.04]]),
         algorithm="direct"))
     assert field.shape == (2, 3)
     assert np.isfinite(field).all()

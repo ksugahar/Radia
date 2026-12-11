@@ -1,5 +1,6 @@
 """Curved RT2 full-domain/IMA production contract."""
 
+import radia
 import numpy as np
 import pytest
 
@@ -58,8 +59,8 @@ def test_curved_rt2_material_solve_and_field_match_full_model_to_roundoff():
     with ng.TaskManager():
         full = vim.Solve(_mirror_pair(True), **kwargs)
         half = vim.Solve(_mirror_pair(False), image="+x", **kwargs)
-        full_field = vim.FieldFromSolution(full, observations)
-        half_field = vim.FieldFromSolution(half, observations)
+        full_field = radia.Field(full, "h", observations)
+        half_field = radia.Field(half, "h", observations)
 
     eps10 = 10.0*np.finfo(float).eps
     field_scale = np.maximum(np.linalg.norm(full_field, axis=1), applied_scale)

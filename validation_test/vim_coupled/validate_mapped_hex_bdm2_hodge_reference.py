@@ -301,8 +301,8 @@ def solve_charge_hacapk_production(mesh: ng.Mesh) -> dict[str, object]:
         leaf=4096,
         tol=1.0e-10,
     )
-    field = np.asarray(vim_api.FieldFromSolution(
-        solution,
+    field = np.asarray(radia.Field(
+        solution, "h",
         np.asarray(((0.10, 0.0, 0.0), (0.0, 0.10, 0.0))),
         algorithm="direct",
     ))

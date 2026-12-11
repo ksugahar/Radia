@@ -205,7 +205,7 @@ def hdiv_case(save, family, count, output, profile, hex_side, cpu_only, mesh_inp
         cpu = vim.Solve(mesh, H_ext=ng.CF((0., 0., 1e5)), order=1, gram_eps=1e-10, tol=1e-11, mu_r=11.)
     points = 1.5 + np.random.default_rng(2048).random((count, 3))
     with ng.TaskManager():
-        reference, cpu_seconds = timed(lambda: vim.FieldFromSolution(cpu, points, algorithm="direct"))
+        reference, cpu_seconds = timed(lambda: radia.Field(cpu, "h", points, algorithm="direct"))
     if cpu_only:
         save("hdiv_cpu", dict(family=family, elements=mesh.ne, points=count, threads=16,
                               mesh_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),

@@ -61,7 +61,7 @@ def _radia_container_from_mesh_M(mesh, M):
 
 
 def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
-    """radia.Field on a solved MeshSoftIron is exactly vim.FieldFromSolution, not constant-M write-back."""
+    """radia.Field on a solved MeshSoftIron is exactly radia.Field, not constant-M write-back."""
     radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
@@ -72,7 +72,7 @@ def test_radsolve_hdiv_radfld_uses_full_rt1_solution():
         res = radia.Solve(top, 1e-6, 2000, 0)
         bcollapsed = _field(_radia_container_from_mesh_M(mesh, res["M"]))
         bgot = _field(iron)
-        bref = MU0 * vim.FieldFromSolution(res, PROBES)
+        bref = MU0 * radia.Field(res, "h", PROBES)
         m_from_cells = np.mean(np.asarray(res["M"], float), axis=0)
     rel = np.linalg.norm(bgot - bref) / max(np.linalg.norm(bref), 1e-30)
     assert rel < 1e-13, f"radia.Field(HDiv) != C++ RT1 field (rel {rel:.2e})"
@@ -94,7 +94,7 @@ def test_radsolve_hdiv_image_radfld_is_repeatable_rt1_field():
         half_res = radia.Solve(top,
                              1e-6, 2000, 0, image="-z")
         b_half = _field(half_iron)
-        b_direct = MU0 * vim.FieldFromSolution(half_res, PROBES)
+        b_direct = MU0 * radia.Field(half_res, "h", PROBES)
         again = radia.Solve(top, 1e-6, 2000, 0, image="-z")
         b_again = _field(half_iron)
     assert np.array_equal(b_half, b_direct) or np.allclose(b_half, b_direct, rtol=1e-14, atol=1e-18)
@@ -176,8 +176,8 @@ def test_hdiv_multicell_hex_image_field_matches_full_to_roundoff():
             mu_r=MU_R, H_ext=H, image="+x", gram_eps=1e-14, leaf=256,
             tol=1e-14, maxit=10000,
         )
-    full_field = vim.FieldFromSolution(full, PROBES, algorithm="direct")
-    half_field = vim.FieldFromSolution(half, PROBES, algorithm="direct")
+    full_field = radia.Field(full, "h", PROBES, algorithm="direct")
+    half_field = radia.Field(half, "h", PROBES, algorithm="direct")
     relative = np.linalg.norm(full_field - half_field) / max(np.linalg.norm(full_field), 1e-30)
     assert relative < HEX_IMAGE_FIELD_LIMIT, relative
     assert abs(full["demag"] - half["demag"]) < 10.0 * np.finfo(float).eps

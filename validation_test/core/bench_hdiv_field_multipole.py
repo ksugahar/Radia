@@ -1,4 +1,5 @@
 """Compare the affine host multipole route with direct P0 fields on identical probes."""
+import radia
 import argparse
 import hashlib
 import json
@@ -52,8 +53,8 @@ def main():
         state, setup_time = timed(lambda: vim.Solve(
             mesh, H_ext=ng.CF((0., 0., 1e5)), order=1, gram_eps=1e-10, tol=1e-11, mu_r=11.))
         near = _materialize_field_evaluator(state)
-        direct_cpu, direct_seconds = timed(lambda: vim.FieldFromSolution(state, probes, algorithm="direct"))
-        far_cpu, far_seconds = timed(lambda: vim.FieldFromSolution(state, probes))
+        direct_cpu, direct_seconds = timed(lambda: radia.Field(state, "h", probes, algorithm="direct"))
+        far_cpu, far_seconds = timed(lambda: radia.Field(state, "h", probes))
     measurements = [dict(
         backend="cpu", direct_seconds=direct_seconds, far_seconds=far_seconds,
         setup_seconds=setup_time, native_sha256=digest(_radia_pybind.__file__),

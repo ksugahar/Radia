@@ -150,7 +150,7 @@ bodies = [
 with ng.TaskManager():
     coupled = vim.SolveCoupled(bodies)
 
-H = vim.FieldFromCoupledSolution(coupled, observation_points)
+H = radia.Field(coupled, "h", observation_points)
 ```
 
 The block Gauss--Seidel solve builds each geometry-only ChargeGram once, then
@@ -221,7 +221,7 @@ with ng.TaskManager():
         next_steps, material=material, initial_state=result["state"]
     )
 
-H_demag = vim.FieldFromSolution(continued, observation_points)
+H_demag = radia.Field(continued, "h", observation_points)
 ```
 
 Each Stop state lives in the fixed ball `|s_k| <= eta_k`.  Non-negative,
@@ -233,7 +233,7 @@ constitutive initializer for a manufactured magnet state, not a substitute for
 modelling the magnetizing fixture.  Reverse-field/unload and restart are locked
 by `validation_test/hysteresis/test_energy_stop_irreversible_pm.py`.
 The returned final state owns the same persistent C++ field evaluator as
-`vim.Solve`, so `FieldFromSolution` evaluates its external demagnetizing field
+`vim.Solve`, so `radia.Field` evaluates its external demagnetizing field
 without collapsing the BDM1/BDM2 magnetization to element constants.
 
 This history-dependent path currently solves PM self-demagnetization under an
@@ -258,7 +258,7 @@ with ng.TaskManager():
         [pm], [iron], applied_field_steps,
     )
 
-H = vim.FieldFromCoupledHysteresis(coupled_history, observation_points)
+H = radia.Field(coupled_history, "h", observation_points)
 ```
 
 At every physical field step, each outer PM trial restarts from that PM's same

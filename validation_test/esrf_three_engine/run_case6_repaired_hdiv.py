@@ -105,7 +105,7 @@ def main():
                                  if k.endswith('_wall_s') and np.isscalar(v)}
             save()
             print('SOLVE '+json.dumps(stats), flush=True)
-            demag = np.asarray(vim.FieldFromSolution(result, evaluation_points, algorithm='direct'))
+            demag = np.asarray(radia.Field(result, "h", evaluation_points, algorithm='direct'))
         coil_h = np.asarray(radia.Field(coil, 'h', evaluation_points))
         report['B_T'] = average_observation_field(4e-7*np.pi*(demag+coil_h), len(points)).tolist()
         residual = stats.get('nonlinear_final_relative_residual')

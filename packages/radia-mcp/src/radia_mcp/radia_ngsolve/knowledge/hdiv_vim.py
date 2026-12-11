@@ -398,7 +398,7 @@ Primary Python entry points:
   history and pass the returned `state` back as `initial_state` to continue.
   Public Radia provides the generic kernel, not fitted proprietary magnet-grade
   tables.  The returned final state owns a persistent C++ field evaluator, so
-  `FieldFromSolution(result, points)` provides its demagnetizing field.  This
+  `radia.Field(result, "h", points)` provides its demagnetizing field.  This
   also feeds `SolveCoupledHysteresis([history_pm, ...], [iron, ...], h_steps)`:
   each PM trial restarts from its own committed state and all states commit
   together only after the coupled fixed point converges.  Do not confuse this
@@ -416,7 +416,7 @@ Primary Python entry points:
   finite-domain `C.T K^-1 C` contraction/reference operator.  It can be passed
   to `HDivMMMResponseReduction(..., demag_operator=...)`; it is not an
   open-boundary substitute for `DemagOperator`.
-- `radia.vim.FieldFromSolution(res, points)` -- batch demagnetizing H (A/m) at
+- `radia.Field(res, "h", points)` -- batch demagnetizing H (A/m) at
   points from the full BDM1/BDM2 TET/HEX/WEDGE solution or the planar BDM1/BDM2
   solution.  `rad.Field` on a solved mesh-backed
   object dispatches to this same evaluator; per-element constant-M write-back
@@ -429,7 +429,7 @@ Primary Python entry points:
   only after representative direct probes satisfy the configured error bound
   and show a measured speed benefit.  IMA auto remains direct to preserve the
   reduced/full roundoff contract.  `algorithm="direct"` is available on
-  `FieldFromSolution` for strict validation.
+  `radia.Field` for strict validation.
 
 Core pieces:
 

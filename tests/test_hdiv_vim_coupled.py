@@ -94,8 +94,8 @@ def test_linear_recoil_pm_and_nonlinear_iron_reach_a_block_fixed_point():
     assert all(body["charge_gram_wall_s"] == 0.0 for body in result["bodies"])
     assert np.linalg.norm(result["bodies"][0]["M_avg"]) > 1.0e5
     assert np.linalg.norm(result["bodies"][1]["M_avg"]) > 1.0e2
-    field = vim.FieldFromCoupledSolution(
-        result, [[0.0, 0.0, 0.0], [0.0, 0.0, 0.5]], algorithm="direct")
+    field = radia.Field(
+        result, "h", [[0.0, 0.0, 0.0], [0.0, 0.0, 0.5]], algorithm="direct")
     assert field.shape == (2, 3)
     assert np.isfinite(field).all()
 
@@ -151,7 +151,7 @@ def test_energy_stop_pm_and_nonlinear_iron_commit_one_physical_step():
             [pm], [iron], [[0.0, 0.0, 0.0]], tol=2.0e-6, maxit=12)
         replay = radia.SolveHysteresis(
             pm.mesh,
-            [vim.FieldCoefficientFromSolution(result["bodies"][0])],
+            [radia.FieldCoefficient(result["bodies"][0], "h")],
             material=material, initial_b_path=initial_b_path,
             gram_eps=1.0e-8, nl_tol=3.0e-5)
 
@@ -174,8 +174,8 @@ def test_energy_stop_pm_and_nonlinear_iron_commit_one_physical_step():
     np.testing.assert_allclose(
         result["states"][0]["material_states"],
         replay["state"]["material_states"], rtol=0.0, atol=2.0e-12)
-    field = vim.FieldFromCoupledHysteresis(
-        result, [[0.0, 0.0, 0.0], [0.0, 0.0, 0.5]])
+    field = radia.Field(
+        result, "h", [[0.0, 0.0, 0.0], [0.0, 0.0, 0.5]])
     assert np.isfinite(field).all()
 
 
@@ -219,7 +219,7 @@ def test_multiple_history_bodies_commit_independent_states_after_global_converge
     left_state, right_state = result["states"]
     assert np.mean(left_state["material_states"][:, 0]) > np.mean(
         right_state["material_states"][:, 0])
-    field = vim.FieldFromCoupledHysteresis(result, [[0.0, 0.0, 0.0]])
+    field = radia.Field(result, "h", [[0.0, 0.0, 0.0]])
     assert field.shape == (1, 3)
     assert np.isfinite(field).all()
 

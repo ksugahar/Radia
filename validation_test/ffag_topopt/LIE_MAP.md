@@ -106,7 +106,7 @@ charge density in closed form, and the A route uses the matching
 equivalent-current identity
 `A = mu0/(4 pi) [INT (curl M)/R dV + INT (M x n)/R dS]` element by element,
 closed by the analytic tetrahedron/triangle Newtonian potentials
-(`vim.VectorPotentialCoefficientFromSolution(..., construction="exact")`).  Both
+(`radia.FieldCoefficient(..., "a", construction="exact")`).  Both
 sides of every interior face are retained, so the tangential magnetization jump
 that HDiv deliberately allows carries its sheet current exactly.  The former
 point-dipole quadrature cloud remains available as `construction="quadrature"`

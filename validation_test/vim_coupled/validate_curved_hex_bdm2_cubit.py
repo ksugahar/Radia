@@ -24,7 +24,7 @@ import numpy as np
 from radia.vol_check import LoadCheckedMesh
 
 import radia
-from radia.vim import FieldFromSolution, Solve
+from radia.vim import Solve
 from radia import MagnetizationSource
 from radia.vim._vim import _hex_mapping_affinity_report
 
@@ -112,7 +112,7 @@ def run(mesh_path: Path) -> dict:
     with ng.TaskManager():
         linear = Solve(mesh, mu_r=100.0, **solve_options)
         linear_field = np.asarray(
-            FieldFromSolution(linear, FIELD_POINTS, algorithm="direct"), dtype=float
+            radia.Field(linear, "h", FIELD_POINTS, algorithm="direct"), dtype=float
         )
         nonlinear = Solve(mesh, bh_table=linear_bh, nl_maxit=30, **solve_options)
         source = _source_reference(mesh)

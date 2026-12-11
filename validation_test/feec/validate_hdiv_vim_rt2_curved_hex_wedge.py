@@ -22,7 +22,7 @@ import numpy as np
 import ngsolve as ng
 import radia
 
-from radia.vim import ChargeGram, FieldFromSolution, Solve
+from radia.vim import ChargeGram, Solve
 from radia import MagnetizationSource
 
 
@@ -125,7 +125,7 @@ def _run(path: Path, topology: str, solve: bool) -> dict:
             center + (0.0, 0.0, 2.0 * span[2]),
         ])
         field_t0 = time.perf_counter()
-        field = np.asarray(FieldFromSolution(result, points, algorithm="direct"))
+        field = np.asarray(radia.Field(result, "h", points, algorithm="direct"))
         record["field_eval_2_points_s"] = time.perf_counter() - field_t0
         record["field_finite"] = bool(np.isfinite(field).all())
 

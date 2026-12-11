@@ -22,7 +22,7 @@ from ngsolve.meshes import MakeStructured3DMesh
 import numpy as np
 
 import radia
-from radia.vim import FieldFromSolution, Solve
+from radia.vim import Solve
 
 
 _CASES = {
@@ -97,7 +97,7 @@ def main() -> int:
     for _ in range(7):
         t0 = time.perf_counter()
         field = np.asarray(
-            FieldFromSolution(result, points, algorithm="direct"), dtype=float)
+            radia.Field(result, "h", points, algorithm="direct"), dtype=float)
         field_samples.append(time.perf_counter()-t0)
         if field_reference is None:
             field_reference = field

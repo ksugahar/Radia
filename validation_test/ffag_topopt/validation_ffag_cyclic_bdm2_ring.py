@@ -16,6 +16,7 @@ when that second contract is omitted.
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import json
 import math
@@ -141,9 +142,9 @@ def run_validation(args):
             args.radius + radial_offsets,
             np.zeros(args.probe_count), np.zeros(args.probe_count)))
         full_h = np.asarray(
-            vim.FieldFromSolution(full, probes, algorithm="direct"), float)
+            radia.Field(full, "h", probes, algorithm="direct"), float)
         cyclic_h = np.asarray(
-            vim.FieldFromSolution(cyclic, probes, algorithm="direct"), float)
+            radia.Field(cyclic, "h", probes, algorithm="direct"), float)
 
     magnetization_gap = abs(lone_mz - full_mz)
     magnetization_residual = abs(cyclic_mz - full_mz)

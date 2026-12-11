@@ -1,4 +1,4 @@
-"""Golden tests for the C++ radia.vim.FieldFromSolution BDM1/BDM2 field path.
+"""Golden tests for the C++ radia.Field BDM1/BDM2 field path.
 
 Locks:
   * C++ materialization directly from the configured charge map and HDiv coefficients;
@@ -78,25 +78,25 @@ def test_uniform_box_matches_radia_cpp():
         "_charge_gram": gram,
         "_m_coefficients": np.ascontiguousarray(gfM.vec.FV().NumPy()),
     }
-    H_rt = vim.FieldFromSolution(solution, pts)
+    H_rt = radia.Field(solution, "h", pts)
     rel = (np.linalg.norm(H_rt - H_rad, axis=1)
            / np.maximum(np.linalg.norm(H_rad, axis=1), 1e-30))
     A_rad = np.asarray(radia.Field(box, "a", pts))
     with ng.TaskManager():
-        A_coefficient = vim.VectorPotentialCoefficientFromSolution(
-            solution, construction="quadrature", integration_order=8
+        A_coefficient = radia.FieldCoefficient(
+            solution, "a", construction="quadrature", integration_order=8
         )
         adaptive_targets = np.vstack(
             (pts, np.array([[0.02, 0.025, 0.031]]))
         )
-        adaptive_A = vim.VectorPotentialCoefficientFromSolution(
-            solution,
+        adaptive_A = radia.FieldCoefficient(
+            solution, "a",
             construction="quadrature",
             integration_order=4,
             target_points_m=adaptive_targets,
             maximum_integration_order=8,
         )
-        exact_A = vim.VectorPotentialCoefficientFromSolution(solution)
+        exact_A = radia.FieldCoefficient(solution, "a")
         target = ng.Mesh(
             OCCGeometry(
                 Box(Pnt(-0.12, -0.12, -0.12), Pnt(0.22, 0.22, 0.22))
@@ -111,9 +111,9 @@ def test_uniform_box_matches_radia_cpp():
         A_exact = np.asarray(
             [exact_A(target(*point)) for point in pts], dtype=float
         )
-        H_coefficient = vim.FieldCoefficientFromSolution(solution)
-        H_symmetric = vim.FieldCoefficientFromSolution(
-            solution, reflection_normal=[0.0, 0.0, 1.0]
+        H_coefficient = radia.FieldCoefficient(solution, "h")
+        H_symmetric = radia.FieldCoefficient(
+            solution, "h", reflection_normal=[0.0, 0.0, 1.0]
         )
         reflected_pts = pts * np.array([1.0, 1.0, -1.0])
         H_raw = np.asarray(
@@ -160,8 +160,8 @@ def test_uniform_box_matches_radia_cpp():
     assert H_symmetric.reflection_symmetrized is True
     np.testing.assert_allclose(H_symmetric.reflection_normal, [0.0, 0.0, 1.0])
     with pytest.raises(ValueError, match="reflection_normal must be nonzero"):
-        vim.FieldCoefficientFromSolution(
-            solution, reflection_normal=[0.0, 0.0, 0.0]
+        radia.FieldCoefficient(
+            solution, "h", reflection_normal=[0.0, 0.0, 0.0]
         )
     assert A_stats["source_count"] == A_coefficient.source_count
     assert A_stats["construction"] == (
@@ -300,7 +300,7 @@ def test_exact_vector_potential_equivalent_current():
         "_m_coefficients": np.ascontiguousarray(gfM.vec.FV().NumPy()),
     }
     with ng.TaskManager():
-        exact = vim.VectorPotentialCoefficientFromSolution(solution)
+        exact = radia.FieldCoefficient(solution, "a")
         target = ng.Mesh(
             OCCGeometry(
                 Box(Pnt(-0.30, -0.30, -0.30), Pnt(0.30, 0.30, 0.30))
@@ -347,10 +347,10 @@ def test_exact_vector_potential_equivalent_current():
             curl_a[index] = (gradient[1][2] - gradient[2][1],
                              gradient[2][0] - gradient[0][2],
                              gradient[0][1] - gradient[1][0])
-        near_b = mu0 * np.asarray(vim.FieldFromSolution(solution, near), float)
+        near_b = mu0 * np.asarray(radia.Field(solution, "h", near), float)
 
-        symmetric = vim.VectorPotentialCoefficientFromSolution(
-            solution, reflection_normal=[0.0, 0.0, 1.0])
+        symmetric = radia.FieldCoefficient(
+            solution, "a", reflection_normal=[0.0, 0.0, 1.0])
         mirrored = far * np.array([1.0, 1.0, -1.0])
         symmetrized = np.asarray([symmetric(target(*p)) for p in far], float)
         reflected = np.asarray([exact(target(*p)) for p in mirrored], float)
@@ -381,9 +381,9 @@ def test_exact_vector_potential_fails_loud_on_non_affine_space():
             (1.0e6 * ng.x * ng.x, 2.0e6 * ng.y * ng.z, 3.0e5 * ng.z * ng.z)))
     solution = {"gfM": gfM, "order": 2, "curve_order": None}
     with pytest.raises(NotImplementedError, match="affine"):
-        vim.VectorPotentialCoefficientFromSolution(solution, construction="exact")
+        radia.FieldCoefficient(solution, "a", construction="exact")
     with pytest.raises(ValueError, match="construction must be"):
-        vim.VectorPotentialCoefficientFromSolution(solution, construction="analytic")
+        radia.FieldCoefficient(solution, "a", construction="analytic")
     radia.UtiDelAll()
 
 
@@ -412,16 +412,16 @@ def test_sphere_end_to_end_and_fail_loud():
     rh = far / r[:, None]
     mz = np.array([0.0, 0.0, m_dip])
     H_an = (3.0 * (rh @ mz)[:, None] * rh - mz[None, :]) / (4.0 * np.pi * r ** 3)[:, None]
-    H_lin = vim.FieldFromSolution(res, far)
+    H_lin = radia.Field(res, "h", far)
     assert res["_field_evaluator"] is evaluator
     H_col = np.asarray(radia.Field(iron, "h", far))
     scale = np.linalg.norm(H_an, axis=1).mean()
     assert np.linalg.norm(H_lin - H_an, axis=1).max() / scale < 2e-2   # facet multipole tail
     assert np.linalg.norm(H_lin - H_col, axis=1).max() / scale < 2e-3  # same solution
     with pytest.raises(ValueError):
-        vim.FieldFromSolution({"order": 1}, far)                       # no gfM
+        radia.Field({"order": 1}, "h", far)                       # no gfM
     bad = dict(res)
     bad["order"] = 0
     with pytest.raises(NotImplementedError):
-        vim.FieldFromSolution(bad, far)
+        radia.Field(bad, "h", far)
     radia.UtiDelAll()

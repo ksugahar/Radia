@@ -304,6 +304,9 @@ if "Field" in globals():
             return obj.field(*args, **kwargs)
         if isinstance(obj, MagnetizationSource):
             return obj._evaluate(*args, **kwargs)
+        if isinstance(obj, dict):
+            from radia.vim._field_batch import field_from_result
+            return field_from_result(obj, *args, **kwargs)
         try:
             from radia.vim import _radsolve
             record = _radsolve.field_solution_for(obj)
@@ -363,6 +366,9 @@ if "FieldCoefficient" in globals():
             if args or kwargs:
                 raise TypeError("A prescribed magnetization coefficient takes a field selector")
             return radia_obj._coefficient(field_type)
+        if isinstance(radia_obj, dict):
+            from radia.vim._field_batch import coefficient_from_result
+            return coefficient_from_result(radia_obj, field_type, *args, **kwargs)
         if isinstance(radia_obj, SoftIron):
             if radia_obj._planar_material is not None:
                 if args or kwargs:

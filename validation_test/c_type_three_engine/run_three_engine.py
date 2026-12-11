@@ -298,7 +298,7 @@ def solve_hdiv(
             image=image,
             **kwargs,
         )
-        demag_h = vim.FieldFromSolution(result, points, algorithm="direct")
+        demag_h = radia.Field(result, "h", points, algorithm="direct")
     coil_h = np.asarray(radia.Field(coil, "h", points), dtype=float)
     field = MU0 * (np.asarray(demag_h, dtype=float) + coil_h)
     nonlinear_stats = dict(result.get("nonlinear_solve_stats", {}))

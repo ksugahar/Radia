@@ -120,7 +120,7 @@ def make_symmetric_b_field(solution, coil):
         reflected_points[:, 2] *= -1.0
 
         def raw(sample_points):
-            demag = vim.FieldFromSolution(solution, sample_points)
+            demag = radia.Field(solution, "h", sample_points)
             coil_b = np.asarray(radia.Field(coil, "b", sample_points))
             return MU0 * demag + coil_b
 
@@ -484,13 +484,13 @@ def run_case(options, iron_maxh):
                 w_axis=w_axis,
             )
             raw_magnetic_flux_density_coefficient = (
-                MU0 * vim.FieldCoefficientFromSolution(solution)
+                MU0 * radia.FieldCoefficient(solution, "h")
                 + coil_b
             )
             magnetic_flux_density_coefficient = (
                 MU0
-                * vim.FieldCoefficientFromSolution(
-                    solution, reflection_normal=orbit.bend_axis
+                * radia.FieldCoefficient(
+                    solution, "h", reflection_normal=orbit.bend_axis
                 )
                 # FieldCoefficient's coordinate transform is polar.  Magnetic B is
                 # axial, hence the reflected contribution is -R B(R r).
@@ -504,14 +504,14 @@ def run_case(options, iron_maxh):
                 magnetic_flux_density_coefficient, use_simd=False
             )
             if options.a_construction == "exact":
-                demag_a = vim.VectorPotentialCoefficientFromSolution(
-                    solution,
+                demag_a = radia.FieldCoefficient(
+                    solution, "a",
                     construction="exact",
                     reflection_normal=orbit.bend_axis,
                 )
             else:
-                demag_a = vim.VectorPotentialCoefficientFromSolution(
-                    solution,
+                demag_a = radia.FieldCoefficient(
+                    solution, "a",
                     construction="quadrature",
                     integration_order=options.a_integration_order,
                     reflection_normal=orbit.bend_axis,

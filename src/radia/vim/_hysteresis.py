@@ -369,7 +369,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     C++ inner-solve timing breakdown (cpp_solve_timings).  The CALLER opens
     `with ngsolve.TaskManager():`.  The returned `state` can be passed back as
     `initial_state` for a continuation run.  The final `gfM` and persistent
-    C++ field evaluator satisfy `vim.FieldFromSolution(result, points)`.
+    C++ field evaluator satisfy `radia.Field(result, "h", points)`.
     """
     if mesh.dim != 3:
         raise ValueError("radia.SolveHysteresis: 3D meshes only (the 2D planar hysteresis "

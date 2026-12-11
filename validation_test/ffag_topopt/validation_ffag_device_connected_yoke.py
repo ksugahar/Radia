@@ -16,6 +16,7 @@ are PROPOSED for the device route, not adopted.
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import json
 import math
@@ -191,7 +192,7 @@ def _nonlinear_case(paths, checked, probes, args):
         cpu_ring = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
                              curve_order=2, tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_mean = _mean_tangential_magnetization(cpu_ring, ring)
-        cpu_h = np.asarray(vim.FieldFromSolution(cpu_ring, probes, algorithm="direct"), float)
+        cpu_h = np.asarray(radia.Field(cpu_ring, "h", probes, algorithm="direct"), float)
     del keep
     drive = args.applied_field_am
     sector = _device_nonlinear(paths["sector"], checked["sector"], probes, args, image_cyclic=args.fold, cyclic_periodic_boundaries=SEAM)
@@ -241,8 +242,8 @@ def _case(cells, args, contracts):
         cpu_ring_x = np.array(cpu_ring["_m_coefficients"], dtype=float)
         cpu_ring_mean = _mean_tangential_magnetization(cpu_ring, ring)
         cpu_sector_mean = _mean_tangential_magnetization(cpu_sector, sector)
-        cpu_ring_h = np.asarray(vim.FieldFromSolution(cpu_ring, probes, algorithm="direct"), float)
-        cpu_sector_h = np.asarray(vim.FieldFromSolution(cpu_sector, probes, algorithm="direct"), float)
+        cpu_ring_h = np.asarray(radia.Field(cpu_ring, "h", probes, algorithm="direct"), float)
+        cpu_sector_h = np.asarray(radia.Field(cpu_sector, "h", probes, algorithm="direct"), float)
         cpu_sector_x = np.asarray(cpu_sector["_m_coefficients"], dtype=float)
     del keep
     equation_x, equation_mean = _cpu_ring_equation(paths["ring"], args)

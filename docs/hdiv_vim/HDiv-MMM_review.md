@@ -593,7 +593,7 @@ the combined validation process and when run alone:
 | Test | Measured error | Required limit |
 |---|---:|---:|
 | HEX `radia.Field`, one reflected cell | 2.014001326215872e-14 relative | 2.220446049250313e-15 |
-| HEX `FieldFromSolution`, multicell reflection | 4.931889189540598e-14 relative | 2.220446049250313e-15 |
+| HEX `radia.Field`, multicell reflection | 4.931889189540598e-14 relative | 2.220446049250313e-15 |
 | curved TET BDM2 IMA field | 2.393107934040017e-15 componentwise | 2.220446049250313e-15 |
 
 These are deterministic arithmetic-order discrepancies, not the previously

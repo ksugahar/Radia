@@ -7,6 +7,7 @@ removed explicitly. No source charge is silently placed inside source-free
 FEM air. This prototype uses private trace/native internals for investigation;
 it is not a production coupling API.
 """
+import radia
 import argparse
 import hashlib
 import importlib.util
@@ -65,7 +66,7 @@ def main():
     if args.backend=='gpu':dlls.extend(os.add_dll_directory(str(x.resolve())) for x in args.gpu_dll_directory)
     elif args.gpu_dll_directory:raise ValueError('GPU DLL directories require --backend gpu')
     import radia
-    from radia.vim import HDivSolver,FieldCoefficientFromSolution,FieldFromSolution,CoupledBody,SolveCoupled
+    from radia.vim import HDivSolver, CoupledBody, SolveCoupled
     if args.backend=='gpu':
         from radia_simulink.csr import solve_spd
         import radia_simulink
@@ -441,7 +442,7 @@ def main():
                 record.setdefault('reaction_interpolation_absolute_rms',[]).append(error)
                 return coefficient
             def native_source(result):
-                with ng.TaskManager():field=FieldCoefficientFromSolution(result,algorithm='direct')
+                with ng.TaskManager():field=radia.FieldCoefficient(result, "h",algorithm='direct')
                 if args.harmonic_source_degree:
                     from scipy.linalg import null_space
                     degree=args.harmonic_source_degree;scale=.24
@@ -468,7 +469,7 @@ def main():
                             blocks.append(block)
                         return np.stack(blocks,axis=1).reshape(3*len(points),-1)
                     phase=time.perf_counter()
-                    exact=FieldFromSolution(result,points,algorithm='direct')
+                    exact=radia.Field(result, "h",points,algorithm='direct')
                     weights=np.linalg.lstsq(design(points)@harmonic,exact.reshape(-1),rcond=None)[0]
                     coefficients=harmonic@weights
                     xyz=(ng.x/scale,ng.y/scale,ng.z/scale);components=[]
@@ -484,7 +485,7 @@ def main():
                     source=ng.CF(tuple(components)).Compile()
                     directions=np.array([[x,y,z] for x in (-1,0,1) for y in (-1,0,1) for z in (-1,0,1) if (x,y,z)!=(0,0,0)],dtype=float)
                     held=.22*directions/np.linalg.norm(directions,axis=1)[:,None]
-                    held_exact=FieldFromSolution(result,held,algorithm='direct')
+                    held_exact=radia.Field(result, "h",held,algorithm='direct')
                     approximation=(design(held)@coefficients).reshape(-1,3)
                     error=float(np.linalg.norm(approximation-held_exact)/np.sqrt(len(held)))
                     if error>1e-5:raise RuntimeError(f'Harmonic source holdout RMS {error} exceeds 1e-5 A/m')
@@ -494,10 +495,10 @@ def main():
                 if args.interpolate_source:
                     with ng.TaskManager():
                         data=omega.interpolate_source_field(mesh,field,mesh.Materials('air'),order=2,
-                            point_evaluator=lambda points:FieldFromSolution(result,points,algorithm='direct'))
+                            point_evaluator=lambda points:radia.Field(result, "h",points,algorithm='direct'))
                     directions=np.array([[x,y,z] for x in (-1,0,1) for y in (-1,0,1) for z in (-1,0,1) if (x,y,z)!=(0,0,0)],dtype=float)
                     points=.22*directions/np.linalg.norm(directions,axis=1)[:,None]
-                    exact=FieldFromSolution(result,points,algorithm='direct')
+                    exact=radia.Field(result, "h",points,algorithm='direct')
                     approximate=np.array([data['field'](mesh(*point)) for point in points])
                     error=float(np.linalg.norm(approximate-exact)/np.sqrt(len(points)))
                     if error>1e-4:raise RuntimeError(f'Interpolated source absolute RMS {error} exceeds 1e-4 A/m')
@@ -551,8 +552,8 @@ def main():
                     a_field=np.array(a_ref['M_avg'])/99
                     err_a=float(np.linalg.norm(mean-a_field)/np.linalg.norm(a_field))
                     err_b=float(np.linalg.norm(np.array(result['M_avg'])-b_ref['M_avg'])/np.linalg.norm(b_ref['M_avg']))
-                    residual_a=original_mmm_residual(a_ref,applied+FieldCoefficientFromSolution(b_ref,algorithm='direct'))
-                    residual_b=original_mmm_residual(b_ref,applied+FieldCoefficientFromSolution(a_ref,algorithm='direct'))
+                    residual_a=original_mmm_residual(a_ref,applied+radia.FieldCoefficient(b_ref, "h",algorithm='direct'))
+                    residual_b=original_mmm_residual(b_ref,applied+radia.FieldCoefficient(a_ref, "h",algorithm='direct'))
                 record['independent_all_mmm']=dict(relative_field_a=err_a,relative_magnetization_b=err_b,
                     iterations=independent['iterations'],original_residual_a=residual_a,original_residual_b=residual_b)
                 record['independent_reference_seconds']=time.perf_counter()-reference_started
