@@ -53,6 +53,8 @@
 | `vim.HACApKSampledLaplaceInteraction` / `HACApKSampledPlanarLogInteraction` | `vim.HACApKSampledInteraction(mesh, ...)`, or pass `dimension=3` or `dimension=2` for pre-sampled data |
 | `vim.NgsolvePlanarHDivMMMResponseReduction` / `NgsolveHDivMMMResponseReduction` / `NgsolveBDMHDivMMMResponseReduction` | `vim.HDivMMMResponseReduction(mesh, fes=None, ...)` |
 | `vim.PlanarHDivMMMReducedModel` / `PlanarHDivMMMReducedSolution` | `vim.HDivMMMReducedModel` / `HDivMMMReducedSolution` returned by the reduction |
+| `create_radia_tetrahedron` / `create_radia_hexahedron` / `create_radia_wedge` | `Tetrahedron` / `Hexahedron` / `Prism` |
+| `cubit_hex_to_radia` | Convert with cubit-to-netgen and use `Compound.FromMesh` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
