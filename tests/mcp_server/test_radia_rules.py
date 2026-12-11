@@ -58,7 +58,7 @@ class TestMissingUtiDelAll:
         code = (
             'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = radia.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
         )
         findings = _run(check_missing_utidelall, code)
         assert len(findings) == 1
@@ -68,7 +68,7 @@ class TestMissingUtiDelAll:
         code = (
             'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = radia.ObjRecMag([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
             '    radia.UtiDelAll()\n'
         )
         assert _run(check_missing_utidelall, code) == []

@@ -11,7 +11,7 @@ Physical model:
 Method:
     1. Model the coil in Radia using equivalent magnetization:
        A solenoid with N turns, current I, height h has M = NI/h (A/m)
-       along the axis.  ObjRecMag blocks with this M produce exactly
+       along the axis.  magnet_box blocks with this M produce exactly
        the same external field as the real coil winding.
     2. Radia computes H_s (coil field in free space, no iron).
     3. NGSolve solves for the correction potential phi that accounts

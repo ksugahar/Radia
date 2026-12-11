@@ -3,11 +3,11 @@ radia rectangular permanent-magnet field vs the closed-form on-axis field of a u
 magnetized rectangular block (cuboid).
 
 The canonical rectangular PM is now ``radia.magnet_box`` -- a fixed-M surface-charge
-``Hexahedron`` (the Python-facing surface-current ``ObjRecMag`` constructor was retired;
-``radia.ObjRecMag`` is a thin shim forwarding to ``magnet_box``).  For a uniformly magnetized
+``Hexahedron`` (the Python-facing surface-current ``magnet_box`` constructor was retired;
+``radia.magnet_box`` is a thin shim forwarding to ``magnet_box``).  For a uniformly magnetized
 block the surface-charge field IS the exact analytic (Kennelly & Joch / surface-charge K&J)
 cuboid field, so it reproduces the closed form to machine precision -- in fact tighter than
-the old surface-current ``ObjRecMag`` (~1e-16 on-axis), so this test asserts to 1e-12.
+the old surface-current ``magnet_box`` (~1e-16 on-axis), so this test asserts to 1e-12.
 (An independent FEM reference on the same magnet agreed to ~1-6%, linear-tet discretization
 -- stored internally as a regression reference; not part of this open analytic-gated test.)
 
@@ -33,7 +33,7 @@ WZ = 10.0           # block thickness [mm]
 
 # The fixed-M surface-charge magnet_box reproduces the K&J closed form on-axis to ~1e-16
 # near the face, growing to ~3e-14 in the far field (atan cancellation).  Assert 1e-12:
-# far tighter than the old surface-current ObjRecMag's 1e-6 gate, strict but cancellation-safe.
+# far tighter than the old surface-current magnet_box's 1e-6 gate, strict but cancellation-safe.
 TOL = 1e-12
 
 

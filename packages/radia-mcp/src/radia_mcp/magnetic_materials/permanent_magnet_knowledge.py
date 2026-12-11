@@ -110,25 +110,12 @@ the constructor -- **no Solve needed**: an unsolved element has `sigma == 0`, so
 analytic magnetization-based open-boundary branch (`B_comp_frM`).  Call `Solve` only when soft iron is
 present alongside the magnet (then put both in an `ObjCnt` and Solve the container).
 
-**Rectangular magnet -> use `radia.magnet_box` (the ObjRecMag substitute):**
-```python
-import radia, math
-M = 1.2 / (4 * math.pi * 1e-7)                                  # M = Br / mu_0, A/m (Br=1.2 T -> 954930)
-pm = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, M])  # (center, dims=FULL edges, M); meters
-B  = radia.Field(pm, 'b', [0, 0, 0.03])                            # no Solve
-```
-`magnet_box(center, dimensions, magnetization)` builds an `Hexahedron` from the box corners and is
-the **drop-in replacement for the retiring `ObjRecMag`** (CLAUDE.md "Reduce Proprietary API Surface":
-the surface-current `ObjRecMag` primitive demotes; the fixed-M surface-charge block is the user path).  A
-uniformly magnetized block has the IDENTICAL external field in both models -- verified to ~5e-8..1e-7
-relative vs `ObjRecMag` off-axis, far field, and on the magnetization axis (golden
-`tests/test_magnet_box_pm.py`).  Same call shape + units as `ObjRecMag`, so it is a direct swap.
+**Rectangular fixed-magnetization element**
 
-**`radia.ObjRecMag` itself is now a SCRIPT-SIDE wrapper over `magnet_box`** (`radia.magnet`, shadows the
-demoted C++ surface-current primitive): existing `radia.ObjRecMag(center, dims, M)` calls in other solvers
-/ examples / tests keep working on the fixed-M element with no code change (198 ObjRecMag tests pass
-unchanged, incl. the on-axis machine-precision golden -- the surface-charge hex reproduces the K&J
-analytic cuboid field to ~1e-16 on-axis, even tighter than the old surface-current ObjRecMag's ~1e-10).
+Specify the eight vertices of a rectangular block in Netgen hexahedron
+order and pass them to `radia.Hexahedron(vertices, magnetization)`.
+Magnetization is in A/m. A fixed magnetization does not require a solve
+before evaluating its field.
 
 **General shape (non-box) -> build the element directly with M in the constructor:**
 ```python

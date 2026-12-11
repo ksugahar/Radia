@@ -112,7 +112,7 @@ family using Radia's *already-implemented* field computation:
 | Source family | Radia kernel |
 |---------------|--------------|
 | coils (thin wires) | Biot-Savart (`FilamentCurrent`, `ArcCurrent`) |
-| permanent magnets / soft iron | Radia field evaluation (`ObjRecMag`, HDiv-VIM solved materials, ...) |
+| permanent magnets / soft iron | Radia field evaluation (`magnet_box`, HDiv-VIM solved materials, ...) |
 
 ACA+ itself is **delegated to the in-repo HACApK C library**
 (`src/ext/HACApK/cHACApK_acaplus`) -- the single source of truth for ACA+ in

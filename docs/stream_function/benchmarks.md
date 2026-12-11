@@ -127,7 +127,7 @@ can access before claiming originality.
 **Next steps**:
   1. Define source plane + iron back plate (e.g., 5 mm steel plate at
      z = −5 mm below the source).
-  2. Build Radia container with the iron yoke as `ObjRecMag` + BH
+  2. Build Radia container with the iron yoke as `magnet_box` + BH
      curve via `NonlinearMaterial(table=...)`.
   3. Replace the entry function with one that calls `rad.Solve()` +
      `radia.Field()` for each (target, basis) pair.

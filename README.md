@@ -159,7 +159,7 @@ import radia
 mu0 = 4.0 * np.pi * 1e-7
 remanence_t = 1.2
 
-magnet = radia.ObjRecMag(
+magnet = radia.magnet_box(
     [0.0, 0.0, 0.0],
     [0.01, 0.01, 0.01],
     [0.0, 0.0, remanence_t / mu0],

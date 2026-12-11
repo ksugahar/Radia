@@ -28,7 +28,7 @@ sys.path.insert(0, 'build/Release')
 bkg = radia.BackgroundField([0, 0, 0.1])
 
 if __name__ == "__main__":
-    pm = radia.ObjRecMag([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+    pm = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
     B = radia.Field(pm, "b", [0.02, 0, 0])
     print(B)
     # Rule: missing-utidelall (HIGH) -- no cleanup call

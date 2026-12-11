@@ -10,7 +10,7 @@ Problem setup:
     - Air surrounding both
 
 Method:
-    1. Radia computes H_s from the permanent magnet (analytical for ObjRecMag)
+    1. Radia computes H_s from the permanent magnet (analytical for magnet_box)
     2. NGSolve solves for the correction potential phi that accounts
        for the iron magnetization (FEM)
     3. Total field: H = H_s - grad(phi), B = mu * H

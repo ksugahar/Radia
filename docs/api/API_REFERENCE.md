@@ -1678,7 +1678,7 @@ import radia
 import numpy as np
 
 # Create magnet
-magnet = radia.ObjRecMag([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
+magnet = radia.magnet_box([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
 
 # Get fields
 point = [0.05, 0.03, 0.04]

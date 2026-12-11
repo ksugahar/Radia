@@ -132,7 +132,7 @@ def test_image_masks_numpy_robust():
 
 
 def test_magnet_box_field():
-    """magnet_box builds a uniform PERMANENT-MAGNET box (radia.ObjRecMag) with an analytic external field."""
+    """magnet_box builds a uniform PERMANENT-MAGNET box (radia.magnet_box) with an analytic external field."""
     radia.UtiDelAll()
     mag = vim.magnet_box(center=(0, 0, 0), size=(2 * A, 2 * A, 2 * A), M=(0, 0, 1.2 / MU0))
     B = np.array(radia.Field(mag, 'b', [0, 0, 3 * A]), float)

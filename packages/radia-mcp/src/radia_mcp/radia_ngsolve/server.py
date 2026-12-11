@@ -1374,7 +1374,7 @@ def radia_usage(topic: str = "all") -> str:
         topic: Documentation topic. Options:
             "all"            - Complete documentation
             "overview"       - Architecture, Radia fields vs HDiv-VIM vs BEM
-            "elements"       - ObjRecMag, Hexahedron, Tetrahedron, Prism, Pyramid
+            "elements"       - magnet_box, Hexahedron, Tetrahedron, Prism, Pyramid
             "materials"      - LinearMaterial, NonlinearMaterial(table=...), hysteresis, permanent magnets
             "solver"         - rad.Solve, SolverConfig, LU/BiCGSTAB/HACApK
             "field"          - rad.Field, batch evaluation, A field

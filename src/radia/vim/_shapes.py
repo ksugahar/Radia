@@ -87,7 +87,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
 #
 # A uniform permanent magnet is a FIXED-M body whose field is EXACT analytically (surface-current /
 # surface-charge closed form) -- it needs NO mesh and NO demag solve, unlike soft iron.  So these
-# constructors return a SINGLE Radia element (not a subdivided mesh): radia.ObjRecMag for an axis-aligned
+# constructors return a SINGLE Radia element (not a subdivided mesh): radia.magnet_box for an axis-aligned
 # box, radia.Hexahedron for a general hexahedron.  They exist for API SYMMETRY with soft_iron_box/hex
 # and for the composition below.
 #
@@ -105,7 +105,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
 def magnet_box(center, size, M):
     """Axis-aligned uniform PERMANENT-MAGNET box (fixed magnetization ``M`` in A/m) -- analytic, no
     mesh/solve.  center = (cx,cy,cz), size = (sx,sy,sz) in METERS (the box spans ``center +- size/2``).
-    Returns a single ``radia.ObjRecMag`` (exact surface-current field).  Compose with soft_iron_box in a
+    Returns a single ``radia.magnet_box`` (exact surface-current field).  Compose with soft_iron_box in a
     container so the magnet drives the iron as a fixed-M source (see the module note)."""
     import radia
     c = [float(v) for v in center]
@@ -115,7 +115,7 @@ def magnet_box(center, size, M):
         raise ValueError("magnet_box: center, size, M must each be length-3 (got %r, %r, %r)" % (center, size, M))
     if min(s) <= 0.0:
         raise ValueError("magnet_box: size must be positive in every dimension (got %r)" % (size,))
-    return radia.ObjRecMag(c, s, m)
+    return radia.magnet_box(c, s, m)
 
 
 def magnet_hex(vertices, M):

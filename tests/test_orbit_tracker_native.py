@@ -21,9 +21,9 @@ MAGNETIZATION = 9.5e5
 
 
 def _mirrored_pair():
-    upper = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    upper = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                           [0.0, 0.0, MAGNETIZATION])
-    lower = radia.ObjRecMag([0.0, 0.0, -0.03], [0.08, 0.08, 0.02],
+    lower = radia.magnet_box([0.0, 0.0, -0.03], [0.08, 0.08, 0.02],
                           [0.0, 0.0, MAGNETIZATION])
     return radia.ObjCnt([upper, lower])
 
@@ -76,7 +76,7 @@ def test_native_tracker_matches_scipy_reference():
 def test_native_tracker_mirror_matches_explicit_pair():
     radia.UtiDelAll()
     pair = _mirrored_pair()
-    upper_only = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    upper_only = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     explicit = _native.track_reference_orbit_native(
         None, 0.0, int(pair), False, RIGIDITY, ENTRANCE, DIRECTION,
@@ -93,7 +93,7 @@ def test_native_tracker_mirror_matches_explicit_pair():
 
 def test_native_tracker_planarity_gate_trips_on_asymmetric_field():
     radia.UtiDelAll()
-    upper_only = radia.ObjRecMag([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
+    upper_only = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     with pytest.raises(RuntimeError, match="left the bend plane"):
         _native.track_reference_orbit_native(
