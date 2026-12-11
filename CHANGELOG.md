@@ -58,6 +58,7 @@
 | `netgen_mesh_to_radia` | `Compound.FromMesh(mesh, material=..., magnetization=..., material_filter=...)`; access individual elements through `.members` |
 | `ObjM` / `ObjSetM` | Read or assign `obj.magnetization`. Read an element's position through `obj.center` |
 | `ObjDpl` | `obj.Copy()` |
+| `MatApl` | `obj.mat = material` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

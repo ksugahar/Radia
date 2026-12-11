@@ -86,7 +86,7 @@ def _create_tet_block_hys(size=0.02, K=None, chi=None, f_k_tables=None,
     tables = _to_tables_arg(f_k_tables)
     mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
     for elem in elements:
-        radia.MatApl(elem, mat)
+        elem.mat = mat
 
     return iron, elements
 

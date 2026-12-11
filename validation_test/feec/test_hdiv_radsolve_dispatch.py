@@ -73,7 +73,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
     hexv = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
             [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
     obj = radia.Hexahedron([[c * 0.005 for c in v] for v in hexv], [0, 0, 0])
-    radia.MatApl(obj, radia.LinearMaterial(1000.0))
+    obj.mat = radia.LinearMaterial(1000.0)
     cont = radia.ObjCnt([obj])
     assert not _radsolve.is_registered(cont)        # mesh-less -> not HDiv-registered
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):

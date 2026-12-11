@@ -90,7 +90,7 @@ class TestObjectDuplication:
 		# Create magnet with material
 		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Anisotropic, easy axis [1,1,1]
-		radia.MatApl(mag1, mat)
+		mag1.mat = mat
 
 		# Duplicate
 		mag2 = mag1.Copy()
