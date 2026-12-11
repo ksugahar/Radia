@@ -134,7 +134,7 @@ def main():
         bad.extend(artifact_hits(path))
     report = {"criteria_sha256": APPROVED_RULES_SHA256, "status": "FAIL" if bad else "PASS", "source_semantic_files": semantic_count,
               "source_semantic_sha256": semantic_hash.hexdigest(),
-              "source_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+              "source_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, encoding="utf-8").strip(),
               "source_scope": "tracked paths and UTF-8 semantic text; notebook text excludes binary image payloads",
               "artifact_scope": "only explicitly supplied artifacts; no release-artifact result inferred",
               "artifacts": artifacts, "findings": bad}
