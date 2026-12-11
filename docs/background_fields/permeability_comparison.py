@@ -93,7 +93,7 @@ for mu_r in permeability_values:
 	print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 	# Container with cube and background field
-	container = radia.ObjCnt([cube, bckg_cf])
+	container = radia.Compound([cube, bckg_cf])
 	print("  Container created")
 
 	# Solve

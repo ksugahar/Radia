@@ -55,7 +55,7 @@ def field_at_target(angles):
         th = float(angles[k])
         mag = [M0 * np.cos(th), M0 * np.sin(th), 0.0]
         handles.append(radia.magnet_box(POS[k].tolist(), [CUBE, CUBE, CUBE], mag))
-    cont = radia.ObjCnt(handles)
+    cont = radia.Compound(handles)
     B = np.asarray(radia.Field(cont, "b", TARGET_PTS.tolist()),
                    dtype=float).reshape(-1, 3)
     radia.UtiDelAll()

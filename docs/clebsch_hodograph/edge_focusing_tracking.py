@@ -263,7 +263,7 @@ def fem_build_coil(beta_rad=0.0):
     radia.UtiDelAll()
     up = _fem_coil_path(+1, beta_rad)
     lo = _fem_coil_path(-1, beta_rad)
-    return radia.ObjCnt(up.to_radia() + lo.to_radia())
+    return radia.Compound(up.to_radia() + lo.to_radia())
 
 
 def _fem_footprint(z0, z1, beta):
@@ -547,7 +547,7 @@ def hdiv_solve_midplane(beta_deg, mu_r=1000.0, maxh_iron=0.014, edge_maxh=0.004,
     coils = fem_build_coil(float(np.radians(beta_deg)))
     mesh = hdiv_build_iron_mesh(beta_deg, maxh_iron, edge_maxh, face_maxh)
     iron = vim.MeshSoftIron(mesh, mu_r=mu_r)
-    top = radia.ObjCnt([iron, coils])
+    top = radia.Compound([iron, coils])
     radia.Solve(top)                                    # auto -> FEEC HDiv-VIM (BDM1)
     xs = np.linspace(-xmax, xmax, nx)
     ys = np.linspace(-ymax, ymax, ny)

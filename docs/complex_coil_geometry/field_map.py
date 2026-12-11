@@ -191,8 +191,6 @@ def main():
 	with TaskManager():
 		export_field_to_gmsh(coil, grid_params, 'field_map')
 
-	# Cleanup
-	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("FIELD MAP CALCULATION COMPLETE")
