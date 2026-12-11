@@ -28,6 +28,7 @@ Usage
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import json
 import os
@@ -165,7 +166,7 @@ def solve_case(mesh, order, curved, image):
         result = vim.Solve(
             mesh, mu_r=MU_R, H_ext=quadrupole_field(), order=order,
             curve_order=2 if curved else None, gram_eps=GRAM_EPS, tol=CG_TOL, image=image)
-        field = vim.FieldFromSolution(result, OBSERVATION_POINTS, algorithm="direct")
+        field = radia.Field(result, "h", OBSERVATION_POINTS, algorithm="direct")
     return {
         "field_H_Am": np.asarray(field, float).tolist(),
         "demag": float(result["demag"]),

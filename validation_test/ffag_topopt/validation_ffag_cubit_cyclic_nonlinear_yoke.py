@@ -8,6 +8,7 @@ is deliberately outside this validation.
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import hashlib
 import json
@@ -267,10 +268,10 @@ def run_validation(args):
         probes = np.column_stack((
             radii*np.cos(angle), radii*np.sin(angle),
             np.full(args.probe_count, 1.5*args.half_height)))
-        full_field = np.asarray(vim.FieldFromSolution(
-            full_result, probes, algorithm="direct"), dtype=float)
-        sector_field = np.asarray(vim.FieldFromSolution(
-            sector_result, probes, algorithm="direct"), dtype=float)
+        full_field = np.asarray(radia.Field(
+            full_result, "h", probes, algorithm="direct"), dtype=float)
+        sector_field = np.asarray(radia.Field(
+            sector_result, "h", probes, algorithm="direct"), dtype=float)
         prescribed_source = _prescribed_source_field_comparison(
             full, sector, args.fold, probes, args)
     wall = time.perf_counter()-started

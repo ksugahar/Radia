@@ -23,13 +23,10 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
         "VolSoftIron",
         "PlanarSolve",
         "EnergyStopMaterial",
-        "FieldCoefficientFromSolution",
         "CoupledBody",
         "SolveCoupled",
-        "FieldFromCoupledSolution",
         "CoupledHistoryBody",
         "SolveCoupledHysteresis",
-        "FieldFromCoupledHysteresis",
     ):
         assert callable(getattr(vim, name))
         assert name in vim.__all__

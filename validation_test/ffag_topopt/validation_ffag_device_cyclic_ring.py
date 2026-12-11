@@ -10,6 +10,7 @@ repeat the CPU route's numbers; all limits are PROPOSED for the device route, no
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import json
 import math
@@ -109,7 +110,7 @@ def run_validation(args):
         radia.UtiDelAll()
         cpu_ring = vim.Solve(ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps, tol=args.solve_tol)
         cpu_ring_mz = _mean_mz(cpu_ring, ring)
-        cpu_ring_h = np.asarray(vim.FieldFromSolution(cpu_ring, probes, algorithm="direct"), float)
+        cpu_ring_h = np.asarray(radia.Field(cpu_ring, "h", probes, algorithm="direct"), float)
         radia.UtiDelAll()
         cpu_cell = vim.Solve(cell, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, image_cyclic=args.fold,
                              gram_eps=args.gram_eps, tol=args.solve_tol)
@@ -119,7 +120,7 @@ def run_validation(args):
         cpu_saturating = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps,
                                    tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_saturating_mz = _mean_mz(cpu_saturating, ring)
-        cpu_saturating_h = np.asarray(vim.FieldFromSolution(cpu_saturating, probes, algorithm="direct"), float)
+        cpu_saturating_h = np.asarray(radia.Field(cpu_saturating, "h", probes, algorithm="direct"), float)
     runs = {}
     for compression in args.compressions:
         runs[compression] = dict(

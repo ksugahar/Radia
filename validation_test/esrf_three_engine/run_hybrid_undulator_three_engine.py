@@ -270,7 +270,7 @@ def _solve_hdiv(iron_mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
             exact_dense_memory_mb=exact_dense_memory_mb,
         )
         demag_h = np.asarray(
-            vim.FieldFromSolution(result, points, algorithm="direct"), dtype=float
+            radia.Field(result, "h", points, algorithm="direct"), dtype=float
         )
     source_h = np.asarray(source.Field(points, algorithm="direct"), dtype=float)
     nonlinear_stats = dict(result.get("nonlinear_solve_stats", {}))

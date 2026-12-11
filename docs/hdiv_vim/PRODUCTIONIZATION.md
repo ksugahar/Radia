@@ -125,7 +125,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   state advances only after convergence, and `radia.SolveHysteresis` returns an
   explicit restart state.  Applied steps may be uniform vectors or arbitrary
   three-dimensional NGSolve CoefficientFunctions.  The final state also owns
-  the persistent C++ field evaluator used by `vim.FieldFromSolution`.
+  the persistent C++ field evaluator used by `radia.Field`.
 - The irreversible-PM validation locks hard projection, positive-gamma
   proximal stationarity, non-negative vector-loop dissipation, reverse-field
   remanence loss, and split-run restart agreement.

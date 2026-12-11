@@ -20,7 +20,7 @@ import scipy.sparse as sp
 from ngsolve.meshes import MakeStructured3DMesh
 
 import radia
-from radia.vim import FieldFromSolution, Solve
+from radia.vim import Solve
 from radia import MagnetizationSource
 from radia.vim import _vim as vim_core
 
@@ -173,9 +173,9 @@ def _solve_and_ima() -> dict:
     }
     full = Solve(full_mesh, **solve_options)
     reduced = Solve(half_mesh, image="+x", **solve_options)
-    full_field = np.asarray(FieldFromSolution(full, FIELD_POINTS, algorithm="direct"))
+    full_field = np.asarray(radia.Field(full, "h", FIELD_POINTS, algorithm="direct"))
     reduced_field = np.asarray(
-        FieldFromSolution(reduced, FIELD_POINTS, algorithm="direct")
+        radia.Field(reduced, "h", FIELD_POINTS, algorithm="direct")
     )
 
     mu0 = 4.0e-7 * np.pi

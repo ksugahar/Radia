@@ -399,7 +399,7 @@ def solve_coupled_hysteresis(history_bodies, bodies, h_steps, H_ext=None, *,
 def field_from_coupled_solution(result, points, algorithm="auto"):
     """Sum the magnetization fields of all bodies at ``points``."""
     if not isinstance(result, dict) or "bodies" not in result:
-        raise TypeError("vim.FieldFromCoupledSolution requires SolveCoupled's result")
+        raise TypeError("radia.Field requires SolveCoupled's result")
     points = np.asarray(points, dtype=float).reshape(-1, 3)
     total = np.zeros((len(points), 3), dtype=float)
     for body_result in result["bodies"]:
@@ -411,7 +411,7 @@ def field_from_coupled_hysteresis(result, points, algorithm="auto"):
     """Sum final history-body and ordinary-body magnetization fields."""
     if not isinstance(result, dict) or "history_bodies" not in result:
         raise TypeError(
-            "vim.FieldFromCoupledHysteresis requires SolveCoupledHysteresis's result")
+            "radia.Field requires SolveCoupledHysteresis's result")
     points = np.asarray(points, dtype=float).reshape(-1, 3)
     total = np.zeros((len(points), 3), dtype=float)
     for history_result in result["history_bodies"]:

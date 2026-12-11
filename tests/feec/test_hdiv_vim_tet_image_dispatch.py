@@ -16,6 +16,7 @@ mirror image on a curved mesh was a per-entry scalar curved Duffy (validation_te
 validate_hdiv_vim_tet_image_dispatch.py holds the legacy A/B and the timing).
 """
 
+import radia
 import numpy as np
 import pytest
 
@@ -102,7 +103,7 @@ def _field(mesh, order, curved, image):
         result = vim.Solve(
             mesh, mu_r=MU_R, H_ext=_quadrupole(), order=order,
             curve_order=2 if curved else None, gram_eps=1e-12, tol=1e-12, image=image)
-        return np.asarray(vim.FieldFromSolution(result, OBSERVATION_POINTS, algorithm="direct"))
+        return np.asarray(radia.Field(result, "h", OBSERVATION_POINTS, algorithm="direct"))
 
 
 def _relative_error(reference, candidate):

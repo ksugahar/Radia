@@ -120,13 +120,13 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
     probes = np.array([[0.0, 0.0, 0.04], [0.03, -0.01, 0.02]])
     got_b = np.asarray(radia.Field(top, "b", probes), dtype=float)
     expected_b = MU0*(
-        vim.FieldFromCoupledSolution(direct, probes)
+        radia.Field(direct, "h", probes)
         + np.array([0.0, 0.0, H0]))
     np.testing.assert_allclose(got_b, expected_b, rtol=2.0e-13, atol=1.0e-14)
 
     for iron, body_result in zip(irons, result["bodies"]):
         got_body_b = np.asarray(radia.Field(iron, "b", probes), dtype=float)
-        expected_body_b = MU0*vim.FieldFromSolution(body_result, probes)
+        expected_body_b = MU0*radia.Field(body_result, "h", probes)
         np.testing.assert_allclose(
             got_body_b, expected_body_b, rtol=2.0e-13, atol=1.0e-14)
 

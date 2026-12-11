@@ -17,6 +17,7 @@ criteria. The checked-mesh receipt gate is not under test and is bypassed for sc
 visibly unless RADIA_HDIV_NATIVE_TEST_DIR is set; a configured lane loads the binding through the provenance-checked loader.
 """
 
+import radia
 import contextlib
 import math
 import os
@@ -679,7 +680,7 @@ def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, orde
 def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, name, order, curve_order, images):
     from radia import vim
     x_cpu, cpu = _cpu_solve(meshes[name], order, curve_order, mu_r=500.0, **images)
-    field_cpu = np.asarray(vim.FieldFromSolution(cpu, _PROBES, algorithm="direct"), float)
+    field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", curve_order=curve_order,
                                      **_RECEIPT, **images) as device:
         same_state = device.field(x_cpu, _PROBES, algorithm="direct")
