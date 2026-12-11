@@ -20,7 +20,7 @@ from ngsolve import sqrt as ng_sqrt
 from ngsolve import x as ng_x
 from ngsolve import y as ng_y
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 __all__ = [
     "MU0",
@@ -57,7 +57,7 @@ def maxwell_surface_force(
     boundary,
     *,
     normal_points_out_of_body=True,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Static Maxwell-stress force in N over a closed boundary region in air.
 
@@ -97,7 +97,7 @@ def time_average_maxwell_surface_force(
     boundary,
     *,
     normal_points_out_of_body=True,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Cycle-averaged Maxwell-stress force in N from a complex phasor B.
@@ -163,7 +163,7 @@ def _line_torque(
     *,
     stack_length_m=1.0,
     center_xy=(0.0, 0.0),
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Maxwell-stress torque in N m from a single air-gap contour.
 
@@ -207,7 +207,7 @@ def _arkkio_torque(
     outer_radius_m,
     stack_length_m=1.0,
     center_xy=(0.0, 0.0),
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Arkkio air-gap torque in N m, averaged over the gap thickness.
 
@@ -249,7 +249,7 @@ def AirGapTorque(
     center_xy=(0.0, 0.0),
     inner_radius_m=None,
     outer_radius_m=None,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Select between the single-contour and Arkkio air-gap torque routes.
 

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import numpy as np
 
-MU0 = 4.0e-7 * np.pi
+from radia import MU0 as _MU0
 
 __all__ = ["slotless_spm_airgap_field"]
 
@@ -69,7 +69,7 @@ def slotless_spm_airgap_field(r_m, theta_rad, pole_pairs: int, remanence_t: floa
         raise ValueError("max_harmonic must be a positive odd integer")
     if not np.all(np.isfinite(th)) or not np.isfinite(remanence_t):
         raise ValueError("theta and remanence must be finite")
-    M = remanence_t / MU0
+    M = remanence_t / _MU0
     br = np.zeros_like(th)
     bt = np.zeros_like(th)
     for n in range(1, max_harmonic + 1, 2):
@@ -79,7 +79,7 @@ def slotless_spm_airgap_field(r_m, theta_rad, pole_pairs: int, remanence_t: floa
         num = (k - 1) + 2.0 * (Rr / Rm) ** (k + 1) - (k + 1) * (Rr / Rm) ** (2 * k)
         den = ((mur + 1) / mur * (1 - (Rr / Rs) ** (2 * k))
                - (mur - 1) / mur * ((Rm / Rs) ** (2 * k) - (Rr / Rm) ** (2 * k)))
-        KB = MU0 * Mn / mur * k / (k * k - 1.0) * num / den
+        KB = _MU0 * Mn / mur * k / (k * k - 1.0) * num / den
         a = (r / Rs) ** (k - 1) * (Rm / Rs) ** (k + 1)
         b = (Rm / r) ** (k + 1)
         br += KB * (a + b) * np.cos(k * th)

@@ -27,7 +27,8 @@ HERE = Path(__file__).resolve().parent
 
 import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
-from radia.biot_savart import h_segments_batch, MU0
+from radia import MU0
+from radia.biot_savart import h_segments_batch
 
 A_CYL = 0.15       # cylinder radius [m]
 L_CYL = 0.50       # cylinder length [m]

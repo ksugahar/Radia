@@ -25,7 +25,7 @@ import numpy as np
 from .coil_builder import CoilBuilder
 
 MM = 1.0e-3
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 
 @dataclass(frozen=True)
@@ -218,7 +218,7 @@ def _formula_bh_table(number: int, sample_count: int,
     rows = []
     for abscissa in mu0_h:
         mu0_m = float(np.asarray(material.Magnetization([float(abscissa), 0.0, 0.0]), dtype=float)[0])
-        rows.append((float(abscissa / MU0), float(abscissa + mu0_m)))
+        rows.append((float(abscissa / _MU0), float(abscissa + mu0_m)))
     return tuple(rows)
 
 
@@ -241,10 +241,10 @@ def get_esrf_bh_table(number: int, *, sample_count: int = 221,
         rows = _formula_bh_table(
             number, int(sample_count), float(maximum_mu0_h_t))
     elif number == 3:
-        rows = ((0.0, 0.0), *((float(h), float(MU0 * h + m))
+        rows = ((0.0, 0.0), *((float(h), float(_MU0 * h + m))
                  for h, m in zip(_EXAMPLE3_H_A_PER_M, _EXAMPLE3_MU0_M_T)))
     elif number == 7:
-        rows = ((float(mu0_h / MU0), float(mu0_h + mu0_m))
+        rows = ((float(mu0_h / _MU0), float(mu0_h + mu0_m))
                 for mu0_h, mu0_m in _EXAMPLE7_MU0H_MU0M_T)
     else:
         raise ValueError(f"ESRF example {number} has no soft-iron B-H law")
@@ -565,7 +565,7 @@ def _example3_fixed_magnetization_blocks() -> list[ESRFFixedMagnetizationBlock]:
         ESRFFixedMagnetizationBlock(
             index=index,
             remanence_T=remanence,
-            magnetization_A_m=tuple(component * remanence / MU0
+            magnetization_A_m=tuple(component * remanence / _MU0
                                      for component in magnetization),
             symmetry_path=path,
             shape=shape,
@@ -623,24 +623,24 @@ def build_esrf_fixed_magnetization_blocks(
     if number == 3:
         return _example3_fixed_magnetization_blocks()
     if number == 1:
-        vector = tuple(float(value) / MU0
+        vector = tuple(float(value) / _MU0
                        for value in get_esrf_example_spec(1).parameters_si[
                            "magnetization_T"])
         return [ESRFFixedMagnetizationBlock(
-            index=0, remanence_T=float(np.linalg.norm(np.asarray(vector)) * MU0),
+            index=0, remanence_T=float(np.linalg.norm(np.asarray(vector)) * _MU0),
             magnetization_A_m=vector, symmetry_path=("base",),
             shape=_box_from_center((0, 0, 0), (MM, MM, MM), "permanent_magnet"),
         )]
     if number == 4:
         from netgen.occ import Pnt, Sphere
 
-        vector = tuple(float(value) / MU0
+        vector = tuple(float(value) / _MU0
                        for value in get_esrf_example_spec(4).parameters_si[
                            "magnetization_T"])
         sphere = Sphere(Pnt(0, 0, 0), MM)
         sphere.name = "permanent_magnet"
         return [ESRFFixedMagnetizationBlock(
-            index=0, remanence_T=float(np.linalg.norm(np.asarray(vector)) * MU0),
+            index=0, remanence_T=float(np.linalg.norm(np.asarray(vector)) * _MU0),
             magnetization_A_m=vector, symmetry_path=("base",), shape=sphere,
         )]
     if number not in _SPECS:
@@ -1325,7 +1325,7 @@ def validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[s
         # the 2023 notebook supplies mu0*M in tesla.
         handle = radia.magnet_box(
             [0., 0., 0.], [MM, MM, MM],
-            np.asarray([-0.5, 1.0, 0.7]) / MU0,
+            np.asarray([-0.5, 1.0, 0.7]) / _MU0,
         )
         actual = np.asarray(radia.Field(
             handle, "b", [0.52 * MM, 0.60 * MM, 0.70 * MM]), dtype=float)

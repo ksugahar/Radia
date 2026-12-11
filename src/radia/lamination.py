@@ -6,7 +6,7 @@ import cmath
 import math
 
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 
 def laminated_mu_eff(
@@ -24,10 +24,10 @@ def laminated_mu_eff(
     """
 
     if omega == 0 or sigma == 0:
-        return complex(MU0 * (fill * mu_r + (1.0 - fill)))
-    b = (d_lam / 2.0) * cmath.sqrt(1j * omega * MU0 * mu_r * sigma)
+        return complex(_MU0 * (fill * mu_r + (1.0 - fill)))
+    b = (d_lam / 2.0) * cmath.sqrt(1j * omega * _MU0 * mu_r * sigma)
     factor = cmath.tanh(b) / b
-    return MU0 * (fill * mu_r * factor + (1.0 - fill))
+    return _MU0 * (fill * mu_r * factor + (1.0 - fill))
 
 
 def laminated_mu_perpendicular(mu_r: float, fill: float = 1.0) -> float:
@@ -46,7 +46,7 @@ def laminated_mu_perpendicular(mu_r: float, fill: float = 1.0) -> float:
     if not math.isfinite(fill) or not 0.0 <= fill <= 1.0:
         raise ValueError("fill must be finite and between zero and one")
     if fill == 0.0:
-        return MU0
+        return _MU0
     if fill == 1.0:
-        return MU0 * mu_r
-    return MU0 / (fill / mu_r + (1.0 - fill))
+        return _MU0 * mu_r
+    return _MU0 / (fill / mu_r + (1.0 - fill))

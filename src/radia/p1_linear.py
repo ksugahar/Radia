@@ -17,7 +17,7 @@ import numpy as np
 
 from radia._residual_gate import RELATIVE_LIMIT
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 
 def _native():
@@ -102,7 +102,7 @@ def solve_p1_linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
     material_index = np.asarray(elements["index"], dtype=np.int64) - 1
     if np.any(material_index < 0) or np.any(material_index >= len(materials)):
         raise ValueError("unexpected volume material numbering")
-    nu_values = np.ascontiguousarray(1.0 / (MU0 * relative_mu[material_index]))
+    nu_values = np.ascontiguousarray(1.0 / (_MU0 * relative_mu[material_index]))
     if not np.all(np.isfinite(nu_values)) or np.any(nu_values <= 0.0):
         raise ValueError("permeabilities give non-finite or non-positive reluctivity")
     fes = ng.HCurl(mesh, order=1, dirichlet=dirichlet, nograds=True)

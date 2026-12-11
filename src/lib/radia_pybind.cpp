@@ -5357,7 +5357,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               HDiv-VIM solver, which owns its separate symmetric CG policy.
           )pbdoc");
 
-    m.def("PlanarChargeField", &radia_planar_charges::PlanarChargeField,
+    m.def("_planar_charge_field", &radia_planar_charges::PlanarChargeField,
           py::arg("Xq"), py::arg("Q"), py::arg("P"),
           R"pbdoc(
               2D planar exterior field H at points P from a point-charge cloud
@@ -5365,7 +5365,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               Args:  Xq (nq,2), Q (nq,), P (nP,2) float64 -> H (nP,2) float64
           )pbdoc");
 
-    m.def("PlanarChargeAz", &radia_planar_charges::PlanarChargeAz,
+    m.def("_planar_charge_az", &radia_planar_charges::PlanarChargeAz,
           py::arg("Xq"), py::arg("Q"), py::arg("P"),
           R"pbdoc(
               2D planar out-of-plane vector potential A_z at points P from a
@@ -5373,7 +5373,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               Args:  Xq (nq,2), Q (nq,), P (nP,2) float64 -> Az (nP,) float64
           )pbdoc");
 
-    m.def("PlanarMaxwellTorqueCircle", &radia_planar_charges::PlanarMaxwellTorqueCircle,
+    m.def("_planar_maxwell_torque", &radia_planar_charges::PlanarMaxwellTorqueCircle,
           py::arg("Xq"), py::arg("Q"), py::arg("Rc"),
           py::arg("cx") = 0.0, py::arg("cy") = 0.0, py::arg("n") = 1440,
           py::arg("hextx") = 0.0, py::arg("hexty") = 0.0,
@@ -5383,7 +5383,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
               field (hextx,hexty): T = mu0 Rc^2 oint H_r H_phi dphi (n points).
           )pbdoc");
 
-    m.def("PlanarMaxwellForceCircle", &radia_planar_charges::PlanarMaxwellForceCircle,
+    m.def("_planar_maxwell_force", &radia_planar_charges::PlanarMaxwellForceCircle,
           py::arg("Xq"), py::arg("Q"), py::arg("Rc"),
           py::arg("cx") = 0.0, py::arg("cy") = 0.0, py::arg("n") = 1440,
           py::arg("hextx") = 0.0, py::arg("hexty") = 0.0,

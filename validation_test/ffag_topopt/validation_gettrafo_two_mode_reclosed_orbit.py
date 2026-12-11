@@ -53,7 +53,8 @@ def run(args):
         recover_ffag_closed_orbit_family_native,
         recover_periodic_planar_closed_orbit,
     )
-    from radia.isochronous_topopt import MU0, transfer_map_reachability
+    from radia import MU0
+    from radia.isochronous_topopt import transfer_map_reachability
     from radia.topology_optimization import (
         ShapeLinearization,
         assemble_ngsolve_hdiv_linear_form_shape_tangents,

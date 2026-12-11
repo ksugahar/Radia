@@ -68,7 +68,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 def surface_potential(panel_current, panel_ds, *, surface_impedance,
@@ -123,7 +123,7 @@ def exterior_potential_cf(panel_xy, panel_ds, panel_current):
         floor = (0.5 * float(dsk)) ** 2
         terms.append(ng.CF(complex(ik))
                      * ng.log(1.0 / ng.sqrt(ng.IfPos(r2 - floor, r2, floor))))
-    return (MU0 / (2.0 * np.pi)) * _balanced_sum(terms)
+    return (_MU0 / (2.0 * np.pi)) * _balanced_sum(terms)
 
 
 def check_exterior_potential(panel_xy, panel_ds, panel_current, *,
@@ -146,7 +146,7 @@ def check_exterior_potential(panel_xy, panel_ds, panel_current, *,
     distance = np.linalg.norm(offset, axis=2)
     floor = 0.5 * ds[None, :]
     distance = np.maximum(distance, floor)
-    approx = (MU0 / (2.0 * np.pi)) * (np.log(1.0 / distance) @ current)
+    approx = (_MU0 / (2.0 * np.pi)) * (np.log(1.0 / distance) @ current)
     scale = np.max(np.abs(exact))
     return float(np.max(np.abs(approx - exact[take])) / scale)
 
@@ -245,7 +245,7 @@ def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
     import ngsolve as ng
     from netgen.occ import Glue, MoveTo, OCCGeometry, X, Y
 
-    delta = float(np.sqrt(2.0 / (omega * MU0 * sigma)))
+    delta = float(np.sqrt(2.0 / (omega * _MU0 * sigma)))
     if air_pad is None:
         air_pad = 10.0 * delta
     if maxh_air is None:
@@ -358,9 +358,9 @@ def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
     sigma_cf = mesh.MaterialCF({conductor: float(sigma)}, default=0.0)
     form = ng.BilinearForm(fes, symmetric=True)
     form += ng.grad(u) * ng.grad(v) * ng.dx
-    form += 1j * omega * MU0 * sigma_cf * u * v * ng.dx
+    form += 1j * omega * _MU0 * sigma_cf * u * v * ng.dx
     rhs = ng.LinearForm(fes)
-    rhs += MU0 * sigma_cf * complex(axial_E_field) * v * ng.dx
+    rhs += _MU0 * sigma_cf * complex(axial_E_field) * v * ng.dx
 
     gf = ng.GridFunction(fes)
     gf.Set(mesh.BoundaryCF(boundary, default=0.0),

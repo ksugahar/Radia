@@ -98,7 +98,8 @@ def run(args):
         optimize_hdiv_mmm_magnet_from_transfer_matrices,
     )
     from radia.ffag_topopt import build_ffag_cell_target_family
-    from radia.isochronous_topopt import MU0, uniform_field_load
+    from radia import MU0
+    from radia.isochronous_topopt import uniform_field_load
     from radia.topology_optimization import solve_hdiv_mmm_active_elements
     from radia.vim._vim import build_charge_gram
 

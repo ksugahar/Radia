@@ -64,7 +64,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.biot_savart import h_segments_batch, MU0
+from radia import MU0
+from radia.biot_savart import h_segments_batch
 
 from demo_planar_uniform_coil import (
     contour_polylines_xy, single_stroke_spiral_xy, chain_xy_to_3d,
