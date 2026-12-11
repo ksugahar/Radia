@@ -15,7 +15,7 @@ def require_legacy_vertex_layout(record):
                          'use the current solver qsurf/Ht artifacts instead')
 
 
-def panel_mesh_identity(mesh):
+def _panel_mesh_identity(mesh):
     """Hash ordered triangle coordinates; vertex renumbering alone is harmless."""
     import hashlib
     from ngsolve import BND
@@ -31,7 +31,7 @@ def write_panel_impedance(path, mesh, values, *, frequency_hz):
     import json
     from pathlib import Path
     impedance = PanelSurfaceImpedance(values)
-    identity, centroids = panel_mesh_identity(mesh)
+    identity, centroids = _panel_mesh_identity(mesh)
     if len(centroids) != len(impedance.values):
         raise ValueError('One impedance is required per surface triangle')
     if not np.isfinite(frequency_hz) or frequency_hz <= 0:
@@ -43,12 +43,12 @@ def write_panel_impedance(path, mesh, values, *, frequency_hz):
     Path(path).write_text(json.dumps(payload, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def read_panel_impedance(path, mesh, *, frequency_hz):
+def _read_panel_impedance(path, mesh, *, frequency_hz):
     """Reject stale mesh order, frequency, invalid shape and active/nonfinite Zs."""
     import json
     from pathlib import Path
     data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    identity, centroids = panel_mesh_identity(mesh)
+    identity, centroids = _panel_mesh_identity(mesh)
     if (data.get('schema') != 'radia.panel_surface_impedance.v1'
             or data.get('layout') != 'BND-element-order' or data.get('unit') != 'ohm'
             or data.get('surface_sha256') != identity):

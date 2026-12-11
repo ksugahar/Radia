@@ -237,7 +237,7 @@ def _peec_fin_loss_observables(graph, resistance_diagonal_ohm, current_peak_A, r
                 by_branch_kind=by_kind, branches=rows)
 
 
-def allocate_fin_partial_inductance(region_names, original_pair_form_H_A2, *,
+def _allocate_fin_partial_inductance(region_names, original_pair_form_H_A2, *,
                                      drive_current_peak_A, convention):
     """Allocate measured ORIGINAL self/mutual forms, never infer missing entries.
 

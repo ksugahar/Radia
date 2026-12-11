@@ -131,14 +131,14 @@ def test_surface_potential_inverts_the_panel_equation():
     is already in the outer solution and does not have to be recovered by
     re-integrating a singular kernel over the sheet the point sits on.
     """
-    from radia.sibc_corner_patch import surface_potential
+    from radia.sibc_corner_patch import _surface_potential
 
     rng = np.random.default_rng(7)
     ds = rng.uniform(1e-5, 3e-5, 32)
     current = rng.normal(size=32) + 1j * rng.normal(size=32)
     zs, e0, omega = 3.1e-4 + 3.1e-4j, 0.25 - 0.1j, 2 * math.pi * 150_000.0
 
-    a = surface_potential(current, ds, surface_impedance=zs,
+    a = _surface_potential(current, ds, surface_impedance=zs,
                           axial_E_field=e0, omega=omega)
     residual = zs * (current / ds) + 1j * omega * a - e0
     assert np.max(np.abs(residual)) < 1e-12 * abs(e0)

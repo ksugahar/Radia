@@ -73,7 +73,7 @@ def _gauss01(n):
     return 0.5 * (x + 1.0), 0.5 * w          # nodes on [0,1], weights sum to 1
 
 
-def mn_edge_cloud(mesh, M_elem, ngauss=4):
+def _mn_edge_cloud(mesh, M_elem, ngauss=4):
     """Build the M.n equivalent bound-charge cloud of a per-element magnetization.
 
     For each element (CCW), each edge carries a uniform line charge density lambda = M_elem . n_out;
@@ -154,7 +154,7 @@ def _magnet_field_coefficient(magnets, ngauss=4):
     the HDiv-VIM adds to its applied field."""
     Xs, Qs = [], []
     for mesh, M in magnets:
-        X, Q = mn_edge_cloud(mesh, M, ngauss)
+        X, Q = _mn_edge_cloud(mesh, M, ngauss)
         Xs.append(X); Qs.append(Q)
     return _charge_field_coefficient(np.vstack(Xs), np.concatenate(Qs))
 
@@ -163,7 +163,7 @@ def _maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=144
     """Maxwell-stress torque per unit length about ``center`` on a circle of radius Rc in air, for
     the magnetization M_elem on ``mesh`` in a UNIFORM applied field H_ext.  The reluctance/alignment
     torque = mu0 A (M x H0); Rc must enclose the body and lie in air."""
-    Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
+    Xq, Q = _mn_edge_cloud(mesh, M_elem, ngauss)
     return _rp._planar_maxwell_torque(
         np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float),
         float(Rc), float(center[0]), float(center[1]), int(n),
@@ -187,7 +187,7 @@ def _maxwell_force(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440
     """Maxwell-stress force per unit length (Fx,Fy) on a circle Rc (air, enclosing the body) for the
     magnetization M_elem in a UNIFORM applied field.  NOTE a uniform field exerts ZERO net force
     (only torque)."""
-    Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
+    Xq, Q = _mn_edge_cloud(mesh, M_elem, ngauss)
     return _maxwell_force_cloud(Xq, Q, Rc, H_ext=H_ext, center=center, n=n)
 
 

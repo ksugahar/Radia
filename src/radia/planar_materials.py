@@ -79,7 +79,7 @@ def region_ids(mats):
     return {k: np.asarray(v, int) for k, v in d.items()}
 
 
-def check_regions(mats, provided, what):
+def _check_regions(mats, provided, what):
     """Raise if any mesh region has no ``what`` entry (fail-loud, lists the missing regions)."""
     missing = set(mats) - set(provided)
     if missing:
@@ -89,7 +89,7 @@ def check_regions(mats, provided, what):
 
 def per_region_chi(mats, mu_r_dict):
     """Per-element chi from a {region: mu_r} dict (multi-grade linear soft iron)."""
-    check_regions(mats, mu_r_dict, "mu_r")
+    _check_regions(mats, mu_r_dict, "mu_r")
     chi = np.empty(len(mats))
     for name, ids in region_ids(mats).items():
         mr = mu_r_dict[name]
@@ -102,7 +102,7 @@ def per_region_chi(mats, mu_r_dict):
 def per_region_law(mats, bh_dict):
     """Per-element (M_of_h, chi_sec, chi0_e) from a {region: [[H,B],...]} dict (multi-grade nonlinear).
     M_of_h / chi_sec take a per-element h array and dispatch region-by-region."""
-    check_regions(mats, bh_dict, "bh_table")
+    _check_regions(mats, bh_dict, "bh_table")
     rid = region_ids(mats)
     law = {name: law_from_table(bh_dict[name]) for name in rid}
     chi0_e = np.empty(len(mats))

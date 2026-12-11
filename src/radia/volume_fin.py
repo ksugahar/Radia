@@ -185,7 +185,7 @@ def measure_volume_fin(topology, solution, regions, *, quadrature_order, convent
     this preserves J and the original volume integral. Heat uses the actual
     material half-cell intersection, including conductivity jumps.
     """
-    from .fin_observables import allocate_fin_partial_inductance
+    from .fin_observables import _allocate_fin_partial_inductance
     from . import peec_matrices
     _validate_topology(topology)
     # Validate quadrature through the same public production guard.
@@ -222,7 +222,7 @@ def measure_volume_fin(topology, solution, regions, *, quadrature_order, convent
     for i, (name_i, _, _, _, ci) in enumerate(pieces):
         for j, (name_j, _, _, _, cj) in enumerate(pieces):
             q[names.index(name_i), names.index(name_j)] += ci.conjugate()*builder.inductance_entry(i, j)*cj
-    allocation = allocate_fin_partial_inductance(
+    allocation = _allocate_fin_partial_inductance(
         names, q, drive_current_peak_A=solution.drive_current_peak_A, convention=convention)
     norm = abs(solution.drive_current_peak_A)**2
     return dict(status='diagnostic-not-validated', region_definition=regions.as_dict(),

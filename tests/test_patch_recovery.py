@@ -5,7 +5,7 @@ import itertools
 import numpy as np
 import pytest
 
-from radia.patch_recovery import recover_vertex_patches, recover_mixed_omega_p1
+from radia.patch_recovery import _recover_vertex_patches, recover_mixed_omega_p1
 
 
 def cube_tets(n=3):
@@ -31,7 +31,7 @@ def test_linear_patch_reproduction_with_translation_and_scaling():
         centers = coords[cells].mean(axis=1)
         matrix = np.array([[1., 2., 0.], [0., -1., .5], [3., 0., 1.]])
         samples = ((centers - origin) / length) @ matrix.T + [1., 2., 3.]
-        patch = recover_vertex_patches(coords, cells, samples)
+        patch = _recover_vertex_patches(coords, cells, samples)
         expected = points[patch['vertex_ids']] @ matrix.T + [1., 2., 3.]
         np.testing.assert_allclose(patch['values'], expected, rtol=1e-9, atol=1e-9)
         assert patch['expanded_patches'] > 0  # corners need a larger patch
@@ -42,7 +42,7 @@ def test_separate_material_patches_keep_an_interface_jump():
     centers = points[cells].mean(axis=1)
     recovered = []
     for mask, shift in ((centers[:, 0] < .5, 0.), (centers[:, 0] > .5, 10.)):
-        patch = recover_vertex_patches(points, cells[mask], centers[mask] + shift)
+        patch = _recover_vertex_patches(points, cells[mask], centers[mask] + shift)
         ids = patch['vertex_ids']
         interface = points[ids, 0] == .5
         recovered.append(patch['values'][interface])
@@ -52,7 +52,7 @@ def test_separate_material_patches_keep_an_interface_jump():
 def test_rank_deficient_patch_does_not_silently_average():
     points = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]])
     with pytest.raises(ValueError, match='rank-deficient'):
-        recover_vertex_patches(points, np.array([[0, 1, 2, 3]]), np.ones((1, 3)))
+        _recover_vertex_patches(points, np.array([[0, 1, 2, 3]]), np.ones((1, 3)))
 
 
 def test_mixed_recovery_preserves_analytic_source_and_raw_fields():
@@ -91,12 +91,12 @@ def test_mixed_recovery_preserves_analytic_source_and_raw_fields():
 def test_patch_ring_count_is_a_positive_integer(rings):
     points, cells = cube_tets()
     with pytest.raises(ValueError, match='positive integer'):
-        recover_vertex_patches(points, cells, np.ones((len(cells), 3)), max_patch_rings=rings)
+        _recover_vertex_patches(points, cells, np.ones((len(cells), 3)), max_patch_rings=rings)
 
 
 def test_degenerate_tetrahedra_are_rejected():
     with pytest.raises(ValueError, match='degenerate'):
-        recover_vertex_patches(np.zeros((4, 3)), np.array([[0, 1, 2, 3]]), np.ones((1, 3)))
+        _recover_vertex_patches(np.zeros((4, 3)), np.array([[0, 1, 2, 3]]), np.ones((1, 3)))
 
 
 def test_condensed_solver_recovery_keeps_solution_and_source():
