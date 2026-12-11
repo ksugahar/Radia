@@ -135,7 +135,7 @@ TODO_LIST = r"""
 
 ## High priority
 1. **Jiles-Atherton Mat class** (`MatJilesAtherton(Ms, k, c, alpha, a)`)
-   — many users have JA-fitted data from private reference solver / private reference solver
+   — many users have JA-fitted data from private reference solver
 2. **Stop model** (`MatStopHysteresis`) — H-input for Omega-formulation
 3. **Vector Energy-Based** (2D / 3D vector mode for EnergyHysteresisMaterial)
    — currently only scalar superposition

@@ -64,7 +64,7 @@ by a continuous 2D walk in latent space.
 
 - 543 SynRM rotor shapes (4-pole, 36 stator slots)
 - Each shape: 100×100 binary bitmap (1 = iron, 0 = air)
-- Pre-computed via private reference solver / ONELAB → (T_ave, T_rip) labels per shape
+- Pre-computed via commercial FEA / ONELAB → (T_ave, T_rip) labels per shape
 
 ### Architecture
 
@@ -78,7 +78,7 @@ Loss:     binary cross-entropy + λ |z|² (regularization)
 The **clean** correlation between latent axes and (T_ave, T_rip) is
 not enforced explicitly during training — it emerges from the dataset
 distribution and the bottleneck.  Tested by Kishi-Wakao by walking a
-grid in z-space and labeling decoded shapes with private reference solver-computed T_ave,
+grid in z-space and labeling decoded shapes with commercial-FEA-computed T_ave,
 T_rip.
 
 ### Optimization workflow
@@ -88,7 +88,7 @@ T_rip.
    latent-to-objective regression.
 3. **Refine** with level-set method (Allaire-Jouve-Toader) — only
    needs ~10-30 iterations vs ~200 for cold start.
-4. **Evaluate** with high-fidelity FEA (ONELAB/private_reference_solver/NGSolve).
+4. **Evaluate** with high-fidelity FEA (ONELAB/NGSolve).
 5. **Loop** over Pareto front.
 
 ### Reported results
