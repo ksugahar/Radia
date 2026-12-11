@@ -45,6 +45,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <optional>
+#include <utility>
 #include <cstring>
 #include <cctype>
 #include <climits>
@@ -90,6 +91,8 @@ extern "C" {
 #include "rad_beam_dynamics_pybind.h" // Native fields, Lorentz RHS, RK4/Boris tracking
 #include <core/taskmanager.hpp>  // ngcore::ParallelFor / TaskManager (HDiv-VIM batched field, obs-parallel)
 
+void RadiaReleasePythonElement(int key) noexcept;
+
 namespace py = pybind11;
 using namespace pybind11::literals;
 
@@ -98,6 +101,21 @@ using namespace pybind11::literals;
 // ============================================================================
 
 namespace {
+
+// Each Python owner is responsible for one registry entry.
+class OwnedElement {
+public:
+    explicit OwnedElement(int key) noexcept : key_(key) {}
+    OwnedElement(OwnedElement&& other) noexcept : key_(std::exchange(other.key_, 0)) {}
+    ~OwnedElement() {
+        if (key_ != 0) RadiaReleasePythonElement(key_);
+    }
+
+    int Key() const noexcept { return key_; }
+
+private:
+    int key_;
+};
 
 /**
  * @brief Convert Python list/array to std::vector<double>
@@ -2024,11 +2042,31 @@ namespace radia_field_ext {
 
 // FldEnr (energy-based) REMOVED (Phase C, 2026-04-16)
 
-py::array_t<double> Force(int obj, int shape) {
+class ForceSurface : public OwnedElement {
+public:
+    ForceSurface(const py::array_t<double>& center, const py::array_t<double>& size)
+        : OwnedElement(Create(center, size)) {}
+
+private:
+    static int Create(const py::array_t<double>& center, const py::array_t<double>& size) {
+        auto c = center.unchecked<1>();
+        auto d = size.unchecked<1>();
+        if (c.shape(0) != 3 || d.shape(0) != 2) {
+            throw py::value_error("ForceSurface requires three center coordinates and two dimensions");
+        }
+        double p[3] = {c(0), c(1), c(2)};
+        double width[2] = {d(0), d(1)};
+        int key = 0;
+        check_error(RadFldFrcShpRtg(&key, p, width));
+        return key;
+    }
+};
+
+py::array_t<double> Force(int obj, const ForceSurface& surface) {
     double f[6] = {0};
     int nf = 6;
 
-    int err = RadFldFrc(f, &nf, obj, shape);
+    int err = RadFldFrc(f, &nf, obj, surface.Key());
     check_error(err);
 
     py::array_t<double> result(nf);
@@ -2038,19 +2076,6 @@ py::array_t<double> Force(int obj, int shape) {
     }
     return result;
 }
-
-int ForceSurface(py::array_t<double> center, py::array_t<double> dimensions) {
-    auto c = center.unchecked<1>();
-    auto d = dimensions.unchecked<1>();
-    double P[3] = {c(0), c(1), c(2)};
-    double W[2] = {d(0), d(1)};
-
-    int handle = 0;
-    int err = RadFldFrcShpRtg(&handle, P, W);
-    check_error(err);
-    return handle;
-}
-
 
 void SetFieldPrecision(double prcB, double prcA, double prcBInt, double prcFrc, double prcTrjCrd, double prcTrjAng) {
     int n = 0;
@@ -5661,6 +5686,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // FldEnr binding REMOVED (Phase C, 2026-04-16)
 
+    py::class_<radia_field_ext::ForceSurface>(m, "ForceSurface",
+        "Rectangular integration surface in the xy plane with normal +z.")
+        .def(py::init<const py::array_t<double>&, const py::array_t<double>&>(),
+             py::arg("center"), py::arg("size"));
+
     m.def("Force", &radia_field_ext::Force,
           py::arg("obj"), py::arg("surface"),
           R"pbdoc(
@@ -5674,30 +5704,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
               Args:
                   obj: Object handle (the field source)
-                  surface: Integration shape handle, e.g. from ForceSurface
+                  surface: Integration surface created with ForceSurface
 
               Returns:
                   Array [Fx, Fy, Fz] in newtons.  Force only -- this API does
                   not compute torque.
           )pbdoc");
-
-    m.def("ForceSurface", &radia_field_ext::ForceSurface,
-          py::arg("center"), py::arg("size"),
-          R"pbdoc(
-              Create a rectangular integration surface for Force.
-
-              The rectangle lies in the plane z = center[2], spans
-              size[0] along x and size[1] along y, and carries the
-              normal +z.
-
-              Args:
-                  center: Center point [x, y, z]
-                  size: Rectangle dimensions [wx, wy]
-
-              Returns:
-                  Shape handle
-          )pbdoc");
-
 
     m.def("SetFieldPrecision", &radia_field_ext::SetFieldPrecision,
           py::arg("prcB"), py::arg("prcA"), py::arg("prcBInt"),

@@ -215,6 +215,12 @@ extern "C" int RadObjCntBorrowMembers(int key, int* aliases, int capacity)
     return rad.BorrowGroupMembers(key, aliases, capacity);
 }
 
+// Python owners release only their own keys without publishing a C API result.
+void RadiaReleasePythonElement(int key) noexcept
+{
+    rad.DeleteElement(key, false);
+}
+
 std::size_t RadiaRegistrySizeForTests()
 {
     return rad.RegisteredElementCount();
