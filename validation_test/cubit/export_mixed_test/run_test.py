@@ -54,7 +54,7 @@ def play_journal(cubit_bin, journal, out):
 
     for order in range(1, 6):
         vol = Path(out) / f"sphere_o{order}.vol"
-        mesh, companion = cubit_to_netgen.build_with_metadata(order, None, None, None)
+        mesh, companion = cubit_to_netgen.build_with_metadata(order, None, None, None, refit=order >= 3)
         if mesh.ne <= 0:
             raise SystemExit(f"cubit_to_netgen built an empty mesh at order {order}")
         mesh.Save(str(vol))

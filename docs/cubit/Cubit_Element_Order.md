@@ -92,7 +92,7 @@ at the requested order. Block element type settings (`tetra10`, etc.) are ignore
 ```python
 # The order parameter controls high-order curving — not the block element type
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=3).Save("mesh.vol")
+cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
 ```
 
 ## Design Philosophy

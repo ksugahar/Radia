@@ -344,7 +344,7 @@ def run_smoke_test(*, jou: str = "", order: int = 2,
     print()
 
     try:
-        status = run_export(sample, vol_path, order, cubit_bin=cubit_bin, python=python,
+        status = run_export(sample, vol_path, order, refit=order >= 3, cubit_bin=cubit_bin, python=python,
                             timeout_s=timeout)
     except (WorkerRuntimeError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f"[FAIL] export runtime: {type(e).__name__}: {e}")

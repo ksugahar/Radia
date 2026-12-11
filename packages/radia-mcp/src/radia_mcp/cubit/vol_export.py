@@ -101,7 +101,7 @@ def run(args: argparse.Namespace) -> dict:
     from radia_mcp.cubit import vol_mesh
     options = vol_mesh._options(kelvin_info if wants_kelvin or kelvin_pairs else None, None, periodic)
     native = vol_mesh._native()
-    companion = native.Save(source, out, args.order, *options)
+    companion = native.Save(source, out, args.order, *options, refit=args.refit)
     companion_path = Path(str(out) + ".json")
     return {"status": "ok", "vol": str(out), "sha256": companion["provenance"]["vol_sha256"],
             "companion_json": str(companion_path), "companion": companion,
@@ -118,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--journal", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--order", type=int, required=True)
+    parser.add_argument("--refit", action=argparse.BooleanOptionalAction)
     parser.add_argument("--result", required=True)
     parser.add_argument("--token", required=True, help="run token echoed into the status file")
     parser.add_argument("--periodic", default="", help="JSON object with the nine periodic_* fields")

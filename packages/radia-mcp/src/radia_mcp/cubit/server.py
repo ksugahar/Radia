@@ -804,6 +804,7 @@ def cubit_export_vol(journal_path: str,
 		          "kelvin_sym_y": kelvin_sym_y, "kelvin_sym_z": kelvin_sym_z}
 	try:
 		result = _runner.run_export(journal_path, out_path, int(order),
+		                            refit=int(order) >= 3,
 		                            cubit_bin=cubit_bin or None,
 		                            python=worker_python or None,
 		                            periodic=periodic or None,

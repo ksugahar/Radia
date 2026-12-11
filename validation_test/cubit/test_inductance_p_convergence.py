@@ -128,7 +128,7 @@ for method_name, cmds in coil_methods:
 
     for order in orders:
         vol_path = os.path.join(OUT_DIR, f"{method_name}_o{order}.vol")
-        cubit_to_netgen.build(order=order).Save(vol_path)
+        cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
 
         mesh = Mesh(vol_path)
         with TaskManager():
