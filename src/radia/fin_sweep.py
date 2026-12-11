@@ -99,7 +99,7 @@ class FinSweepGraph:
 # frames
 # ----------------------------------------------------------------------
 
-def parallel_transport_frames(centroids):
+def _parallel_transport_frames(centroids):
     """Tangent / u / v frames along a polyline, transported without twist.
 
     Planar (constant-z) spines get the axial-radial frame used by the

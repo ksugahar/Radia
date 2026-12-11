@@ -15,7 +15,7 @@ from radia.fin_sweep import (
     _align_outline_origin,
     align_station_origins,
     build_fin_graph,
-    parallel_transport_frames,
+    _parallel_transport_frames,
     _probe_points_3d,
     station_outlines_from_step,
 )
@@ -41,7 +41,7 @@ def _beak_outline(scale=1.0, n_arc=48):
 
 
 def _stations(centroids, scales, n_outline=1024, roll=None):
-    t, u, v = parallel_transport_frames(centroids)
+    t, u, v = _parallel_transport_frames(centroids)
     out = []
     for i, (c, sc) in enumerate(zip(centroids, scales)):
         uv = _resample_outline(_beak_outline(sc), n_outline)
@@ -58,7 +58,7 @@ def _stations(centroids, scales, n_outline=1024, roll=None):
 def test_parallel_transport_frames_are_orthonormal_and_smooth():
     theta = np.linspace(0, np.pi / 2, 12)
     c = np.c_[0.03 * np.cos(theta), 0.03 * np.sin(theta), 0.002 * theta]
-    t, u, v = parallel_transport_frames(c)
+    t, u, v = _parallel_transport_frames(c)
     for i in range(len(c)):
         assert abs(t[i] @ u[i]) < 1e-9 and abs(t[i] @ v[i]) < 1e-9
         assert abs(u[i] @ v[i]) < 1e-9

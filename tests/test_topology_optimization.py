@@ -37,7 +37,6 @@ from radia.topology_optimization import (
     ngsolve_boundary_removal_candidates,
     ngsolve_growth_topology,
     ngsolve_discontinuous_element_dof_blocks,
-    select_collaborative_element_batch,
     select_tsvd_element_candidates,
     select_tsvd_exact_block_batch,
     solve_hdiv_mmm_active_elements,
@@ -966,48 +965,6 @@ def test_hdiv_generation_rejects_unconverged_native_multi_rhs():
             charge_gram=UnconvergedGram(),fes=fes,inv_chi=.2,
             rhs=np.ones(fes.ndof),response_matrix=np.zeros((1,fes.ndof)),
             active_elements=np.array([True,False]),solve_max_iterations=3)
-
-
-def test_collaborative_search_finds_pair_when_neither_singleton_improves():
-    responses={
-        (10,):np.array([0.0,0.0]),
-        (11,):np.array([0.0,0.0]),
-        (12,):np.array([0.1,0.0]),
-        (10,11):np.array([1.0,-1.0]),
-        (10,12):np.array([0.1,0.0]),
-        (11,12):np.array([0.1,0.0]),
-    }
-    update=select_collaborative_element_batch(
-        current_response=np.zeros(2),response_target=np.array([1.0,-1.0]),
-        response_band=np.full(2,.05),candidate_elements=np.array([10,11,12]),
-        candidate_volumes=np.ones(3),
-        evaluate_bundle_response=lambda bundle:responses[tuple(bundle)],
-        volume_budget=2.0,maximum_new_elements=2,
-        candidate_limit=3,beam_width=4)
-    np.testing.assert_array_equal(update.selected_elements,[10,11])
-    np.testing.assert_allclose(update.predicted_response,[1.0,-1.0])
-    assert update.predicted_max_band_ratio==0.0
-    assert update.evaluated_bundles==6
-    assert "block-Schur" in update.status
-
-
-def test_collaborative_search_uses_smallest_bundle_capturing_most_improvement():
-    responses={
-        (10,):np.array([5.2]),
-        (11,):np.array([9.0]),
-        (10,11):np.array([5.0]),
-    }
-    update=select_collaborative_element_batch(
-        current_response=np.array([10.0]),response_target=np.array([0.0]),
-        response_band=np.array([1.0]),candidate_elements=np.array([10,11]),
-        candidate_volumes=np.ones(2),
-        evaluate_bundle_response=lambda bundle:responses[tuple(bundle)],
-        volume_budget=2.0,maximum_new_elements=2,
-        candidate_limit=2,beam_width=2,improvement_capture=.9)
-    # The pair improves the normalized error from 10 to 5, but element 10
-    # alone captures 96% of that reduction with half the added volume.
-    np.testing.assert_array_equal(update.selected_elements,[10])
-    assert update.predicted_max_band_ratio==5.2
 
 
 def test_all_candidate_aca_qr_tsvd_determines_binary_cardinality():

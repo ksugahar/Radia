@@ -20,7 +20,7 @@ def test_hdiv_source_projection_is_autodiffdiff_compatible():
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
     solver.set_source_cf(ng.CF((ng.x, 2 * ng.y, 3 * ng.z)))
     with ng.TaskManager():
-        source = solver.materialize_source_hdiv(order=1)
+        source = solver._materialize_source_hdiv(order=1)
 
     assert source.space.ndof > 0
     assert solver._B_source_cf is source
@@ -56,7 +56,7 @@ def test_hdiv_source_projection_satisfies_weak_l2_equations():
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
     solver.set_source_cf(source_cf)
     with ng.TaskManager():
-        source = solver.materialize_source_hdiv(order=1)
+        source = solver._materialize_source_hdiv(order=1)
         trial = source.space.TrialFunction()
         test = source.space.TestFunction()
         mass = ng.BilinearForm(source.space, symmetric=True)
@@ -78,21 +78,21 @@ def test_hdiv_source_projection_requires_a_source_and_positive_order():
 
     solver = VectorPotentialSolver(_unit_mesh(), iron_domains="iron", order=1)
     with pytest.raises(RuntimeError, match="Set source field first"):
-        solver.materialize_source_hdiv()
+        solver._materialize_source_hdiv()
     import ngsolve as ng
 
     solver.set_source_cf(ng.CF((0.0, 0.0, 0.0)))
     with pytest.raises(ValueError, match="at least one"):
-        solver.materialize_source_hdiv(order=0)
+        solver._materialize_source_hdiv(order=0)
     with pytest.raises(ValueError, match="tolerance"):
-        solver.materialize_source_hdiv(tol=0.0)
+        solver._materialize_source_hdiv(tol=0.0)
     with pytest.raises(ValueError, match="maxiter"):
-        solver.materialize_source_hdiv(maxiter=0)
+        solver._materialize_source_hdiv(maxiter=0)
     with pytest.raises(ValueError, match="bonus_intorder"):
-        solver.materialize_source_hdiv(bonus_intorder=-1)
+        solver._materialize_source_hdiv(bonus_intorder=-1)
     solver._kelvin_region = "kelvin"
     with pytest.raises(ValueError, match="physical-only mesh"):
-        solver.materialize_source_hdiv()
+        solver._materialize_source_hdiv()
 
 
 def test_hdiv_source_projection_persists_failed_cg_diagnostics():
@@ -102,7 +102,7 @@ def test_hdiv_source_projection_persists_failed_cg_diagnostics():
     solver = VectorPotentialSolver(_unit_mesh(), iron_domains="iron", order=1)
     solver.set_source_cf(ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z))))
     with ng.TaskManager(), pytest.raises(RuntimeError) as captured:
-        solver.materialize_source_hdiv(order=1, tol=1.0e-30, maxiter=1)
+        solver._materialize_source_hdiv(order=1, tol=1.0e-30, maxiter=1)
     diagnostics = solver._source_projection_diagnostics
     assert diagnostics["converged"] is False
     assert diagnostics["iterations"] >= 1

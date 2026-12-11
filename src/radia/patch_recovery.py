@@ -84,7 +84,7 @@ def _recover_vertex_patches(vertices, tetrahedra, samples, *, max_patch_rings=3)
     }
 
 
-def recover_mixed_omega_p1(mesh, result, *, reduced_materials, total_materials,
+def _recover_mixed_omega_p1(mesh, result, *, reduced_materials, total_materials,
                            max_patch_rings=3):
     """Recover potential gradients separately for every physical material.
 

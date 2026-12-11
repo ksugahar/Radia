@@ -164,9 +164,9 @@ def test_vector_potential_solver_entry(box_mesh):
 
     vps = VectorPotentialSolver(box_mesh, mu_r_dict={"iron": 1000.0}, order=1)
     vps.set_source_cf(ng.CF((0.0, 0.0, 0.8)))
-    vps.solve_nonlinear_newton_p1(TABLE, dirichlet="outer", newton_tolerance=1e-9, field_tolerance=1e-6)
+    vps._solve_nonlinear_newton_p1(TABLE, dirichlet="outer", newton_tolerance=1e-9, field_tolerance=1e-6)
     values = np.asarray([[float(c) for c in vps.get_B()(box_mesh(*p))] for p in POINTS])
     np.testing.assert_allclose(values, reduced(box_mesh)["observation_B_T"], rtol=1e-12, atol=1e-14)
     assert vps._last_nonlinear_stats["converged"]
     with pytest.raises(ValueError, match="order=1"):
-        VectorPotentialSolver(box_mesh, mu_r_dict={"iron": 1000.0}, order=2).solve_nonlinear_newton_p1(TABLE)
+        VectorPotentialSolver(box_mesh, mu_r_dict={"iron": 1000.0}, order=2)._solve_nonlinear_newton_p1(TABLE)
