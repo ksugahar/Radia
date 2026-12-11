@@ -289,7 +289,7 @@ def test_streamfunction_confine_closes_contours(sample_vols):
 
 def test_streamfunction_field_cross_codebase(tmp_path):
     """End-to-end (A): the SF design routine's coil field matches Radia's
-    INDEPENDENT C++ Biot-Savart (rad.ObjFlmCur) -- an external-codebase
+    INDEPENDENT C++ Biot-Savart (rad.FilamentCurrent) -- an external-codebase
     confirmation, not self-consistency.  Runs the verify example which designs
     a uniform-Bz cylindrical coil (MRI scale) and cross-checks the two
     engines."""

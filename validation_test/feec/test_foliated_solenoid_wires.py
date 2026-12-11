@@ -7,7 +7,7 @@ whose Biot-Savart reproduces the target field:
   * equal current per wire (I = Delta-lambda * Delta-mu, spread ~ 0),
   * field reproduction vs B0 (discretisation-limited),
   * TWO-CODEBASE agreement: the example's straight-segment Biot-Savart matches
-    Radia's rad.ObjFlmCur + rad.Field (so it cannot pass on a wrong formula).
+    Radia's rad.FilamentCurrent + rad.Field (so it cannot pass on a wrong formula).
 
 See validation_test/feec/vim_legacy/foliated_solenoid_wires.py and streamfunction("clebsch_3d").
 """
@@ -46,7 +46,7 @@ def test_wires_reproduce_target_field(result):
 
 
 def test_two_codebase_biot_savart_agreement(result):
-    """The example's Biot-Savart matches Radia's rad.ObjFlmCur + rad.Field."""
+    """The example's Biot-Savart matches Radia's rad.FilamentCurrent + rad.Field."""
     res, _ = result
     assert res["twocode"] < 1e-3, f"two-codebase disagreement {res['twocode']:.2e}"
 

@@ -5,7 +5,7 @@ hollow-cylinder fixture and asserts the foliated-Clebsch volume stream-function
 designer reproduces the validated band:
 
   - the two-codebase Biot-Savart invariant (my straight-segment law vs Radia
-    rad.ObjFlmCur+rad.Field) agree to < 1e-3  -- the golden cannot pass on a wrong
+    rad.FilamentCurrent+rad.Field) agree to < 1e-3  -- the golden cannot pass on a wrong
     Biot-Savart;
   - the equal-current wires reproduce the target axial Bz (field residual band);
   - the helicity gate is ~0 (Clebsch-feasible) and the inverse fit is tight;
@@ -63,7 +63,7 @@ def test_streamfunction_volume_golden(tmp_path):
     # --- the load-bearing invariant: two independent Biot-Savart codebases ---
     assert got["two_codebase"] < 1e-3, (
         f"two-codebase Biot-Savart disagree: {got['two_codebase']:.2e} "
-        "(straight-segment vs rad.ObjFlmCur+Field)")
+        "(straight-segment vs rad.FilamentCurrent+Field)")
 
     # --- helicity gate (radial foliation is Clebsch -> ~0) ---
     assert got["h_rel"] < 5e-2, f"helicity gate failed: H_rel={got['h_rel']:.2e}"

@@ -45,7 +45,7 @@ def test_zero_taper_matches_solid_limit():
 def test_current_is_conserved_and_junction_is_shared(monkeypatch):
     c = coil().add_straight(10)
     calls = []
-    monkeypatch.setattr(radia, 'ObjFlmCur', lambda p, i: calls.append((p, i)) or len(calls))
+    monkeypatch.setattr(radia, 'FilamentCurrent', lambda p, i: calls.append((p, i)) or len(calls))
     assert len(c.to_radia_loft_filaments(3, 4)) == 12
     assert sum(i for p, i in calls) == pytest.approx(100)
     assert all(len(p) == 3 for p, i in calls)
@@ -72,6 +72,6 @@ def test_invalid_geometry_does_not_allocate(monkeypatch, invalid, n):
         c.segments[0].current = 99
     def fail(*args):
         pytest.fail('allocation before validation')
-    monkeypatch.setattr(radia, 'ObjFlmCur', fail)
+    monkeypatch.setattr(radia, 'FilamentCurrent', fail)
     with pytest.raises((ValueError, NotImplementedError)):
         c.to_radia_loft_filaments(n, n)

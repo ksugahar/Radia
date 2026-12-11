@@ -25,12 +25,11 @@ def test_registry_recovers_without_reusing_live_keys():
         point = [0.2, 0.1, 0.1]
         field = radia.Field(original, "b", point)
         native._test_recover_application()
-        created = radia.ObjFlmCur([[0, 0, 0], [0, 0, 1]], 1.0)
-        assert created > original, (created, original)
+        created = radia.FilamentCurrent([[0, 0, 0], [0, 0, 1]], 1.0)
+        assert native._test_registry_key(created) > native._test_registry_key(original)
         np.testing.assert_array_equal(radia.Field(original, "b", point), field)
     finally:
-        if created is not None:
-            radia.UtiDel(created)
+        del created
         radia.UtiDel(original)
 
 
@@ -90,7 +89,8 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             keys.append(group)
             keys.append(radia.ObjDpl(group))
         elif construction == "filament":
-            keys.append(radia.ObjFlmCur([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0))
+            filament = radia.FilamentCurrent([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0)
+            del filament
         elif construction == "racetrack":
             coil = radia.RacetrackCoil([0, 0, 0], [0.1, 0.2], [0.1, 0.2], 0.1, 4, "man", "x", 1e5)
             del coil
@@ -111,7 +111,7 @@ def test_hidden_owners_leave_no_registry_entries(construction):
 
 def test_generated_contents_are_live_and_repeated_queries_reuse_keys():
     before = native._test_registry_size()
-    filament = radia.ObjFlmCur([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0)
+    filament = radia.FilamentCurrent([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0)
     members = []
     try:
         members = radia.ObjCntStuf(filament)
@@ -122,7 +122,7 @@ def test_generated_contents_are_live_and_repeated_queries_reuse_keys():
     finally:
         for key in reversed(members):
             radia.UtiDel(key)
-        radia.UtiDel(filament)
+        del filament
     assert native._test_registry_size() == before
 
 

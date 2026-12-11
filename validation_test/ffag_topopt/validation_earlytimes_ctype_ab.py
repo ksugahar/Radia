@@ -97,7 +97,7 @@ def build_coil(current_ampere_turns: float):
         [-half_x, 0.1775, 0.0],
         [-half_x, 0.085, 0.0],
     ]
-    return radia.ObjFlmCur(points, float(current_ampere_turns))
+    return radia.FilamentCurrent(points, float(current_ampere_turns))
 
 
 def load_bh_table():

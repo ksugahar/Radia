@@ -1,7 +1,7 @@
 # Rectangular Loft: Prescribed Stream Tubes
 
 `CoilBuilder.to_radia_loft_filaments(nw, nh)` exports straight rectangular
-segments and straight linear rectangular lofts into native `ObjFlmCur` objects.
+segments and straight linear rectangular lofts into native `FilamentCurrent` objects.
 The existing solid `to_radia()` API does not silently select this approximation.
 
 Matching circular straight and arc lofts are also supported. Their canonical

@@ -148,7 +148,7 @@ def loop_field(axis, targets, R=RLOOP, I=ILOOP):
         pts = [[R * math.cos(a), R * math.sin(a), 0.0] for a in th]
     else:  # "x"
         pts = [[0.0, R * math.cos(a), R * math.sin(a)] for a in th]
-    loop = radia.ObjFlmCur(pts, I)
+    loop = radia.FilamentCurrent(pts, I)
     out = []
     for P in targets:
         B = radia.Field(loop, "b", list(P))

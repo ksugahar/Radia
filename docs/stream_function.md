@@ -111,7 +111,7 @@ family using Radia's *already-implemented* field computation:
 
 | Source family | Radia kernel |
 |---------------|--------------|
-| coils (thin wires) | Biot-Savart (`ObjFlmCur`, `ArcCurrent`) |
+| coils (thin wires) | Biot-Savart (`FilamentCurrent`, `ArcCurrent`) |
 | permanent magnets / soft iron | Radia field evaluation (`ObjRecMag`, HDiv-VIM solved materials, ...) |
 
 ACA+ itself is **delegated to the in-repo HACApK C library**
@@ -168,7 +168,7 @@ Radia field id (`"b"`, `"h"`, `"a"`, ...).
 import numpy as np, radia as rad
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 
-loops = [rad.ObjFlmCur(square_loop(c), 1.0) for c in centers]   # N current loops
+loops = [rad.FilamentCurrent(square_loop(c), 1.0) for c in centers]   # N current loops
 obs   = ...                                                     # (M,3) field points
 
 entry = radia_field_kernel(obs, loops, component=2)             # A(i,j) = Bz_i(loop_j)

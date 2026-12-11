@@ -18,7 +18,7 @@ import radia
 @pytest.mark.parametrize("selector", ["b", "h", "a", "phi", "m", "mx", "bx", "bh", "bzax"])
 def test_batch_matches_scalar(selector):
     magnet = radia.magnet_box([0., 0., 0.], [0.2, 0.3, 0.4], [3e4, 1e4, 2e5])
-    coil = radia.ObjFlmCur([[0.4, -0.1, -0.1], [0.4, 0.1, 0.1]], 25.)
+    coil = radia.FilamentCurrent([[0.4, -0.1, -0.1], [0.4, 0.1, 0.1]], 25.)
     source = magnet if selector == "phi" else radia.ObjCnt([magnet, coil])
     points = np.random.default_rng(2048).uniform(-0.5, 0.5, (3, 128)).T
     points[:4] *= 0.1

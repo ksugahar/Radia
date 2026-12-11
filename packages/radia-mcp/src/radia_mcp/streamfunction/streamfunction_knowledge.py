@@ -331,7 +331,7 @@ END-TO-END VALIDATION vs an INDEPENDENT codebase
 validation_test/stream_function/verify_coil_field_independent.py designs a coil
 (MRI-gradient scale: cylinder r=0.15 m, L=0.5 m, DSV r=0.05 m) and checks the
 field TWO ways: the numpy straight-segment Biot-Savart used in the designer AND
-Radia's C++ rad.ObjFlmCur + rad.Field (a separate codebase).  They agree to
+Radia's C++ rad.FilamentCurrent + rad.Field (a separate codebase).  They agree to
 8-11 digits (uniform 3.5e-11, Gx 1.1e-8); the abe-confined Gx coil reaches
 1.0 % nonlinearity on the short former, cross-validated. Locked by
 `validation_test/stream_function/verify_coil_field_independent.py` and the
@@ -773,7 +773,7 @@ IMPLEMENTATION STATUS (tests/ + validation/docs -> Simulink)  [Stage A DONE 2026
            validation_test/feec/test_foliated_solenoid_wires.py (5).  Foliated solenoid
            lambda -> per-cylinder equal-Delta-lambda contours -> 59 equal-current
            wires (I=dlam*dmu) -> Biot-Savart reproduces uniform Bz to 4.7%, AGREES
-           WITH RADIA rad.ObjFlmCur+rad.Field to 3.4e-10 (two-codebase invariant).
+           WITH RADIA rad.FilamentCurrent+rad.Field to 3.4e-10 (two-codebase invariant).
   FRONTIER F1/F2/F3 -- DEMONSTRATED as fundamental walls (golden-locked, honest
            partly-negative results; NOT fake-completed, NOT fake-failed):
     F1     foliation_choice_wall.py + test (4): foliation choice = bilevel

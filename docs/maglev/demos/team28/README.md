@@ -377,7 +377,7 @@ polarizability **tensor is now complete and verified in every direction**.
 with the verified sphere force to find an actual levitation equilibrium --
 the "Maglev = Radia + NGSolve" policy reduced to the part that needs Radia
 (the sphere reaction is the analytic `G`, so no air mesh is required).  A
-30 mm circular coil (`ObjFlmCur`, 10000 At) at 50 kHz lifts a 5 mm Cu
+30 mm circular coil (`FilamentCurrent`, 10000 At) at 50 kHz lifts a 5 mm Cu
 sphere; the equilibrium is the height where the lift `F_z(z) = (pi a^3/
 mu0) Re[G] d|B0|^2/dz` balances gravity on the stable (descending) branch.
 

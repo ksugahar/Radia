@@ -27,7 +27,7 @@ extraction still defines the wire rigorously, but CHOOSING the multivalued
 potential whose single level-set covers an arbitrary contour family is the
 routing problem (F1-like: rigorous parameterisation, non-convex routing).
 
-Verified with Radia Biot-Savart (radia.ObjFlmCur).  Run:
+Verified with Radia Biot-Savart (radia.FilamentCurrent).  Run:
     python validation_test/feec/vim_legacy/single_stroke_clebsch.py
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ def _rings(radia, n):
     o = []
     for z in np.linspace(-L / 2, L / 2, n):
         th = np.linspace(0, 2 * math.pi, 72, endpoint=True)
-        o.append(radia.ObjFlmCur(
+        o.append(radia.FilamentCurrent(
             [[R * math.cos(a), R * math.sin(a), float(z)] for a in th], I))
     return radia.ObjCnt(o)
 
@@ -61,7 +61,7 @@ def _helix(radia, n, ns=72):
     """ONE continuous helix = the Clebsch single-stroke {Psi=c} (1 component)."""
     th = np.linspace(0, 2 * math.pi * n, n * ns + 1)
     z = -L / 2 + (th / (2 * math.pi * n)) * L
-    return radia.ObjFlmCur(
+    return radia.FilamentCurrent(
         [[R * math.cos(a), R * math.sin(a), float(zz)]
          for a, zz in zip(th, z)], I)
 
@@ -72,10 +72,10 @@ def _rings_rungs(radia, n):
     o = []
     for z in zs:
         th = np.linspace(0, 2 * math.pi, 72, endpoint=True)
-        o.append(radia.ObjFlmCur(
+        o.append(radia.FilamentCurrent(
             [[R * math.cos(a), R * math.sin(a), float(z)] for a in th], I))
     for k in range(n - 1):
-        o.append(radia.ObjFlmCur(
+        o.append(radia.FilamentCurrent(
             [[R, 0.0, float(zs[k])], [R, 0.0, float(zs[k + 1])]], I))
     return radia.ObjCnt(o)
 
