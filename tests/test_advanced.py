@@ -146,7 +146,7 @@ def test_meshless_iron_core_rejected():
 
 	# Create iron material (Steel37 equivalent)
 	mat_iron = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
-	radia.MatApl(core, mat_iron)
+	core.mat = mat_iron
 	print(f"   Iron material applied")
 
 	# Set external field (simulating coil)

@@ -685,7 +685,7 @@ mat = radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)
 Both models support state save/restore for quasi-static stepping:
 
 ```python
-radia.MatApl(iron, mat)
+iron.mat = mat
 
 # After each converged time step:
 mat.CommitState()           # Commit state for next step

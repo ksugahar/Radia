@@ -18,7 +18,7 @@ def test_meshless_relaxation_rejected_in_favor_of_hdiv_vim(radia_clean):
                 [0.008, 0.008, 0.010],
                 [0, 0, 0],
             )
-            rad.MatApl(magnet, material)
+            magnet.mat = material
             elements.append(magnet)
 
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):

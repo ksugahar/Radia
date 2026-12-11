@@ -368,13 +368,13 @@ filament = radia.FilamentCurrent([[x1,y1,z1], [x2,y2,z2], ...], current)
 
 ```python
 mat = radia.LinearMaterial(mu_r)  # relative permeability
-radia.MatApl(obj, mat)
+obj.mat = mat
 ```
 
 ```python
 # Soft iron (mu_r = 1000)
 mat = radia.LinearMaterial(1000)
-radia.MatApl(cube, mat)
+cube.mat = mat
 ```
 
 ### LinearMaterial - Linear Anisotropic
@@ -433,7 +433,7 @@ mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.7
 ### MatApl - Apply Material
 
 ```python
-radia.MatApl(obj, material)
+obj.mat = material
 ```
 
 ---
