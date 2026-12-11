@@ -30,12 +30,33 @@ class SoftIron:
         Linear relative permeability.  Give exactly one of ``mu_r`` / ``bh_table``.
     bh_table : list[[H, B]], optional
         Nonlinear B-H curve.
+    material : LinearMaterial or dict, optional
+        Planar linear material, either uniform or keyed by mesh region.
     order : int, optional
         HDiv finite-element order, 1 (BDM1) or 2 (BDM2).
     """
 
     def __init__(self, geometry, mu_r=None, bh_table=None, material_filter=None, verbose=False,
-                 order=1):
+                 order=1, *, material=None):
+        self._planar_material = None
+        if material is not None:
+            from radia.planar_materials import _PlanarLinearMaterial
+            if mu_r is not None or bh_table is not None:
+                raise ValueError("Supply exactly one of material, mu_r or bh_table")
+            if isinstance(geometry, (str, os.PathLike)):
+                from ngsolve import Mesh
+                geometry = Mesh(os.fspath(geometry))
+            if geometry.dim != 2:
+                raise NotImplementedError("SoftIron(material=...) currently requires a planar mesh")
+            values = material.values() if isinstance(material, dict) else (material,)
+            if not values or not all(isinstance(value, _PlanarLinearMaterial) for value in values):
+                raise NotImplementedError("A planar mesh requires a planar LinearMaterial")
+            self._planar_material = material
+            self._mesh = geometry
+            self._geometry = "<ngsolve.Mesh>"
+            self.mu_r = self.bh_table = self.result = None
+            self.order = int(order)
+            return
         from radia.vim import MeshSoftIron, VolSoftIron
         if isinstance(geometry, (str, os.PathLike)):
             self.container = VolSoftIron(geometry, mu_r=mu_r, bh_table=bh_table,
@@ -50,6 +71,13 @@ class SoftIron:
         self.order = int(order)
         self.result = None          # last solve() return (HDiv dict)
         self._source = []           # last applied-field source members (for total-field queries)
+
+    def _solve_planar(self, *, H_external=(0.0, 0.0), sources=None, ngauss=6):
+        from radia.planar_aniso import _solve_linear_material
+        self.result = _solve_linear_material(
+            self._mesh, self._planar_material, H_external, pm=sources, ngauss=ngauss
+        )
+        return self.result
 
     def solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
         """Solve the demagnetization in the applied field ``source``.

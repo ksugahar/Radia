@@ -322,7 +322,7 @@ Need: magnetic hysteresis in FE solver
 │
 ├── Permanent magnet demagnetization (PM rotor at high T)?
 │   ├── Full PM demag = TODO (planned via PermanentMagnet; MatMagCurve skeleton removed 2026-06-26)
-│   ├── Linear approximation: MatLin(mu_recoil) + Br offset
+│   ├── Linear approximation: LinearMaterial(mu_recoil) + Br offset
 │   └── Reference: 99 永久磁石/FORC解析と永久磁石材料への適用.pdf
 │
 ├── Electromagnetic launcher / SPICE-coupled circuit?

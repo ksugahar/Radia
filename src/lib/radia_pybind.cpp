@@ -828,7 +828,7 @@ namespace radia_material {
  * @param easy_axis Optional easy axis for anisotropic materials
  * @return Material handle
  */
-int MatLin(py::object mu_r, py::object easy_axis = py::none()) {
+int LinearMaterial(py::object mu_r, py::object easy_axis = py::none()) {
     int handle = 0;
 
     if (py::isinstance<py::float_>(mu_r) || py::isinstance<py::int_>(mu_r)) {
@@ -1452,7 +1452,7 @@ int NonlinearMaterialFromFormula(py::list params) {
     return handle;
 }
 
-int MatSatAniso(py::list data_par, py::list data_per) {
+int AnisotropicMaterial(py::list data_par, py::list data_per) {
     std::vector<double> flat_par, flat_per;
     for (const auto& pair : data_par) {
         auto p = pair.cast<py::list>();
@@ -4965,7 +4965,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Materials
     // ========================================================================
 
-    m.def("MatLin", &radia_material::MatLin,
+    m.def("LinearMaterial", &radia_material::LinearMaterial,
           py::arg("mu_r"), py::arg("easy_axis") = py::none(),
           R"pbdoc(
               Create linear magnetic material.
@@ -4979,8 +4979,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
 
               Example:
-                  mat = radia.MatLin(1000)  # Isotropic mu_r=1000
-                  mat = radia.MatLin([5000, 100], [0, 0, 1])  # Anisotropic
+                  mat = radia.LinearMaterial(1000)  # Isotropic mu_r=1000
+                  mat = radia.LinearMaterial([5000, 100], [0, 0, 1])  # Anisotropic
           )pbdoc");
 
     m.def("NonlinearMaterial", [](const py::object& table, const py::object& formula) {
@@ -5381,7 +5381,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
           )pbdoc");
 
 
-    m.def("MatSatAniso", &radia_material_ext::MatSatAniso,
+    m.def("AnisotropicMaterial", &radia_material_ext::AnisotropicMaterial,
           py::arg("data_par"), py::arg("data_per"),
           R"pbdoc(
               Create nonlinear anisotropic material.

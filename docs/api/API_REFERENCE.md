@@ -366,28 +366,28 @@ filament = radia.ObjFlmCur([[x1,y1,z1], [x2,y2,z2], ...], current)
 
 ## Materials
 
-### MatLin - Linear Isotropic
+### LinearMaterial - Linear Isotropic
 
 ```python
-mat = radia.MatLin(mu_r)  # relative permeability
+mat = radia.LinearMaterial(mu_r)  # relative permeability
 radia.MatApl(obj, mat)
 ```
 
 ```python
 # Soft iron (mu_r = 1000)
-mat = radia.MatLin(1000)
+mat = radia.LinearMaterial(1000)
 radia.MatApl(cube, mat)
 ```
 
-### MatLin - Linear Anisotropic
+### LinearMaterial - Linear Anisotropic
 
 ```python
-mat = radia.MatLin([mu_r_par, mu_r_perp], [ex, ey, ez])
+mat = radia.LinearMaterial([mu_r_par, mu_r_perp], [ex, ey, ez])
 ```
 
 ```python
 # Easy axis in z-direction
-mat = radia.MatLin([5000, 100], [0, 0, 1])
+mat = radia.LinearMaterial([5000, 100], [0, 0, 1])
 ```
 
 ### NonlinearMaterial(table=...) - Nonlinear (B-H Table)

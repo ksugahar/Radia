@@ -97,7 +97,7 @@ obj = radia.ObjTetrahedron(vertices, [0, 0, 0])
 
 # 材料を適用
 chi = 999  # mu_r = 1000
-mat = radia.MatLin(chi)
+mat = radia.LinearMaterial(chi)
 radia.MatApl(obj, mat)
 ```
 

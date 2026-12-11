@@ -1,7 +1,7 @@
 """
 Test material API:
-- MatLin(mu_r) - isotropic linear material
-- MatLin([mu_r_par, mu_r_perp], [ex, ey, ez]) - anisotropic linear material
+- LinearMaterial(mu_r) - isotropic linear material
+- LinearMaterial([mu_r_par, mu_r_perp], [ex, ey, ez]) - anisotropic linear material
 - PermanentMagnet(Br, Hc, [mx, my, mz]) - permanent magnet with demagnetization
 """
 
@@ -10,11 +10,11 @@ import pytest
 
 @pytest.mark.basic
 def test_isotropic_linear_material(radia_clean):
-    """Test MatLin(mu_r) for isotropic soft iron."""
+    """Test LinearMaterial(mu_r) for isotropic soft iron."""
     rad = radia_clean
 
     mu_r = 1000
-    mat_iso = rad.MatLin(mu_r)
+    mat_iso = rad.LinearMaterial(mu_r)
     assert isinstance(mat_iso, int)
     assert mat_iso > 0
 
@@ -25,13 +25,13 @@ def test_isotropic_linear_material(radia_clean):
 
 @pytest.mark.basic
 def test_anisotropic_linear_material(radia_clean):
-    """Test MatLin([mu_r_par, mu_r_perp], [ex, ey, ez]) for anisotropic material."""
+    """Test LinearMaterial([mu_r_par, mu_r_perp], [ex, ey, ez]) for anisotropic material."""
     rad = radia_clean
 
     mu_r_par = 1.06
     mu_r_perp = 1.17
     easy_axis = [0, 0, 1]
-    mat_aniso = rad.MatLin([mu_r_par, mu_r_perp], easy_axis)
+    mat_aniso = rad.LinearMaterial([mu_r_par, mu_r_perp], easy_axis)
     assert isinstance(mat_aniso, int)
     assert mat_aniso > 0
 

@@ -227,6 +227,17 @@ if "ObjCnt" in globals():
         return h
 
 
+if "LinearMaterial" in globals():
+    _cpp_LinearMaterial = LinearMaterial
+
+    def LinearMaterial(mu_r, easy_axis=None):
+        """Build a linear material. A two-component easy axis selects the planar tensor."""
+        if easy_axis is not None and len(easy_axis) == 2:
+            from .planar_materials import _PlanarLinearMaterial
+            return _PlanarLinearMaterial(mu_r, easy_axis)
+        return _cpp_LinearMaterial(mu_r, easy_axis)
+
+
 if "Solve" in globals():
     _cpp_Solve = globals()["Solve"]
 
@@ -238,6 +249,10 @@ if "Solve" in globals():
           - mesh-LESS surface-charge soft iron is retired and rejected by the C++ relaxation layer;
           - permanent magnets and legacy non-soft-iron operations stay on the C++ path.
         A per-call demag_backend=('hdiv'|'auto') overrides the global set_demag_backend choice."""
+        if args and isinstance(args[0], SoftIron) and args[0]._planar_material is not None:
+            if len(args) != 1:
+                raise TypeError("Planar Solve takes one positional SoftIron argument")
+            return args[0]._solve_planar(**kwargs)
         backend_arg = kwargs.pop("demag_backend", _BACKEND_MISSING)
         backend = _demag_backend if backend_arg is _BACKEND_MISSING else _normalize_demag_backend(backend_arg)
         top = args[0] if args else None

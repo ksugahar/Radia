@@ -21,7 +21,7 @@ Usage (PEEC / Radia C++ bridge)::
 
     mat = EMMaterial.from_name("copper")
     builder.add_segment(n1, n2, w, h, sigma=mat.sigma)
-    radia_mat = mat.create_radia_material()  # radia.MatLin or radia.NonlinearMaterial(table=...)
+    radia_mat = mat.create_radia_material()  # radia.LinearMaterial or radia.NonlinearMaterial(table=...)
 """
 
 from __future__ import annotations
@@ -209,7 +209,7 @@ class EMMaterial:
     # ------------------------------------------------------------------
 
     def create_radia_material(self):
-        """Create a Radia material handle (MatLin or NonlinearMaterial(table=...)).
+        """Create a Radia material handle (LinearMaterial or NonlinearMaterial(table=...)).
 
         Requires ``import radia`` to be available.
         """
@@ -217,7 +217,7 @@ class EMMaterial:
 
         if self.bh_curve is not None:
             return radia.NonlinearMaterial(table=self.bh_curve)
-        return radia.MatLin(self.mu_r)
+        return radia.LinearMaterial(self.mu_r)
 
     # ------------------------------------------------------------------
     # BH curve access (for callers that need raw data)

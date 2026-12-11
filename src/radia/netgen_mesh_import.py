@@ -641,7 +641,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
 
     mu_r : float, optional
         Relative permeability for soft magnetic material.
-        If provided, creates and applies MatLin(mu_r) to all elements.
+        If provided, creates and applies LinearMaterial(mu_r) to all elements.
         Default: None (no material applied, user must apply material separately)
 
     combine : bool, default=True
@@ -721,7 +721,7 @@ def cubit_hex_to_radia(hex_elements, magnetization=None, mu_r=None, combine=True
         if verbose:
             print(f"[Cubit Hex Import] Applying material (mu_r = {mu_r})...")
 
-        mat = radia.MatLin(mu_r)
+        mat = radia.LinearMaterial(mu_r)
         for obj_id in polyhedra:
             radia.MatApl(obj_id, mat)
 

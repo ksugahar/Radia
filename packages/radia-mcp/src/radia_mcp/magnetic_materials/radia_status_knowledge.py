@@ -14,8 +14,8 @@ OVERVIEW = r"""
 
 | Material class | Status | Use case | Code path |
 |----------------|--------|----------|-----------|
-| `radia.MatLin(mu_r)` | ◎ production | Linear isotropic | C++ |
-| `radia.MatLin([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
+| `radia.LinearMaterial(mu_r)` | ◎ production | Linear isotropic | C++ |
+| `radia.LinearMaterial([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
 | `radia.NonlinearMaterial(table=BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
 | `radia.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
 | **`radia.MatEnergyHysteresis(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
@@ -68,7 +68,7 @@ B = radia.Field(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
 ```python
 pm = radia.ObjHexahedron(pm_verts, [0, 0, 954930])
 iron = radia.ObjHexahedron(iron_verts, [0, 0, 0])
-radia.MatApl(iron, radia.MatLin(1000))   # linear soft iron
+radia.MatApl(iron, radia.LinearMaterial(1000))   # linear soft iron
 assembly = radia.ObjCnt([pm, iron])
 result = radia.Solve(assembly, 1e-4, 1000, 0)  # LU solver
 B = radia.Field(assembly, 'b', [0, 0, 0.05])
@@ -83,10 +83,10 @@ HOW_TO_CHOOSE = r"""
 Scenario
 │
 ├── Linear isotropic (μ_r constant)
-│   └── radia.MatLin(mu_r)
+│   └── radia.LinearMaterial(mu_r)
 │
 ├── Linear anisotropic (GO steel, oriented permeability)
-│   └── radia.MatLin([mu_par, mu_perp], axis_unit_vec)
+│   └── radia.LinearMaterial([mu_par, mu_perp], axis_unit_vec)
 │
 ├── Nonlinear BH curve (DC analysis only)
 │   └── radia.NonlinearMaterial(table=BH_data)
@@ -106,7 +106,7 @@ Scenario
 │        M in A/m, convert from Br via M = Br/mu_0
 │
 ├── Permanent magnet + demagnetization knee
-│   ├── Approximation: radia.MatLin(mu_recoil) + offset M
+│   ├── Approximation: radia.LinearMaterial(mu_recoil) + offset M
 │   └── Full: TODO (planned via PermanentMagnet; the MatMagCurve skeleton was removed 2026-06-26)
 │
 ├── Effective material for laminated stack (μ_eff complex per freq)
@@ -122,7 +122,7 @@ Scenario
 
 | Pitfall | Symptom | Fix |
 |---------|---------|-----|
-| MatLin called with anisotropic [μ_par, μ_perp] but axis missing | crash | Pass axis as 2nd arg |
+| LinearMaterial called with anisotropic [μ_par, μ_perp] but axis missing | crash | Pass axis as 2nd arg |
 | NonlinearMaterial(table=...) missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
 | Play hysteresis without committed state | state ≠ closed loop | radia.MatHysCommitState after each step |
 | Permanent magnet specified as [Br_x, Br_y, Br_z] in Tesla | wrong M (off by μ_0) | Use M in A/m, NOT Br in T |

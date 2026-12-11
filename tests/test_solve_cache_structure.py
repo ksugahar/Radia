@@ -20,7 +20,7 @@ def clean_registry():
 def test_solve_rebuilds_interaction_after_structure_change(mutation):
     """Guards: solving after a nested edit uses the final model's interaction."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
-    radia.MatApl(target, radia.MatLin(1.5))
+    radia.MatApl(target, radia.LinearMaterial(1.5))
     source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     members = [target] if mutation == "membership" else [target, source]
     inner = radia.ObjCnt(members)
@@ -32,7 +32,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
     elif mutation == "transform":
         radia.TrfOrnt(source, radia.TrfTrsl([3, 0, 0]))
     else:
-        radia.MatApl(source, radia.MatLin(1.7))
+        radia.MatApl(source, radia.LinearMaterial(1.7))
         with pytest.raises(RuntimeError, match="Mesh-less soft iron"):
             radia.Solve(model, 1e-9, 200)
         fresh = radia.ObjCnt([inner])
@@ -51,7 +51,7 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
 def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     """Guards: updating a fixed source refreshes its field and keeps the matrix."""
     target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
-    radia.MatApl(target, radia.MatLin(1.5))
+    radia.MatApl(target, radia.LinearMaterial(1.5))
     source = radia.ObjRecMag([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     model = radia.ObjCnt([target, source])
     radia.Solve(model, 1e-9, 200)

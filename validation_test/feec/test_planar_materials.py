@@ -12,6 +12,11 @@ MU0 = 4e-7 * np.pi
 BH = [[0.0, 0.0], [200.0, 0.30], [800.0, 1.20], [3000.0, 1.70], [20000.0, 2.00]]
 
 
+def _chi_from_axis(chi_par, chi_perp, easy_deg=0.0):
+    angle = np.deg2rad(easy_deg)
+    return pm._chi_tensor(chi_par, chi_perp, (np.cos(angle), np.sin(angle)))
+
+
 def test_law_from_table_basics():
     H, M, chi0 = pm.hm_arrays(BH)
     assert H[0] == 0.0 and np.all(np.diff(H) > 0)
@@ -71,19 +76,19 @@ def test_per_region_law_and_chi():
 
 
 def test_chi_tensor_uniaxial():
-    X = pm.chi_tensor(chi_par=5000.0, chi_perp=200.0, easy_deg=0.0)
+    X = _chi_from_axis(chi_par=5000.0, chi_perp=200.0, easy_deg=0.0)
     assert np.allclose(X, np.diag([5000.0, 200.0]))          # easy axis along x
     assert np.allclose(X, X.T)                                # symmetric
     ev = np.linalg.eigvalsh(X)
     assert np.allclose(sorted(ev), [200.0, 5000.0])           # eigenvalues = chi_par, chi_perp
     # 90 deg rotation swaps the axes
-    X90 = pm.chi_tensor(5000.0, 200.0, easy_deg=90.0)
+    X90 = _chi_from_axis(5000.0, 200.0, easy_deg=90.0)
     assert np.allclose(X90, np.diag([200.0, 5000.0]), atol=1e-9)
     # 45 deg: M of an x-field has equal x/y components tilted toward the easy axis
-    X45 = pm.chi_tensor(5000.0, 200.0, easy_deg=45.0)
+    X45 = _chi_from_axis(5000.0, 200.0, easy_deg=45.0)
     assert np.allclose(X45, X45.T) and np.allclose(np.linalg.eigvalsh(X45), [200.0, 5000.0])
     with pytest.raises(ValueError):
-        pm.chi_tensor(-1.0, 200.0)                            # chi_par <= 0 -> fail loud
+        _chi_from_axis(-1.0, 200.0)                            # chi_par <= 0 -> fail loud
 
 
 def test_hdiv_imports_the_canonical_law():

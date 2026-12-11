@@ -153,7 +153,7 @@ land in the mT-to-T range. New user-facing examples that include soft iron must
 use HDiv-VIM.
 
 For demag analysis (full PM demag not yet implemented; the MatMagCurve skeleton was removed 2026-06-26):
-- Currently approximate as MatLin(mu_recoil) plus initial M
+- Currently approximate as LinearMaterial(mu_recoil) plus initial M
 - Full demag would track local H trajectory and detect knee crossing
 
 ## Lab paper: FORC for PM characterisation
