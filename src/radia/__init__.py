@@ -147,6 +147,8 @@ from .analysis import (
     UnifiedAnalysis,
 )
 
+from .kelvin_source import KelvinPermeabilityFactor, KelvinReluctivityFactor
+
 # Post-hoc Kelvin Periodic identification on an NGSolve mesh (no Cubit /
 # OCC needed).  See `radia.kelvin_identify_ngsolve` for full docs.
 from .kelvin_identify_ngsolve import (

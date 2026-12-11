@@ -12,12 +12,13 @@ import math
 
 import numpy as np
 
+import radia
+
 from radia.kelvin_source import (
     A_s_at_obs_with_kelvin,
     biot_savart_A_at_points,
     kelvin_factor_scalar,
     kelvin_map_3d,
-    kelvin_nu_factor_3d,
     kelvin_pullback_B_pseudovector,
     kelvin_pullback_vector,
 )
@@ -122,7 +123,7 @@ def test_kelvin_energy_density_identity_is_local():
     rho_prime = np.linalg.norm(pts - center, axis=1)
     jac_abs = (radius / rho_prime) ** 6
     b_comp = kelvin_pullback_B_pseudovector(b_phys, pts, center, radius)
-    nu_comp = nu0 * kelvin_nu_factor_3d(pts, center, radius)
+    nu_comp = nu0 * radia.KelvinReluctivityFactor(pts, center, radius)
 
     physical_density_times_jac = 0.5 * nu0 * np.sum(b_phys * b_phys, axis=1) * jac_abs
     computational_density = 0.5 * nu_comp * np.sum(b_comp * b_comp, axis=1)
