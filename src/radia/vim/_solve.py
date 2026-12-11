@@ -547,8 +547,8 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
             sources = tuple(magnetization_sources)
         except TypeError as exc:
             raise TypeError("radia.Solve: magnetization_sources must be a MagnetizationSource or iterable") from exc
-        if not all(isinstance(source, MagnetizationSource) and source.mesh.dim == 3 for source in sources):
-            raise TypeError("radia.Solve: every magnetization_sources item must be a radia.MagnetizationSource")
+    if not all(isinstance(source, MagnetizationSource) and source.mesh.dim == mesh.dim for source in sources):
+        raise TypeError("radia.Solve: magnetization sources must have the solve mesh dimension")
     linear_recoil_pm = B_r is not None
     if linear_recoil_pm:
         if bh_table is not None:
@@ -616,10 +616,14 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
     # IMA mirror symmetry is wired for flat/curved pure-TET/HEX/WEDGE BDM1/BDM2.
     # Mixed and pyramid cases fail loud downstream instead of silently dropping the image.
     if mesh.dim == 2:
-        if sources:
-            raise NotImplementedError(
-                "radia.Solve (2D): use the established magnets=[(mesh, M), ...] planar source path; "
-                "radia.MagnetizationSource is the 3D prescribed-source API.")
+        if sources and magnets:
+            raise ValueError("Specify one set of prescribed magnetization sources")
+        for source in sources:
+            if source.mesh is mesh:
+                raise ValueError("Fixed magnetization and soft iron require independent meshes")
+            if source.magnetization.dtype.kind == "c":
+                raise NotImplementedError("Planar static demagnetization requires real magnetization sources")
+            H_ext = H_ext + source.field_cf
         image_masks, image_signs = [], []
         if image is not None:
             for axes, sign in _image.image_group(_image.parse_image_string(image)):

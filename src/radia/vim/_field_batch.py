@@ -169,6 +169,15 @@ def field_from_result(result, field_type, points, *args, **kwargs):
     from ._coupled import field_from_coupled_hysteresis, field_from_coupled_solution
 
     selector = str(field_type).lower()
+    if (body := result.get("body")) is not None and body.mesh.dim == 2:
+        if args or kwargs:
+            raise TypeError("Planar result fields take a selector and points")
+        if selector in {"a", "az"}:
+            return body.Az_at(points, result["m"])
+        if selector in {"h", "hx", "hy"}:
+            value = body.H_at(points, result["m"])
+            return value if selector == "h" else value[:, "xy".index(selector[1])]
+        raise NotImplementedError("Planar result dictionaries support H and A_z")
     if selector not in {"h", "hx", "hy", "hz"}:
         raise NotImplementedError("HDiv result dictionaries support H and its components")
     if "history_bodies" in result:
@@ -184,6 +193,11 @@ def field_from_result(result, field_type, points, *args, **kwargs):
 def coefficient_from_result(result, field_type, *args, **kwargs):
     """Build a coefficient from an individual solved HDiv body."""
     selector = str(field_type).lower()
+    if (body := result.get("body")) is not None and body.mesh.dim == 2:
+        if selector not in {"h", "hx", "hy"}:
+            raise NotImplementedError("Planar result coefficients support H and its components")
+        value = body.field_cf(result["m"], *args, **kwargs)
+        return value if selector == "h" else value["xy".index(selector[1])]
     if selector in {"a", "ax", "ay", "az"}:
         values = vector_potential_coefficient_from_solution(result, *args, **kwargs)
     elif selector in {"h", "hx", "hy", "hz"}:
