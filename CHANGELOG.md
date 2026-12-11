@@ -32,6 +32,7 @@
 | `SolveNonl` | `Solve` with the nonlinear iteration selection |
 | `UtiVer` | `radia.__version__` |
 | `force_ngsolve.air_gap_maxwell_torque_2d` and its line and Arkkio variants | `AirGapTorque` |
+| `ObjCenFld` | `obj.center` and `Field(obj, field, obj.center)` |
 | `ObjArcPgnMag` | Removed from Python |
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |

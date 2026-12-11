@@ -5141,6 +5141,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<Object>(m, "Object", "Base class for native Radia objects.")
         .def_property("mat", &Object::GetMaterial, &Object::SetMaterial)
+        .def_property_readonly("center", [](const Object& object) -> py::object {
+            auto value = radia_objects_ext::ObjM(object.Key());
+            if (!py::isinstance<py::dict>(value)) {
+                throw py::value_error("center requires a single geometry element");
+            }
+            return value.cast<py::dict>()["center"];
+        })
         .def_property("magnetization", [](const Object& object) -> py::object {
             auto value = radia_objects_ext::ObjM(object.Key());
             if (py::isinstance<py::dict>(value)) {
@@ -5886,8 +5893,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             Integrated B (T m) or H (A).
     )pbdoc");
 
-    // ObjCenFld - Object center and field
-    m.def("ObjCenFld", [](py::handle obj, const std::string& field_type) -> py::dict {
+    // Private coverage of the native multi-row center-field result.
+    m.def("_test_native_center_field", [](py::handle obj, const std::string& field_type) -> py::dict {
         NativeDoubleResult pending;
         int shape[21] = {};
         const char type = field_type.empty() ? 'B' : toupper(field_type[0]);

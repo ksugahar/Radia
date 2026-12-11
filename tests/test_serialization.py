@@ -182,16 +182,9 @@ class TestDataExport:
 
 		mag = radia.magnet_box([5, 10, 15], [20, 30, 40], [0, 0, 1])
 
-		# Try to get object properties (if available)
-		try:
-			# Some versions have ObjCenFld
-			info = radia.ObjCenFld(mag, 'inf')
-			if info is not None:
-				# Should return some information
-				pass
-		except:
-			# Not all versions have this function
-			pass
+		np.testing.assert_allclose(mag.center, [5, 10, 15])
+		assert len(radia.Field(mag, "b", mag.center)) == 3
+
 
 
 class TestMemoryManagement:
