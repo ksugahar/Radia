@@ -5784,10 +5784,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
             List of field values or [position, values] pairs
     )pbdoc");
 
-    // FldInt - Field integral
-    m.def("FldInt", [](int obj, const std::string& inf_fin,
-                       const std::string& field_id,
-                       const py::list& p1, const py::list& p2) -> py::object {
+    m.def("IntegrateField", [](int obj, std::string field,
+                               const py::list& p1, const py::list& p2) -> py::object {
         auto v1 = to_vector(p1.cast<py::object>());
         auto v2 = to_vector(p2.cast<py::object>());
         if (v1.size() != 3 || v2.size() != 3) {
@@ -5797,12 +5795,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
         NativeDoubleResult pending;
         int nf = 0;
 
-        char inf_cstr[16], id_cstr[16];
-        strncpy(inf_cstr, inf_fin.c_str(), 15);
-        strncpy(id_cstr, field_id.c_str(), 15);
-        inf_cstr[15] = id_cstr[15] = '\0';
-
-        check_error(RadFldInt(nullptr, &nf, obj, inf_cstr, id_cstr, v1.data(), v2.data()));
+        if (field.empty())
+            throw py::value_error("Integral field selector must include b or h");
+        for (std::size_t i = 0; i < field.size(); ++i) {
+            if (field[i] != 'b' && field[i] != 'h')
+                throw py::value_error("Integral field selector supports b and h with optional x, y or z");
+            if (i + 1 < field.size() &&
+                (field[i + 1] == 'x' || field[i + 1] == 'y' || field[i + 1] == 'z'))
+                ++i;
+        }
+        char finite_segment[] = "fin";
+        check_error(RadFldInt(nullptr, &nf, obj, finite_segment, field.data(),
+                              v1.data(), v2.data()));
         int columns = 0, rows = 0;
         const double* result = RadDoubleResultView(nf, &columns, &rows);
         if (nf > 0 && !result)
@@ -5818,20 +5822,20 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return out;
         }
     },
-    py::arg("obj"), py::arg("inf_fin"), py::arg("field_id"),
+    py::arg("obj"), py::arg("field"),
     py::arg("p1"), py::arg("p2"),
     R"pbdoc(
-        Compute field integral along line.
+        Integrate the requested B or H components over a finite segment.
 
         Args:
             obj: Object handle
-            inf_fin: "inf" for infinite line, "fin" for finite segment
-            field_id: Integral component ("ibx", "iby", "ibz", or "")
+            field: "b", "h", or components such as "bz" and "hx".
+                   Concatenate selectors to integrate multiple components.
             p1: Start point [x, y, z]
             p2: End point [x, y, z]
 
         Returns:
-            Field integral value(s) in Tesla*mm
+            Integrated B (T m) or H (A).
     )pbdoc");
 
     // ObjCenFld - Object center and field
