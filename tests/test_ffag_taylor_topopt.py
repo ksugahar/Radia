@@ -55,7 +55,7 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
     assert objective._response_group_indices(("R",)).tolist() == [1, 2, 3, 7, 8, 9]
     assert objective._response_group_indices(("normal_dipole", "T")).tolist() == [
         0, 4, 5, 6, 10, 11]
-    assert objective.group_max_band_ratio(objective.transform(raw), "R") == 0.0
+    assert objective._group_max_band_ratio(objective.transform(raw), "R") == 0.0
     assert jacobian.shape == (2 * first_rows, 10)
     np.testing.assert_allclose(jacobian[:first_rows, 5:], 0.0)
     np.testing.assert_allclose(jacobian[first_rows:, :5], 0.0)
@@ -171,7 +171,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
     captured.clear()
     response = np.r_[raw_a, raw_b]
     dipole_limit = (
-        objective.group_max_band_ratio(objective.transform(response),
+        objective._group_max_band_ratio(objective.transform(response),
                                        "normal_dipole") + 0.1)
     hierarchical = fusion.optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
         objective, source=source, charge_gram=object(), fes=fes,

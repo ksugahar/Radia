@@ -24,7 +24,7 @@ from radia.esrf_examples import (  # noqa: E402
     build_esrf_cubit_hdiv_iron,
     _build_esrf_fixed_magnetization_blocks,
     build_esrf_fixed_magnetization_source,
-    build_esrf_hdiv_iron,
+    _build_esrf_hdiv_iron,
     build_esrf_occ,
     _esrf_fixed_magnetization_coefficient,
     export_esrf_cubit_assets,
@@ -32,13 +32,13 @@ from radia.esrf_examples import (  # noqa: E402
     _get_esrf_cubit_mesh_policy,
     get_esrf_bh_table,
     _get_esrf_example_spec,
-    list_esrf_example_specs,
-    validate_esrf_radia_reference,
+    _list_esrf_example_specs,
+    _validate_esrf_radia_reference,
 )
 
 
 def test_all_seven_specs_are_source_identified_and_si_scaled():
-    specs = list_esrf_example_specs()
+    specs = _list_esrf_example_specs()
     assert [s.number for s in specs] == list(range(1, 8))
     assert [s.source_notebook for s in specs] == [f"Example#{i}.nb" for i in range(1, 8)]
     assert _get_esrf_example_spec(1).parameters_si["size_m"] == (MM, MM, MM)
@@ -264,15 +264,15 @@ def test_invalid_example_number_is_rejected():
 
 def test_hdiv_iron_removes_same_material_internal_interfaces():
     raw = build_esrf_occ(5, include_coils=False)["iron"]
-    normalized = build_esrf_hdiv_iron(5)
+    normalized = _build_esrf_hdiv_iron(5)
     assert len(list(raw.solids)) == 12
     assert len(list(normalized.solids)) == 1
     assert normalized.mass > 0.0
 
 
 def test_example5_hdiv_image_domain_is_exact_quarter():
-    full = build_esrf_hdiv_iron(5)
-    quarter = build_esrf_hdiv_iron(5, image="+x-z")
+    full = _build_esrf_hdiv_iron(5)
+    quarter = _build_esrf_hdiv_iron(5, image="+x-z")
     assert len(list(quarter.solids)) == 1
     assert quarter.mass == pytest.approx(0.25 * full.mass, rel=1.0e-9)
     vertices = np.asarray(
@@ -285,7 +285,7 @@ def test_example5_hdiv_image_domain_is_exact_quarter():
 
 def test_example5_cubit_hdiv_parts_preserve_exact_quarter_volume():
     partitioned = build_esrf_cubit_hdiv_iron(5, image="+x-z")
-    normalized = build_esrf_hdiv_iron(5, image="+x-z")
+    normalized = _build_esrf_hdiv_iron(5, image="+x-z")
     assert len(list(partitioned.solids)) == 6
     assert len(list(normalized.solids)) == 1
     assert partitioned.mass == pytest.approx(normalized.mass, rel=1.0e-12)
@@ -293,7 +293,7 @@ def test_example5_cubit_hdiv_parts_preserve_exact_quarter_volume():
 
 def test_hdiv_image_contract_rejects_unregistered_reductions():
     with pytest.raises(ValueError, match="example 5 only"):
-        build_esrf_hdiv_iron(6, image="+x-z")
+        _build_esrf_hdiv_iron(6, image="+x-z")
 
 
 @pytest.mark.parametrize("number", [3, 5, 6, 7])
@@ -323,13 +323,13 @@ def test_example7_bdm_pchip_reproduces_tabulated_knots():
 
 
 def test_example1_published_radia_field_vector():
-    result = validate_esrf_radia_reference(1)
+    result = _validate_esrf_radia_reference(1)
     assert result["passed"]
     assert result["max_abs_error_T"] < 1.0e-5
 
 
 def test_example2_coilbuilder_matches_native_racetrack_profile():
-    result = validate_esrf_radia_reference(2, n_points=31)
+    result = _validate_esrf_radia_reference(2, n_points=31)
     assert result["passed"]
     assert result["profile_relative_l2"] < 0.01
 
