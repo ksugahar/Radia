@@ -7,6 +7,7 @@ source_only = os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1"
 pytestmark = pytest.mark.skipif(source_only, reason="requires the native Radia extension")
 if not source_only:
     import radia
+    from radia import _radia_pybind as native
 
 
 @pytest.fixture(autouse=True)
@@ -41,10 +42,10 @@ def test_solve_rebuilds_interaction_after_structure_change(mutation):
         return
 
     radia.Solve(model, 1e-9, 200)
-    actual = radia.ObjM(target)["magnetization"][2]
+    actual = native._test_native_object_magnetization(target)["magnetization"][2]
     fresh = radia.ObjCnt([inner])
     radia.Solve(fresh, 1e-9, 200)
-    expected = radia.ObjM(target)["magnetization"][2]
+    expected = native._test_native_object_magnetization(target)["magnetization"][2]
     assert actual == pytest.approx(expected, rel=1e-7, abs=1e-8)
 
 
@@ -55,9 +56,9 @@ def test_solve_reuses_interaction_after_fixed_source_magnetization_change():
     source = radia.magnet_box([2, 0, 0], [1, 1, 1], [0, 0, 2e5])
     model = radia.ObjCnt([target, source])
     radia.Solve(model, 1e-9, 200)
-    original = radia.ObjM(target)["magnetization"][2]
+    original = native._test_native_object_magnetization(target)["magnetization"][2]
 
-    radia.ObjSetM(source, [0, 0, 4e5])
+    source.magnetization = [0, 0, 4e5]
     radia.Solve(model, 1e-9, 200)
     assert radia.GetSolveStats()["t_matrix_build"] == 0
-    assert radia.ObjM(target)["magnetization"][2] != pytest.approx(original)
+    assert native._test_native_object_magnetization(target)["magnetization"][2] != pytest.approx(original)

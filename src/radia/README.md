@@ -126,8 +126,7 @@ radia_obj = radia.Compound.FromMesh(
 )
 
 # 磁化を取得
-all_M = radia.ObjM(radia_obj)
-M_list = [m[1] for m in all_M]  # [[center, M], ...] から M を抽出
+M_list = radia_obj.magnetization
 M_avg_z = np.mean([m[2] for m in M_list])
 ```
 
@@ -135,7 +134,7 @@ M_avg_z = np.mean([m[2] for m in M_list])
 
 1. **1-indexed**: Radia の内部 `ObjPolyhdr` API は **1-indexed** の面定義を要求します (Python では `Hexahedron`/`Tetrahedron` を使用)
 2. **単位**: Radia always uses meters - 座標はメートル単位にする
-3. **ObjM の戻り値**: コンテナに対する `ObjM` は `[[center1, M1], [center2, M2], ...]` を返す
+3. **磁化と中心**: 磁化は `obj.magnetization`、各要素の中心は `obj.center` から取得する
 
 ### NGSolve Integration
 

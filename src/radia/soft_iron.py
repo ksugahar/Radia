@@ -159,8 +159,8 @@ class SoftIron:
         return radia.Field(obj, kind, points)
 
     def magnetization(self):
-        """Per-element magnetization ``[(center, [Mx,My,Mz]), ...]`` via ``radia.ObjM``."""
-        return radia.ObjM(self.container)
+        """Return each volume element center and magnetization vector."""
+        return [(element.center, element.magnetization) for element in self.container]
 
     def __repr__(self):
         mat = f"mu_r={self.mu_r}" if self.mu_r is not None else "bh_table=<%d pts>" % len(self.bh_table or [])
