@@ -2229,11 +2229,7 @@ def test_hybrid_vim_public_names_are_exported():
         "HDivMMMReducedSolution",
         "HDivMMMReducedModel",
         "NgsolveHDivMMMReduction",
-        "NgsolveHDivMMMResponseReduction",
-        "NgsolveBDMHDivMMMResponseReduction",
-        "PlanarHDivMMMReducedSolution",
-        "PlanarHDivMMMReducedModel",
-        "NgsolvePlanarHDivMMMResponseReduction",
+        "HDivMMMResponseReduction",
         "NgsolveHCurlCurlBasis",
         "NgsolveSurfaceOmegaBasis",
         "NgsolveMatrixToDense",
@@ -3215,7 +3211,7 @@ def test_ngsolve_hdiv_mmm_response_reduction_uses_multipole_training_ports():
     assert ports.count == 8
     assert ports.diagnostics()["degree_counts"] == {"1": 3, "2": 5}
     with ng.TaskManager():
-        reduced = vim.NgsolveBDMHDivMMMResponseReduction(
+        reduced = vim.HDivMMMResponseReduction(
             mesh,
             order=1,
             mu_r=1001.0,
@@ -3321,7 +3317,7 @@ def test_ngsolve_local_polynomial_hdiv_ports_are_training_only():
     with pytest.raises(ValueError, match="training-only"):
         vim.NgsolveHDivExternalFieldRHS(mesh, fes, np.eye(fes.ndof), ports)
     with pytest.raises(ValueError, match="training-only"):
-        vim.NgsolveHDivMMMResponseReduction(
+        vim.HDivMMMResponseReduction(
             mesh,
             fes,
             mu_r=1001.0,
@@ -3338,7 +3334,7 @@ def test_ngsolve_hdiv_response_reduction_records_local_polynomial_training():
     mesh = ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=2.0))
     ports = vim.NgsolveHDivLocalPolynomialTrainingPorts(mesh, max_degree=1)
     with ng.TaskManager():
-        reduced = vim.NgsolveBDMHDivMMMResponseReduction(
+        reduced = vim.HDivMMMResponseReduction(
             mesh,
             order=1,
             mu_r=1001.0,
@@ -3378,7 +3374,7 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
     assert ports.count == 4
     assert ports.diagnostics()["degree_counts"] == {"1": 2, "2": 2}
     with ng.TaskManager():
-        model = vim.NgsolvePlanarHDivMMMResponseReduction(
+        model = vim.HDivMMMResponseReduction(
             mesh,
             mu_r=1001.0,
             order=1,
@@ -3392,8 +3388,8 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
         solution = model.solve()
 
     generation = model.basis_generation
-    assert isinstance(model, vim.PlanarHDivMMMReducedModel)
-    assert isinstance(solution, vim.PlanarHDivMMMReducedSolution)
+    assert isinstance(model, vim.HDivMMMReducedModel)
+    assert isinstance(solution, vim.HDivMMMReducedSolution)
     assert model.body.rt is False
     assert model.diagnostics()["parent_family"] == "BDM"
     assert model.n_modes == 4
@@ -3415,7 +3411,7 @@ def test_ngsolve_planar_hdiv_response_reduction_preserves_corner_visible_fields(
 
     degree_three = vim.HarmonicPorts(mesh, max_degree=3)
     with pytest.raises(ValueError, match="order must be at least"):
-        vim.NgsolvePlanarHDivMMMResponseReduction(
+        vim.HDivMMMResponseReduction(
             mesh,
             mu_r=1001.0,
             body=model.body,

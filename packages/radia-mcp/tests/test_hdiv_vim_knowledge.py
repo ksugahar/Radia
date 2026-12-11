@@ -49,7 +49,7 @@ def test_hdiv_vim_knowledge_exposes_bdm_eddy_bubble_production_path():
     coupled = " ".join(get_hdiv_vim_documentation("eddy_bubble").split())
 
     assert "NgsolveBDMEddyBubbleVIM" in coupled
-    assert "NgsolveBDMHDivMMMResponseReduction" in coupled
+    assert "HDivMMMResponseReduction" in coupled
     assert 'parent_family="BDM"' in coupled
     assert "Only conductor faces touching air are SIBC faces" in coupled
     assert "eddy_flux_density(points)" in coupled

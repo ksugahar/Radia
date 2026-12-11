@@ -140,7 +140,7 @@ LANES: dict[str, MotorValidationLane] = {
             "not be inferred from the validated reduced rotor path."
         ),
         radia_path=(
-            "radia.vim.NgsolveHDivMMMResponseReduction + "
+            "radia.vim.HDivMMMResponseReduction + "
             "radia.vim.CoupleEddyBubbleHCurlBasisWithHDivMMM"
         ),
         best_for=(

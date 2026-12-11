@@ -83,7 +83,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         max_degree=args.harmonic_degree,
     )
     with ng.TaskManager():
-        model = vim.NgsolvePlanarHDivMMMResponseReduction(
+        model = vim.HDivMMMResponseReduction(
             mesh,
             mu_r=args.mu_r,
             order=args.order,
