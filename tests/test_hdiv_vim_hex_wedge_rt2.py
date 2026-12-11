@@ -1,7 +1,11 @@
-"""Fast public-pipeline regression for flat HEX/WEDGE BDM2 HDiv-VIM.
+"""Fast public-pipeline regression for flat HEX/WEDGE RT2 HDiv-VIM.
 
-The filename is a legacy label from before the NGSolve BDM/RT distinction was
-made explicit in Radia documentation.
+Use the production HDiv default, which is RT2 on the pinned NGSolve SDK.
+The hex has 108 DOFs. Each prism has 2 triangular faces with 6 DOFs each,
+3 quadrilateral faces with 9 each, and 30 interior DOFs. The two prisms
+share one quadrilateral face, so 2 * 69 - 9 = 129 DOFs. NGSolve commit
+e6c0186bde9c reduced the RT2 prism interior count from 36 to 30.
+A default switch to BDM2 would give 89 hex and 105 prism-mesh DOFs.
 """
 
 import radia
@@ -49,7 +53,7 @@ def _dense_demag(B, gram):
 
 @pytest.mark.parametrize(
     ("kind", "expected_fes_dofs", "expected_charge_dofs"),
-    [("hex", 108, 81), ("wedge", 141, 96)],
+    [("hex", 108, 81), ("wedge", 129, 96)],
 )
 def test_rt2_charge_solve_and_field_pipeline(kind, expected_fes_dofs,
                                              expected_charge_dofs):
