@@ -16,9 +16,9 @@ def _shoelace(uv):
 
 @pytest.fixture(scope="module")
 def short_fin():
-    from radia.fin_volume import _solve_fin_volume
+    from radia.fin_volume import solve_fin_volume
 
-    return _solve_fin_volume(FIXTURES / "beak_fin_short.step", frequency=222e3,
+    return solve_fin_volume(FIXTURES / "beak_fin_short.step", frequency=222e3,
                             sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
                             n_stations=7, lane_grading="uniform")
 
