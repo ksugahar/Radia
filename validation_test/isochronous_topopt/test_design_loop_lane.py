@@ -26,11 +26,8 @@ from netgen.occ import Cylinder, HalfSpace, OCCGeometry, Pnt, Vec, Z  # noqa: E4
 from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa: E402
 
 import radia  # noqa: E402
-from radia.isochronous_topopt import (  # noqa: E402
-    MU0, DensityAdjointVIM, HelmholtzFilter, density_to_s,
-    field_functional_load, gradient_pair_points, optimize_density,
-    orbit_arc_points, uniform_field_load, verify_design_iron_only,
-)
+from radia import MU0
+from radia.isochronous_topopt import DensityAdjointVIM, HelmholtzFilter, density_to_s, field_functional_load, gradient_pair_points, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only
 
 RESULTS = Path(__file__).with_name("results_design_loop_lane.json")
 
