@@ -10,6 +10,39 @@
 
 ### Python API migration
 
+- Naming phase 1 made 288 implementation names private and removed 78 unused names, including an orphaned supporting type.
+  - `radia.accelerator_field_validation` removed `compare_integrated_multipole_rows`, `longitudinal_reversal_symmetry`, `project_straight_quadrupole_symmetry`.
+  - `radia.analysis` removed `PEECAnalysisSolver.compute_loop_star_from_topology`, `UnifiedAnalysis.compute_wpt_coupling`.
+  - `radia.beam_curvilinear` removed `BishopRMFFrame.vector_components`.
+  - `radia.bem.sibc_hacapk` removed `dl_pair_singular_curved`, `sl_pair_singular_curved`.
+  - `radia.bem_sibc_solver` removed `compute_phi_inc_from_loop`.
+  - `radia.biot_savart` removed `biot_savart_coilbuilder`, `h_segments`.
+  - `radia.cohomology_cut` removed `CohomologyCutSolver.get_mesh`.
+  - `radia.coil_spec` removed `CoilSpec.from_dict`, `CoilSpec.from_json`.
+  - `radia.dielectric_solver` removed `DielectricSolver.compute_coupling_matrix`, `UnifiedSurfaceSolver.set_conductor_magnetic_coupling`.
+  - `radia.energy_play_model` removed `EnergyBasedPlayModel.reset_state`.
+  - `radia.esim_cell_problem` removed `BHCurveInterpolator.differential_mu`, `ESIMFiniteSlabSolver.get_dowell_ratio`.
+  - `radia.esim_coupled_solver` removed `ESIMCoupledSolver.compute_coil_field_on_workpiece`, `ESIMCoupledSolver.get_field_distribution`, `InductionHeatingCoil.compute_field_batch`, `InductionHeatingCoil.compute_tangential_field`.
+  - `radia.esim_multiport` removed `ESIMMultiportSolver.from_z_scalars`, `ESIMMultiportSolver.robin_coeffs`, `ESIMMultiportSolver.solve_dual`, `ESIMMultiportSolver.solve_primal`.
+  - `radia.esim_workpiece` removed `ESIMWorkpiece.get_panel_centers`, `ESIMWorkpiece.get_panel_normals`, `ESIMWorkpiece.update_all_impedances`.
+  - `radia.fasthenry_parser` removed `FastHenryParser.build_magnetic_objects`.
+  - `radia.fin_observables` removed `integrate_ngsolve_fin_impedance`, `integrate_ngsolve_fin_power`, `peec_fin_impedance_observables`.
+  - `radia.gmsh_post_export` removed `GmshPostExport.get_materials`.
+  - `radia.ih_thermal` removed `axisymmetrize_ht`, `scale_field_artifact`.
+  - `radia.ih_thermal_coupling` removed `ThermalQuadrature.native_config`.
+  - `radia.isochronous_topopt` removed `restore_projected_volume`.
+  - `radia.lanczos_reduction` removed `ACACircuitExtraction.compute_sparse_impedance`, `KANInverseLaplace.get_state_space`, `KANMaterialInterface.from_cole_cole`, `KANMaterialInterface.from_debye_relaxation`, `KANMaterialInterface.load_kan_model`, `LanczosReducer.truncate_lanczos`, `PRIMAWithKANMaterial.build_augmented_system`, `PRIMAWithKANMaterial.compute_impedance_with_kan`, `PRIMAWithKANMaterial.reduce_augmented_system`, `PRIMAWithKANMaterial.set_dielectric_material`, `PRIMAWithKANMaterial.simulate_transient`, `PyKANSurfaceImpedance.to_spice_pwl`, `PyKANSurfaceImpedance.to_verilog_a`, `RationalKrylovLC.auto_shifts_from_resonance`, `RationalKrylovLC.reduce_with_shifts`, `symmetrize_magnetic_block`.
+  - `radia.motor_hdiv` removed `HDivReducedMotor.source_field_cf`.
+  - `radia.ngsbem_eddy` removed `ShieldBEMSIBC.compute_A_scattered`.
+  - `radia.ngsbem_interface` removed `LoopStarTransform.transform_vector`, `NGBEMBridge.to_circuit_solver`.
+  - `radia.ngsbem_peec` removed `draw_loop_current`, `draw_star_charge`.
+  - `radia.panels.calc_common` removed `build_occ_ih_mesh_hole`, `build_occ_ih_mesh_simple`, `detect_outer_boundary`, `detect_symmetry`, `estimate_kelvin_maxh`, `write_surface_only_vol`.
+  - `radia.panels.panel_log` removed `panel_log_path`.
+  - `radia.peec_fin_topology` removed `build_hybrid_surface_topology_from_step`, `rings_from_filament_paths`.
+  - `radia.topology_optimization` removed `select_collaborative_element_batch`.
+  - `radia.urn.universal_relaxation_network` removed `AttentionURN.get_attention_weights`, `AttentionURN.get_basis_contributions`, `HierarchicalURN.forward_cascade`, `URNEnsemble.predict_interval`.
+  - `radia.veriloga_generator` removed `LowRankCouplingParams`, `VerilogAGenerator.generate_lowrank_mutual_L`, `VerilogAGenerator.generate_testbench`.
+
 | Previous Python entry | Replacement |
 |---|---|
 | `MatLin` | `LinearMaterial(mu_r, easy_axis=None)` |
