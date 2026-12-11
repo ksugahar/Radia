@@ -99,6 +99,12 @@ def run(maxh_m: float = 0.025, evrs_rank: int = 6) -> dict[str, object]:
         source = json.load(stream)
     with TEAM28_HCURL_FORCE_JSON.open("r", encoding="utf-8") as stream:
         hcurl_force = json.load(stream)
+    runtime = hcurl_force["runtime"]
+    platform_class = runtime.get("platform_class")
+    if platform_class is None and runtime.get("platform", "").startswith("Windows-"):
+        platform_class = "Windows"
+    if platform_class not in {"Windows", "Linux", "Darwin"}:
+        raise ValueError("Unknown platform provenance in the Team28 force record")
     with TEAM28_FAMILY_JSON.open("r", encoding="utf-8") as stream:
         family = json.load(stream)
     curves = _team28_curves(source, family)
@@ -200,7 +206,7 @@ def run(maxh_m: float = 0.025, evrs_rank: int = 6) -> dict[str, object]:
         "hcurl_vim_force_acceptance": {
             "result_file": TEAM28_HCURL_FORCE_JSON.name,
             "generated_at_utc": hcurl_force["generated_at_utc"],
-            "platform_class": hcurl_force["runtime"]["platform_class"],
+            "platform_class": platform_class,
             "mesh_case_count": len(hcurl_force["cases"]),
             "maximum_force_relative_error": hcurl_force[
                 "maximum_force_relative_error"

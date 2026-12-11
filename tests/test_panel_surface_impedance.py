@@ -122,10 +122,12 @@ def test_dense_and_hacapk_source_weighting_and_constant_reduction():
         scalar = solver.solve(source, .002+.003j, omega)
         hacapk_scalar = solver.solve_hacapk(source, .002+.003j, omega, tol=1e-11)
         np.testing.assert_allclose(hacapk_scalar['phi_vec'], scalar['phi_vec'], rtol=1e-9, atol=1e-9)
-        assert not np.iscomplexobj(solver._Minv_K)
-        cached = solver._Minv_K
-        solver.solve_hacapk(source, .003+.001j, omega*2, tol=1e-11)
-        assert solver._Minv_K is cached
+        mass_inverse = solver.M_inv
+        changed = solver.solve_hacapk(source, .003+.001j, omega*2, tol=1e-11)
+        changed_dense = solver.solve(source, .003+.001j, omega*2)
+        assert solver.M_inv is mass_inverse
+        np.testing.assert_allclose(changed['phi_vec'], changed_dense['phi_vec'],
+                                   rtol=1e-9, atol=1e-9)
         constant = solver.solve(source, PanelSurfaceImpedance(np.full(4, .002+.003j)), omega)
         np.testing.assert_allclose(scalar['phi_vec'], constant['phi_vec'], rtol=1e-12, atol=1e-12)
         assert scalar['P_density'] == pytest.approx(constant['P_density'], rel=1e-12)
