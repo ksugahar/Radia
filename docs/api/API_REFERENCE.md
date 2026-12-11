@@ -40,12 +40,12 @@ Complete reference for Radia Python API.
 ### HDiv-VIM Hexahedral Example
 
 ```python
-import radia as rad
+import radia
 import numpy as np
 import ngsolve as ng
 from radia.vim import soft_iron_box
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 MU_0 = 4 * np.pi * 1e-7
 cube_size = 1.0
@@ -56,16 +56,16 @@ iron = soft_iron_box(
     nsub=5,
 )
 
-ext = rad.ObjBckg(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
-grp = rad.ObjCnt([iron, ext])
+ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
+grp = radia.ObjCnt([iron, ext])
 with ng.TaskManager():
-    result = rad.Solve(grp)
+    result = radia.Solve(grp)
 ```
 
 ### Netgen Mesh Example (HDiv-VIM Workflow)
 
 ```python
-import radia as rad
+import radia
 
 # Import NGSolve BEFORE radia modules
 from netgen.occ import Box, Pnt, OCCGeometry
@@ -97,9 +97,9 @@ The following APIs have been removed from Radia. Calling them will raise an erro
 | Removed API | Date | Replacement | Reason |
 |-------------|------|-------------|--------|
 | `FldUnits()` | — | None needed | Radia always uses meters. No configuration needed. |
-| `RlxPre()`, `RlxMan()`, `RlxAuto()` | — | `rad.Solve(obj, prec, maxiter, method)` | Unified solver API |
-| `RlxUpdSrc()`, `SetRelaxSubInterval()` | — | `rad.Solve()` | Unified solver API |
-| `TrfMlt()`, `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `rad.Solve(image=...)` / `rad.BuildMatrix(image=...)` | Unified image symmetry parameter |
+| `RlxPre()`, `RlxMan()`, `RlxAuto()` | — | `radia.Solve(obj, prec, maxiter, method)` | Unified solver API |
+| `RlxUpdSrc()`, `SetRelaxSubInterval()` | — | `radia.Solve()` | Unified solver API |
+| `TrfMlt()`, `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `radia.Solve(image=...)` / `radia.BuildMatrix(image=...)` | Unified image symmetry parameter |
 | `CndLoop`, `CndRecBlock`, `CndLoopFromHelix`, `CplMagCreate`, `CplMagSolve`, `CplMagSetFrequency`, `CndHexahedron`, `CndWire`, `CndSpiral`, `MatSIBC` | 2026-02-13 | `PEECBuilder`; HDiv-VIM / reduced FEM for magnetic cores | Legacy PEEC conductor API |
 | `ObjDrwVTK()`, `exportGeometryToVTK()` | — | NGSolve WebGUI / `GmshPostExport` | Old VTK visualization removed |
 | `ObjDivMag()`, `ObjDivMagPln()`, `ObjCutMag()` | — | Netgen / Cubit | Mesh operations use external tools |
@@ -149,18 +149,18 @@ Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSol
 ### Simplified APIs (Recommended)
 
 ```python
-import radia as rad
+import radia
 
 # Tetrahedron: just provide 4 vertices (faces auto-generated)
 tet_vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0.5,0.289,0.816]]
-tetra = rad.ObjTetrahedron(tet_vertices, [0, 0, 1e6])
+tetra = radia.ObjTetrahedron(tet_vertices, [0, 0, 1e6])
 
 # Hexahedron: just provide 8 vertices (faces auto-generated)
 hex_vertices = [
     [-0.5,-0.5,-0.5], [0.5,-0.5,-0.5], [0.5,0.5,-0.5], [-0.5,0.5,-0.5],  # bottom
     [-0.5,-0.5,0.5], [0.5,-0.5,0.5], [0.5,0.5,0.5], [-0.5,0.5,0.5]       # top
 ]
-hexa = rad.ObjHexahedron(hex_vertices, [0, 0, 1e6])
+hexa = radia.ObjHexahedron(hex_vertices, [0, 0, 1e6])
 ```
 
 ### Face Topology Constants (for advanced usage)
@@ -182,7 +182,7 @@ from netgen_mesh_import import TETRA_FACES, HEX_FACES, WEDGE_FACES, PYRAMID_FACE
 ### ObjThckPgn - Thick Polygon (Extruded 2D)
 
 ```python
-obj = rad.ObjThckPgn(z_base, thickness, vertices_2d, axis, magnetization)
+obj = radia.ObjThckPgn(z_base, thickness, vertices_2d, axis, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -195,13 +195,13 @@ obj = rad.ObjThckPgn(z_base, thickness, vertices_2d, axis, magnetization)
 
 ```python
 polygon = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
-hex_elem = rad.ObjThckPgn(-0.5, 1.0, polygon, 'z', [0, 0, 0])
+hex_elem = radia.ObjThckPgn(-0.5, 1.0, polygon, 'z', [0, 0, 0])
 ```
 
 ### ObjTetrahedron - Tetrahedral Element (Recommended)
 
 ```python
-obj = rad.ObjTetrahedron(vertices, magnetization)
+obj = radia.ObjTetrahedron(vertices, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -213,10 +213,10 @@ Creates a tetrahedron with face topology auto-generated internally.
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0.5,0.289,0.816]]
-tet = rad.ObjTetrahedron(vertices, [0, 0, 1e6])
+tet = radia.ObjTetrahedron(vertices, [0, 0, 1e6])
 
 # Without magnetization (for soft magnetic materials)
-tet2 = rad.ObjTetrahedron(vertices)
+tet2 = radia.ObjTetrahedron(vertices)
 ```
 
 **Vertex ordering**:
@@ -226,7 +226,7 @@ tet2 = rad.ObjTetrahedron(vertices)
 ### ObjHexahedron - Hexahedral Element (Recommended)
 
 ```python
-obj = rad.ObjHexahedron(vertices, magnetization)
+obj = radia.ObjHexahedron(vertices, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -242,10 +242,10 @@ vertices = [
     [-s,-s,-s], [s,-s,-s], [s,s,-s], [-s,s,-s],  # bottom face
     [-s,-s,s], [s,-s,s], [s,s,s], [-s,s,s]        # top face
 ]
-hex_obj = rad.ObjHexahedron(vertices, [0, 0, 1e6])
+hex_obj = radia.ObjHexahedron(vertices, [0, 0, 1e6])
 
 # Without magnetization (for soft magnetic materials)
-hex2 = rad.ObjHexahedron(vertices)
+hex2 = radia.ObjHexahedron(vertices)
 ```
 
 **Vertex ordering**:
@@ -266,7 +266,7 @@ Top (v5-v8): directly above bottom vertices
 ### ObjPolyhdr - General Polyhedron
 
 ```python
-obj = rad.ObjPolyhdr(vertices, faces, magnetization)
+obj = radia.ObjPolyhdr(vertices, faces, magnetization)
 ```
 
 | Parameter | Type | Description |
@@ -279,14 +279,14 @@ Use dedicated constructors (`ObjTetrahedron`, `ObjHexahedron`, `ObjWedge`, `ObjP
 
 ```python
 vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0,0,1], [1,0,1], [0.5,0.866,1]]
-wedge = rad.ObjWedge(vertices, [0, 0, 1e6])
+wedge = radia.ObjWedge(vertices, [0, 0, 1e6])
 ```
 
 ### ObjBckg - Background Field (Callback)
 
 ```python
-field_src = rad.ObjBckg(lambda p: [Bx, By, Bz])  # Uniform field
-field_src = rad.ObjBckg(callback_function)        # Non-uniform field
+field_src = radia.ObjBckg(lambda p: [Bx, By, Bz])  # Uniform field
+field_src = radia.ObjBckg(callback_function)        # Non-uniform field
 ```
 
 The callback function receives a point `[x, y, z]` in current units and returns `[Bx, By, Bz]` in Tesla.
@@ -295,7 +295,7 @@ The callback function receives a point `[x, y, z]` in current units and returns 
 ```python
 MU_0 = 4 * np.pi * 1e-7
 H_ext = 50000  # A/m
-ext = rad.ObjBckg(lambda p: [0, 0, MU_0 * H_ext])  # B = mu_0 * H in Tesla
+ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * H_ext])  # B = mu_0 * H in Tesla
 ```
 
 **Non-uniform Background Field** (e.g., quadrupole):
@@ -305,7 +305,7 @@ def quadrupole_field(point):
     G = 10.0  # T/m gradient
     return [G * y, G * x, 0]
 
-ext = rad.ObjBckg(quadrupole_field)
+ext = radia.ObjBckg(quadrupole_field)
 ```
 
 **IMPORTANT**: The callback returns **B field in Tesla**, NOT H field in A/m.
@@ -313,13 +313,13 @@ ext = rad.ObjBckg(quadrupole_field)
 ### ObjCnt - Container
 
 ```python
-group = rad.ObjCnt([obj1, obj2, ...])
+group = radia.ObjCnt([obj1, obj2, ...])
 ```
 
 ### ObjArcCur - Arc/Circular Coil
 
 ```python
-coil = rad.ObjArcCur(center, radii, angles, height, n_sectors, j_azim)
+coil = radia.ObjArcCur(center, radii, angles, height, n_sectors, j_azim)
 ```
 
 | Parameter | Type | Description |
@@ -341,7 +341,7 @@ angles = [-np.pi, np.pi]  # Full circle
 height = 1.0  # 1mm height
 j_azim = 1000.0  # A/mm^2 (equivalent to 1000A total current)
 
-coil = rad.ObjArcCur(center, radii, angles, height, 100, j_azim)
+coil = radia.ObjArcCur(center, radii, angles, height, 100, j_azim)
 B = radia.Field(coil, 'b', [0, 0, 50])  # Field on axis at z=50mm
 ```
 
@@ -351,13 +351,13 @@ See [Elliptic Integral Formulas](#elliptic-integral-formulas-for-coils) for deta
 ### ObjRaceTrk - Racetrack Coil
 
 ```python
-coil = rad.ObjRaceTrk(center, radii, heights, current, n_segments)
+coil = radia.ObjRaceTrk(center, radii, heights, current, n_segments)
 ```
 
 ### ObjFlmCur - Filament Conductor (Line Current)
 
 ```python
-filament = rad.ObjFlmCur([[x1,y1,z1], [x2,y2,z2], ...], current)
+filament = radia.ObjFlmCur([[x1,y1,z1], [x2,y2,z2], ...], current)
 ```
 
 **Analytical Method**: Uses Biot-Savart law with closed-form solution.
@@ -369,31 +369,31 @@ filament = rad.ObjFlmCur([[x1,y1,z1], [x2,y2,z2], ...], current)
 ### MatLin - Linear Isotropic
 
 ```python
-mat = rad.MatLin(mu_r)  # relative permeability
-rad.MatApl(obj, mat)
+mat = radia.MatLin(mu_r)  # relative permeability
+radia.MatApl(obj, mat)
 ```
 
 ```python
 # Soft iron (mu_r = 1000)
-mat = rad.MatLin(1000)
-rad.MatApl(cube, mat)
+mat = radia.MatLin(1000)
+radia.MatApl(cube, mat)
 ```
 
 ### MatLin - Linear Anisotropic
 
 ```python
-mat = rad.MatLin([mu_r_par, mu_r_perp], [ex, ey, ez])
+mat = radia.MatLin([mu_r_par, mu_r_perp], [ex, ey, ez])
 ```
 
 ```python
 # Easy axis in z-direction
-mat = rad.MatLin([5000, 100], [0, 0, 1])
+mat = radia.MatLin([5000, 100], [0, 0, 1])
 ```
 
 ### MatSatIsoTab - Nonlinear (B-H Table)
 
 ```python
-mat = rad.MatSatIsoTab(BH_data)  # [[H, B], ...] in A/m and Tesla
+mat = radia.MatSatIsoTab(BH_data)  # [[H, B], ...] in A/m and Tesla
 ```
 
 **Input Format**: Industry-standard B-H curve (H in A/m, B in Tesla).
@@ -414,13 +414,13 @@ BH_DATA = [
     [100000.0, 2.1],
 ]
 
-mat = rad.MatSatIsoTab(BH_DATA)
+mat = radia.MatSatIsoTab(BH_DATA)
 ```
 
 ### MatSatIsoFrm - Nonlinear (Formula)
 
 ```python
-mat = rad.MatSatIsoFrm([ksi1, ms1], [ksi2, ms2], [ksi3, ms3])
+mat = radia.MatSatIsoFrm([ksi1, ms1], [ksi2, ms2], [ksi3, ms3])
 ```
 
 Formula: `M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)`
@@ -429,13 +429,13 @@ Formula: `M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)
 
 ```python
 # Steel37 (C<0.13%)
-mat = rad.MatSatIsoFrm([1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759])
+mat = radia.MatSatIsoFrm([1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759])
 ```
 
 ### MatApl - Apply Material
 
 ```python
-rad.MatApl(obj, material)
+radia.MatApl(obj, material)
 ```
 
 ---
@@ -445,7 +445,7 @@ rad.MatApl(obj, material)
 ### Solve - High-Level API (Recommended)
 
 ```python
-result = rad.Solve(obj, tolerance, max_iter, method=0)
+result = radia.Solve(obj, tolerance, max_iter, method=0)
 ```
 
 | Parameter | Type | Description |
@@ -464,8 +464,8 @@ result = rad.Solve(obj, tolerance, max_iter, method=0)
 
 | Model | Route | Call |
 |-------|-------|------|
-| Mesh-backed soft iron | FEEC HDiv-VIM with its symmetric CG policy | `rad.Solve(system)` |
-| Legacy C++ relaxation object | Dense LU | `rad.Solve(obj, 0.001, 100, 0)` |
+| Mesh-backed soft iron | FEEC HDiv-VIM with its symmetric CG policy | `radia.Solve(system)` |
+| Legacy C++ relaxation object | Dense LU | `radia.Solve(obj, 0.001, 100, 0)` |
 
 The old non-symmetric BiCGSTAB and HACApK relaxation methods were retired.
 HDiv-VIM owns its own matrix compression, preconditioner, and symmetric linear
@@ -492,14 +492,14 @@ This method provides fast Newton-Raphson convergence and matches industry-standa
 
 ### Solver Configuration
 
-`rad.SolverConfig` configures the retained nonlinear state used by the legacy
+`radia.SolverConfig` configures the retained nonlinear state used by the legacy
 C++ LU relaxation route. The convergence tolerance remains an argument of
-`rad.Solve`:
+`radia.Solve`:
 
 ```python
-import radia as rad
+import radia
 
-rad.SolverConfig(
+radia.SolverConfig(
     newton_method=True,
     newton_damping=True,
     newton_damping_max_iter=5,
@@ -507,7 +507,7 @@ rad.SolverConfig(
     relax_param=0.0,
     keep_magnetization=False,
 )
-rad.Solve(grp, 0.001, 100, 0)
+radia.Solve(grp, 0.001, 100, 0)
 ```
 
 HDiv-VIM, PEEC, and BEM own their compression, Krylov tolerance, and H-matrix
@@ -536,7 +536,7 @@ are not accepted here.
 ### GetSolverConfig
 
 ```python
-config = rad.GetSolverConfig()
+config = radia.GetSolverConfig()
 ```
 
 The returned dictionary contains the same retained nonlinear state:
@@ -555,7 +555,7 @@ The returned dictionary contains the same retained nonlinear state:
 | `hantila_relax` | float | Hantila under-relaxation |
 
 ```python
-config = rad.GetSolverConfig()
+config = radia.GetSolverConfig()
 print(config["relax_param"])
 print(config["newton_method"], config["newton_damping"])
 ```
@@ -589,10 +589,10 @@ TaskManager.
 ### GetSolveStats - Query Solve Statistics
 
 ```python
-stats = rad.GetSolveStats()
+stats = radia.GetSolveStats()
 ```
 
-Returns a dictionary after `rad.Solve()`:
+Returns a dictionary after `radia.Solve()`:
 
 | Key | Type | Description |
 |-----|------|-------------|
@@ -618,11 +618,11 @@ Returns a dictionary after `rad.Solve()`:
 Radia and NGSolve share the same TaskManager instance, so they coexist naturally:
 
 ```python
-import radia as rad
+import radia
 from ngsolve import *
 
 with TaskManager():
-    rad.Solve(grp)
+    radia.Solve(grp)
     V_op = LaplaceSL(j_trial.Trace() * ds) * j_test.Trace() * ds  # Also uses TaskManager
 ```
 
@@ -688,7 +688,7 @@ phi_batch = radia.Field(obj, 'phi', points)  # (3,) array of scalar potential
 ### ClassifyPoints - Point Classification (v1.3.16+)
 
 ```python
-result = rad.ClassifyPoints(obj, points, near_threshold=3.0)
+result = radia.ClassifyPoints(obj, points, near_threshold=3.0)
 ```
 
 Classifies evaluation points relative to mesh elements (for batch field computation).
@@ -706,24 +706,24 @@ Classifies evaluation points relative to mesh elements (for batch field computat
 
 ```python
 points = [[0, 0, 0], [0, 0, 0.1], [0, 0, 1.0]]
-result = rad.ClassifyPoints(magnet, points)
+result = radia.ClassifyPoints(magnet, points)
 # classification: [0, 1, 2] = [inside, near, far]
 ```
 
 ### FldLst - Field Along Line
 
 ```python
-field_list = rad.FldLst(obj, component, p1, p2, n_points, 'arg')
+field_list = radia.FldLst(obj, component, p1, p2, n_points, 'arg')
 ```
 
 ### ObjM - Get Magnetization
 
 ```python
-all_M = rad.ObjM(obj)  # Returns [[center, [Mx, My, Mz]], ...]
+all_M = radia.ObjM(obj)  # Returns [[center, [Mx, My, Mz]], ...]
 ```
 
 ```python
-all_M = rad.ObjM(container)
+all_M = radia.ObjM(container)
 M_list = [m[1] for m in all_M]
 M_avg_z = np.mean([m[2] for m in M_list])
 ```
@@ -804,7 +804,7 @@ for el in elements:
 
 ```python
 # 1. Import radia (includes FieldCoefficient CoefficientFunction)
-import radia as rad
+import radia
 
 # 2. Import ngsolve
 import ngsolve
@@ -889,13 +889,13 @@ B_cf.ClearCache()
 ### UtiDelAll - Clear Memory
 
 ```python
-rad.UtiDelAll()
+radia.UtiDelAll()
 ```
 
 ### UtiVer - Version
 
 ```python
-version = rad.UtiVer()
+version = radia.UtiVer()
 ```
 
 ---
@@ -1553,37 +1553,37 @@ P_magnetic = (omega * mu_0 * mu"_r / 2) * integral |H|^2 dV
 ### TrfTrsl - Translation
 
 ```python
-rad.TrfTrsl(obj, [dx, dy, dz])
+radia.TrfTrsl(obj, [dx, dy, dz])
 ```
 
 ### TrfRot - Rotation
 
 ```python
-rad.TrfRot(obj, [x, y, z], [nx, ny, nz], angle)
+radia.TrfRot(obj, [x, y, z], [nx, ny, nz], angle)
 ```
 
 ### TrfOrnt - Apply Transformation
 
 ```python
-rad.TrfOrnt(obj, trf)  # Apply transformation to orient object
+radia.TrfOrnt(obj, trf)  # Apply transformation to orient object
 ```
 
 ### Image Symmetry (IMA)
 
 IMA exploits mirror symmetry to reduce problem size. The `image=` parameter is
 supported by the current HDiv-VIM route and by the retained LU interaction-matrix
-route through `rad.Solve()` and `rad.BuildMatrix()`.
+route through `radia.Solve()` and `radia.BuildMatrix()`.
 
 **Note**: The old API (`TrfMlt`, `SetIMASymmetry`, `BuildIMAMatrix`, `PreRelax`, `Image`) has been
 removed (2026-01-31). Use the unified `image=` parameter instead.
 
 ```python
 # Quarter model: x-mirror (symmetric) + z-mirror (antisymmetric)
-rad.Solve(container, image='+x-z')
+radia.Solve(container, image='+x-z')
 
 # Pre-build matrix with IMA (for inspection)
-handle = rad.BuildMatrix(model, image='+x-z')
-matrix, dof = rad.GetInteractMatrix(handle)
+handle = radia.BuildMatrix(model, image='+x-z')
+matrix, dof = radia.GetInteractMatrix(handle)
 ```
 
 **IMA Sign Selection Policy**:
@@ -1669,11 +1669,11 @@ Radia always uses SI units (meters) internally.
 With the new SI internal units, the Maxwell relation `B = curl(A)` is satisfied without any unit conversion:
 
 ```python
-import radia as rad
+import radia
 import numpy as np
 
 # Create magnet
-magnet = rad.ObjRecMag([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
+magnet = radia.ObjRecMag([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
 
 # Get fields
 point = [0.05, 0.03, 0.04]
@@ -1746,7 +1746,7 @@ For coils with finite cross-section (radial width and height), Radia uses Gaussi
 ## Analytical Magnet Classes (Python)
 
 The `radia.analytical_magnet` module provides pure Python analytical field computation classes for use as background field sources. These are independent of Radia's C++ solver and can be used for:
-- Background field computation with `rad.ObjBckgCF()`
+- Background field computation with `radia.ObjBckgCF()`
 - Standalone field calculations
 - Verification and validation
 
@@ -1797,7 +1797,7 @@ B = loop.get_B([0, 0, 25])
 ### Use as Background Field Source
 
 ```python
-import radia as rad
+import radia
 from radia.analytical_magnet import CuboidMagnet
 
 # Define permanent magnet as background field
@@ -1808,15 +1808,15 @@ pm = CuboidMagnet(
 )
 
 # Create Radia background field object
-bkg = rad.ObjBckgCF(pm)  # Uses pm.__call__() which returns get_B()
+bkg = radia.ObjBckgCF(pm)  # Uses pm.__call__() which returns get_B()
 
 # Create mesh-backed soft iron to solve
 from radia.vim import soft_iron_box
 iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.04, 0.04, 0.02), mu_r=1000.0, nsub=4)
 
-grp = rad.ObjCnt([iron, bkg])
-rad.Solve(grp)
+grp = radia.ObjCnt([iron, bkg])
+radia.Solve(grp)
 ```
 
 ### Vector Potential Verification

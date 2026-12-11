@@ -9,7 +9,7 @@ converted to H field internally.
 
 import numpy as np
 import ngsolve as ng
-import radia as rd
+import radia
 from radia.vim import soft_iron_box
 
 mm = 1e-3  # 1 mm in meters
@@ -32,7 +32,7 @@ print("\n[Test 1] Quadrupole Background Field (ObjBckg)")
 print("-" * 70)
 
 def quadrupole_field_callback(gradient):
-	"""Create quadrupole field callback for rd.ObjBckg.
+	"""Create quadrupole field callback for radia.ObjBckg.
 
 	Returns a callable(pos) -> [Bx, By, Bz] in Tesla.
 	"""
@@ -52,7 +52,7 @@ def quadrupole_field_callback(gradient):
 	return field
 
 quad_field = quadrupole_field_callback(gradient)
-bckg_cf = rd.ObjBckg(quad_field)
+bckg_cf = radia.ObjBckg(quad_field)
 print("  ObjBckg created with quadrupole field")
 
 # ============================================================================
@@ -69,7 +69,7 @@ cube = soft_iron_box(
 print(f"  Created {size/mm:.0f}x{size/mm:.0f}x{size/mm:.0f} mm HDiv-VIM soft-iron cube")
 
 # Create container with cube and background field
-container = rd.ObjCnt([cube, bckg_cf])
+container = radia.ObjCnt([cube, bckg_cf])
 print("  Container created with cube + ObjBckg")
 
 # ============================================================================
@@ -81,7 +81,7 @@ print("-" * 70)
 
 print("  Solving...")
 with ng.TaskManager():
-	solve_result = rd.Solve(container)
+	solve_result = radia.Solve(container)
 n_iter = int(solve_result['iters'])
 print(f"  Solve result: HDiv-VIM iterations={n_iter}")
 print("  [OK] Solution converged (the HDiv-VIM solver fails loudly otherwise)")
@@ -115,8 +115,8 @@ print("-" * 160)
 
 for pt in test_points:
 	# Get Radia fields
-	B_radia = rd.Field(container, 'b', pt)
-	H_radia = rd.Field(container, 'h', pt)
+	B_radia = radia.Field(container, 'b', pt)
+	H_radia = radia.Field(container, 'h', pt)
 
 	# Analytical quadrupole field (background only, ignoring stray field from cube)
 	# Positions already in meters (Radia always uses meters)
@@ -161,8 +161,8 @@ bh_test_points = [
 
 all_ok = True
 for pt in bh_test_points:
-	B = rd.Field(container, 'b', pt)
-	H = rd.Field(container, 'h', pt)
+	B = radia.Field(container, 'b', pt)
+	H = radia.Field(container, 'h', pt)
 	pt_mm_str = str([round(p/mm) for p in pt])
 
 	print(f"\n  At {pt_mm_str} mm:")
@@ -201,4 +201,4 @@ print("\n" + "=" * 70)
 print("Test Complete")
 print("=" * 70)
 
-rd.UtiDelAll()
+radia.UtiDelAll()

@@ -45,7 +45,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from pathlib import Path
-import radia as rad
+import radia
 from radia.hysteresis_io import load_hdf5, build_shape_functions
 
 MU_0 = 4 * np.pi * 1e-7
@@ -65,11 +65,11 @@ def main():
     K = len(eta)
     print(f"  K = {K} Play operators, B_sat = {max(np.abs(BMax)):.3f} T")
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     tables_py = [(t[0].tolist(), t[1].tolist()) for t in f_tables]
-    mat = rad.MatPlayHysteresis(K, list(eta), tables_py)
+    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
 
-    nu_rev = rad.MatHysGetNuRev(mat)
+    nu_rev = radia.MatHysGetNuRev(mat)
     print(f"  Radia computed nu_rev = {nu_rev:.4e} A/m/T  (mu_rev = {1/(nu_rev*MU_0):.1f})")
 
     # =================================================================
@@ -89,17 +89,17 @@ def main():
     # explicit (nu_rev * B + H_irr).
     H_play_form = np.zeros(n)
     H_energy_form = np.zeros(n)
-    rad.UtiDelAll()
-    mat = rad.MatPlayHysteresis(K, list(eta), tables_py)
+    radia.UtiDelAll()
+    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
     for i, B in enumerate(B_traj):
         # Play inverse: H_target = ? we need Forward(B). Use the equivalence
         # H = nu_rev * B + H_irr(B). MatHysIrreversible gives H_irr.
-        H_irr = rad.MatHysIrreversible(mat, [float(B), 0.0, 0.0])
+        H_irr = radia.MatHysIrreversible(mat, [float(B), 0.0, 0.0])
         H_irr_x = float(H_irr[0])
         H_play_form[i] = nu_rev * B + H_irr_x       # rev/irrev assembly
         H_energy_form[i] = H_irr_x + nu_rev * B     # same thing, different order
         # Also commit to advance Play state
-        rad.MatHysCommitState(mat)
+        radia.MatHysCommitState(mat)
 
     err_fwd = np.abs(H_play_form - H_energy_form)
     print(f"  Sinusoidal B sweep, n={n}, Bm={Bm} T")
@@ -112,20 +112,20 @@ def main():
     Hm = 2500.0
     H_traj = Hm * np.sin(np.linspace(0, 4 * np.pi, n))
 
-    rad.UtiDelAll()
-    mat = rad.MatPlayHysteresis(K, list(eta), tables_py)
+    radia.UtiDelAll()
+    mat = radia.MatPlayHysteresis(K, list(eta), tables_py)
     B_inv = np.zeros(n)
     H_irr_traj = np.zeros(n)
     nu_rev_check = np.zeros(n)  # should be constant
     t0 = time.perf_counter()
     for i, H in enumerate(H_traj):
-        Mv = rad.MatMvsH(mat, 'm', [float(H), 0.0, 0.0])
-        rad.MatHysCommitState(mat)
+        Mv = radia.MatMvsH(mat, 'm', [float(H), 0.0, 0.0])
+        radia.MatHysCommitState(mat)
         B_inv[i] = MU_0 * (H + float(Mv[0]))
         # After commit, query Hantila quantities
-        H_irr_v = rad.MatHysIrreversible(mat, [float(B_inv[i]), 0.0, 0.0])
+        H_irr_v = radia.MatHysIrreversible(mat, [float(B_inv[i]), 0.0, 0.0])
         H_irr_traj[i] = float(H_irr_v[0])
-        nu_rev_check[i] = rad.MatHysGetNuRev(mat)
+        nu_rev_check[i] = radia.MatHysGetNuRev(mat)
     t_inverse = time.perf_counter() - t0
 
     print(f"  H sweep Hm={Hm} A/m, n={n}")

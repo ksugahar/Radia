@@ -25,7 +25,7 @@ cross-check in private-runtime-path):
 """
 
 import math
-import radia as rad
+import radia
 
 MU0 = 4.0e-7 * math.pi
 
@@ -70,7 +70,7 @@ def circular_loop(center, radius, current, axis="z", nseg=48):
         raise ValueError("axis must be 'x', 'y' or 'z'")
     if nseg < 3:
         raise ValueError("nseg must be >= 3")
-    return rad.ObjFlmCur(_loop_points(center, radius, axis, nseg), current)
+    return radia.ObjFlmCur(_loop_points(center, radius, axis, nseg), current)
 
 
 def helmholtz_pair(center, radius, current, axis="z", nseg=48):
@@ -93,9 +93,9 @@ def helmholtz_pair(center, radius, current, axis="z", nseg=48):
     ia = _IA[axis]
     c0 = list(center); c0[ia] = center[ia] - 0.5 * radius
     c1 = list(center); c1[ia] = center[ia] + 0.5 * radius
-    return rad.ObjCnt([
-        rad.ObjFlmCur(_loop_points(c0, radius, axis, nseg), current),
-        rad.ObjFlmCur(_loop_points(c1, radius, axis, nseg), current),
+    return radia.ObjCnt([
+        radia.ObjFlmCur(_loop_points(c0, radius, axis, nseg), current),
+        radia.ObjFlmCur(_loop_points(c1, radius, axis, nseg), current),
     ])
 
 
@@ -128,8 +128,8 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
         frac = 0.0 if nturns == 1 else (k / (nturns - 1) - 0.5)
         c = list(center)
         c[ia] = center[ia] + frac * length
-        loops.append(rad.ObjFlmCur(_loop_points(c, radius, axis, nseg), current))
-    return rad.ObjCnt(loops)
+        loops.append(radia.ObjFlmCur(_loop_points(c, radius, axis, nseg), current))
+    return radia.ObjCnt(loops)
 
 
 def loop_axial_field(radius, current, z):

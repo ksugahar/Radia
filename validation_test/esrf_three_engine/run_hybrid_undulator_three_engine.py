@@ -76,7 +76,7 @@ SOURCE_OVERLAY = _configure_source_overlay()
 
 import ngsolve as ng
 import numpy as np
-import radia as rad
+import radia
 
 from radia import vim
 from radia.electromagnet_validation import (
@@ -730,7 +730,7 @@ def main(argv: list[str] | None = None) -> int:
         "python": sys.version,
         "peak_process_memory_mb": _process_peak_memory_mb(),
         "radia_version": importlib.metadata.version("radia"),
-        "radia_module": str(Path(rad.__file__).resolve()),
+        "radia_module": str(Path(radia.__file__).resolve()),
         "source_overlay": None if SOURCE_OVERLAY is None else str(SOURCE_OVERLAY),
         "implementation_paths": implementation_paths,
         "runtime_identity": runtime_identity,

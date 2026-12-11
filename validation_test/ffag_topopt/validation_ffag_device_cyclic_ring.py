@@ -81,7 +81,7 @@ def _public(run):
 
 def run_validation(args):
     import ngsolve as ng
-    import radia as rad
+    import radia
     import radia.vim as vim
     from device_scale import checked_inputs
     from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
@@ -106,16 +106,16 @@ def run_validation(args):
     with ng.TaskManager():
         ring, cell = ng.Mesh(str(paths["ring"])), ng.Mesh(str(paths["cell"]))
         external = ng.CF((0.0, 0.0, args.applied_field_am))
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_ring = vim.Solve(ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps, tol=args.solve_tol)
         cpu_ring_mz = _mean_mz(cpu_ring, ring)
         cpu_ring_h = np.asarray(vim.FieldFromSolution(cpu_ring, probes, algorithm="direct"), float)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_cell = vim.Solve(cell, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order, image_cyclic=args.fold,
                              gram_eps=args.gram_eps, tol=args.solve_tol)
         cpu_cell_mz = _mean_mz(cpu_cell, cell)
         cpu_cell_x = np.asarray(cpu_cell["_m_coefficients"], dtype=float)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cpu_saturating = vim.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=external, order=args.hdiv_order, gram_eps=args.gram_eps,
                                    tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_saturating_mz = _mean_mz(cpu_saturating, ring)

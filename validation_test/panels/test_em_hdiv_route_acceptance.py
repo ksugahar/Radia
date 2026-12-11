@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 PANELS = REPO / "src" / "radia" / "panels"
 SAMPLE_BH = PANELS / "samples" / "em_sample_bh.txt"
 
-rad = pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 ngsolve = pytest.importorskip("ngsolve")
 if str(PANELS) not in sys.path:
     sys.path.insert(0, str(PANELS))
@@ -86,14 +86,14 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     import radia.vim as vim
     import importlib.util
 
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     spec = importlib.util.spec_from_file_location("acceptance_coil", coil)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    source = rad.ObjCnt(module.build_coil().to_radia())
+    source = radia.ObjCnt(module.build_coil().to_radia())
     mesh = ngsolve.Mesh(str(vol))
     with ngsolve.TaskManager():
-        direct = vim.Solve(mesh, H_ext=rad.FieldCoefficient(source, "h"), bh_table=bh_table)
+        direct = vim.Solve(mesh, H_ext=radia.FieldCoefficient(source, "h"), bh_table=bh_table)
     assert np.allclose(result["M_avg"], direct["M_avg"], rtol=1e-9, atol=1e-6)
     assert result["iterations"] == int(direct["iters"])
     # Both final residuals are the solver's own and meet its tolerance; at
@@ -103,6 +103,6 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
 
     # Physical check: the magnetized block raises the coil's field at the
     # loop centre, which lies on the block axis just below it.
-    coil_only = np.linalg.norm(rad.Field(source, "b", [0.0, 0.0, 0.0]))
+    coil_only = np.linalg.norm(radia.Field(source, "b", [0.0, 0.0, 0.0]))
     assert result["B_center_mag"] > coil_only
-    rad.UtiDelAll()
+    radia.UtiDelAll()

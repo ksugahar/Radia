@@ -157,7 +157,7 @@ def build_radia_coil_source(number: int) -> tuple[int, dict[str, object]]:
     The returned Radia container is consumed unchanged by HDiv, HCurl, and
     mixed-Omega.  It deliberately has no volume mesh counterpart.
     """
-    import radia as rad
+    import radia
 
     from radia.esrf_examples import build_esrf_coils
 
@@ -190,7 +190,7 @@ def build_radia_coil_source(number: int) -> tuple[int, dict[str, object]]:
                 "radia_object_count": int(len(created)),
             }
         )
-    return rad.ObjCnt(objects), {
+    return radia.ObjCnt(objects), {
         "authority": f"ESRF Example {case.number} CoilBuilder solid-current paths",
         "case": int(case.number),
         "source_is_meshed": False,

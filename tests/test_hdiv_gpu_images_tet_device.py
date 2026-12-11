@@ -574,9 +574,9 @@ def _cpu_equation(path, order, curve_order, terms, rhs):
 
 def _cpu_solve(path, order, curve_order, **kw):
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia import vim
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     from radia.mesh_curve import load_vol
     with ng.TaskManager():
         mesh = load_vol(path)
@@ -624,9 +624,9 @@ def _device_means(device, state):
 def _ring_means(path, count, order, **kw):
     """The mean over the rotated copies of one CPU solve of the explicit ring, and the largest distance of a copy from that mean."""
     import ngsolve as ng
-    import radia as rad
+    import radia
     from radia.vim import _solve
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         result = _solve.hdiv_demag_solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **kw)

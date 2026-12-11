@@ -54,8 +54,8 @@ body:
       description: Minimal code example or steps to reproduce the bug.
       render: python
       placeholder: |
-        import radia as rad
-        rad.UtiDelAll()
+        import radia
+        radia.UtiDelAll()
         # ... minimal reproduction
     validations:
       required: true

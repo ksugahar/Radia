@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("ngsolve")
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 import radia.vim as vim  # noqa: E402
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
@@ -43,7 +43,7 @@ def _offset_box(n=2):
 
 
 def _mean_magnetization(image_masks, image_signs, image_rot_angle, *, order=1):
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = _offset_box()
         fes = ng.HDiv(mesh, order=int(order))
@@ -111,7 +111,7 @@ def test_length_mismatch_is_rejected():
 
 
 def test_solve_cyclic_alternating_requires_even_pole_count():
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         mesh = _offset_box()
         with pytest.raises(ValueError) as excinfo:

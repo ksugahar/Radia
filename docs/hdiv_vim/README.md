@@ -77,19 +77,19 @@ it never silently replaces the scalable H-matrix backend.
 ## Live API
 
 ```python
-import radia as rad
+import radia
 import radia.vim as vim
 
 iron = vim.MeshSoftIron(mesh, mu_r=1000)
-model = rad.ObjCnt([iron, source])
-result = rad.Solve(model, 1e-3, 100, 2, demag_backend="hdiv")
+model = radia.ObjCnt([iron, source])
+result = radia.Solve(model, 1e-3, 100, 2, demag_backend="hdiv")
 field = radia.Field(model, "b", [0, 0, 0.02])
 ```
 
 For direct VIM use, call `radia.vim.Solve(mesh, mu_r=... | bh_table=...,
 H_ext=..., image=...)`.
 
-`rad.Solve` also accepts a container with multiple independently registered
+`radia.Solve` also accepts a container with multiple independently registered
 `vim.MeshSoftIron` bodies.  Eligible pure TET/HEX/WEDGE bodies dispatch through
 `vim.SolveCoupled`; each body keeps its own HDiv normal trace, and `radia.Field` on
 the top container sums all persistent C++ BDM1/BDM2 fields plus ordinary Radia
@@ -516,7 +516,7 @@ host (`development/build host` or `compute-host`).  Required HDiv gates:
 - nonlinear BH convergence metadata;
 - image symmetry checked against an explicitly mirrored full model on truly
   symmetric meshes;
-- `radia.Field` after `rad.Solve(..., demag_backend="hdiv")`;
+- `radia.Field` after `radia.Solve(..., demag_backend="hdiv")`;
 - persistent-field direct/tree accuracy and scaling through
   `validation_test/feec/bench_hdiv_field_evaluator_scaling.py` on an idle
   compute host;

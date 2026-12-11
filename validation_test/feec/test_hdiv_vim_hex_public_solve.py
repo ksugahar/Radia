@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("ngsolve")
-import radia as rad  # noqa: E402
+import radia  # noqa: E402
 import ngsolve as ng  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
@@ -123,59 +123,59 @@ def test_vim_solve_wedge_linear():
 
 
 def test_rad_solve_demag_backend_hdiv_on_hex():
-    """The wrapper path: rad.Solve(demag_backend='hdiv') on a HEX soft_iron routes through _solve_via_hdiv
+    """The wrapper path: radia.Solve(demag_backend='hdiv') on a HEX soft_iron routes through _solve_via_hdiv
     -> vim.Solve and SOLVES (no TET-only raise), writing per-element M back to the iron handles."""
-    rad.UtiDelAll()
+    radia.UtiDelAll()
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(4), mu_r=MU_R)
-    src = rad.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
-    top = rad.ObjCnt([iron, src])
+    src = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
+    top = radia.ObjCnt([iron, src])
     with ng.TaskManager():
-        rad.Solve(top, 1e-6, 3000, 0, demag_backend="hdiv")    # explicit hdiv on hex -> now solves
-    M = np.array([m for (_c, m) in rad.ObjM(iron)], float)             # hdiv-solved M written back via ObjSetM
+        radia.Solve(top, 1e-6, 3000, 0, demag_backend="hdiv")    # explicit hdiv on hex -> now solves
+    M = np.array([m for (_c, m) in radia.ObjM(iron)], float)             # hdiv-solved M written back via ObjSetM
     assert M.shape[0] == 64, f"expected 64 hex, got {M.shape[0]}"
     mz = float(M[:, 2].mean())
     assert mz > 1e2, f"hdiv-solved hex Mz not substantial: {mz}"       # mu_r=100, H0=1000 -> Mz ~3400
     assert abs(float(M[:, 0].mean())) < 1e-2 * mz and abs(float(M[:, 1].mean())) < 1e-2 * mz
-    rad.UtiDelAll()
+    radia.UtiDelAll()
 
 
 def test_rad_solve_auto_on_hex_uses_hdiv():
-    """The wrapper path with the production default: rad.Solve(auto) on HEX MeshSoftIron returns the
+    """The wrapper path with the production default: radia.Solve(auto) on HEX MeshSoftIron returns the
     HDiv-VIM result dict and writes per-element M back."""
-    rad.UtiDelAll()
-    rad.set_demag_backend("auto")
+    radia.UtiDelAll()
+    radia.set_demag_backend("auto")
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(3), mu_r=MU_R)
-    src = rad.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
-    top = rad.ObjCnt([iron, src])
+    src = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
+    top = radia.ObjCnt([iron, src])
     with ng.TaskManager():
-        res = rad.Solve(top, 1e-6, 3000, 0)
+        res = radia.Solve(top, 1e-6, 3000, 0)
 
     assert isinstance(res, dict), type(res)
     assert res["n_el"] == 27
     assert res["order"] == 1
-    M = np.array([m for (_c, m) in rad.ObjM(iron)], float)
+    M = np.array([m for (_c, m) in radia.ObjM(iron)], float)
     assert M.shape[0] == 27
     assert float(M[:, 2].mean()) > 1e2
-    rad.UtiDelAll()
-    rad.set_demag_backend("auto")
+    radia.UtiDelAll()
+    radia.set_demag_backend("auto")
 
 
 def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     """The user-intent bridge must not collapse an RT2 request back to RT1."""
-    rad.UtiDelAll()
-    rad.set_demag_backend("auto")
+    radia.UtiDelAll()
+    radia.set_demag_backend("auto")
     with ng.TaskManager():
         iron = MeshSoftIron(_cube(2), mu_r=MU_R, order=2)
-    src = rad.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
-    top = rad.ObjCnt([iron, src])
+    src = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
+    top = radia.ObjCnt([iron, src])
     with ng.TaskManager():
-        res = rad.Solve(top, 1e-7, 3000, 0)
+        res = radia.Solve(top, 1e-7, 3000, 0)
 
     assert res["order"] == 2
     assert res["n_el"] == 8
     assert np.isfinite(res["M_avg"]).all()
     assert float(res["M_avg"][2]) > 1e2
-    rad.UtiDelAll()
-    rad.set_demag_backend("auto")
+    radia.UtiDelAll()
+    radia.set_demag_backend("auto")

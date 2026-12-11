@@ -87,7 +87,7 @@ MU0 = 4.0e-7 * np.pi
 
 
 class PlayHysteresisMaterial:
-    """rad.MatPlayHysteresis-backed material implementing the duck-typed protocol.
+    """radia.MatPlayHysteresis-backed material implementing the duck-typed protocol.
 
     ONE C++ handle serves every element: the committed states live Python-side
     (one flat array per element, from MatHysSaveState) and are restored into
@@ -101,15 +101,15 @@ class PlayHysteresisMaterial:
     permanent_magnet_level = 3
 
     def __init__(self, K, eta, f_k_tables):
-        import radia as rad
-        self._rad = rad
+        import radia
+        self._rad = radia
         self._eta = np.asarray(eta, float).copy()
         # Valid |B| range = the smallest shape-function table extent: the eta=0 operator sees
         # |p_0| = |B| directly, and every f_k is EXTRAPOLATED beyond its table's largest r.
         self._r_max = float(min(np.max(np.asarray(r, float)) for r, _ in f_k_tables))
-        self._h = rad.MatPlayHysteresis(int(K), self._eta, f_k_tables)
-        self._nu_rev = float(rad.MatHysGetNuRev(self._h))
-        self._virgin = np.asarray(rad.MatHysSaveState(self._h), float).copy()
+        self._h = radia.MatPlayHysteresis(int(K), self._eta, f_k_tables)
+        self._nu_rev = float(radia.MatHysGetNuRev(self._h))
+        self._virgin = np.asarray(radia.MatHysSaveState(self._h), float).copy()
 
     @property
     def nu_rev(self):

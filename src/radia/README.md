@@ -23,7 +23,7 @@ Imports Nastran mesh files (.bdf, .nas, .dat) and creates Radia geometry.
 **Usage:**
 ```python
 from nastran_mesh_import import create_radia_from_nastran
-import radia as rad
+import radia
 
 # Radia always uses meters
 
@@ -36,8 +36,8 @@ mag_obj = create_radia_from_nastran(
 )
 
 # Apply material
-mat = rad.MatSatIsoFrm([20000, 2], [0.1, 2], [0.1, 2])
-rad.MatApl(mag_obj, mat)
+mat = radia.MatSatIsoFrm([20000, 2], [0.1, 2], [0.1, 2])
+radia.MatApl(mag_obj, mat)
 ```
 
 **CTRIA3 Surface Meshes:**
@@ -78,10 +78,10 @@ from netgen_mesh_import import (
 v1.4.0以降、`ObjTetrahedron` を使用すると面定義を省略できます。
 
 ```python
-import radia as rad
+import radia
 import numpy as np
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 # Radia always uses meters (メートル単位)
 
 # 四面体の頂点座標 (メートル単位)
@@ -93,12 +93,12 @@ vertices = [
 ]
 
 # 四面体オブジェクトを作成 (面は自動生成)
-obj = rad.ObjTetrahedron(vertices, [0, 0, 0])
+obj = radia.ObjTetrahedron(vertices, [0, 0, 0])
 
 # 材料を適用
 chi = 999  # mu_r = 1000
-mat = rad.MatLin(chi)
-rad.MatApl(obj, mat)
+mat = radia.MatLin(chi)
+radia.MatApl(obj, mat)
 ```
 
 **Note:** 内部的には `TETRA_FACES = [[1,3,2], [1,2,4], [2,3,4], [3,1,4]]` が自動的に適用されます。
@@ -109,9 +109,9 @@ rad.MatApl(obj, mat)
 from netgen.occ import Box, Pnt, OCCGeometry
 from ngsolve import Mesh
 from netgen_mesh_import import netgen_mesh_to_radia
-import radia as rad
+import radia
 
-rad.UtiDelAll()
+radia.UtiDelAll()
 
 # Netgen でメッシュを生成
 cube = Box(Pnt(-0.5, -0.5, -0.5), Pnt(0.5, 0.5, 0.5))
@@ -128,7 +128,7 @@ radia_obj = netgen_mesh_to_radia(
 )
 
 # 磁化を取得
-all_M = rad.ObjM(radia_obj)
+all_M = radia.ObjM(radia_obj)
 M_list = [m[1] for m in all_M]  # [[center, M], ...] から M を抽出
 M_avg_z = np.mean([m[2] for m in M_list])
 ```
@@ -157,14 +157,14 @@ High-performance NGSolve CoefficientFunction wrappers for Radia magnetostatics f
 **Usage:**
 ```python
 from ngsolve import *
-import radia as rad
+import radia
 
 # Create Radia hexahedral magnet
 # ObjHexahedron auto-generates face topology from 8 vertices
 vertices = [[-10,-10,-15], [10,-10,-15], [10,10,-15], [-10,10,-15],
             [-10,-10,15], [10,-10,15], [10,10,15], [-10,10,15]]
 Mr = 1.2 / (4 * 3.14159 * 1e-7)  # Br=1.2T -> A/m
-magnet = rad.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
 
 # Create mesh (m)
 mesh = Mesh(...)
@@ -212,7 +212,7 @@ Radia spatial fields use the repository's checked GMSH `.msh v4.2` writer.
 The NGSolve mesh remains the field-evaluation domain.
 
 ```python
-import radia as rad
+import radia
 from radia.gmsh_post_export import GmshPostExport
 
 # `mesh` is the NGSolve mesh on which the Radia coil field is evaluated.
@@ -225,7 +225,7 @@ post.write("magnetic_field.msh")
 ### NGSolve integration
 For coupled FEM simulations.
 ```python
-import radia as rad
+import radia
 B_cf = radia.FieldCoefficient(magnet, 'b')
 ```
 

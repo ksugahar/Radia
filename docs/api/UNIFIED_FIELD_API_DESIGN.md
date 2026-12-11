@@ -146,11 +146,11 @@ The old C++ conductor APIs (`CndLoop`, `CndSpiral`, `CndWire`) are removed.
 ## Usage Examples
 
 ```python
-import radia as rad
+import radia
 import numpy as np
 
 # 1. Static magnetostatics — single point
-magnet = rad.ObjRecMag([0, 0, 0], [0.1, 0.1, 0.1], [0, 0, 1e6])
+magnet = radia.ObjRecMag([0, 0, 0], [0.1, 0.1, 0.1], [0, 0, 1e6])
 B_static = radia.Field(magnet, 'b', np.array([0, 0, 0.15]))
 
 # 2. Batch evaluation — shape (N, 3) auto-detected

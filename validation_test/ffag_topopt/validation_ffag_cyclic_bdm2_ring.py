@@ -99,7 +99,7 @@ def _mean_mz(result, mesh):
 
 def run_validation(args):
     import ngsolve as ng
-    import radia as rad
+    import radia
     import radia.vim as vim
     from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
 
@@ -116,16 +116,16 @@ def run_validation(args):
         sector = build_ffag_pole_ring_mesh((0,), **common)
         external = ng.CF((0.0, 0.0, args.applied_field_am))
 
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         full = vim.Solve(
             ring, mu_r=args.mu_r, H_ext=external, order=args.hdiv_order,
             gram_eps=args.gram_eps, tol=args.solve_tol)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         lone = vim.Solve(
             sector, mu_r=args.mu_r, H_ext=external,
             order=args.hdiv_order, gram_eps=args.gram_eps,
             tol=args.solve_tol)
-        rad.UtiDelAll()
+        radia.UtiDelAll()
         cyclic = vim.Solve(
             sector, mu_r=args.mu_r, H_ext=external,
             order=args.hdiv_order, image_cyclic=args.fold,
