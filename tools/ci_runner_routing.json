@@ -120,6 +120,7 @@
         "validation_test/feec/bh_saturation_audit.py",
         "src/radia/ih_heat_boundaries.py",
         "validation_test/omega_quadrature/assess_plateau.py",
+        "tools/__init__.py",
         "tools/policy_lint.py",
         "tools/check_public_names.py",
         "tools/verify_radia_promotion.py",
@@ -154,7 +155,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "c008a0f1056e6b20b8536456dce9b59f16698295b9f3fe1356aab6516ad1f3c0",
+      "audit_sha256": "435a85db3b175cc7439ef8639bce85f3fc68a47a7f8de4b2b4cd90c99d3c5de0",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": ["radia", "radia.fin_volume"],
         "tools/verify_adopted_cpu_wheel.py": ["radia", "radia.esim_cell_problem"],
