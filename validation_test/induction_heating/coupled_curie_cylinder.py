@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 
 from radia import ih_axisym_coupled as C  # noqa: E402
 
-from radia import MU0
+MU0 = C.MU0
 R_WP, H_WP = 0.020, 0.040
 COIL_R0, COIL_R1, COIL_H = 0.026, 0.030, 0.012
 R_AIR = 0.15
