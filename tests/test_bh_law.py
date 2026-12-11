@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import PchipInterpolator
 
-from radia.bh_law import (FLUX_DENSITY_PCHIP, MAGNETIZATION_PCHIP, MU_0, bh_interpolation_kind,
+from radia.bh_law import (FLUX_DENSITY_PCHIP, MAGNETIZATION_PCHIP, MU_0, _bh_interpolation_kind,
                           monotone_bh_pchip)
 
 # Rising-M rows on which PCHIP of B(H) itself dips to dB/dH = 0 between rows
@@ -20,7 +20,7 @@ def _grid(table):
 
 def test_rising_magnetization_keeps_vacuum_slope_floor():
     H, B = KNEE.T
-    assert bh_interpolation_kind(H, B) == MAGNETIZATION_PCHIP
+    assert _bh_interpolation_kind(H, B) == MAGNETIZATION_PCHIP
     h = _grid(KNEE)
     assert np.min(PchipInterpolator(H, B).derivative()(h)) < 0.5*MU_0   # the defect this law removes
     law = monotone_bh_pchip(H, B)
@@ -47,7 +47,7 @@ def test_law_is_c1_on_the_table_knots_and_a_ppoly_drop_in():
 
 def test_falling_magnetization_keeps_monotone_flux_density():
     H, B = FALLING.T
-    assert bh_interpolation_kind(H, B) == FLUX_DENSITY_PCHIP
+    assert _bh_interpolation_kind(H, B) == FLUX_DENSITY_PCHIP
     law = monotone_bh_pchip(H, B)
     reference = PchipInterpolator(H, B)
     h = _grid(FALLING)

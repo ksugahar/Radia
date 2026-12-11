@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from radia.surface_impedance import read_panel_impedance, write_panel_impedance
+from radia.surface_impedance import _read_panel_impedance, write_panel_impedance
 
 
 @pytest.fixture
@@ -20,9 +20,9 @@ def test_file_roundtrip_and_rejects_wrong_frequency(surface, tmp_path):
     values = np.linspace(1, 2, surface.GetNE(ng.BND))*(.001+.002j)
     path = tmp_path/'zs.json'
     write_panel_impedance(path, surface, values, frequency_hz=1000)
-    np.testing.assert_array_equal(read_panel_impedance(path, surface, frequency_hz=1000).values, values)
+    np.testing.assert_array_equal(_read_panel_impedance(path, surface, frequency_hz=1000).values, values)
     with pytest.raises(ValueError, match='frequency mismatch'):
-        read_panel_impedance(path, surface, frequency_hz=2000)
+        _read_panel_impedance(path, surface, frequency_hz=2000)
 
 
 @pytest.mark.parametrize('change', ['mesh', 'shape', 'active', 'nan', 'unit', 'missing'])
@@ -45,4 +45,4 @@ def test_bad_or_stale_panel_file_fails(surface, tmp_path, change):
         del data['imag_ohm']
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
-        read_panel_impedance(path, surface, frequency_hz=1000)
+        _read_panel_impedance(path, surface, frequency_hz=1000)

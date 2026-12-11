@@ -97,8 +97,8 @@ def _solve_weak_peec_gpu(args, cli):
     z = (1.+1.j)/(args.sigma*delta)
     panel_z = np.empty(0,dtype=np.complex128)
     if args.panel_zs_file:
-        from radia.surface_impedance import read_panel_impedance
-        panel_z = read_panel_impedance(args.panel_zs_file,body,frequency_hz=args.frequency).values
+        from radia.surface_impedance import _read_panel_impedance
+        panel_z = _read_panel_impedance(args.panel_zs_file,body,frequency_hz=args.frequency).values
 
     esim = evaluator = None
     if args.impedance_model == "esim":

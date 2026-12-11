@@ -127,10 +127,6 @@ class EnergyBasedPlayModel:
             g_tables.append((r.copy(), g))
         return g_tables
 
-    def reset_state(self):
-        """Reset play operator states to zero."""
-        self._p = np.zeros(self.K)
-
     def _play_operator(self, B, k):
         """Evaluate B-input Play operator p_k(B) with threshold eta_k.
 

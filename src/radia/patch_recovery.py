@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 
-def recover_vertex_patches(vertices, tetrahedra, samples, *, max_patch_rings=3):
+def _recover_vertex_patches(vertices, tetrahedra, samples, *, max_patch_rings=3):
     """Fit a linear vector polynomial per vertex within ONE material region.
 
     Samples are (ne, 3) gradients at the affine tetrahedron centroids. Patches
@@ -136,7 +136,7 @@ def recover_mixed_omega_p1(mesh, result, *, reduced_materials, total_materials,
         samples = np.asarray([gradient(mesh(*point)) for point in centers])
         if np.iscomplexobj(samples):
             raise ValueError("Mixed Omega SPR currently requires real fields")
-        patch = recover_vertex_patches(vertices, cells, samples,
+        patch = _recover_vertex_patches(vertices, cells, samples,
                                        max_patch_rings=max_patch_rings)
         fes = ng.H1(mesh, order=1, definedon=mesh.Materials(material))
         gradient_gf = ng.GridFunction(fes ** 3, name=f"spr_gradient_{material}")

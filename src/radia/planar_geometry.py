@@ -35,7 +35,7 @@ def extract_geometry(mesh):
             np.asarray(centroids, float), np.asarray(areas, float))
 
 
-def eval_Hext(H_ext, centroids, mesh):
+def _eval_Hext(H_ext, centroids, mesh):
     """Applied field at element centroids -> ``(nElem, 2)`` array."""
     arr = np.asarray(H_ext, dtype=object) if not isinstance(H_ext, ng.CoefficientFunction) else None
     if arr is not None:
@@ -58,17 +58,17 @@ def M_avg(M, areas):
     return np.array([float(w @ M[:, 0]), float(w @ M[:, 1])])
 
 
-def element_materials(mesh):
+def _element_materials(mesh):
     """Per-element material name in the same order as ``extract_geometry``."""
     return [el.mat for el in mesh.Elements(ng.VOL)]
 
 
 def per_region_chi(mesh, mu_r_dict):
     """Per-element chi from a ``{region_name: mu_r}`` dict."""
-    return _region_chi_for(element_materials(mesh), mu_r_dict)
+    return _region_chi_for(_element_materials(mesh), mu_r_dict)
 
 
-def sub_geometry(verts, offsets, ids):
+def _sub_geometry(verts, offsets, ids):
     """Extract the geometry arrays for an element subset."""
     blocks = [verts[offsets[i]:offsets[i + 1]] for i in ids]
     vs = np.vstack(blocks) if blocks else np.zeros((0, 2))
@@ -78,7 +78,7 @@ def sub_geometry(verts, offsets, ids):
     return np.ascontiguousarray(vs, np.float64), offs
 
 
-def pm_hard_M(mesh, pm, mats, nElem):
+def _pm_hard_M(mesh, pm, mats, nElem):
     """Full-length fixed magnetization array for permanent-magnet regions."""
     M = np.zeros((nElem, 2))
     rid = _region_ids(mats)
@@ -96,15 +96,15 @@ def pm_hard_M(mesh, pm, mats, nElem):
 
 def per_region_law(mesh, bh_dict):
     """Per-element ``(M_of_h, chi_sec, chi0)`` from a ``{region: B-H table}`` dict."""
-    return _per_region_law_mats(element_materials(mesh), bh_dict)
+    return _per_region_law_mats(_element_materials(mesh), bh_dict)
 
 
 # Private compatibility names for modules that share these helpers internally.
 _extract_geometry = extract_geometry
-_eval_Hext = eval_Hext
+_eval_Hext = _eval_Hext
 _M_avg = M_avg
-_element_materials = element_materials
+_element_materials = _element_materials
 _per_region_chi = per_region_chi
-_sub_geometry = sub_geometry
-_pm_hard_M = pm_hard_M
+_sub_geometry = _sub_geometry
+_pm_hard_M = _pm_hard_M
 _per_region_law = per_region_law

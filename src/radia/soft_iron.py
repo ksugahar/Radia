@@ -126,10 +126,10 @@ class SoftIron:
         return self.result
 
     def _planar_charge_cloud(self):
-        from radia.planar_charges import mn_edge_cloud
+        from radia.planar_charges import _mn_edge_cloud
         if self.result is None:
             raise ValueError("Solve SoftIron before evaluating its field")
-        return mn_edge_cloud(self._mesh, self.result["M"])
+        return _mn_edge_cloud(self._mesh, self.result["M"])
 
     def _field_planar(self, field_type, points, *, include_source=True):
         import numpy as np

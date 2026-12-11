@@ -316,47 +316,6 @@ class DielectricSolver:
 
         return sigma, total_charge
 
-    def compute_coupling_matrix(self, conductor_centroids: np.ndarray,
-                                 conductor_areas: np.ndarray) -> np.ndarray:
-        """
-        Compute coupling P-matrix between conductor and dielectric surfaces.
-
-        This matrix represents the potential at dielectric points due to
-        conductor surface charges, and vice versa.
-
-        Parameters:
-            conductor_centroids: Conductor triangle centroids [n_cond, 3]
-            conductor_areas: Conductor triangle areas [n_cond]
-
-        Returns:
-            P_cd: Coupling matrix [n_dielectric, n_conductor]
-        """
-        if not self._is_built:
-            raise RuntimeError("Solver not built. Call build() first.")
-
-        # Collect dielectric centroids
-        dielectric_centroids = []
-        for mesh in self._dielectrics.values():
-            dielectric_centroids.append(mesh.centroids)
-        dielectric_centroids = np.vstack(dielectric_centroids)
-
-        n_d = len(dielectric_centroids)
-        n_c = len(conductor_centroids)
-
-        P_cd = np.zeros((n_d, n_c))
-
-        for i in range(n_d):
-            r_obs = dielectric_centroids[i]
-            for j in range(n_c):
-                r_src = conductor_centroids[j]
-                dist = np.linalg.norm(r_obs - r_src)
-                if dist > 1e-30:
-                    # Use free space permittivity for conductor coupling
-                    P_cd[i, j] = conductor_areas[j] / (4.0 * np.pi * EPS_0 * dist)
-
-        return P_cd
-
-
 def create_sphere_mesh(center: np.ndarray, radius: float,
                        n_theta: int = 10, n_phi: int = 20) -> DielectricMesh:
     """
@@ -743,22 +702,7 @@ class UnifiedSurfaceSolver:
             # No height specified, return complex surface impedance
             return R_dc + 1j * omega * self._mu_conductor * delta / 2
 
-    def set_conductor_magnetic_coupling(self, L_Lm: np.ndarray):
-        """
-        Set the coupling between conductor currents and magnetic material.
-
-        This matrix represents the Biot-Savart law:
-            H_at_magnetic = L_Lm * I_conductor
-
-        And reciprocally, the back-EMF from magnetization:
-            V_induced = -d/dt(L_Lm^T * M)
-
-        Parameters:
-            L_Lm: Current-to-field coupling [A/m per A = 1/m]
-        """
-        self._L_Lm = np.asarray(L_Lm)
-
-    def build_system_matrix(self, s: complex) -> np.ndarray:
+    def _build_system_matrix(self, s: complex) -> np.ndarray:
         """
         Build the full system impedance matrix at complex frequency s.
 
@@ -921,7 +865,7 @@ class UnifiedSurfaceSolver:
             omega = 2.0 * np.pi * f
             s = 1j * omega if f > 1e-10 else 1e-10
 
-            Z = self.build_system_matrix(s)
+            Z = self._build_system_matrix(s)
 
             # Compute admittance
             try:

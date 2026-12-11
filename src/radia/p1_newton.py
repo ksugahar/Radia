@@ -155,7 +155,7 @@ class ElementCurl:
         weights = np.einsum("nkj,nk->nj", self.coefficients, loads) * self.weight[:, None]
         return np.bincount(self.dofs.ravel(), weights=weights.ravel(), minlength=self.ndof)
 
-    def element_coefficients(self, elements: np.ndarray):
+    def _element_coefficients(self, elements: np.ndarray):
         """Sorted edge dofs (n, 6) and curl coefficients (n, 3, 6) of the given tets."""
         return self.dofs[elements], self.coefficients[elements]
 
@@ -192,7 +192,7 @@ class IronJacobian:
         # The native refresh saves the constant part of every row the iron
         # touches and rewrites those rows per Newton step, gathered row by row
         # (exactly symmetric, as the SPD direct factorisation requires).
-        dofs, coefficients = curl.element_coefficients(iron)
+        dofs, coefficients = curl._element_coefficients(iron)
         self._native = _sparsesolv().LowestOrderCurlJacobian(
             self.matrix, dofs, coefficients, curl.volume[iron], curl.positions[iron])
 

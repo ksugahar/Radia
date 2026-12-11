@@ -10,7 +10,7 @@ _producer = run_path(str(Path(__file__).resolve().parents[1] /
     "packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py"))["load"]()
 assembly = _producer
 from radia.panels.calc_inductance import _extract_bnd_only_inline
-from radia.surface_impedance import read_panel_impedance
+from radia.surface_impedance import _read_panel_impedance
 
 
 def options(tmp_path, **kwargs):
@@ -57,9 +57,9 @@ def test_certified_artifact_is_mesh_frequency_and_material_bound(tmp_path):
     assert provenance['artifact_sha256']==assembly._sha256(artifact)
     assert provenance['bh_sha256']==assembly._sha256(Path(opts.esim_bh_file))
     assert provenance['zs_semantics']=='frozen_at_reference_current'
-    assert np.array_equal(read_panel_impedance(artifact,surface,frequency_hz=opts.frequency_hz).values,z)
+    assert np.array_equal(_read_panel_impedance(artifact,surface,frequency_hz=opts.frequency_hz).values,z)
     with pytest.raises(ValueError,match='frequency'):
-        read_panel_impedance(artifact,surface,frequency_hz=2*opts.frequency_hz)
+        _read_panel_impedance(artifact,surface,frequency_hz=2*opts.frequency_hz)
     payload['wp_genus']=1
     with pytest.raises(RuntimeError,match='active genus-1'):
         assembly._write_esim_panel_artifact(vol,opts,payload,tmp_path)

@@ -152,7 +152,7 @@ class MagnetizationSource:
         )
 
     def _initialize_planar(self, mesh, magnetization, ngauss):
-        from radia.planar_charges import mn_edge_cloud
+        from radia.planar_charges import _mn_edge_cloud
 
         values = np.asarray(magnetization)
         if values.shape == (2,):
@@ -161,7 +161,7 @@ class MagnetizationSource:
             raise ValueError("Planar magnetization requires a finite 2-vector or one per element")
         self.mesh = mesh
         self.magnetization = values.copy()
-        self._cloud = mn_edge_cloud(mesh, self.magnetization, ngauss=int(ngauss))
+        self._cloud = _mn_edge_cloud(mesh, self.magnetization, ngauss=int(ngauss))
         self._field_cf = None
 
     def _field(self, points, algorithm="auto"):
