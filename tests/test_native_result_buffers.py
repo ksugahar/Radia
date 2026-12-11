@@ -42,12 +42,12 @@ def test_object_magnetization_matches_individual_objects(layout):
 
 
 def test_center_field_handles_group_output():
-    """Guards: ObjCenFld can receive every native row before returning the first."""
+    """Guards: the native center-field buffer holds all rows before selecting the first."""
     first = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
     second = radia.ObjRecMag([3, 0, 0], [1, 1, 1], [0, 0, 2e5])
     group = radia.ObjCnt([first, second])
     magnetization = radia.ObjM(first)
-    actual = radia.ObjCenFld(group, "m")
+    actual = native._test_native_center_field(group, "m")
     np.testing.assert_allclose(actual["center"], magnetization["center"], atol=1e-10)
     np.testing.assert_allclose(actual["field"], magnetization["magnetization"], rtol=1e-8)
 
