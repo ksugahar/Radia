@@ -110,7 +110,7 @@ def _export(journal: Path, vol: Path, order: int, cubit_bin: Path | None, timeou
         if stale.exists():
             stale.unlink()
     started = time.monotonic()
-    status = export_runner.run_export(journal, vol, order, cubit_bin=cubit_bin, timeout_s=timeout)
+    status = export_runner.run_export(journal, vol, order, refit=order >= 3, cubit_bin=cubit_bin, timeout_s=timeout)
     if status.get("status") != "ok":
         raise RuntimeError(f"Cubit export failed for {journal} order {order}: "
                            f"{status.get('error_type')}: {status.get('error')}")

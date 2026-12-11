@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
+
 ## 5.5.2
 
 ### Faster

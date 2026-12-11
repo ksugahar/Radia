@@ -156,7 +156,7 @@ def export_vol(journal: Path, vol: Path, *, order: int, cubit_bin: Path | None =
     for stale in (Path(vol), Path(str(vol) + ".json")):
         if stale.exists():
             stale.unlink()
-    status = export_runner.run_export(journal, vol, int(order), cubit_bin=cubit_bin)
+    status = export_runner.run_export(journal, vol, int(order), refit=int(order) >= 3, cubit_bin=cubit_bin)
     if status.get("status") != "ok":
         raise RuntimeError(f"Cubit export failed for {journal}: {status.get('error_type')}: {status.get('error')}")
     return status

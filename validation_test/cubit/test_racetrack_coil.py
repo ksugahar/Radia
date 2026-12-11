@@ -117,7 +117,7 @@ for method_name, commands in racetrack_methods:
         vol_path = os.path.join(OUT_DIR, f"{method_name}_order{order}.vol")
 
         try:
-            cubit_to_netgen.build(order=order).Save(vol_path)
+            cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
             mesh = Mesh(vol_path)
             with TaskManager():
                 V_ng = Integrate(CF(1), mesh)

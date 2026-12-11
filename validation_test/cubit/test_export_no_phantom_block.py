@@ -82,7 +82,7 @@ def fresh_cubit():
     """A clean Cubit session: reset model + verify no leftover blocks."""
     _ensure_cubit_inited()
     cubit.cmd("reset")
-    assert cubit.parse_cubit_list("block", "all") == [], \
+    assert not cubit.parse_cubit_list("block", "all"), \
         "fresh_cubit fixture: model not clean after reset"
     yield
 

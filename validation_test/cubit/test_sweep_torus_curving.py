@@ -105,7 +105,7 @@ for method_name, commands in torus_methods:
     for order in orders:
         vol_path = os.path.join(OUT_DIR, f"{method_name}_A_order{order}.vol")
 
-        cubit_to_netgen.build(order=order).Save(vol_path)
+        cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
 
         V_ng = volume_from_vol(vol_path, order)
         err_pct = (V_ng - V_exact) / V_exact * 100.0

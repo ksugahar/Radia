@@ -69,10 +69,11 @@ def _fake_run(probe, calls, status=None, returncode=None, before=None, companion
     return run
 
 
-def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("refit", "flag"), [(True, "--refit"), (False, "--no-refit")])
+def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch, refit, flag):
     calls = []
     monkeypatch.setattr(runner.subprocess, "run", _fake_run(GOOD, calls, {"status": "ok"}))
-    result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 3, cubit_bin=_cubit_bin(tmp_path),
+    result = runner.run_export(_journal(tmp_path), tmp_path / "m.vol", 3, refit=refit, cubit_bin=_cubit_bin(tmp_path),
                                python=sys.executable, periodic=PERIODIC,
                                kelvin={"add_kelvin": True, "kelvin_sym_z": "bn"})
     assert result["status"] == "ok", result
@@ -81,6 +82,7 @@ def test_worker_runs_isolated_with_periodic_and_kelvin(tmp_path, monkeypatch):
     assert export_cmd[:4] == [sys.executable, "-I", "-B", "-c"], export_cmd
     assert "radia_mcp.cubit.vol_export" in export_cmd[4]
     assert export_cmd[export_cmd.index("--order") + 1] == "3"
+    assert flag in export_cmd
     assert "--plugin-dir" not in export_cmd
     assert json.loads(export_cmd[export_cmd.index("--periodic") + 1]) == PERIODIC
     assert json.loads(export_cmd[export_cmd.index("--kelvin") + 1])["kelvin_sym_z"] == "bn"
@@ -125,7 +127,7 @@ def test_kelvin_pair_fields_reject(info, match):
 
 
 def _worker_args(tmp_path, out, periodic=None, kelvin_options=None, kelvin_pairs=None):
-    return argparse.Namespace(out=str(out), order=2,
+    return argparse.Namespace(out=str(out), order=2, refit=None,
                               periodic=json.dumps(periodic) if periodic else "",
                               kelvin=json.dumps(kelvin_options) if kelvin_options else "",
                               kelvin_pairs=json.dumps(kelvin_pairs) if kelvin_pairs else "",

@@ -32,7 +32,8 @@ def converter(monkeypatch):
     return module
 
 
-def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter):
+@pytest.mark.parametrize(("order", "refit"), [(2, None), (3, False), (3, True)])
+def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter, order, refit):
     source = tmp_path / "source.cub5"
     source.write_bytes(b"synthetic model")
     out = tmp_path / "mesh.vol"
@@ -42,12 +43,23 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter)
         get_cubfile_journal=lambda: ("reset", "mesh volume 1"),
         get_version=lambda: "2026.8",
     ))
-    fake_mesh = SimpleNamespace(Save=lambda path: Path(path).write_bytes(b"mesh archive"))
-    monkeypatch.setattr(converter, "build_with_metadata", lambda *args: (
-        fake_mesh, {"order": 2, "n_elements": 1, "n_points": 4, "boundaries": {"wall": 6.0}},
-    ))
+    fake_mesh = SimpleNamespace(
+        Save=lambda path: Path(path).write_bytes(b"mesh archive"),
+        Curve=lambda degree: None,
+        GeometricRefit=lambda: {"passes": 1},
+    )
 
-    receipt = converter.Save(source, out)
+    def build(degree, *options, refit):
+        report = converter._curve(fake_mesh, degree, lambda mesh, order: None, refit=refit)
+        return fake_mesh, {
+            "order": degree, "n_elements": 1, "n_points": 4,
+            "boundaries": {"wall": 6.0}, "curving": {"refit": report},
+        }
+
+    monkeypatch.setattr(converter, "build_with_metadata", build)
+    options = {} if refit is None else {"refit": refit}
+    receipt = converter.Save(source, out, order=order, **options)
+    assert receipt["curving"]["refit"] == ({"passes": 1} if refit else {})
     assert opened == [f'open "{source.as_posix()}"']
     assert json.loads((tmp_path / "mesh.vol.json").read_text(encoding="utf-8")) == receipt
     assert receipt["n_elements"] == 1 and receipt["boundaries"] == {"wall": 6.0}
@@ -61,10 +73,17 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter)
         "python_version": converter.platform.python_version(),
         "converter": {"version": "1.0", "git_sha": None},
         "fork": {"netgen-mesher-radia": "2.0", "ngsolve-radia": "2.0"},
-        "options": {"order": 2, "refit": False, "periodic": None,
+        "options": {"order": order, "refit": bool(refit), "periodic": None,
                     "kelvin_translation": None, "kelvin_match": None},
         "vol_sha256": sha256(b"mesh archive").hexdigest(),
     }
     with pytest.raises(FileExistsError):
-        converter.Save(source, out)
+        converter.Save(source, out, order=order, **options)
     assert len(opened) == 1
+
+@pytest.mark.parametrize("entry", ["build", "build_with_metadata", "Save", "curve"])
+@pytest.mark.parametrize(("order", "options"), [(3, {}), (2, {"refit": True})])
+def test_invalid_refit_choice_fails_before_cubit_access(converter, entry, order, options):
+    args = {"Save": ("missing.cub5", "mesh.vol"), "curve": (None,)}.get(entry, ())
+    with pytest.raises(ValueError, match="refit"):
+        getattr(converter, entry)(*args, order=order, **options)

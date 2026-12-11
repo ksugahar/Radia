@@ -14,7 +14,7 @@ another order, for a p-convergence study without exporting again:
     ngmesh = vol_mesh.mesh_from_cubit(order=2)
     mesh = ngsolve.Mesh(ngmesh)
     for p in (2, 3, 4):
-        vol_mesh.curve(mesh, p)
+        vol_mesh.curve(mesh, p, refit=p >= 3)
         ...
 
 Runs only in an external CPython that imported ``cubit`` (the export worker's
@@ -72,15 +72,15 @@ def _options(kelvin, kelvin_match, periodic):
     return contract, translation, match
 
 
-def _build(order, kelvin, kelvin_match, periodic, *, metadata=False):
+def _build(order, kelvin, kelvin_match, periodic, *, metadata=False, refit=None):
     options = _options(kelvin, kelvin_match, periodic)
     native = _native()
     operation = native.build_with_metadata if metadata else native.build
-    return operation(int(order), *options)
+    return operation(int(order), *options, refit=refit)
 
 
 def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match: float | None = None,
-                    periodic: dict | None = None):
+                    periodic: dict | None = None, refit: bool | None = None):
     """The current Cubit model as a curved ``netgen.meshing.Mesh``.
 
     ``kelvin`` is the dict ``add_kelvin_cubit`` returned (its ``R`` and
@@ -89,16 +89,16 @@ def mesh_from_cubit(order: int = 2, *, kelvin: dict | None = None, kelvin_match:
     nine named periodic fields of :func:`radia_mcp.cubit.vol_export.periodic_arguments`.
     The converter comes from the Radia wheel.
     """
-    return _build(order, kelvin, kelvin_match, periodic)
+    return _build(order, kelvin, kelvin_match, periodic, refit=refit)
 
 
-def curve(mesh, order: int):
+def curve(mesh, order: int, *, refit: bool | None = None):
     """Curve a mesh from :func:`mesh_from_cubit` again at ``order`` (1-5); returns ``mesh``.
 
     ``mesh`` is the ``netgen.meshing.Mesh`` or an ``ngsolve.Mesh`` made from it.
     """
     ngmesh = getattr(mesh, "ngmesh", mesh)
-    _native().curve(ngmesh, int(order))
+    _native().curve(ngmesh, int(order), refit=refit)
     return mesh
 
 

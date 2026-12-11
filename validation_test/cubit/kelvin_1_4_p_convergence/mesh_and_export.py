@@ -178,7 +178,7 @@ def build_and_export(out_dir, orders=(1, 2, 3),
             "\\", "/")
         # The converter writes the Kelvin pairs.
         from radia_mcp.cubit import vol_mesh
-        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info).Save(out_path)
+        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info, refit=order >= 3).Save(out_path)
         if not os.path.isfile(out_path):
             raise RuntimeError(f"cubit_to_netgen wrote no file: {out_path}")
         saved.append(out_path)

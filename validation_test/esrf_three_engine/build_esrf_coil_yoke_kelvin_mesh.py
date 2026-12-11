@@ -344,7 +344,7 @@ def export_vol(journal: Path, vol: Path, *, curve_order: int, kelvin_pairs: dict
     for stale in (vol, Path(str(vol) + ".json")):
         if stale.exists():
             stale.unlink()
-    status = export_runner.run_export(journal, vol, int(curve_order), cubit_bin=cubit_bin,
+    status = export_runner.run_export(journal, vol, int(curve_order), refit=int(curve_order) >= 3, cubit_bin=cubit_bin,
                                       kelvin_pairs=kelvin_pairs)
     if status.get("status") != "ok":
         raise RuntimeError(f"Cubit export failed for {journal}: "
