@@ -73,7 +73,6 @@ print()
 print('[Step 1] Creating Radia rectangular magnet')
 print('-' * 70)
 
-radia.UtiDelAll()
 
 # Define hexahedral magnet using Hexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
@@ -332,5 +331,3 @@ with TaskManager():
     print('  without the mu_0 factor. This is a known characteristic of Radia.')
     print()
     print('=' * 70)
-
-    radia.UtiDelAll()

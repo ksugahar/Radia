@@ -72,7 +72,7 @@ GridFunction, a set of basis coefficients, whatever.  Now you want to:
 2. **Hand off**:  use the FEM result as a SOURCE in a downstream
    simulation -- typical examples are
        - Feed it into ngsolve.bem for far-field radiation
-       - Convert it into a Radia ObjCnt for `radia.Field()` queries
+       - Convert it into a Radia compound for `radia.Field()` queries
        - Export as a Nastran-style `Near_Field_Area_*.dat` for an
          external MoM tool.
 
@@ -490,7 +490,7 @@ suitable for `radia.Field()` queries:
 
     nfs = NearFieldSource.load("magnet.nfs.json")
     radia_handle = nfs.to_radia_objects()
-    # Now radia_handle is a Radia ObjCnt that radiates the same
+    # Now radia_handle is a Radia compound that radiates the same
     # exterior field as the original FEM solution.  You can use it as
     # a SUBSTITUTE for the heavy FEM solution in downstream
     # calculations:
@@ -522,7 +522,7 @@ The integral is cheap when you have a few thousand surface panels and
 a few thousand observation points (a single dense matrix-vector that
 fits in memory).  When you have, say, 200k surface panels (from a
 fine 3D FEM) and want to evaluate at 1M observation points (a 100^3
-volume grid for visualisation), a Radia ObjCnt with hierarchical
+volume grid for visualisation), a Radia compound with hierarchical
 H-matrix / sparse acceleration is faster.  Both code paths are
 provided; pick by problem size.
 

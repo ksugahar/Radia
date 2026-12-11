@@ -15,7 +15,6 @@ def create_case(mesh_path):
     sys.modules[spec.name] = model
     spec.loader.exec_module(model)
     mesh = ng.Mesh(str(mesh_path))
-    radia.UtiDelAll()
     coil, _ = model.build_radia_coil_source(6)
     center = tuple(float(v) for v in detect_kelvin_offset(mesh))
     centres, samples = model.observation_volume_quadrature(6)

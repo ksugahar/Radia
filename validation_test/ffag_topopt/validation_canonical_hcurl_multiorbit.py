@@ -300,7 +300,6 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
 
 def main(argv=None):
     options = parser().parse_args(argv)
-    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     started = time.perf_counter()
     with ng.TaskManager():
@@ -373,7 +372,6 @@ def main(argv=None):
         Path(options.output).write_text(
             json.dumps(result, indent=2), encoding="utf-8")
         print(f"result written to {options.output}")
-    radia.UtiDelAll()
     return result
 
 

@@ -67,7 +67,6 @@ def fld_cases(save, sides, counts, existing):
     routes = ("batch_b", "point_loop_b", "batch_bh", "array_bx")
     for side in sorted(set(sides)):
         for coil in (False, True):
-            radia.UtiDelAll()
             handle, centers = grid(side, coil)
             for region in ("far", "inside_and_near"):
                 history = {(r["points"], r["threads"], r["route"]): r for r in existing
@@ -139,7 +138,6 @@ def mapped_points(mesh, points):
 def coefficient_cases(save, count):
     from netgen.occ import Box, OCCGeometry, Pnt
 
-    radia.UtiDelAll()
     handle, _ = grid(6, False)
     mesh = ng.Mesh(OCCGeometry(Box(Pnt(1.5, 1.5, 1.5), Pnt(2.5, 2.5, 2.5))).GenerateMesh(maxh=0.25))
     points = 1.51 + 0.98 * np.random.default_rng(2048).random((count, 3))
@@ -311,7 +309,6 @@ def main():
     if args.suite == "hdiv":
         hdiv_case(save, args.hdiv_family, min(args.counts), args.out, args.cuda_profile_range,
                   args.hdiv_hex_side, args.hdiv_cpu_only, args.hdiv_mesh)
-    radia.UtiDelAll()
     result["complete"] = True
     checkpoint()
 

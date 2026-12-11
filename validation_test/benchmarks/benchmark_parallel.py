@@ -78,7 +78,6 @@ def benchmark_large_grid(grid_points=100):
 		fields.append(field)
 	end = time.perf_counter()
 
-	radia.UtiDelAll()
 	return end - start, len(points)
 
 def benchmark_3d_volume(nx=30, ny=30, nz=30):
@@ -105,7 +104,6 @@ def benchmark_3d_volume(nx=30, ny=30, nz=30):
 		fields.append(field)
 	end = time.perf_counter()
 
-	radia.UtiDelAll()
 	return end - start, len(points)
 
 if __name__ == '__main__':

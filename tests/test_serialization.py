@@ -126,7 +126,7 @@ class TestUtilityFunctions:
 	"""Test utility functions related to serialization/I/O"""
 
 	def test_delete_all(self):
-		"""Test UtiDelAll clears all objects"""
+		"""Guard explicit reset of all native registry entries"""
 		radia._test_reset_registry()
 
 		# Create some objects

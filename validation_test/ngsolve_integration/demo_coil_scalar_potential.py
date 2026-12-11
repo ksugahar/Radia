@@ -63,7 +63,6 @@ def build_radia_coil(N=100, I=1.0, h=0.020,
     int
         Radia container object handle.
     """
-    radia.UtiDelAll()
 
     M_z = N * I / h  # Equivalent magnetization (A/m)
     mag = [0, 0, M_z]
@@ -278,7 +277,6 @@ def main():
     print("(roughly mu_r / (mu_r + demagnetization) times the coil-only field).")
     print("Outside the core, the field is also modified by the iron.")
 
-    radia.UtiDelAll()
 
 
 if __name__ == '__main__':

@@ -45,7 +45,6 @@ import numpy as np
 import ngsolve as ng
 from radia.vim import soft_iron_box
 
-radia.UtiDelAll()
 
 MU_0 = 4 * np.pi * 1e-7
 cube_size = 1.0
@@ -131,7 +130,6 @@ Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSol
 
 | Element Type | API | Faces | DOF | Use Case |
 |--------------|-----|-------|-----|----------|
-| **Extruded Polygon** | `ObjThckPgn()` | N-gon extruded | 3 | General prism shapes |
 | **Hexahedron (face charge)** | `Hexahedron()` | 6 quad | 6 | Fixed-magnetization field kernels |
 | **Tetrahedron** | `Tetrahedron()` | 4 tri | 3 | Fixed-magnetization geometry import |
 | **Wedge/Prism (face charge)** | `Prism()` | 5 | 5 | Fixed-magnetization hybrid meshes |
@@ -176,25 +174,6 @@ from netgen_mesh_import import TETRA_FACES, HEX_FACES, WEDGE_FACES, PYRAMID_FACE
 ---
 
 ## Geometry Objects
-
-### ObjThckPgn - Thick Polygon (Extruded 2D)
-
-```python
-obj = radia.ObjThckPgn(z_base, thickness, vertices_2d, axis, magnetization)
-```
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `z_base` | float | Base position along extrusion axis |
-| `thickness` | float | Extrusion length |
-| `vertices_2d` | [[x,y], ...] | 2D polygon vertices (CCW) |
-| `axis` | str | Extrusion axis: `'x'`, `'y'`, or `'z'` |
-| `magnetization` | [Mx, My, Mz] | Initial magnetization |
-
-```python
-polygon = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
-hex_elem = radia.ObjThckPgn(-0.5, 1.0, polygon, 'z', [0, 0, 0])
-```
 
 ### Tetrahedron - Tetrahedral Element (Recommended)
 
@@ -886,12 +865,6 @@ B_cf.ClearCache()
 ---
 
 ## Utilities
-
-### UtiDelAll - Clear Memory
-
-```python
-radia.UtiDelAll()
-```
 
 ### Package Version
 

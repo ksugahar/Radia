@@ -55,7 +55,6 @@ print()
 print('[Step 1] Creating Radia rectangular magnet')
 print('-' * 70)
 
-radia.UtiDelAll()
 
 # Create rectangular magnet using Hexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
@@ -267,5 +266,3 @@ with TaskManager():
     print('see src/ext/HACApK_LH-Cimplm/ (not yet integrated).')
     print()
     print('=' * 70)
-
-    radia.UtiDelAll()

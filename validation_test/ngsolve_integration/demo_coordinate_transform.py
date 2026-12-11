@@ -20,7 +20,6 @@ import radia
 
 
 # Radia always uses meters (SI), compatible with NGSolve. No unit setup needed.
-radia.UtiDelAll()
 
 print("="*70)
 print("NGSolve Integration Demo: Coordinate Transformation")
@@ -152,5 +151,3 @@ except ImportError as e:
 print("\n" + "="*70)
 print("Coordinate transformation demo complete")
 print("="*70)
-
-radia.UtiDelAll()

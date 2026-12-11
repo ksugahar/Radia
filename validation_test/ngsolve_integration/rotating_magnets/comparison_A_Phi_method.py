@@ -358,7 +358,6 @@ for step in range(time_steps + 1):
     # ------------------------------------------------------------------
 
     # Delete all previous Radia objects (T-Omega法のline 420と同じ)
-    radia.UtiDelAll()
 
     # 回転角度（ラジアン）
     theta = np.deg2rad(rotation_angle)

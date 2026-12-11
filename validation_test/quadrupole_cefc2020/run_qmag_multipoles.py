@@ -118,7 +118,6 @@ def main(argv=None) -> int:
     if not conformity["conforming"]:
         raise RuntimeError(f"non-conforming iron mesh: {conformity}")
     points = circle_points(options.radius, options.n_phi)
-    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(options.current_density)
     source_h = radia.FieldCoefficient(coil, "h")
     started = time.perf_counter()

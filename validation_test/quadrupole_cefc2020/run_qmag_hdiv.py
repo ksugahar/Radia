@@ -176,7 +176,6 @@ def main(argv=None) -> int:
     if set(mesh.GetMaterials()) != {"iron"}:
         raise RuntimeError(f"expected the single material 'iron', got {list(mesh.GetMaterials())}")
 
-    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(case["current_density_A_per_mm2"])
     points = Q.observation_points()
     coil_field = np.asarray(radia.Field(coil, "b", points), dtype=float)

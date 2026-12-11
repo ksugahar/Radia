@@ -45,7 +45,6 @@ print("=" * 80)
 print("\n[Step 1] Creating Radia rectangular magnet")
 print("-" * 80)
 
-radia.UtiDelAll()
 
 # Rectangular magnet with significant field
 magnet = radia.magnet_box(
@@ -297,4 +296,3 @@ print("Verification complete!")
 print("=" * 80)
 
 # Cleanup
-radia.UtiDelAll()

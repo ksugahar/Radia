@@ -108,7 +108,7 @@ hot operation.
 Permanent magnets are fixed-M surface-charge elements carrying a FIXED magnetization given in
 the constructor -- **no Solve needed**: an unsolved element has `sigma == 0`, so `radia.Field` takes the
 analytic magnetization-based open-boundary branch (`B_comp_frM`).  Call `Solve` only when soft iron is
-present alongside the magnet (then put both in an `ObjCnt` and Solve the container).
+present alongside the magnet (then put both in an `Compound` and Solve the container).
 
 **Rectangular fixed-magnetization element**
 

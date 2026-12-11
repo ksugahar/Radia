@@ -68,7 +68,6 @@ def main():
     if args.mode == 'picard':
         options['nonlinear_solver'] = 'picard-mass-riesz'
     ng.SetNumThreads(args.threads)
-    radia.UtiDelAll()
     coil, source = build_radia_coil_source(6)
     bh = np.asarray(get_esrf_bh_table(6), dtype=float)
     points, evaluation_points = observation_volume_quadrature(6, half_width_m=2e-5)

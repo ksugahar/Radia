@@ -141,7 +141,6 @@ def main(argv=None) -> int:
         if not fem_mesh(*map(float, point)):
             raise RuntimeError(f"observation point outside the FEM mesh: {point.tolist()}")
 
-    radia.UtiDelAll()
     coil, coil_manifest = Q.build_qmag_coils(case["current_density_A_per_mm2"])
     engines = _load_engines()
     material = Q.load_bh_table() if case["nonlinear"] else float(case["mu_r"])

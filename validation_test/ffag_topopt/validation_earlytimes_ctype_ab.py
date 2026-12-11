@@ -412,786 +412,782 @@ def _comparison_record(comparison, source_b_map=None):
 
 
 def run_case(options, iron_maxh):
-    radia.UtiDelAll()
     started = time.perf_counter()
     ng.SetNumThreads(int(options.threads))
     ng.SetHeapSize(int(options.ngsolve_heap_size))
-    try:
-        solve_started = time.perf_counter()
-        with ng.TaskManager():
-            iron_mesh = build_iron(
-                iron_maxh,
-                pole_half_gap_m=options.pole_half_gap,
-                pole_half_width_m=options.pole_half_width,
-            )
-            coil = build_coil(options.current)
-            iron = radia.SoftIron(
-                iron_mesh,
-                bh_table=load_bh_table(),
-                order=1,
-            ).container
-            model = radia.Compound([iron, coil])
-            solution = radia.Solve(model)
-        solve_wall = time.perf_counter() - solve_started
-        b_point, b_batch = make_symmetric_b_field(solution, coil)
-        # Track past both certified planes so the loft tube extends beyond the
-        # map region; the boundary-face pollution then lives in the margin.
-        margin_stations = int(options.orbit_margin_stations)
-        margin_x = margin_stations * 0.080 / (int(options.orbit_stations) - 1)
-        extended_orbit = track_reference_orbit(
-            b_point,
-            options.magnetic_rigidity,
-            station_count=int(options.orbit_stations) + 2 * margin_stations,
-            entrance_x_m=-0.040 - margin_x,
-            exit_x_m=0.040 + margin_x,
+    solve_started = time.perf_counter()
+    with ng.TaskManager():
+        iron_mesh = build_iron(
+            iron_maxh,
+            pole_half_gap_m=options.pole_half_gap,
+            pole_half_width_m=options.pole_half_width,
         )
-        orbit = trim_orbit(extended_orbit, margin_stations)
-        midpoint_s = 0.5 * (
-            orbit.arc_length_stations[:-1] + orbit.arc_length_stations[1:]
-        )
-        midpoint_positions = orbit.position_at(midpoint_s)
-        _, midpoint_vertical, _ = orbit.frame_at(midpoint_s)
-        midpoint_b = b_batch(midpoint_positions)
-        curvature_from_b = np.einsum(
-            "ij,ij->i", midpoint_b, midpoint_vertical
-        ) / float(options.magnetic_rigidity)
-        curvature_discrepancy = orbit.signed_curvature - curvature_from_b
-        geometric_curvature_discrepancy = (
-            orbit.geometric_signed_curvature - curvature_from_b
-        )
+        coil = build_coil(options.current)
+        iron = radia.SoftIron(
+            iron_mesh,
+            bh_table=load_bh_table(),
+            order=1,
+        ).container
+        model = radia.Compound([iron, coil])
+        solution = radia.Solve(model)
+    solve_wall = time.perf_counter() - solve_started
+    b_point, b_batch = make_symmetric_b_field(solution, coil)
+    # Track past both certified planes so the loft tube extends beyond the
+    # map region; the boundary-face pollution then lives in the margin.
+    margin_stations = int(options.orbit_margin_stations)
+    margin_x = margin_stations * 0.080 / (int(options.orbit_stations) - 1)
+    extended_orbit = track_reference_orbit(
+        b_point,
+        options.magnetic_rigidity,
+        station_count=int(options.orbit_stations) + 2 * margin_stations,
+        entrance_x_m=-0.040 - margin_x,
+        exit_x_m=0.040 + margin_x,
+    )
+    orbit = trim_orbit(extended_orbit, margin_stations)
+    midpoint_s = 0.5 * (
+        orbit.arc_length_stations[:-1] + orbit.arc_length_stations[1:]
+    )
+    midpoint_positions = orbit.position_at(midpoint_s)
+    _, midpoint_vertical, _ = orbit.frame_at(midpoint_s)
+    midpoint_b = b_batch(midpoint_positions)
+    curvature_from_b = np.einsum(
+        "ij,ij->i", midpoint_b, midpoint_vertical
+    ) / float(options.magnetic_rigidity)
+    curvature_discrepancy = orbit.signed_curvature - curvature_from_b
+    geometric_curvature_discrepancy = (
+        orbit.geometric_signed_curvature - curvature_from_b
+    )
 
-        field_started = time.perf_counter()
+    field_started = time.perf_counter()
+    with ng.TaskManager():
+        tube = build_curvilinear_beam_mesh(
+            extended_orbit,
+            half_width_m=options.half_width,
+            half_height_m=options.half_height,
+            maxh_m=options.longitudinal_maxh,
+            horizontal_subdivisions_per_macro_strip=(
+                options.horizontal_subdivisions_per_macro_strip
+            ),
+            vertical_layers=options.vertical_layers,
+            curve_order=options.curve_order,
+        )
+        coil_b = radia.FieldCoefficient(coil, "b")
+        u_axis, v_axis, w_axis = reflection_axes(orbit.bend_axis)
+        reflected_coil_b = radia.FieldCoefficient(
+            coil,
+            "b",
+            origin=[0.0, 0.0, 0.0],
+            u_axis=u_axis,
+            v_axis=v_axis,
+            w_axis=w_axis,
+        )
+        raw_magnetic_flux_density_coefficient = (
+            MU0 * radia.FieldCoefficient(solution, "h")
+            + coil_b
+        )
+        magnetic_flux_density_coefficient = (
+            MU0
+            * radia.FieldCoefficient(
+                solution, "h", reflection_normal=orbit.bend_axis
+            )
+            # FieldCoefficient's coordinate transform is polar.  Magnetic B is
+            # axial, hence the reflected contribution is -R B(R r).
+            + 0.5 * (coil_b - reflected_coil_b)
+        )
+        magnetic_flux_density = ng.GridFunction(
+            ng.HDiv(tube.mesh, order=options.hdiv_order),
+            name="B_earlytimes_ctype_ab",
+        )
+        magnetic_flux_density.Set(
+            magnetic_flux_density_coefficient, use_simd=False
+        )
+        if options.a_construction == "exact":
+            demag_a = radia.FieldCoefficient(
+                solution, "a",
+                construction="exact",
+                reflection_normal=orbit.bend_axis,
+            )
+        else:
+            demag_a = radia.FieldCoefficient(
+                solution, "a",
+                construction="quadrature",
+                integration_order=options.a_integration_order,
+                reflection_normal=orbit.bend_axis,
+                target_points_m=np.asarray(tube.vertices_m).reshape(-1, 3),
+                maximum_integration_order=options.a_maximum_integration_order,
+            )
+        coil_a = radia.FieldCoefficient(coil, "a")
+        reflected_coil_a = radia.FieldCoefficient(
+            coil,
+            "a",
+            origin=[0.0, 0.0, 0.0],
+            u_axis=[1.0, 0.0, 0.0],
+            v_axis=[0.0, 1.0, 0.0],
+            w_axis=[0.0, 0.0, -1.0],
+        )
+        current_a = demag_a + 0.5 * (coil_a + reflected_coil_a)
+        # Interpolate the expensive analytic source exactly once.  Both
+        # gauges add grad(H1(p+1)) corrections, and grad(H1_{p+1}) is a
+        # subspace of HCurl_p, so P(A + grad chi) = P(A) + grad chi: the
+        # final discrete field is identical whether the projection happens
+        # before or after the gauges.  Evaluating the analytic CF in every
+        # gauge pass instead of once dominated the whole run (each full
+        # pass sums ~5.5e3 analytic kernels at ~5e5 quadrature points).
+        projected_once = ng.GridFunction(
+            ng.HCurl(tube.mesh, order=options.hcurl_order),
+            name="A_projected_once",
+        )
+        projected_once.Set(current_a, use_simd=False)
+        current_a = projected_once
+        gauged = None
+        for cycle in range(options.gauge_cycles):
+            axial_a = project_axial_gauge(
+                current_a, tube.mesh, extended_orbit, options.hcurl_order
+            )
+            gauged = project_design_orbit_gauge(
+                axial_a,
+                tube,
+                order=options.hcurl_order,
+                constraint_subdivisions=options.gauge_constraint_subdivisions,
+                audit_subdivisions=options.gauge_audit_subdivisions,
+                schur_rcond=options.gauge_schur_rcond,
+                gauge_tolerance=options.gauge_tolerance,
+                name=f"A_orbit_gauge_ctype_ab_{cycle}",
+            )
+            current_a = gauged.vector_potential
+        if gauged is None:
+            raise RuntimeError("at least one gauge cycle is required")
+        x_offsets = np.linspace(-options.fit_x, options.fit_x, 13)
+        y_offsets = np.linspace(-options.fit_y, options.fit_y, 9)
+        samples = sample_transverse_vector_potential(
+            gauged.vector_potential,
+            orbit,
+            x_offsets,
+            y_offsets,
+        )
+    field_wall = time.perf_counter() - field_started
+    hdiv_midpoint_b = np.asarray(
+        [
+            magnetic_flux_density(tube.mesh(*point))
+            for point in midpoint_positions
+        ],
+        dtype=float,
+    )
+    raw_source_midpoint_b = np.asarray(
+        [
+            raw_magnetic_flux_density_coefficient(tube.mesh(*point))
+            for point in midpoint_positions
+        ],
+        dtype=float,
+    )
+    symmetric_source_midpoint_b = np.asarray(
+        [
+            magnetic_flux_density_coefficient(tube.mesh(*point))
+            for point in midpoint_positions
+        ],
+        dtype=float,
+    )
+    hdiv_source_difference = hdiv_midpoint_b - symmetric_source_midpoint_b
+    raw_source_symmetry_difference = (
+        raw_source_midpoint_b - symmetric_source_midpoint_b
+    )
+    symmetric_source_validation_difference = (
+        symmetric_source_midpoint_b - midpoint_b
+    )
+    hdiv_symmetric_source_difference = hdiv_midpoint_b - midpoint_b
+
+    three_way_b_record = None
+    if not options.skip_three_way_b:
+        three_way_started = time.perf_counter()
+        s_indices = evenly_spaced_indices(
+            samples.global_points_m.shape[0],
+            options.three_way_longitudinal_count,
+        )
+        x_indices = evenly_spaced_indices(
+            samples.global_points_m.shape[1],
+            options.three_way_x_count,
+        )
+        y_indices = evenly_spaced_indices(
+            samples.global_points_m.shape[2],
+            options.three_way_y_count,
+        )
+        three_way_points = (
+            samples.global_points_m[s_indices]
+            [:, x_indices]
+            [:, :, y_indices]
+            .reshape(-1, 3)
+        )
         with ng.TaskManager():
-            tube = build_curvilinear_beam_mesh(
-                extended_orbit,
-                half_width_m=options.half_width,
-                half_height_m=options.half_height,
-                maxh_m=options.longitudinal_maxh,
-                horizontal_subdivisions_per_macro_strip=(
-                    options.horizontal_subdivisions_per_macro_strip
-                ),
-                vertical_layers=options.vertical_layers,
-                curve_order=options.curve_order,
-            )
-            coil_b = radia.FieldCoefficient(coil, "b")
-            u_axis, v_axis, w_axis = reflection_axes(orbit.bend_axis)
-            reflected_coil_b = radia.FieldCoefficient(
-                coil,
-                "b",
-                origin=[0.0, 0.0, 0.0],
-                u_axis=u_axis,
-                v_axis=v_axis,
-                w_axis=w_axis,
-            )
-            raw_magnetic_flux_density_coefficient = (
-                MU0 * radia.FieldCoefficient(solution, "h")
-                + coil_b
-            )
-            magnetic_flux_density_coefficient = (
-                MU0
-                * radia.FieldCoefficient(
-                    solution, "h", reflection_normal=orbit.bend_axis
-                )
-                # FieldCoefficient's coordinate transform is polar.  Magnetic B is
-                # axial, hence the reflected contribution is -R B(R r).
-                + 0.5 * (coil_b - reflected_coil_b)
-            )
-            magnetic_flux_density = ng.GridFunction(
-                ng.HDiv(tube.mesh, order=options.hdiv_order),
-                name="B_earlytimes_ctype_ab",
-            )
-            magnetic_flux_density.Set(
-                magnetic_flux_density_coefficient, use_simd=False
-            )
-            if options.a_construction == "exact":
-                demag_a = radia.FieldCoefficient(
-                    solution, "a",
-                    construction="exact",
-                    reflection_normal=orbit.bend_axis,
-                )
-            else:
-                demag_a = radia.FieldCoefficient(
-                    solution, "a",
-                    construction="quadrature",
-                    integration_order=options.a_integration_order,
-                    reflection_normal=orbit.bend_axis,
-                    target_points_m=np.asarray(tube.vertices_m).reshape(-1, 3),
-                    maximum_integration_order=options.a_maximum_integration_order,
-                )
-            coil_a = radia.FieldCoefficient(coil, "a")
-            reflected_coil_a = radia.FieldCoefficient(
-                coil,
-                "a",
-                origin=[0.0, 0.0, 0.0],
-                u_axis=[1.0, 0.0, 0.0],
-                v_axis=[0.0, 1.0, 0.0],
-                w_axis=[0.0, 0.0, -1.0],
-            )
-            current_a = demag_a + 0.5 * (coil_a + reflected_coil_a)
-            # Interpolate the expensive analytic source exactly once.  Both
-            # gauges add grad(H1(p+1)) corrections, and grad(H1_{p+1}) is a
-            # subspace of HCurl_p, so P(A + grad chi) = P(A) + grad chi: the
-            # final discrete field is identical whether the projection happens
-            # before or after the gauges.  Evaluating the analytic CF in every
-            # gauge pass instead of once dominated the whole run (each full
-            # pass sums ~5.5e3 analytic kernels at ~5e5 quadrature points).
-            projected_once = ng.GridFunction(
-                ng.HCurl(tube.mesh, order=options.hcurl_order),
-                name="A_projected_once",
-            )
-            projected_once.Set(current_a, use_simd=False)
-            current_a = projected_once
-            gauged = None
-            for cycle in range(options.gauge_cycles):
-                axial_a = project_axial_gauge(
-                    current_a, tube.mesh, extended_orbit, options.hcurl_order
-                )
-                gauged = project_design_orbit_gauge(
-                    axial_a,
-                    tube,
-                    order=options.hcurl_order,
-                    constraint_subdivisions=options.gauge_constraint_subdivisions,
-                    audit_subdivisions=options.gauge_audit_subdivisions,
-                    schur_rcond=options.gauge_schur_rcond,
-                    gauge_tolerance=options.gauge_tolerance,
-                    name=f"A_orbit_gauge_ctype_ab_{cycle}",
-                )
-                current_a = gauged.vector_potential
-            if gauged is None:
-                raise RuntimeError("at least one gauge cycle is required")
-            x_offsets = np.linspace(-options.fit_x, options.fit_x, 13)
-            y_offsets = np.linspace(-options.fit_y, options.fit_y, 9)
-            samples = sample_transverse_vector_potential(
+            three_way_b = compare_earlytimes_b_representations(
                 gauged.vector_potential,
-                orbit,
-                x_offsets,
-                y_offsets,
+                magnetic_flux_density,
+                b_batch,
+                three_way_points,
             )
-        field_wall = time.perf_counter() - field_started
-        hdiv_midpoint_b = np.asarray(
-            [
-                magnetic_flux_density(tube.mesh(*point))
-                for point in midpoint_positions
-            ],
-            dtype=float,
-        )
-        raw_source_midpoint_b = np.asarray(
-            [
-                raw_magnetic_flux_density_coefficient(tube.mesh(*point))
-                for point in midpoint_positions
-            ],
-            dtype=float,
-        )
-        symmetric_source_midpoint_b = np.asarray(
-            [
-                magnetic_flux_density_coefficient(tube.mesh(*point))
-                for point in midpoint_positions
-            ],
-            dtype=float,
-        )
-        hdiv_source_difference = hdiv_midpoint_b - symmetric_source_midpoint_b
-        raw_source_symmetry_difference = (
-            raw_source_midpoint_b - symmetric_source_midpoint_b
-        )
-        symmetric_source_validation_difference = (
-            symmetric_source_midpoint_b - midpoint_b
-        )
-        hdiv_symmetric_source_difference = hdiv_midpoint_b - midpoint_b
+        three_way_b_record = {
+            "runtime_s": time.perf_counter() - three_way_started,
+            "point_count": len(three_way_points),
+            "longitudinal_indices": s_indices,
+            "x_indices": x_indices,
+            "y_indices": y_indices,
+            "global_points_m": three_way_b.global_points_m,
+            "hdiv_b_t": three_way_b.hdiv_b_t,
+            "curl_hcurl_a_t": three_way_b.curl_a_t,
+            "rad_fld_source_b_t": three_way_b.source_b_t,
+            "hdiv_minus_source_t": three_way_b.hdiv_minus_source_t,
+            "curl_a_minus_source_t": (
+                three_way_b.curl_a_minus_source_t
+            ),
+            "hdiv_minus_curl_a_t": (
+                three_way_b.hdiv_minus_curl_a_t
+            ),
+            "componentwise_maximum_hdiv_minus_source_t": (
+                three_way_b.componentwise_maximum_hdiv_minus_source_t
+            ),
+            "componentwise_maximum_curl_a_minus_source_t": (
+                three_way_b.componentwise_maximum_curl_a_minus_source_t
+            ),
+            "componentwise_maximum_hdiv_minus_curl_a_t": (
+                three_way_b.componentwise_maximum_hdiv_minus_curl_a_t
+            ),
+            "maximum_hdiv_minus_source_vector_norm_t": (
+                three_way_b.maximum_hdiv_minus_source_vector_norm_t
+            ),
+            "maximum_curl_a_minus_source_vector_norm_t": (
+                three_way_b.maximum_curl_a_minus_source_vector_norm_t
+            ),
+            "maximum_hdiv_minus_curl_a_vector_norm_t": (
+                three_way_b.maximum_hdiv_minus_curl_a_vector_norm_t
+            ),
+            "field_roles": {
+                "hdiv_b_t": "EarlyTimes HDiv(order=4) B GridFunction",
+                "curl_hcurl_a_t": (
+                    "diagnostic curl of EarlyTimes HCurl(order=5) A "
+                    "GridFunction"
+                ),
+                "rad_fld_source_b_t": (
+                    "independent HDiv-MMM plus radia.Field source truth"
+                ),
+            },
+        }
 
-        three_way_b_record = None
-        if not options.skip_three_way_b:
-            three_way_started = time.perf_counter()
-            s_indices = evenly_spaced_indices(
-                samples.global_points_m.shape[0],
-                options.three_way_longitudinal_count,
-            )
-            x_indices = evenly_spaced_indices(
-                samples.global_points_m.shape[1],
-                options.three_way_x_count,
-            )
-            y_indices = evenly_spaced_indices(
-                samples.global_points_m.shape[2],
-                options.three_way_y_count,
-            )
-            three_way_points = (
-                samples.global_points_m[s_indices]
-                [:, x_indices]
-                [:, :, y_indices]
-                .reshape(-1, 3)
-            )
+    derivative_records = []
+    derivative_initial = np.asarray(options.derivative_initial, dtype=float)
+    if not options.skip_a_b_track:
+        for step in options.transverse_derivative_steps:
             with ng.TaskManager():
-                three_way_b = compare_earlytimes_b_representations(
-                    gauged.vector_potential,
-                    magnetic_flux_density,
-                    b_batch,
-                    three_way_points,
-                )
-            three_way_b_record = {
-                "runtime_s": time.perf_counter() - three_way_started,
-                "point_count": len(three_way_points),
-                "longitudinal_indices": s_indices,
-                "x_indices": x_indices,
-                "y_indices": y_indices,
-                "global_points_m": three_way_b.global_points_m,
-                "hdiv_b_t": three_way_b.hdiv_b_t,
-                "curl_hcurl_a_t": three_way_b.curl_a_t,
-                "rad_fld_source_b_t": three_way_b.source_b_t,
-                "hdiv_minus_source_t": three_way_b.hdiv_minus_source_t,
-                "curl_a_minus_source_t": (
-                    three_way_b.curl_a_minus_source_t
-                ),
-                "hdiv_minus_curl_a_t": (
-                    three_way_b.hdiv_minus_curl_a_t
-                ),
-                "componentwise_maximum_hdiv_minus_source_t": (
-                    three_way_b.componentwise_maximum_hdiv_minus_source_t
-                ),
-                "componentwise_maximum_curl_a_minus_source_t": (
-                    three_way_b.componentwise_maximum_curl_a_minus_source_t
-                ),
-                "componentwise_maximum_hdiv_minus_curl_a_t": (
-                    three_way_b.componentwise_maximum_hdiv_minus_curl_a_t
-                ),
-                "maximum_hdiv_minus_source_vector_norm_t": (
-                    three_way_b.maximum_hdiv_minus_source_vector_norm_t
-                ),
-                "maximum_curl_a_minus_source_vector_norm_t": (
-                    three_way_b.maximum_curl_a_minus_source_vector_norm_t
-                ),
-                "maximum_hdiv_minus_curl_a_vector_norm_t": (
-                    three_way_b.maximum_hdiv_minus_curl_a_vector_norm_t
-                ),
-                "field_roles": {
-                    "hdiv_b_t": "EarlyTimes HDiv(order=4) B GridFunction",
-                    "curl_hcurl_a_t": (
-                        "diagnostic curl of EarlyTimes HCurl(order=5) A "
-                        "GridFunction"
-                    ),
-                    "rad_fld_source_b_t": (
-                        "independent HDiv-MMM plus radia.Field source truth"
-                    ),
-                },
-            }
-
-        derivative_records = []
-        derivative_initial = np.asarray(options.derivative_initial, dtype=float)
-        if not options.skip_a_b_track:
-            for step in options.transverse_derivative_steps:
-                with ng.TaskManager():
-                    comparison = compare_hcurl_a_map_to_hdiv_b_map_rk(
-                        gauged.vector_potential,
-                        magnetic_flux_density,
-                        orbit,
-                        derivative_initial,
-                        curvature_sign=options.curvature_sign,
-                        maximum_step_m=options.maximum_track_step,
-                        exit_plane_tolerance_m=options.exit_plane_tolerance,
-                        axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
-                        transverse_derivative_step_m=step,
-                    )
-                    source_b_map = track_b_coefficient_cartesian_s(
-                        magnetic_flux_density_coefficient,
-                        gauged.vector_potential,
-                        orbit,
-                        derivative_initial,
-                        field_mesh=tube.mesh,
-                        curvature_sign=options.curvature_sign,
-                        maximum_step_m=options.maximum_track_step,
-                        exit_plane_tolerance_m=options.exit_plane_tolerance,
-                        axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
-                        transverse_derivative_step_m=step,
-                    )
-                record = _comparison_record(comparison, source_b_map)
-                record["transverse_derivative_step_m"] = float(step)
-                derivative_records.append(record)
-
-        a_lie_record = None
-        if options.include_a_lie:
-            lie_started = time.perf_counter()
-            a_lie_states = np.ascontiguousarray(
-                [
-                    float(scale) * derivative_initial
-                    for scale in options.a_lie_scales
-                ]
-            )
-            with ng.TaskManager():
-                lie_map = fourth_order_lie_map_from_hcurl_transverse(
-                    gauged.vector_potential,
-                    orbit,
-                    x_offsets,
-                    y_offsets,
-                    field_symmetry="normal",
-                    curvature_sign=options.curvature_sign,
-                    axial_gauge_tolerance_t_m=(
-                        options.axial_gauge_tolerance
-                    ),
-                    orbit_gauge_tolerance_t_m=options.gauge_tolerance,
-                    symmetry_tolerance_t_m=options.gauge_tolerance,
-                    reference_orbit_tolerance=(
-                        options.lie_reference_orbit_tolerance
-                    ),
-                    maximum_step_m=options.lie_map_step,
-                    factorization_tolerance=(
-                        options.lie_factorization_tolerance
-                    ),
-                )
-                a_lie = compare_hcurl_lie_map_to_a_rk(
-                    gauged.vector_potential,
-                    lie_map,
-                    a_lie_states,
-                    generator_substeps=options.lie_generator_substeps,
-                    curvature_sign=options.curvature_sign,
-                    maximum_step_m=options.maximum_track_step,
-                    axial_gauge_tolerance_t_m=(
-                        options.axial_gauge_tolerance
-                    ),
-                    transverse_derivative_step_m=(
-                        options.basis_derivative_step
-                    ),
-                )
-            transfer = lie_map.lie_map.transfer
-            fit = lie_map.polynomial_fit
-            a_lie_record = {
-                "runtime_s": time.perf_counter() - lie_started,
-                "initial_states": a_lie_states,
-                "maximum_lie_minus_a_rk": (
-                    a_lie.maximum_lie_truncation_error
-                ),
-                "componentwise_maximum_lie_minus_a_rk": (
-                    a_lie.componentwise_maximum_lie_truncation_error
-                ),
-                "maximum_polynomial_minus_a_rk": (
-                    a_lie.maximum_polynomial_truncation_error
-                ),
-                "maximum_lie_minus_polynomial": (
-                    a_lie.maximum_lie_polynomial_difference
-                ),
-                "cases": [
-                    {
-                        "initial_state": case.initial_state,
-                        "lie_state": case.lie_state,
-                        "polynomial_state": case.polynomial_state,
-                        "a_rk_state": case.a_rk_state,
-                        "lie_minus_a_rk": case.lie_minus_a_rk,
-                        "polynomial_minus_a_rk": case.polynomial_minus_a_rk,
-                        "lie_minus_polynomial": case.lie_minus_polynomial,
-                        "a_field_evaluations": case.a_field_evaluations,
-                        "a_rk_accepted_steps": case.a_rk_accepted_steps,
-                        "maximum_raw_Ax_t_m": case.maximum_raw_Ax_t_m,
-                        "lie_generator_substeps": (
-                            case.lie_generator_substeps
-                        ),
-                    }
-                    for case in a_lie.cases
-                ],
-                "map": {
-                    "maximum_hamiltonian_linear": float(
-                        np.max(
-                            np.abs(lie_map.lie_map.hamiltonian_linear),
-                            initial=0.0,
-                        )
-                    ),
-                    "maximum_Ay_fit_residual_t_m": (
-                        fit.maximum_Ay_fit_residual_t_m
-                    ),
-                    "maximum_As_fit_residual_t_m": (
-                        fit.maximum_As_fit_residual_t_m
-                    ),
-                    "maximum_left_right_scaled_coefficient_discrepancy_t_m": (
-                        fit.maximum_left_right_scaled_coefficient_discrepancy_t_m
-                    ),
-                    "maximum_generator_symmetry_defect": (
-                        transfer.factorization.maximum_generator_symmetry_defect
-                    ),
-                    "relative_reconstruction_error": (
-                        transfer.factorization.relative_reconstruction_error
-                    ),
-                    "reconstructed_symplectic_residual": (
-                        transfer.factorization.reconstructed_symplectic_residual.maximum
-                    ),
-                },
-            }
-
-        gauge_triangle_record = None
-        if options.include_a_lie and a_lie_record is not None:
-            # Three-route agreement in gauge-invariant observables:
-            #   1. gauged-A LIE (fourth-order Dragt--Finn),
-            #   2. UNGAUGED (axial-gauge-only) A exact canonical RK,
-            #   3. HDiv B-map Cartesian RK.
-            # Canonical momenta are gauge dependent, so every route is
-            # converted to mechanical momenta with its OWN vector potential at
-            # the entrance and exit; x, y, delta, and ell are gauge invariant
-            # (the gauge scalar does not depend on delta).  The gauged-A RK is
-            # retained as the bridge: its difference from the ungauged-A RK is
-            # a pure gauge-invariance check of the canonical machinery.
-            triangle_started = time.perf_counter()
-            normalization = float(options.curvature_sign) / float(
-                options.magnetic_rigidity
-            )
-            s_entry = float(orbit.arc_length_stations[0])
-            s_exit = float(orbit.arc_length_stations[-1])
-            ungauged_a = gauged.ungauged_vector_potential
-
-            def frame_A(field, s_value, x_value, y_value):
-                horizontal, vertical, tangent_ = orbit.frame_at(
-                    np.array([s_value])
-                )
-                point = (
-                    orbit.position_at(np.array([s_value]))[0]
-                    + x_value * horizontal[0]
-                    + y_value * vertical[0]
-                )
-                value = np.asarray(field(tube.mesh(*point)), dtype=float)
-                return np.asarray(
-                    [
-                        float(np.dot(value, horizontal[0])),
-                        float(np.dot(value, vertical[0])),
-                        float(np.dot(value, tangent_[0])),
-                    ]
-                )
-
-            def to_mechanical(state, field, s_value):
-                local_A = frame_A(field, s_value, float(state[0]), float(state[2]))
-                mechanical = np.asarray(state, dtype=float).copy()
-                mechanical[1] = float(state[1]) - normalization * local_A[0]
-                mechanical[3] = float(state[3]) - normalization * local_A[1]
-                return mechanical, local_A
-
-            def to_canonical(mechanical, field, s_value):
-                local_A = frame_A(
-                    field, s_value, float(mechanical[0]), float(mechanical[2])
-                )
-                canonical = np.asarray(mechanical, dtype=float).copy()
-                canonical[1] = float(mechanical[1]) + normalization * local_A[0]
-                canonical[3] = float(mechanical[3]) + normalization * local_A[1]
-                return canonical, local_A
-
-            comparable = list(COMPARABLE_INDICES)
-            triangle_cases = []
-            for case in a_lie.cases:
-                initial = np.asarray(case.initial_state, dtype=float)
-                mechanical_entry, entry_A_gauged = to_mechanical(
-                    initial, gauged.vector_potential, s_entry
-                )
-                ungauged_initial, entry_A_ungauged = to_canonical(
-                    mechanical_entry, ungauged_a, s_entry
-                )
-                with ng.TaskManager():
-                    ungauged_map = track_hcurl_vector_potential_canonical_s(
-                        ungauged_a,
-                        orbit,
-                        ungauged_initial,
-                        curvature_sign=options.curvature_sign,
-                        maximum_step_m=options.maximum_track_step,
-                        axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
-                        transverse_derivative_step_m=(
-                            options.basis_derivative_step
-                        ),
-                    )
-                    b_map = track_hdiv_b_map_cartesian_s(
-                        magnetic_flux_density,
-                        gauged.vector_potential,
-                        orbit,
-                        initial,
-                        curvature_sign=options.curvature_sign,
-                        maximum_step_m=options.maximum_track_step,
-                        exit_plane_tolerance_m=options.exit_plane_tolerance,
-                        axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
-                        transverse_derivative_step_m=(
-                            options.basis_derivative_step
-                        ),
-                    )
-                gauged_mech, _ = to_mechanical(
-                    case.a_rk_state, gauged.vector_potential, s_exit
-                )
-                lie_mech, _ = to_mechanical(
-                    case.lie_state, gauged.vector_potential, s_exit
-                )
-                ungauged_mech, _ = to_mechanical(
-                    ungauged_map.trajectory.final_state, ungauged_a, s_exit
-                )
-                b_mech, _ = to_mechanical(
-                    b_map.final_canonical_state, gauged.vector_potential, s_exit
-                )
-                gauge_invariance = ungauged_mech - gauged_mech
-                lie_minus_a = lie_mech - gauged_mech
-                a_minus_b = gauged_mech[comparable] - b_mech[comparable]
-                lie_minus_b = lie_mech[comparable] - b_mech[comparable]
-                triangle_cases.append(
-                    {
-                        "initial_canonical_gauged": initial,
-                        "initial_mechanical": mechanical_entry,
-                        "initial_canonical_ungauged": ungauged_initial,
-                        "entry_A_gauged_Tm": entry_A_gauged,
-                        "entry_A_ungauged_Tm": entry_A_ungauged,
-                        "gauged_a_rk_mechanical_exit": gauged_mech,
-                        "ungauged_a_rk_mechanical_exit": ungauged_mech,
-                        "lie_mechanical_exit": lie_mech,
-                        "b_rk_mechanical_exit": b_mech,
-                        "gauge_invariance_ungauged_minus_gauged": (
-                            gauge_invariance
-                        ),
-                        "maximum_gauge_invariance_defect": float(
-                            np.max(np.abs(gauge_invariance[comparable + [4]]))
-                        ),
-                        "lie_minus_gauged_a_rk": lie_minus_a,
-                        "maximum_lie_minus_gauged_a_rk": float(
-                            np.max(np.abs(lie_minus_a[comparable + [4]]))
-                        ),
-                        "gauged_a_rk_minus_b_rk": a_minus_b,
-                        "maximum_gauged_a_rk_minus_b_rk": float(
-                            np.max(np.abs(a_minus_b))
-                        ),
-                        "lie_minus_b_rk": lie_minus_b,
-                        "maximum_lie_minus_b_rk": float(
-                            np.max(np.abs(lie_minus_b))
-                        ),
-                        "ungauged_maximum_raw_Ax_Tm": float(
-                            ungauged_map.maximum_raw_Ax_t_m
-                        ),
-                        "ungauged_field_evaluations": int(
-                            ungauged_map.field_evaluations
-                        ),
-                        "b_exit_plane_residual_m": float(
-                            b_map.exit_plane_residual_m
-                        ),
-                    }
-                )
-            gauge_triangle_record = {
-                "runtime_s": time.perf_counter() - triangle_started,
-                "mechanical_component_order": COMPONENT_NAMES,
-                "cases": triangle_cases,
-                "maximum_gauge_invariance_defect": float(
-                    max(
-                        case["maximum_gauge_invariance_defect"]
-                        for case in triangle_cases
-                    )
-                ),
-                "maximum_lie_minus_gauged_a_rk": float(
-                    max(
-                        case["maximum_lie_minus_gauged_a_rk"]
-                        for case in triangle_cases
-                    )
-                ),
-                "maximum_gauged_a_rk_minus_b_rk": float(
-                    max(
-                        case["maximum_gauged_a_rk_minus_b_rk"]
-                        for case in triangle_cases
-                    )
-                ),
-                "maximum_lie_minus_b_rk": float(
-                    max(
-                        case["maximum_lie_minus_b_rk"]
-                        for case in triangle_cases
-                    )
-                ),
-            }
-
-        aperture_records = []
-        if not options.skip_centered_basis:
-            all_states = [np.zeros(6)]
-            scale_case_indices = {}
-            for scale in options.aperture_scales:
-                indices = [0]
-                for state in centered_states(scale, options.basis_amplitudes)[1:]:
-                    indices.append(len(all_states))
-                    all_states.append(state)
-                scale_case_indices[float(scale)] = indices
-            all_states = np.ascontiguousarray(all_states)
-            with ng.TaskManager():
-                batch = compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
+                comparison = compare_hcurl_a_map_to_hdiv_b_map_rk(
                     gauged.vector_potential,
                     magnetic_flux_density,
                     orbit,
-                    all_states,
+                    derivative_initial,
                     curvature_sign=options.curvature_sign,
                     maximum_step_m=options.maximum_track_step,
                     exit_plane_tolerance_m=options.exit_plane_tolerance,
                     axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
-                    transverse_derivative_step_m=options.basis_derivative_step,
+                    transverse_derivative_step_m=step,
                 )
+                source_b_map = track_b_coefficient_cartesian_s(
+                    magnetic_flux_density_coefficient,
+                    gauged.vector_potential,
+                    orbit,
+                    derivative_initial,
+                    field_mesh=tube.mesh,
+                    curvature_sign=options.curvature_sign,
+                    maximum_step_m=options.maximum_track_step,
+                    exit_plane_tolerance_m=options.exit_plane_tolerance,
+                    axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
+                    transverse_derivative_step_m=step,
+                )
+            record = _comparison_record(comparison, source_b_map)
+            record["transverse_derivative_step_m"] = float(step)
+            derivative_records.append(record)
 
-            for scale in options.aperture_scales:
-                indices = scale_case_indices[float(scale)]
-                subset = HCurlAMapBCoefficientRKBatchComparison(
-                    initial_states=batch.initial_states[indices],
-                    cases=tuple(batch.cases[index] for index in indices),
-                )
-                difference_fit = subset.fit_affine_route_difference()
-                a_outputs = np.vstack(
-                    [case.a_map.trajectory.final_state for case in subset.cases]
-                )
-                b_outputs = np.vstack(
-                    [case.b_map.final_canonical_state for case in subset.cases]
-                )
-                a_fit = fit_affine_outputs(subset.initial_states, a_outputs)
-                b_fit = fit_affine_outputs(subset.initial_states, b_outputs)
-                route_difference_check = (
-                    a_fit["jacobian"]
-                    - b_fit["jacobian"]
-                    - difference_fit.jacobian
-                )
-                aperture_records.append(
-                    {
-                        "scale": float(scale),
-                        "basis_amplitudes": (
-                            float(scale) * np.asarray(options.basis_amplitudes)
-                        ),
-                        "initial_states": subset.initial_states,
-                        "a_minus_b_final_states": subset.final_state_differences,
-                        "maximum_a_b_final_state_difference": (
-                            subset.maximum_final_state_difference
-                        ),
-                        "componentwise_maximum_a_b_final_state_difference": (
-                            subset.componentwise_maximum_final_state_difference
-                        ),
-                        "a_minus_b_intercept": difference_fit.intercept,
-                        "a_minus_b_jacobian": difference_fit.jacobian,
-                        "a_minus_b_maximum_intercept": (
-                            difference_fit.maximum_intercept
-                        ),
-                        "a_minus_b_maximum_jacobian_entry": (
-                            difference_fit.maximum_jacobian_entry
-                        ),
-                        "a_minus_b_maximum_affine_fit_residual": (
-                            difference_fit.maximum_fit_residual
-                        ),
-                        "a_route_intercept": a_fit["intercept"],
-                        "a_route_jacobian": a_fit["jacobian"],
-                        "a_route_maximum_affine_fit_residual": (
-                            a_fit["maximum_fit_residual"]
-                        ),
-                        "b_route_intercept": b_fit["intercept"],
-                        "b_route_jacobian": b_fit["jacobian"],
-                        "b_route_maximum_affine_fit_residual": (
-                            b_fit["maximum_fit_residual"]
-                        ),
-                        "maximum_route_difference_identity_residual": float(
-                            np.max(np.abs(route_difference_check), initial=0.0)
-                        ),
-                    }
-                )
-
-        orbit_x_index, orbit_y_index = samples.design_orbit_indices
-        orbit_Ay = samples.Ay_t_m[:, orbit_x_index, orbit_y_index]
-        orbit_As = samples.As_t_m[:, orbit_x_index, orbit_y_index]
-        source_stats = list(
-            solution["vector_potential_coefficient_stats"].values()
-        )[-1]
-        return {
-            "schema": "radia.validation.earlytimes-ctype-ab.v1",
-            "status": "pass",
-            "platform_class": platform.system(),
-            "runtime_s": time.perf_counter() - started,
-            "solve_wall_s": solve_wall,
-            "field_map_wall_s": field_wall,
-            "settings": {
-                "iron_maxh_m": float(iron_maxh),
-                "current_ampere_turns": float(options.current),
-                "magnetic_rigidity_t_m": float(options.magnetic_rigidity),
-                "orbit_stations": int(options.orbit_stations),
-                "orbit_margin_stations": int(options.orbit_margin_stations),
-                "half_width_m": float(options.half_width),
-                "half_height_m": float(options.half_height),
-                "aperture_profile": (
-                    "wide-20mm" if options.wide_20mm else "explicit-or-legacy"
+    a_lie_record = None
+    if options.include_a_lie:
+        lie_started = time.perf_counter()
+        a_lie_states = np.ascontiguousarray(
+            [
+                float(scale) * derivative_initial
+                for scale in options.a_lie_scales
+            ]
+        )
+        with ng.TaskManager():
+            lie_map = fourth_order_lie_map_from_hcurl_transverse(
+                gauged.vector_potential,
+                orbit,
+                x_offsets,
+                y_offsets,
+                field_symmetry="normal",
+                curvature_sign=options.curvature_sign,
+                axial_gauge_tolerance_t_m=(
+                    options.axial_gauge_tolerance
                 ),
-                "pole_half_gap_m": float(options.pole_half_gap),
-                "pole_half_width_m": float(options.pole_half_width),
-                "longitudinal_maxh_m": float(options.longitudinal_maxh),
-                "vertical_layers": int(options.vertical_layers),
-                "horizontal_subdivisions_per_macro_strip": int(
-                    options.horizontal_subdivisions_per_macro_strip
+                orbit_gauge_tolerance_t_m=options.gauge_tolerance,
+                symmetry_tolerance_t_m=options.gauge_tolerance,
+                reference_orbit_tolerance=(
+                    options.lie_reference_orbit_tolerance
                 ),
-                "curve_order": int(options.curve_order),
-                "hcurl_order": int(options.hcurl_order),
-                "hdiv_order": int(options.hdiv_order),
-                "a_construction": str(options.a_construction),
-                "a_integration_order": int(options.a_integration_order),
-                "a_maximum_integration_order": int(
-                    options.a_maximum_integration_order
+                maximum_step_m=options.lie_map_step,
+                factorization_tolerance=(
+                    options.lie_factorization_tolerance
                 ),
-                "basis_derivative_step_m": float(options.basis_derivative_step),
-                "maximum_track_step_m": float(options.maximum_track_step),
-                "aperture_scales": options.aperture_scales,
-                "a_lie_scales": options.a_lie_scales,
-                "lie_map_step_m": float(options.lie_map_step),
-                "lie_generator_substeps": int(
-                    options.lie_generator_substeps
+            )
+            a_lie = compare_hcurl_lie_map_to_a_rk(
+                gauged.vector_potential,
+                lie_map,
+                a_lie_states,
+                generator_substeps=options.lie_generator_substeps,
+                curvature_sign=options.curvature_sign,
+                maximum_step_m=options.maximum_track_step,
+                axial_gauge_tolerance_t_m=(
+                    options.axial_gauge_tolerance
                 ),
-                "three_way_longitudinal_count": int(
-                    options.three_way_longitudinal_count
+                transverse_derivative_step_m=(
+                    options.basis_derivative_step
                 ),
-                "three_way_x_count": int(options.three_way_x_count),
-                "three_way_y_count": int(options.three_way_y_count),
-                "component_order": COMPONENT_NAMES,
-                "comparable_indices": COMPARABLE_INDICES,
-            },
-            "field": {
-                "iron_elements": int(iron_mesh.ne),
-                "hdiv_dofs": int(solution["ndof"]),
-                "nonlinear_iterations": int(solution["iters"]),
-                "beam_hexes": int(tube.mesh.ne),
-                "orbit_length_m": float(orbit.length_m),
-                "orbit_exit_m": orbit.positions[-1],
-                "B_center_T": b_point(orbit.position_at(0.5 * orbit.length_m)),
-                "maximum_curvature_per_m": float(
-                    np.max(np.abs(orbit.signed_curvature), initial=0.0)
-                ),
-                "maximum_orbit_vs_B_midpoint_curvature_discrepancy_per_m": float(
-                    np.max(np.abs(curvature_discrepancy), initial=0.0)
-                ),
-                "maximum_geometric_vs_B_midpoint_curvature_discrepancy_per_m": float(
+            )
+        transfer = lie_map.lie_map.transfer
+        fit = lie_map.polynomial_fit
+        a_lie_record = {
+            "runtime_s": time.perf_counter() - lie_started,
+            "initial_states": a_lie_states,
+            "maximum_lie_minus_a_rk": (
+                a_lie.maximum_lie_truncation_error
+            ),
+            "componentwise_maximum_lie_minus_a_rk": (
+                a_lie.componentwise_maximum_lie_truncation_error
+            ),
+            "maximum_polynomial_minus_a_rk": (
+                a_lie.maximum_polynomial_truncation_error
+            ),
+            "maximum_lie_minus_polynomial": (
+                a_lie.maximum_lie_polynomial_difference
+            ),
+            "cases": [
+                {
+                    "initial_state": case.initial_state,
+                    "lie_state": case.lie_state,
+                    "polynomial_state": case.polynomial_state,
+                    "a_rk_state": case.a_rk_state,
+                    "lie_minus_a_rk": case.lie_minus_a_rk,
+                    "polynomial_minus_a_rk": case.polynomial_minus_a_rk,
+                    "lie_minus_polynomial": case.lie_minus_polynomial,
+                    "a_field_evaluations": case.a_field_evaluations,
+                    "a_rk_accepted_steps": case.a_rk_accepted_steps,
+                    "maximum_raw_Ax_t_m": case.maximum_raw_Ax_t_m,
+                    "lie_generator_substeps": (
+                        case.lie_generator_substeps
+                    ),
+                }
+                for case in a_lie.cases
+            ],
+            "map": {
+                "maximum_hamiltonian_linear": float(
                     np.max(
-                        np.abs(geometric_curvature_discrepancy), initial=0.0
-                    )
-                ),
-                "maximum_HDiv_B_source_projection_difference_T": float(
-                    np.max(np.abs(hdiv_source_difference), initial=0.0)
-                ),
-                "maximum_raw_source_B_symmetrization_difference_T": float(
-                    np.max(
-                        np.abs(raw_source_symmetry_difference), initial=0.0
-                    )
-                ),
-                "maximum_HDiv_B_symmetric_source_difference_T": float(
-                    np.max(
-                        np.abs(hdiv_symmetric_source_difference), initial=0.0
-                    )
-                ),
-                "maximum_symmetric_source_B_validation_difference_T": float(
-                    np.max(
-                        np.abs(symmetric_source_validation_difference),
+                        np.abs(lie_map.lie_map.hamiltonian_linear),
                         initial=0.0,
                     )
                 ),
-                "HDiv_B_midpoint_T": hdiv_midpoint_b,
-                "raw_source_B_midpoint_T": raw_source_midpoint_b,
-                "symmetric_source_B_midpoint_T": symmetric_source_midpoint_b,
-                "independent_symmetric_source_B_midpoint_T": midpoint_b,
-                "A_source_stats": source_stats,
-                "orbit_gauge_residual_Tm": float(
-                    gauged.maximum_orbit_gauge_residual_t_m
+                "maximum_Ay_fit_residual_t_m": (
+                    fit.maximum_Ay_fit_residual_t_m
                 ),
-                "curl_change_l2_Tm32": float(gauged.curl_change_l2_t_m32),
-                "maximum_Ax_Tm": float(
-                    np.max(np.abs(samples.Ax_t_m), initial=0.0)
+                "maximum_As_fit_residual_t_m": (
+                    fit.maximum_As_fit_residual_t_m
                 ),
-                "maximum_orbit_Ay_As_Tm": float(
-                    max(
-                        np.max(np.abs(orbit_Ay), initial=0.0),
-                        np.max(np.abs(orbit_As), initial=0.0),
-                    )
+                "maximum_left_right_scaled_coefficient_discrepancy_t_m": (
+                    fit.maximum_left_right_scaled_coefficient_discrepancy_t_m
+                ),
+                "maximum_generator_symmetry_defect": (
+                    transfer.factorization.maximum_generator_symmetry_defect
+                ),
+                "relative_reconstruction_error": (
+                    transfer.factorization.relative_reconstruction_error
+                ),
+                "reconstructed_symplectic_residual": (
+                    transfer.factorization.reconstructed_symplectic_residual.maximum
                 ),
             },
-            "derivative_step_study": derivative_records,
-            "aperture_scale_study": aperture_records,
-            "b_representation_comparison": three_way_b_record,
-            "a_lie_comparison": a_lie_record,
-            "gauge_invariance_triangle": gauge_triangle_record,
         }
-    finally:
-        radia.UtiDelAll()
+
+    gauge_triangle_record = None
+    if options.include_a_lie and a_lie_record is not None:
+        # Three-route agreement in gauge-invariant observables:
+        #   1. gauged-A LIE (fourth-order Dragt--Finn),
+        #   2. UNGAUGED (axial-gauge-only) A exact canonical RK,
+        #   3. HDiv B-map Cartesian RK.
+        # Canonical momenta are gauge dependent, so every route is
+        # converted to mechanical momenta with its OWN vector potential at
+        # the entrance and exit; x, y, delta, and ell are gauge invariant
+        # (the gauge scalar does not depend on delta).  The gauged-A RK is
+        # retained as the bridge: its difference from the ungauged-A RK is
+        # a pure gauge-invariance check of the canonical machinery.
+        triangle_started = time.perf_counter()
+        normalization = float(options.curvature_sign) / float(
+            options.magnetic_rigidity
+        )
+        s_entry = float(orbit.arc_length_stations[0])
+        s_exit = float(orbit.arc_length_stations[-1])
+        ungauged_a = gauged.ungauged_vector_potential
+
+        def frame_A(field, s_value, x_value, y_value):
+            horizontal, vertical, tangent_ = orbit.frame_at(
+                np.array([s_value])
+            )
+            point = (
+                orbit.position_at(np.array([s_value]))[0]
+                + x_value * horizontal[0]
+                + y_value * vertical[0]
+            )
+            value = np.asarray(field(tube.mesh(*point)), dtype=float)
+            return np.asarray(
+                [
+                    float(np.dot(value, horizontal[0])),
+                    float(np.dot(value, vertical[0])),
+                    float(np.dot(value, tangent_[0])),
+                ]
+            )
+
+        def to_mechanical(state, field, s_value):
+            local_A = frame_A(field, s_value, float(state[0]), float(state[2]))
+            mechanical = np.asarray(state, dtype=float).copy()
+            mechanical[1] = float(state[1]) - normalization * local_A[0]
+            mechanical[3] = float(state[3]) - normalization * local_A[1]
+            return mechanical, local_A
+
+        def to_canonical(mechanical, field, s_value):
+            local_A = frame_A(
+                field, s_value, float(mechanical[0]), float(mechanical[2])
+            )
+            canonical = np.asarray(mechanical, dtype=float).copy()
+            canonical[1] = float(mechanical[1]) + normalization * local_A[0]
+            canonical[3] = float(mechanical[3]) + normalization * local_A[1]
+            return canonical, local_A
+
+        comparable = list(COMPARABLE_INDICES)
+        triangle_cases = []
+        for case in a_lie.cases:
+            initial = np.asarray(case.initial_state, dtype=float)
+            mechanical_entry, entry_A_gauged = to_mechanical(
+                initial, gauged.vector_potential, s_entry
+            )
+            ungauged_initial, entry_A_ungauged = to_canonical(
+                mechanical_entry, ungauged_a, s_entry
+            )
+            with ng.TaskManager():
+                ungauged_map = track_hcurl_vector_potential_canonical_s(
+                    ungauged_a,
+                    orbit,
+                    ungauged_initial,
+                    curvature_sign=options.curvature_sign,
+                    maximum_step_m=options.maximum_track_step,
+                    axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
+                    transverse_derivative_step_m=(
+                        options.basis_derivative_step
+                    ),
+                )
+                b_map = track_hdiv_b_map_cartesian_s(
+                    magnetic_flux_density,
+                    gauged.vector_potential,
+                    orbit,
+                    initial,
+                    curvature_sign=options.curvature_sign,
+                    maximum_step_m=options.maximum_track_step,
+                    exit_plane_tolerance_m=options.exit_plane_tolerance,
+                    axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
+                    transverse_derivative_step_m=(
+                        options.basis_derivative_step
+                    ),
+                )
+            gauged_mech, _ = to_mechanical(
+                case.a_rk_state, gauged.vector_potential, s_exit
+            )
+            lie_mech, _ = to_mechanical(
+                case.lie_state, gauged.vector_potential, s_exit
+            )
+            ungauged_mech, _ = to_mechanical(
+                ungauged_map.trajectory.final_state, ungauged_a, s_exit
+            )
+            b_mech, _ = to_mechanical(
+                b_map.final_canonical_state, gauged.vector_potential, s_exit
+            )
+            gauge_invariance = ungauged_mech - gauged_mech
+            lie_minus_a = lie_mech - gauged_mech
+            a_minus_b = gauged_mech[comparable] - b_mech[comparable]
+            lie_minus_b = lie_mech[comparable] - b_mech[comparable]
+            triangle_cases.append(
+                {
+                    "initial_canonical_gauged": initial,
+                    "initial_mechanical": mechanical_entry,
+                    "initial_canonical_ungauged": ungauged_initial,
+                    "entry_A_gauged_Tm": entry_A_gauged,
+                    "entry_A_ungauged_Tm": entry_A_ungauged,
+                    "gauged_a_rk_mechanical_exit": gauged_mech,
+                    "ungauged_a_rk_mechanical_exit": ungauged_mech,
+                    "lie_mechanical_exit": lie_mech,
+                    "b_rk_mechanical_exit": b_mech,
+                    "gauge_invariance_ungauged_minus_gauged": (
+                        gauge_invariance
+                    ),
+                    "maximum_gauge_invariance_defect": float(
+                        np.max(np.abs(gauge_invariance[comparable + [4]]))
+                    ),
+                    "lie_minus_gauged_a_rk": lie_minus_a,
+                    "maximum_lie_minus_gauged_a_rk": float(
+                        np.max(np.abs(lie_minus_a[comparable + [4]]))
+                    ),
+                    "gauged_a_rk_minus_b_rk": a_minus_b,
+                    "maximum_gauged_a_rk_minus_b_rk": float(
+                        np.max(np.abs(a_minus_b))
+                    ),
+                    "lie_minus_b_rk": lie_minus_b,
+                    "maximum_lie_minus_b_rk": float(
+                        np.max(np.abs(lie_minus_b))
+                    ),
+                    "ungauged_maximum_raw_Ax_Tm": float(
+                        ungauged_map.maximum_raw_Ax_t_m
+                    ),
+                    "ungauged_field_evaluations": int(
+                        ungauged_map.field_evaluations
+                    ),
+                    "b_exit_plane_residual_m": float(
+                        b_map.exit_plane_residual_m
+                    ),
+                }
+            )
+        gauge_triangle_record = {
+            "runtime_s": time.perf_counter() - triangle_started,
+            "mechanical_component_order": COMPONENT_NAMES,
+            "cases": triangle_cases,
+            "maximum_gauge_invariance_defect": float(
+                max(
+                    case["maximum_gauge_invariance_defect"]
+                    for case in triangle_cases
+                )
+            ),
+            "maximum_lie_minus_gauged_a_rk": float(
+                max(
+                    case["maximum_lie_minus_gauged_a_rk"]
+                    for case in triangle_cases
+                )
+            ),
+            "maximum_gauged_a_rk_minus_b_rk": float(
+                max(
+                    case["maximum_gauged_a_rk_minus_b_rk"]
+                    for case in triangle_cases
+                )
+            ),
+            "maximum_lie_minus_b_rk": float(
+                max(
+                    case["maximum_lie_minus_b_rk"]
+                    for case in triangle_cases
+                )
+            ),
+        }
+
+    aperture_records = []
+    if not options.skip_centered_basis:
+        all_states = [np.zeros(6)]
+        scale_case_indices = {}
+        for scale in options.aperture_scales:
+            indices = [0]
+            for state in centered_states(scale, options.basis_amplitudes)[1:]:
+                indices.append(len(all_states))
+                all_states.append(state)
+            scale_case_indices[float(scale)] = indices
+        all_states = np.ascontiguousarray(all_states)
+        with ng.TaskManager():
+            batch = compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
+                gauged.vector_potential,
+                magnetic_flux_density,
+                orbit,
+                all_states,
+                curvature_sign=options.curvature_sign,
+                maximum_step_m=options.maximum_track_step,
+                exit_plane_tolerance_m=options.exit_plane_tolerance,
+                axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
+                transverse_derivative_step_m=options.basis_derivative_step,
+            )
+
+        for scale in options.aperture_scales:
+            indices = scale_case_indices[float(scale)]
+            subset = HCurlAMapBCoefficientRKBatchComparison(
+                initial_states=batch.initial_states[indices],
+                cases=tuple(batch.cases[index] for index in indices),
+            )
+            difference_fit = subset.fit_affine_route_difference()
+            a_outputs = np.vstack(
+                [case.a_map.trajectory.final_state for case in subset.cases]
+            )
+            b_outputs = np.vstack(
+                [case.b_map.final_canonical_state for case in subset.cases]
+            )
+            a_fit = fit_affine_outputs(subset.initial_states, a_outputs)
+            b_fit = fit_affine_outputs(subset.initial_states, b_outputs)
+            route_difference_check = (
+                a_fit["jacobian"]
+                - b_fit["jacobian"]
+                - difference_fit.jacobian
+            )
+            aperture_records.append(
+                {
+                    "scale": float(scale),
+                    "basis_amplitudes": (
+                        float(scale) * np.asarray(options.basis_amplitudes)
+                    ),
+                    "initial_states": subset.initial_states,
+                    "a_minus_b_final_states": subset.final_state_differences,
+                    "maximum_a_b_final_state_difference": (
+                        subset.maximum_final_state_difference
+                    ),
+                    "componentwise_maximum_a_b_final_state_difference": (
+                        subset.componentwise_maximum_final_state_difference
+                    ),
+                    "a_minus_b_intercept": difference_fit.intercept,
+                    "a_minus_b_jacobian": difference_fit.jacobian,
+                    "a_minus_b_maximum_intercept": (
+                        difference_fit.maximum_intercept
+                    ),
+                    "a_minus_b_maximum_jacobian_entry": (
+                        difference_fit.maximum_jacobian_entry
+                    ),
+                    "a_minus_b_maximum_affine_fit_residual": (
+                        difference_fit.maximum_fit_residual
+                    ),
+                    "a_route_intercept": a_fit["intercept"],
+                    "a_route_jacobian": a_fit["jacobian"],
+                    "a_route_maximum_affine_fit_residual": (
+                        a_fit["maximum_fit_residual"]
+                    ),
+                    "b_route_intercept": b_fit["intercept"],
+                    "b_route_jacobian": b_fit["jacobian"],
+                    "b_route_maximum_affine_fit_residual": (
+                        b_fit["maximum_fit_residual"]
+                    ),
+                    "maximum_route_difference_identity_residual": float(
+                        np.max(np.abs(route_difference_check), initial=0.0)
+                    ),
+                }
+            )
+
+    orbit_x_index, orbit_y_index = samples.design_orbit_indices
+    orbit_Ay = samples.Ay_t_m[:, orbit_x_index, orbit_y_index]
+    orbit_As = samples.As_t_m[:, orbit_x_index, orbit_y_index]
+    source_stats = list(
+        solution["vector_potential_coefficient_stats"].values()
+    )[-1]
+    return {
+        "schema": "radia.validation.earlytimes-ctype-ab.v1",
+        "status": "pass",
+        "platform_class": platform.system(),
+        "runtime_s": time.perf_counter() - started,
+        "solve_wall_s": solve_wall,
+        "field_map_wall_s": field_wall,
+        "settings": {
+            "iron_maxh_m": float(iron_maxh),
+            "current_ampere_turns": float(options.current),
+            "magnetic_rigidity_t_m": float(options.magnetic_rigidity),
+            "orbit_stations": int(options.orbit_stations),
+            "orbit_margin_stations": int(options.orbit_margin_stations),
+            "half_width_m": float(options.half_width),
+            "half_height_m": float(options.half_height),
+            "aperture_profile": (
+                "wide-20mm" if options.wide_20mm else "explicit-or-legacy"
+            ),
+            "pole_half_gap_m": float(options.pole_half_gap),
+            "pole_half_width_m": float(options.pole_half_width),
+            "longitudinal_maxh_m": float(options.longitudinal_maxh),
+            "vertical_layers": int(options.vertical_layers),
+            "horizontal_subdivisions_per_macro_strip": int(
+                options.horizontal_subdivisions_per_macro_strip
+            ),
+            "curve_order": int(options.curve_order),
+            "hcurl_order": int(options.hcurl_order),
+            "hdiv_order": int(options.hdiv_order),
+            "a_construction": str(options.a_construction),
+            "a_integration_order": int(options.a_integration_order),
+            "a_maximum_integration_order": int(
+                options.a_maximum_integration_order
+            ),
+            "basis_derivative_step_m": float(options.basis_derivative_step),
+            "maximum_track_step_m": float(options.maximum_track_step),
+            "aperture_scales": options.aperture_scales,
+            "a_lie_scales": options.a_lie_scales,
+            "lie_map_step_m": float(options.lie_map_step),
+            "lie_generator_substeps": int(
+                options.lie_generator_substeps
+            ),
+            "three_way_longitudinal_count": int(
+                options.three_way_longitudinal_count
+            ),
+            "three_way_x_count": int(options.three_way_x_count),
+            "three_way_y_count": int(options.three_way_y_count),
+            "component_order": COMPONENT_NAMES,
+            "comparable_indices": COMPARABLE_INDICES,
+        },
+        "field": {
+            "iron_elements": int(iron_mesh.ne),
+            "hdiv_dofs": int(solution["ndof"]),
+            "nonlinear_iterations": int(solution["iters"]),
+            "beam_hexes": int(tube.mesh.ne),
+            "orbit_length_m": float(orbit.length_m),
+            "orbit_exit_m": orbit.positions[-1],
+            "B_center_T": b_point(orbit.position_at(0.5 * orbit.length_m)),
+            "maximum_curvature_per_m": float(
+                np.max(np.abs(orbit.signed_curvature), initial=0.0)
+            ),
+            "maximum_orbit_vs_B_midpoint_curvature_discrepancy_per_m": float(
+                np.max(np.abs(curvature_discrepancy), initial=0.0)
+            ),
+            "maximum_geometric_vs_B_midpoint_curvature_discrepancy_per_m": float(
+                np.max(
+                    np.abs(geometric_curvature_discrepancy), initial=0.0
+                )
+            ),
+            "maximum_HDiv_B_source_projection_difference_T": float(
+                np.max(np.abs(hdiv_source_difference), initial=0.0)
+            ),
+            "maximum_raw_source_B_symmetrization_difference_T": float(
+                np.max(
+                    np.abs(raw_source_symmetry_difference), initial=0.0
+                )
+            ),
+            "maximum_HDiv_B_symmetric_source_difference_T": float(
+                np.max(
+                    np.abs(hdiv_symmetric_source_difference), initial=0.0
+                )
+            ),
+            "maximum_symmetric_source_B_validation_difference_T": float(
+                np.max(
+                    np.abs(symmetric_source_validation_difference),
+                    initial=0.0,
+                )
+            ),
+            "HDiv_B_midpoint_T": hdiv_midpoint_b,
+            "raw_source_B_midpoint_T": raw_source_midpoint_b,
+            "symmetric_source_B_midpoint_T": symmetric_source_midpoint_b,
+            "independent_symmetric_source_B_midpoint_T": midpoint_b,
+            "A_source_stats": source_stats,
+            "orbit_gauge_residual_Tm": float(
+                gauged.maximum_orbit_gauge_residual_t_m
+            ),
+            "curl_change_l2_Tm32": float(gauged.curl_change_l2_t_m32),
+            "maximum_Ax_Tm": float(
+                np.max(np.abs(samples.Ax_t_m), initial=0.0)
+            ),
+            "maximum_orbit_Ay_As_Tm": float(
+                max(
+                    np.max(np.abs(orbit_Ay), initial=0.0),
+                    np.max(np.abs(orbit_As), initial=0.0),
+                )
+            ),
+        },
+        "derivative_step_study": derivative_records,
+        "aperture_scale_study": aperture_records,
+        "b_representation_comparison": three_way_b_record,
+        "a_lie_comparison": a_lie_record,
+        "gauge_invariance_triangle": gauge_triangle_record,
+    }
 
 
 def write_result(path, result):

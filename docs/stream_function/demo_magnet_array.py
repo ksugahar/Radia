@@ -21,7 +21,6 @@ from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_ke
 
 
 def main():
-    radia.UtiDelAll()
     try:
         # --- N permanent-magnet cubes on a plane -----------------------------
         n_side = 7                                   # N = 49 magnets
@@ -87,7 +86,7 @@ def main():
         except ImportError:
             print("(matplotlib not installed; skipped plot)")
     finally:
-        radia.UtiDelAll()
+        pass
 
 
 if __name__ == "__main__":

@@ -99,7 +99,6 @@ def main(n_turns=20):
             near.append([1.3 * R * math.cos(a), 1.3 * R * math.sin(a), float(z)])
     near = np.array(near)
 
-    radia.UtiDelAll()
     rings, helix, rungs = _rings(radia, n), _helix(radia, n), _rings_rungs(radia, n)
     Bz_rings = _fld(radia, rings, axis)[:, 2]
     Bz_helix = _fld(radia, helix, axis)[:, 2]
@@ -107,7 +106,6 @@ def main(n_turns=20):
     Bn_rings = _fld(radia, rings, near)
     Bn_helix = _fld(radia, helix, near)
     Bn_rungs = _fld(radia, rungs, near)
-    radia.UtiDelAll()
 
     # valid coils: on-axis Bz of the single-stroke wires ~ the ideal rings
     bz_ref = float(np.mean(Bz_rings))

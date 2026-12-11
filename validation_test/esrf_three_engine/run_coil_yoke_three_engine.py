@@ -497,7 +497,6 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError(
                 f"observation quadrature point lies outside FEM mesh: {point.tolist()}"
             )
-    radia.UtiDelAll()
     coil, coil_manifest = build_radia_coil_source(case.number)
     source_field = average_observation_field(
         np.asarray(radia.Field(coil, "b", field_points), dtype=float), len(points)

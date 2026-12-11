@@ -167,12 +167,10 @@ def run_validation(args):
     started = time.perf_counter()
     ng.SetNumThreads(args.threads)
     with ng.TaskManager():
-        radia.UtiDelAll()
         full_result = radia.Solve(
             full, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
             curve_order=args.geometry_order, tol=args.solve_tol)
-        radia.UtiDelAll()
         sector_result = radia.Solve(
             sector, mu_r=args.mu_r, H_ext=applied,
             order=args.hdiv_order, image_cyclic=args.fold,

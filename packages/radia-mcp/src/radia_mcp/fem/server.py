@@ -768,7 +768,7 @@ def fem_equivalence_source(topic: str = "overview") -> str:
             "ngsolve_recipe"         - NGSolve extraction pattern
                                        (mesh.Boundaries + per-face sampling)
             "radia_recipe"           - Radia extract from rad.Field + how to
-                                       re-radiate via rad.ObjCnt
+                                       re-radiate via radia.Compound
             "validation_use_cases"   - Golden tests + reference datasets
             "all"                    - Everything concatenated
 

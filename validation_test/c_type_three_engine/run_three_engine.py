@@ -648,7 +648,6 @@ def main() -> None:
 
     nonlinear = options.mode == "nonlinear"
     material = np.loadtxt(options.bh_table, dtype=float)[:, :2].tolist() if nonlinear else options.mu_r
-    radia.UtiDelAll()
     coil, coil_manifest = build_coil()
     points = observation_points()
     iron_mesh = ng.Mesh(str(iron_vol))

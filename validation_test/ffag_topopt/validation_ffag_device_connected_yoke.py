@@ -188,7 +188,6 @@ def _nonlinear_case(paths, checked, probes, args):
     ring = ng.Mesh(str(paths["ring"]))
     keep = apply_cyclic_q2_geometry(ring, args)
     with ng.TaskManager():
-        radia.UtiDelAll()
         cpu_ring = radia.Solve(ring, bh_table=np.array(BH_TABLE), H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps, leaf=args.leaf,
                              curve_order=2, tol=args.solve_tol, nl_tol=args.reference_nonlinear_tol)
         cpu_mean = _mean_tangential_magnetization(cpu_ring, ring)
@@ -232,10 +231,8 @@ def _case(cells, args, contracts):
     ring, sector = ng.Mesh(str(paths["ring"])), ng.Mesh(str(paths["sector"]))
     keep = apply_cyclic_q2_geometry(ring, args), apply_cyclic_q2_geometry(sector, args)
     with ng.TaskManager():
-        radia.UtiDelAll()
         cpu_ring = radia.Solve(ring, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, gram_eps=args.gram_eps,
                              leaf=args.leaf, curve_order=2, tol=args.solve_tol)
-        radia.UtiDelAll()
         cpu_sector = radia.Solve(sector, mu_r=args.mu_r, H_ext=_applied(args), order=args.hdiv_order, image_cyclic=args.fold,
                                cyclic_periodic_boundaries=SEAM, curve_order=2, gram_eps=args.gram_eps, leaf=args.leaf,
                                tol=args.solve_tol)

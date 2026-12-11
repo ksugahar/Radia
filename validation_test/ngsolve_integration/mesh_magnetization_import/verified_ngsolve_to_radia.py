@@ -356,7 +356,6 @@ with TaskManager():
     print("[Step 6] Creating Radia tetrahedral mesh")
     print("-" * 70)
 
-    radia.UtiDelAll()
 
     # IMPORTANT: Radia magnetization units
     # Radia API accepts magnetization values that are numerically equivalent to A/m
@@ -396,7 +395,6 @@ with TaskManager():
     debug_geo = DebugOCCGeo(debug_sphere)
     debug_ngmesh = Mesh(debug_geo.GenerateMesh(maxh=0.15))  # Coarse for speed
 
-    radia.UtiDelAll()
     # Use radia.Compound.FromMesh for correct mesh extraction
     debug_container = radia.Compound.FromMesh(debug_ngmesh, magnetization=[0, 0, M_z_analytical])
     debug_B = radia.Field(debug_container, 'b', [0.7, 0, 0])
@@ -404,7 +402,6 @@ with TaskManager():
     print("    Expected (dipole): %.6e T" % (mu0/(4*np.pi) * (4/3*np.pi*sphere_radius**3*M_z_analytical) / 0.7**3))
 
     # Recreate the main container for comparison
-    radia.UtiDelAll()
     radia_objects_new = []
     for i, (verts, mag) in enumerate(zip(tetra_vertices, tetra_magnetization)):
         try:
@@ -523,5 +520,3 @@ with TaskManager():
 
     print()
     print("=" * 70)
-
-    radia.UtiDelAll()

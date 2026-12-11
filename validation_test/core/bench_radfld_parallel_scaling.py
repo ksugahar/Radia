@@ -26,7 +26,6 @@ from ngsolve import SetNumThreads, TaskManager
 
 
 def build(nsrc_side=6):
-    radia.UtiDelAll()
     d = 1.0 / nsrc_side
     h = 0.40 * d
     M = [0.0, 0.0, 954930.0]
@@ -91,7 +90,6 @@ def main():
     with open(fn, "w") as f:
         json.dump(out, f, indent=2, ensure_ascii=False)
     print("Results saved to", fn, flush=True)
-    radia.UtiDelAll()
 
 
 if __name__ == "__main__":

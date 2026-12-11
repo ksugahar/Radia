@@ -83,7 +83,6 @@ def main():
     Gz = 1.0           # target gradient dBz/dz [T/m]
     dsv = 0.10         # DSV half-length [m] (target region |z| <= dsv)
 
-    radia.UtiDelAll()
     try:
         # --- ring basis -----------------------------------------------------
         z_ring = np.linspace(-L / 2, L / 2, args.nrings)
@@ -114,13 +113,11 @@ def main():
 
         # continuous-coil residual (sanity: A I should match Gz*z over the
         # full on-axis + off-axis target set)
-        radia.UtiDelAll()
         cont = radia.Compound([ring(a, zr, ii) for zr, ii in zip(z_ring, I)])
         with ng.TaskManager():
             Bc = np.asarray(radia.Field(cont, "b", obs.tolist()),
                             dtype=float).reshape(-1, 3)[:, 2]
         cont_res = float(np.linalg.norm(Bc - B_target) / np.linalg.norm(B_target))
-        radia.UtiDelAll()
 
         print("=== Cylindrical Gz gradient coil (stream function + (ACA+)+TSVD) ===")
         print(f"cylinder a={a*1e3:.0f} mm, L={L*1e3:.0f} mm | {N} candidate rings"
@@ -140,7 +137,6 @@ def main():
               f"(I/ring = {abs(wires[0][1]) if wires else 0:.4g} A-turns)")
 
         # --- verify the DISCRETE wire coil on the axis -----------------------
-        radia.UtiDelAll()
         coil = radia.Compound([ring(a, zc, cur) for zc, cur in wires])
         zc = np.linspace(-dsv, dsv, 41)
         axis = np.column_stack([np.zeros_like(zc), np.zeros_like(zc), zc])
@@ -151,7 +147,6 @@ def main():
         nonlin = float(np.max(np.abs(Bz - G_fit * zc)) / (np.max(np.abs(Bz)) + 1e-30))
         print(f"discrete wire coil: fitted dBz/dz = {G_fit:.4g} (per unit psi)")
         print(f"on-axis gradient nonlinearity over DSV = {nonlin:.3e}")
-        radia.UtiDelAll()
 
         # --- verify the DISCRETE wire coil over the DSV VOLUME ---------------
         # The coil field is axisymmetric (full rings), so a (rho, z) grid at a
@@ -178,7 +173,6 @@ def main():
                         / (np.max(np.abs(Bz_grid)) + 1e-30))
         print(f"off-axis vs on-axis Bz spread (rho=0.70a vs rho=0) = "
               f"{offaxis:.3e}")
-        radia.UtiDelAll()
 
         try:
             import matplotlib
@@ -206,7 +200,7 @@ def main():
         except ImportError:
             print("(matplotlib not installed; skipped plot)")
     finally:
-        radia.UtiDelAll()
+        pass
 
 
 if __name__ == "__main__":

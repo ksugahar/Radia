@@ -354,7 +354,6 @@ for step in range(0, time_steps + 1):  # 0から180まで
 	# ------------------------------------------------------------------
 	# 2.1: Radia変換APIを使用して磁石を作成・配置
 	# ------------------------------------------------------------------
-	radia.UtiDelAll()
 
 	# 磁石を原点で作成（初期磁化方向: Y方向）
 	magnet = radia.magnet_box([0, 0, 0], [magnet_size, magnet_size, magnet_size], [0, M, 0])
@@ -939,6 +938,5 @@ print("=" * 80)
 # Cleanup: Radia objects
 # ========================================================================
 print("\n[Cleanup] Radiaオブジェクトのクリーンアップ...")
-radia.UtiDelAll()
 print("  完了")
 print("=" * 80)
