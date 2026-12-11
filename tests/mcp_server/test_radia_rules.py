@@ -38,18 +38,18 @@ def _run(rule_func, code: str, filepath: str = "test_script.py"):
 
 class TestObjBckgNoLambda:
     def test_detects_list_arg(self):
-        code = 'bkg = radia.ObjBckg([0, 0, 0.1])'
+        code = 'bkg = radia.BackgroundField([0, 0, 0.1])'
         findings = _run(check_objbckg_no_lambda, code)
         assert len(findings) == 1
         assert findings[0]['severity'] == 'CRITICAL'
         assert findings[0]['rule'] == 'objbckg-needs-callable'
 
     def test_allows_lambda(self):
-        code = 'bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])'
+        code = 'bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])'
         assert _run(check_objbckg_no_lambda, code) == []
 
     def test_allows_function_ref(self):
-        code = 'bkg = radia.ObjBckg(my_field_func)'
+        code = 'bkg = radia.BackgroundField(my_field_func)'
         assert _run(check_objbckg_no_lambda, code) == []
 
 

@@ -42,7 +42,7 @@ def test_radsolve_hdiv_equals_direct():
         direct = vim.Solve(mesh, MU_R, ng.CoefficientFunction((0, 0, H0)))
 
     iron = vim.MeshSoftIron(mesh, mu_r=MU_R)
-    bkg = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0
+    bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0
     cont = radia.ObjCnt([iron, bkg])
     # No set_demag_backend: a mesh-backed TET soft iron (MeshSoftIron) auto-routes to HDiv-VIM RT1.
     with ng.TaskManager():
@@ -106,7 +106,7 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
             vim.MeshSoftIron(meshes[0], mu_r=40.0),
             vim.MeshSoftIron(meshes[1], mu_r=80.0),
         ]
-        background = radia.ObjBckg(lambda _p: [0.0, 0.0, MU0*H0])
+        background = radia.BackgroundField(lambda _p: [0.0, 0.0, MU0*H0])
         top = radia.ObjCnt([*irons, background])
         result = radia.Solve(top, 1.0e-6, 1000, 0)
 

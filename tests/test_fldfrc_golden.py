@@ -43,7 +43,7 @@ def test_uniform_background_matches_analytic_maxwell_pressure():
     """
     b0 = 1.0
     side = 0.1
-    obj = radia.ObjBckg(lambda p: [0.0, 0.0, b0])
+    obj = radia.BackgroundField(lambda p: [0.0, 0.0, b0])
     shape = radia.ForceSurface([0.0, 0.0, 0.0], [side, side])
 
     force = np.asarray(radia.Force(obj, shape))
@@ -57,7 +57,7 @@ def test_uniform_background_matches_analytic_maxwell_pressure():
 
 def test_fldfrc_returns_force_only_three_components():
     """The API returns [Fx, Fy, Fz] -- Torque_ is never set by ComputeFieldForce."""
-    obj = radia.ObjBckg(lambda p: [0.0, 0.0, 0.5])
+    obj = radia.BackgroundField(lambda p: [0.0, 0.0, 0.5])
     shape = radia.ForceSurface([0.0, 0.0, 0.0], [0.05, 0.05])
     force = np.asarray(radia.Force(obj, shape))
     assert force.shape == (3,), "Force returns force only, not force+torque"

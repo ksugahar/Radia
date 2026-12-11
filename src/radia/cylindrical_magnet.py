@@ -31,7 +31,7 @@ Usage:
 
     # Use as background field with Radia
     import radia
-    bckg = radia.ObjBckg(cyl.get_B)
+    bckg = radia.BackgroundField(cyl.get_B)
 """
 
 import numpy as np
@@ -650,7 +650,7 @@ class CylindricalMagnet:
 
     def __call__(self, point: List[float]) -> List[float]:
         """
-        Callable interface for use with radia.ObjBckg().
+        Callable interface for use with radia.BackgroundField().
 
         Parameters:
             point: [x, y, z] observation point (in constructor length units)

@@ -869,13 +869,29 @@ int ObjCnt(py::list objects) {
  * @param callback Python function that takes [x,y,z] and returns [Bx,By,Bz] in Tesla
  * @return Object handle
  */
-int ObjBckg(py::function callback) {
+int CreateBackgroundField(py::function callback) {
     int handle = 0;
     int err = RadObjBckgCF(&handle, callback.ptr());
     check_error(err);
 
     return handle;
 }
+
+class BackgroundField : public Object {
+public:
+    explicit BackgroundField(py::function callback)
+        : Object(CreateBackgroundField(std::move(callback))) {}
+
+    BackgroundField Copy() const {
+        int key = 0;
+        char options[] = "";
+        check_error(RadObjDpl(&key, Key(), options));
+        return BackgroundField(key);
+    }
+
+private:
+    explicit BackgroundField(int key) : Object(key) {}
+};
 
 } // namespace radia_objects
 
@@ -5213,29 +5229,10 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Container handle
           )pbdoc");
 
-    m.def("ObjBckg", &radia_objects::ObjBckg,
-          py::arg("callback"),
-          R"pbdoc(
-              Create background field source with callback.
-
-              The callback receives [x,y,z] in current units and must return
-              [Bx, By, Bz] in Tesla.
-
-              Args:
-                  callback: Python function(point) -> [Bx, By, Bz]
-
-              Returns:
-                  Object handle
-
-              Example:
-                  # Uniform field
-                  ext = radia.ObjBckg(lambda p: [0, 0, 0.1])  # 0.1 T in z
-
-                  # Quadrupole field
-                  def quad(p):
-                      return [10*p[1], 10*p[0], 0]
-                  ext = radia.ObjBckg(quad)
-          )pbdoc");
+    py::class_<radia_objects::BackgroundField, Object>(
+        m, "BackgroundField", "Applied field from a callable returning B in tesla.")
+        .def(py::init<py::function>(), py::arg("callback"))
+        .def("Copy", &radia_objects::BackgroundField::Copy);
 
     // ========================================================================
     // Field Computation

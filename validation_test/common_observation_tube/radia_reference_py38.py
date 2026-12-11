@@ -76,7 +76,7 @@ def solve_reference(points_m, mu_r, applied_b_t, segmentation):
         ),
     ]
     iron = rad.ObjCnt(bars)
-    source = rad.ObjBckg([0.0, float(applied_b_t), 0.0])
+    source = rad.BackgroundField([0.0, float(applied_b_t), 0.0])
     model = rad.ObjCnt([iron, source])
     degrees_of_freedom = int(rad.ObjDegFre(model))
     solve_result = list(rad.Solve(model, 1.0e-8, 5000))

@@ -2,11 +2,11 @@
 
 This directory contains the result-bearing docs layer and notebook-coupled helper
 scripts demonstrating how to use Python callback functions as background
-magnetic fields in Radia simulations using `rad.ObjBckg()`.
+magnetic fields in Radia simulations using `rad.BackgroundField()`.
 
 ## Overview
 
-Radia's `ObjBckg` function allows you to define arbitrary background magnetic fields using Python callback functions. This enables:
+Radia's `BackgroundField` function allows you to define arbitrary background magnetic fields using Python callback functions. This enables:
 - Integration of analytically defined fields (quadrupole, sextupole, etc.)
 - Coupling with external field solvers
 - Custom field distributions for specific applications
@@ -64,7 +64,7 @@ def quadrupole_field(pos):
 	return [Bx, By, Bz]
 
 # Create background field source
-background = radia.ObjBckg(quadrupole_field)
+background = radia.BackgroundField(quadrupole_field)
 
 # Create mesh-backed soft iron through the current HDiv-VIM intent API
 mm = 1e-3
@@ -182,7 +182,7 @@ def sextupole_field(pos):
 |---------|-------------------------------|---------------------|
 | Direction | Python → Radia | Radia → NGSolve |
 | Use Case | Add external fields to Radia | Use Radia fields in NGSolve FEM |
-| Function | `radia.ObjBckg()` | `radia.FieldCoefficient()` |
+| Function | `radia.BackgroundField()` | `radia.FieldCoefficient()` |
 | Input | Python callback | Radia object |
 | Output | Radia field source | NGSolve CoefficientFunction |
 | Location | `docs/background_fields/` | `validation_test/ngsolve_integration/` |
