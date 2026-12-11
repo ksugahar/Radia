@@ -86,9 +86,9 @@ from radia.hysteresis_io import load_hys_file
 
 K, eta, f_k_tables = load_hys_file('material.hys')
 
-# The "B-input Stop model based energy model" = MatEnergyHysteresis
+# The "B-input Stop model based energy model" = EnergyHysteresisMaterial
 # with the conventional `f_k` shape functions
-hys_mat = radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)
+hys_mat = radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)
 
 # Apply to a body
 iron_obj = radia.ObjHexahedron(verts, [0, 0, 0])
@@ -100,7 +100,7 @@ radia.MatHysCommitState(hys_mat)   # commit current step's state
 # ... next time step ...
 ```
 
-**Note**: Radia's `MatEnergyHysteresis` class implements the
+**Note**: Radia's `EnergyHysteresisMaterial` class implements the
 *energy-based hysteresis* formulation.  Whether the internal hysterons
 are "play-like" or "stop-like" is a matter of variable choice — the
 SHAPE FUNCTIONS f_k in the .hys file encode the lab's specific
@@ -190,7 +190,7 @@ In `.../02_ヒステリシスモデル/00_review/`:
   same FE-friendly direction, alternative formulation)
 - MCP `magnetic_materials_hysteresis('energy_based')` — Energy-based
   formulation theory
-- MCP `magnetic_materials_radia_status('overview')` — MatEnergyHysteresis
+- MCP `magnetic_materials_radia_status('overview')` — EnergyHysteresisMaterial
   Python API
 - Radia source: `src/radia/hysteresis_io.py` (`.hys` file format),
   `src/core/rad_mat_energy_hysteresis.cpp` (Egger Schur solver)
@@ -296,7 +296,7 @@ DECISION_TREE = r"""
 Need: magnetic hysteresis in FE solver
 │
 ├── DEFAULT (motor / IH / transformer / electromagnet):
-│   └── Lab core method: B-input Stop + Energy → MatEnergyHysteresis
+│   └── Lab core method: B-input Stop + Energy → EnergyHysteresisMaterial
 │        (see magnetic_materials_hysteresis('lab_core'))
 │
 ├── Speed CRITICAL, scalar approximation OK, no rotational losses?
@@ -307,7 +307,7 @@ Need: magnetic hysteresis in FE solver
 ├── Need TRUE vector hysteresis (rotational losses, motor 2D)?
 │   ├── 2D only:  E&S model (Enokizono-Soda)
 │   └── 2D / 3D:  Energy-Based Henrotte/Bergqvist
-│       In Radia: MatEnergyHysteresis (B-input, Egger Schur Newton)
+│       In Radia: EnergyHysteresisMaterial (B-input, Egger Schur Newton)
 │
 ├── Need MOST ACCURATE minor loops (e.g., DC-bias on AC excitation)?
 │   ├── Preisach (gold standard for scalar)
@@ -465,7 +465,7 @@ still prefer the Energy-based method (`lab_core_production`).
 **NOT implemented**.  Recommended path:
 1. Use `NonlinearMaterial(table=...)` for DC analysis
 2. Use `MatPlayHysteresis` for AC analysis (better FE behaviour than JA)
-3. Use Energy-Based via `MatEnergyHysteresis` for vector AC
+3. Use Energy-Based via `EnergyHysteresisMaterial` for vector AC
 
 JA was the lab-historical first choice but Play / Energy-Based have
 won on FE convergence and calibration robustness.
@@ -554,7 +554,7 @@ ENERGY_BASED = r"""
 
 ## Status: PRODUCTION in Radia
 
-`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)` — energy-based
+`radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)` — energy-based
 B-input, Egger Schur complement Newton solver.
 
 ## Lineage (foundational papers in 05_Energy_Based/)
@@ -771,7 +771,7 @@ Substitute → small d×d Schur complement system:
 
 ## Implications for Radia
 
-`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
+`radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)`:
 - The `eps=1e-6` default is exactly the regularization parameter ε.
 - The C++ implementation (`rad_mat_energy_hysteresis.cpp`) already
   uses Egger Schur complement for the inverse (this is the "Egger
@@ -851,7 +851,7 @@ where (alpha_k, beta_k) is the staircase of return points.
 
 ## Radia status
 **NOT implemented as Mat class**.  Workaround: use Energy-Based
-(`MatEnergyHysteresis`) which gives similar minor-loop fidelity with
+(`EnergyHysteresisMaterial`) which gives similar minor-loop fidelity with
 better FE convergence.
 
 If true Preisach needed for permanent magnet FORC analysis:
@@ -1057,7 +1057,7 @@ These provide calibration data for vector models (alternating + circular
 For motor analysis with rotational losses:
 1. **Default**: scalar Play with rotational-loss correction factor
    (typical 1.3-1.7× alternating loss)
-2. **Better**: Vector Energy-Based (`MatEnergyHysteresis` 2D mode —
+2. **Better**: Vector Energy-Based (`EnergyHysteresisMaterial` 2D mode —
    actually not yet implemented in Radia, TODO)
 3. **Research-grade**: Full E&S model with RSST calibration
 
@@ -1150,7 +1150,7 @@ major loop -- a clear physical violation.
 
 ## Cross-reference with lab core
 
-The lab's `MatPlayHysteresis` and `MatEnergyHysteresis` Radia
+The lab's `MatPlayHysteresis` and `EnergyHysteresisMaterial` Radia
 classes use the **input-INDEPENDENT** shape function by default
 (simpler calibration).  For silicon steel where the dc-bias
 asymmetry matters (motor stator with PWM-driven harmonics, DC-bias
@@ -1293,7 +1293,7 @@ For Radia + NGSolve, this could be wrapped as a
 `MatLaminationHomogenized(p_k_per_region)` material class.  Not
 yet implemented -- on the roadmap for motor lamination support.
 
-For now, the lab uses the `MatEnergyHysteresis` class directly on
+For now, the lab uses the `EnergyHysteresisMaterial` class directly on
 the lamination (treating each lamination as a body) for small
 test problems, but this is too expensive for full motor analysis.
 
@@ -1626,7 +1626,7 @@ approximation of Visintin's asymptotic homogenization.
 | Lab code/method | Mathematical foundation cite |
 |-----------------|------------------------------|
 | `MatPlayHysteresis` (Radia C++) | Krasnoselskii §2 + Visintin §III.2 |
-| `MatEnergyHysteresis` (Radia C++) | Bergqvist 1997 + Visintin §III.4 (PI model) |
+| `EnergyHysteresisMaterial` (Radia C++) | Bergqvist 1997 + Visintin §III.4 (PI model) |
 | Bergqvist friction analogy | Krasnoselskii §39 + Visintin §III.4 |
 | Forward eval `H(B) = Σ f_k P_k(B)` | Prandtl-Ishlinskii (Visintin §III.4) |
 | Inverse Egger 2025 Schur | Regularization in Visintin sense + monotone-operator theory |
@@ -1667,7 +1667,7 @@ For Radia / lab work, the bare minimum from each book:
 - I.1 "What is Hysteresis?" — concept
 - III.1, III.2, III.3 — Play and Stop formal definitions
 - III.4 — Prandtl-Ishlinskii (engineering name for what
-   `MatEnergyHysteresis` uses)
+   `EnergyHysteresisMaterial` uses)
 - IV.1, IV.2 — Preisach operator + Preisach plane
 - VIII.1-VIII.3 — Hysteresis and semigroups (only if proving
    well-posedness of your specific PDE)
@@ -1760,7 +1760,7 @@ realized as some rheological model.
 
 This is the **equivalence theorem** that gives meaning to the
 "K play operators in parallel" decomposition used in
-`MatPlayHysteresis` and `MatEnergyHysteresis`.
+`MatPlayHysteresis` and `EnergyHysteresisMaterial`.
 
 ## Bergqvist-Henrotte mechanical analogy (the EM translation)
 
@@ -1816,7 +1816,7 @@ practical choice is the **n+1 fraction model** (one spring k_0
 representing the elastic component, plus n series E_k - P_k cells
 representing pinning at thresholds κ_1 < κ_2 < ... < κ_n).
 
-This is exactly what `MatEnergyHysteresis` does with the .hys
+This is exactly what `EnergyHysteresisMaterial` does with the .hys
 file's K = n+1 operators + log-spaced thresholds eta_k = κ_k.
 
 ## Reading Krasnoselskii §39
@@ -2089,7 +2089,7 @@ Combined with regularization |x|_ε := √(|x|² + ε), ε = 1e-6, the
 non-smoothness at J = J_p disappears and standard damped Newton
 converges globally + locally quadratically.
 
-This is what `MatEnergyHysteresis` in Radia uses internally.
+This is what `EnergyHysteresisMaterial` in Radia uses internally.
 
 ## 9. Connection to mathematical foundations
 
@@ -2103,7 +2103,7 @@ Ishlinskii's material (Krasnoselskii §35) / Prandtl-Ishlinskii model
 
 ## 10. Implementation in Radia today
 
-`radia.MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)`:
+`radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)`:
 - `K = N` = number of fractions (10-30 typical)
 - `eta[k] = κ^k` = pinning thresholds in Tesla (log-spaced)
 - `f_k_tables[k] = (r_array, f_array)` = shape functions f_k(r)
@@ -2245,7 +2245,7 @@ If you are simulating:
    permanent-magnet biased core) → combination model needed OR use
    `input_dependent_shape` (Matsuo 2004/2005 alternative)
 - **Vector hysteresis** (motor stator rotational losses) → use Energy-Based
-   `MatEnergyHysteresis` instead — naturally vector + handles minor loops
+   `EnergyHysteresisMaterial` instead — naturally vector + handles minor loops
 
 ## Implementation note
 
@@ -2257,7 +2257,7 @@ For dc-biased silicon steel, options in priority order:
    representation theorem).
 2. Implement Matsuo combination C_5 manually by alternating
    `MatPlayHysteresis` and a future `MatStopHysteresis`.
-3. `MatEnergyHysteresis` ONLY if it uses a Henrotte-style nonlinear
+3. `EnergyHysteresisMaterial` ONLY if it uses a Henrotte-style nonlinear
    reversible spring with the friction bound in H (kappa in A/m). That
    structure CAN break equal vertical chords. A B-input stop whose
    states are clipped to a fixed box in B with an input-INDEPENDENT
@@ -2315,7 +2315,7 @@ FORWARD_INVERSE_VARIATIONAL = r"""
 #  IEEE Trans. Magn. 61(4):7300207, 2025 — open access)
 
 This paper provides the **rigorous mathematical foundation** for the
-energy-based hysteresis model used by `MatEnergyHysteresis` in Radia.
+energy-based hysteresis model used by `EnergyHysteresisMaterial` in Radia.
 It formalizes BOTH the forward operator (used in scalar-potential FE)
 AND the inverse operator (used in vector-potential FE) as
 **convex minimization problems**, and proves they describe the SAME
@@ -2478,7 +2478,7 @@ H^1-conforming elements for a.  Same generalized Newton works.
 
 ## Implications for Radia
 
-Radia's `MatEnergyHysteresis(K, eta, f_k_tables, eps=1e-6)` uses:
+Radia's `EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)` uses:
 - The forward operator (Assertion 1 + 3) for scalar-potential
 - The inverse operator (Assertion 2 + 4) for vector-potential (A-form)
 - The Schur complement trick (`efficient_eval` topic) for O(N) inverse
@@ -4604,7 +4604,7 @@ def get_hysteresis_models_knowledge(topic: str = "lab_core") -> str:
                                 / Henrotte / Francois-Lavet / Jacques lineage)
         efficient_eval       - Egger 2025 regularization + Schur complement
                                 → O(K) inverse operator (computational
-                                recipe behind MatEnergyHysteresis)
+                                recipe behind EnergyHysteresisMaterial)
         preisach             - Preisach formalism (Everett function, FORC)
         vector               - Vector hysteresis (E&S, vector Preisach, RSST)
         input_dependent_shape - Matsuo trilogy: stop/play with B-dependent

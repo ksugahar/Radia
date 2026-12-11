@@ -16,7 +16,7 @@ LAB_STACK = r"""
 | Open boundary | Kelvin transform + radia | natural BC via Kelvin |
 | Solver+precond | `radia.sparsesolv_ngsolve` | AMS (lowest-order HCurl) / COCR |
 | Nonlinear | Picard / Newton with Hantila polarization | radia.hantila_solver |
-| Hysteresis | `MatEnergyHysteresis` / `MatPlayHysteresis` | radia C++ |
+| Hysteresis | `EnergyHysteresisMaterial` / `MatPlayHysteresis` | radia C++ |
 | BEM coupling | `ngsolve.bem` (Weggler ST) | optional |
 | Post / viz | `GmshPostExport` -> .msh v4.2 | GMSH GUI |
 

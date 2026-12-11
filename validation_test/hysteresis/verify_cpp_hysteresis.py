@@ -2,7 +2,7 @@
 
 Uses shape functions built from measured B-H loops (Jiles-Atherton model,
 40 major loops) via the B-input Play model pipeline:
-    BH.mat -> build_shape_functions() -> f_k_tables -> MatEnergyHysteresis()
+    BH.mat -> build_shape_functions() -> f_k_tables -> EnergyHysteresisMaterial()
 
 Direction convention (B-input Play model):
     Forward  = B -> H  (natural direction for B-input)
@@ -108,7 +108,7 @@ def test_material_creation():
     for H in H_tests:
         radia.UtiDelAll()
         tables = _to_tables_arg(f_k_tables)
-        cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+        cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
         # MatMvsH: H -> M (Inverse direction in B-input convention)
         M_cpp = np.array(radia.MatMvsH(cpp_mat, 'm', list(H)))
@@ -143,7 +143,7 @@ def test_bh_loop():
 
     radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
     Hmax = 3000.0
     n_steps = 200
@@ -235,7 +235,7 @@ def test_cpp_vs_python_play():
     # --- C++ energy model: Inverse H -> M -> B ---
     radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
     B_cpp = np.zeros(n_steps)
     for i, H_val in enumerate(H_py):
@@ -270,7 +270,7 @@ def test_solver_integration():
     tables = _to_tables_arg(f_k_tables)
 
     iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
-    mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, 1e-8)
+    mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, 1e-8)
     radia.MatApl(iron, mat)
 
     bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
@@ -303,7 +303,7 @@ def test_performance():
 
     radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
-    cpp_mat = radia.MatEnergyHysteresis(K, chi.tolist(), tables, eps)
+    cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
     # Warm up
     radia.MatMvsH(cpp_mat, 'm', H)

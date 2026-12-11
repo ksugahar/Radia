@@ -12,6 +12,7 @@
 | `MatLin` | `LinearMaterial(mu_r, easy_axis=None)` |
 | `MatSatAniso` | `AnisotropicMaterial` for the 3D nonlinear saturation law |
 | `MatPM` | `PermanentMagnet` |
+| `MatEnergyHysteresis` | `EnergyHysteresisMaterial` |
 | `MatSatIsoTab` / `MatSatIsoFrm` | `NonlinearMaterial(table=...)` or `NonlinearMaterial(formula=...)` |
 | `MatSatLamTab` / `MatSatLamFrm` | `LaminatedMaterial` with `table=` or `formula=` |
 | `planar_aniso.solve_anisotropic_demag` / `planar_materials.chi_tensor` | `Solve(SoftIron(mesh, material=LinearMaterial(...)), H_external=...)` |

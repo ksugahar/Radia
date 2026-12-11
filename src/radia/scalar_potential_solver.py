@@ -11,7 +11,7 @@ Method:
 Features:
     - Linear materials (mu_r per domain)
     - Nonlinear materials (B-H curve, Picard iteration)
-    - Energy-based hysteresis (radia.MatEnergyHysteresis, Picard iteration)
+    - Energy-based hysteresis (radia.EnergyHysteresisMaterial, Picard iteration)
     - Kelvin transform for open boundary
     - BDDC+CG iterative solver for large problems
     - Two-potential variant for high mu_r (> 5000)
