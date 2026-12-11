@@ -28,7 +28,7 @@ def test_tapered_volume_reference_and_section_convergence(point):
     np.testing.assert_allclose(exact, reference(point, 32), rtol=1e-10, atol=1e-16)
     errors = []
     for n in (4, 8, 16, 32):
-        value = radia.Field(radia.ObjCnt(coil().to_radia_loft_filaments(n, n)), 'b', point)
+        value = radia.Field(radia.Compound(coil().to_radia_loft_filaments(n, n)), 'b', point)
         errors.append(np.linalg.norm(value - exact) / np.linalg.norm(exact))
     assert all(b < a / 3 for a, b in zip(errors, errors[1:]))
     assert errors[-1] < 1e-4
@@ -37,8 +37,8 @@ def test_tapered_volume_reference_and_section_convergence(point):
 def test_zero_taper_matches_solid_limit():
     c = CoilBuilder(100).set_cross_section(4, 6).add_straight(20)
     point = [20, 10, 15]
-    exact = radia.Field(radia.ObjCnt(c.to_radia()), 'b', point)
-    value = radia.Field(radia.ObjCnt(c.to_radia_loft_filaments(32, 32)), 'b', point)
+    exact = radia.Field(radia.Compound(c.to_radia()), 'b', point)
+    value = radia.Field(radia.Compound(c.to_radia_loft_filaments(32, 32)), 'b', point)
     np.testing.assert_allclose(value, exact, rtol=1e-4, atol=1e-16)
 
 
@@ -53,8 +53,8 @@ def test_current_is_conserved_and_junction_is_shared(monkeypatch):
 
 def test_reversed_current():
     p = [30, 10, 20]
-    plus = radia.Field(radia.ObjCnt(coil().to_radia_loft_filaments(8, 8)), 'b', p)
-    minus = radia.Field(radia.ObjCnt(coil(-100).to_radia_loft_filaments(8, 8)), 'b', p)
+    plus = radia.Field(radia.Compound(coil().to_radia_loft_filaments(8, 8)), 'b', p)
+    minus = radia.Field(radia.Compound(coil(-100).to_radia_loft_filaments(8, 8)), 'b', p)
     np.testing.assert_allclose(minus, -np.asarray(plus), rtol=1e-13, atol=1e-16)
 
 

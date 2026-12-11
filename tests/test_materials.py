@@ -129,7 +129,7 @@ class TestMaterialOnGroups:
 		mag2.mat = mat2
 
 		# Group them
-		group = radia.ObjCnt([mag1, mag2])
+		group = radia.Compound([mag1, mag2])
 
 		# Should compute combined field
 		H = radia.Field(group, 'h', [10, 0, 0])

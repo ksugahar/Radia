@@ -19,7 +19,7 @@ import radia
 def test_batch_matches_scalar(selector):
     magnet = radia.magnet_box([0., 0., 0.], [0.2, 0.3, 0.4], [3e4, 1e4, 2e5])
     coil = radia.FilamentCurrent([[0.4, -0.1, -0.1], [0.4, 0.1, 0.1]], 25.)
-    source = magnet if selector == "phi" else radia.ObjCnt([magnet, coil])
+    source = magnet if selector == "phi" else radia.Compound([magnet, coil])
     points = np.random.default_rng(2048).uniform(-0.5, 0.5, (3, 128)).T
     points[:4] *= 0.1
     expected = np.asarray([radia.Field(source, selector, p) for p in points])
@@ -53,7 +53,7 @@ def background(point):
     threads.append(threading.get_ident())
     return [point[0], 0., 0.]
 
-source = radia.ObjCnt([radia.ObjCnt([radia.BackgroundField(background)])])
+source = radia.Compound([radia.Compound([radia.BackgroundField(background)])])
 points = np.column_stack((np.linspace(-.2, .2, 128), np.zeros((128, 2))))
 with ng.TaskManager():
     result = radia.Field(source, 'b', points)

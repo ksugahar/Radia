@@ -175,7 +175,7 @@ class TestPlaySolverIntegration:
         mag.mat = mat
 
         bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
-        container = radia.ObjCnt([mag, bkg])
+        container = radia.Compound([mag, bkg])
 
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(container, 0.001, 100, 0)

@@ -29,7 +29,7 @@ def test_joint_path_and_section_convergence():
     np.testing.assert_allclose(exact, reference(32), rtol=1e-11, atol=1e-16)
     errors=[]
     for n in [8,16,32,64]:
-        obj=radia.ObjCnt(coil().to_radia_loft_filaments(n,n,n_arc=n))
+        obj=radia.Compound(coil().to_radia_loft_filaments(n,n,n_arc=n))
         value=np.array(radia.Field(obj,'b',[30,10,20]))
         errors.append(np.linalg.norm(value-exact)/np.linalg.norm(exact))
     assert all(y<x/3 for x,y in zip(errors,errors[1:]))
@@ -49,7 +49,7 @@ def test_bend_exit_and_next_straight_are_continuous(monkeypatch):
 def test_path_refinement_with_fixed_section():
     values=[]
     for n in [8,16,32,64]:
-        obj=radia.ObjCnt(coil().to_radia_loft_filaments(4,4,n_arc=n))
+        obj=radia.Compound(coil().to_radia_loft_filaments(4,4,n_arc=n))
         values.append(np.array(radia.Field(obj,'b',[30,10,20])))
     increments=[np.linalg.norm(b-a) for a,b in zip(values,values[1:])]
     assert all(b<a/3 for a,b in zip(increments,increments[1:]))
@@ -62,8 +62,8 @@ def test_rigid_transform_covariance():
     point=np.array([30,10,20])
     moved=CoilBuilder(100).set_start(shift,rotation.T).set_cross_section(4,6)
     moved.add_loft_arc(RectProfile(8,10),20,90)
-    a=radia.ObjCnt(coil().to_radia_loft_filaments(8,8,16))
-    b=radia.ObjCnt(moved.to_radia_loft_filaments(8,8,16))
+    a=radia.Compound(coil().to_radia_loft_filaments(8,8,16))
+    b=radia.Compound(moved.to_radia_loft_filaments(8,8,16))
     expected=rotation@np.array(radia.Field(a,'b',point))
     actual=radia.Field(b,'b',rotation@point+shift)
     np.testing.assert_allclose(actual,expected,rtol=1e-10,atol=1e-16)

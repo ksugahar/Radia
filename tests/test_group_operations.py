@@ -1,7 +1,7 @@
 """
 Unit tests for radgroup.cpp - Object grouping operations
 
-Tests ObjCnt (Container/Group) functionality:
+Tests Compound functionality:
 - Group creation
 - Adding/removing objects
 - Group transformations
@@ -23,15 +23,15 @@ class TestGroupCreation:
 	def test_empty_group(self):
 		"""Test creating an empty group"""
 		radia.UtiDelAll()
-		group = radia.ObjCnt([])
-		assert group > 0, "Empty group should have valid index"
+		group = radia.Compound([])
+		assert isinstance(group, radia.Compound) and len(group) == 0
 
 	def test_single_object_group(self):
 		"""Test group with single object"""
 		radia.UtiDelAll()
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		group = radia.ObjCnt([mag])
-		assert group > 0
+		group = radia.Compound([mag])
+		assert isinstance(group, radia.Compound)
 
 	def test_multiple_objects_group(self):
 		"""Test group with multiple objects"""
@@ -42,8 +42,8 @@ class TestGroupCreation:
 			mag = radia.magnet_box([i*20, 0, 0], [10, 10, 10], [0, 0, 1])
 			mags.append(mag)
 
-		group = radia.ObjCnt(mags)
-		assert group > 0
+		group = radia.Compound(mags)
+		assert isinstance(group, radia.Compound)
 
 		# Test field evaluation on group
 		H = radia.Field(group, 'h', [50, 0, 0])
@@ -58,17 +58,17 @@ class TestGroupCreation:
 			radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1]),
 			radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
 		]
-		group1 = radia.ObjCnt(group1_mags)
+		group1 = radia.Compound(group1_mags)
 
 		group2_mags = [
 			radia.magnet_box([0, 20, 0], [10, 10, 10], [0, 0, 1]),
 			radia.magnet_box([20, 20, 0], [10, 10, 10], [0, 0, 1])
 		]
-		group2 = radia.ObjCnt(group2_mags)
+		group2 = radia.Compound(group2_mags)
 
 		# Create parent group
-		parent_group = radia.ObjCnt([group1, group2])
-		assert parent_group > 0
+		parent_group = radia.Compound([group1, group2])
+		assert parent_group.members == (group1, group2)
 
 		# Test field from nested group
 		H = radia.Field(parent_group, 'h', [10, 10, 0])
@@ -174,7 +174,7 @@ class TestGroupFieldEvaluation:
 		H_sum = H1 + H2
 
 		# Field from group
-		group = radia.ObjCnt([mag1, mag2])
+		group = radia.Compound([mag1, mag2])
 		H_group = np.array(radia.Field(group, 'h', [30, 0, 0]))
 
 		# Should be equal (superposition principle)
@@ -190,7 +190,7 @@ class TestGroupFieldEvaluation:
 			mag.mat = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Anisotropic, easy axis [1,1,1]
 			mags.append(mag)
 
-		group = radia.ObjCnt(mags)
+		group = radia.Compound(mags)
 
 		# Evaluate at multiple points using unified Field with (N,3) array
 		points = np.array([[x, 0, 0] for x in [10, 20, 30, 40]], dtype=float)
@@ -209,8 +209,8 @@ class TestGroupEdgeCases:
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Create group with duplicates (should handle gracefully)
-		group = radia.ObjCnt([mag, mag, mag])
-		assert group > 0
+		group = radia.Compound([mag, mag, mag])
+		assert isinstance(group, radia.Compound)
 
 	def test_deeply_nested_groups(self):
 		"""Test deeply nested group hierarchy"""
@@ -218,9 +218,9 @@ class TestGroupEdgeCases:
 
 		# Create deep nesting: group -> group -> group -> magnet
 		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		level1 = radia.ObjCnt([mag])
-		level2 = radia.ObjCnt([level1])
-		level3 = radia.ObjCnt([level2])
+		level1 = radia.Compound([mag])
+		level2 = radia.Compound([level1])
+		level3 = radia.Compound([level2])
 
 		# Should still compute field
 		H = radia.Field(level3, 'h', [20, 0, 0])

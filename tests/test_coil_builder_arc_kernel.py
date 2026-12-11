@@ -17,7 +17,7 @@ def test_builder_arc_matches_rigidly_transformed_kernel(angle, angles):
         builder = CoilBuilder(current).set_start(center+radius*frame[:,0], frame.T)
         builder.set_cross_section(width, height).add_arc(radius, angle)
         objects = builder.to_radia()
-        source = radia.ObjCnt(objects)
+        source = radia.Compound(objects)
         phi = np.deg2rad(angle)
         limits = [0., phi] if phi > 0 else [2*np.pi+phi, 2*np.pi]
         reference = radia.ArcCurrent([0,0,0], [radius-width/2, radius+width/2],
@@ -42,7 +42,7 @@ def test_builder_nearly_closed_arc_against_axis_primitive(direction, angles):
         phi = direction*(2*np.pi-1e-7)
         builder = CoilBuilder(current).set_start(center+radius*frame[:,0], frame.T)
         builder.set_cross_section(width,height).add_arc(radius,np.rad2deg(phi))
-        source = radia.ObjCnt(builder.to_radia())
+        source = radia.Compound(builder.to_radia())
         ri, ro = radius-width/2, radius+width/2
         lo, hi = (0.,phi) if phi>0 else (2*np.pi+phi,2*np.pi)
         def primitive(v):
