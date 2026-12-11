@@ -1,11 +1,9 @@
 # ============================================================================
-# Build_Wheel.ps1 - Build and verify Radia wheel for PyPI
+# Build_Wheel.ps1 - Build and verify the Radia Windows wheel
 # ============================================================================
 #
-# Usage:
-#   CI (default):     .\Build_Wheel.ps1 -DryRun    # build + verify only
-#   Local publish:    $env:PYPI_TOKEN = "pypi-..."
-#                     .\Build_Wheel.ps1             # build + verify + upload
+# Usage: .\Build_Wheel.ps1
+# Publishing is owned by the hosted release workflow.
 #
 # What this script does:
 #   1. Clean previous build artifacts
@@ -13,14 +11,12 @@
 #   3. Remove any accidentally bundled MKL DLLs from wheel
 #   4. Repack wheel with correct platform tag (cp312-cp312-win_amd64)
 #   5. Verify with twine check
-#   6. Upload to PyPI (skipped with -DryRun; CI uses Trusted Publishers instead)
 #
 # DLL policy: radia_motor_rom.dll is the public standalone C ABI and is
 # bundled. Third-party runtime DLLs such as MKL are not bundled.
 # ============================================================================
 
 param(
-    [switch]$DryRun,       # Build and verify only, skip upload
     [switch]$SkipBuild     # Skip build, use existing wheel in dist/
 )
 
@@ -41,15 +37,6 @@ Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 
 # ----------------------------------------------------------------------------
-# Step 0: Check prerequisites
-# ----------------------------------------------------------------------------
-if (-not $DryRun -and -not $env:PYPI_TOKEN) {
-    Write-Host "ERROR: PYPI_TOKEN environment variable not set" -ForegroundColor Red
-    Write-Host 'Set it using: $env:PYPI_TOKEN = "pypi-..."' -ForegroundColor Yellow
-    Write-Host "Or use -DryRun to build and verify without uploading." -ForegroundColor Yellow
-    exit 1
-}
-
 # Read version from pyproject.toml
 $PyprojectPath = Join-Path $ProjectRoot "pyproject.toml"
 $VersionLine = Select-String -Path $PyprojectPath -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1
@@ -67,7 +54,7 @@ if (-not $SkipBuild) {
     # ------------------------------------------------------------------------
     # Step 1: Clean previous build artifacts
     # ------------------------------------------------------------------------
-    Write-Host "[1/6] Cleaning build artifacts..." -ForegroundColor Cyan
+    Write-Host "[1/5] Cleaning build artifacts..." -ForegroundColor Cyan
 
     if (Test-Path $DistDir) {
         Remove-Item -Recurse -Force $DistDir
@@ -89,7 +76,7 @@ if (-not $SkipBuild) {
     # ------------------------------------------------------------------------
     # Step 2: Build wheel (no sdist)
     # ------------------------------------------------------------------------
-    Write-Host "[2/6] Building wheel..." -ForegroundColor Cyan
+    Write-Host "[2/5] Building wheel..." -ForegroundColor Cyan
 
     # Fail on the first build error. CI retries hide reproducible packaging
     # failures and delay diagnosis; the captured log preserves the subprocess
@@ -117,7 +104,7 @@ if (-not $SkipBuild) {
     # ------------------------------------------------------------------------
     # Step 3: Remove third-party DLLs from wheel (safety check)
     # ------------------------------------------------------------------------
-    Write-Host "[3/6] Checking wheel for bundled DLLs..." -ForegroundColor Cyan
+    Write-Host "[3/5] Checking wheel for bundled DLLs..." -ForegroundColor Cyan
 
     $OrigWheel = Get-ChildItem -Path $DistDir -Filter "radia-*.whl" | Select-Object -First 1
     if (-not $OrigWheel) {
@@ -160,7 +147,7 @@ if (-not $SkipBuild) {
     # ------------------------------------------------------------------------
     # Step 4: Repack wheel with correct platform tag
     # ------------------------------------------------------------------------
-    Write-Host "[4/6] Repacking wheel with platform tag: $PlatformTag ..." -ForegroundColor Cyan
+    Write-Host "[4/5] Repacking wheel with platform tag: $PlatformTag ..." -ForegroundColor Cyan
 
     # Fix WHEEL metadata
     $WheelMetaPath = Get-ChildItem -Path $TempDir -Filter "WHEEL" -Recurse | Select-Object -First 1
@@ -204,7 +191,7 @@ if (-not $SkipBuild) {
 # ----------------------------------------------------------------------------
 # Step 5: Verify wheel
 # ----------------------------------------------------------------------------
-Write-Host "[5/6] Verifying wheel..." -ForegroundColor Cyan
+Write-Host "[5/5] Verifying wheel..." -ForegroundColor Cyan
 
  $verifyArgs = @("$PSScriptRoot/tools/verify_cpu_wheel.py", $NewWheelPath)
 python @verifyArgs
@@ -263,36 +250,4 @@ Write-Host ""
 Write-Host "  Verification PASSED" -ForegroundColor Green
 Write-Host ""
 
-# ----------------------------------------------------------------------------
-# Step 6: Upload to PyPI
-# ----------------------------------------------------------------------------
-if ($DryRun) {
-    Write-Host "[6/6] DRY RUN - Skipping upload." -ForegroundColor Yellow
-    Write-Host "  Wheel ready at: $NewWheelPath" -ForegroundColor White
-    Write-Host ""
-    Write-Host "To upload manually:" -ForegroundColor Cyan
-    Write-Host "  python -m twine upload `"$NewWheelPath`" --username __token__ --password `$env:PYPI_TOKEN" -ForegroundColor White
-} else {
-    Write-Host "[6/6] Uploading to PyPI..." -ForegroundColor Cyan
-
-    python -m twine upload $NewWheelPath --username __token__ --password $env:PYPI_TOKEN
-
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host ""
-        Write-Host "============================================" -ForegroundColor Green
-        Write-Host "  Upload successful!  radia $Version" -ForegroundColor Green
-        Write-Host "  https://pypi.org/project/radia/$Version/" -ForegroundColor Green
-        Write-Host "============================================" -ForegroundColor Green
-    } else {
-        Write-Host ""
-        Write-Host "Upload failed. To retry manually:" -ForegroundColor Red
-        Write-Host "  python -m twine upload `"$NewWheelPath`" --username __token__ --password `$env:PYPI_TOKEN" -ForegroundColor Yellow
-    }
-}
-
-Write-Host ""
-# Skip interactive prompt in non-interactive mode (e.g., CI)
-if ([Environment]::UserInteractive -and -not $env:CI) {
-    Write-Host "Press any key to exit..." -ForegroundColor Cyan
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
-}
+Write-Host "  Verified wheel: $NewWheelPath" -ForegroundColor White

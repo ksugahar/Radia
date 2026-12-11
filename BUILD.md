@@ -82,7 +82,7 @@ lifecycle tests.
 Build a local wheel without publishing it:
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\Build_Wheel.ps1 -DryRun
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Build_Wheel.ps1
 ```
 
 Wheel creation fails on the first packaging error and preserves the log tail.
