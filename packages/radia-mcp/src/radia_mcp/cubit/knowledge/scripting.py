@@ -203,8 +203,8 @@ surface projection.
 
 These are volume errors, which hide the odd-order stall: Netgen's own
 fixed-parameter fit gains almost nothing from p=2 to p=3 or from p=4 to
-p=5 in boundary distance. Since 2.1.0 the exporter refits the coefficients
-to the CAD geometry (`netgen_workflow_guide`, "Geometric refit of the curving coefficients"), and
+p=5 in boundary distance. With `refit=True` (required choice at order >= 3)
+the exporter refits the coefficients to the CAD geometry (`netgen_workflow_guide`, "Geometric refit of the curving coefficients"), and
 the snapshot is Netgen 6.2.2608; `.vol` output needs NGSolve 6.2.2608.
 curvedelements Save/Load roundtrip works out of the box.
 
@@ -1067,7 +1067,7 @@ When generating Cubit export scripts, **always** use the `export` prefix:
 ```python
 # RIGHT: journal + cubit_export_vol
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3, refit=True).
 ```
 """
 
@@ -1114,7 +1114,7 @@ The export route belongs to radia-mcp:
 ```bash
 # Worker interpreter: the fork NGSolve and a Radia wheel with radia.cubit_to_netgen
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "mesh.vol", order=3, refit=True).
 ```
 
 ## APREPRO Variables
@@ -3132,7 +3132,7 @@ cubit.cmd('block 1 name "coil"')
 # Export .vol: the N solids come out as 1 material,
 # interface nodes are shared (conformal), UV never degenerated.
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "coil.vol", order=3).
+# then call the MCP tool cubit_export_vol(journal_path, "coil.vol", order=3, refit=True).
 ```
 
 The resulting `.vol` file has:
@@ -3449,7 +3449,7 @@ checking volumes, mesh quality, or final solution accuracy.
 
 ## 1. NetgenCurver order limit (order >= 4)
 
-`cubit_export_vol(journal, "x.vol", order=4)` or higher:
+`cubit_export_vol(journal, "x.vol", order=4, refit=True)` or higher:
 
 - `.vol` writer: succeeds (curvedelements section emitted)
 - NGSolve reader: loads the stored order; never call `mesh.Curve(p)` on the

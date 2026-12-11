@@ -134,6 +134,12 @@ def run_export(journal: str | os.PathLike[str], out_path: str | os.PathLike[str]
         raise ValueError(f"order must be a positive integer, got {order!r}")
     if refit is not None and type(refit) is not bool:
         raise ValueError("refit must be True or False")
+    # Same contract as radia.cubit_to_netgen, checked before Cubit runs.
+    if order >= 3 and refit is None:
+        raise ValueError(f"order {order} needs refit=True or refit=False: the geometric refit "
+                         "usually helps Cubit meshes but can make a mesh worse; choose per mesh")
+    if order <= 2 and refit:
+        raise ValueError(f"refit applies only to order >= 3, got order {order}")
     if not (isinstance(timeout_s, (int, float)) and math.isfinite(timeout_s) and timeout_s > 0):
         raise ValueError("timeout_s must be finite and positive")
     periodic_arguments(periodic)  # all nine fields or none; raises otherwise

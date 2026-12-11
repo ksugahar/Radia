@@ -18,6 +18,7 @@ from radia_mcp.cubit.rules import (
     check_missing_boundary_block,
     check_ambiguous_face_block,
     check_manual_curve,
+    check_refit_choice,
     check_missing_block_names,
     check_no_pyqt5_imports,
 )
@@ -244,7 +245,7 @@ class TestManualCurve:
 
     def test_allows_native_export_vol(self):
         code = (
-            'cubit_to_netgen.build(order=3).Save("output.vol")\n'
+            'cubit_to_netgen.build(order=3, refit=True).Save("output.vol")\n'
         )
         assert _run(check_manual_curve, code) == []
 
@@ -439,7 +440,7 @@ class TestNoPyQt5Imports:
 
 class TestAllRulesList:
     def test_all_rules_count(self):
-        assert len(ALL_RULES) == 18, len(ALL_RULES)
+        assert len(ALL_RULES) == 19, len(ALL_RULES)
 
     def test_all_rules_callable(self):
         for rule in ALL_RULES:
@@ -455,3 +456,36 @@ class TestAllRulesList:
         for rule in ALL_RULES:
             findings = rule("clean.py", lines)
             assert findings == [], f"{rule.__name__} fired on clean code"
+
+
+class TestRefitChoice:
+    @pytest.mark.parametrize("call", [
+        'cubit_to_netgen.build(order=3).Save("f.vol")',
+        'cubit_to_netgen.build(4)',
+        'vol_mesh.mesh_from_cubit(order=5)',
+        'vol_mesh.curve(mesh, 3)',
+        'cubit_export_vol(journal, "f.vol", order=3)',
+        'cubit_export_vol(journal, "f.vol", 3)',
+    ])
+    def test_high_order_without_refit_is_critical(self, call):
+        findings = _run(check_refit_choice, call + "\n")
+        assert [(f["rule"], f["severity"]) for f in findings] == [("refit-not-chosen", "CRITICAL")], findings
+
+    @pytest.mark.parametrize("call", [
+        'cubit_to_netgen.build(order=3, refit=True).Save("f.vol")',
+        'vol_mesh.curve(mesh, 4, refit=False)',
+        'cubit_export_vol(journal, "f.vol", order=2)',
+        'vol_mesh.mesh_from_cubit(order=1)',
+        'mesh.curve(3)',
+        'cubit_export_vol(journal, "f.vol", order=p, refit=p >= 3)',
+    ])
+    def test_chosen_or_low_order_passes(self, call):
+        assert _run(check_refit_choice, call + "\n") == []
+
+    def test_refit_true_at_order_two_is_critical(self):
+        findings = _run(check_refit_choice, 'cubit_export_vol(journal, "f.vol", order=2, refit=True)\n')
+        assert [f["rule"] for f in findings] == ["refit-at-low-order"], findings
+
+    def test_computed_order_without_refit_is_moderate(self):
+        findings = _run(check_refit_choice, 'vol_mesh.curve(mesh, p)\n')
+        assert [(f["rule"], f["severity"]) for f in findings] == [("refit-not-chosen", "MODERATE")], findings

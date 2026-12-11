@@ -654,7 +654,7 @@ cubit.cmd('block 1 name "domain"')
 # Export
 out = os.environ.get("OUT_PATH", "out.vol")
 # Curved .vol export runs outside Cubit: save this model as a journal,
-# then call the MCP tool cubit_export_vol(journal_path, "{out}", order={ORDER}).
+# then call the MCP tool cubit_export_vol(journal_path, "{out}", order={ORDER}, refit={ORDER >= 3}).
 ```
 
 ## Running scripts
