@@ -460,7 +460,7 @@ def solve_coupled_smoke(
             mu_r=MU_R,
             external_fields=(ng.CoefficientFunction((0.0, 0.0, H0_A_PER_M)),),
             external_names=("uniform_Hz",),
-            training_fields=vim.NgsolveHDivRegularSolidHarmonicPorts(
+            training_fields=vim.HarmonicPorts(
                 mesh, max_degree=2
             ),
             hdiv_pod_rtol=1.0e-10,

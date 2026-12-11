@@ -137,7 +137,7 @@ def _hdiv_mmm_reduction(
     import ngsolve as ng
 
     fes = ng.HDiv(mesh, order=hdiv_order, RT=hdiv_family == "rt")
-    multipole_ports = vim.NgsolveHDivRegularSolidHarmonicPorts(
+    multipole_ports = vim.HarmonicPorts(
         mesh,
         max_degree=multipole_degree,
     )
@@ -230,7 +230,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         surface_current_degree=args.surface_current_degree,
     )
     if args.hdiv_family == "bdm":
-        multipole_ports = vim.NgsolveHDivRegularSolidHarmonicPorts(
+        multipole_ports = vim.HarmonicPorts(
             mesh,
             max_degree=args.multipole_degree,
         )
