@@ -198,7 +198,7 @@ class TestContainer:
         t2 = radia.Tetrahedron(vertices2, [0, 0, 954930])
 
         container = radia.Compound([t1, t2])
-        assert container > 0
+        assert isinstance(container, radia.Compound)
 
         # Field from container should be sum of individual fields
         B = radia.Field(container, 'b', [0.15, 0, 0.2])
@@ -216,7 +216,7 @@ class TestContainer:
         hex_obj = radia.Hexahedron(hex_verts, [0, 0, 954930])
 
         container = radia.Compound([tetra, hex_obj])
-        assert container > 0
+        assert isinstance(container, radia.Compound)
 
         B = radia.Field(container, 'b', [0.15, 0, 0.2])
         assert len(B) == 3
