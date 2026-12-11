@@ -675,7 +675,10 @@
         "tests/test_hysteresis.py",
         "tests/test_vim_h1_hodge_operator.py",
         "tests/test_vim_hdiv_hcurl_nonlinear_transient.py",
-        "tests/test_vim_sibc_frequency_routing.py"
+        "tests/test_vim_sibc_frequency_routing.py",
+        "tests/test_hdiv_energy_newton_saturation.py",
+        "tests/test_hdiv_gpu_images_mixed_device.py",
+        "tests/test_new_material_api.py"
       ]
     },
     "solver-numerics": {
