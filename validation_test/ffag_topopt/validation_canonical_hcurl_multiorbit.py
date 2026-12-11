@@ -158,7 +158,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
     # The raw evaluator output carries NO 1/(4 pi) (its docstring contract);
     # field_from_solution divides by 4 pi, so B_iron = MU0/(4 pi) * raw.
     (positions, tangents, stations, curvature, _length, oop_m, oop_t) = (
-        _native.track_reference_orbit_native(
+        _native._TrackReferenceOrbit(
             iron_evaluator, MU0 / (4.0 * np.pi), coil, True, rigidity,
             np.array([-0.040, float(offset_m), 0.0]),
             np.array([1.0, 0.0, 0.0]),

@@ -1241,7 +1241,7 @@ def apply_dragt_finn_map_batch(
         if isinstance(factorization, DragtFinnFourthOrderFactorization)
         else None
     )
-    return _native.lie_apply_dragt_finn_batch(
+    return _native._ApplyDragtFinnMapBatch(
         factorization.R,
         factorization.f3,
         factorization.f4,
@@ -1872,7 +1872,7 @@ def dragt_finn_factorize_fourth_order(
         # symplectic reconstruction, and the residual audit -- runs in
         # C++; the forward-AD branch below remains the co-valid
         # jacobian path.
-        native = _native.lie_dragt_finn_factorize(R, T, U, V, _POISSON)
+        native = _native._DragtFinnFactorize(R, T, U, V, _POISSON)
         raw_values = tuple(float(v) for v in native["raw_residual"])
         reconstructed_values = tuple(
             float(v) for v in native["reconstructed_residual"])
@@ -2619,7 +2619,7 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
         parameter_names = _ay_as_parameter_names(
             int(Ay_values.shape[-1]) - 1)
         R_value, T_value, U_value, V_value, linear, _worst_linear = (
-            _native.lie_map_tensors_spoly(
+            _native._LieMapTensorsSPolynomial(
                 np.ascontiguousarray(
                     Ay_values if spoly else Ay_values[:, None], dtype=float),
                 np.ascontiguousarray(

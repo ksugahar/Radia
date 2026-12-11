@@ -2745,7 +2745,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             return to_numpy_1d(material.Gamma());
         });
 
-    m.def("lie_apply_dragt_finn_batch", [](
+    m.def("_ApplyDragtFinnMapBatch", [](
             py::array_t<double, py::array::c_style | py::array::forcecast> R,
             py::array_t<double, py::array::c_style | py::array::forcecast> f3,
             py::array_t<double, py::array::c_style | py::array::forcecast> f4,
@@ -2755,11 +2755,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
             int substeps, double newton_tolerance, int maximum_newton_iterations) {
         auto expect = [](const py::buffer_info& info, int rank, const char* name) {
             if (info.ndim != rank)
-                throw std::runtime_error(std::string("lie_apply_dragt_finn_batch: ")
+                throw std::runtime_error(std::string("_ApplyDragtFinnMapBatch: ")
                     + name + " has the wrong rank");
             for (py::ssize_t axis = 0; axis < info.ndim; ++axis)
                 if (info.shape[axis] != 6)
-                    throw std::runtime_error(std::string("lie_apply_dragt_finn_batch: ")
+                    throw std::runtime_error(std::string("_ApplyDragtFinnMapBatch: ")
                         + name + " axes must all have extent 6");
         };
         auto R_info = R.request();          expect(R_info, 2, "R");
@@ -2777,7 +2777,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         auto states_info = states.request();
         if (states_info.ndim != 2 || states_info.shape[1] != 6)
             throw std::runtime_error(
-                "lie_apply_dragt_finn_batch: states must have shape (n,6)");
+                "_ApplyDragtFinnMapBatch: states must have shape (n,6)");
         const std::size_t count = static_cast<std::size_t>(states_info.shape[0]);
         py::array_t<double> output({static_cast<py::ssize_t>(count), py::ssize_t(6)});
         auto output_info = output.request();
@@ -2802,7 +2802,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "exp(:f3:) then R with particle-parallel implicit-midpoint flows; "
        "mirrors apply_dragt_finn_map to roundoff.");
 
-    m.def("lie_map_tensors_spoly", [](
+    m.def("_LieMapTensorsSPolynomial", [](
             py::array_t<double, py::array::c_style | py::array::forcecast> Ay,
             py::array_t<double, py::array::c_style | py::array::forcecast> As,
             py::array_t<double, py::array::c_style | py::array::forcecast> lengths,
@@ -2816,30 +2816,30 @@ PYBIND11_MODULE(_radia_pybind, m) {
         auto As_info = As.request();
         if (Ay_info.ndim != 4 || As_info.ndim != 4)
             throw std::runtime_error(
-                "lie_map_tensors_spoly: Ay/As must have shape (n,k+1,d+1,d+1)");
+                "_LieMapTensorsSPolynomial: Ay/As must have shape (n,k+1,d+1,d+1)");
         for (int axis = 0; axis < 4; ++axis)
             if (Ay_info.shape[axis] != As_info.shape[axis])
                 throw std::runtime_error(
-                    "lie_map_tensors_spoly: Ay/As shapes must match");
+                    "_LieMapTensorsSPolynomial: Ay/As shapes must match");
         if (Ay_info.shape[2] != Ay_info.shape[3])
             throw std::runtime_error(
-                "lie_map_tensors_spoly: transverse blocks must be square");
+                "_LieMapTensorsSPolynomial: transverse blocks must be square");
         const std::size_t n_segments = static_cast<std::size_t>(Ay_info.shape[0]);
         auto lengths_info = lengths.request();
         if (lengths_info.ndim != 1
                 || static_cast<std::size_t>(lengths_info.shape[0]) != n_segments)
             throw std::runtime_error(
-                "lie_map_tensors_spoly: lengths must have shape (n,)");
+                "_LieMapTensorsSPolynomial: lengths must have shape (n,)");
         auto curvature_info = curvature.request();
         if (curvature_info.ndim != 2
                 || static_cast<std::size_t>(curvature_info.shape[0]) != n_segments)
             throw std::runtime_error(
-                "lie_map_tensors_spoly: curvature must have shape (n,k_c+1)");
+                "_LieMapTensorsSPolynomial: curvature must have shape (n,k_c+1)");
         auto poisson_info = poisson.request();
         if (poisson_info.ndim != 2 || poisson_info.shape[0] != 6
                 || poisson_info.shape[1] != 6)
             throw std::runtime_error(
-                "lie_map_tensors_spoly: poisson must have shape (6,6)");
+                "_LieMapTensorsSPolynomial: poisson must have shape (6,6)");
         py::array_t<double> R_out({py::ssize_t(6), py::ssize_t(6)});
         py::array_t<double> T_out({py::ssize_t(6), py::ssize_t(6), py::ssize_t(6)});
         py::array_t<double> U_out(
@@ -2886,7 +2886,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "degree-5 jets, nonautonomous stage RK4, sequential composition); "
        "returns (R, T, U, V, per-segment worst-stage H1, max |H1|).");
 
-    m.def("lie_dragt_finn_factorize", [](
+    m.def("_DragtFinnFactorize", [](
             py::array_t<double, py::array::c_style | py::array::forcecast> R,
             py::array_t<double, py::array::c_style | py::array::forcecast> T,
             py::array_t<double, py::array::c_style | py::array::forcecast> U,
@@ -2896,12 +2896,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
                               const char* name) {
             if (info.ndim != rank)
                 throw std::runtime_error(
-                    std::string("lie_dragt_finn_factorize: ") + name
+                    std::string("_DragtFinnFactorize: ") + name
                     + " has the wrong rank");
             for (py::ssize_t axis = 0; axis < info.ndim; ++axis)
                 if (info.shape[axis] != 6)
                     throw std::runtime_error(
-                        std::string("lie_dragt_finn_factorize: ") + name
+                        std::string("_DragtFinnFactorize: ") + name
                         + " axes must all have extent 6");
         };
         auto R_info = R.request();        expect_rank(R_info, 2, "R");
@@ -2968,7 +2968,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "defects, relative reconstruction error, and the formal symplectic "
        "residual coefficients of the raw and reconstructed maps.");
 
-    m.def("track_reference_orbit_native", [](
+    m.def("_TrackReferenceOrbit", [](
             py::object iron_evaluator,
             double iron_scale,
             py::object radia_object,
@@ -2992,11 +2992,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
         if (point_info.ndim != 1 || point_info.shape[0] != 3
                 || direction_info.ndim != 1 || direction_info.shape[0] != 3)
             throw std::runtime_error(
-                "track_reference_orbit_native: entrance point/direction must "
+                "_TrackReferenceOrbit: entrance point/direction must "
                 "have shape (3,)");
         if (station_count < 2)
             throw std::runtime_error(
-                "track_reference_orbit_native: station_count must be >= 2");
+                "_TrackReferenceOrbit: station_count must be >= 2");
         py::array_t<double> positions(
             {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
         py::array_t<double> tangents(
@@ -3042,7 +3042,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
        "(positions, tangents, stations, curvature, length, out_of_plane_m, "
        "out_of_plane_slope).");
 
-    m.def("track_reference_orbit_to_plane_native", [](
+    m.def("_TrackReferenceOrbitToPlane", [](
             py::object iron_evaluator,
             double iron_scale,
             py::object radia_object,
@@ -3075,11 +3075,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 || direction_info.ndim != 1 || direction_info.shape[0] != 3
                 || normal_info.ndim != 1 || normal_info.shape[0] != 3)
             throw std::runtime_error(
-                "track_reference_orbit_to_plane_native: field, entrance, "
+                "_TrackReferenceOrbitToPlane: field, entrance, "
                 "direction, and plane normal must have shape (3,)");
         if (station_count < 2)
             throw std::runtime_error(
-                "track_reference_orbit_to_plane_native: station_count must "
+                "_TrackReferenceOrbitToPlane: station_count must "
                 "be >= 2");
         py::array_t<double> positions(
             {static_cast<py::ssize_t>(station_count), py::ssize_t(3)});
