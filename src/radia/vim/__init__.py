@@ -58,7 +58,7 @@ Permanent-magnet levels are canonical: (1) MagnetizationSource fixed/given M,
           IMA contributions directly; `M_avg_reduced` is the
          reduced-domain diagnostic and `M_avg` is the physical full-domain average.  Unconstrained explicit
          full-solve `rad.Field` parity is a separate 10-eps validation target, not a percent-level tolerance.
-  PlanarSolve(...) and PlanarDemagBody(...)
+  Solve(...) on a 2D mesh, or PlanarDemagBody(...)
       -> the 2D planar tri/quad layer.
 
 NOTE: the production HDiv-VIM solve requires Radia's C++/pybind core for the
@@ -80,7 +80,6 @@ from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_s
 from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; vim.Solve dispatches here)
     PlanarDemagBody,
     maxwell_torque_circle,
-    solve_planar_demag as _solve_planar_demag,
 )
 from ._radsolve import (  # noqa: F401  (.vol/mesh -> both-backend iron)
     soft_iron_from_mesh as _mesh_soft_iron_impl,
@@ -259,11 +258,6 @@ def VolSoftIron(*args, **kwargs):
     return _vol_soft_iron_impl(*args, **kwargs)
 
 
-def PlanarSolve(*args, **kwargs):
-    """NGSolve-style alias for the 2D planar HDiv-VIM solve."""
-    return _solve_planar_demag(*args, **kwargs)
-
-
 def SolveCoupled(*args, **kwargs):
     """Mutually coupled independent HDiv bodies with cached ChargeGrams."""
     return _solve_coupled_impl(*args, **kwargs)
@@ -279,7 +273,6 @@ for _new, _old in [
     (ChargeGram, _charge_gram_impl),
     (MeshSoftIron, _mesh_soft_iron_impl),
     (VolSoftIron, _vol_soft_iron_impl),
-    (PlanarSolve, _solve_planar_demag),
     (SolveCoupled, _solve_coupled_impl),
     (SolveCoupledHysteresis, _solve_coupled_hysteresis_impl),
 ]:
@@ -292,7 +285,7 @@ for _new, _old in [
 __all__ = [
     "mesh_conformity_report",
     "Solve", "HDivSolver", "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
-    "MeshSoftIron", "VolSoftIron", "PlanarSolve",
+    "MeshSoftIron", "VolSoftIron",
     "PlanarDemagBody", "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",

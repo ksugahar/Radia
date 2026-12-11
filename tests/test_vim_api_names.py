@@ -21,7 +21,6 @@ def test_ngsolve_style_hdiv_vim_names_are_public():
         "ChargeGram",
         "MeshSoftIron",
         "VolSoftIron",
-        "PlanarSolve",
         "EnergyStopMaterial",
         "CoupledBody",
         "SolveCoupled",
