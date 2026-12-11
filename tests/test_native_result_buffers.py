@@ -90,3 +90,15 @@ def test_line_serializer_handles_multiple_vectors():
         [radia.FldLst(magnet, selector, first, last, 3) for selector in selectors], axis=1
     )
     np.testing.assert_allclose(radia.FldLst(magnet, selectors, first, last, 3), expected)
+
+
+def test_interaction_matrix_requires_build_matrix_handle():
+    """Guards: zero is rejected even with an interaction matrix in the cache."""
+    target = radia.ObjThckPgn(0, 1, [[0, 0], [1, 0], [0, 1]], "z", [0, 0, 0])
+    radia.MatApl(target, radia.MatLin(1.5))
+    handle = radia.BuildMatrix(target)
+    matrix, dof = radia.GetInteractMatrix(handle)
+    assert matrix.shape == (dof, dof)
+    assert matrix.flags.c_contiguous
+    with pytest.raises(RuntimeError, match="Element with that key does not exist"):
+        radia.GetInteractMatrix(0)
