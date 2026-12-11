@@ -633,7 +633,7 @@ Magnetic materials (permanent magnets / iron cores):
   CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
 
 Conductors (coils / shields):
-  Analytical: radia.ArcCurrent(), radia.ObjRaceTrk(), radia.ObjFlmCur()
+  Analytical: radia.ArcCurrent(), radia.RacetrackCoil(), radia.ObjFlmCur()
   PEEC: CAD -> Cubit -> cubit_to_netgen -> "coil.vol" -> PEEC solver
 
 Combined model (electromagnets, etc.):
