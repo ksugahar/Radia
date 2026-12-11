@@ -100,7 +100,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
 
     import ngsolve as ng
     from netgen import occ
-    from radia.dual_fem_geometry import (audit_curved_kelvin_mesh, curve_analytic_ellipsoid,
+    from radia.dual_fem_geometry import (_audit_curved_kelvin_mesh, _curve_analytic_ellipsoid,
                                          ellipsoid_boundary_residuals)
     from radia.kelvin_geometry import add_kelvin_exterior_domain, ground_kelvin_scalar_mesh
 
@@ -151,10 +151,10 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
 
     started = perf_counter()
     if vol_path:
-        curve_analytic_ellipsoid(mesh, axes, offset, radius, curve_order)
+        _curve_analytic_ellipsoid(mesh, axes, offset, radius, curve_order)
     else:
         mesh.Curve(curve_order)
-    audit = audit_curved_kelvin_mesh(
+    audit = _audit_curved_kelvin_mesh(
         mesh, offset, radius, deformation_order=curve_order if vol_path else None)
     audit["boundary_levelset_rms"] = ellipsoid_boundary_residuals(
         mesh, axes, offset, radius, integration_order)

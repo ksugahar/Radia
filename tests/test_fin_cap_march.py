@@ -36,10 +36,10 @@ def test_station_section_rejects_a_merged_face_and_retries_tilted(monkeypatch):
     outside its band, centroid far from the centreline point) is not used;
     a slightly tilted cut that matches the march is.
     Assumes: tilts up to 1e-3 rad are geometrically negligible."""
-    from radia.fin_cap_march import station_sections
+    from radia.fin_cap_march import _station_sections
 
     _stub(monkeypatch, good_when_tilted=True)
-    out = station_sections(None, _straight_line(), 5)
+    out = _station_sections(None, _straight_line(), 5)
     assert [o[0] for o in out[1:-1]] == ["good"] * 3, out
     for _, _, n, _ in out[1:-1]:
         assert 0 < np.degrees(np.arccos(min(1.0, n[0]))) < 0.1
@@ -49,11 +49,11 @@ def test_station_section_raises_when_no_cut_matches_the_march(monkeypatch):
     """Guards: no silent substitution -- a station whose every cut is the
     merged face raises MarchError naming the station.
     Assumes: the stub returns only the merged face."""
-    from radia.fin_cap_march import MarchError, station_sections
+    from radia.fin_cap_march import MarchError, _station_sections
 
     _stub(monkeypatch, good_when_tilted=False)
     with pytest.raises(MarchError, match="station 1: no section"):
-        station_sections(None, _straight_line(), 5)
+        _station_sections(None, _straight_line(), 5)
 
 
 def _fin_line(start, end, n=401):

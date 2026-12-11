@@ -414,7 +414,7 @@ def test_every_form_degree_and_orientation_round_trips():
 
 def test_named_forms_agree_with_their_degree_and_orientation():
     """The physics names must resolve to the premetric classification."""
-    from radia.kelvin_source import KELVIN_FORMS, kelvin_form_degree_and_twist
+    from radia.kelvin_source import KELVIN_FORMS, _kelvin_form_degree_and_twist
 
     assert KELVIN_FORMS["electric_potential"] == (0, False)
     assert KELVIN_FORMS["scalar_potential"] == (0, True)
@@ -423,8 +423,7 @@ def test_named_forms_agree_with_their_degree_and_orientation():
     assert KELVIN_FORMS["flux_density"] == (2, False)
     assert KELVIN_FORMS["current_density"] == (2, True)
     assert KELVIN_FORMS["charge_density"] == (3, True)
-    assert kelvin_form_degree_and_twist("flux_density") == (2, False)
-    assert kelvin_form_degree_and_twist((1, True)) == (1, True)
+    assert _kelvin_form_degree_and_twist("flux_density") == (2, False)
+    assert _kelvin_form_degree_and_twist((1, True)) == (1, True)
     with pytest.raises(ValueError, match="degree must be"):
-        kelvin_form_degree_and_twist((4, False))
-
+        _kelvin_form_degree_and_twist((4, False))

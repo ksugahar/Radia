@@ -314,7 +314,7 @@ def energy_receipt(L, branches, current):
             "energy_real_part_J": e_re, "energy_imag_part_J": e_im}
 
 
-def fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=None,
+def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=None,
                        lane_grading=None, tip_lanes=None, exponent=2.0, route="auto",
                        cad_units_per_meter="auto", max_branches=None):
     """STEP -> (sweep, volume lattice) within the dense-kernel branch budget."""
@@ -361,7 +361,7 @@ def assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
 
     if sigma <= 0:
         raise ValueError("fin-volume needs sigma > 0")
-    sweep, lat = fin_volume_lattice(
+    sweep, lat = _fin_volume_lattice(
         step_path, n_layers=n_layers, n_lanes=n_lanes, n_stations=n_stations,
         n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
         exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
@@ -415,7 +415,7 @@ def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
     if backend == "gpu":
         if prima_order is not None:
             raise ValueError("prima_order is CPU-only; the GPU route has no PRIMA reduction")
-        sweep, lat = fin_volume_lattice(
+        sweep, lat = _fin_volume_lattice(
             step_path, n_layers=n_layers, n_lanes=n_lanes, n_stations=n_stations,
             n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
             exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
@@ -516,7 +516,7 @@ def solve_fin_volume_prima_sweep(step_path, *, frequencies, expansion_frequency,
 
 def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
                                 current_A, box_order, reduced):
-    from radia.fin_surface_solver import coil_true_residuals
+    from radia.fin_surface_solver import _coil_true_residuals
     from radia.peec_topology import PEECCircuitSolver
 
     prima = None
@@ -532,7 +532,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
         r_branch = np.asarray(topo["R"], dtype=float)
         peec = SimpleNamespace(segment_nodes=np.asarray(lat.branches), n_nodes=len(lat.nodes),
                                ports=topo["ports"], L=np.asarray(topo["L"]))
-    residuals = coil_true_residuals(peec, r_branch.astype(complex), current,
+    residuals = _coil_true_residuals(peec, r_branch.astype(complex), current,
                                     frequency, float(current_A))
     i2 = abs(current_A) ** 2
     r_total = float(np.real(np.vdot(current, r_branch * current)) / i2)
@@ -585,7 +585,7 @@ def _evaluate_fin_prima(reduced, branch_count, frequency, current_A):
     return current, dict(info, t_eval_s=time.perf_counter() - start)
 
 
-def bar_geometry(lattice):
+def _bar_geometry(lattice):
     """Bar centre, unit direction, length and width axis exactly as the C++
     builder forms them from the two end points (AddConnectedSegment and
     SetLastSegmentWidthDir), so CPU and GPU routes see identical bars."""
@@ -628,7 +628,7 @@ def solve_fin_volume_gpu(lattice, *, frequency, sigma, current_A, box_order=BOX_
     if frequency <= 0 or sigma <= 0:
         raise ValueError("fin-volume needs frequency > 0 and sigma > 0")
     mod = _native("_peec_fin_cuda")
-    center, d, length, wd, has = bar_geometry(lattice)
+    center, d, length, wd, has = _bar_geometry(lattice)
     width = np.asarray(lattice.width, dtype=float)
     height = np.asarray(lattice.height, dtype=float)
     resistance = length / (float(sigma) * (width * height))

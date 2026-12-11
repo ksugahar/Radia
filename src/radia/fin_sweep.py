@@ -184,7 +184,7 @@ def align_station_origins(stations):
     rotated independently per station do not shift the registration.  Each
     station keeps its own frame; only its sample order is rolled.
     """
-    from radia.fin_cap_march import transport_vector
+    from radia.fin_cap_march import _transport_vector
 
     if not stations:
         return ()
@@ -193,7 +193,7 @@ def align_station_origins(stations):
         prev = out[-1]
         t0 = prev.tangent / np.linalg.norm(prev.tangent)
         t1 = st.tangent / np.linalg.norm(st.tangent)
-        u_t = transport_vector(prev.u_hat, t0, t1)
+        u_t = _transport_vector(prev.u_hat, t0, t1)
         u_t = u_t - float(u_t @ t1) * t1
         u_t /= np.linalg.norm(u_t)
         v_t = np.cross(t1, u_t)
@@ -415,12 +415,12 @@ def _cap_march_centerline(step_path, solid):
     """Dense terminal-to-terminal centreline, cached per STEP file content."""
     import hashlib
 
-    from radia.fin_cap_march import march_centerline
+    from radia.fin_cap_march import _march_centerline
 
     digest = hashlib.sha256(Path(step_path).read_bytes()).hexdigest()
     line = _CENTERLINE_CACHE.get(digest)
     if line is None:
-        line = march_centerline(solid.wrapped)
+        line = _march_centerline(solid.wrapped)
         _CENTERLINE_CACHE.clear()
         _CENTERLINE_CACHE[digest] = line
     return line
@@ -455,11 +455,11 @@ def cap_march_station_outlines(outline_xyz, centroids, tangents, areas,
 
 def _stations_from_cap_march(step_path, solid, n_stations, n_outline,
                              cad_units_per_meter):
-    from radia.fin_cap_march import sample_face_outline, station_sections
+    from radia.fin_cap_march import _sample_face_outline, _station_sections
 
     line = _cap_march_centerline(step_path, solid)
-    sections = station_sections(solid.wrapped, line, n_stations)
-    sampled = [sample_face_outline(sec[0], int(n_outline)) for sec in sections]
+    sections = _station_sections(solid.wrapped, line, n_stations)
+    sampled = [_sample_face_outline(sec[0], int(n_outline)) for sec in sections]
     stations = cap_march_station_outlines(
         [xyz for xyz, _ in sampled], [sec[1] for sec in sections],
         [sec[2] for sec in sections], [sec[3] for sec in sections],
@@ -626,14 +626,14 @@ def auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
     n_from_turn = 0
     if tag == "step_cap_march":
         from radia._b3d_shim import import_step
-        from radia.fin_cap_march import STATION_TURN_DEG, stations_for_turning
+        from radia.fin_cap_march import STATION_TURN_DEG, _stations_for_turning
 
         line = _cap_march_centerline(
             step_path, import_step(str(step_path)).solids()[0])
         units = math.sqrt(line.cap_a.area / stations[0].area)
         sweep_length = float(line.arclength[-1]) / units
         total_turn_deg = line.total_turn_deg
-        n_from_turn = stations_for_turning(line)
+        n_from_turn = _stations_for_turning(line)
 
     section_size = float(np.sqrt(np.mean(areas)))
     n_from_aspect = round(sweep_length / (2.0 * section_size)) + 1

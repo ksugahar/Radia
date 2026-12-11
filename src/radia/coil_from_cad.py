@@ -52,7 +52,7 @@ def helix_path(radius: float, pitch: float, n_turns: float,
     return np.column_stack([x, y, z])
 
 
-def path_tangents(points: np.ndarray) -> np.ndarray:
+def _path_tangents(points: np.ndarray) -> np.ndarray:
     """Compute unit tangent vectors at segment midpoints.
 
     Args:
@@ -1497,7 +1497,7 @@ def _centerline_from_open_spine(solid, n_segments: int,
         spine, spine_pts, max_bend_per_step_deg)
     n_segments = len(spine_pts) - 1
 
-    tangents = path_tangents(spine_pts)
+    tangents = _path_tangents(spine_pts)
     midpoints = 0.5 * (spine_pts[:-1] + spine_pts[1:])
 
     centerline = np.zeros((n_segments + 1, 3), dtype=np.float64)

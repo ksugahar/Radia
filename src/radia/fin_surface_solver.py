@@ -14,7 +14,7 @@ import math
 import numpy as np
 
 
-def coil_true_residuals(peec, z_diag, current, frequency, port_current):
+def _coil_true_residuals(peec, z_diag, current, frequency, port_current):
     """True residuals of the solved branch currents against the MNA equations.
 
     The kernel solves ``Z i = -A^T V`` with ``A i`` injecting the port
@@ -103,7 +103,7 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
         frequency, [float(current_A)], Zs=1j * r_branch), dtype=complex)
     if not np.all(np.isfinite(current)):
         raise RuntimeError("fin-surface PEEC returned non-finite branch currents")
-    residuals = coil_true_residuals(peec, (1 + 1j) * r_branch, current,
+    residuals = _coil_true_residuals(peec, (1 + 1j) * r_branch, current,
                                     frequency, float(current_A))
     i2 = abs(current_A) ** 2
     r_total = float(np.real(np.vdot(current, r_branch * current)) / i2)

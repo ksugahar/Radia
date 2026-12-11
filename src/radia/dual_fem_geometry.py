@@ -3,7 +3,7 @@
 from itertools import product
 
 
-def audit_curved_kelvin_mesh(mesh, offset, radius, *, deformation_order=None):
+def _audit_curved_kelvin_mesh(mesh, offset, radius, *, deformation_order=None):
     """Check sampled tetrahedron orientation and the entire polynomial seam.
 
     Compare each mapped determinant with its own affine orientation. Match
@@ -93,7 +93,7 @@ def audit_curved_kelvin_mesh(mesh, offset, radius, *, deformation_order=None):
         "kelvin_curved_match_relative": max_seam_error / radius,
     }
 
-def curve_analytic_ellipsoid(mesh, axes, offset, radius, order):
+def _curve_analytic_ellipsoid(mesh, axes, offset, radius, order):
     """Curve an affine mesh by one shared H1 displacement.
 
     Interpolate radial CAD projections on the three interfaces, then extend

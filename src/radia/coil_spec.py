@@ -42,15 +42,6 @@ class CoilSpec:
     def to_json(self, indent: Optional[int] = None) -> str:
         return json.dumps(self.to_dict(), indent=indent)
 
-    @classmethod
-    def from_dict(cls, d: dict) -> 'CoilSpec':
-        known = {f.name for f in dataclasses.fields(cls)}
-        return cls(**{k: v for k, v in d.items() if k in known})
-
-    @classmethod
-    def from_json(cls, s: str) -> 'CoilSpec':
-        return cls.from_dict(json.loads(s))
-
     def validate(self):
         if self.profile_type == 'circle':
             if self.r_wire is None or self.r_wire <= 0:

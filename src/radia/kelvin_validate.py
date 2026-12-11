@@ -26,7 +26,7 @@ from ngsolve import (CoefficientFunction as CF, GridFunction,
 from netgen.occ import OCCGeometry
 
 from radia.kelvin_geometry import add_kelvin_exterior_domain
-from radia.kelvin_solver import (solve_full_A_kelvin, inductance_from_energy,
+from radia.kelvin_solver import (solve_full_A_kelvin, _inductance_from_energy,
                                  NU_0)
 
 
@@ -47,7 +47,7 @@ def _per_vertex_A_from_radia(mesh, radia_handle):
     return arr
 
 
-def L_radia_reference_energy(mesh, radia_handle, J_source_cf,
+def _L_radia_reference_energy(mesh, radia_handle, J_source_cf,
                                coil_material, I_total,
                                vh1_order=1, int_order=10):
     """Radia reference inductance via ``W = 0.5 * int J . A dV``.
@@ -127,7 +127,7 @@ def compare_against_radia_self_inductance(
                                 R_K=R_K, offset=kelvin_offset,
                                 source_material=source_material,
                                 order=order)
-    L_FEM, _ = inductance_from_energy(res["gfu"], res["nu_cf"], mesh,
+    L_FEM, _ = _inductance_from_energy(res["gfu"], res["nu_cf"], mesh,
                                         I_total)
     t_fem = time.perf_counter() - t_fem_0
     if verbose:
@@ -139,7 +139,7 @@ def compare_against_radia_self_inductance(
         t_radia = 0.0
     else:
         t_radia_0 = time.perf_counter()
-        L_Radia, _ = L_radia_reference_energy(
+        L_Radia, _ = _L_radia_reference_energy(
             mesh, radia_handle, J_source_cf,
             coil_material=source_material, I_total=I_total)
         t_radia = time.perf_counter() - t_radia_0
