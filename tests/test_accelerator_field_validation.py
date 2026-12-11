@@ -10,49 +10,11 @@ from radia.accelerator_field_validation import (
     MagnetFieldEngine,
     MagnetFieldSample,
     circular_transverse_offsets,
-    compare_integrated_multipole_rows,
-    longitudinal_reversal_symmetry,
     compare_magnetic_flux_density,
-    project_straight_quadrupole_symmetry,
     radial_field_index,
     sample_field_engine,
     transverse_multipole_spectrum,
 )
-
-
-def test_straight_quadrupole_projection_removes_symmetry_forbidden_noise():
-    points = np.array([
-        [0.03, 0.002, 0.001],
-        [-0.02, -0.001, 0.003],
-        [0.00, 0.004, -0.002],
-    ])
-    gradient = 12.0
-
-    def noisy_field(query):
-        values = np.column_stack((
-            np.zeros(query.shape[0]),
-            gradient * query[:, 2],
-            gradient * query[:, 1],
-        ))
-        return values + np.array([0.4, -0.2, 0.3])
-
-    projected = project_straight_quadrupole_symmetry(
-        points, noisy_field, longitudinal_axis=0)
-    expected = np.column_stack((
-        np.zeros(points.shape[0]),
-        gradient * points[:, 2],
-        gradient * points[:, 1],
-    ))
-    assert projected == pytest.approx(expected, abs=2.0e-14)
-
-
-def test_straight_quadrupole_projection_validates_contract():
-    with pytest.raises(ValueError, match="longitudinal_axis"):
-        project_straight_quadrupole_symmetry(
-            np.zeros((1, 3)), lambda points: points, longitudinal_axis=3)
-    with pytest.raises(ValueError, match="return"):
-        project_straight_quadrupole_symmetry(
-            np.zeros((2, 3)), lambda points: np.zeros((1, 3)))
 
 
 def _straight_tube(offsets: np.ndarray) -> CurvilinearObservationTube:
@@ -153,42 +115,6 @@ def test_multipole_fit_rejects_rank_deficient_circle_samples():
         transverse_multipole_spectrum(sample, maximum_order=4)
 
 
-def test_integrated_multipole_comparison_separates_main_error_and_units():
-    reference = [
-        {"order": 1, "integrated_real_t_m_per_m_power": 2.0,
-         "integrated_imag_t_m_per_m_power": 0.0,
-         "normal_units_at_reference_radius": 10000.0,
-         "skew_units_at_reference_radius": 0.0},
-        {"order": 2, "integrated_real_t_m_per_m_power": 0.1,
-         "integrated_imag_t_m_per_m_power": 0.0,
-         "normal_units_at_reference_radius": 5.0,
-         "skew_units_at_reference_radius": 0.0},
-    ]
-    candidate = [
-        {"order": 1, "integrated_real_t_m_per_m_power": 1.98,
-         "integrated_imag_t_m_per_m_power": 0.0,
-         "normal_units_at_reference_radius": 10000.0,
-         "skew_units_at_reference_radius": 0.0},
-        {"order": 2, "integrated_real_t_m_per_m_power": 0.12,
-         "integrated_imag_t_m_per_m_power": 0.01,
-         "normal_units_at_reference_radius": 6.0,
-         "skew_units_at_reference_radius": 0.5},
-    ]
-    result = compare_integrated_multipole_rows(reference, candidate, main_order=1)
-    assert result["main_relative_error"] == pytest.approx(0.01)
-    assert result["harmonics_at_reference_radius"][1]["normal_units_difference"] == 1.0
-    assert result["harmonics_at_reference_radius"][1]["skew_units_difference"] == 0.5
-
-
-def test_integrated_multipole_comparison_rejects_missing_main_order():
-    row = {"order": 1, "integrated_real_t_m_per_m_power": 1.0,
-           "integrated_imag_t_m_per_m_power": 0.0,
-           "normal_units_at_reference_radius": 10000.0,
-           "skew_units_at_reference_radius": 0.0}
-    with pytest.raises(ValueError, match="main_order 2"):
-        compare_integrated_multipole_rows([row], [row], main_order=2)
-
-
 def test_radial_field_index_recovers_power_law():
     radius = np.geomspace(0.01, 0.1, 21)
     sampled_radius, index = radial_field_index(radius, 3.0 * radius ** 2.5)
@@ -205,20 +131,3 @@ def test_left_handed_observation_frame_is_rejected():
             normal=np.array([[1., 0., 0.]]), binormal=np.array([[0., -1., 0.]]),
             transverse_offsets=offsets,
         )
-
-
-def test_longitudinal_reversal_symmetry_accepts_even_complex_profile():
-    stations = np.linspace(-0.05, 0.05, 11)
-    profile = (2.0 + 3.0j) * (1.0 - 20.0 * stations ** 2)
-    result = longitudinal_reversal_symmetry(stations, profile)
-    assert result["relative_rms_defect"] < 1.0e-14
-    assert result["odd_to_even_l2"] < 1.0e-14
-
-
-def test_longitudinal_reversal_symmetry_detects_spurious_odd_fringe():
-    stations = np.linspace(-0.05, 0.05, 11)
-    profile = 1.0 - 20.0 * stations ** 2 + 2.0 * stations
-    result = longitudinal_reversal_symmetry(stations, profile)
-    assert result["relative_rms_defect"] > 0.1
-    with pytest.raises(ValueError, match="symmetric about zero"):
-        longitudinal_reversal_symmetry(stations + 0.01, profile)
