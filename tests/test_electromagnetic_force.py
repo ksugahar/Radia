@@ -3,8 +3,8 @@ import math
 import numpy as np
 import pytest
 
+from radia import MU0
 from radia.force import (
-    MU0,
     air_gap_shear_torque,
     air_gap_shear_torque_from_angle_samples,
     coenergy_torque_from_angle_samples,

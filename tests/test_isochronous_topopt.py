@@ -21,27 +21,8 @@ from netgen.occ import OCCGeometry, Pnt, Sphere  # noqa: E402
 from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa: E402
 
 from radia.ffag_topopt import FFAGCyclicDensityMap  # noqa: E402
-from radia.isochronous_topopt import (  # noqa: E402
-    CHI_MIN, MU0, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection,
-    _accept_deep_restoration, _solve_minimax_lp_update,
-    demag_field_from_solution, demag_field_evaluator,
-    density_gradient_from_s_gradient,
-    density_discreteness, density_to_s, field_functional_load,
-    gradient_pair_points, iron_only_verification_ready,
-    iron_only_mesh, optimize_density, orbit_arc_points, uniform_field_load,
-    verify_design_iron_only, track_sector_orbit, sector_linear_optics,
-    combined_function_exit_metrics,
-    combined_function_exit_metrics_from_field_response,
-    combined_function_linear_optics,
-    combined_function_transfer_map,
-    combined_function_transfer_map_from_field_response,
-    design_combined_function_transfer_map_target,
-    design_achromatic_gradient_profile,
-    straightened_bend_validation,
-    isochronous_increment_targets, isochronous_total_field_bands,
-    isochronous_profile_metrics, restore_projected_volume,
-    transfer_map_reachability,
-)
+from radia import MU0
+from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, demag_field_from_solution, demag_field_evaluator, density_gradient_from_s_gradient, density_discreteness, density_to_s, field_functional_load, gradient_pair_points, iron_only_verification_ready, iron_only_mesh, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only, track_sector_orbit, sector_linear_optics, combined_function_exit_metrics, combined_function_exit_metrics_from_field_response, combined_function_linear_optics, combined_function_transfer_map, combined_function_transfer_map_from_field_response, design_combined_function_transfer_map_target, design_achromatic_gradient_profile, straightened_bend_validation, isochronous_increment_targets, isochronous_total_field_bands, isochronous_profile_metrics, restore_projected_volume, transfer_map_reachability
 
 
 def test_combined_function_sector_map_and_analytic_gradient_chain():

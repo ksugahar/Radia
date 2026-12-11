@@ -16,8 +16,8 @@ occ = pytest.importorskip("netgen.occ")
 
 from ngsolve import CoefficientFunction, Mesh, TaskManager, x, y, z  # noqa: E402
 
+from radia import MU0
 from radia.force import (  # noqa: E402
-    MU0,
     integrate_maxwell_surface_force,
     integrate_time_average_maxwell_surface_force,
 )

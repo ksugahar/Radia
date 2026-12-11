@@ -57,8 +57,8 @@ def run(args):
     from radia.ffag_topopt import (
         build_ffag_fixed_design_orbit_target_family,
     )
+    from radia import MU0
     from radia.isochronous_topopt import (
-        MU0,
         combined_function_transfer_map_from_field_response,
         uniform_field_load,
     )
