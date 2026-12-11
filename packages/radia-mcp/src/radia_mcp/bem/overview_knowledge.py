@@ -1,6 +1,5 @@
 """BEM/MoM overview, decision tree, and lab stack."""
 
-import radia
 from radia_mcp.common.topics import overview_topic
 
 LAB_STACK = r"""
