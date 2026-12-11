@@ -1486,16 +1486,6 @@ void ObjAddToCnt(int cnt, py::list objects) {
 }
 
 /**
- * @brief Get container size
- */
-int ObjCntSize(int cnt) {
-    int n = 0;
-    int err = RadObjCntSize(&n, cnt);
-    check_error(err);
-    return n;
-}
-
-/**
  * @brief Get container contents
  */
 py::list ObjCntStuf(int cnt) {
@@ -5520,19 +5510,12 @@ PYBIND11_MODULE(_radia_pybind, m) {
         m, "FilamentCurrent", "Polysegment filament carrying a current in amperes.")
         .def(py::init<py::list, double>(), py::arg("points"), py::arg("current"));
 
-    m.def("ObjAddToCnt", &radia_objects_ext::ObjAddToCnt,
-          py::arg("cnt"), py::arg("objects"),
-          "Add objects to existing container.");
+    m.def("_test_native_add_to_container", &radia_objects_ext::ObjAddToCnt,
+          py::arg("container"), py::arg("objects"));
 
-    m.def("ObjCntSize", &radia_objects_ext::ObjCntSize,
-          py::arg("cnt"),
-          "Get number of objects in container.");
-
-    m.def("ObjCntStuf", [](py::handle obj) {
-        return radia_objects_ext::ObjCntStuf(SourceKey(obj));
-    },
-          py::arg("cnt"),
-          "Get list of object handles in container.");
+    m.def("_test_native_container_members", [](py::handle object) {
+        return radia_objects_ext::ObjCntStuf(SourceKey(object));
+    }, py::arg("object"));
 
     m.def("_test_native_object_magnetization", [](py::handle object) {
         return radia_objects_ext::ObjM(SourceKey(object));

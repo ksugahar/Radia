@@ -205,14 +205,6 @@ def solve_hdiv(coil_script="", vol_file="",
 
     t_total_start = time.perf_counter()
 
-    # Clear ALL prior Radia state ONCE, up front -- before building the coil.
-    # (Bug fix 2026-06-17: this UtiDelAll used to live at the start of "Step 3",
-    # AFTER the coil was built, so it DESTROYED the coil_container -- radia.UtiDelAll
-    # invalidates every existing handle.  model = ObjCnt([yoke, coil_container]) then
-    # referenced a stale coil index, silently dropping the coil's field.  This solver had
-    # no end-to-end golden (only a static --help smoke), so it went unnoticed.)
-    radia.UtiDelAll()
-
     # ============================================================
     # Step 1: Load coil -> Radia objects (exact analytical)
     # ============================================================
@@ -220,7 +212,7 @@ def solve_hdiv(coil_script="", vol_file="",
     coil = _load_coil_script(coil_script)
     current = coil.current
     radia_coil_objs = coil.to_radia()
-    coil_container = radia.ObjCnt(radia_coil_objs)
+    coil_container = radia.Compound(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 
     # ============================================================
@@ -305,7 +297,7 @@ def solve_hdiv(coil_script="", vol_file="",
     else:
         iron = _vim.MeshSoftIron(mesh, bh_table=bh_data, order=hdiv_order)
         _log(f"MAT:nonlinear BH ({len(bh_data)} pts) (HDiv-VIM)")
-    model = radia.ObjCnt([iron, coil_container])
+    model = radia.Compound([iron, coil_container])
     topology = "tet" if n_tet else ("hex" if n_hex else "wedge")
     _log(f"SOLVE:backend=hdiv (FEEC HDiv-VIM BDM{hdiv_order}/{topology}); "
          "convergence contract: radia.vim.Solve defaults")
@@ -383,7 +375,6 @@ def solve_hdiv(coil_script="", vol_file="",
         "msh_file": gmsh_file,
     }
 
-    radia.UtiDelAll()
     return result_dict
 
 
