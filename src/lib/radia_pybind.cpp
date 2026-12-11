@@ -92,6 +92,7 @@ extern "C" {
 #include <core/taskmanager.hpp>  // ngcore::ParallelFor / TaskManager (HDiv-VIM batched field, obs-parallel)
 
 void RadiaReleasePythonElement(int key) noexcept;
+extern "C" int RadObjCntCanAdd(int key, const int* members, int count);
 
 namespace py = pybind11;
 using namespace pybind11::literals;
