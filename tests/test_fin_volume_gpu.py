@@ -24,10 +24,10 @@ KW = dict(frequency=222e3, sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
 def pair():
     if os.environ.get("RADIA_PEEC_FIN_GPU_TEST") != "1":
         pytest.skip("Optional GPU lane requires RADIA_PEEC_FIN_GPU_TEST=1")
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import _solve_fin_volume
 
     step = FIXTURES / "beak_fin_short.step"
-    return solve_fin_volume(step, backend="cpu", **KW), solve_fin_volume(step, backend="gpu", **KW)
+    return _solve_fin_volume(step, backend="cpu", **KW), _solve_fin_volume(step, backend="gpu", **KW)
 
 
 def test_gpu_matches_cpu_on_identical_bars(pair, request):
@@ -65,10 +65,10 @@ def test_gpu_route_moves_no_matrix(pair):
 @pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
                     reason="Requires native Radia dependencies")
 def test_backend_is_explicit():
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import _solve_fin_volume
 
     with pytest.raises(ValueError, match="backend must be"):
-        solve_fin_volume(FIXTURES / "beak_fin_short.step", backend="auto", **KW)
+        _solve_fin_volume(FIXTURES / "beak_fin_short.step", backend="auto", **KW)
 
 
 def _gate():

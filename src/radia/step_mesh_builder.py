@@ -11,15 +11,15 @@ Designed for accelerator electromagnet analysis where:
     - All-tet mesh avoids pyramid element issues with high-order
 
 Usage:
-    from step_mesh_builder import build_mesh_from_step
-    mesh = build_mesh_from_step("yoke.step", symmetry="quarter_xz")
+    from step_mesh_builder import _build_mesh_from_step
+    mesh = _build_mesh_from_step("yoke.step", symmetry="quarter_xz")
 """
 
 import numpy as np
 from netgen.occ import OCCGeometry, Glue, Pnt, Vec, Sphere, Box, HalfSpace
 
 
-def build_mesh_from_step(step_file, symmetry="quarter_xz",
+def _build_mesh_from_step(step_file, symmetry="quarter_xz",
                          kelvin_radius=None, kelvin_factor=2.0,
                          mesh_size=None, mesh_size_yoke=None,
                          mesh_size_air=None, mesh_size_kelvin=None,
@@ -374,7 +374,7 @@ if __name__ == "__main__":
         step_file = sys.argv[1]
 
     print(f"Building mesh from: {step_file}")
-    mesh, info = build_mesh_from_step(step_file, symmetry="quarter_xz",
+    mesh, info = _build_mesh_from_step(step_file, symmetry="quarter_xz",
                                       curve_order=2)
 
     print(f"\nResult:")

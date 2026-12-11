@@ -16,9 +16,9 @@ API
 ===
 - ``CoilTopology`` dataclass (``is_open``, ``cap_a/b``, ``theta_a/b``,
   ``sweep_deg``, ``axis``, ``R_spine``).
-- ``detect_cap_faces(solid)``: returns ``(cap_a, cap_b)`` if 2 small
+- ``_detect_cap_faces(solid)``: returns ``(cap_a, cap_b)`` if 2 small
   planar end-cap faces exist, else ``None``.
-- ``classify_axis(solid, hint)``: returns the rotation-axis unit vector
+- ``_classify_axis(solid, hint)``: returns the rotation-axis unit vector
   (``z`` hard-coded for now; ``hint`` reserved for future PCA-based
   detection).
 - ``extract_coil_topology(solid)``: build a fully populated
@@ -197,7 +197,7 @@ def _lateral_azimuths(solid, caps, n_uv: int = 5) -> np.ndarray:
     return np.asarray(azimuths, dtype=float)
 
 
-def detect_cap_faces(solid, depth_factor: float = 2.0
+def _detect_cap_faces(solid, depth_factor: float = 2.0
                        ) -> Optional[Tuple[Any, Any]]:
     """Return ``(cap_a, cap_b)`` if the solid has 2 source/sink cap faces.
 
@@ -291,7 +291,7 @@ def detect_cap_faces(solid, depth_factor: float = 2.0
 # ----------------------------------------------------------------------
 # Rotation axis
 # ----------------------------------------------------------------------
-def classify_axis(solid, hint: str = "z") -> np.ndarray:
+def _classify_axis(solid, hint: str = "z") -> np.ndarray:
     """Return the rotation-axis unit vector for a coil solid.
 
     Currently:
@@ -306,7 +306,7 @@ def classify_axis(solid, hint: str = "z") -> np.ndarray:
     if hint == "z":
         return _AXIS_Z.copy()
     raise NotImplementedError(
-        f"classify_axis: hint={hint!r} not implemented yet.")
+        f"_classify_axis: hint={hint!r} not implemented yet.")
 
 
 # ----------------------------------------------------------------------
@@ -352,8 +352,8 @@ def extract_coil_topology(solid, axis_hint: str = "z") -> CoilTopology:
         raise ValueError(
             f"extract_coil_topology: degenerate bbox (R_spine={R_spine})")
 
-    axis = classify_axis(solid, axis_hint)
-    caps = detect_cap_faces(solid)
+    axis = _classify_axis(solid, axis_hint)
+    caps = _detect_cap_faces(solid)
 
     if caps is None:
         return CoilTopology(

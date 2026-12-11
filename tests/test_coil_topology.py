@@ -53,18 +53,18 @@ def _import(step_name: str, root: str):
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_closed_full_torus_returns_none():
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
     sld = _import("ih_closed_torus_coil.step", SAMPLES)
-    caps = detect_cap_faces(sld)
+    caps = _detect_cap_faces(sld)
     assert caps is None, (
         f"closed torus should have no caps, got {caps}")
 
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_open_circular_cross_section():
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
     sld = _import("ih_peec_inductance_coil.step", SAMPLES)
-    caps = detect_cap_faces(sld)
+    caps = _detect_cap_faces(sld)
     assert caps is not None
     cap_a, cap_b = caps
     A_expected = math.pi * (0.003) ** 2   # = 28.27 mm^2
@@ -74,9 +74,9 @@ def test_detect_cap_open_circular_cross_section():
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_open_rect_lofted_united():
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
     sld = _import("rect_torus_lofted_united.step", GOLDEN)
-    caps = detect_cap_faces(sld)
+    caps = _detect_cap_faces(sld)
     assert caps is not None
     cap_a, cap_b = caps
     A_expected = 0.008 * 0.006   # 8 x 6 mm = 4.8e-5 m^2
@@ -86,9 +86,9 @@ def test_detect_cap_open_rect_lofted_united():
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_detect_cap_open_multi_turn_3turncoil():
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
     sld = _import("3turnCoil_work_coil_m.step", SAMPLES)
-    caps = detect_cap_faces(sld)
+    caps = _detect_cap_faces(sld)
     assert caps is not None
 
 

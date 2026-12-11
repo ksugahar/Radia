@@ -15,9 +15,9 @@ F_OP = 222e3
 def small_fin():
     """84-branch lattice; box_order 4 keeps setup short (the reduction, not
     the kernel, is under test)."""
-    from radia.fin_volume import assemble_fin_volume
+    from radia.fin_volume import _assemble_fin_volume
 
-    _sweep, lat, _builder, topo, _energy = assemble_fin_volume(
+    _sweep, lat, _builder, topo, _energy = _assemble_fin_volume(
         FIXTURES / "beak_fin_short.step", sigma=5.8e7, n_layers=1, n_lanes=8,
         n_stations=5, lane_grading="uniform", box_order=4)
     return lat, topo
@@ -191,28 +191,28 @@ def test_prima_rejects_unsupported_input():
 
 
 def test_solve_fin_volume_prima_matches_dense_and_gates_low_order():
-    """Guards: the opt-in ``prima_order`` route of ``solve_fin_volume``
+    """Guards: the opt-in ``prima_order`` route of ``_solve_fin_volume``
     recovers the dense branch currents from the PRIMA basis expanded at the
     operating frequency, records q and its residuals, and an order too low to
     pass the shared KCL/KVL true-residual gate raises instead of returning.
     Assumes: the 84-branch fixture lattice; at order 24 its Krylov space is
     complete enough to meet the 1e-6 residual limit."""
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import _solve_fin_volume
 
     kw = dict(frequency=F_OP, sigma=5.8e7, current_A=10.0, n_layers=1, n_lanes=8,
               n_stations=5, lane_grading="uniform", box_order=4)
     step = FIXTURES / "beak_fin_short.step"
-    dense = solve_fin_volume(step, **kw)
-    red = solve_fin_volume(step, prima_order=24, **kw)
+    dense = _solve_fin_volume(step, **kw)
+    red = _solve_fin_volume(step, prima_order=24, **kw)
     err = np.linalg.norm(red["current"] - dense["current"]) / np.linalg.norm(dense["current"])
     assert err < 1e-6, (err, red["prima"])
     assert red["prima"]["s0"] == pytest.approx(2 * math.pi * F_OP)
     assert red["coil_true_residual"]["kvl_relative"] <= 1e-6
     assert dense["prima"] is None
     with pytest.raises(RuntimeError, match="true relative residual"):
-        solve_fin_volume(step, prima_order=1, **kw)
+        _solve_fin_volume(step, prima_order=1, **kw)
     with pytest.raises(ValueError, match="CPU-only"):
-        solve_fin_volume(step, prima_order=4, backend="gpu", **kw)
+        _solve_fin_volume(step, prima_order=4, backend="gpu", **kw)
 
 
 def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
@@ -223,8 +223,8 @@ def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
     points = (2 * F_OP, F_OP / 2, F_OP)
     kw = dict(sigma=5.8e7, current_A=10., n_layers=1, n_lanes=8,
               n_stations=5, lane_grading="uniform", box_order=4)
-    dense = [fin_volume.solve_fin_volume(step, frequency=f, **kw) for f in points]
-    assembled = fin_volume.assemble_fin_volume
+    dense = [fin_volume._solve_fin_volume(step, frequency=f, **kw) for f in points]
+    assembled = fin_volume._assemble_fin_volume
     reduce = peec_matrices.prima_reduce
     calls = {"assembly": 0, "basis": 0}
 
@@ -236,7 +236,7 @@ def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
         calls["basis"] += 1
         return reduce(*args, **kwargs)
 
-    monkeypatch.setattr(fin_volume, "assemble_fin_volume", count_assembly)
+    monkeypatch.setattr(fin_volume, "_assemble_fin_volume", count_assembly)
     monkeypatch.setattr(peec_matrices, "prima_reduce", count_basis)
     sweep = fin_volume.solve_fin_volume_prima_sweep(
         step, frequencies=points, expansion_frequency=F_OP, prima_order=24, **kw)
@@ -343,7 +343,7 @@ def test_uniform_field_sweep_matches_dense_mna(monkeypatch, field_free):
         calls.append(kwargs["max_branches"])
         return None, lat, None, topology, {}
 
-    monkeypatch.setattr(fin_volume, "assemble_fin_volume", assemble)
+    monkeypatch.setattr(fin_volume, "_assemble_fin_volume", assemble)
     field = np.zeros(3) if field_free else np.array([.2 + .4j, -.9, .6])
     drive = 1.5
     frequencies = (F_OP / 2, F_OP, 2 * F_OP)

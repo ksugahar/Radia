@@ -84,7 +84,7 @@ class CenterlineResult:
     areas: np.ndarray = None
 
 
-def scale_centerline_result(res: "CenterlineResult",
+def _scale_centerline_result(res: "CenterlineResult",
                             scale: float) -> "CenterlineResult":
     """Return ``res`` with every geometric quantity multiplied by ``scale``.
 
@@ -104,11 +104,11 @@ def scale_centerline_result(res: "CenterlineResult",
         s = float(scale)
     except (TypeError, ValueError) as exc:
         raise ValueError(
-            f"scale_centerline_result: scale must be a finite positive "
+            f"_scale_centerline_result: scale must be a finite positive "
             f"number, got {scale!r}") from exc
     if not math.isfinite(s) or s <= 0.0:
         raise ValueError(
-            f"scale_centerline_result: scale must be finite and > 0, "
+            f"_scale_centerline_result: scale must be finite and > 0, "
             f"got {scale!r}")
     if s == 1.0:
         return res
@@ -119,7 +119,7 @@ def scale_centerline_result(res: "CenterlineResult",
         if isinstance(prof, RectProfile):
             return RectProfile(prof.w * s, prof.h * s)
         raise TypeError(
-            f"scale_centerline_result: unsupported Profile type "
+            f"_scale_centerline_result: unsupported Profile type "
             f"{type(prof).__name__}; extend the scaling dispatch when "
             f"the walker learns to emit this profile class.")
 
@@ -267,7 +267,7 @@ def _cross_section_pieces(solid, point, normal, in_plane_radius=None,
     return pieces
 
 
-def pick_local_piece(pieces, prev_point, max_dist=None):
+def _pick_local_piece(pieces, prev_point, max_dist=None):
     """Among pieces, return the one whose centroid is closest to prev.
 
     Returns (centroid, area, sub_solid) or (None, None, None).
@@ -433,7 +433,7 @@ def _axis_agnostic_seed(solid):
     for ti in range(3):
         pieces = _cross_section_pieces(solid, p_on, axes[ti],
                                       in_plane_radius=slab_r, thickness=thick)
-        c, area, _sub = pick_local_piece(pieces, p_on, max_dist=slab_r)
+        c, area, _sub = _pick_local_piece(pieces, p_on, max_dist=slab_r)
         if c is None or area is None or area <= 0:
             continue
         if best is None or area < best[0]:
@@ -542,7 +542,7 @@ def _turn_search(solid, p_last, t_in, recent_points, recent_areas,
         pieces = _cross_section_pieces(
             solid, point, normal,
             in_plane_radius=radius, thickness=slab_thickness)
-        return pick_local_piece(pieces, point, max_dist=0.8 * radius)
+        return _pick_local_piece(pieces, point, max_dist=0.8 * radius)
 
     def _anchors():
         # (a) merged-forward-section centroid: the corner cut that
@@ -552,7 +552,7 @@ def _turn_search(solid, p_last, t_in, recent_points, recent_areas,
         pieces = _cross_section_pieces(
             solid, p_fwd, t_in,
             in_plane_radius=slab_radius, thickness=slab_thickness)
-        c_a, _a_a, _s_a = pick_local_piece(pieces, p_fwd, max_dist=None)
+        c_a, _a_a, _s_a = _pick_local_piece(pieces, p_fwd, max_dist=None)
         if c_a is not None:
             c_a = np.asarray(c_a, dtype=float)
             c_chk, _chk_a, _chk_s = _local_piece(c_a, t_in, rho)
@@ -638,7 +638,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
         pieces = _cross_section_pieces(
             solid, p_try, t_try,
             in_plane_radius=slab_radius, thickness=slab_thickness)
-        return pick_local_piece(pieces, p_try, max_dist=max_dist)
+        return _pick_local_piece(pieces, p_try, max_dist=max_dist)
 
     p = np.asarray(p0, dtype=float)
     t = np.asarray(t0, dtype=float)
@@ -651,7 +651,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
     def _revisits(c_cand):
         """True if c_cand lands on a NON-recent already-walked station.
 
-        pick_local_piece can snap a normal step across a nearby
+        _pick_local_piece can snap a normal step across a nearby
         parallel passage (max_dist = 4 * step easily exceeds the gap
         between hairpin legs), silently re-walking a traced leg /
         starting a second lap of a closed circuit.  The seed region

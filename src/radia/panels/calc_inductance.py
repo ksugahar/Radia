@@ -399,13 +399,13 @@ def _solve_coil_fin_volume(args):
     carries DC bar resistance and partial inductance only (no surface
     impedance); weak coupling only.
     """
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import _solve_fin_volume
 
     progress("FIN", f"STEP -> volume-lattice PEEC (n_lanes={args.fin_n_lanes}, "
                     f"n_layers={args.fin_n_layers}, n_stations={args.fin_n_stations}, "
                     f"route={args.fin_route})")
     t0 = time.perf_counter()
-    sol = solve_fin_volume(
+    sol = _solve_fin_volume(
         args.coil_step, frequency=float(args.frequency),
         sigma=float(args.coil_sigma), current_A=float(args.current),
         n_layers=args.fin_n_layers, n_lanes=args.fin_n_lanes,

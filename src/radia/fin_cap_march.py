@@ -169,7 +169,7 @@ def _solid_diagonal(solid_w) -> float:
     return _DIAGONAL[key]
 
 
-def section_components(solid_w, point, normal):
+def _section_components(solid_w, point, normal):
     """Planar section of ``solid_w`` split into connected faces.
 
     A plane through a CAD edge or vertex can give OCC a degenerate (open)
@@ -311,7 +311,7 @@ def _min_area_section(solid_w, point, t, scale, caps=(), max_tilt_deg=60.0):
         if key not in cache:
             n = t + x[0] * u + x[1] * v
             n = n / np.linalg.norm(n)
-            cache[key] = (_containing(section_components(solid_w, point, n), point, caps), n)
+            cache[key] = (_containing(_section_components(solid_w, point, n), point, caps), n)
         return cache[key]
 
     def objective(x):
@@ -359,13 +359,13 @@ def _march(solid_w, start, *, cap_end=None, max_length=None, quick=False):
                     tans.append(-cb.inward)
                     areas.append(cb.area)
                     return np.array(pts), np.array(tans), np.array(areas), "cap", spent
-            comps = section_components(solid_w, p, t)
+            comps = _section_components(solid_w, p, t)
             spent += 1
             if not comps:
                 if not _inside(solid_w, p):
                     return np.array(pts), np.array(tans), np.array(areas), "no material", spent
                 u, _v = _frame(t)
-                comps = section_components(solid_w, p, (t + 1e-4 * u) / np.linalg.norm(t + 1e-4 * u))
+                comps = _section_components(solid_w, p, (t + 1e-4 * u) / np.linalg.norm(t + 1e-4 * u))
                 spent += 1
                 if not comps:
                     raise MarchError(
@@ -482,8 +482,8 @@ def _sample_face_outline(fw, n):
     """(n, 3) equal-arc-length samples of a face's outer wire and its length.
 
     The start point is wherever OCC puts the wire seam; orientation and the
-    lane origin are fixed afterwards by :func:`outline_in_frame` and
-    :func:`outline_origin`, which do not depend on the seam.
+    lane origin are fixed afterwards by :func:`_outline_in_frame` and
+    :func:`_outline_origin`, which do not depend on the seam.
     """
     from OCP.BRepAdaptor import BRepAdaptor_CompCurve
     from OCP.BRepTools import BRepTools
@@ -503,7 +503,7 @@ def _sample_face_outline(fw, n):
     return xyz, float(total)
 
 
-def outline_in_frame(xyz, origin, u_hat, v_hat):
+def _outline_in_frame(xyz, origin, u_hat, v_hat):
     """(n, 2) outline in the station (u, v), counter-clockwise about
     ``t = u x v``; the sample order is otherwise kept."""
     d = np.asarray(xyz, float) - np.asarray(origin, float)
@@ -516,7 +516,7 @@ def outline_in_frame(xyz, origin, u_hat, v_hat):
 CORNER_MIN_TURN = math.pi / 6
 
 
-def outline_origin(uv, ref):
+def _outline_origin(uv, ref):
     """Sample index where the lanes start, independent of seam and frame.
 
     ``ref`` is a transverse reference direction in the station's (u, v)
@@ -596,7 +596,7 @@ def _transport_vector(vec, t_from, t_to):
             + axis * float(axis @ vec) * (1.0 - math.cos(ang)))
 
 
-def section_frames(points, tangents):
+def _section_frames(points, tangents):
     """(u, v) per station, orthogonal to each station tangent, without twist.
 
     ``u`` starts from the least-variance direction of the station centroids
@@ -645,7 +645,7 @@ def _station_section(solid_w, p, t, band, caps, index):
         for axis in ((u,) if tilt == 0.0 else (u, v)):
             n = t + tilt * axis
             n = n / np.linalg.norm(n)
-            comp = _containing(section_components(solid_w, p, n), p, caps)
+            comp = _containing(_section_components(solid_w, p, n), p, caps)
             if comp is None:
                 seen.append(None)
                 continue
@@ -662,7 +662,7 @@ FEATURE_AREA_STEP = 0.03   # relative section-area change that marks a feature e
 FEATURE_PAIR_FRACTION = 1.0 / 16.0   # feature station offset, fraction of the grid spacing
 
 
-def station_targets(line: Centerline, n_stations):
+def _station_targets(line: Centerline, n_stations):
     """Arc-length station positions aligned to the section-area features.
 
     An equal-arc grid of ``n_stations`` lets a feature that starts or ends
@@ -702,9 +702,9 @@ def station_targets(line: Centerline, n_stations):
 
 
 def _station_sections(solid_w, line: Centerline, n_stations):
-    """Feature-aligned stations (see station_targets): list of (face, centroid, tangent, area)."""
+    """Feature-aligned stations (see _station_targets): list of (face, centroid, tangent, area)."""
     s = line.arclength
-    targets = station_targets(line, n_stations)
+    targets = _station_targets(line, n_stations)
     out = [(line.cap_a.face, line.cap_a.centroid, line.cap_a.inward, line.cap_a.area)]
     for i, st in enumerate(targets[1:-1], start=1):
         k = int(np.clip(np.searchsorted(s, st) - 1, 0, len(s) - 2))

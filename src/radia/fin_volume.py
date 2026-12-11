@@ -51,7 +51,7 @@ class VolumeLattice:
     gates: dict = field(default_factory=dict)
 
 
-def lattice_branch_count(n_stations, n_lanes, n_layers):
+def _lattice_branch_count(n_stations, n_lanes, n_layers):
     ring = int(n_lanes) * int(n_layers)
     return (int(n_stations) - 1) * (ring + 1) + 2 * (int(n_stations) - 2) * ring
 
@@ -73,7 +73,7 @@ def _inside(poly, pts):
     return np.count_nonzero(crosses & (x < x_at), axis=1) % 2 == 1
 
 
-def build_volume_lattice(sweep, n_layers, *, exponent=2.0):
+def _build_volume_lattice(sweep, n_layers, *, exponent=2.0):
     """Fill every station of ``sweep`` (a FinSweepGraph) with the lattice.
 
     Raises when a lattice cell is inverted or a point leaves its section
@@ -207,7 +207,7 @@ def build_volume_lattice(sweep, n_layers, *, exponent=2.0):
     width = np.array([r[6] for r in rows], dtype=float)
     height = np.array([r[7] for r in rows], dtype=float)
     width_dir = np.array([r[8] for r in rows], dtype=float)
-    if len(rows) != lattice_branch_count(S, K, J):
+    if len(rows) != _lattice_branch_count(S, K, J):
         raise RuntimeError("volume lattice branch count does not match its formula")
 
     lengths = np.linalg.norm(branch_xyz[:, 1] - branch_xyz[:, 0], axis=1)
@@ -323,7 +323,7 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
     if n_lanes is None or n_stations is None:
         raise ValueError("fin-volume needs explicit n_lanes and n_stations")
     budget = DEFAULT_MAX_BRANCHES if max_branches is None else int(max_branches)
-    m = lattice_branch_count(n_stations, n_lanes, n_layers)
+    m = _lattice_branch_count(n_stations, n_lanes, n_layers)
     if m > budget:
         raise ValueError(f"the volume lattice needs {m} branches ({n_lanes} lanes x "
                          f"{n_layers} layers x {n_stations} stations), over the "
@@ -333,20 +333,20 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
         lane_grading=lane_grading, tip_lanes=tip_lanes,
         cad_units_per_meter=cad_units_per_meter, route=route, max_branches=budget)
     actual = int(sweep.meta["n_stations"])
-    m = lattice_branch_count(actual, n_lanes, n_layers)
+    m = _lattice_branch_count(actual, n_lanes, n_layers)
     if m > budget:  # feature-aligned stations can add stations beyond n_stations
         raise ValueError(f"the volume lattice needs {m} branches ({n_lanes} lanes x "
                          f"{n_layers} layers x {actual} stations after feature-aligned "
                          f"placement, {n_stations} requested), over the {budget} the "
                          f"dense partial-element kernel is budgeted for")
-    lat = build_volume_lattice(sweep, n_layers, exponent=exponent)
+    lat = _build_volume_lattice(sweep, n_layers, exponent=exponent)
     if len(lat.branch_xyz) != m:
         raise RuntimeError(f"volume lattice has {len(lat.branch_xyz)} branches, "
-                           f"lattice_branch_count says {m}")
+                           f"_lattice_branch_count says {m}")
     return sweep, lat
 
 
-def assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
+def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         exponent=2.0, route="auto", cad_units_per_meter="auto",
                         max_branches=None, box_order=BOX_ORDER):
@@ -384,7 +384,7 @@ def assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     return sweep, lat, builder, topo, energy
 
 
-def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
+def _solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
                      n_lanes, n_stations, n_outline=None, lane_grading=None,
                      tip_lanes=None, exponent=2.0, route="auto",
                      cad_units_per_meter="auto", max_branches=None,
@@ -428,7 +428,7 @@ def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
         raise ValueError(f"backend must be 'cpu' or 'gpu', got {backend!r}")
     if prima_order is not None:
         prima_order = _validate_prima_order(prima_order)
-    sweep, lat, _builder, topo, energy = assemble_fin_volume(
+    sweep, lat, _builder, topo, energy = _assemble_fin_volume(
         step_path, sigma=sigma, n_layers=n_layers, n_lanes=n_lanes,
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
@@ -476,7 +476,7 @@ def solve_fin_volume_prima_sweep(step_path, *, frequencies, expansion_frequency,
             max_branches = DEFAULT_MAX_BRANCHES
         max_branches = min(DEFAULT_MAX_BRANCHES, max_branches)
     start = time.perf_counter()
-    sweep, lat, _, topo, energy = assemble_fin_volume(
+    sweep, lat, _, topo, energy = _assemble_fin_volume(
         step_path, sigma=sigma, n_layers=n_layers, n_lanes=n_lanes,
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, exponent=exponent, route=route,

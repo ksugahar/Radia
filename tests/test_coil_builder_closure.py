@@ -1,4 +1,4 @@
-"""Surrogate tests for CoilBuilder closure helpers (close_direct / close_loop).
+"""Surrogate tests for CoilBuilder closure helpers (_close_direct / close_loop).
 
 Guards: explicit direct-segment loop closure and mode validation without
 requiring native _radia_pybind or CAD binaries.
