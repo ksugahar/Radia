@@ -346,7 +346,7 @@ Henrotte Handbook.
 This is the natural method for Radia / NGSolve-based magnet codes
 because the magnetic field is already discretized on edges
 (B = curl A with A in edge-elements).  Most Japanese magnetic FEM
-codes (private reference solver, private reference solver, legacy reference solver / Radia derivatives) implement Kameari
+codes (private reference solver, legacy reference solver / Radia derivatives) implement Kameari
 节点力法 by default for force computation.
 
 **Difference from Coulomb's method**:

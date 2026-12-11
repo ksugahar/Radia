@@ -30,13 +30,12 @@ EXPECTED_ROTATION = (
     "Coreform(Cubit)",
     "build123d",
     "FEMM",
-    "private reference solver",
     "legacy reference solver(legacy reference solver product)",
     "commercial EM solver",
     "MATLAB",
 )
 
-COMMERCIAL_SOURCE_TOOLS = ("private reference solver", "FEMM", "private reference solver", "legacy reference solver", "commercial EM solver", "MATLAB")
+COMMERCIAL_SOURCE_TOOLS = ("private reference solver", "FEMM", "legacy reference solver", "commercial EM solver", "MATLAB")
 
 FAMILY_PUBLIC_TOPICS = {
     "geometry_mesh": "mesh_geometry_vol",
