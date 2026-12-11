@@ -41,7 +41,7 @@ accuracy.  See `radia_mcp.radia_ngsolve.kelvin_transformation`.
 ## When FEM-BEM hybrid IS used in the lab
 
 - Coupling HDiv-VIM / Radia field evaluation with FEM (NGSolve) for transformer-like
-  problems → via `netgen_mesh_to_radia` (M from FEM → Radia field evaluation)
+  problems → via `radia.Compound.FromMesh` (M from FEM → Radia field evaluation)
 - Coupling PEEC (Radia) with BEM (ngsolve.bem) for inductance
   validation → see `radia_mcp.peec.peec_inductance`
 
@@ -97,7 +97,7 @@ from ngsolve.bem import (SingleLayerPotentialOperator,
 ```
 
 Status in lab: documented; not yet a panel.  For Radia-NGSolve
-hybrid see `netgen_mesh_to_radia` workflow in CLAUDE.md.
+hybrid see `radia.Compound.FromMesh` workflow in CLAUDE.md.
 """
 
 

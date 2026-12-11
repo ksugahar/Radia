@@ -5163,11 +5163,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<radia_objects::Compound, Object>(m, "Compound")
         .def(py::init<const py::iterable&>(), py::arg("members"))
-        .def_static("FromMesh", [](py::object mesh, py::object material, py::object magnetization) {
+        .def_static("FromMesh", [](py::object mesh, py::object material, py::object magnetization,
+                                  py::object material_filter) {
             return py::module_::import("radia.netgen_mesh_import").attr("_compound_from_mesh")(
-                std::move(mesh), std::move(material), std::move(magnetization));
+                std::move(mesh), std::move(material), std::move(magnetization), std::move(material_filter));
         }, py::arg("mesh"), py::kw_only(), py::arg("material") = py::none(),
-           py::arg("magnetization") = py::make_tuple(0., 0., 0.))
+           py::arg("magnetization") = py::make_tuple(0., 0., 0.),
+           py::arg("material_filter") = py::none(),
+           "Build owning elements in Netgen order. Magnetization may be a vector or a callable of the element index.")
         .def("Add", &radia_objects::Compound::Add, py::arg("member"))
         .def_property_readonly("members", &radia_objects::Compound::Members)
         .def("__len__", [](const radia_objects::Compound& compound) {

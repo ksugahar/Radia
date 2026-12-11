@@ -109,7 +109,7 @@ Import external meshes to Radia:
 # Hexahedral mesh (via Cubit -> Netgen direct export)
 from ngsolve import Mesh  # the fork NGSolve, imported before cubit
 import cubit
-from netgen_mesh_import import netgen_mesh_to_radia
+import radia
 
 cubit.init(['cubit', '-nojournal', '-batch'])
 cubit.cmd("import geometry 'model.step'")
@@ -117,11 +117,11 @@ cubit.cmd("mesh volume all")
 from radia import cubit_to_netgen
 cubit_to_netgen.build(order=1).Save("model.vol")
 mesh = Mesh("model.vol")
-cube = netgen_mesh_to_radia(mesh, material={'magnetization': [0,0,0]}, units='m')
+cube = radia.Compound.FromMesh(mesh, magnetization=[0,0,0])
 
 # Tetrahedral mesh (NGSolve)
-from netgen_mesh_import import netgen_mesh_to_radia, extract_elements, compute_element_centroid
-cube = netgen_mesh_to_radia(ngsolve_mesh, units='m')
+from radia.netgen_mesh_import import extract_elements, compute_element_centroid
+cube = radia.Compound.FromMesh(ngsolve_mesh)
 
 # Custom processing with extract_elements
 elements, _ = extract_elements(mesh, material_filter='magnetic')

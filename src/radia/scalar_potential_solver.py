@@ -1562,31 +1562,26 @@ class ScalarPotentialSolver:
 
         Parameters
         ----------
-        coil : int, optional
-            Radia coil object handle to combine with iron contribution.
+        coil : radia.Object, optional
+            Radia coil object to combine with iron contribution.
 
         Returns
         -------
-        int
-            Radia container object handle.
+        radia.Compound
+            Owning Radia compound.
         """
         import radia
-        from radia.netgen_mesh_import import netgen_mesh_to_radia
 
         M_dict = self.get_M_per_element()
 
-        def material_func(el_idx):
-            if el_idx in M_dict:
-                return {'magnetization': M_dict[el_idx]}
-            return {'magnetization': [0, 0, 0]}
-
-        iron_domains = list(self._mu_r_dict.keys())
-        container = netgen_mesh_to_radia(
-            self.mesh, material=material_func,
-            material_filter=iron_domains, verbose=False)
+        container = radia.Compound.FromMesh(
+            self.mesh,
+            magnetization=lambda index: M_dict.get(index, (0, 0, 0)),
+            material_filter=list(self._mu_r_dict),
+        )
 
         if coil is not None:
-            container = radia.ObjCnt([container, coil])
+            container = radia.Compound([container, coil])
 
         return container
 

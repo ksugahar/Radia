@@ -79,7 +79,7 @@ Kelvin-transformed exterior domains
   - Creates sphere mesh with Netgen
   - Assigns analytical uniform magnetization
   - Compares Radia B field with dipole formula
-  - Uses `netgen_mesh_to_radia()` for correct mesh transfer
+  - Uses `radia.Compound.FromMesh()` for correct mesh transfer
 
 ### Reference Scripts
 
@@ -126,15 +126,15 @@ for v in el.vertices:
 
 **Correct Usage:**
 ```python
-from netgen_mesh_import import netgen_mesh_to_radia, extract_elements, compute_element_centroid
+import radia
+from radia.netgen_mesh_import import extract_elements, compute_element_centroid
 
 # Radia always uses meters (compatible with NGSolve SI units)
 
 # Option 1: Direct conversion (recommended)
-mag_obj = netgen_mesh_to_radia(
+mag_obj = radia.Compound.FromMesh(
     mesh,
-    material={'magnetization': [0, 0, M_z]},
-    units='m',
+    magnetization=[0, 0, M_z],
     material_filter='magnetic'
 )
 
@@ -145,8 +145,8 @@ for el in elements:
     centroid = compute_element_centroid(vertices)
 ```
 
-**Available Functions in `netgen_mesh_import.py`:**
-- `netgen_mesh_to_radia()`: Convert entire mesh to Radia geometry (recommended)
+**Mesh conversion and element access**
+- `radia.Compound.FromMesh()`: Convert entire mesh to Radia geometry (recommended)
 - `extract_elements()`: Extract element data for custom processing
 - `compute_element_centroid()`: Compute centroid from vertex list
 - `radia.Tetrahedron(...)`: Create single Radia tetrahedron

@@ -70,7 +70,6 @@ import radia
 # Import NGSolve BEFORE radia modules
 from netgen.occ import Box, Pnt, OCCGeometry
 from ngsolve import Mesh
-from netgen_mesh_import import netgen_mesh_to_radia
 
 # Create tetrahedral mesh
 cube = Box(Pnt(-0.5, -0.5, -0.5), Pnt(0.5, 0.5, 0.5))
@@ -80,9 +79,8 @@ mesh = Mesh(OCCGeometry(cube).GenerateMesh(maxh=0.3))
 # Import to Radia for fixed-magnetization field evaluation.
 # Soft-iron and nonlinear magnetic-material solves should use HDiv-VIM /
 # reduced-FEM workflows rather than legacy 3-DOF tetrahedral moment paths.
-mag_obj = netgen_mesh_to_radia(mesh,
-                                material={'magnetization': [0, 0, 0]},
-                                units='m',
+mag_obj = radia.Compound.FromMesh(mesh,
+                                magnetization=[0, 0, 0],
                                 material_filter='magnetic')
 ```
 
@@ -124,7 +122,7 @@ The following APIs have been removed from Radia. Calling them will raise an erro
 The **only supported mesh input format** for Radia and NGSolve is **Netgen `.vol`**:
 
 ```
-Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → netgen_mesh_to_radia()
+Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
 ```
 
 ---
@@ -741,7 +739,7 @@ M_avg_z = np.mean([m[2] for m in M_list])
 The **only** supported mesh import path for Radia magnetostatic analysis is:
 
 ```
-Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → netgen_mesh_to_radia()
+Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
 ```
 
 Nastran BDF import and Gmsh `.msh` import are **not supported** for Radia/NGSolve input.
@@ -753,7 +751,7 @@ The only input format is Netgen `.vol`.
 
 | Rule | Description |
 |------|-------------|
-| **ALWAYS** | Use `netgen_mesh_to_radia()` or `extract_elements()` |
+| **ALWAYS** | Use `radia.Compound.FromMesh()` or `extract_elements()` |
 | **NEVER** | Directly access `mesh.ngmesh.Points()`, `mesh.vertices[]`, or `el.vertices[].nr` |
 
 **Why?** NGSolve has TWO different indexing schemes:
@@ -766,16 +764,15 @@ The only input format is Netgen `.vol`.
 
 Mixing these causes off-by-one errors that are difficult to debug.
 
-### netgen_mesh_to_radia - Mesh to Radia Geometry
+### Compound.FromMesh
 
 ```python
+import radia
 from ngsolve import Mesh
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 
 mesh = Mesh("mesh.vol")
-mag_obj = netgen_mesh_to_radia(mesh,
-                                material={'magnetization': [0, 0, 0]},
-                                units='m',
+mag_obj = radia.Compound.FromMesh(mesh,
+                                magnetization=[0, 0, 0],
                                 material_filter='magnetic')
 ```
 
@@ -794,7 +791,7 @@ for el in elements:
 
 | Function | Description |
 |----------|-------------|
-| `netgen_mesh_to_radia()` | Convert entire mesh to Radia geometry (recommended) |
+| `radia.Compound.FromMesh()` | Convert entire mesh to Radia geometry (recommended) |
 | `extract_elements()` | Extract element data for custom processing |
 | `compute_element_centroid()` | Compute centroid from vertex list |
 | `radia.Tetrahedron(...)` | Create single Radia tetrahedron |

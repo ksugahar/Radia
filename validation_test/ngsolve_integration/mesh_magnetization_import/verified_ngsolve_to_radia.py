@@ -388,23 +388,17 @@ with TaskManager():
     M_radia_avg_z = np.mean([m[2] for m in M_radia_list])
     print("  Radia M_avg_z: %.4f (equivalent to A/m)" % M_radia_avg_z)
 
-    # Debug: Test with a simple reference case using netgen_mesh_to_radia
+    # Debug: Test with a simple reference case using radia.Compound.FromMesh
     print()
     print("  DEBUG: Simple sphere test for comparison")
     from netgen.occ import Sphere as DebugSphere, Pnt as DebugPnt, OCCGeometry as DebugOCCGeo
-    from netgen_mesh_import import netgen_mesh_to_radia
     debug_sphere = DebugSphere(DebugPnt(0, 0, 0), sphere_radius)
     debug_geo = DebugOCCGeo(debug_sphere)
     debug_ngmesh = Mesh(debug_geo.GenerateMesh(maxh=0.15))  # Coarse for speed
 
     radia.UtiDelAll()
-    # Use netgen_mesh_to_radia for correct mesh extraction
-    debug_container = netgen_mesh_to_radia(
-        debug_ngmesh,
-        material={'magnetization': [0, 0, M_z_analytical]},
-        units='m',
-        verbose=False
-    )
+    # Use radia.Compound.FromMesh for correct mesh extraction
+    debug_container = radia.Compound.FromMesh(debug_ngmesh, magnetization=[0, 0, M_z_analytical])
     debug_B = radia.Field(debug_container, 'b', [0.7, 0, 0])
     print("    Simple sphere (%d elements): B at (0.7,0,0) = %.6e T" % (debug_ngmesh.ne, np.linalg.norm(debug_B)))
     print("    Expected (dipole): %.6e T" % (mu0/(4*np.pi) * (4/3*np.pi*sphere_radius**3*M_z_analytical) / 0.7**3))

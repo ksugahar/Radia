@@ -55,6 +55,7 @@
 | `vim.PlanarHDivMMMReducedModel` / `PlanarHDivMMMReducedSolution` | `vim.HDivMMMReducedModel` / `HDivMMMReducedSolution` returned by the reduction |
 | `create_radia_tetrahedron` / `create_radia_hexahedron` / `create_radia_wedge` | `Tetrahedron` / `Hexahedron` / `Prism` |
 | `cubit_hex_to_radia` | Convert with cubit-to-netgen and use `Compound.FromMesh` |
+| `netgen_mesh_to_radia` | `Compound.FromMesh(mesh, material=..., magnetization=..., material_filter=...)`; access individual elements through `.members` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.
