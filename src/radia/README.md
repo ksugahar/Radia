@@ -135,7 +135,7 @@ M_avg_z = np.mean([m[2] for m in M_list])
 
 **重要な注意事項:**
 
-1. **1-indexed**: Radia の内部 `ObjPolyhdr` API は **1-indexed** の面定義を要求します (Python では `ObjHexahedron`/`Tetrahedron` を使用)
+1. **1-indexed**: Radia の内部 `ObjPolyhdr` API は **1-indexed** の面定義を要求します (Python では `Hexahedron`/`Tetrahedron` を使用)
 2. **単位**: Radia always uses meters - 座標はメートル単位にする
 3. **ObjM の戻り値**: コンテナに対する `ObjM` は `[[center1, M1], [center2, M2], ...]` を返す
 
@@ -160,11 +160,11 @@ from ngsolve import *
 import radia
 
 # Create Radia hexahedral magnet
-# ObjHexahedron auto-generates face topology from 8 vertices
+# Hexahedron auto-generates face topology from 8 vertices
 vertices = [[-10,-10,-15], [10,-10,-15], [10,10,-15], [-10,10,-15],
             [-10,-10,15], [10,-10,15], [10,10,15], [-10,10,15]]
 Mr = 1.2 / (4 * 3.14159 * 1e-7)  # Br=1.2T -> A/m
-magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.Hexahedron(vertices, [0, 0, Mr])
 
 # Create mesh (m)
 mesh = Mesh(...)

@@ -3,7 +3,7 @@
 Tests for vector potential (A) field computation.
 
 Tests verify that:
-1. magnet_box (rectangular fixed-M PM) and a hand-built ObjHexahedron give consistent A values off-axis
+1. magnet_box (rectangular fixed-M PM) and a hand-built Hexahedron give consistent A values off-axis
 2. A is computed using face-based integration
 3. A field symmetry properties are correct
 4. A = 0 on symmetry axes is physically correct for face-based method
@@ -34,9 +34,9 @@ class TestAFieldBasic:
         radia.UtiDelAll()
 
     def test_a_off_axis_recmag_vs_hexahedron(self):
-        """Test that A matches between magnet_box and a hand-built ObjHexahedron off-axis.
+        """Test that A matches between magnet_box and a hand-built Hexahedron off-axis.
 
-        magnet_box is now the rectangular permanent magnet (fixed-M surface-charge ObjHexahedron),
+        magnet_box is now the rectangular permanent magnet (fixed-M surface-charge Hexahedron),
         so this cross-checks the box-helper's vertex winding against a hand-built hexahedron.
         """
         dx, dy, dz = 0.02, 0.02, 0.03
@@ -46,7 +46,7 @@ class TestAFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Off-axis points (not on x, y, or z axis)
         test_points = [
@@ -76,7 +76,7 @@ class TestAFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero at off-axis points
         test_points = [
@@ -99,7 +99,7 @@ class TestAFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # A should decrease with distance
         distances = [0.05, 0.08, 0.12, 0.16]
@@ -138,7 +138,7 @@ class TestAFieldSymmetryAxis:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # A should be zero (or very small) on z-axis
         test_points = [
@@ -167,7 +167,7 @@ class TestAFieldSymmetryAxis:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # M is along z, so A should have no z-component (Az = 0)
         test_points = [
@@ -204,7 +204,7 @@ class TestAFieldDifferentMagnetizations:
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
         # M along x-axis
-        hex_mag = radia.ObjHexahedron(vertices, [Mr, 0, 0])
+        hex_mag = radia.Hexahedron(vertices, [Mr, 0, 0])
 
         # A should be perpendicular to M (in y-z plane)
         pt = [0.05, 0.03, 0.03]
@@ -228,7 +228,7 @@ class TestAFieldDifferentMagnetizations:
             [-d, -d, -d], [d, -d, -d], [d, d, -d], [-d, d, -d],
             [-d, -d, d], [d, -d, d], [d, d, d], [-d, d, d],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Points at same distance from z-axis
         r = 0.05
@@ -267,7 +267,7 @@ class TestAFieldArbitraryHexahedron:
             [0.03, 0.02, 0.03],
             [-0.01, 0.02, 0.03],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero at off-axis point
         pt = [0.05, 0.03, 0.03]
@@ -291,7 +291,7 @@ class TestAFieldArbitraryHexahedron:
             [dx*s, dy*s, dz],
             [-dx*s, dy*s, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # A should be non-zero
         pt = [0.05, 0.03, 0.03]

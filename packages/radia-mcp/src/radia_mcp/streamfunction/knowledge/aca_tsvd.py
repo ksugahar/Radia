@@ -140,7 +140,7 @@ field computation:
 
   coils (thin wires)            -> Biot-Savart (FilamentCurrent, ArcCurrent)
   permanent magnets / soft iron -> HDiv-VIM surface-charge field
-                                   (ObjRecMag, ObjHexahedron, ...)
+                                   (ObjRecMag, Hexahedron, ...)
 
 Use radia_field_kernel(obs, sources, ...) to build the callback from Radia
 object handles -- there is no coil/magnet-specific code in the solver.

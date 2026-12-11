@@ -19,7 +19,7 @@ OVERVIEW = r"""
 | `radia.NonlinearMaterial(table=BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
 | `radia.PlayHysteresisMaterial(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
 | **`radia.EnergyHysteresisMaterial(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
-| `radia.PermanentMagnet(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
+| `radia.PermanentMagnet(Br, Hc, axis)` / direct `Hexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
 
 ## State management (Play / Energy)
 
@@ -59,15 +59,15 @@ import radia
 verts = [(0,0,0), (0.01,0,0), (0.01,0.01,0), (0,0.01,0),
          (0,0,0.005), (0.01,0,0.005), (0.01,0.01,0.005), (0,0.01,0.005)]
 M_x = 1.28 / (4 * 3.14159 * 1e-7)  # ~1018592 A/m
-pm = radia.ObjHexahedron(verts, [M_x, 0, 0])
+pm = radia.Hexahedron(verts, [M_x, 0, 0])
 B = radia.Field(pm, 'b', [0.005, 0.005, 0.010])  # exterior B at offset
 ```
 
 ## PM + soft iron interaction (use Solve)
 
 ```python
-pm = radia.ObjHexahedron(pm_verts, [0, 0, 954930])
-iron = radia.ObjHexahedron(iron_verts, [0, 0, 0])
+pm = radia.Hexahedron(pm_verts, [0, 0, 954930])
+iron = radia.Hexahedron(iron_verts, [0, 0, 0])
 radia.MatApl(iron, radia.LinearMaterial(1000))   # linear soft iron
 assembly = radia.ObjCnt([pm, iron])
 result = radia.Solve(assembly, 1e-4, 1000, 0)  # LU solver
@@ -102,7 +102,7 @@ Scenario
 │       └── Stop model (TODO; not yet in Radia)
 │
 ├── Permanent magnet (fixed M)
-│   └── radia.ObjHexahedron(verts, [Mx, My, Mz])  -- no Mat needed
+│   └── radia.Hexahedron(verts, [Mx, My, Mz])  -- no Mat needed
 │        M in A/m, convert from Br via M = Br/mu_0
 │
 ├── Permanent magnet + demagnetization knee

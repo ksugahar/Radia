@@ -10,7 +10,7 @@ Tests transformation creation and application:
 TrfOrnt(obj, tr) MOVES the field source: subsequent field evaluations see the
 object at the transformed position (classic Radia semantics; the field of the
 moved object, not an extra copy).  Until 2026-07-10 polyhedron elements
-(ObjHexahedron etc., incl. radia.magnet_box) silently IGNORED their transform
+(Hexahedron etc., incl. radia.magnet_box) silently IGNORED their transform
 list, which is why older revisions of this file claimed TrfOrnt "adds a
 symmetry copy" -- that description matched the bug, not the intended
 behavior.  See tests/test_radiafield_transformed_container.py for the full

@@ -48,7 +48,7 @@ class RadiaBatchFieldMap:
     """
 
     def __init__(self, radia_object: int, evaluator: FieldEvaluator | None = None):
-        self.radia_object = int(radia_object)
+        self.radia_object = radia_object
         self._evaluator = evaluator
 
     def _field_evaluator(self) -> FieldEvaluator:

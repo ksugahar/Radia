@@ -69,13 +69,13 @@ def test_solverconfig_hdiv_and_auto_ok():
 
 
 def test_meshless_hex_soft_iron_rejected():
-    """ObjHexahedron + LinearMaterial soft iron must use a mesh-backed HDiv route."""
+    """Hexahedron + LinearMaterial soft iron must use a mesh-backed HDiv route."""
     radia.set_demag_backend("auto")
     radia.UtiDelAll()
     L = 0.01
     hexv = [[-L, -L, -L], [L, -L, -L], [L, L, -L], [-L, L, -L],
             [-L, -L, L], [L, -L, L], [L, L, L], [-L, L, L]]
-    h = radia.ObjHexahedron(hexv, [0, 0, 0])
+    h = radia.Hexahedron(hexv, [0, 0, 0])
     radia.MatApl(h, radia.LinearMaterial(1000.0))
     H0 = 1000.0
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])   # uniform Bz = mu0*H0

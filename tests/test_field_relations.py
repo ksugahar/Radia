@@ -83,14 +83,14 @@ class TestCurlAEqualsB:
         radia.UtiDelAll()
 
     def test_curl_a_proportional_to_b_hexahedron(self):
-        """Test curl(A) / B ratio is consistent for ObjHexahedron."""
+        """Test curl(A) / B ratio is consistent for Hexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
             return radia.Field(hex_mag, 'a', pt)
@@ -167,7 +167,7 @@ class TestCurlAEqualsB:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
             return radia.Field(hex_mag, 'a', pt)
@@ -205,14 +205,14 @@ class TestGradPhiEqualsMinusH:
         radia.UtiDelAll()
 
     def test_grad_phi_proportional_to_h_hexahedron(self):
-        """Test -grad(Phi) / H ratio is consistent for ObjHexahedron."""
+        """Test -grad(Phi) / H ratio is consistent for Hexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def Phi_func(pt):
             return radia.Field(hex_mag, 'p', pt)
@@ -288,7 +288,7 @@ class TestGradPhiEqualsMinusH:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def Phi_func(pt):
             return radia.Field(hex_mag, 'p', pt)
@@ -333,7 +333,7 @@ class TestBHRelation:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Test at points clearly outside the magnet
         test_points = [
@@ -366,7 +366,7 @@ class TestBHRelation:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         test_points = [
             [0.05, 0.03, 0.02],
@@ -399,7 +399,7 @@ class TestFieldRelationsConsistency:
         radia.UtiDelAll()
 
     def test_recmag_hexahedron_ratio_consistency(self):
-        """Test that curl(A)/B ratios are same for magnet_box and a hand-built ObjHexahedron."""
+        """Test that curl(A)/B ratios are same for magnet_box and a hand-built Hexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
         rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
@@ -407,7 +407,7 @@ class TestFieldRelationsConsistency:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def A_rec(pt):
             return radia.Field(rec_mag, 'a', pt)
@@ -444,7 +444,7 @@ class TestFieldRelationsConsistency:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         def A_func(pt):
             return radia.Field(hex_mag, 'a', pt)

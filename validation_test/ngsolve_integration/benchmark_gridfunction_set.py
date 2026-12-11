@@ -112,7 +112,7 @@ for radia_cfg in radia_configs:
 					[cx - hdx, cy + hdy, cz + hdz],  # vertex 8
 				]
 
-				elem = radia.ObjHexahedron(vertices, [0, 0, mag_value])
+				elem = radia.Hexahedron(vertices, [0, 0, mag_value])
 				elements.append(elem)
 
 	magnet = radia.ObjCnt(elements)

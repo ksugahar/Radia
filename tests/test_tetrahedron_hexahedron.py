@@ -1,5 +1,5 @@
 """
-Test Tetrahedron and ObjHexahedron APIs.
+Test Tetrahedron and Hexahedron APIs.
 
 These tests verify that the tetrahedron and hexahedron creation APIs
 work correctly for creating magnetic elements.
@@ -77,7 +77,7 @@ class TestObjTetrahedron:
 
 
 class TestObjHexahedron:
-    """Tests for ObjHexahedron API."""
+    """Tests for Hexahedron API."""
 
     def setup_method(self):
         radia.UtiDelAll()
@@ -89,7 +89,7 @@ class TestObjHexahedron:
             [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
-        hex_obj = radia.ObjHexahedron(vertices, [0, 0, 954930])
+        hex_obj = radia.Hexahedron(vertices, [0, 0, 954930])
         assert hex_obj > 0
 
     def test_creation_without_magnetization(self):
@@ -99,7 +99,7 @@ class TestObjHexahedron:
             [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
-        hex_obj = radia.ObjHexahedron(vertices, [0, 0, 0])
+        hex_obj = radia.Hexahedron(vertices, [0, 0, 0])
         assert hex_obj > 0
 
     def test_field_computation(self):
@@ -109,7 +109,7 @@ class TestObjHexahedron:
             [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
-        hex_obj = radia.ObjHexahedron(vertices, [0, 0, 954930])
+        hex_obj = radia.Hexahedron(vertices, [0, 0, 954930])
         B = radia.Field(hex_obj, 'b', [0, 0, 0.15])
         assert len(B) == 3
         assert abs(B[2]) > 0  # Z-component should be non-zero
@@ -118,7 +118,7 @@ class TestObjHexahedron:
         """Test that 4 vertices raises error."""
         vertices = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]
         with pytest.raises(Exception) as excinfo:
-            radia.ObjHexahedron(vertices, [0, 0, 954930])
+            radia.Hexahedron(vertices, [0, 0, 954930])
         assert "8 vertices" in str(excinfo.value)
 
     def test_wrong_vertex_count_10(self):
@@ -130,7 +130,7 @@ class TestObjHexahedron:
             [0, 0, 0], [0, 0, 1]  # Extra vertices
         ]
         with pytest.raises(Exception) as excinfo:
-            radia.ObjHexahedron(vertices, [0, 0, 954930])
+            radia.Hexahedron(vertices, [0, 0, 954930])
         assert "8 vertices" in str(excinfo.value)
 
     def test_field_consistency(self):
@@ -142,7 +142,7 @@ class TestObjHexahedron:
         ]
 
         radia.UtiDelAll()
-        hex_obj = radia.ObjHexahedron(vertices, [0, 0, 954930])
+        hex_obj = radia.Hexahedron(vertices, [0, 0, 954930])
         B1 = radia.Field(hex_obj, 'b', [0, 0, 0.15])
         B2 = radia.Field(hex_obj, 'b', [0, 0, 0.15])
 
@@ -170,14 +170,14 @@ class TestMaterialApplication:
             radia.Solve(tetra, 0.0001, 100, 0)
 
     def test_hexahedron_soft_iron_requires_mesh_backed_hdiv(self):
-        """ObjHexahedron + LinearMaterial soft iron is not a supported mesh-less solve path."""
+        """Hexahedron + LinearMaterial soft iron is not a supported mesh-less solve path."""
         radia.set_demag_backend("auto")
         s = 0.05
         vertices = [
             [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
             [-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]
         ]
-        hex_obj = radia.ObjHexahedron(vertices, [0, 0, 0])
+        hex_obj = radia.Hexahedron(vertices, [0, 0, 0])
         radia.MatApl(hex_obj, radia.LinearMaterial(1000))
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
             radia.Solve(hex_obj, 0.0001, 100, 0)
@@ -213,7 +213,7 @@ class TestContainer:
         ]
 
         tetra = radia.Tetrahedron(tetra_verts, [0, 0, 954930])
-        hex_obj = radia.ObjHexahedron(hex_verts, [0, 0, 954930])
+        hex_obj = radia.Hexahedron(hex_verts, [0, 0, 954930])
 
         container = radia.ObjCnt([tetra, hex_obj])
         assert container > 0

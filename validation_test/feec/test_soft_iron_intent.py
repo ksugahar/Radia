@@ -1,6 +1,6 @@
 """radia.SoftIron -- the unified intent-based soft-iron object (2-layer API, 2026-06-19).
 
-Locks that ONE object built from a .vol drives HDiv-VIM with no ObjHexahedron in the user's hands:
+Locks that ONE object built from a .vol drives HDiv-VIM with no Hexahedron in the user's hands:
 build -> solve() -> field()."""
 import math
 
@@ -37,7 +37,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
     def run(backend="hdiv"):
         radia.UtiDelAll()
         with ng.TaskManager():
-            iron = radia.SoftIron(vol, mu_r=MU_R)                  # intent object, no ObjHexahedron
+            iron = radia.SoftIron(vol, mu_r=MU_R)                  # intent object, no Hexahedron
             src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])    # applied H = H0
             iron.solve(source=src, backend=backend)
             mz = sum(m[2] for (_c, m) in iron.magnetization()) / len(iron.magnetization())

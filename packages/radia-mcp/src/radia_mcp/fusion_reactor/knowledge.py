@@ -1225,7 +1225,7 @@ optimization loop not built.
   tolerance budget
 - `w7x_modular` -- the engineering reality after Stage-2
 - `radia_mcp.electromagnet` -- PM-stellarator coil modeling
-  (Radia ObjHexahedron with fixed [Mx, My, Mz])
+  (Radia Hexahedron with fixed [Mx, My, Mz])
 - `radia_mcp.streamfunction` -- the SF engine that IS the current
   potential (topics: fusion, material_aware, low_turn, single_stroke)
 """

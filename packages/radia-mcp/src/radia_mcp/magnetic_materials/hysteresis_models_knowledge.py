@@ -91,7 +91,7 @@ K, eta, f_k_tables = load_hys_file('material.hys')
 hys_mat = radia.EnergyHysteresisMaterial(K, eta, f_k_tables, eps=1e-6)
 
 # Apply to a body
-iron_obj = radia.ObjHexahedron(verts, [0, 0, 0])
+iron_obj = radia.Hexahedron(verts, [0, 0, 0])
 radia.MatApl(iron_obj, hys_mat)
 
 # Solve quasi-static step, commit state, repeat

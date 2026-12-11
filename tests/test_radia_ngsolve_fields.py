@@ -149,7 +149,7 @@ def test_magnet_fields():
     print("=" * 60)
 
     # Create a simple cubic permanent magnet (0.010 m cube)
-    # Using ObjHexahedron with magnetization
+    # Using Hexahedron with magnetization
     vertices = [
         [-0.005, -0.005, -0.005], [0.005, -0.005, -0.005],
         [0.005, 0.005, -0.005], [-0.005, 0.005, -0.005],
@@ -161,7 +161,7 @@ def test_magnet_fields():
     # M = Br / mu0 = 1.0 / (4*pi*1e-7) ~ 795775 A/m
     Mz = 795775.0  # A/m
 
-    magnet = radia.ObjHexahedron(vertices, [0, 0, Mz])
+    magnet = radia.Hexahedron(vertices, [0, 0, Mz])
     print(f"Created magnet with handle: {magnet}, M = [0, 0, {Mz:.0f}] A/m")
 
     # Test point above the magnet at z = 0.020 m
