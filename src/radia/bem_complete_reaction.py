@@ -10,7 +10,7 @@ import numpy as np
 MU_0 = 4e-7*np.pi
 
 
-def surface_coil_reaction_rhs(emf, omega):
+def _surface_coil_reaction_rhs(emf, omega):
     """Physical EMF to the unscaled Laplace-SL coil saddle RHS."""
     if not np.isfinite(omega) or omega <= 0:
         raise ValueError("Coil reaction needs finite positive frequency")
@@ -67,7 +67,7 @@ def electric_incident_vertex_load(poisson, impedance, total_tangential_field):
     return vertex_load
 
 
-def surface_source_reaction_load(source_centroids, source_areas, body_points,
+def _surface_source_reaction_load(source_centroids, source_areas, body_points,
                                  body_centroids, body_areas, body_current,
                                  incident_vertex_load, omega,
                                  *, pair_budget=1_000_000):
@@ -99,7 +99,7 @@ def surface_source_reaction_load(source_centroids, source_areas, body_points,
     return result
 
 
-def surface_current_average_maps(fes):
+def _surface_current_average_maps(fes):
     """Sparse coefficient-to-face-current maps matching native integration."""
     from ngsolve import BND, BilinearForm, CF, Integrate, SurfaceL2, ds
     from scipy.sparse import coo_matrix, diags

@@ -5,7 +5,7 @@ import ngsolve as ng
 import netgen.meshing as nm
 
 from radia.surface_impedance import (
-    PanelSurfaceImpedance, assemble_panel_impedance_stiffness,
+    PanelSurfaceImpedance, _assemble_panel_impedance_stiffness,
     panel_tangential_field_rms,
 )
 from radia.bem_sibc_solver import ScalarBIESIBCSolver, _project_sibc_surface_heat, MU_0
@@ -45,7 +45,7 @@ def test_weighted_form_and_local_heat_match_independent_panel_integrals():
     with ng.TaskManager():
         fes = ng.H1(mesh, order=1)
         panel = PanelSurfaceImpedance(z)
-        actual = assemble_panel_impedance_stiffness(fes, panel)
+        actual = _assemble_panel_impedance_stiffness(fes, panel)
         expected, areas, gradients = independent_form(points, triangles, z)
         from scipy.sparse import isspmatrix_csr
         assert isspmatrix_csr(actual)
@@ -75,7 +75,7 @@ def test_panel_layout_is_not_a_nodal_array():
     mesh, _, _ = tetra_surface()
     with ng.TaskManager():
         with pytest.raises(ValueError, match='one value per BND'):
-            assemble_panel_impedance_stiffness(ng.H1(mesh, order=1), PanelSurfaceImpedance([1, 2]))
+            _assemble_panel_impedance_stiffness(ng.H1(mesh, order=1), PanelSurfaceImpedance([1, 2]))
 
 
 def test_different_vertex_and_panel_counts_match_independent_form():
@@ -93,11 +93,11 @@ def test_different_vertex_and_panel_counts_match_independent_form():
         fes = ng.H1(mesh, order=1)
         assert fes.ndof == 6 and mesh.GetNE(ng.BND) == 8
         z = np.arange(1.,9.)*(1+2j)
-        actual = assemble_panel_impedance_stiffness(fes, PanelSurfaceImpedance(z))
+        actual = _assemble_panel_impedance_stiffness(fes, PanelSurfaceImpedance(z))
         expected, _, _ = independent_form(points, triangles, z)
         np.testing.assert_allclose(actual.toarray(), expected, atol=2e-13)
         with pytest.raises(ValueError, match='one value per BND'):
-            assemble_panel_impedance_stiffness(fes, PanelSurfaceImpedance(z[:6]))
+            _assemble_panel_impedance_stiffness(fes, PanelSurfaceImpedance(z[:6]))
 
 
 def test_dense_and_hacapk_source_weighting_and_constant_reduction():

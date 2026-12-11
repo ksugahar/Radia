@@ -6,7 +6,7 @@ BIE path.  On a flux-linked genus-1 tube the BIE surface current
 through any cut of the surface, so the physical shorted-turn eddy current
 on a flux-linked handle -- and its Lenz screening -- is unrepresentable.
 
-``surface_euler_characteristic`` (chi = V - E + F) is the detector; the
+``_surface_euler_characteristic`` (chi = V - E + F) is the detector; the
 calc_inductance weak/strong drivers warn and set a ``P_wp_caveat`` for
 chi != 2.  These tests pin the detector on synthetic sphere / torus
 triangulations (no mesh generator, no NGSolve mesh: a tiny stand-in mesh
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from radia.bem_sibc_solver import surface_euler_characteristic
+from radia.bem_sibc_solver import _surface_euler_characteristic
 
 
 class _FakeVertex:
@@ -68,21 +68,21 @@ def _torus_grid(nu=8, nv=6):
 
 def test_octahedron_is_genus_0():
     mesh = _FakeSurfaceMesh(_octahedron())
-    chi = surface_euler_characteristic(mesh)
+    chi = _surface_euler_characteristic(mesh)
     assert chi == 2
     assert (2 - chi) // 2 == 0
 
 
 def test_torus_is_genus_1():
     mesh = _FakeSurfaceMesh(_torus_grid())
-    chi = surface_euler_characteristic(mesh)
+    chi = _surface_euler_characteristic(mesh)
     assert chi == 0
     assert (2 - chi) // 2 == 1
 
 
 def test_torus_grid_resolution_invariant():
     for nu, nv in ((4, 3), (16, 12), (7, 5)):
-        chi = surface_euler_characteristic(_FakeSurfaceMesh(_torus_grid(nu, nv)))
+        chi = _surface_euler_characteristic(_FakeSurfaceMesh(_torus_grid(nu, nv)))
         assert chi == 0, f"nu={nu} nv={nv} gave chi={chi}"
 
 

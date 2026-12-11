@@ -116,7 +116,7 @@ def A_from_filaments(points, filament_paths, currents):
 # ----------------------------------------------------------------------
 # topology
 # ----------------------------------------------------------------------
-def cut_open_surface(pts, tris, cut_loop):
+def _cut_open_surface(pts, tris, cut_loop):
     """Duplicate the cut-loop vertices and reattach the R-side vertex
     fans (per-vertex side resolution -- robust to zig-zag cuts).
     Requires a CONSISTENTLY oriented ``tris``.  Returns
@@ -164,7 +164,7 @@ def cut_open_surface(pts, tris, cut_loop):
         missing = [ti for ti in ring if (ti, v) not in spv]
         if missing:
             raise ValueError(
-                f"cut_open_surface: fan side propagation incomplete at "
+                f"_cut_open_surface: fan side propagation incomplete at "
                 f"vertex {v} (tris {missing}) -- is the cut a simple "
                 f"closed loop on a manifold surface?")
 
@@ -621,7 +621,7 @@ def _prepare_loop_topology(pts, tris, section_anchor, carrier_ring):
         cut = list(reversed(cut))
     n_cut = len(cut)
 
-    pts_o, tris_o, dup = cut_open_surface(pts, tris, cut)
+    pts_o, tris_o, dup = _cut_open_surface(pts, tris, cut)
     nv_o = len(pts_o)
     Tmap = np.arange(nv_o)
     for v, vd in dup.items():
