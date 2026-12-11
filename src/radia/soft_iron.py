@@ -57,14 +57,18 @@ class SoftIron:
             self.mu_r = self.bh_table = self.result = None
             self.order = int(order)
             return
-        from radia.vim import MeshSoftIron, VolSoftIron
+        from radia.vim import _radsolve
         if isinstance(geometry, (str, os.PathLike)):
-            self.container = VolSoftIron(geometry, mu_r=mu_r, bh_table=bh_table,
-                                         material_filter=material_filter, verbose=verbose, order=order)
+            self.container = _radsolve.soft_iron_from_vol(
+                geometry, mu_r=mu_r, bh_table=bh_table,
+                material_filter=material_filter, verbose=verbose, order=order,
+            )
             self._geometry = os.fspath(geometry)
         else:
-            self.container = MeshSoftIron(geometry, mu_r=mu_r, bh_table=bh_table,
-                                          material_filter=material_filter, verbose=verbose, order=order)
+            self.container = _radsolve.soft_iron_from_mesh(
+                geometry, mu_r=mu_r, bh_table=bh_table,
+                material_filter=material_filter, verbose=verbose, order=order,
+            )
             self._geometry = "<ngsolve.Mesh>"
         self.mu_r = mu_r
         self.bh_table = bh_table
