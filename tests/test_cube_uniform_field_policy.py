@@ -28,6 +28,7 @@ def test_cube_uniform_field_keeps_only_the_current_hdiv_lane():
         "bench_hdiv_cube.py",
         "bench_hdiv_tet_cube.py",
         "bench_hex_nonlattice.py",
+        "check_cpu_gpu_agreement.py",
     }
     for path in sources:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -49,4 +50,7 @@ def test_hdiv_cube_evidence_manifest_pins_parseable_json():
         path = HDIV / artifact["path"]
         payload = path.read_bytes()
         json.loads(payload.decode("utf-8-sig"))
+        if "canonical_lf_sha256" in artifact:
+            assert hashlib.sha256(payload).hexdigest() == artifact["canonical_lf_sha256"], path
+            payload = payload.replace(b"\n", b"\r\n")
         assert hashlib.sha256(payload).hexdigest() == artifact["sha256"], path
