@@ -227,14 +227,12 @@ def bz_segments(wires, currents, obs):
 def bz_radia(wires, currents, obs):
     """Independent cross-check: Bz from Radia radia.FilamentCurrent + radia.Field."""
     import radia
-    radia.UtiDelAll()
     objs = []
     for W, I in zip(wires, currents):
         pts = [[float(px), float(py), float(pz)] for (px, py, pz) in W]
         objs.append(radia.FilamentCurrent(pts, float(I)))
-    cnt = radia.ObjCnt(objs)
+    cnt = radia.Compound(objs)
     out = [float(radia.Field(cnt, "b", list(p))[2]) for p in obs]
-    radia.UtiDelAll()
     return np.array(out)
 
 
