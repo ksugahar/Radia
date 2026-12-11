@@ -3,8 +3,7 @@ r"""Cylindrical conductor Joule heating (electro-thermal) -- regression test (#4
 A round conductor (radius a) with a uniform Joule source q=J^2/sigma has the parabolic
 radial temperature rise dT(r)=q(a^2-r^2)/(4k), centre dT_peak=q a^2/(4k). radia
 `solve_heat_steady` on a disk reproduces it; the closed form is the tool-independent gate
-(the cylindrical sibling of the slab electro-thermal #19). A reference commercial FE code
-matches the same closed form to 0.000% live (recorded internally, not here)."""
+(the cylindrical sibling of the slab electro-thermal #19)."""
 import math
 import os
 import sys

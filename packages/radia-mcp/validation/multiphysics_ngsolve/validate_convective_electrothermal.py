@@ -2,8 +2,7 @@ r"""Convective electro-thermal (Joule heat + Newton cooling) -- regression test 
 
 A slab with a uniform Joule source q, convectively cooled (film h) on both faces, has the
 centre rise dT = qL^2/(8k) + qL/(2h) = conduction parabola + convective film. radia's Robin
-heat solver reproduces it; the closed form is the tool-independent gate. A reference
-commercial FE code matches the same closed form to 0.000% live (recorded internally). As
+heat solver reproduces it; the closed form is the tool-independent gate. As
 h -> inf the film vanishes and the fixed-T parabola (#19/#41) is recovered."""
 import math
 import os

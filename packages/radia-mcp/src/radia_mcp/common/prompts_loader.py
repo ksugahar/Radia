@@ -1,7 +1,7 @@
 """Load knowledge as external .md files via importlib.resources.
 
-Learned from wjc9011/COMSOL_Multiphysics_MCP — they keep
-`src/knowledge/prompts/{mph_api,physics_guide,workflow}.md` as
+Learned from an open-source MCP server for a commercial multiphysics
+code — it keeps its API, physics-guide and workflow prompts as
 separate markdown files and load them as plain text. This avoids
 the `r\"\"\"...\"\"\"` raw-string parser collision we hit twice
 (any

@@ -669,7 +669,7 @@ def _add_kelvin_cubit_reduction(R, air_block, reduction,
             "physically impossible: B parallel to three mutually "
             "perpendicular planes forces B = 0 everywhere.  "
             "At least one axis must be 'ht=0' (antimirror).  "
-            "Common ELF-style choice: {'x': 'ht=0', 'y': 'ht=0', "
+            "Common integral-method choice: {'x': 'ht=0', 'y': 'ht=0', "
             "'z': 'bn=0'} (Radia '-x-y+z').")
 
     # Offset direction.

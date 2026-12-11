@@ -629,7 +629,7 @@ Phase 2.
 ### Hiruma paper's own implementation
 
 Hiruma et al. 2023 IEEE TMag implements the enrichment via a **fully
-custom code** (not COMSOL, not ngsxfem) -- they write their own
+custom code** (not a commercial FE code, not ngsxfem) -- they write their own
 quadrature loop with the manual product-rule gradient.  Phase 2's
 NGSolve compound-space port (88 free DOFs, 0.14% at r/delta=15) is
 the first independent reproduction in NGSolve and confirms that the

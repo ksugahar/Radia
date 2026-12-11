@@ -295,7 +295,7 @@ def coaxial_magnets_axial_force(b_rem, radius_a, length_L, gap, mu_r=1.0):
 def coaxial_magnets_force_gap_sweep_summary(b_rem, radius_a, length_L, gaps, mu_r=1.0, tol=1.0e-12):
     """Summarize the dipole-limit force contract over a gap sweep.
 
-    ELF/MAGIC, radia-ngsolve, and notebooks may report axial magnet force from
+    Integral-method codes, radia-ngsolve, and notebooks may report axial magnet force from
     different APIs or tables.  In the far-field dipole limit a same-orientation
     coaxial pair must satisfy ``F*s^4 = constant`` with
     ``s = gap + length_L``.  This helper turns that identity into a compact

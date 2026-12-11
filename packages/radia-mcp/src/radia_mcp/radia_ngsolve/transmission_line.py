@@ -44,7 +44,7 @@ def tem_lc_identity_summary(C_per_m, L_per_m, eps_r=1.0, mu_r=1.0):
 
     independent of the cross-section geometry.  This helper packages the
     characteristic impedance, phase velocity, and relative identity errors in a
-    form suitable for CST/radia/analytic cross-validation tables.
+    form suitable for RF-solver/radia/analytic cross-validation tables.
     """
     if C_per_m <= 0.0 or L_per_m <= 0.0:
         raise ValueError("C_per_m and L_per_m must be positive")

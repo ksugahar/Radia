@@ -51,7 +51,6 @@ accuracy.  See `radia_mcp.radia_ngsolve.kelvin_transformation`.
 - [LOCAL] 08_fem_bem_hybrid/3D_Eddy_FEM_BEM_Coupling.pdf
 - [LOCAL] 08_fem_bem_hybrid/Hybrid_FEM_BEM_open_boundary.pdf
 - [LOCAL] 08_fem_bem_hybrid/Applications_Hybrid_FEM_BEM.pdf
-- [LOCAL] 08_fem_bem_hybrid/HFSS_Hybrid_FE_IE.pdf — HFSS commercial
 """
 
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Public-safe tests for the ELF/MAGIC bridge knowledge in radia-motor."""
+"""Public-safe tests for the integral-method bridge knowledge in radia-motor."""
 
 import os
 import sys
@@ -9,11 +9,11 @@ _SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from radia_mcp.motor.elf_magic_bridge_knowledge import get_elf_magic_bridge  # noqa: E402
+from radia_mcp.motor.integral_solver_bridge_knowledge import get_integral_solver_bridge  # noqa: E402
 
 
 def test_run_artifact_contract_keeps_mao_as_primary_result_log():
-    doc = get_elf_magic_bridge("run_artifact_contract")
+    doc = get_integral_solver_bridge("run_artifact_contract")
 
     assert ".mao" in doc
     assert "primary execution log" in doc
@@ -25,7 +25,7 @@ def test_run_artifact_contract_keeps_mao_as_primary_result_log():
 
 
 def test_linear_motor_bridge_requires_age_and_hdiv_mmm_eddy_lanes():
-    doc = get_elf_magic_bridge("linear_motor_dual_lane")
+    doc = get_integral_solver_bridge("linear_motor_dual_lane")
 
     assert "Linear PM motor" in doc
     assert "NGSolve+AGE" in doc
@@ -37,7 +37,7 @@ def test_linear_motor_bridge_requires_age_and_hdiv_mmm_eddy_lanes():
 
 
 def test_rotary_motor_family_sweep_bridge_tracks_dual_lane_targets():
-    doc = get_elf_magic_bridge("rotary_motor_family_sweep")
+    doc = get_integral_solver_bridge("rotary_motor_family_sweep")
 
     assert "SPM" in doc
     assert "IPM" in doc
@@ -54,7 +54,7 @@ def test_rotary_motor_family_sweep_bridge_tracks_dual_lane_targets():
 
 
 def test_bridge_all_includes_artifact_contract_without_private_paths():
-    doc = get_elf_magic_bridge("all")
+    doc = get_integral_solver_bridge("all")
 
     assert "Source-tool run artifact contract" in doc
     assert "Rotary motor family-sweep replay contract" in doc

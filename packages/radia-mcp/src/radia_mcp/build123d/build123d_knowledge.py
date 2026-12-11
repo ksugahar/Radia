@@ -1550,7 +1550,7 @@ between them.
 | Tool | Role | When to use |
 |---|---|---|
 | **build123d** (Python / OCCT) + **Netgen/OCC** | **tet-only path, Python-driven** | Default CAD and tet-only meshing. VSCode-native authoring. build123d → Netgen (tet) → checked `.vol` → Radia; derived MSH 4.2 goes to Gmsh for post-processing. AI-writable. |
-| **Cubit** (`.jou`, `cubit.cmd(...)`) | **hex path + mixed-mesh CAD fallback** | (1) Radia/ELF requires hex — **only Cubit can supply**. (2) Hex-led meshes with tet regions and pyramid transition elements. (3) Shared-topology CAD cleanup via imprint/merge. (4) Shapes build123d cannot express cleanly. (5) Legacy `.jou` assets. |
+| **Cubit** (`.jou`, `cubit.cmd(...)`) | **hex path + mixed-mesh CAD fallback** | (1) Radia hex workflows require hex — **only Cubit can supply**. (2) Hex-led meshes with tet regions and pyramid transition elements. (3) Shared-topology CAD cleanup via imprint/merge. (4) Shapes build123d cannot express cleanly. (5) Legacy `.jou` assets. |
 | (not used) | | FreeCAD, raw OCCT Python (verbose) |
 
 **This is a complementary split, not an either/or.** Both tools live in
@@ -1618,14 +1618,14 @@ MCP tool `build123d_volume_crosscheck(...)`.  This is the right first gate
 for Cubit/CAD round trips because volume catches unit-scale mistakes, missing
 booleans, and dropped bodies without requiring identical face topology.
 
-When the validation claim specifically says "checked against Cubit and CST",
+When the validation claim specifically says "checked against Cubit and external CAD",
 wrap the volume summary with `shape_volume_crosscheck_source_coverage_gate(...)`
-and require sources such as `("cubit", "cst_import")`.  This keeps a
+and require sources such as `("cubit", "external_cad")`.  This keeps a
 single-source Cubit replay or build123d-only self-check from being mistaken for
 a two-kernel CAD crosscheck.
 
 Slot331 extends the volume crosscheck with source-identity metadata.  When an
-external CAD row set is created by Cubit, CST, or another importer, pass it as
+external CAD row set is created by Cubit or another importer, pass it as
 `{"source": "cubit", "rows": [...], "measurement_method": "...",
 "body_identity_key": "name", "source_artifact_id": "..."}`.  The summary keeps
 those fields, and `shape_volume_crosscheck_source_identity_gate(...)` can then
@@ -1644,8 +1644,8 @@ checked by Cubit and external CAD rows": the package requires both sources,
 per-source `measurement_method`, `body_identity_key`, and
 `source_artifact_id`, plus the build123d row's `geometry_id`, units, metadata,
 and `mesh_route="cubit_hex_or_mixed_path"`.  This keeps a numerically correct
-but stale CST table, a Cubit-only replay, or a tet-route CAD row from being
-promoted as Cubit/CST hex-mixed evidence.
+but stale external CAD table, a Cubit-only replay, or a tet-route CAD row from being
+promoted as Cubit/external-CAD hex-mixed evidence.
 
 Slot391 extends the same volume crosscheck for parametric CAD and optimization
 replay.  When the CAD row set belongs to a parameter sweep, sizing study, or
@@ -1682,7 +1682,7 @@ Slot449 adds the one-loop learning closure rule for build123d.  A build123d
 slot starts from build123d source CAD, not from a downstream mesh dump.  The CAD
 row should carry `result_artifact_id`, `result_output_schema_id`,
 `timing_breakdown_s`, and `learning_lanes.source_tool=verified` before a
-volume/area crosscheck is fed back into radia-mcp knowledge.  Cubit and CST are
+volume/area crosscheck is fed back into radia-mcp knowledge.  Cubit and other CAD kernels are
 cross-kernel volume witnesses; they do not replace the build123d source script
 or the analytic mass-property gate.
 
@@ -1703,7 +1703,7 @@ and bbox dimensions catch scale or face-selection mistakes before `.vol`
 inventory.
 
 Slot211 tightens that bridge: build123d CAD rows that are compared against
-Cubit, CST, or other CAD kernels should carry `length_unit`, `area_unit`, and
+Cubit or other CAD kernels should carry `length_unit`, `area_unit`, and
 `volume_unit` (or a `units` mapping).  Pass the expected units to
 `shape_cad_route_source_contract_gate` / `build123d_cad_route_source_contract`;
 a row with matching numeric volume but `mm^3` instead of `m^3` is not
@@ -1798,7 +1798,7 @@ or subregion cells, surface trace families, and no implicit tetization.  Pass
 convention should fail even when CAD volume, Cubit route policy, and reader
 contract identity look plausible.
 
-Before handing the CAD package to Cubit, CST, or a solver notebook, collect the
+Before handing the CAD package to Cubit, another CAD kernel, or a solver notebook, collect the
 shape rows, file list, external CAD volume summary, and optional Cubit package
 handoff gates with `shape_cad_handoff_manifest_gate`.  Required file kinds
 should usually include a STEP file, a build123d measurement JSON, and the
@@ -1830,7 +1830,7 @@ identity.  Put `length_unit`, `area_unit`, `volume_unit`, and
 the expected values to `shape_cad_handoff_manifest_gate`.  For closed OCCT
 solids, use a convention such as `occt_closed_solid_mass_properties`; a stale
 `m^3` row, missing `mm^3` volume unit, or `mesh_volume_after_import`
-convention should fail before Cubit/CST/build123d volume cross-check evidence
+convention should fail before Cubit/external-CAD/build123d volume cross-check evidence
 is reused.
 
 Slot426 extends the same CAD handoff with measurement postprocess-row
@@ -1985,7 +1985,7 @@ row contract such as
 `{"name": "core", "role": "magnetic_core", "material": "electrical_steel"}`.
 Volume equality proves the body survived; role/material metadata proves the
 body is still solver-ready.  This is intentionally independent from STEP
-entity naming because Cubit, CST, Netgen, and downstream scripts may expose
+entity naming because Cubit, other CAD kernels, Netgen, and downstream scripts may expose
 labels differently.  Keep the source-of-truth metadata row next to the
 build123d assembly and require the expected names, roles, and materials before
 meshing.
@@ -2007,8 +2007,8 @@ Continuous-loop slot107 (2026-06-29): a build123d coaxial annular sleeve was
 checked across analytic/build123d, build123d STEP reimport, and headless Cubit
 STEP import with `shape_mass_property_crosscheck_summary(..., rtol=1e-4)`.
 The Cubit volume rel error was `3.693299710979559e-5`, while surface area and
-bbox matched within the gate.  Use this pattern when a later CST or Cubit import
-can provide area/bbox rows; append that source as `{"cst_import": rows}` or
+bbox matched within the gate.  Use this pattern when a later external CAD or Cubit import
+can provide area/bbox rows; append that source as `{"external_cad": rows}` or
 `{"cubit": rows}` instead of inventing a separate one-off checker.
 
 Continuous-loop gate (2026-06-29): a centered
@@ -2136,7 +2136,7 @@ pad area.  Use `rcd_snubber_capacitance_sweep_rows([0.047, 0.10, 0.22],
 metric_keys=("volume", "snubber_pad_volume"))`.  This produces design-table
 rows whose capacitance, pad length, snubber-pad volume, and total heat-spreader
 volume stay together before the row is passed to circuit, thermal, Cubit, or
-CST validation.
+external CAD validation.
 
 Thermal Robin cooling plate continuous-loop gate (2026-06-29): a base plate
 with straight cooling fins, two raised device pads, and four base-only mounting
@@ -2322,7 +2322,7 @@ Edge selection in build123d uses selectors, e.g.
 
 If more than ~20% of a `.jou` file is in the "no equivalent" table
 above, **don't translate it** — keep the `.jou`, run it through Cubit,
-export hex to Radia/ELF. build123d is the wrong tool for that design.
+export hex to Radia. build123d is the wrong tool for that design.
 
 If the `.jou` is purely CAD primitives + booleans + sweep/revolve,
 translation to build123d is straightforward using the tables above,
@@ -2338,7 +2338,7 @@ domains: induction heating (IH), accelerator magnets, and magnetic
 levitation, plus PEEC filament CAD. Each pattern is tet-pipeline
 friendly (build123d → Netgen → checked `.vol` → solver, with derived MSH 4.2
 for Gmsh post-processing). Hex-required designs (e.g.,
-large-scale Radia/ELF hex workpieces) stay in Cubit — see
+large-scale Radia hex workpieces) stay in Cubit — see
 `lab_policy`.
 
 ## IH coil archetypes
@@ -2669,7 +2669,7 @@ CAE_WORKFLOW_TIPS = """# CAE workflow tips — getting from build123d to clean h
 ```
 build123d (Python) → STEP/BREP → Netgen → checked .vol (analysis); MSH 4.2 is derived post-processing output
                                               → ngsolve / radia_ngsolve
-                                              → Abaqus / Nastran / other FEA
+                                              → other FEA codes
 ```
 
 One-call equivalents (radia-mcp ≥ 0.17):

@@ -1504,57 +1504,11 @@ Helper functions: `cubit.get_last_id("volume"|"surface"|"curve"|"vertex")`,
 CUBIT_FORMAT_CONVERSION = """\
 # Format Conversion Pipelines
 
-## Cubit -> Patran -> Coordinate Transform -> Reimport
-
-Export to Patran format, apply coordinate transformation, reimport as geometry:
-
-```python
-import numpy as np
-import re
-
-def transform_patran_mesh(patran_file, transform_func):
-    \"\"\"Read Patran file, transform node coordinates, write back.\"\"\"
-    with open(patran_file, 'r') as f:
-        lines = f.readlines()
-
-    for n in range(len(lines)):
-        fields = re.split(r"\\s+|\\n$", lines[n])
-        if fields[0] == '01':  # Node record
-            coord_line = re.split(r"\\s+|\\n$", lines[n+1])
-            xyz = np.array([float(coord_line[1]),
-                            float(coord_line[2]),
-                            float(coord_line[3])])
-            new_xyz = transform_func(xyz)
-            lines[n+1] = f' {new_xyz[0]:15e} {new_xyz[1]:15e} {new_xyz[2]:15e}\\n'
-
-    with open(patran_file, 'w') as f:
-        f.writelines(lines)
-
-# Example: Kelvin inversion (maps exterior to interior of sphere)
-a = 30.0  # inversion radius
-def kelvin_inversion(xyz):
-    r = np.linalg.norm(xyz)
-    return (a / r)**2 * xyz
-
-cubit.cmd('block 1 add surface all')
-cubit.cmd(f'export patran "temp.pat" block 1 dimension 3 overwrite')
-transform_patran_mesh("temp.pat", kelvin_inversion)
-cubit.cmd('reset')
-cubit.cmd(f'import patran mesh geometry "temp.pat" feature_angle 135.00')
-
-# Reconstruct surfaces from imported mesh
-for sid in range(1, 7):
-    cubit.cmd(f'create surface net from mapped surface {sid} heal')
-cubit.cmd('delete body 1 to 6')
-cubit.cmd('create volume surface 7 to 12 heal')
-```
-
 ## Format Comparison for Conversion
 
 | Source | Target | Method | Use Case |
 |--------|--------|--------|----------|
 | Cubit | Netgen | radia-mcp worker | NGSolve FEM (part of Radia) |
-| Cubit | Patran | built-in export | Coordinate transforms |
 | Gmsh GEO | Cubit | geo2jou converter | Geometry migration |
 
 """
@@ -1573,63 +1527,13 @@ p' = (a/r)^2 * p
 
 where `a` is the inversion sphere radius and `r = |p|` is the distance from origin.
 
-## Complete Workflow
-
-```python
-import cubit
-import numpy as np
-
-a = 30.0   # inversion sphere radius
-up = 2.1 * a  # vertical offset for Kelvin domain
-
-# 1. Create and mesh the source geometry
-cubit.cmd('reset')
-cubit.cmd('brick x 60 y 60 z 5')
-cubit.cmd('move Volume 1 z -22.5 include_merged')
-cubit.cmd('volume all size 2.5')
-cubit.cmd('mesh surf all')
-
-# 2. Export to Patran, apply Kelvin transform, reimport
-cubit.cmd('block 1 add surface all')
-cubit.cmd('export patran "temp.pat" block 1 dimension 3 overwrite')
-# (apply coordinate transform to temp.pat - see Format Conversion topic)
-
-cubit.cmd('reset')
-cubit.cmd('import patran mesh geometry "temp.pat" feature_angle 135.00')
-
-# 3. Reconstruct smooth surfaces from imported mesh
-for n in range(1, 7):
-    cubit.cmd(f'create surface net from mapped surface {n} heal')
-cubit.cmd('delete body 1 to 6')
-cubit.cmd('create volume surface 7 to 12 heal')
-
-# 4. Intersect with inversion sphere
-cubit.cmd(f'create sphere radius {a}')
-vid = cubit.get_last_id("volume")
-cubit.cmd(f'move Volume {vid} z {up} include_merged')
-cubit.cmd(f'intersect volume {vid-1} {vid}')
-
-# 5. Create complementary region (sphere minus Kelvin volume)
-cubit.cmd(f'create sphere radius {a}')
-vid = cubit.get_last_id("volume")
-cubit.cmd(f'move Volume {vid} z {up} include_merged')
-cubit.cmd(f'subtract volume {vid-1} from volume {vid} imprint keep_tool')
-
-# 6. Imprint and merge for conformal mesh
-cubit.cmd('imprint vol all')
-cubit.cmd('merge vol all')
-```
-
 ## Tips
 
-- **feature_angle 135**: Important for Patran reimport to detect surface boundaries
-- **`create surface net from mapped surface`**: Reconstructs smooth geometry from mesh
-- **heal**: Repairs small gaps in reconstructed geometry
 - Use with NGSolve Kelvin CoefficientFunction for material property mapping
 
-## Modern 2-Sphere Workflow (Recommended)
+## 2-Sphere Workflow (Recommended)
 
-Instead of the Patran transform above, the preferred approach creates two
+The recommended approach creates two
 identical spheres with `copy mesh surface` for 1:1 node correspondence.
 See `kelvin_transformation` MCP tool for the full NGSolve-side theory.
 
@@ -2786,12 +2690,12 @@ translations that shouldn't happen.
 
 | Tool | Role | When to use |
 |---|---|---|
-| **Cubit** (`.jou`, `cubit.cmd(...)`) | **hex path + mixed-mesh CAD fallback** | (1) Radia/ELF requires hex — **only Cubit can supply**. (2) Hex-led meshes with tet regions and pyramid transition elements. (3) `imprint + merge` for shared-topology multi-body CAD. (4) Complex CAD that netgen.occ can't handle cleanly. (5) Legacy `.jou` assets. |
+| **Cubit** (`.jou`, `cubit.cmd(...)`) | **hex path + mixed-mesh CAD fallback** | (1) Radia and integral-method codes requires hex — **only Cubit can supply**. (2) Hex-led meshes with tet regions and pyramid transition elements. (3) `imprint + merge` for shared-topology multi-body CAD. (4) Complex CAD that netgen.occ can't handle cleanly. (5) Legacy `.jou` assets. |
 | **build123d** (Python / OCCT) + **Netgen/OCC** | **tet-only path, Python-driven** | Default CAD authoring and tet meshing. VSCode-native. build123d → Netgen (tet) → Radia / Gmsh pipeline. AI-writable. |
 | (not used) | | FreeCAD (reproducibility), raw OCCT Python (verbose) |
 
 **Cubit is permanent in the toolchain**, not being deprecated.
-Hex supply for Radia/ELF is a structural requirement that only Cubit
+Hex supply for Radia and integral-method codes is a structural requirement that only Cubit
 satisfies.
 
 ## When a student asks "should I port my .jou to build123d?"
@@ -2802,7 +2706,7 @@ satisfies.
   CAD cleanup, labeling, or legacy reproducibility is the real point.
 - **.jou that uses `imprint all` / `merge all`**: **keep in Cubit**.
   build123d has no shared-topology concept.
-- **.jou producing hex mesh** (for Radia/ELF): **keep in Cubit**.
+- **.jou producing hex mesh** (for Radia and integral-method codes): **keep in Cubit**.
   Nothing else supplies hex.
 - **.jou producing hex + tet transition mesh**: **keep in Cubit** and expect
   pyramid transition elements.  Run `cubit_vol_inventory` on the exported
@@ -2946,7 +2850,7 @@ or just `part.edges()` for the "all edges" case.
 
 If >20% of a `.jou` falls in the "no equivalent" table above,
 **don't translate** — keep the `.jou`, run it through Cubit, let
-Cubit supply hex to Radia/ELF. build123d is the wrong tool for that
+Cubit supply hex to Radia and integral-method codes. build123d is the wrong tool for that
 design.
 
 If the `.jou` is purely CAD primitives + booleans + sweep/revolve,
@@ -3043,8 +2947,8 @@ ng_mesh.Save("brick.vol")
 
 Note: the Cubit tutorial produces a hex-sweep mesh (via `volume 1
 scheme auto` which picks sweep for this topology). The build123d
-translation above produces a **tet** mesh. If hex is required (Radia
-ELF input), keep the `.jou` and run it through Cubit — see `lab_policy`
+translation above produces a **tet** mesh. If hex is required (Radia or
+integral-method input), keep the `.jou` and run it through Cubit — see `lab_policy`
 for the hex-supply role of Cubit.
 
 ## Related tutorials (not yet ingested)

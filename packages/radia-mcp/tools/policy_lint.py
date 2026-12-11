@@ -5,8 +5,8 @@
 Two complementary guards live here:
 
 A. STRUCTURE guard (``check_packaging``): MCP servers that TARGET / WRAP a
-   commercial tool (COMSOL / FEMM) must NOT be published -- regardless of
-   who wrote the code. "It's my own code" is not an exemption. Catches a wrapper
+   commercial tool (vendor project-file converters, vendor wrappers) must NOT
+   be published -- regardless of who wrote the code. "It's my own code" is not an exemption. Catches a wrapper
    wired into ``[project.scripts]`` or shipped in the wheel. It also keeps
    Optuna study/trial operation external to radia-mcp: use the official public
    ``optuna/optuna-mcp`` server, while radia-mcp keeps CAE objectives, design
@@ -15,8 +15,8 @@ A. STRUCTURE guard (``check_packaging``): MCP servers that TARGET / WRAP a
 B. PROVENANCE guard (``scan_text_tree``): public artifacts must NOT attribute
    verification to commercial / licensed tools, and must not leak internal
    filesystem paths. Per the lab boundary policy (2026-06-06): cite the open /
-   published basis, but never write "vs FEMM <number>", "REAL COMSOL",
-   a tool-attributed benchmark table, any lab-local
+   published basis, but never write "vs FEMM <number>", "REAL commercial
+   solver", a tool-attributed benchmark table, any lab-local
    ``S:`` / ``W:`` absolute path, a user-profile ``C:\\Users\\Administrator``
    path, an ``_crossval`` path, etc. A commercial-derived verification
    *number* may REMAIN, but reworded as a neutral "stored regression reference"
@@ -30,6 +30,11 @@ B. PROVENANCE guard (``scan_text_tree``): public artifacts must NOT attribute
    and internal paths are flagged -- bare capability mentions are fine.  Open
    tools may be cited, but their lab-local clone / NAS paths must be replaced
    by repo-relative or generic corpus descriptions before publication.
+
+   This file names no commercial product. The rules key on the generic words
+   "commercial" / "vendor" / "licensed" and on FEMM (free; FEMM-parity is the
+   project's stated open goal). Detection of vendor product NAMES is a
+   separate, private rules file that is not part of this public package.
 
 This is the executable form of "失敗からも lint に学ぶ": it turns the near-miss of
 attributing public results to a commercial benchmark into a permanent,
@@ -64,22 +69,23 @@ except ModuleNotFoundError:              # Python 3.10: tomllib is not in stdlib
 # ===========================================================================
 # A. STRUCTURE guard -- packaging / wheel boundary (commercial wrappers)
 # ===========================================================================
-# Subpackages that WRAP a commercial tool -> must never be published.
-HARD_DENY = {
-    "comsol_converter",   # COMSOL .mph -> NGSolve/Java converter (named in policy)
-    "cst_converter",      # CST .cst -> ngsolve.bem converter (non-public; lives in S:\CST)
-}
+# Subpackages that WRAP a commercial tool -> must never be published.  Vendor
+# project-file converters live in independent private repositories (root
+# policy), so any public subpackage named as a converter or as vendor /
+# commercial code is denied by NAME SHAPE -- no product list is needed.
+HARD_DENY_RE = re.compile(r"(?:^|_)(?:vendor|commercial)(?:_|$)|_converter$",
+                          re.IGNORECASE)
 # Subpackages that CONTAIN commercial-tool content and need a human call on
 # whether they belong in the public package (warn, don't hard-fail).
 REVIEW = {
-    "interop",            # radia<->COMSOL/MATLAB LiveLink interop tips
+    "interop",            # radia <-> vendor / MATLAB interop tips
 }
-# Public modules whose FILENAME is dedicated to a commercial tool warrant a
-# human review for content / bench-number leakage. Filename-based on purpose:
-# a free-text token scan flags the legitimate benchmark *mentions* (".mph",
-# "COMSOL multilingual RAG") that pervade an open, FEMM-parity
-# tool -- those are allowed; only their content / models / bench numbers are not.
-COMMERCIAL_NAME_RE = re.compile(r"(comsol|cst_)", re.IGNORECASE)
+# Public modules whose FILENAME marks them as dedicated to a commercial tool
+# warrant a human review for content / bench-number leakage. Filename-based
+# on purpose: a free-text token scan would flag legitimate generic mentions
+# ("a vendor project file") -- those are allowed; only content / models /
+# bench numbers are not.
+COMMERCIAL_NAME_RE = re.compile(r"(?:^|_)(?:vendor|commercial)(?:_|$)", re.IGNORECASE)
 OPTUNA_EXTERNAL_DEPS = {"optuna", "optuna-mcp", "optuna-dashboard"}
 
 
@@ -89,7 +95,7 @@ def _requirement_name(req: str) -> str:
 
 
 def _subpackage_of(target: str) -> str | None:
-    """'radia_mcp.comsol_converter.server:main' -> 'comsol_converter'."""
+    """'radia_mcp.vendor_converter.server:main' -> 'vendor_converter'."""
     mod = target.split(":", 1)[0]
     parts = mod.split(".")
     if len(parts) >= 2 and parts[0] == "radia_mcp":
@@ -152,7 +158,7 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
     # 1) public console-script entry points must not point at a wrapper
     for name, target in scripts.items():
         sub = _subpackage_of(target)
-        if sub in HARD_DENY:
+        if sub and HARD_DENY_RE.search(sub):
             errors.append(
                 f"[scripts] '{name} = {target}' publishes commercial-wrapper "
                 f"subpackage '{sub}'. Remove from [project.scripts].")
@@ -188,18 +194,21 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
     errors.extend(f"[source] {finding}" for finding in _optuna_imports(src))
 
     # 2) wrapper subpackages must be excluded from the wheel (packages.find)
-    for sub in sorted(HARD_DENY):
-        if (src / sub).is_dir():
-            if not _is_excluded(sub):
-                errors.append(
-                    f"[packaging] subpackage '{sub}' is shipped in the wheel "
-                    f"(not in [tool.setuptools.packages.find] exclude). Add "
-                    f"'radia_mcp.{sub}*' to exclude, or relocate it out of src/.")
-            # 3) even if excluded from the wheel, source in the public repo leaks on GitHub
-            warns.append(
-                f"[source] commercial-wrapper '{sub}' source still lives under "
-                f"the public src/ tree -> relocate to a lab-private package for "
-                f"full public-GitHub compliance.")
+    wrapper_subs = sorted(
+        d.name for d in src.iterdir()
+        if d.is_dir() and HARD_DENY_RE.search(d.name)
+    ) if src.is_dir() else []
+    for sub in wrapper_subs:
+        if not _is_excluded(sub):
+            errors.append(
+                f"[packaging] subpackage '{sub}' is shipped in the wheel "
+                f"(not in [tool.setuptools.packages.find] exclude). Add "
+                f"'radia_mcp.{sub}*' to exclude, or relocate it out of src/.")
+        # 3) even if excluded from the wheel, source in the public repo leaks on GitHub
+        warns.append(
+            f"[source] commercial-wrapper '{sub}' source still lives under "
+            f"the public src/ tree -> relocate to a lab-private package for "
+            f"full public-GitHub compliance.")
 
     # 4) dedicated commercial-tool modules in PUBLIC subpackages -> review for
     #    content / bench-number leakage (benchmark *mentions* are fine, so this
@@ -207,7 +216,7 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
     public_subs = set()
     for target in scripts.values():
         s = _subpackage_of(target)
-        if s and s not in HARD_DENY and s not in REVIEW:
+        if s and not HARD_DENY_RE.search(s) and s not in REVIEW:
             public_subs.add(s)
     for sub in sorted(public_subs):
         d = src / sub
@@ -231,13 +240,21 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
 # verification (a commercial tool adjacent to a number / another solver / a
 # ground-truth claim) or on an internal filesystem path -- NOT on a bare
 # capability mention, an open-source tool, or a published author/method.
-_TOOL = r"(?:FEMM|COMSOL|CST|OPERA|TOSCA|ANSYS)"   # commercial / licensed tools
+# A commercial tool, written WITHOUT any product name: the generic words
+# "commercial" / "vendor" / "licensed" followed (optionally after one
+# qualifier such as "FE" or "RF") by a tool noun.  FEMM (free software) is
+# kept by name because attributing a benchmark number to it is still a
+# provenance leak, while "FEMM-parity" design references stay allowed.
+_GENERIC_TOOL = (r"(?:commercial|vendor|licensed)(?:[\s-][\w/]+)?[\s-]"
+                 r"(?:code|tool|solver|software|package|reference)s?")
+_TOOL = r"(?:FEMM|" + _GENERIC_TOOL + r")"
 # Tools whose INFLUENCE on a public capability must be hidden ("何から学んだかも隠す").
 # FEMM is deliberately EXCLUDED: radia-ngsolve's "FEMM-parity" is the project's STATED open goal
-# (allowlisted), so a FEMM design-reference is allowed; COMSOL / CST design-references are not.
-_REF_TOOL = r"(?:COMSOL|CST|OPERA|TOSCA|ANSYS)"
+# (allowlisted), so a FEMM design-reference is allowed; commercial design-references are not.
+_REF_TOOL = r"(?:(?:commercial|vendor)(?:[\s-](?:tool|code|solver|CAD|modell?er|software))?)"
+_ART = r"(?:(?:an?|the)\s+)?"
 # A "value" token that signals a benchmark NUMBER (a MEASUREMENT), NOT a
-# capability label ("prob1-4big") nor a VERSION ("FEMM 4.2", "COMSOL 6.2").
+# capability label ("prob1-4big") nor a VERSION ("FEMM 4.2", "release 6.2").
 # A measurement is: signed; or %-suffixed; or a physical unit (T/H/us/...); or a
 # decimal with >=2 fractional digits (0.2498, 269.62, 0.78) -- versions have a
 # single fractional digit (4.2, 6.2) and are excluded. Must follow a value
@@ -251,15 +268,15 @@ _NUM = (r"(?<=[\s=(])"
 
 PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     # --- tool-attributed VERIFICATION ------------------------------------
-    (re.compile(r"\b(?:REAL|real)\s+" + _TOOL + r"\b"),
+    (re.compile(r"\breal\s+(?:commercial|vendor|licensed|FEMM)\b", re.IGNORECASE),
      "commercial tool named as ground-truth ('REAL <tool>')"),
-    (re.compile(r"\bvs\.?\s+" + _TOOL + r"\b"),
+    (re.compile(r"\bvs\.?\s+" + _ART + _TOOL + r"\b", re.IGNORECASE),
      "verification attributed to a commercial tool ('vs <tool>')"),
-    (re.compile(r"\b" + _TOOL + r"\b[^\n|]{0,24}?" + _NUM),
+    (re.compile(r"\b" + _TOOL + r"\b[^\n|]{0,24}?" + _NUM, re.IGNORECASE),
      "commercial tool adjacent to a benchmark number"),
-    # markdown VALUE-ROW: a table row led by a commercial tool name whose later
-    # cell carries a number (e.g. '| COMSOL (A-form) | 0.664661 T | ...').
-    (re.compile(r"^\s*\|\s*" + _TOOL + r"\b[^\n]*\|\s*[-+]?\d"),
+    # markdown VALUE-ROW: a table row led by a commercial tool whose later
+    # cell carries a number (e.g. '| commercial code (A-form) | 0.664661 T |').
+    (re.compile(r"^\s*\|\s*" + _TOOL + r"\b[^\n]*\|\s*[-+]?\d", re.IGNORECASE),
      "commercial tool leads a benchmark table value-row"),
     (re.compile(r"\b" + _TOOL + r"\b\s*(?:<?-+>|==|<->|<=>)\s*"
                 r"(?:NGSolve|analytic|radia)", re.IGNORECASE),
@@ -269,29 +286,25 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "tool-to-result agreement attributed to a commercial tool"),
     (re.compile(r"\breference\s+commercial\s+(?:code|tool)\b", re.IGNORECASE),
      "result attributed to 'the reference commercial code'"),
-    (re.compile(r"\bcommercial\s+(?:code|tool|reference)\b.{0,40}" + _TOOL,
-                re.IGNORECASE),
-     "commercial tool named as the reference code"),
-    (re.compile(_TOOL + r".{0,40}\bcommercial\s+(?:code|reference)\b",
-                re.IGNORECASE),
-     "commercial tool named as the reference code"),
-    (re.compile(_TOOL + r"[^\n]{0,40}\bground[\s-]*truth\b", re.IGNORECASE),
+    (re.compile(r"\b" + _TOOL + r"\b[^\n]{0,40}\bground[\s-]*truth\b", re.IGNORECASE),
      "commercial tool named as ground truth"),
-    (re.compile(r"\bground[\s-]*truth\b[^\n]{0,40}" + _TOOL, re.IGNORECASE),
+    (re.compile(r"\bground[\s-]*truth\b[^\n]{0,40}\b" + _TOOL + r"\b", re.IGNORECASE),
      "commercial tool named as ground truth"),
     # --- commercial tool named as the DESIGN / CAPABILITY reference -------
-    # "公開物では何から学んだかも隠す": a public capability described as "<tool>-modeller",
-    # "<tool>-style", "<tool>-equivalent", "like <tool>", "what <tool> calls X", or "<tool>'s X verb"
-    # leaks the commercial tool as the SOURCE even with no number. (FEMM-parity is the project's
-    # stated open goal, so _REF_TOOL excludes FEMM -- these fire on COMSOL / CST only.)
-    (re.compile(r"\b" + _REF_TOOL + r"[\s-]modell?(?:er|ing|ed)\b", re.IGNORECASE),
+    # "公開物では何から学んだかも隠す": a public capability described as
+    # "<commercial>-modeller", "<vendor>-style", "<commercial tool>-equivalent",
+    # "like a commercial tool", "what the vendor tool calls X", or "the
+    # commercial tool's X verb" leaks a commercial tool as the SOURCE even with
+    # no number. (FEMM-parity is the project's stated open goal, so _REF_TOOL
+    # excludes FEMM.)
+    (re.compile(r"\b(?:commercial|vendor)[\s-]modell?(?:er|ing|ed)\b", re.IGNORECASE),
      "commercial tool's modeller named as a reference ('<tool>-modeller / -modelling')"),
     (re.compile(r"\b" + _REF_TOOL + r"[\s-](?:equivalent|style|like)\b", re.IGNORECASE),
      "public capability described as commercial-tool-equivalent ('<tool>-equivalent / -style')"),
     (re.compile(r"\b(?:like|as in|mimic\w*|emulat\w*|modell?ed after|equivalent to|inspired by|"
-                r"akin to)\s+" + _REF_TOOL + r"\b", re.IGNORECASE),
+                r"akin to)\s+" + _ART + _REF_TOOL + r"\b", re.IGNORECASE),
      "public capability attributed to a commercial tool as its model ('like <tool>')"),
-    (re.compile(r"\bwhat\s+" + _REF_TOOL + r"\s+calls\b", re.IGNORECASE),
+    (re.compile(r"\bwhat\s+" + _ART + _REF_TOOL + r"\s+calls\b", re.IGNORECASE),
      "public capability described by what a commercial tool calls it"),
     (re.compile(r"\b" + _REF_TOOL + r"(?:'s)?\s+\w{2,14}\s+"
                 r"(?:verb|feature|operation|primitive)\b", re.IGNORECASE),
@@ -317,37 +330,16 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "temporary scrub placeholder leaked into public text"),
     (re.compile(r"private\s+correspondence", re.IGNORECASE),
      "private correspondence/provenance note"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:FEMM|COMSOL|CST)\b", re.IGNORECASE),
-     "internal commercial-tool drive path (S:/W: \\<tool>)"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:ELF_MAGIC|ELF)\b", re.IGNORECASE),
-     "internal ELF/MAGIC drive path"),
-    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:FEMM|COMSOL|CST)\b", re.IGNORECASE),
-     "internal commercial-tool path (W:\\00_CAE\\<tool>)"),
-    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:ELF_MAGIC|ELF)\b", re.IGNORECASE),
-     "internal ELF/MAGIC path"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:FEMM|COMSOL|CST)[\\/]",
-                re.IGNORECASE),
-     "internal path with a commercial-tool directory component"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:ELF_MAGIC|ELF)[\\/]",
-                re.IGNORECASE),
-     "internal path with an ELF/MAGIC directory component"),
     (re.compile(r"\b_crossval\b", re.IGNORECASE),
      "internal cross-validation path token (_crossval)"),
-    (re.compile(r"\bcomsol_xval\b", re.IGNORECASE),
-     "commercial cross-validation identifier (comsol_xval)"),
-    (re.compile(r"[Cc]:[\\/]te?mp[\\/](?:cc_lab|comsol_xval|cc_)", re.IGNORECASE),
+    (re.compile(r"[Cc]:[\\/]te?mp[\\/](?:cc_lab|cc_)", re.IGNORECASE),
      "commercial-tool verification harness path"),
     (re.compile(r"\bcc_lab\b"),
-     "commercial LiveLink harness identifier (cc_lab)"),
-    (re.compile(r"reference_comsol_rdp_license"),
-     "internal memory reference naming a commercial tool"),
-    # --- provenance phrasing and private harness / server names -----------
-    (re.compile(r"\b" + _REF_TOOL + r"[\s-](?:derived|recorded|class)\b", re.IGNORECASE),
+     "commercial-tool verification harness identifier (cc_lab)"),
+    # --- provenance phrasing and private corpora ----------------------------
+    (re.compile(r"\b(?:commercial|vendor|licensed)(?:[\s-](?:tool|code|solver))?"
+                r"[\s-](?:derived|recorded|class)\b", re.IGNORECASE),
      "public content attributed to a commercial tool ('<tool>-derived / -recorded / -class')"),
-    (re.compile(r"\bLiveLink\b"),
-     "commercial LiveLink harness named in public text"),
-    (re.compile(r"\bmcp-server-(?:femm|comsol|cst|opera)\b", re.IGNORECASE),
-     "non-public commercial-tool MCP server named in public text"),
     (re.compile(r"commercial-tool\s+corpus", re.IGNORECASE),
      "private commercial-tool corpus named as a source"),
     # --- personal data ------------------------------------------------------
@@ -359,16 +351,10 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "exported private mail message in public text"),
 ]
 
-# Lines containing any of these substrings are EXEMPT (allowlist): published
-# repo / package citations and policy commentary that legitimately name a tool
-# without attributing verification or leaking a path.
+# Lines containing any of these substrings are EXEMPT (allowlist): deliberate
+# policy rows that legitimately carry contact data.
 _ALLOW_SUBSTR = (
-    "wjc9011/COMSOL_Multiphysics_MCP",      # cited open pattern source (GitHub)
-    "COMSOL_Multiphysics_MCP",
     "| **Contact** |",                      # deliberate maintainer contact row
-    "EED/CST London",                       # quoted paper affiliation (CST = a London
-                                            # institution, NOT the CST software) in a
-                                            # bibliography abstract -- not an attribution
 )
 
 # File globs to scan under each tree.
@@ -381,8 +367,8 @@ _SCAN_DIRS = ("src", "examples", "tests", "docs", "skills")
 # The package's own prose, which ships with the distribution.
 _SCAN_ROOT_FILES = ("CHANGELOG.md", "README.md", "CONTRIBUTING.md")
 # Files exempt from the provenance scan: this guard's OWN test, which holds
-# synthetic boundary-pattern fixtures (e.g. "vs COMSOL .mph") on purpose to
-# exercise the STRUCTURE guard -- they are not real attributions.
+# synthetic boundary-pattern fixtures (lab drive paths, wrapper names) on
+# purpose -- they are not real attributions or leaks.
 _EXEMPT_FILES = ("test_policy_lint.py",)
 
 
@@ -512,24 +498,21 @@ def _is_relative_to(path: Path, base: Path) -> bool:
 def selftest() -> int:
     must_flag = [
         "vs FEMM rad=100.mat 0.78% of peak",
-        "**+ real COMSOL 3-way (b2 0.0005 %)**",
-        "ALL of #5-#12 directly confirmed against REAL COMSOL",
-        "| COMSOL  (A-form)                  | 0.664661 T | 0.30 %          |",
-        "NGSolve F_z = -4.842 N vs COMSOL -4.930 N (~1.8 %)",
-        "=> COMSOL <-> NGSolve agree to 0.11 %.",
-        "every one a three-way agreement COMSOL == analytic == NGSolve",
-        "the lab's COMSOL corpus (S:\\COMSOL).",
+        "**+ real commercial solver 3-way (b2 0.0005 %)**",
+        "ALL of #5-#12 directly confirmed against REAL commercial code",
+        "| commercial code (A-form)          | 0.664661 T | 0.30 %          |",
+        "NGSolve F_z = -4.842 N vs commercial code -4.930 N (~1.8 %)",
+        "=> commercial solver <-> NGSolve agree to 0.11 %.",
+        "every one a three-way agreement commercial code == analytic == NGSolve",
+        "the lab's solver corpus (S:\\example-tool).",
         r"FEMM_DIR = r'W:\00_CAE\FEMM\example-case'",
-        "Recipes/harnesses in `S:\\COMSOL\\_crossval\\`",
-        "against the COMSOL values in comsol_xval, so the",
+        "Recipes/harnesses in `S:\\example-tool\\_crossval\\`",
         "harness lives in C:\\temp\\cc_lab (lab machine)",
-        "trip-wires in [[reference_comsol_rdp_license]]",
-        "a convergence study vs CST plus mesh-dependence",       # CST attribution (HF tool)
-        "the proposed method matches CST to 0.5 %",
-        "validated against REAL CST Studio Suite",
-        r"the lab's CST corpus (S:\CST).",                        # CST internal path
-        r"private validation mesh at S:\ELF_MAGIC\_crossval\case.meg",
-        r"licensed reference path W:\00_CAE\ELF_MAGIC\_crossval\run.json",
+        "a convergence study vs a commercial RF solver plus mesh-dependence",
+        "the proposed method matches the commercial solver to 0.5 %",
+        "validated against REAL licensed software",
+        r"private validation mesh at S:\example-tool\_crossval\case.dat",
+        r"licensed reference path W:\00_CAE\example-tool\_crossval\run.json",
         r"SYNTHETIC_PATH = r'W:\00_CAE\example-tool\example-record'",
         "Distilled from S:/ONELAB/ElectricMachines/",
         "distilled from s:/local/private/notes",
@@ -541,24 +524,22 @@ def selftest() -> int:
         "self-hosted CI runner cannot access S: drive",
         "the scrub left <lab-local path> in public docs",
         "Dave Meeker, private correspondence",
-        # design / capability reference (no number) -- the leak class this guard now catches:
-        'The CST-modeller "rotate with copies" verb',            # <tool>-modeller
-        "a CST-style near-field equivalent source",              # <tool>-style
-        "NGSolve recipes for a COMSOL-equivalent workflow",      # <tool>-equivalent
-        "the sweep is modelled after COMSOL's loft tool",        # 'modelled after <tool>'
-        "this reproduces what CST calls a Blend",                # 'what <tool> calls'
-        "COMSOL's sweep feature is reproduced here",             # "<tool>'s X feature"
+        # design / capability reference (no number) -- the leak class this guard catches:
+        'The commercial-modeller "rotate with copies" verb',     # <tool>-modeller
+        "a vendor-style near-field equivalent source",           # <tool>-style
+        "NGSolve recipes for a commercial-tool-equivalent workflow",  # <tool>-equivalent
+        "the sweep is modelled after the commercial CAD loft",   # 'modelled after <tool>'
+        "this reproduces what the vendor modeller calls a Blend",  # 'what <tool> calls'
+        "the commercial tool's sweep feature is reproduced here",  # "<tool>'s X feature"
         r"FEMM itself as the ground truth",
         "**radia** (0.2512 vs FEMM 0.2498)",
         "validated against ... the reference commercial code",
         r"distilled from S:\FEMM\example-notes\, S:\FEMM\example-case",
-        r"S:/COMSOL/example-case/example-paper",
-        "Public-safe COMSOL-derived identity gates",               # provenance phrasing
-        "the COMSOL-recorded values",
-        "record the COMSOL server -> LiveLink MATLAB chain",
-        "mcp-server-cst (lab-internal)",
+        r"S:/example-tool/example-case/example-paper",
+        "Public-safe vendor-derived identity gates",             # provenance phrasing
+        "the commercial-solver-recorded values",
         "the lab's internal commercial-tool corpus",
-        "TOSCA 0.2498 T reference",                               # added tool
+        "licensed solver 0.2498 T reference",
         "contact: someone.private@kindai.ac.jp",                  # personal e-mail
         "https://mail.google.com/mail/u/1/?ik=e6531991ea",
     ]
@@ -574,35 +555,30 @@ def selftest() -> int:
         "Hollaus MSFEM multiscale formulation",
         "the A-Omega / T-Omega formulation names",
         "NGSolve reproduces the analytic 2/3 Br to 0.41 %",       # open tool + number
-        "Pattern adopted from wjc9011/COMSOL_Multiphysics_MCP (2026-05-24).",
         "see CHANGELOG.md for per-release notes",
         "a temp file under C:\\temp\\foo.py is fine",             # generic C:\temp ok
-        "| Capability | FEMM | COMSOL | radia-ngsolve | Strongest |",  # capability header
+        "| Capability | FEMM | commercial FE | radia-ngsolve | Strongest |",  # capability header
         "Distilled from the ONELAB/GetDP ElectricMachines templates",
         "absorbed from the lab literature corpus",
         "see the Cubit license knowledge module",
         # VERSION strings are not benchmark numbers:
         "in FEMM 4.2 (build dates 2018-2023).",
-        "Created in COMSOL Multiphysics 6.2",
-        "licensed under the COMSOL Software License Agreement 6.2.",
         "matches FEMM 4.2 production",
-        "Created in CST Studio Suite 2026.0",                    # CST version, not a benchmark
-        "ELF/MAGIC product documentation server is public-safe when solver data is absent",
-        "EMF is at the EED/CST London, UK, e-mail 10016.3130",   # quoted paper affiliation (allowlisted)
-        "high-frequency tools (HFSS, FEKO) exist",               # competitor landscape (not in _TOOL)
+        "created with a commercial solver, release 6.2",
+        "commercial high-frequency tools exist",                 # landscape, no attribution
+        "other commercial-solver integration servers stay private",
         "candidate_doi='HTTPS://DOI.ORG/10.1109/tap.2006.880747'",
         "public-safe curated corpus",
         # FEMM design-references are ALLOWED (FEMM-parity is the stated open goal):
         "radia-ngsolve is FEMM-like -- the FEMM-parity goal",    # FEMM excluded from _REF_TOOL
-        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not COMSOL/CST
+        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not a commercial tool
         # generic capability prose (no commercial tool named) stays clean:
         "a generic loft / sweep / shell modelling operation",
-        "Created in COMSOL Multiphysics 6.2 with the AC/DC module",  # version + module, no feature-ref
         "Co-Authored-By: Claude <noreply@anthropic.com>",
         "mailto:{contact} from RADIA_MCP_CONTACT_EMAIL",
-        "a livelink_matlab_pid result key",                        # snake_case schema key
         "pre = invM @ (kappa*Vrot.mat - surfcurl@invMH1@Vpot.mat@invMH1)",  # matmul, not e-mail
         "git -c user.email=test@example.invalid commit",
+        "validation/force/validate_force_xval.py",                 # open validation script name
     ]
     fails = []
     for s in must_flag:

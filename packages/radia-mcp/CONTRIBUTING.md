@@ -95,7 +95,7 @@ Both `radia_mcp.build123d.build123d_knowledge._TOPICS` and
 keyed by topic name. Add an entry, register it in the dict, and the
 unified retrieval picks it up automatically (`gmsh_ask`). Topics that would help: more Plane/Axis recipes,
 boundary-layer mesh recipes, sideset/nodeset conventions for specific
-solvers (Abaqus / Sierra / OpenFOAM).
+solvers (Sierra / OpenFOAM).
 
 ### 2. Lint rules
 
@@ -258,8 +258,8 @@ Where the line falls, because it is easy to breach by accident:
   converter. `packages/radia-mcp/tools/policy_lint.py` already fails a build
   that wires one into a public entry point or ships it in the wheel.
 - The public catalog lists no commercial-solver MCP server. The single
-  carve-out is the documentation-only ELF server, which carries no solver, no
-  converter and no vendor-derived numbers.
+  carve-out is a documentation-only server, which carries no solver, no
+  converter and no numbers taken from a vendor tool.
 - A public artifact must not carry a vendor file path, project file, licence
   identifier, or a sentence saying a result was cross-validated against one.
   Citing a published paper is a different act and stays allowed.

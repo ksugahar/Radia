@@ -934,9 +934,6 @@ cubit.cmd('import acis "file.sat" attributes_off')
 # STEP
 cubit.cmd('import step "file.stp"')
 
-# Patran
-cubit.cmd('import patran mesh geometry "file.pat" feature_angle 135.00')
-
 # STL
 cubit.cmd('import stl "file.stl"')
 
@@ -952,9 +949,6 @@ cubit.cmd('set geometry version 2500')  # older version for compatibility
 
 # STEP
 cubit.cmd('export step "file.stp" overwrite')
-
-# Patran
-cubit.cmd('export patran "file.pat" block 1 dimension 3 overwrite')
 
 ```
 

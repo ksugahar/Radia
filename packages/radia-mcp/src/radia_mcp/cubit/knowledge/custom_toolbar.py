@@ -604,8 +604,8 @@ if __name__ == '_coreform_cubit':
 | `distortion`     | >= 0.6    | >= 0.6    | Higher is better            |
 
 `shape` is the right first choice because it rolls several metrics into
-one heuristic. Escalate to `scaled_jacobian` if the solver (Abaqus,
-Ansys, radia/NGSolve) reports Jacobian warnings.
+one heuristic. Escalate to `scaled_jacobian` if the solver (a commercial
+FE code, radia/NGSolve) reports Jacobian warnings.
 """
 
 TOOLBAR_TROUBLESHOOTING = """

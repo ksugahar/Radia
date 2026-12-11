@@ -2,7 +2,7 @@
 
 The helpers in this module are deliberately solver-independent.  They take a
 large source-native learning artifact, select the force/torque/motor slots, and
-attach public analytic gates before any commercial or live solver run is
+attach public analytic gates before any external or live solver run is
 claimed.
 """
 from __future__ import annotations
@@ -184,24 +184,58 @@ def pm_gap_sweep_force_row(slot, index=0):
     )
 
 
-def em_force_public_row_for_slot(slot, index=0):
-    """Return the public analytic force/torque row assigned to a source slot."""
+_FORCE_TARGET_ROWS = {
+    "parallel_wire_lorentz": parallel_wire_force_row,
+    "magnetic_air_gap_pressure": magnetic_air_gap_force_row,
+    "ipm_dq_torque_components": ipm_dq_torque_row,
+    "pm_force_gap_sweep": pm_gap_sweep_force_row,
+}
 
-    tool = str(slot.get("tool", "")).upper()
-    if "FEMM" in tool:
-        return parallel_wire_force_row(slot, index=index)
-    if "ELF" in tool:
-        return pm_gap_sweep_force_row(slot, index=index)
-    if "COMSOL" in tool:
-        return magnetic_air_gap_force_row(slot, index=index)
-    selector = int(slot.get("slot_id") or index) % 4
-    if selector == 0:
-        return magnetic_air_gap_force_row(slot, index=index)
-    if selector == 1:
-        return parallel_wire_force_row(slot, index=index)
-    if selector == 2:
-        return ipm_dq_torque_row(slot, index=index)
-    return pm_gap_sweep_force_row(slot, index=index)
+# Lesson-axis keywords used when a slot does not declare ``force_target``.
+# The first matching entry wins; tool names are never inspected.
+_FORCE_TARGET_KEYWORDS = (
+    ("parallel_wire_lorentz", ("parallel wire", "lorentz", "wire force")),
+    ("pm_force_gap_sweep", ("gap sweep", "gap force sweep", "permanent magnet", "pm gap", "pm force")),
+    ("magnetic_air_gap_pressure", ("air-gap", "air gap", "actuator", "holding force", "gap pressure")),
+    ("ipm_dq_torque_components", ("ipm", "dq torque", "torque")),
+)
+
+
+def _declared_force_target(slot):
+    declared = str(slot.get("force_target", "")).strip()
+    if not declared:
+        return ""
+    if declared not in _FORCE_TARGET_ROWS:
+        raise ValueError(
+            f"unknown force_target {declared!r}; expected one of {sorted(_FORCE_TARGET_ROWS)}"
+        )
+    return declared
+
+
+def em_force_public_row_for_slot(slot, index=0):
+    """Return the public analytic force/torque row assigned to a source slot.
+
+    The target comes from the slot's declared ``force_target`` kind, else from
+    its ``lesson_axis`` keywords, else from a deterministic slot-id rotation.
+    The slot's tool name never selects the gate.
+    """
+
+    target = _declared_force_target(slot)
+    if not target:
+        axis = str(slot.get("lesson_axis", "")).lower()
+        for kind, keywords in _FORCE_TARGET_KEYWORDS:
+            if any(keyword in axis for keyword in keywords):
+                target = kind
+                break
+    if not target:
+        selector = int(slot.get("slot_id") or index) % 4
+        target = (
+            "magnetic_air_gap_pressure",
+            "parallel_wire_lorentz",
+            "ipm_dq_torque_components",
+            "pm_force_gap_sweep",
+        )[selector]
+    return _FORCE_TARGET_ROWS[target](slot, index=index)
 
 
 def select_em_force_slots(source_artifact):
@@ -339,7 +373,7 @@ def build_em_force_target_artifact(
             "source_tool": {
                 "reason": (
                     "This pass extracts and verifies public analytic EM-force gates only. "
-                    "Commercial/live source-tool MCPs stay candidate until their own solver-ready runs, private edits, and focused tests pass."
+                    "External/live source-tool MCPs stay candidate until their own solver-ready runs, private edits, and focused tests pass."
                 )
             }
         },
@@ -359,7 +393,7 @@ def build_em_force_target_artifact(
         "mcp_feedback": {
             "public_summary": (
                 "Added a public-safe EM-force target pass that turns force_torque_motor slots into verified analytic rows "
-                "and a source-tool solver-ready queue without claiming live commercial execution."
+                "and a source-tool solver-ready queue without claiming live external-solver execution."
             ),
             "encoded_targets": [
                 "radia-mcp: em_force_target",
@@ -382,7 +416,7 @@ def build_em_force_target_artifact(
         },
         "next_slot_allowed": pass_artifact,
         "notes": [
-            "This is a solver-ready target pass, not a live commercial solver run.",
+            "This is a solver-ready target pass, not a live external solver run.",
             "Run an independent force evaluation next before treating the target as validated.",
         ],
     }

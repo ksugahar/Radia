@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
-from .elf_v45_identity import validate_public_v45_identity
-from .elf_v46_identity import validate_public_v46_identity
+from .integral_v45_identity import validate_public_v45_identity
+from .integral_v46_identity import validate_public_v46_identity
 from .magnetic_force_artifact_lineage_v47 import validate_public_v47_identity
 from .bem_hysteresis_identity_v48 import validate_public_identity as validate_public_v48_identity
 from .demag_virtual_work_identity_v49 import validate_public_identity as validate_public_v49_identity

@@ -66,7 +66,7 @@ HelloCommand : CubitCommand           get_syntax(), get_syntax_help(),
 - Plugin verbs are parsed before Cubit's legacy handlers, so a verb that
   matches a built-in command masks it. Extending `export` with a new
   keyword (`export nodecount "f"`) is fine. Do not reuse a keyword that
-  Cubit already exports, such as `stl`, `abaqus` or `exodus`.
+  Cubit already exports, such as `stl` or `exodus`.
 
 ## 3. Syntax strings (modified BNF)
 

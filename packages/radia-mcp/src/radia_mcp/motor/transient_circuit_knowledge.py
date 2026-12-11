@@ -434,7 +434,7 @@ rate), but is well-suited for:
 For real-time, build a polynomial-fit or LUT model of `L_inc(i, θ)`,
 `e_bemf(i, θ, ω)`, `T_em(i, θ)` from FE sweeps, then evaluate the
 LUT at runtime.  This is the standard "FEA → mapping → real-time"
-workflow (e.g. ANSYS Motor-CAD).
+workflow of commercial motor-design tools.
 """
 
 HENROTTE_NO_ROTATION = """\

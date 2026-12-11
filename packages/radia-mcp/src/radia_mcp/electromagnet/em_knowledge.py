@@ -836,7 +836,7 @@ DOFs at p=1, B_origin_mag = 4.892e-04 T at I=2000 A (regression
 guard, NOT physics accuracy -- the reduced coil BCs do not match
 the full racetrack).
 
-## ELF CEFC 2020 BC convention (C-yoke)
+## CEFC 2020 BC convention (C-yoke)
 
 The 1/8 C-yoke uses these symmetry boundary conditions:
 

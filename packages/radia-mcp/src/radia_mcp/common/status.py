@@ -1,15 +1,12 @@
 """Generic per-server status / introspection tool factory.
 
-Pattern adopted 2026-05-24 from wjc9011/COMSOL_Multiphysics_MCP
-(comsol_status, pdf_search_status, pdf_list_modules — each server
-gives a clear "what can I do, am I healthy" snapshot).
+Each server gives a clear "what can I do, am I healthy" snapshot.
 
 Why this helps LLMs (and humans):
   - The live radia_mcp catalog is intentionally broad, so picking the right
     server is a discovery problem. Never hard-code its count; query
-    ``radia_mcp_overview()``. mcp-server-elf is a separate
-    PyPI package (`pip install mcp-server-elf`) and not in this
-    catalog.
+    ``radia_mcp_overview()``. Commercial-solver integration servers are
+    separate packages and not in this catalog.
   - Each server's `<name>_status()` tool returns:
       - server name + module path
       - tool list (auto-introspected from FastMCP)

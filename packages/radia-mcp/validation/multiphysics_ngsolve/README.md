@@ -1,4 +1,4 @@
-# COMSOL/NGSolve validation scripts
+# NGSolve multiphysics validation scripts
 
 These scripts hold the older cross-validation cases that compare closed-form
 CAE formulas against NGSolve FE anchors. They are intentionally outside

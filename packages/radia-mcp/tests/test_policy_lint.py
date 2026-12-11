@@ -61,15 +61,15 @@ def test_clean_open_servers_pass(tmp_path):
 def test_denied_wrapper_in_scripts_fails(tmp_path):
     _make_repo(tmp_path, {
         "mcp-server-cubit": "radia_mcp.cubit.server:main",
-        "comsol-converter": "radia_mcp.comsol_converter.server:main",
+        "vendor-converter": "radia_mcp.vendor_converter.server:main",
     })
     assert _run(tmp_path) == 1   # wired public + shipped in wheel -> ERROR
 
 
 def test_denied_excluded_and_unwired_warns_only(tmp_path):
     _make_repo(tmp_path, {"mcp-server-cubit": "radia_mcp.cubit.server:main"},
-               exclude=["radia_mcp.comsol_converter*"])
-    cc = tmp_path / "src" / "radia_mcp" / "comsol_converter"
+               exclude=["radia_mcp.vendor_converter*"])
+    cc = tmp_path / "src" / "radia_mcp" / "vendor_converter"
     cc.mkdir(parents=True)
     (cc / "__init__.py").write_text("", encoding="utf-8")
     assert _run(tmp_path) == 0            # source present -> warning only
@@ -77,19 +77,19 @@ def test_denied_excluded_and_unwired_warns_only(tmp_path):
 
 
 def test_commercial_named_module_in_public_sub_warns(tmp_path):
-    # a module NAMED for a commercial tool in a public sub -> review warning
+    # a module NAMED as vendor code in a public sub -> review warning
     _make_repo(tmp_path, {"motor": "radia_mcp.motor.server:main"},
-               token_files={"motor/comsol_bridge.py": "# bridge\n"})
+               token_files={"motor/vendor_bridge.py": "# bridge\n"})
     assert _run(tmp_path) == 0
     assert _run(tmp_path, strict=True) == 1
 
 
 def test_benchmark_mention_not_flagged(tmp_path):
-    # a plain mention of .mph / .nas file in a normally-named module is OK
+    # a plain mention of vendor file formats in a normally-named module is OK
     # for BOTH guards (structure + provenance): no tool-attributed number, no
     # "vs <tool>", no internal path -- just a bare format mention.
     _make_repo(tmp_path, {"motor": "radia_mcp.motor.server:main"},
-               token_files={"motor/notes.py": "# supports the .mph and .nas formats\n"})
+               token_files={"motor/notes.py": "# supports two vendor project-file formats\n"})
     assert _run(tmp_path) == 0
     assert _run(tmp_path, strict=True) == 0   # mention alone is not a violation
 
@@ -142,10 +142,10 @@ def test_tracked_only_provenance_scan_for_repo_root(tmp_path):
     examples = tmp_path / "examples"
     examples.mkdir()
     tracked = examples / "public_leak.py"
-    tracked.write_text(r'PATH = r"W:\00_CAE\COMSOL\_crossval\case.py"' + "\n",
+    tracked.write_text(r'PATH = r"W:\00_CAE\example-tool\_crossval\case.py"' + "\n",
                        encoding="utf-8")
     untracked = examples / "private_scratch.py"
-    untracked.write_text(r'PATH = r"S:\ELF_MAGIC\_crossval\case.meg"' + "\n",
+    untracked.write_text(r'PATH = r"S:\example-tool\_crossval\case.dat"' + "\n",
                          encoding="utf-8")
 
     subprocess.run(["git", "init"], cwd=tmp_path, check=True,

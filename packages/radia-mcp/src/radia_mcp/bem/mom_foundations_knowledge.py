@@ -55,8 +55,8 @@ Reference: S.M. Rao, D.R. Wilton, A.W. Glisson, "Electromagnetic
 Scattering by Surfaces of Arbitrary Shape", IEEE Trans. Antennas Propag.
 30(3):409-418, 1982.  DOI: 10.1109/TAP.1982.1142818.
 
-THE foundation of all modern surface BEM.  Every commercial EM tool
-(HFSS, FEKO, CST surface) and every open-source library (Bembel,
+THE foundation of all modern surface BEM.  Every commercial surface-MoM
+EM solver and every open-source library (Bembel,
 ngsolve.bem, scuff-EM) uses RWG or RWG-derived bases.
 
 ## The RWG basis function

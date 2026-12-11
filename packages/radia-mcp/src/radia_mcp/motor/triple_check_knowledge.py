@@ -1,16 +1,16 @@
-"""ELF-seeded comparison planning for radia-motor.
+"""Deck-corpus-seeded comparison planning for radia-motor.
 
 The standard radia-motor workflow is an always-on primary comparison:
 
-1. Use the public ELF/MAGIC MCP surface to choose a motor deck family and
-   product-local handoff contract.
+1. Use the public integration server of a commercial integral-method code to
+   choose a motor deck family and product-local handoff contract.
 2. Verify the current supported finite-element rotating-machine path with the
    ``ngsolve_age`` lane contract.
 3. Verify the ``hdiv_mmm_hcurl_eddy_bubble`` lane with a solver-ready artifact.
    HDiv-MMM material response and the HCurl eddy-bubble subsystem are one mixed
    lane; a motor result is not accepted for MCP learning unless this lane is
    checked alongside ``ngsolve_age`` on the same model identity.
-Only the source deck family, public MCP call names, lane IDs, and reduced
+Only the source deck family, public MCP seed steps, lane IDs, and reduced
 engineering lessons belong in public radia-mcp.  Product solver outputs,
 private paths, and raw commercial benchmark values stay in the private lane.
 """
@@ -155,7 +155,7 @@ def _infer_family(goal: str) -> str:
 
 
 def route_motor_triple_check(goal: str) -> dict[str, Any]:
-    """Return a structured ELF-seeded multi-lane triple-check plan."""
+    """Return a structured deck-corpus-seeded multi-lane triple-check plan."""
     family = _infer_family(goal)
     seed = FAMILY_SEEDS[family]
     age_plan = route_age_validation_plan(goal)
@@ -173,15 +173,15 @@ def route_motor_triple_check(goal: str) -> dict[str, Any]:
             ),
         },
         "source_mcp_seed": {
-            "server": "mcp-server-elf",
-            "calls": [
-                f'elf_motor_hybrid_router("{goal}")',
-                f'elf_sample_decks_route("{goal}", limit=3)',
-                f'elf_local_simulation_handoff("{goal}")',
+            "server": "commercial integral-method integration server",
+            "steps": [
+                f"route the goal to a motor deck family: {goal}",
+                f"select up to 3 representative sample decks: {goal}",
+                f"prepare the user-local simulation handoff: {goal}",
             ],
             "representative_public_decks": list(seed["source_examples"]),
             "public_boundary": (
-                "Deck families and MCP call names may be public. Product-run "
+                "Deck families and MCP seed steps may be public. Product-run "
                 "outputs and raw benchmark values stay private."
             ),
         },
@@ -249,10 +249,10 @@ def format_motor_triple_check_plan(plan: Mapping[str, Any]) -> str:
         f"- comparison rule: {standard['rule']}",
         "",
         "## Source MCP Seed",
-        f"- server: `{src['server']}`",
-        "- calls:",
+        f"- server: {src['server']}",
+        "- steps:",
     ]
-    lines.extend(f"  - `{call}`" for call in src["calls"])
+    lines.extend(f"  - {step}" for step in src["steps"])
     lines.extend(["- representative public decks:"])
     lines.extend(f"  - `{deck}`" for deck in src["representative_public_decks"])
     lines.extend(

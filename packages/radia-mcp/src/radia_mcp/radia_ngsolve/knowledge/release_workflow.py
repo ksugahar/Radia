@@ -218,7 +218,7 @@ release gate rather than tracked as a stale package-local JSON snapshot.
 
 | Symptom (CI log line)                                                   | Root cause                                                       | Local gate that catches it     | First seen   |
 |-------------------------------------------------------------------------|------------------------------------------------------------------|--------------------------------|--------------|
-| `ModuleNotFoundError: No module named 'radia_mcp.elf'`                  | stale test importing extracted subpackage                        | Gate 2 (collect-only sweep)    | v4.27.0      |
+| `ModuleNotFoundError: No module named 'radia_mcp.<extracted>'`          | stale test importing extracted subpackage                        | Gate 2 (collect-only sweep)    | v4.27.0      |
 | `AssertionError: ... TOOLS.md is stale`                                 | TOOLS.md generator hardcodes a subpackage that no longer exists  | Gate 1 (regen + diff)          | v4.27.1      |
 | `FAIL: examples/<dir>/ missing README.md`                               | Historical policy from the retired examples tier                 | do not add new `examples/`; classify as tests, validation, or docs | (multiple)|
 | `--selftest: ModuleNotFoundError: No module named 'radia_mcp.<sub>'`    | .yml matrix lists removed subpackage                             | Gate 4 (--selftest import)     | (multiple)   |
@@ -249,7 +249,7 @@ version: releases predating the exact ref-context gate could publish from a
 racing successful branch CI even when a sibling tag CI later failed.
 
 The 2026-05-03 v4.27.x round-trip went:
-  v4.27.0 (CI fail: stale elf imports)
+  v4.27.0 (CI fail: stale imports of an extracted subpackage)
     -> fix-forward commit on main (deletes test, cleans __init__,
        fixes .yml matrix)
     -> v4.27.1 (CI fail: TOOLS.md stale)

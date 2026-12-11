@@ -323,10 +323,10 @@ The pattern requires only:
 - A small read-only metric to poll the live instance with.
 
 Tools that satisfy these natively today: Coreform Cubit, FreeCAD,
-ngsolve (via .vol round-trip), Salome, Abaqus/CAE (via .cae journal
-replay), Ansys Workbench (via Mechanical APDL save). Tools that
-would need an in-process polling adapter: Blender (add-on),
-SolidWorks (COM API), Onshape (REST API; trivially polled).
+ngsolve (via .vol round-trip), Salome, and commercial CAE suites that
+replay a saved journal. Tools that would need an in-process polling
+adapter: Blender (add-on), commercial CAD with a COM API, Onshape
+(REST API; trivially polled).
 
 ---
 
@@ -388,7 +388,7 @@ the following reasons:
 
 The license is Apache-2.0; the pattern is intended to be
 freely adopted by FreeCAD-MCP, OpenSCAD-MCP, Blender-MCP,
-Ansys/SolidWorks/Onshape MCPs, and any future CAE-MCP author.
+Onshape and commercial-CAE MCPs, and any future CAE-MCP author.
 
 ---
 

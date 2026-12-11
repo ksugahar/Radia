@@ -86,7 +86,7 @@ __all__ = ["annular_segment", "tube", "racetrack_coil", "polar_array", "linear_a
            "shape_volume_crosscheck_source_identity_gate",
            "shape_external_cad_volume_evidence_package_gate",
            "shape_cad_route_source_contract_gate",
-           "cst_cad_volume_export_manifest_gate",
+           "cad_volume_export_manifest_gate",
            "shape_name_identity_gate",
            "shape_role_metadata_gate",
            "shape_transition_role_metadata_gate",
@@ -1427,7 +1427,7 @@ def shape_perforated_prism_roundtrip_gate(
 
 def shape_volume_crosscheck_source_coverage_gate(
     volume_summary,
-    required_sources=("cubit", "cst_import"),
+    required_sources=("cubit", "external_cad"),
     max_allowed_volume_rel_error=None,
 ):
     """Check that external CAD volume crosscheck used the required sources.
@@ -1607,7 +1607,7 @@ def shape_volume_crosscheck_source_identity_gate(
         "checks": checks,
         "issues": issues,
         "notes": [
-            "Run this after volume crosscheck when Cubit, CST, or another CAD row set supplies source metadata.",
+            "Run this after volume crosscheck when Cubit or another CAD row set supplies source metadata.",
             "A volume match is not reusable if the source artifact id, measurement method, or body identity key drifted.",
             "For parametric CAD or optimization loops, bind the parameter-set artifact and objective observable identity before reusing volume rows.",
         ],
@@ -1618,7 +1618,7 @@ def shape_cad_route_source_contract_gate(
     shape_rows,
     external_crosscheck_summary,
     *,
-    required_source_groups=(("cubit", "coreform_cubit", "coreform"), ("external_cad", "cst_import")),
+    required_source_groups=(("cubit", "coreform_cubit", "coreform"), ("external_cad",)),
     expected_route="cubit_hex_or_mixed_path",
     expected_authoring_sources=("build123d", "build123d_occt", "occt"),
     disallowed_routes=("netgen_tri_tet_path", "tet_only"),
@@ -1827,10 +1827,10 @@ def shape_cad_route_source_contract_gate(
         "checks": checks,
         "issues": issues,
         "notes": [
-            "Use after volume or mass-property crosscheck, before Cubit/CST/solver-ready promotion.",
+            "Use after volume or mass-property crosscheck, before Cubit/external-CAD/solver-ready promotion.",
             "build123d owns CAD intent and authoring identity; Cubit owns hex/mixed mesh evidence.",
             "Tet-only Netgen routes remain useful, but they should not be mixed into this Cubit route gate.",
-            "Record length/area/volume units when this row will be compared with Cubit, CST, or external CAD volume evidence.",
+            "Record length/area/volume units when this row will be compared with Cubit or external CAD volume evidence.",
             "When solver-ready promotion needs provenance, require CAD row fields such as recipe_id, cad_kernel, cad_kernel_version, script_path, and export_id.",
         ],
     }
@@ -1840,7 +1840,7 @@ def shape_external_cad_volume_evidence_package_gate(
     shape_rows,
     volume_summary,
     *,
-    required_sources=("cubit", "cst_import"),
+    required_sources=("cubit", "external_cad"),
     max_allowed_volume_rel_error=None,
     expected_measurement_methods=None,
     expected_body_identity_keys=None,
@@ -1856,7 +1856,7 @@ def shape_external_cad_volume_evidence_package_gate(
     expected_volume_unit=None,
     required_metadata_fields=(),
 ):
-    """Bundle external CAD volume evidence before Cubit/CST reuse.
+    """Bundle external CAD volume evidence before Cubit/external-CAD reuse.
 
     This is the build123d-side package gate for slots where a geometry claim is
     stronger than "OCCT volume matched a number": the same build123d shape rows
@@ -1957,22 +1957,23 @@ def shape_external_cad_volume_evidence_package_gate(
     }
 
 
-def cst_cad_volume_export_manifest_gate(
+def cad_volume_export_manifest_gate(
     manifest,
     *,
     expected_geometry_id=None,
     expected_export_id=None,
     required_shape_names=(),
 ):
-    """Check CST CAD volume rows before using them in build123d/Cubit crosschecks.
+    """Check external CAD volume rows before using them in build123d/Cubit crosschecks.
 
-    CST CAD/solid volume exports are useful as an external-CAD source for
-    ``shape_volume_crosscheck_summary``, but only after source, identity, unit,
-    and body names are explicit.  This gate returns normalized metre-cubed rows
-    that can be passed on as a ``cst_import`` measured set.
+    External CAD/solid volume exports are useful as an external-CAD source for
+    ``shape_volume_crosscheck_summary``, but only after source tool, identity,
+    unit, and body names are explicit.  This gate returns normalized metre-cubed
+    rows that can be passed on as an ``external_cad`` measured set.
     """
 
     data = dict(manifest)
+    source_tool = str(data.get("source_tool") or "").strip() or None
     rows = list(data.get("volume_rows") or data.get("rows") or data.get("cad_volume_rows") or [])
     if not rows:
         raise ValueError("manifest must include volume_rows/rows")
@@ -2033,7 +2034,7 @@ def cst_cad_volume_export_manifest_gate(
                 "volume": volume_m3,
                 "volume_m3": volume_m3,
                 "source_unit": row_unit,
-                "source_tool": "CST",
+                "source_tool": source_tool,
                 "row": index,
             }
         )
@@ -2042,13 +2043,12 @@ def cst_cad_volume_export_manifest_gate(
     duplicate_names = sorted(name for name, count in Counter(names).items() if count > 1)
     required = [_norm(name) for name in required_shape_names if _norm(name)]
     missing_required = [name for name in required if name not in set(names)]
-    source_key = str(data.get("source_tool", "")).strip().lower()
     geometry_id = _norm(data.get("geometry_id"))
     export_id = _norm(data.get("export_id"))
     project_id = _norm(data.get("project_id"))
     run_id = _norm(data.get("run_id"))
     checks = {
-        "source_tool_is_cst": "cst" in source_key,
+        "source_tool_recorded": bool(source_tool),
         "manifest_identity_present": bool(project_id and run_id and export_id and geometry_id),
         "expected_geometry_id_matches": expected_geometry_id is None or geometry_id == str(expected_geometry_id),
         "expected_export_id_matches": expected_export_id is None or export_id == str(expected_export_id),
@@ -2062,7 +2062,7 @@ def cst_cad_volume_export_manifest_gate(
     }
     issues = [name for name, ok in checks.items() if not ok]
     return {
-        "policy": "cst_cad_volume_export_manifest_gate",
+        "policy": "cad_volume_export_manifest_gate",
         "status": "ok" if not issues else "needs_attention",
         "project_id": project_id,
         "run_id": run_id,
@@ -2082,7 +2082,7 @@ def cst_cad_volume_export_manifest_gate(
         "checks": checks,
         "issues": issues,
         "notes": [
-            "Use normalized_rows as the CST measured set for shape_volume_crosscheck_summary.",
+            "Use normalized_rows as the external_cad measured set for shape_volume_crosscheck_summary.",
             "Volume is a CAD handoff gate; solver-ready status still needs mesh, ports, or physics-specific manifests.",
         ],
     }
@@ -2180,7 +2180,7 @@ def shape_name_identity_gate(reference_rows, measured_rows, measured_label="meas
         "status": "ok" if all(checks.values()) else "needs_attention",
         "version_note": (
             "Use this before volume/area/bbox gates for multi-body build123d "
-            "STEP round trips through Cubit, CST, or another CAD kernel."
+            "STEP round trips through Cubit or another CAD kernel."
         ),
     }
 
@@ -2274,7 +2274,7 @@ def shape_role_metadata_gate(
         "version_note": (
             "Run this after shape_name_identity_gate and before meshing so "
             "build123d bodies retain solver role/material intent across STEP, "
-            "Cubit, CST, or Netgen handoff."
+            "Cubit, external CAD, or Netgen handoff."
         ),
     }
 
@@ -6096,7 +6096,7 @@ def shape_mass_property_crosscheck_summary(
     Use it when the external CAD kernel can report at least ``name``,
     ``volume`` and ``area`` rows, and optionally a ``bounding_box`` compatible
     with :func:`shape_measurement_row`.  It is intended for build123d -> STEP
-    round trips through Cubit, CST, or another CAD kernel before meshing or
+    round trips through Cubit or another CAD kernel before meshing or
     solver setup.
     """
 
@@ -9822,7 +9822,7 @@ def shape_cad_handoff_manifest_gate(
     """Check the final build123d CAD handoff manifest before meshing/solver work.
 
     build123d is the geometry authoring lane.  Before a shape package is handed
-    to Cubit, CST, or a solver notebook, keep the build123d mass-property rows,
+    to Cubit, another CAD kernel, or a solver notebook, keep the build123d mass-property rows,
     exported file list, external CAD volume check, and optional Cubit package
     handoff gates together.  This prevents a good volume row from travelling
     with the wrong STEP file, stale mesh-quality package, or stale mixed solver
@@ -10317,11 +10317,11 @@ def shape_cad_handoff_manifest_gate(
         "checks": checks,
         "issues": issues,
         "notes": [
-            "Use this as the last build123d-side preflight before Cubit/CST/solver notebooks consume CAD exports.",
+            "Use this as the last build123d-side preflight before Cubit/external-CAD/solver notebooks consume CAD exports.",
             "Volume is the common CAD currency, but the manifest must also keep area, bbox, file identity, and downstream package gates together.",
             "When a STEP or manifest package is consumed downstream, bind the CAD output artifact id, digest, and path explicitly.",
             "Bind the CAD observable id/family too, so volume/area/bbox manifests are not confused with mesh, field, or solver-ready observables.",
-            "Bind length/area/volume units and mass-property measurement convention so Cubit/CST/build123d volume cross-checks cannot mix model-unit, mm, and SI interpretations.",
+            "Bind length/area/volume units and mass-property measurement convention so Cubit/external-CAD/build123d volume cross-checks cannot mix model-unit, mm, and SI interpretations.",
             "Bind the mass-property postprocess-row convention schema so volume/area/bbox rows cannot silently switch selected solids, compound aggregation, or objective reduction semantics.",
             "Bind the mass-property component-basis schema so volume, area, bbox, center, and derived components cannot be reinterpreted as one scalar value.",
             "When a Cubit mixed route is requested, bind the Cubit solver-route handoff too so pyramid transition cells cannot be silently tetized downstream.",
@@ -11060,7 +11060,7 @@ def mounting_plate_boss_reference_row(
     The geometry is a centered rectangular plate with a cylindrical boss on
     its top face, one central through-hole through plate and boss, and four
     corner holes through the plate only.  It is a compact CAD-kernel
-    round-trip gate for build123d -> STEP -> Cubit/CST volume checks.
+    round-trip gate for build123d -> STEP -> Cubit/external-CAD volume checks.
     """
 
     base_x = float(base_x)
@@ -11444,7 +11444,7 @@ def three_phase_busbar_snubber_plate_reference_row(
     The body is a rectangular busbar plate, three raised phase terminal tabs,
     two raised snubber/component pads, and four mounting holes through the base
     only.  It is intentionally decomposed into readable terms for public
-    motor-drive CAD validation before STEP handoff to Cubit/CST or downstream
+    motor-drive CAD validation before STEP handoff to Cubit/external CAD or downstream
     meshing.
     """
 

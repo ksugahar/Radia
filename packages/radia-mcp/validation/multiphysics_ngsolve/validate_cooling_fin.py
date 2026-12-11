@@ -2,8 +2,7 @@ r"""Straight cooling fin (extended surface) -- regression test (#47).
 
 Thin fin, base dT_base, convective (h) faces, adiabatic tip: dT(x)=dT_base cosh(m(L-x))/cosh(mL),
 m=sqrt(2h/(kt)), efficiency eta=tanh(mL)/(mL). radia's Robin heat solver with a base Dirichlet
-reproduces the profile, tip and efficiency; the 1-D fin closed form is the tool-independent gate
-(a reference commercial FE code matches to ~0.14% live, recorded internally). The
+reproduces the profile, tip and efficiency; the 1-D fin closed form is the tool-independent gate. The
 conduction-convection / heat-sink block; generalises the convective slab (#44)."""
 import math
 import os

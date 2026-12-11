@@ -188,7 +188,7 @@ def test_sparameter_group_delay_summary_unwraps_touchstone_like_phase():
     assert summary["max_rel_error"] < 1.0e-12
 
 
-def test_continuous_loop_slot47_cst_touchstone_delay_line_contract():
+def test_continuous_loop_slot47_touchstone_delay_line_contract():
     tau = 1.75e-9
     freqs = [1.8e9, 1.9e9, 2.0e9, 2.1e9, 2.2e9]
     s11 = 0.02 + 0.0j

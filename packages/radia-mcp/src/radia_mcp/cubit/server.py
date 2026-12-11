@@ -1617,7 +1617,7 @@ def cubit_forum_tips(topic: str = "all") -> str:
 	        "sweep_tips"           - Transform translate, copy mesh, interval matching
 	        "parallel_meshing"     - HPC tetmesher, multiprocessing pattern
 	        "python_api"           - Entity names, connectivity, batch mode, STL engine
-	        "export_tips"          - Abaqus parts, Exodus sizing, LS-DYNA
+	        "export_tips"          - Solver-deck export: node/side sets, parts
 	        "geometry_healing"     - STEP/STL import, heal, stitch, bounding voids
 	        "sculpt_workflow"      - Sculpt setup, command-line, capture, HEX27
 	        "boundary_layer"       - BL setup, reversal nodes fix, composite surface
@@ -3044,7 +3044,6 @@ def cubit_suggest_next(goal: str = "mesh") -> str:
 		if not any_mesh:
 			add("mesh volume all", "No mesh yet — create one before export.")
 		add('cubit_export_vol(journal, "<path>.vol", order=2)', "Checked curved Netgen .vol (the only Cubit export route output).")
-		add('export abaqus "<path>.inp" overwrite', "Abaqus .inp for FEM.")
 		add('export genesis "<path>.g" overwrite', "Exodus .g for Sierra / Netgen pipelines.")
 		add('export step "<path>.step" overwrite', "Geometry-only STEP (for round-trip CAD).")
 	elif g == "inspect":
@@ -3372,7 +3371,7 @@ def cubit_examples(query: str, limit: int = 3,
 	Sources searched (all unioned, tf-idf ranked together):
 	  1. **Coreform forum** (Discourse): 15 seed queries (tutorial,
 	     hex meshing, sweep, boundary layer, thin shell, quality,
-	     refinement, abaqus, high-order, polyhedron, multi-sweep,
+	     refinement, solver deck export, high-order, polyhedron, multi-sweep,
 	     imprint/merge, webcut, export, journal)
 	  2. **Local lab archive**: `public-safe curated corpus` (~145 .jou/.py
 	     across years of research projects — twisted wire, claw-pole

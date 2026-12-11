@@ -1517,23 +1517,23 @@ def test_parallel_wire_force_result_package_gate_tracks_ampere_sign_and_units():
     assert torque_integral["checks"]["block_integral_types_are_force_xy"] is False
     assert torque_integral["checks"]["block_integral_types_exclude_torque"] is False
 
-    elf_pair = parallel_wire_lorentz_force_summary(5.0, 8.0, 0.02)
-    elf_helper_row = {
+    ref_pair = parallel_wire_lorentz_force_summary(5.0, 8.0, 0.02)
+    ref_helper_row = {
         "model_id": "slot190_parallel_wire_analytic_reference",
         "operating_point_id": "I1_5A_I2_8A_d_20mm",
-        "source_tool": "ELF/MAGIC",
+        "source_tool": "integral_method_reference",
         "source_function": "two_line_current_force_per_length",
         "current1_A": 5.0,
         "current2_A": 8.0,
         "separation_m": 0.02,
         "force_units": "N/m",
-        "radial_force_on_wire2_N_per_m": -elf_pair["force_magnitude_per_length_N_per_m"],
+        "radial_force_on_wire2_N_per_m": -ref_pair["force_magnitude_per_length_N_per_m"],
         "interaction": "attraction",
     }
-    elf_gate = parallel_wire_force_result_package_gate(elf_helper_row)
-    assert elf_gate["status"] == "ok"
-    assert elf_gate["source_tool"] == "ELF/MAGIC"
-    assert elf_gate["source_function"] == "two_line_current_force_per_length"
+    ref_gate = parallel_wire_force_result_package_gate(ref_helper_row)
+    assert ref_gate["status"] == "ok"
+    assert ref_gate["source_tool"] == "integral_method_reference"
+    assert ref_gate["source_function"] == "two_line_current_force_per_length"
 
 
 def test_magnetic_field_probe_result_package_gate_binds_solution_point_and_output():

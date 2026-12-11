@@ -6,7 +6,7 @@ from radia_mcp.radia_ngsolve.conversion_recovery import (
 
 
 def test_classify_converted_geometry_keeps_stub_honest():
-    stub = classify_converted_geometry("mph_stub")
+    stub = classify_converted_geometry("vendor_project_stub")
     assert stub["is_stub"] is True
     assert stub["requires_geometry_rebuild"] is True
     assert stub["solver_ready"] is False
@@ -33,9 +33,9 @@ def test_converted_model_recovery_summary_counts_stubs_and_open_lanes():
     summary = converted_model_recovery_summary(
         [
             {
-                "tool_slot": "COMSOL",
+                "tool_slot": "solver-a",
                 "pass": True,
-                "geometry_kind": "mph_stub",
+                "geometry_kind": "vendor_project_stub",
                 "learning_lanes": {"public": "verified", "source_tool": "verified"},
             },
             {
@@ -56,6 +56,6 @@ def test_converted_model_recovery_summary_counts_stubs_and_open_lanes():
 
     assert summary["status"] == "needs_attention"
     assert summary["all_passed"] is True
-    assert summary["stub_geometry_tools"] == ["COMSOL"]
+    assert summary["stub_geometry_tools"] == ["solver-a"]
     assert summary["open_learning_lane_tools"] == ["FEMM"]
     assert summary["ready_for_reuse_count"] == 1

@@ -164,8 +164,8 @@ HISTORY = r"""
 ## Sugahara lab specific lineage
 
 ```
-- ELF_MAGIC (1980s-2000s, lab predecessor of Radia)
-  └── 02_mmm_surface_charge/lab_predecessor_ELF_MAGIC/
+- Commercial integral-method code (1980s-2000s, lab predecessor of Radia)
+  └── 02_mmm_surface_charge/
 - Ishibashi group (Tohoku) — eddy current BEM with SIBC
   └── 03_bem_eddy_current/ishibashi/
 - Hitachi/Koizumi — VIE with edge elements for nonlinear+eddy

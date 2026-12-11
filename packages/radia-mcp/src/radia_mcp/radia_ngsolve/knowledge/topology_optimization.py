@@ -1618,7 +1618,7 @@ paper) — only the surrogate L2 cost.
     -div(nu(|grad u|) grad u) = Ji + div(M) with measured BH curve maps
     directly to NGSolve H1(mesh, dirichlet='outer') + Newton-coupled
     GridFunction.  BH curve goes through radia.NonlinearMaterial(table=...) or a C^1 spline.
-    2D approximation (Bz alone) = FEMM/ELF 2D-planar regime.  In NGSolve
+    2D approximation (Bz alone) = FEMM 2D-planar regime.  In NGSolve
     this is the SCALAR A_z formulation on a triangular mesh.
 
 (b) ADJOINT SOLVE:

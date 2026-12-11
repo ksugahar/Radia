@@ -1265,7 +1265,7 @@ for two reasons:
 1. It is the conceptual underpinning of PEEC (PEEC = TLM with
    lumped-element nodes obtained from partial inductance / capacitance
    integrals, no distributed wave propagation).
-2. Vendor EMC tools (CST Microwave Studio, IMST EMPIRE) use TLM as
+2. Some commercial EMC tools use TLM as
    their core 3D EM solver; understanding TLM helps in interpreting
    their results.
 
@@ -1326,7 +1326,7 @@ frequency-dependent winding loss P(f).
 ## Implementation specifics
 
 Rosskopf uses:
-- FEM solver: COMSOL or ANSYS Maxwell 3D for Stage 1
+- FEM solver: a commercial FE code for Stage 1
 - PEEC solver: custom in-house code (Erlangen Fraunhofer IISB) for
   Stage 2, with the partial inductance / capacitance matrices
   precomputed once per Litz cross-section template
@@ -1386,12 +1386,12 @@ frequency.
 
 For the lab's typical 1 kHz - 1 MHz band:
 
-| Instrument            | Use                                  | Lab unit               |
-|-----------------------|--------------------------------------|------------------------|
-| LCR meter             | 1 kHz - 1 MHz impedance              | HP 4284A, Keysight E4980A |
-| Impedance analyzer    | 100 Hz - 100 MHz Z spectrum          | HP 4194A, Keysight E4990A |
-| Network analyzer + ZA | up to 1 GHz with ZA fixture          | Keysight E5061B + 16047 |
-| 4-wire ohm-meter      | DC R reference                       | Keithley 2750, Yokogawa GP10 |
+| Instrument            | Use                                  | Lab unit                    |
+|-----------------------|--------------------------------------|-----------------------------|
+| LCR meter             | 1 kHz - 1 MHz impedance              | precision benchtop LCR meter |
+| Impedance analyzer    | 100 Hz - 100 MHz Z spectrum          | benchtop impedance analyzer  |
+| Network analyzer + ZA | up to 1 GHz with ZA fixture          | VNA with impedance fixture   |
+| 4-wire ohm-meter      | DC R reference                       | 4-wire DMM / data logger     |
 
 ## Sample preparation
 
@@ -1463,8 +1463,6 @@ validating any analytical / numerical model.
 
 - IEEE Std 389-1990, "IEEE Recommended Practice for Testing
   Electronics Transformers and Inductors".
-- Keysight Application Note 1369-1, "Impedance Measurement Handbook,
-  6th Edition", 2020.
 - IEC 60404-6, "Magnetic materials -- Part 6: Methods of measurement
   of the magnetic properties of magnetically soft metallic and
   powder materials at frequencies in the range 20 Hz to 100 kHz by

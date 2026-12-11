@@ -40,7 +40,7 @@ from .large_scale_special_knowledge import get_large_scale_special_knowledge
 from .ngsolve_hierarchy_knowledge import get_ngsolve_hierarchy_knowledge
 from .xfem_em_hiruma_knowledge import get_em_xfem_knowledge
 # Non-conforming mesh coupling (mortar / Nitsche / FETI-DP / DG /
-# HFSS Mesh Fusion analogs).  2026-05-26: distilled from
+# multi-mesh part coupling).  2026-05-26: distilled from
 # public-safe curated corpus (33 PDFs across 6 subfolders).
 from .nonconforming_mesh_coupling_knowledge import (
     get_nonconforming_mesh_coupling_documentation,
@@ -673,13 +673,14 @@ def fem_large_scale_special(topic: str = "large_scale") -> str:
 def fem_nonconforming_mesh_coupling(topic: str = "overview") -> str:
     """
     Non-conforming mesh coupling: mortar / Nitsche / FETI-DP / BDDC / DG /
-    HFSS Mesh Fusion analogs in NGSolve.
+    multi-mesh part coupling in NGSolve.
 
     Distilled from 33 PDFs across 6 subfolders at
     public-safe curated corpus (Sugahara Lab curated).
 
     Independent meshing of multiple regions coupled weakly at the
-    interface -- the academic foundation for Ansys HFSS Mesh Fusion.
+    interface -- the academic foundation for multi-mesh part coupling in
+    commercial RF solvers.
     Distinct from XFEM (single mesh + trial enrichment, see
     fem_xfem_em_hiruma).
 
@@ -699,9 +700,10 @@ def fem_nonconforming_mesh_coupling(topic: str = "overview") -> str:
             "dg"                - Discontinuous Galerkin as mesh-
                                   coupling (Arnold-Brezzi-Cockburn-
                                   Marini 2002)
-            "hfss_mesh_fusion"  - Ansys product + academic analogs
-                                  (Zhang-Liang 2015/2020 transfinite
-                                  mortar)
+            "multi_mesh_parts"  - Independently meshed parts glued at
+                                  non-matching interfaces; academic
+                                  analogs (Zhang-Liang 2015/2020
+                                  transfinite mortar)
             "ngsolve_recipe"    - Concrete NGSolve code: H1 mortar /
                                   Nitsche / HCurl Maxwell mortar
             "em_applications"   - EM-specific: rotor-stator, harmonic
@@ -713,8 +715,8 @@ def fem_nonconforming_mesh_coupling(topic: str = "overview") -> str:
             "bibliography"      - 33-PDF catalog organized by subfolder
             "all"               - Everything (~30 KB)
 
-    Aliases: feti_dp/bddc -> feti_bddc, hfss/mesh_fusion ->
-             hfss_mesh_fusion, ngsolve/recipe -> ngsolve_recipe,
+    Aliases: feti_dp/bddc -> feti_bddc, multi_mesh ->
+             multi_mesh_parts, ngsolve/recipe -> ngsolve_recipe,
              em/applications -> em_applications, lab/scenarios ->
              lab_scenarios, bib/papers -> bibliography.
     """
@@ -731,7 +733,7 @@ def fem_equivalence_source(topic: str = "overview") -> str:
     and "replay" it via the Stratton-Chu surface integral to
         (a) probe the exterior field at any external point, or
         (b) re-radiate as a source in a downstream simulation
-            (ngsolve.bem, Radia rad.Field, external MoM via Nastran
+            (ngsolve.bem, Radia rad.Field, external MoM via a bulk-data
             Near_Field_Area_*.dat).
 
     Production: ``radia.equivalence_source.NearFieldSource`` with C++

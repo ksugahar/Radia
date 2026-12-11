@@ -381,7 +381,7 @@ def build123d_mass_property_crosscheck(
     Use this stronger gate when the external CAD kernel can report rows shaped
     like ``{"name": "...", "volume": 1.0, "area": 6.0, "bounding_box": ...}``.
     It keeps volume, surface area, and optional bounding-box checks together for
-    build123d -> STEP -> Cubit/CST/external-CAD round trips.
+    build123d -> STEP -> Cubit/external-CAD round trips.
     """
 
     try:
@@ -497,7 +497,7 @@ def build123d_cad_route_source_contract(
     ``mesh_route``.  ``external_crosscheck_summary_json`` is the JSON output of
     ``build123d_volume_crosscheck`` or ``build123d_mass_property_crosscheck``.
     Optionally pass ``required_source_groups_json`` as e.g.
-    ``[["cubit", "coreform_cubit"], ["external_cad", "cst_import"]]``.
+    ``[["cubit", "coreform_cubit"], ["external_cad"]]``.
     Pass ``required_metadata_fields_json`` as e.g.
     ``["recipe_id", "cad_kernel", "cad_kernel_version", "script_path", "export_id"]``
     when solver-ready promotion must bind CAD values to authoring provenance.

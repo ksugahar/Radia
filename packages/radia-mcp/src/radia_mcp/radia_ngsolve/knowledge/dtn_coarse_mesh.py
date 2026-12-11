@@ -1974,7 +1974,7 @@ mu/eps/sigma/sigma* (metric ratio g'/g) -- so a radiating field's outgoing energ
 centre, and the radiation/absorbing condition is imposed THERE. The 2024 paper places a spherical
 Maxwellian PML at the centre (eps'=mu'=(1-0.2j)a^2/r'^2), excising a tiny ball at rho=0 (singular
 image of infinity) and putting the absorber far in physical space (8 m at lambda=3 m) so a simple
-plane-wave (377 ohm) PML suffices; validated vs analytic Hertzian dipole and FEKO MoM.
+plane-wave (377 ohm) PML suffices; validated vs analytic Hertzian dipole and a commercial MoM solver.
 THE SURFACE-IMPEDANCE EXTENSION (what the user asked: "derive SIBC/radiation-BC Kelvin; a sphere
 needs HOIBC"): instead of a volumetric PML, impose on the small inner sphere (image of a far sphere
 r=b) an IMPEDANCE reproducing the exterior radiation DtN. On a sphere the exact radiation DtN per
@@ -2571,7 +2571,7 @@ HIGH-FREQUENCY IABC RE-EXAMINED -- and a CORRECTION to act7_15_iabc_timedomain_c
  DIFFUSION = passive sqrt(s) SIBC, Foster-realizable (act6_12_iabc_diffusion_timedomain, clean); HIGH-FREQ WAVE IABC = hard
  (non-passive optimal materials, act7_19_highfreq_iabc_revisited). BOUNDARY: act7_19_highfreq_iabc_revisited ports only the published analytic method
  (Meeker 2013/2014; Sugahara PIERS 2016) and re-derives the materials; it does NOT read or embed the
- internal Femtet-folder optimization tables.
+ internal lab optimization tables.
 
 WIDEBAND high-frequency IABC via WLS + width -- RESOLVES the act7_19_highfreq_iabc_revisited obstruction (act7_16_wideband_iabc, VERIFIED
 2026-06-15; user: "build it with WLS; the IABC width can be controlled -> wideband?"). act7_19_highfreq_iabc_revisited showed

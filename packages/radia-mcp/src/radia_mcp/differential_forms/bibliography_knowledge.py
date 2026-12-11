@@ -283,7 +283,7 @@ Relevance: The canonical "Kameari's nodal force method" for
 field is discretized on edges (Whitney 1-forms).  Method (7) in
 the unified table in `forces('force_methods')`.
 
-Used in: Radia / NGSolve / FEMTET / and most modern edge-element
+Used in: Radia / NGSolve and most modern edge-element
 based magnetic FEM codes.
 
 Informs: forces.force_methods (Kameari's local force method).

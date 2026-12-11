@@ -207,5 +207,5 @@ If you use the curated recipe bundle or describe this pipeline:
   geometric embedding (BREP feature vector) so similarity matches
   finer-grained shape classes.
 - **Per-solver curation**: split bundles by downstream solver
-  (radia / ngsolve / Abaqus) since recipe quality depends
+  (radia / ngsolve / a commercial structural code) since recipe quality depends
   on what the mesh feeds.

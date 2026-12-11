@@ -4,13 +4,13 @@ for electromagnetic FEM — knowledge module for radia_mcp.fem.
 Source folder (Sugahara Lab curated, 33+ PDFs, 6 subcategories):
     public-safe curated corpus
 
-The folder organizes literature for the "HFSS Mesh Fusion"-style problem:
+The folder organizes literature for the multi-mesh part-coupling problem:
 how to independently mesh multiple regions of an EM model and couple
 them weakly at non-matching interfaces, instead of forcing one global
 conformal mesh.
 
 User motivation (2026-05-25):
-> HFSS Mesh Fusion を見て XFEM と混同したのを契機に、XFEM (single mesh +
+> 商用RFソルバーのマルチメッシュ機能を見て XFEM と混同したのを契機に、XFEM (single mesh +
 > trial-space enrichment) とは別系統の multi-mesh + interface coupling
 > 技術を体系的に勉強したい。
 
@@ -19,7 +19,7 @@ KEY DISAMBIGUATION — two senses of "nonconforming":
 | Meaning | Description | Examples |
 |---|---|---|
 | **Nonconforming FE element** | Within a SINGLE mesh, H¹-conformity (continuity at element boundaries) is relaxed | Crouzeix-Raviart 1973, Wilson 1973, MITC plate |
-| **Nonconforming / non-matching mesh** | Multiple SEPARATE meshes, coupled weakly at interfaces (meshes are not aligned at the interface) | Mortar, FETI-DP, BDDC, HFSS Mesh Fusion |
+| **Nonconforming / non-matching mesh** | Multiple SEPARATE meshes, coupled weakly at interfaces (meshes are not aligned at the interface) | Mortar, FETI-DP, BDDC, multi-mesh part coupling |
 
 This module is about the **second** meaning (mesh-coupling).  XFEM
 (trial-space enrichment within a single mesh) is a separate lineage —
@@ -36,8 +36,9 @@ public-safe curated corpus
   00_overview/                  4 PDFs   Concept introduction, mixed FE
   01_mortar_nitsche/           12 PDFs   Mortar + Nitsche-type coupling
   02_FETI_DP_BDDC/              9 PDFs   FETI-DP / BDDC / IETI substructuring
-  03_HFSS_mesh_fusion/          2 PDFs   Sliding mesh, transfinite mortar
-                                          (academic analogs of HFSS Mesh Fusion)
+  03_*/                         2 PDFs   Sliding mesh, transfinite mortar
+                                          (academic analogs of multi-mesh
+                                          part coupling)
   04_DG_methods/                4 PDFs   Discontinuous Galerkin (mesh-coupling
                                           flavored)
   05_em_applications/          13 PDFs   EM-specific applications (eddy current,
@@ -329,28 +330,29 @@ problems; more often used for hyperbolic CFD).
 """
 
 
-_HFSS_MESH_FUSION = r"""
-# HFSS Mesh Fusion — Ansys's product + academic analogs
+_MULTI_MESH_PARTS = r"""
+# Multi-mesh part coupling — commercial workflow pattern + academic analogs
 
-Ansys HFSS Mesh Fusion (commercial, ~2018+) is the technique behind
-the user's original motivation question.  Industrial workflow:
+Commercial RF solvers (~2018+) offer multi-mesh part coupling, the
+technique behind the user's original motivation question.  Industrial
+workflow:
 
-1. User selects "parts" of an HFSS model (e.g. PCB, package, antenna
+1. User selects "parts" of a model (e.g. PCB, package, antenna
    region, housing)
-2. Each part is meshed INDEPENDENTLY by HFSS's adaptive mesh refiner
+2. Each part is meshed INDEPENDENTLY by an adaptive mesh refiner
    (each with its own driven-frequency criterion)
-3. At the interface between parts, HFSS uses a non-conforming
-   coupling scheme to glue the solutions
-4. Iterative refinement: HFSS can ADD elements per-part based on
+3. At the interface between parts, a non-conforming coupling scheme
+   glues the solutions
+4. Iterative refinement: elements are ADDED per-part based on
    per-part error indicators
 
-Public information on the math underneath is limited (Ansys
-proprietary).  Best-guess based on the academic literature:
+Public information on the math underneath is limited (proprietary).
+Best-guess based on the academic literature:
 - Likely TFI (transfinite interpolation) mortar on the interface
 - Adaptive p-enrichment per part
 - Reduced-basis methods for fast frequency sweep
 
-## Academic analogs (no public Ansys disclosure)
+## Academic analogs (no public vendor disclosure)
 
 Zhang-Liang 2015 (arXiv 1503.02198), "High-Order Curved Sliding-Mesh
 Spectral-Difference":
@@ -363,7 +365,7 @@ Curved Sliding":
 - Mortar projection between curved nonconforming meshes
 - Dynamic = mortar updates as one mesh slides relative to the other
 - Provably conservative, optimal-rate convergence
-- Closest published academic analog of HFSS Mesh Fusion sliding
+- Closest published academic analog of multi-mesh part sliding
 
 EM-specific analog: Lee-Volakis "Multimesh techniques in FE analysis"
 is often cited as the academic predecessor.  Exact citation not yet
@@ -382,7 +384,7 @@ NGSolve has all the building blocks:
 
 See `ngsolve_recipe` topic for a concrete code skeleton.
 
-For an actual lab production analog of HFSS Mesh Fusion, the right
+For an actual lab production analog of multi-mesh part coupling, the right
 NGSolve recipe is:
 1. Use mortar (provably convergent + well-understood for EM, per
    Buffa-Maday-Rapetti lineage)
@@ -653,8 +655,8 @@ Reference: De Gersem-Hameyer 2002 multi-conductor FE eddy current.
 Status: lab doesn't do PCB EM analysis (validation runtime Cubit/NGSolve workflow
 is mostly motor / IH / accelerator / WPT).
 
-If/when needed: mortar PCB-vs-air is the canonical HFSS Mesh Fusion
-use case.
+If/when needed: mortar PCB-vs-air is the canonical multi-mesh part
+coupling use case.
 
 ## 4. Moving boundary in IH (phase change / billet sliding)
 
@@ -723,7 +725,7 @@ All PDFs at public-safe curated corpus
 - Lee-Park-Park 2020 — Dual Iterative Substructuring with Small Penalty
 - Unified Non-Overlapping Robin-Schwarz with Cross Points (2022)
 
-## 03_HFSS_mesh_fusion (2)
+## 03 multi-mesh part coupling (2)
 - Zhang-Liang 2015 — High-Order Curved Sliding-Mesh Spectral-Difference
 - Zhang-Liang 2020 — Dynamic Transfinite Mortar Curved Sliding
 
@@ -751,12 +753,11 @@ IEEE TMag:
 - Koch-De Gersem-Weiland 2009 — Magnetostatic Hybrid FE-SE
 - De Gersem 2010 — Combined SE-FE Magnetic Brake
 
-## Pending acquisition (priority Top 5)
+## Pending acquisition (priority order)
 1. Bernardi-Maday-Patera 1994 — Mortar original (book chapter)
 2. Farhat-Roux 1991 (IJNME) — FETI original
 3. Dohrmann 2003 (SIAM JSC) — BDDC original
-4. Lee-Volakis — HFSS Mesh Fusion academic precursor (citation unclear)
-5. Ansys HFSS Mesh Fusion product white paper (Ansys customer portal)
+4. Lee-Volakis — multi-mesh FE academic precursor (citation unclear)
 """
 
 
@@ -769,9 +770,8 @@ _TOPICS = {
     "feti_dp": _FETI_BDDC,
     "bddc": _FETI_BDDC,
     "dg": _DG,
-    "hfss_mesh_fusion": _HFSS_MESH_FUSION,
-    "hfss": _HFSS_MESH_FUSION,
-    "mesh_fusion": _HFSS_MESH_FUSION,
+    "multi_mesh_parts": _MULTI_MESH_PARTS,
+    "multi_mesh": _MULTI_MESH_PARTS,
     "ngsolve_recipe": _NGSOLVE_RECIPE,
     "ngsolve": _NGSOLVE_RECIPE,
     "recipe": _NGSOLVE_RECIPE,
@@ -796,7 +796,7 @@ def get_nonconforming_mesh_coupling_documentation(topic: str = "overview") -> st
         "nitsche"           - Penalty-based (Nitsche 1971, Becker-Hansbo-Stenberg)
         "feti_bddc"         - Iterative substructuring (Farhat, Dohrmann)
         "dg"                - Discontinuous Galerkin as mesh-coupling
-        "hfss_mesh_fusion"  - Ansys product + academic analogs (Zhang-Liang)
+        "multi_mesh_parts"  - Multi-mesh part coupling + academic analogs (Zhang-Liang)
         "ngsolve_recipe"    - Concrete NGSolve mortar/Nitsche code
         "em_applications"   - EM-specific (rotor-stator, harmonic, magnetic brake)
         "lab_scenarios"     - Sugahara Lab adoption priority + scenarios
@@ -808,7 +808,7 @@ def get_nonconforming_mesh_coupling_documentation(topic: str = "overview") -> st
         parts = ["# Non-conforming mesh coupling for EM FEM", "", _FOLDER_LAYOUT]
         seen = set()
         for k in ("overview", "mortar", "nitsche", "feti_bddc", "dg",
-                   "hfss_mesh_fusion", "ngsolve_recipe", "em_applications",
+                   "multi_mesh_parts", "ngsolve_recipe", "em_applications",
                    "lab_scenarios", "bibliography"):
             if id(_TOPICS[k]) not in seen:
                 seen.add(id(_TOPICS[k]))
@@ -817,5 +817,5 @@ def get_nonconforming_mesh_coupling_documentation(topic: str = "overview") -> st
     if t in _TOPICS:
         return _TOPICS[t]
     return (f"Unknown topic: {topic!r}. Use 'overview', 'mortar', 'nitsche', "
-            f"'feti_bddc', 'dg', 'hfss_mesh_fusion', 'ngsolve_recipe', "
+            f"'feti_bddc', 'dg', 'multi_mesh_parts', 'ngsolve_recipe', "
             f"'em_applications', 'lab_scenarios', 'bibliography', or 'all'.")

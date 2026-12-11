@@ -195,7 +195,7 @@ EXODUS_DATA_MODEL = """
 Cubit is built on the Exodus II mesh format (developed by Sandia, open
 source, on GitHub as part of the CCAs project). Understanding how
 blocks, sidesets, and nodesets differ is essential when exporting to
-Abaqus, Ansys, OpenFOAM, or the validation runtime Radia + NGSolve stack.
+a commercial FE code, OpenFOAM, or the validation runtime Radia + NGSolve stack.
 
 ## Quick reference
 
@@ -208,8 +208,8 @@ Abaqus, Ansys, OpenFOAM, or the validation runtime Radia + NGSolve stack.
 ## Block: materials and element formulation
 
 A block is the coarsest grouping - a set of elements that share a
-material or element formulation. In Abaqus, blocks map to `*SOLID
-SECTION`. In Ansys, they map to MAT / TYPE. In Radia's mesh export,
+material or element formulation. In solver decks, blocks map to
+section / material cards. In Radia's mesh export,
 blocks are the ONLY entity translated to the `.vol` file.
 
 ```python
@@ -286,7 +286,7 @@ If you need boundary conditions in the downstream solver:
 
 - For **NGSolve**: name the *OCC faces* before meshing, not sidesets.
   See `cubit_docs topic=netgen` for the `set_name_for_occ_face` workflow.
-- For **Abaqus**: use plain `export abaqus` etc.,
+- For **other solver decks**: use Cubit's solver-deck exporters,
   which do translate sidesets and nodesets.
 
 See `cubit_docs topic=scripting_blocks_only_policy` for details.

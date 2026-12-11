@@ -2606,7 +2606,7 @@ Do NOT conflate this with the **EM panel (C-type magnet) 1/8 case**:
 that BVP has no source vector; the iron yoke + coil ampere-turns are
 fully octant-symmetric, so the 1/8 reduction is geometric only and
 ships in the EM panel via `panels/samples/em/em_1-8_eighth.jou` +
-`validation_test/panels/golden/em_eighth_mu1000.json` (ELF CEFC 2020 convention
+`validation_test/panels/golden/em_eighth_mu1000.json` (CEFC 2020 convention
 `-x-y+z`, opposite sign pattern from the sphere reductions).
 
 ## Surprise: rho_min sweep up to R (2026-04-26)

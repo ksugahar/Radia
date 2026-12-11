@@ -321,7 +321,7 @@ def farfield_gain_directivity_efficiency_gate(
         eta_rad = P_rad / P_acc,
         G = eta_rad * D,
 
-    where ``D`` is directivity and ``G`` is gain.  CST and other RF solvers can
+    where ``D`` is directivity and ``G`` is gain.  Commercial RF solvers can
     export plausible gain/directivity rows while losing whether the normalization
     was accepted, incident, or radiated power.  This helper is the public,
     solver-independent row gate: it keeps power normalization, dBi conversion,

@@ -18,10 +18,10 @@ from radia_mcp.radia_ngsolve.slot_gates import (
     computed_reference_rows_gate,
     cross_validation_artifact_to_mcp_feedback_gate,
     source_native_seed_queue_gate,
-    cst_abcd_cascade_solver_ready_manifest_gate,
-    cst_export_manifest_solver_ready_gate,
-    cst_result_export_package_gate,
-    cst_touchstone_solver_ready_manifest_gate,
+    abcd_cascade_solver_ready_manifest_gate,
+    rf_export_manifest_solver_ready_gate,
+    rf_result_export_package_gate,
+    touchstone_solver_ready_manifest_gate,
     dq_current_from_gamma_deg,
     dq_torque_table_health,
     dq_to_three_phase_currents,
@@ -257,10 +257,10 @@ def test_touchstone_power_wave_balance_gate_records_basis_and_absorbed_power():
         s22=[0.1, 0.0],
         data_format="MA",
         power_balance_basis="power_waves_unit_incident_port",
-        export_artifact_id="cst_touchstone_export_A",
-        expected_export_artifact_id="cst_touchstone_export_A",
-        result_set_id="cst_resultset_rf_001",
-        expected_result_set_id="cst_resultset_rf_001",
+        export_artifact_id="rf_touchstone_export_A",
+        expected_export_artifact_id="rf_touchstone_export_A",
+        result_set_id="rf_resultset_rf_001",
+        expected_result_set_id="rf_resultset_rf_001",
     )
 
     assert gate["policy"] == "touchstone_power_wave_balance_gate"
@@ -283,10 +283,10 @@ def test_touchstone_power_wave_balance_gate_records_basis_and_absorbed_power():
         s22=[0.1, 0.0],
         data_format="MA",
         power_balance_basis="power_waves_unit_incident_port",
-        export_artifact_id="cst_touchstone_export_A",
-        expected_export_artifact_id="cst_touchstone_export_B",
-        result_set_id="cst_resultset_rf_001",
-        expected_result_set_id="cst_resultset_rf_001",
+        export_artifact_id="rf_touchstone_export_A",
+        expected_export_artifact_id="rf_touchstone_export_B",
+        result_set_id="rf_resultset_rf_001",
+        expected_result_set_id="rf_resultset_rf_001",
     )
     assert stale_export["status"] == "needs_attention"
     assert stale_export["checks"]["expected_export_artifact_id_matches"] is False
@@ -382,7 +382,7 @@ def test_touchstone_port_metadata_gate_freezes_ports_units_and_z0_before_rows():
         "data_format": "MA",
         "frequency_unit": "GHz",
         "reference_impedance_ohm": 50.0,
-        "reference_plane": "cst_port1_port2_deembedded_to_connector_faces",
+        "reference_plane": "rf_port1_port2_deembedded_to_connector_faces",
         "port_mode_basis": "single_ended_power_wave_modes",
     }
     gate = touchstone_port_metadata_gate(
@@ -392,7 +392,7 @@ def test_touchstone_port_metadata_gate_freezes_ports_units_and_z0_before_rows():
         frequency_unit="GHz",
         reference_impedance_ohm=50.0,
         port_order=("P1", "P2"),
-        reference_plane="cst_port1_port2_deembedded_to_connector_faces",
+        reference_plane="rf_port1_port2_deembedded_to_connector_faces",
         port_mode_basis="single_ended_power_wave_modes",
     )
 
@@ -436,7 +436,7 @@ def test_touchstone_port_metadata_gate_freezes_ports_units_and_z0_before_rows():
         data_format="MA",
         frequency_unit="GHz",
         reference_impedance_ohm=50.0,
-        reference_plane="cst_port1_port2_deembedded_to_connector_faces",
+        reference_plane="rf_port1_port2_deembedded_to_connector_faces",
     )
     assert missing_reference_plane["status"] == "needs_attention"
     assert missing_reference_plane["checks"]["reference_plane_recorded"] is False
@@ -558,12 +558,12 @@ def test_farfield_lobe_notebook_handoff_gate_bundles_metadata_and_gain_row():
     assert too_high_gain["checks"]["gain_not_above_directivity"] is False
 
 
-def test_cst_export_manifest_solver_ready_gate_freezes_identity_grid_and_files():
+def test_rf_export_manifest_solver_ready_gate_freezes_identity_grid_and_files():
     manifest = {
         "project_id": "rf_widget_v1",
         "run_id": "run_2p45g_001",
         "export_id": "export_A",
-        "source_tool": "CST Studio Suite",
+        "source_tool": "rf_solver",
         "solver_kind": "frequency_domain",
         "frequency_unit": "Hz",
         "frequency_grid_Hz": [2.40e9, 2.45e9, 2.50e9],
@@ -588,7 +588,7 @@ def test_cst_export_manifest_solver_ready_gate_freezes_identity_grid_and_files()
         ],
     }
 
-    gate = cst_export_manifest_solver_ready_gate(
+    gate = rf_export_manifest_solver_ready_gate(
         manifest,
         expected_project_id="rf_widget_v1",
         expected_run_id="run_2p45g_001",
@@ -598,30 +598,36 @@ def test_cst_export_manifest_solver_ready_gate_freezes_identity_grid_and_files()
     )
 
     assert gate["status"] == "ok"
-    assert gate["policy"] == "cst_export_manifest_solver_ready_gate"
+    assert gate["policy"] == "rf_export_manifest_solver_ready_gate"
     assert gate["checks"]["frequency_grid_strictly_increasing"] is True
     assert gate["checks"]["design_frequency_bracketed"] is True
     assert gate["checks"]["touchstone_metadata_present"] is True
     assert gate["checks"]["farfield_metadata_present"] is True
 
     unbracketed = {**manifest, "frequency_grid_Hz": [2.30e9, 2.35e9, 2.40e9]}
-    unbracketed_gate = cst_export_manifest_solver_ready_gate(unbracketed)
+    unbracketed_gate = rf_export_manifest_solver_ready_gate(unbracketed)
     assert unbracketed_gate["status"] == "needs_attention"
     assert unbracketed_gate["checks"]["design_frequency_bracketed"] is False
 
     missing_touchstone_metadata = {**manifest, "files": [dict(row) for row in manifest["files"]]}
     missing_touchstone_metadata["files"][0].pop("data_format")
-    missing_touchstone_metadata_gate = cst_export_manifest_solver_ready_gate(missing_touchstone_metadata)
+    missing_touchstone_metadata_gate = rf_export_manifest_solver_ready_gate(missing_touchstone_metadata)
     assert missing_touchstone_metadata_gate["status"] == "needs_attention"
     assert missing_touchstone_metadata_gate["checks"]["touchstone_metadata_present"] is False
 
-    wrong_source = {**manifest, "source_tool": "HFSS"}
-    wrong_source_gate = cst_export_manifest_solver_ready_gate(wrong_source)
-    assert wrong_source_gate["status"] == "needs_attention"
-    assert wrong_source_gate["checks"]["source_tool_is_cst"] is False
+    missing_source = {**manifest, "source_tool": ""}
+    missing_source_gate = rf_export_manifest_solver_ready_gate(missing_source)
+    assert missing_source_gate["status"] == "needs_attention"
+    assert missing_source_gate["checks"]["source_tool_recorded"] is False
+
+    mixed_file_source = {**manifest, "files": [dict(row) for row in manifest["files"]]}
+    mixed_file_source["files"][1]["source_tool"] = "other_rf_solver"
+    mixed_file_source_gate = rf_export_manifest_solver_ready_gate(mixed_file_source)
+    assert mixed_file_source_gate["status"] == "needs_attention"
+    assert mixed_file_source_gate["checks"]["file_source_tool_matches_manifest"] is False
 
 
-def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_together():
+def test_rf_result_export_package_gate_keeps_touchstone_and_farfield_rows_together():
     artifacts = [
         {
             "kind": "touchstone_metadata",
@@ -629,7 +635,7 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
             "run_id": "run_2p45g_001",
             "export_id": "export_A",
             "frequency_Hz": 2.45e9,
-            "source_tool": "CST Studio Suite",
+            "source_tool": "rf_solver",
             "path": "slot151_ports.s2p",
             "gate_policy": "touchstone_port_metadata_gate",
             "status": "ok",
@@ -640,7 +646,7 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
             "run_id": "run_2p45g_001",
             "export_id": "export_A",
             "frequency_Hz": 2.45e9,
-            "source_tool": "CST",
+            "source_tool": "rf_solver",
             "path": "slot151_ports_row.json",
             "gate_policy": "touchstone_row_solver_ready_preflight_gate",
             "status": "ok",
@@ -651,7 +657,7 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
             "run_id": "run_2p45g_001",
             "export_id": "export_A",
             "frequency_Hz": 2.45e9,
-            "source_tool": "CST",
+            "source_tool": "rf_solver",
             "path": "slot151_farfield_metadata.json",
             "gate_policy": "farfield_pattern_metadata_gate",
             "status": "ok",
@@ -662,14 +668,14 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
             "run_id": "run_2p45g_001",
             "export_id": "export_A",
             "frequency_Hz": 2.45e9,
-            "source_tool": "CST",
+            "source_tool": "rf_solver",
             "path": "slot151_farfield_lobe.json",
             "gate_policy": "farfield_lobe_notebook_handoff_gate",
             "status": "ok",
         },
     ]
 
-    gate = cst_result_export_package_gate(
+    gate = rf_result_export_package_gate(
         artifacts,
         expected_project_id="rf_widget_v1",
         expected_run_id="run_2p45g_001",
@@ -678,7 +684,7 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
     )
 
     assert gate["status"] == "ok"
-    assert gate["policy"] == "cst_result_export_package_gate"
+    assert gate["policy"] == "rf_result_export_package_gate"
     assert gate["project_ids"] == ["rf_widget_v1"]
     assert gate["run_ids"] == ["run_2p45g_001"]
     assert gate["export_ids"] == ["export_A"]
@@ -686,32 +692,32 @@ def test_cst_result_export_package_gate_keeps_touchstone_and_farfield_rows_toget
 
     stale_export = [dict(row) for row in artifacts]
     stale_export[3]["export_id"] = "export_old"
-    stale_export_gate = cst_result_export_package_gate(stale_export)
+    stale_export_gate = rf_result_export_package_gate(stale_export)
     assert stale_export_gate["status"] == "needs_attention"
     assert stale_export_gate["checks"]["export_ids_unique"] is False
 
     wrong_frequency = [dict(row) for row in artifacts]
     wrong_frequency[2]["frequency_Hz"] = 2.40e9
-    wrong_frequency_gate = cst_result_export_package_gate(wrong_frequency)
+    wrong_frequency_gate = rf_result_export_package_gate(wrong_frequency)
     assert wrong_frequency_gate["status"] == "needs_attention"
     assert wrong_frequency_gate["checks"]["frequencies_match"] is False
 
     wrong_source = [dict(row) for row in artifacts]
     wrong_source[1]["source_tool"] = "FEMM"
-    wrong_source_gate = cst_result_export_package_gate(wrong_source)
+    wrong_source_gate = rf_result_export_package_gate(wrong_source)
     assert wrong_source_gate["status"] == "needs_attention"
-    assert wrong_source_gate["checks"]["source_tool_is_cst"] is False
+    assert wrong_source_gate["checks"]["source_tool_unique"] is False
 
 
-def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_together():
+def test_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_together():
     artifacts = [
         {
             "kind": "port_metadata",
             "project_id": "rf_filter_v2",
             "run_id": "run_s2p_001",
             "export_id": "touchstone_export_B",
-            "touchstone_export_method": "cst_result_tree_touchstone_s2p_export",
-            "source_tool": "CST Studio Suite",
+            "touchstone_export_method": "rf_result_tree_touchstone_s2p_export",
+            "source_tool": "rf_solver",
             "path": "slot167_port_metadata.json",
             "gate_policy": "touchstone_port_metadata_gate",
             "status": "ok",
@@ -721,8 +727,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "data_format": "MA",
             "reference_impedance_ohm": 50.0,
             "port_order": ["P1", "P2"],
-            "reference_plane": "cst_port1_port2_deembedded_to_connector_faces",
-            "reference_plane_geometry_digest": "sha256:cst_slot327_connector_face_plane_geometry_v1",
+            "reference_plane": "rf_port1_port2_deembedded_to_connector_faces",
+            "reference_plane_geometry_digest": "sha256:rf_slot327_connector_face_plane_geometry_v1",
             "port_face_centers_xyz_m": [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]],
             "port_mode_basis": "single_ended_power_wave_modes",
             "incident_wave_convention": "unit_incident_power_wave_per_excited_port",
@@ -730,7 +736,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "frequency_grid_id": "grid_sweep_2p45g_5pts_v2",
             "interpolation_policy": "exact_design_row_no_interpolation",
             "touchstone_file_id": "touchstone_export_B_s2p_sha256_abc123",
-            "touchstone_observable_id": "cst_slot303_s2p_single_ended_sparameter_v1",
+            "touchstone_observable_id": "rf_slot303_s2p_single_ended_sparameter_v1",
             "touchstone_observable_family": "single_ended_sparameter",
             "touchstone_output_artifact_id": "touchstone_export_B_row_002_postprocess_v1",
             "touchstone_output_digest": "sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -747,8 +753,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "project_id": "rf_filter_v2",
             "run_id": "run_s2p_001",
             "export_id": "touchstone_export_B",
-            "touchstone_export_method": "cst_result_tree_touchstone_s2p_export",
-            "source_tool": "CST",
+            "touchstone_export_method": "rf_result_tree_touchstone_s2p_export",
+            "source_tool": "rf_solver",
             "path": "slot167_frequency_grid.json",
             "gate_policy": "touchstone_frequency_grid_interpolation_gate",
             "status": "ok",
@@ -758,8 +764,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "data_format": "MA",
             "reference_impedance_ohm": 50.0,
             "port_order": ["P1", "P2"],
-            "reference_plane": "cst_port1_port2_deembedded_to_connector_faces",
-            "reference_plane_geometry_digest": "sha256:cst_slot327_connector_face_plane_geometry_v1",
+            "reference_plane": "rf_port1_port2_deembedded_to_connector_faces",
+            "reference_plane_geometry_digest": "sha256:rf_slot327_connector_face_plane_geometry_v1",
             "port_face_centers_xyz_m": [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]],
             "port_mode_basis": "single_ended_power_wave_modes",
             "incident_wave_convention": "unit_incident_power_wave_per_excited_port",
@@ -767,7 +773,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "frequency_grid_id": "grid_sweep_2p45g_5pts_v2",
             "interpolation_policy": "exact_design_row_no_interpolation",
             "touchstone_file_id": "touchstone_export_B_s2p_sha256_abc123",
-            "touchstone_observable_id": "cst_slot303_s2p_single_ended_sparameter_v1",
+            "touchstone_observable_id": "rf_slot303_s2p_single_ended_sparameter_v1",
             "touchstone_observable_family": "single_ended_sparameter",
             "touchstone_output_artifact_id": "touchstone_export_B_row_002_postprocess_v1",
             "touchstone_output_digest": "sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -786,8 +792,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "project_id": "rf_filter_v2",
             "run_id": "run_s2p_001",
             "export_id": "touchstone_export_B",
-            "touchstone_export_method": "cst_result_tree_touchstone_s2p_export",
-            "source_tool": "CST",
+            "touchstone_export_method": "rf_result_tree_touchstone_s2p_export",
+            "source_tool": "rf_solver",
             "path": "slot167_design_row.json",
             "gate_policy": "touchstone_row_solver_ready_preflight_gate",
             "status": "ok",
@@ -797,8 +803,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "data_format": "MA",
             "reference_impedance_ohm": 50.0,
             "port_order": ["P1", "P2"],
-            "reference_plane": "cst_port1_port2_deembedded_to_connector_faces",
-            "reference_plane_geometry_digest": "sha256:cst_slot327_connector_face_plane_geometry_v1",
+            "reference_plane": "rf_port1_port2_deembedded_to_connector_faces",
+            "reference_plane_geometry_digest": "sha256:rf_slot327_connector_face_plane_geometry_v1",
             "port_face_centers_xyz_m": [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]],
             "port_mode_basis": "single_ended_power_wave_modes",
             "incident_wave_convention": "unit_incident_power_wave_per_excited_port",
@@ -806,7 +812,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "frequency_grid_id": "grid_sweep_2p45g_5pts_v2",
             "interpolation_policy": "exact_design_row_no_interpolation",
             "touchstone_file_id": "touchstone_export_B_s2p_sha256_abc123",
-            "touchstone_observable_id": "cst_slot303_s2p_single_ended_sparameter_v1",
+            "touchstone_observable_id": "rf_slot303_s2p_single_ended_sparameter_v1",
             "touchstone_observable_family": "single_ended_sparameter",
             "touchstone_output_artifact_id": "touchstone_export_B_row_002_postprocess_v1",
             "touchstone_output_digest": "sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -827,8 +833,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "project_id": "rf_filter_v2",
             "run_id": "run_s2p_001",
             "export_id": "touchstone_export_B",
-            "touchstone_export_method": "cst_result_tree_touchstone_s2p_export",
-            "source_tool": "CST",
+            "touchstone_export_method": "rf_result_tree_touchstone_s2p_export",
+            "source_tool": "rf_solver",
             "path": "slot167_touchstone_row_002.json",
             "gate_policy": "touchstone_row_solver_ready_preflight_gate",
             "status": "ok",
@@ -838,8 +844,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "data_format": "MA",
             "reference_impedance_ohm": 50.0,
             "port_order": ["P1", "P2"],
-            "reference_plane": "cst_port1_port2_deembedded_to_connector_faces",
-            "reference_plane_geometry_digest": "sha256:cst_slot327_connector_face_plane_geometry_v1",
+            "reference_plane": "rf_port1_port2_deembedded_to_connector_faces",
+            "reference_plane_geometry_digest": "sha256:rf_slot327_connector_face_plane_geometry_v1",
             "port_face_centers_xyz_m": [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]],
             "port_mode_basis": "single_ended_power_wave_modes",
             "incident_wave_convention": "unit_incident_power_wave_per_excited_port",
@@ -847,7 +853,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "frequency_grid_id": "grid_sweep_2p45g_5pts_v2",
             "interpolation_policy": "exact_design_row_no_interpolation",
             "touchstone_file_id": "touchstone_export_B_s2p_sha256_abc123",
-            "touchstone_observable_id": "cst_slot303_s2p_single_ended_sparameter_v1",
+            "touchstone_observable_id": "rf_slot303_s2p_single_ended_sparameter_v1",
             "touchstone_observable_family": "single_ended_sparameter",
             "touchstone_output_artifact_id": "touchstone_export_B_row_002_postprocess_v1",
             "touchstone_output_digest": "sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -865,32 +871,32 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         },
     ]
     for row in artifacts:
-        row["solver_setup_artifact_id"] = "cst_slot335_fd_solver_setup_v1"
-        row["mesh_setup_artifact_id"] = "cst_slot335_adaptive_mesh_setup_v1"
-        row["port_definition_artifact_id"] = "cst_slot351_waveguide_port_definition_v1"
-        row["excitation_setup_artifact_id"] = "cst_slot351_unit_power_port_excitation_v1"
+        row["solver_setup_artifact_id"] = "rf_slot335_fd_solver_setup_v1"
+        row["mesh_setup_artifact_id"] = "rf_slot335_adaptive_mesh_setup_v1"
+        row["port_definition_artifact_id"] = "rf_slot351_waveguide_port_definition_v1"
+        row["excitation_setup_artifact_id"] = "rf_slot351_unit_power_port_excitation_v1"
         row["result_tree_path"] = "1D Results\\S-Parameters\\Touchstone\\S2P Export"
-        row["result_item_id"] = "cst_slot343_result_tree_sparams_s2p_v1"
+        row["result_item_id"] = "rf_slot343_result_tree_sparams_s2p_v1"
         row["frequency_grid_digest"] = "sha256:grid-sweep-2p45g-5pts-v2"
         row["touchstone_option_line_artifact_id"] = "touchstone_export_B_option_line_v1"
         row["touchstone_option_line_digest"] = (
             "sha256:touchstone-export-B-option-line-ghz-s-ma-r50-v1"
         )
         row["touchstone_port_mode_basis_schema_id"] = (
-            "cst_single_ended_power_wave_port_mode_basis_v1"
+            "rf_single_ended_power_wave_port_mode_basis_v1"
         )
-        row["model_input_artifact_id"] = "cst_slot380_rf_filter_project_v1.cst"
-        row["model_input_digest"] = "sha256:cst-slot380-rf-filter-project-v1"
-        row["model_input_path"] = "artifacts/rf/cst_slot380_rf_filter_project_v1.cst"
-        row["export_recipe_artifact_id"] = "cst_slot387_touchstone_export_macro_v1.bas"
-        row["export_recipe_digest"] = "sha256:cst-slot387-touchstone-export-macro-v1"
+        row["model_input_artifact_id"] = "rf_slot380_rf_filter_project_v1.rfproj"
+        row["model_input_digest"] = "sha256:rf-slot380-rf-filter-project-v1"
+        row["model_input_path"] = "artifacts/rf/rf_slot380_rf_filter_project_v1.rfproj"
+        row["export_recipe_artifact_id"] = "rf_slot387_touchstone_export_macro_v1.bas"
+        row["export_recipe_digest"] = "sha256:rf-slot387-touchstone-export-macro-v1"
         row["export_recipe_path"] = (
-            "artifacts/rf/cst_slot387_touchstone_export_macro_v1.bas"
+            "artifacts/rf/rf_slot387_touchstone_export_macro_v1.bas"
         )
-        row["touchstone_output_schema_id"] = "cst_touchstone_s2p_row_table_v1"
-        row["touchstone_convention_schema_id"] = "cst_touchstone_network_convention_v1"
+        row["touchstone_output_schema_id"] = "rf_touchstone_s2p_row_table_v1"
+        row["touchstone_convention_schema_id"] = "rf_touchstone_network_convention_v1"
         row["touchstone_postprocess_row_convention_schema_id"] = (
-            "cst_touchstone_s2p_row_convention_v1"
+            "rf_touchstone_s2p_row_convention_v1"
         )
         row["touchstone_output_columns"] = [
             "frequency_hz",
@@ -906,30 +912,30 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "S12": "1",
             "S22": "1",
         }
-        row["parameter_set_artifact_id"] = "cst_slot394_rf_filter_parameter_set_v1.json"
-        row["parameter_set_digest"] = "sha256:cst-slot394-rf-filter-parameter-set-v1"
+        row["parameter_set_artifact_id"] = "rf_slot394_rf_filter_parameter_set_v1.json"
+        row["parameter_set_digest"] = "sha256:rf-slot394-rf-filter-parameter-set-v1"
         row["parameter_set_path"] = (
-            "artifacts/rf/cst_slot394_rf_filter_parameter_set.json"
+            "artifacts/rf/rf_slot394_rf_filter_parameter_set.json"
         )
-        row["objective_observable_id"] = "cst_slot394_s21_insertion_loss_objective_v1"
+        row["objective_observable_id"] = "rf_slot394_s21_insertion_loss_objective_v1"
         row["objective_observable_family"] = "touchstone_s21_insertion_loss_objective"
         row["created_at_utc"] = "2026-07-01T14:05:20Z"
         row["run_timestamp_utc"] = "2026-07-01T14:05:00Z"
 
-    gate = cst_touchstone_solver_ready_manifest_gate(
+    gate = touchstone_solver_ready_manifest_gate(
         artifacts,
         expected_project_id="rf_filter_v2",
         expected_run_id="run_s2p_001",
         expected_export_id="touchstone_export_B",
-        expected_model_input_artifact_id="cst_slot380_rf_filter_project_v1.cst",
-        expected_model_input_digest="sha256:cst-slot380-rf-filter-project-v1",
-        expected_model_input_path="artifacts/rf/cst_slot380_rf_filter_project_v1.cst",
-        expected_parameter_set_artifact_id="cst_slot394_rf_filter_parameter_set_v1.json",
-        expected_parameter_set_digest="sha256:cst-slot394-rf-filter-parameter-set-v1",
+        expected_model_input_artifact_id="rf_slot380_rf_filter_project_v1.rfproj",
+        expected_model_input_digest="sha256:rf-slot380-rf-filter-project-v1",
+        expected_model_input_path="artifacts/rf/rf_slot380_rf_filter_project_v1.rfproj",
+        expected_parameter_set_artifact_id="rf_slot394_rf_filter_parameter_set_v1.json",
+        expected_parameter_set_digest="sha256:rf-slot394-rf-filter-parameter-set-v1",
         expected_parameter_set_path=(
-            "artifacts/rf/cst_slot394_rf_filter_parameter_set.json"
+            "artifacts/rf/rf_slot394_rf_filter_parameter_set.json"
         ),
-        expected_objective_observable_id="cst_slot394_s21_insertion_loss_objective_v1",
+        expected_objective_observable_id="rf_slot394_s21_insertion_loss_objective_v1",
         expected_objective_observable_family="touchstone_s21_insertion_loss_objective",
         expected_design_frequency_hz=2.45e9,
         expected_network_kind="S",
@@ -940,36 +946,36 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         expected_touchstone_option_line_digest=(
             "sha256:touchstone-export-B-option-line-ghz-s-ma-r50-v1"
         ),
-        expected_reference_plane="cst_port1_port2_deembedded_to_connector_faces",
-        expected_reference_plane_geometry_digest="sha256:cst_slot327_connector_face_plane_geometry_v1",
+        expected_reference_plane="rf_port1_port2_deembedded_to_connector_faces",
+        expected_reference_plane_geometry_digest="sha256:rf_slot327_connector_face_plane_geometry_v1",
         expected_port_face_centers_xyz_m=((0.0, 0.0, 0.0), (0.05, 0.0, 0.0)),
         expected_port_mode_basis="single_ended_power_wave_modes",
         expected_touchstone_port_mode_basis_schema_id=(
-            "cst_single_ended_power_wave_port_mode_basis_v1"
+            "rf_single_ended_power_wave_port_mode_basis_v1"
         ),
         expected_incident_wave_convention="unit_incident_power_wave_per_excited_port",
         expected_power_balance_basis="power_waves_unit_incident_port",
-        expected_touchstone_export_method="cst_result_tree_touchstone_s2p_export",
-        expected_export_recipe_artifact_id="cst_slot387_touchstone_export_macro_v1.bas",
-        expected_export_recipe_digest="sha256:cst-slot387-touchstone-export-macro-v1",
+        expected_touchstone_export_method="rf_result_tree_touchstone_s2p_export",
+        expected_export_recipe_artifact_id="rf_slot387_touchstone_export_macro_v1.bas",
+        expected_export_recipe_digest="sha256:rf-slot387-touchstone-export-macro-v1",
         expected_export_recipe_path=(
-            "artifacts/rf/cst_slot387_touchstone_export_macro_v1.bas"
+            "artifacts/rf/rf_slot387_touchstone_export_macro_v1.bas"
         ),
         expected_result_tree_path="1D Results\\S-Parameters\\Touchstone\\S2P Export",
-        expected_result_item_id="cst_slot343_result_tree_sparams_s2p_v1",
-        expected_solver_setup_artifact_id="cst_slot335_fd_solver_setup_v1",
-        expected_mesh_setup_artifact_id="cst_slot335_adaptive_mesh_setup_v1",
-        expected_port_definition_artifact_id="cst_slot351_waveguide_port_definition_v1",
-        expected_excitation_setup_artifact_id="cst_slot351_unit_power_port_excitation_v1",
+        expected_result_item_id="rf_slot343_result_tree_sparams_s2p_v1",
+        expected_solver_setup_artifact_id="rf_slot335_fd_solver_setup_v1",
+        expected_mesh_setup_artifact_id="rf_slot335_adaptive_mesh_setup_v1",
+        expected_port_definition_artifact_id="rf_slot351_waveguide_port_definition_v1",
+        expected_excitation_setup_artifact_id="rf_slot351_unit_power_port_excitation_v1",
         expected_frequency_grid_id="grid_sweep_2p45g_5pts_v2",
         expected_frequency_grid_digest="sha256:grid-sweep-2p45g-5pts-v2",
         expected_interpolation_policy="exact_design_row_no_interpolation",
         expected_touchstone_file_id="touchstone_export_B_s2p_sha256_abc123",
-        expected_touchstone_observable_id="cst_slot303_s2p_single_ended_sparameter_v1",
+        expected_touchstone_observable_id="rf_slot303_s2p_single_ended_sparameter_v1",
         expected_touchstone_observable_family="single_ended_sparameter",
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
-        expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
+        expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
         expected_touchstone_output_columns=[
             "frequency_hz",
             "S11",
@@ -984,9 +990,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
             "S12": "1",
             "S22": "1",
         },
-        expected_touchstone_convention_schema_id="cst_touchstone_network_convention_v1",
+        expected_touchstone_convention_schema_id="rf_touchstone_network_convention_v1",
         expected_touchstone_postprocess_row_convention_schema_id=(
-            "cst_touchstone_s2p_row_convention_v1"
+            "rf_touchstone_s2p_row_convention_v1"
         ),
         require_touchstone_output_artifact=True,
         require_touchstone_output_schema=True,
@@ -1009,7 +1015,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     )
 
     assert gate["status"] == "ok"
-    assert gate["policy"] == "cst_touchstone_solver_ready_manifest_gate"
+    assert gate["policy"] == "touchstone_solver_ready_manifest_gate"
     assert gate["checks"]["port_metadata_complete"] is True
     assert gate["checks"]["frequency_grid_brackets_design"] is True
     assert gate["checks"]["design_row_passive"] is True
@@ -1038,8 +1044,8 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["checks"]["expected_model_input_artifact_id_matches"] is True
     assert gate["checks"]["expected_model_input_digest_matches"] is True
     assert gate["checks"]["expected_model_input_path_matches"] is True
-    assert gate["model_input_artifact_ids"] == ["cst_slot380_rf_filter_project_v1.cst"]
-    assert gate["model_input_digests"] == ["sha256:cst-slot380-rf-filter-project-v1"]
+    assert gate["model_input_artifact_ids"] == ["rf_slot380_rf_filter_project_v1.rfproj"]
+    assert gate["model_input_digests"] == ["sha256:rf-slot380-rf-filter-project-v1"]
     assert gate["checks"]["parameter_set_artifact_id_consistent_when_present"] is True
     assert gate["checks"]["parameter_set_digest_consistent_when_present"] is True
     assert gate["checks"]["parameter_set_path_consistent_when_present"] is True
@@ -1054,7 +1060,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["checks"]["expected_objective_observable_id_matches"] is True
     assert gate["checks"]["expected_objective_observable_family_matches"] is True
     assert gate["parameter_set_artifact_ids"] == [
-        "cst_slot394_rf_filter_parameter_set_v1.json"
+        "rf_slot394_rf_filter_parameter_set_v1.json"
     ]
     assert gate["objective_observable_families"] == [
         "touchstone_s21_insertion_loss_objective"
@@ -1081,7 +1087,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["checks"]["port_face_centers_xyz_recorded_when_expected"] is True
     assert gate["checks"]["expected_port_face_centers_xyz_matches"] is True
     assert gate["reference_plane_geometry_digests"] == [
-        "sha256:cst_slot327_connector_face_plane_geometry_v1"
+        "sha256:rf_slot327_connector_face_plane_geometry_v1"
     ]
     assert gate["port_face_centers_xyz_m"] == [
         [[0.0, 0.0, 0.0], [0.05, 0.0, 0.0]]
@@ -1106,11 +1112,11 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         is True
     )
     assert gate["touchstone_port_mode_basis_schema_ids"] == [
-        "cst_single_ended_power_wave_port_mode_basis_v1"
+        "rf_single_ended_power_wave_port_mode_basis_v1"
     ]
     assert (
         gate["expected_touchstone_port_mode_basis_schema_id"]
-        == "cst_single_ended_power_wave_port_mode_basis_v1"
+        == "rf_single_ended_power_wave_port_mode_basis_v1"
     )
     assert gate["require_touchstone_port_mode_basis_schema"] is True
     assert gate["checks"]["incident_wave_convention_consistent_when_present"] is True
@@ -1123,13 +1129,13 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["checks"]["touchstone_export_method_recorded_when_expected"] is True
     assert gate["checks"]["expected_touchstone_export_method_matches"] is True
     assert gate["export_recipe_artifact_ids"] == [
-        "cst_slot387_touchstone_export_macro_v1.bas"
+        "rf_slot387_touchstone_export_macro_v1.bas"
     ]
     assert gate["export_recipe_digests"] == [
-        "sha256:cst-slot387-touchstone-export-macro-v1"
+        "sha256:rf-slot387-touchstone-export-macro-v1"
     ]
     assert gate["export_recipe_paths"] == [
-        "artifacts/rf/cst_slot387_touchstone_export_macro_v1.bas"
+        "artifacts/rf/rf_slot387_touchstone_export_macro_v1.bas"
     ]
     assert gate["checks"]["export_recipe_artifact_id_consistent_when_present"] is True
     assert gate["checks"]["export_recipe_digest_consistent_when_present"] is True
@@ -1144,17 +1150,17 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["checks"]["export_recipe_path_recorded_when_expected"] is True
     assert gate["checks"]["expected_export_recipe_path_matches"] is True
     assert gate["result_tree_paths"] == ["1D Results\\S-Parameters\\Touchstone\\S2P Export"]
-    assert gate["result_item_ids"] == ["cst_slot343_result_tree_sparams_s2p_v1"]
+    assert gate["result_item_ids"] == ["rf_slot343_result_tree_sparams_s2p_v1"]
     assert gate["checks"]["result_tree_path_consistent_when_present"] is True
     assert gate["checks"]["result_item_id_consistent_when_present"] is True
     assert gate["checks"]["result_tree_path_recorded_when_expected"] is True
     assert gate["checks"]["result_item_id_recorded_when_expected"] is True
     assert gate["checks"]["expected_result_tree_path_matches"] is True
     assert gate["checks"]["expected_result_item_id_matches"] is True
-    assert gate["solver_setup_artifact_ids"] == ["cst_slot335_fd_solver_setup_v1"]
-    assert gate["mesh_setup_artifact_ids"] == ["cst_slot335_adaptive_mesh_setup_v1"]
-    assert gate["port_definition_artifact_ids"] == ["cst_slot351_waveguide_port_definition_v1"]
-    assert gate["excitation_setup_artifact_ids"] == ["cst_slot351_unit_power_port_excitation_v1"]
+    assert gate["solver_setup_artifact_ids"] == ["rf_slot335_fd_solver_setup_v1"]
+    assert gate["mesh_setup_artifact_ids"] == ["rf_slot335_adaptive_mesh_setup_v1"]
+    assert gate["port_definition_artifact_ids"] == ["rf_slot351_waveguide_port_definition_v1"]
+    assert gate["excitation_setup_artifact_ids"] == ["rf_slot351_unit_power_port_excitation_v1"]
     assert gate["checks"]["solver_setup_artifact_id_consistent_when_present"] is True
     assert gate["checks"]["solver_setup_artifact_id_recorded_when_expected"] is True
     assert gate["checks"]["expected_solver_setup_artifact_id_matches"] is True
@@ -1244,20 +1250,20 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert gate["touchstone_row_indices"] == [2]
     assert gate["touchstone_row_frequencies_hz"] == [2.45e9]
     assert gate["touchstone_file_ids"] == ["touchstone_export_B_s2p_sha256_abc123"]
-    assert gate["touchstone_observable_ids"] == ["cst_slot303_s2p_single_ended_sparameter_v1"]
+    assert gate["touchstone_observable_ids"] == ["rf_slot303_s2p_single_ended_sparameter_v1"]
     assert gate["touchstone_observable_families"] == ["single_ended_sparameter"]
     assert gate["incident_wave_conventions"] == ["unit_incident_power_wave_per_excited_port"]
     assert gate["power_balance_bases"] == ["power_waves_unit_incident_port"]
-    assert gate["touchstone_export_methods"] == ["cst_result_tree_touchstone_s2p_export"]
+    assert gate["touchstone_export_methods"] == ["rf_result_tree_touchstone_s2p_export"]
     assert gate["touchstone_output_artifact_ids"] == ["touchstone_export_B_row_002_postprocess_v1"]
     assert gate["touchstone_output_digests"] == ["sha256:touchstone_export_B_row_002_postprocess_v1"]
     assert gate["touchstone_output_paths"] == ["slot295_touchstone_row_002_postprocess.json"]
-    assert gate["touchstone_output_schema_ids"] == ["cst_touchstone_s2p_row_table_v1"]
+    assert gate["touchstone_output_schema_ids"] == ["rf_touchstone_s2p_row_table_v1"]
     assert gate["touchstone_convention_schema_ids"] == [
-        "cst_touchstone_network_convention_v1"
+        "rf_touchstone_network_convention_v1"
     ]
     assert gate["touchstone_postprocess_row_convention_schema_ids"] == [
-        "cst_touchstone_s2p_row_convention_v1"
+        "rf_touchstone_s2p_row_convention_v1"
     ]
     assert gate["touchstone_output_columns"] == [
         ["frequency_hz", "S11", "S21", "S12", "S22"]
@@ -1310,35 +1316,35 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     active = [dict(row) for row in artifacts]
     active[2]["sparameter_passivity_ok"] = False
-    active_gate = cst_touchstone_solver_ready_manifest_gate(active)
+    active_gate = touchstone_solver_ready_manifest_gate(active)
     assert active_gate["status"] == "needs_attention"
     assert active_gate["checks"]["design_row_passive"] is False
 
     unbracketed = [dict(row) for row in artifacts]
     unbracketed[1]["design_frequency_bracketed"] = False
-    unbracketed_gate = cst_touchstone_solver_ready_manifest_gate(unbracketed)
+    unbracketed_gate = touchstone_solver_ready_manifest_gate(unbracketed)
     assert unbracketed_gate["status"] == "needs_attention"
     assert unbracketed_gate["checks"]["frequency_grid_brackets_design"] is False
 
     missing_format = [dict(row) for row in artifacts]
     missing_format[0].pop("data_format")
-    metadata_gate = cst_touchstone_solver_ready_manifest_gate(missing_format)
+    metadata_gate = touchstone_solver_ready_manifest_gate(missing_format)
     assert metadata_gate["status"] == "needs_attention"
     assert metadata_gate["checks"]["port_metadata_complete"] is False
 
     wrong_source = [dict(row) for row in artifacts]
-    wrong_source[2]["source_tool"] = "HFSS"
-    wrong_source_gate = cst_touchstone_solver_ready_manifest_gate(wrong_source)
+    wrong_source[2]["source_tool"] = "other_rf_solver"
+    wrong_source_gate = touchstone_solver_ready_manifest_gate(wrong_source)
     assert wrong_source_gate["status"] == "needs_attention"
-    assert wrong_source_gate["checks"]["source_tool_is_cst"] is False
+    assert wrong_source_gate["checks"]["source_tool_unique"] is False
 
     stale_model_input_digest = [dict(row) for row in artifacts]
-    stale_model_input_digest[2]["model_input_digest"] = "sha256:cst-slot380-rf-filter-project-old"
-    stale_model_input_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_model_input_digest[2]["model_input_digest"] = "sha256:rf-slot380-rf-filter-project-old"
+    stale_model_input_digest_gate = touchstone_solver_ready_manifest_gate(
         stale_model_input_digest,
-        expected_model_input_artifact_id="cst_slot380_rf_filter_project_v1.cst",
-        expected_model_input_digest="sha256:cst-slot380-rf-filter-project-v1",
-        expected_model_input_path="artifacts/rf/cst_slot380_rf_filter_project_v1.cst",
+        expected_model_input_artifact_id="rf_slot380_rf_filter_project_v1.rfproj",
+        expected_model_input_digest="sha256:rf-slot380-rf-filter-project-v1",
+        expected_model_input_path="artifacts/rf/rf_slot380_rf_filter_project_v1.rfproj",
         require_model_input_artifact=True,
     )
     assert stale_model_input_digest_gate["status"] == "needs_attention"
@@ -1350,9 +1356,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_model_input_path = [dict(row) for row in artifacts]
     missing_model_input_path[1].pop("model_input_path")
-    missing_model_input_path_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_model_input_path_gate = touchstone_solver_ready_manifest_gate(
         missing_model_input_path,
-        expected_model_input_path="artifacts/rf/cst_slot380_rf_filter_project_v1.cst",
+        expected_model_input_path="artifacts/rf/rf_slot380_rf_filter_project_v1.rfproj",
         require_model_input_artifact=True,
     )
     assert missing_model_input_path_gate["status"] == "needs_attention"
@@ -1361,14 +1367,14 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_export_recipe_digest = [dict(row) for row in artifacts]
     stale_export_recipe_digest[2]["export_recipe_digest"] = (
-        "sha256:cst-slot319-old-export-macro"
+        "sha256:rf-slot319-old-export-macro"
     )
-    stale_export_recipe_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_export_recipe_digest_gate = touchstone_solver_ready_manifest_gate(
         stale_export_recipe_digest,
-        expected_export_recipe_artifact_id="cst_slot387_touchstone_export_macro_v1.bas",
-        expected_export_recipe_digest="sha256:cst-slot387-touchstone-export-macro-v1",
+        expected_export_recipe_artifact_id="rf_slot387_touchstone_export_macro_v1.bas",
+        expected_export_recipe_digest="sha256:rf-slot387-touchstone-export-macro-v1",
         expected_export_recipe_path=(
-            "artifacts/rf/cst_slot387_touchstone_export_macro_v1.bas"
+            "artifacts/rf/rf_slot387_touchstone_export_macro_v1.bas"
         ),
         require_export_recipe_artifact=True,
     )
@@ -1392,10 +1398,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_export_recipe_path = [dict(row) for row in artifacts]
     missing_export_recipe_path[1].pop("export_recipe_path")
-    missing_export_recipe_path_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_export_recipe_path_gate = touchstone_solver_ready_manifest_gate(
         missing_export_recipe_path,
         expected_export_recipe_path=(
-            "artifacts/rf/cst_slot387_touchstone_export_macro_v1.bas"
+            "artifacts/rf/rf_slot387_touchstone_export_macro_v1.bas"
         ),
         require_export_recipe_artifact=True,
     )
@@ -1413,14 +1419,14 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_parameter_set_digest = [dict(row) for row in artifacts]
     stale_parameter_set_digest[2]["parameter_set_digest"] = (
-        "sha256:cst-slot380-old-rf-filter-parameter-set"
+        "sha256:rf-slot380-old-rf-filter-parameter-set"
     )
-    stale_parameter_set_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_parameter_set_digest_gate = touchstone_solver_ready_manifest_gate(
         stale_parameter_set_digest,
-        expected_parameter_set_artifact_id="cst_slot394_rf_filter_parameter_set_v1.json",
-        expected_parameter_set_digest="sha256:cst-slot394-rf-filter-parameter-set-v1",
+        expected_parameter_set_artifact_id="rf_slot394_rf_filter_parameter_set_v1.json",
+        expected_parameter_set_digest="sha256:rf-slot394-rf-filter-parameter-set-v1",
         expected_parameter_set_path=(
-            "artifacts/rf/cst_slot394_rf_filter_parameter_set.json"
+            "artifacts/rf/rf_slot394_rf_filter_parameter_set.json"
         ),
         require_parameter_set_artifact=True,
     )
@@ -1446,10 +1452,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_parameter_set_path = [dict(row) for row in artifacts]
     missing_parameter_set_path[1].pop("parameter_set_path")
-    missing_parameter_set_path_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_parameter_set_path_gate = touchstone_solver_ready_manifest_gate(
         missing_parameter_set_path,
         expected_parameter_set_path=(
-            "artifacts/rf/cst_slot394_rf_filter_parameter_set.json"
+            "artifacts/rf/rf_slot394_rf_filter_parameter_set.json"
         ),
         require_parameter_set_artifact=True,
     )
@@ -1469,9 +1475,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     wrong_objective_family[2]["objective_observable_family"] = (
         "touchstone_return_loss_objective"
     )
-    wrong_objective_family_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_objective_family_gate = touchstone_solver_ready_manifest_gate(
         wrong_objective_family,
-        expected_objective_observable_id="cst_slot394_s21_insertion_loss_objective_v1",
+        expected_objective_observable_id="rf_slot394_s21_insertion_loss_objective_v1",
         expected_objective_observable_family="touchstone_s21_insertion_loss_objective",
     )
     assert wrong_objective_family_gate["status"] == "needs_attention"
@@ -1496,19 +1502,19 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_row_index = [dict(row) for row in artifacts]
     missing_row_index[2].pop("selected_row_index")
-    missing_row_index_gate = cst_touchstone_solver_ready_manifest_gate(missing_row_index)
+    missing_row_index_gate = touchstone_solver_ready_manifest_gate(missing_row_index)
     assert missing_row_index_gate["status"] == "needs_attention"
     assert missing_row_index_gate["checks"]["design_row_index_recorded"] is False
 
     out_of_range = [dict(row) for row in artifacts]
     out_of_range[2]["selected_row_index"] = 99
-    out_of_range_gate = cst_touchstone_solver_ready_manifest_gate(out_of_range)
+    out_of_range_gate = touchstone_solver_ready_manifest_gate(out_of_range)
     assert out_of_range_gate["status"] == "needs_attention"
     assert out_of_range_gate["checks"]["design_row_index_within_grid"] is False
 
     wrong_network_kind = [dict(row) for row in artifacts]
     wrong_network_kind[2]["network_kind"] = "Y"
-    wrong_network_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_network_gate = touchstone_solver_ready_manifest_gate(
         wrong_network_kind,
         expected_network_kind="S",
     )
@@ -1518,7 +1524,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     swapped_port_order = [dict(row) for row in artifacts]
     swapped_port_order[2]["port_order"] = ["P2", "P1"]
-    swapped_port_gate = cst_touchstone_solver_ready_manifest_gate(
+    swapped_port_gate = touchstone_solver_ready_manifest_gate(
         swapped_port_order,
         expected_port_order=("P1", "P2"),
     )
@@ -1528,7 +1534,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_format = [dict(row) for row in artifacts]
     wrong_format[2]["data_format"] = "DB"
-    wrong_format_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_format_gate = touchstone_solver_ready_manifest_gate(
         wrong_format,
         expected_data_format="MA",
     )
@@ -1538,7 +1544,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_z0 = [dict(row) for row in artifacts]
     wrong_z0[1]["reference_impedance_ohm"] = 75.0
-    wrong_z0_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_z0_gate = touchstone_solver_ready_manifest_gate(
         wrong_z0,
         expected_reference_impedance_ohm=50.0,
     )
@@ -1550,7 +1556,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     stale_option_line[2]["touchstone_option_line_artifact_id"] = (
         "touchstone_export_A_option_line_old"
     )
-    stale_option_line_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_option_line_gate = touchstone_solver_ready_manifest_gate(
         stale_option_line,
         expected_touchstone_option_line_artifact_id="touchstone_export_B_option_line_v1",
         expected_touchstone_option_line_digest=(
@@ -1577,7 +1583,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_option_line_digest = [dict(row) for row in artifacts]
     missing_option_line_digest[1].pop("touchstone_option_line_digest")
-    missing_option_line_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_option_line_digest_gate = touchstone_solver_ready_manifest_gate(
         missing_option_line_digest,
         expected_touchstone_option_line_digest=(
             "sha256:touchstone-export-B-option-line-ghz-s-ma-r50-v1"
@@ -1599,9 +1605,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_reference_plane = [dict(row) for row in artifacts]
     missing_reference_plane[1].pop("reference_plane")
-    missing_reference_plane_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_reference_plane_gate = touchstone_solver_ready_manifest_gate(
         missing_reference_plane,
-        expected_reference_plane="cst_port1_port2_deembedded_to_connector_faces",
+        expected_reference_plane="rf_port1_port2_deembedded_to_connector_faces",
     )
     assert missing_reference_plane_gate["status"] == "needs_attention"
     assert missing_reference_plane_gate["checks"]["reference_plane_recorded_when_expected"] is False
@@ -1609,11 +1615,11 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_reference_plane_geometry = [dict(row) for row in artifacts]
     stale_reference_plane_geometry[2]["reference_plane_geometry_digest"] = (
-        "sha256:cst_slot327_connector_face_plane_geometry_old"
+        "sha256:rf_slot327_connector_face_plane_geometry_old"
     )
-    stale_reference_plane_geometry_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_reference_plane_geometry_gate = touchstone_solver_ready_manifest_gate(
         stale_reference_plane_geometry,
-        expected_reference_plane_geometry_digest="sha256:cst_slot327_connector_face_plane_geometry_v1",
+        expected_reference_plane_geometry_digest="sha256:rf_slot327_connector_face_plane_geometry_v1",
         expected_port_face_centers_xyz_m=((0.0, 0.0, 0.0), (0.05, 0.0, 0.0)),
     )
     assert stale_reference_plane_geometry_gate["status"] == "needs_attention"
@@ -1630,9 +1636,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         [0.0, 0.0, 0.0],
         [0.051, 0.0, 0.0],
     ]
-    shifted_port_face_center_gate = cst_touchstone_solver_ready_manifest_gate(
+    shifted_port_face_center_gate = touchstone_solver_ready_manifest_gate(
         shifted_port_face_center,
-        expected_reference_plane_geometry_digest="sha256:cst_slot327_connector_face_plane_geometry_v1",
+        expected_reference_plane_geometry_digest="sha256:rf_slot327_connector_face_plane_geometry_v1",
         expected_port_face_centers_xyz_m=((0.0, 0.0, 0.0), (0.05, 0.0, 0.0)),
     )
     assert shifted_port_face_center_gate["status"] == "needs_attention"
@@ -1647,9 +1653,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     missing_reference_plane_geometry = [dict(row) for row in artifacts]
     missing_reference_plane_geometry[1].pop("reference_plane_geometry_digest")
     missing_reference_plane_geometry[1].pop("port_face_centers_xyz_m")
-    missing_reference_plane_geometry_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_reference_plane_geometry_gate = touchstone_solver_ready_manifest_gate(
         missing_reference_plane_geometry,
-        expected_reference_plane_geometry_digest="sha256:cst_slot327_connector_face_plane_geometry_v1",
+        expected_reference_plane_geometry_digest="sha256:rf_slot327_connector_face_plane_geometry_v1",
         expected_port_face_centers_xyz_m=((0.0, 0.0, 0.0), (0.05, 0.0, 0.0)),
     )
     assert missing_reference_plane_geometry_gate["status"] == "needs_attention"
@@ -1666,7 +1672,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_mode_basis = [dict(row) for row in artifacts]
     wrong_mode_basis[2]["port_mode_basis"] = "mixed_mode_differential_common"
-    wrong_mode_basis_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_mode_basis_gate = touchstone_solver_ready_manifest_gate(
         wrong_mode_basis,
         expected_port_mode_basis="single_ended_power_wave_modes",
     )
@@ -1676,7 +1682,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_incident_wave = [dict(row) for row in artifacts]
     wrong_incident_wave[2]["incident_wave_convention"] = "unit_voltage_wave_1v_peak"
-    wrong_incident_wave_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_incident_wave_gate = touchstone_solver_ready_manifest_gate(
         wrong_incident_wave,
         expected_incident_wave_convention="unit_incident_power_wave_per_excited_port",
     )
@@ -1686,7 +1692,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_power_basis = [dict(row) for row in artifacts]
     wrong_power_basis[1]["power_balance_basis"] = "voltage_wave_amplitude_not_power_normalized"
-    wrong_power_basis_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_power_basis_gate = touchstone_solver_ready_manifest_gate(
         wrong_power_basis,
         expected_power_balance_basis="power_waves_unit_incident_port",
     )
@@ -1695,10 +1701,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert wrong_power_basis_gate["checks"]["expected_power_balance_basis_matches"] is False
 
     wrong_touchstone_export_method = [dict(row) for row in artifacts]
-    wrong_touchstone_export_method[2]["touchstone_export_method"] = "cst_ascii_table_copy_paste_export"
-    wrong_touchstone_export_method_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_touchstone_export_method[2]["touchstone_export_method"] = "rf_ascii_table_copy_paste_export"
+    wrong_touchstone_export_method_gate = touchstone_solver_ready_manifest_gate(
         wrong_touchstone_export_method,
-        expected_touchstone_export_method="cst_result_tree_touchstone_s2p_export",
+        expected_touchstone_export_method="rf_result_tree_touchstone_s2p_export",
     )
     assert wrong_touchstone_export_method_gate["status"] == "needs_attention"
     assert (
@@ -1712,9 +1718,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_touchstone_export_method = [dict(row) for row in artifacts]
     missing_touchstone_export_method[1].pop("touchstone_export_method")
-    missing_touchstone_export_method_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_touchstone_export_method_gate = touchstone_solver_ready_manifest_gate(
         missing_touchstone_export_method,
-        expected_touchstone_export_method="cst_result_tree_touchstone_s2p_export",
+        expected_touchstone_export_method="rf_result_tree_touchstone_s2p_export",
     )
     assert missing_touchstone_export_method_gate["status"] == "needs_attention"
     assert (
@@ -1728,10 +1734,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_result_tree_path = [dict(row) for row in artifacts]
     stale_result_tree_path[2]["result_tree_path"] = "1D Results\\Tables\\Copied S-Parameters"
-    stale_result_tree_path_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_result_tree_path_gate = touchstone_solver_ready_manifest_gate(
         stale_result_tree_path,
         expected_result_tree_path="1D Results\\S-Parameters\\Touchstone\\S2P Export",
-        expected_result_item_id="cst_slot343_result_tree_sparams_s2p_v1",
+        expected_result_item_id="rf_slot343_result_tree_sparams_s2p_v1",
     )
     assert stale_result_tree_path_gate["status"] == "needs_attention"
     assert (
@@ -1743,9 +1749,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_result_item_id = [dict(row) for row in artifacts]
     missing_result_item_id[1].pop("result_item_id")
-    missing_result_item_id_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_result_item_id_gate = touchstone_solver_ready_manifest_gate(
         missing_result_item_id,
-        expected_result_item_id="cst_slot343_result_tree_sparams_s2p_v1",
+        expected_result_item_id="rf_slot343_result_tree_sparams_s2p_v1",
     )
     assert missing_result_item_id_gate["status"] == "needs_attention"
     assert missing_result_item_id_gate["checks"]["result_item_id_recorded_when_expected"] is False
@@ -1753,7 +1759,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_grid_id = [dict(row) for row in artifacts]
     stale_grid_id[2]["frequency_grid_id"] = "grid_sweep_2p40g_5pts_old"
-    stale_grid_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_grid_gate = touchstone_solver_ready_manifest_gate(
         stale_grid_id,
         expected_frequency_grid_id="grid_sweep_2p45g_5pts_v2",
     )
@@ -1763,7 +1769,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_grid_digest = [dict(row) for row in artifacts]
     stale_grid_digest[2]["frequency_grid_digest"] = "sha256:grid-sweep-2p40g-5pts-old"
-    stale_grid_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_grid_digest_gate = touchstone_solver_ready_manifest_gate(
         stale_grid_digest,
         expected_frequency_grid_digest="sha256:grid-sweep-2p45g-5pts-v2",
     )
@@ -1776,7 +1782,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_grid_digest = [dict(row) for row in artifacts]
     missing_grid_digest[1].pop("frequency_grid_digest")
-    missing_grid_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_grid_digest_gate = touchstone_solver_ready_manifest_gate(
         missing_grid_digest,
         expected_frequency_grid_digest="sha256:grid-sweep-2p45g-5pts-v2",
     )
@@ -1789,7 +1795,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_file_id = [dict(row) for row in artifacts]
     stale_file_id[3]["touchstone_file_id"] = "touchstone_export_A_s2p_sha256_old"
-    stale_file_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_file_gate = touchstone_solver_ready_manifest_gate(
         stale_file_id,
         expected_touchstone_file_id="touchstone_export_B_s2p_sha256_abc123",
     )
@@ -1798,10 +1804,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert stale_file_gate["checks"]["expected_touchstone_file_id_matches"] is False
 
     stale_observable_id = [dict(row) for row in artifacts]
-    stale_observable_id[3]["touchstone_observable_id"] = "cst_slot287_old_mixed_mode_sparameter"
-    stale_observable_id_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_observable_id[3]["touchstone_observable_id"] = "rf_slot287_old_mixed_mode_sparameter"
+    stale_observable_id_gate = touchstone_solver_ready_manifest_gate(
         stale_observable_id,
-        expected_touchstone_observable_id="cst_slot303_s2p_single_ended_sparameter_v1",
+        expected_touchstone_observable_id="rf_slot303_s2p_single_ended_sparameter_v1",
         expected_touchstone_observable_family="single_ended_sparameter",
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -1815,9 +1821,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     wrong_observable_family = [dict(row) for row in artifacts]
     wrong_observable_family[2]["touchstone_observable_family"] = "mixed_mode_sparameter"
-    wrong_observable_family_gate = cst_touchstone_solver_ready_manifest_gate(
+    wrong_observable_family_gate = touchstone_solver_ready_manifest_gate(
         wrong_observable_family,
-        expected_touchstone_observable_id="cst_slot303_s2p_single_ended_sparameter_v1",
+        expected_touchstone_observable_id="rf_slot303_s2p_single_ended_sparameter_v1",
         expected_touchstone_observable_family="single_ended_sparameter",
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -1831,7 +1837,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_output_artifact = [dict(row) for row in artifacts]
     stale_output_artifact[3]["touchstone_output_artifact_id"] = "touchstone_export_A_row_002_old"
-    stale_output_artifact_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_output_artifact_gate = touchstone_solver_ready_manifest_gate(
         stale_output_artifact,
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -1843,7 +1849,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_output_digest = [dict(row) for row in artifacts]
     stale_output_digest[2]["touchstone_output_digest"] = "sha256:touchstone_export_A_row_002_old"
-    stale_output_digest_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_output_digest_gate = touchstone_solver_ready_manifest_gate(
         stale_output_digest,
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -1855,18 +1861,18 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_output_schema = [dict(row) for row in artifacts]
     stale_output_schema[3]["touchstone_output_schema_id"] = (
-        "cst_touchstone_scalar_s21_v0"
+        "rf_touchstone_scalar_s21_v0"
     )
     stale_output_schema[3]["touchstone_output_columns"] = ["frequency_hz", "S21"]
     stale_output_schema[3]["touchstone_output_units"] = {
         "frequency_hz": "GHz",
         "S21": "dB",
     }
-    stale_output_schema_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_output_schema_gate = touchstone_solver_ready_manifest_gate(
         stale_output_schema,
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
-        expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
+        expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
         expected_touchstone_output_columns=[
             "frequency_hz",
             "S11",
@@ -1920,9 +1926,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     missing_output_schema[1].pop("touchstone_output_schema_id")
     missing_output_schema[1].pop("touchstone_output_columns")
     missing_output_schema[1].pop("touchstone_output_units")
-    missing_output_schema_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_output_schema_gate = touchstone_solver_ready_manifest_gate(
         missing_output_schema,
-        expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
+        expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
         expected_touchstone_output_columns=[
             "frequency_hz",
             "S11",
@@ -1964,12 +1970,12 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_touchstone_convention_schema = [dict(row) for row in artifacts]
     stale_touchstone_convention_schema[3]["touchstone_convention_schema_id"] = (
-        "cst_touchstone_value_only_convention_v0"
+        "rf_touchstone_value_only_convention_v0"
     )
-    stale_touchstone_convention_schema_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_touchstone_convention_schema_gate = touchstone_solver_ready_manifest_gate(
         stale_touchstone_convention_schema,
-        expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
-        expected_touchstone_convention_schema_id="cst_touchstone_network_convention_v1",
+        expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
+        expected_touchstone_convention_schema_id="rf_touchstone_network_convention_v1",
         require_touchstone_output_schema=True,
         require_touchstone_convention_schema=True,
     )
@@ -1995,9 +2001,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_touchstone_convention_schema = [dict(row) for row in artifacts]
     missing_touchstone_convention_schema[1].pop("touchstone_convention_schema_id")
-    missing_touchstone_convention_schema_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_touchstone_convention_schema_gate = touchstone_solver_ready_manifest_gate(
         missing_touchstone_convention_schema,
-        expected_touchstone_convention_schema_id="cst_touchstone_network_convention_v1",
+        expected_touchstone_convention_schema_id="rf_touchstone_network_convention_v1",
         require_touchstone_convention_schema=True,
     )
     assert missing_touchstone_convention_schema_gate["status"] == "needs_attention"
@@ -2020,14 +2026,14 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     stale_touchstone_postprocess_row_convention_schema = [dict(row) for row in artifacts]
     stale_touchstone_postprocess_row_convention_schema[3][
         "touchstone_postprocess_row_convention_schema_id"
-    ] = "cst_touchstone_scalar_s21_row_v0"
+    ] = "rf_touchstone_scalar_s21_row_v0"
     stale_touchstone_postprocess_row_convention_schema_gate = (
-        cst_touchstone_solver_ready_manifest_gate(
+        touchstone_solver_ready_manifest_gate(
             stale_touchstone_postprocess_row_convention_schema,
-            expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
-            expected_touchstone_convention_schema_id="cst_touchstone_network_convention_v1",
+            expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
+            expected_touchstone_convention_schema_id="rf_touchstone_network_convention_v1",
             expected_touchstone_postprocess_row_convention_schema_id=(
-                "cst_touchstone_s2p_row_convention_v1"
+                "rf_touchstone_s2p_row_convention_v1"
             ),
             require_touchstone_output_schema=True,
             require_touchstone_convention_schema=True,
@@ -2065,10 +2071,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         "touchstone_postprocess_row_convention_schema_id"
     )
     missing_touchstone_postprocess_row_convention_schema_gate = (
-        cst_touchstone_solver_ready_manifest_gate(
+        touchstone_solver_ready_manifest_gate(
             missing_touchstone_postprocess_row_convention_schema,
             expected_touchstone_postprocess_row_convention_schema_id=(
-                "cst_touchstone_s2p_row_convention_v1"
+                "rf_touchstone_s2p_row_convention_v1"
             ),
             require_touchstone_postprocess_row_convention_schema=True,
         )
@@ -2093,18 +2099,18 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     stale_touchstone_port_mode_basis_schema = [dict(row) for row in artifacts]
     stale_touchstone_port_mode_basis_schema[3][
         "touchstone_port_mode_basis_schema_id"
-    ] = "cst_mixed_mode_port_mode_basis_v0"
+    ] = "rf_mixed_mode_port_mode_basis_v0"
     stale_touchstone_port_mode_basis_schema_gate = (
-        cst_touchstone_solver_ready_manifest_gate(
+        touchstone_solver_ready_manifest_gate(
             stale_touchstone_port_mode_basis_schema,
             expected_port_mode_basis="single_ended_power_wave_modes",
             expected_touchstone_port_mode_basis_schema_id=(
-                "cst_single_ended_power_wave_port_mode_basis_v1"
+                "rf_single_ended_power_wave_port_mode_basis_v1"
             ),
-            expected_touchstone_output_schema_id="cst_touchstone_s2p_row_table_v1",
-            expected_touchstone_convention_schema_id="cst_touchstone_network_convention_v1",
+            expected_touchstone_output_schema_id="rf_touchstone_s2p_row_table_v1",
+            expected_touchstone_convention_schema_id="rf_touchstone_network_convention_v1",
             expected_touchstone_postprocess_row_convention_schema_id=(
-                "cst_touchstone_s2p_row_convention_v1"
+                "rf_touchstone_s2p_row_convention_v1"
             ),
             require_touchstone_output_schema=True,
             require_touchstone_convention_schema=True,
@@ -2155,10 +2161,10 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
         "touchstone_port_mode_basis_schema_id"
     )
     missing_touchstone_port_mode_basis_schema_gate = (
-        cst_touchstone_solver_ready_manifest_gate(
+        touchstone_solver_ready_manifest_gate(
             missing_touchstone_port_mode_basis_schema,
             expected_touchstone_port_mode_basis_schema_id=(
-                "cst_single_ended_power_wave_port_mode_basis_v1"
+                "rf_single_ended_power_wave_port_mode_basis_v1"
             ),
             require_touchstone_port_mode_basis_schema=True,
         )
@@ -2182,7 +2188,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_output_path = [dict(row) for row in artifacts]
     missing_output_path[1].pop("touchstone_output_path")
-    missing_output_path_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_output_path_gate = touchstone_solver_ready_manifest_gate(
         missing_output_path,
         expected_touchstone_output_artifact_id="touchstone_export_B_row_002_postprocess_v1",
         expected_touchstone_output_digest="sha256:touchstone_export_B_row_002_postprocess_v1",
@@ -2194,7 +2200,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_execution_created = [dict(row) for row in artifacts]
     stale_execution_created[2]["created_at_utc"] = "2026-07-01T16:05:20Z"
-    stale_execution_created_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_execution_created_gate = touchstone_solver_ready_manifest_gate(
         stale_execution_created,
         expected_created_at_utc="2026-07-01T14:05:20Z",
         expected_run_timestamp_utc="2026-07-01T14:05:00Z",
@@ -2214,7 +2220,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     bad_run_timestamp = [dict(row) for row in artifacts]
     bad_run_timestamp[1]["run_timestamp_utc"] = "not-a-date"
-    bad_run_timestamp_gate = cst_touchstone_solver_ready_manifest_gate(
+    bad_run_timestamp_gate = touchstone_solver_ready_manifest_gate(
         bad_run_timestamp,
         max_created_run_skew_s=60.0,
         require_execution_metadata=True,
@@ -2225,7 +2231,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_selected_frequency = [dict(row) for row in artifacts]
     stale_selected_frequency[2]["selected_frequency_hz"] = 2.40e9
-    stale_frequency_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_frequency_gate = touchstone_solver_ready_manifest_gate(
         stale_selected_frequency,
         expected_design_frequency_hz=2.45e9,
     )
@@ -2235,21 +2241,21 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_touchstone_row_index = [dict(row) for row in artifacts]
     stale_touchstone_row_index[3]["row_index"] = 1
-    stale_touchstone_row_index_gate = cst_touchstone_solver_ready_manifest_gate(stale_touchstone_row_index)
+    stale_touchstone_row_index_gate = touchstone_solver_ready_manifest_gate(stale_touchstone_row_index)
     assert stale_touchstone_row_index_gate["status"] == "needs_attention"
     assert stale_touchstone_row_index_gate["checks"]["touchstone_row_index_matches_design_row"] is False
     assert stale_touchstone_row_index_gate["touchstone_row_index_mismatch_rows"] == [4]
 
     stale_touchstone_row_frequency = [dict(row) for row in artifacts]
     stale_touchstone_row_frequency[3]["row_frequency_hz"] = 2.40e9
-    stale_touchstone_row_frequency_gate = cst_touchstone_solver_ready_manifest_gate(stale_touchstone_row_frequency)
+    stale_touchstone_row_frequency_gate = touchstone_solver_ready_manifest_gate(stale_touchstone_row_frequency)
     assert stale_touchstone_row_frequency_gate["status"] == "needs_attention"
     assert stale_touchstone_row_frequency_gate["checks"]["touchstone_row_frequency_matches_selected_frequency"] is False
     assert stale_touchstone_row_frequency_gate["touchstone_row_frequency_mismatch_rows"] == [4]
 
     stale_renormalized_z0 = [dict(row) for row in artifacts]
     stale_renormalized_z0[2]["renormalized_reference_impedance_ohm"] = 75.0
-    stale_renormalized_z0_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_renormalized_z0_gate = touchstone_solver_ready_manifest_gate(
         stale_renormalized_z0,
         expected_renormalized_reference_impedance_ohm=50.0,
         expected_renormalization_method="not_renormalized_option_line_R50",
@@ -2261,7 +2267,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_renormalization_artifact = [dict(row) for row in artifacts]
     stale_renormalization_artifact[3]["renormalization_artifact_id"] = "touchstone_export_A_renorm_old"
-    stale_renormalization_artifact_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_renormalization_artifact_gate = touchstone_solver_ready_manifest_gate(
         stale_renormalization_artifact,
         expected_renormalization_method="not_renormalized_option_line_R50",
         expected_renormalization_artifact_id="touchstone_export_B_renorm_none_R50_v1",
@@ -2272,7 +2278,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_deembedding_artifact = [dict(row) for row in artifacts]
     stale_deembedding_artifact[3]["deembedding_artifact_id"] = "touchstone_export_A_deembed_old"
-    stale_deembedding_artifact_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_deembedding_artifact_gate = touchstone_solver_ready_manifest_gate(
         stale_deembedding_artifact,
         expected_deembedding_method="port_extension_reference_plane_shift",
         expected_deembedding_artifact_id="touchstone_export_B_deembed_connector_faces_v1",
@@ -2284,7 +2290,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     stale_deembedding_length = [dict(row) for row in artifacts]
     stale_deembedding_length[2]["deembedding_length_m"] = 0.009
-    stale_deembedding_length_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_deembedding_length_gate = touchstone_solver_ready_manifest_gate(
         stale_deembedding_length,
         expected_deembedding_method="port_extension_reference_plane_shift",
         expected_deembedding_artifact_id="touchstone_export_B_deembed_connector_faces_v1",
@@ -2296,7 +2302,7 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_deembedding_method = [dict(row) for row in artifacts]
     missing_deembedding_method[1].pop("deembedding_method")
-    missing_deembedding_method_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_deembedding_method_gate = touchstone_solver_ready_manifest_gate(
         missing_deembedding_method,
         expected_deembedding_method="port_extension_reference_plane_shift",
         expected_deembedding_artifact_id="touchstone_export_B_deembed_connector_faces_v1",
@@ -2306,11 +2312,11 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert missing_deembedding_method_gate["checks"]["deembedding_method_recorded_when_expected"] is False
 
     stale_solver_setup = [dict(row) for row in artifacts]
-    stale_solver_setup[2]["solver_setup_artifact_id"] = "cst_slot335_fd_solver_setup_old"
-    stale_solver_setup_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_solver_setup[2]["solver_setup_artifact_id"] = "rf_slot335_fd_solver_setup_old"
+    stale_solver_setup_gate = touchstone_solver_ready_manifest_gate(
         stale_solver_setup,
-        expected_solver_setup_artifact_id="cst_slot335_fd_solver_setup_v1",
-        expected_mesh_setup_artifact_id="cst_slot335_adaptive_mesh_setup_v1",
+        expected_solver_setup_artifact_id="rf_slot335_fd_solver_setup_v1",
+        expected_mesh_setup_artifact_id="rf_slot335_adaptive_mesh_setup_v1",
     )
     assert stale_solver_setup_gate["status"] == "needs_attention"
     assert stale_solver_setup_gate["checks"]["solver_setup_artifact_id_consistent_when_present"] is False
@@ -2318,11 +2324,11 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert stale_solver_setup_gate["checks"]["expected_mesh_setup_artifact_id_matches"] is True
 
     stale_mesh_setup = [dict(row) for row in artifacts]
-    stale_mesh_setup[1]["mesh_setup_artifact_id"] = "cst_slot335_adaptive_mesh_setup_old"
-    stale_mesh_setup_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_mesh_setup[1]["mesh_setup_artifact_id"] = "rf_slot335_adaptive_mesh_setup_old"
+    stale_mesh_setup_gate = touchstone_solver_ready_manifest_gate(
         stale_mesh_setup,
-        expected_solver_setup_artifact_id="cst_slot335_fd_solver_setup_v1",
-        expected_mesh_setup_artifact_id="cst_slot335_adaptive_mesh_setup_v1",
+        expected_solver_setup_artifact_id="rf_slot335_fd_solver_setup_v1",
+        expected_mesh_setup_artifact_id="rf_slot335_adaptive_mesh_setup_v1",
     )
     assert stale_mesh_setup_gate["status"] == "needs_attention"
     assert stale_mesh_setup_gate["checks"]["mesh_setup_artifact_id_consistent_when_present"] is False
@@ -2331,19 +2337,19 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_mesh_setup = [dict(row) for row in artifacts]
     missing_mesh_setup[1].pop("mesh_setup_artifact_id")
-    missing_mesh_setup_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_mesh_setup_gate = touchstone_solver_ready_manifest_gate(
         missing_mesh_setup,
-        expected_mesh_setup_artifact_id="cst_slot335_adaptive_mesh_setup_v1",
+        expected_mesh_setup_artifact_id="rf_slot335_adaptive_mesh_setup_v1",
     )
     assert missing_mesh_setup_gate["status"] == "needs_attention"
     assert missing_mesh_setup_gate["checks"]["mesh_setup_artifact_id_recorded_when_expected"] is False
 
     stale_port_definition = [dict(row) for row in artifacts]
-    stale_port_definition[0]["port_definition_artifact_id"] = "cst_slot351_old_port_definition"
-    stale_port_definition_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_port_definition[0]["port_definition_artifact_id"] = "rf_slot351_old_port_definition"
+    stale_port_definition_gate = touchstone_solver_ready_manifest_gate(
         stale_port_definition,
-        expected_port_definition_artifact_id="cst_slot351_waveguide_port_definition_v1",
-        expected_excitation_setup_artifact_id="cst_slot351_unit_power_port_excitation_v1",
+        expected_port_definition_artifact_id="rf_slot351_waveguide_port_definition_v1",
+        expected_excitation_setup_artifact_id="rf_slot351_unit_power_port_excitation_v1",
     )
     assert stale_port_definition_gate["status"] == "needs_attention"
     assert stale_port_definition_gate["checks"]["port_definition_artifact_id_consistent_when_present"] is False
@@ -2351,11 +2357,11 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
     assert stale_port_definition_gate["checks"]["expected_excitation_setup_artifact_id_matches"] is True
 
     stale_excitation_setup = [dict(row) for row in artifacts]
-    stale_excitation_setup[3]["excitation_setup_artifact_id"] = "cst_slot351_voltage_wave_excitation_old"
-    stale_excitation_setup_gate = cst_touchstone_solver_ready_manifest_gate(
+    stale_excitation_setup[3]["excitation_setup_artifact_id"] = "rf_slot351_voltage_wave_excitation_old"
+    stale_excitation_setup_gate = touchstone_solver_ready_manifest_gate(
         stale_excitation_setup,
-        expected_port_definition_artifact_id="cst_slot351_waveguide_port_definition_v1",
-        expected_excitation_setup_artifact_id="cst_slot351_unit_power_port_excitation_v1",
+        expected_port_definition_artifact_id="rf_slot351_waveguide_port_definition_v1",
+        expected_excitation_setup_artifact_id="rf_slot351_unit_power_port_excitation_v1",
     )
     assert stale_excitation_setup_gate["status"] == "needs_attention"
     assert stale_excitation_setup_gate["checks"]["excitation_setup_artifact_id_consistent_when_present"] is False
@@ -2364,9 +2370,9 @@ def test_cst_touchstone_solver_ready_manifest_gate_keeps_grid_metadata_and_row_t
 
     missing_excitation_setup = [dict(row) for row in artifacts]
     missing_excitation_setup[1].pop("excitation_setup_artifact_id")
-    missing_excitation_setup_gate = cst_touchstone_solver_ready_manifest_gate(
+    missing_excitation_setup_gate = touchstone_solver_ready_manifest_gate(
         missing_excitation_setup,
-        expected_excitation_setup_artifact_id="cst_slot351_unit_power_port_excitation_v1",
+        expected_excitation_setup_artifact_id="rf_slot351_unit_power_port_excitation_v1",
     )
     assert missing_excitation_setup_gate["status"] == "needs_attention"
     assert missing_excitation_setup_gate["checks"]["excitation_setup_artifact_id_recorded_when_expected"] is False
@@ -2580,12 +2586,12 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         discovered_engines=["MATLAB_10416"],
         matlab_engine_find_matlab=["MATLAB_10416"],
         shared_engine_name="MATLAB_10416",
-        livelink_matlab_pid=10416,
+        bridge_matlab_pid=10416,
         status="already-connected",
         started_new_process=False,
         killed_process=False,
         direct_discovery_status="no MATLAB session discovered",
-        passive_diagnostic_verdict="livelink-matlab-present",
+        passive_diagnostic_verdict="bridge-matlab-present",
         version="R2026a Update 3",
         model_tags=["cc_ht_stack_probe_73"],
         passive_server_pid=12284,
@@ -2595,18 +2601,18 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         passive_worker_parent_pid=9748,
         target_port=2036,
         established_connection_count=1,
-        shared_engine_eval="artifacts/livelink/eval_shared_matlab.py",
-        livelink_out_fields=["connected", "port", "status", "reason"],
+        shared_engine_eval="artifacts/bridge/eval_shared_matlab.py",
+        bridge_out_fields=["connected", "port", "status", "reason"],
         matlab_version_source="version and version('-release')",
-        solver_version_source="ModelUtil.getComsolVersion()",
+        solver_version_source="solver API version query",
         passive_diagnostic_timestamp="2026-06-30T16:41:41+09:00",
-        passive_machine_policy="Passive inspection only: no COMSOL TCP probes, no MATLAB/COMSOL start, no kill.",
+        passive_machine_policy="Passive inspection only: no FE_REF TCP probes, no MATLAB/FE_REF start, no kill.",
         passive_port_owner_pid=12284,
         shared_engine_eval_status="ok",
         previous_shared_engine_eval_status="timeout",
         matlab_process_count=5,
         matlab_mcp_server_count=20,
-        livelink_candidate_count=1,
+        bridge_candidate_count=1,
         session_selection_basis="parent process chain plus established port connection",
         agentic_profile_schema="cae-ai-lab.agentic-mcp-profile.v1",
         recommended_first_calls=["solver_overview", "solver_health"],
@@ -2620,7 +2626,7 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
     assert gate["status_label"] == "ok"
     assert gate["matlab_engine_find_matlab"] == ["MATLAB_10416"]
     assert gate["shared_engine_name"] == "MATLAB_10416"
-    assert gate["livelink_matlab_pid"] == 10416
+    assert gate["bridge_matlab_pid"] == 10416
     assert gate["checks"]["session_connected"] is True
     assert gate["checks"]["api_visible"] is True
     assert gate["checks"]["engine_discovered"] is True
@@ -2635,8 +2641,8 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
     assert gate["checks"]["shared_engine_name_recorded"] is True
     assert gate["checks"]["shared_engine_name_discovered"] is True
     assert gate["checks"]["shared_engine_name_matches_pid"] is True
-    assert gate["checks"]["livelink_matlab_pid_matches_worker_pid"] is True
-    assert gate["passive_diagnostic_verdict"] == "livelink-matlab-present"
+    assert gate["checks"]["bridge_matlab_pid_matches_worker_pid"] is True
+    assert gate["passive_diagnostic_verdict"] == "bridge-matlab-present"
     assert gate["version"] == "R2026a Update 3"
     assert gate["model_tags"] == ["cc_ht_stack_probe_73"]
     assert gate["passive_server_pid"] == 12284
@@ -2648,15 +2654,15 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
     assert gate["established_connection_count"] == 1
     assert gate["checks"]["passive_session_evidence_complete"] is True
     assert gate["checks"]["shared_engine_eval_recorded"] is True
-    assert gate["checks"]["livelink_core_fields_present"] is True
-    assert gate["checks"]["livelink_version_field_not_required"] is True
+    assert gate["checks"]["bridge_core_fields_present"] is True
+    assert gate["checks"]["bridge_version_field_not_required"] is True
     assert gate["checks"]["matlab_version_source_recorded"] is True
     assert gate["checks"]["solver_version_source_recorded"] is True
     assert gate["checks"]["passive_no_tcp_probe_policy_recorded"] is True
     assert gate["checks"]["passive_matlab_parent_pid_recorded"] is True
-    assert gate["checks"]["livelink_matlab_parent_is_server"] is True
+    assert gate["checks"]["bridge_matlab_parent_is_server"] is True
     assert gate["checks"]["passive_worker_parent_pid_recorded"] is True
-    assert gate["checks"]["worker_parent_is_livelink_matlab"] is True
+    assert gate["checks"]["worker_parent_is_bridge_matlab"] is True
     assert gate["checks"]["target_port_owned_by_server_pid"] is True
     assert gate["checks"]["shared_engine_eval_status_recorded"] is True
     assert gate["shared_engine_eval_status"] == "ok"
@@ -2709,7 +2715,7 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         discovered_engines=["MATLAB_10416"],
         matlab_engine_find_matlab=["MATLAB_10416"],
         status="already-connected",
-        passive_diagnostic_verdict="livelink-matlab-present",
+        passive_diagnostic_verdict="bridge-matlab-present",
         passive_server_pid=12284,
         target_port=2036,
     )
@@ -2723,10 +2729,10 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         api_visible=True,
         discovered_engines=["MATLAB_10416"],
         shared_engine_name="MATLAB_10416",
-        livelink_matlab_pid=10416,
+        bridge_matlab_pid=10416,
         status="already-connected",
         direct_discovery_status="no MATLAB session discovered",
-        passive_diagnostic_verdict="livelink-matlab-present",
+        passive_diagnostic_verdict="bridge-matlab-present",
         passive_worker_pid=10416,
     )
     assert false_negative_without_eval["status_label"] == "needs_attention"
@@ -2740,12 +2746,12 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         discovered_engines=["MATLAB_10416"],
         matlab_engine_find_matlab=["MATLAB_77777"],
         shared_engine_name="MATLAB_10416",
-        livelink_matlab_pid=10416,
+        bridge_matlab_pid=10416,
         status="already-connected",
         direct_discovery_status="no MATLAB session discovered",
-        passive_diagnostic_verdict="livelink-matlab-present",
+        passive_diagnostic_verdict="bridge-matlab-present",
         passive_worker_pid=10416,
-        shared_engine_eval="artifacts/livelink/eval_shared_matlab.py",
+        shared_engine_eval="artifacts/bridge/eval_shared_matlab.py",
         shared_engine_eval_status="ok",
     )
     assert false_negative_without_find_matlab_identity["status_label"] == "needs_attention"
@@ -2764,7 +2770,7 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         passive_worker_pid=10416,
         target_port=2036,
         established_connection_count=1,
-        shared_engine_eval="artifacts/livelink/eval_shared_matlab.py",
+        shared_engine_eval="artifacts/bridge/eval_shared_matlab.py",
         passive_port_owner_pid=99999,
     )
     assert wrong_port_owner["status_label"] == "needs_attention"
@@ -2782,21 +2788,21 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         passive_worker_parent_pid=12284,
         target_port=2036,
         established_connection_count=1,
-        shared_engine_eval="artifacts/livelink/eval_shared_matlab.py",
+        shared_engine_eval="artifacts/bridge/eval_shared_matlab.py",
     )
     assert wrong_worker_parent["status_label"] == "needs_attention"
-    assert wrong_worker_parent["checks"]["livelink_matlab_parent_is_server"] is True
-    assert wrong_worker_parent["checks"]["worker_parent_is_livelink_matlab"] is False
+    assert wrong_worker_parent["checks"]["bridge_matlab_parent_is_server"] is True
+    assert wrong_worker_parent["checks"]["worker_parent_is_bridge_matlab"] is False
 
     bad_version_assumption = shared_solver_session_health_gate(
         connected=True,
         api_visible=True,
         discovered_engines=["MATLAB_10416"],
         status="already-connected",
-        livelink_out_fields=["connected", "port", "status", "reason"],
+        bridge_out_fields=["connected", "port", "status", "reason"],
     )
     assert bad_version_assumption["status_label"] == "needs_attention"
-    assert bad_version_assumption["checks"]["livelink_version_field_not_required"] is False
+    assert bad_version_assumption["checks"]["bridge_version_field_not_required"] is False
 
     timed_out_eval = shared_solver_session_health_gate(
         connected=True,
@@ -2805,13 +2811,13 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         status="already-connected",
         started_new_process=False,
         killed_process=False,
-        passive_diagnostic_verdict="livelink-matlab-present",
+        passive_diagnostic_verdict="bridge-matlab-present",
         passive_server_pid=12284,
         passive_matlab_pid=9748,
         passive_worker_pid=10416,
         target_port=2036,
         established_connection_count=1,
-        shared_engine_eval="artifacts/livelink/eval_shared_matlab.py",
+        shared_engine_eval="artifacts/bridge/eval_shared_matlab.py",
         shared_engine_eval_status="timeout",
         shared_engine_eval_timeout_s=20,
         shared_engine_eval_timeout_mode="child-process",
@@ -2845,7 +2851,7 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         status="already-connected",
         matlab_process_count=5,
         matlab_mcp_server_count=20,
-        livelink_candidate_count=1,
+        bridge_candidate_count=1,
         session_selection_basis="first MATLAB process in task list",
     )
     assert ambiguous_process_selection["status_label"] == "needs_attention"
@@ -2857,14 +2863,14 @@ def test_shared_solver_session_health_gate_separates_reuse_from_physics():
         api_visible=True,
         discovered_engines=["MATLAB_10416"],
         shared_engine_name="MATLAB_99999",
-        livelink_matlab_pid=10416,
+        bridge_matlab_pid=10416,
         status="already-connected",
         passive_worker_pid=10416,
     )
     assert wrong_engine_pid["status_label"] == "needs_attention"
     assert wrong_engine_pid["checks"]["shared_engine_name_discovered"] is False
     assert wrong_engine_pid["checks"]["shared_engine_name_matches_pid"] is False
-    assert wrong_engine_pid["checks"]["livelink_matlab_pid_matches_worker_pid"] is True
+    assert wrong_engine_pid["checks"]["bridge_matlab_pid_matches_worker_pid"] is True
 
 
 def test_solver_submodel_boundary_handoff_gate_tracks_boundary_transfer_error():
@@ -2934,11 +2940,11 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     artifact = {
         "schema": "cae-ai-lab.crossval.v1",
         "created_at_utc": "2026-06-30T04:00:00+00:00",
-        "tool_slot": "COMSOL",
+        "tool_slot": "FE_REF",
         "versions": {
-            "solver": "COMSOL 6.4.0.378",
+            "solver": "FE_REF 6.4.0.378",
             "matlab": "R2026a",
-            "mcp": "comsol-mcp 0.10.0",
+            "mcp": "fe-ref-mcp 0.10.0",
         },
         "execution": {
             "run_date_utc": "2026-06-30T04:00:01Z",
@@ -2958,7 +2964,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
             "objective_value": "1",
         },
         "timing_breakdown_s": {
-            "attach_livelink": 0.12,
+            "attach_bridge": 0.12,
             "model_build": 0.30,
             "solve": 1.50,
             "postprocess": 0.20,
@@ -2968,7 +2974,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     gate = solver_result_artifact_provenance_timing_gate(
         artifact,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
         expected_created_at_utc="2026-06-30T04:00:00+00:00",
         expected_run_date_utc="2026-06-30T04:00:01Z",
@@ -3034,7 +3040,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     missing_gate = solver_result_artifact_provenance_timing_gate(
         missing_solver,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
     )
     assert missing_gate["status"] == "needs_attention"
@@ -3045,7 +3051,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     sparse_gate = solver_result_artifact_provenance_timing_gate(
         sparse_timing,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
     )
     assert sparse_gate["status"] == "needs_attention"
@@ -3063,7 +3069,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     missing_run_date_gate = solver_result_artifact_provenance_timing_gate(
         missing_run_date,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
     )
     assert missing_run_date_gate["status"] == "needs_attention"
@@ -3074,7 +3080,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     missing_session_gate = solver_result_artifact_provenance_timing_gate(
         missing_session,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
         require_execution_session_id=True,
     )
@@ -3101,7 +3107,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     stale_result_schema_gate = solver_result_artifact_provenance_timing_gate(
         stale_result_schema,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
         expected_result_output_schema_id="matlab_fem_bem_result_table_v1",
         expected_result_output_columns=(
@@ -3130,7 +3136,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     missing_result_schema_gate = solver_result_artifact_provenance_timing_gate(
         missing_result_schema,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
         require_result_output_schema=True,
     )
@@ -3150,7 +3156,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     stale_run_date_gate = solver_result_artifact_provenance_timing_gate(
         stale_run_date,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
         expected_run_date_utc="2026-06-30T04:00:01Z",
         max_created_run_skew_s=5.0,
@@ -3161,7 +3167,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
 
     noisy_timing = dict(artifact)
     noisy_timing["timing_breakdown_s"] = {
-        "attach_livelink": 0.12,
+        "attach_bridge": 0.12,
         "model_build": 0.30,
         "mesh": 0.40,
         "assembly": 0.50,
@@ -3171,7 +3177,7 @@ def test_solver_result_artifact_provenance_timing_gate_records_versions_dates_an
     noisy_gate = solver_result_artifact_provenance_timing_gate(
         noisy_timing,
         required_versions=("solver", "matlab"),
-        required_timing_stages=("attach_livelink", "solve", "postprocess"),
+        required_timing_stages=("attach_bridge", "solve", "postprocess"),
         min_timing_stages=4,
     )
     assert noisy_gate["status"] == "needs_attention"
@@ -3185,10 +3191,10 @@ def test_source_native_seed_queue_gate_separates_preflight_from_crossval_learnin
         "created_at": "2026-07-03T00:00:00Z",
         "rounds": 2,
         "total_slots": 4,
-        "rotation": ["COMSOL", "FEMM"],
+        "rotation": ["FE_REF", "FEMM"],
         "slots": [
             {
-                "tool": "COMSOL",
+                "tool": "FE_REF",
                 "source_native_example": "public-example:acdc/coaxial-cable",
                 "source_type": "public_doc",
                 "lesson_axis": "coaxial EC/ES duality",
@@ -3209,7 +3215,7 @@ def test_source_native_seed_queue_gate_separates_preflight_from_crossval_learnin
                 "status": "queued_source_native_preflight",
             },
             {
-                "tool": "COMSOL",
+                "tool": "FE_REF",
                 "source_native_example": "public-example:acdc/current-carrying-wire",
                 "source_type": "public_doc",
                 "lesson_axis": "parallel-wire force sign",
@@ -3233,7 +3239,7 @@ def test_source_native_seed_queue_gate_separates_preflight_from_crossval_learnin
 
     gate = source_native_seed_queue_gate(
         queue,
-        expected_tools=("COMSOL", "FEMM"),
+        expected_tools=("FE_REF", "FEMM"),
         expected_rounds=2,
         expected_total_slots=4,
         require_public_safe_sources=True,
@@ -3241,7 +3247,7 @@ def test_source_native_seed_queue_gate_separates_preflight_from_crossval_learnin
     assert gate["status"] == "ok"
     assert gate["learning_stage"] == "queued_not_learned"
     assert gate["checks"]["no_solver_or_learning_overclaim"] is True
-    assert gate["tool_counts"] == {"COMSOL": 2, "FEMM": 2}
+    assert gate["tool_counts"] == {"FE_REF": 2, "FEMM": 2}
 
     overclaim = {**queue, "slots": [dict(slot) for slot in queue["slots"]]}
     overclaim["slots"][0]["status"] = "verified_crossval_passed"
@@ -3572,7 +3578,7 @@ def test_owned_solver_model_tag_lifecycle_gate_requires_owned_cleanup_before_reu
         "tags_before": ["cc_ht_stack_probe_73"],
         "tags_after": ["cc_ht_stack_probe_73"],
         "started_new_matlab": False,
-        "started_new_comsol": False,
+        "started_new_solver": False,
         "killed_process": False,
     }
 
@@ -3627,7 +3633,7 @@ def test_owned_solver_model_tag_lifecycle_gate_requires_owned_cleanup_before_reu
 
 def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows():
     metadata = {
-        "source": "COMSOL",
+        "source": "FE_REF",
         "dataset": "dset1",
         "solution_tag": "sol1",
         "solution_artifact_id": "multiphysics_slot353_solution_data_sol1_v1",
@@ -3636,8 +3642,8 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         "sweep_axis_digest": "sha256:freq_grid_slot361_v1",
         "sweep_axis_row_count": 4,
         "parameter_set_artifact_id": "multiphysics_slot389_parameter_set_v1",
-        "parameter_set_digest": "sha256:comsol-slot389-parameter-set-v1",
-        "parameter_set_path": "validation/comsol/slot389_parameter_set.json",
+        "parameter_set_digest": "sha256:multiphysics-slot389-parameter-set-v1",
+        "parameter_set_path": "validation/multiphysics/slot389_parameter_set.json",
         "objective_observable_id": "multiphysics_slot389_impedance_absorption_objective_v1",
         "objective_observable_family": "impedance_absorption_objective",
         "solver_configuration_artifact_id": "multiphysics_slot368_solver_config_sol1_v1",
@@ -3652,7 +3658,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         "entity_dimensions": ["boundary"],
         "expressions": ["freq", "intop_bnd(acpr.p_t)", "acpr.Q_tot"],
         "operator_tags": ["intop_bnd"],
-        "result_table_schema_id": "multiphysics_mphtable_probe_impedance_sweep_v1",
+        "result_table_schema_id": "multiphysics_table_probe_impedance_sweep_v1",
         "result_output_artifact_id": "tbl_probe_impedance_output_v1",
         "result_output_digest": "sha256:tbl_probe_impedance_output_v1",
         "result_output_path": "tbl_probe_impedance_output.json",
@@ -3660,19 +3666,19 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         "result_observable_family": "boundary_absorption_table",
         "result_row_convention": "frequency_sweep_one_boundary_selection_per_row",
         "result_normalization_basis": "absorption_normalized_by_incident_power",
-        "result_evaluation_method": "mphtable_after_dataset_bound_derived_value",
+        "result_evaluation_method": "table_eval_after_dataset_bound_derived_value",
         "physics_convention_schema_id": "multiphysics_acoustic_impedance_derived_value_convention_v1",
         "result_postprocess_row_convention_schema_id": (
-            "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+            "multiphysics_table_boundary_absorption_postprocess_row_v1"
         ),
         "result_component_basis_schema_id": (
-            "multiphysics_mphtable_probe_impedance_component_basis_v1"
+            "multiphysics_table_probe_impedance_component_basis_v1"
         ),
         "result_artifact_id": "multiphysics_slot345_result_table_package_v1",
         "run_started_at": "2026-07-01T14:00:00+09:00",
-        "multiphysics_version": "COMSOL 6.4.0.378",
+        "multiphysics_version": "FE_REF 6.4.0.378",
         "timing_breakdown_s": {
-            "attach_livelink_s": 0.05,
+            "attach_bridge_s": 0.05,
             "model_build_s": 0.20,
             "solve_s": 0.85,
             "table_eval_s": 0.04,
@@ -3685,8 +3691,8 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
             "sweepAxisDigest": "sha256:freq_grid_slot361_v1",
             "sweepAxisRowCount": 4,
             "parameterSetArtifactId": "multiphysics_slot389_parameter_set_v1",
-            "parameterSetDigest": "sha256:comsol-slot389-parameter-set-v1",
-            "parameterSetPath": "validation/comsol/slot389_parameter_set.json",
+            "parameterSetDigest": "sha256:multiphysics-slot389-parameter-set-v1",
+            "parameterSetPath": "validation/multiphysics/slot389_parameter_set.json",
             "objectiveObservableId": "multiphysics_slot389_impedance_absorption_objective_v1",
             "objectiveObservableFamily": "impedance_absorption_objective",
             "solverConfigurationArtifactId": "multiphysics_slot368_solver_config_sol1_v1",
@@ -3694,18 +3700,18 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
             "solverSequenceTag": "sol1",
             "linearSolver": "direct_pardiso",
             "relativeTolerance": 1.0e-6,
-            "resultTableSchemaId": "multiphysics_mphtable_probe_impedance_sweep_v1",
+            "resultTableSchemaId": "multiphysics_table_probe_impedance_sweep_v1",
             "physicsConventionSchemaId": "multiphysics_acoustic_impedance_derived_value_convention_v1",
             "resultPostprocessRowConventionSchemaId": (
-                "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+                "multiphysics_table_boundary_absorption_postprocess_row_v1"
             ),
             "resultComponentBasisSchemaId": (
-                "multiphysics_mphtable_probe_impedance_component_basis_v1"
+                "multiphysics_table_probe_impedance_component_basis_v1"
             ),
             "runStartedAt": "2026-07-01T14:00:00+09:00",
-            "comsolVersion": "COMSOL 6.4.0.378",
+            "solverVersion": "FE_REF 6.4.0.378",
             "timingBreakdown": {
-                "attach_livelink_s": 0.05,
+                "attach_bridge_s": 0.05,
                 "model_build_s": 0.20,
                 "solve_s": 0.85,
                 "table_eval_s": 0.04,
@@ -3713,8 +3719,8 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         },
         "optimization": {
             "parameterSetArtifactId": "multiphysics_slot389_parameter_set_v1",
-            "parameterSetDigest": "sha256:comsol-slot389-parameter-set-v1",
-            "parameterSetPath": "validation/comsol/slot389_parameter_set.json",
+            "parameterSetDigest": "sha256:multiphysics-slot389-parameter-set-v1",
+            "parameterSetPath": "validation/multiphysics/slot389_parameter_set.json",
             "objectiveObservableId": "multiphysics_slot389_impedance_absorption_objective_v1",
             "objectiveObservableFamily": "impedance_absorption_objective",
         },
@@ -3728,7 +3734,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
         required_units={"freq_Hz": "Hz", "Z11_ohm": "ohm"},
         independent_axis="freq_Hz",
-        expected_source="COMSOL",
+        expected_source="FE_REF",
         expected_dataset_id="dset1",
         expected_solution_tag="sol1",
         expected_solution_artifact_id="multiphysics_slot353_solution_data_sol1_v1",
@@ -3737,8 +3743,8 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         expected_sweep_axis_digest="sha256:freq_grid_slot361_v1",
         expected_sweep_axis_row_count=4,
         expected_parameter_set_artifact_id="multiphysics_slot389_parameter_set_v1",
-        expected_parameter_set_digest="sha256:comsol-slot389-parameter-set-v1",
-        expected_parameter_set_path="validation/comsol/slot389_parameter_set.json",
+        expected_parameter_set_digest="sha256:multiphysics-slot389-parameter-set-v1",
+        expected_parameter_set_path="validation/multiphysics/slot389_parameter_set.json",
         expected_objective_observable_id="multiphysics_slot389_impedance_absorption_objective_v1",
         expected_objective_observable_family="impedance_absorption_objective",
         expected_solver_configuration_artifact_id="multiphysics_slot368_solver_config_sol1_v1",
@@ -3753,23 +3759,23 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         expected_entity_dimensions=("boundary",),
         expected_expressions=("intop_bnd(acpr.p_t)", "acpr.Q_tot"),
         expected_operator_tags=("intop_bnd",),
-        expected_result_table_schema_id="multiphysics_mphtable_probe_impedance_sweep_v1",
+        expected_result_table_schema_id="multiphysics_table_probe_impedance_sweep_v1",
         expected_result_output_artifact_id="tbl_probe_impedance_output_v1",
         expected_result_output_digest="sha256:tbl_probe_impedance_output_v1",
         expected_result_observable_id="tbl_probe_impedance_boundary_absorption_v1",
         expected_result_observable_family="boundary_absorption_table",
         expected_result_row_convention="frequency_sweep_one_boundary_selection_per_row",
         expected_result_normalization_basis="absorption_normalized_by_incident_power",
-        expected_result_evaluation_method="mphtable_after_dataset_bound_derived_value",
+        expected_result_evaluation_method="table_eval_after_dataset_bound_derived_value",
         expected_physics_convention_schema_id="multiphysics_acoustic_impedance_derived_value_convention_v1",
         expected_result_postprocess_row_convention_schema_id=(
-            "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+            "multiphysics_table_boundary_absorption_postprocess_row_v1"
         ),
         expected_result_component_basis_schema_id=(
-            "multiphysics_mphtable_probe_impedance_component_basis_v1"
+            "multiphysics_table_probe_impedance_component_basis_v1"
         ),
         expected_result_artifact_id="multiphysics_slot345_result_table_package_v1",
-        expected_multiphysics_version="COMSOL 6.4.0.378",
+        expected_multiphysics_version="FE_REF 6.4.0.378",
         require_solver_configuration=True,
         require_parameter_set_artifact=True,
         require_result_provenance=True,
@@ -3894,8 +3900,8 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     assert gate["sweep_axis_digest"] == "sha256:freq_grid_slot361_v1"
     assert gate["sweep_axis_row_count"] == 4
     assert gate["parameter_set_artifact_id"] == "multiphysics_slot389_parameter_set_v1"
-    assert gate["parameter_set_digest"] == "sha256:comsol-slot389-parameter-set-v1"
-    assert gate["parameter_set_path"] == "validation/comsol/slot389_parameter_set.json"
+    assert gate["parameter_set_digest"] == "sha256:multiphysics-slot389-parameter-set-v1"
+    assert gate["parameter_set_path"] == "validation/multiphysics/slot389_parameter_set.json"
     assert gate["objective_observable_id"] == "multiphysics_slot389_impedance_absorption_objective_v1"
     assert gate["objective_observable_family"] == "impedance_absorption_objective"
     assert gate["solver_configuration_artifact_id"] == "multiphysics_slot368_solver_config_sol1_v1"
@@ -3910,21 +3916,21 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     assert gate["entity_dimensions"] == ["boundary"]
     assert gate["expressions"] == ["freq", "intop_bnd(acpr.p_t)", "acpr.Q_tot"]
     assert gate["operator_tags"] == ["intop_bnd"]
-    assert gate["result_table_schema_id"] == "multiphysics_mphtable_probe_impedance_sweep_v1"
+    assert gate["result_table_schema_id"] == "multiphysics_table_probe_impedance_sweep_v1"
     assert gate["physics_convention_schema_id"] == "multiphysics_acoustic_impedance_derived_value_convention_v1"
     assert gate["require_physics_convention_schema"] is True
     assert gate["result_postprocess_row_convention_schema_id"] == (
-        "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+        "multiphysics_table_boundary_absorption_postprocess_row_v1"
     )
     assert gate["result_postprocess_row_convention_schema_ids"] == [
-        "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+        "multiphysics_table_boundary_absorption_postprocess_row_v1"
     ]
     assert gate["require_result_postprocess_row_convention_schema"] is True
     assert gate["result_component_basis_schema_id"] == (
-        "multiphysics_mphtable_probe_impedance_component_basis_v1"
+        "multiphysics_table_probe_impedance_component_basis_v1"
     )
     assert gate["result_component_basis_schema_ids"] == [
-        "multiphysics_mphtable_probe_impedance_component_basis_v1"
+        "multiphysics_table_probe_impedance_component_basis_v1"
     ]
     assert gate["require_result_component_basis_schema"] is True
     assert gate["result_output_artifact_id"] == "tbl_probe_impedance_output_v1"
@@ -3934,12 +3940,12 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     assert gate["result_observable_family"] == "boundary_absorption_table"
     assert gate["result_row_convention"] == "frequency_sweep_one_boundary_selection_per_row"
     assert gate["result_normalization_basis"] == "absorption_normalized_by_incident_power"
-    assert gate["result_evaluation_method"] == "mphtable_after_dataset_bound_derived_value"
+    assert gate["result_evaluation_method"] == "table_eval_after_dataset_bound_derived_value"
     assert gate["result_artifact_id"] == "multiphysics_slot345_result_table_package_v1"
     assert gate["run_started_at"] == "2026-07-01T14:00:00+09:00"
-    assert gate["multiphysics_version"] == "COMSOL 6.4.0.378"
+    assert gate["multiphysics_version"] == "FE_REF 6.4.0.378"
     assert gate["timing_breakdown_names"] == [
-        "attach_livelink_s",
+        "attach_bridge_s",
         "model_build_s",
         "solve_s",
         "table_eval_s",
@@ -3955,7 +3961,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     stale_table_schema_gate = solver_result_table_metadata_gate(
         stale_table_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
-        expected_result_table_schema_id="multiphysics_mphtable_probe_impedance_sweep_v1",
+        expected_result_table_schema_id="multiphysics_table_probe_impedance_sweep_v1",
         expected_result_output_artifact_id="tbl_probe_impedance_output_v1",
         expected_result_output_digest="sha256:tbl_probe_impedance_output_v1",
         require_result_table_schema=True,
@@ -3998,7 +4004,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     stale_physics_convention_schema_gate = solver_result_table_metadata_gate(
         stale_physics_convention_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
-        expected_result_table_schema_id="multiphysics_mphtable_probe_impedance_sweep_v1",
+        expected_result_table_schema_id="multiphysics_table_probe_impedance_sweep_v1",
         expected_physics_convention_schema_id="multiphysics_acoustic_impedance_derived_value_convention_v1",
         require_result_table_schema=True,
         require_physics_convention_schema=True,
@@ -4045,10 +4051,10 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     stale_postprocess_row_convention_schema_gate = solver_result_table_metadata_gate(
         stale_postprocess_row_convention_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
-        expected_result_table_schema_id="multiphysics_mphtable_probe_impedance_sweep_v1",
+        expected_result_table_schema_id="multiphysics_table_probe_impedance_sweep_v1",
         expected_physics_convention_schema_id="multiphysics_acoustic_impedance_derived_value_convention_v1",
         expected_result_postprocess_row_convention_schema_id=(
-            "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+            "multiphysics_table_boundary_absorption_postprocess_row_v1"
         ),
         require_result_table_schema=True,
         require_physics_convention_schema=True,
@@ -4078,7 +4084,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         missing_postprocess_row_convention_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
         expected_result_postprocess_row_convention_schema_id=(
-            "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+            "multiphysics_table_boundary_absorption_postprocess_row_v1"
         ),
         require_result_postprocess_row_convention_schema=True,
     )
@@ -4098,22 +4104,22 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
 
     stale_component_basis_schema = dict(metadata)
     stale_component_basis_schema["result_component_basis_schema_id"] = (
-        "multiphysics_mphtable_probe_impedance_abs_phase_v0"
+        "multiphysics_table_probe_impedance_abs_phase_v0"
     )
     stale_component_basis_schema["execution"] = {
         **metadata["execution"],
-        "resultComponentBasisSchemaId": "multiphysics_mphtable_probe_impedance_abs_phase_v0",
+        "resultComponentBasisSchemaId": "multiphysics_table_probe_impedance_abs_phase_v0",
     }
     stale_component_basis_schema_gate = solver_result_table_metadata_gate(
         stale_component_basis_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
-        expected_result_table_schema_id="multiphysics_mphtable_probe_impedance_sweep_v1",
+        expected_result_table_schema_id="multiphysics_table_probe_impedance_sweep_v1",
         expected_physics_convention_schema_id="multiphysics_acoustic_impedance_derived_value_convention_v1",
         expected_result_postprocess_row_convention_schema_id=(
-            "multiphysics_mphtable_boundary_absorption_postprocess_row_v1"
+            "multiphysics_table_boundary_absorption_postprocess_row_v1"
         ),
         expected_result_component_basis_schema_id=(
-            "multiphysics_mphtable_probe_impedance_component_basis_v1"
+            "multiphysics_table_probe_impedance_component_basis_v1"
         ),
         require_result_component_basis_schema=True,
     )
@@ -4145,7 +4151,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         missing_component_basis_schema,
         required_columns=("freq_Hz", "Z11_ohm", "absorption"),
         expected_result_component_basis_schema_id=(
-            "multiphysics_mphtable_probe_impedance_component_basis_v1"
+            "multiphysics_table_probe_impedance_component_basis_v1"
         ),
         require_result_component_basis_schema=True,
     )
@@ -4286,7 +4292,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     stale_parameter_set_digest_gate = solver_result_table_metadata_gate(
         stale_parameter_set_digest,
         required_columns=("freq_Hz", "Z11_ohm"),
-        expected_parameter_set_digest="sha256:comsol-slot389-parameter-set-v1",
+        expected_parameter_set_digest="sha256:multiphysics-slot389-parameter-set-v1",
         require_parameter_set_artifact=True,
     )
     assert stale_parameter_set_digest_gate["status"] == "needs_attention"
@@ -4551,11 +4557,11 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     assert wrong_normalization_basis["checks"]["expected_result_normalization_basis_matches"] is False
 
     wrong_evaluation_method = solver_result_table_metadata_gate(
-        {**metadata, "result_evaluation_method": "mphglobal_current_dataset_default"},
+        {**metadata, "result_evaluation_method": "global_eval_current_dataset_default"},
         required_columns=("freq_Hz", "Z11_ohm"),
         expected_result_row_convention="frequency_sweep_one_boundary_selection_per_row",
         expected_result_normalization_basis="absorption_normalized_by_incident_power",
-        expected_result_evaluation_method="mphtable_after_dataset_bound_derived_value",
+        expected_result_evaluation_method="table_eval_after_dataset_bound_derived_value",
     )
     assert wrong_evaluation_method["status"] == "needs_attention"
     assert wrong_evaluation_method["checks"]["expected_result_row_convention_matches"] is True
@@ -4568,7 +4574,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
     missing_evaluation_method = solver_result_table_metadata_gate(
         missing_evaluation_method_metadata,
         required_columns=("freq_Hz", "Z11_ohm"),
-        expected_result_evaluation_method="mphtable_after_dataset_bound_derived_value",
+        expected_result_evaluation_method="table_eval_after_dataset_bound_derived_value",
     )
     assert missing_evaluation_method["status"] == "needs_attention"
     assert missing_evaluation_method["checks"]["result_evaluation_method_recorded_when_expected"] is False
@@ -4578,7 +4584,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         {**metadata, "result_artifact_id": "multiphysics_slot345_old_result_package_v0"},
         required_columns=("freq_Hz", "Z11_ohm"),
         expected_result_artifact_id="multiphysics_slot345_result_table_package_v1",
-        expected_multiphysics_version="COMSOL 6.4.0.378",
+        expected_multiphysics_version="FE_REF 6.4.0.378",
         require_result_provenance=True,
     )
     assert stale_result_artifact["status"] == "needs_attention"
@@ -4589,7 +4595,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         {**metadata, "timing_breakdown_s": {"solve_s": 0.85}, "execution": {}},
         required_columns=("freq_Hz", "Z11_ohm"),
         expected_result_artifact_id="multiphysics_slot345_result_table_package_v1",
-        expected_multiphysics_version="COMSOL 6.4.0.378",
+        expected_multiphysics_version="FE_REF 6.4.0.378",
         require_result_provenance=True,
     )
     assert sparse_timing["status"] == "needs_attention"
@@ -4604,7 +4610,7 @@ def test_solver_result_table_metadata_gate_requires_columns_units_axis_and_rows(
         },
         required_columns=("freq_Hz", "Z11_ohm"),
         expected_result_artifact_id="multiphysics_slot345_result_table_package_v1",
-        expected_multiphysics_version="COMSOL 6.4.0.378",
+        expected_multiphysics_version="FE_REF 6.4.0.378",
         require_result_provenance=True,
     )
     assert missing_run_started["status"] == "needs_attention"
@@ -7017,7 +7023,7 @@ def test_rc_snubber_one_pole_rows_stay_passive_reciprocal_and_lagging():
     assert active["passive"] is False
 
 
-def test_quarter_wave_directional_coupler_gate_for_cst_slot_learning():
+def test_quarter_wave_directional_coupler_gate_for_rf_slot_learning():
     gate = quarter_wave_directional_coupler_gate(1.0 / math.sqrt(2.0), z0=50.0)
     assert gate["status"] == "ok"
     assert gate["impedance_product"] == pytest.approx(50.0 ** 2)
@@ -7031,7 +7037,7 @@ def test_quarter_wave_directional_coupler_gate_for_cst_slot_learning():
     assert gate["s31"]["abs"] == pytest.approx(1.0 / math.sqrt(2.0))
 
 
-def test_branch_line_hybrid_gate_for_cst_port_order_and_phase():
+def test_branch_line_hybrid_gate_for_rf_port_order_and_phase():
     gate = branch_line_hybrid_gate(z0=50.0)
 
     assert gate["status"] == "ok"
@@ -7961,9 +7967,9 @@ def test_pm_drive_loss_bucket_efficiency_gate_checks_power_bookkeeping():
     assert bad["checks"]["power_balance_ok"] is False
     assert bad["checks"]["efficiency_formula_ok"] is False
 
-    elf_style_rows = []
+    snake_case_style_rows = []
     for row in rows:
-        elf_style_rows.append({
+        snake_case_style_rows.append({
             "operating_point": row["operating_point"],
             "omega_mech": row["omega_mech"],
             "torque_Nm": row["torque_Nm"],
@@ -7975,18 +7981,18 @@ def test_pm_drive_loss_bucket_efficiency_gate_checks_power_bookkeeping():
             "mechanical_loss_w": row["P_mechanical_loss_W"],
             "efficiency": row["efficiency"],
         })
-    elf_gate = pm_drive_loss_bucket_efficiency_gate(elf_style_rows)
-    assert elf_gate["status"] == "ok"
-    assert elf_gate["loss_columns"] == [
+    snake_case_gate = pm_drive_loss_bucket_efficiency_gate(snake_case_style_rows)
+    assert snake_case_gate["status"] == "ok"
+    assert snake_case_gate["loss_columns"] == [
         "copper_loss_w",
         "iron_loss_w",
         "magnet_loss_w",
         "mechanical_loss_w",
     ]
-    assert elf_gate["max_efficiency"] == pytest.approx(gate["max_efficiency"])
+    assert snake_case_gate["max_efficiency"] == pytest.approx(gate["max_efficiency"])
 
 
-def test_drive_cycle_weighted_efficiency_gate_scores_elf_style_rows():
+def test_drive_cycle_weighted_efficiency_gate_scores_snake_case_style_rows():
     rows = [
         {
             "point_id": "hover",
@@ -8069,7 +8075,7 @@ def test_pm_recoil_demag_step_summary_tracks_irreversible_crossing():
     assert overclaimed_recovery["checks"]["step2_not_stronger_than_nominal_after_crossing"] is False
 
 
-def test_pm_recoil_demag_step_summary_matches_elf_step_contract_terms():
+def test_pm_recoil_demag_step_summary_matches_integral_step_contract_terms():
     gate = pm_recoil_demag_step_summary(
         {0: -2.0e5, 1: -6.0e5, 2: -3.0e5},
         H_knee_A_per_m=-5.0e5,
@@ -8135,8 +8141,8 @@ def test_pm_loadline_metadata_gate_closes_units_and_sign_before_values():
 
 def test_pm_bem_surface_normal_metadata_gate_balances_closed_pm_surface_charge():
     identity = {
-        "surface_source_artifact_id": "elf_slot278_pm_A_surface_sources_v1.json",
-        "magnetization_source_id": "elf_slot278_pm_A_magnetization_map_v1.json",
+        "surface_source_artifact_id": "integral_slot278_pm_A_surface_sources_v1.json",
+        "magnetization_source_id": "integral_slot278_pm_A_magnetization_map_v1.json",
         "material_id": "pm_A",
         "material_name": "NdFeB_recoil_A",
     }
@@ -8149,8 +8155,8 @@ def test_pm_bem_surface_normal_metadata_gate_balances_closed_pm_surface_charge()
 
     gate = pm_bem_surface_normal_metadata_gate(
         rows,
-        expected_surface_source_artifact_id="elf_slot278_pm_A_surface_sources_v1.json",
-        expected_magnetization_source_id="elf_slot278_pm_A_magnetization_map_v1.json",
+        expected_surface_source_artifact_id="integral_slot278_pm_A_surface_sources_v1.json",
+        expected_magnetization_source_id="integral_slot278_pm_A_magnetization_map_v1.json",
         expected_material_id="pm_A",
         expected_material_name="NdFeB_recoil_A",
     )
@@ -8162,11 +8168,11 @@ def test_pm_bem_surface_normal_metadata_gate_balances_closed_pm_surface_charge()
     assert by_surface["top"]["m_dot_n"] == pytest.approx(1.0)
     assert by_surface["bottom"]["m_dot_n"] == pytest.approx(-1.0)
     assert by_surface["side_xp"]["m_dot_n"] == pytest.approx(0.0)
-    assert by_surface["top"]["surface_source_artifact_id"] == "elf_slot278_pm_A_surface_sources_v1.json"
-    assert by_surface["top"]["magnetization_source_id"] == "elf_slot278_pm_A_magnetization_map_v1.json"
+    assert by_surface["top"]["surface_source_artifact_id"] == "integral_slot278_pm_A_surface_sources_v1.json"
+    assert by_surface["top"]["magnetization_source_id"] == "integral_slot278_pm_A_magnetization_map_v1.json"
     assert by_surface["top"]["material_id"] == "pm_A"
     assert by_surface["top"]["material_name"] == "NdFeB_recoil_A"
-    assert gate["observed_surface_source_artifact_ids"] == ["elf_slot278_pm_A_surface_sources_v1.json"]
+    assert gate["observed_surface_source_artifact_ids"] == ["integral_slot278_pm_A_surface_sources_v1.json"]
     assert gate["checks"]["surface_source_artifact_id_matches_expected"] is True
     assert gate["checks"]["magnetization_source_id_matches_expected"] is True
     assert gate["checks"]["material_id_matches_expected"] is True
@@ -8189,11 +8195,11 @@ def test_pm_bem_surface_normal_metadata_gate_balances_closed_pm_surface_charge()
     assert bad["checks"]["closed_surface_charge_balances"] is False
 
     stale_source = [dict(row) for row in rows]
-    stale_source[1]["surface_source_artifact_id"] = "elf_slot278_old_surface_sources.json"
+    stale_source[1]["surface_source_artifact_id"] = "integral_slot278_old_surface_sources.json"
     stale_source_gate = pm_bem_surface_normal_metadata_gate(
         stale_source,
-        expected_surface_source_artifact_id="elf_slot278_pm_A_surface_sources_v1.json",
-        expected_magnetization_source_id="elf_slot278_pm_A_magnetization_map_v1.json",
+        expected_surface_source_artifact_id="integral_slot278_pm_A_surface_sources_v1.json",
+        expected_magnetization_source_id="integral_slot278_pm_A_magnetization_map_v1.json",
         expected_material_id="pm_A",
         expected_material_name="NdFeB_recoil_A",
     )
@@ -8206,8 +8212,8 @@ def test_pm_bem_surface_normal_metadata_gate_balances_closed_pm_surface_charge()
     stale_material[2]["material_name"] = "Air"
     stale_material_gate = pm_bem_surface_normal_metadata_gate(
         stale_material,
-        expected_surface_source_artifact_id="elf_slot278_pm_A_surface_sources_v1.json",
-        expected_magnetization_source_id="elf_slot278_pm_A_magnetization_map_v1.json",
+        expected_surface_source_artifact_id="integral_slot278_pm_A_surface_sources_v1.json",
+        expected_magnetization_source_id="integral_slot278_pm_A_magnetization_map_v1.json",
         expected_material_id="pm_A",
         expected_material_name="NdFeB_recoil_A",
     )
@@ -8224,7 +8230,7 @@ def test_pm_demag_package_identity_gate_bundles_run_result_loadline_bem_and_reco
             "case_id": "demag_case_007",
             "magnet_id": "pm_A",
             "path": "slot150_run_result.json",
-            "gate_policy": "elf_python_run_result_parse_path",
+            "gate_policy": "run_result_loadline_handoff",
             "status": "ok",
             "normalized_columns": ["case_id", "H_pm_A_per_m", "H_knee_A_per_m", "safe_against_knee"],
         },
@@ -8562,7 +8568,7 @@ def test_pm_demag_margin_screening_package_gate_bundles_sweep_fault_bem_and_pack
     assert missing_average_gate["checks"]["averaging_rule_recorded"] is False
 
 
-def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_identity():
+def test_pm_demag_margin_screening_package_gate_records_slot166_integral_manifest_identity():
     artifacts = [
         {
             "kind": "loadline_sweep",
@@ -8570,9 +8576,9 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
             "magnet_id": "pm_spm_A",
             "temperature_C": 120.0,
             "material_state": {"Br_T": 1.068, "H_knee_A_per_m": -495000.0, "recoil_mu_r": 1.05},
-            "material_state_artifact_id": "elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-            "material_state_digest": "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
-            "load_step_id": "elf_slot342_loadline_hot_120c_v1",
+            "material_state_artifact_id": "integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+            "material_state_digest": "sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
+            "load_step_id": "integral_slot342_loadline_hot_120c_v1",
             "path": "slot166_loadline_sweep.json",
             "gate_policy": "pm_temperature_demag_sweep_summary",
             "status": "ok",
@@ -8585,9 +8591,9 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
             "magnet_id": "pm_spm_A",
             "temperature_C": 120.0,
             "material_state": {"Br_T": 1.068, "H_knee_A_per_m": -495000.0, "recoil_mu_r": 1.05},
-            "material_state_artifact_id": "elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-            "material_state_digest": "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
-            "fault_step_id": "elf_slot342_negative_id_fault_step_v1",
+            "material_state_artifact_id": "integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+            "material_state_digest": "sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
+            "fault_step_id": "integral_slot342_negative_id_fault_step_v1",
             "path": "slot166_fault_current_screening.json",
             "gate_policy": "fault_current_demag_screening",
             "status": "ok",
@@ -8597,19 +8603,19 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
                 "demag_margin_A_per_m",
                 "recoil_remanence_ratio_proxy",
             ],
-            "field_probe_id": "elf_slot286_field_probe_pm_spm_A_demag_axis_v1",
-            "field_probe_family": "elf_demag_margin_field_probe",
+            "field_probe_id": "integral_slot286_field_probe_pm_spm_A_demag_axis_v1",
+            "field_probe_family": "integral_demag_margin_field_probe",
             "observation_region_id": "pm_spm_A_volume",
             "observation_component": "H_parallel_demag_axis",
             "field_axis_convention": "magnetization_axis_positive",
             "field_sign_convention": "negative_h_parallel_is_demag",
-            "field_probe_method": "elf_volume_average_h_parallel_probe",
+            "field_probe_method": "integral_volume_average_h_parallel_probe",
             "averaging_rule": "volume_average",
-            "field_probe_geometry_digest": "sha256:elf_slot326_field_probe_volume_pm_spm_A",
+            "field_probe_geometry_digest": "sha256:integral_slot326_field_probe_volume_pm_spm_A",
             "field_probe_point_xyz_m": [0.028, 0.0, 0.0],
-            "field_probe_output_artifact_id": "elf_slot294_field_probe_table_pm_spm_A_v1",
-            "field_probe_output_digest": "sha256:elf_slot294_field_probe_table_pm_spm_A",
-            "field_probe_output_path": "artifacts/field/elf_slot294_field_probe_table.json",
+            "field_probe_output_artifact_id": "integral_slot294_field_probe_table_pm_spm_A_v1",
+            "field_probe_output_digest": "sha256:integral_slot294_field_probe_table_pm_spm_A",
+            "field_probe_output_path": "artifacts/field/integral_slot294_field_probe_table.json",
         },
         {
             "kind": "bem_source_balance",
@@ -8617,8 +8623,8 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
             "magnet_id": "pm_spm_A",
             "temperature_C": 120.0,
             "material_state": {"Br_T": 1.068, "H_knee_A_per_m": -495000.0, "recoil_mu_r": 1.05},
-            "material_state_artifact_id": "elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-            "material_state_digest": "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
+            "material_state_artifact_id": "integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+            "material_state_digest": "sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
             "path": "slot166_bem_source_balance.json",
             "gate_policy": "pm_bem_surface_source_balance_gate",
             "status": "ok",
@@ -8638,9 +8644,9 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
             "magnet_id": "pm_spm_A",
             "temperature_C": 120.0,
             "material_state": {"Br_T": 1.068, "H_knee_A_per_m": -495000.0, "recoil_mu_r": 1.05},
-            "material_state_artifact_id": "elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-            "material_state_digest": "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
-            "demag_step_id": "elf_slot342_hbcn_demag_step2_v1",
+            "material_state_artifact_id": "integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+            "material_state_digest": "sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
+            "demag_step_id": "integral_slot342_recoil_demag_step2_v1",
             "path": "slot166_demag_package.json",
             "gate_policy": "pm_demag_package_identity_gate",
             "status": "ok",
@@ -8661,23 +8667,23 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
         expected_bem_source_balance_artifact_id="bem_source_balance_pm_spm_A_v1",
         expected_bem_source_balance_digest="sha256:bem_source_balance_pm_spm_A_v1",
         expected_bem_source_convention="sigma_m_equals_m_dot_n",
-        expected_field_probe_id="elf_slot286_field_probe_pm_spm_A_demag_axis_v1",
-        expected_field_probe_family="elf_demag_margin_field_probe",
+        expected_field_probe_id="integral_slot286_field_probe_pm_spm_A_demag_axis_v1",
+        expected_field_probe_family="integral_demag_margin_field_probe",
         expected_observation_region_id="pm_spm_A_volume",
         expected_observation_component="H_parallel_demag_axis",
         expected_field_axis_convention="magnetization_axis_positive",
         expected_field_sign_convention="negative_h_parallel_is_demag",
-        expected_field_probe_method="elf_volume_average_h_parallel_probe",
+        expected_field_probe_method="integral_volume_average_h_parallel_probe",
         expected_averaging_rule="volume_average",
-        expected_field_probe_geometry_digest="sha256:elf_slot326_field_probe_volume_pm_spm_A",
+        expected_field_probe_geometry_digest="sha256:integral_slot326_field_probe_volume_pm_spm_A",
         expected_field_probe_point_xyz_m=(0.028, 0.0, 0.0),
-        expected_field_probe_output_artifact_id="elf_slot294_field_probe_table_pm_spm_A_v1",
-        expected_field_probe_output_digest="sha256:elf_slot294_field_probe_table_pm_spm_A",
-        expected_material_state_artifact_id="elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-        expected_material_state_digest="sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
-        expected_load_step_id="elf_slot342_loadline_hot_120c_v1",
-        expected_fault_step_id="elf_slot342_negative_id_fault_step_v1",
-        expected_demag_step_id="elf_slot342_hbcn_demag_step2_v1",
+        expected_field_probe_output_artifact_id="integral_slot294_field_probe_table_pm_spm_A_v1",
+        expected_field_probe_output_digest="sha256:integral_slot294_field_probe_table_pm_spm_A",
+        expected_material_state_artifact_id="integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+        expected_material_state_digest="sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
+        expected_load_step_id="integral_slot342_loadline_hot_120c_v1",
+        expected_fault_step_id="integral_slot342_negative_id_fault_step_v1",
+        expected_demag_step_id="integral_slot342_recoil_demag_step2_v1",
         require_field_probe_identity=True,
         require_field_probe_output_artifact=True,
     )
@@ -8689,14 +8695,14 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
         {"Br_T": 1.068, "H_knee_A_per_m": -495000.0, "recoil_mu_r": 1.05}
     ]
     assert gate["material_state_artifact_ids"] == [
-        "elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json"
+        "integral_slot334_pm_spm_A_bh_recoil_state_v1.json"
     ]
     assert gate["material_state_digests"] == [
-        "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1"
+        "sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1"
     ]
-    assert gate["load_step_ids"] == ["elf_slot342_loadline_hot_120c_v1"]
-    assert gate["fault_step_ids"] == ["elf_slot342_negative_id_fault_step_v1"]
-    assert gate["demag_step_ids"] == ["elf_slot342_hbcn_demag_step2_v1"]
+    assert gate["load_step_ids"] == ["integral_slot342_loadline_hot_120c_v1"]
+    assert gate["fault_step_ids"] == ["integral_slot342_negative_id_fault_step_v1"]
+    assert gate["demag_step_ids"] == ["integral_slot342_recoil_demag_step2_v1"]
     assert gate["checks"]["expected_magnet_id_matches"] is True
     assert gate["checks"]["bem_surface_area_recorded"] is True
     assert gate["checks"]["bem_normal_convention_recorded"] is True
@@ -8718,26 +8724,26 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     assert gate["checks"]["material_state_artifact_id_unique_when_present"] is True
     assert gate["checks"]["material_state_digest_recorded"] is True
     assert gate["checks"]["material_state_digest_unique_when_present"] is True
-    assert gate["field_probe_ids"] == ["elf_slot286_field_probe_pm_spm_A_demag_axis_v1"]
-    assert gate["field_probe_families"] == ["elf_demag_margin_field_probe"]
+    assert gate["field_probe_ids"] == ["integral_slot286_field_probe_pm_spm_A_demag_axis_v1"]
+    assert gate["field_probe_families"] == ["integral_demag_margin_field_probe"]
     assert gate["observation_region_ids"] == ["pm_spm_A_volume"]
     assert gate["observation_components"] == ["h_parallel_demag_axis"]
     assert gate["field_axis_conventions"] == ["magnetization_axis_positive"]
     assert gate["field_sign_conventions"] == ["negative_h_parallel_is_demag"]
-    assert gate["field_probe_methods"] == ["elf_volume_average_h_parallel_probe"]
+    assert gate["field_probe_methods"] == ["integral_volume_average_h_parallel_probe"]
     assert gate["averaging_rules"] == ["volume_average"]
     assert gate["field_probe_geometry_digests"] == [
-        "sha256:elf_slot326_field_probe_volume_pm_spm_A"
+        "sha256:integral_slot326_field_probe_volume_pm_spm_A"
     ]
     assert gate["field_probe_points_xyz_m"] == [[0.028, 0.0, 0.0]]
     assert gate["field_probe_output_artifact_ids"] == [
-        "elf_slot294_field_probe_table_pm_spm_A_v1"
+        "integral_slot294_field_probe_table_pm_spm_A_v1"
     ]
     assert gate["field_probe_output_digests"] == [
-        "sha256:elf_slot294_field_probe_table_pm_spm_A"
+        "sha256:integral_slot294_field_probe_table_pm_spm_A"
     ]
     assert gate["field_probe_output_paths"] == [
-        "artifacts/field/elf_slot294_field_probe_table.json"
+        "artifacts/field/integral_slot294_field_probe_table.json"
     ]
     assert gate["checks"]["field_probe_id_recorded"] is True
     assert gate["checks"]["field_probe_family_recorded"] is True
@@ -8820,12 +8826,12 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
 
     stale_material_artifact = [dict(row) for row in artifacts]
     stale_material_artifact[0]["material_state_artifact_id"] = (
-        "elf_slot334_pm_spm_A_hbrm_hbcn_state_old.json"
+        "integral_slot334_pm_spm_A_bh_recoil_state_old.json"
     )
     stale_material_artifact_gate = pm_demag_margin_screening_package_gate(
         stale_material_artifact,
-        expected_material_state_artifact_id="elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-        expected_material_state_digest="sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
+        expected_material_state_artifact_id="integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+        expected_material_state_digest="sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
     )
     assert stale_material_artifact_gate["status"] == "needs_attention"
     assert (
@@ -8836,12 +8842,12 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
 
     stale_material_digest = [dict(row) for row in artifacts]
     stale_material_digest[0]["material_state_digest"] = (
-        "sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_old"
+        "sha256:integral_slot334_pm_spm_A_bh_recoil_state_old"
     )
     stale_material_digest_gate = pm_demag_margin_screening_package_gate(
         stale_material_digest,
-        expected_material_state_artifact_id="elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-        expected_material_state_digest="sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
+        expected_material_state_artifact_id="integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+        expected_material_state_digest="sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
     )
     assert stale_material_digest_gate["status"] == "needs_attention"
     assert stale_material_digest_gate["checks"]["expected_material_state_artifact_id_matches"] is True
@@ -8915,8 +8921,8 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     missing_material_identity[2].pop("material_state_digest")
     missing_material_identity_gate = pm_demag_margin_screening_package_gate(
         missing_material_identity,
-        expected_material_state_artifact_id="elf_slot334_pm_spm_A_hbrm_hbcn_state_v1.json",
-        expected_material_state_digest="sha256:elf_slot334_pm_spm_A_hbrm_hbcn_state_v1",
+        expected_material_state_artifact_id="integral_slot334_pm_spm_A_bh_recoil_state_v1.json",
+        expected_material_state_digest="sha256:integral_slot334_pm_spm_A_bh_recoil_state_v1",
     )
     assert missing_material_identity_gate["status"] == "needs_attention"
     assert (
@@ -8926,10 +8932,10 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     assert missing_material_identity_gate["checks"]["material_state_digest_recorded"] is False
 
     stale_fault_step = [dict(row) for row in artifacts]
-    stale_fault_step[1]["fault_step_id"] = "elf_slot342_fault_step_from_old_manifest"
+    stale_fault_step[1]["fault_step_id"] = "integral_slot342_fault_step_from_old_manifest"
     stale_fault_step_gate = pm_demag_margin_screening_package_gate(
         stale_fault_step,
-        expected_fault_step_id="elf_slot342_negative_id_fault_step_v1",
+        expected_fault_step_id="integral_slot342_negative_id_fault_step_v1",
     )
     assert stale_fault_step_gate["status"] == "needs_attention"
     assert stale_fault_step_gate["checks"]["fault_step_id_recorded"] is True
@@ -8939,7 +8945,7 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     missing_demag_step[3].pop("demag_step_id")
     missing_demag_step_gate = pm_demag_margin_screening_package_gate(
         missing_demag_step,
-        expected_demag_step_id="elf_slot342_hbcn_demag_step2_v1",
+        expected_demag_step_id="integral_slot342_recoil_demag_step2_v1",
     )
     assert missing_demag_step_gate["status"] == "needs_attention"
     assert missing_demag_step_gate["checks"]["demag_step_id_recorded"] is False
@@ -8966,11 +8972,11 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
 
     stale_probe_geometry = [dict(row) for row in artifacts]
     stale_probe_geometry[1]["field_probe_geometry_digest"] = (
-        "sha256:elf_slot326_field_probe_volume_pm_spm_A_old"
+        "sha256:integral_slot326_field_probe_volume_pm_spm_A_old"
     )
     stale_probe_geometry_gate = pm_demag_margin_screening_package_gate(
         stale_probe_geometry,
-        expected_field_probe_geometry_digest="sha256:elf_slot326_field_probe_volume_pm_spm_A",
+        expected_field_probe_geometry_digest="sha256:integral_slot326_field_probe_volume_pm_spm_A",
         expected_field_probe_point_xyz_m=(0.028, 0.0, 0.0),
         require_field_probe_identity=True,
     )
@@ -8982,7 +8988,7 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     stale_probe_point[1]["field_probe_point_xyz_m"] = [0.029, 0.0, 0.0]
     stale_probe_point_gate = pm_demag_margin_screening_package_gate(
         stale_probe_point,
-        expected_field_probe_geometry_digest="sha256:elf_slot326_field_probe_volume_pm_spm_A",
+        expected_field_probe_geometry_digest="sha256:integral_slot326_field_probe_volume_pm_spm_A",
         expected_field_probe_point_xyz_m=(0.028, 0.0, 0.0),
         require_field_probe_identity=True,
     )
@@ -8995,7 +9001,7 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     missing_probe_geometry[1].pop("field_probe_point_xyz_m")
     missing_probe_geometry_gate = pm_demag_margin_screening_package_gate(
         missing_probe_geometry,
-        expected_field_probe_geometry_digest="sha256:elf_slot326_field_probe_volume_pm_spm_A",
+        expected_field_probe_geometry_digest="sha256:integral_slot326_field_probe_volume_pm_spm_A",
         expected_field_probe_point_xyz_m=(0.028, 0.0, 0.0),
         require_field_probe_identity=True,
     )
@@ -9004,11 +9010,11 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     assert missing_probe_geometry_gate["checks"]["field_probe_point_xyz_recorded_when_expected"] is False
 
     stale_output_artifact = [dict(row) for row in artifacts]
-    stale_output_artifact[1]["field_probe_output_artifact_id"] = "elf_slot286_old_probe_table"
+    stale_output_artifact[1]["field_probe_output_artifact_id"] = "integral_slot286_old_probe_table"
     stale_output_artifact_gate = pm_demag_margin_screening_package_gate(
         stale_output_artifact,
-        expected_field_probe_output_artifact_id="elf_slot294_field_probe_table_pm_spm_A_v1",
-        expected_field_probe_output_digest="sha256:elf_slot294_field_probe_table_pm_spm_A",
+        expected_field_probe_output_artifact_id="integral_slot294_field_probe_table_pm_spm_A_v1",
+        expected_field_probe_output_digest="sha256:integral_slot294_field_probe_table_pm_spm_A",
         require_field_probe_output_artifact=True,
     )
     assert stale_output_artifact_gate["status"] == "needs_attention"
@@ -9025,8 +9031,8 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     stale_output_digest[1]["field_probe_output_digest"] = "sha256:old_probe_table"
     stale_output_digest_gate = pm_demag_margin_screening_package_gate(
         stale_output_digest,
-        expected_field_probe_output_artifact_id="elf_slot294_field_probe_table_pm_spm_A_v1",
-        expected_field_probe_output_digest="sha256:elf_slot294_field_probe_table_pm_spm_A",
+        expected_field_probe_output_artifact_id="integral_slot294_field_probe_table_pm_spm_A_v1",
+        expected_field_probe_output_digest="sha256:integral_slot294_field_probe_table_pm_spm_A",
         require_field_probe_output_artifact=True,
     )
     assert stale_output_digest_gate["status"] == "needs_attention"
@@ -9040,13 +9046,13 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     )
 
     wrong_probe_family = [dict(row) for row in artifacts]
-    wrong_probe_family[1]["field_probe_family"] = "elf_force_probe"
+    wrong_probe_family[1]["field_probe_family"] = "integral_force_probe"
     wrong_probe_family_gate = pm_demag_margin_screening_package_gate(
         wrong_probe_family,
-        expected_field_probe_id="elf_slot286_field_probe_pm_spm_A_demag_axis_v1",
-        expected_field_probe_family="elf_demag_margin_field_probe",
-        expected_field_probe_output_artifact_id="elf_slot294_field_probe_table_pm_spm_A_v1",
-        expected_field_probe_output_digest="sha256:elf_slot294_field_probe_table_pm_spm_A",
+        expected_field_probe_id="integral_slot286_field_probe_pm_spm_A_demag_axis_v1",
+        expected_field_probe_family="integral_demag_margin_field_probe",
+        expected_field_probe_output_artifact_id="integral_slot294_field_probe_table_pm_spm_A_v1",
+        expected_field_probe_output_digest="sha256:integral_slot294_field_probe_table_pm_spm_A",
         require_field_probe_identity=True,
         require_field_probe_output_artifact=True,
     )
@@ -9060,12 +9066,12 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     assert wrong_probe_family_gate["checks"]["expected_field_probe_output_digest_matches"] is True
 
     wrong_probe_method = [dict(row) for row in artifacts]
-    wrong_probe_method[1]["field_probe_method"] = "elf_point_sample_h_parallel_probe"
+    wrong_probe_method[1]["field_probe_method"] = "integral_point_sample_h_parallel_probe"
     wrong_probe_method_gate = pm_demag_margin_screening_package_gate(
         wrong_probe_method,
-        expected_field_probe_id="elf_slot286_field_probe_pm_spm_A_demag_axis_v1",
-        expected_field_probe_family="elf_demag_margin_field_probe",
-        expected_field_probe_method="elf_volume_average_h_parallel_probe",
+        expected_field_probe_id="integral_slot286_field_probe_pm_spm_A_demag_axis_v1",
+        expected_field_probe_family="integral_demag_margin_field_probe",
+        expected_field_probe_method="integral_volume_average_h_parallel_probe",
         require_field_probe_identity=True,
     )
     assert wrong_probe_method_gate["status"] == "needs_attention"
@@ -9078,7 +9084,7 @@ def test_pm_demag_margin_screening_package_gate_records_slot166_elf_manifest_ide
     missing_probe_method[1].pop("field_probe_method")
     missing_probe_method_gate = pm_demag_margin_screening_package_gate(
         missing_probe_method,
-        expected_field_probe_method="elf_volume_average_h_parallel_probe",
+        expected_field_probe_method="integral_volume_average_h_parallel_probe",
         require_field_probe_identity=True,
     )
     assert missing_probe_method_gate["status"] == "needs_attention"
@@ -10488,7 +10494,7 @@ def test_mqs_coulomb_gauge_efield_postprocess_gate_bundles_mqs_gauge_and_validit
     assert invalid_validity_gate["checks"]["validity_envelope_ok"] is False
 
 
-def test_acoustic_plane_wave_intensity_gate_closes_comsol_amplitude_contract():
+def test_acoustic_plane_wave_intensity_gate_closes_fe_reference_amplitude_contract():
     gate = acoustic_plane_wave_intensity_convention_gate(
         pressure_peak=2.0,
         rho=1.2,
@@ -10510,7 +10516,7 @@ def test_acoustic_plane_wave_intensity_gate_closes_comsol_amplitude_contract():
         acoustic_plane_wave_intensity_convention_gate(1.0, rho=0.0)
 
 
-def test_acoustic_normal_incidence_interface_gate_closes_comsol_fem_bem_contract():
+def test_acoustic_normal_incidence_interface_gate_closes_fe_reference_fem_bem_contract():
     gate = acoustic_normal_incidence_interface_gate(
         rho_left=1.2,
         c_left=343.0,
@@ -10676,7 +10682,7 @@ def test_acoustic_impedance_power_result_package_gate_keeps_one_port_rows_solver
     assert mixed["checks"]["single_export_id"] is False
 
 
-def test_thermal_annulus_conductance_gate_closes_comsol_heat_transfer_contract():
+def test_thermal_annulus_conductance_gate_closes_fe_reference_heat_transfer_contract():
     gate = thermal_annulus_conductance_gate(
         inner_radius=0.01,
         outer_radius=0.05,
@@ -10712,7 +10718,7 @@ def test_thermal_annulus_conductance_gate_closes_comsol_heat_transfer_contract()
     assert bad["checks"]["measured_conductance_ok"] is False
 
 
-def test_thermal_layer_stack_conductance_gate_closes_comsol_heat_stack_contract():
+def test_thermal_layer_stack_conductance_gate_closes_fe_reference_heat_stack_contract():
     gate = thermal_layer_stack_conductance_gate(
         area=0.02,
         thicknesses=[0.0008, 0.0012],
@@ -10744,7 +10750,7 @@ def test_thermal_layer_stack_conductance_gate_closes_comsol_heat_stack_contract(
     assert bad["checks"]["measured_interface_temperatures_ok"] is False
 
 
-def test_thermal_conduction_convection_robin_gate_closes_comsol_robin_contract():
+def test_thermal_conduction_convection_robin_gate_closes_fe_reference_robin_contract():
     gate = thermal_conduction_convection_robin_gate(
         area=1.0,
         thicknesses=[0.20],
@@ -10880,7 +10886,7 @@ def test_ipm_saliency_component_row_can_seed_motor_fe_torque_table_contract():
     assert table["status"] == "ok"
 
 
-def test_coaxial_pm_force_gap_sweep_gate_closes_elf_force_observable_contract():
+def test_coaxial_pm_force_gap_sweep_gate_closes_integral_force_observable_contract():
     constant = 1.6e-12
     rows = [
         {"gap_m": 0.002, "force_N": -constant / 0.002**4},
@@ -10905,15 +10911,15 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     artifacts = [
         {
             "kind": "stress_surface",
-            "case_id": "elf_force_case_182",
+            "case_id": "integral_force_case_182",
             "stress_surface_id": "MCM_rotor_001",
-            "result_set_id": "elf_force_result_198",
-            "run_artifact_id": "elf_run_manifest_270_A",
-            "result_revision_id": "elf_result_revision_270_A",
+            "result_set_id": "integral_force_result_198",
+            "run_artifact_id": "integral_run_manifest_270_A",
+            "result_revision_id": "integral_result_revision_270_A",
             "observable_id": "fort_z_force",
             "closed_surface": True,
             "normal_orientation": "outward",
-            "formulation_id": "elf_magic_moment_mcm_fort_v1",
+            "formulation_id": "integral_moment_mcm_fort_v1",
             "kernel_family": "laplace_magnetostatic_mom",
             "singular_treatment": "product_default_surface_quadrature",
             "symmetry_factor": 4,
@@ -10921,15 +10927,15 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
         },
         {
             "kind": "solve_command",
-            "case_id": "elf_force_case_182",
+            "case_id": "integral_force_case_182",
             "stress_surface_id": "MCM_rotor_001",
-            "result_set_id": "elf_force_result_198",
-            "run_artifact_id": "elf_run_manifest_270_A",
-            "result_revision_id": "elf_result_revision_270_A",
+            "result_set_id": "integral_force_result_198",
+            "run_artifact_id": "integral_run_manifest_270_A",
+            "result_revision_id": "integral_result_revision_270_A",
             "observable_id": "fort_z_force",
             "sol_command": "SOL FORT",
             "axis": "z",
-            "formulation_id": "elf_magic_moment_mcm_fort_v1",
+            "formulation_id": "integral_moment_mcm_fort_v1",
             "kernel_family": "laplace_magnetostatic_mom",
             "singular_treatment": "product_default_surface_quadrature",
             "symmetry_factor": 4,
@@ -10937,18 +10943,18 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
         },
         {
             "kind": "observable_table",
-            "case_id": "elf_force_case_182",
+            "case_id": "integral_force_case_182",
             "stress_surface_id": "MCM_rotor_001",
-            "result_set_id": "elf_force_result_198",
-            "run_artifact_id": "elf_run_manifest_270_A",
-            "result_revision_id": "elf_result_revision_270_A",
+            "result_set_id": "integral_force_result_198",
+            "run_artifact_id": "integral_run_manifest_270_A",
+            "result_revision_id": "integral_result_revision_270_A",
             "observable_id": "fort_z_force",
             "force_method": "FORT",
             "axis": "z",
             "sign_convention": "positive_z_force",
             "quantity_dimension": "3d_total",
             "force_unit": "N",
-            "formulation_id": "elf_magic_moment_mcm_fort_v1",
+            "formulation_id": "integral_moment_mcm_fort_v1",
             "kernel_family": "laplace_magnetostatic_mom",
             "singular_treatment": "product_default_surface_quadrature",
             "symmetry_factor": 4,
@@ -10957,30 +10963,30 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     ]
     gate = maxwell_stress_surface_package_gate(
         artifacts,
-        expected_case_id="elf_force_case_182",
+        expected_case_id="integral_force_case_182",
         expected_surface_id="MCM_rotor_001",
-        expected_result_set_id="elf_force_result_198",
+        expected_result_set_id="integral_force_result_198",
         expected_observable_id="fort_z_force",
         required_axis="z",
         expected_normal_orientation="outward",
-        expected_formulation_id="elf_magic_moment_mcm_fort_v1",
+        expected_formulation_id="integral_moment_mcm_fort_v1",
         expected_kernel_family="laplace_magnetostatic_mom",
-        expected_run_artifact_id="elf_run_manifest_270_A",
-        expected_result_revision_id="elf_result_revision_270_A",
+        expected_run_artifact_id="integral_run_manifest_270_A",
+        expected_result_revision_id="integral_result_revision_270_A",
     )
 
     assert gate["policy"] == "maxwell_stress_surface_package_gate"
     assert gate["status"] == "ok"
     assert gate["methods"] == ["fort", "sol_fort"]
     assert gate["axes"] == ["z"]
-    assert gate["result_set_ids"] == ["elf_force_result_198"]
-    assert gate["run_artifact_ids"] == ["elf_run_manifest_270_A"]
-    assert gate["result_revision_ids"] == ["elf_result_revision_270_A"]
+    assert gate["result_set_ids"] == ["integral_force_result_198"]
+    assert gate["run_artifact_ids"] == ["integral_run_manifest_270_A"]
+    assert gate["result_revision_ids"] == ["integral_result_revision_270_A"]
     assert gate["observable_ids"] == ["fort_z_force"]
     assert gate["quantity_dimensions"] == ["3d_total"]
     assert gate["force_units"] == ["n"]
     assert gate["expected_normal_orientation"] == "outward"
-    assert gate["formulation_ids"] == ["elf_magic_moment_mcm_fort_v1"]
+    assert gate["formulation_ids"] == ["integral_moment_mcm_fort_v1"]
     assert gate["kernel_families"] == ["laplace_magnetostatic_mom"]
     assert gate["singular_treatments"] == ["product_default_surface_quadrature"]
     assert gate["checks"]["result_set_id_matches_expected"] is True
@@ -11018,10 +11024,10 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     assert normal_gate["checks"]["normal_orientation_matches_expected"] is False
 
     stale_result = [dict(row) for row in artifacts]
-    stale_result[2]["result_set_id"] = "elf_force_old"
+    stale_result[2]["result_set_id"] = "integral_force_old"
     stale_result_gate = maxwell_stress_surface_package_gate(
         stale_result,
-        expected_result_set_id="elf_force_result_198",
+        expected_result_set_id="integral_force_result_198",
         expected_observable_id="fort_z_force",
     )
     assert stale_result_gate["status"] == "needs_attention"
@@ -11029,11 +11035,11 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     assert stale_result_gate["checks"]["result_set_id_matches_expected"] is False
 
     stale_run = [dict(row) for row in artifacts]
-    stale_run[1]["run_artifact_id"] = "elf_run_manifest_old"
+    stale_run[1]["run_artifact_id"] = "integral_run_manifest_old"
     stale_run_gate = maxwell_stress_surface_package_gate(
         stale_run,
-        expected_run_artifact_id="elf_run_manifest_270_A",
-        expected_result_revision_id="elf_result_revision_270_A",
+        expected_run_artifact_id="integral_run_manifest_270_A",
+        expected_result_revision_id="integral_result_revision_270_A",
     )
     assert stale_run_gate["status"] == "needs_attention"
     assert stale_run_gate["checks"]["run_artifact_id_consistent_when_present"] is False
@@ -11056,7 +11062,7 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     wrong_kernel[2]["kernel_family"] = "helmholtz_time_harmonic_mom"
     kernel_gate = maxwell_stress_surface_package_gate(
         wrong_kernel,
-        expected_formulation_id="elf_magic_moment_mcm_fort_v1",
+        expected_formulation_id="integral_moment_mcm_fort_v1",
         expected_kernel_family="laplace_magnetostatic_mom",
     )
     assert kernel_gate["status"] == "needs_attention"
@@ -11078,7 +11084,7 @@ def test_maxwell_stress_surface_package_gate_keeps_surface_and_method_together()
     assert unit_gate["bad_force_unit_dimension_pairs"][0]["expected_force_units"] == ["n/m", "n_per_m"]
 
 
-def test_two_port_abcd_cascade_gate_closes_cst_network_export_contract():
+def test_two_port_abcd_cascade_gate_closes_rf_network_export_contract():
     z0 = 50.0
 
     def quarter_wave(zline):
@@ -11108,7 +11114,7 @@ def test_two_port_abcd_cascade_gate_closes_cst_network_export_contract():
     assert active["checks"]["sparameter_passivity_ok"] is False
 
 
-def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
+def test_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
     z0 = 50.0
 
     def quarter_wave(zline):
@@ -11125,7 +11131,7 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
             "project_id": "rf_chain_v1",
             "run_id": "run_abcd_001",
             "export_id": "abcd_export_C",
-            "source_tool": "CST",
+            "source_tool": "rf_solver",
             "path": "slot175_ports.s2p",
             "gate_policy": "touchstone_port_metadata_gate",
             "status": "ok",
@@ -11140,7 +11146,7 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
             "project_id": "rf_chain_v1",
             "run_id": "run_abcd_001",
             "export_id": "abcd_export_C",
-            "source_tool": "CST",
+            "source_tool": "rf_solver",
             "path": "slot175_abcd_chain.json",
             "gate_policy": cascade["policy"],
             "status": cascade["status"],
@@ -11153,7 +11159,7 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
         },
     ]
 
-    gate = cst_abcd_cascade_solver_ready_manifest_gate(
+    gate = abcd_cascade_solver_ready_manifest_gate(
         artifacts,
         expected_project_id="rf_chain_v1",
         expected_run_id="run_abcd_001",
@@ -11162,7 +11168,7 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
     )
 
     assert gate["status"] == "ok"
-    assert gate["policy"] == "cst_abcd_cascade_solver_ready_manifest_gate"
+    assert gate["policy"] == "abcd_cascade_solver_ready_manifest_gate"
     assert gate["checks"]["required_kinds_present"] is True
     assert gate["checks"]["z0_consistent"] is True
     assert gate["checks"]["abcd_sparameters_passive"] is True
@@ -11170,19 +11176,19 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
 
     stale_export = [dict(row) for row in artifacts]
     stale_export[1]["export_id"] = "old_export"
-    stale_gate = cst_abcd_cascade_solver_ready_manifest_gate(stale_export)
+    stale_gate = abcd_cascade_solver_ready_manifest_gate(stale_export)
     assert stale_gate["status"] == "needs_attention"
     assert stale_gate["checks"]["export_ids_unique"] is False
 
     wrong_source = [dict(row) for row in artifacts]
-    wrong_source[0]["source_tool"] = "HFSS"
-    wrong_source_gate = cst_abcd_cascade_solver_ready_manifest_gate(wrong_source)
+    wrong_source[0]["source_tool"] = "other_rf_solver"
+    wrong_source_gate = abcd_cascade_solver_ready_manifest_gate(wrong_source)
     assert wrong_source_gate["status"] == "needs_attention"
-    assert wrong_source_gate["checks"]["source_tool_is_cst"] is False
+    assert wrong_source_gate["checks"]["source_tool_unique"] is False
 
     wrong_z0 = [dict(row) for row in artifacts]
     wrong_z0[0]["reference_impedance_ohm"] = 75.0
-    wrong_z0_gate = cst_abcd_cascade_solver_ready_manifest_gate(wrong_z0)
+    wrong_z0_gate = abcd_cascade_solver_ready_manifest_gate(wrong_z0)
     assert wrong_z0_gate["status"] == "needs_attention"
     assert wrong_z0_gate["checks"]["z0_consistent"] is False
 
@@ -11196,7 +11202,7 @@ def test_cst_abcd_cascade_solver_ready_manifest_gate_keeps_export_identity():
         "expect_lossless": active["expect_lossless"],
         "checks": active["checks"],
     })
-    active_gate = cst_abcd_cascade_solver_ready_manifest_gate(active_artifacts)
+    active_gate = abcd_cascade_solver_ready_manifest_gate(active_artifacts)
     assert active_gate["status"] == "needs_attention"
     assert active_gate["checks"]["abcd_sparameters_passive"] is False
 

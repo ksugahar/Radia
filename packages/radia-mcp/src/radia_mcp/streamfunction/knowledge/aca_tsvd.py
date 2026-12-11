@@ -1344,7 +1344,7 @@ what we have, not a claim of relative ranking against other tools:
   | SF inverse design                | ACA+TSVD, kernel-agn.  | CoilGen (MRI-only OSS)     |
   | Single-stroke connection         | 3 methods, Kuijpers-1  | Kuijpers 2023 paper        |
   | Single-stroke compensation       | Path-A monotone (FE)   | Kuijpers 2023 (observes only) |
-  | Bilevel (inner SF, outer geom)   | Optuna CMA-ES          | Comsol Opt (commercial)    |
+  | Bilevel (inner SF, outer geom)   | Optuna CMA-ES          | commercial FE optimizer   |
   | Regularisation choices           | 5 (L2/H1/sigma/Linf/L_diag) | Liu-Hennig-Korvink (H2)|
   | High-order FE psi                | H1 order p (any)       | NGSolve raw                |
   | Material-kernel extension        | callback ready (TODO demo) | -- (commercial FEM)    |
@@ -1458,7 +1458,7 @@ Value of the integration:
      coil designer combines kernel-agnostic SF inverse design +
      single-stroke chain construction + material-kernel support in
      one package.  CoilGen is MRI-only and free-space-only.
-     Commercial Comsol AC/DC + Opt Module is comparable in scope
+     A commercial FE package with an optimization module is comparable in scope
      but closed source.
   4. Active upstream alignment -- NGSolve 6.2.2604+ shipped the
      ``ngsolve.bem`` HTool bridge that our ``aca_tsvd`` callback

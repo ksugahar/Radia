@@ -534,30 +534,18 @@ Source: forum.coreform.com/t/2100 (2847 views - Freeze curve mesh)
 FORUM_EXPORT_TIPS = """
 # Export Tips from Forum
 
-## Abaqus Export with Parts
+## Solver-Deck Exports
 
-```python
-# Flat format (default)
-cubit.cmd('export abaqus "mesh.inp" mesh_only dimension 3 overwrite everything')
-
-# With separate parts per block
-cubit.cmd('export abaqus "mesh.inp" mesh_only dimension 3 overwrite partial')
-```
-
-Source: forum.coreform.com/t/2622 (Experience with Abaqus mesh export)
-
-## LS-DYNA .k Export
-
-Standard Cubit LS-DYNA export may not include all boundary condition sets.
-Verify node sets and side sets are properly defined before export:
+Cubit's solver-deck exporters may not include every boundary-condition
+set. Define and name node sets and side sets before export:
 
 ```python
 cubit.cmd("nodeset 1 surface with x_coord 0")
 cubit.cmd("nodeset 1 name 'fixed_nodes'")
-cubit.cmd('export lsdyna "mesh.k" overwrite')
 ```
 
-Source: forum.coreform.com/t/2386 (Exporting .k files for LS-DYNA)
+Some deck exporters can also write each block as a separate part instead
+of one flat list; check that exporter's options in the Cubit manual.
 """
 
 
@@ -965,7 +953,7 @@ Source: forum.coreform.com/t/1113 (1436 views), /t/2046
 # Get the Cubit hex ID
 hex_id = cubit.get_volume_hexes(1)
 
-# Convert to global (Exodus/Abaqus) element ID
+# Convert to global (Exodus) element ID
 global_id = cubit.get_global_element_id("hex", hex_id[0])
 
 # Compress IDs to remove gaps after webcut
@@ -1212,12 +1200,11 @@ Knowledge from official Coreform support interactions and vendor guidance.
 ## Pressure Boundary Condition Bug
 
 **CRITICAL**: Pressure boundary conditions on Curves do NOT export correctly
-to Nastran format. This is a known bug (reported to Coreform developer as of 2021).
+through Cubit's solver-deck exporters. This is a known bug (reported to Coreform developer as of 2021).
 
 ```python
 # CORRECT: Pressure on Surface
 cubit.cmd('create pressure name "load" on surface 1 magnitude 998')
-# -> Exports as PLOAD4 card in Nastran
 
 # WRONG: Pressure on Curve (bug - does not export correctly)
 cubit.cmd('create pressure name "load" on curve 5 magnitude 998')
@@ -1225,9 +1212,9 @@ cubit.cmd('create pressure name "load" on curve 5 magnitude 998')
 
 **Workaround**: Always apply pressure BCs to surfaces, not curves.
 
-## Node Numbering in Nastran Export
+## Node Numbering in Solver-Deck Export
 
-Node ordering in Nastran export is NOT ascending by default:
+Node ordering in solver-deck export is NOT ascending by default:
 - Elements are written in ascending order
 - Each element's node IDs are assigned starting from the block's start_id
 - Use `renumber` to get clean sequential numbering:
@@ -1273,7 +1260,7 @@ compress       # renumber all entity IDs to be sequential
 
 - `uniqueids` ensures no duplicate IDs
 - Element ordering follows block assignment order, not spatial order
-- For clean exports, renumber before `export nastran`
+- For clean exports, renumber before a solver-deck export
 """
 
 FORUM_MESH_COPY = """

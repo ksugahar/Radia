@@ -57,8 +57,8 @@ def validate_public_v46_identity(identity: object) -> dict[str, bool]:
     checks: dict[str, bool] = {}
     if _FORCE in identity:
         row = identity[_FORCE]
-        checks["elf_v46_partial_force_identity"] = isinstance(row, Mapping) and _force_ok(row)
+        checks["integral_v46_partial_force_identity"] = isinstance(row, Mapping) and _force_ok(row)
     if _DEMAG in identity:
         row = identity[_DEMAG]
-        checks["elf_v46_demagnetization_restart_identity"] = isinstance(row, Mapping) and _demag_ok(row)
+        checks["integral_v46_demagnetization_restart_identity"] = isinstance(row, Mapping) and _demag_ok(row)
     return checks

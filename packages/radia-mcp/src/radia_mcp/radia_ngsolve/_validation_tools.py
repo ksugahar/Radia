@@ -867,7 +867,7 @@ def rotational_eddy_brake_energy_gate(summary_json: str) -> str:
         v47_checks = _validate_eddy_brake_v47_identity(payload)
         if v47_checks:
             result.setdefault("checks", {}).update(v47_checks["checks"])
-            result["comsol_v47_identity"] = v47_checks
+            result["eddy_brake_v47_identity"] = v47_checks
             if v47_checks["status"] != "ok":
                 result["status"] = "needs_attention"
         v48_checks = _validate_eddy_brake_v48_identity(payload)

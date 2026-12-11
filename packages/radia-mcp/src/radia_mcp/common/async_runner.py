@@ -1,6 +1,7 @@
 """Threading-based async runner with progress + cancel.
 
-Adapted from wjc9011/COMSOL_Multiphysics_MCP src/async_handler/solver.py.
+Adapted from the async solver handler of an open-source MCP server for a
+commercial multiphysics code.
 Generalized here for arbitrary
 long-running commands (external mesh + NGSolve solve + Radia C++ Solve
 + Optuna sweep, etc.).

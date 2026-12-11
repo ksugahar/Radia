@@ -1126,7 +1126,8 @@ def motor_triple_check_plan(goal: str) -> str:
     """
     Plan the standard radia-motor comparison.
 
-    The plan uses the public ELF/MAGIC MCP surface for motor examples, the
+    The plan uses the public integration server of a commercial integral-method
+    code for motor examples, the
     `ngsolve_age` lane and the coupled `hdiv_mmm_hcurl_eddy_bubble` lane as the
     mandatory comparison pair. HDiv-MMM and HCurl eddy-bubble are verified as
     one mixed system with a solver-ready artifact and matching model identity.
@@ -1669,7 +1670,7 @@ def main():
         assert "bldc_outer_rotor_polarity" in outer_route
         triple_plan = motor_triple_check_plan("IPM hairpin motor flux linkage and MTPA")
         print(f"  motor_triple_check_plan('IPM ...'): {len(triple_plan)} chars")
-        assert "elf_motor_hybrid_router" in triple_plan
+        assert "route the goal to a motor deck family" in triple_plan
         assert "hdiv_mmm_hcurl_eddy_bubble" in triple_plan
         assert "ngsolve_age" in triple_plan
         assert "primary required lanes" in triple_plan
@@ -1748,7 +1749,7 @@ def main():
                     "schema_version": "radia-motor-triple-check-artifact/v1",
                     "goal": "selftest",
                     "source_mcp_seed": {
-                        "source_mcp_calls": ["elf_motor_hybrid_router('selftest')"],
+                        "source_mcp_calls": ["route_deck_family('selftest')"],
                         "representative_public_decks": [
                             "application/motor/spm_surface_pm_10/spm001/spm001.mai"
                         ],

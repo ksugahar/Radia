@@ -398,7 +398,7 @@ exact CAD even at coarse resolution; fewer DOFs). Coreform is building a MOOSE i
 inside Cubit (roadmap/alpha).
 
 ### Calculix (via the Coreform plugin)
-Open-source solver; Abaqus-like `.inp`. The plugin (GitHub; Tools -> Plugins -> restart)
+Open-source solver; `.inp` deck format. The plugin (GitHub; Tools -> Plugins -> restart)
 adds a second model tree. Flow: Cubit prep (web-cut axles into clean cylinders, composite
 sheet faces for a sweep direction, imprint+merge) -> Material dialog -> Section (solid) ->
 Displacements/BCs -> Surface interaction (contact stiffness ~5-50x E) -> Contact pairs on
@@ -407,7 +407,7 @@ Step (static; initial/min/max increment) -> Job (live monitor; converter threads
 Linux). Post: load `.frd` back into Cubit, convert to ParaView; add **`PARTIAL`** on convert
 for contact (values don't exist at every node); multiblock inspector + threshold show
 in-contact surfaces. Gotchas: **unitless** (keep a consistent system; mm-N -> MPa); **no true
-shells** (2D expanded to 3D "thick shell"); element naming follows Abaqus; can override Cubit
+shells** (2D expanded to 3D "thick shell"); element naming follows the `.inp` deck convention; can override Cubit
 element type with the Calculix type.
 
 ### CFD generally + OpenFOAM
@@ -468,7 +468,8 @@ How A Systems Engineer Uses Coreform Cubit (MOOSE); Why engineers choose Corefor
 third-party solvers; Coreform Cubit: a powerful front end for third-party CAE solvers;
 Improving MOOSE workflows through Coreform Cubit; Boosting Calculix with Better Meshes; Using
 Coreform Cubit in a CFD workflow; Using Cubit and Python to develop OpenFOAM CFD analysis;
-Devil in the details: accurate fatigue calculations with Cubit and Endurica CL.
+Devil in the details: accurate fatigue calculations with Cubit and a commercial
+fatigue solver.
 """
 
 GETTING_STARTED = r"""
@@ -782,27 +783,27 @@ partition into sweepable regions -> **imprint+merge** -> composite -> **mesh by 
 surface first; extrude + redistribute nodes) -> set U-spline (degree 2, continuity 1) -> `build`
 -> `build u_spline lattice` (unit cell jack/octet_truss/PVB/truncated_sphere or a tessellation
 path). Custom cell: center at 0,0,0 + scale extents to +-0.5 -> `fold` -> export `.json`. Native
-parallel slicer -> binary CLI (Materialise Magics); also VTK/OBJ (-> STL for FEA).
+parallel slicer -> binary CLI (for a commercial build-preparation tool); also VTK/OBJ (-> STL for FEA).
 
 ### Tire meshing (2D cross-section -> 3D revolve)
 Hex for tires (near-incompressible rubber converges better in contact; fewer DOF; layered hex
-captures plies/belts for wear). The Endurica plugin (MIT, github.com/coreform-LLC, PySide6)
+captures plies/belts for wear). A tire-meshing plugin (MIT, github.com/coreform-LLC, PySide6)
 automates: import line drawing -> make surfaces from lines (stitch with merge tol ~= 1/2 the
-smallest curve length, since AutoCAD lines don't close) -> classify tread/belt/ply regions by
+smallest curve length, since drafting-CAD lines don't close) -> classify tread/belt/ply regions by
 ray-firing -> blunt acute tangencies (split/add material/rejoin) -> skew-control cut lines ->
 imprint+merge -> composite curves -> mesh (mark belt/ply/chafer surfaces **mapped** so rebar
 sits on quad midlines) -> reflect half-section -> create rebar (plies 2 elements thick to find
-the midline) -> clean bad triangles toward scaled-Jacobian ~0.3 -> export **Abaqus axisymmetric**.
+the midline) -> clean bad triangles toward scaled-Jacobian ~0.3 -> export an **axisymmetric solver deck** through Cubit's solver-deck exporters.
 Pave-and-sweep blocker = triangular linking surfaces (must be map/sub-map) -> composite the
 front-face + the small side-surface curves to make it sweepable.
 
-### Geomechanics / Irazu (FDEM)
+### Geomechanics (FDEM)
 Surface-mesh the fault/discontinuity network first (imprint+merge, tri scheme, smooth, shape
 ~0.6), then tet-mesh the volume with a scheme that **respects the existing fault triangles**
 (embeds the discontinuities in the conforming tet mesh). Element budget: split into a fine inner
 volume + a coarse outer volume with bias on boundary curves (~10x runtime saving). Groups ->
-blocks (materials) + nodesets (fault nodes, roller/pin faces) -> export Abaqus `.inp` (Irazu
-reads it). Mesh quality sets the explicit time step -> a few tiny elements cost runtime.
+blocks (materials) + nodesets (fault nodes, roller/pin faces) -> export a solver deck (the
+commercial FDEM code reads it). Mesh quality sets the explicit time step -> a few tiny elements cost runtime.
 
 ### Coreform Cubit Learn / Associate (free non-commercial edition)
 The FULL Cubit tool suite (CAD import/cleanup, hex+tet meshing, U-splines, Python API) free for
@@ -819,9 +820,9 @@ trick: scale the model so the smallest feature ~ order 1, mesh, scale back on ex
 curved-geometry quality issues). Concentric-shell idiom: `volume N copy scale 0.8` repeated.
 
 ### Sources
-Geomechanics with Irazu; Meshing Mars (paleomagnetics); Automatic hex meshing for biological/
+Geomechanics (FDEM); Meshing Mars (paleomagnetics); Automatic hex meshing for biological/
 material sciences; Coreform Lattice GC (3D printing); Hex meshing an evolving level-set; How to
-mesh a tire tread; Tire model building (Endurica); Coreform Cubit Associate (student pipeline).
+mesh a tire tread; Tire model building; Coreform Cubit Associate (student pipeline).
 """
 
 GETTING_STARTED_2025 = r"""
@@ -1086,7 +1087,7 @@ Consequences of the smooth, higher-order basis, as explained in the talks:
 - Higher-order PDEs / thin structures: smooth higher-order bases capture bending (a higher-order effect) well, so shell-like behavior can be resolved with even less than one element through the thickness (demonstrated on the Scordelis-Lo roof and on thin pipes/clamps).
 - Bigger, denser-but-smaller matrices: higher-order elements give denser per-element stiffness blocks, but the global system is dramatically smaller (their example: 18x18 vs 81x81), so net efficiency improves.
 
-Bezier extraction is the linchpin technology. It is a linear transformation (encoded per-element as local matrices) from a standard C0 Bezier/Bernstein basis to the spline (U-spline/NURBS/T-spline/B-spline) basis. It generalizes the traditional FEM assembly process, letting a conventional FEA code consume spline elements, and lets Coreform switch between a global (patch) view of the spline and a local (per-element) view depending on the operation. The presenters repeatedly advise newcomers that the single best key to understanding IGA is to read the open literature on Bezier extraction. Coreform exports Bezier-extracted U-splines in a BEXT file (the name derives from Bezier extraction; LS-Dyna consumes this as IGA parts, e.g. element formulation 201) and is developing a newer JSON-based extraction format and an Exodus-based format (with Sandia / Idaho National Labs for the open-source MOOSE code).
+Bezier extraction is the linchpin technology. It is a linear transformation (encoded per-element as local matrices) from a standard C0 Bezier/Bernstein basis to the spline (U-spline/NURBS/T-spline/B-spline) basis. It generalizes the traditional FEM assembly process, letting a conventional FEA code consume spline elements, and lets Coreform switch between a global (patch) view of the spline and a local (per-element) view depending on the operation. The presenters repeatedly advise newcomers that the single best key to understanding IGA is to read the open literature on Bezier extraction. Coreform exports Bezier-extracted U-splines in a BEXT file (the name derives from Bezier extraction; a commercial explicit-dynamics code consumes this as IGA parts) and is developing a newer JSON-based extraction format and an Exodus-based format (with Sandia / Idaho National Labs for the open-source MOOSE code).
 
 ### U-splines: the key Coreform technology
 
@@ -1097,20 +1098,20 @@ What U-splines enable, per the talks:
 - True local adaptivity via hierarchical refinement: the U-spline space is built with several nested levels (coarse/medium/fine, and more), and refinement just turns basis functions on/off locally. Unlike T-splines (whose local refinement can propagate dependencies through hanging nodes) and NURBS (whose local changes propagate across the whole patch, proliferating DOFs), U-splines aim for genuine local additivity.
 - "Super-smooth intersections" instead of true hanging nodes: T-junctions that look like hanging nodes are actually fully supported in the basis (no tie constraint needed) and retain smoothness.
 - Mixed continuity: C0 can be inserted deliberately (e.g. at material interfaces or to model cracks/discontinuities), exactly as a C0 FEM basis would, while the rest of the model stays smooth. At extraordinary points the basis is currently only continuous (C0), not smooth; Coreform notes approaches to make these at least C1.
-- NURBS compatibility: U-splines are a generalization of NURBS/B-splines/T-splines, can be rational, and can be exported losslessly to a NURBS layout / STEP (converted to NURBS patches on export). Coreform was the company behind T-splines (sold to Autodesk ~a decade prior to these talks); U-splines were explicitly motivated by lessons from T-splines and built to be suitable for BOTH CAD surfacing and analysis. The "B" in B-spline stood for "basis," and Coreform frames U-splines as finally fulfilling that original vision.
+- NURBS compatibility: U-splines are a generalization of NURBS/B-splines/T-splines, can be rational, and can be exported losslessly to a NURBS layout / STEP (converted to NURBS patches on export). Coreform was the company behind T-splines (sold to a large CAD vendor ~a decade prior to these talks); U-splines were explicitly motivated by lessons from T-splines and built to be suitable for BOTH CAD surfacing and analysis. The "B" in B-spline stood for "basis," and Coreform frames U-splines as finally fulfilling that original vision.
 
 In FEM terminology, U-splines support full h- (subdivision), p- (degree), and k- (smoothness) refinement, locally. Control points are the corollary of FEM nodes (one basis function per control point).
 
 ### Model preparation in Coreform Cubit
 
-Coreform Cubit is Coreform's preprocessor, co-developed with Sandia (it descends from Sandia Cubit and the former commercial "Trellis"). It is a state-of-the-art structured/unstructured hex mesher, also does tet and hex-to-tet (pyramid transition) meshing, ships ACIS-based geometry cleanup, reads STEP / SAT natively (plus optional translators for SolidWorks, NX, CATIA, etc., and STL/PLY/OBJ), and is fully scriptable through a Python API where every GUI action echoes a journaled command. A free, non-commercial "Cubit Learn" license is offered, fully featured but capped at 50,000 elements on export.
+Coreform Cubit is Coreform's preprocessor, co-developed with Sandia (it descends from Sandia Cubit and the former commercial "Trellis"). It is a state-of-the-art structured/unstructured hex mesher, also does tet and hex-to-tet (pyramid transition) meshing, ships ACIS-based geometry cleanup, reads STEP / SAT natively (plus optional translators for commercial CAD formats, and STL/PLY/OBJ), and is fully scriptable through a Python API where every GUI action echoes a journaled command. A free, non-commercial "Cubit Learn" license is offered, fully featured but capped at 50,000 elements on export.
 
 The general U-spline build workflow (the bolded verbs are Cubit commands): MESH -> SET -> BUILD -> FIT -> EXPORT.
 1. MESH the geometry with hexahedra (volumes) or quadrilaterals (surfaces). For a body-fit U-spline this means traditional prep first: de-feature (e.g. `surface ... remove`, with "select similar surfaces"), decompose via web-cutting (`webcut`) to build structure, composite away sliver/tangent surfaces with virtual topology (applied last, since virtual ops reduce downstream robustness), then imprint+merge for a conforming mesh.
 2. SET the U-spline properties on the geometry: `set u_spline volume all degree 2 continuity 1` (default is degree 2 / continuity 1; max continuity = degree-1).
 3. BUILD the basis: `build u_spline volume all as <id>`.
 4. FIT the U-spline to the CAD via Bezier projection: `fit u_spline <id>`. This step diverges from low-order FEM (whose elements interpolate the geometry, needing no fit); Bezier projection fits the spline's Bezier components as closely as possible to the input CAD.
-5. EXPORT: `export u_spline <id> ...` to BEXT (for LS-Dyna; add the `dyna_cards` option to emit node/side-set .k files), to VTK (surface, for ParaView), to the JSON Bezier-extraction format, or to STEP (lossless, but it becomes NURBS, no longer a U-spline). Assign boundary-condition sets (blocks/side sets/node sets, with globally unique IDs for the BEXT format) BEFORE building the U-spline so the algorithm captures that topology.
+5. EXPORT: `export u_spline <id> ...` to BEXT (for a commercial explicit-dynamics code; add the `dyna_cards` option to emit node/side-set .k files), to VTK (surface, for ParaView), to the JSON Bezier-extraction format, or to STEP (lossless, but it becomes NURBS, no longer a U-spline). Assign boundary-condition sets (blocks/side sets/node sets, with globally unique IDs for the BEXT format) BEFORE building the U-spline so the algorithm captures that topology.
 
 Gotchas the webinars call out (in the 2021.11-era releases): U-splines were initially supported only on swept hex meshes (map/submap/tet-primitive/sphere/polyhedron unsupported, since added); officially tested for quadratic and cubic (degree 2-3), with higher orders buildable but untested; a practical limit around ~10,000 (up to ~80,000) hex elements pending performance work; per-element local degree variation not yet exposed (different degrees allowed only on disconnected volumes); T-junctions and extraordinary-point smoothness still in progress. Sharp edges/creases can be "filleted over" by a smooth fit; workarounds shown include (a) web-cutting along the crease (giving C0 there), (b) using a polyhedron-scheme quad whose unshared corner sits on the crease vertex, or (c) for surfaces the semi-automatic `build u_spline crease group`. Over-partitioning is discouraged in those releases because volume boundaries were only continuous, not smooth. Meshes must currently be created in Cubit (importing arbitrary external quad/hex meshes was not officially supported) because the U-spline must be fit to the CAD. Coreform Lattice GC is a related Cubit module that inserts unit cells (jack, octet truss, truncated sphere, PVB self-supporting, or custom) into a U-spline background mesh, inheriting smooth, geometry-conforming, gap-free lattices that can be sliced in parallel for additive manufacturing and represented in a model-based-enterprise without rendering hundreds of thousands of STL cells.
 
@@ -1132,11 +1133,11 @@ The "next-generation FEA solver on four challenging problems" demo. This webinar
 
 ### Positioning and the March 2025 advancements
 
-Coreform Flex is presented as Coreform's flagship product: a single tool bundling the IGA preprocessor, the native solver, and post-processing, aimed at simulating fully-featured CAD with no required de-featuring, while remaining a true generalization of FEM (standard Galerkin, supports in principle any FEM capability: material nonlinearity, plasticity, contact, fracture, element death, multiphysics). The product family: Coreform Cubit (traditional meshing/geometry prep, competing with HyperMesh / ANSA), Coreform Flex (the IGA solver, competing with general FEA solvers such as Abaqus / LS-Dyna), and Coreform Suite (both together). Coreform claims compatibility/interoperability via Bezier extraction (consumable in LS-Dyna; an Abaqus/CAE integration was disclosed as in active development, letting existing FEA workflows incorporate IGA and connect trimmed IGA regions to traditional beams/shells/connectors "for free"). Coreform repeatedly notes it implements features only against concrete customer requests; primary markets cited are automotive and defense (also aerospace, nuclear/energy), where most problems are large nonlinear/dynamic assemblies with contact.
+Coreform Flex is presented as Coreform's flagship product: a single tool bundling the IGA preprocessor, the native solver, and post-processing, aimed at simulating fully-featured CAD with no required de-featuring, while remaining a true generalization of FEM (standard Galerkin, supports in principle any FEM capability: material nonlinearity, plasticity, contact, fracture, element death, multiphysics). The product family: Coreform Cubit (traditional meshing/geometry prep, competing with commercial pre-processors), Coreform Flex (the IGA solver, competing with general commercial FEA solvers), and Coreform Suite (both together). Coreform claims compatibility/interoperability via Bezier extraction (consumable in a commercial explicit-dynamics code; an integration with a commercial FEA environment was disclosed as in active development, letting existing FEA workflows incorporate IGA and connect trimmed IGA regions to traditional beams/shells/connectors "for free"). Coreform repeatedly notes it implements features only against concrete customer requests; primary markets cited are automotive and defense (also aerospace, nuclear/energy), where most problems are large nonlinear/dynamic assemblies with contact.
 
 Stated benefits (attributed to Coreform): drastically reduced model-prep time (some customers' month-long model builds reportedly compressed to a day, two days, or a week); elimination of geometric error from de-featuring; superior accuracy per DOF and superior robustness for nonlinear/dynamic/large-deformation problems; better-conditioned linear systems and larger explicit time steps (for explicit automotive crash work, they claim a roughly order-of-magnitude larger critical time step versus linear FEA, from both coarser high-order meshes and U-spline spectral tailoring that keeps the critical time step roughly constant across polynomial degree); and unlocking design-space exploration / automated optimization because robust, user-intervention-free model building can be scripted (Flex importable as a Python module alongside, e.g., PyTorch).
 
-The March 2025 webinar ("the latest advancements in Coreform Flex") reiterated that Coreform Flex is now available for testing and purchase as the first solver built natively on IGA, with linear elastostatics as the most robust released capability and full nonlinear structural mechanics (including contact) close to leaving beta. New/updated points from that session: a refreshed GUI with mesh-manager and procedure/breadcrumb model-tree wizards; "primitive" background-mesh types beyond the rectilinear grid (cylinder/sphere/annulus in progress, plus the ability to author any background mesh, body-fit or partial, in Cubit and import it); a published, CI-generated verification manual at docs.coreform.com (cantilever beam, large deformation, near-incompressible elasticity, plasticity, mechanical contact) with results regenerated from live CI runs; default maximally-smooth splines with selectable degree up to quartic C3 and selectable custom continuity (e.g. P2C0); element death (not yet activation) and basic element-failure with sub-element resolution down to a quadrature point; the active Abaqus/CAE integration; the worked door-lock and C-frame example models; and a candid estimate that hand-meshing the showcased complex cast part traditionally would take a first-time expert ~20 hours (and that some "dirty" parts shown could not be tet-meshed by any available mesher), versus an automated trim in seconds. Local adaptivity / a-posteriori error estimation and mesh adaptation remain on the roadmap (today, mesh convergence is studied by running several uniform mesh sizes, with per-part size control as the only built-in adaptivity).
+The March 2025 webinar ("the latest advancements in Coreform Flex") reiterated that Coreform Flex is now available for testing and purchase as the first solver built natively on IGA, with linear elastostatics as the most robust released capability and full nonlinear structural mechanics (including contact) close to leaving beta. New/updated points from that session: a refreshed GUI with mesh-manager and procedure/breadcrumb model-tree wizards; "primitive" background-mesh types beyond the rectilinear grid (cylinder/sphere/annulus in progress, plus the ability to author any background mesh, body-fit or partial, in Cubit and import it); a published, CI-generated verification manual at docs.coreform.com (cantilever beam, large deformation, near-incompressible elasticity, plasticity, mechanical contact) with results regenerated from live CI runs; default maximally-smooth splines with selectable degree up to quartic C3 and selectable custom continuity (e.g. P2C0); element death (not yet activation) and basic element-failure with sub-element resolution down to a quadrature point; the active commercial-FEA integration; the worked door-lock and C-frame example models; and a candid estimate that hand-meshing the showcased complex cast part traditionally would take a first-time expert ~20 hours (and that some "dirty" parts shown could not be tet-meshed by any available mesher), versus an automated trim in seconds. Local adaptivity / a-posteriori error estimation and mesh adaptation remain on the roadmap (today, mesh convergence is studied by running several uniform mesh sizes, with per-part size control as the only built-in adaptivity).
 
 ### Sources
 
@@ -1292,8 +1293,7 @@ that matter for `.vol`/NGSolve validation loops.
   surfaces and non-planar surface redistribution are more reliable. Keep this in
   mind for swept hex or semi-structured meshes, although the current readable
   `.vol` MATLAB/Gypsilab lane remains tri/tet-only.
-- **I/O expansion**: additional Abaqus cards such as MASS and CONNECTOR are
-  supported on import, I-DEAS UNV pressure-load datasets can become sidesets,
+- **I/O expansion**: solver-deck import gained additional cards,
   assembly-containing Cubit files open faster, and MCNP import was rewritten more
   robustly for neutronics workflows.
 - **Machine-learning API additions**: the Cubit Python API exposes new graph
@@ -1373,7 +1373,7 @@ _ALIASES = {
     "solvers": "solver_workflows", "exodus": "solver_workflows",
     "moose": "solver_workflows", "calculix": "solver_workflows",
     "openfoam": "solver_workflows", "cfd": "solver_workflows",
-    "abaqus": "solver_workflows", "export": "solver_workflows",
+    "export": "solver_workflows",
     "getting_started": "getting_started", "intro": "getting_started",
     "beginner": "getting_started", "item": "getting_started",
     "item_wizard": "getting_started", "command_panel": "getting_started",
@@ -1393,7 +1393,7 @@ _ALIASES = {
     "fusion": "neutronics_fusion", "nuclear": "neutronics_fusion",
     "domain_applications": "domain_applications", "domain": "domain_applications",
     "lattice": "domain_applications", "tire": "domain_applications",
-    "geomechanics": "domain_applications", "irazu": "domain_applications",
+    "geomechanics": "domain_applications", "fdem": "domain_applications",
     "level_set": "domain_applications", "bio": "domain_applications",
     "associate": "domain_applications", "learn": "domain_applications",
     "student": "domain_applications", "3d_printing": "domain_applications",
@@ -1440,8 +1440,8 @@ Batch 1 topics (get via cubit_docs "coreform_<topic>"):
                        web-cut decomposition, imprint&merge, composite/virtual
                        geometry, dirty-CAD repair + tolerance scaling, sizing,
                        scaled-Jacobian quality, ITEM wizard, sculpt fallback.
-  solver_workflows   - Cubit as front-end for MOOSE/Abaqus/Calculix/OpenFOAM/
-                       Fluent: block/sideset/nodeset model, Exodus, export
+  solver_workflows   - Cubit as front-end for MOOSE/Calculix/OpenFOAM and
+                       commercial codes: block/sideset/nodeset model, Exodus, export
                        formats + formulation gotcha, CFD false-diffusion, OEM API.
 
 Batch 2 topics:
@@ -1466,10 +1466,10 @@ Batch 3 topics:
                        (deviation angle), block/sideset metadata, Open FUSION cuts.
   domain_applications- sculpt overlay hex (organic/CT/STL) + caveats, evolving
                        level-set remesh, Lattice GC (U-spline lattices for 3D
-                       printing), tire 2D->3D cross-section, geomechanics/Irazu
+                       printing), tire 2D->3D cross-section, geomechanics
                        FDEM, and Cubit Learn/Associate (free edition, 50k export cap).
 Aliases: dagmc/openmc/mcnp/fusion -> neutronics_fusion; sculpt(organic)/lattice/tire/
-irazu/learn/student -> domain_applications. ALL 54 Tutorials-playlist videos ingested
+fdem/learn/student -> domain_applications. ALL 54 Tutorials-playlist videos ingested
 Additional playlists (3 more, ingested separately):
   getting_started_2025 - Getting-started playlist (2025.8 UI refresh): three first-mesh
                        paths (Power Tools/ITEM, Command Panel, command line), journaling +

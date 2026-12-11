@@ -3,7 +3,7 @@
 This module is intentionally public-safe: callers provide the queue path and
 output path.  The implementation records source-native seeds, classifies each
 slot, runs a lightweight public analogue row for every slot, and leaves heavy
-commercial/live solver execution to follow-up solver-ready queues.
+external/live solver execution to follow-up solver-ready queues.
 """
 from __future__ import annotations
 
@@ -25,17 +25,11 @@ from .slot_gates import (
 )
 
 
-EXPECTED_ROTATION = (
-    "COMSOL",
-    "Coreform(Cubit)",
-    "build123d",
-    "FEMM",
-    "ELF(MAGIC product)",
-    "CST",
-    "MATLAB",
-)
-
-COMMERCIAL_SOURCE_TOOLS = ("COMSOL", "FEMM", "ELF", "CST", "MATLAB")
+# Slots name their tool freely; whether a slot belongs to an external solver
+# whose own MCP still has to learn it is declared by the slot itself through
+# ``tool_lane``.  CAD/mesh authoring lanes (for example ``"cad"``) never
+# create a solver-ready source-tool candidate.
+SOURCE_TOOL_LANES = ("solver",)
 
 FAMILY_PUBLIC_TOPICS = {
     "geometry_mesh": "mesh_geometry_vol",
@@ -76,7 +70,7 @@ def classify_slot_family(slot):
         return "fem_bem"
     if "optimization" in text or "sensitivity" in text or "objective" in text:
         return "matlab_optimization"
-    if any(token in text for token in ("livelink", "engine", "session", "attach-only", "model-page")):
+    if any(token in text for token in ("engine", "session", "attach-only", "model-page")):
         return "session_api"
     if any(token in text for token in ("converter", "private", "doc-server", "provenance", "mcp public")):
         return "source_mcp_policy"
@@ -282,9 +276,9 @@ def _required_fields_ok(slot):
     return all(str(slot.get(field, "")).strip() for field in required)
 
 
-def _slot_source_lane(tool):
-    text = str(tool or "").upper()
-    if any(token in text for token in COMMERCIAL_SOURCE_TOOLS):
+def _slot_source_lane(slot):
+    lane = str(slot.get("tool_lane", "")).strip().lower()
+    if lane in SOURCE_TOOL_LANES:
         return "candidate"
     return "none"
 
@@ -310,9 +304,11 @@ def build_autonomous_basic_learning_artifact(
     slots = queue_artifact.get("slots")
     if not isinstance(slots, list):
         slots = []
-    expected_tools = queue_artifact.get("rotation") or (
-        EXPECTED_ROTATION if strict_rotation else ()
-    )
+    expected_tools = queue_artifact.get("rotation") or ()
+    if strict_rotation and not expected_tools:
+        raise ValueError(
+            "strict_rotation requires the queue artifact to declare its tool 'rotation'"
+        )
     queue_gate = source_native_seed_queue_gate(
         queue_artifact,
         expected_tools=expected_tools,
@@ -333,7 +329,7 @@ def build_autonomous_basic_learning_artifact(
         fields_ok = _required_fields_ok(slot)
         row = basic_analogue_row_for_slot(slot, source_ok=source_ok, required_fields_ok=fields_ok)
         rows.append(row)
-        source_lane = _slot_source_lane(slot.get("tool"))
+        source_lane = _slot_source_lane(slot)
         public_lane = "verified" if row["pass"] else "candidate"
         slot_records.append(
             {
@@ -447,7 +443,7 @@ def build_autonomous_basic_learning_artifact(
             "source_tool": {
                 "reason": (
                     "The autonomous pass inspected every source-native seed and created solver-ready next actions; "
-                    "commercial/source-tool MCPs are not marked learned until their own focused edits and tests pass."
+                    "external source-tool MCPs are not marked learned until their own focused edits and tests pass."
                 )
             }
         },
@@ -486,7 +482,7 @@ def build_autonomous_basic_learning_artifact(
         },
         "next_slot_allowed": pass_artifact,
         "notes": [
-            "This is a basic-learning pass, not a claim that every commercial/live solver was executed.",
+            "This is a basic-learning pass, not a claim that every external/live solver was executed.",
             "Use the generated source-tool candidate count as the solver-ready queue for heavier follow-up slots.",
         ],
     }

@@ -376,7 +376,7 @@ crystallized as its own package.
   remove the residual Cubit release-dual forwarding command from solver QUAD.
 - Refresh registry metadata, tool descriptions, and historical incident
   prevention guidance; remove the superseded shared-library design note.
-- Rename remaining commercial-solver-derived v45/v46 identity modules, tests,
+- Rename remaining v45/v46 identity modules, tests,
   result keys, and release markers to their neutral solver-state, network, and
   motor responsibilities.
   Compatibility note: three top-level result keys changed to
@@ -672,13 +672,13 @@ crystallized as its own package.
 
 ## [1.4.46] - 2026-08-27
 
-- cubit: added a reusable Nastran consumer gate that verifies the exact BDF
+- cubit: added a reusable solver-deck consumer gate that verifies the exact deck
   digest, dimension, element order, counts, bounding box, retained imported
   mesh, material assignment, and optional set semantics without confusing a
   downstream importer limitation with an exporter defect.
-- cubit: synchronized executable knowledge with the solver-neutral
-  `export nastran_bdf` command and retained a vendor-specific Nastran export
-  only as an explicit legacy-journal compatibility path.
+- cubit: synchronized executable knowledge with Cubit's solver-deck exporters
+  and retained a vendor-specific deck export only as an explicit
+  legacy-journal compatibility path.
 
 ## [1.4.45] - 2026-08-27
 
@@ -1313,7 +1313,7 @@ crystallized as its own package.
   cohomology loop-current closure, surface-Poisson incident potentials, and
   strong-coupling current normalization, grounded in analytic sphere and ring
   contracts.
-- Strengthened evidence-lineage gates across build123d, Cubit, COMSOL, FEMM,
+- Strengthened evidence-lineage gates across build123d, Cubit, FEMM,
   MATLAB, NGSolve, motor, RF, inverse-problem, and SPICE workflows so reported
   quantities remain bound to their active mesh, basis, frame, units, source,
   operating point, and artifact generation.
@@ -1375,7 +1375,7 @@ crystallized as its own package.
   records.
 
 - **motor / AGE validation routing**: added public-safe `motor_age_quality`
-  and `motor_age_validation_plan` tools, plus the ELF/MAGIC motor bridge
+  and `motor_age_validation_plan` tools, plus the commercial integral-method motor bridge
   and field quick-check router.  Motor prompts now route from SPM/IPM/IM/SRM/
   SynRM/hysteresis intent to explicit NGSolve AGE gates, physical quantities,
   pytest targets, and publication labels without exposing private solver
@@ -1506,7 +1506,7 @@ Released 2026-06-02.  Bumped in lockstep with the radia 4.89.0 triple
 Released 2026-06-01.
 
 The cubit / radia_ngsolve knowledge now documents the renamed Cubit
-plugin commands (`export netgen / gmsh / vtk / femeem / meg` + a vendor-specific Nastran
+plugin commands (`export netgen / gmsh / vtk / femeem / meg` + a vendor-specific solver-deck
 export) instead of the old `radia_export` verb, matching
 cubit-mesh-export 0.11.0 / radia 4.88.0.
 
@@ -2376,15 +2376,13 @@ axes[0, 0].set_ylabel('|Z| (Ω)')                   # only LEFT panel
 emit_paper_figure(fig, 'pair', 'ieee_single_column')
 ```
 
-## 0.84.0 — NGSolve mirror of COMSOL topology-optimization knowledge
+## 0.84.0 — NGSolve mirror of topology-optimization knowledge
 
 Released 2026-05-26.
 
-User directive: "COMSOLのmcp-serverの知見は、radia-mcpにはNGSolveにも
-反映させた上で継続学習。the lab topology-optimization corpus にあるPDF
-も追加学習" — i.e. the topology-optimization knowledge that lives in
-COMSOL MCP (`docs/TOPOLOGY_OPTIMIZATION.md` + RAG prompt) must also
-be reflected in the radia-mcp NGSolve subpackage as the
+User directive: the topology-optimization knowledge that lives in
+another commercial-solver integration server (long-form tutorial + RAG
+prompt) must also be reflected in the radia-mcp NGSolve subpackage as the
 implementation-flavoured mirror, plus the 3 Gangl PDFs from
 `the lab topology-optimization corpus` should be absorbed.
 
@@ -2393,7 +2391,7 @@ What shipped:
 - **NEW knowledge module**
   `radia_mcp/radia_ngsolve/knowledge/topology_optimization.py`
   (~1900 LOC, 13 super-topics with primary keys + aliases). Mirrors
-  the COMSOL MCP long-form tutorial in an NGSolve-implementation
+  a long-form topology-optimization tutorial in an NGSolve-implementation
   flavour: weak forms, HCurl + eps*mass regulariser pattern,
   Newton-Raphson tangent reluctivity assembly, periodic / Kelvin BC
   interplay, Amstutz-Andra fixed-point recipe.
@@ -2432,11 +2430,6 @@ What shipped:
   asserts `topology_optimization("all")` > 10k chars,
   `topology_optimization("overview")` > 500 chars, unknown-topic
   raises with `"Unknown topic"` substring.
-
-Cross-reference:
-  - COMSOL MCP: `docs/TOPOLOGY_OPTIMIZATION.md` (long-form tutorial)
-  - COMSOL MCP: `src/knowledge/prompts/topology_optimization.md`
-    (RAG-indexed prompt for retrieval)
 
 Catalog: **39 servers** unchanged (no new entry point -- the new
 tool lives inside an existing server).
@@ -3002,14 +2995,13 @@ Released 2026-05-25.
 Added model-order-reduction practice knowledge tools on `mcp-server-mor`
 (since retired).
 
-## 0.72.0 — COMSOL fork multilingual RAG absorption
+## 0.72.0 — multilingual RAG absorption
 
 Released 2026-05-25.
 
-Cross-pollination from the upstream wjc9011/COMSOL_Multiphysics_MCP fork
-this lab maintains (`ksugahar/COMSOL_Multiphysics_MCP`). The fork added
-Japanese / Chinese support to its ChromaDB RAG layer for the COMSOL PDF
-manual corpus; radia-mcp's lab corpus at the lab electromagnetics literature
+Cross-pollination from a lab-maintained fork of a public commercial-solver
+MCP server. The fork added Japanese / Chinese support to its ChromaDB RAG
+layer for a vendor PDF manual corpus; radia-mcp's lab corpus at the lab electromagnetics literature
 is **more multilingual** (roughly 50/50 Japanese textbooks + English IEEE
 papers), so the same infrastructure pays off bigger here.
 
@@ -3097,7 +3089,7 @@ substantive PDF-sourced content; +7400 lines total):
   Sadatgol Bi:YIG+Au 9x Faraday enhancement, Toyota CRLH).
 - `maglev_linear`: 173→937 lines, 10 topics, 32k chars
   sources (4 small PDFs only, under 25MB budget per the agent's
-  per-request limit): Murata eddy-current demo, Sumitomo Heavy
+  per-request limit): a vendor eddy-current demo, Sumitomo Heavy
   patents JP 7-327337 + JP 2007-215264 (PM bearing + planar mover),
   Saiki 2021 Kansai Univ PM maglev thesis. Topics:
   pm_maglev_zero_power (Earnshaw workaround), eddy_current_maglev
@@ -3305,7 +3297,7 @@ which panel mode is asking.
   - Two distinct Kelvin panel paths -- "Kelvin Benchmark" sphere
     (1/2, 1/4 only) vs "EM panel FEM/HDiv-VIM" C-yoke (1/1, 1/2, 1/4,
     1/8).  Don't conflate.
-  - C-yoke 1/8 sample paths and ELF CEFC 2020 convention
+  - C-yoke 1/8 sample paths and the CEFC 2020 integral-method convention
     `ht=0_x, ht=0_y, bn=0_z`.
   - "Don't add a 1/8 sphere benchmark" -- multi-hour debug trail
     capture so the next session doesn't re-investigate.

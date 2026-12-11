@@ -691,8 +691,8 @@ PATTERNS: list[dict] = [
         "last_seen": "2026-06-01",
         "what": "After renaming the Cubit plugin "
                 "(radia_cubit.* -> a new plugin/curver name) + "
-                "the command verb (radia_export->export, nastran-> "
-                "its renamed verb), the deploy/release-quad/build skills "
+                "the command verbs (radia_export->export and one "
+                "more renamed verb), the deploy/release-quad/build skills "
                 "still listed the OLD cmake targets (radia_cubit_ccm), "
                 "binary names, and radia_export commands -- they would "
                 "fail if run verbatim.",

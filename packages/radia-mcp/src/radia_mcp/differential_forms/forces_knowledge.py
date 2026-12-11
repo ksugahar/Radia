@@ -273,7 +273,7 @@ interfaces (jumps of σ_em), so numerical integration is tricky.
 
 Choose any surface ∂Y enclosing the rigid body in a force-free
 region.  Integration is over a closed surface in air.  Used by
-ANSYS, COMSOL, classical magnetostatics codes.
+commercial FE codes and classical magnetostatics codes.
 
 ### (3) Eggshell method (volume integration on a shell)
     F_Y = -∫_Ω σ_em : ∇γ
@@ -296,7 +296,7 @@ machines.  Arkkio 1987.
 
 For each FEM node N, take γ = its nodal shape function.  Gives a
 nodal-force vector that sums correctly to the total resultant.
-Coulomb 1983.  Used in COMSOL, Maxwell ANSYS.
+Coulomb 1983.  Used in commercial FE codes.
 
 **IMPLEMENTED in Radia 2026-05-21, refined 2026-05-22** via
 `src/radia/panels/calc_em_force.py:_force_nodal_coulomb_vwm`.
@@ -346,7 +346,7 @@ Henrotte Handbook.
 This is the natural method for Radia / NGSolve-based magnet codes
 because the magnetic field is already discretized on edges
 (B = curl A with A in edge-elements).  Most Japanese magnetic FEM
-codes (Femtet, ELF / Radia derivatives) implement Kameari
+and integral-method codes (including Radia derivatives) implement Kameari
 节点力法 by default for force computation.
 
 **Difference from Coulomb's method**:
@@ -368,7 +368,7 @@ discretization error).  They differ in:
 Practical guidance (Bossavit, Henrotte, Kameari):
   - **Method (3) eggshell** is the production default for general 3D
   - **Method (7) Kameari** for edge-element-based codes (Radia,
-    NGSolve, FEMTET) — preserves the structural advantage of the
+    NGSolve) — preserves the structural advantage of the
     Whitney complex
   - **Method (5) Coulomb** for nodal-element-based codes (legacy)
   - **Method (2) Maxwell stress** for verification (independent

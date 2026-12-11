@@ -9,9 +9,9 @@ Should `radia_mcp.mathematica` move out of the radia-mcp wheel into
 its own PyPI package (`radia-mcp-mathematica`)?
 
 Raised in the 2026-05-24 thorough review: "`mathematica` is
-essentially Radia-unrelated. Same justification as why
-`mcp-server-elf` is a separate repo — wolframscript bridge has
-nothing to do with Radia's C++ core or NGSolve integration."
+essentially Radia-unrelated. Same justification as why the
+commercial-solver documentation server is a separate repo — wolframscript
+bridge has nothing to do with Radia's C++ core or NGSolve integration."
 
 ## Current state
 
@@ -38,9 +38,9 @@ nothing to do with Radia's C++ core or NGSolve integration."
    Mathematica.
 3. **Versioning independence**. Mathematica-specific bug fixes can
    ship without bumping radia-mcp version.
-4. **Matches the `mcp-server-elf` precedent** (similar argument:
-   ELF600 has nothing to do with Radia internals, so it's a
-   separate PyPI dist).
+4. **Matches the documentation-server precedent** (similar argument:
+   a commercial integral-method code has nothing to do with Radia
+   internals, so its documentation server is a separate PyPI dist).
 
 ## Cons of spinoff
 
@@ -52,16 +52,17 @@ nothing to do with Radia's C++ core or NGSolve integration."
 2. **Repository overhead**. Another GitHub repo to maintain CI,
    releases, version drift checks.
 3. **Smaller community**. Lab maintains 4 packages already
-   (radia-mcp, mcp-server-elf, mcp-server-document, COMSOL fork).
+   (radia-mcp, a documentation server, mcp-server-document, a
+   commercial-solver integration fork).
    Adding a 5th = more cognitive load.
 
-## Comparison with mcp-server-elf split
+## Comparison with the documentation-server split
 
-The elf split happened because:
-- elf was 1980 lines of dense ELF600-specific knowledge
-- elf had its own user base (ELF customers)
-- elf was 100% self-contained (no Radia / NGSolve coupling)
-- elf grew first, then split (organic separation)
+That split happened because:
+- it was 1980 lines of dense knowledge specific to one commercial code
+- it had its own user base (that code's customers)
+- it was 100% self-contained (no Radia / NGSolve coupling)
+- it grew first, then split (organic separation)
 
 For mathematica:
 - 11 tools, ~700 lines of wolframscript wrapping

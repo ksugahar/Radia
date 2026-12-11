@@ -662,7 +662,7 @@ def waveguide_offset_short_length_from_group_delay(frequency, width_a, group_del
 def reflection_metrics(s11):
     r"""Common scalar readouts of a one-port reflection coefficient ``S11``.
 
-    CST/VNA-style post-processing usually shows the same complex reflection in several units:
+    RF-solver/VNA-style post-processing usually shows the same complex reflection in several units:
 
     - ``gamma = |S11|``
     - return loss ``RL = -20 log10(gamma)`` [dB]
@@ -749,7 +749,7 @@ def sparameter_group_delay_summary(
 ):
     """Summarize group delay from a sampled complex S-parameter trace.
 
-    This is the public, solver-independent counterpart to CST/Touchstone phase
+    This is the public, solver-independent counterpart to RF-solver Touchstone phase
     post-processing. The input phase is unwrapped by
     :func:`sparameter_group_delay`; this wrapper records min/max/mean delay and,
     when a reference delay is supplied, an explicit pass/fail residual.
@@ -807,7 +807,7 @@ def matched_lossless_delay_line_sparameter_gate(
     """Check a matched lossless delay-line S-parameter sweep.
 
     The teaching model is ``S11=S22=0`` and
-    ``S21=S12=exp(-j*2*pi*f*tau)``.  It is a compact CST/Touchstone companion
+    ``S21=S12=exp(-j*2*pi*f*tau)``.  It is a compact Touchstone companion
     gate: passivity and reciprocity are necessary but not enough, because the
     phase trace must also be sampled finely enough for unwrap-based
     ``tau_g=-d angle(S21)/d omega`` to recover the intended delay.

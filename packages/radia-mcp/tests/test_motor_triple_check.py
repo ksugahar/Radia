@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Fast tests for ELF-seeded radia-motor triple-check planning."""
+"""Fast tests for deck-corpus-seeded radia-motor triple-check planning."""
 
 import json
 import os
@@ -79,7 +79,9 @@ def test_triple_check_plan_requires_hdiv_mmm_hcurl_eddy_bubble():
         "hdiv_mmm_hcurl_eddy_bubble",
     ]
     assert plan["standard_comparison"]["optional_auxiliary_lanes"] == []
-    assert "elf_motor_hybrid_router" in plan["source_mcp_seed"]["calls"][0]
+    assert plan["source_mcp_seed"]["steps"][0] == (
+        "route the goal to a motor deck family: IPM hairpin motor flux linkage and MTPA"
+    )
     assert "application/motor/emdlab_ipm_hairpin_10/eip001/eip001.mai" in (
         plan["source_mcp_seed"]["representative_public_decks"]
     )
@@ -127,7 +129,7 @@ def test_triple_check_gate_accepts_both_solver_ready_lanes_with_shared_identity(
         "goal": "IPM hairpin motor flux linkage and MTPA",
         "source_mcp_seed": {
             "source_mcp_calls": [
-                "elf_motor_hybrid_router('IPM hairpin motor flux linkage and MTPA')"
+                "route_deck_family('IPM hairpin motor flux linkage and MTPA')"
             ],
             "representative_public_decks": [
                 "application/motor/emdlab_ipm_hairpin_10/eip001/eip001.mai"
@@ -175,7 +177,7 @@ def test_triple_check_gate_rejects_mismatched_model_identity():
         "goal": "SPM shared-identity rejection",
         "source_mcp_seed": {
             "source_mcp_calls": [
-                "elf_motor_hybrid_router('SPM shared-identity rejection')"
+                "route_deck_family('SPM shared-identity rejection')"
             ],
             "representative_public_decks": [
                 "application/motor/spm_surface_pm_10/spm001/spm001.mai"
@@ -208,7 +210,7 @@ def test_triple_check_gate_rejects_non_hex_age_identity():
         "schema_version": "radia-motor-triple-check-artifact/v1",
         "goal": "reject malformed identity",
         "source_mcp_seed": {
-            "source_mcp_calls": ["elf_motor_hybrid_router('identity')"],
+            "source_mcp_calls": ["route_deck_family('identity')"],
             "representative_public_decks": ["application/motor/case.mai"],
         },
         "lane_artifacts": {
@@ -241,7 +243,7 @@ def test_primary_dual_learning_requires_only_age_and_hdiv_lanes():
         "goal": "SPM primary AGE and HDiv-MMM/HCurl comparison",
         "source_mcp_seed": {
             "source_mcp_calls": [
-                "elf_motor_hybrid_router('SPM primary mixed-system comparison')"
+                "route_deck_family('SPM primary mixed-system comparison')"
             ],
             "representative_public_decks": [
                 "application/motor/spm_surface_pm_10/spm001/spm001.mai"
@@ -271,7 +273,7 @@ def test_primary_dual_learning_rejects_age_only_artifact():
         "schema_version": "radia-motor-triple-check-artifact/v1",
         "goal": "AGE only must not train radia-motor",
         "source_mcp_seed": {
-            "source_mcp_calls": ["elf_motor_hybrid_router('AGE only')"],
+            "source_mcp_calls": ["route_deck_family('AGE only')"],
             "representative_public_decks": [
                 "application/motor/spm_surface_pm_10/spm001/spm001.mai"
             ],

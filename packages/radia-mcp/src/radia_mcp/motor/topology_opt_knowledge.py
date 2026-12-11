@@ -134,8 +134,7 @@ verified the **cross-tool reproducibility**:
 
 ### Key finding
 
-The commercial FEA and ONELAB produce **the same Pareto front** (within ~1%
-T_ave, ~5% T_rip).  This is non-trivial because:
+The commercial FEA and ONELAB produce **the same Pareto front**.  This is non-trivial because:
 
 - The commercial FEA uses Galerkin-type edge-element FEA (proprietary mesh).
 - ONELAB uses the Whitney 1-form A-formulation with sliding

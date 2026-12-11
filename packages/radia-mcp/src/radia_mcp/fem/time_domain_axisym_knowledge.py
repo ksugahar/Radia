@@ -155,7 +155,7 @@ specialized HF tools).
 ## When users need HF
 
 → Use `ngsolve.bem` with `kernel='helmholtz'`, k = ω/c
-→ Or specialized HF tools (HFSS, FEKO, CST)
+→ Or a specialized commercial RF solver
 → See `radia_mcp.bem.surface_ie.cfie` for HF surface IE theory
 
 ## References (this folder, reference only)

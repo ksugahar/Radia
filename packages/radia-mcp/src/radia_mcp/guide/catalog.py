@@ -514,16 +514,6 @@ EXTERNAL_PACKAGES: dict[str, dict[str, Any]] = {
             "matlab-mcp-lab",
         ],
     },
-    "elf-magic-mcp": {
-        "pypi": "mcp-server-elf",
-        "github": "https://github.com/ksugahar/mcp-server-elf",
-        "install": "pip install mcp-server-elf",
-        "description": "ELF600 BEM electromagnetic analysis docs "
-                       "(MAGIC magnetostatic / ELFIN electrostatic / "
-                       "BEAM particle tracking) — 16 tools + 1 prompt "
-                       "over help HTM, examples, vendor wiki, ctypes API.",
-        "related": ["radia-mcp.ngsolve", "motor", "mor"],
-    },
 }
 
 

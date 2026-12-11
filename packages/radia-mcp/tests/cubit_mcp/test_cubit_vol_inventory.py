@@ -1130,7 +1130,7 @@ def test_cubit_release_feature_routing_gate_maps_2026_6_to_lab_lanes():
         {
             "feature_key": "solver_io_compatibility",
             "category": "Input/Output",
-            "lab_route": "Exodus/Abaqus/I-DEAS import-export compatibility notes",
+            "lab_route": "Exodus and solver-deck import-export compatibility notes",
             "validation_note": "record 64-bit ID and degenerate-element handling separately from .vol",
         },
         {
