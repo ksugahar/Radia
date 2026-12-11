@@ -20,6 +20,20 @@ def test_mcp_cpu_dependency_and_unresolved_dynamic_fail_closed():
 def test_compact_no_native_execution():
     assert m.COMPACT_TESTS == ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_sparsesolv_ci_contract.py']
 
+    paths = [
+        'tests/analytical_formulas/test_cuboid_magnet_force.py',
+        'tests/test_hdiv_vim_coupled.py',
+        'tests/test_hdiv_gpu_images_device.py',
+    ]
+    root = Path(__file__).resolve().parents[1]
+    tier = m.load(root / 'tools/run_test_tier.py', 'native_api_push_tier')
+    manifest = tier.read_tier_data(tier.MANIFEST)
+    root_tests, _, _ = _select(paths)
+
+    assert set(paths) <= set(tier.profile_paths(manifest, 'native-field'))
+    assert set(paths).isdisjoint(root_tests)
+
+
 def test_exact_candidate_rejects_mutable_head(tmp_path, monkeypatch):
     monkeypatch.setattr(m, 'git', lambda *args: 'another-sha')
     import pytest

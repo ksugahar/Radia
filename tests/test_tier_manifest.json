@@ -596,7 +596,7 @@
       ]
     },
     "native-field": {
-      "description": "Field evaluation and integration tests requiring the compiled Radia and NGSolve runtime.",
+      "description": "Native API, field and integration tests requiring the compiled Radia or NGSolve runtime.",
       "paths": [
         "tests/test_a_field.py",
         "tests/test_advanced.py",
@@ -644,7 +644,38 @@
         "tests/test_tetrahedron_hexahedron.py",
         "tests/test_transformations.py",
         "tests/test_vector_potential.py",
-        "tests/test_vim_field_from_solution.py"
+        "tests/test_vim_field_from_solution.py",
+        "tests/analytical_formulas/test_cuboid_magnet_force.py",
+        "tests/analytical_formulas/test_spm_slotless_airgap.py",
+        "tests/feec/test_hdiv_vim_charge_sigma.py",
+        "tests/feec/test_hdiv_vim_cyclic_image.py",
+        "tests/feec/test_hdiv_vim_tet_image_dispatch.py",
+        "tests/test_coil_builder_audits.py",
+        "tests/test_coil_builder_occ_pose.py",
+        "tests/test_demag_backend.py",
+        "tests/test_electromagnetic_force.py",
+        "tests/test_esrf_three_engine_mesh_contract.py",
+        "tests/test_ffag_topopt.py",
+        "tests/test_force_ngsolve.py",
+        "tests/test_force_ngsolve_airgap_torque.py",
+        "tests/test_harmonic_balance.py",
+        "tests/test_hcurl_eddy_bubble_cells.py",
+        "tests/test_hcurl_tet_interaction.py",
+        "tests/test_hcurl_topology_optimization.py",
+        "tests/test_hdiv_cyclic_midplane.py",
+        "tests/test_hdiv_gpu_cyclic_midplane_device.py",
+        "tests/test_hdiv_gpu_images_device.py",
+        "tests/test_hdiv_gpu_images_tet_device.py",
+        "tests/test_hdiv_vim_2d_ima.py",
+        "tests/test_hdiv_vim_2d_orders.py",
+        "tests/test_hdiv_vim_coupled.py",
+        "tests/test_hdiv_vim_hex_wedge_rt2.py",
+        "tests/test_hdiv_vim_hysteresis_rt2.py",
+        "tests/test_hdiv_vim_linear_recoil.py",
+        "tests/test_hysteresis.py",
+        "tests/test_vim_h1_hodge_operator.py",
+        "tests/test_vim_hdiv_hcurl_nonlinear_transient.py",
+        "tests/test_vim_sibc_frequency_routing.py"
       ]
     },
     "solver-numerics": {
