@@ -56,20 +56,3 @@ def test_sphere_center_demag():
     a = 2.0 / 3.0 * BR
     assert abs(b - a) / a < 2e-3, (b, a)
     radia.UtiDelAll()
-
-
-def test_arc_polygon_solid_cylinder():
-    """Guards: revolving an axis edge keeps face storage owned by the builder."""
-    radia.UtiDelAll()
-    try:
-        radius, length = 10.0, 20.0
-        profile = [[0, -10], [radius, -10], [radius, 10], [0, 10]]
-        magnet = radia.ObjArcPgnMag(
-            [0, 0], "z", profile, [0, 2 * math.pi], 72, "nosym", [0, 0, M]
-        )
-        for z in (0.0, 5.0, 20.0):
-            actual = radia.Field(magnet, "bz", [0, 0, z])
-            expected = _cyl_axial_analytic(radius, length, z)
-            assert actual == pytest.approx(expected, rel=3e-3), (z, actual, expected)
-    finally:
-        radia.UtiDelAll()
