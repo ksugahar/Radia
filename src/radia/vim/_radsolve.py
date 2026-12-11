@@ -2,7 +2,7 @@
 
 ``radia.Solve`` operates on a Radia CONTAINER of polyhedra; the HDiv-VIM
 (:func:`radia.vim.Solve`) operates on an NGSolve MESH.  A soft-iron
-container's ``mu_r`` (applied via ``MatApl``) and its source NGSolve mesh are NOT
+container's ``mu_r`` (stored on each element) and its source NGSolve mesh are NOT
 recoverable from a Radia container handle (Radia exposes no per-element vertex /
 material getter), so this bridge keeps a registry populated at build time by
 :func:`radia.vim.MeshSoftIron`:
@@ -13,8 +13,8 @@ material getter), so this bridge keeps a registry populated at build time by
 ``cont``, builds the applied field ``H_ext`` from the remaining source members
 (``radia.FieldCoefficient(.., 'h')``), and runs ``radia.vim.Solve`` for one body or
 ``radia.vim.SolveCoupled`` for several.  It writes each element magnetization
-back through ``ObjSetM`` and registers the persistent BDM field evaluators so
-that ``radia.Field`` / ``radia.ObjM`` reflect the coupled HDiv-VIM solution.
+back through the element's magnetization property and registers the persistent
+BDM evaluators used by ``radia.Field``.
 
 Element types: HDiv-VIM is BDM1/BDM2 on a pure-TET, pure-HEX, or pure-WEDGE mesh, and is
 radia's soft-iron demag route.  radia.Solve's 'auto' split
@@ -24,16 +24,17 @@ reflected-block QuadBlockHex/Wedge(mask)).  On a genuinely reflection-matched fu
 material solve and reconstructed field obey the roundoff contract; ordinary non-matching mesh comparisons
 also contain discretization error.  A MIXED / pyramid mesh-backed iron is not yet HDiv-covered and fails loud
 instead of falling back.  The per-element write-back container is Tetrahedron / Hexahedron / Prism,
-so all three round-trip ``ObjSetM`` /
-``radia.Field``.  If ``image=`` is used, dispatch also materializes the mirror-image polyhedra after the
-HDiv solve.  The solved Radia container therefore redirects ``radia.Field`` to the full field object of that
-reduced solution, while the HDiv solve itself still runs on the reduced mesh.
+so each writes back through the same magnetization property. With ``image=``,
+the persistent field evaluator reflects the solution of the reduced mesh.
 """
+from weakref import WeakKeyDictionary, ref
+
 import radia
 
-_DEMAG_REGISTRY = {}   # iron container handle -> dict(mesh, mu_r, bh_table, handles)
+_DEMAG_REGISTRY = WeakKeyDictionary()
 _KNOWN_CONTAINER_MEMBERS = {}  # container handle -> member handles known to be safe for ObjCntStuf-free lookup
-_FIELD_SOLUTIONS = {}  # solved handle -> one/more vim results plus an optional Radia source object
+_FIELD_SOLUTIONS = WeakKeyDictionary()
+_LEGACY_FIELD_SOLUTIONS = {}
 
 
 def clear_registry():
@@ -41,6 +42,7 @@ def clear_registry():
     _DEMAG_REGISTRY.clear()
     _KNOWN_CONTAINER_MEMBERS.clear()
     _FIELD_SOLUTIONS.clear()
+    _LEGACY_FIELD_SOLUTIONS.clear()
 
 
 def register_container(container, members):
@@ -76,29 +78,44 @@ def _mesh_element_vertices(mesh, material_filter=None):
     return vertices
 
 
-def _delete_handles(handles):
-    """Best-effort cleanup for explicit IMA field images from a previous solve."""
-    for h in list(handles or []):
-        try:
-            radia.UtiDel(h)
-        except Exception:
-            pass
+def _members(container):
+    if isinstance(container, radia.Compound):
+        return container.members
+    return _KNOWN_CONTAINER_MEMBERS.get(container, ())
 
 
-def _clear_image_field_handles(iron, reg):
-    _delete_handles(reg.get("image_handles", []))
-    reg["image_handles"] = []
-    for key in reg.get("field_solution_keys", []):
-        _FIELD_SOLUTIONS.pop(key, None)
-    reg["field_solution_keys"] = []
-    reg["field_container"] = None
-    reg["field_top_container"] = None
-    register_container(iron, reg["handles"])
+def _is_registered(owner):
+    return isinstance(owner, radia.Object) and owner in _DEMAG_REGISTRY
 
 
-def field_solution_for(handle):
-    """Return the solved BDM1/BDM2 field record for ``handle``, or ``None``."""
-    return _FIELD_SOLUTIONS.get(handle)
+def _source_compound(sources):
+    if all(isinstance(source, radia.Object) for source in sources):
+        return radia.Compound(sources)
+    return radia.ObjCnt(sources)
+
+
+def _clear_field_solutions(registration):
+    for key in registration.pop("field_solution_keys", ()):
+        if isinstance(key, ref):
+            owner = key()
+            if owner is not None:
+                _FIELD_SOLUTIONS.pop(owner, None)
+        else:
+            _LEGACY_FIELD_SOLUTIONS.pop(key, None)
+
+
+def _store_field_solution(owner, record):
+    if isinstance(owner, radia.Object):
+        _FIELD_SOLUTIONS[owner] = record
+        return ref(owner)
+    _LEGACY_FIELD_SOLUTIONS[owner] = record
+    return owner
+
+
+def field_solution_for(owner):
+    """Return the solved BDM1/BDM2 field record for an object."""
+    solutions = _FIELD_SOLUTIONS if isinstance(owner, radia.Object) else _LEGACY_FIELD_SOLUTIONS
+    return solutions.get(owner)
 
 
 def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, verbose=False,
@@ -112,7 +129,7 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     TET, HEX, and WEDGE meshes all build a container.  The 'auto' backend routes pure
     TET / HEX / WEDGE meshes to HDiv-VIM (order=1 or 2); mixed / pyramid meshes fail loud until
     HDiv coverage is added.  The per-element Tetrahedron / Hexahedron / Prism
-    round-trips ``ObjSetM`` + ``radia.Field``.
+    stores the written-back magnetization on the owning elements.
     """
     from radia.netgen_mesh_import import netgen_mesh_to_radia
     if (mu_r is None) == (bh_table is None):
@@ -138,15 +155,13 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
             f"vim.MeshSoftIron: mesh import produced {len(handles)} Radia handles but "
             f"{len(vertices)} element vertex records; material_filter/order drift?"
         )
-    # Apply the soft-iron material to keep ObjM/Field material metadata meaningful.
+    # Carry the material on each element used for magnetization write-back.
     mat = radia.LinearMaterial(float(mu_r)) if mu_r is not None else radia.NonlinearMaterial(table=bh_table)
-    for h in handles:
-        radia.MatApl(h, mat)
-    cont = radia.ObjCnt(handles)
-    register_container(cont, handles)
+    for element in handles:
+        element.mat = mat
+    cont = radia.Compound(handles)
     _DEMAG_REGISTRY[cont] = dict(mesh=mesh, mu_r=mu_r, bh_table=bh_table, order=order,
-                                  handles=list(handles), vertices=vertices, image_handles=[],
-                                  field_solution_keys=[], field_container=None, field_top_container=None)
+                                handles=cont.members, vertices=vertices)
     return cont
 
 
@@ -174,10 +189,9 @@ def is_registered(top):
     ``vim.MeshSoftIron``.  Used by radia.Solve to find a mesh-backed soft iron, route the default
     'auto' split (pure TET/HEX/WEDGE -> HDiv-VIM; unsupported meshes fail loud), and leave everything else
     (mesh-less soft iron / fixed-M PM) on the C++ solve.  Read-only, never raises."""
-    if top in _DEMAG_REGISTRY:
+    if _is_registered(top):
         return True
-    members = _KNOWN_CONTAINER_MEMBERS.get(top, [])
-    return any(m in _DEMAG_REGISTRY for m in members)
+    return any(map(_is_registered, _members(top)))
 
 
 def is_hdiv_eligible(top):
@@ -188,9 +202,8 @@ def is_hdiv_eligible(top):
     A MIXED / pyramid mesh-backed iron is NOT yet HDiv-covered, so radia.Solve's 'auto' split rejects it.
     Mesh-less surface-charge soft iron is retired in Radia.  Read-only, never raises."""
     import ngsolve as ng
-    irons = ([top] if top in _DEMAG_REGISTRY else [
-        member for member in _KNOWN_CONTAINER_MEMBERS.get(top, [])
-        if member in _DEMAG_REGISTRY])
+    irons = ([top] if _is_registered(top) else
+             [member for member in _members(top) if _is_registered(member)])
     if not irons:
         return False
     try:
@@ -204,17 +217,17 @@ def is_hdiv_eligible(top):
 
 def registered_iron_count(top):
     """Number of HDiv-registered soft-iron bodies inside ``top``."""
-    if top in _DEMAG_REGISTRY:
+    if _is_registered(top):
         return 1
-    return sum(1 for m in _KNOWN_CONTAINER_MEMBERS.get(top, []) if m in _DEMAG_REGISTRY)
+    return sum(map(_is_registered, _members(top)))
 
 
 def _find_registered_irons(top):
     """Return (iron handles, source handles) for a top-level solve object."""
-    if top in _DEMAG_REGISTRY:
+    if _is_registered(top):
         return [top], []
-    members = _KNOWN_CONTAINER_MEMBERS.get(top, [])
-    irons = [m for m in members if m in _DEMAG_REGISTRY]
+    members = _members(top)
+    irons = [member for member in members if _is_registered(member)]
     if irons:
         iron_set = set(irons)
         return irons, [member for member in members if member not in iron_set]
@@ -247,12 +260,12 @@ def dispatch(top, *solve_args, **solve_kwargs):
 
     irons, sources = _find_registered_irons(top)
     registrations = [_DEMAG_REGISTRY[iron] for iron in irons]
-    for iron, reg in zip(irons, registrations):
-        _clear_image_field_handles(iron, reg)
+    for reg in registrations:
+        _clear_field_solutions(reg)
 
     # applied field H_ext = the source members' H field (coils / BackgroundField), as an NGSolve CF
     if sources:
-        H_ext = radia.FieldCoefficient(radia.ObjCnt(list(sources)), 'h')
+        H_ext = radia.FieldCoefficient(_source_compound(sources), 'h')
     else:
         H_ext = ngsolve.CoefficientFunction((0.0, 0.0, 0.0))
 
@@ -283,27 +296,23 @@ def dispatch(top, *solve_args, **solve_kwargs):
                 f"demag_backend='hdiv': element/M count mismatch ({len(handles)} Radia handles vs "
                 f"{len(M)} HDiv elements) -- mesh and registered handles are out of sync.")
         for handle, magnetization in zip(handles, M):
-            radia.ObjSetM(handle, [float(value) for value in magnetization])
-    # Register the full HDiv solution for radia.Field.  The iron handle contributes
-    # only its solved magnetization; the top handle also includes its Radia
-    # source objects.  IMA is evaluated from the C++ BDM1/BDM2 field itself.
-        _FIELD_SOLUTIONS[iron] = {
-            "result": result, "results": (result,), "source_object": None}
-        reg["field_solution_keys"] = [iron]
+            handle.magnetization = magnetization
+        # The iron contributes its solved magnetization alone.
+        key = _store_field_solution(iron, {
+            "result": result, "results": (result,), "source_object": None,
+        })
+        reg["field_solution_keys"] = [key]
 
-    if len(irons) == 1 and top == irons[0]:
-        keys = [irons[0]]
-    else:
+    if len(irons) != 1 or top is not irons[0]:
         source_object = None
         if sources:
-            source_object = sources[0] if len(sources) == 1 else radia.ObjCnt(list(sources))
+            source_object = sources[0] if len(sources) == 1 else _source_compound(sources)
         record = {"results": tuple(body_results), "source_object": source_object}
         if len(body_results) == 1:
             record["result"] = body_results[0]
-        _FIELD_SOLUTIONS[top] = record
-        keys = [top]
+        key = _store_field_solution(top, record)
         for reg in registrations:
-            reg["field_solution_keys"].append(top)
+            reg["field_solution_keys"].append(key)
 
     returned["field_contract"] = (
         "radia.Field evaluates the persistent C++ HDiv charge field; IMA reflects the solution without "
