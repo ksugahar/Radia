@@ -4,7 +4,7 @@ Previously radia.Solve did not route mesh-backed soft iron through HDiv-VIM; sel
 NotImplementedError.  This locks the wiring (radia.SoftIron +
 radia.vim._radsolve.dispatch): a soft-iron container built from an NGSolve mesh, solved
 via radia.Solve(demag_backend='hdiv'), reproduces a direct radia.Solve to
-machine precision and writes the per-element M back so radia.ObjM/radia.Field reflect it.
+machine precision and writes the per-element M back so the element magnetization and radia.Field reflect it.
 
 With hdiv wired in, radia.Solve keeps a working soft-iron demag path: pure TET / HEX / WEDGE soft irons
 solve via HDiv-VIM (RT1) in the 'auto' split, while unsupported mesh-less, mixed, or pyramid soft irons
@@ -51,7 +51,7 @@ def test_radsolve_hdiv_equals_direct():
     rel = abs(res["M_avg"][2] - direct["M_avg"][2]) / abs(direct["M_avg"][2])
     assert rel < 1e-9, f"radia.Solve(hdiv) M_avg {res['M_avg'][2]:.3f} != direct {direct['M_avg'][2]:.3f} (rel {rel:.2e})"
 
-    # write-back: radia.ObjM reflects the HDiv per-element M (element-mean ~ volume-avg within tet-size spread)
+    # write-back: The compound magnetization reflects the HDiv per-element M (element-mean ~ volume-avg within tet-size spread)
     objm = iron.magnetization
     mz_objm = float(np.mean([m[2] for m in objm]))
     assert abs(mz_objm - res["M_avg"][2]) / abs(res["M_avg"][2]) < 0.05, \

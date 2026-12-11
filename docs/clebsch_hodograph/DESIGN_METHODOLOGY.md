@@ -802,7 +802,7 @@ lens**, `|1/f_z| = tan β / ρ` (`ρ` = bend radius). The runnable note
   **verified radia bugs** were isolated en route and flagged for fixes:
   `CoilBuilder.mirror("xy")` draws every mirrored straight segment backwards out of the loop
   (the entire spurious `∂ₓB_z` "artifact" of early runs, up to 0.39 T/m), and `radia.FieldCoefficient`
-  on a `TrfOrnt`-wrapped container dies with heap corruption (0xC0000374).
+  on a `Transform`-wrapped container dies with heap corruption (0xC0000374).
 
 ---
 
