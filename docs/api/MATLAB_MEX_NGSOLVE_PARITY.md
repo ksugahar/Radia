@@ -96,7 +96,7 @@ MATLAB receives numeric or value-type contracts at the boundary:
 - `ngsolve.matrix.*` for persistent native BaseMatrix handles, sparse triplet
   export, native matrix-vector products, free-DoF inverse operators, projected
   matrices, reduced block sums, and native diagonal preconditioners
-- `ngsolve.radia_field.*` and `radia.RadiaField` for direct Radia B/H/A/M/Phi
+- `ngsolve.radia_field.*` and `radia.FieldCoefficient` for direct Radia B/H/A/M/Phi
   fields as NGSolve CoefficientFunctions, coordinate transforms, point caches,
   automatic source-field memoization (`setMemoize` and `fieldInfo().memoize`),
   and native trilinear voxel CoefficientFunctions
@@ -149,7 +149,7 @@ The canonical MATLAB names mirror the snake_case MEX/Python names:
 | `radia.ngsolve.BilinearForm` | `ngsolve.bilinear_form.*` |
 | `radia.ngsolve.Matrix` | `ngsolve.matrix.*` |
 | `radia.ngsolve.LinearForm` | `ngsolve.linear_form.*` |
-| `radia.RadiaField` | `ngsolve.radia_field.*` |
+| `radia.FieldCoefficient` | `ngsolve.radia_field.*` |
 | `radia.HDivFieldEvaluator.coefficientFunction` | `hdiv.field_evaluator.as_coefficient` |
 | `radia.PlanarFieldEvaluator.coefficientFunction` | `hdiv.planar_evaluator.as_coefficient` |
 | `radia.HACApKChargeGramDerivative` | `hacapk.charge_gram_derivative.*` |

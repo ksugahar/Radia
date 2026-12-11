@@ -37,14 +37,14 @@ do NOT list 200 individual functions) into exactly one bucket:
   AS THE USER's hand-built-mesh API (replaced by .vol -> soft_iron_from_mesh + intent objects).
   Give the netgen/ngsolve replacement.
 - **method-keep**: a genuine numerical METHOD NGSolve lacks (Radia's reason to exist):
-  rad.Fld analytic open-boundary field, HDiv-VIM, axifem (Henrotte),
+  radia.Field analytic open-boundary field, HDiv-VIM, axifem (Henrotte),
   DtN/FEM-Kelvin, PEEC, BEM, sparsesolv, HACApK, analytical_formulas, coil_builder
   (mesh-free Biot-Savart source), levitation/ECB, stream-function. KEEP.
 - **method-demote**: a method that should be KEPT but DEMOTED from a user-facing pybind
   API to an internal C++/representation detail over time (e.g. ObjHexahedron as the
   internal element representation behind SoftIron). Keep != expose.
 - **user-intent**: the intended USER layer (intent-based): SoftIron, Magnet, CoilBuilder,
-  rad.Fld, rad.Solve, materials. KEEP/PROMOTE.
+  radia.Field, radia.Solve, materials. KEEP/PROMOTE.
 - **deprecated-drop**: already-removed shells, back-compat shims, dead/legacy, or
   duplicates to retire (e.g. CndLoop/FldVTS already removed; esim_vtk_export kept
   "not re-exported"; _b3d_shim; veriloga/legacy).
@@ -82,7 +82,7 @@ const AREA_SCHEMA = {
 
 const AREAS = [
   { key: 'pybind-core', focus:
-    'The C++ pybind surface re-exported by `import radia`. Read src/lib/radia_pybind.cpp (~172 .def), src/lib/radentry.cpp, src/lib/rad_peec_matrices_api.cpp. Group by family: Obj* (geometry primitives & containers), Fld*/field eval, Mat* (materials), Rlx*/Solve/SolverConfig, Uti*, Drw*/drawing, RadiaField CF, IMA, background, PEEC api. Decide bucket per family.' },
+    'The C++ pybind surface re-exported by `import radia`. Read src/lib/radia_pybind.cpp (~172 .def), src/lib/radentry.cpp, src/lib/rad_peec_matrices_api.cpp. Group by family: Obj* (geometry primitives & containers), Field/field evaluation, Mat* (materials), Rlx*/Solve/SolverConfig, Uti*, Drw*/drawing, FieldCoefficient, IMA, background, PEEC api. Decide bucket per family.' },
   { key: 'py-core-methods', focus:
     'Top-level python METHOD/solver modules under src/radia/. Read: kelvin_solver.py kelvin_source.py kelvin_material.py kelvin_geometry.py kelvin_validate.py kelvin_identify_ngsolve.py scalar_potential_solver.py vector_potential_solver.py dielectric_solver.py equivalence_source.py cohomology.py cohomology_cut.py infinite_element.py biot_savart.py analytical_magnet.py cylindrical_magnet.py round_bodies.py clebsch_potential.py em_material.py energy_play_model.py hysteresis_io.py netgen_mesh_import.py gmsh_post_export.py soft_iron.py scalar_bie_sibc.py. Categorize each module group.' },
   { key: 'py-peec-esim-coil', focus:
@@ -122,7 +122,7 @@ const synth = await agent(
   `- counts_by_bucket: {plumbing-delete, method-keep, method-demote, user-intent, deprecated-drop} family counts.\n` +
   `- top_deletion_candidates: concrete plumbing/deprecated families to remove first (lowest risk, clear netgen/ngsolve replacement), each "name -- why -- replacement".\n` +
   `- top_demotion_candidates: methods to keep but un-pybind / move behind the intent layer, each "name -- why".\n` +
-  `- recommended_user_layer: the lean intent-based API the user SHOULD see (SoftIron/Magnet/CoilBuilder/Fld/Solve/materials + the core method entry points).\n` +
+  `- recommended_user_layer: the lean intent-based API the user SHOULD see (SoftIron/Magnet/CoilBuilder/Field/Solve/materials + the core method entry points).\n` +
   `- safe_now_vs_blocked: which removals are safe to do NOW (read-only areas) vs must wait -- HACApK is under active dev by another agent (do-not-touch); flag anything else risky.\n` +
   `- markdown_report: a COMPLETE ready-to-commit markdown audit doc with a per-bucket table (group | members | count | rationale | replacement/action), an exec summary, and a "phased reduction plan" section. Use ASCII (cp932-safe). This is the deliverable.\n`,
   { label: 'synthesize:inventory', phase: 'Synthesize', effort: 'high', schema: SYNTH_SCHEMA },
