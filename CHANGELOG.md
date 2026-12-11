@@ -48,6 +48,10 @@
 
 - The `RADIA_HDIV_AUTO_JACOBI_TET_NFACE` environment variable. It has had no
   effect since 5.5.1.
+- `radia.flux_tube_mesh` (experimental hexahedral flux tubes for Gmsh
+  post-processing, added in 5.5.0). It is a display tool, not an analysis
+  mesh, and now lives in radia-mcp as `radia_mcp.gmsh.flux_tube_mesh` with the
+  same functions.
 
 ## 5.5.1 - 2026-12-10
 

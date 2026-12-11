@@ -1877,6 +1877,10 @@ For general 3D fields, give gmsh_streamlines a seed_patch: it places
 equal-flux seeds on that seed surface, traces the full vector field and
 counts the opposite-sign crossings, so a closed line seen twice on the seed
 plane is reported rather than seeded twice. Revolve a meridian only when the physical solution is axisymmetric.
+Equal-flux tubes as a picture: radia_mcp.gmsh.flux_tube_mesh (experimental)
+builds conforming 8-node hex tubes from equal-flux seed cells and writes the
+MSH and the tube wall lines as a .pos view. It shows where the flux runs; it
+is not an analysis mesh and no solver reads it.
 
 ## Time resolution and moving meshes
 Save and render every required physical step. At dt=0.2 ms there are 100
