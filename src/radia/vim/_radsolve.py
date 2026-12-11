@@ -250,6 +250,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
     # and pass it to Solve, which folds the mirror charges (or fails loud for the still-unwired
     # curved / mixed / pyramid cases).
     image = solve_kwargs.pop("image", None)
+    applied_field = solve_kwargs.pop("H_external", None)
     if image is None and len(solve_args) >= 4 and solve_args[3]:
         image = solve_args[3]
     if solve_kwargs:
@@ -265,6 +266,12 @@ def dispatch(top, *solve_args, **solve_kwargs):
         H_ext = radia.FieldCoefficient(_source_compound(sources), 'h')
     else:
         H_ext = ngsolve.CoefficientFunction((0.0, 0.0, 0.0))
+    if applied_field is not None:
+        if not isinstance(applied_field, ngsolve.CoefficientFunction):
+            applied_field = ngsolve.CoefficientFunction(tuple(applied_field))
+        if applied_field.dim != 3:
+            raise ValueError("A 3D SoftIron applied field requires three components")
+        H_ext = H_ext + applied_field
 
     if len(irons) == 1:
         reg = registrations[0]
