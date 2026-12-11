@@ -1,6 +1,6 @@
 """radia.planar_hysteresis -- SHARED 2D play-hysteresis quasi-static demag solver.
 
-A soft-magnetic body with a Prandtl-Ishlinskii play law (``planar_materials.PlayHysteresis``) is stepped
+A soft-magnetic body with a Prandtl-Ishlinskii play law (``PrandtlIshlinskiiMaterial``) is stepped
 through a sequence of applied fields; at each step the demagnetising fixed point M = play(H0 + N M) is
 solved by NEWTON on the dense demag operator N (``planar_aniso.demag_operator``, assembled on the SHARED
 planar_charges kernel).  The play's INCREMENTAL susceptibility (>= 0 even on the descending branch) keeps
@@ -13,11 +13,10 @@ symmetric about the x-axis) -- the standard first 2D hysteresis model.  Verified
 (eta -> 0) recovers the linear demag chi/(1+chi/2), and the full N-Newton disk loop matches the scalar
 reference M = play(H_ext - D M) (D = 1/2) to ~1e-4.
 
-    import radia.planar_hysteresis as ph
-    from radia.planar_materials import PlayHysteresis
-    play = PlayHysteresis(eta=[0.1,0.3,0.6,1.0], w=[3,2,1.2,0.6])
+    import radia
+    play = radia.PrandtlIshlinskiiMaterial(eta=[0.1,0.3,0.6,1.0], w=[3,2,1.2,0.6])
     H = 3.0 * np.sin(np.linspace(0, 4*np.pi, 97))          # 2 cycles
-    r = ph.solve_hysteresis_demag(mesh, play, H)
+    r = radia.SolveHysteresis(mesh, H, material=play)
     r["M_avg"]   # the (H_ext, M) hysteresis loop (volume-averaged)
 """
 from __future__ import annotations
@@ -47,9 +46,9 @@ def _newton(play, Nxx, H0, p, m_init, tol, maxit):
     return M
 
 
-def solve_hysteresis_demag(mesh, play, H_ext_seq, ngauss=6, newton_tol=1e-10, newton_maxit=50):
+def _solve_hysteresis_demag(mesh, play, H_ext_seq, ngauss=6, newton_tol=1e-10, newton_maxit=50):
     """Quasi-static uniaxial (x-axis) play-hysteresis demag over the applied-field sequence
-    ``H_ext_seq`` (A/m along +x).  ``play`` is a planar_materials.PlayHysteresis.
+    ``H_ext_seq`` (A/m along +x).  ``play`` is a PrandtlIshlinskiiMaterial.
 
     Returns dict: H_ext (nStep,), M_avg (nStep,) the volume-averaged M loop, M (n,) the final
     per-element magnetisation, n_el, ndof(=n).  The caller wraps TaskManager (mesh construction)."""

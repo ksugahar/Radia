@@ -58,7 +58,7 @@ def test_mcp_solver_guidance_does_not_call_retired_relaxation_methods():
 def test_mcp_hysteresis_guidance_uses_mesh_backed_history_solver():
     guidance = get_radia_documentation("hysteresis")
 
-    assert "vim.SolveHysteresis" in guidance
+    assert "radia.SolveHysteresis" in guidance
     assert "vim.HDivSolver" in guidance
     assert "Mesh-less soft-iron `radia.Solve` is retired" in guidance
     assert not re.search(r"\brad(?:ia)?\.MatApl\(", guidance)

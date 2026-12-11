@@ -8,7 +8,7 @@ from radia.harmonic_balance import (
     solve_odd_harmonic_balance,
     synthesize_odd_sine_series,
 )
-from radia.planar_materials import PlayHysteresis
+import radia
 
 
 def test_odd_sine_projection_is_exact_on_an_integer_period_window():
@@ -80,7 +80,7 @@ def test_harmonic_balance_reports_nonconvergence_instead_of_nominal_mode_count()
 
 def test_play_state_is_committed_only_after_acceptance_and_cycle_loss_is_positive():
     eta = np.arange(10, dtype=float) * 300.0
-    play = PlayHysteresis(eta=eta, w=np.full(10, 140.0))
+    play = radia.PrandtlIshlinskiiMaterial(eta=eta, w=np.full(10, 140.0))
     committed = play.fresh_state(1)
     trial_field = np.array([1800.0])
 
