@@ -21,7 +21,7 @@ coil = (CoilBuilder(current=1000)
     .add_arc(radius=15*mm, arc_angle=180))
 
 # Use it
-radia_objects = coil.to_radia()       # Radia ObjRecCur/ObjArcCur list
+radia_objects = coil.to_radia()       # Radia BoxCurrent/ArcCurrent list
 coil.write_step("coil.step")          # STEP export for visualization
 segments, I = coil.to_wire_segments() # Wire segments for Biot-Savart
 ```
@@ -81,7 +81,7 @@ Add a toroidal arc segment.
 
 ### to_radia()
 
-Convert all segments to Radia objects (`ObjRecCur`, `ObjArcCur`) with transformations.
+Convert all segments to Radia objects (`BoxCurrent`, `ArcCurrent`) with transformations.
 
 Returns: `list[int]` — Radia object handles. Pass to `rad.ObjCnt(...)`.
 
@@ -258,8 +258,8 @@ runnable showcase notebook
 
 ```
 CoilSegment (ABC)
-  StraightSegment  ->  ObjRecCur + ZXZ Euler transform
-  ArcSegment       ->  ObjArcCur + ZXZ Euler transform
+  StraightSegment  ->  BoxCurrent + ZXZ Euler transform
+  ArcSegment       ->  ArcCurrent + ZXZ Euler transform
 
 CoilBuilder
   State: position, orientation (3x3), cross-section

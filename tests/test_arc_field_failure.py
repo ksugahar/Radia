@@ -7,7 +7,7 @@ import radia
 def test_invalid_arc_query_reports_error_and_preserves_model(coordinate):
     radia.SetLengthRandomization(False)
     try:
-        obj=radia.ObjArcCur([0,0,0],[.01,.013],[0,2*np.pi],.003,4,'man','z',1e7)
+        obj=radia.ArcCurrent([0,0,0],[.01,.013],[0,2*np.pi],.003,4,'man','z',1e7)
         expected=np.asarray(radia.Field(obj,'b',[0,0,0]))
         with pytest.raises(RuntimeError,match='Field evaluation failed'):
             radia.Field(obj,'b',[coordinate,0,0])

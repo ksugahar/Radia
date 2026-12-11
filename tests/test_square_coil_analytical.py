@@ -103,16 +103,16 @@ def test_square_coil_analytical():
 	# Square corners at (+-a, +-a, 0)
 
 	# Bottom segment: from (-a,-a) to (+a,-a), current in +x direction
-	seg_bottom = radia.ObjRecCur([0, -a, 0], [2*a-wx, wy, h], [J_horizontal, 0, 0])
+	seg_bottom = radia.BoxCurrent([0, -a, 0], [2*a-wx, wy, h], [J_horizontal, 0, 0])
 
 	# Right segment: from (+a,-a) to (+a,+a), current in +y direction
-	seg_right = radia.ObjRecCur([a, 0, 0], [wx, 2*a-wy, h], [0, J_vertical, 0])
+	seg_right = radia.BoxCurrent([a, 0, 0], [wx, 2*a-wy, h], [0, J_vertical, 0])
 
 	# Top segment: from (+a,+a) to (-a,+a), current in -x direction
-	seg_top = radia.ObjRecCur([0, a, 0], [2*a-wx, wy, h], [-J_horizontal, 0, 0])
+	seg_top = radia.BoxCurrent([0, a, 0], [2*a-wx, wy, h], [-J_horizontal, 0, 0])
 
 	# Left segment: from (-a,+a) to (-a,-a), current in -y direction
-	seg_left = radia.ObjRecCur([-a, 0, 0], [wx, 2*a-wy, h], [0, -J_vertical, 0])
+	seg_left = radia.BoxCurrent([-a, 0, 0], [wx, 2*a-wy, h], [0, -J_vertical, 0])
 
 	# Create container
 	coil = radia.ObjCnt([seg_bottom, seg_right, seg_top, seg_left])

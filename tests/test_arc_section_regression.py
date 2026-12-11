@@ -32,7 +32,7 @@ def test_thick_arc_volume_reference(angles, point):
     expected = volume_reference(point, ri, ro, height, angles, density)
     refined = volume_reference(point, ri, ro, height, angles, density, 64)
     np.testing.assert_allclose(expected, refined, rtol=2e-8, atol=1e-13)
-    obj = radia.ObjArcCur([0,0,0], [ri,ro], angles, height, 40, 'man', 'z', density)
+    obj = radia.ArcCurrent([0,0,0], [ri,ro], angles, height, 40, 'man', 'z', density)
     actual = np.array(radia.Field(obj, 'b', point))
     assert np.linalg.norm(actual-refined) < 2e-7*np.linalg.norm(refined)
 
@@ -42,7 +42,7 @@ def test_arc_scale_rotation_and_partition(scale):
     ri, ro, height = np.array([.035, .070, .105])*scale
     point = np.array([.012, -.009, .065])*scale
     def field(angles, p, density=1e6):
-        obj=radia.ObjArcCur([0,0,0], [ri,ro], angles, height, 4, 'man','z',density)
+        obj=radia.ArcCurrent([0,0,0], [ri,ro], angles, height, 4, 'man','z',density)
         return np.asarray(radia.Field(obj,'b',p))
     b=field([.2,4.8],point)
     parts=field([.2,1.2],point)+field([1.2,4.8],point)
@@ -63,14 +63,14 @@ def test_arc_bore_and_end_plane(point):
     expected=volume_reference(point,.035,.070,.105,angles,1e6,80)
     refined=volume_reference(point,.035,.070,.105,angles,1e6,112)
     np.testing.assert_allclose(expected,refined,rtol=1e-8,atol=1e-12)
-    obj=radia.ObjArcCur([0,0,0],[.035,.070],angles,.105,4,'man','z',1e6)
+    obj=radia.ArcCurrent([0,0,0],[.035,.070],angles,.105,4,'man','z',1e6)
     np.testing.assert_allclose(radia.Field(obj,'b',point),refined,rtol=2e-7,atol=1e-12)
 
 
 @pytest.mark.parametrize('point', [(0.,0.,0.),(0.,0.,.08),(.02,0.,.08)])
 def test_thick_full_circle_partition(point):
     def field(lo,hi):
-        obj=radia.ObjArcCur([0,0,0],[.035,.070],[lo,hi],.105,4,'man','z',1e6)
+        obj=radia.ArcCurrent([0,0,0],[.035,.070],[lo,hi],.105,4,'man','z',1e6)
         return np.asarray(radia.Field(obj,'b',point))
     whole=field(0,2*np.pi)
     split=field(0,np.pi)+field(np.pi,2*np.pi)
@@ -81,7 +81,7 @@ def test_thick_full_circle_partition(point):
 
 @pytest.mark.parametrize('radius,z', [(.05,0.),(.045,.02),(.02,.01)])
 def test_full_circle_local_ampere_and_divergence(radius,z):
-    obj=radia.ObjArcCur([0,0,0],[.035,.070],[0,2*np.pi],.105,4,'man','z',1e6)
+    obj=radia.ArcCurrent([0,0,0],[.035,.070],[0,2*np.pi],.105,4,'man','z',1e6)
     def field(r,z):
         return np.asarray(radia.Field(obj,'b',[r,0,z]))
     center=field(radius,z)
@@ -99,7 +99,7 @@ def test_arc_far_field(distance,full):
     angles=[0.,2*np.pi] if full else [.2,4.8]
     point=np.array([0.,0.,distance]) if full else np.array([.6,.2,.8])*distance
     expected=volume_reference(point,.035,.070,.105,angles,1e6,40)
-    obj=radia.ObjArcCur([0,0,0],[.035,.070],angles,.105,4,'man','z',1e6)
+    obj=radia.ArcCurrent([0,0,0],[.035,.070],angles,.105,4,'man','z',1e6)
     actual=np.asarray(radia.Field(obj,'b',point))
     assert np.linalg.norm(actual-expected)<2e-7*np.linalg.norm(expected)
 
@@ -108,7 +108,7 @@ def test_arc_far_field(distance,full):
 def test_full_circle_far_off_axis(distance):
     point=np.array([.6,0.,.8])*distance
     expected=volume_reference(point,.035,.070,.105,[0,2*np.pi],1e6,64)
-    obj=radia.ObjArcCur([0,0,0],[.035,.070],[0,2*np.pi],.105,4,'man','z',1e6)
+    obj=radia.ArcCurrent([0,0,0],[.035,.070],[0,2*np.pi],.105,4,'man','z',1e6)
     actual=np.asarray(radia.Field(obj,'b',point))
     assert actual.shape==(3,)
     assert np.linalg.norm(actual-expected)<2e-7*np.linalg.norm(expected)

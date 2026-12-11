@@ -9,7 +9,7 @@ the next segment's start state, enabling continuous coil path definition
 without manual coordinate tracking.
 
 Outputs:
-  - to_radia(): Radia field source objects (ObjRecCur, ObjArcCur)
+  - to_radia(): Radia field source objects (BoxCurrent, ArcCurrent)
   - to_occ(): OCC shape for STEP export / GMSH visualization
   - write_step(): Direct STEP file export
 
@@ -1125,15 +1125,19 @@ class CoilBuilder:
 			if isinstance(seg, StraightSegment):
 				# Create straight current segment
 				J = [0, seg.current_density, 0]  # Current density in Y-direction
-				coil = radia.ObjRecCur([0, 0, 0], [seg.width, seg.length, seg.height], J)
+				coil = radia.BoxCurrent([0, 0, 0], [seg.width, seg.length, seg.height], J)
 
-				# Build transformation (ZXZ Euler angles + translation)
-				trf = radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
-				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
-				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[0])))
-				trf = radia.TrfCmbL(trf, radia.TrfTrsl(seg.center.tolist()))
-
-				radia_objects.append(radia.TrfOrnt(coil, trf))
+				# Compose the local rotations before placing the segment.
+				angle_x, angle_z = np.deg2rad(seg.euler_angles[1:])
+				angle_roll = np.deg2rad(seg.euler_angles[0])
+				transform = (
+					radia.Translation(seg.center.tolist())
+					* (radia.Rotation([0, 0, 0], [0, 0, 1], angle_z)
+					* radia.Rotation([0, 0, 0], [1, 0, 0], angle_x)
+					* radia.Rotation([0, 0, 0], [0, 0, 1], angle_roll))
+				)
+				coil.Transform(transform)
+				radia_objects.append(coil)
 
 			elif isinstance(seg, ArcSegment):
 				# Create arc current segment
@@ -1166,7 +1170,7 @@ class CoilBuilder:
 						"arc_max_segment_length must be positive and finite")
 				arc_length=abs(np.deg2rad(seg.arc_angle))*seg.radius
 				n_arc_segments=max(10,int(np.ceil(arc_length/max_length)))
-				coil = radia.ObjArcCur(
+				coil = radia.ArcCurrent(
 					[0, 0, 0],       # center
 					r_range,          # radii [r_min, r_max]
 					[phi1, phi2],     # phi range
@@ -1177,12 +1181,14 @@ class CoilBuilder:
 					j_density         # j (current density, sign handles direction)
 				)
 
-				# Build transformation (ZX Euler angles + translation to arc center)
-				trf = radia.TrfRot([0, 0, 0], [0, 0, 1], np.deg2rad(seg.euler_angles[2]))
-				trf = radia.TrfCmbR(trf, radia.TrfRot([0, 0, 0], [1, 0, 0], np.deg2rad(seg.euler_angles[1])))
-				trf = radia.TrfCmbL(trf, radia.TrfTrsl(seg.arc_center.tolist()))
-
-				radia_objects.append(radia.TrfOrnt(coil, trf))
+				angle_x, angle_z = np.deg2rad(seg.euler_angles[1:])
+				transform = (
+					radia.Translation(seg.arc_center.tolist())
+					* (radia.Rotation([0, 0, 0], [0, 0, 1], angle_z)
+					* radia.Rotation([0, 0, 0], [1, 0, 0], angle_x))
+				)
+				coil.Transform(transform)
+				radia_objects.append(coil)
 
 		return radia_objects
 

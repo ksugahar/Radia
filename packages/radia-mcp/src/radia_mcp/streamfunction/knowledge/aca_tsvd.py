@@ -138,7 +138,7 @@ The solver embeds NO field kernel.  A(i,j) is a caller callback, so the same
 machinery serves every Radia source family using Radia's already-implemented
 field computation:
 
-  coils (thin wires)            -> Biot-Savart (ObjFlmCur, ObjArcCur)
+  coils (thin wires)            -> Biot-Savart (ObjFlmCur, ArcCurrent)
   permanent magnets / soft iron -> HDiv-VIM surface-charge field
                                    (ObjRecMag, ObjHexahedron, ...)
 

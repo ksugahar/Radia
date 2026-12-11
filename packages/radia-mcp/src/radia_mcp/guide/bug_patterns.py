@@ -1024,14 +1024,14 @@ PATTERNS: list[dict] = [
     {
         "id": "radia-constructor-arity-drift",
         "title": "Old example calls miss required Radia constructor args "
-                 "(ObjArcCur 8-arg, ObjHexahedron/Wedge mag, NonlinearMaterial(formula=...) list).",
+                 "(ArcCurrent 8-arg, ObjHexahedron/Wedge mag, NonlinearMaterial(formula=...) list).",
         "topics": ["radia", "api", "arity", "example", "bitrot"],
         "severity": "high",
         "first_seen": "2026-06-26",
         "last_seen": "2026-06-26",
         "what": "TypeError: incompatible function arguments, or "
                 "'Failed to generate ...', when running an older example.",
-        "root_cause": "API signatures tightened: ObjArcCur needs 8 args "
+        "root_cause": "API signatures tightened: ArcCurrent needs 8 args "
                       "(center, radii, phi, h, nseg, man_auto, axis, j) -- "
                       "old 6-arg calls omit 'man','z'. ObjHexahedron/ObjWedge "
                       "now REQUIRE a magnetization arg (and the meshed-disk "
@@ -1042,7 +1042,7 @@ PATTERNS: list[dict] = [
                      "current signature. Sites: simple_problems/arc_current_*, "
                      "smco_array, background_fields/*.",
         "prevention": "Read the pybind __doc__ signature before porting an "
-                      "old script; ObjArcCur('man','z'); ObjWedge(verts,[0,0,0]); "
+                      "old script; ArcCurrent('man','z'); ObjWedge(verts,[0,0,0]); "
                       "NonlinearMaterial(formula=[[...],[...],[...]]).",
         "related": ["src/lib/radia_pybind.cpp",
                     "packages/radia-mcp/src/radia_mcp/radia_ngsolve/knowledge/radia.py"],
