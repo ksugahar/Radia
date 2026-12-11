@@ -1061,7 +1061,7 @@ class CoilBuilder:
 				if not np.allclose(path[-1], path[0], rtol=0, atol=1e-12 * scale):
 					raise ValueError("Closed coil requires closed current paths")
 				path[-1] = path[0].copy()
-		return [radia.ObjFlmCur(path, float(self.current) / (nw * nh)) for path in paths]
+		return [radia.FilamentCurrent(path, float(self.current) / (nw * nh)) for path in paths]
 
 	def to_radia(self, arc_max_segment_length=None):
 		"""

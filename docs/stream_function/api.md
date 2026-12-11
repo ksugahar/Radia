@@ -133,7 +133,7 @@ Build a matrix-entry callback from Radia's existing field computation:
 
 **Returns** `entry(i, j) -> float`.
 
-Works for **ANY source family** — coils (Biot-Savart from `ObjFlmCur`),
+Works for **ANY source family** — coils (Biot-Savart from `FilamentCurrent`),
 permanent magnets (`ObjRecMag`), soft iron (HDiv-VIM solved materials),
 shielded systems via Radia container — because
 `radia.Field` is the universal field evaluator.

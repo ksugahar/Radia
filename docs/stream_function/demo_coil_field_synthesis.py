@@ -6,7 +6,7 @@ region matches a desired profile `B`.  The field-coupling matrix
 
     A(i, j) = Bz at observation point i  from unit-current loop j
 
-is built from Radia's OWN Biot-Savart (radia.ObjFlmCur + radia.Field) via
+is built from Radia's OWN Biot-Savart (radia.FilamentCurrent + radia.Field) via
 `radia_field_kernel` -- no coil-specific field code here.  The underdetermined
 system `A phi = B` (M < N) is regularised with the truncated-SVD pseudo-inverse,
 accelerated by ACA+ recompression (HACApK) so only the small factors are SVD'd.
@@ -37,7 +37,7 @@ def build_loops(n_side, half_extent, loop_half_side, z_plane, current=1.0):
                    [cx + a, cy + a, z_plane],
                    [cx - a, cy + a, z_plane],
                    [cx - a, cy - a, z_plane]]
-            handles.append(radia.ObjFlmCur(pts, current))
+            handles.append(radia.FilamentCurrent(pts, current))
     return handles
 
 

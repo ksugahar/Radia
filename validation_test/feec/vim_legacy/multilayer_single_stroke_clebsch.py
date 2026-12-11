@@ -64,18 +64,18 @@ def _boustrophedon(radia):
     pts = []
     for m in range(M):
         pts.extend(_layer_pts(R0 + m * DR, +1 if m % 2 == 0 else -1))
-    return radia.ObjFlmCur(pts, I)
+    return radia.FilamentCurrent(pts, I)
 
 
 def _same_handed_stack(radia):
     """M SAME-handed helices (the naive multi-layer; each carries axial lead I
     -> net M*I, uncancelled)."""
-    return radia.ObjCnt([radia.ObjFlmCur(_layer_pts(R0 + m * DR, +1), I)
+    return radia.ObjCnt([radia.FilamentCurrent(_layer_pts(R0 + m * DR, +1), I)
                        for m in range(M)])
 
 
 def _single_layer(radia):
-    return radia.ObjFlmCur(_layer_pts(R0, +1), I)
+    return radia.FilamentCurrent(_layer_pts(R0, +1), I)
 
 
 def _fld(radia, obj, pts):

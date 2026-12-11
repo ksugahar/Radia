@@ -1495,7 +1495,7 @@ class CoilBuilderHDivSource:
         ``CoilBuilderHDivSource`` owns the finite-filament representation used
         for both HDiv RHS assembly and incident-field sampling.  Native orbit
         tracking cannot call the Python Biot--Savart evaluator, so it receives
-        an ``ObjFlmCur`` container built from those exact segments rather than
+        an ``FilamentCurrent`` container built from those exact segments rather than
         a separately discretized solid-current coil.
 
         The conversion deliberately accepts only continuous closed paths.
@@ -1520,7 +1520,7 @@ class CoilBuilderHDivSource:
                     f"{maximum_join:.6e} m, closure {closure_gap:.6e} m)"
                 )
             points = np.vstack((segments[:, 0], segments[0, 0]))
-            objects.append(radia.ObjFlmCur(points.tolist(), float(current)))
+            objects.append(radia.FilamentCurrent(points.tolist(), float(current)))
         return int(radia.ObjCnt(objects))
 
     def coefficient_function(self):

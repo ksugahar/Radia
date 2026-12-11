@@ -40,7 +40,7 @@ A throat only concentrates flux if the drive forces CIRCULATING flux around the
 closed window.  A racetrack coil sitting over the gap drives only the LOCAL gap
 flux; the throat (on the far limb) sees almost nothing, so `B_throat ~ B_gap` and
 there is no concentration (the early H-frame / C-core attempts).  The cure is a
-coil that LINKS the window: a `radia.ObjFlmCur` loop threading one limb drives flux
+coil that LINKS the window: a `radia.FilamentCurrent` loop threading one limb drives flux
 all the way around the loop, through the throat.  A LINEAR FEM check on this geometry
 gives `B_throat / B_gap = 3.8` -- ABOVE the geometric area ratio (2), so the throat
 genuinely concentrates / funnels flux (see `linear_amplification_check`).
@@ -221,7 +221,7 @@ def _linking_coil(I):
     radia.UtiDelAll()
     Ly = D / 2.0 + 0.02
     zo = AZ + 0.02
-    return radia.ObjFlmCur([[0, -Ly, 0], [0, Ly, 0], [0, Ly, zo],
+    return radia.FilamentCurrent([[0, -Ly, 0], [0, Ly, 0], [0, Ly, zo],
                           [0, -Ly, zo], [0, -Ly, 0]], I)
 
 

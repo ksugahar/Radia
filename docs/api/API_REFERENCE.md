@@ -354,10 +354,10 @@ See [Elliptic Integral Formulas](#elliptic-integral-formulas-for-coils) for deta
 coil = radia.RacetrackCoil(center, radii, lengths, height, n_segments, 'man', 'z', current_density)
 ```
 
-### ObjFlmCur - Filament Conductor (Line Current)
+### FilamentCurrent - Filament Conductor (Line Current)
 
 ```python
-filament = radia.ObjFlmCur([[x1,y1,z1], [x2,y2,z2], ...], current)
+filament = radia.FilamentCurrent([[x1,y1,z1], [x2,y2,z2], ...], current)
 ```
 
 **Analytical Method**: Uses Biot-Savart law with closed-form solution.

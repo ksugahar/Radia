@@ -29,7 +29,7 @@ Field kernel
 ------------
 A(i,j) and the final verification both use an EXACT numpy Biot-Savart segment
 formula (the HACApK ``_seg_Hz`` form, copied from tests/test_stream_function.py)
--- NOT ``rad.ObjFlmCur``, which has a confirmed ~10x-wrong Bz bug at certain
+-- NOT ``rad.FilamentCurrent``, which has a confirmed ~10x-wrong Bz bug at certain
 loop orientations (phi=90 deg).  We work in Hz units (scale-free) for the solve
 and convert to Tesla (B = MU0 * H) only in the verification.
 

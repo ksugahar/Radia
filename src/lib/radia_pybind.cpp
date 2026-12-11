@@ -1394,7 +1394,7 @@ public:
 /**
  * @brief Create filament current
  */
-int ObjFlmCur(py::list points, double current) {
+int CreateFilamentCurrent(py::list points, double current) {
     auto [flat_pts, np] = to_vertex_array(points);
 
     int handle = 0;
@@ -1406,6 +1406,12 @@ int ObjFlmCur(py::list points, double current) {
 /**
  * @brief Add objects to container
  */
+class FilamentCurrent : public Object {
+public:
+    FilamentCurrent(py::list points, double current)
+        : Object(CreateFilamentCurrent(std::move(points), current)) {}
+};
+
 void ObjAddToCnt(int cnt, py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
@@ -2419,6 +2425,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     });
 
     m.def("_test_registry_size", &RadiaRegistrySizeForTests);
+    m.def("_test_registry_key", &SourceKey, py::arg("obj"));
     m.def("_test_recover_application", &RadiaRecoverApplicationForTests);
     m.def("_test_registry_read_excludes_writer", &RadiaRegistryReadExcludesWriterForTests);
 
@@ -5550,18 +5557,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("center"), py::arg("radii"), py::arg("lengths"), py::arg("h"),
              py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
 
-    m.def("ObjFlmCur", &radia_objects_ext::ObjFlmCur,
-          py::arg("points"), py::arg("current"),
-          R"pbdoc(
-              Create filament current (wire).
-
-              Args:
-                  points: List of 3D points defining the wire path [[x,y,z], ...]
-                  current: Current in Amperes
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects_ext::FilamentCurrent, Object>(
+        m, "FilamentCurrent", "Polysegment filament carrying a current in amperes.")
+        .def(py::init<py::list, double>(), py::arg("points"), py::arg("current"));
 
     m.def("ObjAddToCnt", &radia_objects_ext::ObjAddToCnt,
           py::arg("cnt"), py::arg("objects"),
@@ -5571,7 +5569,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
           py::arg("cnt"),
           "Get number of objects in container.");
 
-    m.def("ObjCntStuf", &radia_objects_ext::ObjCntStuf,
+    m.def("ObjCntStuf", [](py::handle obj) {
+        return radia_objects_ext::ObjCntStuf(SourceKey(obj));
+    },
           py::arg("cnt"),
           "Get list of object handles in container.");
 

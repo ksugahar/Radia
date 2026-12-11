@@ -4,14 +4,14 @@ WHY THIS EXISTS
 ---------------
 The companion :mod:`radia.round_bodies` builds SOLID magnetized bodies (cylinder,
 sphere) from permanent-magnet material.  This module is the CURRENT-SOURCE
-complement: thin filament coils built from ``ObjFlmCur`` (a closed polyline
+complement: thin filament coils built from ``FilamentCurrent`` (a closed polyline
 current), for field synthesis, Helmholtz / bias coils and inductance studies.
 A circular loop is approximated by a regular ``nseg``-gon filament; the on-axis
 faceting error is O(1/nseg^2).
 
 UNITS
 -----
-Current is in Amperes (Radia ``ObjFlmCur`` convention).  Returned helper fields
+Current is in Amperes (Radia ``FilamentCurrent`` convention).  Returned helper fields
 (:func:`loop_axial_field`, :func:`helmholtz_center_field`) are in Tesla.
 
 VERIFIED (run via PowerShell -- see tests/test_coils.py, and the ELF/MAGIC
@@ -63,14 +63,14 @@ def circular_loop(center, radius, current, axis="z", nseg=48):
         nseg: number of polygon sides (>= 3).
 
     Returns:
-        Radia object handle (ObjFlmCur).
+        Radia object handle (FilamentCurrent).
     """
     axis = axis.lower()
     if axis not in _PERP:
         raise ValueError("axis must be 'x', 'y' or 'z'")
     if nseg < 3:
         raise ValueError("nseg must be >= 3")
-    return radia.ObjFlmCur(_loop_points(center, radius, axis, nseg), current)
+    return radia.FilamentCurrent(_loop_points(center, radius, axis, nseg), current)
 
 
 def helmholtz_pair(center, radius, current, axis="z", nseg=48):
@@ -94,8 +94,8 @@ def helmholtz_pair(center, radius, current, axis="z", nseg=48):
     c0 = list(center); c0[ia] = center[ia] - 0.5 * radius
     c1 = list(center); c1[ia] = center[ia] + 0.5 * radius
     return radia.ObjCnt([
-        radia.ObjFlmCur(_loop_points(c0, radius, axis, nseg), current),
-        radia.ObjFlmCur(_loop_points(c1, radius, axis, nseg), current),
+        radia.FilamentCurrent(_loop_points(c0, radius, axis, nseg), current),
+        radia.FilamentCurrent(_loop_points(c1, radius, axis, nseg), current),
     ])
 
 
@@ -128,7 +128,7 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
         frac = 0.0 if nturns == 1 else (k / (nturns - 1) - 0.5)
         c = list(center)
         c[ia] = center[ia] + frac * length
-        loops.append(radia.ObjFlmCur(_loop_points(c, radius, axis, nseg), current))
+        loops.append(radia.FilamentCurrent(_loop_points(c, radius, axis, nseg), current))
     return radia.ObjCnt(loops)
 
 

@@ -61,6 +61,6 @@ def test_circle_loft_independent_field_and_pose(curved):
 def test_circle_join_checks_boundary_before_allocation(monkeypatch):
     coil=make_coil(False)
     coil.segments.append(LoftStraightSegment(100,np.array([0,20,0]),np.eye(3),CircleProfile(3),CircleProfile(5),10))
-    monkeypatch.setattr(radia,'ObjFlmCur',lambda *args: pytest.fail('allocated before checking join'))
+    monkeypatch.setattr(radia,'FilamentCurrent',lambda *args: pytest.fail('allocated before checking join'))
     with pytest.raises(ValueError,match='disconnected cross-section'):
         coil.to_radia_loft_filaments(1,1)

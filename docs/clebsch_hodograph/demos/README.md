@@ -899,7 +899,7 @@ iron pole face is a scalar-potential **equipotential**, and *deviation from it
   **circulating** flux around the closed window. A racetrack coil over the gap drives
   only the **local** gap flux, so the throat sees nothing (`B_throat ≈ B_gap`, no knee —
   the failed H-frame/C-core attempts). The cure is a coil that **links** the window — a
-  `rad.ObjFlmCur` loop threading one limb — driving flux all the way around, through the
+  `rad.FilamentCurrent` loop threading one limb — driving flux all the way around, through the
   throat. The convergent **B-input A-formulation** FEM (reused from B(a), with **adaptive
   under-relaxation** to cross the steep knee) validates it: a **linear** solve measures
   `B_throat/B_gap ≈ 3.8` (> the geometric area ratio 2 — the throat genuinely **funnels**

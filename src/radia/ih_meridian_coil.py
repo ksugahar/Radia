@@ -83,7 +83,7 @@ def _pack_coil(args, cad):
 
 
 def _native_coil(stack, paths, currents):
-    from radia import ObjCnt, ObjFlmCur, UtiDel
+    from radia import Compound, FilamentCurrent
 
     sources = []
     for phase in (currents.real, currents.imag):
@@ -96,15 +96,13 @@ def _native_coil(stack, paths, currents):
             breaks = np.flatnonzero(np.any(segments[1:, 0] != segments[:-1, 1], axis=1)) + 1
             for group in np.split(segments, breaks):
                 points = np.vstack((group[:, 0], group[-1, 1]))
-                handle = ObjFlmCur(points.tolist(), float(current))
-                stack.callback(UtiDel, handle)
+                handle = FilamentCurrent(points.tolist(), float(current))
                 handles.append(handle)
         if handles:
-            container = ObjCnt(handles)
-            stack.callback(UtiDel, container)
-            sources.append(container)
+            sources.append(Compound(handles))
         else:
             sources.append(None)
+    stack.callback(sources.clear)
     return sources
 
 

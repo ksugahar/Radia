@@ -13,7 +13,7 @@ field engines:
                                         CoefficientFunction (NGSolve, written
                                         for the FEM-SIBC scattered formulation
                                         -- a DIFFERENT implementation).
-  3. ``radia.ObjFlmCur`` + ``radia.Field``    Radia's C++ filament Biot-Savart -- an
+  3. ``radia.FilamentCurrent`` + ``radia.Field``    Radia's C++ filament Biot-Savart -- an
                                         INDEPENDENT CODEBASE.
 
 If the engines agree on the designed coil's field AND that field meets the
@@ -21,11 +21,11 @@ target over the DSV, the SF stack is validated end to end: the design routine
 is not merely self-consistent -- an independent C++ codebase confirms it.
 
 MRI-gradient-coil scale (cylinder r=0.15 m, L=0.5 m, DSV sphere r=0.05 m):
-  uniform   target Bz = 1   (axisymmetric -> full rings; the safe ObjFlmCur path
-                             where the documented tilted-loop ObjFlmCur bug does
+  uniform   target Bz = 1   (axisymmetric -> full rings; the safe FilamentCurrent path
+                             where the documented tilted-loop FilamentCurrent bug does
                              not apply -> a true cross-CODEBASE check)
   gradient  target Bz = x   (transverse Gx fingerprint -- the general saddle
-                             case; ObjFlmCur may diverge here by the documented
+                             case; FilamentCurrent may diverge here by the documented
                              tilted-loop bug, flagged, not a stack error)
 
 Run:  python verify_coil_field_independent.py [--order 2] [--nlevels 8]
@@ -129,13 +129,13 @@ def _field_ngsolve(loops, signs, I, eval_vol, obs):
 
 
 def _field_radia(loops, signs, I, obs):
-    """Engine 3: Radia C++ radia.ObjFlmCur + radia.Field (independent codebase)."""
+    """Engine 3: Radia C++ radia.FilamentCurrent + radia.Field (independent codebase)."""
     import radia
     radia.UtiDelAll()
     objs = []
     for p, s in zip(loops, signs):
         pts = [[float(q[0]), float(q[1]), float(q[2])] for q in p]
-        objs.append(radia.ObjFlmCur(pts, float(I * s)))
+        objs.append(radia.FilamentCurrent(pts, float(I * s)))
     cont = radia.ObjCnt(objs)
     B = np.asarray(radia.Field(cont, "b", obs.tolist()), dtype=float).reshape(-1, 3)
     radia.UtiDelAll()

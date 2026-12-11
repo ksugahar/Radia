@@ -81,7 +81,7 @@ def build_coil():
     of the on-axis analytic formula (turns are co-located, thin coil)."""
     phis = np.linspace(0.0, 2.0 * np.pi, NSEG + 1)
     pts = [[R_COIL * np.cos(p), R_COIL * np.sin(p), 0.0] for p in phis]
-    return radia.ObjFlmCur(pts, NI)
+    return radia.FilamentCurrent(pts, NI)
 
 
 def field_on_axis(coil, z):
@@ -293,7 +293,7 @@ def main():
                 "volume_m3": SPHERE_VOL, "mass_kg": mass, "weight_N": WEIGHT,
             },
             "coil": {
-                "type": "filament loop (ObjFlmCur)", "R_m": R_COIL,
+                "type": "filament loop (FilamentCurrent)", "R_m": R_COIL,
                 "N_turn": N_TURN, "I_peak_A": I_PEAK, "NI_amp_turns": NI,
                 "n_segments": NSEG, "axis": "z", "plane_z_m": 0.0,
             },

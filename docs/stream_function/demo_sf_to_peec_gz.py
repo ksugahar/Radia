@@ -13,7 +13,7 @@ Closes the design loop for a cylindrical Gz gradient coil:
 
 The single-stroke connection is what turns an abstract current density into a
 real coil wound from one continuous conductor.  Field evaluation uses the exact
-biot_savart.h_segments_batch (NOT ObjFlmCur, which has an orientation bug).
+biot_savart.h_segments_batch (NOT FilamentCurrent, which has an orientation bug).
 
 Run:  python demo_sf_to_peec_gz.py [--nrings N] [--nwires N] [--with-peec]
 """
@@ -39,7 +39,7 @@ NSEG_RING = 120    # field-basis ring segments
 def _ring(a, z0, cur):
     t = np.linspace(0.0, 2.0 * np.pi, NSEG_RING + 1)
     pts = [[a * np.cos(tt), a * np.sin(tt), z0] for tt in t]
-    return radia.ObjFlmCur(pts, cur)
+    return radia.FilamentCurrent(pts, cur)
 
 
 def design_rings(n_rings, n_wires, k_modes=0):
