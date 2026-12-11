@@ -892,10 +892,10 @@ B_cf.ClearCache()
 radia.UtiDelAll()
 ```
 
-### UtiVer - Version
+### Package Version
 
 ```python
-version = radia.UtiVer()
+version = radia.__version__
 ```
 
 ---

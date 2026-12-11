@@ -76,7 +76,7 @@ def run_benchmark() -> dict[str, object]:
             "platform_class": platform.system(),
             "platform": platform.platform(),
             "python_version": platform.python_version(),
-            "radia_version": str(radia.UtiVer()),
+            "radia_version": str(radia.__version__),
             "radia_module": str(Path(radia.__file__).resolve()),
             "thread_environment": {
                 name: os.environ.get(name)

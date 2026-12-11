@@ -24,7 +24,7 @@ def test_import_radia():
 @pytest.mark.basic
 def test_version(radia_module):
     """Verify version is returned."""
-    version = radia_module.UtiVer()
+    version = radia_module.__version__
     assert version is not None
 
 

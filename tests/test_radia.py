@@ -54,7 +54,7 @@ def test_version():
 	print("\n" + "=" * 60)
 	print("Test 2: Version Information")
 	print("=" * 60)
-	version = radia.UtiVer()
+	version = radia.__version__
 	print(f"[OK] SUCCESS: Radia version: {version}")
 	assert version is not None
 
