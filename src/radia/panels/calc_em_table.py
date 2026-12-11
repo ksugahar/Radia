@@ -78,7 +78,7 @@ def _log(msg):
     progress("EM_TABLE", msg)
 
 
-def load_sigma_T_csv(path):
+def _load_sigma_T_csv(path):
     """Load a 2-column ``T_celsius, sigma_S_per_m`` CSV.
 
     Returns a callable ``sigma_at(T_celsius)`` that linearly
@@ -145,7 +145,7 @@ def curie_scaled_bh(bh_curve, f):
             for H, B in bh_curve]
 
 
-def build_table(material, frequency, H_grid, T_grid, sigma_at,
+def _build_table(material, frequency, H_grid, T_grid, sigma_at,
                 n_nodes=100, num_skin_depths=10,
                 curie_temp=0.0, curie_exp=0.5, esim_cell_controls=None):
     """Sweep (H, T) and return (Zs_re, Zs_im, q_surf) arrays.
@@ -208,7 +208,7 @@ def run(args):
          f"mu_r={material.mu_r:g} bh={'yes' if material.bh_curve else 'no'}")
 
     if args.sigma_T_curve:
-        sigma_at = load_sigma_T_csv(args.sigma_T_curve)
+        sigma_at = _load_sigma_T_csv(args.sigma_T_curve)
         _log(f"sigma(T) CSV: {args.sigma_T_curve} "
              f"range T=[{sigma_at.T_min:.1f},{sigma_at.T_max:.1f}]C")
         sigma_T_path = os.path.abspath(args.sigma_T_curve)
@@ -236,7 +236,7 @@ def run(args):
         _log(f"mu(T): Curie collapse Tc={args.curie_temp:.1f}C "
              f"exp={args.curie_exp:g} (approx opt-in model)")
     t0 = time.perf_counter()
-    Zs_re, Zs_im, q_surf = build_table(
+    Zs_re, Zs_im, q_surf = _build_table(
         material, args.frequency, H_grid, T_grid, sigma_at,
         n_nodes=args.n_nodes, num_skin_depths=args.num_skin_depths,
         curie_temp=args.curie_temp, curie_exp=args.curie_exp,

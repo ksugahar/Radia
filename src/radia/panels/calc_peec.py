@@ -34,7 +34,7 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 
-def build_peec_topology(args):
+def _build_peec_topology(args):
     """Build PEEC topology from helix parameters."""
     from radia.coil_from_cad import helix_path, build_peec_from_path
 
@@ -59,7 +59,7 @@ def build_peec_topology(args):
     return topo, n_seg
 
 
-def solve_prima(topo, args):
+def _solve_prima(topo, args):
     """PRIMA broadband sweep."""
     from prima_hacapk import PRIMAHACApKModel
 
@@ -155,7 +155,7 @@ def main():
 
     # Build topology
     t0 = time.perf_counter()
-    topo, n_seg = build_peec_topology(args)
+    topo, n_seg = _build_peec_topology(args)
     t_topo = time.perf_counter() - t0
     N = topo["n_loop"]
 
@@ -164,7 +164,7 @@ def main():
     omega = 2 * math.pi * freq
 
     if args.solver == "prima":
-        Z, t_solve, model, freqs_sweep, Z_sweep = solve_prima(topo, args)
+        Z, t_solve, model, freqs_sweep, Z_sweep = _solve_prima(topo, args)
     elif args.solver == "hacapk":
         Z, t_solve = solve_hacapk(topo, args)
         freqs_sweep, Z_sweep = None, None

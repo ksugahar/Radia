@@ -7,8 +7,8 @@ from dataclasses import dataclass
 import sys
 
 from .panel_design_common import (
-    append_switch,
-    append_value,
+    _append_switch,
+    _append_value,
     calc_script,
     json_output,
     msh_output,
@@ -114,10 +114,10 @@ class EMDesignSpec:
 
     def _append_material(self, cmd: list[str]) -> None:
         cmd += ["--material", self.material]
-        append_value(cmd, "--sigma", self.sigma)
-        append_value(cmd, "--mu-r", self.mu_r)
-        append_value(cmd, "--bh-file", self.bh_file)
-        append_value(cmd, "--hys-file", self.hys_file)
+        _append_value(cmd, "--sigma", self.sigma)
+        _append_value(cmd, "--mu-r", self.mu_r)
+        _append_value(cmd, "--bh-file", self.bh_file)
+        _append_value(cmd, "--hys-file", self.hys_file)
 
     def _build_fem_command(self, py: str, panels_dir) -> list[str]:
         if self.solver not in FEM_SOLVERS:
@@ -139,9 +139,9 @@ class EMDesignSpec:
             "--msh-output", msh_output(stem, "_emfem"),
             "--output", json_output(stem, "_emfem"),
         ]
-        append_value(cmd, "--vol", self.vol)
+        _append_value(cmd, "--vol", self.vol)
         self._append_material(cmd)
-        append_switch(cmd, "--newton", self.newton)
+        _append_switch(cmd, "--newton", self.newton)
         return cmd
 
     def _build_hdiv_command(self, py: str, panels_dir) -> list[str]:
@@ -169,8 +169,8 @@ class EMDesignSpec:
             "--msh-output", msh_output(stem, "_hdiv"),
             "--output", json_output(stem, "_hdiv"),
         ]
-        append_value(cmd, "--vol", self.vol)
-        append_value(cmd, "--ima", self.ima)
+        _append_value(cmd, "--vol", self.vol)
+        _append_value(cmd, "--ima", self.ima)
         self._append_material(cmd)
         return cmd
 
