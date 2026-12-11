@@ -39,7 +39,7 @@ from typing import List, Tuple
 
 # Physical constants
 PI = np.pi
-MU0 = 4.0 * np.pi * 1.0e-7  # H/m
+from radia import MU0 as _MU0
 
 
 def _cel(kc: float, p: float, c: float, s: float) -> float:
@@ -129,7 +129,7 @@ def _axial_cylinder_bfield(rho: float, z: float, R: float, L: float, Mz: float
         return 0.0, 0.0
 
     # Polarization J = mu0 * M [T]
-    J = MU0 * Mz
+    J = _MU0 * Mz
 
     # Make dimensionless by dividing by R
     r = rho / R
@@ -379,7 +379,7 @@ def _current_loop_vector_potential(rho: float, z: float, a: float, I: float) -> 
     bracket = (a * a + rho * rho + z2) / denom * K_val - E_val
 
     # A_phi = (mu0 * I / 2*pi) * sqrt(denom) / rho * bracket
-    A_phi = (MU0 * I / (2.0 * PI)) * sqrt_denom / rho * bracket
+    A_phi = (_MU0 * I / (2.0 * PI)) * sqrt_denom / rho * bracket
 
     return A_phi
 
@@ -541,9 +541,9 @@ class CylindricalMagnet:
                 self.radius, self.half_height,
                 Mx_local, My_local
             )
-            Bx_local += MU0 * Hx
-            By_local += MU0 * Hy
-            Bz_local += MU0 * Hz
+            Bx_local += _MU0 * Hx
+            By_local += _MU0 * Hy
+            Bz_local += _MU0 * Hz
 
         # Rotate back to global coordinates
         if self.axis == 'z':
@@ -571,7 +571,7 @@ class CylindricalMagnet:
             [Hx, Hy, Hz] H-field in A/m
         """
         B = self.get_B(point)
-        return [B[0] / MU0, B[1] / MU0, B[2] / MU0]
+        return [B[0] / _MU0, B[1] / _MU0, B[2] / _MU0]
 
     def get_A(self, point: List[float], n_gauss: int = 20) -> List[float]:
         """

@@ -54,7 +54,7 @@ from .accelerator_taylor_topopt import (
     optimize_hdiv_mmm_magnet_from_third_order_taylor_map,
     run_third_order_taylor_material_inverse_pipeline,
 )
-from .isochronous_topopt import MU0
+from radia import MU0
 
 _ALL_SYMMETRIC_V_ENTRIES = tuple(
     (output, first, second, third, fourth)

@@ -57,7 +57,7 @@ def run(args):
         multi_orbit_field_observations,
     )
     from radia.ffag_topopt import build_ffag_cell_target_family
-    from radia.isochronous_topopt import MU0
+    from radia import MU0
     from radia.topology_optimization import (
         ShapeLinearization,
         assemble_ngsolve_hdiv_linear_form_shape_tangents,

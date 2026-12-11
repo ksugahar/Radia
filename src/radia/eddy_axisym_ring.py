@@ -62,7 +62,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 @dataclass(frozen=True)
@@ -258,8 +258,8 @@ def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
         raise ValueError(f"no elements carry the material name {conductor!r}")
 
     omega = 2.0 * np.pi * float(frequency_hz)
-    delta = np.sqrt(2.0 / (omega * MU0 * float(mu_r) * float(sigma)))
-    mu_cf = ng.CF(MU0 * float(mu_r))
+    delta = np.sqrt(2.0 / (omega * _MU0 * float(mu_r) * float(sigma)))
+    mu_cf = ng.CF(_MU0 * float(mu_r))
     sigma_cf = mesh.MaterialCF({conductor: float(sigma)}, default=0.0)
 
     # The axis is pinned by symmetry; 'outer' is natural and closed below.
@@ -298,7 +298,7 @@ def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
         y.data = inverse * form.vec
         g_vecs.append(form.vec)
         y_vecs.append(y)
-        c_inv.append(MU0 * float(mu_r) / (2.0 * np.pi * big_r * n * norm_n))
+        c_inv.append(_MU0 * float(mu_r) / (2.0 * np.pi * big_r * n * norm_n))
     k = len(g_vecs)
     capacitance = np.diag(np.asarray(c_inv, dtype=complex))
     for i in range(k):

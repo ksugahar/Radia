@@ -7,7 +7,7 @@ the exterior field is the field of that
 magnetization = its M.n equivalent bound charge on the element edges (log kernel -ln(r)/(2 pi)).
 
 The hot loops (charge-cloud field, circle torque integral) are C++
-(radia._radia_pybind.PlanarChargeField / PlanarMaxwellTorqueCircle); this module builds the M.n
+(radia._radia_pybind._planar_charge_field / _planar_maxwell_torque); this module builds the M.n
 cloud and calls them.
 
 For planar sources, use radia.MagnetizationSource, radia.Field, radia.Force and radia.Torque.
@@ -115,7 +115,7 @@ def mn_edge_cloud(mesh, M_elem, ngauss=4):
 def _charge_field(Xq, Q, P):
     """H at points P (n,2) from a point-charge cloud (Xq (nq,2), Q (nq,)).  C++ hot loop."""
     P = np.ascontiguousarray(np.asarray(P, float).reshape(-1, 2))
-    return _rp.PlanarChargeField(np.ascontiguousarray(Xq, float),
+    return _rp._planar_charge_field(np.ascontiguousarray(Xq, float),
                                  np.ascontiguousarray(Q, float), P)
 
 
@@ -153,7 +153,7 @@ def _maxwell_torque(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=144
     the magnetization M_elem on ``mesh`` in a UNIFORM applied field H_ext.  The reluctance/alignment
     torque = mu0 A (M x H0); Rc must enclose the body and lie in air."""
     Xq, Q = mn_edge_cloud(mesh, M_elem, ngauss)
-    return _rp.PlanarMaxwellTorqueCircle(
+    return _rp._planar_maxwell_torque(
         np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float),
         float(Rc), float(center[0]), float(center[1]), int(n),
         float(H_ext[0]), float(H_ext[1]),
@@ -166,7 +166,7 @@ def _maxwell_force_cloud(Xq, Q, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440)
     """Force per unit length (Fx,Fy) on a circle Rc in air from a cloud + uniform applied H_ext.
     A uniform field gives ~0 net force; CONCATENATE several bodies' clouds (with the circle
     enclosing ONE) for the inter-body force."""
-    return np.asarray(_rp.PlanarMaxwellForceCircle(
+    return np.asarray(_rp._planar_maxwell_force(
         np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float),
         float(Rc), float(center[0]), float(center[1]), int(n),
         float(H_ext[0]), float(H_ext[1])), float)
@@ -185,4 +185,4 @@ def _maxwell_force(mesh, M_elem, Rc, H_ext=(0.0, 0.0), center=(0.0, 0.0), n=1440
 def _charge_az(Xq, Q, P):
     """A_z at points P (n,2) from a point-charge cloud: A_z = mu0/(2pi) sum Q atan2(dy,dx).  C++."""
     P = np.ascontiguousarray(np.asarray(P, float).reshape(-1, 2))
-    return _rp.PlanarChargeAz(np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float), P)
+    return _rp._planar_charge_az(np.ascontiguousarray(Xq, float), np.ascontiguousarray(Q, float), P)

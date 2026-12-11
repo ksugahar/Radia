@@ -75,9 +75,6 @@ from ._vim import (  # noqa: F401  (ngsolve.bem-style operator + .mat)
     mesh_conformity_report,
 )
 from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_seam  # noqa: F401  (Periodic(HDiv) seam contract)
-from ._vim2d import (  # noqa: F401  (2D planar motor-cross-section layer; radia.Solve dispatches here)
-    maxwell_torque_circle,
-)
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
 )
@@ -251,7 +248,6 @@ for _new, _old in [
 __all__ = [
     "mesh_conformity_report",
     "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
-    "maxwell_torque_circle",
     "soft_iron_box", "soft_iron_hex",
     "magnet_box", "magnet_hex",
     "EnergyStopMaterial",

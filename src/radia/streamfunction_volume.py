@@ -45,7 +45,7 @@ from ngsolve import (
 
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve
 
-MU0 = 4e-7 * math.pi
+from radia import MU0 as _MU0
 PI = math.pi
 
 __all__ = [
@@ -110,7 +110,7 @@ def assemble_response(mesh, fes, targets):
         r3 = (InnerProduct(d, d)) ** 1.5
         K = d / r3
         lf = LinearForm(fes)
-        lf += -(MU0 / (4 * PI)) * grad(v)[2] * InnerProduct(gmu, K) * dx
+        lf += -(_MU0 / (4 * PI)) * grad(v)[2] * InnerProduct(gmu, K) * dx
         lf.Assemble()
         A[i, :] = lf.vec.FV().NumPy()
     return A
@@ -219,7 +219,7 @@ def bz_segments(wires, currents, obs):
             good = denom > 1e-30
             f = np.zeros_like(am)
             f[good] = (am[good] + bm[good]) / denom[good]
-            Bz += (MU0 * I / (4 * PI)) * np.sum(f * cr[:, 2])
+            Bz += (_MU0 * I / (4 * PI)) * np.sum(f * cr[:, 2])
         out.append(Bz)
     return np.array(out)
 

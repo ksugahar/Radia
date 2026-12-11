@@ -27,7 +27,7 @@ cross-check in private-runtime-path):
 import math
 import radia
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 # perpendicular-plane axes for each coil axis (the loop lives in this plane)
 _PERP = {"z": (0, 1), "x": (1, 2), "y": (2, 0)}
@@ -135,7 +135,7 @@ def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
 def loop_axial_field(radius, current, z):
     """On-axis flux density [T] of a single circular loop, distance ``z`` from
     its plane:  B = mu0 I R^2 / (2 (R^2 + z^2)^{3/2})  (closed form)."""
-    return MU0 * current * radius * radius / (2.0 * (radius * radius + z * z) ** 1.5)
+    return _MU0 * current * radius * radius / (2.0 * (radius * radius + z * z) ** 1.5)
 
 
 def solenoid_axial_field(radius, length, nturns, current, z):
@@ -150,10 +150,10 @@ def solenoid_axial_field(radius, length, nturns, current, z):
     zp, zm = z + 0.5 * length, z - 0.5 * length
     a = zp / math.sqrt(radius * radius + zp * zp)
     b = zm / math.sqrt(radius * radius + zm * zm)
-    return 0.5 * MU0 * n * current * (a - b)
+    return 0.5 * _MU0 * n * current * (a - b)
 
 
 def helmholtz_center_field(radius, current):
     """Centre flux density [T] of an ideal Helmholtz pair (separation = radius):
     B = (4/5)^{3/2} mu0 I / R."""
-    return (0.8 ** 1.5) * MU0 * current / radius
+    return (0.8 ** 1.5) * _MU0 * current / radius

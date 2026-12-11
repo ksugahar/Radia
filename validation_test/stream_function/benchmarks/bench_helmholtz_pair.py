@@ -35,7 +35,8 @@ sys.path.insert(0, str(REPO / "src"))  # for radia
 from benchmark_framework import (
     Benchmark, BenchmarkSpec, add_common_args,
 )
-from radia.biot_savart import h_segments_batch, MU0
+from radia import MU0
+from radia.biot_savart import h_segments_batch
 
 
 def helmholtz_pair_bz_axis(I, a, z_axis):

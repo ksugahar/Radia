@@ -60,7 +60,7 @@ def _tensor_tangent_cfs(gfH, chi0, Msat, Id):
     return sec * gfH, dif * par + sec * (Id - par)
 
 
-_MU0 = 4e-7 * pi
+from radia._constants import MU0 as _MU0
 
 
 def _validate_bh_table(table, *, context="radia.Solve"):

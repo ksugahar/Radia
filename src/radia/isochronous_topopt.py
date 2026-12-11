@@ -50,7 +50,7 @@ from ngsolve.krylovspace import CGSolver
 
 from .vim import DemagOperator
 
-MU0 = 4.0e-7 * pi
+from radia import MU0 as _MU0
 #: Validated ersatz-void susceptibility floor: with the s-weighted mass-Riesz
 #: preconditioner, CG iteration counts DECREASE as chi_void -> 0 (measured
 #: 74 -> 46 from 1e-1 to 1e-6), and the void response stays exactly the
@@ -1580,7 +1580,7 @@ def _require_points_outside(mesh, pts, who):
             % (who, len(inside), pts[inside[0]].tolist()))
 
 
-def field_functional_load(fes, points, weights, axis=2, scale=MU0,
+def field_functional_load(fes, points, weights, axis=2, scale=_MU0,
                           bonus_intorder=10):
     """Assembled adjoint load ``f`` with ``f^T m = scale * sum_i w_i H_d[m]_axis(x_i)``.
 

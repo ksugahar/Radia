@@ -783,7 +783,8 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
-    from radia.isochronous_topopt import MU0, uniform_field_load
+    from radia import MU0
+    from radia.isochronous_topopt import uniform_field_load
     from radia.topology_optimization import solve_hdiv_mmm_active_elements
     from radia.vim._vim import build_charge_gram
 

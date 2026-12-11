@@ -132,7 +132,7 @@ class _OperatorBackedResult(dict):
         self._operator_cache = operator_cache
 
 
-_MU0 = 4e-7 * _PI
+from radia import MU0 as _MU0
 _LINEAR_SOLVERS = {"auto", "cpp-cg"}
 _NONLINEAR_SOLVERS = {"energy-newton", "picard-mass-riesz", "picard-energy", "forward-newton"}
 _PRECONDITIONERS = {"auto", "mass-riesz", "jacobi", "reference-diagonal"}

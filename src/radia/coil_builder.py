@@ -2259,7 +2259,8 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 			not np.isfinite(closure_tolerance) or closure_tolerance<0.0):
 		raise ValueError("audit tolerances must be finite and nonnegative")
 
-	from .biot_savart import MU0,h_segments_batch
+	from radia import MU0
+	from .biot_savart import h_segments_batch
 	import radia
 
 	wire_field=np.zeros((len(points),3),dtype=float)

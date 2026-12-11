@@ -17,7 +17,7 @@ import math
 import numpy as np
 
 
-MU0 = 4e-7 * math.pi
+from radia import MU0 as _MU0
 INV_4PI = 1.0 / (4.0 * math.pi)
 
 
@@ -260,7 +260,7 @@ def a_filament(p1, p2, obs_point, current=1.0):
         d = 1e-15
 
     integral = np.arcsinh((L - t) / d) + np.arcsinh(t / d)
-    return current * MU0 * INV_4PI * integral * e_l
+    return current * _MU0 * INV_4PI * integral * e_l
 
 
 # ============================================================

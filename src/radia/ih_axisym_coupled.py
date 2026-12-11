@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +212,7 @@ class AxisymEddyCurrent:
         self.gf_sigma.vec.FV().NumPy()[:] = s
         self.gf_mu.vec.FV().NumPy()[:] = m
         from ngsolve import ET, IntegrationRule
-        nu = 1.0 / (MU0 * self.gf_mu)
+        nu = 1.0 / (_MU0 * self.gf_mu)
         u, v = self.fes.TnT()
         # The Joule and source terms are polynomial (P0 material, r times
         # two order-p functions): integrate them exactly, so the discrete
@@ -267,7 +267,7 @@ class AxisymEddyCurrent:
                 * InnerProduct(self.gfA, self.gfA).real)
 
     def skin_depth(self, sigma, mu_r):
-        return np.sqrt(2.0 / (self.omega * MU0 * np.asarray(mu_r)
+        return np.sqrt(2.0 / (self.omega * _MU0 * np.asarray(mu_r)
                               * np.asarray(sigma)))
 
     def skin_resolution(self, delta_wp):

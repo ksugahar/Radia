@@ -34,7 +34,7 @@ import numpy as np
 
 from radia.panels.calc_common import apply_fe_inverse
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 
 def peak_flux_density_cf(gfu):
@@ -71,7 +71,7 @@ def secant_permeability_from_table(bh_curve, samples=4000):
     B_grid = law(H_grid)
     if np.any(np.diff(B_grid) <= 0.0):
         raise ValueError("B(H) table is not strictly increasing; mu_r(B) is undefined")
-    mu_r_origin = float(law.derivative()(0.0)) / MU0
+    mu_r_origin = float(law.derivative()(0.0)) / _MU0
     H_last, B_last = float(H_tab[-1]), float(B_tab[-1])
 
     def mu_r_of_B(B_values):
@@ -80,9 +80,9 @@ def secant_permeability_from_table(bh_curve, samples=4000):
             raise ValueError("Flux amplitudes must be finite and nonnegative")
         H_values = np.where(B_values <= B_last,
                             np.interp(B_values, B_grid, H_grid),
-                            H_last + (B_values - B_last) / MU0)
+                            H_last + (B_values - B_last) / _MU0)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mu_r = np.where(H_values > 0.0, B_values / (MU0 * H_values), mu_r_origin)
+            mu_r = np.where(H_values > 0.0, B_values / (_MU0 * H_values), mu_r_origin)
         return np.maximum(mu_r, 1.0)
 
     return mu_r_of_B
@@ -194,7 +194,7 @@ def run_axisym_nonlinear(args, bh_curve):
             dtype=int,
         )
         for k_outer in range(max_picard):
-            mu_cf = MU0 * gf_mu
+            mu_cf = _MU0 * gf_mu
             a = BilinearForm(fes, symmetric=False)
             a += (1.0 / mu_cf) * (1.0 / r_cf) * \
                 (r_cf * grad(u)[0] + u) * (r_cf * grad(v)[0] + v) * dx
@@ -277,7 +277,7 @@ def run_axisym_nonlinear(args, bh_curve):
             A1 = complex(gfu(mesh(r1, z_val)))
             A2 = complex(gfu(mesh(r2, z_val)))
             B_z = ((r2 * A2 - r1 * A1) / (r2 - r1)) / r1
-            H_z = B_z / MU0  # vacuum just outside workpiece
+            H_z = B_z / _MU0  # vacuum just outside workpiece
             H_t_samples.append(abs(H_z))
         H_t_samples = np.array(H_t_samples)
 
@@ -328,8 +328,8 @@ def run_axisym_linear(args):
     sigma_d = {"workpiece": args.sigma,
                "coil": 0.0,
                "air": 0.0}
-    mu_cf = mesh.MaterialCF({k: v * MU0 for k, v in mu_r_d.items()},
-                             default=MU0)
+    mu_cf = mesh.MaterialCF({k: v * _MU0 for k, v in mu_r_d.items()},
+                             default=_MU0)
     sigma_cf = mesh.MaterialCF(sigma_d, default=0.0)
 
     # Coil source: J_phi = I / A_coil in the coil region only.
@@ -428,7 +428,7 @@ def run_axisym_linear(args):
         r1 = args.R_wp + eps_R
         r2 = args.R_wp + 2 * eps_R
         B_z = ((r2 * A_val2 - r1 * A_val) / (r2 - r1)) / r1
-        H_z = B_z / MU0  # mu_r=1 just outside workpiece
+        H_z = B_z / _MU0  # mu_r=1 just outside workpiece
         H_t_samples.append(abs(H_z))
     H_t_samples = np.array(H_t_samples)
     H_t_mean = float(H_t_samples.mean())

@@ -46,7 +46,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.biot_savart import h_segments_batch, MU0
+from radia import MU0
+from radia.biot_savart import h_segments_batch
 
 # Re-use the planar contour extraction + spiral chain + field eval from
 # the basis-loop demo; only psi solve differs.

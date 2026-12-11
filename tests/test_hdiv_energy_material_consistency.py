@@ -15,13 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 law_spec = importlib.util.spec_from_file_location("energy_bh_law", ROOT / "src/radia/bh_law.py")
 law_module = importlib.util.module_from_spec(law_spec)
 law_spec.loader.exec_module(law_module)
+constants_spec = importlib.util.spec_from_file_location("physical_constants", ROOT / "src/radia/_constants.py")
+constants = importlib.util.module_from_spec(constants_spec)
+constants_spec.loader.exec_module(constants)
 source = ROOT / "src/radia/vim/_nonlinear.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
 tree.body = [node for node in tree.body if not (
-    isinstance(node, ast.ImportFrom) and node.module == "radia.bh_law")]
+    isinstance(node, ast.ImportFrom) and node.module in {"radia.bh_law", "radia._constants"})]
 from types import ModuleType
 material_module = ModuleType("energy_material_under_test")
 material_module.monotone_bh_pchip = law_module.monotone_bh_pchip
+material_module._MU0 = constants.MU0
 exec(compile(tree, str(source), "exec"), material_module.__dict__)
 
 

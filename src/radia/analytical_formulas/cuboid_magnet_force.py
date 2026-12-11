@@ -29,7 +29,7 @@ import math
 
 import numpy as np
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 MAX_REL_ROUNDING = 1.0e-6
 
@@ -105,4 +105,4 @@ def cuboid_magnet_force(polarization_1_t: float, size_1_m, polarization_2_t: flo
         raise ValueError(f"separation too large for the closed form in double precision "
                          f"(rounding bound {bound / max(norm, 1e-300):.1e} of |F| > {MAX_REL_ROUNDING:.0e}); "
                          f"use the far-field dipole force instead")
-    return polarization_1_t * polarization_2_t / (4.0 * math.pi * MU0) * F
+    return polarization_1_t * polarization_2_t / (4.0 * math.pi * _MU0) * F

@@ -24,7 +24,7 @@ import math
 
 import numpy as np
 
-MU0 = 4.0e-7 * math.pi
+from radia import MU0 as _MU0
 
 __all__ = [
     "MU0",
@@ -376,7 +376,7 @@ def integrate_time_average_lorentz_torque(
     )[1]
 
 
-def maxwell_stress_tensor_air(magnetic_flux_density_T, permeability_H_per_m=MU0):
+def maxwell_stress_tensor_air(magnetic_flux_density_T, permeability_H_per_m=_MU0):
     """Return the static magnetic Maxwell stress tensor in air, in Pa.
 
     The tensor is
@@ -408,7 +408,7 @@ def maxwell_stress_tensor_air(magnetic_flux_density_T, permeability_H_per_m=MU0)
 
 def time_average_maxwell_stress_tensor_air(
     magnetic_flux_density_phasor_T,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Return cycle-averaged magnetic Maxwell stress in air, in Pa.
@@ -440,7 +440,7 @@ def time_average_maxwell_stress_tensor_air(
 def maxwell_traction_air(
     magnetic_flux_density_T,
     outward_normal,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Return Maxwell traction ``T n`` in air, in Pa.
 
@@ -469,7 +469,7 @@ def maxwell_traction_air(
 def time_average_maxwell_traction_air(
     magnetic_flux_density_phasor_T,
     outward_normal,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Return cycle-averaged magnetic Maxwell traction ``<T> n`` in Pa."""
@@ -505,7 +505,7 @@ def integrate_maxwell_surface_force(
     magnetic_flux_density_T,
     outward_normal,
     area_weights_m2,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Integrate air-side Maxwell traction over a closed surface.
 
@@ -528,7 +528,7 @@ def integrate_maxwell_surface_force_and_torque(
     area_weights_m2,
     sample_points_m,
     pivot_m=None,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Integrate static Maxwell surface force and torque about ``pivot_m``."""
 
@@ -552,7 +552,7 @@ def integrate_maxwell_surface_torque(
     area_weights_m2,
     sample_points_m,
     pivot_m=None,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Integrate static Maxwell surface torque in N m about ``pivot_m``."""
 
@@ -570,7 +570,7 @@ def integrate_time_average_maxwell_surface_force(
     magnetic_flux_density_phasor_T,
     outward_normal,
     area_weights_m2,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Integrate cycle-averaged Maxwell surface force from phasor B."""
@@ -590,7 +590,7 @@ def integrate_time_average_maxwell_surface_force_and_torque(
     area_weights_m2,
     sample_points_m,
     pivot_m=None,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Integrate cycle-averaged Maxwell surface force and torque."""
@@ -616,7 +616,7 @@ def integrate_time_average_maxwell_surface_torque(
     area_weights_m2,
     sample_points_m,
     pivot_m=None,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Integrate cycle-averaged Maxwell surface torque in N m."""
@@ -634,7 +634,7 @@ def integrate_time_average_maxwell_surface_torque(
 
 def air_gap_maxwell_pressure(
     magnetic_flux_density_normal_T,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Return uniform normal-field Maxwell pressure ``B_n^2/(2 mu)`` in Pa."""
 
@@ -649,7 +649,7 @@ def air_gap_holding_force(
     magnetic_flux_density_normal_T,
     active_area_m2,
     faces=1,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Return a uniform-gap holding-force estimate in N."""
 
@@ -670,7 +670,7 @@ def air_gap_holding_force(
 def air_gap_shear_stress(
     magnetic_flux_density_radial_T,
     magnetic_flux_density_tangential_T,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Return static cylindrical air-gap shear stress ``B_r B_t/mu`` in Pa."""
 
@@ -685,7 +685,7 @@ def air_gap_shear_stress(
 def time_average_air_gap_shear_stress(
     magnetic_flux_density_radial_phasor_T,
     magnetic_flux_density_tangential_phasor_T,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Return cycle-averaged air-gap shear stress from complex phasors."""
@@ -711,7 +711,7 @@ def air_gap_shear_torque(
     radius_m,
     axial_length_m=1.0,
     angle_rad=2.0 * math.pi,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Return torque in N m from uniform cylindrical air-gap shear stress."""
 
@@ -781,7 +781,7 @@ def air_gap_shear_torque_from_angle_samples(
     axial_length_m=1.0,
     periodic=True,
     period_rad=2.0 * math.pi,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
 ):
     """Integrate sampled cylindrical air-gap shear into torque.
 
@@ -859,7 +859,7 @@ def time_average_air_gap_shear_torque_from_angle_samples(
     axial_length_m=1.0,
     periodic=True,
     period_rad=2.0 * math.pi,
-    permeability_H_per_m=MU0,
+    permeability_H_per_m=_MU0,
     amplitude="peak",
 ):
     """Integrate cycle-averaged phasor air-gap shear into torque."""

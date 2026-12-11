@@ -16,10 +16,7 @@ __version__ = "5.5.2"
 # at {sys.prefix}/Library/bin/ (following NGSolve pattern)
 import os
 import sys
-from math import pi as _pi
-
-MU0 = 4.0e-7 * _pi  # Vacuum permeability in H/m.
-del _pi
+from ._constants import MU0
 
 from ._fe_sdk_identity import verify_fork_distributions as _verify_fork_distributions
 
@@ -454,9 +451,25 @@ if "Force" in globals():
         return _cpp_Force(obj, surface)
 
 
-def Torque(obj, surface, *, time_average=False):
-    """Integrate the torque per unit length on a planar circle."""
+def Torque(obj, surface, *, time_average=False, samples=1440):
+    """Integrate torque per unit length about a circle in the xy plane.
+
+    A callable source supplies H in A/m at the sampled points. Set
+    time_average=True for peak-amplitude phasors.
+    """
     from .planar_charges import _circle_stress, _maxwell_torque
+    if callable(obj) and not isinstance(obj, MagnetizationSource):
+        if not isinstance(surface, Circle):
+            raise NotImplementedError("A field callback requires a planar Circle")
+        from .vim._vim2d import _integrate_circle_torque
+
+        sample_count = int(samples)
+        if sample_count != samples or sample_count < 8:
+            raise ValueError("Torque requires at least eight circle samples")
+        return _integrate_circle_torque(obj, surface.radius, sample_count,
+                                        surface.center, time_average=time_average)
+    if samples != 1440:
+        raise NotImplementedError("Explicit sample count requires an H field callback")
     return _circle_stress(_maxwell_torque, obj, surface, time_average=time_average)
 
 

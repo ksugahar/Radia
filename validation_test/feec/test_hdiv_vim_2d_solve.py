@@ -8,7 +8,7 @@ Locks (the research-layer gates promoted to production, see memory hdiv-vim-tri-
       uniform fixed point M = Mof(H0 - M/2) (D = 1/2 exact) -- the scalar-chi Picard +
       safeguarded Anderson(1) converges from the linear regime through deep saturation;
   (3) ELLIPSE reluctance torque 3-way: closed form vs the volume torque mu0*A*(M x H0) vs the
-      Maxwell-stress circle on the analytic charge field (maxwell_torque_circle + H_at) --
+      Maxwell-stress circle on the analytic charge field (radia.Torque + H_at) --
       the rotor-sweep machinery (N built once, per-angle solves) under golden;
   (4) fail-loud contract: 3D-only knobs raise on a 2D mesh; per-region dicts raise;
       non-convergence raises (no silent partial result).
@@ -25,7 +25,6 @@ pytest.importorskip("netgen.occ")
 from netgen.occ import WorkPlane, OCCGeometry  # noqa: E402
 
 from radia import Solve
-from radia.vim import maxwell_torque_circle
 
 MU0 = 4e-7 * np.pi
 CHI0, MSAT = 1000.0, 1.2e6
@@ -115,7 +114,7 @@ def test_2d_ellipse_reluctance_torque_three_way():
                 H[:, 0] += Ha
                 H[:, 1] += Hb
                 return H
-            T_mx = maxwell_torque_circle(H_tot, 0.3)
+            T_mx = radia.Torque(H_tot, radia.Circle((0.0, 0.0), 0.3))
             assert abs(T_vol - T_ref) / abs(T_ref) < 1e-2, \
                 f"th={th}: volume torque {T_vol:.2f} vs closed form {T_ref:.2f}"
             assert abs(T_mx - T_ref) / abs(T_ref) < 2e-2, \

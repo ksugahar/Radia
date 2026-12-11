@@ -37,7 +37,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-MU0 = 4e-7 * np.pi
+from radia import MU0 as _MU0
 
 
 @dataclass(frozen=True)
@@ -109,8 +109,8 @@ def solve_eddy_aphi(mesh, *, conductor, source, sink, frequency_hz, sigma,
     if sigma <= 0:
         raise ValueError("sigma must be positive")
     omega = 2.0 * np.pi * float(frequency_hz)
-    nu = 1.0 / (MU0 * float(mu_r))
-    delta = np.sqrt(2.0 / (omega * MU0 * float(mu_r) * float(sigma)))
+    nu = 1.0 / (_MU0 * float(mu_r))
+    delta = np.sqrt(2.0 / (omega * _MU0 * float(mu_r) * float(sigma)))
 
     region = mesh.Materials(conductor)
     if region.Mask().NumSet() == 0:

@@ -8,7 +8,7 @@ matrix-free demag operator N = B^T G B.
   per-element secant-chi weighted mass, linear and nonlinear (scalar-chi Picard + safeguarded Anderson(1))
   solves, analytic exterior field evaluation
   from the charge quadrature clouds, and volume-average magnetization.
-* ``maxwell_torque_circle`` -- Maxwell-stress torque on a circle in air (real fields, or complex
+* ``radia.Torque`` -- Maxwell-stress torque on a circle in air (real fields, or complex
   phasors -> the TIME-AVERAGED torque).
 * ``radia.Solve`` -- the shared solve entry with 2D mesh dispatch.
 
@@ -309,22 +309,25 @@ class _PlanarDemagBody:
         return np.asarray(evaluator.az(np.ascontiguousarray(P, dtype=np.float64).reshape(-1, 2)), float)
 
 
-def maxwell_torque_circle(H_total_at, Rc, n=1440, center=(0.0, 0.0)):
+def _integrate_circle_torque(H_total_at, Rc, n, center, *, time_average):
     """Maxwell-stress torque per unit length about ``center`` on a circle of radius Rc in AIR
     (B = mu0 H).  ``H_total_at(P)`` returns the TOTAL H at P [n,2] -- real for a static field,
     or complex phasors, in which case the TIME-AVERAGED torque (1/2) Re(H_r H_phi^*) is returned.
     T_static = mu0 Rc^2 oint H_r H_phi dphi."""
     phi = np.linspace(0.0, 2 * np.pi, n, endpoint=False)
     P = np.stack([center[0] + Rc * np.cos(phi), center[1] + Rc * np.sin(phi)], axis=1)
-    H = H_total_at(P)
+    H = np.asarray(H_total_at(P))
+    if H.shape != (n, 2):
+        raise ValueError("Planar H callback must return an array of shape (samples, 2)")
+    if np.iscomplexobj(H) and not time_average:
+        raise ValueError("Phasor stress requires time_average=True")
     er = np.stack([np.cos(phi), np.sin(phi)], axis=1)
     et = np.stack([-np.sin(phi), np.cos(phi)], axis=1)
     Hr = (H * er).sum(axis=1)
     Ht = (H * et).sum(axis=1)
-    if np.iscomplexobj(H):
-        acc = 0.5 * float((Hr * np.conj(Ht)).real.sum())
-    else:
-        acc = float((Hr * Ht).sum())
+    acc = float((Hr * Ht.conj()).real.sum())
+    if time_average:
+        acc *= 0.5
     return _MU0 * Rc * Rc * (2 * np.pi / n) * acc
 
 

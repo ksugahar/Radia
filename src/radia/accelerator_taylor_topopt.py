@@ -28,7 +28,7 @@ from .accelerator_magnet_topopt import (
     differentiate_transfer_matrix_field_response,
     solve_transfer_matrix_field_correction,
 )
-from .isochronous_topopt import MU0
+from radia import MU0
 from .topology_optimization import (
     GrowthTopologyReport,
     HDivMMMGenerationResult,

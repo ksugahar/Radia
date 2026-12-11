@@ -73,7 +73,7 @@ def run(args):
         planar_orbit_quartic_multipole_observations,
     )
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
-    from radia.isochronous_topopt import MU0
+    from radia import MU0
     from radia.mmm_topology import optimize_mmm_topology
     from radia.sheet_metal_optimization import (
         ShapeModelEvaluation,
