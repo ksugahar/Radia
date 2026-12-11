@@ -372,6 +372,7 @@ from .magnet import magnet_box  # noqa: E402,F401
 # ObjHexahedron magnet_box so production / other solvers / examples / tests
 # keep working unchanged.
 from .magnet import ObjRecMag  # noqa: E402,F401
+from .force_ngsolve import AirGapTorque  # noqa: E402,F401
 from .lamination import laminated_mu_eff  # noqa: E402,F401
 
 # Register the HYPRE-free H1 AMG name in every fresh NGSolve process.

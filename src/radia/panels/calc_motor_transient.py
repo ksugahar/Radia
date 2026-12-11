@@ -220,8 +220,7 @@ def _compute_airgap_torque(mesh, A_op, r_mid, stack_length,
     """
     from ngsolve import CoefficientFunction, grad
 
-    from radia.force_ngsolve import (air_gap_maxwell_torque_arkkio_2d,
-                                     air_gap_maxwell_torque_line_2d)
+    import radia
 
     gA = grad(A_op)
     field = CoefficientFunction((gA[1], -gA[0]))
@@ -229,7 +228,7 @@ def _compute_airgap_torque(mesh, A_op, r_mid, stack_length,
     if key == "line":
         if "airgap_mid" not in set(mesh.GetBoundaries()):
             return 0.0
-        return air_gap_maxwell_torque_line_2d(
+        return radia.AirGapTorque(
             field, mesh, mesh.Boundaries("airgap_mid"),
             stack_length_m=stack_length, permeability_H_per_m=MU_0)
     if key == "arkkio":
@@ -242,8 +241,8 @@ def _compute_airgap_torque(mesh, A_op, r_mid, stack_length,
             raise ValueError(
                 "--airgap-torque arkkio needs --r-airgap-inner and "
                 "--r-airgap-outer (the radial bounds of that region)")
-        return air_gap_maxwell_torque_arkkio_2d(
-            field, mesh, mesh.Materials(airgap_region),
+        return radia.AirGapTorque(
+            field, mesh, mesh.Materials(airgap_region), method="arkkio",
             inner_radius_m=r_inner, outer_radius_m=r_outer,
             stack_length_m=stack_length, permeability_H_per_m=MU_0)
     raise ValueError("airgap torque method must be 'line' or 'arkkio'")
