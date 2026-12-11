@@ -25,7 +25,7 @@ def _mirrored_pair():
                           [0.0, 0.0, MAGNETIZATION])
     lower = radia.magnet_box([0.0, 0.0, -0.03], [0.08, 0.08, 0.02],
                           [0.0, 0.0, MAGNETIZATION])
-    return radia.ObjCnt([upper, lower])
+    return radia.Compound([upper, lower])
 
 
 def _scipy_reference(container, rigidity):
@@ -53,7 +53,7 @@ def test_native_tracker_matches_scipy_reference():
     container = _mirrored_pair()
     positions, tangents, stations, curvature, length, oop_m, oop_t = (
         _native.track_reference_orbit_native(
-            None, 0.0, int(container), False, RIGIDITY, ENTRANCE, DIRECTION,
+            None, 0.0, container, False, RIGIDITY, ENTRANCE, DIRECTION,
             EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33))
     ref_position, ref_tangent, ref_length = _scipy_reference(
         container, RIGIDITY)
@@ -79,12 +79,12 @@ def test_native_tracker_mirror_matches_explicit_pair():
     upper_only = radia.magnet_box([0.0, 0.0, 0.03], [0.08, 0.08, 0.02],
                                [0.0, 0.0, MAGNETIZATION])
     explicit = _native.track_reference_orbit_native(
-        None, 0.0, int(pair), False, RIGIDITY, ENTRANCE, DIRECTION,
+        None, 0.0, pair, False, RIGIDITY, ENTRANCE, DIRECTION,
         EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     # 0.5 * (B_up(r) + M B_up(Mr)) is exactly half the explicit pair field,
     # so halving the rigidity reproduces the same trajectory.
     symmetrized = _native.track_reference_orbit_native(
-        None, 0.0, int(upper_only), True, 0.5 * RIGIDITY, ENTRANCE,
+        None, 0.0, upper_only, True, 0.5 * RIGIDITY, ENTRANCE,
         DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     assert float(np.max(np.abs(explicit[0] - symmetrized[0]))) < 1.0e-12
     assert float(np.max(np.abs(explicit[3] - symmetrized[3]))) < 1.0e-9
@@ -97,7 +97,7 @@ def test_native_tracker_planarity_gate_trips_on_asymmetric_field():
                                [0.0, 0.0, MAGNETIZATION])
     with pytest.raises(RuntimeError, match="left the bend plane"):
         _native.track_reference_orbit_native(
-            None, 0.0, int(upper_only), False, RIGIDITY, ENTRANCE,
+            None, 0.0, upper_only, False, RIGIDITY, ENTRANCE,
             DIRECTION, EXIT_X, 5.0e-4, 0.5, 1.0e-6, 33)
     radia.UtiDelAll()
 

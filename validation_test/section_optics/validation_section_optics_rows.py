@@ -158,11 +158,11 @@ def main(argv=None):
           f"{time.perf_counter()-started:.0f} s", flush=True)
 
     entry, heading, exit_x = orbit_entrance()
-    coil = radia.ObjCnt([radia.FilamentCurrent(loop.tolist(), AMPERE_TURNS / 2.0)
+    coil = radia.Compound([radia.FilamentCurrent(loop.tolist(), AMPERE_TURNS / 2.0)
                        for loop in loops])
     positions, tangents, stations, curvature, _l, oop, _s = (
         _native.track_reference_orbit_native(
-            evaluator, MU0 / (4.0 * np.pi), int(coil), False,
+            evaluator, MU0 / (4.0 * np.pi), coil, False,
             RIGIDITY_T_M, entry, heading, exit_x, 5.0e-4, 1.2, 1.0e-6, 129))
     orbit = PlanarDesignOrbit(
         positions=positions, tangents=tangents,
