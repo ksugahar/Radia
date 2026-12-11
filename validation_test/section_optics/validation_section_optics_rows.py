@@ -160,7 +160,7 @@ def main(argv=None):
     coil = radia.Compound([radia.FilamentCurrent(loop.tolist(), AMPERE_TURNS / 2.0)
                        for loop in loops])
     positions, tangents, stations, curvature, _l, oop, _s = (
-        _native.track_reference_orbit_native(
+        _native._TrackReferenceOrbit(
             evaluator, MU0 / (4.0 * np.pi), coil, False,
             RIGIDITY_T_M, entry, heading, exit_x, 5.0e-4, 1.2, 1.0e-6, 129))
     orbit = PlanarDesignOrbit(
