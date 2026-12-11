@@ -365,8 +365,9 @@ C++ compatibility route accepts the same string only with dense LU.
 radia.Solve(container, image='+x-z')
 
 # Pre-build matrix with IMA (optional, for matrix inspection)
-handle = radia.BuildMatrix(model, image='+x-z')
-matrix, dof = radia.GetInteractMatrix(handle)
+interaction = radia.InteractionMatrix(model, image='+x-z')
+matrix = interaction.ToDense()
+dof = interaction.ndof
 ```
 
 ### IMA Sign Selection Policy

@@ -99,7 +99,7 @@ The following APIs have been removed from Radia. Calling them will raise an erro
 | `FldUnits()` | — | None needed | Radia always uses meters. No configuration needed. |
 | `RlxPre()`, `RlxMan()`, `RlxAuto()` | — | `radia.Solve(obj, prec, maxiter, method)` | Unified solver API |
 | `RlxUpdSrc()`, `SetRelaxSubInterval()` | — | `radia.Solve()` | Unified solver API |
-| `TrfMlt()`, `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `radia.Solve(image=...)` / `radia.BuildMatrix(image=...)` | Unified image symmetry parameter |
+| `TrfMlt()`, `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `radia.Solve(image=...)` / `radia.InteractionMatrix(image=...)` | Unified image symmetry parameter |
 | `CndLoop`, `CndRecBlock`, `CndLoopFromHelix`, `CplMagCreate`, `CplMagSolve`, `CplMagSetFrequency`, `CndHexahedron`, `CndWire`, `CndSpiral`, `MatSIBC` | 2026-02-13 | `PEECBuilder`; HDiv-VIM / reduced FEM for magnetic cores | Legacy PEEC conductor API |
 | `ObjDrwVTK()`, `exportGeometryToVTK()` | — | NGSolve WebGUI / `GmshPostExport` | Old VTK visualization removed |
 | `ObjDivMag()`, `ObjDivMagPln()`, `ObjCutMag()` | — | Netgen / Cubit | Mesh operations use external tools |
@@ -1576,7 +1576,7 @@ radia.TrfOrnt(obj, trf)  # Apply transformation to orient object
 
 IMA exploits mirror symmetry to reduce problem size. The `image=` parameter is
 supported by the current HDiv-VIM route and by the retained LU interaction-matrix
-route through `radia.Solve()` and `radia.BuildMatrix()`.
+route through `radia.Solve()` and `radia.InteractionMatrix()`.
 
 **Note**: The old API (`TrfMlt`, `SetIMASymmetry`, `BuildIMAMatrix`, `PreRelax`, `Image`) has been
 removed (2026-01-31). Use the unified `image=` parameter instead.
@@ -1586,8 +1586,9 @@ removed (2026-01-31). Use the unified `image=` parameter instead.
 radia.Solve(container, image='+x-z')
 
 # Pre-build matrix with IMA (for inspection)
-handle = radia.BuildMatrix(model, image='+x-z')
-matrix, dof = radia.GetInteractMatrix(handle)
+interaction = radia.InteractionMatrix(model, image='+x-z')
+matrix = interaction.ToDense()
+dof = interaction.ndof
 ```
 
 **IMA Sign Selection Policy**:
