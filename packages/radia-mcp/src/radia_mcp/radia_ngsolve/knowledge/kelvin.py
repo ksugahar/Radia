@@ -1747,10 +1747,8 @@ Most Radia-NGSolve problems are **3D**, so the 3D helpers below are the
 primary case. Axisymmetric is a dimensional reduction; 2D is special.
 
 Each CF helper has a lightweight numeric counterpart in `radia.kelvin_source`
-(`kelvin_nu_factor_3d`, `kelvin_mu_factor_3d`,
-`kelvin_nu_factor_axisym`, `kelvin_mu_factor_axisym`,
-`kelvin_nu_factor_2d_axial`, `kelvin_mu_factor_2d_axial`, and
-`kelvin_factor_2d_inplane`).  The numeric API is locked by
+(`radia.KelvinReluctivityFactor` and `radia.KelvinPermeabilityFactor`,
+with `symmetry` set to `3d`, `axisym`, `2d_axial`, or `2d_inplane`).  The numeric API is locked by
 `validation_test/kelvin_source/test_kelvin_material_factors.py`, so MCP answers
 should point to that validation lane rather than historical archive JSON.
 
