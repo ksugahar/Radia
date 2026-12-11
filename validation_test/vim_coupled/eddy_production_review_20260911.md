@@ -35,7 +35,7 @@ surface-surface interactions need appropriate singular integration.
 
 ## Pyramid: Projection Test Exists, Operator Convergence Is Not Closed
 
-`NgsolveHCurlCellVolumeInteraction` currently defaults to projection tolerance
+`HCurlVolumeInteraction` currently defaults to projection tolerance
 `1e-4` and geometry tolerance `1e-3` for every supported family. Its docstring
 explicitly motivates the former by the p=6 pyramid at degree 18. This is not a
 per-family error budget, nor a bound on loss or force error.

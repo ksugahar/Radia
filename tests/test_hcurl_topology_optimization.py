@@ -46,7 +46,7 @@ def test_gettrafo_hcurl_joule_complex_adjoint_closes_scaling_tangent():
     field=ng.GridFunction(fes);field.Set(ng.CF((-ng.y,ng.x,0)))
     vectors=field.vec.FV().NumPy().copy()
     basis=vim.NgsolveHCurlCurlBasis(mesh,fes,vectors,intorder=4)
-    interaction=vim.NgsolveHCurlCellVolumeInteraction(mesh,fes,vectors,basis,
+    interaction=vim.HCurlVolumeInteraction(mesh,fes,vectors,basis,
         degree=0,projection_quad=4,outer_quad=4,projection_tolerance=1e-10)
     space=ng.VectorH1(mesh,order=1)
     scaling=ng.GridFunction(space);scaling.Set(ng.CF((ng.x,ng.y,ng.z)))
@@ -69,7 +69,7 @@ def test_multifrequency_joule_objective_and_gradient_are_weighted_adjoint_sum():
     field=ng.GridFunction(fes);field.Set(ng.CF((-ng.y,ng.x,0)))
     vectors=field.vec.FV().NumPy().copy()
     basis=vim.NgsolveHCurlCurlBasis(mesh,fes,vectors,intorder=4)
-    interaction=vim.NgsolveHCurlCellVolumeInteraction(mesh,fes,vectors,basis,
+    interaction=vim.HCurlVolumeInteraction(mesh,fes,vectors,basis,
         degree=0,projection_quad=4,outer_quad=4,projection_tolerance=1e-10)
     space=ng.VectorH1(mesh,order=1)
     scaling=ng.GridFunction(space);scaling.Set(ng.CF((ng.x,ng.y,ng.z)))
@@ -132,7 +132,7 @@ def test_eddy_bubble_activation_adjoint_matches_objective_regression_fd():
     field=ng.GridFunction(fes);field.Set(ng.CF((-ng.y,ng.x,0)))
     vectors=field.vec.FV().NumPy().copy()
     basis=vim.NgsolveHCurlCurlBasis(mesh,fes,vectors,intorder=4)
-    interaction=vim.NgsolveHCurlCellVolumeInteraction(mesh,fes,vectors,basis,
+    interaction=vim.HCurlVolumeInteraction(mesh,fes,vectors,basis,
         degree=0,projection_quad=4,outer_quad=4,projection_tolerance=1e-10)
     rho=np.full(mesh.ne,.67)
     law=HCurlConductivityInterpolation(5.8e7,2.0e5,2.3)
@@ -163,7 +163,7 @@ def test_eddy_bubble_cellwise_activation_gradient_keeps_element_locality():
     field=ng.GridFunction(fes);field.Set(ng.CF((-ng.y,ng.x,0)))
     vectors=field.vec.FV().NumPy().copy()
     basis=vim.NgsolveHCurlCurlBasis(mesh,fes,vectors,intorder=4)
-    interaction=vim.NgsolveHCurlCellVolumeInteraction(mesh,fes,vectors,basis,
+    interaction=vim.HCurlVolumeInteraction(mesh,fes,vectors,basis,
         degree=0,projection_quad=4,outer_quad=4,projection_tolerance=1e-10)
     law=HCurlConductivityInterpolation(5.8e7,3.e5,2.)
     case=(HCurlJouleLoadCase(120.,np.array([1.-.1j])),)
