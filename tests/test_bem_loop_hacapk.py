@@ -147,7 +147,7 @@ def test_hacapk_keeps_construction_guard_and_rejects_missing_handles():
 
 @pytest.mark.parametrize('panel',[False,True])
 def test_genus0_hacapk_released_storage_matches_retained_storage(setup_cases,panel):
-    from radia.bem_sibc_solver import telegen_extract_coil_LR
+    from radia.bem_sibc_solver import _telegen_extract_coil_LR
     body=setup_cases[0][0]
     omega=2*np.pi*5e4;mu0=4e-7*np.pi
     z=(1+1j)*np.sqrt(omega*mu0/(2*5.8e7))
@@ -166,7 +166,7 @@ def test_genus0_hacapk_released_storage_matches_retained_storage(setup_cases,pan
     assert np.linalg.norm(new['phi_vec']-old['phi_vec'])<=1e-10*np.linalg.norm(old['phi_vec'])
     assert new['linear_residual_rel']<=1e-6
     assert solvers[1].SL is None and solvers[1].DL is None
-    before,after=[telegen_extract_coil_LR(s,o['phi_vec'],1.,omega,z) for s,o in zip(solvers,outputs)]
+    before,after=[_telegen_extract_coil_LR(s,o['phi_vec'],1.,omega,z) for s,o in zip(solvers,outputs)]
     for key in ('R_port','L_port','P_diss'):
         assert abs(after[key]-before[key])<=1e-10*abs(before[key])
     print('genus0-storage',panel,'heat-before',old['P_density']*old['area'],

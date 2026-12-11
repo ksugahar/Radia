@@ -14,7 +14,7 @@ def main():
     worst = 0.0
     for z in [0.0, 0.03, 0.08]:
         b = radia.Field(loop, 'bz', [0, 0, z])
-        bref = coils.loop_axial_field(R, I, z)
+        bref = coils._loop_axial_field(R, I, z)
         e = abs(b - bref) / bref
         worst = max(worst, e)
         print(f"  loop z={z:.3f}  Bz={b:.6e}  ref={bref:.6e}  err={e:.2e}")
@@ -22,16 +22,16 @@ def main():
 
     # convergence in nseg (faceting ~ 1/nseg^2)
     e48 = abs(radia.Field(coils.circular_loop([0, 0, 0], R, I, nseg=48), 'bz', [0, 0, 0])
-              - coils.loop_axial_field(R, I, 0)) / coils.loop_axial_field(R, I, 0)
-    e96 = abs(radia.Field(loop, 'bz', [0, 0, 0]) - coils.loop_axial_field(R, I, 0)) \
-        / coils.loop_axial_field(R, I, 0)
+              - coils._loop_axial_field(R, I, 0)) / coils._loop_axial_field(R, I, 0)
+    e96 = abs(radia.Field(loop, 'bz', [0, 0, 0]) - coils._loop_axial_field(R, I, 0)) \
+        / coils._loop_axial_field(R, I, 0)
     print(f"  faceting convergence: nseg48 {e48:.2e} -> nseg96 {e96:.2e}")
     assert e96 < e48, "loop faceting did not converge in nseg"
 
     # 2) Helmholtz pair (separation = radius) centre vs (4/5)^{3/2} mu0 I / R
     hp = coils.helmholtz_pair([0, 0, 0], R, I, axis="z", nseg=96)
     bc = radia.Field(hp, 'bz', [0, 0, 0])
-    bref = coils.helmholtz_center_field(R, I)
+    bref = coils._helmholtz_center_field(R, I)
     eh = abs(bc - bref) / bref
     print(f"  helmholtz centre Bz={bc:.6e}  ref={bref:.6e}  err={eh:.2e}")
     assert eh < 5e-4, f"helmholtz centre off by {eh:.2e}"
@@ -39,7 +39,7 @@ def main():
     # 3) axis generality: x-axis loop reads on its own axis
     lx = coils.circular_loop([0, 0, 0], R, I, axis="x", nseg=96)
     bx = radia.Field(lx, 'bx', [0, 0, 0])
-    ex = abs(bx - coils.loop_axial_field(R, I, 0)) / coils.loop_axial_field(R, I, 0)
+    ex = abs(bx - coils._loop_axial_field(R, I, 0)) / coils._loop_axial_field(R, I, 0)
     print(f"  x-axis loop centre Bx={bx:.6e}  err={ex:.2e}")
     assert ex < 5e-4, f"x-axis loop off by {ex:.2e}"
 
