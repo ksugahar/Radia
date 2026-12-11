@@ -13,6 +13,7 @@ The reduced BDM2 result is compared with an explicit conforming full ring.
 """
 from __future__ import annotations
 
+import radia
 import argparse
 import json
 import math
@@ -186,10 +187,10 @@ def run_validation(args):
         probes = np.column_stack((
             probe_radius, np.zeros(args.probe_count),
             np.full(args.probe_count, 1.5 * args.half_height)))
-        full_field = np.asarray(vim.FieldFromSolution(
-            full_result, probes, algorithm="direct"), dtype=float)
-        sector_field = np.asarray(vim.FieldFromSolution(
-            sector_result, probes, algorithm="direct"), dtype=float)
+        full_field = np.asarray(radia.Field(
+            full_result, "h", probes, algorithm="direct"), dtype=float)
+        sector_field = np.asarray(radia.Field(
+            sector_result, "h", probes, algorithm="direct"), dtype=float)
 
     face_nodes = np.asarray(
         sector_result["_charge_gram"].hex_stored_nodes()["face_nodes"],

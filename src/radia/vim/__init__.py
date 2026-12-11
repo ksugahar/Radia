@@ -90,16 +90,9 @@ from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram
     EnergyStopMaterial,
 )
 from ._envelope_stop import EnvelopeStopVector3D  # noqa: F401
-from ._field_batch import (  # noqa: F401  (batch exterior field of the BDM1/BDM2 solution)
-    field_coefficient_from_solution as _field_coefficient_from_solution_impl,
-    field_from_solution as _field_from_solution_impl,
-    vector_potential_coefficient_from_solution as _vector_potential_coefficient_from_solution_impl,
-)
 from ._coupled import (  # noqa: F401
     CoupledBody,
     CoupledHistoryBody,
-    field_from_coupled_hysteresis as _field_from_coupled_hysteresis_impl,
-    field_from_coupled_solution as _field_from_coupled_solution_impl,
     solve_coupled_hysteresis as _solve_coupled_hysteresis_impl,
     solve_coupled as _solve_coupled_impl,
 )
@@ -271,49 +264,14 @@ def PlanarSolve(*args, **kwargs):
     return _solve_planar_demag(*args, **kwargs)
 
 
-def FieldFromSolution(*args, **kwargs):
-    """Batch demagnetizing H (A/m) from the full BDM1/BDM2 HDiv solution.
-
-    Pass ``vim.Solve``'s result dict.  The solve owns a persistent C++ source
-    evaluator; ordinary batches use exact flat/curved element leaves, while very
-    large target-source work may use the accuracy- and timing-probed treecode.
-    """
-    return _field_from_solution_impl(*args, **kwargs)
-
-
-def FieldCoefficientFromSolution(*args, **kwargs):
-    """Persistent NGSolve demagnetizing-field CoefficientFunction.
-
-    Pass ``reflection_normal=[nx, ny, nz]`` to enforce plane-reflection
-    symmetry with the correct axial-vector transformation before projecting B
-    or H into an independent HDiv space.
-    """
-    return _field_coefficient_from_solution_impl(*args, **kwargs)
-
-
-def VectorPotentialCoefficientFromSolution(*args, **kwargs):
-    """Exterior vector-potential CF integrated from the solved HDiv field."""
-    return _vector_potential_coefficient_from_solution_impl(*args, **kwargs)
-
-
 def SolveCoupled(*args, **kwargs):
     """Mutually coupled independent HDiv bodies with cached ChargeGrams."""
     return _solve_coupled_impl(*args, **kwargs)
 
 
-def FieldFromCoupledSolution(*args, **kwargs):
-    """Batch magnetization field summed over a SolveCoupled result."""
-    return _field_from_coupled_solution_impl(*args, **kwargs)
-
-
 def SolveCoupledHysteresis(*args, **kwargs):
     """Stateful PM plus independently meshed linear/nonlinear HDiv bodies."""
     return _solve_coupled_hysteresis_impl(*args, **kwargs)
-
-
-def FieldFromCoupledHysteresis(*args, **kwargs):
-    """Batch final field summed over a SolveCoupledHysteresis result."""
-    return _field_from_coupled_hysteresis_impl(*args, **kwargs)
 
 
 for _new, _old in [
@@ -322,13 +280,8 @@ for _new, _old in [
     (MeshSoftIron, _mesh_soft_iron_impl),
     (VolSoftIron, _vol_soft_iron_impl),
     (PlanarSolve, _solve_planar_demag),
-    (FieldFromSolution, _field_from_solution_impl),
-    (FieldCoefficientFromSolution, _field_coefficient_from_solution_impl),
-    (VectorPotentialCoefficientFromSolution, _vector_potential_coefficient_from_solution_impl),
     (SolveCoupled, _solve_coupled_impl),
-    (FieldFromCoupledSolution, _field_from_coupled_solution_impl),
     (SolveCoupledHysteresis, _solve_coupled_hysteresis_impl),
-    (FieldFromCoupledHysteresis, _field_from_coupled_hysteresis_impl),
 ]:
     _signature = _inspect.signature(_old)
     _new.__signature__ = _signature.replace(parameters=[
@@ -345,10 +298,8 @@ __all__ = [
     "magnet_box", "magnet_hex",
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
-    "FieldFromSolution", "FieldCoefficientFromSolution",
-    "VectorPotentialCoefficientFromSolution",
-    "CoupledBody", "SolveCoupled", "FieldFromCoupledSolution",
-    "CoupledHistoryBody", "SolveCoupledHysteresis", "FieldFromCoupledHysteresis",
+    "CoupledBody", "SolveCoupled",
+    "CoupledHistoryBody", "SolveCoupledHysteresis",
     "HDivCapability", "hdiv_capabilities",
     "SkinDepth", "EddySIBCApplicability",
     "EddyTracePolynomialDim", "EddyParentOrderLedger",

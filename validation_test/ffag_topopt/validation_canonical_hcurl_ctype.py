@@ -436,8 +436,8 @@ def main(argv=None):
                 extended_orbit, half_width_m=float(options.half_width),
                 half_height_m=float(options.half_height),
                 maxh_m=0.02, vertical_layers=3, curve_order=2)
-            demag_a = vim.VectorPotentialCoefficientFromSolution(
-                solution, construction="exact",
+            demag_a = radia.FieldCoefficient(
+                solution, "a", construction="exact",
                 reflection_normal=orbit.bend_axis)
             coil_a = radia.FieldCoefficient(coil, "a")
             reflected_coil_a = radia.FieldCoefficient(

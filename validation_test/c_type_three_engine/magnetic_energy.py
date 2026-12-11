@@ -6,6 +6,7 @@ Permanent magnets, hysteresis and anisotropy need different energy contracts.
 """
 from __future__ import annotations
 
+import radia
 import hashlib
 import json
 import numpy as np
@@ -201,7 +202,7 @@ class PhysicalVolumeEnergy:
         if result.get("image") is not None:
             raise ValueError("energy observation of image-reduced iron needs explicit material mapping")
         with ng.TaskManager():
-            H = np.asarray(vim.FieldFromSolution(result, self.points, algorithm="direct"))
+            H = np.asarray(radia.Field(result, "h", self.points, algorithm="direct"))
         H += np.asarray(radia.Field(coil, "h", self.points))
         B = MU0 * H
         selected = self.regions == self.iron

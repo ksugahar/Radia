@@ -105,8 +105,7 @@ def test_shared_hdiv_runner_checks_actual_residual(residual, mode, exhausted, ex
     ns = dict(np=np, time=time, MU0=4e-7*np.pi,
               ng=SimpleNamespace(Mesh=object, TaskManager=contextlib.nullcontext),
               radia=SimpleNamespace(FieldCoefficient=lambda *a: None, Field=lambda *a: np.zeros((1, 3))),
-              vim=SimpleNamespace(Solve=lambda *a, **kw: result,
-                                  FieldFromSolution=lambda *a, **kw: np.zeros((1, 3))))
+              vim=SimpleNamespace(Solve=lambda *a, **kw: result))
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), 'exec'), ns)
     _, diagnostics = ns['solve_hdiv'](SimpleNamespace(ne=1, nv=8), 1, [], nonlinear=True,
         order=1, gram_eps=1e-12, nonlinear_tolerance=2e-5, nonlinear_maximum_iterations=80,

@@ -16,6 +16,7 @@ the longitudinal main-field and integrated multipole values for plotting.
 
 from __future__ import annotations
 
+import radia
 import argparse
 import csv
 import json
@@ -272,7 +273,7 @@ def hdiv_mmm_engine():
         )
 
     def evaluate(points):
-        demagnetizing_h = vim.FieldFromSolution(result, points, algorithm="direct")
+        demagnetizing_h = radia.Field(result, "h", points, algorithm="direct")
         total_h = demagnetizing_h + np.array([0.0, h0, 0.0])
         return MU0 * total_h
 

@@ -61,6 +61,8 @@
 | `MatApl` | `obj.mat = material` |
 | `ObjAddToCnt` / `ObjCntSize` / `ObjCntStuf` | `compound.Add(obj)`, `len(compound)`, and `compound.members` or iteration |
 | `vim.MagnetizationSource` | `radia.MagnetizationSource` accepts prescribed magnetization on planar or 3D meshes |
+| `vim.FieldFromSolution` / `FieldFromCoupledSolution` / `FieldFromCoupledHysteresis` | `radia.Field(result, "h", points)` |
+| `vim.FieldCoefficientFromSolution` / `VectorPotentialCoefficientFromSolution` | `radia.FieldCoefficient(result, "h")` / `radia.FieldCoefficient(result, "a")` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

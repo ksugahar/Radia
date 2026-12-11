@@ -31,7 +31,7 @@ Verified 2026-07-28 on the promoted unit-ball gate (270 tets, log-uniform
 central finite differences to 8.1e-10 (directional, all elements) and 3.9e-7
 worst-case per element (the smallest-gradient element, FD noise floor); the
 reciprocity load matches the independent C++ analytic charge evaluator
-(``vim.FieldFromSolution``) to 1.1e-10 at ``bonus_intorder=10``.  Locked by
+(``radia.Field``) to 1.1e-10 at ``bonus_intorder=10``.  Locked by
 ``tests/test_isochronous_topopt.py``.
 
 The caller wraps all NGSolve work (construction and solves) in
@@ -39,6 +39,7 @@ The caller wraps all NGSolve work (construction and solves) in
 design-update drivers live in :mod:`radia.topology_optimization`; this module
 supplies the objective/gradient callback layer above the same operators.
 """
+import radia
 import time
 from dataclasses import dataclass
 from math import pi
@@ -47,7 +48,7 @@ import numpy as np
 import ngsolve as ng
 from ngsolve.krylovspace import CGSolver
 
-from .vim import DemagOperator, FieldFromSolution
+from .vim import DemagOperator
 
 MU0 = 4.0e-7 * pi
 #: Validated ersatz-void susceptibility floor: with the s-weighted mass-Riesz
@@ -1629,7 +1630,7 @@ def demag_field_from_solution(demag, gfM, points, algorithm="direct"):
 
     Independent verification/reporting path: evaluates the exact analytic
     field of the BDM charge representation through the C++ evaluator of
-    ``vim.FieldFromSolution``.  This is the ONE sanctioned coupling point to
+    ``radia.Field``.  This is the ONE sanctioned coupling point to
     the vim result-dict internals (the same keys ``vim.Solve`` stores).
     """
     if not isinstance(demag, DemagOperator):
@@ -1641,7 +1642,7 @@ def demag_field_from_solution(demag, gfM, points, algorithm="direct"):
            "_charge_gram": demag._G,
            "_m_coefficients": np.ascontiguousarray(
                gfM.vec.FV().NumPy(), dtype=np.float64)}
-    return FieldFromSolution(res, points, algorithm=algorithm)
+    return radia.Field(res, "h", points, algorithm=algorithm)
 
 
 def demag_field_evaluator(demag, gfM, algorithm="direct"):
@@ -1663,7 +1664,7 @@ def demag_field_evaluator(demag, gfM, algorithm="direct"):
 
     def evaluate(points):
         values = np.asarray(
-            FieldFromSolution(result, points, algorithm=algorithm), dtype=float)
+            radia.Field(result, "h", points, algorithm=algorithm), dtype=float)
         return values[0] if np.asarray(points).shape == (3,) else values
 
     return evaluate

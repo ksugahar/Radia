@@ -116,11 +116,11 @@ def _materialize_field_evaluator(res, tree_options=None):
     gfM = res.get("gfM")
     if gfM is None:
         raise ValueError(
-            "vim.FieldFromSolution: res carries no 'gfM' GridFunction -- pass the dict "
+            "radia.Field: res carries no 'gfM' GridFunction -- pass the dict "
             "returned by vim.Solve/rad.Solve unmodified.")
     if int(res.get("order", -1)) not in (1, 2):
         raise NotImplementedError(
-            "vim.FieldFromSolution: production supports HDiv order in {1,2} "
+            "radia.Field: production supports HDiv order in {1,2} "
             f"(got order={res.get('order')!r}).")
     if tree_options is not None:
         merged = _normalized_tree_options(tree_options)
@@ -128,7 +128,7 @@ def _materialize_field_evaluator(res, tree_options=None):
         cache = res.setdefault("_field_evaluator_custom", {})
         if not isinstance(cache, dict):
             raise TypeError(
-                "vim.FieldFromSolution: custom field-evaluator cache is invalid")
+                "radia.Field: custom field-evaluator cache is invalid")
         cached = cache.get(key)
         if cached is not None:
             return cached
@@ -136,7 +136,7 @@ def _materialize_field_evaluator(res, tree_options=None):
         coefficients = res.get("_m_coefficients")
         if gram is None or coefficients is None:
             raise ValueError(
-                "vim.FieldFromSolution: result does not carry the configured "
+                "radia.Field: result does not carry the configured "
                 "C++ operator and solution vector.")
         evaluator = gram.create_field_evaluator(
             np.ascontiguousarray(coefficients, dtype=np.float64),
@@ -153,7 +153,7 @@ def _materialize_field_evaluator(res, tree_options=None):
     coefficients = res.get("_m_coefficients")
     if gram is None or coefficients is None:
         raise ValueError(
-            "vim.FieldFromSolution: result does not carry the configured C++ operator and solution vector; "
+            "radia.Field: result does not carry the configured C++ operator and solution vector; "
             "pass the current vim.Solve/rad.Solve result unmodified.")
     evaluator, stats = _create_field_evaluator(
         gram, coefficients, int(res.get("order", 1)))
@@ -161,6 +161,35 @@ def _materialize_field_evaluator(res, tree_options=None):
     res["field_evaluator_stats"] = stats
     res["field_evaluator_build_wall_s"] = stats["build_wall_s"]
     return evaluator
+
+
+def field_from_result(result, field_type, points, *args, **kwargs):
+    """Evaluate supported fields from a scalar or coupled HDiv solve result."""
+    from ._coupled import field_from_coupled_hysteresis, field_from_coupled_solution
+
+    selector = str(field_type).lower()
+    if selector not in {"h", "hx", "hy", "hz"}:
+        raise NotImplementedError("HDiv result dictionaries support H and its components")
+    if "history_bodies" in result:
+        evaluate = field_from_coupled_hysteresis
+    elif "bodies" in result:
+        evaluate = field_from_coupled_solution
+    else:
+        evaluate = field_from_solution
+    values = evaluate(result, points, *args, **kwargs)
+    return values if selector == "h" else values[:, "xyz".index(selector[1])]
+
+
+def coefficient_from_result(result, field_type, *args, **kwargs):
+    """Build a coefficient from an individual solved HDiv body."""
+    selector = str(field_type).lower()
+    if selector in {"a", "ax", "ay", "az"}:
+        values = vector_potential_coefficient_from_solution(result, *args, **kwargs)
+    elif selector in {"h", "hx", "hy", "hz"}:
+        values = field_coefficient_from_solution(result, *args, **kwargs)
+    else:
+        raise NotImplementedError("HDiv result coefficients support H and A")
+    return values if len(selector) == 1 else values["xyz".index(selector[1])]
 
 
 def field_from_solution(res, points, algorithm="multipole", *, tree_options=None):
@@ -203,7 +232,7 @@ def field_coefficient_from_solution(
     """
     if algorithm not in ("direct", "tree"):
         raise ValueError(
-            "vim.FieldCoefficientFromSolution: algorithm must be 'direct' or 'tree'")
+            "radia.FieldCoefficient: algorithm must be 'direct' or 'tree'")
     evaluator = _materialize_field_evaluator(res)
     normal = []
     if reflection_normal is not None:
@@ -316,7 +345,7 @@ def _affine_equivalent_current_sources(gfM):
     for element in mesh.Elements(ng.VOL):
         if element.type != ng.ET.TET:
             raise NotImplementedError(
-                "vim.VectorPotentialCoefficientFromSolution: the exact "
+                "radia.FieldCoefficient: the exact "
                 "equivalent-current construction supports straight "
                 f"tetrahedra only (got element type {element.type!r})"
             )
@@ -381,13 +410,13 @@ def _affine_equivalent_current_sources(gfM):
         raise ValueError("HDiv vector-potential source mesh contains no volume")
     if maximum_geometry_defect > _AFFINE_RELATIVE_TOLERANCE:
         raise NotImplementedError(
-            "vim.VectorPotentialCoefficientFromSolution: the exact "
+            "radia.FieldCoefficient: the exact "
             "equivalent-current construction requires straight tetrahedra "
             f"(relative curvature defect {maximum_geometry_defect:.3e})"
         )
     if maximum_affine_defect > _AFFINE_RELATIVE_TOLERANCE:
         raise NotImplementedError(
-            "vim.VectorPotentialCoefficientFromSolution: the exact "
+            "radia.FieldCoefficient: the exact "
             "equivalent-current construction requires an affine (BDM1) "
             "magnetization; the supplied space is not affine per element "
             f"(relative defect {maximum_affine_defect:.3e})"
@@ -511,13 +540,13 @@ def vector_potential_coefficient_from_solution(
     gfM = res.get("gfM")
     if gfM is None:
         raise ValueError(
-            "vim.VectorPotentialCoefficientFromSolution: res carries no "
+            "radia.FieldCoefficient: res carries no "
             "'gfM' GridFunction -- pass the dict returned by vim.Solve/"
             "rad.Solve unmodified."
         )
     if construction not in ("auto", "exact", "quadrature"):
         raise ValueError(
-            "vim.VectorPotentialCoefficientFromSolution: construction must be "
+            "radia.FieldCoefficient: construction must be "
             "'auto', 'exact', or 'quadrature'"
         )
     normal = None

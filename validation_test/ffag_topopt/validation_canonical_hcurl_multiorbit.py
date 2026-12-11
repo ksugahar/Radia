@@ -81,8 +81,8 @@ def make_symmetric_b_batch_tree(solution, coil, tree_options):
         reflected = values.copy()
         reflected[:, 2] *= -1.0
         stacked = np.vstack((values, reflected))
-        demag = vim.FieldFromSolution(
-            solution, stacked, algorithm="tree", tree_options=tree_options)
+        demag = radia.Field(
+            solution, "h", stacked, algorithm="tree", tree_options=tree_options)
         coil_b = np.asarray(radia.Field(coil, "b", stacked))
         total = MU0 * demag + coil_b
         direct_half = total[:values.shape[0]]

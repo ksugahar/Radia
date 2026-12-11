@@ -71,8 +71,8 @@ def test_reverse_field_causes_irreversible_loss_and_restart_is_reproducible():
         full["state"]["material_states"], rtol=0.0, atol=2.0e-13,
     )
     probes = np.array([[0.0, 0.0, 1.0], [0.2, -0.1, 1.5]])
-    field_full = vim.FieldFromSolution(full, probes, algorithm="direct")
-    field_restarted = vim.FieldFromSolution(restarted, probes, algorithm="direct")
+    field_full = radia.Field(full, "h", probes, algorithm="direct")
+    field_restarted = radia.Field(restarted, "h", probes, algorithm="direct")
     assert np.linalg.norm(field_full) > 1.0
     np.testing.assert_allclose(field_restarted, field_full, rtol=0.0, atol=2.0e-8)
     assert full["field_evaluator_stats"]["source_count"] > 0

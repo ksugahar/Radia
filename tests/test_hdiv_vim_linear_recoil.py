@@ -1,5 +1,6 @@
 """Fast contracts for the linear-recoil permanent-magnet HDiv model."""
 
+import radia
 import numpy as np
 import pytest
 
@@ -51,8 +52,8 @@ def test_linear_recoil_is_exactly_the_shifted_symmetric_hdiv_system(order):
     assert permanent_magnet["B_r_supplied"] is True
     assert permanent_magnet["order"] == order
     assert permanent_magnet["nonlinear"] is False
-    field = vim.FieldFromSolution(
-        permanent_magnet, np.array([[0.0, 0.0, 0.5], [0.3, -0.2, 0.4]]),
+    field = radia.Field(
+        permanent_magnet, "h", np.array([[0.0, 0.0, 0.5], [0.3, -0.2, 0.4]]),
         algorithm="direct",
     )
     assert field.shape == (2, 3)
