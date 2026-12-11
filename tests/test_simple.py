@@ -18,7 +18,7 @@ def test_import_radia():
     import radia
 
     assert hasattr(radia, "__version__")
-    assert hasattr(radia, "ObjRecMag")
+    assert hasattr(radia, "magnet_box")
 
 
 @pytest.mark.basic

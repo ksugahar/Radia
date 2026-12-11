@@ -31,7 +31,7 @@ WZ = 10.0           # block thickness [mm]
 
 # The fixed-M surface-charge magnet_box reproduces the K&J closed form on-axis to ~1e-16
 # near the face, growing to ~3e-14 in the far field (atan cancellation).  Assert 1e-12:
-# far tighter than the old surface-current ObjRecMag's 1e-6 gate, strict but cancellation-safe.
+# far tighter than the old surface-current magnet_box's 1e-6 gate, strict but cancellation-safe.
 TOL = 1e-12
 
 

@@ -66,7 +66,7 @@ def test_uniform_box_matches_radia_cpp():
         gfM = ng.GridFunction(ng.HDiv(mesh, order=1))
         gfM.Set(ng.CoefficientFunction(tuple(M0)))
         _B, gram, _mass = vim.ChargeGram(gfM.space, eps=1e-12)
-    box = radia.ObjRecMag(center.tolist(), dims.tolist(), M0.tolist())
+    box = radia.magnet_box(center.tolist(), dims.tolist(), M0.tolist())
     pts = np.array([[0.10, 0.03, 0.02], [-0.05, 0.02, 0.04],
                     [0.02, 0.12, -0.04], [0.08, -0.04, 0.09]])
     H_rad = np.asarray(radia.Field(box, "h", pts))

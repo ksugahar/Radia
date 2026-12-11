@@ -22,7 +22,7 @@ def clean_registry():
 def test_object_magnetization_matches_individual_objects(layout):
     """Guards: ObjM sizes its result by output rows, including zero-DOF objects."""
     magnets = [
-        radia.ObjRecMag([3 * i, 0, 0], [1, 1, 1], [0, 0, 1e5 + i])
+        radia.magnet_box([3 * i, 0, 0], [1, 1, 1], [0, 0, 1e5 + i])
         for i in range(5)
     ]
     if layout == "mixed":
@@ -43,8 +43,8 @@ def test_object_magnetization_matches_individual_objects(layout):
 
 def test_center_field_handles_group_output():
     """Guards: the native center-field buffer holds all rows before selecting the first."""
-    first = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
-    second = radia.ObjRecMag([3, 0, 0], [1, 1, 1], [0, 0, 2e5])
+    first = radia.magnet_box([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
+    second = radia.magnet_box([3, 0, 0], [1, 1, 1], [0, 0, 2e5])
     group = radia.ObjCnt([first, second])
     magnetization = radia.ObjM(first)
     actual = native._test_native_center_field(group, "m")
@@ -55,7 +55,7 @@ def test_center_field_handles_group_output():
 @pytest.mark.parametrize("repeats", [1, 2])
 def test_field_integral_handles_multiple_vector_selectors(repeats):
     """Guards: a combined integral selector can return more than three values."""
-    magnet = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
+    magnet = radia.magnet_box([0, 0, 0], [1, 1, 1], [0, 0, 1e5])
     start, stop = [2, 0, 1], [3, 0, 1]
     expected = radia.IntegrateField(magnet, "b", start, stop) + radia.IntegrateField(
         magnet, "h", start, stop

@@ -15,7 +15,7 @@ from radia import _radia_pybind as native
 
 
 def make_magnet():
-    return radia.ObjRecMag([0, 0, 0], [0.1, 0.1, 0.1], [0, 0, 1e5])
+    return radia.magnet_box([0, 0, 0], [0.1, 0.1, 0.1], [0, 0, 1e5])
 
 
 def test_registry_recovers_without_reusing_live_keys():
@@ -37,7 +37,7 @@ def test_container_contents_rejects_leaf_without_writing():
     script = '''
 import radia
 from radia import _radia_pybind as native
-leaf = radia.ObjRecMag([0, 0, 0], [1, 1, 1], [0, 0, 1])
+leaf = radia.magnet_box([0, 0, 0], [1, 1, 1], [0, 0, 1])
 try:
     radia.ObjCntStuf(leaf)
 except RuntimeError as exc:

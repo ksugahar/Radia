@@ -23,7 +23,7 @@ Python bindings (pybind11).
 
 ```
 1. radia.UtiDelAll()       # Clear previous objects
-2. Create geometry       # Hexahedron, ObjRecMag, etc.
+2. Create geometry       # Hexahedron, magnet_box, etc.
 3. Apply materials       # LinearMaterial, NonlinearMaterial(formula=...), etc.
 4. radia.Solve(...)        # Compute magnetization
 5. radia.Field(...)          # Evaluate fields
@@ -45,7 +45,7 @@ RADIA_GEOMETRY = """
 
 | Function | Description | DOF Type |
 |----------|-------------|----------|
-| `ObjRecMag(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
+| `magnet_box(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
 | `Hexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
 | `Tetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
 | `Prism(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
@@ -71,7 +71,7 @@ import numpy as np
 radia.UtiDelAll()
 
 # Rectangular permanent magnet: 20x20x10 mm, Br=1.2T in Z
-mag = radia.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
+mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
 
 # Hexahedron with 8 vertices
 verts = [
@@ -1827,10 +1827,10 @@ M_z = N * I / h  # A/m
 a_in, a_out = bore/2, outer/2
 
 # 4 wall blocks forming the hollow rectangle
-left  = radia.ObjRecMag([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-right = radia.ObjRecMag([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-front = radia.ObjRecMag([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
-back  = radia.ObjRecMag([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+left  = radia.magnet_box([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+right = radia.magnet_box([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+front = radia.magnet_box([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+back  = radia.magnet_box([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
 coil = radia.ObjCnt([left, right, front, back])
 ```
 
@@ -2277,7 +2277,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 
 | Object | Use |
 |--------|-----|
-| ObjRecMag | optimized rectangular fixed magnet/current source |
+| magnet_box | optimized rectangular fixed magnet/current source |
 | Hexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
 | radia.vim.MeshSoftIron | mesh-backed soft iron for HDiv-VIM |
 
@@ -2297,7 +2297,7 @@ radia.UtiDelAll()
 
 # Rectangular PM: 20x20x10 mm, Br=1.2T in Z
 # M = Br / mu_0 = 1.2 / (4*pi*1e-7) = 954930 A/m
-mag = radia.ObjRecMag([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
+mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
 
 # Or use Hexahedron with 8 vertices for arbitrary shapes
 s = 0.01  # half-size in meters
@@ -2486,7 +2486,7 @@ with ng.TaskManager():
 - Use `HDivSolver` when continuation and charge-Gram reuse matter.
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
-- Raw `ObjRecMag` / `Hexahedron` plus `MatApl` is not a production
+- Raw `magnet_box` / `Hexahedron` plus `MatApl` is not a production
   soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
 - The low-level `radia.PlayHysteresisMaterial`, `Magnetization`, and
   `SaveState/RestoreState/CommitState` functions remain useful for

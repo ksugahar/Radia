@@ -33,7 +33,7 @@ do NOT list 200 individual functions) into exactly one bucket:
 - **plumbing-delete**: netgen/ngsolve (or MKL/OCC/GMSH/Cubit) already provides this.
   Delete from radia and delegate. Examples the policy names: mesh generation &
   representation, mesh I/O, geometry/CAD kernels, visualization & mesh export,
-  generic linear algebra, and the geometry PRIMITIVES (Hexahedron/ObjRecMag/...)
+  generic linear algebra, and the geometry PRIMITIVES (Hexahedron/magnet_box/...)
   AS THE USER's hand-built-mesh API (replaced by .vol -> soft_iron_from_mesh + intent objects).
   Give the netgen/ngsolve replacement.
 - **method-keep**: a genuine numerical METHOD NGSolve lacks (Radia's reason to exist):

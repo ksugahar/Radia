@@ -6,7 +6,7 @@ Tests:
 3. B-H loop: hysteresis detection
 4. Forward/Inverse round-trip: Forward(Inverse(H)) == H
 5. State Save/Restore/Commit lifecycle
-6. Solver integration: MatApl + Solve on ObjRecMag
+6. Solver integration: MatApl + Solve on magnet_box
 """
 
 import sys
