@@ -6,9 +6,9 @@ import radia
 
 @pytest.fixture(autouse=True)
 def exact_coordinates():
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     yield
-    radia.FldLenRndSw('on')
+    radia.SetLengthRandomization(True)
 
 
 def volume_reference(point, ri, ro, height, angles, density, order=40):

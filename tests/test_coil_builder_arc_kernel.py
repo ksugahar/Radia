@@ -9,7 +9,7 @@ from radia.coil_builder import CoilBuilder
 @pytest.mark.parametrize('angle', [360., 120., -120.])
 @pytest.mark.parametrize('angles', [[0., 0., 0.], [31., 47., 19.]])
 def test_builder_arc_matches_rigidly_transformed_kernel(angle, angles):
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     try:
         frame = Rotation.from_euler('xyz', angles, degrees=True).as_matrix()
         center = np.array([.004, -.007, .009])
@@ -28,13 +28,13 @@ def test_builder_arc_matches_rigidly_transformed_kernel(angle, angles):
         assert actual.shape == expected.shape
         np.testing.assert_allclose(actual, expected, rtol=2e-8, atol=1e-13)
     finally:
-        radia.FldLenRndSw('on')
+        radia.SetLengthRandomization(True)
 
 
 @pytest.mark.parametrize('direction', [-1., 1.])
 @pytest.mark.parametrize('angles', [[0.,0.,0.], [31.,47.,19.]])
 def test_builder_nearly_closed_arc_against_axis_primitive(direction, angles):
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     try:
         radius, width, height, current, z = .02, .008, .012, 120., .03
         frame = Rotation.from_euler('xyz', angles, degrees=True).as_matrix()
@@ -57,4 +57,4 @@ def test_builder_nearly_closed_arc_against_axis_primitive(direction, angles):
         actual = np.asarray(radia.Field(source,'b',center+z*frame[:,2]))@frame
         np.testing.assert_allclose(actual,expected,rtol=2e-7,atol=1e-15)
     finally:
-        radia.FldLenRndSw('on')
+        radia.SetLengthRandomization(True)

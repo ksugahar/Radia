@@ -22,9 +22,9 @@ RI, RO, HEIGHT, DENSITY = .005, .040, .105, 5.44e5
 
 @pytest.fixture(autouse=True)
 def exact_coordinates():
-    radia.FldLenRndSw('off')
+    radia.SetLengthRandomization(False)
     yield
-    radia.FldLenRndSw('on')
+    radia.SetLengthRandomization(True)
 
 
 @pytest.mark.parametrize('angles', [(0., np.pi / 2), (0.3, 1.2)])
@@ -40,4 +40,4 @@ def test_fixed_far_rule_matches_the_volume_integral(angles, point):
 def test_arc_quadrature_accuracy_is_not_adjustable():
     """The removed PrcArc option is an unknown precision key and fails loudly."""
     with pytest.raises(Exception):
-        radia.FldCmpPrc('PrcArc->1e-6')
+        radia.SetFieldPrecision('PrcArc->1e-6')
