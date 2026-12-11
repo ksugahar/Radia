@@ -34,6 +34,7 @@
 | `force_ngsolve.air_gap_maxwell_torque_2d` and its line and Arkkio variants | `AirGapTorque` |
 | `ObjCenFld` | `obj.center` and `Field(obj, field, obj.center)` |
 | `ObjArcPgnMag` | Removed from Python |
+| `ObjThckPgn` / `ObjCylMag` | Use external CAD and a Netgen mesh with `Compound.FromMesh` for general shapes |
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |
 | `ObjTetrahedron` / `ObjWedge` | `Tetrahedron` / `Prism` |
