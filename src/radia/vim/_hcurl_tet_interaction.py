@@ -232,6 +232,8 @@ def _tet_bernstein_vandermonde(
 def _tet_bernstein_projection(
     degree: int,
     validation_points: np.ndarray,
+    *,
+    fit_padding: int = 2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
     """Return stable lattice fit data and an exact monomial conversion."""
 
@@ -239,7 +241,7 @@ def _tet_bernstein_projection(
     monomials = _monos_vol(degree)
     monomial_index = {exponent: index for index, exponent in enumerate(monomials)}
     bernstein_exponents = _tet_bernstein_exponents(degree)
-    denominator = degree + 2
+    denominator = degree + fit_padding
     fit_points = np.asarray(
         [
             (i / denominator, j / denominator, k / denominator)
@@ -449,6 +451,9 @@ def _project_cell_currents_to_subtets(
     ) = _tet_bernstein_projection(
         degree,
         local_points,
+        # The mapped pyramid current is rational near the apex. Fit it on
+        # a denser lattice while keeping the independent validation rule.
+        fit_padding=4 if "pyramid" in families else 2,
     )
     if not np.isfinite(condition):
         raise ValueError("singular sub-tetrahedron current projection")
