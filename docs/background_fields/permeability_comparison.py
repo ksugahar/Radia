@@ -77,7 +77,6 @@ for mu_r in permeability_values:
 	print("\n[Step 1] Creating Geometry")
 	print("-" * 80)
 
-	radia.UtiDelAll()  # Clear all previous objects
 
 	# Simple cubic approximation of sphere: 10mm cube centered at origin
 	size = 2 * R_sphere  # 10mm cube
@@ -254,5 +253,3 @@ print(f"Difference: {all_results[worst_mu]['mean'] - all_results[best_mu]['mean'
 print(f"\n{'=' * 80}")
 print("Test Complete")
 print(f"{'=' * 80}")
-
-radia.UtiDelAll()

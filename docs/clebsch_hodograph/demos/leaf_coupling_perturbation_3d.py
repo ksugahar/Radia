@@ -98,7 +98,6 @@ def _build_coil_L(L):
     uniform source).  Adapted from accel_pole_ends_fem.build_coil."""
     import radia
     from radia.coil_builder import CoilBuilder
-    radia.UtiDelAll()
     straight = max(COIL_STRAIGHT, 1.6 * L)
     z_coil = GAP / 2 + COIL_H / 2
     upper = (CoilBuilder(current=NI)
@@ -159,7 +158,6 @@ def run(L=L_BEAM, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025,
     n_body = float(np.linalg.norm(g_body))
     delta = np.array([np.linalg.norm(bz_grid(yv) - g_body) / n_body for yv in ys])
     bz_axis = np.array([float(B(mesh(0.0, float(yv), 0.0))[2]) for yv in ys])
-    radia.UtiDelAll()
 
     body = np.abs(ys) < 0.30 * L
     bz_body = float(np.mean(bz_axis[body]))

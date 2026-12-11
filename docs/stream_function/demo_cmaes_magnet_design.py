@@ -49,7 +49,6 @@ TARGET_PTS = np.column_stack([_tx.ravel(), _ty.ravel(),
 
 def field_at_target(angles):
     """Bx,By,Bz over the target region for per-pixel in-plane angles [rad]."""
-    radia.UtiDelAll()
     handles = []
     for k in range(N):
         th = float(angles[k])
@@ -58,7 +57,6 @@ def field_at_target(angles):
     cont = radia.Compound(handles)
     B = np.asarray(radia.Field(cont, "b", TARGET_PTS.tolist()),
                    dtype=float).reshape(-1, 3)
-    radia.UtiDelAll()
     return B
 
 

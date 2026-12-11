@@ -218,7 +218,6 @@ def _build_mesh(iron_maxh=0.005, air_maxh=0.032, tt=None):
 def _linking_coil(I):
     """The window-LINKING filament loop (threads the top limb -> circulating flux)."""
     import radia
-    radia.UtiDelAll()
     Ly = D / 2.0 + 0.02
     zo = AZ + 0.02
     return radia.FilamentCurrent([[0, -Ly, 0], [0, Ly, 0], [0, Ly, zo],
@@ -232,7 +231,6 @@ def _coil_Bs(mesh, order=1):
     Bs1 = GridFunction(VectorL2(mesh, order=order))
     with TaskManager():
         Bs1.Set(MU0 * radia.FieldCoefficient(_linking_coil(1.0), "h"))
-    radia.UtiDelAll()
     return Bs1
 
 
