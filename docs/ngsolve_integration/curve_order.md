@@ -68,7 +68,7 @@ Curvature is a property of how the mesh was made, not something added later:
 | structured or hand-built mesh (no CAD) | only a straight map, explicitly: `straight_curve_order(mesh, p)` |
 
 No Radia route curves a mesh. The routes that take a mesh object
-(`vim.Solve`, `vim.MagnetizationSource`, `HDivSolver.SolveHysteresis`) and the
+(`vim.Solve`, `radia.MagnetizationSource`, `HDivSolver.SolveHysteresis`) and the
 path-based HDiv device prepare require, with `curve_order=2`, a mesh already at
 geometry order 2 and otherwise raise `CurveOrderError`. The native device
 staging, which reopens the `.vol` itself, likewise refuses a stored order other

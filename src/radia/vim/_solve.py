@@ -481,12 +481,12 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                  vector or a spatial NGSolve CoefficientFunction within one conforming magnet body.
                  A normal-discontinuous segmented magnet requires separate body spaces so its internal
                  surface charge is retained.  ``mu_r`` is the recoil permeability and must be > 1; the
-                 rigid mu_r=1 limit is ``vim.MagnetizationSource``.
+                 rigid mu_r=1 limit is ``radia.MagnetizationSource``.
       bh_table : [[H,B], ..] (A/m, T; the NonlinearMaterial(table=...) data) -> NONLINEAR isotropic soft iron (ONE
                  region), OR a dict {material_name: [[H,B], ..]} for PER-REGION nonlinear soft iron.
                  N = B^T G B is geometry-only, so per-region nonlinear enters ONLY through the per-element
                  constitutive law + warmstart.
-      magnetization_sources : one or more ``vim.MagnetizationSource`` objects.  Each fixed/given
+      magnetization_sources : one or more ``radia.MagnetizationSource`` objects.  Each fixed/given
                   magnetization is L2-projected in its OWN HDiv space and contributes its immutable C++
                   field to the iron weak form.  The PM coefficients are never included among the unknowns;
                   separate PM and iron spaces preserve their physical normal jump, including touching
@@ -546,8 +546,8 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
             sources = tuple(magnetization_sources)
         except TypeError as exc:
             raise TypeError("vim.Solve: magnetization_sources must be a MagnetizationSource or iterable") from exc
-        if not all(isinstance(source, MagnetizationSource) for source in sources):
-            raise TypeError("vim.Solve: every magnetization_sources item must be a vim.MagnetizationSource")
+        if not all(isinstance(source, MagnetizationSource) and source.mesh.dim == 3 for source in sources):
+            raise TypeError("vim.Solve: every magnetization_sources item must be a radia.MagnetizationSource")
     linear_recoil_pm = B_r is not None
     if linear_recoil_pm:
         if bh_table is not None:
@@ -563,7 +563,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
             raise ValueError("vim.Solve: B_r requires scalar recoil mu_r > 1") from exc
         if not np.isfinite(recoil_mu_r) or recoil_mu_r <= 1.0:
             raise ValueError(
-                "vim.Solve: linear-recoil B_r requires mu_r > 1; use vim.MagnetizationSource for the "
+                "vim.Solve: linear-recoil B_r requires mu_r > 1; use radia.MagnetizationSource for the "
                 "rigid mu_r=1 fixed-magnetization limit")
         dim = int(mesh.dim)
         try:
@@ -618,7 +618,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         if sources:
             raise NotImplementedError(
                 "vim.Solve (2D): use the established magnets=[(mesh, M), ...] planar source path; "
-                "vim.MagnetizationSource is the 3D prescribed-source API.")
+                "radia.MagnetizationSource is the 3D prescribed-source API.")
         image_masks, image_signs = [], []
         if image is not None:
             for axes, sign in _image.image_group(_image.parse_image_string(image)):
@@ -701,7 +701,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
     if magnets is not None:
         raise NotImplementedError(
             "vim.Solve: magnets= is the 2D planar source API; in 3D construct "
-            "vim.MagnetizationSource and pass magnetization_sources=[...].")
+            "radia.MagnetizationSource and pass magnetization_sources=[...].")
     for source in sources:
         if source.mesh is mesh:
             raise ValueError(

@@ -162,7 +162,7 @@ def run_validation(args):
     started = time.perf_counter()
     ng.SetNumThreads(args.threads)
     with ng.TaskManager():
-        source = vim.MagnetizationSource(
+        source = radia.MagnetizationSource(
             mesh, magnetization, order=2, curve_gauss=args.curve_gauss
         )
     field = _SourceField(source, MU0)

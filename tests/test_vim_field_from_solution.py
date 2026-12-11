@@ -13,6 +13,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 radia = pytest.importorskip("radia")
 
+import radia
 from radia import vim
 from radia.vim import _field_batch as fb
 
@@ -207,7 +208,7 @@ def test_quadratic_bdm2_field_matches_independent_volume_dipole_integral():
         )
     )
     with ng.TaskManager():
-        source = vim.MagnetizationSource(mesh, prescribed, order=2)
+        source = radia.MagnetizationSource(mesh, prescribed, order=2)
 
     points = np.asarray(
         [

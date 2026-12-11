@@ -2302,7 +2302,7 @@ import numpy as np
 import ngsolve as ng
 from radia import vim
 
-pm = vim.MagnetizationSource(pm_mesh, np.array([0.0, 0.0, 954930.0]))
+pm = radia.MagnetizationSource(pm_mesh, np.array([0.0, 0.0, 954930.0]))
 with ng.TaskManager():
     result = vim.Solve(
         iron_mesh, mu_r=1000.0, magnetization_sources=pm)

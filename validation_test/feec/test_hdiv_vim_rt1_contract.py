@@ -71,7 +71,7 @@ def test_deleted_pm_region_api_has_no_compatibility_alias():
     """Fixed M uses MagnetizationSource; deleted pm_M is absent, not a compatibility alias."""
     import inspect
 
-    from radia.vim import MagnetizationSource
+    from radia import MagnetizationSource
 
     assert "pm_M" not in inspect.signature(Solve).parameters
     assert MagnetizationSource.__name__ == "MagnetizationSource"

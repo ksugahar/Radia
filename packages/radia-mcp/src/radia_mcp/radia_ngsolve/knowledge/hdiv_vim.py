@@ -371,7 +371,7 @@ Primary Python entry points:
   magnetization requires separate body spaces to retain interface charge;
   fixed segments already use separate MagnetizationSource objects, while
   mutually coupled recoil segments require the multi-body block formulation.
-- `radia.vim.MagnetizationSource(pm_mesh, M_given, order=1|2)` followed by
+- `radia.MagnetizationSource(pm_mesh, M_given, order=1|2)` followed by
   `radia.vim.Solve(iron_mesh, ..., magnetization_sources=[source])` for fixed,
   spatially distributed permanent/given magnetization.  The source owns a
   separate HDiv space, is L2-projected once, and exposes `source.field_cf` as
