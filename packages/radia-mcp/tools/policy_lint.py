@@ -5,7 +5,7 @@
 Two complementary guards live here:
 
 A. STRUCTURE guard (``check_packaging``): MCP servers that TARGET / WRAP a
-   commercial tool (private reference solver / FEMM / private reference solver) must NOT be published -- regardless of
+   commercial tool (private reference solver / FEMM) must NOT be published -- regardless of
    who wrote the code. "It's my own code" is not an exemption. Catches a wrapper
    wired into ``[project.scripts]`` or shipped in the wheel. It also keeps
    Optuna study/trial operation external to radia-mcp: use the official public
@@ -16,7 +16,7 @@ B. PROVENANCE guard (``scan_text_tree``): public artifacts must NOT attribute
    verification to commercial / licensed tools, and must not leak internal
    filesystem paths. Per the lab boundary policy (2026-06-06): cite the open /
    published basis, but never write "vs FEMM <number>", "REAL private reference solver",
-   "ONELAB vs private reference solver", a tool-attributed benchmark table, any lab-local
+   a tool-attributed benchmark table, any lab-local
    ``S:`` / ``W:`` absolute path, a user-profile ``C:\\Users\\Administrator``
    path, an ``_crossval`` path, etc. A commercial-derived verification
    *number* may REMAIN, but reworded as a neutral "stored regression reference"
@@ -77,9 +77,9 @@ REVIEW = {
 # Public modules whose FILENAME is dedicated to a commercial tool warrant a
 # human review for content / bench-number leakage. Filename-based on purpose:
 # a free-text token scan flags the legitimate benchmark *mentions* (".mph",
-# "private reference solver-Designer", "private reference solver multilingual RAG") that pervade an open, FEMM-parity
+# "private reference solver multilingual RAG") that pervade an open, FEMM-parity
 # tool -- those are allowed; only their content / models / bench numbers are not.
-COMMERCIAL_NAME_RE = re.compile(r"(private_reference_solver|private_reference_solver|commercial_em_solver_)", re.IGNORECASE)
+COMMERCIAL_NAME_RE = re.compile(r"(private_reference_solver|commercial_em_solver_)", re.IGNORECASE)
 OPTUNA_EXTERNAL_DEPS = {"optuna", "optuna-mcp", "optuna-dashboard"}
 
 
@@ -231,11 +231,11 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
 # verification (a commercial tool adjacent to a number / another solver / a
 # ground-truth claim) or on an internal filesystem path -- NOT on a bare
 # capability mention, an open-source tool, or a published author/method.
-_TOOL = r"(?:FEMM|private reference solver|private reference solver|commercial EM solver|legacy field solver|legacy field solver|commercial FEM)"   # commercial / licensed tools
+_TOOL = r"(?:FEMM|private reference solver|commercial EM solver|legacy field solver|legacy field solver|commercial FEM)"   # commercial / licensed tools
 # Tools whose INFLUENCE on a public capability must be hidden ("何から学んだかも隠す").
 # FEMM is deliberately EXCLUDED: radia-ngsolve's "FEMM-parity" is the project's STATED open goal
-# (allowlisted), so a FEMM design-reference is allowed; private reference solver / private reference solver / commercial EM solver design-references are not.
-_REF_TOOL = r"(?:private reference solver|private reference solver|commercial EM solver|legacy field solver|legacy field solver|commercial FEM)"
+# (allowlisted), so a FEMM design-reference is allowed; private reference solver / commercial EM solver design-references are not.
+_REF_TOOL = r"(?:private reference solver|commercial EM solver|legacy field solver|legacy field solver|commercial FEM)"
 # A "value" token that signals a benchmark NUMBER (a MEASUREMENT), NOT a
 # capability label ("prob1-4big") nor a VERSION ("FEMM 4.2", "private reference solver 6.2").
 # A measurement is: signed; or %-suffixed; or a physical unit (T/H/us/...); or a
@@ -267,12 +267,6 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"(?:NGSolve|analytic|radia)\s*(?:<?-+>|==|<->|<=>)\s*\b"
                 + _TOOL + r"\b", re.IGNORECASE),
      "tool-to-result agreement attributed to a commercial tool"),
-    (re.compile(r"\bONELAB\b[^\n]{0,12}?\bvs\.?\b[^\n]{0,12}?\bprivate reference solver\b",
-                re.IGNORECASE),
-     "open-vs-commercial comparison names private reference solver ('ONELAB vs private reference solver')"),
-    (re.compile(r"\bprivate reference solver\b[^\n]{0,12}?\bvs\.?\b[^\n]{0,12}?\bONELAB\b",
-                re.IGNORECASE),
-     "open-vs-commercial comparison names private reference solver ('private reference solver vs ONELAB')"),
     (re.compile(r"\breference\s+commercial\s+(?:code|tool)\b", re.IGNORECASE),
      "result attributed to 'the reference commercial code'"),
     (re.compile(r"\bcommercial\s+(?:code|tool|reference)\b.{0,40}" + _TOOL,
@@ -289,7 +283,7 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     # "公開物では何から学んだかも隠す": a public capability described as "<tool>-modeller",
     # "<tool>-style", "<tool>-equivalent", "like <tool>", "what <tool> calls X", or "<tool>'s X verb"
     # leaks the commercial tool as the SOURCE even with no number. (FEMM-parity is the project's
-    # stated open goal, so _REF_TOOL excludes FEMM -- these fire on private reference solver / private reference solver / commercial EM solver only.)
+    # stated open goal, so _REF_TOOL excludes FEMM -- these fire on private reference solver / commercial EM solver only.)
     (re.compile(r"\b" + _REF_TOOL + r"[\s-]modell?(?:er|ing|ed)\b", re.IGNORECASE),
      "commercial tool's modeller named as a reference ('<tool>-modeller / -modelling')"),
     (re.compile(r"\b" + _REF_TOOL + r"[\s-](?:equivalent|style|like)\b", re.IGNORECASE),
@@ -323,15 +317,15 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "temporary scrub placeholder leaked into public text"),
     (re.compile(r"private\s+correspondence", re.IGNORECASE),
      "private correspondence/provenance note"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:FEMM|private reference solver|private reference solver|commercial EM solver)\b", re.IGNORECASE),
+    (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:FEMM|private reference solver|commercial EM solver)\b", re.IGNORECASE),
      "internal commercial-tool drive path (S:/W: \\<tool>)"),
     (re.compile(r"(?<![A-Za-z])[SW]:[\\/](?:commercial analysis package|legacy reference solver)\b", re.IGNORECASE),
      "internal legacy integral solver drive path"),
-    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:FEMM|private reference solver|private reference solver|commercial EM solver)\b", re.IGNORECASE),
+    (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:FEMM|private reference solver|commercial EM solver)\b", re.IGNORECASE),
      "internal commercial-tool path (W:\\00_CAE\\<tool>)"),
     (re.compile(r"(?<![A-Za-z])W:[\\/]00_CAE[\\/](?:commercial analysis package|legacy reference solver)\b", re.IGNORECASE),
      "internal legacy integral solver path"),
-    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:FEMM|private reference solver|private reference solver|commercial EM solver)[\\/]",
+    (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:FEMM|private reference solver|commercial EM solver)[\\/]",
                 re.IGNORECASE),
      "internal path with a commercial-tool directory component"),
     (re.compile(r"(?<![A-Za-z])[SW]:[\\/][^\n\"']*[\\/](?:commercial analysis package|legacy reference solver)[\\/]",
@@ -352,7 +346,7 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
      "public content attributed to a commercial tool ('<tool>-derived / -recorded / -class')"),
     (re.compile(r"\bLiveLink\b"),
      "commercial MATLAB integration harness named in public text"),
-    (re.compile(r"\bmcp-server-(?:femm|private_reference_solver|private_reference_solver|commercial_em_solver|legacy_field_solver)\b", re.IGNORECASE),
+    (re.compile(r"\bmcp-server-(?:femm|private_reference_solver|commercial_em_solver|legacy_field_solver)\b", re.IGNORECASE),
      "non-public commercial-tool MCP server named in public text"),
     (re.compile(r"commercial-tool\s+corpus", re.IGNORECASE),
      "private commercial-tool corpus named as a source"),
@@ -524,8 +518,6 @@ def selftest() -> int:
         "NGSolve F_z = <redacted> N vs private reference solver <redacted> N (~<redacted> %)",
         "=> private reference solver <-> NGSolve agree to <redacted> %.",
         "every one a three-way agreement private reference solver == analytic == NGSolve",
-        "comparing ONELAB vs private reference solver torque waveforms",
-        "Liu Xinyao 2025 private reference solver vs ONELAB comparison notes",
         "the lab's private reference solver corpus (S:\\private_reference_solver).",
         r"FEMM_DIR = r'W:\00_CAE\FEMM\example-case'",
         "Recipes/harnesses in `S:\\private_reference_solver\\_crossval\\`",
@@ -564,7 +556,7 @@ def selftest() -> int:
         "Public-safe private reference solver-derived identity gates",               # provenance phrasing
         "the private reference solver-recorded values",
         "record the private reference solver server -> MATLAB integration MATLAB chain",
-        "mcp-server-private_reference_solver (lab-internal)",
+        "mcp-server-commercial_em_solver (lab-internal)",
         "the lab's internal commercial-tool corpus",
         "legacy field solver <redacted> T reference",                               # added tool
         "contact: someone.private@kindai.ac.jp",                  # personal e-mail
@@ -602,7 +594,7 @@ def selftest() -> int:
         "public-safe curated corpus",
         # FEMM design-references are ALLOWED (FEMM-parity is the stated open goal):
         "radia-ngsolve is FEMM-like -- the FEMM-parity goal",    # FEMM excluded from _REF_TOOL
-        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not private_reference_solver/private_reference_solver/commercial_em_solver
+        "the FEMM modeller workflow, reimplemented openly",      # FEMM, not private_reference_solver/commercial_em_solver
         # generic capability prose (no commercial tool named) stays clean:
         "a generic loft / sweep / shell modelling operation",
         "Created in private reference solver Multiphysics 6.2 with the AC/DC module",  # version + module, no feature-ref
