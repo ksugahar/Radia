@@ -13,8 +13,8 @@ The radia API surface is large (~200 pybind `.def` in `src/lib/radia_pybind.cpp`
 wants it driven toward a **2-layer shape**:
 
 - a lean **intent-based USER layer** -- `SoftIron("yoke.vol", mu_r=)` / `Magnet` /
-  `CoilBuilder` / `rad.Fld` / `rad.Solve` / materials;
-- over an **internal layer** of the genuine METHODS NGSolve lacks -- `rad.Fld`
+  `CoilBuilder` / `radia.Field` / `radia.Solve` / materials;
+- over an **internal layer** of the genuine METHODS NGSolve lacks -- `radia.Field`
   analytic open-boundary field, HDiv-VIM, axifem (Henrotte),
   DtN/FEM-Kelvin, PEEC, BEM, sparsesolv, HACApK, analytical_formulas,
   coil_builder, levitation, stream-function;
