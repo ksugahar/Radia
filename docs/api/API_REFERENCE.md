@@ -718,17 +718,17 @@ field_values = radia.Field(obj, component, points)
 distances = np.linalg.norm(points - points[0], axis=1)
 ```
 
-### ObjM - Get Magnetization
+### Magnetization
 
 ```python
-all_M = radia.ObjM(obj)  # Returns [[center, [Mx, My, Mz]], ...]
+obj.magnetization = [Mx, My, Mz]
+center = obj.center
+vectors = container.magnetization
+M_avg_z = np.mean([vector[2] for vector in vectors])
 ```
 
-```python
-all_M = radia.ObjM(container)
-M_list = [m[1] for m in all_M]
-M_avg_z = np.mean([m[2] for m in M_list])
-```
+An element returns one magnetization vector. A compound returns the vectors in
+the order reported by the native geometry.
 
 ---
 
