@@ -167,7 +167,7 @@ def test_restricted_bdm_response_requires_an_exact_space_operator_factory():
     field = (ng.CF((ng.x, 0.0, 0.0)),)
 
     with np.testing.assert_raises_regex(ValueError, "requires demag_operator_factory"):
-        vim.NgsolveBDMHDivMMMResponseReduction(
+        vim.HDivMMMResponseReduction(
             mesh,
             order=2,
             mu_r=5.0,
@@ -176,7 +176,7 @@ def test_restricted_bdm_response_requires_an_exact_space_operator_factory():
             hdiv_definedon="default",
         )
     with np.testing.assert_raises_regex(ValueError, "mutually exclusive"):
-        vim.NgsolveBDMHDivMMMResponseReduction(
+        vim.HDivMMMResponseReduction(
             mesh,
             order=2,
             mu_r=5.0,
@@ -202,7 +202,7 @@ def test_h1_hodge_response_cg_respects_partial_region_free_dofs():
 
     with ng.TaskManager():
         demag = vim.H1HodgeDemagOperator(hdiv, h1, definedon="body")
-        reduction = vim.NgsolveHDivMMMResponseReduction(
+        reduction = vim.HDivMMMResponseReduction(
             mesh,
             hdiv,
             mu_r=5.0,

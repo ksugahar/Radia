@@ -97,7 +97,7 @@ def _solve_case(
             definedon=body,
             boundary_contract="finite-dirichlet-disk-accuracy",
         )
-        reduction = vim.NgsolveHDivMMMResponseReduction(
+        reduction = vim.HDivMMMResponseReduction(
             mesh,
             hdiv,
             mu_r=disk.MU_R,

@@ -3312,30 +3312,48 @@ def NgsolveHDivExternalFieldRHS(
 
 @dataclass(frozen=True)
 class HDivMMMReducedSolution:
-    """Solved 3-D HDiv-MMM response in reduced, parent, and sampled form."""
+    """Solved HDiv-MMM response in reduced and parent coordinates."""
 
     reduced_coefficients: np.ndarray
     parent_coefficients: np.ndarray
-    sampled_magnetization: np.ndarray
-    average_magnetization: np.ndarray
     residual_relative_norm: float
+    sampled_magnetization: np.ndarray | None = None
+    average_magnetization: np.ndarray | None = None
 
     @property
     def n_excitations(self) -> int:
         return int(self.reduced_coefficients.shape[1])
 
     def diagnostics(self) -> dict[str, object]:
-        return {
+        result = {
             "n_excitations": self.n_excitations,
             "reduced_modes": int(self.reduced_coefficients.shape[0]),
             "parent_dofs": int(self.parent_coefficients.shape[0]),
-            "sample_count": int(self.sampled_magnetization.shape[1]),
             "residual_relative_norm": float(self.residual_relative_norm),
         }
+        if self.sampled_magnetization is not None:
+            result["sample_count"] = int(self.sampled_magnetization.shape[1])
+        return result
+
+
+class HDivMMMReducedModel:
+    """Common model interface for 2D and 3D reduced HDiv responses."""
+
+    def reconstruct_parent(self, reduced_coefficients) -> np.ndarray:
+        """Lift reduced magnetization coordinates to the parent HDiv space."""
+
+        coefficients = np.asarray(reduced_coefficients)
+        if coefficients.ndim == 1:
+            coefficients = coefficients[:, np.newaxis]
+        if coefficients.ndim != 2 or coefficients.shape[0] != self.n_modes:
+            raise ValueError(
+                f"reduced_coefficients must have shape ({self.n_modes}, n_rhs)"
+            )
+        return self.parent_vectors @ coefficients
 
 
 @dataclass(frozen=True)
-class HDivMMMReducedModel:
+class _SolidHDivMMMReducedModel(HDivMMMReducedModel):
     """Projected production HDiv-MMM material/demagnetizing model."""
 
     mesh: object
@@ -3420,18 +3438,6 @@ class HDivMMMReducedModel:
             external_fields,
             materials=materials,
         )
-
-    def reconstruct_parent(self, reduced_coefficients) -> np.ndarray:
-        """Lift reduced magnetization coordinates to the parent HDiv space."""
-
-        coefficients = np.asarray(reduced_coefficients)
-        if coefficients.ndim == 1:
-            coefficients = coefficients[:, np.newaxis]
-        if coefficients.ndim != 2 or coefficients.shape[0] != self.n_modes:
-            raise ValueError(
-                f"reduced_coefficients must have shape ({self.n_modes}, n_rhs)"
-            )
-        return self.parent_vectors @ coefficients
 
     def solve(
         self,
@@ -3601,7 +3607,7 @@ def NgsolveHDivMMMReduction(
             external_fields,
             materials=materials,
         )
-    return HDivMMMReducedModel(
+    return _SolidHDivMMMReducedModel(
         mesh=mesh,
         fes=fes,
         parent_vectors=q,
@@ -3880,7 +3886,24 @@ def _protected_magnetic_response_pod(
     }
 
 
-def NgsolveHDivMMMResponseReduction(
+def HDivMMMResponseReduction(mesh, fes=None, **options):
+    """Build a mode reduction for a planar or solid mesh.
+
+    A 3D mesh uses the specified HDiv space or builds a BDM space when
+    no space is given. The planar route uses the space of its planar body.
+    """
+    if mesh.dim == 2:
+        if fes is not None:
+            raise TypeError("Planar reduction accepts a planar body through body=")
+        return _planar_hdiv_response_reduction(mesh, **options)
+    if mesh.dim == 3:
+        if fes is None:
+            return _bdm_hdiv_response_reduction(mesh, **options)
+        return _solid_hdiv_response_reduction(mesh, fes, **options)
+    raise ValueError("HDivMMMResponseReduction requires a two- or three-dimensional mesh")
+
+
+def _solid_hdiv_response_reduction(
     mesh,
     fes,
     *,
@@ -3921,7 +3944,7 @@ def NgsolveHDivMMMResponseReduction(
     import ngsolve as ng
 
     if mesh.dim != 3:
-        raise ValueError("NgsolveHDivMMMResponseReduction currently requires a 3-D mesh")
+        raise ValueError("_solid_hdiv_response_reduction currently requires a 3-D mesh")
     mu_r = float(mu_r)
     if not np.isfinite(mu_r) or mu_r <= 1.0:
         raise ValueError("mu_r must be greater than 1")
@@ -4326,7 +4349,7 @@ def NgsolveHDivMMMResponseReduction(
     )
 
 
-def NgsolveBDMHDivMMMResponseReduction(
+def _bdm_hdiv_response_reduction(
     mesh,
     *,
     order: int = 1,
@@ -4373,7 +4396,7 @@ def NgsolveBDMHDivMMMResponseReduction(
     if order < 1:
         raise ValueError("order must be positive")
     if mesh.dim != 3:
-        raise ValueError("NgsolveBDMHDivMMMResponseReduction requires a 3-D mesh")
+        raise ValueError("_bdm_hdiv_response_reduction requires a 3-D mesh")
     if demag_operator is not None and demag_operator_factory is not None:
         raise ValueError(
             "demag_operator and demag_operator_factory are mutually exclusive"
@@ -4397,7 +4420,7 @@ def NgsolveBDMHDivMMMResponseReduction(
         demag_operator = demag_operator_factory(fes)
         if demag_operator is None:
             raise TypeError("demag_operator_factory returned None")
-    return NgsolveHDivMMMResponseReduction(
+    return _solid_hdiv_response_reduction(
         mesh,
         fes,
         mu_r=mu_r,
@@ -4454,28 +4477,7 @@ def _planar_response_field_names(fields, supplied_names, prefix: str) -> tuple[s
 
 
 @dataclass(frozen=True)
-class PlanarHDivMMMReducedSolution:
-    """Reduced and parent-space magnetization coefficients for a 2-D solve."""
-
-    reduced_coefficients: np.ndarray
-    parent_coefficients: np.ndarray
-    residual_relative_norm: float
-
-    @property
-    def n_excitations(self) -> int:
-        return int(self.reduced_coefficients.shape[1])
-
-    def diagnostics(self) -> dict[str, object]:
-        return {
-            "n_excitations": self.n_excitations,
-            "reduced_modes": int(self.reduced_coefficients.shape[0]),
-            "parent_dofs": int(self.parent_coefficients.shape[0]),
-            "residual_relative_norm": float(self.residual_relative_norm),
-        }
-
-
-@dataclass(frozen=True)
-class PlanarHDivMMMReducedModel:
+class _PlanarHDivMMMReducedModel(HDivMMMReducedModel):
     """Protected response-POD reduction of a production PlanarDemagBody."""
 
     mesh: object
@@ -4518,16 +4520,6 @@ class PlanarHDivMMMReducedModel:
     def chi(self) -> float:
         return float(self.mu_r - 1.0)
 
-    def reconstruct_parent(self, reduced_coefficients) -> np.ndarray:
-        coefficients = np.asarray(reduced_coefficients)
-        if coefficients.ndim == 1:
-            coefficients = coefficients[:, np.newaxis]
-        if coefficients.ndim != 2 or coefficients.shape[0] != self.n_modes:
-            raise ValueError(
-                f"reduced_coefficients must have shape ({self.n_modes}, n_rhs)"
-            )
-        return self.parent_vectors @ coefficients
-
     def external_field_rhs(self, external_fields) -> np.ndarray:
         fields = _ngsolve_planar_field_tuple(external_fields)
         if not fields:
@@ -4539,7 +4531,7 @@ class PlanarHDivMMMReducedModel:
         )
         return self.parent_vectors.conj().T @ parent_rhs
 
-    def solve(self, external_fields=None) -> PlanarHDivMMMReducedSolution:
+    def solve(self, external_fields=None) -> HDivMMMReducedSolution:
         rhs = (
             self.magnetic_rhs
             if external_fields is None
@@ -4553,7 +4545,7 @@ class PlanarHDivMMMReducedModel:
             np.linalg.norm(residual)
             / max(np.linalg.norm(rhs), np.finfo(float).tiny)
         )
-        return PlanarHDivMMMReducedSolution(
+        return HDivMMMReducedSolution(
             reduced_coefficients=coefficients,
             parent_coefficients=self.reconstruct_parent(coefficients),
             residual_relative_norm=relative,
@@ -4587,7 +4579,7 @@ class PlanarHDivMMMReducedModel:
         }
 
 
-def NgsolvePlanarHDivMMMResponseReduction(
+def _planar_hdiv_response_reduction(
     mesh,
     *,
     mu_r: float,
@@ -4605,11 +4597,11 @@ def NgsolvePlanarHDivMMMResponseReduction(
     eta: float = 2.0,
     cg_tol: float = 1.0e-10,
     cg_maxit: int = 5000,
-) -> PlanarHDivMMMReducedModel:
+) -> _PlanarHDivMMMReducedModel:
     """Build the 2-D counterpart of the protected 3-D HDiv response basis."""
 
     if mesh.dim != 2:
-        raise ValueError("NgsolvePlanarHDivMMMResponseReduction requires a 2-D mesh")
+        raise ValueError("_planar_hdiv_response_reduction requires a 2-D mesh")
     mu_r = float(mu_r)
     if not np.isfinite(mu_r) or mu_r <= 1.0:
         raise ValueError("mu_r must be greater than 1")
@@ -4726,7 +4718,7 @@ def NgsolvePlanarHDivMMMResponseReduction(
         ),
         **pod_diagnostics,
     }
-    return PlanarHDivMMMReducedModel(
+    return _PlanarHDivMMMReducedModel(
         mesh=mesh,
         body=body,
         parent_vectors=vectors,
@@ -8177,7 +8169,7 @@ class CoupledHDivHybridVIMSystem:
             raise TypeError("eddy_bubbling must be an EddyBubbleDecomposition or None")
         if self.hdiv_reduction is not None and not isinstance(
             self.hdiv_reduction,
-            HDivMMMReducedModel,
+            _SolidHDivMMMReducedModel,
         ):
             raise TypeError("hdiv_reduction must be an HDivMMMReducedModel or None")
         if self.sibc_applicability is not None and not isinstance(
@@ -11331,7 +11323,7 @@ def NgsolveHCurlVIMHDivMMM(
     if getattr(hcurl_fes, "mesh", mesh) is not mesh:
         raise ValueError("hcurl_fes must be built on the shared production mesh")
     hdiv_reduction = None
-    if isinstance(magnetization_basis, HDivMMMReducedModel):
+    if isinstance(magnetization_basis, _SolidHDivMMMReducedModel):
         hdiv_reduction = magnetization_basis
         if hdiv_reduction.mesh is not mesh:
             raise ValueError(
@@ -11503,7 +11495,7 @@ def NgsolveBDMEddyBubbleVIM(
     elif material_model.mesh is not mesh:
         raise ValueError("material_model must reference the shared production mesh")
 
-    hdiv_reduction = NgsolveBDMHDivMMMResponseReduction(
+    hdiv_reduction = _bdm_hdiv_response_reduction(
         mesh,
         order=hdiv_order,
         mu_r=mu_r,
@@ -11723,13 +11715,9 @@ __all__ = [
     "NgsolveHDivLocalPolynomialTrainingPorts",
     "NgsolveHDivExternalFieldRHS",
     "HDivMMMReducedSolution",
+    "HDivMMMResponseReduction",
     "HDivMMMReducedModel",
     "NgsolveHDivMMMReduction",
-    "NgsolveHDivMMMResponseReduction",
-    "NgsolveBDMHDivMMMResponseReduction",
-    "PlanarHDivMMMReducedSolution",
-    "PlanarHDivMMMReducedModel",
-    "NgsolvePlanarHDivMMMResponseReduction",
     "NgsolveHCurlCurlBasis",
     "NgsolveSurfaceOmegaBasis",
     "NgsolveMatrixToDense",

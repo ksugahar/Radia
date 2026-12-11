@@ -49,7 +49,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   mapped-body BDM2 DoFs.  It is a formulation/coupling cross-check, not a
   replacement for the now-positive open-boundary ChargeGram production gate.
 - `H1HodgeDemagOperator` exposes that finite-domain operator as an NGSolve
-  `BaseMatrix` path.  `NgsolveHDivMMMResponseReduction` accepts it directly,
+  `BaseMatrix` path.  `HDivMMMResponseReduction` accepts it directly,
   evaluates generic CG results into concrete vectors, and restricts the mass
   preconditioner with `fes.FreeDofs()` for body-only spaces.  On the 54-HEX
   air/body gate, the resulting BDM2 reduction feeds HCurl eddy-bubble with

@@ -142,7 +142,7 @@ def _hdiv_mmm_reduction(
         max_degree=multipole_degree,
     )
     with ng.TaskManager():
-        return vim.NgsolveHDivMMMResponseReduction(
+        return vim.HDivMMMResponseReduction(
             mesh,
             fes,
             mu_r=mu_r,
