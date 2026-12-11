@@ -7,6 +7,7 @@ Assumes: CoilBuilder pure-Python path geometry in src/radia/coil_builder.py.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 import types
@@ -99,6 +100,10 @@ def test_missing_build123d_propagates_without_step_fallback(coil_modules, monkey
         step.load_step_solid(tmp_path / "absent.step")
 
 
+@pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="Requires the native Radia runtime",
+)
 def test_existing_step_loader_reads_fixture_via_build123d(coil_modules):
     pytest.importorskip("build123d")
     pytest.importorskip("netgen.occ")
