@@ -390,10 +390,10 @@ mat = radia.MatLin([mu_r_par, mu_r_perp], [ex, ey, ez])
 mat = radia.MatLin([5000, 100], [0, 0, 1])
 ```
 
-### MatSatIsoTab - Nonlinear (B-H Table)
+### NonlinearMaterial(table=...) - Nonlinear (B-H Table)
 
 ```python
-mat = radia.MatSatIsoTab(BH_data)  # [[H, B], ...] in A/m and Tesla
+mat = radia.NonlinearMaterial(table=BH_data)  # [[H, B], ...] in A/m and Tesla
 ```
 
 **Input Format**: Industry-standard B-H curve (H in A/m, B in Tesla).
@@ -414,13 +414,13 @@ BH_DATA = [
     [100000.0, 2.1],
 ]
 
-mat = radia.MatSatIsoTab(BH_DATA)
+mat = radia.NonlinearMaterial(table=BH_DATA)
 ```
 
-### MatSatIsoFrm - Nonlinear (Formula)
+### NonlinearMaterial(formula=...) - Nonlinear (Formula)
 
 ```python
-mat = radia.MatSatIsoFrm([ksi1, ms1], [ksi2, ms2], [ksi3, ms3])
+mat = radia.NonlinearMaterial(formula=[[ksi1, ms1], [ksi2, ms2], [ksi3, ms3]])
 ```
 
 Formula: `M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)`
@@ -429,7 +429,7 @@ Formula: `M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)
 
 ```python
 # Steel37 (C<0.13%)
-mat = radia.MatSatIsoFrm([1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759])
+mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 ```
 
 ### MatApl - Apply Material

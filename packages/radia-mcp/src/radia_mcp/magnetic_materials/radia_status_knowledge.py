@@ -16,7 +16,7 @@ OVERVIEW = r"""
 |----------------|--------|----------|-----------|
 | `radia.MatLin(mu_r)` | ◎ production | Linear isotropic | C++ |
 | `radia.MatLin([mu_par,mu_perp], axis)` | ◎ production | Linear anisotropic (GO steel) | C++ |
-| `radia.MatSatIsoTab(BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
+| `radia.NonlinearMaterial(table=BH_data)` | ◎ production | Nonlinear DC BH curve | C++ |
 | `radia.MatPlayHysteresis(K, eta, f_k)` | ◎ production | B-input Play hysteresis (alternative) | C++ |
 | **`radia.MatEnergyHysteresis(K, eta, f_k, eps)`** | **★ production CORE** | **B-input Stop + Energy (lab primary)** | C++ |
 | `radia.PermanentMagnet(Br, Hc, axis)` / direct `ObjHexahedron(verts, M)` | ◎ production | Permanent magnet (fixed M) | C++ |
@@ -89,7 +89,7 @@ Scenario
 │   └── radia.MatLin([mu_par, mu_perp], axis_unit_vec)
 │
 ├── Nonlinear BH curve (DC analysis only)
-│   └── radia.MatSatIsoTab(BH_data)
+│   └── radia.NonlinearMaterial(table=BH_data)
 │        where BH_data = [[H1,B1], [H2,B2], ...] in (A/m, T)
 │
 ├── AC analysis with hysteresis loss
@@ -123,7 +123,7 @@ Scenario
 | Pitfall | Symptom | Fix |
 |---------|---------|-----|
 | MatLin called with anisotropic [μ_par, μ_perp] but axis missing | crash | Pass axis as 2nd arg |
-| MatSatIsoTab missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
+| NonlinearMaterial(table=...) missing H=0 point | wrong incremental μ at small H | Include [0,0] row |
 | Play hysteresis without committed state | state ≠ closed loop | radia.MatHysCommitState after each step |
 | Permanent magnet specified as [Br_x, Br_y, Br_z] in Tesla | wrong M (off by μ_0) | Use M in A/m, NOT Br in T |
 | Wrong material assigned to body (radia.MatApl missed) | linear default mu_r=1 | Verify radia.MatGetMat() returns expected handle |

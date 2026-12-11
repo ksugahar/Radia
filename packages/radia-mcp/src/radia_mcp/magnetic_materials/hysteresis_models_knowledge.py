@@ -204,7 +204,7 @@ In `.../02_ヒステリシスモデル/00_review/`:
 | Domain wall dynamics, nm scale | LLG micromagnetics |
 | SPICE circuit-coupled simulation | Chan (Nonlinear Transformer model) |
 | Piezo-magnetic actuator | Bouc-Wen multiphysics |
-| Linear DC analysis only (no hysteresis) | MatSatIsoTab |
+| Linear DC analysis only (no hysteresis) | NonlinearMaterial(table=...) |
 
 For most engineering FE work on motors, transformers, IH workpieces,
 electromagnets, **start with the lab core method**.
@@ -340,14 +340,14 @@ Need: magnetic hysteresis in FE solver
 │       - See radia.lab.LLG examples (research only)
 │
 └── DC only, no hysteresis needed?
-    └── MatSatIsoTab (B-H curve, no minor loops)
+    └── NonlinearMaterial(table=...) (B-H curve, no minor loops)
 ```
 
 ## Calibration data needed
 
 | Model | Min measurements | Typical |
 |-------|------------------|---------|
-| MatSatIsoTab (DC) | DC initial mag curve | 5-10 (B, H) points |
+| NonlinearMaterial(table=...) (DC) | DC initial mag curve | 5-10 (B, H) points |
 | Jiles-Atherton | 5 params (Ms, k, c, alpha, a) | 1 major loop fit |
 | Play / Stop | K play operators with f_k shape functions | 1 major loop + decomposition |
 | Preisach | Everett surface | FORC measurement (~50 reversals) |
@@ -463,7 +463,7 @@ still prefer the Energy-based method (`lab_core_production`).
 
 ## Radia status
 **NOT implemented**.  Recommended path:
-1. Use `MatSatIsoTab` for DC analysis
+1. Use `NonlinearMaterial(table=...)` for DC analysis
 2. Use `MatPlayHysteresis` for AC analysis (better FE behaviour than JA)
 3. Use Energy-Based via `MatEnergyHysteresis` for vector AC
 
@@ -857,7 +857,7 @@ better FE convergence.
 If true Preisach needed for permanent magnet FORC analysis:
 - Use external Preisach library (e.g., Python `pyrose`)
 - Compute B(H) trajectories offline
-- Tabulate as MatSatIsoTab approximation
+- Tabulate as NonlinearMaterial(table=...) approximation
 
 ## Mathematical foundations textbook
 

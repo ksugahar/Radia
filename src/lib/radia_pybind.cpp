@@ -873,7 +873,7 @@ int MatLin(py::object mu_r, py::object easy_axis = py::none()) {
  * @param bh_data List of [H, B] pairs
  * @return Material handle
  */
-int MatSatIsoTab(py::list bh_data) {
+int NonlinearMaterialFromTable(py::list bh_data) {
     int np = static_cast<int>(py::len(bh_data));
     std::vector<double> flat_data;
     flat_data.reserve(np * 2);
@@ -1424,7 +1424,7 @@ int PermanentMagnet(double Br, double Hc, py::array_t<double> easy_axis) {
     return handle;
 }
 
-int MatSatIsoFrm(py::list params) {
+int NonlinearMaterialFromFormula(py::list params) {
     double KsiMs1[2] = {0, 0};
     double KsiMs2[2] = {0, 0};
     double KsiMs3[2] = {0, 0};
@@ -4983,17 +4983,19 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   mat = radia.MatLin([5000, 100], [0, 0, 1])  # Anisotropic
           )pbdoc");
 
-    m.def("MatSatIsoTab", &radia_material::MatSatIsoTab,
-          py::arg("bh_data"),
-          R"pbdoc(
-              Create nonlinear isotropic material from B-H curve.
-
-              Args:
-                  bh_data: List of [H, B] pairs where H is in A/m and B in Tesla
-
-              Returns:
-                  Material handle
-          )pbdoc");
+    m.def("NonlinearMaterial", [](const py::object& table, const py::object& formula) {
+        if (table.is_none() == formula.is_none()) {
+            throw py::value_error("Provide exactly one of table or formula");
+        }
+        if (!table.is_none()) {
+            return radia_material::NonlinearMaterialFromTable(table.cast<py::list>());
+        }
+        return radia_material_ext::NonlinearMaterialFromFormula(formula.cast<py::list>());
+    }, py::kw_only(), py::arg("table") = py::none(), py::arg("formula") = py::none(),
+    R"pbdoc(
+        Create an isotropic nonlinear material from [H, B] samples in A/m and T
+        or from the three [susceptibility, saturation magnetization] formula pairs.
+    )pbdoc");
 
     m.def("MatApl", &radia_material::MatApl,
           py::arg("obj"), py::arg("mat"),
@@ -5378,18 +5380,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Material handle
           )pbdoc");
 
-
-    m.def("MatSatIsoFrm", &radia_material_ext::MatSatIsoFrm,
-          py::arg("params"),
-          R"pbdoc(
-              Create nonlinear isotropic material from formula.
-
-              Args:
-                  params: List of parameter pairs [[ksi1, Ms1], [ksi2, Ms2], [ksi3, Ms3]]
-
-              Returns:
-                  Material handle
-          )pbdoc");
 
     m.def("MatSatAniso", &radia_material_ext::MatSatAniso,
           py::arg("data_par"), py::arg("data_per"),
