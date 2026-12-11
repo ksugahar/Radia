@@ -143,25 +143,25 @@ an older installed extension does not acquire the kernel from Python edits.
 ## Background Field
 
 ```python
-# IMPORTANT: ObjBckg requires a CALLABLE, not a list!
+# IMPORTANT: BackgroundField requires a CALLABLE, not a list!
 MU_0 = 4 * np.pi * 1e-7
 
 # Correct: lambda or function
-ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * 200000])
+ext = radia.BackgroundField(lambda p: [0, 0, MU_0 * 200000])
 
 # WRONG - will fail silently or error:
-# ext = radia.ObjBckg([0, 0, MU_0 * 200000])
+# ext = radia.BackgroundField([0, 0, MU_0 * 200000])
 
 # Non-uniform field
 def gradient_field(p):
     x, y, z = p
     G = 10.0  # T/m
     return [G * y, G * x, 0]
-ext = radia.ObjBckg(gradient_field)
+ext = radia.BackgroundField(gradient_field)
 ```
 
 SHOWCASE NOTEBOOK: `docs/background_fields/background_fields.ipynb` -- a
-spatially-varying quadrupole `ObjBckg` callback driving a nonlinear soft-iron
+spatially-varying quadrupole `BackgroundField` callback driving a nonlinear soft-iron
 cube / sphere, plus a permeability sweep (executed + rendered). The public
 results are embedded in the notebook; docs do not own a result sidecar.
 
@@ -303,7 +303,7 @@ iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=4,
 )
-source = radia.ObjBckg(lambda p: [0.0, 0.0, 0.1])
+source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.1])
 system = radia.ObjCnt([iron, source])
 with ng.TaskManager():
     result = radia.Solve(system)
@@ -831,14 +831,14 @@ Radia always uses meters. All coordinates must be specified in meters.
 radia.UtiDelAll()     # At start of script AND at end
 ```
 
-## 3. ObjBckg Requires Callable
+## 3. BackgroundField Requires Callable
 
 ```python
 # CORRECT
-ext = radia.ObjBckg(lambda p: [0, 0, B_value])
+ext = radia.BackgroundField(lambda p: [0, 0, B_value])
 
 # WRONG - silent failure!
-ext = radia.ObjBckg([0, 0, B_value])
+ext = radia.BackgroundField([0, 0, B_value])
 ```
 
 ## 4. Choose the Owning Solver Route
@@ -2347,7 +2347,7 @@ iron = soft_iron_box(
     center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
     mu_r=1000.0, nsub=3,
 )
-source = radia.ObjBckg(lambda p: [0.0, 0.0, 0.25])
+source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.25])
 system = radia.ObjCnt([iron, source])
 with ng.TaskManager():
     result = radia.Solve(system)
@@ -2393,7 +2393,7 @@ import radia.vim as vim
 radia.UtiDelAll()
 
 iron = vim.MeshSoftIron(mesh, mu_r=1000)
-bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
 grp = radia.ObjCnt([iron, bkg])
 with ng.TaskManager():
     result = radia.Solve(grp, demag_backend="hdiv")

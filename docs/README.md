@@ -29,7 +29,7 @@ For validation scope, see the [validation guide](VALIDATION_GUIDE.md).
 
 - [Analytical formula examples (IEE Japan Part 1-9)](analytical_formulas/analytical_formulas.ipynb)
 - [AXIFEM notebooks](axifem/README.ipynb)
-- [Background fields: the `ObjBckg` callback API](background_fields/background_fields.ipynb)
+- [Background fields: the `BackgroundField` callback API](background_fields/background_fields.ipynb)
 - [GMSH Displacement Animation Artifact](gmsh_animation/gmsh_animation.ipynb) (historical output)
 - [Gmsh Animation Export](gmsh_animation/gmsh_animation_export.ipynb)
 - [EM field-line and isosurface post-processing (gmsh lane)](gmsh_post/em_fieldlines.ipynb)
@@ -219,7 +219,7 @@ has already passed the bibliography audit.
 
 ## Background Fields
 
-- [background_fields/background_fields.ipynb](background_fields/background_fields.ipynb) - Result-bearing `ObjBckg` callback showcase with docs-local helper scripts/assets.
+- [background_fields/background_fields.ipynb](background_fields/background_fields.ipynb) - Result-bearing `BackgroundField` callback showcase with docs-local helper scripts/assets.
 
 ## Coil Design / Inverse Source
 

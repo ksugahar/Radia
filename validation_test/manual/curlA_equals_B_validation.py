@@ -72,7 +72,7 @@ def radia_field_with_A(coords):
 	A = radia.Field(magnet, 'a', [x, y, z])
 	return {'B': list(B), 'A': list(A)}
 
-bg_field = radia.ObjBckg(radia_field_with_A)
+bg_field = radia.BackgroundField(radia_field_with_A)
 print(f"  Background field ID: {bg_field}")
 
 # ============================================================================

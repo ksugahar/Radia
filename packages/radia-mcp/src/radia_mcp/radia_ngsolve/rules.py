@@ -865,9 +865,9 @@ def _line_pattern_rule(name: str, doc: str, pattern: str, severity: str, rule: s
 
 
 check_objbckg_no_lambda = _line_pattern_rule(
-    "check_objbckg_no_lambda", "CRITICAL: radia.ObjBckg() must receive a callable, not a list.",
-    r'\brad(?:ia)?\.ObjBckg\s*\(\s*\[', 'CRITICAL', 'objbckg-needs-callable',
-    'radia.ObjBckg() requires a callable, not a list. Use: radia.ObjBckg(lambda p: [Bx, By, Bz])',
+    "check_objbckg_no_lambda", "CRITICAL: radia.BackgroundField() must receive a callable, not a list.",
+    r'\brad(?:ia)?\.(?:ObjBckg\s*\(|BackgroundField\s*\(\s*\[)', 'CRITICAL', 'objbckg-needs-callable',
+    'ObjBckg was removed. Use the callable-based constructor radia.BackgroundField(lambda p: [Bx, By, Bz]).',
     skip_comments=False)
 
 

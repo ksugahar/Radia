@@ -39,7 +39,7 @@ def field_with_A(coords):
 	return {'B': [Bx, By, Bz], 'A': [Ax, Ay, Az]}
 
 # Create background field source
-bg_field = radia.ObjBckg(field_with_A)
+bg_field = radia.BackgroundField(field_with_A)
 print(f"  Background field object ID: {bg_field}")
 
 # Test field calculation with A
@@ -70,7 +70,7 @@ def field_B_only(coords):
 	"""Return only B field (backward compatible)"""
 	return [0.0, 0.0, 1.0]
 
-bg_field2 = radia.ObjBckg(field_B_only)
+bg_field2 = radia.BackgroundField(field_B_only)
 print(f"  Background field object ID: {bg_field2}")
 
 result2 = radia.Field(bg_field2, 'b', point)

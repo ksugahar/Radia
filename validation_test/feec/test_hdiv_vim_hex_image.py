@@ -93,7 +93,7 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
     with ng.TaskManager():
         iron = vim.MeshSoftIron(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R)
         assert _radsolve.is_hdiv_eligible(iron)          # mesh-backed hex -> HDiv-eligible (the flip)
-        bkg = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])
+        bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
         res = radia.Solve(radia.ObjCnt([iron, bkg]), 1e-6, 2000, 0, image='+x')
     assert isinstance(res, dict) and "demag" in res, "auto hex+image did not route to the HDiv-VIM dispatch"
     assert 0.2 < res["demag"] < 0.45, f"hex demag {res['demag']:.4f} out of physical band"

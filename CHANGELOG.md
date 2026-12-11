@@ -38,6 +38,7 @@
 | `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
 | `ObjRaceTrk` | `RacetrackCoil` |
 | `ObjFlmCur` | `FilamentCurrent` |
+| `ObjBckg` | `BackgroundField` |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

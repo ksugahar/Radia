@@ -89,7 +89,7 @@ for mu_r in permeability_values:
 	print("\n[Step 2] Creating Quadrupole Background Field")
 	print("-" * 80)
 
-	bckg_cf = radia.ObjBckg(quadrupole_field)
+	bckg_cf = radia.BackgroundField(quadrupole_field)
 	print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 	# Container with cube and background field
@@ -239,7 +239,7 @@ print(f"\n{'=' * 80}")
 print("Final Summary")
 print(f"{'=' * 80}")
 
-print("\n1. ObjBckg successfully implements quadrupole background field")
+print("\n1. BackgroundField successfully implements quadrupole background field")
 print(f"2. Tested with {len(permeability_values)} different permeability values: {permeability_values}")
 print("3. All tests show good agreement with analytical solution")
 print("4. Near-field distortion increases with permeability (as expected)")

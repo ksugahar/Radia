@@ -78,7 +78,7 @@ def test_meshless_hex_soft_iron_rejected():
     h = radia.ObjHexahedron(hexv, [0, 0, 0])
     radia.MatApl(h, radia.LinearMaterial(1000.0))
     H0 = 1000.0
-    bkg = radia.ObjBckg(lambda p: [0.0, 0.0, MU0 * H0])   # uniform Bz = mu0*H0
+    bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])   # uniform Bz = mu0*H0
     cont = radia.ObjCnt([h, bkg])
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 1000, 0)

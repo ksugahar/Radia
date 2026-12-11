@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Analytical Solution Comparison for Quadrupole Field with ObjBckg
+Analytical Solution Comparison for Quadrupole Field with BackgroundField
 
 Tests magnetizable cube (approximating sphere) in quadrupole background field.
 Compares Radia numerical solution with analytical quadrupole field
@@ -55,7 +55,7 @@ def quadrupole_field(pos):
 	Bz = 0.0
 	return [Bx, By, Bz]
 
-bckg_cf = radia.ObjBckg(quadrupole_field)
+bckg_cf = radia.BackgroundField(quadrupole_field)
 print("  Quadrupole field created: Bx = g*y, By = g*x")
 
 # Container with cube and background field
@@ -210,7 +210,7 @@ print("\n" + "=" * 80)
 print("Summary")
 print("=" * 80)
 
-print("\n1. ObjBckg successfully implements quadrupole background field")
+print("\n1. BackgroundField successfully implements quadrupole background field")
 print(f"2. Radia numerical solution compared with analytical quadrupole at {len(test_points)} points")
 print(f"3. Average error: {errors_arr.mean():.4f}%")
 print(f"4. Far-field agreement (r>=50mm): {far_field_mean:.4f}%")

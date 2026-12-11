@@ -503,7 +503,7 @@ The conversion strategy is:
     (small triangle treated as a planar current loop with effective
     moment J_s * dS).
   - For each face, the rho_m = mu_0 n . H contribution is registered
-    as a radia.ObjBckg point source with the appropriate analytical
+    as a radia.BackgroundField point source with the appropriate analytical
     monopole potential 1/(4 pi R).  In Radia's current API the
     monopole source is approximated as an ObjRecMag of vanishing
     thickness with M chosen to reproduce the field of a 1/(4 pi R)

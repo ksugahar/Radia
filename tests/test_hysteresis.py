@@ -174,7 +174,7 @@ class TestPlaySolverIntegration:
         mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.02], [0, 0, 0])
         radia.MatApl(mag, mat)
 
-        bkg = radia.ObjBckg(lambda p: [0, 0, 0.1])
+        bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])
         container = radia.ObjCnt([mag, bkg])
 
         with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):

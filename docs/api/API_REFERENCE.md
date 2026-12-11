@@ -56,7 +56,7 @@ iron = soft_iron_box(
     nsub=5,
 )
 
-ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
+ext = radia.BackgroundField(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
 grp = radia.ObjCnt([iron, ext])
 with ng.TaskManager():
     result = radia.Solve(grp)
@@ -282,11 +282,11 @@ vertices = [[0,0,0], [1,0,0], [0.5,0.866,0], [0,0,1], [1,0,1], [0.5,0.866,1]]
 wedge = radia.Prism(vertices, [0, 0, 1e6])
 ```
 
-### ObjBckg - Background Field (Callback)
+### BackgroundField - Background Field (Callback)
 
 ```python
-field_src = radia.ObjBckg(lambda p: [Bx, By, Bz])  # Uniform field
-field_src = radia.ObjBckg(callback_function)        # Non-uniform field
+field_src = radia.BackgroundField(lambda p: [Bx, By, Bz])  # Uniform field
+field_src = radia.BackgroundField(callback_function)        # Non-uniform field
 ```
 
 The callback function receives a point `[x, y, z]` in current units and returns `[Bx, By, Bz]` in Tesla.
@@ -295,7 +295,7 @@ The callback function receives a point `[x, y, z]` in current units and returns 
 ```python
 MU_0 = 4 * np.pi * 1e-7
 H_ext = 50000  # A/m
-ext = radia.ObjBckg(lambda p: [0, 0, MU_0 * H_ext])  # B = mu_0 * H in Tesla
+ext = radia.BackgroundField(lambda p: [0, 0, MU_0 * H_ext])  # B = mu_0 * H in Tesla
 ```
 
 **Non-uniform Background Field** (e.g., quadrupole):
@@ -305,7 +305,7 @@ def quadrupole_field(point):
     G = 10.0  # T/m gradient
     return [G * y, G * x, 0]
 
-ext = radia.ObjBckg(quadrupole_field)
+ext = radia.BackgroundField(quadrupole_field)
 ```
 
 **IMPORTANT**: The callback returns **B field in Tesla**, NOT H field in A/m.

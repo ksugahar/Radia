@@ -2,7 +2,7 @@
 Biot-Savart field computation.
 
 Two APIs:
-  1. Point evaluation (PEEC coupling, ObjBckg callbacks):
+  1. Point evaluation (PEEC coupling, BackgroundField callbacks):
      h_filament(p1, p2, obs) -> H [A/m] at a single point (analytical, exact)
 
   2. CoefficientFunction (FEM source, IH coil field):
