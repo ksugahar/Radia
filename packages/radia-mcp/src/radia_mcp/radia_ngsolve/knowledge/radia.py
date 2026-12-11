@@ -279,7 +279,7 @@ method is dense LU (`0`).
 
 | Model | Entry point | Controls |
 |-------|-------------|----------|
-| Mesh-backed soft iron | `radia.Solve(system)` or `radia.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
+| Mesh-backed soft iron | `radia.Solve(iron, sources=[source])` or `radia.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
 | Repeated HDiv geometry | `radia.Solve(iron, ...)` | same named controls plus operator reuse |
 | Legacy C++ relaxation object | `radia.Solve(obj, tol, max_iter, 0)` | dense LU only |
 
@@ -292,16 +292,16 @@ available inside owning HDiv/PEEC/BEM operator routes; it is not a public
 ```python
 import ngsolve as ng
 import radia
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
-iron = soft_iron_box(
-    center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
-    mu_r=1000.0, nsub=4,
+iron_mesh = MakeStructured3DMesh(
+    hexes=True, nx=4, ny=4, nz=4,
+    mapping=lambda x, y, z: (0.02 * (x - 0.5), 0.02 * (y - 0.5), 0.02 * (z - 0.5)),
 )
+iron = radia.SoftIron(iron_mesh, mu_r=1000.0)
 source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.1])
-system = radia.Compound([iron, source])
 with ng.TaskManager():
-    result = radia.Solve(system)
+    result = radia.Solve(iron, sources=[source])
 ```
 
 ## Advanced Solver Configuration
@@ -2310,17 +2310,17 @@ Soft iron in an externally applied field.  Classic magnetization problem.
 ```python
 import ngsolve as ng
 import radia
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
-iron = soft_iron_box(
-    center=(0.0, 0.0, 0.0), size=(0.02, 0.02, 0.02),
-    mu_r=1000.0, nsub=3,
+iron_mesh = MakeStructured3DMesh(
+    hexes=True, nx=3, ny=3, nz=3,
+    mapping=lambda x, y, z: (0.02 * (x - 0.5), 0.02 * (y - 0.5), 0.02 * (z - 0.5)),
 )
+iron = radia.SoftIron(iron_mesh, mu_r=1000.0)
 source = radia.BackgroundField(lambda p: [0.0, 0.0, 0.25])
-system = radia.Compound([iron, source])
 with ng.TaskManager():
-    result = radia.Solve(system)
-B = radia.Field(system, "b", [0.0, 0.0, 0.02])
+    result = radia.Solve(iron, sources=[source])
+B = radia.Field(iron, "b", [0.0, 0.0, 0.02])
 ```
 
 The HDiv order and mesh, not an old relaxation method number, determine the

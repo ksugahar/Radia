@@ -24,7 +24,7 @@ Rotating Magnet with Copper Plate Eddy Current (Transient Analysis - T-Omega Met
 - 導電率: sigma = 5.8x10⁷ S/m
 
 実装方式:
-- RadiaFieldの座標変換機能（origin, u_axis, v_axis, w_axis）で回転・並進
+- FieldCoefficientの座標変換機能（origin, u_axis, v_axis, w_axis）で回転・並進
 - T-Omega法による渦電流計算
 - 過渡解析: 各タイムステップで外部磁場の変化により渦電流が誘導される
 - 【修正前版】分離形式の定式化とBDDC+CGソルバー
@@ -332,7 +332,7 @@ print(f"  行列アセンブル完了、BDDC前処理器構築完了")
 # ========================================================================
 print("\n[Step 2] 時間ステップループ開始（T-Omega法による渦電流計算）...")
 print(f"  評価領域: 3次元立方体空気領域 + 銅板")
-print(f"  方式: RadiaField座標変換 + T-Omega法（BDDC+CG法）")
+print(f"  方式: FieldCoefficient座標変換 + T-Omega法（BDDC+CG法）")
 print(f"  - 毎ステップで磁石を削除・再作成して変換を適用")
 print("-" * 80)
 
@@ -377,7 +377,7 @@ for step in range(0, time_steps + 1):  # 0から180まで
 	                                v_axis=v_axis,
 	                                w_axis=w_axis)
 
-	mem_after_cf = print_memory("RadiaField作成後")
+	mem_after_cf = print_memory("FieldCoefficient作成後")
 
 	# ------------------------------------------------------------------
 	# 2.2: 外部磁場をGridFunctionに投影（T-Omega法用）

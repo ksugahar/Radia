@@ -365,7 +365,7 @@ for step in range(time_steps + 1):
     sin_theta = np.sin(theta)
 
     # 磁石を原点で作成（初期磁化方向: Y方向）
-    # ObjHexahedronを使用（ベクトルポテンシャルA対応）
+    # Hexahedronを使用（ベクトルポテンシャルA対応）
     half_size = magnet_size / 2
     vertices_origin = [
         [-half_size, -half_size, -half_size],  # vertex 1
@@ -379,17 +379,17 @@ for step in range(time_steps + 1):
     ]
     magnet = radia.Hexahedron(vertices_origin, [0, M, 0])
 
-    # RadiaFieldの座標変換パラメータ（T-Omega法のline 449-452と同じ）
+    # FieldCoefficientの座標変換パラメータ（T-Omega法のline 449-452と同じ）
     origin = [x_pos, y_fixed, z_fixed]  # 並進
     u_axis = [cos_theta, sin_theta, 0]   # 回転後のX軸
     v_axis = [-sin_theta, cos_theta, 0]  # 回転後のY軸
     w_axis = [0, 0, 1]                    # 回転後のZ軸（変化なし）
 
     # ------------------------------------------------------------------
-    # 3.3: RadiaFieldで外部ベクトルポテンシャルA_extを取得
+    # 3.3: FieldCoefficientで外部ベクトルポテンシャルA_extを取得
     # ------------------------------------------------------------------
 
-    # T-Omega法のline 455-459と同じパターンでRadiaField作成
+    # T-Omega法のline 455-459と同じパターンでFieldCoefficient作成
     A_cf = radia.FieldCoefficient(magnet, 'a',
                                     origin=origin,
                                     u_axis=u_axis,
@@ -404,7 +404,7 @@ for step in range(time_steps + 1):
     # 重要: A-Phi法で直接使用するため、CoefficientFunctionを保持
     A_ext_cf = A_cf
 
-    # ★修正: 外部磁場BもRadiaFieldから直接取得（T-Omega法と同様）
+    # ★修正: 外部磁場BもFieldCoefficientから直接取得（T-Omega法と同様）
     # curl(A_ext)ではなく、Radiaから直接Bを取得することで数値微分誤差を回避
     B_ext_cf = radia.FieldCoefficient(magnet, 'b',
                                         origin=origin,
@@ -421,7 +421,7 @@ for step in range(time_steps + 1):
             test_point_world = [x_pos, y_fixed + 0.002, z_fixed - 0.002]  # 磁石の少し上方 (m)
             mip_center = mesh(test_point_world[0], test_point_world[1], test_point_world[2])
 
-            # radia.RadiaField経由で取得（変換を適用した座標系）
+            # radia.FieldCoefficient経由で取得（変換を適用した座標系）
             A_ext_val = gfA_ext(mip_center)
             print(f"  [NGSolve] A_ext: ({A_ext_val[0]:.6e}, {A_ext_val[1]:.6e}, {A_ext_val[2]:.6e})")
 
@@ -533,7 +533,7 @@ for step in range(time_steps + 1):
             curl_B_df.to_csv(curl_B_csv, index=False)
             print(f"  [出力] curl(A) vs B 比較CSV: {curl_B_csv}")
 
-    mem_after_cf = print_memory("RadiaField作成後")
+    mem_after_cf = print_memory("FieldCoefficient作成後")
 
     # ------------------------------------------------------------------
     # 3.3: A-Φ法による渦電流計算（一様磁場コード準拠）
@@ -678,7 +678,7 @@ for step in range(time_steps + 1):
     # Φは電気スカラーポテンシャルであり、磁場には寄与しない
     # grad(Φ)を含めていたのは根本的な誤り
     B_internal = curl(gfA)  # <- grad(gfPhi)を削除
-    # ★修正: 外部磁場はRadiaFieldから直接取得（curl(A_ext)ではなく）
+    # ★修正: 外部磁場はFieldCoefficientから直接取得（curl(A_ext)ではなく）
     # これによりT-Omega法と同じ外部磁場を使用し、数値微分誤差を回避
     B_ext = gfB_ext  # Radiaから直接取得した外部磁場
     # 全磁束密度: B_total = B_internal + B_ext

@@ -43,22 +43,20 @@ Complete reference for Radia Python API.
 import radia
 import numpy as np
 import ngsolve as ng
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
 
 MU_0 = 4 * np.pi * 1e-7
 cube_size = 1.0
-iron = soft_iron_box(
-    center=(0.0, 0.0, 0.0),
-    size=(cube_size, cube_size, cube_size),
-    mu_r=1000.0,
-    nsub=5,
+iron_mesh = MakeStructured3DMesh(
+    hexes=True, nx=5, ny=5, nz=5,
+    mapping=lambda x, y, z: (cube_size * (x - 0.5), cube_size * (y - 0.5), cube_size * (z - 0.5)),
 )
+iron = radia.SoftIron(iron_mesh, mu_r=1000.0)
 
 ext = radia.BackgroundField(lambda p: [0, 0, MU_0 * 50000])  # B field in Tesla
-grp = radia.Compound([iron, ext])
 with ng.TaskManager():
-    result = radia.Solve(grp)
+    result = radia.Solve(iron, sources=[ext])
 ```
 
 ### Netgen Mesh Example (HDiv-VIM Workflow)
@@ -96,7 +94,7 @@ The following APIs have been removed from Radia. Calling them will raise an erro
 | `FldUnits()` | — | None needed | Radia always uses meters. No configuration needed. |
 | `RlxPre()`, `RlxMan()`, `RlxAuto()` | — | `radia.Solve(obj, prec, maxiter, method)` | Unified solver API |
 | `RlxUpdSrc()`, `SetRelaxSubInterval()` | — | `radia.Solve()` | Unified solver API |
-| `TrfMlt()`, `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `radia.Solve(image=...)` / `radia.InteractionMatrix(image=...)` | Unified image symmetry parameter |
+| `SetIMASymmetry()`, `BuildIMAMatrix()`, `PreRelax()`, `Image()` | 2026-01-31 | `radia.Solve(image=...)` / `radia.InteractionMatrix(image=...)` | Unified image symmetry parameter |
 | `CndLoop`, `CndRecBlock`, `CndLoopFromHelix`, `CplMagCreate`, `CplMagSolve`, `CplMagSetFrequency`, `CndHexahedron`, `CndWire`, `CndSpiral`, `MatSIBC` | 2026-02-13 | `PEECBuilder`; HDiv-VIM / reduced FEM for magnetic cores | Legacy PEEC conductor API |
 | `ObjDrwVTK()`, `exportGeometryToVTK()` | — | NGSolve WebGUI / `GmshPostExport` | Old VTK visualization removed |
 | `ObjDivMag()`, `ObjDivMagPln()`, `ObjCutMag()` | — | Netgen / Cubit | Mesh operations use external tools |
@@ -409,7 +407,7 @@ Formula: `M = ms1*tanh(ksi1*H/ms1) + ms2*tanh(ksi2*H/ms2) + ms3*tanh(ksi3*H/ms3)
 mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 ```
 
-### MatApl - Apply Material
+### Assign a Material
 
 ```python
 obj.mat = material
@@ -1544,7 +1542,7 @@ IMA exploits mirror symmetry to reduce problem size. The `image=` parameter is
 supported by the current HDiv-VIM route and by the retained LU interaction-matrix
 route through `radia.Solve()` and `radia.InteractionMatrix()`.
 
-**Note**: The old API (`TrfMlt`, `SetIMASymmetry`, `BuildIMAMatrix`, `PreRelax`, `Image`) has been
+**Note**: The old API (`SetIMASymmetry`, `BuildIMAMatrix`, `PreRelax`, `Image`) has been
 removed (2026-01-31). Use the unified `image=` parameter instead.
 
 ```python
@@ -1782,12 +1780,15 @@ pm = CuboidMagnet(
 bkg = radia.BackgroundField(pm)  # Uses pm.__call__() which returns get_B()
 
 # Create mesh-backed soft iron to solve
-from radia.vim import soft_iron_box
-iron = soft_iron_box(
-    center=(0.0, 0.0, 0.0), size=(0.04, 0.04, 0.02), mu_r=1000.0, nsub=4)
+from ngsolve.meshes import MakeStructured3DMesh
+iron_mesh = MakeStructured3DMesh(
+    hexes=True, nx=4, ny=4, nz=4,
+    mapping=lambda x, y, z: (0.04 * (x - 0.5), 0.04 * (y - 0.5), 0.02 * (z - 0.5)),
+)
+iron = radia.SoftIron(iron_mesh, mu_r=1000.0)
 
-grp = radia.Compound([iron, bkg])
-radia.Solve(grp)
+with ng.TaskManager():
+    radia.Solve(iron, sources=[bkg])
 ```
 
 ### Vector Potential Verification

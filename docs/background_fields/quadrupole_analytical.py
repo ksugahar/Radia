@@ -10,7 +10,7 @@ converted to H field internally.
 import numpy as np
 import ngsolve as ng
 import radia
-from radia.vim import soft_iron_box
+from ngsolve.meshes import MakeStructured3DMesh
 
 mm = 1e-3  # 1 mm in meters
 
@@ -64,12 +64,14 @@ print("-" * 70)
 
 # Small cube at center: 10mm cube centered at origin
 size = 10.0 * mm
-cube = soft_iron_box(
-	center=(0.0, 0.0, 0.0), size=(size, size, size), mu_r=1000.0, nsub=2)
+cube_mesh = MakeStructured3DMesh(
+    hexes=True, nx=2, ny=2, nz=2,
+    mapping=lambda x, y, z: (size * (x - 0.5), size * (y - 0.5), size * (z - 0.5)),
+)
+cube = radia.SoftIron(cube_mesh, mu_r=1000.0)
 print(f"  Created {size/mm:.0f}x{size/mm:.0f}x{size/mm:.0f} mm HDiv-VIM soft-iron cube")
 
 # Create container with cube and background field
-container = radia.Compound([cube, bckg_cf])
 print("  Container created with cube + BackgroundField")
 
 # ============================================================================
@@ -81,7 +83,7 @@ print("-" * 70)
 
 print("  Solving...")
 with ng.TaskManager():
-	solve_result = radia.Solve(container)
+	solve_result = radia.Solve(cube, sources=[bckg_cf])
 n_iter = int(solve_result['iters'])
 print(f"  Solve result: HDiv-VIM iterations={n_iter}")
 print("  [OK] Solution converged (the HDiv-VIM solver fails loudly otherwise)")
@@ -115,8 +117,8 @@ print("-" * 160)
 
 for pt in test_points:
 	# Get Radia fields
-	B_radia = radia.Field(container, 'b', pt)
-	H_radia = radia.Field(container, 'h', pt)
+	B_radia = radia.Field(cube, 'b', pt)
+	H_radia = radia.Field(cube, 'h', pt)
 
 	# Analytical quadrupole field (background only, ignoring stray field from cube)
 	# Positions already in meters (Radia always uses meters)
@@ -161,8 +163,8 @@ bh_test_points = [
 
 all_ok = True
 for pt in bh_test_points:
-	B = radia.Field(container, 'b', pt)
-	H = radia.Field(container, 'h', pt)
+	B = radia.Field(cube, 'b', pt)
+	H = radia.Field(cube, 'h', pt)
 	pt_mm_str = str([round(p/mm) for p in pt])
 
 	print(f"\n  At {pt_mm_str} mm:")
