@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+import radia
 import radia.vim as vim
 
 

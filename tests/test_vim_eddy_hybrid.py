@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pytest
 
+import radia
 import radia.vim as vim
 import radia.vim._eddy_hybrid as eddy_hybrid
 
