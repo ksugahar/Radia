@@ -109,7 +109,7 @@ def _build_coil_L(L):
              .add_straight(straight)
              .add_arc(radius=COIL_R, arc_angle=180))
     lower = upper.mirror("xy")
-    return radia.ObjCnt(upper.to_radia() + lower.to_radia())
+    return radia.Compound(upper.to_radia() + lower.to_radia())
 
 
 def _solve_field(L, mu_r=1000.0, order=2, maxh_air=0.05, maxh_iron=0.025):

@@ -88,8 +88,6 @@ def main():
 	# Calculate magnetic field at test points
 	calculate_field_at_test_points(coil)
 
-	# Cleanup
-	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("VISUALIZATION COMPLETE")

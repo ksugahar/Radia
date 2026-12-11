@@ -90,8 +90,6 @@ if __name__ == '__main__':
 	print(f"  Cross-section: {params['cross_section']['width']/mm:.0f}x{params['cross_section']['height']/mm:.0f} mm")
 	print(f"  Segments: {params['num_segments']}")
 
-	# Cleanup
-	radia.UtiDelAll()
 
 	print("\n" + "=" * 70)
 	print("[OK] Coil model test complete")
