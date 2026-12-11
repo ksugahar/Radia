@@ -384,7 +384,8 @@ def solve_h1_hcurl_mixed_reference(mesh: ng.Mesh) -> dict[str, object]:
         intorder=3,
         kernel_epsilon=0.002,
         coupling_kernel_epsilon=0.002,
-        interaction=vim_api.HACApKSampledLaplaceInteraction(
+        interaction=vim_api.HACApKSampledInteraction(
+            dimension=3,
             mu=4.0e-7 * np.pi,
             kernel_epsilon=0.002,
             cross_only=False,
