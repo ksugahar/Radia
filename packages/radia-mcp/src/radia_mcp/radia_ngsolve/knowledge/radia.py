@@ -216,7 +216,7 @@ core.mat = mat
 ```python
 from radia.hysteresis_io import hys_to_play_radia
 
-# One-step from JMAG .hys file
+# One-step from a .hys hysteresis file
 K, eta, f_k_tables = hys_to_play_radia('material.hys', K=20)
 mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 iron.mat = mat
@@ -2394,7 +2394,7 @@ evaluation are separate from the spatial field solve.
 | One history on one mesh | `radia.SolveHysteresis(mesh, h_steps, ...)` |
 | Continuation and geometry reuse | `radia.SolveHysteresis(iron, ...)` |
 | Material object | `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` |
-| JMAG / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
+| `.hys` / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
 
 ```python
 import ngsolve as ng
