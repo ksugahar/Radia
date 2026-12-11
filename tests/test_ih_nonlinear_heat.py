@@ -236,7 +236,7 @@ def test_heat_increment_rejects_inaccurate_inverse_at_small_load(load):
     f += load*v*dx
     f.Assemble()
     inv = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
-    delta, residual = iht.checked_heat_increment(a.mat, inv, f.vec, fes.FreeDofs())
+    delta, residual = iht._checked_heat_increment(a.mat, inv, f.vec, fes.FreeDofs())
     assert residual <= 1e-6
     true = f.vec.CreateVector()
     true.data = f.vec - a.mat*delta
@@ -244,5 +244,5 @@ def test_heat_increment_rejects_inaccurate_inverse_at_small_load(load):
     assert np.linalg.norm(true.FV().NumPy()[free]) <= 1e-6*np.linalg.norm(f.vec.FV().NumPy()[free])
     before = f.vec.FV().NumPy().copy()
     with pytest.raises(RuntimeError, match="true relative residual"):
-        iht.checked_heat_increment(a.mat, 0.99*inv, f.vec, fes.FreeDofs())
+        iht._checked_heat_increment(a.mat, 0.99*inv, f.vec, fes.FreeDofs())
     np.testing.assert_array_equal(f.vec.FV().NumPy(), before)

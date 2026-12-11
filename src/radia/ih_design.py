@@ -326,7 +326,7 @@ class IHDesignSpec:
             warnings.warn(note, UserWarning, stacklevel=2)
         return tuple(notes)
 
-    def impedance_model_cli(self) -> str:
+    def _impedance_model_cli(self) -> str:
         if self.impedance_model == "Linear SIBC":
             return "sibc"
         if self.impedance_model.startswith("Nonlinear ESIM"):
@@ -370,13 +370,13 @@ class IHDesignSpec:
             })
             if (
                 self.method in (METHOD_PEEC_BEM, METHOD_BEMA_BEM)
-                and self.impedance_model_cli() == "sibc"
+                and self._impedance_model_cli() == "sibc"
                 and self.fes_order == 1
             ):
                 # calc_inductance weak path only (strong / FEM-Kelvin /
                 # FEM-full do not take this flag; ESIM and P2 cannot apply it).
                 fields.add("wp_loop_dof")
-            if self.impedance_model_cli() == "esim":
+            if self._impedance_model_cli() == "esim":
                 fields.update({
                     "bh_file", "esim_max_iter", "esim_per_panel",
                     "esim_cell_max_iter", "esim_cell_mesh_tol", "esim_cell_max_nodes",
@@ -444,7 +444,7 @@ class IHDesignSpec:
             need(self.coil_vol, "Coil .vol")
         if self.method in WORKPIECE_METHODS:
             need(self.wp_vol, "Workpiece .vol")
-        if self.impedance_model_cli() == "esim" and self.method not in THERMAL_METHODS:
+        if self._impedance_model_cli() == "esim" and self.method not in THERMAL_METHODS:
             need(self.bh_file, "BH file")
         if self.method in THERMAL_METHODS and self.heat_source == HEAT_SRC_SPATIAL:
             need(self.qsurf_sol, "qsurf .sol")
@@ -593,7 +593,7 @@ class IHDesignSpec:
             "--sigma", self.wp_sigma,
             "--half-thickness", self.half_thickness,
             "--mu-r", self.mu_r,
-            "--impedance-model", self.impedance_model_cli(),
+            "--impedance-model", self._impedance_model_cli(),
             "--h1-order", str(self.fes_order),
             "--msh-output", msh_output(vol_path, "_peec_bem"),
             "--output", json_output(vol_path, "_peec_bem"),
@@ -619,7 +619,7 @@ class IHDesignSpec:
         magnetic-energy term and P_wp is self-consistent.  Requires a BEM-A
         coil .vol (source/sink labels) -- no PEEC, no ESIM.
         """
-        if self.impedance_model_cli() != "sibc":
+        if self._impedance_model_cli() != "sibc":
             raise ValueError(
                 "BEM strong coupling supports only Linear SIBC; "
                 "Nonlinear ESIM cannot be substituted by the linear model."
@@ -664,7 +664,7 @@ class IHDesignSpec:
             "--material", "custom",
             "--sigma", self.wp_sigma,
             "--mu-r", self.mu_r,
-            "--impedance", self.impedance_model_cli(),
+            "--impedance", self._impedance_model_cli(),
             "--formulation", "total",
             "--current", self.current,
             "--half-thickness", self.half_thickness,
@@ -703,7 +703,7 @@ class IHDesignSpec:
             "--source-bnd", "source",
             "--sink-bnd", "sink",
             "--coil-mat", "coil",
-            "--impedance-model", self.impedance_model_cli(),
+            "--impedance-model", self._impedance_model_cli(),
             "--require-kelvin",
             "--msh-output", msh_output(vol_path, "_fem_full"),
             "--output", json_output(vol_path, "_fem_full"),
@@ -718,7 +718,7 @@ class IHDesignSpec:
         include_anderson: bool,
         kelvin: bool,
     ) -> None:
-        if self.impedance_model_cli() != "esim":
+        if self._impedance_model_cli() != "esim":
             return
         if not self.bh_file:
             raise ValueError(
@@ -748,7 +748,7 @@ class IHDesignSpec:
             return MESH_TYPE_3D
         return self.thermal_mesh_type
 
-    def resolved_thermal_fes_order(self) -> int:
+    def _resolved_thermal_fes_order(self) -> int:
         """Return the explicit or method-specific thermal H1 order."""
         mesh_type = self._thermal_mesh_type_for_method()
         if self.thermal_fes_order is None:
@@ -776,7 +776,7 @@ class IHDesignSpec:
 
         mesh_type = self._thermal_mesh_type_for_method()
         is_axisym = mesh_type == MESH_TYPE_AXISYM
-        thermal_fes_order = self.resolved_thermal_fes_order()
+        thermal_fes_order = self._resolved_thermal_fes_order()
         calc = "calc_heat_axisym.py" if is_axisym else "calc_heat.py"
         try:
             material_cli = THERMAL_PRESET_TO_CLI[self.thermal_material]

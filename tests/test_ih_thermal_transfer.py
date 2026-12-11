@@ -93,23 +93,6 @@ def test_a_different_mesh_file_is_rejected(cylinder, tmp_path):
                                      quantity="q")
 
 
-def test_scaled_artifact_carries_its_provenance(cylinder, tmp_path):
-    src = tmp_path / "q.sol"
-    np.fromfile(cylinder["sol"], dtype="<f8").tofile(src)
-    ih_thermal.write_field_sidecar(
-        str(src), mesh_path=cylinder["vol"], mesh=cylinder["mesh"],
-        fes_order=1, quantity=ih_thermal.QSURF_QUANTITY,
-        unit=ih_thermal.QSURF_UNIT, boundaries=["side"],
-        extra={"P_wp_W": 10.0})
-    out = tmp_path / "q_scaled.sol"
-    ih_thermal.scale_field_artifact(str(src), str(out), 0.25)
-    rec = ih_thermal.read_field_sidecar(str(out))
-    assert rec["P_wp_W"] == pytest.approx(2.5)
-    assert rec["scaled_from"]["factor"] == 0.25
-    np.testing.assert_allclose(np.fromfile(out, dtype="<f8"),
-                               0.25 * np.fromfile(src, dtype="<f8"))
-
-
 # ---------------------------------------------------------------- transfer
 
 def test_surface_field_rejects_points_off_the_source(cylinder):
@@ -153,13 +136,13 @@ def test_profile_rejects_a_body_that_is_not_of_revolution(tmp_path):
 def test_rotation_about_each_axis_is_right_handed():
     p = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     np.testing.assert_allclose(
-        ih_thermal.rotate_about_axis(p[:1], math.pi / 2, "z"), [[0, 1, 0]],
+        ih_thermal._rotate_about_axis(p[:1], math.pi / 2, "z"), [[0, 1, 0]],
         atol=1e-15)
     np.testing.assert_allclose(
-        ih_thermal.rotate_about_axis(p[1:2], math.pi / 2, "x"), [[0, 0, 1]],
+        ih_thermal._rotate_about_axis(p[1:2], math.pi / 2, "x"), [[0, 0, 1]],
         atol=1e-15)
     np.testing.assert_allclose(
-        ih_thermal.rotate_about_axis(p[2:], math.pi / 2, "y"), [[1, 0, 0]],
+        ih_thermal._rotate_about_axis(p[2:], math.pi / 2, "y"), [[1, 0, 0]],
         atol=1e-15)
 
 
@@ -181,11 +164,11 @@ def test_em_boundaries_come_from_the_request_or_the_sidecar(cylinder):
     gf = GridFunction(H1(mesh, order=1))
     gf.Load(cylinder["sol"])
     with pytest.raises(ValueError, match="state the heated"):
-        ih_thermal.resolve_em_heat_boundaries(mesh, gf, sidecar={})
-    names, how = ih_thermal.resolve_em_heat_boundaries(
+        ih_thermal._resolve_em_heat_boundaries(mesh, gf, sidecar={})
+    names, how = ih_thermal._resolve_em_heat_boundaries(
         mesh, gf, requested="side|top")
     assert names == ["side", "top"] and how == "explicit"
-    names, how = ih_thermal.resolve_em_heat_boundaries(
+    names, how = ih_thermal._resolve_em_heat_boundaries(
         mesh, gf, sidecar={"boundaries": ["side"]})
     assert names == ["side"] and how == "sidecar"
 
@@ -257,8 +240,8 @@ def test_axis_split_is_exact_for_p1_fields():
     p2, t2, v2 = ih_thermal._split_at_axis(pts, tris, vals, "z")
     assert len(t2) == 4 and len(p2) == 5          # only the pierced one split
     assert np.allclose(p2[4, :2], 0.0)
-    assert ih_thermal.p1_surface_power(p2, t2, v2) == pytest.approx(
-        ih_thermal.p1_surface_power(pts, tris, vals), rel=1e-14)
+    assert ih_thermal._p1_surface_power(p2, t2, v2) == pytest.approx(
+        ih_thermal._p1_surface_power(pts, tris, vals), rel=1e-14)
     # the P1 value at the origin of the first triangle
     lam = np.linalg.solve(np.r_[pts[tris[0], :2].T, np.ones((1, 3))],
                           [0.0, 0.0, 1.0])

@@ -161,7 +161,7 @@ def solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
     result["thermal_exposure"] = _exposure_on_workpiece(
         mesh, gfT, thresholds, workpiece, ih_thermal_post)
     if temperature_limit is not None:
-        result["temperature_limit"] = ih_thermal_post.limit_check(
+        result["temperature_limit"] = ih_thermal_post._limit_check(
             result["thermal_exposure"], temperature_limit)
     if depth_threshold is not None:
         names = [b for b in str(depth_boundaries).split("|") if b.strip()]

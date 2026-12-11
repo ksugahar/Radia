@@ -40,7 +40,7 @@ SIGMA_SB = 5.670374419e-8
 KELVIN = 273.15
 
 
-def checked_heat_increment(matrix, inverse, rhs, freedofs, *, reference_norm=0.0):
+def _checked_heat_increment(matrix, inverse, rhs, freedofs, *, reference_norm=0.0):
     """Solve a correction and check free-row true residual before any state update."""
     from ._residual_gate import check_true_residual
     delta = rhs.CreateVector()
@@ -138,9 +138,9 @@ class NonlinearHeatStepper:
         self.material = material
         self.bnd = boundaries
         self.convection_map_specified = boundaries.convection_map is not None
-        from .ih_heat_boundaries import normalize_convection_map
+        from .ih_heat_boundaries import _normalize_convection_map
 
-        self.convection_boundaries = normalize_convection_map(
+        self.convection_boundaries = _normalize_convection_map(
             boundaries.convection_map)
         if self.convection_map_specified and boundaries.convection:
             raise ValueError(
@@ -429,7 +429,7 @@ class NonlinearHeatStepper:
                 free = np.asarray(self.fes.FreeDofs(), dtype=bool)
                 reference_norm = float(np.linalg.norm(R.vec.FV().NumPy()[free]))
             try:
-                du, relative = checked_heat_increment(
+                du, relative = _checked_heat_increment(
                     J.mat, inv, R.vec, self.fes.FreeDofs(),
                     reference_norm=reference_norm)
             except RuntimeError:
