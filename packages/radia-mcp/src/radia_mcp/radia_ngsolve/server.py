@@ -1379,7 +1379,7 @@ def radia_usage(topic: str = "all") -> str:
             "solver"         - rad.Solve, SolverConfig, LU/BiCGSTAB/HACApK
             "field"          - rad.Field, batch evaluation, A field
             "removed_apis"   - Removed APIs reference (FldEnr/ObjDivMag/UtiDmp/...)
-            "ngsolve"        - FieldCoefficient CF, netgen_mesh_to_radia
+            "ngsolve"        - FieldCoefficient CF, radia.Compound.FromMesh
             "background"     - BackgroundField, Biot-Savart source
             "ima"            - Image Method of Analysis
             "best_practices" - lab best practices, incl. #11 storing

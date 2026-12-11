@@ -121,7 +121,6 @@ GMSH `.msh` is used only for visualization output (not as input to NGSolve).
 ```python
 from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 import radia
 
 # Cubit initialization
@@ -145,9 +144,8 @@ cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
 
 # Load in NGSolve -> Radia
 mesh = Mesh("core.vol")
-mag_obj = netgen_mesh_to_radia(mesh,
-                                material={'magnetization': [0, 0, 0]},
-                                units='m',
+mag_obj = radia.Compound.FromMesh(mesh,
+                                magnetization=[0, 0, 0],
                                 material_filter='core')
 
 # Apply material and solve
@@ -198,7 +196,6 @@ coil = radia.ArcCurrent([0, 0, 0], [0.0495, 0.0505],
 from ngsolve import Mesh  # matched NGSolve before cubit
 import cubit
 import numpy as np
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 import radia
 
 radia.UtiDelAll()
@@ -217,9 +214,7 @@ cubit.cmd('block 1 name "core"')
 cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
 
 mesh_core = Mesh("core.vol")
-core_obj = netgen_mesh_to_radia(mesh_core,
-                                 material={'magnetization': [0, 0, 0]},
-                                 units='m')
+core_obj = radia.Compound.FromMesh(mesh_core)
 mat_iron = radia.LinearMaterial(1000)
 radia.MatApl(core_obj, mat_iron)
 
@@ -630,7 +625,7 @@ GMSH is used **only** for visualization and post-processing:
 
 ```
 Magnetic materials (permanent magnets / iron cores):
-  CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
+  CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> radia.Compound.FromMesh()
 
 Conductors (coils / shields):
   Analytical: radia.ArcCurrent(), radia.RacetrackCoil(), radia.FilamentCurrent()

@@ -103,12 +103,11 @@ radia.MatApl(obj, mat)
 
 **Note:** 内部的には `TETRA_FACES = [[1,3,2], [1,2,4], [2,3,4], [3,1,4]]` が自動的に適用されます。
 
-**使用例 (netgen_mesh_to_radia で自動変換):**
+**使用例 (radia.Compound.FromMesh で自動変換):**
 
 ```python
 from netgen.occ import Box, Pnt, OCCGeometry
 from ngsolve import Mesh
-from netgen_mesh_import import netgen_mesh_to_radia
 import radia
 
 radia.UtiDelAll()
@@ -120,10 +119,9 @@ geo = OCCGeometry(cube)
 mesh = Mesh(geo.GenerateMesh(maxh=0.3))
 
 # Radia オブジェクトに変換
-radia_obj = netgen_mesh_to_radia(
+radia_obj = radia.Compound.FromMesh(
     mesh,
-    material={'magnetization': [0, 0, 0]},
-    units='m',
+    magnetization=[0, 0, 0],
     material_filter='magnetic'
 )
 

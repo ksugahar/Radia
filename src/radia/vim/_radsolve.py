@@ -53,7 +53,7 @@ def register_container(container, members):
 
 
 def _mesh_element_vertices(mesh, material_filter=None):
-    """Return volume-element vertices in the same order as ``netgen_mesh_to_radia(..., combine=False)``."""
+    """Return volume-element vertices in the same order as Compound.FromMesh."""
     from ngsolve import VOL
 
     if material_filter is None:
@@ -131,7 +131,6 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     HDiv coverage is added.  The per-element Tetrahedron / Hexahedron / Prism
     stores the written-back magnetization on the owning elements.
     """
-    from radia.netgen_mesh_import import netgen_mesh_to_radia
     if (mu_r is None) == (bh_table is None):
         raise ValueError("vim.MeshSoftIron: give exactly one of mu_r (linear) or bh_table (nonlinear)")
     vertices = _mesh_element_vertices(mesh, material_filter=material_filter)
@@ -147,9 +146,8 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     from ._capabilities import validate_hdiv_configuration
     validate_hdiv_configuration(
         mesh.dim, {len(element) for element in vertices}, order, mesh.GetCurveOrder())
-    handles = netgen_mesh_to_radia(mesh, material={'magnetization': [0.0, 0.0, 0.0]},
-                                   combine=False, verbose=verbose, material_filter=material_filter,
-                                   allow_hex=True, allow_wedge=True)
+    cont = radia.Compound.FromMesh(mesh, material_filter=material_filter)
+    handles = cont.members
     if len(vertices) != len(handles):
         raise RuntimeError(
             f"vim.MeshSoftIron: mesh import produced {len(handles)} Radia handles but "
@@ -159,7 +157,6 @@ def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, ve
     mat = radia.LinearMaterial(float(mu_r)) if mu_r is not None else radia.NonlinearMaterial(table=bh_table)
     for element in handles:
         element.mat = mat
-    cont = radia.Compound(handles)
     _DEMAG_REGISTRY[cont] = dict(mesh=mesh, mu_r=mu_r, bh_table=bh_table, order=order,
                                 handles=cont.members, vertices=vertices)
     return cont

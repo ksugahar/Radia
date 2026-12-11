@@ -661,12 +661,12 @@ the Maxwell stress tensor path is independent and unaffected.
 
 | Removed                 | Replacement                                            |
 |-------------------------|--------------------------------------------------------|
-| `radia.ObjDivMag(obj, k)` | Use external meshers: Cubit (`cubit_export_vol` / `radia.cubit_to_netgen`) or Netgen OCC -> `.vol` -> `netgen_mesh_to_radia`. |
+| `radia.ObjDivMag(obj, k)` | Use external meshers: Cubit (`cubit_export_vol` / `radia.cubit_to_netgen`) or Netgen OCC -> `.vol` -> `radia.Compound.FromMesh`. |
 | `radia.ObjDivMagPln(obj, planes)` | Same. Plane-based splits are mesh generation, not Radia's job. |
 | `radia.ObjCutMag(obj, plane)` | Same. |
 
 Why removed: Radia is no longer a mesh generator. All meshing goes through
-Cubit or Netgen; Radia consumes the resulting `.vol` via `netgen_mesh_to_radia`.
+Cubit or Netgen; Radia consumes the resulting `.vol` via `radia.Compound.FromMesh`.
 
 ## Serialization (Phase A/B, 2026-04-15 -- 04-16)
 
@@ -711,12 +711,6 @@ RADIA_MESH_IMPORT = """
 
 Convert Netgen/NGSolve meshes to Radia geometry objects.
 
-## Key Module
-
-```python
-from radia.netgen_mesh_import import netgen_mesh_to_radia
-```
-
 ## Supported Element Types
 
 | Element | Radia Object | DOF |
@@ -731,7 +725,6 @@ from radia.netgen_mesh_import import netgen_mesh_to_radia
 ```python
 import radia
 from ngsolve import *
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 
 radia.UtiDelAll()
 
@@ -741,10 +734,9 @@ box = Box(Pnt(-0.5, -0.5, -0.5), Pnt(0.5, 0.5, 0.5))
 mesh = Mesh(OCCGeometry(box).GenerateMesh(maxh=0.3))
 
 # Convert to Radia
-container = netgen_mesh_to_radia(
+container = radia.Compound.FromMesh(
     mesh,
-    material={'magnetization': [0, 0, 0]},
-    units='m',
+    magnetization=[0, 0, 0],
     material_filter='magnetic'
 )
 
@@ -756,12 +748,12 @@ radia.MatApl(container, mat)
 ## Cubit .vol Import (Recommended)
 
 ```python
+import radia
 from ngsolve import Mesh
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 
 # Load .vol exported from Cubit (cubit_to_netgen.build(order=N).Save("mesh.vol"))
 mesh = Mesh("mesh.vol")
-container = netgen_mesh_to_radia(mesh, material={'magnetization': [0, 0, 0]}, units='m')
+container = radia.Compound.FromMesh(mesh, magnetization=[0, 0, 0])
 ```
 
 ## NGSolve Magnetization -> Radia Open Boundary Field Evaluation
@@ -772,7 +764,7 @@ field evaluation using exact analytical formulas (NOT dipole approximation).
 
 Pipeline:
 ```
-NGSolve FEM Solve -> M per element -> netgen_mesh_to_radia() -> Radia objects -> radia.Field()
+NGSolve FEM Solve -> M per element -> radia.Compound.FromMesh() -> Radia objects -> radia.Field()
 ```
 
 IMPORTANT: Do NOT use dipole approximation (m=M*V). Register elements as proper
@@ -782,7 +774,6 @@ charge/surface current analytical formulas are exact for constant M per element.
 ```python
 import radia
 from ngsolve import *
-from radia.netgen_mesh_import import netgen_mesh_to_radia
 
 radia.UtiDelAll()
 
@@ -791,9 +782,9 @@ radia.UtiDelAll()
 # 2. Convert mesh to Radia objects with per-element magnetization
 def material_from_ngsolve(el_idx):
     M = get_element_magnetization(gf_M, mesh, el_idx)  # user function
-    return {'magnetization': M.tolist()}
+    return M.tolist()
 
-container = netgen_mesh_to_radia(mesh, material=material_from_ngsolve, units='m')
+container = radia.Compound.FromMesh(mesh, magnetization=material_from_ngsolve)
 # No Solve() needed - M is already known from NGSolve
 
 # 3. Evaluate field at arbitrary external points (exact analytical formulas)
@@ -803,7 +794,7 @@ B = radia.Field(container, 'b', [0, 0, 0.1])
 Why Radia objects, not dipoles:
 - Surface charge model is exact for constant M (zero approximation error)
 - No distance limitation (dipoles fail at r < 2 * element_size)
-- netgen_mesh_to_radia() already supports per-element material via callable
+- radia.Compound.FromMesh() already accepts a callable for per-element magnetization
 """
 
 RADIA_BEST_PRACTICES = """
@@ -862,7 +853,7 @@ ext = radia.BackgroundField([0, 0, B_value])
 - Radia and NGSolve share the same TaskManager (ngcore), so they coexist
   without thread conflicts.
 - Radia always uses meters (all coordinates in meters)
-- Use `netgen_mesh_to_radia()` for mesh conversion (not manual extraction)
+- Use `radia.Compound.FromMesh()` for mesh conversion (not manual extraction)
 
 ## 9. Convergence Checks
 
