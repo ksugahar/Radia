@@ -2008,6 +2008,12 @@
       ]
     },
     {
+      "pattern": "tools/__init__.py",
+      "owners": [
+        "radia"
+      ]
+    },
+    {
       "pattern": "tools/ci_ams_inputs.py",
       "owners": [
         "radia"
