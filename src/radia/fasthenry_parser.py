@@ -672,7 +672,7 @@ class FastHenryParser:
             elif block['type'] in ('triangle', 'quad'):
                 builder.add_panel(block['vertices'])
 
-    def build_shield_solvers(self):
+    def _build_shield_solvers(self):
         """Create ShieldBEMSIBC solver instances from parsed .shield blocks.
 
         Generates NGSolve mesh from OCC geometry and assembles BEM matrices.
@@ -856,18 +856,6 @@ class FastHenryParser:
 
         return builder
 
-    def build_magnetic_objects(self):
-        """
-        Reject FastHenry .magnetic conversion.
-
-        Magnetic cores are solved by the HDiv-VIM / reduced-FEM workflow,
-        not by the PEEC FastHenry parser.
-        """
-        raise NotImplementedError(
-            "FastHenry .magnetic conversion is unsupported. Use PEEC for "
-            "conductors/shields and HDiv-VIM / reduced FEM for magnetic cores."
-        )
-
     def solve(self, freqs=None, Zs_func=None, solver_method=0,
               solver_prec=0.0001, solver_maxiter=1000,
               use_ngsbem=False, ngsbem_options=None):
@@ -928,7 +916,7 @@ class FastHenryParser:
             # Shielded PEEC solve (BEM + SIBC)
             from radia.peec_shielded import ShieldedPEECSolver
 
-            shield_solvers = self.build_shield_solvers()
+            shield_solvers = self._build_shield_solvers()
             shield = shield_solvers[0]
             solver = ShieldedPEECSolver(topo, shield)
             Z_port = solver.frequency_sweep(freqs, Zs_func)

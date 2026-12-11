@@ -278,7 +278,7 @@ class PeriodicStepReuseSolver:
         self.steps_solved = 0
         self.last_relative_residual = math.nan
 
-    def shift_state(self, x_prev) -> np.ndarray:
+    def _shift_state(self, x_prev) -> np.ndarray:
         """Map previous-step DOF state onto the current pitch-shifted mesh."""
         x = _real_finite_vector(x_prev, self.n, "x_prev")
         return self.sign * x[self.perm]
@@ -292,7 +292,7 @@ class PeriodicStepReuseSolver:
         """
         b = _real_finite_vector(rhs, self.n, "rhs")
         if x_prev is not None:
-            b = b + (1.0 / self.dt) * (self.M @ self.shift_state(x_prev))
+            b = b + (1.0 / self.dt) * (self.M @ self._shift_state(x_prev))
         x_next = self._solve(b)
         residual = self.A @ x_next - b
         relative = float(np.linalg.norm(residual)) / residual_scale(float(np.linalg.norm(b)))
