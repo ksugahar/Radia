@@ -119,7 +119,7 @@ class SoftIron:
 
     def _field_planar(self, field_type, points, *, include_source=True):
         import numpy as np
-        from radia.planar_charges import charge_az, charge_field
+        from radia.planar_charges import _charge_az, _charge_field
 
         field = str(field_type).lower()
         coords = np.asarray(points, dtype=float)
@@ -132,14 +132,14 @@ class SoftIron:
         body = self.result.get("body")
         applied = self._planar_applied_field if include_source else (0.0, 0.0)
         if field == "a":
-            values = (charge_az(*self._planar_charge_cloud(), coords) if body is None
+            values = (_charge_az(*self._planar_charge_cloud(), coords) if body is None
                       else body.Az_at(coords, self.result["m"]))
             values = values + radia.MU0 * (applied[0] * coords[:, 1] - applied[1] * coords[:, 0])
             if include_source:
                 for source in self._planar_sources:
                     values += radia.Field(source, "a", coords)
         elif field in {"b", "bx", "by", "h", "hx", "hy"}:
-            demag = (charge_field(*self._planar_charge_cloud(), coords) if body is None
+            demag = (_charge_field(*self._planar_charge_cloud(), coords) if body is None
                      else body.H_at(coords, self.result["m"]))
             values = demag + applied
             if field[0] == "b":

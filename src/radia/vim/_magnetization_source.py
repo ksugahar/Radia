@@ -173,9 +173,9 @@ class MagnetizationSource:
         if self.mesh.dim == 2:
             if algorithm not in {"auto", "direct"}:
                 raise NotImplementedError("Planar magnetization supports direct field evaluation")
-            from radia.planar_charges import charge_field
+            from radia.planar_charges import _charge_field
 
-            return self._planar_field(charge_field, points)
+            return self._planar_field(_charge_field, points)
         points = np.ascontiguousarray(np.asarray(points, dtype=float).reshape(-1, 3))
         return np.asarray(self._field_evaluator.field(points, str(algorithm)), dtype=float) / (4.0*np.pi)
 
@@ -196,9 +196,9 @@ class MagnetizationSource:
             raise ValueError(f"Field points must have shape ({dimension},) or (N, {dimension})")
         coords = coords.reshape(-1, dimension)
         if dimension == 2 and selector in {"a", "az"}:
-            from radia.planar_charges import charge_az
+            from radia.planar_charges import _charge_az
 
-            values = self._planar_field(charge_az, coords)
+            values = self._planar_field(_charge_az, coords)
         elif selector and (selector == "h" or selector == "b"
                            or (len(selector) == 2 and selector[0] in "hb" and selector[1] in axes)):
             values = self.Field(coords, algorithm=algorithm)

@@ -334,7 +334,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     """The ``radia.Solve`` 2D dispatch target: single-region planar soft-iron demag solve.
 
     ``magnets`` is an optional list of SEPARATE-body PERMANENT MAGNETS [(pm_mesh, M_fixed), ...]
-    whose RIGID field (the shared planar_charges.magnet_field_cf) is added to the applied field before
+    whose RIGID field (the shared planar_charges._magnet_field_coefficient) is added to the applied field before
     the H(div) projection -- a hard PM does not demagnetize, so it is a one-way source (no iteration).
     Embedded-PM regions (design B, ``pm=``) are not yet wired here (they need a soft/hard partition of
     the PlanarDemagBody).
@@ -350,8 +350,8 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table "
                          "(nonlinear)")
     if magnets:
-        from radia.planar_charges import magnet_field_cf
-        H_ext = H_ext + magnet_field_cf(magnets)             # rigid PM source (design A), shared CF
+        from radia.planar_charges import _magnet_field_coefficient
+        H_ext = H_ext + _magnet_field_coefficient(magnets)             # rigid PM source (design A), shared CF
     body = PlanarDemagBody(
         mesh, order=order, eta=eta, cg_tol=cg_tol, cg_maxit=cg_maxit,
         image_masks=image_masks, image_signs=image_signs)
