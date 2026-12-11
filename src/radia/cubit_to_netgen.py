@@ -232,7 +232,7 @@ def query(cubit, kind, expression):
         raise
 
 
-def measure_periods(sid, surface):
+def _measure_periods(sid, surface):
     ranges = (surface.get_param_range_U(), surface.get_param_range_V())
     periods, diagnostics = [], []
     for axis in range(2):
@@ -335,7 +335,7 @@ def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_ma
             u_period, v_period, _ = SurfaceProperties(sid)
             periods = (u_period, v_period)
         else:
-            periods, _ = measure_periods(sid, surface)
+            periods, _ = _measure_periods(sid, surface)
         by_index[index] = (surface,periods)
         by_id[sid] = index
         uv = {n:surface.u_v_from_position(xyz[n]) for n in dict.fromkeys(n for face in faces for n in face)}

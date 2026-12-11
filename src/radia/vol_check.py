@@ -336,7 +336,7 @@ def _boundary_domain_ownership_from_text(text):
     }
 
 
-def check_vol_boundary_domain_ownership(vol_path):
+def _check_vol_boundary_domain_ownership(vol_path):
     """Audit raw ``.vol`` DomainIn/DomainOut coverage before solver use."""
     return _boundary_domain_ownership_from_text(_read_vol_text(vol_path))
 
@@ -739,7 +739,7 @@ def CheckMeshQuality(mesh_or_path, *, min_scaled_jacobian=1.0e-6,
         else mesh_or_path
     )
     return _measure_mesh_quality(
-        mesh, check_pyramid_runtime(mesh),
+        mesh, _check_pyramid_runtime(mesh),
         min_scaled_jacobian=min_scaled_jacobian, jacobian_tolerance=jacobian_tolerance,
         integration_order=integration_order, min_curve_order=min_curve_order,
         require_tetrahedra=require_tetrahedra, required_materials=required_materials,
@@ -952,7 +952,7 @@ def _measure_mesh_quality(mesh, curved_pyramid_map, *, min_scaled_jacobian=1.0e-
     }
 
 
-def check_pyramid_runtime(mesh):
+def _check_pyramid_runtime(mesh):
     """Fail unless this runtime evaluates every pyramid of ``mesh`` correctly.
 
     Mandatory for every check that measures the mesh, whether or not quality
@@ -975,7 +975,7 @@ def check_pyramid_runtime(mesh):
     }
     if not pyramid_numbers.size:
         return report
-    require_pyramid_netgen()
+    _require_pyramid_netgen()
     if int(mesh.GetCurveOrder()) <= 1:
         return report
     position_cf = ng.CoefficientFunction((ng.x, ng.y, ng.z))
@@ -998,7 +998,7 @@ def check_pyramid_runtime(mesh):
     return report
 
 
-def require_pyramid_netgen():
+def _require_pyramid_netgen():
     """Fail unless the Netgen runtime carries the pyramid apex clamp.
 
     Integrates one straight unit pyramid; the stock 6.2.2608 map is off by
@@ -1197,9 +1197,9 @@ def LoadCheckedMesh(
     mesh = Mesh(str(vol_file))
     boundary_domain_ownership = (
         _meridian_boundary_ownership(mesh) if mesh.dim == 2
-        else check_vol_boundary_domain_ownership(vol_file)
+        else _check_vol_boundary_domain_ownership(vol_file)
     )
-    pyramid_runtime = check_pyramid_runtime(mesh)
+    pyramid_runtime = _check_pyramid_runtime(mesh)
     labels = check_label_contract(
         mesh,
         contract=label_contract or None,
@@ -1414,7 +1414,7 @@ def LoadCheckedMesh(
     return mesh, result
 
 
-def print_table(results):
+def _print_table(results):
     """Print a human-readable summary of a ``LoadCheckedMesh`` report."""
     print(f"Mesh: {results['vol_file']}")
     print(f"Threshold: {results['threshold_pct']}%")
@@ -1657,7 +1657,7 @@ def main(argv=None):
     if args.format == "json":
         print(json.dumps(results, indent=2, ensure_ascii=False))
     else:
-        print_table(results)
+        _print_table(results)
     return 0 if results["passed"] else 1
 
 
