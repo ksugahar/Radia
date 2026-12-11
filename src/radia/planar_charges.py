@@ -24,6 +24,32 @@ import radia._radia_pybind as _rp
 from radia import MU0 as _MU0
 
 
+class Circle:
+    """An integration contour in the xy plane."""
+
+    def __init__(self, center, radius):
+        center = tuple(float(value) for value in center)
+        radius = float(radius)
+        if len(center) != 2 or not all(np.isfinite(center)):
+            raise ValueError("Circle center requires two finite coordinates")
+        if not np.isfinite(radius) or radius <= 0.0:
+            raise ValueError("Circle radius must be finite and positive")
+        self.center = center
+        self.radius = radius
+
+
+def _circle_stress(integrate, source, surface):
+    from radia.soft_iron import SoftIron
+    if not isinstance(surface, Circle):
+        raise NotImplementedError("Planar stress integration requires a Circle")
+    if not isinstance(source, SoftIron) or source._planar_material is None:
+        raise NotImplementedError("Circle stress integration requires planar linear SoftIron")
+    if source.result is None:
+        raise ValueError("Solve SoftIron before integrating Maxwell stress")
+    return integrate(source._mesh, source.result["M"], surface.radius,
+                     H_ext=source._planar_applied_field, center=surface.center)
+
+
 def _gauss01(n):
     x, w = np.polynomial.legendre.leggauss(n)
     return 0.5 * (x + 1.0), 0.5 * w          # nodes on [0,1], weights sum to 1
