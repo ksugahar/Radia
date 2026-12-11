@@ -77,7 +77,6 @@ def benchmark_large_grid(grid_size, z_plane, test_name):
 	end = time.perf_counter()
 
 	elapsed = end - start
-	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed

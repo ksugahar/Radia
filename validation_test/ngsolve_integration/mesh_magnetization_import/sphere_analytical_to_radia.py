@@ -128,7 +128,6 @@ with TaskManager():
     print("[Step 2] Creating Radia tetrahedral mesh")
     print("-" * 70)
 
-    radia.UtiDelAll()
 
     # Use netgen_mesh_import for correct mesh transfer
     radia_container = radia.Compound.FromMesh(mesh, magnetization=[0, 0, M_z], material_filter="magnetic")
@@ -272,5 +271,3 @@ with TaskManager():
     print("Results saved to: %s" % output_file)
     print()
     print("=" * 70)
-
-    radia.UtiDelAll()

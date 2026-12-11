@@ -167,7 +167,6 @@ magnet = radia.magnet_box(
 
 b_t = radia.Field(magnet, "b", [0.0, 0.0, 0.02])
 print(f"Bz [T] = {b_t[2]:.8f}")
-radia.UtiDelAll()
 ```
 
 ```text

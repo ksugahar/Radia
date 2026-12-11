@@ -55,7 +55,6 @@ def main():
     args = parser.parse_args()
 
     ng.SetNumThreads(args.threads)
-    radia.UtiDelAll()
     from radia.vim import _radsolve
     _radsolve.clear_registry()
     mesh = MakeStructured3DMesh(
@@ -125,7 +124,6 @@ def main():
     args.output.write_text(json.dumps(payload, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     print("saved:", args.output)
-    radia.UtiDelAll()
     _radsolve.clear_registry()
 
 

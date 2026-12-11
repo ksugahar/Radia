@@ -131,14 +131,12 @@ def _field_ngsolve(loops, signs, I, eval_vol, obs):
 def _field_radia(loops, signs, I, obs):
     """Engine 3: Radia C++ radia.FilamentCurrent + radia.Field (independent codebase)."""
     import radia
-    radia.UtiDelAll()
     objs = []
     for p, s in zip(loops, signs):
         pts = [[float(q[0]), float(q[1]), float(q[2])] for q in p]
         objs.append(radia.FilamentCurrent(pts, float(I * s)))
     cont = radia.Compound(objs)
     B = np.asarray(radia.Field(cont, "b", obs.tolist()), dtype=float).reshape(-1, 3)
-    radia.UtiDelAll()
     return B
 
 

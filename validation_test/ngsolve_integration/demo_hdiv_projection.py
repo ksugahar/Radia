@@ -58,7 +58,6 @@ print("=" * 70)
 print("\n[Step 1] Setting up Radia with meters")
 print("-" * 70)
 
-radia.UtiDelAll()
 print("  Unit system: meters (Radia always uses meters)")
 
 # ============================================================================
@@ -272,4 +271,3 @@ with TaskManager():
     print("=" * 70)
 
     # Cleanup
-    radia.UtiDelAll()

@@ -105,25 +105,17 @@ def coilbuilder_fields(
     evaluation_points[:, 2] += float(height_offset_m)
     builders = build_team28_coils(coil_current_A)
     owned_objects = []
-    container = None
-    try:
-        for builder in builders:
-            owned_objects.extend(
-                builder.to_radia(arc_max_segment_length=float(arc_max_segment_length_m))
-            )
-        container = radia.Compound(owned_objects)
-        vector_potential = np.asarray(
-            radia.Field(container, "a", evaluation_points.tolist()), dtype=float
+    for builder in builders:
+        owned_objects.extend(
+            builder.to_radia(arc_max_segment_length=float(arc_max_segment_length_m))
         )
-        flux_density = np.asarray(
-            radia.Field(container, "b", evaluation_points.tolist()), dtype=float
-        )
-    finally:
-        if container is not None:
-            radia.UtiDel(container)
-        else:
-            for obj in owned_objects:
-                radia.UtiDel(obj)
+    container = radia.Compound(owned_objects)
+    vector_potential = np.asarray(
+        radia.Field(container, "a", evaluation_points.tolist()), dtype=float
+    )
+    flux_density = np.asarray(
+        radia.Field(container, "b", evaluation_points.tolist()), dtype=float
+    )
     report = {
         "coil_count": len(builders),
         "source_object_count": len(owned_objects),

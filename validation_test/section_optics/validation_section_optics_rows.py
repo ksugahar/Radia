@@ -125,7 +125,6 @@ def main(argv=None):
     options = parser.parse_args(argv)
 
     started = time.perf_counter()
-    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     loops = coil_filaments()
     groups = [(np.stack((loop[:-1], loop[1:]), axis=1),
@@ -273,7 +272,6 @@ def main(argv=None):
                               encoding="utf-8")
     print(f"\nwrote {options.output.name}; total "
           f"{time.perf_counter()-started:.0f} s")
-    radia.UtiDelAll()
     failures = []
     if not (row_gate < ROW_GATE):
         failures.append(f"row gate {row_gate:.3e} >= {ROW_GATE:.0e}")

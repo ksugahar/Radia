@@ -206,27 +206,6 @@ def _normalize_demag_backend(name):
     raise ValueError("demag_backend must be 'hdiv' or 'auto'/None (got %r)" % (name,))
 
 
-if "ObjCnt" in globals():
-    _cpp_ObjCnt = globals()["ObjCnt"]
-
-    def ObjCnt(*args, **kwargs):   # noqa: F811  (record Python-built containers for safe HDiv lookup)
-        """Create a Radia container and record its direct members for HDiv-VIM dispatch.
-
-        The underlying C++ ObjCntStuf helper is not safe to probe on arbitrary non-container handles, so
-        the Solve wrapper uses this Python-side record when deciding whether a container includes a
-        SoftIron body.
-        """
-        h = _cpp_ObjCnt(*args, **kwargs)
-        members = args[0] if args else kwargs.get("objs", None)
-        if members is not None:
-            try:
-                from radia.vim import _radsolve
-                _radsolve.register_container(h, list(members))
-            except Exception:
-                pass
-        return h
-
-
 if "LinearMaterial" in globals():
     _cpp_LinearMaterial = LinearMaterial
 
@@ -425,22 +404,15 @@ if "SolverConfig" in globals():
             _cpp_SolverConfig(**kwargs)
 
 
-if "UtiDelAll" in globals():
-    _cpp_UtiDelAll = globals()["UtiDelAll"]
+from ._radia_pybind import _test_delete_registry_object, _test_reset_registry as _reset_native_registry
 
-    def _test_reset_registry(*args, **kwargs):
-        """Exercise the native reset and clear the registered solve state."""
-        try:
-            from radia.vim import _radsolve
-            _radsolve.clear_registry()
-        except Exception:
-            pass
-        return _cpp_UtiDelAll(*args, **kwargs)
 
-    UtiDelAll = _test_reset_registry
+def _test_reset_registry():
+    """Reset the native registry and its Python-owned solve state in tests."""
+    from .vim import _radsolve
 
-if "UtiDel" in globals():
-    _test_delete_registry_object = globals()["UtiDel"]
+    _radsolve.clear_registry()
+    _reset_native_registry()
 
 
 # Intent-based user-facing API (2-layer API; see CLAUDE.md "Reduce Proprietary API Surface").

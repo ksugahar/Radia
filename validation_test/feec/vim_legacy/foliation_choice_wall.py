@@ -142,7 +142,6 @@ def loop_field(axis, targets, R=RLOOP, I=ILOOP):
     sampled (all 3 components) at the field-match points.  Independent of the
     FE machinery (computed with Radia's own Biot-Savart)."""
     import radia
-    radia.UtiDelAll()
     th = np.linspace(0, 2 * math.pi, 48, endpoint=True)
     if axis == "z":
         pts = [[R * math.cos(a), R * math.sin(a), 0.0] for a in th]
@@ -153,7 +152,6 @@ def loop_field(axis, targets, R=RLOOP, I=ILOOP):
     for P in targets:
         B = radia.Field(loop, "b", list(P))
         out.extend([float(B[0]), float(B[1]), float(B[2])])
-    radia.UtiDelAll()
     return np.array(out)
 
 

@@ -45,7 +45,6 @@ print("="*70)
 # Set Radia units to meters
 
 # Create Radia magnet
-radia.UtiDelAll()
 n = 5  # 5x5x5 = 125 elements
 cube_size = 0.100
 elem_size = cube_size / n
@@ -198,6 +197,3 @@ with TaskManager():
     """)
 
     print("="*70)
-
-    radia.UtiDelAll()
-

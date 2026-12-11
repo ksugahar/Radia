@@ -32,24 +32,13 @@ from weakref import WeakKeyDictionary, ref
 import radia
 
 _DEMAG_REGISTRY = WeakKeyDictionary()
-_KNOWN_CONTAINER_MEMBERS = {}  # container handle -> member handles known to be safe for ObjCntStuf-free lookup
 _FIELD_SOLUTIONS = WeakKeyDictionary()
-_LEGACY_FIELD_SOLUTIONS = {}
 
 
 def clear_registry():
     """Drop all mesh<->container associations (call when Radia handles are invalidated)."""
     _DEMAG_REGISTRY.clear()
-    _KNOWN_CONTAINER_MEMBERS.clear()
     _FIELD_SOLUTIONS.clear()
-    _LEGACY_FIELD_SOLUTIONS.clear()
-
-
-def register_container(container, members):
-    """Record an ObjCnt built by the Python wrapper so HDiv dispatch can inspect it without calling
-    ObjCntStuf on arbitrary handles.  ObjCntStuf segfaults on non-container handles in some Radia builds,
-    so registry lookup must stay Python-side and conservative."""
-    _KNOWN_CONTAINER_MEMBERS[container] = list(members)
 
 
 def _mesh_element_vertices(mesh, material_filter=None):
@@ -81,41 +70,29 @@ def _mesh_element_vertices(mesh, material_filter=None):
 def _members(container):
     if isinstance(container, radia.Compound):
         return container.members
-    return _KNOWN_CONTAINER_MEMBERS.get(container, ())
+    return ()
 
 
 def _is_registered(owner):
     return isinstance(owner, radia.Object) and owner in _DEMAG_REGISTRY
 
 
-def _source_compound(sources):
-    if all(isinstance(source, radia.Object) for source in sources):
-        return radia.Compound(sources)
-    return radia.ObjCnt(sources)
-
-
 def _clear_field_solutions(registration):
-    for key in registration.pop("field_solution_keys", ()):
-        if isinstance(key, ref):
-            owner = key()
-            if owner is not None:
-                _FIELD_SOLUTIONS.pop(owner, None)
-        else:
-            _LEGACY_FIELD_SOLUTIONS.pop(key, None)
+    for reference in registration.pop("field_solution_keys", ()):
+        owner = reference()
+        if owner is not None:
+            _FIELD_SOLUTIONS.pop(owner, None)
 
 
 def _store_field_solution(owner, record):
-    if isinstance(owner, radia.Object):
-        _FIELD_SOLUTIONS[owner] = record
-        return ref(owner)
-    _LEGACY_FIELD_SOLUTIONS[owner] = record
-    return owner
+    _FIELD_SOLUTIONS[owner] = record
+    return ref(owner)
 
 
 def field_solution_for(owner):
     """Return the solved BDM1/BDM2 field record for an object."""
-    solutions = _FIELD_SOLUTIONS if isinstance(owner, radia.Object) else _LEGACY_FIELD_SOLUTIONS
-    return solutions.get(owner)
+    if isinstance(owner, radia.Object):
+        return _FIELD_SOLUTIONS.get(owner)
 
 
 def soft_iron_from_mesh(mesh, mu_r=None, bh_table=None, material_filter=None, verbose=False,
@@ -263,7 +240,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
 
     # applied field H_ext = the source members' H field (coils / BackgroundField), as an NGSolve CF
     if sources:
-        H_ext = radia.FieldCoefficient(_source_compound(sources), 'h')
+        H_ext = radia.FieldCoefficient(radia.Compound(sources), 'h')
     else:
         H_ext = ngsolve.CoefficientFunction((0.0, 0.0, 0.0))
     if applied_field is not None:
@@ -310,7 +287,7 @@ def dispatch(top, *solve_args, **solve_kwargs):
     if len(irons) != 1 or top is not irons[0]:
         source_object = None
         if sources:
-            source_object = sources[0] if len(sources) == 1 else _source_compound(sources)
+            source_object = sources[0] if len(sources) == 1 else radia.Compound(sources)
         record = {"results": tuple(body_results), "source_object": source_object}
         if len(body_results) == 1:
             record["result"] = body_results[0]

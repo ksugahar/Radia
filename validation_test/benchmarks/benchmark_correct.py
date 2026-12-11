@@ -75,7 +75,6 @@ def benchmark_batch_calculation(grid_size, test_name):
 	end = time.perf_counter()
 
 	elapsed = end - start
-	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed, len(points)
@@ -102,7 +101,6 @@ def benchmark_3d_volume(nx, ny, nz, test_name):
 	end = time.perf_counter()
 
 	elapsed = end - start
-	radia.UtiDelAll()
 
 	print(f"{test_name}: {elapsed:.4f}s ({len(points)} points)")
 	return elapsed, len(points)

@@ -106,7 +106,6 @@ import radia
 from fasthenry_parser import FastHenryParser
 from peec_topology import PEECCircuitSolver
 
-radia.UtiDelAll()
 
 # Single segment: same bus bar
 inp_text = f""".Units mm
@@ -159,7 +158,6 @@ print(f"  R_dc: {R_dc_fh[0]*1e6:.3f} uOhm")
 print(f"  Sweep DC:     {t_fh_dc_sweep*1e3:.1f} ms")
 print(f"  Sweep Dowell: {t_fh_dw_sweep*1e3:.1f} ms")
 
-radia.UtiDelAll()
 
 # ============================================================
 # C) Comparison at key frequencies
