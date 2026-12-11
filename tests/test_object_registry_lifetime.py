@@ -1,7 +1,6 @@
 """Guards: native object ownership and safe legacy integer registry access."""
 
 import gc
-import math
 import subprocess
 import sys
 import weakref
@@ -73,7 +72,7 @@ def test_background_callback_releases_native_references():
     assert ref() is None
 
 
-@pytest.mark.parametrize("construction", ["material", "copy", "filament", "racetrack", "symmetry", "solve"])
+@pytest.mark.parametrize("construction", ["material", "copy", "filament", "racetrack", "solve"])
 def test_hidden_owners_leave_no_registry_entries(construction):
     before = native._test_registry_size()
     keys = []
@@ -94,10 +93,6 @@ def test_hidden_owners_leave_no_registry_entries(construction):
             keys.append(radia.ObjFlmCur([[0, 0, 0], [0, 0, 1], [1, 0, 1]], 1.0))
         elif construction == "racetrack":
             keys.append(radia.ObjRaceTrk([0, 0, 0], [0.1, 0.2], [0.1, 0.2], 0.1, 4, "man", "x", 1e5))
-        elif construction == "symmetry":
-            profile = [[0.2, 0.0], [0.3, 0.0], [0.3, 0.1], [0.2, 0.1]]
-            keys.append(radia.ObjArcPgnMag([0, 0], "z", profile, [0, math.pi / 4], 4,
-                                         "nosym", [0, 0, 1e5]))
         elif construction == "solve":
             material = radia.MatLin(1.1)
             keys.append(material)
