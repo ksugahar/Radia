@@ -757,8 +757,8 @@ def _solve_coil_bem_a(args):
 # ======================================================================
 def _H_from_surface_J_complex(eval_pts, src_centroids, src_areas,
                               src_J_complex):
-    from radia.bem_sibc_solver import H_from_surface_J_complex
-    return H_from_surface_J_complex(
+    from radia.bem_sibc_solver import _H_from_surface_J_complex
+    return _H_from_surface_J_complex(
         eval_pts, src_centroids, src_areas, src_J_complex)
 
 
@@ -837,8 +837,8 @@ def _resolve_weak_loop_mode(args, wp_genus, basis_order):
 
 def _wp_genus_check(wp_mesh, tag="BEM"):
     """Classify the extracted surface; loop-mode support is resolved by the caller."""
-    from radia.bem_sibc_solver import surface_euler_characteristic
-    chi = surface_euler_characteristic(wp_mesh)
+    from radia.bem_sibc_solver import _surface_euler_characteristic
+    chi = _surface_euler_characteristic(wp_mesh)
     genus = (2 - chi) // 2
     if chi != 2:
         progress(tag, f"workpiece surface genus={genus} (Euler chi={chi}); "
@@ -872,14 +872,14 @@ def _coil_vector_potential(args, coil_data):
         return lambda points: A_from_filaments(
             points, coil_data["paths"], coil_data["I_fil"])
     if coil_data["source_type"] == "surface":
-        from radia.bem_sibc_solver import A_from_surface_J
+        from radia.bem_sibc_solver import _A_from_surface_J
 
         current = complex(args.current) * coil_data["coil_J_per_tri"]
 
         def evaluate(points):
             args_a = points, coil_data["coil_centroids"], coil_data["coil_areas"]
-            return (A_from_surface_J(*args_a, current.real)
-                    + 1j*A_from_surface_J(*args_a, current.imag))
+            return (_A_from_surface_J(*args_a, current.real)
+                    + 1j*_A_from_surface_J(*args_a, current.imag))
 
         return evaluate
     raise RuntimeError(f"unknown coil source_type {coil_data['source_type']!r}")

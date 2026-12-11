@@ -96,7 +96,7 @@ class PanelSurfaceImpedance:
         return coefficient
 
 
-def assemble_panel_impedance_stiffness(fes, impedance):
+def _assemble_panel_impedance_stiffness(fes, impedance):
     """K_Z[i,j] = integral Z_s grad_s(phi_i).grad_s(phi_j) dS.
 
     NGSolve owns mapped gradients and quadrature. This uses the same weighted

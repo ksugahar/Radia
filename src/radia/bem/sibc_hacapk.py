@@ -66,8 +66,8 @@ def extract_surface_curved(mesh, bnd_label=None, geom_order=2):
     else:
         target_idx = set(range(len(bnd_labels)))
 
-    # Reuse extract_surface for the corner topology
-    verts, tris, v_global = extract_surface(mesh, bnd_label=bnd_label)
+    # Reuse _extract_surface for the corner topology
+    verts, tris, v_global = _extract_surface(mesh, bnd_label=bnd_label)
     n_t = len(tris)
     tri_p2_nodes = np.zeros((n_t, 6, 3), dtype=np.float64)
 
@@ -96,7 +96,7 @@ def extract_surface_curved(mesh, bnd_label=None, geom_order=2):
     # and write the 6 P2 nodes into tri_p2_nodes[t].
     # NGSolve does NOT guarantee that el iteration order matches our
     # local tri ordering (which came from sorted vertex iteration in
-    # extract_surface).  Reconstruct the (sorted-vertex-set) -> tri-row
+    # _extract_surface).  Reconstruct the (sorted-vertex-set) -> tri-row
     # mapping so we can write into the right row.
     tris_set_to_row = {}
     for t_row in range(n_t):
@@ -276,7 +276,7 @@ def extract_surface_p2_lagrange(mesh, bnd_label=None, geom_order=2):
     return verts, tris, v_global, tri_p2_nodes, dofs_per_tri, n_dof, dof_coords
 
 
-def extract_surface(mesh, bnd_label=None):
+def _extract_surface(mesh, bnd_label=None):
     """Extract a flat-triangle surface from a NGSolve volume or surface
     mesh, restricted to one BND label (or all BND if label is None).
 
@@ -1034,7 +1034,7 @@ def dl_pair_singular_curved(p2_a, p2_b, tri_a, tri_b, n_q=8):
     raise ValueError(f"dl_pair_singular_curved: non-singular cls={cls}")
 
 
-def sl_pair_singular(verts, tri_a, tri_b, n_q=5):
+def _sl_pair_singular(verts, tri_a, tri_b, n_q=5):
     """Public Phase 1.2 entry: SL block for any singular pair.
 
     Dispatches to vertex / edge / identical handler.
@@ -1064,7 +1064,7 @@ def sl_pair_singular(verts, tri_a, tri_b, n_q=5):
         return _ss_common_edge_block(va, vb, shared_pairs, n_q=n_q)
     if cls == 'identical':
         return _ss_identical_block(va, vb, shared_pairs, n_q=n_q)
-    raise ValueError(f"sl_pair_singular called on non-singular pair: cls={cls}")
+    raise ValueError(f"_sl_pair_singular called on non-singular pair: cls={cls}")
 
 
 # ----------------------------------------------------------------------
@@ -1139,7 +1139,7 @@ def _outward_normal(verts, tri):
     return n
 
 
-def dl_pair_singular(verts, tri_a, tri_b, n_q=8):
+def _dl_pair_singular(verts, tri_a, tri_b, n_q=8):
     """DL block for a singular pair (any sharing class).
 
     Args:
@@ -1188,7 +1188,7 @@ def dl_pair_singular(verts, tri_a, tri_b, n_q=8):
         # NGSolve.bem returns the Cauchy PV (consistent with the
         # 1/2 - DL identity on closed surfaces).
         return np.zeros((3, 3))
-    raise ValueError(f"dl_pair_singular: unexpected class {cls}")
+    raise ValueError(f"_dl_pair_singular: unexpected class {cls}")
 
 
 def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
@@ -1243,7 +1243,7 @@ def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
             else:
                 if not include_singular:
                     continue
-                block = dl_pair_singular(verts, Va, Vb, n_q=singular_n_q)
+                block = _dl_pair_singular(verts, Va, Vb, n_q=singular_n_q)
             DL[np.ix_(Va, Vb)] += block
 
     return DL
@@ -1432,7 +1432,7 @@ def _assemble_SL_dense_trafo(mesh, verts, tris, v_global, *,
 
     Returns:
         SL (n_v, n_v) dense matrix, indexed by surface-local vertex
-        (matches extract_surface conventions).
+        (matches _extract_surface conventions).
     """
     from ngsolve import BND
     n_v = len(verts)
@@ -1577,7 +1577,7 @@ def assemble_bem_matrices(mesh, *, bnd_label=None,
                 local vertex, so the caller can map to/from full-mesh
                 vector layouts when ``bnd_label`` was used.
     """
-    verts, tris, v_global = extract_surface(mesh, bnd_label=bnd_label)
+    verts, tris, v_global = _extract_surface(mesh, bnd_label=bnd_label)
     n_v = len(verts)
     n_t = len(tris)
 
@@ -1681,7 +1681,7 @@ def assemble_SL_dense(verts, tris, *, regular_quad_degree=11,
             else:
                 if not include_singular:
                     continue
-                block = sl_pair_singular(verts, Va, Vb, n_q=singular_n_q)
+                block = _sl_pair_singular(verts, Va, Vb, n_q=singular_n_q)
             SL[np.ix_(Va, Vb)] += block
 
     return SL
@@ -1769,7 +1769,7 @@ def _ss_block_dl_curved_p2(p2a, p2b, case, n_q):
     return Na.T @ (weight[:, None] * Nb)
 
 
-def sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
+def _sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     """SL singular block (6x6) on P2-curved geometry, P2 Lagrange basis.
 
     Returns the (6, 6) block indexed by ORIGINAL local node ordering of
@@ -1796,7 +1796,7 @@ def sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
         pa = (0, 1, 2)
         pb = tuple(perm_b_canon)
     else:
-        raise ValueError(f"sl_pair_singular_curved_p2: non-singular cls={cls}")
+        raise ValueError(f"_sl_pair_singular_curved_p2: non-singular cls={cls}")
 
     p2a = _permute_p2_corners(p2_a, pa)
     p2b = _permute_p2_corners(p2_b, pb)
@@ -1813,7 +1813,7 @@ def sl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     return M_orig
 
 
-def dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
+def _dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     """DL singular block (6x6) on P2-curved geometry, P2 Lagrange basis.
 
     Sign correction logic mirrors `dl_pair_singular_curved` (P1): only the
@@ -1845,7 +1845,7 @@ def dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
         pb = tuple(perm_b_canon)
         sign_b = _perm_parity_sign(pb)
     else:
-        raise ValueError(f"dl_pair_singular_curved_p2: non-singular cls={cls}")
+        raise ValueError(f"_dl_pair_singular_curved_p2: non-singular cls={cls}")
 
     p2a = _permute_p2_corners(p2_a, pa)
     p2b = _permute_p2_corners(p2_b, pb)
@@ -1862,7 +1862,7 @@ def dl_pair_singular_curved_p2(p2_a, p2_b, tri_a, tri_b, n_q=8):
     return M_orig
 
 
-def assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
+def _assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
                                   n_dof, *, regular_quad_degree=11,
                                   singular_n_q=8):
     """Build dense Galerkin Laplace SL on curved-P2 geometry with P2
@@ -1914,7 +1914,7 @@ def assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
                 Tmat = (G * w_b[None, :]) @ Nb
                 block = Na.T @ (w_a[:, None] * Tmat)
             else:
-                block = sl_pair_singular_curved_p2(
+                block = _sl_pair_singular_curved_p2(
                     tri_p2_nodes[a], tri_p2_nodes[b],
                     Va, Vb, n_q=singular_n_q)
             SL[np.ix_(Da, Db)] += block
@@ -1922,11 +1922,11 @@ def assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
     return SL
 
 
-def assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
+def _assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
                                   n_dof, *, regular_quad_degree=11,
                                   singular_n_q=8):
     """Build dense Galerkin Laplace DL on curved-P2 geometry with P2
-    Lagrange H1 basis.  See ``assemble_SL_dense_curved_p2``.
+    Lagrange H1 basis.  See ``_assemble_SL_dense_curved_p2``.
     """
     n_t = len(tris)
     DL = np.zeros((n_dof, n_dof), dtype=np.float64)
@@ -1965,7 +1965,7 @@ def assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
                 Tmat = (K * w_b[None, :]) @ Nb
                 block = Na.T @ (w_a[:, None] * Tmat)
             else:
-                block = dl_pair_singular_curved_p2(
+                block = _dl_pair_singular_curved_p2(
                     tri_p2_nodes[a], tri_p2_nodes[b],
                     Va, Vb, n_q=singular_n_q)
             DL[np.ix_(Da, Db)] += block
@@ -1973,7 +1973,7 @@ def assemble_DL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
     return DL
 
 
-def assemble_mass_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
+def _assemble_mass_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
                              regular_quad_degree=11):
     """Surface mass matrix M[i,j] = int N_i N_j dS on curved-P2 geometry,
     P2 Lagrange basis.  Local 6x6 per tri scattered via dofs_per_tri.
@@ -1997,7 +1997,7 @@ def assemble_mass_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
     return M
 
 
-def assemble_stiffness_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
+def _assemble_stiffness_curved_p2(tri_p2_nodes, dofs_per_tri, n_dof, *,
                                    regular_quad_degree=11):
     """Surface (Laplace-Beltrami) stiffness matrix
     K[i,j] = int grad_S N_i . grad_S N_j dS on curved-P2 geometry,

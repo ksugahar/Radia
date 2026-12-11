@@ -218,10 +218,10 @@ class CoupledBEMSolver:
         """
         from radia.bem_loop_work import _check_strong_loop_size
         _check_strong_loop_size(self.wp_solver, loop_dof)
-        from radia.bem_sibc_solver import H_from_surface_J_complex, A_from_surface_J
+        from radia.bem_sibc_solver import _H_from_surface_J_complex, _A_from_surface_J
         from radia.bem_complete_reaction import (solve_complete_body,
-            electric_incident_vertex_load, surface_source_reaction_load,
-            surface_current_average_maps, surface_coil_reaction_rhs, _iterate_complete_current)
+            electric_incident_vertex_load, _surface_source_reaction_load,
+            _surface_current_average_maps, _surface_coil_reaction_rhs, _iterate_complete_current)
         from radia.bem_complete_reaction import _strong_surface_impedance, _strong_impedance_metadata
         from radia.workpiece_surface import _check_sibc_reaction_power
         from ngsolve import GridFunction
@@ -250,7 +250,7 @@ class CoupledBEMSolver:
         air = coil_solve(None, True)
         l_air = MU_0*float(air @ sl_apply(air))
         currents = air.astype(complex)
-        maps = surface_current_average_maps(self.fes_J)
+        maps = _surface_current_average_maps(self.fes_J)
         gf = GridFunction(self.fes_J);gf.vec.FV().NumPy()[:] = air
         coil_centers, coil_areas, _ = extract_element_J(self.mesh_coil, gf)
         poisson = self._phi_poisson
@@ -258,20 +258,20 @@ class CoupledBEMSolver:
         areas = poisson._areas
         def response(currents):
             coil_j = np.stack([m @ currents for m in maps], axis=1)
-            incident_h = H_from_surface_J_complex(self.wp_nodes, coil_centers, coil_areas, coil_j)
+            incident_h = _H_from_surface_J_complex(self.wp_nodes, coil_centers, coil_areas, coil_j)
             phi_inc, _ = poisson(incident_h, max_grad_residual=.10)
             def a_inc(points):
-                return A_from_surface_J(points, coil_centers, coil_areas, coil_j)
+                return _A_from_surface_J(points, coil_centers, coil_areas, coil_j)
             body = solve_complete_body(self.wp_solver, poisson, phi_inc, z, omega,
                 a_inc, loop_dof=loop_dof, hacapk=self.wp_hacapk, gmres=self._wp_gmres)
             hload = electric_incident_vertex_load(poisson, z, body['field'])
-            face_load = surface_source_reaction_load(coil_centers, coil_areas,
+            face_load = _surface_source_reaction_load(coil_centers, coil_areas,
                 self.wp_nodes, centers, areas, body['current'], hload, omega)
             emf = sum(m.T @ face_load[:, c] for c, m in enumerate(maps))
             return dict(body=body, emf=emf)
 
         def map_current(emf):
-            rhs = surface_coil_reaction_rhs(emf, omega)
+            rhs = _surface_coil_reaction_rhs(emf, omega)
             return coil_solve(rhs.real, True)+1j*coil_solve(rhs.imag, False)
 
         currents, state, residual, iterations = _iterate_complete_current(
