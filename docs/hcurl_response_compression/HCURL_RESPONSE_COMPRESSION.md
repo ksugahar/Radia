@@ -529,7 +529,7 @@ Current primitives:
 | `SharedMeshMaterialModel` | carries the shared mesh, material labels, and `mu`/`nu`/`sigma`/SIBC coefficients seen by both branches |
 | `NgsolveHDivMMMResponseReduction` | builds a protected physical-response basis plus energy-POD training enrichment for a supplied 3-D BDM or RT space |
 | `NgsolveBDMHDivMMMResponseReduction` | constructs bare NGSolve `HDiv(order=p)` internally, locks the parent family as BDM, and builds the 3-D magnetic response reduction |
-| `NgsolvePlanarHarmonicPorts` | builds 2-D real/imaginary harmonic-gradient training fields |
+| `HarmonicPorts` | builds 2-D real/imaginary harmonic-gradient training fields |
 | `NgsolvePlanarHDivMMMResponseReduction` | applies the protected response-POD construction to `PlanarDemagBody`; BDM is the production default and `rt=True` is explicit |
 | `MagnetizationCurrentCoupling` | builds the rectangular HDiv-magnetization / eddy-current coupling `int M_i dot B[J_j] dV` |
 | `CoupleHDivMagnetizationToEVRS` | packages the rectangular HDiv-MMM / EVRS eddy-current coupling as a named mixed system |
@@ -637,7 +637,7 @@ For production workflows that start from HCurl matrices rather than a
 precomputed EVRS basis, use the one-call builder:
 
 ```python
-multipole_ports = vim.NgsolveHDivRegularSolidHarmonicPorts(
+multipole_ports = vim.HarmonicPorts(
     mesh,
     max_degree=3,
 )
