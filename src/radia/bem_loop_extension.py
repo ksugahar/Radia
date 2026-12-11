@@ -845,8 +845,11 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
         if _reuse_prepared:
             cached_system = dict(key=prepared_key, A_sys=A_sys, a_col=a_col)
     else:
+        from scipy.linalg import lu_factor, lu_solve
+
         if system_reused:
             A2 = cached_system['A2']
+            factor2 = cached_system['factor2']
         else:
             A2 = np.zeros((N, N), dtype=complex)
             A2[:nv, :nv] = A_sys
@@ -855,17 +858,15 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
             A2[nv, :nv] = row
             A2[nv, nv] = f_alpha
             A2[nv + 1, :nv] = Mrow
+            # Use the same LAPACK path with and without factor reuse.
+            # Small differences in the potential are amplified in the field.
+            factor2 = lu_factor(A2)
             if _reuse_prepared:
-                from scipy.linalg import lu_factor
                 cached_system = dict(key=prepared_key, A_sys=A_sys, A2=A2,
-                                     factor2=lu_factor(A2))
+                                     factor2=factor2)
         b2[:nv] = RHS
         b2[nv] = loop_rhs
-        if _reuse_prepared:
-            from scipy.linalg import lu_solve
-            u = lu_solve(cached_system['factor2'], b2)
-        else:
-            u = np.linalg.solve(A2, b2)
+        u = lu_solve(factor2, b2)
     residual = A2 @ u - b2
     linear_residual_rel = float(np.linalg.norm(residual) / max(np.linalg.norm(b2), np.finfo(float).tiny))
     faraday_residual_rel = float(abs(residual[nv]) / max(abs(b2[nv]), abs((A2 @ u)[nv]), np.finfo(float).tiny))
