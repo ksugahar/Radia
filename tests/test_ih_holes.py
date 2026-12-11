@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 from radia import ih_axisym_coupled as C  # noqa: E402
 from radia import ih_thermal, ih_thermal_post  # noqa: E402
 
-MU0 = C.MU0
+from radia import MU0  # noqa: E402
 A_IN, A_OUT, L = 0.012, 0.02, 0.01          # tube radii, slice height
 RC, TC, ROUT = 0.024, 5e-4, 0.03
 

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from radia import MU0
 
 from radia.panels import calc_axisym_volumetric as solver
 
@@ -45,7 +46,7 @@ def test_direct_residual_scaling_and_constant_bh(monkeypatch, frequency, order):
                              args.R_outer, args.maxh_wp, args.maxh_air)
     monkeypatch.setattr(solver, "build_mesh", lambda **kwargs: mesh)
     linear = solver.run_axisym_linear(args)
-    mu = solver.MU0 * args.mu_r
+    mu = MU0 * args.mu_r
     nonlinear = solver.run_axisym_nonlinear(
         args, [(0., 0.), (1., mu), (1e8, mu * 1e8)])
     args.current *= 2
@@ -88,7 +89,7 @@ def test_peak_flux_density_of_a_uniform_axial_phasor_is_its_amplitude():
 def test_secant_permeability_is_continuous_and_starts_at_the_table_slope():
     bh = [(0., 0.), (10., .012), (100., .12), (1000., .9), (10000., 1.5), (1e6, 2.75)]
     mu_r = solver.secant_permeability_from_table(bh)
-    initial = .012 / 10. / solver.MU0
+    initial = .012 / 10. / MU0
     assert mu_r(np.array([0.]))[0] == pytest.approx(initial, rel=1e-6)
     values = mu_r(np.linspace(1e-6, 2.7, 20001))
     assert np.all(np.isfinite(values)) and np.all(values >= 1.0)
@@ -96,10 +97,10 @@ def test_secant_permeability_is_continuous_and_starts_at_the_table_slope():
     below, above = mu_r(np.array([.012 - 1e-7, .012 + 1e-7]))
     assert above == pytest.approx(below, rel=1e-4)
     for H, Bv in bh[1:]:
-        assert mu_r(np.array([Bv]))[0] == pytest.approx(Bv / (solver.MU0 * H), rel=1e-3)
+        assert mu_r(np.array([Bv]))[0] == pytest.approx(Bv / (MU0 * H), rel=1e-3)
     # beyond the table the law continues with slope mu0
     assert mu_r(np.array([3.0]))[0] == pytest.approx(
-        3.0 / (solver.MU0 * (1e6 + (3.0 - 2.75) / solver.MU0)), rel=1e-9)
+        3.0 / (MU0 * (1e6 + (3.0 - 2.75) / MU0)), rel=1e-9)
 
 
 @pytest.mark.parametrize("current", [1000., 5000.])
