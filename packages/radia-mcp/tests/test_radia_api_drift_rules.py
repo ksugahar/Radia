@@ -74,7 +74,7 @@ def test_magnetization_tesla_flagged():
 
 def test_magnetization_apm_ok():
     assert _h(check_magnetization_looks_tesla,
-              "g = rad.ObjHexahedron(verts,[0,0,954930])") == []
+              "g = rad.Hexahedron(verts,[0,0,954930])") == []
 
 
 def test_dims_and_center_not_flagged_as_mag():

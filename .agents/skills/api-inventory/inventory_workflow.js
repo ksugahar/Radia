@@ -33,7 +33,7 @@ do NOT list 200 individual functions) into exactly one bucket:
 - **plumbing-delete**: netgen/ngsolve (or MKL/OCC/GMSH/Cubit) already provides this.
   Delete from radia and delegate. Examples the policy names: mesh generation &
   representation, mesh I/O, geometry/CAD kernels, visualization & mesh export,
-  generic linear algebra, and the geometry PRIMITIVES (ObjHexahedron/ObjRecMag/...)
+  generic linear algebra, and the geometry PRIMITIVES (Hexahedron/ObjRecMag/...)
   AS THE USER's hand-built-mesh API (replaced by .vol -> soft_iron_from_mesh + intent objects).
   Give the netgen/ngsolve replacement.
 - **method-keep**: a genuine numerical METHOD NGSolve lacks (Radia's reason to exist):
@@ -41,7 +41,7 @@ do NOT list 200 individual functions) into exactly one bucket:
   DtN/FEM-Kelvin, PEEC, BEM, sparsesolv, HACApK, analytical_formulas, coil_builder
   (mesh-free Biot-Savart source), levitation/ECB, stream-function. KEEP.
 - **method-demote**: a method that should be KEPT but DEMOTED from a user-facing pybind
-  API to an internal C++/representation detail over time (e.g. ObjHexahedron as the
+  API to an internal C++/representation detail over time (e.g. Hexahedron as the
   internal element representation behind SoftIron). Keep != expose.
 - **user-intent**: the intended USER layer (intent-based): SoftIron, Magnet, CoilBuilder,
   radia.Field, radia.Solve, materials. KEEP/PROMOTE.

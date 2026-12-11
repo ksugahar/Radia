@@ -13,7 +13,7 @@ This demonstrates the correct usage of radia.FieldCoefficient for vector potenti
 and magnetic field evaluation in NGSolve finite element spaces.
 
 IMPLEMENTATION STATUS (2025-12-31):
-Vector potential A is now implemented for ALL ObjHexahedron/Tetrahedron elements
+Vector potential A is now implemented for ALL Hexahedron/Tetrahedron elements
 using FACE INTEGRATION (not dipole approximation).
 
 The implementation computes:
@@ -37,7 +37,7 @@ due to Radia's internal coordinate handling).
 
 Author: Radia Development Team
 Date: 2025-12-13
-Updated: 2025-12-31 (Implemented face-based A field for all ObjHexahedron/Tetrahedron elements)
+Updated: 2025-12-31 (Implemented face-based A field for all Hexahedron/Tetrahedron elements)
 """
 import sys
 import os
@@ -75,7 +75,7 @@ print('-' * 70)
 
 radia.UtiDelAll()
 
-# Define hexahedral magnet using ObjHexahedron
+# Define hexahedral magnet using Hexahedron
 # Center: [0, 0, 0], Dimensions: [0.04, 0.04, 0.06] m
 dx, dy, dz = 0.02, 0.02, 0.03  # Half-dimensions
 vertices = [
@@ -95,7 +95,7 @@ MU_0 = 4 * np.pi * 1e-7
 Br = 1.2  # T
 Mr = Br / MU_0  # A/m
 
-magnet = radia.ObjHexahedron(vertices, [0, 0, Mr])
+magnet = radia.Hexahedron(vertices, [0, 0, Mr])
 
 print('  Magnet ID: %d' % magnet)
 print('  Center: [0, 0, 0] m')
@@ -322,10 +322,10 @@ with TaskManager():
     print('  - NGSolve curl() operator to compute curl(A)')
     print()
     print('IMPLEMENTATION STATUS (2025-12-27):')
-    print('  Vector potential A is now implemented for ObjHexahedron/Tetrahedron')
+    print('  Vector potential A is now implemented for Hexahedron/Tetrahedron')
     print('  permanent magnets using the analytical formula from radTRecMag.')
     print()
-    print('  The A values are correctly computed for ObjHexahedron.')
+    print('  The A values are correctly computed for Hexahedron.')
     print('  The |curl(A)|/|B| ratio is consistent, indicating correct implementation.')
     print()
     print('  Note: Radia uses an internal unit system where A = (1/4pi)*(M x BufVect)')

@@ -3,7 +3,7 @@
 Tests for scalar potential (Phi) field computation.
 
 Tests verify that:
-1. magnet_box (rectangular fixed-M PM) and a hand-built ObjHexahedron give consistent Phi values
+1. magnet_box (rectangular fixed-M PM) and a hand-built Hexahedron give consistent Phi values
 2. Phi is computed using face-based integration (not dipole approximation)
 3. Phi symmetry properties are correct
 
@@ -33,18 +33,18 @@ class TestPhiFieldBasic:
         radia.UtiDelAll()
 
     def test_phi_on_z_axis_recmag_vs_hexahedron(self):
-        """Test that Phi matches between magnet_box and a hand-built ObjHexahedron on z-axis."""
+        """Test that Phi matches between magnet_box and a hand-built Hexahedron on z-axis."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        # Create magnet_box (rectangular fixed-M PM = surface-charge ObjHexahedron)
+        # Create magnet_box (rectangular fixed-M PM = surface-charge Hexahedron)
         rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
 
-        # Create ObjHexahedron
+        # Create Hexahedron
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Test on z-axis (should match exactly)
         test_points_z = [
@@ -71,7 +71,7 @@ class TestPhiFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Diagonal points - should be close but may have small differences
         test_points = [
@@ -97,7 +97,7 @@ class TestPhiFieldBasic:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Phi should be non-zero on z-axis
         pt = [0.0, 0.0, 0.05]
@@ -128,7 +128,7 @@ class TestPhiFieldSymmetry:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Phi on x-axis and y-axis should both be approximately zero
         # due to symmetry cancellation (top and bottom face contributions cancel)
@@ -149,7 +149,7 @@ class TestPhiFieldSymmetry:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Phi should decrease with distance on z-axis
         distances = [0.05, 0.10, 0.15, 0.20]
@@ -163,7 +163,7 @@ class TestPhiFieldSymmetry:
                 f"Phi should decay: |Phi({distances[i]})| = {Phi_values[i]} <= |Phi({distances[i+1]})| = {Phi_values[i+1]}"
 
 
-# Note: Use Tetrahedron and ObjHexahedron for creating elements.
+# Note: Use Tetrahedron and Hexahedron for creating elements.
 # For mesh import, use netgen_mesh_import.py which creates elements
 # using the internal ObjPolyhdr API.
 
@@ -185,7 +185,7 @@ class TestPhiFieldConsistency:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # At diagonal point, both A and Phi should be non-zero
         pt = [0.03, 0.03, 0.03]
@@ -199,7 +199,7 @@ class TestPhiFieldConsistency:
         assert abs(Phi) > 1.0, f"|Phi| should be non-zero at diagonal point, got {Phi}"
 
     def test_b_field_consistency(self):
-        """Test that B field is consistent between magnet_box and a hand-built ObjHexahedron."""
+        """Test that B field is consistent between magnet_box and a hand-built Hexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
         rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
@@ -207,7 +207,7 @@ class TestPhiFieldConsistency:
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         test_points = [
             [0.05, 0.0, 0.0],
@@ -249,7 +249,7 @@ class TestPhiFieldArbitraryHexahedron:
             [0.03, 0.02, 0.03],    # Shifted
             [-0.01, 0.02, 0.03],   # Shifted
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Phi should be non-zero
         pt = [0.05, 0.0, 0.05]
@@ -273,7 +273,7 @@ class TestPhiFieldArbitraryHexahedron:
             [dx*s, dy*s, dz],
             [-dx*s, dy*s, dz],
         ]
-        hex_mag = radia.ObjHexahedron(vertices, [0, 0, Mr])
+        hex_mag = radia.Hexahedron(vertices, [0, 0, Mr])
 
         # Phi should be non-zero
         pt = [0.05, 0.0, 0.05]

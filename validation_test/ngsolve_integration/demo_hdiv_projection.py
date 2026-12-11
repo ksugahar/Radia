@@ -85,7 +85,7 @@ vertices = [
     [cx - dx, cy + dy, cz + dz],  # vertex 8
 ]
 
-magnet = radia.ObjHexahedron(vertices, magnetization)
+magnet = radia.Hexahedron(vertices, magnetization)
 radia.MatApl(magnet, radia.PermanentMagnet(1.2, 900000, [0, 0, 1]))  # NdFeB material
 radia.Solve(magnet, 0.0001, 10000)
 

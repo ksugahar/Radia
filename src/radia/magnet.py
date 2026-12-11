@@ -3,7 +3,7 @@
 The historical ``ObjRecMag`` (surface-current rectangular block) is being retired as a user-facing
 primitive (CLAUDE.md "Reduce Proprietary API Surface": geometry primitives demote to an internal
 representation; users place intent objects).  A uniformly magnetized rectangular block is represented
-**exactly** by an ``ObjHexahedron`` carrying fixed magnetization, equivalent to surface charge
+**exactly** by an ``Hexahedron`` carrying fixed magnetization, equivalent to surface charge
 ``sigma = M . n`` on its six faces:
 for a constant ``M`` the surface-charge and surface-current models give the identical external field.
 
@@ -23,7 +23,7 @@ Example::
     B  = radia.Field(pm, 'b', [0, 0, 0.03])                                 # no Solve needed
 
 General (non-box) permanent magnets do not need a helper -- build the element directly with the
-magnetization in the constructor: ``radia.ObjHexahedron(verts, M)`` / ``radia.Tetrahedron(verts, M)`` /
+magnetization in the constructor: ``radia.Hexahedron(verts, M)`` / ``radia.Tetrahedron(verts, M)`` /
 ``radia.Prism(verts, M)`` (fixed-M surface-charge elements; all evaluate the exact open
 boundary field with no Solve).
 """
@@ -31,7 +31,7 @@ import radia
 
 
 def magnet_box(center, dimensions, magnetization):
-    """Rectangular permanent magnet as a fixed-M ``ObjHexahedron`` -- the ``ObjRecMag`` substitute.
+    """Rectangular permanent magnet as a fixed-M ``Hexahedron`` -- the ``ObjRecMag`` substitute.
 
     Parameters
     ----------
@@ -47,26 +47,26 @@ def magnet_box(center, dimensions, magnetization):
     Returns
     -------
     int
-        A Radia ``ObjHexahedron`` handle holding the fixed magnetization -- a permanent magnet.
+        A Radia ``Hexahedron`` handle holding the fixed magnetization -- a permanent magnet.
         No ``Solve`` is required; pass it to ``radia.Field`` directly, or into an ``ObjCnt`` alongside
         soft iron (then ``Solve`` the container).
     """
     cx, cy, cz = (float(v) for v in center)
     hx, hy, hz = (float(v) / 2.0 for v in dimensions)
     # 8 vertices: bottom face (z-) CCW, then top face (z+) CCW -- the netgen hexahedron winding
-    # expected by ObjHexahedron (validated to reproduce ObjRecMag to ~5e-8).
+    # expected by Hexahedron (validated to reproduce ObjRecMag to ~5e-8).
     verts = [
         [cx - hx, cy - hy, cz - hz], [cx + hx, cy - hy, cz - hz],
         [cx + hx, cy + hy, cz - hz], [cx - hx, cy + hy, cz - hz],
         [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz],
         [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz],
     ]
-    return radia.ObjHexahedron(verts, [float(m) for m in magnetization])
+    return radia.Hexahedron(verts, [float(m) for m in magnetization])
 
 
 def ObjRecMag(center, dimensions, magnetization):
     """Script-side ``ObjRecMag`` compatibility wrapper -- a rectangular fixed-M
-    ``ObjHexahedron`` representation, identical signature to the retiring C++
+    ``Hexahedron`` representation, identical signature to the retiring C++
     ``ObjRecMag`` (surface-current ``radTRecMag``).
 
     The C++ ``ObjRecMag`` is being demoted from the user API (CLAUDE.md "Reduce Proprietary API
@@ -76,7 +76,7 @@ def ObjRecMag(center, dimensions, magnetization):
     (K&J) cuboid field -- verified to machine precision on-axis (1e-16) and ~1e-7 vs the old
     surface-current ``ObjRecMag`` off-axis -- so this is a faithful drop-in.
 
-    Returns a Radia ``ObjHexahedron`` handle (permanent magnet for fixed ``magnetization``; apply a
+    Returns a Radia ``Hexahedron`` handle (permanent magnet for fixed ``magnetization``; apply a
     soft material with ``radia.MatApl`` for soft iron, then ``radia.Solve`` the container).
     """
     return magnet_box(center, dimensions, magnetization)

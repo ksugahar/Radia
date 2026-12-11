@@ -366,7 +366,7 @@ class NearFieldSource:
 
         Args:
             rad_container: Radia container handle (return value of
-                radia.ObjCnt or radia.ObjHexahedron etc.)
+                radia.ObjCnt or radia.Hexahedron etc.)
             surface_skeleton: (centroids, normals, areas) tuple, e.g.
                 from `spherical_surface_mesh()`.
             omega: Static = 0.  (Radia is magnetostatic, so omega is

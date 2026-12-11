@@ -378,7 +378,7 @@ for step in range(time_steps + 1):
         [ half_size,  half_size,  half_size],  # vertex 7
         [-half_size,  half_size,  half_size],  # vertex 8
     ]
-    magnet = radia.ObjHexahedron(vertices_origin, [0, M, 0])
+    magnet = radia.Hexahedron(vertices_origin, [0, M, 0])
 
     # RadiaFieldの座標変換パラメータ（T-Omega法のline 449-452と同じ）
     origin = [x_pos, y_fixed, z_fixed]  # 並進

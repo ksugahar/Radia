@@ -446,7 +446,7 @@ static double normalize3(double* v) {
  * @param magnetization Magnetization vector [Mx, My, Mz] in A/m
  * @return Object handle
  */
-int ObjHexahedron(py::list vertices, py::array_t<double> magnetization) {
+int CreateHexahedron(py::list vertices, py::array_t<double> magnetization) {
     if (py::len(vertices) != 8) {
         throw std::runtime_error("Hexahedron requires exactly 8 vertices");
     }
@@ -823,7 +823,7 @@ private:
 class Hexahedron : public Object {
 public:
     Hexahedron(py::list vertices, py::array_t<double> magnetization)
-        : Object(ObjHexahedron(std::move(vertices), std::move(magnetization))) {}
+        : Object(CreateHexahedron(std::move(vertices), std::move(magnetization))) {}
 };
 
 class Tetrahedron : public Object {
@@ -2443,7 +2443,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("_test_registry_size", &RadiaRegistrySizeForTests);
     m.def("_test_registry_key", &SourceKey, py::arg("obj"));
     m.def("_test_recover_application", &RadiaRecoverApplicationForTests);
-    m.def("_test_registry_read_excludes_writer", &RadiaRegistryReadExcludesWriterForTests);
+    m.def("_test_registry_read_excludes_writer", [](py::handle source) {
+        return RadiaRegistryReadExcludesWriterForTests(SourceKey(source));
+    });
 
     m.def("_blas_provider_identity", []() {
         pybind11::dict result;
@@ -5078,21 +5080,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // forwards to magnet_box). The internal C++ surface-current rectangular
     // block kernel (radTRecMag) and the C API RadObjRecMag are KEPT.
 
-    m.def("ObjHexahedron", &radia_objects::ObjHexahedron,
-          py::arg("vertices"), py::arg("magnetization"),
-          R"pbdoc(
-              Create hexahedral element from 8 vertices.
 
-              Vertices should be ordered as: bottom face (vertices 0-3) counterclockwise,
-              then top face (vertices 4-7) counterclockwise.
-
-              Args:
-                  vertices: List of 8 vertex coordinates [[x,y,z], ...]
-                  magnetization: Magnetization vector [Mx, My, Mz] in A/m
-
-              Returns:
-                  Object handle
-          )pbdoc");
 
 
 
@@ -5237,6 +5225,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // ========================================================================
     // Field Computation
     // ========================================================================
+
+    m.def("_source_key", &SourceKey, py::arg("source"));
 
     m.def("Field", [](py::handle obj, std::string field_type,
                        py::array_t<double, py::array::c_style | py::array::forcecast> points) {

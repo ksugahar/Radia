@@ -985,7 +985,7 @@ PATTERNS: list[dict] = [
         "severity": "high",
         "first_seen": "2026-06-26",
         "last_seen": "2026-06-26",
-        "what": "ObjCylMag/ObjHexahedron/Prism given mag like [0,0,1] "
+        "what": "ObjCylMag/Hexahedron/Prism given mag like [0,0,1] "
                 "('1 T') return |B| ~ 1e-4 mT (microtesla) instead of "
                 "hundreds of mT; or a magpylib cross-check disagrees 100%.",
         "root_cause": "Radia magnetization is A/m, NOT Tesla. [0,0,1] = "
@@ -1024,7 +1024,7 @@ PATTERNS: list[dict] = [
     {
         "id": "radia-constructor-arity-drift",
         "title": "Old example calls miss required Radia constructor args "
-                 "(ArcCurrent 8-arg, ObjHexahedron/Wedge mag, NonlinearMaterial(formula=...) list).",
+                 "(ArcCurrent 8-arg, Hexahedron/Wedge mag, NonlinearMaterial(formula=...) list).",
         "topics": ["radia", "api", "arity", "example", "bitrot"],
         "severity": "high",
         "first_seen": "2026-06-26",
@@ -1033,7 +1033,7 @@ PATTERNS: list[dict] = [
                 "'Failed to generate ...', when running an older example.",
         "root_cause": "API signatures tightened: ArcCurrent needs 8 args "
                       "(center, radii, phi, h, nseg, man_auto, axis, j) -- "
-                      "old 6-arg calls omit 'man','z'. ObjHexahedron/Prism "
+                      "old 6-arg calls omit 'man','z'. Hexahedron/Prism "
                       "now REQUIRE a magnetization arg (and the meshed-disk "
                       "core ring is a WEDGE, not a hex). NonlinearMaterial(formula=...) takes a "
                       "SINGLE nested list [[ksi,ms],...], not 3 positional "

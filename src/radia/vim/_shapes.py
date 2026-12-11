@@ -3,10 +3,10 @@
 The mesh-less soft-iron capability (build the iron from a simple SHAPE, no external NGSolve mesh) is KEPT
 by these intent constructors.  Each internally STRUCTURE-MESHES the shape into a subdivided structured hex
 mesh and registers it via :func:`radia.vim.MeshSoftIron`, so ``radia.Solve`` auto-routes it to the FEEC HDiv-VIM
-(BDM1).  This is the API-compatible replacement for the retired ``ObjHexahedron + MatApl(LinearMaterial) +
+(BDM1).  This is the API-compatible replacement for the retired ``Hexahedron + MatApl(LinearMaterial) +
 radia.Solve`` mesh-less surface-charge route.
 
-Why a constructor and not transparent ``ObjHexahedron`` interception: Radia exposes no per-element vertex
+Why a constructor and not transparent ``Hexahedron`` interception: Radia exposes no per-element vertex
 getter, so a mesh-less handle's geometry is not recoverable at ``radia.Solve`` time -- the geometry must be
 given up front.  These constructors take the shape explicitly (the intent-based user layer of the
 "Reduce Proprietary API Surface" direction), build the mesh, and hand back a normal ``vim.MeshSoftIron``
@@ -50,7 +50,7 @@ def soft_iron_box(center, size, mu_r=None, bh_table=None, nsub=4, material_filte
 
 
 # Trilinear (8-node) hex shape functions in the reference-cube corner order that MATCHES the CHEXA vertex
-# order used by radia.ObjHexahedron (bottom z- face 0-3 CCW, top z+ face 4-7 CCW): corner k sits at the
+# order used by radia.Hexahedron (bottom z- face 0-3 CCW, top z+ face 4-7 CCW): corner k sits at the
 # reference point (rx,ry,rz) below.
 _HEX_REF = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
                      [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)
@@ -60,7 +60,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
     """General (possibly non-axis-aligned) soft-iron HEXAHEDRON from 8 vertices -> subdivided structured
     hex mesh (trilinear map of the reference cube onto the 8 corners) -> HDiv-VIM.
 
-    vertices = 8 corners in the ``radia.ObjHexahedron`` CHEXA order (bottom face 0-3 CCW, top face 4-7 CCW),
+    vertices = 8 corners in the ``radia.Hexahedron`` CHEXA order (bottom face 0-3 CCW, top face 4-7 CCW),
     in METERS.  nsub = subdivisions per dimension.  Exactly one of ``mu_r`` / ``bh_table``.  Returns a
     :func:`radia.vim.MeshSoftIron` container (radia.Solve -> HDiv-VIM BDM1)."""
     from ._radsolve import soft_iron_from_mesh as _mesh_soft_iron_impl
@@ -88,7 +88,7 @@ def soft_iron_hex(vertices, mu_r=None, bh_table=None, nsub=4, material_filter=No
 # A uniform permanent magnet is a FIXED-M body whose field is EXACT analytically (surface-current /
 # surface-charge closed form) -- it needs NO mesh and NO demag solve, unlike soft iron.  So these
 # constructors return a SINGLE Radia element (not a subdivided mesh): radia.ObjRecMag for an axis-aligned
-# box, radia.ObjHexahedron for a general hexahedron.  They exist for API SYMMETRY with soft_iron_box/hex
+# box, radia.Hexahedron for a general hexahedron.  They exist for API SYMMETRY with soft_iron_box/hex
 # and for the composition below.
 #
 # PM + SOFT IRON: a permanent magnet is a SOURCE.  Place an analytic magnet element alongside a soft_iron_box in
@@ -120,8 +120,8 @@ def magnet_box(center, size, M):
 
 def magnet_hex(vertices, M):
     """General (8-vertex) uniform PERMANENT-MAGNET hexahedron (fixed ``M`` in A/m) -- analytic, no
-    mesh/solve.  vertices = 8 corners in the ``radia.ObjHexahedron`` CHEXA order, in METERS.  Returns a
-    single ``radia.ObjHexahedron`` (exact surface-charge field)."""
+    mesh/solve.  vertices = 8 corners in the ``radia.Hexahedron`` CHEXA order, in METERS.  Returns a
+    single ``radia.Hexahedron`` (exact surface-charge field)."""
     import radia
     V = np.asarray(vertices, float)
     if V.shape != (8, 3):
@@ -129,4 +129,4 @@ def magnet_hex(vertices, M):
     m = [float(v) for v in M]
     if len(m) != 3:
         raise ValueError("magnet_hex: M must be length-3 (A/m); got %r" % (M,))
-    return radia.ObjHexahedron([[float(c) for c in v] for v in V], m)
+    return radia.Hexahedron([[float(c) for c in v] for v in V], m)

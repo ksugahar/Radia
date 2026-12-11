@@ -35,8 +35,7 @@ def test_rectangular_magnet(radia_clean):
 
     # Create 10x10x10 mm magnet with magnetization (1000 A/m in Z)
     magnet = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1000])
-    assert isinstance(magnet, int)
-    assert magnet > 0
+    assert isinstance(magnet, radia.Object)
 
     # Compute field at (0, 0, 20) mm
     field = radia.Field(magnet, "b", [0, 0, 20])

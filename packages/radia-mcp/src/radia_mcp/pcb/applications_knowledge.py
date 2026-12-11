@@ -129,7 +129,7 @@ from radia.carstensen_loss import compute_carstensen_loss
 loss = compute_carstensen_loss(coil_geometry, freq, current)
 
 # Couple to ferrite via Radia HDiv-VIM / reduced FEM
-ferrite = radia.ObjHexahedron(verts, [0, 0, 0])  # initial M=0
+ferrite = radia.Hexahedron(verts, [0, 0, 0])  # initial M=0
 radia.MatApl(ferrite, radia.NonlinearMaterial(table=BH_DATA))
 # Combined PEEC plus magnetic-material exchange...
 ```

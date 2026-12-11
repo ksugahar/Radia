@@ -2,7 +2,7 @@
 
 "Place soft iron, solve it, read the field" on the FEEC HDiv-VIM route.  Geometry comes from a
 ``.vol`` file (the canonical, correctly-oriented netgen interchange) or an in-memory NGSolve mesh; the
-Radia element representation (ObjHexahedron / ...) is an INTERNAL detail the user no longer touches.
+Radia element representation (Hexahedron / ...) is an INTERNAL detail the user no longer touches.
 
 This is the user-facing layer of the 2-layer API (see CLAUDE.md "Reduce Proprietary API Surface").
 

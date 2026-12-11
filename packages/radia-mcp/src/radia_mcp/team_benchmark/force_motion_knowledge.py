@@ -897,7 +897,7 @@ Pole arrangements: attractive, repulsive, parallel, perpendicular
 ★ Canonical benchmark for PM force in `calc_em_force.py`.
 Used to validate:
 - `permanent_magnet_force.py` lab implementation
-- Radia's `ObjHexahedron(verts, [Mx,My,Mz])` PM source
+- Radia's `Hexahedron(verts, [Mx,My,Mz])` PM source
 - Per-element force density export
 
 ## Reference

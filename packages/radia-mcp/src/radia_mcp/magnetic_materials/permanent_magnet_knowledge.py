@@ -117,7 +117,7 @@ M = 1.2 / (4 * math.pi * 1e-7)                                  # M = Br / mu_0,
 pm = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, M])  # (center, dims=FULL edges, M); meters
 B  = radia.Field(pm, 'b', [0, 0, 0.03])                            # no Solve
 ```
-`magnet_box(center, dimensions, magnetization)` builds an `ObjHexahedron` from the box corners and is
+`magnet_box(center, dimensions, magnetization)` builds an `Hexahedron` from the box corners and is
 the **drop-in replacement for the retiring `ObjRecMag`** (CLAUDE.md "Reduce Proprietary API Surface":
 the surface-current `ObjRecMag` primitive demotes; the fixed-M surface-charge block is the user path).  A
 uniformly magnetized block has the IDENTICAL external field in both models -- verified to ~5e-8..1e-7
@@ -134,7 +134,7 @@ analytic cuboid field to ~1e-16 on-axis, even tighter than the old surface-curre
 ```python
 # Br = 1.2 T (NdFeB N42); M = Br / mu_0 in A/m = 954930
 M_x = 1.2 / (4 * math.pi * 1e-7)
-pm_obj = radia.ObjHexahedron(verts, [M_x, 0, 0])   # or Tetrahedron / Prism (verts, M)
+pm_obj = radia.Hexahedron(verts, [M_x, 0, 0])   # or Tetrahedron / Prism (verts, M)
 ```
 All are fixed-M surface-charge elements; all evaluate the exact open boundary with no Solve.
 
