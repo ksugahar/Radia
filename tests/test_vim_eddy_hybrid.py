@@ -69,12 +69,12 @@ def test_sampled_current_magnetic_field_supports_complex_multiport_coefficients(
 @pytest.mark.parametrize(
     "coefficients, points, mu, source_block_size, error",
     [
-        (np.ones((1, 1, 1)), [[0.0, 1.0, 0.0]], vim.MU0, 1, "vector"),
-        (np.ones(2), [[0.0, 1.0, 0.0]], vim.MU0, 1, "1 rows"),
-        (np.array([np.nan]), [[0.0, 1.0, 0.0]], vim.MU0, 1, "non-finite"),
-        (np.ones(1), [[0.0, 1.0]], vim.MU0, 1, "shape"),
+        (np.ones((1, 1, 1)), [[0.0, 1.0, 0.0]], radia.MU0, 1, "vector"),
+        (np.ones(2), [[0.0, 1.0, 0.0]], radia.MU0, 1, "1 rows"),
+        (np.array([np.nan]), [[0.0, 1.0, 0.0]], radia.MU0, 1, "non-finite"),
+        (np.ones(1), [[0.0, 1.0]], radia.MU0, 1, "shape"),
         (np.ones(1), [[0.0, 1.0, 0.0]], 0.0, 1, "positive"),
-        (np.ones(1), [[0.0, 1.0, 0.0]], vim.MU0, 0, "positive integer"),
+        (np.ones(1), [[0.0, 1.0, 0.0]], radia.MU0, 0, "positive integer"),
     ],
 )
 def test_sampled_current_magnetic_field_validates_inputs(
@@ -143,7 +143,7 @@ def test_sampled_current_magnetic_field_delegates_combined_modes(monkeypatch):
     assert captured["basis"].kind == "surface"
     assert captured["targets"] is targets
     assert captured["kwargs"] == {
-        "mu": vim.MU0,
+        "mu": radia.MU0,
         "kernel_epsilon": 0.25,
         "target_block_size": 7,
         "source_block_size": 5,
@@ -438,7 +438,7 @@ def test_frequency_solve_applies_faraday_scale_to_stored_vector_potential_rhs():
     expected_operator = coupled.mixed_operator(
         s=s,
         surface_impedance=0.0,
-        coupling_scale=-1.0 / vim.MU0,
+        coupling_scale=-1.0 / radia.MU0,
         adjoint_coupling_scale=s,
     )
 
@@ -1489,7 +1489,7 @@ def test_magnetization_current_coupling_matches_biot_savart_orientation():
         magnetization.points,
         kernel_epsilon=0.0,
     )
-    expected_bz = vim.MU0 / (4.0 * np.pi) * 2.0
+    expected_bz = radia.MU0 / (4.0 * np.pi) * 2.0
     np.testing.assert_allclose(fields[0, 0], [0.0, 0.0, expected_bz])
 
     coupling = vim.MagnetizationCurrentCoupling(
@@ -1517,7 +1517,7 @@ def test_current_flux_density_blocked_matrix_product_matches_direct_cross_sum():
     diff = target_points[:, None, :] - source_points[None, :, :]
     radius2 = np.einsum("tsk,tsk->ts", diff, diff) + epsilon**2
     kernel = weights[None, :] / radius2**1.5
-    expected = (vim.MU0 / (4.0 * np.pi)) * np.einsum(
+    expected = (radia.MU0 / (4.0 * np.pi)) * np.einsum(
         "mtsk,ts->mtk",
         np.cross(modes[:, None, :, :], diff[None, :, :, :]),
         kernel,
@@ -1571,7 +1571,7 @@ def test_magnetization_current_coupling_accepts_surface_omega_current():
         kernel_epsilon=0.0,
     )
 
-    expected = 1.5 * vim.MU0 / (4.0 * np.pi) * 2.0
+    expected = 1.5 * radia.MU0 / (4.0 * np.pi) * 2.0
     np.testing.assert_allclose(coupling, [[expected]])
 
 
@@ -1616,7 +1616,7 @@ def test_coupled_hdiv_evrs_system_names_rectangular_mixed_block():
         mesh="shared-ngsolve-mesh",
         magnetic_regions="iron",
         conductive_regions=("conductor",),
-        mu={"iron": vim.MU0 * 1000.0},
+        mu={"iron": radia.MU0 * 1000.0},
         sigma={"conductor": 5.8e7},
     )
     production_named = vim.CoupleHCurlVIMWithHDivMMM(
@@ -1632,7 +1632,7 @@ def test_coupled_hdiv_evrs_system_names_rectangular_mixed_block():
     assert production_named.n_hcurl_vim_modes == 2
     assert production_named.diagnostics()["has_shared_material_model"] is True
     assert production_named.diagnostics()["has_shared_mesh_material_model"] is True
-    assert material_model.hdiv_mmm_coefficient() == {"iron": vim.MU0 * 1000.0}
+    assert material_model.hdiv_mmm_coefficient() == {"iron": radia.MU0 * 1000.0}
     assert material_model.hcurl_vim_coefficient() == {"conductor": 5.8e7}
     assert material_model.diagnostics()["magnetic_region_count"] == 1
     assert material_model.diagnostics()["conductive_region_count"] == 1
@@ -2106,7 +2106,7 @@ def test_sibc_tail_and_schur_termination_match_digest_asymptote():
     s = 1j * 2.0 * np.pi * 1.0e6
     sigma = 5.8e7
     surface = 2.0 * np.pi * 0.005
-    k_sibc = surface * np.sqrt(sigma / vim.MU0)
+    k_sibc = surface * np.sqrt(sigma / radia.MU0)
 
     np.testing.assert_allclose(
         vim.SIBCAdmittanceTail(s, surface, sigma),
@@ -2172,9 +2172,9 @@ def test_sibc_dc_limits_fail_loud_instead_of_returning_nan():
         vim.SIBCSchurTerminationAdmittance(0.0j, 1.0, d=0.0)
 
     radia_cpp = pytest.importorskip("radia._radia_pybind")
-    assert radia_cpp._SkinImpedance(0.0j, sigma, vim.MU0) == 0.0j
+    assert radia_cpp._SkinImpedance(0.0j, sigma, radia.MU0) == 0.0j
     with pytest.raises(RuntimeError, match="undefined at s=0"):
-        radia_cpp._SIBCAdmittanceTail(0.0j, 1.0, sigma, vim.MU0)
+        radia_cpp._SIBCAdmittanceTail(0.0j, 1.0, sigma, radia.MU0)
     assert radia_cpp._SIBCSchurTerminationAdmittance(0.0j, 1.0, 1.0) == 0.0j
 
 
