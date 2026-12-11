@@ -10,7 +10,7 @@ from ._solve import hdiv_demag_solve
 from ._vim import _require_curve_order
 
 
-class HDivSolver:
+class _SpatialIronSolver:
     """Own one 3D mesh and reuse its HDiv space and ChargeGram.
 
     ``radia.Solve`` remains the convenient one-shot API.  Use this object for
@@ -30,13 +30,13 @@ class HDivSolver:
                  exact_dense_memory_mb=None):
         if int(getattr(mesh, "dim", -1)) != 3:
             raise ValueError(
-                "vim.HDivSolver requires a 3D mesh; use PlanarDemagBody for 2D")
+                "Reusable SoftIron requires a 3D mesh; use radia.Solve for 2D")
         order = int(order)
         if order not in (1, 2):
-            raise ValueError("vim.HDivSolver order must be 1 or 2")
+            raise ValueError("Reusable SoftIron order must be 1 or 2")
         if curve_order is not None and int(curve_order) != 2:
             raise ValueError(
-                "vim.HDivSolver curve_order must be None or 2 for production 3D solves")
+                "Reusable SoftIron curve_order must be None or 2 for production 3D solves")
         self.mesh = mesh
         self.order = order
         self.image = image
@@ -87,13 +87,13 @@ class HDivSolver:
     @property
     def fes(self):
         if self._last_result is None:
-            raise RuntimeError("vim.HDivSolver has not solved a problem yet")
+            raise RuntimeError("Reusable SoftIron has not solved a problem yet")
         return self._last_result["gfM"].space
 
     @property
     def charge_gram(self):
         if self._last_result is None:
-            raise RuntimeError("vim.HDivSolver has not solved a problem yet")
+            raise RuntimeError("Reusable SoftIron has not solved a problem yet")
         return self._last_result["_charge_gram"]
 
     def Solve(self, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
@@ -132,7 +132,7 @@ class HDivSolver:
     def _material_and_nu0(play, material, nu0):
         if (play is None) == (material is None):
             raise ValueError(
-                "vim.HDivSolver.SolveHysteresis requires exactly one of play or material")
+                "Reusable SoftIron.SolveHysteresis requires exactly one of play or material")
         if play is not None:
             material = PlayHysteresisMaterial(*play)
         if nu0 is None:
@@ -151,15 +151,15 @@ class HDivSolver:
         """Advance a B-input material history on this persistent geometry."""
         if self.gram_backend != "hmat":
             raise NotImplementedError(
-                "vim.HDivSolver.SolveHysteresis currently requires gram_backend='hmat'")
+                "Reusable SoftIron.SolveHysteresis currently requires gram_backend='hmat'")
         if self.image is not None or self.image_cyclic is not None:
             raise NotImplementedError(
-                "vim.HDivSolver.SolveHysteresis does not yet support image symmetry")
+                "Reusable SoftIron.SolveHysteresis does not yet support image symmetry")
         if self.curve_gauss != 8:
             raise NotImplementedError(
-                "vim.HDivSolver.SolveHysteresis currently uses curve_gauss=8")
+                "Reusable SoftIron.SolveHysteresis currently uses curve_gauss=8")
         if self.curve_order == 2:
-            _require_curve_order(self.mesh, 2, "vim.HDivSolver.SolveHysteresis")
+            _require_curve_order(self.mesh, 2, "Reusable SoftIron.SolveHysteresis")
         material, nu0 = self._material_and_nu0(play, material, nu0)
         cache = self._history_caches.get(nu0)
         result = SolveHysteresis(
@@ -176,6 +176,3 @@ class HDivSolver:
         self._history_caches[nu0] = result._operator_cache
         self._last_result = result
         return result
-
-
-__all__ = ["HDivSolver"]

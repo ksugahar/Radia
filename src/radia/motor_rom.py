@@ -236,10 +236,10 @@ class HDivHysteresisState:
 
 
 class HDivHysteresisPort:
-    """Adapter from persistent ``vim.HDivSolver`` history to motor ports.
+    """Adapter from persistent ``radia.SoftIron`` history to motor ports.
 
     ``field_from_currents`` maps physical phase currents and rotor angle to the
-    applied 3D H field accepted by ``HDivSolver.SolveHysteresis``.
+    applied 3D H field accepted by ``radia.SolveHysteresis``.
     ``flux_from_result`` maps the converged HDiv result back to generalized
     flux linkages.  Repeated evaluations from the same committed state are
     safe because the HDiv material protocol advances history only in the

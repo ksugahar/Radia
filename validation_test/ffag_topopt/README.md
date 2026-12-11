@@ -82,7 +82,7 @@ reduces 1188 full-ring DoFs to 99 sector DoFs; the mean tangential
 magnetization agrees to 1.30e-13 relative and the direct external-field
 samples agree within 1.76e-9 of the applied-field scale.  This connected-yoke
 lane must remain distinct from the disjoint-cell image test.  The same
-contract is available on persistent `vim.HDivSolver` objects so load sweeps
+contract is available on persistent `radia.SoftIron` objects so load sweeps
 reuse the periodic ChargeGram.
 
 `validation_ffag_device_cyclic_ring.py` and

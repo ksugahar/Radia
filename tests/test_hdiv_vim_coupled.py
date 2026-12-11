@@ -21,21 +21,22 @@ def _hex(x0, x1):
 def test_hdiv_solver_reuses_geometry_without_exposing_private_cache():
     mesh = _hex(-0.1, 0.1)
     with ng.TaskManager():
-        solver = vim.HDivSolver(mesh, gram_eps=1.0e-8)
-        first = solver.Solve(
+        solver = radia.SoftIron(mesh, gram_eps=1.0e-8)
+        first = radia.Solve(solver,
             mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 1.0e4)), tol=1.0e-10)
-        second = solver.Solve(
+        assert solver.result is first
+        second = radia.Solve(solver,
             mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 2.0e4)), tol=1.0e-10)
 
     assert "_operator_cache" not in inspect.signature(radia.Solve).parameters
     assert "_operator_cache" not in inspect.signature(radia.SolveHysteresis).parameters
     assert "_operator_cache" not in first
     assert "_operator_cache" not in second
-    with pytest.raises(TypeError, match="HDivSolver"):
+    with pytest.raises(TypeError, match="SoftIron"):
         radia.Solve(mesh, mu_r=20.0, H_ext=ng.CF((0.0, 0.0, 1.0)),
                   _operator_cache={})
     assert solver.operator_build_count == 1
-    assert solver.charge_gram is first["_charge_gram"]
+    assert solver.result["_charge_gram"] is second["_charge_gram"]
     assert first["operator_reused"] is False
     assert second["operator_reused"] is True
     assert second["_charge_gram"] is first["_charge_gram"]
@@ -50,10 +51,10 @@ def test_hdiv_solver_restores_geometry_mass_after_per_region_case():
     material = mesh.GetMaterials()[0]
     field = ng.CF((0.0, 0.0, 1.0e4))
     with ng.TaskManager():
-        solver = vim.HDivSolver(mesh, gram_eps=1.0e-8)
-        reference = solver.Solve(mu_r=20.0, H_ext=field, tol=1.0e-10)
-        solver.Solve(mu_r={material: 20.0}, H_ext=field, tol=1.0e-10)
-        restored = solver.Solve(mu_r=20.0, H_ext=field, tol=1.0e-10)
+        solver = radia.SoftIron(mesh, gram_eps=1.0e-8)
+        reference = radia.Solve(solver, mu_r=20.0, H_ext=field, tol=1.0e-10)
+        radia.Solve(solver, mu_r={material: 20.0}, H_ext=field, tol=1.0e-10)
+        restored = radia.Solve(solver, mu_r=20.0, H_ext=field, tol=1.0e-10)
 
     assert solver.operator_build_count == 1
     assert restored["operator_reused"] is True

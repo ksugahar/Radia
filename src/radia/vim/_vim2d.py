@@ -4,7 +4,7 @@ The C++ 2D log-kernel charge Gram (``build_charge_gram`` auto-routes ``HDiv(mesh
 charges = -div M on tri/quad cells + M.n on boundary edges, kernel -ln(r)/(2 pi)) supplies the
 matrix-free demag operator N = B^T G B.
 
-* ``PlanarDemagBody`` -- C++ matrix-free N, a sparse per-element averaging operator, the
+* ``_PlanarDemagBody`` -- C++ matrix-free N, a sparse per-element averaging operator, the
   per-element secant-chi weighted mass, linear and nonlinear (scalar-chi Picard + safeguarded Anderson(1))
   solves, analytic exterior field evaluation
   from the charge quadrature clouds, and volume-average magnetization.
@@ -20,7 +20,7 @@ exact-Newton nonlinear FEM mean 0.58%; rotating-field induction gates (conductin
 Bessel closed form 0.19%; mini-cage torque-slip vs an all-in-one FEM 0.5%).
 
 TaskManager: NGSolve assembly uses the caller's region; the C++ solve/apply kernels also self-wrap so
-direct ``PlanarDemagBody`` use remains parallel and deterministic.
+direct ``_PlanarDemagBody`` use remains parallel and deterministic.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from radia.planar_materials import per_region_chi, per_region_law
 
 from radia import MU0 as _MU0
 
-class PlanarDemagBody:
+class _PlanarDemagBody:
     """One planar soft-iron body on the matrix-free C++ 2D charge Gram.
 
     ``rt=True`` selects NGSolve's Raviart--Thomas family explicitly.  The
@@ -47,7 +47,7 @@ class PlanarDemagBody:
     def __init__(self, mesh, order=1, eta=2.0, cg_tol=1e-10, cg_maxit=5000,
                  image_masks=None, image_signs=None, rt=False):
         if mesh.dim != 2:
-            raise ValueError("PlanarDemagBody: mesh.dim must be 2 (got %d)" % mesh.dim)
+            raise ValueError("Planar HDiv: mesh.dim must be 2 (got %d)" % mesh.dim)
         self.mesh = mesh
         self.order = int(order)
         self.rt = bool(rt)
@@ -61,7 +61,7 @@ class PlanarDemagBody:
             self.fes, eta=eta, image_masks=image_masks, image_signs=image_signs)
         chk = self.G.hex_state_check()
         if chk["ctor"] != chk["now"]:
-            raise RuntimeError("PlanarDemagBody: 2D Gram state canary mismatch %r" % (chk,))
+            raise RuntimeError("Planar HDiv: 2D Gram state canary mismatch %r" % (chk,))
         self.B = self.B.tocsr()
         self.Mm = self.Mm.tocsr()
         self.ndof = self.B.shape[1]
@@ -87,12 +87,12 @@ class PlanarDemagBody:
         for el in mesh.Elements(ng.VOL):
             dn = fesL.GetDofNrs(el)
             if len(dn) != 2:
-                raise RuntimeError("PlanarDemagBody: VectorL2(order=0) element dof count != 2")
+                raise RuntimeError("Planar HDiv: VectorL2(order=0) element dof count != 2")
             row_to_out[dn[0]] = 2 * el.nr
             row_to_out[dn[1]] = 2 * el.nr + 1
         mixed_rows = row_to_out[np.asarray(rows, dtype=np.int64)]
         if np.any(mixed_rows < 0):
-            raise RuntimeError("PlanarDemagBody: VectorL2 row was not assigned to an element")
+            raise RuntimeError("Planar HDiv: VectorL2 row was not assigned to an element")
         mixed_vals = np.asarray(vals, dtype=float) / self.areas[mixed_rows // 2]
         self._E = sp.coo_matrix(
             (mixed_vals, (mixed_rows, np.asarray(cols, dtype=np.int64))),
@@ -103,7 +103,7 @@ class PlanarDemagBody:
         gf.Set(ng.CoefficientFunction((1.0, 0.0)))
         chk1 = self._element_average(gf.vec.FV().NumPy().copy())
         if not (np.allclose(chk1[:, 0], 1.0, atol=1e-8) and np.allclose(chk1[:, 1], 0.0, atol=1e-8)):
-            raise RuntimeError("PlanarDemagBody: per-element averaging operator failed the "
+            raise RuntimeError("Planar HDiv: per-element averaging operator failed the "
                                "constant gate")
         # element -> L2(order=0) scalar dof map (for the secant-chi weighted mass)
         self._fes0 = ng.L2(mesh, order=0)
@@ -152,7 +152,7 @@ class PlanarDemagBody:
         self.last_solve_timings = dict(result.get("timings", {}))
         if self.last_linear_iterations >= self.cg_maxit:
             raise RuntimeError(
-                "PlanarDemagBody: C++ mass-Riesz CG did not converge in %d iterations"
+                "Planar HDiv: C++ mass-Riesz CG did not converge in %d iterations"
                 % self.cg_maxit)
         return np.asarray(result["m"], dtype=float)
 
@@ -239,7 +239,7 @@ class PlanarDemagBody:
             prev = (chi_e.copy(), r.copy())
             chi_e = np.maximum(chi_next, chi_floor)
         raise RuntimeError(
-            "PlanarDemagBody.solve_nonlinear: Picard NOT converged (res=%.2e after %d iters). "
+            "Planar HDiv: Picard NOT converged (res=%.2e after %d iters). "
             "Refine the mesh, soften the drive, or lower damp." % (res, maxit))
 
     # ---------------- postprocessing ----------------
@@ -337,11 +337,11 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     whose RIGID field (the shared planar_charges._magnet_field_coefficient) is added to the applied field before
     the H(div) projection -- a hard PM does not demagnetize, so it is a one-way source (no iteration).
     Embedded-PM regions (design B, ``pm=``) are not yet wired here (they need a soft/hard partition of
-    the PlanarDemagBody).
+    the _PlanarDemagBody).
 
     Returns dict: M (n_el,2) per-element magnetization, M_avg (2,), demag_factors (Dx, Dy),
     iters, residual, ndof, n_el, n_charge, nonlinear (bool), linear_solver='mass-riesz-cg-2d', and
-    body (the PlanarDemagBody -- reuse it for field evaluation / Maxwell torque / sweeps: G is
+    body (the _PlanarDemagBody -- reuse it for field evaluation / Maxwell torque / sweeps: G is
     built ONCE, a rigid rotation of the body is only a new H_ext).  The caller wraps TaskManager.
     """
     if H_ext is None:
@@ -352,7 +352,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     if magnets:
         from radia.planar_charges import _magnet_field_coefficient
         H_ext = H_ext + _magnet_field_coefficient(magnets)             # rigid PM source (design A), shared CF
-    body = PlanarDemagBody(
+    body = _PlanarDemagBody(
         mesh, order=order, eta=eta, cg_tol=cg_tol, cg_maxit=cg_maxit,
         image_masks=image_masks, image_signs=image_signs)
     mu_ext = body.project(H_ext)

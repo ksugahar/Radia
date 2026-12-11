@@ -27,7 +27,9 @@ class SoftIron:
     geometry : str | os.PathLike | ngsolve.Mesh
         A netgen ``.vol`` path (recommended -- netgen owns the orientation) or an NGSolve ``Mesh``.
     mu_r : float, optional
-        Linear relative permeability.  Give exactly one of ``mu_r`` / ``bh_table``.
+        Linear relative permeability. Give one of ``mu_r`` or ``bh_table`` for
+        a fixed material. For repeated 3D loads, omit both and select material
+        at each solve. The body then retains its geometry operators.
     bh_table : list[[H, B]], optional
         Nonlinear B-H curve.
     material : LinearMaterial or dict, optional
@@ -37,7 +39,7 @@ class SoftIron:
     """
 
     def __init__(self, geometry, mu_r=None, bh_table=None, material_filter=None, verbose=False,
-                 order=1, *, material=None):
+                 order=1, *, material=None, leaf=64, **geometry_options):
         from radia.mesh_curve import load_vol
 
         is_path = isinstance(geometry, (str, os.PathLike))
@@ -62,6 +64,18 @@ class SoftIron:
         self.order = int(order)
         self.result = None
         self._mesh = mesh
+        self._spatial_solver = None
+        if self._dimension == 3 and mu_r is None and bh_table is None:
+            if material_filter is not None:
+                raise ValueError("A reusable SoftIron body requires its own mesh")
+            from .vim._solver import _SpatialIronSolver
+
+            self._spatial_solver = _SpatialIronSolver(
+                mesh, order=order, leaf=leaf, **geometry_options)
+            self._cached_applied_field = None
+            return
+        if leaf != 64 or geometry_options:
+            raise TypeError("Set geometry options on a reusable 3D SoftIron body")
         if self._dimension == 2:
             if material_filter is not None:
                 raise NotImplementedError("Planar SoftIron requires its own mesh")
@@ -192,6 +206,38 @@ class SoftIron:
             prec, maxiter, method, sources=source, image=image, demag_backend=backend,
         )
 
+    @property
+    def operator_build_count(self):
+        """Number of geometry-operator builds for a reusable 3D body."""
+        if self._spatial_solver is None:
+            raise AttributeError("Operator reuse is available on a reusable 3D SoftIron body")
+        return self._spatial_solver.operator_build_count
+
+    def _solve_reusable(self, mu_r=None, H_ext=None, *, H_external=None, **kwargs):
+        if H_ext is not None and H_external is not None:
+            raise TypeError("Specify only one applied field")
+        applied = H_ext if H_external is None else H_external
+        import ngsolve
+
+        coefficient = applied
+        if applied is not None and not isinstance(applied, ngsolve.CoefficientFunction):
+            coefficient = ngsolve.CoefficientFunction(tuple(applied))
+        self.result = self._spatial_solver.Solve(mu_r, coefficient, **kwargs)
+        self._cached_applied_field = applied
+        return self.result
+
+    def _solve_history(self, h_steps, play=None, material=None, **kwargs):
+        if self._spatial_solver is None:
+            raise NotImplementedError("History requires a reusable 3D SoftIron body")
+        try:
+            h_steps = tuple(h_steps)
+        except TypeError as error:
+            raise ValueError("SolveHysteresis requires a sequence of applied fields") from error
+        self.result = self._spatial_solver.SolveHysteresis(
+            h_steps, play, material, **kwargs)
+        self._cached_applied_field = h_steps[-1]
+        return self.result
+
     def _solve_spatial(self, *args, sources=None, H_external=None, **kwargs):
         if isinstance(sources, (radia.Object, radia.MagnetizationSource)):
             sources = [sources]
@@ -229,6 +275,36 @@ class SoftIron:
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
         if self._dimension == 2:
             return self._field_planar(kind, points, include_source=include_source)
+        if self._spatial_solver is not None:
+            if self.result is None:
+                raise ValueError("Solve SoftIron before evaluating its field")
+            from .vim._field_batch import field_from_solution, magnetization_from_solution
+            import numpy as np
+
+            selector = str(kind).lower()
+            coordinates = np.asarray(points, dtype=float)
+            if coordinates.ndim not in (1, 2) or coordinates.shape[-1] != 3:
+                raise ValueError("3D field points must have shape (3,) or (N, 3)")
+            single = coordinates.ndim == 1
+            coordinates = coordinates.reshape(-1, 3)
+            result = self.result
+            applied = self._cached_applied_field
+            if selector in {"m", "mx", "my", "mz"}:
+                values = magnetization_from_solution(result, coordinates)
+            elif selector in {"h", "hx", "hy", "hz", "b", "bx", "by", "bz"}:
+                values = field_from_solution(result, coordinates)
+                if include_source and applied is not None:
+                    if callable(applied):
+                        values += np.asarray([applied(self._mesh(*p)) for p in coordinates])
+                    else:
+                        values += applied
+                if selector[0] == "b":
+                    values = radia.MU0 * (values + magnetization_from_solution(result, coordinates))
+            else:
+                raise NotImplementedError("Reusable 3D SoftIron supports B, H and M")
+            if len(selector) == 2:
+                values = values[:, "xyz".index(selector[1])]
+            return values[0] if single else values
         obj = self._solved_object if include_source else self.container
         values = radia.Field(obj, kind, points)
         if include_source and str(kind).lower().startswith(("h", "b")):
@@ -245,6 +321,17 @@ class SoftIron:
                 raise ValueError("Solve SoftIron before reading planar magnetization")
             _, _, centers, _ = _extract_geometry(self._mesh)
             return list(zip(centers, self.result["M"], strict=True))
+        if self._spatial_solver is not None:
+            if self.result is None:
+                raise ValueError("Solve SoftIron before reading its magnetization")
+            result = self.result["steps"][-1] if "steps" in self.result else self.result
+            from ngsolve import VOL
+            centers = [
+                tuple(sum(self._mesh.vertices[v.nr].point[i] for v in el.vertices) / len(el.vertices)
+                      for i in range(3))
+                for el in self._mesh.Elements(VOL)
+            ]
+            return list(zip(centers, result["M"], strict=True))
         return [(element.center, element.magnetization) for element in self.container]
 
     def __repr__(self):

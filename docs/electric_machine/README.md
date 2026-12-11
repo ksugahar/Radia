@@ -39,7 +39,7 @@ checks a particular full-model/ROM comparison; neither establishes arbitrary
 | `angle_periodic_motor_rom_torque.pdf` / `.png` | Publication and preview forms of the torque comparison. |
 
 The solver behind `planar_vim_motor.ipynb` is the promoted 2D layer in `radia.vim`
-(`PlanarDemagBody` / `Solve` on a 2D mesh / `maxwell_torque_circle`), golden-locked in
+(`radia.Solve` on a 2D mesh and `radia.Torque`), golden-locked in
 `validation_test/feec/test_hdiv_vim_2d_solve.py`.
 
 The production reduced reluctance-motor API is `radia.motor_hdiv.HDivReducedMotor`.
@@ -78,7 +78,7 @@ inductance eigenvalue of `0.137 H`.  These results establish the periodic-ROM
 contract for that machine-equivalent benchmark; machine-specific 3D end-region
 qualification remains a separate production acceptance task.
 
-`PlanarDemagBody.field_cf(...)` is the native C++/NGSolve source-field bridge.
+`radia.FieldCoefficient(iron, "h")` is the native C++/NGSolve source-field bridge.
 It rotates a solved source from its local frame into a target body's local
 frame without a Python point loop.  This is the interface primitive for the
 next fixed-stator reduced-FEM/AGE coupling increment; that full coupled machine

@@ -134,7 +134,7 @@ LANES: dict[str, MotorValidationLane] = {
             "study. It reuses one symmetric BDM1 or BDM2 charge Gram "
             "(BDM1/Q2 or BDM2/Q3 geometry) and checks torque "
             "through Maxwell stress, magnetization-volume coupling, and "
-            "fixed-current coenergy. PlanarDemagBody.field_cf is the native "
+            "fixed-current coenergy. radia.FieldCoefficient provides the native "
             "rotating source/target-frame interface. A fixed-stator reduced-FEM "
             "basis and full AGE/transient coupling are still RFC work and must "
             "not be inferred from the validated reduced rotor path."

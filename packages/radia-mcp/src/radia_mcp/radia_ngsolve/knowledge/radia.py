@@ -280,7 +280,7 @@ method is dense LU (`0`).
 | Model | Entry point | Controls |
 |-------|-------------|----------|
 | Mesh-backed soft iron | `radia.Solve(system)` or `radia.Solve(mesh, ...)` | named `linear_solver`, `preconditioner`, `gram_eps`, `leaf`, `eta`, tolerances |
-| Repeated HDiv geometry | `radia.vim.HDivSolver(mesh).Solve(...)` | same named controls plus operator reuse |
+| Repeated HDiv geometry | `radia.Solve(iron, ...)` | same named controls plus operator reuse |
 | Legacy C++ relaxation object | `radia.Solve(obj, tol, max_iter, 0)` | dense LU only |
 
 Retired legacy method integers 1 and 2 must not be recommended. HACApK remains
@@ -307,11 +307,11 @@ with ng.TaskManager():
 ## Advanced Solver Configuration
 
 ```python
-from radia import vim
+import radia
 
-solver = vim.HDivSolver(mesh, order=2)
+solver = radia.SoftIron(mesh, order=2)
 with ng.TaskManager():
-    result = solver.Solve(
+    result = radia.Solve(solver,
         mu_r=1000.0,
         H_ext=applied_field,
         tol=1e-8,
@@ -342,7 +342,7 @@ with ng.TaskManager():
     )
 ```
 
-Use `vim.HDivSolver(mesh).SolveHysteresis(...)` when the same geometry is
+Use `radia.SolveHysteresis(iron, ...)` when the same geometry is
 continued across runs and its operator cache should be reused. Legacy
 `SolverConfig(b_input_*)` flags and mesh-less material objects are not the
 production soft-iron route. Numerical evidence belongs under
@@ -815,7 +815,7 @@ ext = radia.BackgroundField([0, 0, B_value])
 
 ## 4. Choose the Owning Solver Route
 
-- Mesh-backed soft iron: HDiv-VIM through `radia.Solve` or `vim.HDivSolver`.
+- Mesh-backed soft iron: HDiv-VIM through `radia.Solve` or `radia.SoftIron`.
 - PEEC/BEM: use that formulation's named solver and preconditioner API.
 - Legacy C++ relaxation: dense LU (`method=0`) only.
 - Never select a current backend by the retired legacy method values 1 or 2.
@@ -2379,9 +2379,9 @@ Use the persistent solver for operator reuse and configure the charge-Gram and
 linear solve through named arguments.
 
 ```python
-solver = vim.HDivSolver(mesh, order=2, gram_eps=1e-10, leaf=32, eta=2.0)
+solver = radia.SoftIron(mesh, order=2, gram_eps=1e-10, leaf=32, eta=2.0)
 with ng.TaskManager():
-    result = solver.Solve(
+    result = radia.Solve(solver,
         mu_r=1000.0, H_ext=applied_field,
         linear_solver="auto", preconditioner="auto")
 ```
@@ -2402,7 +2402,7 @@ evaluation are separate from the spatial field solve.
 | Need | Entry point |
 |------|-------------|
 | One history on one mesh | `radia.SolveHysteresis(mesh, h_steps, ...)` |
-| Continuation and geometry reuse | `radia.vim.HDivSolver(mesh).SolveHysteresis(...)` |
+| Continuation and geometry reuse | `radia.SolveHysteresis(iron, ...)` |
 | Material object | `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` |
 | JMAG / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
 
@@ -2435,10 +2435,10 @@ with ng.TaskManager():
 For repeated histories on the same geometry:
 
 ```python
-solver = vim.HDivSolver(mesh, order=2)
+solver = radia.SoftIron(mesh, order=2)
 with ng.TaskManager():
-    first = solver.SolveHysteresis(h_steps_a, material=material)
-    continued = solver.SolveHysteresis(h_steps_b, material=material)
+    first = radia.SolveHysteresis(solver, h_steps_a, material=material)
+    continued = radia.SolveHysteresis(solver, h_steps_b, material=material)
 ```
 
 ## Contracts
@@ -2447,7 +2447,7 @@ with ng.TaskManager():
   `material=PlayHysteresisMaterial(...)`.
 - `h_steps` is the applied H history in A/m.
 - The caller owns the surrounding `ngsolve.TaskManager`.
-- Use `HDivSolver` when continuation and charge-Gram reuse matter.
+- Use `SoftIron` when continuation and charge-Gram reuse matter.
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
 - Raw `magnet_box` / `Hexahedron` plus `MatApl` is not a production

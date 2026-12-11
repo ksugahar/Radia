@@ -11,7 +11,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
 
 - Mesh-backed `radia.SoftIron` integrates with `rad.Solve`.
 - The charge-Gram backend is C++/HACApK based and TaskManager-aware.
-- `vim.HDivSolver` is the persistent 3D API for load sweeps, history, and
+- `radia.SoftIron` is the persistent 3D API for load sweeps, history, and
   coupled bodies.  It owns the HDiv space and ChargeGram; result mappings do
   not expose or transport geometry-cache dictionaries.
 - TET/HEX/WEDGE and 2D planar paths have validation coverage under
@@ -147,7 +147,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   stateful EnergyStop/Play PMs to independent linear/nonlinear HDiv bodies.
   Every outer trial restarts each PM from its own committed history state; all
   states commit together only after global convergence.  Every body's
-  `HDivSolver` builds its ChargeGram once across outer iterations and physical
+  `SoftIron` builds its ChargeGram once across outer iterations and physical
   history steps.
 - The planar motor application locks curved Q2+BDM1 and Q3+BDM2 against the
   analytic ellipse torque.  Maxwell stress, magnetization-volume torque, and

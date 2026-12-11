@@ -95,7 +95,7 @@ linear residuals and the 1% physical comparison.
 still occur on every call. `--reuse-surface-load` reuses constant/mass data for
 this fixed, single connected interface, with the same flux compatibility gate;
 it is not a general multi-component cache API. The MMM geometry operator is
-retained through public `HDivSolver` calls. Explicit CPU CG choices include
+retained through public `SoftIron` calls. Explicit CPU CG choices include
 local, H1-AMG and BDDC/H1-AMG, with true original-system residual checks.
 
 The GPU selection applies to the scalar FEM solve. MMM and source preparation

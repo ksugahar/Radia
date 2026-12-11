@@ -65,8 +65,8 @@ def test_rt2_history_uses_quadrature_state_and_restarts():
     material = _TrackingLinearMaterial()
     varying_field = ng.CF((0.0, 0.0, 2.0e4*(1.0 + 0.4*ng.x)))
     with ng.TaskManager():
-        solver = vim.HDivSolver(mesh, order=2)
-        first = solver.SolveHysteresis(
+        solver = radia.SoftIron(mesh, order=2)
+        first = radia.SolveHysteresis(solver,
             [varying_field], material=material,
             tol=1.0e-10, maxit=500, nl_tol=1.0e-8)
 
@@ -80,7 +80,7 @@ def test_rt2_history_uses_quadrature_state_and_restarts():
     assert first["steps"][0]["M"].shape == (first["n_el"], 3)
 
     with ng.TaskManager():
-        continued = solver.SolveHysteresis(
+        continued = radia.SolveHysteresis(solver,
             [[0.0, 0.0, 1.0e4]], material=material,
             initial_state=first["state"], tol=1.0e-10, maxit=500,
             nl_tol=1.0e-8)
@@ -106,11 +106,11 @@ def test_curved_rt2_production_hysteresis_models_reuse_quadrature_state(
     mesh = _curved_hex()
     material = material_factory()
     with ng.TaskManager():
-        solver = vim.HDivSolver(mesh, order=2, curve_order=2)
-        first = solver.SolveHysteresis(
+        solver = radia.SoftIron(mesh, order=2, curve_order=2)
+        first = radia.SolveHysteresis(solver,
             [[0.0, 0.0, 1.0e4]], material=material,
             tol=1.0e-10, maxit=500, nl_tol=1.0e-7)
-        continued = solver.SolveHysteresis(
+        continued = radia.SolveHysteresis(solver,
             [[0.0, 0.0, -5.0e3]], material=material,
             initial_state=first["state"],
             tol=1.0e-10, maxit=500, nl_tol=1.0e-7)

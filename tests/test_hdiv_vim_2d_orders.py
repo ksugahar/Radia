@@ -75,7 +75,7 @@ def test_planar_rt1_and_rt2_agree_on_the_same_q2_mesh():
 
 def test_planar_bdm1_rejects_q3_geometry():
     with pytest.raises(ValueError, match="does not support geometry order 3 for 2D tri BDM1"):
-        vim.PlanarDemagBody(_ellipse_mesh(3), order=1)
+        radia.Solve(_ellipse_mesh(3), mu_r=10.0, H_ext=ng.CF((1.0, 0.0)), order=1)
 
 
 @pytest.mark.parametrize("order", [1, 2])

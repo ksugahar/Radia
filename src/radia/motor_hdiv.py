@@ -17,7 +17,7 @@ import ngsolve as ng
 import numpy as np
 
 from .force import force_torque_result
-from .vim import PlanarDemagBody, maxwell_torque_circle
+from .vim._vim2d import _PlanarDemagBody, maxwell_torque_circle
 
 MU0 = 4.0e-7 * np.pi
 
@@ -73,7 +73,7 @@ class HDivReducedMotor:
         self.chi = self.mu_r - 1.0
         self.stack_length = float(stack_length)
         self.center = _vector2(center, "center")
-        self.body = PlanarDemagBody(
+        self.body = _PlanarDemagBody(
             mesh, order=order, eta=eta, cg_tol=cg_tol, cg_maxit=cg_maxit)
         self.order = self.body.order
         self.area = float(np.sum(self.body.areas))

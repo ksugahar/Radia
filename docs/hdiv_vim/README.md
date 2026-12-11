@@ -209,14 +209,14 @@ material = vim.EnergyStopMaterial(
 )
 
 with ng.TaskManager():
-    solver = vim.HDivSolver(pm_mesh, order=2)
-    result = solver.SolveHysteresis(
+    solver = radia.SoftIron(pm_mesh, order=2)
+    result = radia.SolveHysteresis(solver,
         applied_field_steps,  # 3-vectors or NGSolve CoefficientFunctions
         material=material,
         initial_b_path=manufacturing_B_history,
     )
     # Continue without replaying or hiding the constitutive history.
-    continued = solver.SolveHysteresis(
+    continued = radia.SolveHysteresis(solver,
         next_steps, material=material, initial_state=result["state"]
     )
 
@@ -264,7 +264,7 @@ At every physical field step, each outer PM trial restarts from that PM's same
 previously committed constitutive state.  All trial states are accepted
 together only after the global PM/iron coefficient fixed point converges, so
 block iterations cannot advance any hysteresis history multiple times.  Each
-body owns one `HDivSolver`; its ChargeGram is built once and reused across
+body owns its ChargeGram, which is built once and reused across
 outer iterations and history steps.  Add further independently meshed
 `CoupledHistoryBody` objects to the first list for segmented stateful magnets.
 

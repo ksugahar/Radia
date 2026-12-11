@@ -16,7 +16,7 @@ fes_bdm = HDiv(mesh, order=p)           # BDM, the NGSolve default
 fes_rt  = HDiv(mesh, order=p, RT=True)  # Raviart--Thomas
 ```
 
-Radia's established `radia.Solve`, `PlanarDemagBody`, `MagnetizationSource`,
+Radia's established `radia.Solve`, `SoftIron`, `MagnetizationSource`,
 nonlinear material, IMA, charge-Gram, and persistent-field production paths
 construct the first form and therefore use **BDM1/BDM2**, not RT1/RT2.
 Historical Radia names and filenames containing `rt1` or `rt2` are legacy
@@ -349,7 +349,7 @@ Primary Python entry points:
 - `radia.SoftIron(mesh, mu_r=... | bh_table=...)`
 - `radia.Solve(model, prec, maxiter, method, demag_backend="hdiv")`
 - `radia.Solve(mesh, mu_r=... | bh_table=..., H_ext=..., image=...)`
-- `radia.vim.HDivSolver(mesh, order=1|2, ...)` for repeated 3D loads,
+- `radia.SoftIron(mesh, order=1|2, ...)` for repeated 3D loads,
   history, and coupled bodies.  It owns the HDiv space and geometry-only
   ChargeGram; result mappings do not contain a reusable-operator token.
 - Permanent magnets use one four-level model ladder, all on the HDiv charge and
@@ -385,8 +385,8 @@ Primary Python entry points:
   jump; one conforming source space enforces normal continuity within itself.
 - `radia.vim.EnergyStopMaterial(eta, g_tables, alpha=..., gamma=...,
   b_max=...)` followed by
-  `solver = radia.vim.HDivSolver(pm_mesh, order=1|2)` and
-  `solver.SolveHysteresis(h_steps, material=...)` for an evolving
+  `solver = radia.SoftIron(pm_mesh, order=1|2)` and
+  `radia.SolveHysteresis(solver, h_steps, material=...)` for an evolving
   permanent-magnet state.  Reuse the same solver with the returned `state`
   for continuation.  This is the C++
   isotropic vector B-input Stop law: branch states live in fixed balls,
@@ -780,7 +780,7 @@ Current direction:
   spatial `B_r`, solved by the symmetric C++ HDiv path in 3D and planar 2D.
 - Simplified history level: PlayHysteresisMaterial plus SolveHysteresis.
 - Evolving 3D permanent magnet: C++ vector B-input EnergyStopMaterial plus
-  persistent HDivSolver.SolveHysteresis, explicit manufacturing/restart state,
+  persistent radia.SolveHysteresis on SoftIron, explicit manufacturing/restart state,
   and arbitrary applied CoefficientFunction steps on BDM1/BDM2 TET/HEX/WEDGE.
 - Coupled evolving magnets: one or more CoupledHistoryBody objects plus
   independent recoil/linear/nonlinear bodies, each with one persistent Gram.

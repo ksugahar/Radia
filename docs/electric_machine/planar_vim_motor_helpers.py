@@ -1,8 +1,7 @@
 """Reference and coupling helpers for the planar HDiv-VIM motor showcase notebook.
 
-The SOLVER lives in radia.vim (PlanarDemagBody / Solve / maxwell_torque_circle --
-the promoted 2D layer); this module holds the APPLICATION-side pieces the showcase compares
-against and couples with:
+Use radia.Solve and radia.Torque for planar demagnetization and circle stress.
+This module holds the reference and coupling code used by the showcase:
 
 * Case A (salient-bar reluctance motor): a 6-wire sin-distribution stator + an ALL-IN-ONE
   exact-Newton nonlinear A_z FEM reference (closed-form nu(B) inversion of the saturating law,
@@ -319,7 +318,7 @@ def _voxel_complex(func, bbox, nx, ny):
 def Az_iron_polar_voxel(body, m_re, m_im, W, nx=340, ny=340, Nr=64, Nphi=1440):
     """SINGLE-VALUED iron A_z on a window that SURROUNDS the body, branch-cut-free.
 
-    The direct conjugate-potential formula (PlanarDemagBody.Az_at) has a branch cut along the
+    The direct conjugate-potential formula (radia.Field with selector "a") has a branch cut along the
     -x ray of every charge; a bar ring around the core crosses them.  Construction: integrate
     dA/dphi = mu0 r H_r (H_at is branch-free) around circles, anchored on the +x axis where the
     direct formula IS cut-free; closure over 2 pi is exact because the total charge is zero
