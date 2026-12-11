@@ -85,7 +85,7 @@ class HybridSurfaceTopology:
         return current, residual
 
 
-def build_hybrid_surface_topology(rings, mesh_stations):
+def _build_hybrid_surface_topology(rings, mesh_stations):
     """Connect CAD perimeter rings without shorting transition lanes.
 
     ``rings`` has shape (station, lane, xyz).  Each lane is continuous
@@ -137,29 +137,6 @@ def build_hybrid_surface_topology(rings, mesh_stations):
         np.asarray(nodes, dtype=float), np.asarray(branches, dtype=int),
         np.asarray(branch_xyz, dtype=float), tuple(kinds),
         0, 1, s_count, k_count, stations)
-
-
-def rings_from_filament_paths(filament_paths):
-    """Recover ordered CAD cross-section samples from equal-station paths.
-
-    A different number of pieces per lane is not silently interpolated:
-    mismatched stations would create nonphysical transverse connections.
-    """
-    if len(filament_paths) < 3:
-        raise ValueError("need at least three perimeter paths")
-    n_piece = len(filament_paths[0])
-    if n_piece < 2 or any(len(path) != n_piece for path in filament_paths):
-        raise ValueError("perimeter paths must share at least two pieces")
-    xyz = np.empty((n_piece + 1, len(filament_paths), 3), dtype=float)
-    for k, path in enumerate(filament_paths):
-        xyz[0, k] = path[0][0]
-        for s, (start, end) in enumerate(path):
-            if not np.allclose(xyz[s, k], start, rtol=0.0, atol=1e-10):
-                raise ValueError("perimeter path has a disconnected piece")
-            xyz[s + 1, k] = end
-    if not np.all(np.isfinite(xyz)):
-        raise ValueError("perimeter paths must be finite")
-    return xyz
 
 
 def assemble_experimental_fin_peec(graph, rings, *, sigma, sheet_depth):
@@ -220,45 +197,6 @@ def assemble_experimental_fin_peec(graph, rings, *, sigma, sheet_depth):
     topo["n_nodes"] = len(graph.nodes)
     topo["ports"] = [(graph.port_plus, graph.port_minus, 0)]
     return PEECCircuitSolver(topo), np.asarray(widths, dtype=float)
-
-
-def build_hybrid_surface_topology_from_step(step_path, *, sigma,
-                                            n_peri=16, mesh_stations=None,
-                                            cad_units_per_meter=1.0):
-    """Extract one STEP conductor's sampled perimeter and build its graph.
-
-    The existing CAD extractor already validates solid coverage.  Only its
-    direct surface/section paths are allowed: an equivalent-circle fallback
-    would silently remove the fin.  ``unknown`` cross-sections are meshed at
-    every interior station by default.  This is intentionally conservative;
-    selective removal requires a validated AC error indicator later.
-
-    Returns ``(graph, cad_metadata)``.  The extractor's PEEC solver is not
-    reused, because its series-bundle topology has no transverse branches.
-    """
-    from radia.coil_from_cad import filaments_from_step
-
-    topo = filaments_from_step(
-        str(step_path), sigma=float(sigma), n_peri=int(n_peri),
-        cad_units_per_meter=float(cad_units_per_meter), use_coil_builder=True)
-    source = str(topo.get("source", ""))
-    if source not in {"step_uv", "step_per_station", "step_section_planes"}:
-        raise ValueError(
-            "fin surface PEEC requires direct CAD perimeter extraction; "
-            f"got {source!r}")
-    paths = topo["filament_paths"]
-    if len(paths) != n_peri:
-        raise ValueError("first fin implementation requires one n_peri-lane conductor")
-    rings = rings_from_filament_paths(paths)
-    kind = str(topo.get("cross_section_kind", "unknown"))
-    if mesh_stations is None:
-        mesh_stations = (range(1, len(rings) - 1)
-                         if kind not in {"rect", "circle"} else ())
-    graph = build_hybrid_surface_topology(rings, mesh_stations)
-    return graph, {"cad_source": source, "cross_section_kind": kind,
-                   "mesh_stations": graph.mesh_stations,
-                   "n_lanes": graph.n_lanes,
-                   "n_stations": graph.n_stations}
 
 
 def build_hybrid_surface_topology_from_straight_prism_step(
@@ -355,7 +293,7 @@ def build_hybrid_surface_topology_from_straight_prism_step(
         raise ValueError("STEP section changes along the extrusion axis")
     if not np.allclose(np.asarray(outlines), outlines[0], rtol=0, atol=1e-9):
         raise ValueError("STEP dense outline changes along the extrusion axis")
-    graph = build_hybrid_surface_topology(
+    graph = _build_hybrid_surface_topology(
         np.asarray(rings), range(1, n_stations - 1))
     return graph, {"cad_source": "step_straight_prism_sections",
                    "cross_section_kind": "unknown",

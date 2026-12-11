@@ -29,7 +29,7 @@ hiruma = source_module('hiruma_solver_input_boundary', 'validation_test/sparseso
 def test_peec_requires_an_already_checked_mesh_object(value, monkeypatch):
     monkeypatch.setitem(sys.modules, 'gmsh', None)
     with pytest.raises(TypeError, match='already checked'):
-        peec.surface_mesh_to_peec(value)
+        peec._surface_mesh_to_peec(value)
 
 
 @pytest.mark.parametrize('directive', ['panel', 'magnetic'])
@@ -92,7 +92,7 @@ def recording_builder(monkeypatch):
 def test_ngsolve_2d_mesh_builds_volume_cells_as_surface_panels(recording_builder):
     from ngsolve.meshes import MakeStructured2DMesh
     mesh = MakeStructured2DMesh(quads=True, nx=1, ny=1)
-    builder = peec.surface_mesh_to_peec(mesh, ports=[])
+    builder = peec._surface_mesh_to_peec(mesh, ports=[])
     assert set(builder.nodes) == {(0., 0., 0.), (1., 0., 0.),
                                   (0., 1., 0.), (1., 1., 0.)}
     assert len(builder.panels) == 1
@@ -101,7 +101,7 @@ def test_ngsolve_2d_mesh_builds_volume_cells_as_surface_panels(recording_builder
 
 
 def test_explicit_dictionary_preserves_geometry_scaling_and_ports(recording_builder):
-    builder = peec.surface_mesh_to_peec(
+    builder = peec._surface_mesh_to_peec(
         {'nodes': [[0, 0, 0], [1000, 0, 0], [0, 1000, 0]],
          'faces': [[0, 1, 2]]}, unit_scale=1e-3, ports=[(0, 2)])
     assert builder.nodes == [(0., 0., 0.), (1., 0., 0.), (0., 1., 0.)]

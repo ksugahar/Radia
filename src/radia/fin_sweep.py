@@ -238,7 +238,7 @@ def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
             cap-march route starts outlines at a geometric anchor);
             ``"centered"`` offsets uniform lanes by half a spacing.
     """
-    from radia.peec_fin_topology import build_hybrid_surface_topology
+    from radia.peec_fin_topology import _build_hybrid_surface_topology
 
     if lane_grading not in {"uniform", "auto"}:
         raise ValueError("lane_grading must be 'uniform' or 'auto'")
@@ -265,7 +265,7 @@ def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
         mesh = range(1, len(stations) - 1)
     else:
         mesh = tuple(int(m) for m in mesh_stations)
-    graph = build_hybrid_surface_topology(rings, mesh)
+    graph = _build_hybrid_surface_topology(rings, mesh)
     fin_idx = [f.index for f in features if f.fin is not None]
     meta = {
         "n_stations": len(stations), "n_lanes": n_lanes,

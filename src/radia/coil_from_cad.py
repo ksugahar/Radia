@@ -2530,10 +2530,10 @@ def _peec_cache_step_sha256(step_path: str) -> str:
 
 def _perimeter_bundle_fields(paths, cell_wh, sigma, *, geometry_only):
     """Prepare the same perimeter topology for a CPU solver or resident assembly."""
-    from radia.peec_bundle import build_bundle_geometry, build_bundle_solver
+    from radia.peec_bundle import _build_bundle_geometry, build_bundle_solver
 
     if geometry_only:
-        geometry, segments = build_bundle_geometry(
+        geometry, segments = _build_bundle_geometry(
             paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
         return {"segment_geometry": geometry, "seg_of_filament": segments,
                 "port_plus": 0, "port_minus": 1}
