@@ -100,7 +100,7 @@ DECISION_TREE = r"""
 
 3. Which OPERATOR owns the solve?
    ├── HDiv-VIM magnetic material
-   │   → use radia.Solve / vim.HDivSolver.Solve named solver and Gram options
+   │   → use radia.Solve with named solver and Gram options
    │   → HACApK compresses charge-Gram operators where that route selects it
    ├── PEEC or ngsolve.bem
    │   → use that formulation's named solver/preconditioner API

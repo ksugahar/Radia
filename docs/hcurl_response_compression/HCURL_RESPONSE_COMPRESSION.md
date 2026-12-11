@@ -530,7 +530,7 @@ Current primitives:
 | `HDivMMMResponseReduction` | builds a protected physical-response basis plus energy-POD training enrichment for a supplied 3-D BDM or RT space |
 | `HDivMMMResponseReduction` | constructs bare NGSolve `HDiv(order=p)` internally, locks the parent family as BDM, and builds the 3-D magnetic response reduction |
 | `HarmonicPorts` | builds 2-D real/imaginary harmonic-gradient training fields |
-| `HDivMMMResponseReduction` | applies the protected response-POD construction to `PlanarDemagBody`; BDM is the production default and `rt=True` is explicit |
+| `HDivMMMResponseReduction` | applies the protected response-POD construction to the shared planar HDiv operator; BDM is the production default and `rt=True` is explicit |
 | `MagnetizationCurrentCoupling` | builds the rectangular HDiv-magnetization / eddy-current coupling `int M_i dot B[J_j] dV` |
 | `CoupleHDivMagnetizationToEVRS` | packages the rectangular HDiv-MMM / EVRS eddy-current coupling as a named mixed system |
 | `CoupledHDivHybridVIMSystem` | HDiv-MMM coupled to a full hybrid HCurl-VIM eddy system: bulk EVRS, bridge-cycle, and surface-Omega/SIBC blocks |

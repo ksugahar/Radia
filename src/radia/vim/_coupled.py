@@ -10,7 +10,7 @@ from ._field_batch import (
     field_from_solution,
 )
 from ._hysteresis import _normalize_h_steps
-from ._solver import HDivSolver
+from ._solver import _SpatialIronSolver
 
 
 _GEOMETRY_OPTIONS = {
@@ -27,7 +27,7 @@ def _make_solver(body):
         if name in _GEOMETRY_OPTIONS
     }
     return (
-        HDivSolver(body.mesh, order=body.order, **geometry_options),
+        _SpatialIronSolver(body.mesh, order=body.order, **geometry_options),
         solve_options,
     )
 

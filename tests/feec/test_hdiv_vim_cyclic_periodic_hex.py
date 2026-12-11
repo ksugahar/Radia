@@ -255,14 +255,14 @@ def test_cyclic_labels_require_identifications_between_the_named_faces():
 
 def test_connected_cyclic_hdiv_solver_reuses_the_periodic_operator():
     mesh = _connected_sector_mesh()
-    solver = vim.HDivSolver(
+    solver = radia.SoftIron(
         mesh, order=1, image_cyclic=6,
         cyclic_periodic_boundaries=("periodic_min", "periodic_max"),
         gram_eps=1.0e-10)
     with ng.TaskManager():
-        first = solver.Solve(
+        first = radia.Solve(solver,
             mu_r=100.0, H_ext=ng.CF((0.0, 0.0, 1.0e5)), tol=1.0e-10)
-        second = solver.Solve(
+        second = radia.Solve(solver,
             mu_r=80.0, H_ext=ng.CF((0.0, 0.0, 8.0e4)), tol=1.0e-10)
 
     assert solver.operator_build_count == 1
