@@ -14,9 +14,9 @@ the sign follows the winding direction. Subtraction can lose relative digits
 far from the coil, so a double-precision formula is not an unlimited-precision
 oracle.
 
-The legacy `FldLenRndSw` name controls small length perturbations, not
+`SetLengthRandomization` controls small length perturbations, not
 rendering. Current repair offsets are deterministic. For precision tests at
-nonsingular points, call `FldLenRndSw("off")` before constructing the coil
+nonsingular points, call `SetLengthRandomization(False)` before constructing the coil
 and retain that setting through field evaluation. Record this policy with
 geometry, current, units, implementation version and observation points.
 Switching it off only after construction cannot undo perturbed geometry.

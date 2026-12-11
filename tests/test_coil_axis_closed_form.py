@@ -25,7 +25,7 @@ def test_finite_section_axis_field_without_length_perturbation(scale, current):
     mesh = ng.Mesh(OCCGeometry(Box(Pnt(*([-scale*.06]*3)),
                                   Pnt(*([scale*.06]*3)))).GenerateMesh(maxh=scale*.08))
     # Both construction and evaluation must use the same precision policy.
-    radia.FldLenRndSw("off")
+    radia.SetLengthRandomization(False)
     try:
         coil = (CoilBuilder(current).set_start([(r1+r2)/2,0,0],
                 orientation=[[1,0,0],[0,0,1],[0,-1,0]])
@@ -35,4 +35,4 @@ def test_finite_section_axis_field_without_length_perturbation(scale, current):
         error = np.linalg.norm(actual-expected,axis=1)/np.linalg.norm(expected,axis=1)
         assert np.max(error) < 2e-12
     finally:
-        radia.FldLenRndSw("on")
+        radia.SetLengthRandomization(True)

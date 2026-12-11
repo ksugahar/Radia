@@ -2052,16 +2052,16 @@ int FldFrcShpRtg(py::array_t<double> center, py::array_t<double> dimensions) {
 }
 
 
-void FldCmpCrt(double prcB, double prcA, double prcBInt, double prcFrc, double prcTrjCrd, double prcTrjAng) {
+void SetFieldPrecision(double prcB, double prcA, double prcBInt, double prcFrc, double prcTrjCrd, double prcTrjAng) {
     int n = 0;
     int err = RadFldCmpCrt(&n, prcB, prcA, prcBInt, prcFrc, prcTrjCrd, prcTrjAng);
     check_error(err);
 }
 
-void FldLenRndSw(const std::string& on_off) {
+void SetLengthRandomization(bool on) {
     int n = 0;
-    char opt[16];
-    strcpy(opt, on_off.c_str());
+    char opt[4] = {};
+    std::strcpy(opt, on ? "on" : "off");
     int err = RadFldLenRndSw(&n, opt);
     check_error(err);
 }
@@ -5724,15 +5724,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
           )pbdoc");
 
 
-    m.def("FldCmpCrt", &radia_field_ext::FldCmpCrt,
+    m.def("SetFieldPrecision", &radia_field_ext::SetFieldPrecision,
           py::arg("prcB"), py::arg("prcA"), py::arg("prcBInt"),
           py::arg("prcFrc"), py::arg("prcTrjCrd"), py::arg("prcTrjAng"),
           "Set field computation precision criteria.");
 
-    m.def("FldLenRndSw", &radia_field_ext::FldLenRndSw,
-          py::arg("on_off"),
-          "Enable or disable legacy length perturbation ('on' or 'off'); "
-          "this is a numerical geometry policy, not a rendering option.");
+    m.def("SetLengthRandomization", &radia_field_ext::SetLengthRandomization,
+          py::arg("on").noconvert(),
+          "Enable or disable length perturbation in geometry calculations.");
 
     // ========================================================================
     // Extended Field Functions
@@ -5880,8 +5879,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // FldEnrFrc / FldEnrTrq (energy-based force/torque) REMOVED (Phase C, 2026-04-16)
 
-    // FldCmpPrc - Set computation precision (string options version)
-    m.def("FldCmpPrc", [](const std::string& opt) {
+    // SetFieldPrecision - Set computation precision (string options version)
+    m.def("SetFieldPrecision", [](const std::string& opt) {
         char opt_cstr[256];
         strncpy(opt_cstr, opt.c_str(), 255);
         opt_cstr[255] = '\0';
@@ -5901,8 +5900,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         round-off-level angular quadrature that is not adjustable here.
     )pbdoc");
 
-    // FldLenTol - Length tolerance
-    m.def("FldLenTol", [](double abs_val, double rel_val, double zero_val = 0.0) {
+    // SetLengthTolerance - Length tolerance
+    m.def("SetLengthTolerance", [](double abs_val, double rel_val, double zero_val = 0.0) {
         int n = 0;
         int err = RadFldLenTol(&n, abs_val, rel_val, zero_val);
         check_error(err);
