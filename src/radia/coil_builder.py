@@ -1080,7 +1080,7 @@ class CoilBuilder:
 				``max(segment.width, segment.height)``.
 
 		Returns:
-			list: List of Radia object IDs (can be combined with radia.ObjCnt)
+			list: Owning Radia objects (can be combined with radia.Compound)
 
 		Raises:
 			NotImplementedError: A segment is not a constant rectangular

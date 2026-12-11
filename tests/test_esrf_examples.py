@@ -221,7 +221,7 @@ def test_example6_iron_contains_both_halves_of_all_four_poles():
     iron = build_esrf_occ(6, include_coils=False)["iron"]
     assert len(list(iron.solids)) == 40
     # The x-z-2 mm ObjCutMag end plane is a physical chamfer.  Radia's
-    # transformed surface polygon, rather than ObjGeoVol on the mutated parent
+    # transformed surface polygon, rather than the volume property of the mutated parent
     # container, is the source of truth for this cut volume.
     assert iron.mass == pytest.approx(1024780.794801163e-9, rel=2.0e-10)
     end_vertices = np.asarray([

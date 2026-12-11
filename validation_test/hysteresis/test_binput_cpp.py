@@ -81,7 +81,7 @@ def _create_tet_block_hys(size=0.02, K=None, chi=None, f_k_tables=None,
         verts = [v[i] for i in indices]
         elem = radia.Tetrahedron(verts, [0, 0, 0])
         elements.append(elem)
-    iron = radia.ObjCnt(elements)
+    iron = radia.Compound(elements)
 
     tables = _to_tables_arg(f_k_tables)
     mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
@@ -161,7 +161,7 @@ def test_cpp_binput_newton_solve():
     container = radia.ObjCnt([iron, bkg])
 
     n_elem = len(elements)
-    total_dof = radia.ObjDegFre(iron)
+    total_dof = iron.ndof
     print(f"   Elements: {n_elem}, DOFs: {total_dof}")
 
     radia.SolverConfig(b_input_newton=True)
@@ -268,7 +268,7 @@ def test_cpp_binput_hantila_solve():
     container = radia.ObjCnt([iron, bkg])
 
     n_elem = len(elements)
-    total_dof = radia.ObjDegFre(iron)
+    total_dof = iron.ndof
     print(f"   Elements: {n_elem}, DOFs: {total_dof}")
 
     radia.SolverConfig(b_input_hantila=True)
