@@ -63,7 +63,7 @@ def test_rename_retains_old_lane_input(tmp_path):
         impact = m.load(root/'tools/sparsesolv_ci_impact.py', 'rename_impact')
         subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
         def git(*args):
-            return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', *args], cwd=tmp_path, text=True).strip()
+            return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', *args], cwd=tmp_path, text=True, encoding="utf-8").strip()
         old = tmp_path/'src/radia/solver.py'
         old.parent.mkdir(parents=True)
         old.write_text('unchanged numerical source\n')

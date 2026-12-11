@@ -46,5 +46,5 @@ def test_cpu_build_rejects_unsupported_installations(tmp_path, available, toolse
         + block,
         encoding="utf-8",
     )
-    result = subprocess.run([pwsh, "-NoProfile", "-File", str(script)], capture_output=True, text=True)
+    result = subprocess.run([pwsh, "-NoProfile", "-File", str(script)], capture_output=True, text=True, encoding="utf-8")
     assert (result.returncode == 0) is accepted, result.stdout + result.stderr

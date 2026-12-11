@@ -824,11 +824,11 @@ def test_cleanup_keeps_unexpected_files_and_fails_without_prompting(tmp_path):
     source = inspect.getsource(release_quad._deploy_wheel)
     assert "[IO.Directory]::Delete({literal}, $false)" in source, "production cleanup changed; update this replica"
     proc = subprocess.run(["pwsh", "-NoProfile", "-Command", script], stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert proc.returncode == 1, (proc.returncode, proc.stdout, proc.stderr)
     assert not placed.exists() and sentinel.read_bytes() == b"keep"
     sentinel.unlink()
     placed.write_bytes(b"w")
     proc = subprocess.run(["pwsh", "-NoProfile", "-Command", script], stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert proc.returncode == 0 and not staging.exists(), (proc.returncode, proc.stderr)

@@ -361,7 +361,7 @@ def test_series_needs_at_least_two_levels_without_imposing_a_third(adoption_samp
 
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), "-c", "user.name=Record Contract",
-                                    "-c", "user.email=record@example.invalid", *args], text=True).strip()
+                                    "-c", "user.email=record@example.invalid", *args], text=True, encoding="utf-8").strip()
 
 
 def write(path, value):
