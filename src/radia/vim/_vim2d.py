@@ -33,6 +33,7 @@ from ._vim import build_charge_gram
 from ._capabilities import validate_hdiv_configuration
 import radia._radia_pybind as _rp
 from radia.planar_materials import law_from_table as _law_from_table
+from radia.planar_materials import per_region_chi, per_region_law
 
 from radia import MU0 as _MU0
 
@@ -348,10 +349,6 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     if (mu_r is None) == (bh_table is None):
         raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table "
                          "(nonlinear)")
-    if isinstance(mu_r, dict) or isinstance(bh_table, dict):
-        raise NotImplementedError(
-            "radia.Solve: per-region (dict) materials are not wired for the 2D layer yet; "
-            "the first increment is a single soft-iron region")
     if magnets:
         from radia.planar_charges import magnet_field_cf
         H_ext = H_ext + magnet_field_cf(magnets)             # rigid PM source (design A), shared CF
@@ -359,13 +356,22 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         mesh, order=order, eta=eta, cg_tol=cg_tol, cg_maxit=cg_maxit,
         image_masks=image_masks, image_signs=image_signs)
     mu_ext = body.project(H_ext)
-    if mu_r is not None:
+    if isinstance(mu_r, dict):
+        regions = [element.mat for element in mesh.Elements(ng.VOL)]
+        susceptibility = per_region_chi(regions, mu_r)
+        m = body.solve_weighted(1.0 / susceptibility, mu_ext)
+        iters, res, nonlinear = 1, 0.0, False
+    elif mu_r is not None:
         if not mu_r > 1.0:
             raise ValueError("radia.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
         m = body.solve_linear(mu_r - 1.0, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     else:
-        M_of_h, chi_sec, _ = _law_from_table(bh_table)
+        if isinstance(bh_table, dict):
+            regions = [element.mat for element in mesh.Elements(ng.VOL)]
+            M_of_h, chi_sec, _ = per_region_law(regions, bh_table)
+        else:
+            M_of_h, chi_sec, _ = _law_from_table(bh_table)
         m, _, iters, res = body.solve_nonlinear(M_of_h, chi_sec, mu_ext,
                                                 tol=nl_tol, maxit=nl_maxit)
         nonlinear = True

@@ -38,46 +38,45 @@ class SoftIron:
 
     def __init__(self, geometry, mu_r=None, bh_table=None, material_filter=None, verbose=False,
                  order=1, *, material=None):
+        from radia.mesh_curve import load_vol
+
+        is_path = isinstance(geometry, (str, os.PathLike))
+        self._geometry = os.fspath(geometry) if is_path else "<ngsolve.Mesh>"
+        mesh = load_vol(geometry) if is_path else geometry
+        self._dimension = mesh.dim
         self._planar_material = None
         if material is not None:
             from radia.planar_materials import _PlanarLinearMaterial
             if mu_r is not None or bh_table is not None:
                 raise ValueError("Supply exactly one of material, mu_r or bh_table")
-            if isinstance(geometry, (str, os.PathLike)):
-                from ngsolve import Mesh
-                geometry = Mesh(os.fspath(geometry))
-            if geometry.dim != 2:
+            if self._dimension != 2:
                 raise NotImplementedError("SoftIron(material=...) currently requires a planar mesh")
             values = material.values() if isinstance(material, dict) else (material,)
             if not values or not all(isinstance(value, _PlanarLinearMaterial) for value in values):
                 raise NotImplementedError("A planar mesh requires a planar LinearMaterial")
             self._planar_material = material
-            self._mesh = geometry
-            self._geometry = "<ngsolve.Mesh>"
-            self.mu_r = self.bh_table = self.result = None
-            self.order = int(order)
-            return
-        from radia.vim import _radsolve
-        if isinstance(geometry, (str, os.PathLike)):
-            self.container = _radsolve.soft_iron_from_vol(
-                geometry, mu_r=mu_r, bh_table=bh_table,
-                material_filter=material_filter, verbose=verbose, order=order,
-            )
-            self._geometry = os.fspath(geometry)
-        else:
-            self.container = _radsolve.soft_iron_from_mesh(
-                geometry, mu_r=mu_r, bh_table=bh_table,
-                material_filter=material_filter, verbose=verbose, order=order,
-            )
-            self._geometry = "<ngsolve.Mesh>"
+        elif self._dimension == 2 and (mu_r is None) == (bh_table is None):
+            raise ValueError("Supply exactly one of material, mu_r or bh_table")
         self.mu_r = mu_r
         self.bh_table = bh_table
         self.order = int(order)
-        self.result = None          # last solve() return (HDiv dict)
+        self.result = None
+        self._mesh = mesh
+        if self._dimension == 2:
+            if material_filter is not None:
+                raise NotImplementedError("Planar SoftIron requires its own mesh")
+            return
+
+        from radia.vim import _radsolve
+        self.container = _radsolve.soft_iron_from_mesh(
+            mesh, mu_r=mu_r, bh_table=bh_table, material_filter=material_filter,
+            verbose=verbose, order=order,
+        )
         self._solved_object = self.container
         self._spatial_magnets = ()
 
     def _solve_planar(self, *, H_external=(0.0, 0.0), sources=None, ngauss=6):
+        import ngsolve
         from radia.planar_aniso import _solve_linear_material
 
         regional = sources if isinstance(sources, dict) else None
@@ -91,10 +90,23 @@ class SoftIron:
         def applied_at_centroids(points):
             return sum(source.Field(points) for source in independent)
 
-        self.result = _solve_linear_material(
-            self._mesh, self._planar_material, H_external, pm=regional, ngauss=ngauss,
-            applied_at_centroids=applied_at_centroids if independent else None,
-        )
+        if self._planar_material is None:
+            if regional is not None:
+                raise NotImplementedError("Regional fixed magnets require planar tensor materials")
+            applied = ngsolve.CF(tuple(H_external))
+            for source in independent:
+                applied = applied + radia.FieldCoefficient(source, "h")
+            self.result = radia.Solve(
+                self._mesh, mu_r=self.mu_r, bh_table=self.bh_table, order=self.order, H_ext=applied,
+            )
+            body = self.result["body"]
+            self._planar_magnetization = ngsolve.GridFunction(body.fes)
+            self._planar_magnetization.vec.FV().NumPy()[:] = self.result["m"]
+        else:
+            self.result = _solve_linear_material(
+                self._mesh, self._planar_material, H_external, pm=regional, ngauss=ngauss,
+                applied_at_centroids=applied_at_centroids if independent else None,
+            )
         self._planar_applied_field = tuple(H_external)
         self._planar_sources = independent
         return self.result
@@ -115,21 +127,27 @@ class SoftIron:
         if coords.ndim not in (1, 2) or coords.shape[-1] != 2:
             raise ValueError("Planar field points must have shape (2,) or (N, 2)")
         coords = coords.reshape(-1, 2)
-        cloud = self._planar_charge_cloud()
+        if self.result is None:
+            raise ValueError("Solve SoftIron before evaluating its field")
+        body = self.result.get("body")
         applied = self._planar_applied_field if include_source else (0.0, 0.0)
         if field == "a":
-            values = charge_az(*cloud, coords)
+            values = (charge_az(*self._planar_charge_cloud(), coords) if body is None
+                      else body.Az_at(coords, self.result["m"]))
             values = values + radia.MU0 * (applied[0] * coords[:, 1] - applied[1] * coords[:, 0])
             if include_source:
                 for source in self._planar_sources:
                     values += radia.Field(source, "a", coords)
         elif field in {"b", "bx", "by", "h", "hx", "hy"}:
-            values = charge_field(*cloud, coords) + applied
+            demag = (charge_field(*self._planar_charge_cloud(), coords) if body is None
+                     else body.H_at(coords, self.result["m"]))
+            values = demag + applied
             if field[0] == "b":
                 for index, point in enumerate(coords):
-                    element = self._mesh(*point).nr
-                    if element >= 0:
-                        values[index] += self.result["M"][element]
+                    mapped = self._mesh(*point)
+                    if mapped.nr >= 0:
+                        values[index] += (self.result["M"][mapped.nr] if body is None
+                                          else self._planar_magnetization(mapped))
                 values *= radia.MU0
             if include_source:
                 for source in self._planar_sources:
@@ -146,7 +164,12 @@ class SoftIron:
         field = str(field_type).lower()
         if field not in {"h", "hx", "hy"}:
             raise NotImplementedError("Planar linear iron supports H field coefficients")
-        coefficient = field_cf(*self._planar_charge_cloud()) + ngsolve.CF(self._planar_applied_field)
+        if self.result is None:
+            raise ValueError("Solve SoftIron before building a field coefficient")
+        body = self.result.get("body")
+        demag = (field_cf(*self._planar_charge_cloud()) if body is None
+                 else body.field_cf(self.result["m"]))
+        coefficient = demag + ngsolve.CF(self._planar_applied_field)
         for source in self._planar_sources:
             coefficient = coefficient + radia.FieldCoefficient(source, "h")
         return coefficient if field == "h" else coefficient["xy".index(field[1])]
@@ -204,7 +227,7 @@ class SoftIron:
     def field(self, kind, points, include_source=True):
         """Field of the solved system (analytic open boundary).  ``kind`` = 'b'|'h'|'a'|'m'.
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
-        if self._planar_material is not None:
+        if self._dimension == 2:
             return self._field_planar(kind, points, include_source=include_source)
         obj = self._solved_object if include_source else self.container
         values = radia.Field(obj, kind, points)
@@ -215,8 +238,20 @@ class SoftIron:
 
     def magnetization(self):
         """Return each volume element center and magnetization vector."""
+        if self._dimension == 2:
+            from radia.planar_aniso import _extract_geometry
+
+            if self.result is None:
+                raise ValueError("Solve SoftIron before reading planar magnetization")
+            _, _, centers, _ = _extract_geometry(self._mesh)
+            return list(zip(centers, self.result["M"], strict=True))
         return [(element.center, element.magnetization) for element in self.container]
 
     def __repr__(self):
-        mat = f"mu_r={self.mu_r}" if self.mu_r is not None else "bh_table=<%d pts>" % len(self.bh_table or [])
+        if self._planar_material is not None:
+            mat = f"material={self._planar_material!r}"
+        elif self.bh_table is None:
+            mat = f"mu_r={self.mu_r}"
+        else:
+            mat = "bh_table=<regional>" if isinstance(self.bh_table, dict) else f"bh_table=<{len(self.bh_table)} pts>"
         return f"SoftIron({self._geometry!r}, {mat}, order={self.order})"
