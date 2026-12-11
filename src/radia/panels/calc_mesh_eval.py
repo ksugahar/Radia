@@ -38,7 +38,7 @@ def _log(msg):
     progress("EVAL", msg)
 
 
-def evaluate_mesh(vol_base, max_order=5):
+def _evaluate_mesh(vol_base, max_order=5):
     """Evaluate mesh quality from pre-exported .vol and format QA files.
 
     Args:
@@ -214,7 +214,7 @@ def main():
     parser.add_argument("--max-order", type=int, default=5)
 
     def run(args):
-        return evaluate_mesh(args.vol_base, args.max_order)
+        return _evaluate_mesh(args.vol_base, args.max_order)
 
     calc_main(run, parser)
 

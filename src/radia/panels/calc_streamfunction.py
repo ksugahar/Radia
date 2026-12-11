@@ -3010,7 +3010,7 @@ def _pareto_geometry(args):
     return front
 
 
-def run_pareto(args):
+def _run_pareto(args):
     """(homogeneity, peak current density) Pareto front via a chosen lever:
     alpha (Tikhonov L-curve), linf (minimax IRLS trajectory) or geometry
     (eval-region scale sweep)."""
@@ -3550,7 +3550,7 @@ def run_manufacture(args):
 
 
 def run(args):
-    dispatch = {"design": run_design, "pareto": run_pareto,
+    dispatch = {"design": run_design, "pareto": _run_pareto,
                 "manufacture": run_manufacture}
     return dispatch[args.method](args)
 

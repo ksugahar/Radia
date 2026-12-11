@@ -292,7 +292,7 @@ def solve_cell_problem(d_iron=0.35e-3, d_ins=0.05e-3,
         }
 
 
-def build_em_table(d_iron, d_ins, sigma, mu_r_iron,
+def _build_em_table(d_iron, d_ins, sigma, mu_r_iron,
                    B_list, freq_list, n_elements=100,
                    drive="meanB", J_s_iron=0.0):
     """Build a (|B|, freq) -> (mu_eff, sigma_eff, ECL, RP) lookup table.
@@ -320,7 +320,7 @@ def build_em_table(d_iron, d_ins, sigma, mu_r_iron,
     return table
 
 
-def solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
+def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
                             fes_order=2, msh_output=""):
     """Online global FE using effective-material properties on
     'stator_iron' (or similar laminated) region.
@@ -502,7 +502,7 @@ def main():
                 raise ValueError(
                     "cell mode produces an effective-material table, not a spatial field"
                 )
-            table = build_em_table(
+            table = _build_em_table(
                 args.d_iron, args.d_ins, args.sigma, args.mu_r_iron,
                 B_list, freq_list, args.cell_n_elements,
                 drive=args.drive, J_s_iron=args.J_s_iron,
@@ -518,7 +518,7 @@ def main():
             with open(args.em_table, "r", encoding="utf-8") as f:
                 table_data = json.load(f)
             table = table_data.get("em_table", [])
-            res = solve_global_fe_with_em(
+            res = _solve_global_fe_with_em(
                 args.vol, table, args.H_amplitude, args.freq,
                 args.fes_order, args.msh_output,
             )
@@ -527,13 +527,13 @@ def main():
 
         else:   # full
             _log("Step 1/2: building effective-material table from cell problem")
-            table = build_em_table(
+            table = _build_em_table(
                 args.d_iron, args.d_ins, args.sigma, args.mu_r_iron,
                 B_list, freq_list, args.cell_n_elements,
                 drive=args.drive, J_s_iron=args.J_s_iron,
             )
             _log("Step 2/2: solving global FE with effective material")
-            res = solve_global_fe_with_em(
+            res = _solve_global_fe_with_em(
                 args.vol, table, args.H_amplitude, args.freq,
                 args.fes_order, args.msh_output,
             )
