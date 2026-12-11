@@ -366,7 +366,7 @@ class NearFieldSource:
 
         Args:
             rad_container: Radia container handle (return value of
-                radia.ObjCnt or radia.Hexahedron etc.)
+                radia.Compound or radia.Hexahedron etc.)
             surface_skeleton: (centroids, normals, areas) tuple, e.g.
                 from `spherical_surface_mesh()`.
             omega: Static = 0.  (Radia is magnetostatic, so omega is
@@ -848,7 +848,7 @@ class NearFieldSource:
         (placeholder).
 
         Use evaluate_static_H() directly for production code at the
-        moment; full re-radiation via radia.ObjCnt is a roadmap item.
+        moment; full re-radiation via radia.Compound is a roadmap item.
         """
         raise NotImplementedError(
             "to_radia_objects() is a planned roadmap item.  For now, "

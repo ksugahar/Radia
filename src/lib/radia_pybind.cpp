@@ -5244,18 +5244,6 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def(py::init<py::list, py::array_t<double>>(),
              py::arg("vertices"), py::arg("magnetization"));
 
-    m.def("ObjCnt", &radia_objects::ObjCnt,
-          py::arg("objects"),
-          R"pbdoc(
-              Create container for objects.
-
-              Args:
-                  objects: List of object handles
-
-              Returns:
-                  Container handle
-          )pbdoc");
-
     py::class_<radia_objects::BackgroundField, Object>(
         m, "BackgroundField", "Applied field from a callable returning B in tesla.")
         .def(py::init<py::function>(), py::arg("callback"))
@@ -5442,15 +5430,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Utility
     // ========================================================================
 
-    m.def("UtiDel", [](py::handle obj) {
+    m.def("_test_delete_registry_object", [](py::handle obj) {
         return radia_utility::UtiDel(
             py::isinstance<Material>(obj) ? MaterialKey(obj) : SourceKey(obj));
-    },
-          py::arg("obj"),
-          "Delete object.");
-
-    m.def("UtiDelAll", &radia_utility::UtiDelAll,
-          "Delete all objects.");
+    }, py::arg("obj"));
+    m.def("_test_reset_registry", &radia_utility::UtiDelAll);
 
     // ========================================================================
     // Extended Object Creation

@@ -65,7 +65,6 @@ def main():
     K = len(eta)
     print(f"  K = {K} Play operators, B_sat = {max(np.abs(BMax)):.3f} T")
 
-    radia.UtiDelAll()
     tables_py = [(t[0].tolist(), t[1].tolist()) for t in f_tables]
     mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
 
@@ -89,7 +88,6 @@ def main():
     # explicit (nu_rev * B + H_irr).
     H_play_form = np.zeros(n)
     H_energy_form = np.zeros(n)
-    radia.UtiDelAll()
     mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
     for i, B in enumerate(B_traj):
         # Play inverse: H_target = ? we need Forward(B). Use the equivalence
@@ -112,7 +110,6 @@ def main():
     Hm = 2500.0
     H_traj = Hm * np.sin(np.linspace(0, 4 * np.pi, n))
 
-    radia.UtiDelAll()
     mat = radia.PlayHysteresisMaterial(K, list(eta), tables_py)
     B_inv = np.zeros(n)
     H_irr_traj = np.zeros(n)

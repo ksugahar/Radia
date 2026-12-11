@@ -30,7 +30,6 @@ import radia
 
 def build_radia_magnet():
     """Create a permanent magnet in Radia."""
-    radia.UtiDelAll()
 
     # NdFeB magnet: 10mm x 10mm x 10mm, Br = 1.2 T -> M = 954930 A/m
     center = [0, 0, 0]
@@ -165,7 +164,6 @@ def main():
     print("B field near the iron should be enhanced compared to")
     print("the bare magnet (Radia-only) result.")
 
-    radia.UtiDelAll()
 
 
 if __name__ == '__main__':

@@ -48,7 +48,6 @@ RADIA_GEOMETRY = """
 | `Tetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
 | `Prism(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
 | `Pyramid(vertices, M)` | 5-vertex square-base pyramid | fixed magnetization |
-| `ObjThckPgn(z, dz, polygon, axis, M)` | Extruded polygon | varies |
 | `ObjPolyhdr(vertices, faces, M)` | General polyhedron | varies |
 
 ## Soft-Iron Policy

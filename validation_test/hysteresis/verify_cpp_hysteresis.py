@@ -106,7 +106,6 @@ def test_material_creation():
 
     all_pass = True
     for H in H_tests:
-        radia.UtiDelAll()
         tables = _to_tables_arg(f_k_tables)
         cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
@@ -141,7 +140,6 @@ def test_bh_loop():
     K, chi, f_k_tables = load_fixture(use_subset=True)
     eps = 1e-8
 
-    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
     cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
@@ -233,7 +231,6 @@ def test_cpp_vs_python_play():
         H_py[i] = Hx
 
     # --- C++ energy model: Inverse H -> M -> B ---
-    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
     cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 
@@ -264,7 +261,6 @@ def test_solver_integration():
     print("Test 4: Solver integration (MatApl + Solve)")
     print("=" * 60)
 
-    radia.UtiDelAll()
 
     K, chi, f_k_tables = load_fixture(use_subset=True)
     tables = _to_tables_arg(f_k_tables)
@@ -301,7 +297,6 @@ def test_performance():
     H = [500.0, 200.0, 0.0]
     n_eval = 100
 
-    radia.UtiDelAll()
     tables = _to_tables_arg(f_k_tables)
     cpp_mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, eps)
 

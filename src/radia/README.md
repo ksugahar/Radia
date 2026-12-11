@@ -81,7 +81,6 @@ v1.4.0以降、`Tetrahedron` を使用すると面定義を省略できます。
 import radia
 import numpy as np
 
-radia.UtiDelAll()
 # Radia always uses meters (メートル単位)
 
 # 四面体の頂点座標 (メートル単位)
@@ -110,7 +109,6 @@ from netgen.occ import Box, Pnt, OCCGeometry
 from ngsolve import Mesh
 import radia
 
-radia.UtiDelAll()
 
 # Netgen でメッシュを生成
 cube = Box(Pnt(-0.5, -0.5, -0.5), Pnt(0.5, 0.5, 0.5))

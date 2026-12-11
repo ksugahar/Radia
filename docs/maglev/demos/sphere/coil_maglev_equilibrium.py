@@ -116,7 +116,6 @@ def main():
           f"I0 = {I_PEAK:.1f} A (peak)  ->  NI = {NI:.0f} At")
     print(f"freq:    f = {F_HZ/1e3:.1f} kHz")
 
-    radia.UtiDelAll()
     try:
         coil = build_coil()
 
@@ -335,7 +334,7 @@ def main():
         plot(zs, Fz, WEIGHT, z_star, F_peak, z_peak)
 
     finally:
-        radia.UtiDelAll()
+        pass
 
 
 def plot(zs, Fz, weight, z_star, F_peak, z_peak):

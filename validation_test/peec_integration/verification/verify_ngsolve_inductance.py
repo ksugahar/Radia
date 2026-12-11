@@ -361,7 +361,6 @@ def run_peec(freqs, include_shield=False, shield_center_z_mm=10.0,
     from fasthenry_parser import FastHenryParser
     from scipy.special import iv
 
-    radia.UtiDelAll()
 
     # Coil definition (matches demo)
     sigma_cu = 5.8e7
@@ -430,7 +429,6 @@ def run_peec(freqs, include_shield=False, shield_center_z_mm=10.0,
     # Solve using parser.solve() which handles shield BEM internally
     result = parser.solve(freqs=freqs, Zs_func=Zs_fn)
 
-    radia.UtiDelAll()
     return result
 
 

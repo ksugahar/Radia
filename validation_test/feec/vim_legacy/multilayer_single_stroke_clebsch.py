@@ -101,14 +101,12 @@ def main():
             far.append([8 * R0 * math.cos(a), 8 * R0 * math.sin(a), float(z)])
     far = np.array(far)
 
-    radia.UtiDelAll()
     Bz1 = float(np.mean(_fld(radia, _single_layer(radia), axis)[:, 2]))
     bous, samh = _boustrophedon(radia), _same_handed_stack(radia)
     Bz_b = float(np.mean(_fld(radia, bous, axis)[:, 2]))
     Bz_s = float(np.mean(_fld(radia, samh, axis)[:, 2]))
     Bf_b = _fld(radia, bous, far)
     Bf_s = _fld(radia, samh, far)
-    radia.UtiDelAll()
 
     bz_ratio = Bz_b / (M * Bz1)                       # valid M-layer solenoid?
     stray_b = float(np.linalg.norm(_Btheta(Bf_b, far)))   # net-axial-lead secular

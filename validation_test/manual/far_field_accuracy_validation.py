@@ -15,7 +15,6 @@ print("Magnet: center=[0,0,0], size=[40,40,60] mm")
 print("="*70)
 
 # Create magnet at origin
-radia.UtiDelAll()
 
 magnet = radia.magnet_box([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 1.2])
 

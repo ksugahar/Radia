@@ -29,7 +29,6 @@ def main():
     print("=" * 70)
 
     # Create magnet array (N=125 elements)
-    radia.UtiDelAll()
 
     n = 5
     elements = []
@@ -149,7 +148,6 @@ def main():
             print(f"    Mean error: {mean_error:.6f}%")
             print(f"    Max error:  {max_error:.6f}%")
 
-        radia.UtiDelAll()
 
 
 if __name__ == '__main__':

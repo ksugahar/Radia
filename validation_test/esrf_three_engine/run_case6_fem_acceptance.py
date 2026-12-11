@@ -62,7 +62,6 @@ def main():
     points, field_points = observation_volume_quadrature(6, half_width_m=hdiv['observation_half_width_m'])
     if not np.array_equal(points, hdiv['observation_points_m']):
         raise RuntimeError('Observation points changed')
-    radia.UtiDelAll()
     coil, source = build_radia_coil_source(6)
     bh = np.asarray(get_esrf_bh_table(6), dtype=float)
     if source != hdiv['source'] or not np.array_equal(bh, hdiv['bh_table']):

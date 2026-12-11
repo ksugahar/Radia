@@ -61,35 +61,31 @@ def run_case(name: str, function, *args) -> dict[str, object]:
 
 
 def run_benchmark() -> dict[str, object]:
-    radia.UtiDelAll()
-    try:
-        magnet = create_test_magnet()
-        cases = [
-            run_case("line_1000", field_computation_1d, magnet, 1000),
-            run_case("grid_50x50", field_computation_2d, magnet, 50),
-            run_case("line_5000", field_computation_1d, magnet, 5000),
-            run_case("line_10000", field_computation_1d, magnet, 10000),
-        ]
-        return {
-            "schema": "radia.validation.benchmark-field-parallel.v1",
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-            "platform_class": platform.system(),
-            "platform": platform.platform(),
-            "python_version": platform.python_version(),
-            "radia_version": str(radia.__version__),
-            "radia_module": str(Path(radia.__file__).resolve()),
-            "thread_environment": {
-                name: os.environ.get(name)
-                for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NGS_NUM_THREADS")
-            },
-            "acceptance": {
-                "rule": "all timings are finite and positive",
-                "status": "pass",
-            },
-            "cases": cases,
-        }
-    finally:
-        radia.UtiDelAll()
+    magnet = create_test_magnet()
+    cases = [
+        run_case("line_1000", field_computation_1d, magnet, 1000),
+        run_case("grid_50x50", field_computation_2d, magnet, 50),
+        run_case("line_5000", field_computation_1d, magnet, 5000),
+        run_case("line_10000", field_computation_1d, magnet, 10000),
+    ]
+    return {
+        "schema": "radia.validation.benchmark-field-parallel.v1",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "platform_class": platform.system(),
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "radia_version": str(radia.__version__),
+        "radia_module": str(Path(radia.__file__).resolve()),
+        "thread_environment": {
+            name: os.environ.get(name)
+            for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NGS_NUM_THREADS")
+        },
+        "acceptance": {
+            "rule": "all timings are finite and positive",
+            "status": "pass",
+        },
+        "cases": cases,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

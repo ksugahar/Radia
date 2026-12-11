@@ -42,7 +42,6 @@ def build_loops(n_side, half_extent, loop_half_side, z_plane, current=1.0):
 
 
 def main():
-    radia.UtiDelAll()
     try:
         # --- geometry --------------------------------------------------------
         n_side = 8                                   # N = 64 basis loops
@@ -114,7 +113,7 @@ def main():
         except ImportError:
             print("\n(matplotlib not installed; skipped plot)")
     finally:
-        radia.UtiDelAll()
+        pass
 
 
 if __name__ == "__main__":

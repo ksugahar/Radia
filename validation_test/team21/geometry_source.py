@@ -119,7 +119,6 @@ def build_mother_source(
 ):
     """Build the two distributed TEAM coils and their separate source handles."""
 
-    radia.UtiDelAll()
     radial_nodes, radial_weights = np.polynomial.legendre.leggauss(radial_order)
     axial_nodes, axial_weights = np.polynomial.legendre.leggauss(axial_order)
     radial_weights *= 0.5
@@ -209,6 +208,3 @@ def build_conductor_mesh(model: int, maxh: float):
             grading=0.35,
         )
     )
-
-
-

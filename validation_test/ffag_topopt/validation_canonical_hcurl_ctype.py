@@ -284,7 +284,6 @@ def track_chain_a_rk(chain, curvature_of_s, rigidity, state, s_span,
 
 def main(argv=None):
     options = parser().parse_args(argv)
-    radia.UtiDelAll()
     ng.SetNumThreads(int(options.threads))
     started = time.perf_counter()
     with ng.TaskManager():
@@ -550,7 +549,6 @@ def main(argv=None):
         Path(options.output).write_text(
             json.dumps(result, indent=2), encoding="utf-8")
         print(f"result written to {options.output}")
-    radia.UtiDelAll()
     return result
 
 

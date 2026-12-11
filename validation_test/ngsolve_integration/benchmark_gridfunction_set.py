@@ -80,7 +80,6 @@ for radia_cfg in radia_configs:
 	print(f"{'='*80}")
 
 	# Create Radia magnet geometry
-	radia.UtiDelAll()
 
 	cube_size = 0.100  # meters
 	elem_size = cube_size / n

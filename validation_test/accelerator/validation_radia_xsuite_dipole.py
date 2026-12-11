@@ -64,7 +64,6 @@ def _run(fieldmap, n_steps: int):
 
 
 def main() -> int:
-    radia.UtiDelAll()
     magnet = radia.magnet_box(
         center=[0.0, 0.0, 0.0],
         dimensions=[0.04, 0.04, 0.08],
@@ -123,7 +122,6 @@ def main() -> int:
         "pass": all(checks.values()),
     }
     OUTPUT.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    radia.UtiDelAll()
     print(json.dumps(summary, indent=2))
     return 0 if summary["pass"] else 1
 

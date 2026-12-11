@@ -138,7 +138,6 @@ def main() -> int:
     kelvin_center = tuple((physical_center + offset).tolist())
     radius = float(report["kelvin_radius_m"])
 
-    radia.UtiDelAll()
     coil = build_coil()
     h_source = radia.FieldCoefficient(coil, "h")
     kelvin_h_source = radia.KelvinRadiaFieldStrength(

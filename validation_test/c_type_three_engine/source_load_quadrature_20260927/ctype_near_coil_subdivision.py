@@ -129,7 +129,6 @@ def main():
     if reference["mesh_result_sha256"] != sha256(report_path):
         raise RuntimeError("reference was produced on a different mesh contract")
 
-    radia.UtiDelAll()
     coil, coil_manifest = rte.build_coil()
     builder = helpers.build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
