@@ -51,6 +51,8 @@
 | `vim.NgsolvePlanarHarmonicPorts` / `vim.NgsolveHDivRegularSolidHarmonicPorts` | `vim.HarmonicPorts(mesh, ...)` |
 | `vim.NgsolveHCurlPlanarVolumeInteraction` / `NgsolveHCurlCellVolumeInteraction` / `NgsolveHCurlTetVolumeInteraction` | `vim.HCurlVolumeInteraction(mesh, ...)`; pass `formulation="tetrahedron"` for the affine tetrahedron method |
 | `vim.HACApKSampledLaplaceInteraction` / `HACApKSampledPlanarLogInteraction` | `vim.HACApKSampledInteraction(mesh, ...)`, or pass `dimension=3` or `dimension=2` for pre-sampled data |
+| `vim.NgsolvePlanarHDivMMMResponseReduction` / `NgsolveHDivMMMResponseReduction` / `NgsolveBDMHDivMMMResponseReduction` | `vim.HDivMMMResponseReduction(mesh, fes=None, ...)` |
+| `vim.PlanarHDivMMMReducedModel` / `PlanarHDivMMMReducedSolution` | `vim.HDivMMMReducedModel` / `HDivMMMReducedSolution` returned by the reduction |
 
 `Compound.FromMesh(mesh, material=..., magnetization=...)` creates owning
 polyhedra from Netgen tetrahedra, prisms and hexahedra.

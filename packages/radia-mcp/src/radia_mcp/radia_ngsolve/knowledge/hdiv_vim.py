@@ -83,11 +83,11 @@ the parent-T metric but carry no independent current; they are removed, and the
 same whitening transform is applied to parent T and sampled J.  Only then are
 bulk, conductor-cycle bridge, and air-facing SIBC blocks assembled.
 
-`NgsolveBDMHDivMMMResponseReduction` creates the BDM parent internally and
+`HDivMMMResponseReduction` creates the BDM parent internally and
 records `parent_family="BDM"` and `parent_order` in diagnostics.  Physical
 stator/rotor applied-H responses are protected before energy-POD compression;
 regular-solid-harmonic or rotor-angle fields enrich the training complement.
-Use the lower-level `NgsolveHDivMMMResponseReduction` only when an explicit
+Use the lower-level `HDivMMMResponseReduction` only when an explicit
 supplied BDM or `RT=True` comparison space is required.
 
 The eddy-bubble reduction is face- and topology-aware.  Bulk response modes,
@@ -145,7 +145,7 @@ bridge cycles.
 Use `NgsolveHDivLocalPolynomialTrainingPorts(mesh, max_degree=2)` as the
 conservative enrichment.  It supplies 30 normalized vector-polynomial probes
 through degree two to `training_fields` of
-`NgsolveBDMHDivMMMResponseReduction`.  The probes deliberately include
+`HDivMMMResponseReduction`.  The probes deliberately include
 non-source-free residual directions, so they are **training-only** and the API
 rejects them as physical `external_fields`.  Keep regular-solid-harmonic ports
 for physical source-free applied-H content.
@@ -265,7 +265,7 @@ a weighted or Kelvin-transformed metric needs its own independent bound.
 
 The executable API is
 `H1HodgeDemagOperator(hdiv, h1, definedon=...)`.  Pass it as the
-`demag_operator` of `NgsolveHDivMMMResponseReduction`; the generic NGSolve CG
+`demag_operator` of `HDivMMMResponseReduction`; the generic NGSolve CG
 path evaluates solver expressions into concrete vectors and uses
 `hdiv.FreeDofs()` when the magnetic space is restricted to one material.  On
 the same 54-HEX body, the resulting BDM2 response reduction feeds a shared-mesh
@@ -414,7 +414,7 @@ Primary Python entry points:
   C++ H-matrix components
 - `radia.vim.H1HodgeDemagOperator(hdiv, h1, definedon=...)` for an independent
   finite-domain `C.T K^-1 C` contraction/reference operator.  It can be passed
-  to `NgsolveHDivMMMResponseReduction(..., demag_operator=...)`; it is not an
+  to `HDivMMMResponseReduction(..., demag_operator=...)`; it is not an
   open-boundary substitute for `DemagOperator`.
 - `radia.vim.FieldFromSolution(res, points)` -- batch demagnetizing H (A/m) at
   points from the full BDM1/BDM2 TET/HEX/WEDGE solution or the planar BDM1/BDM2
