@@ -1,6 +1,6 @@
 """Guards: maglev_cuboid_magnet_force_gate forwards to the Radia closed form and fails loudly.
 
-Assumes: radia native module (ObjRecMag, FldFrc) for the independent Maxwell-stress route.
+Assumes: radia native module (ObjRecMag, Force) for the independent Maxwell-stress route.
 """
 import json
 
@@ -22,8 +22,8 @@ def test_radia_maxwell_stress_route_passes_against_closed_form():
     radia.UtiDelAll()
     m1 = radia.ObjRecMag([0, 0, 0], S1, [0, 0, 1 / MU0])
     m2 = radia.ObjRecMag(D, S2, [0, 0, 1 / MU0])
-    plane = radia.FldFrcShpRtg([0, 0, 0.007], [1.0, 1.0])   # between the magnets, normal +z
-    force_on_2 = -np.asarray(radia.FldFrc(radia.ObjCnt([m1, m2]), plane))
+    plane = radia.ForceSurface([0, 0, 0.007], [1.0, 1.0])   # between the magnets, normal +z
+    force_on_2 = -np.asarray(radia.Force(radia.ObjCnt([m1, m2]), plane))
     radia.UtiDelAll()
     res = _gate(force_on_2.tolist(), tol=2e-2)
     assert res["status"] == "ok", res

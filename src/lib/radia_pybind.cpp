@@ -2024,7 +2024,7 @@ namespace radia_field_ext {
 
 // FldEnr (energy-based) REMOVED (Phase C, 2026-04-16)
 
-py::array_t<double> FldFrc(int obj, int shape) {
+py::array_t<double> Force(int obj, int shape) {
     double f[6] = {0};
     int nf = 6;
 
@@ -2039,7 +2039,7 @@ py::array_t<double> FldFrc(int obj, int shape) {
     return result;
 }
 
-int FldFrcShpRtg(py::array_t<double> center, py::array_t<double> dimensions) {
+int ForceSurface(py::array_t<double> center, py::array_t<double> dimensions) {
     auto c = center.unchecked<1>();
     auto d = dimensions.unchecked<1>();
     double P[3] = {c(0), c(1), c(2)};
@@ -5661,38 +5661,38 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     // FldEnr binding REMOVED (Phase C, 2026-04-16)
 
-    m.def("FldFrc", &radia_field_ext::FldFrc,
-          py::arg("obj"), py::arg("shape"),
+    m.def("Force", &radia_field_ext::Force,
+          py::arg("obj"), py::arg("surface"),
           R"pbdoc(
               Integrate the magnetic Maxwell stress over an integration shape.
 
               F = oint_S (1/mu0) [ (B.n) B - 0.5 |B|^2 n ] dS  [N]
 
-              The shape carries its own normal n (FldFrcShpRtg puts the
+              The shape carries its own normal n (ForceSurface puts the
               rectangle in the plane z = center[2] with n = +z), so the result
               is the force on the material on the -n side of the surface.
 
               Args:
                   obj: Object handle (the field source)
-                  shape: Integration shape handle, e.g. from FldFrcShpRtg
+                  surface: Integration shape handle, e.g. from ForceSurface
 
               Returns:
                   Array [Fx, Fy, Fz] in newtons.  Force only -- this API does
                   not compute torque.
           )pbdoc");
 
-    m.def("FldFrcShpRtg", &radia_field_ext::FldFrcShpRtg,
-          py::arg("center"), py::arg("dimensions"),
+    m.def("ForceSurface", &radia_field_ext::ForceSurface,
+          py::arg("center"), py::arg("size"),
           R"pbdoc(
-              Create a rectangular integration surface for FldFrc.
+              Create a rectangular integration surface for Force.
 
               The rectangle lies in the plane z = center[2], spans
-              dimensions[0] along x and dimensions[1] along y, and carries the
+              size[0] along x and size[1] along y, and carries the
               normal +z.
 
               Args:
                   center: Center point [x, y, z]
-                  dimensions: Rectangle dimensions [wx, wy]
+                  size: Rectangle dimensions [wx, wy]
 
               Returns:
                   Shape handle

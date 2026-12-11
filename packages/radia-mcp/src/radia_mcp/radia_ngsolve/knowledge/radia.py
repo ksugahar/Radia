@@ -642,8 +642,8 @@ similar. Use the listed replacement instead.
 
 | Removed                 | Replacement / Status                                   |
 |-------------------------|--------------------------------------------------------|
-| `radia.FldEnr(dst, src, SbdPar)`     | Use `radia.FldFrc(obj, rect_shape)` (Maxwell stress tensor on rectangular surface). A new analytical pair-interaction API (`radia.AnalEn/AnalFrc/AnalTrq`) is planned as research -- see `docs/research/magnet_design/FORCE_COMPUTATION_DESIGN.ipynb`. |
-| `radia.FldEnrFrc(...)`    | Same -- use `radia.FldFrc` until the new API ships.     |
+| `radia.FldEnr(dst, src, SbdPar)`     | Use `radia.Force(obj, rect_shape)` (Maxwell stress tensor on rectangular surface). A new analytical pair-interaction API (`radia.AnalEn/AnalFrc/AnalTrq`) is planned as research -- see `docs/research/magnet_design/FORCE_COMPUTATION_DESIGN.ipynb`. |
+| `radia.FldEnrFrc(...)`    | Same -- use `radia.Force` until the new API ships.     |
 | `radia.FldEnrTrq(...)`    | Same -- no direct torque API currently; derive from force * arm or wait for `radia.AnalTrq`. |
 
 Why removed: the old implementation relied on `SubdivideItself`-based midpoint
@@ -652,7 +652,7 @@ This is superseded by the plan to use closed-form / HDiv-compatible field
 interactions combined with NGSolve's high-order `Integrate(..., order=N)`
 quadrature.
 
-Still live: `radia.FldFrc(obj, shape)` and `radia.FldFrcShpRtg(center, size)` --
+Still live: `radia.Force(obj, shape)` and `radia.ForceSurface(center, size)` --
 the Maxwell stress tensor path is independent and unaffected.
 
 ## Mesh operations (removed 2026-01-14)
