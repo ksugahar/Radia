@@ -138,7 +138,7 @@ def solve_reduced_A_kelvin(
 
 ```python
 def compare_against_radia_self_inductance(
-        radia_obj_handle,                 # rad.ArcCurrent / RecCur / ...
+        radia_obj_handle,                 # radia.ArcCurrent / BoxCurrent / ...
         coil_label="coil",                # mesh material containing coil
         kelvin_offset=(0.15, 0, 0),
         kelvin_R=0.06,
@@ -215,8 +215,8 @@ into <50 lines each, using the layered API.
 - `src/radia/kelvin_validate.py` with
   `compare_against_radia_self_inductance`
 - Standalone smoke script that runs the comparison on
-  `rad.ArcCurrent` (square section), `rad.RacetrackCoil`, and
-  `rad.BoxCurrent`. Each must achieve a documented FEM/Radia
+  `radia.ArcCurrent` (square section), `radia.RacetrackCoil`, and
+  `radia.BoxCurrent`. Each must achieve a documented FEM/Radia
   agreement target (e.g. <2% on the medium mesh).
 
 ### M4 -- documentation + porting (~ 1-2 days)

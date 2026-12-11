@@ -350,7 +350,7 @@ def convert_play_to_energy(eta, f_k_tables):
     -------
     params : dict
         Keys: 'K', 'chi', 'f_k_tables'
-        Ready for rad.EnergyHysteresisMaterial(**params).
+        Ready for radia.EnergyHysteresisMaterial(**params).
     """
     K = len(f_k_tables)
     chi = eta.copy()  # numerically identical to eta in the unified Type 5/6 formulation
@@ -369,7 +369,7 @@ def convert_play_to_energy(eta, f_k_tables):
 def hys_to_radia(filepath, K=None, eps=1e-8):
     """Convert .hys file to energy-based hysteresis parameters.
 
-    Returns a dict of parameters ready for rad.EnergyHysteresisMaterial().
+    Returns a dict of parameters ready for radia.EnergyHysteresisMaterial().
 
     Parameters
     ----------
@@ -384,7 +384,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
     -------
     params : dict
         Keys: 'K', 'chi', 'f_k_tables', 'eps'.
-        Usage: rad.EnergyHysteresisMaterial(**params)
+        Usage: radia.EnergyHysteresisMaterial(**params)
     """
     loops = load_hys(filepath)
     eta, f_k_tables, Bplay = build_shape_functions(loops)
