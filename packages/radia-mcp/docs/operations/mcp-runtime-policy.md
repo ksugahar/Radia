@@ -14,6 +14,10 @@ to an older published package just to remove editable metadata. Keep the
 release runtime separate from in-progress edits. The development rules below
 apply to 100 only.
 
+radia itself is never editable on the build host: it is a wheel built from `main`
+and refreshed automatically, so its Python source and native binary match
+(user 2026-12-11). The editable rules below are for radia-mcp.
+
 ## Development
 
 ### Lightweight editable updates (2026-09-15)
