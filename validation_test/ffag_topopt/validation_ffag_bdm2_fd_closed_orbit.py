@@ -137,7 +137,7 @@ def _band_mean(values, phase, start, stop):
 def run_validation(args):
     import ngsolve as ng
 
-    from radia import vim
+    import radia
     from radia.ffag_topopt import recover_periodic_planar_closed_orbit_native
     from radia.isochronous_topopt import MU0
 
