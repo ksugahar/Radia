@@ -1796,7 +1796,7 @@ class CoilBuilder:
 		"""Check if the coil path forms a closed loop (within tolerance)."""
 		return self.gap < 1e-10
 
-	def close_direct(self, tolerance=1e-10):
+	def _close_direct(self, tolerance=1e-10):
 		"""Close an open coil path by appending a straight return segment to the start point.
 
 		Unlike ``close()``, this works for straight-only / polygonal coils and open
@@ -1825,7 +1825,7 @@ class CoilBuilder:
 		if m == "arc_optimize":
 			return self.close() if tolerance is None else self.close(tolerance=tolerance)
 		if m == "direct":
-			return self.close_direct() if tolerance is None else self.close_direct(tolerance=tolerance)
+			return self._close_direct() if tolerance is None else self._close_direct(tolerance=tolerance)
 		raise ValueError(f"Unknown close_loop mode {mode!r}; expected 'arc_optimize' or 'direct'")
 
 	def close(self, tolerance=1e-6):

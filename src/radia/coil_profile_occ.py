@@ -9,7 +9,7 @@ Exposes:
         the face's normal is the +y_hat of the coil local frame (flow
         direction), and (u_axis, v_axis) span the cross-section plane.
 
-    polygon_profile_from_points_3d(points, normal, origin, u_axis=None) ->
+    _polygon_profile_from_points_3d(points, normal, origin, u_axis=None) ->
         Lower-level helper that projects ordered 3D points onto a plane
         and returns (PolygonProfile, u_axis, v_axis).
 
@@ -54,7 +54,7 @@ def _pick_orthogonal(n):
     return u
 
 
-def polygon_profile_from_points_3d(points, normal, origin, u_axis=None):
+def _polygon_profile_from_points_3d(points, normal, origin, u_axis=None):
     """Project ordered 3D boundary points onto a plane and return
     (PolygonProfile, u_axis, v_axis).
 
@@ -238,7 +238,7 @@ def profile_from_build123d_face(face, n_per_edge=None, u_axis=None,
     origin = np.array([center.X, center.Y, center.Z])
     n = np.array([normal.X, normal.Y, normal.Z])
 
-    profile, _u, _v = polygon_profile_from_points_3d(
+    profile, _u, _v = _polygon_profile_from_points_3d(
         pts3d, normal=n, origin=origin, u_axis=u_axis)
     return profile
 

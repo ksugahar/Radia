@@ -274,7 +274,7 @@ def test_check_centerline_inside_solid_slack_accommodates_cap():
 
 
 def test_detect_cap_faces_accepts_gapped_rect_torus(tmp_path):
-    """`detect_cap_faces` must find the 2 end caps of a 355 deg
+    """`_detect_cap_faces` must find the 2 end caps of a 355 deg
     gapped rect torus via the material-depth signature (the wire runs
     away from a cap for >= 2 * sqrt(area); every lateral flat exits
     after one wire thickness).
@@ -290,7 +290,7 @@ def test_detect_cap_faces_accepts_gapped_rect_torus(tmp_path):
     """
     from netgen.occ import Axis, Axes, Pnt, Dir, WorkPlane
     from radia._b3d_shim import import_step
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
 
     R, w, h = 0.030, 0.006, 0.004
     profile = WorkPlane(Axes(
@@ -302,7 +302,7 @@ def test_detect_cap_faces_accepts_gapped_rect_torus(tmp_path):
 
     shape = import_step(step_path)
     solid = (shape.solids() if hasattr(shape, "solids") else [shape])[0]
-    caps = detect_cap_faces(solid)
+    caps = _detect_cap_faces(solid)
     assert caps is not None, (
         "expected 2 cap faces on a 355 deg gapped rect torus "
         "(material-depth signature)")
@@ -332,7 +332,7 @@ def test_detect_cap_faces_accepts_unequal_end_areas(tmp_path):
     """
     from netgen.occ import Box, Pnt
     from radia._b3d_shim import import_step
-    from radia.coil_topology import detect_cap_faces
+    from radia.coil_topology import _detect_cap_faces
 
     thick = Box(Pnt(0, -5, -5), Pnt(40, 5, 5))       # cap 10x10 = 100
     thin = Box(Pnt(40, -3, -3), Pnt(70, 3, 3))       # cap 6x6  = 36
@@ -342,7 +342,7 @@ def test_detect_cap_faces_accepts_unequal_end_areas(tmp_path):
 
     shape = import_step(step_path)
     solid = (shape.solids() if hasattr(shape, "solids") else [shape])[0]
-    caps = detect_cap_faces(solid)
+    caps = _detect_cap_faces(solid)
     assert caps is not None, (
         "expected the 2 end caps of a stepped bar despite 2.8x "
         "different end areas (exactly-2-survivor acceptance)")

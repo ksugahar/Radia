@@ -11,8 +11,8 @@ from radia.fin_section import (
     analyze_section,
     feature_panel_weights,
     graded_lane_arclengths,
-    local_thickness,
-    outline_points_at,
+    _local_thickness,
+    _outline_points_at,
     resample_outline,
 )
 
@@ -37,7 +37,7 @@ def _rect(w, h):
 
 def test_local_thickness_of_rectangle():
     p = resample_outline(_rect(6e-3, 2e-3), 400)
-    t = local_thickness(p)
+    t = _local_thickness(p)
     # skip the corner samples whose averaged tangent is diagonal
     interior = (np.abs(np.abs(p[:, 0]) - 3e-3) > 0.05e-3) & \
                (np.abs(np.abs(p[:, 1]) - 1e-3) > 0.05e-3)
@@ -151,7 +151,7 @@ def test_graded_lanes_put_more_cells_on_the_tip():
         s = graded_lane_arclengths(analysis, n_lanes, tip_lanes=8)
         assert len(s) == n_lanes
         assert np.all(np.diff(s) > 0)
-        lanes = outline_points_at(analysis.outline, s)
+        lanes = _outline_points_at(analysis.outline, s)
         on_arc = fin.on_tip_arc(analysis.arclength_of(lanes), analysis.perimeter)
         assert on_arc.sum() >= 7                      # ~tip_lanes cells on the arc
         uniform = resample_outline(analysis.outline, n_lanes)
@@ -188,7 +188,7 @@ def test_feature_weights_conserve_arc_and_resist_half_cell_phase_shift():
     for phase in (0.0, 0.5):
         s = np.mod((np.arange(n_lanes) + 0.5 + phase) * ds,
                    analysis.perimeter)
-        lanes = outline_points_at(analysis.outline, s)
+        lanes = _outline_points_at(analysis.outline, s)
         weight = feature_panel_weights(analysis, fin, lanes)
         assert np.sum(weight) * ds == pytest.approx(
             dense_region_length, rel=0, abs=analysis.perimeter / 2048)

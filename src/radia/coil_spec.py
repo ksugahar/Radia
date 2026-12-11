@@ -4,7 +4,7 @@ JSON-serializable specification for coil designs used in the LLM-
 driven optimization loop.
 
 A CoilSpec describes a coil as plain data (profile + path + current)
-independent of build123d / CoilBuilder. build_coil_from_spec() turns
+independent of build123d / CoilBuilder. _build_coil_from_spec() turns
 it back into an executable CoilBuilder. This keeps the optimizer's
 "proposer" side (which may be an LLM emitting JSON) decoupled from
 the geometry-authoring side.
@@ -17,7 +17,7 @@ MVP supports:
 
 Extending to multi-segment paths, loft profiles, non-planar / helical
 paths is a natural next step -- just add fields and corresponding
-branches in build_coil_from_spec.
+branches in _build_coil_from_spec.
 """
 
 import dataclasses
@@ -68,7 +68,7 @@ class CoilSpec:
                     f"wire_w/2 >= R_major: arc inner radius <= 0")
 
 
-def build_coil_from_spec(spec: CoilSpec):
+def _build_coil_from_spec(spec: CoilSpec):
     """Build a CoilBuilder from a CoilSpec. Raises ValueError on invalid."""
     from radia.coil_builder import CoilBuilder
     from radia.coil_profile import CircleProfile, RectProfile

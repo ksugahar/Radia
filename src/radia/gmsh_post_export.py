@@ -596,7 +596,7 @@ class GmshPostExport:
         # Per-view ncomp follows the order GmshPostExport.add_field() was
         # called, avoiding the old "vectors come first" assumption.
         view_ncomps = [nc for _, nc, _, _, _ in self._fields]
-        write_companion_opt(filename, view_ncomps=view_ncomps)
+        _write_companion_opt(filename, view_ncomps=view_ncomps)
 
         n_fields = len(self._fields)
         mat_str = ', '.join(f'{m}({len(mat_elem_map.get(m, []))})' for m in mat_names)
@@ -876,7 +876,7 @@ def export_element_activation_animation(
     os.makedirs(parent, exist_ok=True)
     with open(filename, "w", encoding="utf-8") as stream:
         _emit_v42_msh(stream, payload)
-    opt_path = write_companion_opt(filename, view_ncomps=[1])
+    opt_path = _write_companion_opt(filename, view_ncomps=[1])
     geo_path = _geo_filename_for_msh(filename)
     return {
         "msh": os.path.abspath(filename),
@@ -957,7 +957,7 @@ def export_nodal_deformation_animation(
     os.makedirs(parent, exist_ok=True)
     with open(filename, "w", encoding="utf-8") as stream:
         _emit_v42_msh(stream, payload)
-    opt_path = write_companion_opt(filename, view_ncomps=[3])
+    opt_path = _write_companion_opt(filename, view_ncomps=[3])
     geo_path = _geo_filename_for_msh(filename)
     displacement_options = (
         "View[0].VectorType = 5;\n"
@@ -1312,7 +1312,7 @@ def _relative_gmsh_merge_path(msh_filename, geo_filename):
     return rel.replace("\\", "/")
 
 
-def write_companion_opt(msh_filename, n_vector_views=0,
+def _write_companion_opt(msh_filename, n_vector_views=0,
                         n_scalar_views=0, view_ncomps=None):
     """Write Gmsh launch companions for a .msh post-processing artifact.
 
@@ -1482,13 +1482,13 @@ def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
 
     post.write(output_msh)
     if companion_opt:
-        # Pass view_ncomps so write_companion_opt classifies each view
+        # Pass view_ncomps so _write_companion_opt classifies each view
         # by its actual component count (vector vs scalar) rather than
         # assuming vectors-first ordering.  This was the cause of the
         # 2026-04-29 calc_peec_bem GUI bug: q_surf (scalar appended at
         # idx 0) was misclassified as a vector and rendered with
         # default linear color scale -- hot helical bands invisible.
-        write_companion_opt(output_msh,
+        _write_companion_opt(output_msh,
                              view_ncomps=view_ncomps)
     return output_msh
 
@@ -1693,7 +1693,7 @@ def write_combined_msh_v42(filename, mesh_surf, J_nodes,
 
     n_vec = 2 + (1 if (has_wp and wp_J_nodes is not None) else 0)
     n_sca = 1 if has_wp else 0
-    write_companion_opt(filename, n_vector_views=n_vec,
+    _write_companion_opt(filename, n_vector_views=n_vec,
                         n_scalar_views=n_sca)
     return filename
 

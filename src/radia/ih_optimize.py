@@ -23,7 +23,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from radia.coil_spec import CoilSpec, build_coil_from_spec
+from radia.coil_spec import CoilSpec, _build_coil_from_spec
 
 
 @dataclasses.dataclass
@@ -78,7 +78,7 @@ class IHOptimizer:
             metrics: dict = {}
             obj = self._bad_objective()
             try:
-                coil = build_coil_from_spec(spec)
+                coil = _build_coil_from_spec(spec)
                 metrics = self.ctx.evaluate(
                     coil, nw=self.nw, nh=self.nh, **self.kwargs)
             except (ValueError, RuntimeError, ArithmeticError,

@@ -15,7 +15,7 @@ Pipeline
    (leads, elbows and narrow terminal gaps included).  No PEEC solver is
    built here.
 2. ``align_station_origins`` — the first station starts at a geometric
-   origin (:func:`radia.fin_cap_march.outline_origin`); each later outline
+   origin (:func:`radia.fin_cap_march._outline_origin`); each later outline
    is expressed in its predecessor's frame transported onto its own
    tangent and cyclically re-registered to the predecessor, so lane k
    follows the same material line along the sweep whatever the local
@@ -44,8 +44,8 @@ from radia.fin_section import (
     _as_closed_ccw,
     analyze_section,
     graded_lane_arclengths,
-    outline_arclength,
-    outline_points_at,
+    _outline_arclength,
+    _outline_points_at,
 )
 
 # ----------------------------------------------------------------------
@@ -153,7 +153,7 @@ def parallel_transport_frames(centroids):
 # origin registration
 # ----------------------------------------------------------------------
 
-def align_outline_origin(reference_uv, uv):
+def _align_outline_origin(reference_uv, uv):
     """Cyclically shift ``uv`` (same sample count) to best match ``reference_uv``.
 
     Both outlines are dense equal-arc-length CCW samplings.  The shift that
@@ -199,7 +199,7 @@ def align_station_origins(stations):
         v_t = np.cross(t1, u_t)
         q = st.uv[:, :1] * st.u_hat[None, :] + st.uv[:, 1:2] * st.v_hat[None, :]
         common = np.column_stack([q @ u_t, q @ v_t])
-        _aligned, shift = align_outline_origin(prev.uv, common)
+        _aligned, shift = _align_outline_origin(prev.uv, common)
         out.append(StationOutline(st.index, st.centroid, st.u_hat, st.v_hat,
                                   st.tangent, np.roll(st.uv, -shift, axis=0),
                                   st.area, st.perimeter))
@@ -257,8 +257,8 @@ def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
             analysis, n_lanes, lane_grading, tip_lanes, lane_phase)
         if np.any(np.diff(frac) <= 0):
             raise ValueError(f"station {st.index}: lane fractions not increasing")
-        _s, per = outline_arclength(closed)
-        lane_uv = outline_points_at(closed, frac * per)
+        _s, per = _outline_arclength(closed)
+        lane_uv = _outline_points_at(closed, frac * per)
         rings[i] = st.to_xyz(lane_uv)
         features.append(StationFeatures(st.index, analysis, frac, lane_uv, graded))
     if mesh_stations == "all":
@@ -280,7 +280,7 @@ def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
     return FinSweepGraph(graph, rings, stations, tuple(features), meta)
 
 
-def probe_points_3d(feature, station, offset, n=41):
+def _probe_points_3d(feature, station, offset, n=41):
     """Workpiece-side probe segment for one fin station, in 3-D."""
     fin = feature.fin
     if fin is None:
@@ -308,7 +308,7 @@ _FIN_MIN_EXTENT_M = 1.0e-3
 _FIN_MAX_EXTENT_M = 5.0
 
 
-def resolve_cad_units_per_meter(solid, source_tag="fin_sweep"):
+def _resolve_cad_units_per_meter(solid, source_tag="fin_sweep"):
     """Scale for ``solid`` when the STEP determines it UNIQUELY.
 
     Tries each entry of :data:`CAD_UNIT_CANDIDATES` and keeps the ones
@@ -426,25 +426,25 @@ def _cap_march_centerline(step_path, solid):
     return line
 
 
-def cap_march_station_outlines(outline_xyz, centroids, tangents, areas,
+def _cap_march_station_outlines(outline_xyz, centroids, tangents, areas,
                                perimeters, cad_units_per_meter=1.0):
     """Station outlines from sampled section wires (pure numpy, any seam).
 
-    Frames come from :func:`radia.fin_cap_march.section_frames`; every
+    Frames come from :func:`radia.fin_cap_march._section_frames`; every
     outline is put counter-clockwise in its frame and started at
-    :func:`radia.fin_cap_march.outline_origin` along the transported ``u``.
+    :func:`radia.fin_cap_march._outline_origin` along the transported ``u``.
     Registration (:func:`align_station_origins`) then carries the first
     station's origin along the sweep.
     """
-    from radia.fin_cap_march import outline_in_frame, outline_origin, section_frames
+    from radia.fin_cap_march import _outline_in_frame, _outline_origin, _section_frames
 
     centroids = np.asarray(centroids, float)
     tangents = np.asarray(tangents, float)
-    u, v = section_frames(centroids, tangents)
+    u, v = _section_frames(centroids, tangents)
     stations = []
     for i, xyz in enumerate(outline_xyz):
-        uv = outline_in_frame(xyz, centroids[i], u[i], v[i])
-        uv = np.roll(uv, -outline_origin(uv, np.array([1.0, 0.0])), axis=0)
+        uv = _outline_in_frame(xyz, centroids[i], u[i], v[i])
+        uv = np.roll(uv, -_outline_origin(uv, np.array([1.0, 0.0])), axis=0)
         stations.append(StationOutline(
             i, centroids[i] / cad_units_per_meter, u[i], v[i],
             tangents[i] / np.linalg.norm(tangents[i]),
@@ -460,7 +460,7 @@ def _stations_from_cap_march(step_path, solid, n_stations, n_outline,
     line = _cap_march_centerline(step_path, solid)
     sections = _station_sections(solid.wrapped, line, n_stations)
     sampled = [_sample_face_outline(sec[0], int(n_outline)) for sec in sections]
-    stations = cap_march_station_outlines(
+    stations = _cap_march_station_outlines(
         [xyz for xyz, _ in sampled], [sec[1] for sec in sections],
         [sec[2] for sec in sections], [sec[3] for sec in sections],
         [per for _, per in sampled], cad_units_per_meter)
@@ -475,7 +475,7 @@ def station_outlines_from_step(step_path, *, n_stations=20, n_outline=2048,
     z-extruded prism and the terminal-to-terminal section march
     (:mod:`radia.fin_cap_march`) otherwise; ``"straight_prism"`` or
     ``"cap_march"`` force one.  ``cad_units_per_meter="auto"``
-    defers to :func:`resolve_cad_units_per_meter`, which answers only when
+    defers to :func:`_resolve_cad_units_per_meter`, which answers only when
     the STEP settles it.  Returns ``(stations, source_tag)`` with stations
     already origin-aligned.
     """
@@ -495,7 +495,7 @@ def station_outlines_from_step(step_path, *, n_stations=20, n_outline=2048,
     if isinstance(cad_units_per_meter, str):
         if cad_units_per_meter != "auto":
             raise ValueError("cad_units_per_meter must be a number or 'auto'")
-        cad_units_per_meter = resolve_cad_units_per_meter(
+        cad_units_per_meter = _resolve_cad_units_per_meter(
             solid, "station_outlines_from_step")
     cad_units_per_meter = _check_solid_extent_plausible(
         solid, cad_units_per_meter, "station_outlines_from_step")
@@ -558,7 +558,7 @@ STATION_RELATIVE_CHANGE = 0.03
 DEFAULT_MAX_BRANCHES = 12000
 
 
-def auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
+def _auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
                         route="auto", probe_stations=5, probe_outline=4096,
                         max_lanes=256, max_branches=DEFAULT_MAX_BRANCHES,
                         n_lanes=None, n_stations=None):
@@ -714,7 +714,7 @@ def fin_graph_from_step(step_path, *, n_lanes=None, n_stations=None,
     """One call: STEP -> origin-aligned stations -> fin-graded PEEC graph.
 
     Any discretisation argument left as ``None`` is measured from the
-    geometry by :func:`auto_fin_resolution`; the chosen values and their
+    geometry by :func:`_auto_fin_resolution`; the chosen values and their
     basis land in ``meta["auto_resolution"]``.
     """
     requested = {"n_lanes": n_lanes, "n_stations": n_stations,
@@ -722,7 +722,7 @@ def fin_graph_from_step(step_path, *, n_lanes=None, n_stations=None,
                  "tip_lanes": tip_lanes}
     auto = None
     if any(v is None for v in requested.values()):
-        auto = auto_fin_resolution(
+        auto = _auto_fin_resolution(
             step_path, cad_units_per_meter=cad_units_per_meter, route=route,
             n_lanes=n_lanes, n_stations=n_stations, max_branches=max_branches)
         for key, value in requested.items():

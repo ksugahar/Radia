@@ -16,13 +16,13 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from radia.fin_cap_march import MarchError, outline_origin, section_frames
+from radia.fin_cap_march import MarchError, _outline_origin, _section_frames
 from radia.fin_section import resample_outline
 from radia.fin_sweep import (
     StationOutline,
     align_station_origins,
     build_fin_graph,
-    cap_march_station_outlines,
+    _cap_march_station_outlines,
 )
 
 N_OUT = 1024
@@ -108,7 +108,7 @@ def _pipeline(kind, section, n_st=12, n_lanes=24, grading="uniform", seed=0):
         xyz.append(c[i] + ab[:, :1] * U[i] + ab[:, 1:2] * V[i])
     area = 1.0
     per = float(np.sum(np.linalg.norm(np.roll(section, -1, axis=0) - section, axis=1)))
-    stations = cap_march_station_outlines(xyz, c, t, [area] * n_st, [per] * n_st)
+    stations = _cap_march_station_outlines(xyz, c, t, [area] * n_st, [per] * n_st)
     stations = align_station_origins(stations)
     g = build_fin_graph(stations, n_lanes=n_lanes, lane_grading=grading,
                         lane_phase="anchored")
@@ -145,7 +145,7 @@ def test_registration_ignores_independently_rotated_local_frames():
     physical sample; comparing raw (u, v) arrays shifted a 3:1 rectangle by a
     quarter outline at 90 degrees."""
     base = _rect()
-    o = outline_origin(base, np.array([1.0, 0.0]))
+    o = _outline_origin(base, np.array([1.0, 0.0]))
     base = np.roll(base, -o, axis=0)
     st = []
     for i, th in enumerate((0.0, 0.57, np.pi / 2, np.pi, 4.0)):
@@ -175,7 +175,7 @@ def test_corner_ties_are_seam_and_frame_invariant(anchor):
                 c, s = math.cos(th), math.sin(th)
                 rot = np.array([[c, -s], [s, c]])
                 x = np.roll(uv, roll, axis=0) @ rot.T
-                k = outline_origin(x, ref @ rot.T)
+                k = _outline_origin(x, ref @ rot.T)
                 picks.append(x[k] @ rot)  # back to the physical frame
     picks = np.array(picks)
     spacing = 8 * 4e-3 / N_OUT
@@ -189,11 +189,11 @@ def test_square_corner_tie_left_open_by_both_directions_raises():
     symmetric about the diagonal only if they coincide; a degenerate equal
     pair is constructed directly)."""
     sq = _rect(a=1e-3, b=1e-3)
-    ok = outline_origin(sq, np.array([1.0, 1.0]) / math.sqrt(2))
+    ok = _outline_origin(sq, np.array([1.0, 1.0]) / math.sqrt(2))
     assert np.allclose(sq[ok], [1e-3, 1e-3], atol=8e-3 / N_OUT)
     doubled = np.vstack([sq, sq])  # two coincident copies of each corner
     with pytest.raises(MarchError, match="ambiguous"):
-        outline_origin(doubled, np.array([1.0, 0.0]))
+        _outline_origin(doubled, np.array([1.0, 0.0]))
 
 
 @pytest.mark.parametrize("kind", ["straight", "planar_arc", "helix", "arc_then_vertical_lead"])
@@ -203,7 +203,7 @@ def test_section_frames_stay_transverse_and_twist_free(kind):
     planarity threshold, no zero projection at a lead parallel to the
     centroids' least-variance direction)."""
     c, t = _path(kind, 14)
-    u, v = section_frames(c, t)
+    u, v = _section_frames(c, t)
     assert np.allclose(np.linalg.norm(u, axis=1), 1.0)
     assert np.abs(np.einsum("ij,ij->i", u, t)).max() < 1e-12
     U, V = _reference_frames(t)
@@ -216,4 +216,4 @@ def test_sweep_reversal_between_stations_raises():
     c = np.c_[np.zeros(3), np.zeros(3), [0.0, 0.01, 0.02]]
     t = np.array([[0, 0, 1.0], [0, 0, 1.0], [0, 0, -1.0]])
     with pytest.raises(MarchError, match="reverses"):
-        section_frames(c, t)
+        _section_frames(c, t)
