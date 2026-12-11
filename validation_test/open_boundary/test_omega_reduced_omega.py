@@ -38,10 +38,10 @@ FE_ORDER = 2
 
 
 def _build_coil(gap_deg=0.0):
-    """Build ObjArcCur coil (no UtiDelAll)."""
+    """Build ArcCurrent coil (no UtiDelAll)."""
     arc = math.radians(360.0 - gap_deg)
     J0 = I_TOTAL / (2 * A_COIL) ** 2
-    return radia.ObjArcCur(
+    return radia.ArcCurrent(
         [0, 0, Z_COIL],
         [R_COIL - A_COIL, R_COIL + A_COIL],
         [0, arc], 2 * A_COIL, 200, 'man', 'z', J0)

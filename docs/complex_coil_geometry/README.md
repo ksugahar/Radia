@@ -174,12 +174,12 @@ CoilSegment (ABC)
 ├── StraightSegment
 │   ├── Geometry: rectangular conductor
 │   ├── end_pos: linear progression
-│   └── to_radia(): ObjRecCur + transforms
+│   └── to_radia(): BoxCurrent + transforms
 │
 └── ArcSegment
 	├── Geometry: toroidal sector
 	├── end_pos: rotation around center
-	└── to_radia(): ObjArcCur + transforms
+	└── to_radia(): ArcCurrent + transforms
 
 CoilBuilder
 ├── State management: position, orientation, cross-section

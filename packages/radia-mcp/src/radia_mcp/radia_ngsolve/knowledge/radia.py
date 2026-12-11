@@ -87,13 +87,13 @@ hex_elem = radia.ObjHexahedron(verts, [0, 0, 0])
 
 | Function | Description |
 |----------|-------------|
-| `ObjArcCur(center, [r_min, r_max], [phi_min, phi_max], h, n_sec, 'man', 'z', j)` | Arc/circular coil |
+| `ArcCurrent(center, [r_min, r_max], [phi_min, phi_max], h, n_sec, 'man', 'z', j)` | Arc/circular coil |
 | `ObjFlmCur(points, current)` | Filament (Biot-Savart) |
 | `ObjRaceTrk(center, radii, heights, current, n_seg)` | Racetrack coil |
 
 ```python
 # Full circular coil: R=50mm, 1mm cross-section, J=1e6 A/m^2
-coil = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil = radia.ArcCurrent([0, 0, 0], [0.0495, 0.0505],
                      [0, 2*np.pi], 0.001, 100, 'man', 'z', 1e6)
 ```
 

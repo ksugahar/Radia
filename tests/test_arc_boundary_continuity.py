@@ -36,7 +36,7 @@ def test_boundary_against_independent_elliptic_loop_formula(point):
     np.testing.assert_allclose(coarse,fine,rtol=1e-8,atol=1e-12)
     radia.SetLengthRandomization(False)
     try:
-        obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,2*np.pi],.105,40,'man','z',1e6)
+        obj=radia.ArcCurrent([0,0,0],[.035,.07],[0,2*np.pi],.105,40,'man','z',1e6)
         np.testing.assert_allclose(radia.Field(obj,'b',point),fine,rtol=1e-8,atol=1e-12)
     finally:
         radia.SetLengthRandomization(True)
@@ -48,7 +48,7 @@ def test_boundary_against_independent_elliptic_loop_formula(point):
 def test_finite_boundary_field_matches_two_sided_limit(angle, point):
     radia.SetLengthRandomization(False)
     try:
-        obj=radia.ObjArcCur([0,0,0],[.035,.07],[0,angle],.105,40,'man','z',1e6)
+        obj=radia.ArcCurrent([0,0,0],[.035,.07],[0,angle],.105,40,'man','z',1e6)
         point=np.asarray(point,dtype=float)
         actual=np.asarray(radia.Field(obj,'b',point))
         assert actual.shape==(3,) and np.isfinite(actual).all()

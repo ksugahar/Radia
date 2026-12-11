@@ -38,7 +38,7 @@ def test_coil_fields():
     radii = [R - radial_width/2, R + radial_width/2]
     angles = [-PI, PI]  # Full circle
 
-    coil = radia.ObjArcCur(center, radii, angles, height, 100, "man", "z", J_azim)
+    coil = radia.ArcCurrent(center, radii, angles, height, 100, "man", "z", J_azim)
     print(f"Created coil with handle: {coil}")
 
     # Test point on axis at z = 0.050 m

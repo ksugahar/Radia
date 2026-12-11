@@ -47,16 +47,20 @@ ROT_ANGLE = -0.349  # rad, about +z
 def _build_current_container():
 	"""Container of TrfOrnt-positioned current elements (CoilBuilder-style)."""
 	objs = []
-	bar1 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar1, radia.TrfTrsl([0.08, 0.0, 0.03])))
-	bar2 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar2, radia.TrfTrsl([-0.08, 0.0, 0.03])))
-	arc1 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
+	bar1 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
+	bar1.Move([0.08, 0.0, 0.03])
+	objs.append(bar1)
+	bar2 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
+	bar2.Move([-0.08, 0.0, 0.03])
+	objs.append(bar2)
+	arc1 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
 	                     10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc1, radia.TrfTrsl([0.0, 0.1, 0.03])))
-	arc2 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
+	arc1.Move([0.0, 0.1, 0.03])
+	objs.append(arc1)
+	arc2 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
 	                     0.01, 10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc2, radia.TrfTrsl([0.0, -0.1, 0.03])))
+	arc2.Move([0.0, -0.1, 0.03])
+	objs.append(arc2)
 	return radia.ObjCnt(objs)
 
 
@@ -108,16 +112,20 @@ ROT_ANGLE = {ROT_ANGLE!r}
 
 def build():
 	objs = []
-	bar1 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar1, radia.TrfTrsl([0.08, 0.0, 0.03])))
-	bar2 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar2, radia.TrfTrsl([-0.08, 0.0, 0.03])))
-	arc1 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
+	bar1 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
+	bar1.Move([0.08, 0.0, 0.03])
+	objs.append(bar1)
+	bar2 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
+	bar2.Move([-0.08, 0.0, 0.03])
+	objs.append(bar2)
+	arc1 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
 	                     10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc1, radia.TrfTrsl([0.0, 0.1, 0.03])))
-	arc2 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
+	arc1.Move([0.0, 0.1, 0.03])
+	objs.append(arc1)
+	arc2 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
 	                     0.01, 10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc2, radia.TrfTrsl([0.0, -0.1, 0.03])))
+	arc2.Move([0.0, -0.1, 0.03])
+	objs.append(arc2)
 	return radia.ObjCnt(objs)
 
 c, s = np.cos(ROT_ANGLE), np.sin(ROT_ANGLE)
@@ -182,16 +190,20 @@ ROT_ANGLE = {ROT_ANGLE!r}
 
 def build():
 	objs = []
-	bar1 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar1, radia.TrfTrsl([0.08, 0.0, 0.03])))
-	bar2 = radia.ObjRecCur([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
-	objs.append(radia.TrfOrnt(bar2, radia.TrfTrsl([-0.08, 0.0, 0.03])))
-	arc1 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
+	bar1 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, 3.0e6, 0])
+	bar1.Move([0.08, 0.0, 0.03])
+	objs.append(bar1)
+	bar2 = radia.BoxCurrent([0, 0, 0], [0.01, 0.2, 0.01], [0, -3.0e6, 0])
+	bar2.Move([-0.08, 0.0, 0.03])
+	objs.append(bar2)
+	arc1 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [0.0, np.pi], 0.01,
 	                     10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc1, radia.TrfTrsl([0.0, 0.1, 0.03])))
-	arc2 = radia.ObjArcCur([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
+	arc1.Move([0.0, 0.1, 0.03])
+	objs.append(arc1)
+	arc2 = radia.ArcCurrent([0, 0, 0], [0.075, 0.085], [np.pi, 2.0 * np.pi],
 	                     0.01, 10, "auto", "z", 3.0e6)
-	objs.append(radia.TrfOrnt(arc2, radia.TrfTrsl([0.0, -0.1, 0.03])))
+	arc2.Move([0.0, -0.1, 0.03])
+	objs.append(arc2)
 	return radia.ObjCnt(objs)
 
 radia.UtiDelAll()

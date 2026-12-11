@@ -37,7 +37,7 @@ def test_solve_index0_residual_ok():
               "res = rad.Solve(c,1e-4,100)\nr = res[0]") == []
 
 
-# ── ObjArcCur needs 8 args incl. man_auto + axis ──
+# ── Removed arc current constructor ──
 def test_objarccur_6arg_flagged():
     f = _h(check_objarccur_missing_axis, "g = rad.ObjArcCur([0,0,0],[a,b],[c,d],h,n,j)")
     assert len(f) == 1 and f[0]["rule"] == "objarccur-missing-axis"
@@ -45,12 +45,12 @@ def test_objarccur_6arg_flagged():
 
 def test_objarccur_8arg_ok():
     assert _h(check_objarccur_missing_axis,
-              "g = rad.ObjArcCur([0,0,0],[a,b],[c,d],h,n,'man','z',j)") == []
+              "g = radia.ArcCurrent([0,0,0],[a,b],[c,d],h,n,'man','z',j)") == []
 
 
 def test_objarccur_multiline_open_skipped():
-    # multi-line call may carry 'man','z' on a later line -> do not flag the open line
-    assert _h(check_objarccur_missing_axis, "coil = rad.ObjArcCur([0, 0, 0],") == []
+    # The replacement can span multiple lines.
+    assert _h(check_objarccur_missing_axis, "coil = radia.ArcCurrent([0, 0, 0],") == []
 
 
 # ── Removed nonlinear material constructors ──

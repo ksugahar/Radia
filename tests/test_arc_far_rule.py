@@ -32,7 +32,7 @@ def exact_coordinates():
                                    (.30, -.20, -.10), (.06, .07, .06)])
 def test_fixed_far_rule_matches_the_volume_integral(angles, point):
     expected = volume_reference(point, RI, RO, HEIGHT, angles, DENSITY, order=64)
-    obj = radia.ObjArcCur([0, 0, 0], [RI, RO], list(angles), HEIGHT, 40, 'man', 'z', DENSITY)
+    obj = radia.ArcCurrent([0, 0, 0], [RI, RO], list(angles), HEIGHT, 40, 'man', 'z', DENSITY)
     actual = np.array(radia.Field(obj, 'b', list(point)))
     assert np.linalg.norm(actual - expected) <= 1e-9 * np.linalg.norm(expected)
 

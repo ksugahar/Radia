@@ -1542,25 +1542,15 @@ def check_solve_result_bad_index(filepath: str, lines: List[str]) -> List[Dict]:
 
 
 def check_objarccur_missing_axis(filepath: str, lines: List[str]) -> List[Dict]:
-    """HIGH: ObjArcCur needs 8 args incl. man_auto + axis ('man','z')."""
+    """HIGH: The previous arc current constructor was removed."""
     findings = []
     for i, line in enumerate(lines, 1):
         s = line.strip()
-        if s.startswith('#') or 'ObjArcCur(' not in s:
-            continue
-        # only judge COMPLETE single-line calls (the call closes on this line);
-        # multi-line calls may carry 'man','z' on a later line -> skip them
-        tail = s[s.index('ObjArcCur(') + len('ObjArcCur('):]
-        if ')' not in tail:
-            continue
-        # a correct call carries a quoted axis ('x'/'y'/'z')
-        if not re.search(r"""['"][xyz]['"]""", s):
+        if not s.startswith("#") and re.search(r"\bObjArcCur\s*\(", s):
             findings.append({
-                'line': i, 'severity': 'HIGH', 'rule': 'objarccur-missing-axis',
-                'message': (
-                    "ObjArcCur takes 8 args: (center, radii, phi, h, nseg, "
-                    "man_auto, axis, j). Old 6-arg calls omit man_auto + axis -> "
-                    "TypeError. Add e.g. 'man','z' before the current density."
+                "line": i, "severity": "HIGH", "rule": "objarccur-missing-axis",
+                "message": (
+                    "Use radia.ArcCurrent(center, radii, phi, h, nseg, man_auto, axis, j)."
                 ),
             })
     return findings

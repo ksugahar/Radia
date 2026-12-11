@@ -58,7 +58,7 @@ def test_native_kelvin_h_source_obeys_hodge_contract_and_batch_evaluation():
 
     radia.UtiDelAll()
     try:
-        coil = radia.ObjRecCur([0.0, 0.0, 0.0], [0.02, 0.20, 0.02],
+        coil = radia.BoxCurrent([0.0, 0.0, 0.0], [0.02, 0.20, 0.02],
                               [0.0, 2.0e6, 0.0])
         h_kelvin = radia.KelvinRadiaFieldStrength(
             coil, tuple(kelvin_center), radius, tuple(physical_center))
@@ -118,7 +118,7 @@ def test_native_kelvin_scalar_potential_has_the_matching_twisted_zero_form():
     try:
         # A full annular arc is one of the native Radia source types whose
         # scalar potential is locally single-valued away from its current body.
-        coil = radia.ObjArcCur(
+        coil = radia.ArcCurrent(
             [0.0, 0.0, 0.0], [0.08, 0.10], [0.0, 2.0 * math.pi], 0.02,
             24, "man", "z", 2.0e6)
         phi_kelvin = radia.KelvinRadiaScalarPotential(

@@ -26,6 +26,7 @@
 | `ObjArcPgnMag` | Removed from Python |
 | `ObjTetrahedronCurrent` | `TetrahedronCurrent` |
 | `ObjPyramid` | `Pyramid` |
+| `ObjRecCur` / `ObjArcCur` | `BoxCurrent` / `ArcCurrent` |
 
 Planar linear iron accepts a uniform material or a region-to-material
 mapping. Convert susceptibility to relative permeability with

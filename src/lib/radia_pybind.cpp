@@ -814,7 +814,7 @@ public:
 int ObjCnt(py::list objects) {
     std::vector<int> handles;
     for (const auto& obj : objects) {
-        handles.push_back(obj.cast<int>());
+        handles.push_back(SourceKey(obj));
     }
 
     int handle = 0;
@@ -1266,7 +1266,7 @@ int ObjCylMag(py::array_t<double> center, double r, double h, int nseg,
 /**
  * @brief Create rectangular current block
  */
-int ObjRecCur(py::array_t<double> center, py::array_t<double> dimensions, py::array_t<double> current_density) {
+int CreateBoxCurrent(py::array_t<double> center, py::array_t<double> dimensions, py::array_t<double> current_density) {
     auto c = center.unchecked<1>();
     auto d = dimensions.unchecked<1>();
     auto j = current_density.unchecked<1>();
@@ -1283,7 +1283,7 @@ int ObjRecCur(py::array_t<double> center, py::array_t<double> dimensions, py::ar
 /**
  * @brief Create arc current coil
  */
-int ObjArcCur(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> phi,
+int CreateArcCurrent(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> phi,
               double h, int nseg, const std::string& man_auto, const std::string& axis, double j) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
@@ -1303,6 +1303,23 @@ int ObjArcCur(py::array_t<double> center, py::array_t<double> radii, py::array_t
 /**
  * @brief Create racetrack coil
  */
+class BoxCurrent : public Object {
+public:
+    BoxCurrent(py::array_t<double> center, py::array_t<double> size,
+               py::array_t<double> current_density)
+        : Object(CreateBoxCurrent(std::move(center), std::move(size),
+                                  std::move(current_density))) {}
+};
+
+class ArcCurrent : public Object {
+public:
+    ArcCurrent(py::array_t<double> center, py::array_t<double> radii,
+               py::array_t<double> phi, double height, int nseg,
+               const std::string& segmentation, const std::string& axis, double current_density)
+        : Object(CreateArcCurrent(std::move(center), std::move(radii), std::move(phi),
+                                  height, nseg, segmentation, axis, current_density)) {}
+};
+
 int ObjRaceTrk(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> lengths,
                double h, int nseg, const std::string& man_auto, const std::string& axis, double j) {
     auto c = center.unchecked<1>();
@@ -5382,39 +5399,17 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   Object handle
           )pbdoc");
 
-    m.def("ObjRecCur", &radia_objects_ext::ObjRecCur,
-          py::arg("center"), py::arg("dimensions"), py::arg("current_density"),
-          R"pbdoc(
-              Create rectangular current block.
+    using Array = py::array_t<double>;
+    py::class_<radia_objects_ext::BoxCurrent, Object>(
+        m, "BoxCurrent", "Rectangular current source with current density in A/m^2.")
+        .def(py::init<Array, Array, Array>(),
+             py::arg("center"), py::arg("size"), py::arg("current_density"));
 
-              Args:
-                  center: Center point [x, y, z]
-                  dimensions: Block dimensions [Lx, Ly, Lz]
-                  current_density: Current density vector [Jx, Jy, Jz] in A/m^2
-
-              Returns:
-                  Object handle
-          )pbdoc");
-
-    m.def("ObjArcCur", &radia_objects_ext::ObjArcCur,
-          py::arg("center"), py::arg("radii"), py::arg("phi"), py::arg("h"),
-          py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"),
-          R"pbdoc(
-              Create arc current coil.
-
-              Args:
-                  center: Center point [x, y, z]
-                  radii: Inner and outer radii [r_in, r_out]
-                  phi: Start and end angles [phi1, phi2] in radians
-                  h: Height
-                  nseg: Number of segments
-                  man_auto: "man" (manual) or "auto" segment distribution
-                  axis: Coil axis ("x", "y", or "z")
-                  j: Current density in A/m^2
-
-              Returns:
-                  Object handle
-          )pbdoc");
+    py::class_<radia_objects_ext::ArcCurrent, Object>(
+        m, "ArcCurrent", "Circular arc current source with current density in A/m^2.")
+        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double>(),
+             py::arg("center"), py::arg("radii"), py::arg("phi"), py::arg("h"),
+             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
 
     m.def("ObjRaceTrk", &radia_objects_ext::ObjRaceTrk,
           py::arg("center"), py::arg("radii"), py::arg("lengths"), py::arg("h"),
@@ -6150,7 +6145,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              )pbdoc");
 
     const auto retain_kelvin_source = [](
-        int object, const std::array<double, 3>& kelvin_center,
+        py::handle object, const std::array<double, 3>& kelvin_center,
         const std::array<double, 3>& physical_center, const char* binding_name) {
         const auto is_finite = [](double coordinate) { return std::isfinite(coordinate); };
         if (!std::all_of(kelvin_center.begin(), kelvin_center.end(), is_finite)) {
@@ -6161,7 +6156,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             throw std::invalid_argument(std::string(binding_name) +
                                         " physical_center must be finite");
         }
-        return radia::ngsolve_bridge::CoefficientSource::Retain(object);
+        return radia::ngsolve_bridge::CoefficientSource::Retain(SourceKey(object));
     };
 
     using KelvinRadiaVectorPotential =
@@ -6170,7 +6165,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                std::shared_ptr<KelvinRadiaVectorPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaVectorPotential")
         .def(py::init([retain_kelvin_source](
-                         int object, std::array<double, 3> kelvin_center,
+                         py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaVectorPotential>(
                      retain_kelvin_source(object, kelvin_center, physical_center,
@@ -6180,6 +6175,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
+             py::keep_alive<1, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back vector potential of a compact Radia source.
 
@@ -6203,7 +6199,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                std::shared_ptr<KelvinRadiaFluxDensity>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFluxDensity")
         .def(py::init([retain_kelvin_source](
-                         int object, std::array<double, 3> kelvin_center,
+                         py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFluxDensity>(
                      retain_kelvin_source(object, kelvin_center, physical_center,
@@ -6213,6 +6209,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
+             py::keep_alive<1, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back magnetic flux density of a compact Radia source.
 
@@ -6228,7 +6225,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                std::shared_ptr<KelvinRadiaFieldStrength>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaFieldStrength")
         .def(py::init([retain_kelvin_source](
-                         int object, std::array<double, 3> kelvin_center,
+                         py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaFieldStrength>(
                      retain_kelvin_source(object, kelvin_center, physical_center,
@@ -6238,6 +6235,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
+             py::keep_alive<1, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back magnetic field strength of a compact Radia source.
 
@@ -6254,7 +6252,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                std::shared_ptr<KelvinRadiaScalarPotential>,
                ngfem::CoefficientFunction>(m, "KelvinRadiaScalarPotential")
         .def(py::init([retain_kelvin_source](
-                         int object, std::array<double, 3> kelvin_center,
+                         py::handle object, std::array<double, 3> kelvin_center,
                          double radius, std::array<double, 3> physical_center) {
                  return std::make_shared<KelvinRadiaScalarPotential>(
                      retain_kelvin_source(object, kelvin_center, physical_center,
@@ -6264,6 +6262,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("radia_obj"), py::arg("kelvin_center"),
              py::arg("radius"),
              py::arg("physical_center") = std::array<double, 3>{0.0, 0.0, 0.0},
+             py::keep_alive<1, 2>(),
              R"pbdoc(
                  Kelvin-pulled-back scalar magnetic potential of a Radia source.
 

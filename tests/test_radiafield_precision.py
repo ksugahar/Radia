@@ -18,7 +18,7 @@ def restore_precision():
 
 def arc():
     radia.UtiDelAll()
-    return radia.ObjArcCur([0, 0, 0], [0.035, 0.070], [0.2, 1.8], 0.105, 4, "man", "z", 1e6)
+    return radia.ArcCurrent([0, 0, 0], [0.035, 0.070], [0.2, 1.8], 0.105, 4, "man", "z", 1e6)
 
 
 @pytest.mark.parametrize("precision", [1e-4, 1e-6, 1e-9, 2.5e-13])

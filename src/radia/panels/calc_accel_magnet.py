@@ -330,14 +330,14 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
     t_total_start = time.perf_counter()
 
     # ============================================================
-    # Step 1: Load coil -> Radia ObjRecCur/ObjArcCur (exact analytical)
+    # Step 1: Load coil -> Radia BoxCurrent/ArcCurrent (exact analytical)
     # ============================================================
     _log("COIL:loading script")
     coil = _load_coil_script(coil_script)
     current = coil.current
     segments, _ = coil.to_wire_segments(n_arc=20)  # for segment count info
 
-    # Create Radia coil objects (ObjRecCur, ObjArcCur) with exact formulas
+    # Create Radia coil objects (BoxCurrent, ArcCurrent) with exact formulas
     radia_coil_objs = coil.to_radia()
     coil_container = radia.ObjCnt(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")

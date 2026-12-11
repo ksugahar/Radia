@@ -186,7 +186,7 @@ For simple coils without surface mesh, use analytical current sources:
 import numpy as np
 
 # Circular coil: R=50mm, 1mm cross-section, J=1e6 A/m^2
-coil = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil = radia.ArcCurrent([0, 0, 0], [0.0495, 0.0505],
                      [-np.pi, np.pi], 0.001, 100, 1e6)
 ```
 
@@ -226,7 +226,7 @@ radia.MatApl(core_obj, mat_iron)
 # ===============================
 # 2. Coil (Analytical Source)
 # ===============================
-coil_obj = radia.ObjArcCur([0, 0, 0], [0.0495, 0.0505],
+coil_obj = radia.ArcCurrent([0, 0, 0], [0.0495, 0.0505],
                          [-np.pi, np.pi], 0.001, 100, 1e6)
 
 # ===============================
@@ -633,7 +633,7 @@ Magnetic materials (permanent magnets / iron cores):
   CAD -> Cubit -> cubit_to_netgen -> "mesh.vol" -> NGSolve Mesh() -> netgen_mesh_to_radia()
 
 Conductors (coils / shields):
-  Analytical: radia.ObjArcCur(), radia.ObjRaceTrk(), radia.ObjFlmCur()
+  Analytical: radia.ArcCurrent(), radia.ObjRaceTrk(), radia.ObjFlmCur()
   PEEC: CAD -> Cubit -> cubit_to_netgen -> "coil.vol" -> PEEC solver
 
 Combined model (electromagnets, etc.):
