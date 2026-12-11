@@ -243,7 +243,7 @@ print("CF-TRF-OK |f|=%.6e" % nrm)
 		assert "CF-TRF-OK" in res.stdout
 
 
-class TestTransformPolyhedronApplied:
+class TestTrfOrntPolyhedronApplied:
 	"""Transform on a polyhedron element must move its field (it was silently
 	ignored by the removed radTPolyhedron::B_genComp override).
 
