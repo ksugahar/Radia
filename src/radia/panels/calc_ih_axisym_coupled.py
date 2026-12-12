@@ -48,7 +48,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import ComputeMain, progress, SetupPaths  # noqa: E402
+from calc_common import ComputeMain, ReportProgress, SetupPaths  # noqa: E402
 from calc_heat import (  # noqa: E402
     THERMAL_PRESETS,
     _resolve_boundary_role,
@@ -57,7 +57,7 @@ from calc_heat import (  # noqa: E402
 
 
 def _log(msg):
-    progress("IH_AXI", msg)
+    ReportProgress("IH_AXI", msg)
 
 
 def _parse_coils(items):

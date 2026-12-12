@@ -61,11 +61,11 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import progress, ComputeMain
+from calc_common import ReportProgress, ComputeMain
 
 
 def _log(msg):
-    progress("CLEBSCH", msg)
+    ReportProgress("CLEBSCH", msg)
 
 
 # ============================================================
@@ -102,7 +102,7 @@ def BuildArgumentParser() -> argparse.ArgumentParser:
 # run() -- heavy imports happen here, not at module top
 # ============================================================
 
-def run(args) -> dict:
+def Run(args) -> dict:
     import time
     from ngsolve import TaskManager   # first ngsolve import of the function
 
@@ -353,7 +353,7 @@ def _emit_msh(mesh, gpsi, Phi_scalar, H_fem, path) -> str:
 
 
 def Main():
-    ComputeMain(run, BuildArgumentParser())
+    ComputeMain(Run, BuildArgumentParser())
 
 
 if __name__ == "__main__":

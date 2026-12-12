@@ -51,7 +51,7 @@ class UniformSource:
         return [radia.BackgroundField(lambda point: [0.0, 0.0, {b0}])]
 
 
-def build_coil():
+def BuildCoil():
     return UniformSource()
 """
 

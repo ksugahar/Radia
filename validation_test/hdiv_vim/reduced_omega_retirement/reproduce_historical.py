@@ -67,7 +67,7 @@ MIXED_DOMAIN = StaticElectromagnetMixedDomain(
 )
 
 
-def build_coil() -> int:
+def BuildCoil() -> int:
     radius = 0.0225
     straight_x = 0.050
     straight_y = 0.0625
@@ -138,7 +138,7 @@ def main() -> int:
     kelvin_center = tuple((physical_center + offset).tolist())
     radius = float(report["kelvin_radius_m"])
 
-    coil = build_coil()
+    coil = BuildCoil()
     h_source = radia.FieldCoefficient(coil, "h")
     kelvin_h_source = radia.KelvinRadiaFieldStrength(
         coil, kelvin_center, radius, tuple(physical_center.tolist()))

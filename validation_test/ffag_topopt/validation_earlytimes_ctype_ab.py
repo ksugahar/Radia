@@ -88,7 +88,7 @@ def build_iron(
     return ng.Mesh(OCCGeometry(solid).GenerateMesh(maxh=float(maxh_m)))
 
 
-def build_coil(current_ampere_turns: float):
+def BuildCoil(current_ampere_turns: float):
     half_x = 0.0475
     points = [
         [-half_x, 0.085, 0.0],
@@ -422,7 +422,7 @@ def run_case(options, iron_maxh):
             pole_half_gap_m=options.pole_half_gap,
             pole_half_width_m=options.pole_half_width,
         )
-        coil = build_coil(options.current)
+        coil = BuildCoil(options.current)
         iron = radia.SoftIron(
             iron_mesh,
             bh_table=load_bh_table(),

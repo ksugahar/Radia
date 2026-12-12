@@ -10,13 +10,13 @@ weak-coupled workpiece modes) accepts **only** STEP.
 
 | Application / calc | Coil input | Loader |
 |--------------|-----------|--------|
-| EM (`calc_accel_magnet` / `calc_accel_hdiv`) | `.py` module exposing `build_coil() -> CoilBuilder` | `_load_coil_script` (literal import) |
+| EM (`calc_accel_magnet` / `calc_accel_hdiv`) | `.py` module exposing `BuildCoil() -> CoilBuilder` | `_load_coil_script` (literal import) |
 | PEEC (`calc_inductance.py --coil-solver peec`) | `.step` swept-solid coil | `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData` (walker + nwinc x nhinc cross-section subdivision) |
 
 Why the split:
 
 - CoilBuilder (analytical Biot-Savart) needs exact straight + arc
-  segments.  A Python `build_coil()` literal is the highest-
+  segments.  A Python `BuildCoil()` literal is the highest-
   fidelity source.  STEP's walker-based decomposition is
   approximate (often collapses a racetrack to a single arc).
 - PEEC needs the conductor's **cross-section** (to subdivide into
@@ -104,7 +104,7 @@ or its parent `panels/samples/`):
 
 | Artifact | File | Role |
 |---|---|---|
-| Coil | `em_sample_coil.py` (`build_coil() -> CoilBuilder`) | Analytical Biot-Savart source (`--coil-script`) |
+| Coil | `em_sample_coil.py` (`BuildCoil() -> CoilBuilder`) | Analytical Biot-Savart source (`--coil-script`) |
 | Mesh | `em_sample.jou` -> `em_sample.vol` (yoke + air + Kelvin) | FEM domain (`--vol`) |
 | Material | `em_sample_bh.txt` (or built-in `STEEL_BH`) | Nonlinear iron BH curve (`--bh-file`) |
 

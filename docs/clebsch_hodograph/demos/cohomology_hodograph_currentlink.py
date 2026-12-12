@@ -23,7 +23,7 @@ field, no current) need no cohomology, while a real magnet with a coil
 window (a current threads the air) does.
 
 We show it on a washer (b1 = 1) using the lab's gmsh-free engine
-``radia.cohomology``: the unit-circulation harmonic generator ``h`` is
+``radia.cohomology``: the unit-Circulation harmonic generator ``h`` is
 curl-free but NOT a gradient (oint h.dl = 1), so the current-linking field
 ``H = I h`` has no single-valued scalar coordinate.  Quantitatively, the
 relative residual of the best single-valued grad-fit ``||F - grad V|| /
@@ -39,7 +39,7 @@ import math
 from netgen.occ import Cylinder, Pnt, Dir, OCCGeometry
 from ngsolve import (Mesh, H1, GridFunction, grad, InnerProduct, dx, CF,
                      BilinearForm, LinearForm, TaskManager, Integrate, curl)
-from radia.cohomology import CohomologyBasis, BettiNumbers, circulation
+from radia.cohomology import CohomologyBasis, BettiNumbers, Circulation
 
 _AX = Dir(0, 0, 1)
 
@@ -85,14 +85,14 @@ def solve(maxh=0.02):
         h = basis[0]
         curl_rel = math.sqrt(Integrate(InnerProduct(curl(h), curl(h)), mw)
                              / Integrate(InnerProduct(h, h), mw))
-        oint_hole = circulation(h, mw, 0, 0, 0.035)
-        oint_contr = circulation(h, mw, 0.035, 0, 0.006)
+        oint_hole = Circulation(h, mw, 0, 0, 0.035)
+        oint_contr = Circulation(h, mw, 0.035, 0, 0.006)
 
         # current-linking field (period 1) -- NOT a gradient
         rho_h = _grad_fit_residual(h, mw)
         # zero-period curl-free field (uniform x_hat = grad x) -- IS a gradient
         F0 = CF((1.0, 0.0, 0.0))
-        oint_F0 = circulation(F0, mw, 0, 0, 0.035)
+        oint_F0 = Circulation(F0, mw, 0, 0, 0.035)
         rho_g = _grad_fit_residual(F0, mw)
 
     return {

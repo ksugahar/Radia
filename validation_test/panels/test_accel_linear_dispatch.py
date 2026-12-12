@@ -59,7 +59,7 @@ def test_accel_application_energy_matches_direct(tmp_path, order):
     coil = tmp_path / "coil.py"
     coil.write_text(
         "from radia.coil_builder import CoilBuilder\n"
-        "def build_coil():\n"
+        "def BuildCoil():\n"
         "    return (CoilBuilder(current=100).SetStart([.03,-.05,0])\n"
         "            .SetCrossSection(.002,.002).AddStraight(.1))\n",
         encoding="utf-8",
@@ -99,7 +99,7 @@ def test_accel_cadless_flat_mesh_keeps_stored_order(tmp_path):
     coil = tmp_path / "coil.py"
     coil.write_text(
         "from radia.coil_builder import CoilBuilder\n"
-        "def build_coil():\n"
+        "def BuildCoil():\n"
         "    return (CoilBuilder(current=100).SetStart([.03,-.05,0])\n"
         "            .SetCrossSection(.002,.002).AddStraight(.1))\n",
         encoding="utf-8",

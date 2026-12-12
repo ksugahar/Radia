@@ -236,7 +236,7 @@ def main():
         raise RuntimeError("observation points differ from the reference")
     gap_core = np.abs(points[:, 0]) <= float(reference["gap_core_half_length_m"]) + 1e-14
 
-    coil, coil_manifest = rte.build_coil()
+    coil, coil_manifest = rte.BuildCoil()
     builder = build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
     offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)

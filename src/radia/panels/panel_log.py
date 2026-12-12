@@ -220,15 +220,15 @@ def _init_panel_log(component, *, truncate=False, banner=True):
                 pass
 
     if banner:
-        panel_log("=" * 70)
-        panel_log(
+        PanelLog("=" * 70)
+        PanelLog(
             f"{component} started "
             f"(pid={os.getpid()}, python={sys.version.split()[0]}, "
             f"user={_detect_user()}, host={_detect_host()}, "
             f"platform={sys.platform})")
 
 
-def panel_log(msg):
+def PanelLog(msg):
     """Append a single line to the panel debug log.
 
     Format::
@@ -262,6 +262,6 @@ def _panel_log_exception(prefix=""):
     the timestamp / component column.
     """
     tb = traceback.format_exc()
-    panel_log(f"{prefix} EXCEPTION")
+    PanelLog(f"{prefix} EXCEPTION")
     for line in tb.rstrip().splitlines():
-        panel_log(f"  {line}")
+        PanelLog(f"  {line}")

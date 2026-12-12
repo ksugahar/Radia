@@ -95,7 +95,7 @@ def _build_mesh_L(L, maxh_air=0.05, maxh_iron=0.025):
 def _build_coil_L(L):
     """Racetrack coil pair (CoilBuilder) -> Radia, with the straight section made
     longer than the iron (end-turns OUTSIDE the iron ends so the body sees a
-    uniform source).  Adapted from accel_pole_ends_fem.build_coil."""
+    uniform source).  Adapted from accel_pole_ends_fem.BuildCoil."""
     import radia
     from radia.coil_builder import CoilBuilder
     straight = max(COIL_STRAIGHT, 1.6 * L)

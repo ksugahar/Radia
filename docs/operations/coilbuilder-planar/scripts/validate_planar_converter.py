@@ -36,9 +36,9 @@ def main(output):
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     modulepath=output/'synthetic_build_coil.py';write_builder_module(builder,modulepath)
     spec=importlib.util.spec_from_file_location('synthetic_build_coil',modulepath);mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-    reloaded=mod.build_coil(ampere_turns_A=45)
+    reloaded=mod.BuildCoil(ampere_turns_A=45)
     assert reloaded.current==45 and np.linalg.norm(reloaded.segments[-1].end_pos-reloaded.segments[0].start_pos)<1e-12
-    result={'passed':True,'checks':['circular ribbon','line-and-arc racetrack','explicit CAD unit conversion','arbitrary plane and translation','SI excitation and signed turns','exact OCC volume reconstruction','unsupported face/width/extrusion rejected','portable build_coil module reload','analytic finite-section coil-centre field and polarity'],'relative_symmetric_difference_volume':geometry_rms,'analytic_centre_field_relative_error':field_error,'circle_certificate':cert,'rotated_certificate':rc}
+    result={'passed':True,'checks':['circular ribbon','line-and-arc racetrack','explicit CAD unit conversion','arbitrary plane and translation','SI excitation and signed turns','exact OCC volume reconstruction','unsupported face/width/extrusion rejected','portable BuildCoil module reload','analytic finite-section coil-centre field and polarity'],'relative_symmetric_difference_volume':geometry_rms,'analytic_centre_field_relative_error':field_error,'circle_certificate':cert,'rotated_certificate':rc}
     (output/'validation.json').write_text(json.dumps(result,indent=2),encoding='utf-8');print(json.dumps(result))
 if __name__=='__main__':
     import argparse

@@ -37,7 +37,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (MU_0, NU_0, SetupPaths,
                           DetectKelvinOffset,
-                          progress, ComputeMain,
+                          ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 from calc_heat import QSURF_HANDOFF_ORDER
 
@@ -63,7 +63,7 @@ BDDC_AMS_COARSE_CYCLES = 3
 
 def _log(msg):
     """Write progress to stderr (panel reads these)."""
-    progress("FEM", msg)
+    ReportProgress("FEM", msg)
 
 
 def _validate_mode_contracts(*, solver, formulation, max_iter,

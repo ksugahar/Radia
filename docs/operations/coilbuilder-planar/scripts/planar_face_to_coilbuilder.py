@@ -145,8 +145,8 @@ def face_to_coilbuilder(face,*,current_A,turns,extrusion_vector_m,
     return builder,certificate
 
 def write_builder_module(builder,path,certificate_path=None,certificate=None):
-    """Save a portable build_coil(ampere_turns_A=None) module using public APIs."""
-    path=Path(path);lines=['"""Generated and certified planar CoilBuilder; geometry in SI metres."""','from radia.coil_builder import CoilBuilder','','def build_coil(ampere_turns_A=None):',f'    coil = CoilBuilder(current={float(builder.current)!r} if ampere_turns_A is None else float(ampere_turns_A))']
+    """Save a portable BuildCoil(ampere_turns_A=None) module using public APIs."""
+    path=Path(path);lines=['"""Generated and certified planar CoilBuilder; geometry in SI metres."""','from radia.coil_builder import CoilBuilder','','def BuildCoil(ampere_turns_A=None):',f'    coil = CoilBuilder(current={float(builder.current)!r} if ampere_turns_A is None else float(ampere_turns_A))']
     for seg in builder.segments:
         lines.append(f'    coil.SetStart({seg.start_pos.tolist()!r}, orientation={seg.orientation.tolist()!r})')
         lines.append(f'    coil.SetCrossSection({float(seg.width)!r}, {float(seg.height)!r})')

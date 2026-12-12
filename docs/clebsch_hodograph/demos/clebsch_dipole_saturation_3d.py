@@ -74,7 +74,7 @@ def _build():
     from ngsolve import VectorL2, GridFunction
     import radia
     mesh = fem.build_mesh(maxh_air=0.06, maxh_iron=0.03)
-    coils = fem.build_coil()
+    coils = fem.BuildCoil()
     Bs = GridFunction(VectorL2(mesh, order=1))
     Bs.Set(MU0 * radia.FieldCoefficient(coils, "h"))        # serial FieldCoefficient eval, ONCE
     iron_vol = float(ng.Integrate(mesh.MaterialCF({"iron": 1.0}, default=0.0), mesh))
@@ -128,7 +128,7 @@ def reduced_omega_resid(mesh, k, niter=40, relax=0.3):
     from ngsolve import (H1, VectorL2, GridFunction, grad, dx, sqrt, InnerProduct,
                          BilinearForm, LinearForm, TaskManager)
     import radia
-    coils = fem.build_coil()
+    coils = fem.BuildCoil()
     Hs = GridFunction(VectorL2(mesh, order=1)); Hs.Set(radia.FieldCoefficient(coils, "h"))
     fes = H1(mesh, order=1, dirichlet="outer"); u, v = fes.TnT()
 

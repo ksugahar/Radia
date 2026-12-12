@@ -44,7 +44,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (
-    SetupPaths, progress, ComputeMain,
+    SetupPaths, ReportProgress, ComputeMain,
     DetectKelvinOffset, AddPeriodicKelvin, ApplyFiniteElementInverse,
 )
 
@@ -53,7 +53,7 @@ _AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
 
 
 def _log(msg):
-    progress("KELVIN_BENCH", msg)
+    ReportProgress("KELVIN_BENCH", msg)
 
 
 def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,

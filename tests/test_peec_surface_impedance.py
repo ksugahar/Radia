@@ -30,7 +30,7 @@ from radia.analytical_formulas import (  # noqa: E402
     CylinderAlternatingCurrentImpedance,
     CylinderDirectCurrentResistance,
     DowellRectangularAlternatingCurrentImpedance,
-    skin_depth,
+    SkinDepth,
 )
 from radia.peec_matrices import PEECBuilder  # noqa: E402
 from radia.peec_topology import PEECCircuitSolver  # noqa: E402
@@ -111,7 +111,7 @@ def test_skin_effect_resistance_matches_the_thin_skin_asymptote():
         ratio = CylinderAlternatingCurrentImpedance(a, SIGMA_CU, omega).real / r_dc
         assert ratio > prev * 1.01, (freq, ratio, prev)
         prev = ratio
-        delta = skin_depth(SIGMA_CU, omega)
+        delta = SkinDepth(SIGMA_CU, omega)
         if a / delta > 6.0:            # asymptote valid for thin skin
             asym = a / (2.0 * delta) + 0.25
             assert ratio == pytest.approx(asym, rel=0.02), (freq, ratio,
@@ -130,7 +130,7 @@ def test_rectangular_dowell_preserves_dc_and_orientation():
 def test_rectangular_dowell_matches_closed_form_resistance_factor():
     width, thickness = 8.0e-3, 1.0e-3
     omega = 2.0 * math.pi * 100.0e3
-    delta = skin_depth(SIGMA_CU, omega)
+    delta = SkinDepth(SIGMA_CU, omega)
     xi = thickness / (2.0 * delta)
     expected_factor = xi * (
         math.sinh(2.0 * xi) + math.sin(2.0 * xi)
@@ -151,7 +151,7 @@ def test_rectangular_dowell_internal_inductance_and_skin_asymptote():
         expected_l_internal, rel=1.0e-10)
 
     omega_high = 2.0 * math.pi * 1.0e9
-    delta = skin_depth(SIGMA_CU, omega_high)
+    delta = SkinDepth(SIGMA_CU, omega_high)
     expected_surface = (1.0 + 1.0j) / (
         2.0 * SIGMA_CU * width * delta)
     z_high = DowellRectangularAlternatingCurrentImpedance(

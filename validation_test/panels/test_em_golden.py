@@ -7,7 +7,7 @@ Locks the C-type dipole EM panel end-to-end path:
           --> em_sample.vol      (with cd3names "GND" from nodeset propagation)
 
     em_sample_coil.{step|py}
-       --> _load_coil_script     (STEP via coil_from_step OR .py via build_coil)
+       --> _load_coil_script     (STEP via coil_from_step OR .py via BuildCoil)
           --> CoilBuilder        (current=1.0 for .step, NI=2000 for .py)
 
     calc_accel_magnet.py  (--formulation omega, --material linear, --mu-r 1000)
@@ -131,7 +131,7 @@ def _check_common(result: dict, exp: dict, tol: dict):
 
 @pytest.mark.slow
 def test_em_sample_coil_py_NI_2000():
-    """Python coil `build_coil()`: racetrack via 4 straight + 4 arc
+    """Python coil `BuildCoil()`: racetrack via 4 straight + 4 arc
     CoilBuilder segments (84 wire segments), NI=2000.  Absolute-value
     snapshot for regression guard.
 

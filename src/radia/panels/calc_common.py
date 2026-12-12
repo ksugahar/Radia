@@ -387,7 +387,7 @@ def SigmaForMaterial(material):
 # Subprocess Output Protocol
 # ============================================================
 
-def progress(tag, msg):
+def ReportProgress(tag, msg):
     """Write progress message to stderr AND the panel debug log file.
 
     Protocol: stderr lines matching ``TAG:detail`` are parsed by
@@ -431,7 +431,7 @@ def _progress_to_panel_log(line):
     global _progress_panel_log_fn
     if _progress_panel_log_fn is None:
         try:
-            from panel_log import panel_log as _pl
+            from panel_log import PanelLog as _pl
             _progress_panel_log_fn = _pl
         except Exception:
             # No-op shim: panel_log unreachable from this subprocess.
@@ -482,15 +482,15 @@ def ComputeMain(solve_func, parser):
     # are interleaved with Cubit / IH window lines under one Cubit
     # session.
     try:
-        from panel_log import _init_panel_log, panel_log
+        from panel_log import _init_panel_log, PanelLog
         # Use the entry-point script name (e.g. calc_inductance.py)
         # as the component tag, truncated to 12 chars.
         _entry = os.path.basename(sys.argv[0])
         _tag = os.path.splitext(_entry)[0].replace("calc_", "")
         _init_panel_log(_tag, truncate=False, banner=False)
-        panel_log(f"ComputeMain: {_entry} args={vars(args)}")
+        PanelLog(f"ComputeMain: {_entry} args={vars(args)}")
     except Exception:
-        def panel_log(_msg):
+        def PanelLog(_msg):
             pass
 
     import time as _time
@@ -507,9 +507,9 @@ def ComputeMain(solve_func, parser):
         sys.stderr.write(traceback.format_exc())
         sys.stderr.flush()
         try:
-            panel_log(f"ComputeMain: EXCEPTION {e}")
+            PanelLog(f"ComputeMain: EXCEPTION {e}")
             for line in traceback.format_exc().rstrip().splitlines():
-                panel_log(f"  {line}")
+                PanelLog(f"  {line}")
         except Exception:
             pass
     sys.stdout = real_stdout
@@ -536,9 +536,9 @@ def ComputeMain(solve_func, parser):
     try:
         if isinstance(result, dict):
             keys = sorted(result.keys())[:15]
-            panel_log(f"ComputeMain: done {_elapsed:.2f}s keys={keys}")
+            PanelLog(f"ComputeMain: done {_elapsed:.2f}s keys={keys}")
             if "error" in result:
-                panel_log(f"  ERROR: {result['error']}")
+                PanelLog(f"  ERROR: {result['error']}")
     except Exception:
         pass
 

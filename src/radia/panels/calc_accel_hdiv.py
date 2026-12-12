@@ -5,7 +5,7 @@ Pipeline:
   Netgen .vol mesh -> NGSolve read -> radia.SoftIron -> radia.Solve
 
 User workflow:
-  1. Write coil Python script (defines build_coil() -> CoilBuilder)
+  1. Write coil Python script (defines BuildCoil() -> CoilBuilder)
   2. Write .jou to create iron yoke hex mesh + named blocks, export .vol
      via `export vol`
   3. Run this script with --vol <file>
@@ -50,13 +50,13 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, SetupPaths,
-                          GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
+                          GetFluxDensityFieldStrengthCurve, ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 
 
 def _log(msg):
     """Write progress to stderr (panel reads these)."""
-    progress("HDiv", msg)
+    ReportProgress("HDiv", msg)
 
 
 def BuildMirrorSymmetryFromMeshLabels(boundaries):
@@ -98,7 +98,7 @@ def _load_coil_script(script_path):
     """Load coil input -> CoilBuilder.
 
     Accepts either a CAD STEP file (`.step` / `.stp`) or a Python module
-    that exposes ``build_coil() -> CoilBuilder``.  The canonical source
+    that exposes ``BuildCoil() -> CoilBuilder``.  The canonical source
     of truth is the STEP; the Python path is a legacy escape hatch.
     """
     if not script_path or not os.path.exists(script_path):
@@ -112,7 +112,7 @@ def _load_coil_script(script_path):
     if ext in ('.step', '.stp'):
         raise ValueError(
             f"EM panel does not accept STEP coil inputs.  Use a Python "
-            f"module that defines `build_coil() -> CoilBuilder`.  "
+            f"module that defines `BuildCoil() -> CoilBuilder`.  "
             f"PEEC workflows (IH panel) accept STEP via peec_step.  "
             f"Got: {script_path}")
 
@@ -124,11 +124,11 @@ def _load_coil_script(script_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
-    if not hasattr(mod, 'build_coil'):
+    if not hasattr(mod, 'BuildCoil'):
         raise AttributeError(
-            f"Coil script must define build_coil() function: {script_path}")
+            f"Coil script must define BuildCoil() function: {script_path}")
 
-    return mod.build_coil()
+    return mod.BuildCoil()
 
 
 def _extract_elements_from_mesh(mesh, material_name="yoke"):
@@ -176,7 +176,7 @@ def SolveHDiv(coil_script="", vol_file="",
     """HDiv-VIM solver: Netgen .vol mesh -> SoftIron -> radia.Solve.
 
     Args:
-        coil_script: Path to Python script with build_coil()
+        coil_script: Path to Python script with BuildCoil()
         vol_file: Netgen .vol file with hex/tet/wedge elements for a
             material named 'yoke' (sole interface between Cubit and
             NGSolve; this script does NOT import cubit).  Coordinates
@@ -471,7 +471,7 @@ def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Accelerator magnet HDiv-VIM solver")
     parser.add_argument("--coil-script", required=True,
-                        help="Python script with build_coil() -> CoilBuilder")
+                        help="Python script with BuildCoil() -> CoilBuilder")
     parser.add_argument("--vol", default="",
                         help="Netgen .vol file with a 'yoke' material "
                              "(sole interface between Cubit and NGSolve; "

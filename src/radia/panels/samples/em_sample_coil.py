@@ -18,7 +18,7 @@ Coordinate system (matching yoke.jou):
 
 Usage:
     Set this file as "Coil script" in the Accelerator Magnet panel.
-    The panel calls build_coil() to get wire segments for Biot-Savart.
+    The panel calls BuildCoil() to get wire segments for Biot-Savart.
 """
 
 import sys
@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__),
 from coil_builder import CoilBuilder
 
 
-def build_coil():
+def BuildCoil():
     """Build racetrack coil for the C-type dipole geometry.
 
     The coil wraps around the main leg of the C-type yoke.
@@ -88,7 +88,7 @@ def build_coil():
 
 if __name__ == "__main__":
     # Quick test: print wire segments and write STEP
-    coil = build_coil()
+    coil = BuildCoil()
     segments, current = coil.ToWireSegments()
     print(f"Wire segments: {len(segments)}, current: {current} A")
     print(f"Gap: {coil.gap:.6e} m, closed: {coil.is_closed}")

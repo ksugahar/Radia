@@ -183,7 +183,7 @@ def build_mesh(maxh_air=0.05, maxh_iron=0.025, chamfer_depth=0.0, chamfer_len=0.
     return mesh
 
 
-def build_coil():
+def BuildCoil():
     """Racetrack coil pair (CoilBuilder) -> Radia container.  Biot-Savart only."""
     import radia
     from radia.coil_builder import CoilBuilder
@@ -225,7 +225,7 @@ def solve(mu_r=1000.0, order=2, maxh_air=0.035, maxh_iron=0.018,
     else:
         mesh = build_mesh(maxh_air, maxh_iron, chamfer_depth, chamfer_len,
                           air_half=air_half)
-    coils = build_coil()
+    coils = BuildCoil()
     Hs = radia.FieldCoefficient(coils, "h")                  # Biot-Savart source CF
     mu = mesh.MaterialCF({"iron": mu_r * MU0}, default=MU0)
 

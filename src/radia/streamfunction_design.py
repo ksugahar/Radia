@@ -10,7 +10,7 @@ from .panel_design_common import (
     _append_value,
     ComputeScript,
     JavaScriptObjectNotationOutput,
-    msh_output,
+    GmshMeshOutput,
 )
 
 
@@ -168,7 +168,7 @@ class StreamFunctionDesignSpec:
             "--alpha", str(self.alpha),
             "--aca-eps", str(self.aca_eps),
             "--eval-max", str(self.eval_max),
-            "--msh-output", msh_output(self.coil_vol, f"_sf_{cli_method}"),
+            "--msh-output", GmshMeshOutput(self.coil_vol, f"_sf_{cli_method}"),
             "--output", JavaScriptObjectNotationOutput(self.coil_vol, f"_sf_{cli_method}"),
         ]
         if self.target_harmonic:
@@ -253,6 +253,6 @@ class StreamFunctionDesignSpec:
             "--nphi", str(self.nphi),
             "--nz", str(self.nz),
             "--n-threads", str(self.n_threads),
-            "--msh-output", msh_output(self.volume_vol, "_sf_volume"),
+            "--msh-output", GmshMeshOutput(self.volume_vol, "_sf_volume"),
             "--output", JavaScriptObjectNotationOutput(self.volume_vol, "_sf_volume"),
         ]

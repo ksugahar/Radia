@@ -47,7 +47,7 @@ def coil_script(tmp_path_factory):
         "import sys, os\n"
         f"sys.path.insert(0, r'{os.path.join(REPO, 'src', 'radia')}')\n"
         "from coil_builder import CoilBuilder\n"
-        "def build_coil():\n"
+        "def BuildCoil():\n"
         "    return (CoilBuilder(current=2000).SetStart([0.03, 0, 0])\n"
         "            .SetCrossSection(0.006, 0.006).AddArc(0.03, 360))\n"
     )

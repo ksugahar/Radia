@@ -66,7 +66,7 @@ _panels_dir = os.path.dirname(os.path.abspath(__file__))
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
+from calc_common import SetupPaths, ReportProgress, ComputeMain  # noqa: E402
 
 SetupPaths()
 from em_material import EMMaterial  # noqa: E402
@@ -75,7 +75,7 @@ from esim_cell_problem import ESIMCellProblemSolver  # noqa: E402
 
 
 def _log(msg):
-    progress("EM_TABLE", msg)
+    ReportProgress("EM_TABLE", msg)
 
 
 def _load_sigma_T_csv(path):
@@ -192,7 +192,7 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
     return Zs_re, Zs_im, q_surf
 
 
-def run(args):
+def Run(args):
     SetupPaths()
     if args.H_grid_min <= 0:
         raise ValueError("--H-grid-min must be positive (log spacing)")
@@ -326,7 +326,7 @@ def Main():
                         help="ESIM domain depth in skin depths")
     parser.add_argument("--em-table-output", default="",
                         help=".npz output path (required)")
-    ComputeMain(run, parser)
+    ComputeMain(Run, parser)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ Top-level canonical trio (all shipped):
 
 | Slot | File | Role |
 |---|---|---|
-| Coil | `em_sample_coil.py` (`build_coil() -> CoilBuilder`) | `--coil-script` |
+| Coil | `em_sample_coil.py` (`BuildCoil() -> CoilBuilder`) | `--coil-script` |
 | Mesh | `em_sample.jou` -> `em_sample.vol` | `--vol` |
 | BH | `em_sample_bh.txt` (or built-in `STEEL_BH`) | `--bh-file` |
 

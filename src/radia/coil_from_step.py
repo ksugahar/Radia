@@ -3,7 +3,7 @@
 Extract coil centerline + per-station profile from an arbitrary STEP
 swept-solid via a walking-plane sweep.  Used exclusively by the PEEC
 path (``coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData``); the EM / analytical
-Biot-Savart path is CoilBuilder-only (`.py` ``build_coil()``), not
+Biot-Savart path is CoilBuilder-only (`.py` ``BuildCoil()``), not
 STEP.
 
     STEP file (swept solid with cross-section)

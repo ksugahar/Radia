@@ -42,7 +42,7 @@ from datetime import UTC
 
 import ngsolve as ng
 from validation_earlytimes_ctype_ab import (
-    build_coil,
+    BuildCoil,
     build_iron,
     load_bh_table,
     make_symmetric_b_field,
@@ -288,7 +288,7 @@ def main(argv=None):
     started = time.perf_counter()
     with ng.TaskManager():
         iron_mesh = build_iron(float(options.iron_maxh))
-        coil = build_coil(float(options.current))
+        coil = BuildCoil(float(options.current))
         iron = radia.SoftIron(iron_mesh, bh_table=load_bh_table(), order=1).container
         model = radia.Compound([iron, coil])
         solution = radia.Solve(model)

@@ -3549,7 +3549,7 @@ def RunManufacture(args):
     return result
 
 
-def run(args):
+def Run(args):
     dispatch = {"design": RunDesign, "pareto": _run_pareto,
                 "manufacture": RunManufacture}
     return dispatch[args.method](args)
@@ -3876,7 +3876,7 @@ def BuildArgumentParser():
 
 
 def Main():
-    return ComputeMain(run, BuildArgumentParser())
+    return ComputeMain(Run, BuildArgumentParser())
 
 
 if __name__ == "__main__":

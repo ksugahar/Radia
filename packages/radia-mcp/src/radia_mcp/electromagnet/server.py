@@ -116,7 +116,7 @@ def electromagnet_shared_pole_coil_exchange(payload_json: str) -> dict:
 
 
 def _load_coils_for_audit(coil_script: str):
-    """Load the existing panel ``build_coil`` contract for audit tools."""
+    """Load the existing panel ``BuildCoil`` contract for audit tools."""
     path = Path(coil_script).expanduser().resolve(strict=True)
     if path.suffix.lower() != ".py":
         raise ValueError("coil_script must be a Python .py file")
@@ -129,10 +129,10 @@ def _load_coils_for_audit(coil_script: str):
     spec.loader.exec_module(module)
     builder = getattr(module, "build_coils", None)
     if builder is None:
-        builder = getattr(module, "build_coil", None)
+        builder = getattr(module, "BuildCoil", None)
     if not callable(builder):
         raise ValueError(
-            "coil_script must define build_coil() or build_coils()"
+            "coil_script must define BuildCoil() or build_coils()"
         )
     return builder()
 
@@ -147,7 +147,7 @@ def electromagnet_coil_yoke_clearance_audit(
 ) -> dict:
     """Reject coil/yoke overlap and insufficient manufacturing clearance.
 
-    The coil script uses the same trusted local ``build_coil() ->
+    The coil script uses the same trusted local ``BuildCoil() ->
     CoilBuilder`` contract as the Electromagnet application. It may instead
     define ``build_coils()`` and return multiple CoilBuilder objects. The yoke
     is read from STEP, intersected with the swept copper solid, and checked

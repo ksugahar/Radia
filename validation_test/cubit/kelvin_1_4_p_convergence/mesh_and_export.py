@@ -47,8 +47,8 @@ def init_cubit(cubit_bin=None):
     import netgen
 
     if cubit_bin is None:
-        from radia.cubit_locator import find_cubit_bin
-        cubit_bin = find_cubit_bin()
+        from radia.cubit_locator import FindCubitBinary
+        cubit_bin = FindCubitBinary()
         if cubit_bin is None:
             raise SystemExit("Cubit not found: set CUBIT_BIN_DIR or pass --cubit-bin")
     os.add_dll_directory(os.path.dirname(netgen.__file__))

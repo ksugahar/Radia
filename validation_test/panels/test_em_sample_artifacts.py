@@ -100,7 +100,7 @@ def test_coil_sample_ships():
 
 @pytest.mark.filterwarnings("ignore::UserWarning")
 def test_coil_sample_build_coil():
-    """`build_coil()` returns a CoilBuilder with non-trivial segments.
+    """`BuildCoil()` returns a CoilBuilder with non-trivial segments.
 
     Suppress UserWarning: CoilBuilder's scipy `Rotation.as_euler` hits
     the canonical gimbal-lock case for axis-aligned racetracks, which
@@ -115,7 +115,7 @@ def test_coil_sample_build_coil():
         "em_sample_coil", str(SAMPLE_COIL))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    coil = mod.build_coil()
+    coil = mod.BuildCoil()
     assert len(coil.segments) >= 4, (
         f"too few coil segments: {len(coil.segments)}")
     assert hasattr(coil, "WriteSTEP")
