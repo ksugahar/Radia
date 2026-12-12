@@ -329,7 +329,7 @@
     "panels/radia_export_menu.py": "01e460bcbb95e34db02988f68379ea62fcdcf11c11dd7a87c9aa1d72cd13dcfc",
     "panels/register_toolbar.py": "0bb19e5dacbfb369c16185d264b6d6d4936d07ca897bdc900ba9eb9260658115",
     "panels/samples/em/legacy_yoke_builder.py": "f4f288a749c24aaa091180e956a12d61243ebd93ef2e3052928b9f47f30ad343",
-    "panels/samples/em_sample_coil.py": "a39d635844c0e70737a1db7a4bf4f73f82d60ad7f53080a192eebcfe55a208d8",
+    "panels/samples/legacy_racetrack_coil.py": "a39d635844c0e70737a1db7a4bf4f73f82d60ad7f53080a192eebcfe55a208d8",
     "panels/samples/em_sample_coil.py": "eb0aedf6136f1e27e6c5fef8f274b2f0518df8820065b2aacd94a3deec995f2c",
     "panels/samples/ih_fem_kelvin_demo.py": "fda61ab3d1cbcf5c31ec2a561eb6494ad3fe9e628aa7289b1312469c41949ae5",
     "panels/samples/kelvin_benchmark_sphere_1_2_build.py": "0226bbbbc41aade7c1181419c4d7a4e981630bf51a62d9d6c8b5f20ead94a234",
