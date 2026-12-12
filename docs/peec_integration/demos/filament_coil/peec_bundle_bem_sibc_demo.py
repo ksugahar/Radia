@@ -3,7 +3,7 @@
 Third reference for the matched-mesh 2D axisym vs 3D FEM-SIBC
 inductance / workpiece-heating comparison:
 
-  (a) coil     : filament-PEEC bundle (peec_bundle.build_bundle_solver)
+  (a) coil     : filament-PEEC bundle (peec_bundle.BuildBundleSolver)
   (b) workpiece: BEM-SIBC scalar-BIE (ScalarBIESIBCSolver) on a surface
                  mesh of a copper cylinder
   (c) back-reaction: wp surface J_s -> vector potential A at the coil
@@ -18,7 +18,7 @@ Refactored 2026-04-15 to reuse existing helpers:
   - _extract_surface_mesh_filtered  (radia.panels.surface_mesh_extract,
                                      to strip an OCC volume mesh to
                                      surface-only)
-  - peec_bundle.build_bundle_solver
+  - peec_bundle.BuildBundleSolver
 
 Usage:
     python peec_bundle_bem_sibc_demo.py [--nw 3] [--nh 3] [--wp-maxh 0.004]
@@ -85,7 +85,7 @@ def solve_peec_bundle(paths, dw, dh, sigma, I_port, frequency):
 
     For a parallel-filament series-chain bundle the nodal MNA collapses
     exactly to a K x K Loop-form (K = #filaments) via
-    build_loop_bundle_impedance. This scales O(N_seg^3) -> O(K^3) with
+    BuildLoopBundleImpedance. This scales O(N_seg^3) -> O(K^3) with
     zero approximation error (verified in loop_bundle_verify.py).
 
     Returns (R_f, L_f, I_fil, V_port). V_port is the port voltage when
@@ -93,13 +93,13 @@ def solve_peec_bundle(paths, dw, dh, sigma, I_port, frequency):
     impedance is V_port / I_port.
     """
     from radia.peec_bundle import (
-        build_bundle_solver,
-        build_loop_bundle_impedance,
-        solve_loop_bundle,
+        BuildBundleSolver,
+        BuildLoopBundleImpedance,
+        SolveLoopBundle,
     )
-    solver, seg_of_fil, _, _ = build_bundle_solver(paths, dw, dh, sigma)
-    R_f, L_f = build_loop_bundle_impedance(solver, seg_of_fil)
-    I_fil, V_port = solve_loop_bundle(R_f, L_f, frequency, I_port=I_port)
+    solver, seg_of_fil, _, _ = BuildBundleSolver(paths, dw, dh, sigma)
+    R_f, L_f = BuildLoopBundleImpedance(solver, seg_of_fil)
+    I_fil, V_port = SolveLoopBundle(R_f, L_f, frequency, I_port=I_port)
     return R_f, L_f, I_fil, V_port
 
 

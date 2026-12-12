@@ -19,7 +19,7 @@ pm = pytest.importorskip("radia.peec_matrices")
 if not hasattr(pm, "axisym_ring_inductance"):
     pytest.fail("radia.peec_matrices lacks axisym_ring_inductance: rebuild the native module")
 
-from radia.peec_axisym import solve_axisym_ring_peec  # noqa: E402
+from radia.peec_axisym import SolveAxisymmetricRingPEEC  # noqa: E402
 
 MU0 = 4e-7*math.pi
 
@@ -55,7 +55,7 @@ def test_far_pair_is_the_filament_mutual_of_the_centroids():
 
 def test_dc_limit_is_the_parallel_ring_resistance():
     pts, tris = square_section(0.1, 0.0, 2e-3, 4)
-    out = solve_axisym_ring_peec(pts, tris, 1e-3, 5.8e7)
+    out = SolveAxisymmetricRingPEEC(pts, tris, 1e-3, 5.8e7)
     r_cells = 2*math.pi*out["centroid_m"][:, 0]/(5.8e7*out["area_m2"])
     expected = 1.0/np.sum(1.0/r_cells)
     assert abs(out["R_ohm"]/expected - 1) < 1e-9, (out["R_ohm"], expected)
@@ -66,7 +66,7 @@ def test_dc_limit_is_the_parallel_ring_resistance():
 def test_thin_square_ring_matches_the_gmd_inductance():
     R, a = 0.1, 1e-3
     pts, tris = square_section(R, 0.0, a, 8)
-    out = solve_axisym_ring_peec(pts, tris, 1.0, 5.8e7)       # skin depth 66 mm >> a: uniform current
+    out = SolveAxisymmetricRingPEEC(pts, tris, 1.0, 5.8e7)       # skin depth 66 mm >> a: uniform current
     gmd = 0.447049*a                                          # square cross-section
     expected = MU0*R*(math.log(8*R/gmd) - 2.0)
     assert abs(out["L_H"]/expected - 1) < 1e-4, (out["L_H"], expected)
@@ -95,11 +95,11 @@ def test_invalid_sections_are_refused(name, mutate, match):
 def test_adapter_refuses_bad_shapes_and_labels():
     pts, tris = square_section(0.1, 0.0, 1e-3, 2)
     with pytest.raises(ValueError, match="points"):
-        solve_axisym_ring_peec(pts[:, :1], tris, 1e3, 5.8e7)
+        SolveAxisymmetricRingPEEC(pts[:, :1], tris, 1e3, 5.8e7)
     with pytest.raises(ValueError, match="integer"):
-        solve_axisym_ring_peec(pts, tris.astype(float), 1e3, 5.8e7)
+        SolveAxisymmetricRingPEEC(pts, tris.astype(float), 1e3, 5.8e7)
     with pytest.raises(ValueError, match="region"):
-        solve_axisym_ring_peec(pts, tris, 1e3, 5.8e7, region=["a"])
+        SolveAxisymmetricRingPEEC(pts, tris, 1e3, 5.8e7, region=["a"])
 
 
 def test_reversed_winding_gives_the_same_matrix():

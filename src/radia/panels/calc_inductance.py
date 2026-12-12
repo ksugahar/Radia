@@ -218,7 +218,7 @@ def _solve_coil_peec(args):
     """
     progress("PEEC", f"STEP -> perimeter filaments (n_peri={args.peec_n_peri})")
     from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
-    from radia.peec_bundle import build_loop_bundle_impedance, solve_loop_bundle
+    from radia.peec_bundle import BuildLoopBundleImpedance, SolveLoopBundle
 
     omega = 2.0 * math.pi * args.frequency
     t0 = time.perf_counter()
@@ -263,12 +263,12 @@ def _solve_coil_peec(args):
         f"({'proximity-iterative' if use_prox else 'self-only'}; "
         f"{model['name'] if model is not None else 'dc-only'})")
     t0 = time.perf_counter()
-    R_f, L_f = build_loop_bundle_impedance(solver, seg_of_fil)
+    R_f, L_f = BuildLoopBundleImpedance(solver, seg_of_fil)
 
     proximity_info = None
     if use_prox:
-        from radia.peec_proximity import solve_proximity_iterative
-        prox = solve_proximity_iterative(
+        from radia.peec_proximity import SolveProximityIterative
+        prox = SolveProximityIterative(
             R_f=R_f, L_f=L_f, filament_paths=paths,
             frequency=args.frequency,
             sigma=args.coil_sigma,
@@ -289,7 +289,7 @@ def _solve_coil_peec(args):
             "converged": bool(prox["converged"]),
         }
     else:
-        I_fil, V_port = solve_loop_bundle(R_f, L_f, args.frequency,
+        I_fil, V_port = SolveLoopBundle(R_f, L_f, args.frequency,
                                            I_port=args.current,
                                            Zs_fil=Zs_fil)
     t_peec = time.perf_counter() - t0
@@ -2447,7 +2447,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     from ngsolve import Mesh, BND
     from surface_mesh_extract import _extract_surface_mesh_filtered
     from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
-    from radia.peec_bundle import build_loop_bundle_impedance
+    from radia.peec_bundle import BuildLoopBundleImpedance
     from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
     from em_material import EMMaterial
 
@@ -2462,7 +2462,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step, sigma=args.coil_sigma,
                                n_peri=args.peec_n_peri, use_coil_builder=True)
     paths = topo["filament_paths"]
-    R_f, L_f = build_loop_bundle_impedance(topo["solver"],
+    R_f, L_f = BuildLoopBundleImpedance(topo["solver"],
                                            topo["seg_of_filament"])
     internal_model = _peec_cross_section_model(
         topo, args.coil_sigma, omega, args.peec_n_peri)

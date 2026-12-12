@@ -28,8 +28,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src/radia')
 
 from peec_matrices import PEECBuilder
 from peec_topology import PEECCircuitSolver
-from peec_shield import (add_shield_mesh, add_coil_from_segments,
-                         compute_shield_effect)
+from peec_shield import (AddShieldMesh, AddCoilFromSegments,
+                         ComputeShieldEffect)
 
 
 MU_0 = 4 * np.pi * 1e-7
@@ -98,7 +98,7 @@ def test_basic_shield():
     freqs = np.logspace(2, 6, 20)  # 100 Hz to 1 MHz
 
     t0 = time.time()
-    result = compute_shield_effect(
+    result = ComputeShieldEffect(
         p1, p2, wire_w, wire_h,
         shield_center=[0, 0, shield_z],
         shield_size_x=shield_w, shield_size_y=shield_w,
@@ -186,7 +186,7 @@ def test_shield_distance():
     delta_Rs = []
 
     for d in distances:
-        result = compute_shield_effect(
+        result = ComputeShieldEffect(
             p1, p2, wire_w, wire_h,
             shield_center=[0, 0, -d],
             shield_size_x=shield_w, shield_size_y=shield_w,
@@ -227,13 +227,13 @@ def test_no_shield_baseline():
 
     # Build model without shield
     builder = PEECBuilder()
-    ports = add_coil_from_segments(builder, p1, p2, wire_w, wire_h, SIGMA_CU)
+    ports = AddCoilFromSegments(builder, p1, p2, wire_w, wire_h, SIGMA_CU)
     builder.add_port(ports[0], ports[1])
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
 
     freq = 100e3
-    Z = solver.compute_port_impedance(freq)
+    Z = solver.ComputePortImpedance(freq)
     omega = 2 * np.pi * freq
     L = Z.imag / omega
     R = Z.real

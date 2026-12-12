@@ -57,7 +57,7 @@ def main():
     # ---- Dense reference (C++ MNASolver) ----
     solver_dense = PEECCircuitSolver(topo)
     t0 = time.perf_counter()
-    Z_dense = np.array([solver_dense.compute_port_impedance(f)
+    Z_dense = np.array([solver_dense.ComputePortImpedance(f)
                         for f in freqs])
     t_dense = time.perf_counter() - t0
 
@@ -77,7 +77,7 @@ def main():
         bicgstab_maxiter=2000,
     )
     t0 = time.perf_counter()
-    Z_hmat = np.array([solver_hmat.compute_port_impedance(f)
+    Z_hmat = np.array([solver_hmat.ComputePortImpedance(f)
                        for f in freqs])
     t_hmat = time.perf_counter() - t0
 

@@ -22,12 +22,12 @@ def _analyse(tip_x_mm, tmp_path):
 
     from make_beak_fin_step import make_beak_fin
     from radia.peec_fin_topology import (
-        build_hybrid_surface_topology_from_straight_prism_step,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
     step = tmp_path / f"beak_{tip_x_mm:.1f}.step"
     export_step(make_beak_fin(12.0, tip_x_mm), str(step))
-    _, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    _, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step, n_peri=256, n_stations=3, lane_grading="uniform")
     return cad["section_analysis"].primary.as_dict()
 

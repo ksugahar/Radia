@@ -108,7 +108,7 @@ def _step_to_peec_inductance(step_path, R, wire_w, wire_h,
 
     # DC inductance (freq=0 -> only L, no R contribution)
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(0.0)
+    Z = solver.ComputePortImpedance(0.0)
     # At DC, Z = R + j*0, but L = Im(Z)/omega is 0/0.
     # Instead extract L directly from the L matrix.
     L_matrix = topo["L"]
@@ -116,7 +116,7 @@ def _step_to_peec_inductance(step_path, R, wire_w, wire_h,
 
     # Port impedance at low freq to get L
     f_low = 100.0  # 100 Hz
-    Z_low = solver.compute_port_impedance(f_low)
+    Z_low = solver.ComputePortImpedance(f_low)
     L = Z_low.imag / (2 * math.pi * f_low)
 
     return L, n_seg, topo

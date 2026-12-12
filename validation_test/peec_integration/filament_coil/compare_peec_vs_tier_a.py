@@ -41,16 +41,16 @@ for p in (SRC, SRC_RADIA):
         sys.path.insert(0, p)
 
 from radia.coil_builder import CoilBuilder
-from peec_bundle import build_bundle_solver as _build_bundle_solver_lib
+from peec_bundle import BuildBundleSolver as _build_bundle_solver_lib
 
 
 # ---------------------------------------------------------------------------
 # Bundle-solver helper  (thin wrapper around the library implementation
 # in src/radia/peec_bundle.py, kept here for backward compatibility with
-# callers importing build_bundle_solver from this file)
+# callers importing BuildBundleSolver from this file)
 # ---------------------------------------------------------------------------
 
-build_bundle_solver = _build_bundle_solver_lib
+BuildBundleSolver = _build_bundle_solver_lib
 
 
 # ---------------------------------------------------------------------------
@@ -99,14 +99,14 @@ def compare(nw, nh, frequency, sigma, n_arc, label):
     dh = info['h'] / nh
 
     # PEEC bundle
-    solver, seg_indices, port_plus, port_minus = build_bundle_solver(
+    solver, seg_indices, port_plus, port_minus = BuildBundleSolver(
         paths, dw, dh, sigma)
 
     print(f"  Filaments (N): {len(paths)}")
     print(f"  PEEC n_loop:   {solver.n_loop}")
     print(f"  Segs/filament: {len(seg_indices[0])}")
 
-    I_branch = solver.compute_branch_currents(frequency, [complex(I_total)])
+    I_branch = solver.ComputeBranchCurrents(frequency, [complex(I_total)])
     I_peec = filament_currents_from_branch(I_branch, seg_indices)
 
     # Sanity: sum of filament currents == I_total

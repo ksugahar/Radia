@@ -150,7 +150,7 @@ topo = builder.build_topology()
 solver = PEECCircuitSolver(topo)
 
 # Z-parameter matrix (2x2)
-Z_mat = solver.compute_Z_matrix(freq=1e6)
+Z_mat = solver.ComputeImpedanceMatrix(freq=1e6)
 # Z11 = V1/I1 (port 2 open), Z12 = V1/I2 (port 1 open), etc.
 
 # Coupling coefficient
@@ -194,7 +194,7 @@ from radia.peec_topology import PEECCircuitSolver
 solver = PEECCircuitSolver(topo)
 
 # Single frequency
-Z = solver.compute_port_impedance(freq=1e6)
+Z = solver.ComputePortImpedance(freq=1e6)
 L = Z.imag / (2 * np.pi * 1e6)   # Inductance [H]
 R = Z.real                         # Resistance [Ohm]
 
@@ -237,7 +237,7 @@ solver.set_bicgstab_params(tol=1e-10, max_iter=1000)
 ## Resonance Detection (with panels)
 
 ```python
-f_res = solver.get_resonant_frequencies(freq_min=1e3, freq_max=1e9)
+f_res = solver.GetResonantFrequencies(freq_min=1e3, freq_max=1e9)
 # Returns list of frequencies where Im(Z) crosses zero
 ```
 """
@@ -526,7 +526,7 @@ Full system: [Z_LL, Z_LS, Z_LM; ...] (N DOFs)
 from radia.lanczos_reduction import LanczosReducer
 
 reducer = LanczosReducer(tol=1e-12)
-result = reducer.lanczos_generalized(L, R, k=20, v0=port_vector)
+result = reducer.LanczosGeneralized(L, R, k=20, v0=port_vector)
 Q = result.Q                  # R-orthonormal Krylov basis, Q[:, 0] || port_vector
 R_r, L_r = Q.T @ R @ Q, Q.T @ L @ Q
 ```
@@ -616,7 +616,7 @@ MKL does not provide Bessel functions; use scipy.
 
 ## 3. Port Definition Required
 
-Without `add_port()`, `compute_port_impedance()` returns 0.
+Without `add_port()`, `ComputePortImpedance()` returns 0.
 
 ## 4. Import Order (with Cubit)
 
@@ -649,13 +649,13 @@ PEEC_POSTPROCESSING = """
 from radia.peec_topology import PEECCircuitSolver
 
 solver = PEECCircuitSolver(topo)
-summary = solver.export_gmsh("coil_I.msh", 50e3, [1.0],
+summary = solver.ExportGmsh("coil_I.msh", 50e3, [1.0],
                              direction_view=True, complex_steps=True)
 # summary: n_segments, n_reverse_segments, I_abs_range, J_abs_range,
 #          P_total_W, current_convention, views, frequency_Hz
 ```
 
-`PEECCircuitSolver.export_gmsh` solves the branch currents at that
+`PEECCircuitSolver.ExportGmsh` solves the branch currents at that
 frequency and writes them with the per-segment geometry the solver was
 built from.  The functional form is
 `radia.gmsh_post_export.ExportPEECTopologyGmshMesh(topology, msh,

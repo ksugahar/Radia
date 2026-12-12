@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from radia.picard_acceleration import (
-    ConstrainedAndersonAccelerator, estimate_contraction_rate)
+    ConstrainedAndersonAccelerator, EstimateContractionRate)
 
 
 def _iterate(accelerator, mapping, x0, tol=1.0e-10, maxit=500):
@@ -97,6 +97,6 @@ def test_constructor_rejects_bad_parameters():
 
 def test_contraction_rate_estimate_recovers_a_geometric_sequence():
     history = [0.5 ** k for k in range(12)]
-    assert estimate_contraction_rate(history) == pytest.approx(0.5)
-    assert estimate_contraction_rate([1.0, 0.0]) is None
-    assert estimate_contraction_rate([]) is None
+    assert EstimateContractionRate(history) == pytest.approx(0.5)
+    assert EstimateContractionRate([1.0, 0.0]) is None
+    assert EstimateContractionRate([]) is None

@@ -40,7 +40,7 @@ helical solenoid, nwinc x nhinc sub-filaments) so rows match on N_fil.
 Per case (nwinc x mode) the subprocess reports:
   t_topology    PEECBuilder + build_topology (shared, same for both modes)
   t_solver_init PEECCircuitSolver(...) constructor
-  t_solve       compute_port_impedance(f) at 10 kHz
+  t_solve       ComputePortImpedance(f) at 10 kHz
   Z11           sanity check (same value across modes within rtol)
   peak_memory_mb psutil peak_wset (captures C++ heap + H-matrix)
   mode-specific stats:
@@ -211,7 +211,7 @@ def run_case(nwinc: int, mode: str) -> dict:
 
     # ---- Port impedance solve ------------------------------------
     t0 = time.perf_counter()
-    Z11 = solver.compute_port_impedance(FREQ_HZ)
+    Z11 = solver.ComputePortImpedance(FREQ_HZ)
     t_solve = time.perf_counter() - t0
 
     mem = proc.memory_info()

@@ -45,7 +45,7 @@ Usage:
 
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(1e6)
+    Z = solver.ComputePortImpedance(1e6)
 
 Part of Radia project
 """
@@ -134,7 +134,7 @@ class PEECCircuitSolver:
             use_hacapk: If True, replace the C++ dense MNA solver with a
                 Python MNA driver that uses a HACApK H-matrix for L and
                 a flexible outer Krylov for the branch Z_branch^{-1}
-                matvec.  Only compute_Z_matrix / compute_port_impedance /
+                matvec.  Only ComputeImpedanceMatrix / ComputePortImpedance /
                 frequency_sweep / compute_coupling_coefficient are
                 supported in this mode (others raise NotImplementedError).
             hacapk_params: Optional dict forwarded to PEECHACApKSolver
@@ -230,7 +230,7 @@ class PEECCircuitSolver:
         # Per-segment geometry kept for post-processing exports.  Only
         # O(n_seg) arrays are retained (never the dense L), so this is
         # free even in the HACApK path where L is deliberately not
-        # materialized.  Consumed by export_gmsh().
+        # materialized.  Consumed by ExportGmsh().
         R_geom = topology_dict.get('R', None)
         if R_geom is not None:
             R_geom = np.asarray(R_geom, dtype=np.float64)
@@ -323,7 +323,7 @@ class PEECCircuitSolver:
             return
         self._solver.set_bicgstab_params(tol, max_iter)
 
-    def compute_port_impedance(self, freq, Zs=None):
+    def ComputePortImpedance(self, freq, Zs=None):
         """
         Compute port impedance at a given frequency.
 
@@ -387,7 +387,7 @@ class PEECCircuitSolver:
 
         return Z_port
 
-    def compute_branch_currents(self, freq, port_currents, Zs=None):
+    def ComputeBranchCurrents(self, freq, port_currents, Zs=None):
         """Solve for per-filament complex branch currents under user-specified
         port current injection.
 
@@ -412,7 +412,7 @@ class PEECCircuitSolver:
         Zs_arg = np.asarray(Zs, dtype=complex) if Zs is not None else None
         return np.array(self._solver.solve_branch_currents(freq, pc, Zs_arg))
 
-    def export_gmsh(self, output_msh, freq, port_currents, *, Zs=None,
+    def ExportGmsh(self, output_msh, freq, port_currents, *, Zs=None,
                     **kwargs):
         """Solve at one frequency and write the result as a GMSH post file.
 
@@ -426,7 +426,7 @@ class PEECCircuitSolver:
         Overlay the conductor CAD in the same picture with the radia-mcp
         gmsh server::
 
-            solver.export_gmsh("coil_I.msh", 50e3, [1.0],
+            solver.ExportGmsh("coil_I.msh", 50e3, [1.0],
                                direction_view=True, complex_steps=True)
             gmsh_render("coil_I.msh", "coil_I.png",
                         merge_files=["coil.step"])
@@ -435,7 +435,7 @@ class PEECCircuitSolver:
             output_msh: output .msh path.
             freq: frequency in Hz.
             port_currents: array-like of complex port currents
-                (length n_ports), as for compute_branch_currents.
+                (length n_ports), as for ComputeBranchCurrents.
             Zs: optional per-segment surface impedance; used BOTH in the
                 solve and in the dissipation (its real part).
             **kwargs: forwarded to ExportPEECTopologyGmshMesh
@@ -447,14 +447,14 @@ class PEECCircuitSolver:
         """
         from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
-        I_branch = self.compute_branch_currents(freq, port_currents, Zs=Zs)
+        I_branch = self.ComputeBranchCurrents(freq, port_currents, Zs=Zs)
         summary = ExportPEECTopologyGmshMesh(
             self._export_geometry, output_msh, currents=I_branch, Zs=Zs,
             **kwargs)
         summary["frequency_Hz"] = float(freq)
         return summary
 
-    def compute_Z_matrix(self, freq, Zs=None):
+    def ComputeImpedanceMatrix(self, freq, Zs=None):
         """Compute full n_port x n_port Z-parameter matrix.
 
         For a 2-port system:
@@ -498,7 +498,7 @@ class PEECCircuitSolver:
                 L1, L2: Self-inductances of port 1 and 2 [H]
                 M: Mutual inductance between port 1 and 2 [H]
         """
-        Z_mat = self.compute_Z_matrix(freq, Zs)
+        Z_mat = self.ComputeImpedanceMatrix(freq, Zs)
         n_ports = Z_mat.shape[0]
         omega = 2.0 * np.pi * freq
 
@@ -596,7 +596,7 @@ class PEECCircuitSolver:
             'M': M_arr,
         }
 
-    def get_resonant_frequencies(self, freq_min=1e3, freq_max=1e9, n_points=1000):
+    def GetResonantFrequencies(self, freq_min=1e3, freq_max=1e9, n_points=1000):
         """
         Find self-resonant frequencies by scanning Im(Z) zero crossings.
 
@@ -701,7 +701,7 @@ class PEECCircuitSolver:
 
         which is one sparse matvec of |A_hat| against the reciprocal of
         ``diag(Z_branch) = R + Zs + j*omega*diag(L)``.  ``diag(L)`` is
-        extracted once via ``PEECHACApKSolver.get_L_diag()`` (cached).
+        extracted once via ``PEECHACApKSolver.GetInductanceDiagonal()`` (cached).
         """
         from scipy.sparse.linalg import LinearOperator
 
@@ -710,7 +710,7 @@ class PEECCircuitSolver:
         R_diag = np.asarray(solver._R_dc_default, dtype=np.float64)
         Zs_diag = (np.zeros(self.n_loop, dtype=np.complex128)
                    if Zs is None else np.asarray(Zs, dtype=np.complex128))
-        diag_L = solver.get_L_diag()
+        diag_L = solver.GetInductanceDiagonal()
         diag_Z = (R_diag + Zs_diag.real) + 1j * (omega * diag_L + Zs_diag.imag)
         A_abs = abs(A_hat)
         diag_Y = A_abs @ (1.0 / diag_Z)
@@ -746,7 +746,7 @@ class PEECCircuitSolver:
         n_red = A_hat.shape[0]
 
         counters = {"outer": 0, "inner_iters": 0, "inner_matvec_real": 0}
-        M_inner = solver.build_jacobi_preconditioner(float(freq), Zs=Zs)
+        M_inner = solver.BuildJacobiPreconditioner(float(freq), Zs=Zs)
         M_outer = self._build_outer_jacobi(float(freq), Zs, A_hat)
 
         def matvec_Y(v):
@@ -848,7 +848,7 @@ class PEECCircuitSolver:
         R_diag = np.asarray(solver._R_dc_default, dtype=np.float64)
         Zs_diag = (np.zeros(N, dtype=np.complex128)
                    if Zs is None else np.asarray(Zs, dtype=np.complex128))
-        diag_L = solver.get_L_diag()
+        diag_L = solver.GetInductanceDiagonal()
         Z_diag = (R_diag + Zs_diag.real) + 1j * (omega * diag_L + Zs_diag.imag)
         diag_scal = R_diag.astype(np.complex128) + Zs_diag
 
@@ -1028,7 +1028,7 @@ class PEECCircuitSolver:
             Zs=Zs_arr,
             rtol=self._bicgstab_inner_tol,
             maxiter=self._bicgstab_maxiter,
-            M=solver.build_jacobi_preconditioner(float(freq), Zs=Zs_arr),
+            M=solver.BuildJacobiPreconditioner(float(freq), Zs=Zs_arr),
             track_residual=False,
         )
         if not res.converged:

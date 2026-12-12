@@ -2530,14 +2530,14 @@ def _peec_cache_step_sha256(step_path: str) -> str:
 
 def _perimeter_bundle_fields(paths, cell_wh, sigma, *, geometry_only):
     """Prepare the same perimeter topology for a CPU solver or resident assembly."""
-    from radia.peec_bundle import _build_bundle_geometry, build_bundle_solver
+    from radia.peec_bundle import _build_bundle_geometry, BuildBundleSolver
 
     if geometry_only:
         geometry, segments = _build_bundle_geometry(
             paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
         return {"segment_geometry": geometry, "seg_of_filament": segments,
                 "port_plus": 0, "port_minus": 1}
-    solver, segments, port_plus, port_minus = build_bundle_solver(
+    solver, segments, port_plus, port_minus = BuildBundleSolver(
         paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
     return {"solver": solver, "seg_of_filament": segments,
             "port_plus": port_plus, "port_minus": port_minus}
@@ -2549,7 +2549,7 @@ def _peec_cache_load(cache_path: str, expected_sha: str, sigma: float,
 
     The cache JSON stores the lightweight filament topology data
     (paths + cell_wh + cross-section radii).  The PEECCircuitSolver
-    is rebuilt via build_bundle_solver -- a fast (~0.5 s) call that
+    is rebuilt via BuildBundleSolver -- a fast (~0.5 s) call that
     re-computes mutual L from the cached filament paths.
     """
     import json, os
@@ -2600,7 +2600,7 @@ def _peec_cache_load(cache_path: str, expected_sha: str, sigma: float,
 def _peec_cache_save(cache_path: str, topo: dict, step_sha: str,
                        params: dict):
     """Persist topo to disk.  Solver and any non-serialisable fields
-    are dropped; they are rebuilt on load via build_bundle_solver."""
+    are dropped; they are rebuilt on load via BuildBundleSolver."""
     import json
     # JSON-safe copy of filament_paths and cell_wh.
     fil = []
@@ -3258,7 +3258,7 @@ def _filaments_from_walked_centerline(ng_solid, start_hint, *, sigma,
     from radia.coil_from_step import (extract_centerline,
                                       _scale_centerline_result,
                                       to_coil_builder)
-    from radia.peec_bundle import build_bundle_solver
+    from radia.peec_bundle import BuildBundleSolver
     import numpy as np
 
     res = extract_centerline(ng_solid, start_hint=start_hint, verbose=False)
@@ -3276,11 +3276,11 @@ def _filaments_from_walked_centerline(ng_solid, start_hint, *, sigma,
             nw=nwinc, nh=nhinc, frequency=0.0, sigma=sigma)
     cell_wh = coil._last_filament_info.get('cell_wh')
 
-    # Build PEEC topology via bundle solver.  build_bundle_solver
+    # Build PEEC topology via bundle solver.  BuildBundleSolver
     # internally calls PEECBuilder.build_topology() and remaps nodes for
     # the parallel-bundle topology.  It returns a PEECCircuitSolver (not
     # a raw topo dict).  We return the solver plus metadata.
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
+    solver, seg_of_fil, port_p, port_m = BuildBundleSolver(
         paths, dw=None, dh=None, sigma=sigma, cell_wh=cell_wh)
 
     # Equivalent wire radius for the coverage-check slack: half the

@@ -37,7 +37,7 @@ def test_complex_pole_pairs_become_one_real_second_order_section():
     A = np.array([[-1.0, -1.0], [1.0, 0.0]])          # series R-L-C admittance
     model = pe.DescriptorPortModel(E, A, np.array([[1.0], [0.0]]), np.array([[1.0, 0.0]]),
                                    np.zeros((1, 1)), "voltage", ("rlc",))
-    sections = pe.pole_residue(model).real_sections()
+    sections = pe.pole_residue(model).RealSections()
     assert [section["order"] for section in sections] == [2]
     a1, a0 = sections[0]["den"]
     assert a1 == pytest.approx(1e3) and a0 == pytest.approx(1e9)   # s^2 + (R/L) s + 1/(LC)
@@ -95,7 +95,7 @@ def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
         assert prima.port_impedance(frequency).real > 0.0
     form = pe.pole_residue(model)
     assert np.all(form.poles.real < 0.0)
-    L_dc, R_dc = prima.dc_inductance_resistance()
+    L_dc, R_dc = prima.DirectCurrentInductanceResistance()
     z_low = prima.port_impedance(1.0)
     assert R_dc == pytest.approx(z_low.real, rel=1e-6)
     assert L_dc == pytest.approx(z_low.imag / (2.0 * math.pi), rel=1e-6)

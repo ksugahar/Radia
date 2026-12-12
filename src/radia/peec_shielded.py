@@ -34,7 +34,7 @@ Usage:
 
     # Coupled solve
     solver = ShieldedPEECSolver(topo, shield)
-    Z = solver.compute_port_impedance(1e6)
+    Z = solver.ComputePortImpedance(1e6)
 
 Part of Radia project
 """
@@ -98,7 +98,7 @@ class ShieldedPEECSolver(PEECCircuitSolver):
         self._cached_Delta_Z = Delta_Z
         return Delta_Z
 
-    def compute_port_impedance(self, freq, Zs=None):
+    def ComputePortImpedance(self, freq, Zs=None):
         """Compute port impedance with shield coupling at given frequency.
 
         Overrides base class to add Delta_Z_shield to the branch impedance
@@ -180,6 +180,6 @@ class ShieldedPEECSolver(PEECCircuitSolver):
             # Invalidate cache for each new frequency
             self._cached_freq = None
             Zs = Zs_func(f) if Zs_func is not None else None
-            Z_port[i] = self.compute_port_impedance(f, Zs)
+            Z_port[i] = self.ComputePortImpedance(f, Zs)
 
         return Z_port

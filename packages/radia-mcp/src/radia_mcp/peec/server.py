@@ -209,7 +209,7 @@ def new_peec_simulation(conductor_type: str) -> str:
         "2. Define ports: builder.add_port(n_pos, n_neg)\n"
         "3. Build topology: topo = builder.build_topology()\n"
         "4. Create solver: PEECCircuitSolver(topo)\n"
-        "5. Compute: Z = solver.compute_port_impedance(freq)\n"
+        "5. Compute: Z = solver.ComputePortImpedance(freq)\n"
         "6. Sweep: Z_sweep = solver.frequency_sweep(freqs, Zs_func)\n"
         "7. Optional: PRIMA reduction for SPICE netlist\n\n"
         "Use the peec_usage tool for detailed API documentation.\n"

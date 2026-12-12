@@ -31,7 +31,7 @@ for p in (SRC, SRC_RADIA):
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import (RectProfile, CircleProfile, PolygonProfile)
 from radia.coil_profile_occ import ProfileFrombuild123dFace
-from peec_bundle import build_bundle_solver, filament_currents
+from peec_bundle import BuildBundleSolver, FilamentCurrents
 
 MM = 1e-3
 CU_SIGMA = 5.8e7
@@ -41,12 +41,12 @@ def _peec(coil, nw, nh, frequency):
     paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
-    solver, seg_of_fil, *_ = build_bundle_solver(
+    solver, seg_of_fil, *_ = BuildBundleSolver(
         paths, dw=None, dh=None, sigma=CU_SIGMA,
         cell_wh=info['cell_wh'])
-    I_branch = solver.compute_branch_currents(frequency,
+    I_branch = solver.ComputeBranchCurrents(frequency,
                                                [complex(coil.current)])
-    return filament_currents(I_branch, seg_of_fil)
+    return FilamentCurrents(I_branch, seg_of_fil)
 
 
 def scenario_polygon_dc():

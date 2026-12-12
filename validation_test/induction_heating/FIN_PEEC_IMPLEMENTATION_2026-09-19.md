@@ -863,7 +863,7 @@ constants (`x >= 1.6 mm`, `x >= 3.5 mm`, probe at `x = 5 mm`).
 On `beak_fin_straight.step` this reproduces the former constants
 (root 1.608 mm, tip threshold 3.4995 mm, probe centre 5.0008 mm, r_tip
 0.2500 mm) and is rigid-motion invariant; rectangles and circles yield no
-fin.  `build_hybrid_surface_topology_from_straight_prism_step` returns the
+fin.  `BuildHybridSurfaceTopologyFromStraightPrismStep` returns the
 analysis in its metadata and accepts `lane_grading="auto"`, which grades the
 lanes geometrically toward each fin tip with `tip_lanes` cells on the tip
 arc (2-D check: graded 128 lanes reproduce the uniform-256 R to 0.03 %,

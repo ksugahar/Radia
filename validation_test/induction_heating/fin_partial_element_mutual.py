@@ -58,11 +58,11 @@ def main():
         raise FileExistsError(args.output)
 
     from radia.peec_fin_topology import (
-        build_hybrid_surface_topology_from_straight_prism_step,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
     delta = math.sqrt(2.0 / (2.0 * math.pi * args.frequency * MU0 * args.sigma))
-    graph, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    graph, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         args.step, n_peri=args.n_peri, n_stations=args.n_stations)
     fin = dict(cad)["section_analysis"].primary
 

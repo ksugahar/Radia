@@ -986,7 +986,7 @@ builder.add_port(n1, n3)
 
 topo = builder.build_topology()
 solver = PEECCircuitSolver(topo)
-Z = solver.compute_port_impedance(freq=1e6)
+Z = solver.ComputePortImpedance(freq=1e6)
 ```
 
 ## Multi-Filament (Skin/Proximity Effect)
@@ -2575,7 +2575,7 @@ ESIMCoupledSolver uses ESI tables for PEEC conductor impedance:
 ```python
 from radia.esim_coupled_solver import ESIMCoupledSolver
 solver = ESIMCoupledSolver(topology, bh_curve, sigma, freq)
-Z_port = solver.compute_port_impedance()
+Z_port = solver.ComputePortImpedance()
 ```
 
 ### 2. NGSolve FEM Robin BC

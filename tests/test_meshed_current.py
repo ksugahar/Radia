@@ -40,11 +40,11 @@ def test_rt0_schur_preserves_original_saddle_solution(ring, monkeypatch):
     actual = module._solve_rt0_saddle
 
     def checked(matrix, rhs, free, velocity_dofs):
-        from radia.ngsolve_sparse import real_sparse_matrix_type
+        from radia.ngsolve_sparse import RealSparseMatrixType
         rows, cols, values = matrix.COO()
         full = coo_matrix((np.asarray(values), (rows, cols)),
                           shape=(matrix.height, matrix.width)).tocsr()
-        if isinstance(matrix, real_sparse_matrix_type(symmetric=True)):
+        if isinstance(matrix, RealSparseMatrixType(symmetric=True)):
             full = full + full.T - diags(full.diagonal())
         active = np.flatnonzero(np.array(list(free), dtype=bool))
         reference = dense_solve(full[active][:, active].toarray(),

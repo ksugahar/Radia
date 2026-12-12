@@ -83,7 +83,7 @@ PATTERNS: list[dict] = [
         "what": "A Windows-qualified sparse construction raises AttributeError on Linux before the solve.",
         "root_cause": "A compiler-generated Python binding name was treated as a stable API.",
         "detection": "ngsolve-sparse-type-portability lint and the whole-source sparse portability contract.",
-        "prevention": "Discover the real-double class from an assembled matrix through real_sparse_matrix_type; verify dtype/capability and raise if unresolved.",
+        "prevention": "Discover the real-double class from an assembled matrix through RealSparseMatrixType; verify dtype/capability and raise if unresolved.",
         "related": [
             "src/radia/ngsolve_sparse.py",
             "tests/ci_routing/test_sparse_matrix_portability.py"

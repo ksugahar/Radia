@@ -1636,7 +1636,7 @@ def check_ngsolve_sparse_type_portability(filepath: str, lines: List[str]) -> Li
                 'rule': 'ngsolve-sparse-type-portability',
                 'message': 'Compiler-generated NGSolve sparse class names differ '
                            'across builds. Use radia.ngsolve_sparse.'
-                           'real_sparse_matrix_type(symmetric=...) to discover '
+                           'RealSparseMatrixType(symmetric=...) to discover '
                            'the real-double class from an assembled matrix; '
                            'fail loudly if unavailable.',
             })

@@ -1066,7 +1066,7 @@ for p, w, h in zip(path_m[1:], w_m[1:], h_m[1:]):
     prev = nxt
 b.add_port(b.nodes[0], b.nodes[-1])
 solver = PEECCircuitSolver(b.build_topology())
-Z = solver.compute_port_impedance(freq=1e6)
+Z = solver.ComputePortImpedance(freq=1e6)
 ```
 
 `ExtractCenterlineFromStandardForTheExchangeOfProductModelData` 5-Path dispatch handles the topology

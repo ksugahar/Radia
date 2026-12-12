@@ -73,7 +73,7 @@ def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
     from ngsolve import Mesh, TaskManager
 
     from radia import coil_from_cad
-    from radia.peec_bundle import build_bundle_solver
+    from radia.peec_bundle import BuildBundleSolver
 
     inner = Sphere(Pnt(0, 0, 0), 0.06)
     inner.mat("air")
@@ -98,7 +98,7 @@ def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
     theta = np.linspace(0, 2 * math.pi, 21, endpoint=False)
     points = np.column_stack((0.025 * np.cos(theta), 0.025 * np.sin(theta), np.zeros_like(theta)))
     paths = [list(zip(points[:-1], points[1:]))]
-    circuit, segments, _, _ = build_bundle_solver(paths, 0.001, 0.001, 5.8e7)
+    circuit, segments, _, _ = BuildBundleSolver(paths, 0.001, 0.001, 5.8e7)
     step = tmp_path / "synthetic.step"
     step.touch()
     monkeypatch.setattr(coil_from_cad, "FilamentsFromStandardForTheExchangeOfProductModelData", lambda *_args, **_kwargs: {

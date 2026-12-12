@@ -26,7 +26,7 @@ import numpy as np
 
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
                                     ComputePhiIncidentFromFilaments)
-from radia.peec_bundle import build_bundle_solver, filament_currents
+from radia.peec_bundle import BuildBundleSolver, FilamentCurrents
 
 MU_0 = 4.0 * np.pi * 1e-7
 DEFAULT_CU_SIGMA = 5.8e7
@@ -118,14 +118,14 @@ class IHWorkpieceContext:
         timings['to_filaments_ms'] = (time.perf_counter() - t0) * 1e3
 
         t0 = time.perf_counter()
-        bundle, seg_of_fil, *_ = build_bundle_solver(
+        bundle, seg_of_fil, *_ = BuildBundleSolver(
             paths, dw=None, dh=None, sigma=sigma_coil, cell_wh=cell_wh)
         timings['build_bundle_ms'] = (time.perf_counter() - t0) * 1e3
 
         t0 = time.perf_counter()
-        I_branch = bundle.compute_branch_currents(self.frequency,
+        I_branch = bundle.ComputeBranchCurrents(self.frequency,
                                                   [complex(I_total)])
-        I_peec = filament_currents(I_branch, seg_of_fil)
+        I_peec = FilamentCurrents(I_branch, seg_of_fil)
         timings['branch_currents_ms'] = (time.perf_counter() - t0) * 1e3
 
         t0 = time.perf_counter()

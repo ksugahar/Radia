@@ -139,7 +139,7 @@ the work breaks down approximately as:
 | STEP load via build123d / OCC | ~0.5-1.0 s | `import_step(step_path)` |
 | Centerline extraction (5 predicates) | ~1.0-1.5 s | `extract_centerline(...)` |
 | Cross-section discretisation + filament placement | ~0.3-0.5 s | `coil.ToFilamentsPerimeter(...)` |
-| PEEC topology + L matrix build (Ruehli kernel) | ~0.1-0.2 s | `build_bundle_solver(...)` |
+| PEEC topology + L matrix build (Ruehli kernel) | ~0.1-0.2 s | `BuildBundleSolver(...)` |
 
 Total: ~3 s for a typical 16-filament gapped-torus STEP.
 

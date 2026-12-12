@@ -20,7 +20,7 @@ import numpy as np
 from .peec_matrices import axisym_ring_inductance, axisym_ring_loop_solve
 
 
-def solve_axisym_ring_peec(points, triangles, frequency_hz, sigma, region=None,
+def SolveAxisymmetricRingPEEC(points, triangles, frequency_hz, sigma, region=None,
                            near_factor=3.0, moderate_factor=10.0):
     """Impedance and ring-current losses of a revolved section.
 

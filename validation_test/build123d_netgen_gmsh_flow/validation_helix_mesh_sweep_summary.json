@@ -10,7 +10,7 @@
       "passed": true,
       "volume_rel_error": 3.0260738000474736e-07,
       "mesh_elements": 31875,
-      "MeshVertices": 9694,
+      "mesh_vertices": 9694,
       "post_nodes": 9694
     },
     {
@@ -19,7 +19,7 @@
       "passed": true,
       "volume_rel_error": 2.109604155079315e-06,
       "mesh_elements": 72052,
-      "MeshVertices": 26431,
+      "mesh_vertices": 26431,
       "post_nodes": 26431
     },
     {
@@ -28,7 +28,7 @@
       "passed": true,
       "volume_rel_error": 6.00939678022683e-09,
       "mesh_elements": 20202,
-      "MeshVertices": 6958,
+      "mesh_vertices": 6958,
       "post_nodes": 6958
     },
     {
@@ -37,7 +37,7 @@
       "passed": true,
       "volume_rel_error": 1.782543946451325e-06,
       "mesh_elements": 64839,
-      "MeshVertices": 23961,
+      "mesh_vertices": 23961,
       "post_nodes": 23961
     }
   ],

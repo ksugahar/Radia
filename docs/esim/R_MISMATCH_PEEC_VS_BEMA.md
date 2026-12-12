@@ -4,7 +4,7 @@
 Bessel self-skin `Zs_fil` (v4.55.4, 2026-05-19), and (b) augments it
 with the Leontovich surface dissipation evaluated from the actual
 Biot-Savart H field at each filament's wire-surface position via
-`solve_proximity_iterative` (v4.57.0, 2026-05-20, default ON).
+`SolveProximityIterative` (v4.57.0, 2026-05-20, default ON).
 
 On the 3-turn pancake (Cu, n_peri=16, 150 kHz):
 
@@ -131,7 +131,7 @@ To get the self-only Bessel R/L for cross-checks: pass
 
 | Solver | What R actually is | Where computed |
 |---|---|---|
-| **PEEC** | **Full Bessel `Z_cyl(ω)`** for a round-wire bundle.  Per-filament `Zs_fil_k = n_peri · (Z_cyl(ω) − R_DC_per_m) · L_k` is added to the loop-bundle diagonal so the bundle impedance reaches `Z_cyl(ω) · L_filament` at all frequencies (R_DC at ω=0, SIBC asymptote at high ω). | [`calc_inductance.py:_solve_coil_peec`](../../src/radia/panels/calc_inductance.py#L93) → [`peec_bundle.solve_loop_bundle(..., Zs_fil=Zs_fil)`](../../src/radia/peec_bundle.py#L240) |
+| **PEEC** | **Full Bessel `Z_cyl(ω)`** for a round-wire bundle.  Per-filament `Zs_fil_k = n_peri · (Z_cyl(ω) − R_DC_per_m) · L_k` is added to the loop-bundle diagonal so the bundle impedance reaches `Z_cyl(ω) · L_filament` at all frequencies (R_DC at ω=0, SIBC asymptote at high ω). | [`calc_inductance.py:_solve_coil_peec`](../../src/radia/panels/calc_inductance.py#L93) → [`peec_bundle.SolveLoopBundle(..., Zs_fil=Zs_fil)`](../../src/radia/peec_bundle.py#L240) |
 | **BEM-A** | **Impedance-EFIE SIBC** (sole formulation): `Z_s = (1+j)/(σδ)` sits inside the complex saddle `jωμ0·SL + Z_s·M`; `R = Re(Z_s)·(Jᴴ M J)` on the finite-impedance J, `L = μ0·(Jᴴ SL J)` (external).  The legacy PEC post-hoc `R = Re(Z_s)·JᵀMJ` was REMOVED (over-estimated ~3× on tightly-wound coils; see §2). | [`coil_inductance_ngsolve.py`](../../src/radia/bem/coil_inductance_ngsolve.py) `ComputeInductanceSourceSink` |
 
 For a round wire both solvers agree to within a few % across the full
@@ -143,7 +143,7 @@ is mesh / quadrature.
 
 | Solver | What R returned | Issue |
 |---|---|---|
-| **PEEC** | **`R_DC = ρL/A`** at every frequency | `solve_loop_bundle` called without `Zs_fil`; the Bessel / Dowell skin term was never injected. |
+| **PEEC** | **`R_DC = ρL/A`** at every frequency | `SolveLoopBundle` called without `Zs_fil`; the Bessel / Dowell skin term was never injected. |
 | **BEM-A** | AC SIBC (correct) | OK |
 
 The earlier (pre-2026-05-19) version of this document had the
@@ -159,12 +159,12 @@ PEEC discretises each filament as a series chain of segments.  Each
 segment carries a DC resistance from the C++ `PEECBuilder`:
 
 ```python
-# build_bundle_solver -- per segment
+# BuildBundleSolver -- per segment
 builder.add_connected_segment(node_a, node_b, w_i, h_i, sigma=sigma)
 # C++ builder fills topology['R'] with rho * L_i / A_i (DC).
 ```
 
-`build_loop_bundle_impedance` collapses to filament-level diagonal R:
+`BuildLoopBundleImpedance` collapses to filament-level diagonal R:
 
 ```python
 # peec_bundle.py:216
@@ -186,13 +186,13 @@ dZ_per_m = Z_ac - R_dc_m                                   # skin contribution o
 for k:
     Zs_fil[k] = n_peri * dZ_per_m * L_filament_k
 
-# calc_inductance.py:_solve_coil_peec → solve_loop_bundle:
-I_fil, V_port = solve_loop_bundle(R_f, L_f, args.frequency,
+# calc_inductance.py:_solve_coil_peec → SolveLoopBundle:
+I_fil, V_port = SolveLoopBundle(R_f, L_f, args.frequency,
                                   I_port=args.current,
                                   Zs_fil=Zs_fil)
 ```
 
-`solve_loop_bundle` then builds `Z_fil[k,k] = R_f[k,k] + jωL_self_k +
+`SolveLoopBundle` then builds `Z_fil[k,k] = R_f[k,k] + jωL_self_k +
 Zs_fil[k]`, and the parallel-of-n_peri equivalence makes the bundle
 self-impedance reach the selected isolated-conductor model.  Physical
 circles use Bessel; strict four-edge rectangular CAD sections use the
@@ -342,7 +342,7 @@ interpretation backwards:
 
 Same day (2026-05-19), the PEEC code was fixed: `_solve_coil_peec`
 now computes `Zs_fil_k = n_peri (Z_cyl(ω) − R_DC_per_m) L_k` and
-passes it to `solve_loop_bundle`.  PEEC and BEM-A now agree on R to
+passes it to `SolveLoopBundle`.  PEEC and BEM-A now agree on R to
 within mesh / `n_peri` discretisation error in the high-skin regime;
 PEEC additionally recovers R_DC correctly at low frequency where
 BEM-A goes to zero.

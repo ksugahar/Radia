@@ -67,7 +67,7 @@ def test_peec_loop():
 
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(1e3)
+    Z = solver.ComputePortImpedance(1e3)
     L = np.imag(Z) / (2 * np.pi * 1e3)
     R = np.real(Z)
     return L, R

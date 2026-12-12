@@ -288,7 +288,7 @@ def test_solver_export_gmsh_bundle_kirchhoff(tmp_path):
     topo = _bar_topology(nwinc=3, nhinc=3, w=4e-3, h=4e-3)
     solver = PEECCircuitSolver(topo)
     out = tmp_path / "bundle.msh"
-    summary = solver.export_gmsh(str(out), 1e8, [1.0],
+    summary = solver.ExportGmsh(str(out), 1e8, [1.0],
                                  direction_view=True, complex_steps=True)
 
     assert summary["n_segments"] == 18          # 2 segments x 9 strands
@@ -296,7 +296,7 @@ def test_solver_export_gmsh_bundle_kirchhoff(tmp_path):
     assert summary["views"] == ["|I| [A]", "|J| [A/m^2]", "P [W]",
                                 "I direction [A]", "I_complex [A]"]
 
-    I = solver.compute_branch_currents(1e8, [1.0])
+    I = solver.ComputeBranchCurrents(1e8, [1.0])
     first = np.asarray(topo["segment_nodes"])[:, 0] == 0
     assert complex(np.sum(I[first])) == pytest.approx(1.0 + 0j, abs=1e-9)
 
@@ -323,7 +323,7 @@ def test_topology_export_gmsh_roundtrip(tmp_path):
 
     topo = _bar_topology(nwinc=2, nhinc=2, w=3e-3, h=3e-3)
     out = tmp_path / "topo.msh"
-    PEECCircuitSolver(topo).export_gmsh(str(out), 1e6, [1.0],
+    PEECCircuitSolver(topo).ExportGmsh(str(out), 1e6, [1.0],
                                         direction_view=True,
                                         complex_steps=True)
     import subprocess

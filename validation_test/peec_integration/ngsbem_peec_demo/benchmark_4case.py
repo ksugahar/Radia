@@ -176,7 +176,7 @@ def compute_peec_4cases(freq_test=10000):
     R_vec = topo['R']
 
     # Case 1: Air only
-    Z_air = solver.compute_port_impedance(freq=1.0)
+    Z_air = solver.ComputePortImpedance(freq=1.0)
     L_air = np.imag(Z_air) / (2 * np.pi * 1.0)
     R_dc = np.real(Z_air)
 

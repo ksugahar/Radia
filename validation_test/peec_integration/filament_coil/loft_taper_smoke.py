@@ -39,7 +39,7 @@ for p in (SRC, SRC_RADIA):
 
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile
-from peec_bundle import build_bundle_solver, filament_currents
+from peec_bundle import BuildBundleSolver, FilamentCurrents
 
 MM = 1e-3
 CU_SIGMA = 5.8e7
@@ -52,11 +52,11 @@ def _peec_currents(coil, nw, nh, frequency):
     info = coil._last_filament_info
     cell_wh = info['cell_wh']
 
-    solver, seg_of_fil, _p, _m = build_bundle_solver(
+    solver, seg_of_fil, _p, _m = BuildBundleSolver(
         paths, dw=None, dh=None, sigma=CU_SIGMA, cell_wh=cell_wh)
-    I_branch = solver.compute_branch_currents(frequency,
+    I_branch = solver.ComputeBranchCurrents(frequency,
                                                [complex(coil.current)])
-    return filament_currents(I_branch, seg_of_fil), info
+    return FilamentCurrents(I_branch, seg_of_fil), info
 
 
 def _print_filament_summary(tag, I, coil, info):

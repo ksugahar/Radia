@@ -989,7 +989,7 @@ arithmetic; projection onto the secant range of the B(H) law; extrapolation
 in log space by default; restart on residual growth; an a-posteriori
 acceptance that drops an accelerated iterate whose next residual is worse and
 takes the damped Picard step from the accepted one instead; depth 0 is the
-legacy convex combination bit for bit) and `estimate_contraction_rate`.
+legacy convex combination bit for bit) and `EstimateContractionRate`.
 `solve_magnetostatic_mixed_total_reduced_omega_picard_kelvin` and
 `VectorPotentialSolver.solve_nonlinear` accept a per-element warm start
 (`mu_r_initial` array / `nu_initial`), `anderson_depth`, `anderson_transform`,

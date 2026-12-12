@@ -51,21 +51,21 @@ MNA solver handles both as connected components:
 
 | Function | Purpose |
 |----------|---------|
-| `add_shield_mesh()` | Add rectangular conducting shield grid to PEECBuilder |
-| `add_coil_from_segments()` | Add coil segments to PEECBuilder with connectivity |
-| `compute_shield_effect()` | 1-port: compute shield effect on single coil Z(f) |
+| `AddShieldMesh()` | Add rectangular conducting shield grid to PEECBuilder |
+| `AddCoilFromSegments()` | Add coil segments to PEECBuilder with connectivity |
+| `ComputeShieldEffect()` | 1-port: compute shield effect on single coil Z(f) |
 
 ### Basic Usage (1-port)
 
 ```python
 from peec_matrices import PEECBuilder
-from peec_shield import add_shield_mesh, add_coil_from_segments, compute_shield_effect
+from peec_shield import AddShieldMesh, AddCoilFromSegments, ComputeShieldEffect
 
 # Square loop coil
 p1, p2 = create_square_loop(side=0.05, z_m=0.0, n_seg_per_side=8)
 
 # Compute shield effect over frequency range
-result = compute_shield_effect(
+result = ComputeShieldEffect(
     p1, p2, wire_w=1e-3, wire_h=1e-3,
     shield_center=[0, 0, -0.005],
     shield_size_x=0.08, shield_size_y=0.08,
@@ -82,7 +82,7 @@ print(f"Delta_R = {result['Delta_R'][-1]*1e3:.1f} mOhm")  # Positive (eddy loss)
 
 ## Shield Mesh Generation
 
-`add_shield_mesh()` creates a grid of (nx+1)*(ny+1) nodes connected by
+`AddShieldMesh()` creates a grid of (nx+1)*(ny+1) nodes connected by
 nx*(ny+1) horizontal + (nx+1)*ny vertical segments.
 
 ### Dual Mesh Width
@@ -107,7 +107,7 @@ Dual mesh (6x4 example):
 
 ## Closed-Loop Coil Handling
 
-`add_coil_from_segments()` automatically detects closed-loop coils (all nodes have
+`AddCoilFromSegments()` automatically detects closed-loop coils (all nodes have
 degree 2) and handles them by:
 
 1. Identifying the loop closure point

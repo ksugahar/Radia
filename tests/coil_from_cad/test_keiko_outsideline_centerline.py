@@ -109,7 +109,7 @@ def _validate_keiko_outsideline_succeeds_with_adaptive_resampling(monkeypatch):
     assert np.isfinite(L).all(), (
         "L matrix has non-finite entries even after adaptive resampling")
 
-    Z = topo["solver"].compute_port_impedance(150_000.0)
+    Z = topo["solver"].ComputePortImpedance(150_000.0)
     L_nH = float(Z.imag) / (2 * np.pi * 150_000.0) * 1e9
     # keiko's coil: 1-turn 30 mm arc + 25 mm leads.  Physical band
     # [50, 300] nH (same band as the vertex-aligned replica test).
@@ -210,7 +210,7 @@ def test_vertex_aligned_replica_routes_predicate_1_uv():
             "L matrix has non-finite entries even on the smooth "
             "vertex-aligned reference geometry")
 
-        Z = topo["solver"].compute_port_impedance(150_000.0)
+        Z = topo["solver"].ComputePortImpedance(150_000.0)
         L_nH = float(Z.imag) / (2 * 3.141592653589793 * 150_000.0) * 1e9
         # 1-turn coil at R~30 mm, leads ~25 mm: physically L ~ 100-200 nH
         assert 50.0 < L_nH < 300.0, (

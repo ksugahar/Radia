@@ -22,7 +22,7 @@ def run(directory):
         paths.append(list(zip(p,np.roll(p,-1,axis=0))))
     resistance=np.diag([.002,.003]); inductance=np.array([[3e-7,1e-7],[1e-7,3.5e-7]])
     cad.FilamentsFromStandardForTheExchangeOfProductModelData=lambda *a,**k:dict(filament_paths=paths,solver=None,seg_of_filament=None)
-    bundle.build_loop_bundle_impedance=lambda *a,**k:(resistance,inductance)
+    bundle.BuildLoopBundleImpedance=lambda *a,**k:(resistance,inductance)
     ci._peec_cross_section_model=lambda *a,**k:None
     ci._peec_internal_impedance_per_filament=lambda *a,**k:None
     def prescribed_coil(args):

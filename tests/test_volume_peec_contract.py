@@ -40,10 +40,10 @@ def test_material_jump_and_cell_losses_preserve_series_halves():
     current = np.array([1.+2j]*3)
     expected_r = (1/2+2/4)/8
     assert model.resistance_ohm.sum() == expected_r
-    np.testing.assert_allclose(model.mean_cell_power_W(current),
+    np.testing.assert_allclose(model.ComputeMeanCellPowerInWatts(current),
                                .5*5*np.array([1/2,2/4])/8, rtol=2e-15)
-    assert model.mean_cell_power_W(current).sum() == pytest.approx(
-        model.mean_branch_power_W(current).sum(), rel=2e-15)
+    assert model.ComputeMeanCellPowerInWatts(current).sum() == pytest.approx(
+        model.ComputeMeanBranchPowerInWatts(current).sum(), rel=2e-15)
 
 
 def test_transverse_branches_exist_without_equipotential_internal_planes():
@@ -72,12 +72,12 @@ def test_invalid_geometry_material_contacts_fail_loud():
               np.array([True,False,True]).reshape(3,1,1), 1.,
               source_faces=[(0,0,0,0,-1)], sink_faces=[(2,0,0,0,1)])
     with pytest.raises(ValueError, match="current"):
-        bar().mean_cell_power_W([float("nan")]*3)
+        bar().ComputeMeanCellPowerInWatts([float("nan")]*3)
 
 
 def test_native_geometry_preserves_support_and_series_resistance():
     model = bar(np.array([2.,4.]).reshape(2,1,1))
-    geometry = model.native_geometry()
+    geometry = model.NativeGeometry()
     np.testing.assert_array_equal(geometry['widths'], [4.,4.,4.])
     np.testing.assert_array_equal(geometry['heights'], [2.,2.,2.])
     np.testing.assert_array_equal(geometry['directions'], [[1.,0.,0.]]*3)
@@ -90,4 +90,4 @@ def test_native_geometry_preserves_support_and_series_resistance():
 @pytest.mark.parametrize('order', [0,7,257,True,32.5])
 def test_volume_entry_never_selects_filament_default(order):
     with pytest.raises(ValueError, match='finite-volume quadrature'):
-        bar().native_builder(quadrature_order=order)
+        bar().NativeBuilder(quadrature_order=order)

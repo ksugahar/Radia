@@ -425,7 +425,7 @@ class PEECAnalysisSolver(AnalysisSolver):
 
         port = np.ones(n)
         order = min(self._reduction_order, n)
-        result = LanczosReducer(tol=1.0e-12).lanczos_generalized(L, R, order, v0=port)
+        result = LanczosReducer(tol=1.0e-12).LanczosGeneralized(L, R, order, v0=port)
         Q = result.Q
         R_r = Q.T @ R @ Q
         L_r = Q.T @ L @ Q

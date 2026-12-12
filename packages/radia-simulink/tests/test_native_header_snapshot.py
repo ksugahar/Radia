@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_header_snapshot_is_exact_and_does_not_share_storage(tmp_path):
-    spec=importlib.util.spec_from_file_location('native_builder',Path(__file__).parents[1]/'tools/build_csr_python.py')
+    spec=importlib.util.spec_from_file_location('NativeBuilder',Path(__file__).parents[1]/'tools/build_csr_python.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     source=tmp_path/'installed-sdk';header=source/'pybind11/detail/common.h';header.parent.mkdir(parents=True)
     original=b'// public synthetic header\n#define CONTRACT_VERSION 3\n';header.write_bytes(original)

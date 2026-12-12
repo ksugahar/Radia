@@ -77,7 +77,7 @@ def SolveFinSurface(step_path, *, frequency, sigma, n_lanes=None,
     """
     from radia.fin_section import FeaturePanelWeights
     from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData, _probe_points_3d
-    from radia.peec_fin_topology import assemble_experimental_fin_peec
+    from radia.peec_fin_topology import AssembleExperimentalFinPEEC
     from radia.peec_proximity import _biot_savart_H
 
     if frequency <= 0 or sigma <= 0:
@@ -95,11 +95,11 @@ def SolveFinSurface(step_path, *, frequency, sigma, n_lanes=None,
     # FinGraphFromStandardForTheExchangeOfProductModelData measured whatever was left as None.
     tip_lanes = int(sweep.meta["resolution"]["tip_lanes"])
     graph = sweep.graph
-    peec, widths = assemble_experimental_fin_peec(
+    peec, widths = AssembleExperimentalFinPEEC(
         graph, sweep.rings, sigma=sigma, sheet_depth=delta)
     r_branch = np.diag(peec.R_dc) if peec.R_dc.ndim == 2 else peec.R_dc
     r_branch = np.asarray(r_branch, dtype=float)
-    current = np.asarray(peec.compute_branch_currents(
+    current = np.asarray(peec.ComputeBranchCurrents(
         frequency, [float(current_A)], Zs=1j * r_branch), dtype=complex)
     if not np.all(np.isfinite(current)):
         raise RuntimeError("fin-surface PEEC returned non-finite branch currents")

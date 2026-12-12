@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from radia.peec_proximity import solve_proximity_iterative  # noqa: E402
+from radia.peec_proximity import SolveProximityIterative  # noqa: E402
 
 
 def test_explicit_rectangular_model_uses_the_supplied_perimeter():
@@ -16,7 +16,7 @@ def test_explicit_rectangular_model_uses_the_supplied_perimeter():
         [((0.0, -1.0e-3, 0.0), (0.1, -1.0e-3, 0.0))],
         [((0.0, 1.0e-3, 0.0), (0.1, 1.0e-3, 0.0))],
     ]
-    result = solve_proximity_iterative(
+    result = SolveProximityIterative(
         R_f=np.diag([1.0e-3, 1.0e-3]),
         L_f=np.diag([1.0e-7, 1.0e-7]),
         filament_paths=paths,
@@ -37,7 +37,7 @@ def test_explicit_rectangular_model_uses_the_supplied_perimeter():
 
 def test_explicit_model_requires_a_physical_perimeter():
     with pytest.raises(ValueError, match="perimeter_m"):
-        solve_proximity_iterative(
+        SolveProximityIterative(
             R_f=np.diag([1.0e-3]),
             L_f=np.diag([1.0e-7]),
             filament_paths=[[
@@ -63,7 +63,7 @@ def test_explicit_model_requires_a_physical_perimeter():
 )
 def test_proximity_rejects_inconsistent_filament_bundle(paths, n_peri, message):
     with pytest.raises(ValueError, match=message):
-        solve_proximity_iterative(
+        SolveProximityIterative(
             R_f=np.diag([1.0e-3]),
             L_f=np.diag([1.0e-7]),
             filament_paths=paths,

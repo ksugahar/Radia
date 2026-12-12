@@ -198,9 +198,9 @@ STEP solid
   -> K = nwinc * nhinc * n_peri filaments
      each filament traces n_stations points along the conductor
   -> PEECBuilder.add_connected_segment for each grid filament
-  -> build_loop_bundle_impedance → R_f (K×K diag, includes per-filament
+  -> BuildLoopBundleImpedance → R_f (K×K diag, includes per-filament
      R_DC weighted by cross-section share), L_f (K×K mutual)
-  -> solve_loop_bundle → complex bundle solve, redistribution
+  -> SolveLoopBundle → complex bundle solve, redistribution
      captures proximity
 ```
 
@@ -232,7 +232,7 @@ K = nwinc × nhinc total filaments per cross-section.
 
 ### Per-filament cross-section share for R_DC
 
-`build_bundle_solver(filament_paths, ..., cell_wh=cell_wh)` already
+`BuildBundleSolver(filament_paths, ..., cell_wh=cell_wh)` already
 handles per-filament cross-section.  Each grid filament gets:
 
 ```
@@ -324,9 +324,9 @@ runs.)  Target: match measured 15 mΩ to within 20%.
 * `ExtractCenterlineFromStandardForTheExchangeOfProductModelData` (longest-edge UV path) -- works
   on 3turncoil, returns centerline + per-station basis.
 * `_compute_rmf_frame` -- existing parallel-transport frame.
-* `build_bundle_solver(filament_paths, ..., cell_wh=cell_wh)` --
+* `BuildBundleSolver(filament_paths, ..., cell_wh=cell_wh)` --
   existing PEEC bundle with per-segment cross-section.
-* `solve_loop_bundle(..., Zs_fil=Zs_fil)` -- existing bundle solve
+* `SolveLoopBundle(..., Zs_fil=Zs_fil)` -- existing bundle solve
   with optional per-filament SIBC.  For volume PEEC we may NOT
   need Zs_fil because the mutual L_f matrix captures skin
   redistribution naturally IF the discretization resolves the
@@ -348,7 +348,7 @@ Effort: 2-3 days of focused work.  No new C++.
 
 * Proximity effect physics: Dowell 1966, Ferreira 1994.
 * FastHenry's volume-filament discretization (this is the same
-  approach but driven by build_bundle_solver instead of nodal MNA).
+  approach but driven by BuildBundleSolver instead of nodal MNA).
 * PEEC-MCS (Multi-Conductor System): same idea, more degrees of
   freedom (per-segment current variation along axis).  Not needed
   for IH coils where each turn is short relative to wavelength.

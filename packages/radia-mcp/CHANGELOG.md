@@ -3186,7 +3186,7 @@ construction layer (covers HACApK), adds entry guards
 
 Released 2026-05-16.  No knowledge changes; coordinated version
 release with radia 4.48.2 which adds `_assert_solver_L_finite` to
-`peec_bundle.build_bundle_solver` so that silent NaN in the PEEC
+`peec_bundle.BuildBundleSolver` so that silent NaN in the PEEC
 mutual-inductance matrix is converted to a hard `ValueError` with
 a HINT pointing at vertex-aligned-loft fix path.  See radia
 CHANGELOG 4.48.2.

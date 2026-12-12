@@ -38,7 +38,7 @@
       "L": 0.0
     },
     "pass": true,
-    "note": "both call radia.fin_surface_solver.SolveFinSurface; the residual difference is the last unit in the double after the ohm->milliohm and henry->nanohenry conversions"
+    "note": "both call radia.fin_surface_solver.solve_fin_surface; the residual difference is the last unit in the double after the ohm->milliohm and henry->nanohenry conversions"
   },
   "criterion_2_weak_coupling_qsurf": {
     "coil": "validation_test/panels/golden/rect_torus_lofted_united.step",

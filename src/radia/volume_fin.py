@@ -95,7 +95,7 @@ def SolveVolumeFin(topology, *, frequency_hz, drive_current_peak_A,
     if max(n, nodes, n+nodes+1)**2 > np.iinfo(np.int32).max:
         raise ValueError('Dense MNA signed-index budget exceeded; no automatic fallback')
     from . import peec_matrices
-    builder = topology.native_builder(quadrature_order=quadrature_order)
+    builder = topology.NativeBuilder(quadrature_order=quadrature_order)
     L, _, _, _ = builder.build(include_star=False)
     L = np.asarray(L, dtype=float)
     if not np.isfinite(L).all():
@@ -189,7 +189,7 @@ def MeasureVolumeFin(topology, solution, regions, *, quadrature_order, conventio
     from . import peec_matrices
     _validate_topology(topology)
     # Validate quadrature through the same public production guard.
-    topology.native_builder(quadrature_order=quadrature_order)
+    topology.NativeBuilder(quadrature_order=quadrature_order)
     if solution.topology_sha256 != _topology_hash(topology):
         raise ValueError('Solution/topology identity mismatch')
     if not isinstance(convention, str) or not convention:
@@ -229,5 +229,5 @@ def MeasureVolumeFin(topology, solution, regions, *, quadrature_order, conventio
                 mean_power_W=heat, equivalent_resistance_ohm={k: 2*v/norm for k, v in heat.items()},
                 partial_inductance=allocation, restricted_support_count=len(pieces),
                 green_partition_difference_H=allocation['total_H']-solution.partial_inductance_H,
-                heat_partition_difference_W=sum(heat.values())-sum(topology.mean_branch_power_W(solution.branch_current_peak_A)),
+                heat_partition_difference_W=sum(heat.values())-sum(topology.ComputeMeanBranchPowerInWatts(solution.branch_current_peak_A)),
                 physics_tolerances=None)

@@ -142,7 +142,7 @@ def test_series_wire():
     # Compare impedance at 1 MHz
     freq = 1e6
     omega = 2 * np.pi * freq
-    Z_topo = solver.compute_port_impedance(freq)
+    Z_topo = solver.ComputePortImpedance(freq)
 
     # Legacy: series sum
     Z_legacy = np.sum(R_legacy) + 1j * omega * np.sum(L_legacy)
@@ -267,7 +267,7 @@ def test_parallel_wires():
 
     # Compute via topology solver
     solver = PEECCircuitSolver(topo)
-    Z_topo = solver.compute_port_impedance(freq)
+    Z_topo = solver.ComputePortImpedance(freq)
 
     print(f"\n  Frequency: {freq/1e6:.1f} MHz")
     print(f"  L_self = {L_self*1e9:.4f} nH, M = {M*1e9:.4f} nH")
@@ -329,7 +329,7 @@ def test_series_analytical():
 
     # Topology solver
     solver = PEECCircuitSolver(topo)
-    Z_topo = solver.compute_port_impedance(freq)
+    Z_topo = solver.ComputePortImpedance(freq)
 
     print(f"  L matrix:\n{L}")
     print(f"  L_total (series): {L_total:.6e} H")
@@ -375,7 +375,7 @@ def test_dc_resistance():
     solver_s = PEECCircuitSolver(topo_s)
 
     # DC impedance (freq=0, only resistance)
-    Z_dc_series = solver_s.compute_port_impedance(0.0)
+    Z_dc_series = solver_s.ComputePortImpedance(0.0)
     R_series = Z_dc_series.real
 
     print(f"  Single wire R: {R_expected_single:.6e} Ohm")
@@ -394,7 +394,7 @@ def test_dc_resistance():
     topo_p = builder_p.build_topology()
     solver_p = PEECCircuitSolver(topo_p)
 
-    Z_dc_parallel = solver_p.compute_port_impedance(0.0)
+    Z_dc_parallel = solver_p.ComputePortImpedance(0.0)
     R_parallel = Z_dc_parallel.real
     R_expected_parallel = R_expected_single / 2.0
 

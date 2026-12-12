@@ -257,7 +257,7 @@ The selected mode is recorded in `esim_panel_evaluation.mode`.
 
 ```python
 from coil_builder import CoilBuilder
-from peec_bundle import build_bundle_solver
+from peec_bundle import BuildBundleSolver
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
                               ComputePhiIncidentFromFilaments)
 
@@ -272,12 +272,12 @@ info = coil._last_filament_info
 dw, dh = info['w']/3, info['h']/3
 
 # 2. PEEC MNA -> per-filament complex AC currents
-solver_peec, seg_of_fil, _, _ = build_bundle_solver(paths, dw, dh, 5.8e7)
-I_branch = solver_peec.compute_branch_currents(f, [I_total+0j])
+solver_peec, seg_of_fil, _, _ = BuildBundleSolver(paths, dw, dh, 5.8e7)
+I_branch = solver_peec.ComputeBranchCurrents(f, [I_total+0j])
 I_peec = [np.mean([I_branch[s] for s in segs]) for segs in seg_of_fil]
 
 # 3. Inductance from port impedance (MESH-INDEPENDENT)
-Z_port = solver_peec.compute_port_impedance(f)
+Z_port = solver_peec.ComputePortImpedance(f)
 L = Z_port.imag / (2*pi*f)
 R_ac = Z_port.real
 

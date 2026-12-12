@@ -116,7 +116,7 @@ def test_strong_output_uses_port_reaction_and_coil_loss_change(monkeypatch):
 def test_coupled_iteration_matches_independent_three_loop_circuit(coil_model):
     from radia.bem_complete_reaction import (MU_0, _iterate_complete_current,
                                              _surface_coil_reaction_rhs)
-    from radia.peec_bundle import solve_loop_bundle
+    from radia.peec_bundle import SolveLoopBundle
     omega = 2*np.pi*50000
     inductance = np.array([[.4, .1], [.1, .5]])*1e-6
     mutual = np.array([.15, .12])*1e-6
@@ -145,7 +145,7 @@ def test_coupled_iteration_matches_independent_three_loop_circuit(coil_model):
             return np.linalg.solve(saddle, rhs)[:2]
     else:
         def mapped(emf):
-            return solve_loop_bundle(resistance, inductance, omega/(2*np.pi), emf=emf)[0]
+            return SolveLoopBundle(resistance, inductance, omega/(2*np.pi), emf=emf)[0]
 
     def response(currents):
         return dict(body=dict(residual=0.), emf=reflected @ currents)

@@ -32,7 +32,7 @@ returns:
   * R_coil_mOhm — full round-wire **AC resistance** (Bessel
     `Z_cyl(ω) · L_filament`).  Fixed 2026-05-19: the panel now
     computes per-filament `Zs_fil_k = n_peri · (Z_cyl(ω) − R_DC/m) ·
-    L_k` and passes it to `solve_loop_bundle`, so R recovers R_DC at
+    L_k` and passes it to `SolveLoopBundle`, so R recovers R_DC at
     low frequency AND the SIBC `(1+j)/(σδ·P)` asymptote at high
     frequency.  Cross-section radius is read from the topology
     (`cross_section_radius_m_mean` or derived from cell_wh).  Falls
@@ -70,7 +70,7 @@ placement spends them all where the current actually flows.
 Per-filament SIBC is now wired (2026-05-19): `_solve_coil_peec`
 computes `Zs_fil_k = n_peri · (CylinderAlternatingCurrentImpedance(a_eq, σ, ω) −
 R_DC_per_m) · L_filament_k` and passes it as the `Zs_fil` argument
-of `solve_loop_bundle`.  The result is the full round-wire Bessel
+of `SolveLoopBundle`.  The result is the full round-wire Bessel
 AC impedance bundle (R_DC at ω → 0, `(1+j)/(σδ·2πa)` per unit length
 at high ω).
 

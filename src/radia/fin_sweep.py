@@ -4,7 +4,7 @@ This is the general-geometry successor of the straight-prism fixture route
 in :mod:`radia.peec_fin_topology`.  It takes a swept conductor (any spine,
 section allowed to change along the sweep, a fin that may appear, taper or
 vanish) and produces the hybrid lane/ring graph that
-:func:`radia.peec_fin_topology.assemble_experimental_fin_peec` consumes.
+:func:`radia.peec_fin_topology.AssembleExperimentalFinPEEC` consumes.
 
 Pipeline
 --------

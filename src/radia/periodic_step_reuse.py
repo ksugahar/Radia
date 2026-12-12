@@ -56,7 +56,7 @@ import numpy as np
 from scipy.sparse import csc_matrix, diags, issparse
 
 from ._residual_gate import RELATIVE_LIMIT, residual_scale
-from .ngsolve_sparse import real_sparse_matrix_type
+from .ngsolve_sparse import RealSparseMatrixType
 
 # Relative asymmetry allowed in A = K + M/dt, as a multiple of max|A|.
 _SYMMETRY_TOLERANCE = 1e-12
@@ -107,7 +107,7 @@ def _check_definiteness(A: csc_matrix) -> dict:
 
 def _native_matrix(matrix: csc_matrix):
     data = matrix.tocoo()
-    return real_sparse_matrix_type().CreateFromCOO(
+    return RealSparseMatrixType().CreateFromCOO(
         data.row.tolist(), data.col.tolist(), data.data.tolist(), *data.shape)
 
 

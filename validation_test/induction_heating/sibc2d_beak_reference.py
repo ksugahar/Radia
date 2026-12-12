@@ -26,10 +26,10 @@ def solve_beak_sibc_2d(step_path: Path, *, frequency=150_000.0,
     """
     from radia.fin_section import FeaturePanelWeights
     from radia.peec_fin_topology import (
-        build_hybrid_surface_topology_from_straight_prism_step,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
-    graph, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    graph, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step_path, n_peri=n_peri, n_stations=3, lane_grading=lane_grading)
     fin = cad["section_analysis"].primary
     if fin is None:

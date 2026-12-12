@@ -516,7 +516,7 @@ src/radia/
   esim_cell_problem.py        # Layer 1: cell problem (FD tridiagonal)
   em_material.py              # Material wrapper + create_esim_solver factory
   bem_sibc_solver.py          # Layer 2 (BIE): ScalarBIESIBCSolver
-  peec_bundle.py              # Layer 2 (PEEC coil): build_loop_bundle_impedance
+  peec_bundle.py              # Layer 2 (PEEC coil): BuildLoopBundleImpedance
   workpiece_surface.py        # Telegen reciprocity helpers
   panels/
     calc_inductance.py        # Layer 4: BEM-SIBC dispatch

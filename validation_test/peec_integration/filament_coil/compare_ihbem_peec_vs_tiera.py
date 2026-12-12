@@ -55,7 +55,7 @@ from radia.bem_inductance import ComputeInductanceSourceSink
 
 from radia.panels.surface_mesh_extract import _extract_surface_mesh_filtered
 
-from peec_bundle import build_bundle_solver
+from peec_bundle import BuildBundleSolver
 
 MU_0 = 4.0 * np.pi * 1e-7
 MM = 1e-3
@@ -201,16 +201,16 @@ def phi_inc_from_tier_a(wp_nodes, paths, I_tier_a, frequency):
 def phi_inc_from_peec(wp_nodes, paths, dw, dh, current, frequency):
     print(f"\n[PEEC bundle] f={frequency:.0f} Hz, K={len(paths)}")
     t0 = time.perf_counter()
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
+    solver, seg_of_fil, port_p, port_m = BuildBundleSolver(
         paths, dw, dh, CU_SIGMA)
     print(f"  PEEC n_loop = {solver.n_loop}, "
           f"n_nodes = {solver.n_nodes}  "
           f"(build {time.perf_counter()-t0:.1f} s)")
 
     t0 = time.perf_counter()
-    I_branch = solver.compute_branch_currents(frequency,
+    I_branch = solver.ComputeBranchCurrents(frequency,
                                                [complex(current)])
-    print(f"  compute_branch_currents: {time.perf_counter()-t0:.2f} s")
+    print(f"  ComputeBranchCurrents: {time.perf_counter()-t0:.2f} s")
 
     N = len(paths)
     I_peec = np.zeros(N, dtype=complex)

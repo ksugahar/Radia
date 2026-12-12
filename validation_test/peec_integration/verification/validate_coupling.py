@@ -4,7 +4,7 @@ Validation: PEEC Multi-Port Z-Matrix and Coupling Coefficient
 Tests:
 1. Two parallel wires - coupling depends on separation
 2. Z-matrix reciprocity (Z12 = Z21)
-3. Single-port consistency (Z11 matches compute_port_impedance)
+3. Single-port consistency (Z11 matches ComputePortImpedance)
 4. k range: 0 < k < 1
 5. k increases as wire separation decreases
 6. FastHenry two-coil .inp parsing
@@ -108,13 +108,13 @@ check(recip_err < 1e-6, "Z12 = Z21 (reciprocity, %.2e%% error)" % (recip_err * 1
       "Z12=%.4e, Z21=%.4e" % (abs(Z12), abs(Z21)))
 
 # =========================================================================
-# Test 3: Single-port consistency (Z11 matches compute_port_impedance)
+# Test 3: Single-port consistency (Z11 matches ComputePortImpedance)
 # =========================================================================
 print("\n--- Test 3: Single-port consistency ---")
 
 # Z11 from Z-matrix should match single-port impedance
 Z11_matrix = Z[0, 0]
-Z11_single = solver.compute_port_impedance(1e6)
+Z11_single = solver.ComputePortImpedance(1e6)
 
 # These should be very close (both use the same MNA formulation)
 z_diff = abs(Z11_matrix - Z11_single) / abs(Z11_single) if abs(Z11_single) > 1e-30 else 0.0

@@ -25,8 +25,8 @@ if not hasattr(pm, "tet_inductance"):
     pytest.fail("radia.peec_matrices lacks tet_inductance: rebuild the native module")
 
 import radia._radia_pybind as rp  # noqa: E402
-from radia.peec_axisym import solve_axisym_ring_peec  # noqa: E402
-from radia.peec_tet import _face_basis, solve_tet_peec  # noqa: E402
+from radia.peec_axisym import SolveAxisymmetricRingPEEC  # noqa: E402
+from radia.peec_tet import _face_basis, SolveTetrahedralPEEC  # noqa: E402
 
 if not hasattr(rp, "TetPEECHMatrix"):
     pytest.fail("radia._radia_pybind lacks TetPEECHMatrix: rebuild the native module")
@@ -121,7 +121,7 @@ def ring_mesh(maxh):
 def coarse_ring():
     mesh = ring_mesh(2e-3)
     with ng.TaskManager():
-        out = solve_tet_peec(mesh, SIGMA, 100.0, "cut")
+        out = SolveTetrahedralPEEC(mesh, SIGMA, 100.0, "cut")
     return mesh, out
 
 
@@ -141,7 +141,7 @@ def test_coarse_ring_inductance_matches_the_axisymmetric_kernel(coarse_ring):
     tris = np.array([t for j in range(n) for i in range(n) for t in
                      ((idx(i, j), idx(i + 1, j), idx(i + 1, j + 1)), (idx(i, j), idx(i + 1, j + 1), idx(i, j + 1)))],
                     dtype=np.int32)
-    ref = solve_axisym_ring_peec(pts, tris, 100.0, SIGMA)
+    ref = SolveAxisymmetricRingPEEC(pts, tris, 100.0, SIGMA)
     assert abs(out["L_H"]/ref["L_H"] - 1) < 5e-3, (out["L_H"], ref["L_H"])
 
 
@@ -202,8 +202,8 @@ def test_hmatrix_inductance_matches_the_dense_route(fine_ring):
 
 def test_hmatrix_circuit_matches_the_dense_route(fine_ring):
     with ng.TaskManager():
-        dense = solve_tet_peec(fine_ring, SIGMA, [100.0, 17.5e3], "cut")
-        comp = solve_tet_peec(fine_ring, SIGMA, [100.0, 17.5e3], "cut", operator="hmatrix")
+        dense = SolveTetrahedralPEEC(fine_ring, SIGMA, [100.0, 17.5e3], "cut")
+        comp = SolveTetrahedralPEEC(fine_ring, SIGMA, [100.0, 17.5e3], "cut", operator="hmatrix")
     for d, c in zip(dense, comp):
         assert c["frequency_hz"] == d["frequency_hz"] and c["assembly_s"] == comp[0]["assembly_s"], (c, d)
         assert c["iterations"] > 0 and c["true_relative_residual"] <= 1e-6, c
@@ -217,13 +217,13 @@ def test_variable_conductivity_losses_close_on_the_discrete_resistance(coarse_ri
     mesh, _ = coarse_ring
     sigma = SIGMA*(1.2 + ng.sin(9000*ng.x))                     # positive, varies inside the elements
     with ng.TaskManager():
-        out = solve_tet_peec(mesh, sigma, 17.5e3, "cut", region={"upper": "upper", "lower": "lower"})
+        out = SolveTetrahedralPEEC(mesh, sigma, 17.5e3, "cut", region={"upper": "upper", "lower": "lower"})
     reg = out["region_loss_W_per_A2"]
     assert out["power_balance"] < 1e-10, out                    # 2*loss = Re Z on the admitted quadrature
     assert abs(reg["upper"] + reg["lower"] - out["total_loss_W_per_A2"]) < 1e-12*out["total_loss_W_per_A2"], reg
     assert min(reg.values()) > 0.2*out["total_loss_W_per_A2"], reg
     with pytest.raises(ValueError, match="matches no volume material"):
-        solve_tet_peec(mesh, SIGMA, 100.0, "cut", region={"tip": "tip"})
+        SolveTetrahedralPEEC(mesh, SIGMA, 100.0, "cut", region={"tip": "tip"})
 
 
 def test_invalid_input_is_refused():
@@ -238,19 +238,19 @@ def test_invalid_input_is_refused():
     with pytest.raises(ValueError, match="out of range"):
         pm.tet_inductance(TET, tets, coef, np.array([[0, 1, 2, 9]], dtype=np.int32), 4)
     with pytest.raises(ValueError, match="cut surface"):
-        solve_tet_peec(ring_mesh(4e-3), SIGMA, 100.0, "missing")
+        SolveTetrahedralPEEC(ring_mesh(4e-3), SIGMA, 100.0, "missing")
     with pytest.raises(ValueError, match="operator must be"):
-        solve_tet_peec(ring_mesh(4e-3), SIGMA, 100.0, "cut", operator="sparse")
+        SolveTetrahedralPEEC(ring_mesh(4e-3), SIGMA, 100.0, "cut", operator="sparse")
     for bad in (-SIGMA, 0.0, float("nan"), ng.IfPos(ng.x - R0, -SIGMA, SIGMA)):
         with pytest.raises(ValueError, match="sigma must be"):
-            solve_tet_peec(ring_mesh(4e-3), bad, 100.0, "cut")
+            SolveTetrahedralPEEC(ring_mesh(4e-3), bad, 100.0, "cut")
     curved = ring_mesh(4e-3)
     curved.Curve(2)
     with pytest.raises(ValueError, match="curved"):
-        solve_tet_peec(curved, SIGMA, 100.0, "cut")
+        SolveTetrahedralPEEC(curved, SIGMA, 100.0, "cut")
     from netgen.occ import Box, Glue, OCCGeometry, X
     a, b = Box((0, 0, 0), (1e-3, 1e-3, 1e-3)), Box((3e-3, 0, 0), (4e-3, 1e-3, 1e-3))
     a.faces.Min(X).name = "cut"
     two = ng.Mesh(OCCGeometry(Glue([a, b])).GenerateMesh(maxh=5e-4))
     with pytest.raises(ValueError, match="face-connected bodies"):
-        solve_tet_peec(two, SIGMA, 100.0, "cut")
+        SolveTetrahedralPEEC(two, SIGMA, 100.0, "cut")

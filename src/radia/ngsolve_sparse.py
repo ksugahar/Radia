@@ -4,7 +4,7 @@ from functools import lru_cache
 
 
 @lru_cache(maxsize=2)
-def real_sparse_matrix_type(*, symmetric=False):
+def RealSparseMatrixType(*, symmetric=False):
     """Return the scalar real-double CSR type for the requested storage.
 
     NGSolve's exported Python class names depend on the compiler. Build a
@@ -38,7 +38,7 @@ def real_sparse_matrix_type(*, symmetric=False):
             f"(symmetric={symmetric})") from error
 
 
-def stable_pmis_rank(coordinates, *, fine_axis=None):
+def StableParallelModifiedIndependentSetRank(coordinates, *, fine_axis=None):
     """Return fixed PMIS ranks in the input H1 node order.
 
     Pass the returned list as pmis_rank to the real CPU AMS constructor.

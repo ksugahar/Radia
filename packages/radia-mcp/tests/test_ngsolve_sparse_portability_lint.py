@@ -25,15 +25,15 @@ def test_import_variants_are_checked(code):
     code = code.format(name="SparseMatrix" + "double")
     findings = check_ngsolve_sparse_type_portability("sample.py", code.splitlines())
     assert len(findings) == 1, findings
-    assert "real_sparse_matrix_type" in findings[0]["message"]
+    assert "RealSparseMatrixType" in findings[0]["message"]
 
 
 def test_comments_strings_and_unrelated_classes_are_not_flagged():
     name = "SparseMatrix" + "double"
     code = ("# ng.la." + name + "\nexplanation = 'ng.la." + name
             + "'\nother_library." + name + "()\n"
-            + "from radia.ngsolve_sparse import real_sparse_matrix_type\n"
-            + "real_sparse_matrix_type(symmetric=True).CreateFromCOO(i,j,v)")
+            + "from radia.ngsolve_sparse import RealSparseMatrixType\n"
+            + "RealSparseMatrixType(symmetric=True).CreateFromCOO(i,j,v)")
     assert check_ngsolve_sparse_type_portability("sample.py", code.splitlines()) == []
 
 

@@ -2676,7 +2676,7 @@ def ExportPEECTopologyGmshMesh(topology, output_msh, *,
     it takes the ``PEECBuilder.build_topology()`` dict directly (so the
     per-segment geometry is the one the solver actually used) plus the
     branch currents from
-    ``PEECCircuitSolver.compute_branch_currents(freq, port_currents)``,
+    ``PEECCircuitSolver.ComputeBranchCurrents(freq, port_currents)``,
     and writes one line element per PEEC segment carrying the electrical
     quantities as ElementData views.
 

@@ -89,7 +89,7 @@ def test_full_reference_matches_the_verified_circuit_solver(small_fin):
     _lat, topo = small_fin
     z = FullPortImpedance(topo["L"], topo["R"], topo["segment_nodes"], topo["n_nodes"],
                             [topo["ports"][0][:2]], F_OP)[0, 0]
-    z_ref = complex(PEECCircuitSolver(topo).compute_port_impedance(F_OP))
+    z_ref = complex(PEECCircuitSolver(topo).ComputePortImpedance(F_OP))
     assert abs(z - z_ref) <= 1e-9 * abs(z_ref), (z, z_ref)
 
 
