@@ -14,8 +14,8 @@ from netgen.meshing import (  # noqa: E402
 import radia
 import radia.vim as vim  # noqa: E402
 from radia.ffag_topopt import (  # noqa: E402
-    build_ffag_cyclic_density_map,
-    identify_ffag_cyclic_sector_vertices,
+    BuildFFAGCyclicDensityMap,
+    IdentifyFFAGCyclicSectorVertices,
 )
 from radia.kelvin_identify_ngsolve import has_kelvin_identification  # noqa: E402
 from radia.vim._solve import _hdiv_space_with_image_constraints  # noqa: E402
@@ -116,8 +116,8 @@ def _two_layer_sector_mesh(*, identified=False):
 
 def test_ffag_cyclic_vertex_identification_and_density_transpose_map():
     mesh = _two_layer_sector_mesh()
-    report = identify_ffag_cyclic_sector_vertices(mesh, 6)
-    density_map = build_ffag_cyclic_density_map(mesh)
+    report = IdentifyFFAGCyclicSectorVertices(mesh, 6)
+    density_map = BuildFFAGCyclicDensityMap(mesh)
 
     assert report["pair_count"] == 4
     assert report["relative_rotation_residual"] < 1.0e-14
@@ -167,9 +167,9 @@ def test_ffag_cyclic_identification_requires_explicit_number_after_kelvin_or_oth
     mesh.ngmesh.AddPointIdentification(
         1, 2, identnr=1, type=IdentificationType.PERIODIC)
     with pytest.raises(ValueError, match="explicit distinct identnr"):
-        identify_ffag_cyclic_sector_vertices(mesh, 6)
+        IdentifyFFAGCyclicSectorVertices(mesh, 6)
 
-    report = identify_ffag_cyclic_sector_vertices(mesh, 6, identnr=2)
+    report = IdentifyFFAGCyclicSectorVertices(mesh, 6, identnr=2)
     assert report["pair_count"] == 4
     assert report["identnr"] == 2
 

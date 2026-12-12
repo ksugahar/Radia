@@ -48,13 +48,13 @@ def run(args):
 
     from radia.ffag_topopt import (
         FFAG_CELL_CHARGE_SIGN,
-        build_ffag_cell_target_family,
-        differentiate_recovered_planar_orbit_shape_native,
-        recover_ffag_closed_orbit_family_native,
-        recover_periodic_planar_closed_orbit,
+        BuildFFAGCellTargetFamily,
+        DifferentiateRecoveredPlanarOrbitShapeNative,
+        RecoverFFAGClosedOrbitFamilyNative,
+        RecoverPeriodicPlanarClosedOrbit,
     )
     from radia import MU0
-    from radia.isochronous_topopt import transfer_map_reachability
+    from radia.isochronous_topopt import ComputeTransferMapReachability
     from radia.topology_optimization import (
         ShapeLinearization,
         assemble_ngsolve_hdiv_linear_form_shape_tangents,
@@ -100,7 +100,7 @@ def run(args):
     deformation = ng.GridFunction(mode_space)
     applied = ng.CF((0.0, 0.0, args.source_h_a_per_m))
     inv_chi = 1.0/(args.mu_r-1.0)
-    target_family = build_ffag_cell_target_family(
+    target_family = BuildFFAGCellTargetFamily(
         args.energies, n_segments=args.segments,
         transfer_matrix_band=1.0, bend_field_band=1.0,
         response_entries=RESPONSE_ENTRIES)
@@ -170,7 +170,7 @@ def run(args):
 
     def recover(package, seeds=None):
         call_started = time.perf_counter()
-        recovered = recover_ffag_closed_orbit_family_native(
+        recovered = RecoverFFAGClosedOrbitFamilyNative(
             package["field"], target_family,
             iron_evaluator=package["evaluator"],
             iron_scale=MU0/(4.0*np.pi), iron_algorithm="direct",
@@ -233,7 +233,7 @@ def run(args):
         finally:
             mesh.UnsetDeformation()
         differentiated = tuple(
-            differentiate_recovered_planar_orbit_shape_native(
+            DifferentiateRecoveredPlanarOrbitShapeNative(
                 item, charge_gram=package["gram"],
                 state=package["state"],
                 state_jacobian=state_shape.state_jacobian,
@@ -253,11 +253,11 @@ def run(args):
         response = map_vector(recovered)
         jacobian = np.vstack([
             item.transfer.response_jacobian for item in differentiated])
-        dense_reachability = transfer_map_reachability(
+        dense_reachability = ComputeTransferMapReachability(
             response, jacobian, target_vector, response_band,
             relative_tolerance=args.tsvd_relative_tolerance,
             method="dense")
-        compressed_reachability = transfer_map_reachability(
+        compressed_reachability = ComputeTransferMapReachability(
             response, jacobian, target_vector, response_band,
             relative_tolerance=args.tsvd_relative_tolerance,
             method="aca_qr_tsvd", aca_tolerance=args.aca_tolerance)
@@ -627,7 +627,7 @@ def run(args):
         item.periodic_tangent_residual for item in final_recovered))
     independent_started = time.perf_counter()
     independent_recovered = tuple(
-        recover_periodic_planar_closed_orbit(
+        RecoverPeriodicPlanarClosedOrbit(
             final_package["field"],
             magnetic_rigidity=item.magnetic_rigidity_tm,
             cell_angle_rad=target_family.spec.cell_bend_angle_rad,

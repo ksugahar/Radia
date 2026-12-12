@@ -13,7 +13,7 @@ holds exactly for any contiguous run ``S`` of elements.  ``M_S`` depends
 only on the field inside ``S``, so a specification written on it is local
 in the field and rich in content -- a whole transfer block rather than a
 few exit numbers.  That identity is what this module rests on, and
-:func:`section_composition_defect` measures it rather than assuming it.
+:func:`SectionCompositionDefect` measures it rather than assuming it.
 
 The design step solves
 
@@ -29,7 +29,7 @@ Two representations are supported, and they are not interchangeable.
 
 ``multipole_*``
     The per-segment transverse multipole profile through decapole, with
-    the diagonal aperture-edge metric of :func:`aperture_field_metric`.
+    the diagonal aperture-edge metric of :func:`ApertureFieldMetric`.
     This is the standard accelerator description and its Jacobian is
     analytic, because the map builder already propagates forward-mode
     tangents with respect to every multipole it consumes.  It fails on
@@ -46,7 +46,7 @@ Two representations are supported, and they are not interchangeable.
     the chain's segment-polynomial path carries no forward-mode tangents
     -- which costs two map builds per coefficient and is still seconds.
 
-Both feed the same solver, :func:`constrained_minimum_norm_step`.
+Both feed the same solver, :func:`ConstrainedMinimumNormStep`.
 
 Three things this module reports rather than hides.
 
@@ -68,7 +68,7 @@ direction.  The failure that motivated it was a differenced Jacobian producing h
 coefficients large enough for the map builder's own analytic-versus
 -native consistency gate to refuse the profile.
 
-*The planes may be locked together.*  :func:`focusing_coupling` measures
+*The planes may be locked together.*  :func:`FocusingCoupling` measures
 how nearly the horizontal and vertical focal powers are one knob.  A
 straight gradient slab sits at ``|cos| = 0.9999``, so holding one plane
 while changing the other costs about seventy times the field; a curved
@@ -79,7 +79,7 @@ nearly an impossible one, and the multiplier says so numerically instead
 of returning an enormous field difference with no explanation.
 
 *The linearization is checked, not trusted.*
-:func:`verify_multipole_linearization` applies the recovered difference to
+:func:`VerifyMultipoleLinearization` applies the recovered difference to
 the actual profile and rebuilds the map from scratch.  A ratio far from
 one means the step left the linear regime.
 
@@ -88,7 +88,7 @@ region and must be pinned to a fixed arc-length interval.  Defining it by
 a field-dependent threshold -- "from where the body field last exceeded
 90 % of its peak" -- makes the boundary move when the design changes the
 field, and the before/after comparison then measures a change of
-definition rather than of physics.  :func:`snap_breaks_to_section` builds
+definition rather than of physics.  :func:`SnapBreaksToSection` builds
 element breaks that represent a fixed interval exactly.
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ import numpy as np
 from radia.accelerator_lie_topopt import (
     FOURTH_ORDER_MULTIPOLE_COMPONENTS,
     _fourth_order_lie_map_from_vector_potential_polynomials,
-    fourth_order_lie_map_from_multipoles,
+    FourthOrderLieMapFromMultipoles,
 )
 
 __all__ = [
@@ -106,25 +106,25 @@ __all__ = [
     "NORMAL_BLOCKS",
     "NORMAL_DEGREES",
     "SPEC_NAMES",
-    "aperture_field_metric",
-    "chain_bend_row",
-    "chain_field_metric",
-    "chain_field_operator",
-    "chain_section_spec",
-    "chain_section_spec_jacobian",
-    "chain_section_transfer",
-    "constrained_minimum_norm_step",
-    "focusing_coupling",
-    "minimum_norm_field_difference",
-    "multipole_section_map",
-    "multipole_section_spec",
-    "multipole_section_spec_jacobian",
-    "multipole_section_spec_jacobian_by_differences",
-    "multipole_section_transfer",
-    "scatter_multipole_difference",
-    "section_composition_defect",
-    "snap_breaks_to_section",
-    "verify_multipole_linearization",
+    "ApertureFieldMetric",
+    "ChainBendRow",
+    "ChainFieldMetric",
+    "ChainFieldOperator",
+    "ChainSectionSpecification",
+    "ChainSectionSpecificationJacobian",
+    "ChainSectionTransfer",
+    "ConstrainedMinimumNormStep",
+    "FocusingCoupling",
+    "MinimumNormFieldDifference",
+    "MultipoleSectionMap",
+    "MultipoleSectionSpecification",
+    "MultipoleSectionSpecificationJacobian",
+    "MultipoleSectionSpecificationJacobianByDifferences",
+    "MultipoleSectionTransfer",
+    "ScatterMultipoleDifference",
+    "SectionCompositionDefect",
+    "SnapBreaksToSection",
+    "VerifyMultipoleLinearization",
 ]
 
 COMPONENT_COUNT = len(FOURTH_ORDER_MULTIPOLE_COMPONENTS)
@@ -141,7 +141,7 @@ SPEC_NAMES = ("horizontal_focal_power", "vertical_focal_power",
 # --------------------------------------------------------------------------
 # representation-independent core
 # --------------------------------------------------------------------------
-def constrained_minimum_norm_step(jacobian, requested, metric, *,
+def ConstrainedMinimumNormStep(jacobian, requested, metric, *,
                                   controllability_tolerance=1.0e-8):
     """Smallest ``metric``-norm step satisfying ``jacobian @ step = requested``.
 
@@ -191,15 +191,15 @@ def constrained_minimum_norm_step(jacobian, requested, metric, *,
     return np.linalg.solve(lower.T, coordinates), kept
 
 
-def minimum_norm_field_difference(jacobian, requested, weight, *,
+def MinimumNormFieldDifference(jacobian, requested, weight, *,
                                   controllability_tolerance=1.0e-8):
-    """:func:`constrained_minimum_norm_step` with a diagonal metric."""
-    return constrained_minimum_norm_step(
+    """:func:`ConstrainedMinimumNormStep` with a diagonal metric."""
+    return ConstrainedMinimumNormStep(
         jacobian, requested, np.diag(np.asarray(weight, dtype=float)),
         controllability_tolerance=controllability_tolerance)
 
 
-def focusing_coupling(jacobian, metric, kept=None):
+def FocusingCoupling(jacobian, metric, kept=None):
     """How locked together the horizontal and vertical focal powers are.
 
     Returns ``(cosine, cost_multiplier)``.  The cosine is taken in the
@@ -230,7 +230,7 @@ def focusing_coupling(jacobian, metric, kept=None):
     return cosine, multiplier
 
 
-def snap_breaks_to_section(breaks, section_start):
+def SnapBreaksToSection(breaks, section_start):
     """Move the element break nearest ``section_start`` exactly onto it.
 
     A section is a geometric region of the magnet, so before/after
@@ -252,7 +252,7 @@ def snap_breaks_to_section(breaks, section_start):
     return breaks, index, moved
 
 
-def section_composition_defect(before, section, whole):
+def SectionCompositionDefect(before, section, whole):
     """``max |R_S . R_before - R_whole|``, the composition identity residual.
 
     The whole design model rests on ``M = M_after . M_S . M_before`` being
@@ -267,23 +267,23 @@ def section_composition_defect(before, section, whole):
 # --------------------------------------------------------------------------
 # multipole representation
 # --------------------------------------------------------------------------
-def multipole_section_map(response, lengths, curvature, rigidity, begin, end):
+def MultipoleSectionMap(response, lengths, curvature, rigidity, begin, end):
     """Fourth-order map of the contiguous segment run ``[begin, end)``."""
     blocks = np.asarray(response, dtype=float).reshape(COMPONENT_COUNT, -1)
-    return fourth_order_lie_map_from_multipoles(
+    return FourthOrderLieMapFromMultipoles(
         blocks[:, begin:end].reshape(-1), np.asarray(lengths)[begin:end],
         rigidity,
         reference_curvature_per_m=np.asarray(curvature)[begin:end])
 
 
-def multipole_section_transfer(response, lengths, curvature, rigidity,
+def MultipoleSectionTransfer(response, lengths, curvature, rigidity,
                                begin, end):
     """Linear transfer matrix of the segment run ``[begin, end)``."""
-    return multipole_section_map(response, lengths, curvature, rigidity,
+    return MultipoleSectionMap(response, lengths, curvature, rigidity,
                                  begin, end).factorization.R
 
 
-def multipole_section_spec(response, lengths, curvature, rigidity,
+def MultipoleSectionSpecification(response, lengths, curvature, rigidity,
                            begin, end):
     """The section's ``[R_S[1,0], R_S[3,2], integral B_y ds]``.
 
@@ -294,7 +294,7 @@ def multipole_section_spec(response, lengths, curvature, rigidity,
     order.  It does not forbid a local dipole bump that integrates to
     zero; only a closed loop that re-tracks the orbit can catch that.
     """
-    matrix = multipole_section_transfer(response, lengths, curvature,
+    matrix = MultipoleSectionTransfer(response, lengths, curvature,
                                         rigidity, begin, end)
     blocks = np.asarray(response, dtype=float).reshape(COMPONENT_COUNT, -1)
     lengths = np.asarray(lengths, dtype=float)
@@ -307,7 +307,7 @@ def _section_columns(begin, end, blocks_used):
             for block in blocks_used for local in range(end - begin)]
 
 
-def multipole_section_spec_jacobian(response, lengths, curvature, rigidity,
+def MultipoleSectionSpecificationJacobian(response, lengths, curvature, rigidity,
                                     begin, end, *,
                                     blocks_used=NORMAL_BLOCKS):
     """Analytic ``d(spec)/d(multipole)`` for the normal blocks in the section.
@@ -320,7 +320,7 @@ def multipole_section_spec_jacobian(response, lengths, curvature, rigidity,
     Returns ``(jacobian, index)`` where ``index`` lists the
     ``(component_block, segment)`` pair each column belongs to.
     """
-    result = multipole_section_map(response, lengths, curvature, rigidity,
+    result = MultipoleSectionMap(response, lengths, curvature, rigidity,
                                    begin, end)
     tangent = result.factorization.R_jacobian
     count = end - begin
@@ -339,7 +339,7 @@ def multipole_section_spec_jacobian(response, lengths, curvature, rigidity,
     return np.column_stack(columns), np.asarray(index)
 
 
-def multipole_section_spec_jacobian_by_differences(
+def MultipoleSectionSpecificationJacobianByDifferences(
         response, lengths, curvature, rigidity, begin, end, *,
         relative_step=1.0e-5, blocks_used=NORMAL_BLOCKS):
     """Central differences, kept to check the analytic Jacobian."""
@@ -351,16 +351,16 @@ def multipole_section_spec_jacobian_by_differences(
         step = relative_step * (scale if scale > 0.0 else 1.0)
         perturbed = base.copy()
         perturbed[block, segment] += step
-        plus = multipole_section_spec(perturbed.reshape(-1), lengths,
+        plus = MultipoleSectionSpecification(perturbed.reshape(-1), lengths,
                                       curvature, rigidity, begin, end)
         perturbed[block, segment] -= 2.0 * step
-        minus = multipole_section_spec(perturbed.reshape(-1), lengths,
+        minus = MultipoleSectionSpecification(perturbed.reshape(-1), lengths,
                                        curvature, rigidity, begin, end)
         columns.append((plus - minus) / (2.0 * step))
     return np.column_stack(columns), np.asarray(index)
 
 
-def aperture_field_metric(index, lengths, half_aperture):
+def ApertureFieldMetric(index, lengths, half_aperture):
     """Diagonal weight making the objective an aperture-edge field norm.
 
     Multipole ``b_n`` contributes ``b_n x^n`` to ``B_y`` at transverse
@@ -376,7 +376,7 @@ def aperture_field_metric(index, lengths, half_aperture):
         * float(lengths[segment]) for block, segment in index])
 
 
-def scatter_multipole_difference(difference, index, shape):
+def ScatterMultipoleDifference(difference, index, shape):
     """Place a recovered column vector back into a full response array."""
     full = np.zeros(shape, dtype=float)
     for value, (block, segment) in zip(difference, index):
@@ -384,7 +384,7 @@ def scatter_multipole_difference(difference, index, shape):
     return full
 
 
-def verify_multipole_linearization(response, lengths, curvature, rigidity,
+def VerifyMultipoleLinearization(response, lengths, curvature, rigidity,
                                    begin, end, difference, requested):
     """Apply the recovered difference and re-measure the specification.
 
@@ -397,9 +397,9 @@ def verify_multipole_linearization(response, lengths, curvature, rigidity,
     Returns ``(before, after, delivered, ratio)``.
     """
     base = np.asarray(response, dtype=float).reshape(COMPONENT_COUNT, -1)
-    before = multipole_section_spec(base.reshape(-1), lengths, curvature,
+    before = MultipoleSectionSpecification(base.reshape(-1), lengths, curvature,
                                     rigidity, begin, end)
-    after = multipole_section_spec((base + difference).reshape(-1), lengths,
+    after = MultipoleSectionSpecification((base + difference).reshape(-1), lengths,
                                    curvature, rigidity, begin, end)
     delivered = after - before
     asked = np.asarray(requested, dtype=float)
@@ -417,7 +417,7 @@ def _element_offsets(chain):
         [element.dimension for element in chain.elements])))
 
 
-def chain_field_operator(chain, probe_s, nodes_x, nodes_y):
+def ChainFieldOperator(chain, probe_s, nodes_x, nodes_y):
     """Rows mapping chain coefficients to ``(g bx, g by, bs)`` on a grid.
 
     Built from the chain's own element row builder, so the operator is the
@@ -447,7 +447,7 @@ def chain_field_operator(chain, probe_s, nodes_x, nodes_y):
     return rows @ chain._reduced, grid_s, offsets
 
 
-def chain_field_metric(operator, grid_s, section_bounds, *,
+def ChainFieldMetric(operator, grid_s, section_bounds, *,
                        outside_weight=1.0e2, ridge=1.0e-10):
     """Physical field norm that localizes the change to the section.
 
@@ -467,7 +467,7 @@ def chain_field_metric(operator, grid_s, section_bounds, *,
     return metric, inside
 
 
-def chain_bend_row(chain, monitor_s):
+def ChainBendRow(chain, monitor_s):
     """Trapezoidal ``d(integral B_y ds)/d(coefficients)`` on the design orbit.
 
     The returned row uses the same one-dimensional quadrature as the
@@ -501,7 +501,7 @@ def chain_bend_row(chain, monitor_s):
     return row @ chain._reduced
 
 
-def chain_section_transfer(chain, coefficients, members, rigidity, *,
+def ChainSectionTransfer(chain, coefficients, members, rigidity, *,
                            reference_orbit_tolerance=2.0e-2):
     """Linear transfer matrix of the chain elements selected by ``members``.
 
@@ -518,7 +518,7 @@ def chain_section_transfer(chain, coefficients, members, rigidity, *,
         saved, coefficients=chain._reduced @ np.asarray(coefficients,
                                                         dtype=float))
     try:
-        ay, a_s, lengths, curvatures = chain.lie_element_spoly_arrays(degree=5)
+        ay, a_s, lengths, curvatures = chain.BuildLieElementArcLengthPolynomialArrays(degree=5)
     finally:
         chain._fit = saved
     result = _fourth_order_lie_map_from_vector_potential_polynomials(
@@ -530,19 +530,19 @@ def chain_section_transfer(chain, coefficients, members, rigidity, *,
     return result.transfer.factorization.R
 
 
-def chain_section_spec(chain, coefficients, members, rigidity, bend_row, **kw):
+def ChainSectionSpecification(chain, coefficients, members, rigidity, bend_row, **kw):
     """The section's ``[R_S[1,0], R_S[3,2], integral B_y ds]`` from the chain.
 
     ``bend_row`` is the explicitly chosen design-orbit quadrature from
-    :func:`chain_bend_row`, so its resolution is part of the specification.
+    :func:`ChainBendRow`, so its resolution is part of the specification.
     """
-    matrix = chain_section_transfer(chain, coefficients, members, rigidity,
+    matrix = ChainSectionTransfer(chain, coefficients, members, rigidity,
                                     **kw)
     return np.array([float(matrix[1, 0]), float(matrix[3, 2]),
                      float(np.asarray(bend_row) @ np.asarray(coefficients))])
 
 
-def chain_section_spec_jacobian(chain, coefficients, members, rigidity,
+def ChainSectionSpecificationJacobian(chain, coefficients, members, rigidity,
                                 bend_row, *, relative_step=1.0e-6, **kw):
     """``d(spec)/d(coefficients)`` by central differences.
 
@@ -563,8 +563,8 @@ def chain_section_spec_jacobian(chain, coefficients, members, rigidity,
         plus, minus = coefficients.copy(), coefficients.copy()
         plus[column] += step
         minus[column] -= step
-        upper = chain_section_transfer(chain, plus, members, rigidity, **kw)
-        lower = chain_section_transfer(chain, minus, members, rigidity, **kw)
+        upper = ChainSectionTransfer(chain, plus, members, rigidity, **kw)
+        lower = ChainSectionTransfer(chain, minus, members, rigidity, **kw)
         jacobian[0, column] = (upper[1, 0] - lower[1, 0]) / (2.0 * step)
         jacobian[1, column] = (upper[3, 2] - lower[3, 2]) / (2.0 * step)
     return jacobian

@@ -107,7 +107,7 @@ def _speed_from_kinetic_voltage(
     return float(SPEED_OF_LIGHT_M_S * np.sqrt(1.0 - 1.0 / gamma**2))
 
 
-def velocity_from_kinetic_voltage(
+def VelocityFromKineticVoltage(
     species: ParticleSpecies,
     kinetic_voltage_v: float,
     direction: Sequence[float],
@@ -186,7 +186,7 @@ def _kinetic_energy_j(
     )
 
 
-def track_lorentz_ivp(
+def TrackLorentzInitialValueProblem(
     species: ParticleSpecies,
     initial_position_m: Sequence[float],
     initial_velocity_m_s: Sequence[float],
@@ -450,7 +450,7 @@ def _track_two_momentum_exit_dispersion(
         velocity = _momentum_scaled_velocity(
             nominal_velocity_m_s, scale, relativistic=relativistic
         )
-        track = track_lorentz_ivp(
+        track = TrackLorentzInitialValueProblem(
             species, initial_position_m, velocity, times_s, **common
         )
         event = track["stop_event"]
@@ -655,7 +655,7 @@ def _track_five_momentum_exit_optics(
         velocity = _momentum_scaled_velocity(
             nominal_velocity_m_s, 1.0 + float(offset), relativistic=relativistic
         )
-        track = track_lorentz_ivp(
+        track = TrackLorentzInitialValueProblem(
             species, initial_position_m, velocity, times_s, **common
         )
         event = track["stop_event"]

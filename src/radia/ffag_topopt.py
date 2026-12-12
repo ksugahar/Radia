@@ -25,16 +25,16 @@ from .accelerator_magnet_topopt import (
     MultiMomentumAcceleratorMagnetTopologyResult,
     MultiMomentumTransferMatrixObjective,
     PlanarDesignOrbit,
-    build_multi_orbit_field_response_matrix,
-    optimize_hdiv_mmm_magnet_from_transfer_matrices,
-    planar_orbit_field_observations,
-    solve_transfer_matrix_field_correction,
-    static_magnet_symplectic_residual,
-    static_magnet_transfer_component_entries,
+    BuildMultiOrbitFieldResponseMatrix,
+    OptimizeHDivMMMMagnetFromTransferMatrices,
+    PlanarOrbitFieldObservations,
+    SolveTransferMatrixFieldCorrection,
+    StaticMagnetSymplecticResidual,
+    StaticMagnetTransferComponentEntries,
 )
 from .isochronous_topopt import (
     CombinedFunctionTransferMap,
-    combined_function_transfer_map_from_field_response,
+    CombinedFunctionTransferMapFromFieldResponse,
 )
 
 
@@ -83,7 +83,7 @@ class FFAGCyclicHDivExcitation:
     legacy imported 12-cell FFAG SAT assembly.  It is required only when an iron
     body itself is cut by the two azimuthal sector faces.  In that case the
     caller must first add NGSolve PERIODIC point identifications to the Cubit
-    mesh using :func:`identify_ffag_cyclic_sector_vertices`.
+    mesh using :func:`IdentifyFFAGCyclicSectorVertices`.
     """
 
     source: CoilBuilderHDivSource
@@ -126,7 +126,7 @@ class FFAGCyclicHDivExcitation:
         this method owns only the source and rotational-periodicity contract.
         """
         options = {
-            "H_ext": self.source.coefficient_function(),
+            "H_ext": self.source.CoefficientFunction(),
             "image_cyclic": self.image_cyclic,
         }
         if self.periodic_boundaries:
@@ -294,7 +294,7 @@ def _cyclic_boundary_facets(mesh, periodic_boundaries):
     return boundaries, tuple(pairs)
 
 
-def identify_ffag_cyclic_sector_vertices(
+def IdentifyFFAGCyclicSectorVertices(
         mesh, fold, *, periodic_boundaries=("periodic_min", "periodic_max"),
         relative_tolerance=1.0e-10, identnr=None):
     """Add rotational PERIODIC point identifications to a Cubit sector mesh.
@@ -308,7 +308,7 @@ def identify_ffag_cyclic_sector_vertices(
     import ngsolve as ng
     from netgen.meshing import IdentificationType
 
-    contract = validate_ffag_cyclic_sector_contract(fold)
+    contract = ValidateFFAGCyclicSectorContract(fold)
     relative_tolerance = float(relative_tolerance)
     if not np.isfinite(relative_tolerance) or relative_tolerance <= 0.0:
         raise ValueError(
@@ -380,7 +380,7 @@ def identify_ffag_cyclic_sector_vertices(
     }
 
 
-def build_ffag_cyclic_density_map(
+def BuildFFAGCyclicDensityMap(
         mesh, *, periodic_boundaries=("periodic_min", "periodic_max")):
     """Tie topology-density variables adjacent to identified cyclic faces."""
     boundaries, facet_pairs = _cyclic_boundary_facets(
@@ -413,7 +413,7 @@ def build_ffag_cyclic_density_map(
         mapping, groups, len(facet_pairs), boundaries)
 
 
-def validate_ffag_cyclic_sector_contract(
+def ValidateFFAGCyclicSectorContract(
         fold, *, field_antiperiodic=False,
         body_crosses_periodic_planes=False,
         formulation="fem", periodic_trace_identified=False,
@@ -474,7 +474,7 @@ def _expand_ffag_cyclic_coil_source(
     The caller supplies exactly the conductors belonging to one rotational
     cell.  This function creates the finite-filament source for every cell and
     preserves its path/current representation for both the HDiv incident RHS
-    and ``CoilBuilderHDivSource.to_radia_object()``.  It deliberately returns
+    and ``CoilBuilderHDivSource.ToRadiaObject()``.  It deliberately returns
     a full-ring source: cyclic charge images in the VIM operator replicate
     magnetization, not imposed coil currents.
     """
@@ -482,11 +482,11 @@ def _expand_ffag_cyclic_coil_source(
         raise TypeError("sector_source must be a CoilBuilderHDivSource")
     if not isinstance(contract, FFAGCyclicSectorContract):
         raise TypeError("contract must be an FFAGCyclicSectorContract")
-    return sector_source.cyclic_copies(
+    return sector_source.CyclicCopies(
         contract.fold, alternating=contract.field_antiperiodic)
 
 
-def build_ffag_cyclic_hdiv_excitation(
+def BuildFFAGCyclicHDivExcitation(
         sector_source: CoilBuilderHDivSource,
         contract: FFAGCyclicSectorContract, *,
         periodic_boundaries=()) -> FFAGCyclicHDivExcitation:
@@ -509,7 +509,7 @@ def build_ffag_cyclic_hdiv_excitation(
         tuple(str(name).strip() for name in periodic_boundaries))
 
 
-def magnetic_rigidity_from_kinetic_energy(
+def MagneticRigidityFromKineticEnergy(
         kinetic_energy_mev, *, rest_energy_mev=PROTON_REST_ENERGY_MEV,
         charge_number=1.0):
     """Return relativistic magnetic rigidity ``B rho`` in tesla-metre."""
@@ -600,7 +600,7 @@ def _tanh_window(coordinate, start, stop, epsilon):
 class FFAGSoftEdgeCellSpec:
     """Periodic doublet-cell parameters for a soft-edge FFAG PoC.
 
-    The default constructor is generic.  :meth:`bell_abell` supplies Table 1
+    The default constructor is generic.  :meth:`BellAbell` supplies Table 1
     of Bell and Abell, arXiv:1202.0805.  ``full_gap_m`` is deliberately a PoC
     input because that paper states that the 5 cm Enge scale is similar to the
     aperture but does not publish a full pole gap.
@@ -635,7 +635,7 @@ class FFAGSoftEdgeCellSpec:
         object.__setattr__(self, "cell_count", count)
 
     @classmethod
-    def bell_abell(cls, *, full_gap_m=0.10):
+    def BellAbell(cls, *, full_gap_m=0.10):
         """Return the published 24-cell, 31--250 MeV proton fixture."""
         return cls(
             cell_count=24,
@@ -699,7 +699,7 @@ class FFAGSoftEdgeCellSpec:
                 np.ascontiguousarray(b0),
                 np.ascontiguousarray(gradient))
 
-    def symmetric_tanh_fringe_integrals(self, *, sample_count=4001):
+    def SymmetricHyperbolicTangentFringeIntegrals(self, *, sample_count=4001):
         """Return the isolated tanh edge diagnostic in the declared gap."""
         count = int(sample_count)
         if count < 101:
@@ -773,7 +773,7 @@ class FFAGCellReference:
     periodic_tangent_residual: float
 
 
-def build_ffag_cell_reference(
+def BuildFFAGCellReference(
         spec: FFAGSoftEdgeCellSpec, kinetic_energy_mev, *,
         n_segments=256, response_entries=None) -> FFAGCellReference:
     """Construct the periodic reduced closed orbit for one kinetic energy.
@@ -788,7 +788,7 @@ def build_ffag_cell_reference(
     if not isinstance(spec, FFAGSoftEdgeCellSpec):
         raise TypeError("spec must be an FFAGSoftEdgeCellSpec")
     energy = float(kinetic_energy_mev)
-    rigidity = magnetic_rigidity_from_kinetic_energy(energy)
+    rigidity = MagneticRigidityFromKineticEnergy(energy)
     _, lengths, b0, gradient = spec._sampled_profiles(
         n_segments=n_segments)
     b0_integral = float(b0 @ lengths)
@@ -807,7 +807,7 @@ def build_ffag_cell_reference(
     # The Bell--Abell gradient is outward, dB_z/dr, while the frame axis
     # x = z x t of a counter-clockwise cell points toward the centre.
     raw = np.r_[field, -gradient]
-    transfer = combined_function_transfer_map_from_field_response(
+    transfer = CombinedFunctionTransferMapFromFieldResponse(
         raw, lengths, rigidity, curvature_sign=FFAG_CELL_CHARGE_SIGN,
         response_entries=response_entries)
     theta = spec.cell_bend_angle_rad
@@ -866,7 +866,7 @@ class FFAGFixedDesignOrbitTargetFamily:
         residuals = self.target_symplectic_residuals
         if residuals is None:
             residuals = np.asarray([
-                static_magnet_symplectic_residual(matrix)
+                StaticMagnetSymplecticResidual(matrix)
                 for matrix in self.objective.target_matrices])
         else:
             residuals = np.asarray(residuals, dtype=float).reshape(-1)
@@ -891,13 +891,13 @@ class FFAGFixedDesignOrbitTargetFamily:
             orbit.magnetic_rigidity for orbit in self.objective.orbits])
 
 
-def build_ffag_cell_target_family(
+def BuildFFAGCellTargetFamily(
         kinetic_energies_mev, *, spec=None, n_segments=256,
         transfer_matrix_band=1.0e-3, bend_field_band=1.0e-3,
         response_entries=None) -> FFAGCellTargetFamily:
     """Create a multi-momentum cell objective from soft-edge FFAG targets."""
     if spec is None:
-        spec = FFAGSoftEdgeCellSpec.bell_abell()
+        spec = FFAGSoftEdgeCellSpec.BellAbell()
     energies = np.asarray(kinetic_energies_mev, dtype=float).reshape(-1)
     if (energies.size < 2 or not np.all(np.isfinite(energies))
             or np.any(energies <= 0.0)
@@ -905,7 +905,7 @@ def build_ffag_cell_target_family(
         raise ValueError(
             "FFAG target family needs at least two increasing positive "
             "kinetic energies")
-    references = tuple(build_ffag_cell_reference(
+    references = tuple(BuildFFAGCellReference(
         spec, energy, n_segments=n_segments,
         response_entries=response_entries) for energy in energies)
     entries = (references[0].transfer.response_entries
@@ -916,10 +916,10 @@ def build_ffag_cell_target_family(
         transfer_matrix_band, bend_field_band, entries, FFAG_CELL_CHARGE_SIGN)
     return FFAGCellTargetFamily(
         spec, references, objective,
-        spec.symmetric_tanh_fringe_integrals())
+        spec.SymmetricHyperbolicTangentFringeIntegrals())
 
 
-def build_ffag_fixed_design_orbit_target_family(
+def BuildFFAGFixedDesignOrbitTargetFamily(
         design_orbits, target_transfer_matrices, *,
         transfer_matrix_band=1.0e-3, bend_field_band=1.0e-3,
         response_entries=None, controlled_components=None,
@@ -949,7 +949,7 @@ def build_ffag_fixed_design_orbit_target_family(
         components = tuple(
             str(value).strip().lower().replace("-", "_")
             for value in controlled_components)
-        response_entries = static_magnet_transfer_component_entries(
+        response_entries = StaticMagnetTransferComponentEntries(
             components)
     options = dict(
         transfer_matrix_band=transfer_matrix_band,
@@ -960,7 +960,7 @@ def build_ffag_fixed_design_orbit_target_family(
     objective = MultiMomentumTransferMatrixObjective(
         orbits, target_transfer_matrices, **options)
     residuals = np.asarray([
-        static_magnet_symplectic_residual(matrix)
+        StaticMagnetSymplecticResidual(matrix)
         for matrix in objective.target_matrices])
     tolerance = float(symplectic_tolerance)
     if (not np.isfinite(tolerance) or tolerance < 0.0):
@@ -1002,7 +1002,7 @@ def _evaluate_b_field(field, points) -> np.ndarray:
     return result[0] if single else result
 
 
-def sample_planar_orbit_field_response(
+def SamplePlanarOrbitFieldResponse(
         field, orbit: PlanarDesignOrbit, *, gradient_offset) -> np.ndarray:
     """Sample ``[B_binormal, dB_binormal/dnormal]`` on an orbit.
 
@@ -1010,7 +1010,7 @@ def sample_planar_orbit_field_response(
     not a design finite difference: whole-element HDiv-MMM sensitivities still
     use the analytic Schur/adjoint contraction of the corresponding rows.
     """
-    points, weights = planar_orbit_field_observations(
+    points, weights = PlanarOrbitFieldObservations(
         orbit, gradient_offset=gradient_offset)
     response = np.einsum(
         "rpc,pc->r", weights, _evaluate_b_field(field, points))
@@ -1068,7 +1068,7 @@ class ReclosedOrbitShapeJacobian:
     observation_point_jacobian: np.ndarray
 
 
-def differentiate_recovered_planar_orbit_shape_native(
+def DifferentiateRecoveredPlanarOrbitShapeNative(
         recovered: FullFieldClosedOrbit, *, charge_gram, state,
         state_jacobian, cell_vertex_velocity, face_vertex_velocity,
         iron_evaluator, iron_scale, constant_field_t=(0.0, 0.0, 0.0),
@@ -1334,7 +1334,7 @@ def differentiate_recovered_planar_orbit_shape_native(
         (observation_total_shape[:, segment_count:2*segment_count, 2]
          - observation_total_shape[:, 2*segment_count:, 2])/(2.0*offset),
     ), axis=1).T
-    transfer = combined_function_transfer_map_from_field_response(
+    transfer = CombinedFunctionTransferMapFromFieldResponse(
         field_response, segment_lengths, rigidity,
         field_response_jacobian=field_response_jacobian,
         curvature_sign=curvature_sign,
@@ -1348,7 +1348,7 @@ def differentiate_recovered_planar_orbit_shape_native(
         observation_fixed_shape, observation_jacobian)
 
 
-def recover_periodic_planar_closed_orbit(
+def RecoverPeriodicPlanarClosedOrbit(
         field, *, magnetic_rigidity, cell_angle_rad, initial_radius_m,
         initial_incidence_angle_rad=0.0, n_segments=128,
         gradient_offset=1.0e-3, max_path_length_m=None,
@@ -1503,9 +1503,9 @@ def recover_periodic_planar_closed_orbit(
     orbit = PlanarDesignOrbit(
         states[:, :3], tangents, magnetic_rigidity=rigidity,
         bend_axis=axis, path_length_stations=path_stations)
-    response = sample_planar_orbit_field_response(
+    response = SamplePlanarOrbitFieldResponse(
         field, orbit, gradient_offset=gradient_offset)
-    transfer = combined_function_transfer_map_from_field_response(
+    transfer = CombinedFunctionTransferMapFromFieldResponse(
         response, orbit.segment_lengths, rigidity,
         curvature_sign=curvature_sign,
         response_entries=response_entries)
@@ -1516,7 +1516,7 @@ def recover_periodic_planar_closed_orbit(
         response, transfer)
 
 
-def recover_periodic_planar_closed_orbit_native(
+def RecoverPeriodicPlanarClosedOrbitNative(
         field, *, iron_evaluator=None, iron_scale=0.0,
         iron_algorithm="auto", radia_object=-1,
         mirror_z=False, constant_field_t=(0.0, 0.0, 0.0),
@@ -1758,9 +1758,9 @@ def recover_periodic_planar_closed_orbit_native(
         positions, tangents, magnetic_rigidity=rigidity,
         bend_axis=axis, path_length_stations=path_stations,
         signed_curvature_per_m=curvature)
-    response = sample_planar_orbit_field_response(
+    response = SamplePlanarOrbitFieldResponse(
         field, orbit, gradient_offset=gradient_offset)
-    transfer = combined_function_transfer_map_from_field_response(
+    transfer = CombinedFunctionTransferMapFromFieldResponse(
         response, orbit.segment_lengths, rigidity,
         curvature_sign=curvature_sign,
         response_entries=response_entries)
@@ -1771,7 +1771,7 @@ def recover_periodic_planar_closed_orbit_native(
         response, transfer)
 
 
-def recover_ffag_closed_orbit(
+def RecoverFFAGClosedOrbit(
         field, spec: FFAGSoftEdgeCellSpec, kinetic_energy_mev, *,
         initial_reference=None, n_segments=128, gradient_offset=1.0e-3,
         **recovery_options) -> FullFieldClosedOrbit:
@@ -1779,7 +1779,7 @@ def recover_ffag_closed_orbit(
     if not isinstance(spec, FFAGSoftEdgeCellSpec):
         raise TypeError("spec must be an FFAGSoftEdgeCellSpec")
     energy = float(kinetic_energy_mev)
-    reference = (build_ffag_cell_reference(
+    reference = (BuildFFAGCellReference(
         spec, energy, n_segments=max(64, int(n_segments)))
         if initial_reference is None else initial_reference)
     if isinstance(reference, FFAGCellReference):
@@ -1791,7 +1791,7 @@ def recover_ffag_closed_orbit(
         radius = None
         alpha = None
     elif isinstance(reference, FullFieldClosedOrbit):
-        rigidity = magnetic_rigidity_from_kinetic_energy(energy)
+        rigidity = MagneticRigidityFromKineticEnergy(energy)
         if (abs(reference.magnetic_rigidity_tm - rigidity)
                 > 1.0e-10 * max(1.0, rigidity)):
             raise ValueError("initial full-field orbit rigidity does not match")
@@ -1811,7 +1811,7 @@ def recover_ffag_closed_orbit(
             entrance_tangent @ radial_0, entrance_tangent @ tangent_0))
     recovery_options.setdefault(
         "max_path_length_m", 2.5 * spec.cell_length_m)
-    return recover_periodic_planar_closed_orbit(
+    return RecoverPeriodicPlanarClosedOrbit(
         field, magnetic_rigidity=rigidity,
         cell_angle_rad=spec.cell_bend_angle_rad,
         initial_radius_m=radius,
@@ -1820,18 +1820,18 @@ def recover_ffag_closed_orbit(
         **recovery_options)
 
 
-def recover_ffag_closed_orbit_native(
+def RecoverFFAGClosedOrbitNative(
         field, spec: FFAGSoftEdgeCellSpec, kinetic_energy_mev, *,
         iron_evaluator=None, iron_scale=0.0, iron_algorithm="auto",
         radia_object=-1,
         mirror_z=False, constant_field_t=(0.0, 0.0, 0.0),
         initial_reference=None, n_segments=128, gradient_offset=1.0e-3,
         **recovery_options) -> FullFieldClosedOrbit:
-    """Native-tracker counterpart of :func:`recover_ffag_closed_orbit`."""
+    """Native-tracker counterpart of :func:`RecoverFFAGClosedOrbit`."""
     if not isinstance(spec, FFAGSoftEdgeCellSpec):
         raise TypeError("spec must be an FFAGSoftEdgeCellSpec")
     energy = float(kinetic_energy_mev)
-    reference = (build_ffag_cell_reference(
+    reference = (BuildFFAGCellReference(
         spec, energy, n_segments=max(64, int(n_segments)))
         if initial_reference is None else initial_reference)
     if isinstance(reference, FFAGCellReference):
@@ -1843,7 +1843,7 @@ def recover_ffag_closed_orbit_native(
         radius = None
         alpha = None
     elif isinstance(reference, FullFieldClosedOrbit):
-        rigidity = magnetic_rigidity_from_kinetic_energy(energy)
+        rigidity = MagneticRigidityFromKineticEnergy(energy)
         if (abs(reference.magnetic_rigidity_tm - rigidity)
                 > 1.0e-10 * max(1.0, rigidity)):
             raise ValueError("initial full-field orbit rigidity does not match")
@@ -1863,7 +1863,7 @@ def recover_ffag_closed_orbit_native(
             entrance_tangent @ radial_0, entrance_tangent @ tangent_0))
     recovery_options.setdefault(
         "max_path_length_m", 2.5 * spec.cell_length_m)
-    return recover_periodic_planar_closed_orbit_native(
+    return RecoverPeriodicPlanarClosedOrbitNative(
         field, iron_evaluator=iron_evaluator, iron_scale=iron_scale,
         iron_algorithm=iron_algorithm,
         radia_object=radia_object, mirror_z=mirror_z,
@@ -1875,7 +1875,7 @@ def recover_ffag_closed_orbit_native(
         **recovery_options)
 
 
-def recover_ffag_closed_orbit_family(
+def RecoverFFAGClosedOrbitFamily(
         field, target_family: FFAGCellTargetFamily, *, n_segments=128,
         gradient_offset=1.0e-3, initial_references=None,
         **recovery_options
@@ -1888,14 +1888,14 @@ def recover_ffag_closed_orbit_family(
     if len(references) != len(target_family.references):
         raise ValueError(
             "initial_references must have one seed per target momentum")
-    return tuple(recover_ffag_closed_orbit(
+    return tuple(RecoverFFAGClosedOrbit(
         field, target_family.spec, target.kinetic_energy_mev,
         initial_reference=seed, n_segments=n_segments,
         gradient_offset=gradient_offset, **recovery_options)
         for target, seed in zip(target_family.references, references))
 
 
-def recover_ffag_closed_orbit_family_native(
+def RecoverFFAGClosedOrbitFamilyNative(
         field, target_family: FFAGCellTargetFamily, *,
         iron_evaluator=None, iron_scale=0.0, iron_algorithm="auto",
         radia_object=-1,
@@ -1911,7 +1911,7 @@ def recover_ffag_closed_orbit_family_native(
     if len(references) != len(target_family.references):
         raise ValueError(
             "initial_references must have one seed per target momentum")
-    return tuple(recover_ffag_closed_orbit_native(
+    return tuple(RecoverFFAGClosedOrbitNative(
         field, target_family.spec, target.kinetic_energy_mev,
         iron_evaluator=iron_evaluator, iron_scale=iron_scale,
         iron_algorithm=iron_algorithm,
@@ -2085,7 +2085,7 @@ class FFAGFixedOrbitHDivMMMTopologyResult:
             np.max(self.transfer_matrix_max_band_ratios)))
 
 
-def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+def OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         target_family: (FFAGCellTargetFamily
                         | FFAGFixedDesignOrbitTargetFamily), *, source,
         charge_gram, fes, inv_chi, active_elements, element_volumes,
@@ -2170,7 +2170,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
         raise TypeError("the fixed-design-orbit loop owns exact_state_cache")
 
     objective = target_family.objective
-    source_rhs = source.assemble_hdiv_rhs(fes)
+    source_rhs = source.AssembleHDivRightHandSide(fes)
     rhs = scale * source_rhs
     solve_tolerance = float(generation_options.get(
         "solve_tolerance", 1.0e-9))
@@ -2202,7 +2202,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
         required = []
         bands = []
         for target in objective.objectives:
-            response = sample_planar_orbit_field_response(
+            response = SamplePlanarOrbitFieldResponse(
                 total_field, target.orbit,
                 gradient_offset=gradient_offset)
             count = len(target.orbit.segment_lengths)
@@ -2224,9 +2224,9 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
         rhs = scale * source_rhs
         state *= calibration
 
-    response_matrix = build_multi_orbit_field_response_matrix(
+    response_matrix = BuildMultiOrbitFieldResponseMatrix(
         charge_gram, objective, gradient_offset=gradient_offset)
-    incident = scale * source.incident_orbit_field_response(
+    incident = scale * source.IncidentOrbitFieldResponse(
         objective, gradient_offset=gradient_offset)
     optics_history = []
     map_trust_history = []
@@ -2244,7 +2244,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
              - objective.response_target) / objective.response_band)))
         if initial_max_band_ratio is None:
             initial_max_band_ratio = current_ratio
-        field_correction = solve_transfer_matrix_field_correction(
+        field_correction = SolveTransferMatrixFieldCorrection(
             objective, current_raw_field,
             field_basis=field_inverse_basis,
             relative_tolerance=field_inverse_relative_tolerance,
@@ -2266,7 +2266,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
                     trial_fraction,
                     trial_fraction if requested_maximum is None else
                     float(requested_maximum))
-            last_attempt = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+            last_attempt = OptimizeHDivMMMMagnetFromTransferMatrices(
                 objective.orbits, objective.target_matrices,
                 transfer_matrix_band=objective.transfer_matrix_band,
                 bend_field_band=objective.bend_field_band,
@@ -2343,7 +2343,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
             oracle_options["exact_beam_depth"] = oracle_beam_depth
             oracle_options["graph_front_proposal_limit"] = (
                 oracle_graph_limit)
-            last_attempt = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+            last_attempt = OptimizeHDivMMMMagnetFromTransferMatrices(
                 objective.orbits, objective.target_matrices,
                 transfer_matrix_band=objective.transfer_matrix_band,
                 bend_field_band=objective.bend_field_band,
@@ -2404,7 +2404,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
         # This fallback performs one exact active solve only on that failure
         # path; it never returns the last rejected topology as the design.
         baseline_options = dict(generation_options)
-        accepted_result = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+        accepted_result = OptimizeHDivMMMMagnetFromTransferMatrices(
             objective.orbits, objective.target_matrices,
             transfer_matrix_band=objective.transfer_matrix_band,
             bend_field_band=objective.bend_field_band,
@@ -2432,7 +2432,7 @@ def optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
         float(initial_max_band_ratio), tuple(map_trust_history))
 
 
-def optimize_ffag_hdiv_mmm_from_design_orbits(
+def OptimizeFFAGHDivMMMFromDesignOrbits(
         design_orbits, target_transfer_matrices, *,
         transfer_matrix_band=1.0e-3, bend_field_band=1.0e-3,
         response_entries=None, controlled_components=None,
@@ -2448,11 +2448,11 @@ def optimize_ffag_hdiv_mmm_from_design_orbits(
     observables while the complete caller-supplied map remains subject to the
     symplectic input gate.
     The numerical path delegates to
-    :func:`optimize_ffag_hdiv_mmm_from_fixed_design_orbits`, preserving its
+    :func:`OptimizeFFAGHDivMMMFromFixedDesignOrbits`, preserving its
     analytic field-to-map AD, ACA--QR--TSVD material inverse, exact active-set
     re-solves, and caller-owned ``ngsolve.TaskManager`` contract.
     """
-    target_family = build_ffag_fixed_design_orbit_target_family(
+    target_family = BuildFFAGFixedDesignOrbitTargetFamily(
         design_orbits, target_transfer_matrices,
         transfer_matrix_band=transfer_matrix_band,
         bend_field_band=bend_field_band,
@@ -2461,11 +2461,11 @@ def optimize_ffag_hdiv_mmm_from_design_orbits(
         require_symplectic=require_symplectic,
         symplectic_tolerance=symplectic_tolerance,
         curvature_sign=curvature_sign)
-    return optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+    return OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         target_family, **optimization_options)
 
 
-def optimize_ffag_hdiv_mmm_from_transfer_matrices(
+def OptimizeFFAGHDivMMMFromTransferMatrices(
         target_family: FFAGCellTargetFamily, *, source,
         charge_gram, fes, inv_chi, active_elements, element_volumes,
         volume_max, gradient_offset=1.0e-3, source_scale=1.0,
@@ -2541,7 +2541,7 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
     recovery = {} if recovery_options is None else dict(recovery_options)
     recovery.setdefault("response_entries", target_family.objective.response_entries)
 
-    source_rhs = source.assemble_hdiv_rhs(fes)
+    source_rhs = source.AssembleHDivRightHandSide(fes)
     rhs = source_scale * source_rhs
     zero_response = np.zeros((1, int(fes.ndof)))
     state = solve_hdiv_mmm_active_elements(
@@ -2568,7 +2568,7 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
         for reference, target in zip(
                 target_family.references,
                 target_family.objective.objectives):
-            response = sample_planar_orbit_field_response(
+            response = SamplePlanarOrbitFieldResponse(
                 total_field, reference.orbit,
                 gradient_offset=gradient_offset)
             count = len(reference.orbit.segment_lengths)
@@ -2592,7 +2592,7 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
         total_field = CoilHDivTotalField(
             source, charge_gram, state, source_scale=source_scale,
             hdiv_order=hdiv_order)
-    recovered = recover_ffag_closed_orbit_family(
+    recovered = RecoverFFAGClosedOrbitFamily(
         total_field, target_family, n_segments=segment_count,
         gradient_offset=gradient_offset, **recovery)
     field_ratios, matrix_ratios = _realized_ffag_band_ratios(
@@ -2612,14 +2612,14 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
             target_family.objective.bend_field_band,
             target_family.objective.response_entries,
             target_family.objective.curvature_sign)
-        response_matrix = build_multi_orbit_field_response_matrix(
+        response_matrix = BuildMultiOrbitFieldResponseMatrix(
             charge_gram, dynamic_objective,
             gradient_offset=gradient_offset)
-        incident = source_scale * source.incident_orbit_field_response(
+        incident = source_scale * source.IncidentOrbitFieldResponse(
             dynamic_objective, gradient_offset=gradient_offset)
         current_raw_field = np.asarray(
             response_matrix @ state + incident, dtype=float)
-        field_correction = solve_transfer_matrix_field_correction(
+        field_correction = SolveTransferMatrixFieldCorrection(
             dynamic_objective, current_raw_field,
             field_basis=field_inverse_basis,
             relative_tolerance=field_inverse_relative_tolerance,
@@ -2641,7 +2641,7 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
         trial_fraction = move_fraction
         trial_reason = "no improving full-field update"
         for _ in range(trial_count):
-            attempted_result = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+            attempted_result = OptimizeHDivMMMMagnetFromTransferMatrices(
                 dynamic_objective.orbits,
                 dynamic_objective.target_matrices,
                 transfer_matrix_band=dynamic_objective.transfer_matrix_band,
@@ -2672,7 +2672,7 @@ def optimize_ffag_hdiv_mmm_from_transfer_matrices(
                 source, charge_gram, attempted_result.generation.state,
                 source_scale=candidate_source_scale, hdiv_order=hdiv_order)
             try:
-                candidate_recovered = recover_ffag_closed_orbit_family(
+                candidate_recovered = RecoverFFAGClosedOrbitFamily(
                     candidate_field, target_family, n_segments=segment_count,
                     gradient_offset=gradient_offset,
                     initial_references=recovered, **recovery)
@@ -2756,23 +2756,23 @@ __all__ = [
     "ReclosedOrbitShapeJacobian",
     "GEV_C_PER_TESLA_METRE",
     "PROTON_REST_ENERGY_MEV",
-    "build_ffag_cell_reference",
-    "build_ffag_cell_target_family",
-    "build_ffag_cyclic_density_map",
-    "build_ffag_fixed_design_orbit_target_family",
+    "BuildFFAGCellReference",
+    "BuildFFAGCellTargetFamily",
+    "BuildFFAGCyclicDensityMap",
+    "BuildFFAGFixedDesignOrbitTargetFamily",
     "enge_fringe_integrals",
-    "differentiate_recovered_planar_orbit_shape_native",
-    "identify_ffag_cyclic_sector_vertices",
-    "magnetic_rigidity_from_kinetic_energy",
-    "optimize_ffag_hdiv_mmm_from_fixed_design_orbits",
-    "optimize_ffag_hdiv_mmm_from_design_orbits",
-    "optimize_ffag_hdiv_mmm_from_transfer_matrices",
-    "recover_ffag_closed_orbit",
-    "recover_ffag_closed_orbit_family",
-    "recover_ffag_closed_orbit_family_native",
-    "recover_ffag_closed_orbit_native",
-    "recover_periodic_planar_closed_orbit",
-    "recover_periodic_planar_closed_orbit_native",
-    "sample_planar_orbit_field_response",
-    "validate_ffag_cyclic_sector_contract",
+    "DifferentiateRecoveredPlanarOrbitShapeNative",
+    "IdentifyFFAGCyclicSectorVertices",
+    "MagneticRigidityFromKineticEnergy",
+    "OptimizeFFAGHDivMMMFromFixedDesignOrbits",
+    "OptimizeFFAGHDivMMMFromDesignOrbits",
+    "OptimizeFFAGHDivMMMFromTransferMatrices",
+    "RecoverFFAGClosedOrbit",
+    "RecoverFFAGClosedOrbitFamily",
+    "RecoverFFAGClosedOrbitFamilyNative",
+    "RecoverFFAGClosedOrbitNative",
+    "RecoverPeriodicPlanarClosedOrbit",
+    "RecoverPeriodicPlanarClosedOrbitNative",
+    "SamplePlanarOrbitFieldResponse",
+    "ValidateFFAGCyclicSectorContract",
 ]

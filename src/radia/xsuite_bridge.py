@@ -145,7 +145,7 @@ def _first_box_exit_events(
     return events
 
 
-def track_magnetic_fieldmap(
+def TrackMagneticFieldmap(
     particles: Any,
     fieldmap_callable: FieldMap,
     *,
@@ -197,7 +197,7 @@ def track_magnetic_fieldmap(
     }
 
 
-def radia_magnetic_fieldmap(
+def RadiaMagneticFieldmap(
     radia_object: int,
     evaluator: FieldEvaluator | None = None,
 ) -> RadiaBatchFieldMap:

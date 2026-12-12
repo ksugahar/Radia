@@ -3,13 +3,13 @@ import pytest
 
 from radia.accelerator_abe_topopt import (
     ExactSectionEvaluation,
-    bin_element_fill_to_interface_height,
-    blended_interface_displacement,
-    compose_specification_fill_response,
-    contract_hdiv_element_fill_response,
-    measured_element_fill_patterns,
-    optimize_abe_section_contour,
-    solve_abe_element_fill_plan,
+    BinElementFillToInterfaceHeight,
+    BlendedInterfaceDisplacement,
+    ComposeSpecificationFillResponse,
+    ContractHDivElementFillResponse,
+    MeasuredElementFillPatterns,
+    OptimizeAbeSectionContour,
+    SolveAbeElementFillPlan,
 )
 
 
@@ -21,17 +21,17 @@ def test_measured_fill_patterns_require_explicit_local_dof_compatibility():
                           [1.1, 0.0, 0.0]])
     active = np.array([True, True, False])
     with pytest.raises(ValueError, match="pattern_transfer"):
-        measured_element_fill_patterns(
+        MeasuredElementFillPatterns(
             state, blocks, centroids, active, [1, 2])
 
-    elements, patterns = measured_element_fill_patterns(
+    elements, patterns = MeasuredElementFillPatterns(
         state, blocks, centroids, active, [1, 2],
         assume_compatible_local_dofs=True)
     assert elements.tolist() == [1, 2]
     np.testing.assert_allclose(patterns[0], [3.0, 4.0])
     np.testing.assert_allclose(patterns[1], [3.0, 4.0])
 
-    _, transferred = measured_element_fill_patterns(
+    _, transferred = MeasuredElementFillPatterns(
         state, blocks, centroids, active, [2],
         pattern_transfer=lambda source, target, values: -values)
     np.testing.assert_allclose(transferred[0], [-3.0, -4.0])
@@ -41,7 +41,7 @@ def test_hdiv_rows_contract_to_one_column_per_element():
     rows = np.array([[1.0, 2.0, 3.0, 4.0],
                      [4.0, 3.0, 2.0, 1.0]])
     blocks = (np.array([0, 1]), np.array([2, 3]))
-    response = contract_hdiv_element_fill_response(
+    response = ContractHDivElementFillResponse(
         rows, blocks, [0, 1], ([2.0, -1.0], [0.5, 2.0]))
     expected = np.column_stack((
         rows[:, :2] @ np.array([2.0, -1.0]),
@@ -51,7 +51,7 @@ def test_hdiv_rows_contract_to_one_column_per_element():
     assert response.flags.c_contiguous
 
     jacobian = np.array([[1.0, 2.0], [-1.0, 0.5], [3.0, -2.0]])
-    composed = compose_specification_fill_response(
+    composed = ComposeSpecificationFillResponse(
         jacobian, response, specification_rows=[0, 2])
     np.testing.assert_allclose(composed, jacobian[[0, 2]] @ response)
     assert composed.flags.c_contiguous
@@ -59,7 +59,7 @@ def test_hdiv_rows_contract_to_one_column_per_element():
 
 def test_abe_element_fill_plan_uses_signed_capacity_and_reports_volume():
     response = np.array([[1.0, 1.0], [1.0, -1.0]])
-    plan = solve_abe_element_fill_plan(
+    plan = SolveAbeElementFillPlan(
         response, [0.75, 1.25], material_active=[False, True],
         element_volumes=[2.0, 3.0], element_ids=[7, 9],
         field_response=np.array([[2.0, 3.0]]),
@@ -77,7 +77,7 @@ def test_abe_element_fill_plan_uses_signed_capacity_and_reports_volume():
 
 
 def test_binned_fill_to_height_is_volume_conservative_and_interpolable():
-    field = bin_element_fill_to_interface_height(
+    field = BinElementFillToInterfaceHeight(
         [0.5, -0.25], [2.0, 4.0], [0.5, 1.5], [0.5, 0.5],
         [0.0, 1.0, 2.0], [0.0, 1.0], [[2.0], [4.0]])
     np.testing.assert_allclose(field.signed_volume[:, 0], [1.0, -1.0])
@@ -91,7 +91,7 @@ def test_binned_fill_to_height_is_volume_conservative_and_interpolable():
 
 def test_blended_interface_displacement_preserves_fixed_surfaces():
     normal = np.array([0.0, 0.5, 1.0, 2.0, 3.0, 4.0])
-    displacement = blended_interface_displacement(
+    displacement = BlendedInterfaceDisplacement(
         normal, 1.0, 0.0, 3.0, 2.0)
     np.testing.assert_allclose(displacement, [0.0, 1.0, 2.0, 1.0, 0.0, 0.0])
 
@@ -103,7 +103,7 @@ def test_abe_contour_outer_loop_relinearizes_after_complete_solve():
     def evaluate(fill):
         return ExactSectionEvaluation(np.array([0.8 * fill[0]]), fill.copy())
 
-    result = optimize_abe_section_contour(
+    result = OptimizeAbeSectionContour(
         np.array([[1.0]]), target_specification=[0.6],
         response_band=[1.0e-5],
         initial_evaluation=ExactSectionEvaluation(np.array([0.0])),
@@ -122,7 +122,7 @@ def test_abe_contour_outer_loop_relinearizes_after_complete_solve():
 
 
 def test_abe_contour_guard_rejects_invalid_exact_states_and_backtracks():
-    result = optimize_abe_section_contour(
+    result = OptimizeAbeSectionContour(
         np.array([[1.0]]), target_specification=[0.8],
         response_band=[1.0e-3],
         initial_evaluation=ExactSectionEvaluation(np.array([0.0])),

@@ -80,7 +80,7 @@ MATLAB receives numeric or value-type contracts at the boundary:
 
 - `ngsolve.space_info` for H1, HCurl, and HDiv space dimensions
 - `ngsolve.matrix_dump` for assembled sparse matrices and metadata
-- `ngsolve.coefficient_function.*` for native coefficient-expression handles
+- `ngsolve.CoefficientFunction.*` for native coefficient-expression handles
   and mapped physical-point evaluation
 - `ngsolve.grid_function.*` for native GridFunction handles, DoF vectors,
   interpolation, and GridFunction-to-CoefficientFunction views
@@ -141,7 +141,7 @@ The canonical MATLAB names mirror the snake_case MEX/Python names:
 |---|---|
 | `radia.ngsolve.space_info` | `ngsolve.space_info` |
 | `radia.ngsolve.matrix_dump` | `ngsolve.matrix_dump` |
-| `radia.ngsolve.CoefficientFunction` | `ngsolve.coefficient_function.*` |
+| `radia.ngsolve.CoefficientFunction` | `ngsolve.CoefficientFunction.*` |
 | `radia.ngsolve.GridFunction` | `ngsolve.grid_function.*` |
 | `radia.ngsolve.Vector` | `ngsolve.grid_function.vector_handle` + `ngsolve.vector.*` |
 | `radia.ngsolve.Mesh` | `ngsolve.mesh.*` |

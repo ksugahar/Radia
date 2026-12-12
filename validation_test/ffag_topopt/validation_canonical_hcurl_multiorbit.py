@@ -53,13 +53,13 @@ from radia import _radia_pybind as _native
 from radia import vim
 from radia.accelerator_lie_topopt import (
     _fourth_order_lie_map_from_vector_potential_polynomials,
-    apply_dragt_finn_map,
+    ApplyDragtFinnMap,
 )
 from radia.accelerator_magnet_topopt import PlanarDesignOrbit
 from radia.vim import _field_batch as _vim_field_batch
 from radia.beam_canonical_hcurl import (
     CanonicalHCurlChain,
-    graded_breaks,
+    GradedBreaks,
 )
 
 MU0 = 4.0e-7 * np.pi
@@ -206,7 +206,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
         [frame_axes(orbit, sv)[1] for sv in monitor_s])
     by_orbit = np.einsum("ij,ij->i", b_batch(positions), verticals)
     monitor = np.abs(np.gradient(by_orbit, monitor_s))
-    breaks = graded_breaks(monitor_s, monitor, int(options.elements),
+    breaks = GradedBreaks(monitor_s, monitor, int(options.elements),
                            strength=float(options.grade_fringe))
     chain = CanonicalHCurlChain(
         breaks, float(options.half_width), float(options.half_height),
@@ -221,7 +221,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
         int(options.fit_points_per_station), breaks=breaks)
     lap("fit_cloud")
     clock("fit_ls")
-    fit = chain.fit_frame_samples(*fit_cloud)
+    fit = chain.FitFrameSamples(*fit_cloud)
     lap("fit_ls")
     clock("audit")
     audit_cloud = sample_frame_cloud(
@@ -234,7 +234,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
     lap("audit")
 
     clock("lie")
-    Ay, As, lengths, curvatures = chain.lie_element_spoly_arrays(
+    Ay, As, lengths, curvatures = chain.BuildLieElementArcLengthPolynomialArrays(
         degree=int(options.lie_degree))
     lie = _fourth_order_lie_map_from_vector_potential_polynomials(
         Ay, As, lengths, float(options.magnetic_rigidity),
@@ -252,7 +252,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
         [1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3, 0.0, 1.0e-3])
 
     def chain_a_normalized(x_value, y_value, s_value):
-        return chain.vector_potential_frame(
+        return chain.VectorPotentialFrame(
             np.array([x_value]), np.array([y_value]),
             np.array([s_value]))[0] / rigidity
 
@@ -261,7 +261,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
     canonical_entry[1] += a_entry[0]
     canonical_entry[3] += a_entry[1]
 
-    lie_exit = apply_dragt_finn_map(
+    lie_exit = ApplyDragtFinnMap(
         lie.transfer.factorization, canonical_entry, generator_substeps=8)
     clock("a_rk")
     a_rk_exit, _ = track_chain_a_rk(

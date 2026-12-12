@@ -6,11 +6,11 @@ from radia.accelerator_magnet_topopt import PlanarDesignOrbit
 from radia.accelerator_taylor_topopt import (
     THIRD_ORDER_MULTIPOLE_COMPONENTS,
     PlanarThirdOrderTaylorMapObjective,
-    certify_taylor_map_reachability,
-    optimize_hdiv_mmm_magnet_from_third_order_taylor_map,
-    planar_orbit_cubic_multipole_observations,
-    run_third_order_taylor_material_inverse_pipeline,
-    third_order_taylor_map_from_multipoles,
+    CertifyTaylorMapReachability,
+    OptimizeHDivMMMMagnetFromThirdOrderTaylorMap,
+    PlanarOrbitCubicMultipoleObservations,
+    RunThirdOrderTaylorMaterialInversePipeline,
+    ThirdOrderTaylorMapFromMultipoles,
 )
 
 
@@ -24,7 +24,7 @@ def _straight_orbit(length=0.08, rigidity=3.0):
 
 
 def _skew_octupole_objective(orbit, wanted):
-    target = third_order_taylor_map_from_multipoles(
+    target = ThirdOrderTaylorMapFromMultipoles(
         wanted,
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
@@ -48,7 +48,7 @@ def _skew_octupole_objective(orbit, wanted):
 
 def test_nine_point_harmonic_rows_recover_octupoles_too():
     orbit = _straight_orbit()
-    points, weights = planar_orbit_cubic_multipole_observations(
+    points, weights = PlanarOrbitCubicMultipoleObservations(
         orbit, sample_radius=0.01
     )
     coefficients = np.array([0.2, 1.1, -0.4, 2.3, 0.7, -4.2, 1.6])
@@ -73,7 +73,7 @@ def test_nine_point_harmonic_rows_recover_octupoles_too():
 
 def test_third_order_R_T_U_forward_ad_matches_centered_difference():
     raw = np.array([0.2, 1.0, 0.3, 2.0, 0.7, 4.0, -3.0])
-    differentiated = third_order_taylor_map_from_multipoles(
+    differentiated = ThirdOrderTaylorMapFromMultipoles(
         raw, [0.07], 3.0, maximum_step_m=0.01
     )
 
@@ -95,10 +95,10 @@ def test_third_order_R_T_U_forward_ad_matches_centered_difference():
         step = 1.0e-6 * max(1.0, abs(raw[parameter]))
         direction = np.zeros_like(raw)
         direction[parameter] = step
-        plus = third_order_taylor_map_from_multipoles(
+        plus = ThirdOrderTaylorMapFromMultipoles(
             raw + direction, [0.07], 3.0, maximum_step_m=0.01
         )
-        minus = third_order_taylor_map_from_multipoles(
+        minus = ThirdOrderTaylorMapFromMultipoles(
             raw - direction, [0.07], 3.0, maximum_step_m=0.01
         )
         np.testing.assert_allclose(
@@ -123,7 +123,7 @@ def test_third_order_R_T_U_forward_ad_matches_centered_difference():
 
 def test_sextupole_cascade_generates_delta_free_cubic_map_term():
     sextupole_only = np.array([0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0])
-    transfer = third_order_taylor_map_from_multipoles(
+    transfer = ThirdOrderTaylorMapFromMultipoles(
         sextupole_only, [0.08], 3.0, maximum_step_m=0.01
     )
 
@@ -133,7 +133,7 @@ def test_sextupole_cascade_generates_delta_free_cubic_map_term():
 def test_reachability_certificate_identifies_uncontrollable_sigma_input_term():
     orbit = _straight_orbit()
     current = np.zeros(7)
-    realized = third_order_taylor_map_from_multipoles(
+    realized = ThirdOrderTaylorMapFromMultipoles(
         current, orbit.segment_lengths, orbit.magnetic_rigidity, maximum_step_m=0.01
     )
     target_U = realized.U.copy()
@@ -154,7 +154,7 @@ def test_reachability_certificate_identifies_uncontrollable_sigma_input_term():
         maximum_step_m=0.01,
     )
 
-    certificate = certify_taylor_map_reachability(objective, current)
+    certificate = CertifyTaylorMapReachability(objective, current)
 
     assert not certificate.linearized_reachable
     assert certificate.max_unreachable_band_ratio == 100.0
@@ -171,7 +171,7 @@ def test_third_order_pipeline_selects_skew_octupole_material_column():
         (wanted, np.array([0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0]))
     )
 
-    result = run_third_order_taylor_material_inverse_pipeline(
+    result = RunThirdOrderTaylorMaterialInversePipeline(
         objective,
         current,
         candidate_elements=np.array([10, 11]),
@@ -239,7 +239,7 @@ def test_whole_hex_topology_controls_skew_octupole_U_term():
     objective = _skew_octupole_objective(orbit, wanted)
     volumes = np.asarray(ng.Integrate(1.0, mesh, element_wise=True))
 
-    result = optimize_hdiv_mmm_magnet_from_third_order_taylor_map(
+    result = OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
         objective,
         charge_gram=gram,
         fes=fes,

@@ -18,12 +18,12 @@ from .beam_curvilinear import (
     OrbitGaugeVectorPotential,
     TransverseVectorPotentialData,
     TransverseVectorPotentialPolynomialFit,
-    bishop_rmf_frame,
-    build_curvilinear_beam_mesh,
-    certify_earlytimes_hcurl_vector_potential,
-    fit_transverse_vector_potential_polynomials,
-    project_design_orbit_gauge,
-    sample_transverse_vector_potential,
+    BuildBishopRotationMinimizingFrame,
+    BuildCurvilinearBeamMesh,
+    CertifyEarlytimesHCurlVectorPotential,
+    FitTransverseVectorPotentialPolynomials,
+    ProjectDesignOrbitGauge,
+    SampleTransverseVectorPotential,
 )
 
 # Thin owners of the native C++ tracking objects.  These aliases intentionally
@@ -79,7 +79,7 @@ def _field_representation(value: str) -> str:
     return representation
 
 
-def canonical_body_hamiltonian_jet(
+def CanonicalBodyHamiltonianJet(
     coefficients,
     magnetic_rigidity_t_m: float,
     *,
@@ -124,7 +124,7 @@ def canonical_body_hamiltonian_jet(
     )
 
 
-def propagate_variational_map(
+def PropagateVariationalMap(
     lengths_m,
     A_per_m,
     F2_per_m=None,
@@ -186,7 +186,7 @@ def propagate_variational_map(
     )
 
 
-def propagate_grid_function_linear_map(
+def PropagateGridFunctionLinearMap(
     field,
     lengths_m,
     reference_positions_m,
@@ -227,7 +227,7 @@ def propagate_grid_function_linear_map(
 
     This entry point is deliberately first order.  Its returned ``T`` and
     ``U`` tensors are zero.  Use
-    :func:`propagate_grid_function_multipole_map` for the declared paraxial
+    :func:`PropagateGridFunctionMultipoleMap` for the declared paraxial
     field expansion through ``A/F2/F3`` and region-attributed ``R/T/U``.
     """
     lengths = _real_finite_array(lengths_m, "lengths_m")
@@ -285,7 +285,7 @@ def propagate_grid_function_linear_map(
     )
 
 
-def propagate_grid_function_multipole_map(
+def PropagateGridFunctionMultipoleMap(
     field,
     lengths_m,
     reference_positions_m,
@@ -388,16 +388,16 @@ def propagate_grid_function_multipole_map(
     )
 
 
-def propagate_hcurl_grid_function_linear_map(
+def PropagateHCurlGridFunctionLinearMap(
     vector_potential, *args, **kwargs
 ) -> dict:
     """Build ``R`` from an ``HCurl(order=p)`` vector-potential GridFunction."""
     if "field_representation" in kwargs:
         raise TypeError(
-            "propagate_hcurl_grid_function_linear_map fixes "
+            "PropagateHCurlGridFunctionLinearMap fixes "
             "field_representation to 'hcurl_vector_potential'"
         )
-    return propagate_grid_function_linear_map(
+    return PropagateGridFunctionLinearMap(
         vector_potential,
         *args,
         field_representation="hcurl_vector_potential",
@@ -405,16 +405,16 @@ def propagate_hcurl_grid_function_linear_map(
     )
 
 
-def propagate_hcurl_grid_function_multipole_map(
+def PropagateHCurlGridFunctionMultipoleMap(
     vector_potential, *args, **kwargs
 ) -> dict:
     """Build ``R/T/U`` from native ``curl(A)`` of an HCurl GridFunction."""
     if "field_representation" in kwargs:
         raise TypeError(
-            "propagate_hcurl_grid_function_multipole_map fixes "
+            "PropagateHCurlGridFunctionMultipoleMap fixes "
             "field_representation to 'hcurl_vector_potential'"
         )
-    return propagate_grid_function_multipole_map(
+    return PropagateGridFunctionMultipoleMap(
         vector_potential,
         *args,
         field_representation="hcurl_vector_potential",
@@ -450,16 +450,16 @@ __all__ = [
     "TransverseVectorPotentialPolynomialFit",
     "UniformField",
     "ZeroField",
-    "bishop_rmf_frame",
-    "build_curvilinear_beam_mesh",
-    "canonical_body_hamiltonian_jet",
-    "certify_earlytimes_hcurl_vector_potential",
-    "fit_transverse_vector_potential_polynomials",
-    "project_design_orbit_gauge",
-    "propagate_grid_function_linear_map",
-    "propagate_grid_function_multipole_map",
-    "propagate_hcurl_grid_function_linear_map",
-    "propagate_hcurl_grid_function_multipole_map",
-    "propagate_variational_map",
-    "sample_transverse_vector_potential",
+    "BuildBishopRotationMinimizingFrame",
+    "BuildCurvilinearBeamMesh",
+    "CanonicalBodyHamiltonianJet",
+    "CertifyEarlytimesHCurlVectorPotential",
+    "FitTransverseVectorPotentialPolynomials",
+    "ProjectDesignOrbitGauge",
+    "PropagateGridFunctionLinearMap",
+    "PropagateGridFunctionMultipoleMap",
+    "PropagateHCurlGridFunctionLinearMap",
+    "PropagateHCurlGridFunctionMultipoleMap",
+    "PropagateVariationalMap",
+    "SampleTransverseVectorPotential",
 ]

@@ -23,7 +23,7 @@ import numpy as np
 from radia import MU0
 from .isochronous_topopt import (
     CombinedFunctionTransferMap,
-    combined_function_transfer_map_from_field_response,
+    CombinedFunctionTransferMapFromFieldResponse,
 )
 from .topology_optimization import (
     GrowthTopologyReport,
@@ -51,7 +51,7 @@ _STATIC_MAGNET_TRANSFER_COMPONENT_GROUPS = {
 }
 
 
-def static_magnet_transfer_component_entries(component_groups):
+def StaticMagnetTransferComponentEntries(component_groups):
     """Resolve named, physically interpretable transfer-map objectives.
 
     The returned zero-based entries use the static-magnet state ordering
@@ -301,7 +301,7 @@ class PlanarDesignOrbit:
         )
         return result[0] if scalar else result.reshape(np.shape(s_m) + (3,))
 
-    def tangent_at(self, s_m) -> np.ndarray:
+    def TangentAt(self, s_m) -> np.ndarray:
         """Evaluate the unit design-orbit tangent at arc length ``s_m``."""
         scalar, segment, local = self._segment_coordinates(s_m)
         u = np.asarray(local, dtype=float).reshape(-1)
@@ -326,22 +326,22 @@ class PlanarDesignOrbit:
         result = self.signed_curvature[np.asarray(segment, dtype=np.int64)]
         return float(result) if scalar else np.asarray(result, dtype=float)
 
-    def frame_at(self, s_m) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def FrameAt(self, s_m) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return right-handed ``(x, y, s)`` axes in global xyz.
 
         ``x = bend_axis x tangent`` and ``y = bend_axis``; positive ``h``
         bends toward ``-x``.
         """
-        tangent = self.tangent_at(s_m)
+        tangent = self.TangentAt(s_m)
         horizontal = np.cross(self.bend_axis, tangent)
         horizontal /= np.linalg.norm(horizontal, axis=-1, keepdims=True)
         vertical = np.broadcast_to(self.bend_axis, np.shape(horizontal)).copy()
         return horizontal, vertical, tangent
 
-    def local_to_global(self, s_m, x_m=0.0, y_m=0.0) -> np.ndarray:
+    def LocalToGlobal(self, s_m, x_m=0.0, y_m=0.0) -> np.ndarray:
         """Map planar moving-frame coordinates ``(s,x,y)`` to global xyz."""
         position = self.position_at(s_m)
-        horizontal, vertical, _ = self.frame_at(s_m)
+        horizontal, vertical, _ = self.FrameAt(s_m)
         x = np.asarray(x_m, dtype=float)
         y = np.asarray(y_m, dtype=float)
         if not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
@@ -349,7 +349,7 @@ class PlanarDesignOrbit:
         return position + x[..., None] * horizontal + y[..., None] * vertical
 
 
-def planar_orbit_field_observations(
+def PlanarOrbitFieldObservations(
         orbit: PlanarDesignOrbit, *, gradient_offset) -> tuple[np.ndarray,
                                                                np.ndarray]:
     """Return points and vector weights for orbit ``B``/normal-gradient rows.
@@ -357,7 +357,7 @@ def planar_orbit_field_observations(
     Each dipole row samples ``B_y = B.bend_axis`` at a segment midpoint.
     Each gradient row applies a centered physical-space stencil ``dB_y/dx``
     along the frame axis ``x = bend_axis x tangent`` of
-    :meth:`PlanarDesignOrbit.frame_at`.  This stencil defines the field
+    :meth:`PlanarDesignOrbit.FrameAt`.  This stencil defines the field
     observable only; topology derivatives still come from analytic HDiv-MMM
     Schur contractions.
     """
@@ -384,7 +384,7 @@ def planar_orbit_field_observations(
     return np.ascontiguousarray(points), np.ascontiguousarray(weights)
 
 
-def build_planar_orbit_field_response_matrix(
+def BuildPlanarOrbitFieldResponseMatrix(
         charge_gram, orbit: PlanarDesignOrbit, *, gradient_offset,
         field_scale=MU0) -> np.ndarray:
     """Build exact native HDiv observation rows at the prescribed orbit.
@@ -400,7 +400,7 @@ def build_planar_orbit_field_response_matrix(
     scale = float(field_scale)
     if not np.isfinite(scale) or scale == 0.0:
         raise ValueError("field_scale must be finite and nonzero")
-    points, weights = planar_orbit_field_observations(
+    points, weights = PlanarOrbitFieldObservations(
         orbit, gradient_offset=gradient_offset)
     rows = scale*np.asarray(native(points, weights), dtype=float)
     if (rows.ndim != 2 or rows.shape[0] != 2*len(orbit.segment_lengths)
@@ -491,12 +491,12 @@ class MeasuredMedianPlaneFieldTarget:
     def observation_points_m(self) -> np.ndarray:
         s, x = np.meshgrid(self.s_m, self.x_m, indexing="ij")
         return np.ascontiguousarray(
-            self.orbit.local_to_global(s.reshape(-1), x.reshape(-1), 0.0)
+            self.orbit.LocalToGlobal(s.reshape(-1), x.reshape(-1), 0.0)
         )
 
     @property
     def observation_weights(self) -> np.ndarray:
-        horizontal, vertical, tangent = self.orbit.frame_at(self.s_m)
+        horizontal, vertical, tangent = self.orbit.FrameAt(self.s_m)
         local_basis = np.stack((horizontal, vertical, tangent), axis=1)
         point_basis = np.repeat(local_basis, len(self.x_m), axis=0)
         indices = self.component_indices
@@ -522,7 +522,7 @@ class MeasuredMedianPlaneFieldTarget:
         return int(self.response_target.size)
 
 
-def build_measured_median_plane_field_response_matrix(
+def BuildMeasuredMedianPlaneFieldResponseMatrix(
     charge_gram,
     target: MeasuredMedianPlaneFieldTarget,
     *,
@@ -554,7 +554,7 @@ def build_measured_median_plane_field_response_matrix(
     return np.ascontiguousarray(rows)
 
 
-def static_magnet_symplectic_residual(matrix) -> float:
+def StaticMagnetSymplecticResidual(matrix) -> float:
     """Infinity-norm residual for the static-magnet coordinate convention."""
     value = _finite_array(
         matrix, shape=(6, 6), name="transfer matrix")
@@ -653,7 +653,7 @@ class PlanarTransferMatrixObjective:
             for row, column in self.response_entries])
         return np.r_[self.bend_field_band, matrix_values]
 
-    def evaluate_transfer_map(
+    def EvaluateTransferMap(
             self, field_response, *, field_response_jacobian=None
             ) -> CombinedFunctionTransferMap:
         values = _finite_array(field_response, name="field response").reshape(-1)
@@ -661,7 +661,7 @@ class PlanarTransferMatrixObjective:
             raise ValueError(
                 "field response must contain B and normal-gradient rows for "
                 "every design-orbit segment")
-        return combined_function_transfer_map_from_field_response(
+        return CombinedFunctionTransferMapFromFieldResponse(
             values, self.orbit.segment_lengths,
             self.orbit.magnetic_rigidity,
             field_response_jacobian=field_response_jacobian,
@@ -671,13 +671,13 @@ class PlanarTransferMatrixObjective:
     def transform(self, field_response) -> np.ndarray:
         values = np.asarray(field_response, dtype=float).reshape(-1)
         count = len(self.orbit.segment_lengths)
-        transfer = self.evaluate_transfer_map(values)
+        transfer = self.EvaluateTransferMap(values)
         return np.r_[values[:count], transfer.response]
 
     def transform_jacobian(self, field_response) -> np.ndarray:
         values = np.asarray(field_response, dtype=float).reshape(-1)
         identity = np.eye(self.raw_field_response_size)
-        transfer = self.evaluate_transfer_map(
+        transfer = self.EvaluateTransferMap(
             values, field_response_jacobian=identity)
         count = len(self.orbit.segment_lengths)
         return np.vstack((identity[:count], transfer.response_jacobian))
@@ -917,7 +917,7 @@ class MultiMomentumTransferMatrixObjective:
         return np.concatenate([
             objective.response_band for objective in self.objectives])
 
-    def split_raw_response(self, field_response) -> tuple[np.ndarray, ...]:
+    def SplitRawResponse(self, field_response) -> tuple[np.ndarray, ...]:
         values = _finite_array(
             field_response, name="multi-momentum field response").reshape(-1)
         if values.shape != (self.raw_field_response_size,):
@@ -932,10 +932,10 @@ class MultiMomentumTransferMatrixObjective:
         return np.concatenate([
             objective.transform(values)
             for objective, values in zip(
-                self.objectives, self.split_raw_response(field_response))])
+                self.objectives, self.SplitRawResponse(field_response))])
 
     def transform_jacobian(self, field_response) -> np.ndarray:
-        values = self.split_raw_response(field_response)
+        values = self.SplitRawResponse(field_response)
         blocks = [objective.transform_jacobian(value)
                   for objective, value in zip(self.objectives, values)]
         rows = sum(block.shape[0] for block in blocks)
@@ -950,7 +950,7 @@ class MultiMomentumTransferMatrixObjective:
         return jacobian
 
 
-def differentiate_transfer_matrix_field_response(
+def DifferentiateTransferMatrixFieldResponse(
         objective, current_field_response, *, field_basis=None
         ) -> TransferMatrixAutomaticDifferentiation:
     """Differentiate sampled field -> selected optics response by AD.
@@ -1004,7 +1004,7 @@ def differentiate_transfer_matrix_field_response(
             jacobian @ basis, dtype=float))
 
 
-def solve_transfer_matrix_field_correction(
+def SolveTransferMatrixFieldCorrection(
         objective, current_field_response, *, field_basis=None,
         relative_tolerance=1.0e-3, maximum_step_scale=1.0,
         line_search_steps=8) -> TransferMatrixFieldCorrection:
@@ -1044,7 +1044,7 @@ def solve_transfer_matrix_field_correction(
         raise ValueError(
             "field response and positive design-response bands must match "
             "the transfer-matrix objective")
-    automatic = differentiate_transfer_matrix_field_response(
+    automatic = DifferentiateTransferMatrixFieldResponse(
         objective, current, field_basis=field_basis)
     basis = automatic.field_basis
     tolerance = float(relative_tolerance)
@@ -1202,7 +1202,7 @@ def solve_transfer_matrix_field_correction(
         field_to_design_jacobian=automatic.full_jacobian.copy())
 
 
-def run_transfer_matrix_material_inverse_pipeline(
+def RunTransferMatrixMaterialInversePipeline(
         objective, current_field_response, *, candidate_elements,
         candidate_field_response_delta, candidate_volumes, volume_budget,
         field_basis=None, field_inverse_relative_tolerance=1.0e-3,
@@ -1241,9 +1241,9 @@ def run_transfer_matrix_material_inverse_pipeline(
             "MultiMomentumTransferMatrixObjective")
     current = _finite_array(
         current_field_response, name="current_field_response").reshape(-1)
-    automatic = differentiate_transfer_matrix_field_response(
+    automatic = DifferentiateTransferMatrixFieldResponse(
         objective, current, field_basis=field_basis)
-    correction = solve_transfer_matrix_field_correction(
+    correction = SolveTransferMatrixFieldCorrection(
         objective, current, field_basis=automatic.field_basis,
         relative_tolerance=field_inverse_relative_tolerance,
         maximum_step_scale=field_inverse_maximum_step_scale,
@@ -1255,12 +1255,12 @@ def run_transfer_matrix_material_inverse_pipeline(
         targets = objective.target_matrix[None, :, :]
         matrix_bands = objective.transfer_matrix_band[None, :, :]
     else:
-        raw_by_objective = objective.split_raw_response(current)
+        raw_by_objective = objective.SplitRawResponse(current)
         objectives = objective.objectives
         targets = objective.target_matrices
         matrix_bands = objective.transfer_matrix_band
     realized = np.asarray([
-        item.evaluate_transfer_map(raw).matrix
+        item.EvaluateTransferMap(raw).matrix
         for item, raw in zip(objectives, raw_by_objective)], dtype=float)
     difference = np.asarray(targets - realized, dtype=float)
     normalized_difference = difference / matrix_bands
@@ -1296,7 +1296,7 @@ def run_transfer_matrix_material_inverse_pipeline(
         material_selection=selection)
 
 
-def build_multi_orbit_field_response_matrix(
+def BuildMultiOrbitFieldResponseMatrix(
         charge_gram, objective: MultiMomentumTransferMatrixObjective, *,
         gradient_offset, field_scale=MU0) -> np.ndarray:
     """Build native HDiv rows for every momentum-indexed orbit.
@@ -1316,21 +1316,21 @@ def build_multi_orbit_field_response_matrix(
         if len(offsets) != len(objective.orbits):
             raise ValueError(
                 "gradient_offset must be scalar or have one value per orbit")
-    rows = [build_planar_orbit_field_response_matrix(
+    rows = [BuildPlanarOrbitFieldResponseMatrix(
                 charge_gram, orbit, gradient_offset=offset,
                 field_scale=field_scale)
             for orbit, offset in zip(objective.orbits, offsets)]
     return np.ascontiguousarray(np.vstack(rows))
 
 
-def multi_orbit_field_observations(
+def MultiOrbitFieldObservations(
         objective: MultiMomentumTransferMatrixObjective, *,
         gradient_offset, field_scale=MU0) -> tuple[np.ndarray, np.ndarray]:
     """Materialize the common native observation contract for all orbits.
 
     The returned points have shape ``(n_point,3)`` and the row-major vector
     weights have shape ``(objective.raw_field_response_size,n_point,3)``.
-    Unlike :func:`build_multi_orbit_field_response_matrix`, this deliberately
+    Unlike :func:`BuildMultiOrbitFieldResponseMatrix`, this deliberately
     constructs the zero-padded block tensor required by the native analytic
     configured-field *shape derivative*.  Ordinary field-row assembly should
     keep using the batched builder above to avoid this quadratic workspace.
@@ -1350,7 +1350,7 @@ def multi_orbit_field_observations(
     if not np.isfinite(scale) or scale == 0.0:
         raise ValueError("field_scale must be finite and nonzero")
     batches = tuple(
-        planar_orbit_field_observations(orbit, gradient_offset=offset)
+        PlanarOrbitFieldObservations(orbit, gradient_offset=offset)
         for orbit, offset in zip(objective.orbits, offsets))
     points = np.ascontiguousarray(np.vstack([batch[0] for batch in batches]))
     weights = np.zeros(
@@ -1402,7 +1402,7 @@ class CoilBuilderHDivSource:
         object.__setattr__(self, "segment_groups", tuple(groups))
 
     @classmethod
-    def from_coilbuilders(cls, coils, *, n_arc=80,
+    def FromCoilBuilders(cls, coils, *, n_arc=80,
                           closure_tolerance=1.0e-9):
         """Create the shared source from closed CoilBuilder objects."""
         from .coil_builder import CoilBuilder
@@ -1430,7 +1430,7 @@ class CoilBuilderHDivSource:
     def segment_count(self) -> int:
         return sum(len(segments) for segments, _ in self.segment_groups)
 
-    def cyclic_copies(self, fold, *, alternating=False):
+    def CyclicCopies(self, fold, *, alternating=False):
         """Return exact z-axis rotations of one FFAG-cell source.
 
         The returned source contains the physical coil in every sector,
@@ -1471,7 +1471,7 @@ class CoilBuilderHDivSource:
                                sign*current))
         return type(self)(tuple(groups))
 
-    def h_field(self, points) -> np.ndarray:
+    def EvaluateMagneticField(self, points) -> np.ndarray:
         """Evaluate the source ``H`` field in A/m at one or many points."""
         from .biot_savart import h_segments_batch
 
@@ -1487,9 +1487,9 @@ class CoilBuilderHDivSource:
 
     def b_field(self, points) -> np.ndarray:
         """Evaluate the source magnetic flux density in tesla."""
-        return MU0 * self.h_field(points)
+        return MU0 * self.EvaluateMagneticField(points)
 
-    def to_radia_object(self, *, closure_tolerance=1.0e-9):
+    def ToRadiaObject(self, *, closure_tolerance=1.0e-9):
         """Materialize the same closed filaments as one native Radia object.
 
         ``CoilBuilderHDivSource`` owns the finite-filament representation used
@@ -1499,7 +1499,7 @@ class CoilBuilderHDivSource:
         a separately discretized solid-current coil.
 
         The conversion deliberately accepts only continuous closed paths.
-        ``from_coilbuilders`` already establishes this contract; the explicit
+        ``FromCoilBuilders`` already establishes this contract; the explicit
         check keeps manually constructed sources from silently acquiring an
         unphysical closing segment at the pybind boundary.
         """
@@ -1523,7 +1523,7 @@ class CoilBuilderHDivSource:
             objects.append(radia.FilamentCurrent(points.tolist(), float(current)))
         return radia.Compound(objects)
 
-    def coefficient_function(self):
+    def CoefficientFunction(self):
         """Return the differentiable NGSolve source ``H`` field."""
         from .biot_savart import h_segments_cf
 
@@ -1536,13 +1536,13 @@ class CoilBuilderHDivSource:
                 for index in range(0, len(fields), 2)]
         return fields[0]
 
-    def assemble_hdiv_rhs(self, fes, *, bonus_intorder=10) -> np.ndarray:
+    def AssembleHDivRightHandSide(self, fes, *, bonus_intorder=10) -> np.ndarray:
         """Assemble ``integral H_coil . v``; caller owns TaskManager."""
         import ngsolve as ng
 
         form = ng.LinearForm(fes)
         form += ng.InnerProduct(
-            self.coefficient_function(), fes.TestFunction()) * ng.dx(
+            self.CoefficientFunction(), fes.TestFunction()) * ng.dx(
                 bonus_intorder=int(bonus_intorder))
         form.Assemble()
         values = np.asarray(form.vec.FV().NumPy(), dtype=float).copy()
@@ -1550,7 +1550,7 @@ class CoilBuilderHDivSource:
             raise RuntimeError("CoilBuilder HDiv source assembly failed")
         return values
 
-    def incident_orbit_field_response(
+    def IncidentOrbitFieldResponse(
             self, objective: MultiMomentumTransferMatrixObjective, *,
             gradient_offset) -> np.ndarray:
         """Sample the same CoilBuilder source on all objective orbits."""
@@ -1568,7 +1568,7 @@ class CoilBuilderHDivSource:
                     "orbit")
         responses = []
         for orbit, offset in zip(objective.orbits, offsets):
-            points, weights = planar_orbit_field_observations(
+            points, weights = PlanarOrbitFieldObservations(
                 orbit, gradient_offset=offset)
             responses.append(np.einsum(
                 "rpc,pc->r", weights, self.b_field(points)))
@@ -1613,7 +1613,7 @@ class CoilHDivTotalField:
             self._evaluator.field(values, self.algorithm), dtype=float
         ) / (4.0 * np.pi)
         total = MU0 * (
-            self.source_scale * self.source.h_field(values) + demag_h)
+            self.source_scale * self.source.EvaluateMagneticField(values) + demag_h)
         return total[0] if single else total
 
     def __call__(self, x, y=None, z=None):
@@ -1652,7 +1652,7 @@ class MultiMomentumAcceleratorMagnetTopologyResult:
         return self.generation.converged
 
 
-def optimize_hdiv_mmm_magnet_to_measured_median_plane(
+def OptimizeHDivMMMMagnetToMeasuredMedianPlane(
     target: MeasuredMedianPlaneFieldTarget,
     *,
     charge_gram,
@@ -1740,7 +1740,7 @@ def optimize_hdiv_mmm_magnet_to_measured_median_plane(
     )
 
 
-def optimize_hdiv_mmm_magnet_from_transfer_matrix(
+def OptimizeHDivMMMMagnetFromTransferMatrix(
         design_orbit: PlanarDesignOrbit, target_transfer_matrix, *,
         transfer_matrix_band, bend_field_band,
         charge_gram, fes, inv_chi, rhs, field_response_matrix,
@@ -1823,7 +1823,7 @@ def optimize_hdiv_mmm_magnet_from_transfer_matrix(
         **generation_options)
     # The material generation owns source calibration, including incident B.
     raw = np.asarray(generation.response, dtype=float).copy()
-    transfer = objective.evaluate_transfer_map(raw)
+    transfer = objective.EvaluateTransferMap(raw)
     count = len(design_orbit.segment_lengths)
     orbit_ratio = float(np.max(np.abs(
         (raw[:count] - objective.required_bend_field)
@@ -1841,12 +1841,12 @@ def optimize_hdiv_mmm_magnet_from_transfer_matrix(
         objective, generation, np.asarray(raw, dtype=float),
         np.asarray(transfer.matrix, dtype=float), orbit_ratio,
         transfer_ratio,
-        static_magnet_symplectic_residual(objective.target_matrix),
-        static_magnet_symplectic_residual(transfer.matrix), topology,
+        StaticMagnetSymplecticResidual(objective.target_matrix),
+        StaticMagnetSymplecticResidual(transfer.matrix), topology,
         field_correction)
 
 
-def optimize_hdiv_mmm_magnet_from_transfer_matrices(
+def OptimizeHDivMMMMagnetFromTransferMatrices(
         design_orbits, target_transfer_matrices, *,
         transfer_matrix_band, bend_field_band,
         charge_gram, fes, inv_chi, rhs, field_response_matrix,
@@ -1930,9 +1930,9 @@ def optimize_hdiv_mmm_magnet_from_transfer_matrices(
         **generation_options)
     # Use the same calibrated physical response for acceptance and callers.
     raw = np.asarray(generation.response, dtype=float).copy()
-    split = objective.split_raw_response(raw)
+    split = objective.SplitRawResponse(raw)
     transfers = tuple(
-        item.evaluate_transfer_map(values)
+        item.EvaluateTransferMap(values)
         for item, values in zip(objective.objectives, split))
     orbit_ratios = []
     transfer_ratios = []
@@ -1951,12 +1951,12 @@ def optimize_hdiv_mmm_magnet_from_transfer_matrices(
         transfer_ratios.append(float(np.max(np.abs(
             (transfer.response - target_values) / target_band))))
     target_symplectic = np.asarray([
-        static_magnet_symplectic_residual(matrix)
+        StaticMagnetSymplecticResidual(matrix)
         for matrix in objective.target_matrices])
     realized_matrices = np.asarray([
         transfer.matrix for transfer in transfers])
     realized_symplectic = np.asarray([
-        static_magnet_symplectic_residual(matrix)
+        StaticMagnetSymplecticResidual(matrix)
         for matrix in realized_matrices])
     topology = ngsolve_growth_topology(fes.mesh, generation.active_elements)
     return MultiMomentumAcceleratorMagnetTopologyResult(
@@ -1980,17 +1980,17 @@ __all__ = [
     "TransferMatrixAutomaticDifferentiation",
     "TransferMatrixFieldCorrection",
     "TransferMatrixMaterialInversePipelineResult",
-    "build_measured_median_plane_field_response_matrix",
-    "build_multi_orbit_field_response_matrix",
-    "build_planar_orbit_field_response_matrix",
-    "differentiate_transfer_matrix_field_response",
-    "optimize_hdiv_mmm_magnet_from_transfer_matrices",
-    "optimize_hdiv_mmm_magnet_from_transfer_matrix",
-    "optimize_hdiv_mmm_magnet_to_measured_median_plane",
-    "multi_orbit_field_observations",
-    "planar_orbit_field_observations",
-    "run_transfer_matrix_material_inverse_pipeline",
-    "solve_transfer_matrix_field_correction",
-    "static_magnet_transfer_component_entries",
-    "static_magnet_symplectic_residual",
+    "BuildMeasuredMedianPlaneFieldResponseMatrix",
+    "BuildMultiOrbitFieldResponseMatrix",
+    "BuildPlanarOrbitFieldResponseMatrix",
+    "DifferentiateTransferMatrixFieldResponse",
+    "OptimizeHDivMMMMagnetFromTransferMatrices",
+    "OptimizeHDivMMMMagnetFromTransferMatrix",
+    "OptimizeHDivMMMMagnetToMeasuredMedianPlane",
+    "MultiOrbitFieldObservations",
+    "PlanarOrbitFieldObservations",
+    "RunTransferMatrixMaterialInversePipeline",
+    "SolveTransferMatrixFieldCorrection",
+    "StaticMagnetTransferComponentEntries",
+    "StaticMagnetSymplecticResidual",
 ]

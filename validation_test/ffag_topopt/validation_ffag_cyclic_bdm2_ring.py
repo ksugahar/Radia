@@ -11,7 +11,7 @@ when the cyclic images are a no-op.
 This lane deliberately does not claim that a continuous annular return yoke
 can be reduced the same way.  Such a yoke crosses the azimuthal cut planes and
 requires rotation-related HDiv normal-trace identification in addition to the
-nonlocal image sum.  ``validate_ffag_cyclic_sector_contract`` fails loudly
+nonlocal image sum.  ``ValidateFFAGCyclicSectorContract`` fails loudly
 when that second contract is omitted.
 """
 from __future__ import annotations
@@ -102,9 +102,9 @@ def run_validation(args):
     import ngsolve as ng
     import radia
     import radia.vim as vim
-    from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
+    from radia.ffag_topopt import ValidateFFAGCyclicSectorContract
 
-    contract = validate_ffag_cyclic_sector_contract(args.fold)
+    contract = ValidateFFAGCyclicSectorContract(args.fold)
     common = dict(
         fold=args.fold, radius=args.radius,
         radial_half_width=args.radial_half_width,

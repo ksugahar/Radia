@@ -65,7 +65,7 @@ def _element_indices(value, element_count, *, name):
     return result
 
 
-def measured_element_fill_patterns(
+def MeasuredElementFillPatterns(
         reference_state, element_dof_blocks, element_centroids,
         material_active, design_elements, *, pattern_source_elements=None,
         pattern_transfer=None, assume_compatible_local_dofs=False):
@@ -146,7 +146,7 @@ def measured_element_fill_patterns(
     return design, tuple(patterns)
 
 
-def contract_hdiv_element_fill_response(
+def ContractHDivElementFillResponse(
         response_rows, element_dof_blocks, design_elements, fill_patterns):
     """Contract HDiv response rows into one fill-fraction column per cell."""
     rows = _finite_array(response_rows, name="response_rows", ndim=2)
@@ -170,7 +170,7 @@ def contract_hdiv_element_fill_response(
     return np.ascontiguousarray(result)
 
 
-def compose_specification_fill_response(
+def ComposeSpecificationFillResponse(
         specification_field_jacobian, element_field_response, *,
         specification_rows=None):
     """Compose field-to-spec AD with whole-element fill response columns.
@@ -218,7 +218,7 @@ class AbeElementFillPlan:
     bounded_solution: AbeBoundedCurrentPotentialSolution
 
 
-def solve_abe_element_fill_plan(
+def SolveAbeElementFillPlan(
         specification_response, requested_specification_difference, *,
         material_active, element_volumes, element_ids=None,
         current_fill=None, field_response=None,
@@ -340,7 +340,7 @@ class BinnedInterfaceHeight:
         return np.asarray(interpolator(points), dtype=float).reshape(first.shape)
 
 
-def bin_element_fill_to_interface_height(
+def BinElementFillToInterfaceHeight(
         fill_fraction, element_volumes, first_coordinate, second_coordinate,
         first_edges, second_edges, bin_areas) -> BinnedInterfaceHeight:
     """Conservatively convert signed fill volume into a height field.
@@ -391,7 +391,7 @@ def bin_element_fill_to_interface_height(
         element_count=np.ascontiguousarray(counts))
 
 
-def blended_interface_displacement(
+def BlendedInterfaceDisplacement(
         normal_coordinate, interface_coordinate, lower_fixed_coordinate,
         upper_fixed_coordinate, interface_height_change):
     """Blend a face-height update to zero at fixed aperture/root surfaces."""
@@ -464,7 +464,7 @@ class AbeContourOptimizationResult:
             / self.response_band)))
 
 
-def optimize_abe_section_contour(
+def OptimizeAbeSectionContour(
         specification_response, *, target_specification,
         response_band, initial_evaluation, material_active, element_volumes,
         realize_fill: Callable, evaluate_exact: Callable,
@@ -539,7 +539,7 @@ def optimize_abe_section_contour(
             break
         requested = target - current.specification
         requested_rms = float(np.sqrt(np.mean(requested * requested)))
-        plan = solve_abe_element_fill_plan(
+        plan = SolveAbeElementFillPlan(
             response, requested, material_active=active,
             element_volumes=volumes, element_ids=element_ids,
             current_fill=accumulated, field_response=field_response,
@@ -619,11 +619,11 @@ __all__ = [
     "AbeElementFillPlan",
     "BinnedInterfaceHeight",
     "ExactSectionEvaluation",
-    "bin_element_fill_to_interface_height",
-    "blended_interface_displacement",
-    "compose_specification_fill_response",
-    "contract_hdiv_element_fill_response",
-    "measured_element_fill_patterns",
-    "optimize_abe_section_contour",
-    "solve_abe_element_fill_plan",
+    "BinElementFillToInterfaceHeight",
+    "BlendedInterfaceDisplacement",
+    "ComposeSpecificationFillResponse",
+    "ContractHDivElementFillResponse",
+    "MeasuredElementFillPatterns",
+    "OptimizeAbeSectionContour",
+    "SolveAbeElementFillPlan",
 ]

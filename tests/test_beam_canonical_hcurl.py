@@ -15,7 +15,7 @@ from radia.beam_canonical_hcurl import (
     CanonicalHCurlChain,
     CanonicalHCurlElement,
     _canonical_subspace_basis,
-    graded_breaks,
+    GradedBreaks,
 )
 
 HW, HH = 0.010, 0.0035
@@ -93,7 +93,7 @@ def test_uniform_vertical_field_exact_in_curved_chart():
     x = rng.uniform(-HW, HW, n)
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(0.0, 0.01, n)
-    fit = chain.fit_frame_samples(x, y, s, np.zeros(n),
+    fit = chain.FitFrameSamples(x, y, s, np.zeros(n),
                                   np.full(n, 0.375), np.zeros(n))
     assert fit.maximum_residual_t < 1.0e-12
     b = chain.magnetic_flux_density_frame(x, y, s)
@@ -113,7 +113,7 @@ def test_two_dimensional_multipoles_machine_precision():
         # a_s = -Re[z^(m+1)]/(m+1)  =>  (B_x, B_y) = (Im[z^m], Re[z^m]).
         by = np.real(z**m) / HW**m            # normalized amplitude
         bx = np.imag(z**m) / HW**m
-        fit = element_chain.fit_frame_samples(x, y, s, bx, by, np.zeros(n))
+        fit = element_chain.FitFrameSamples(x, y, s, bx, by, np.zeros(n))
         assert fit.maximum_residual_t < 1.0e-12, f"multipole m={m}"
 
 
@@ -172,7 +172,7 @@ def test_chain_fit_interfaces_are_hard():
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(-0.02, 0.02, n)
     bx, by, bs = field(x, y, s)
-    fit = chain.fit_frame_samples(x, y, s, bx, by, bs)
+    fit = chain.FitFrameSamples(x, y, s, bx, by, bs)
     assert fit.maximum_interface_ay_jump < 1.0e-14
     assert fit.maximum_interface_b_value_jump < 1.0e-14
     assert fit.relative_residual < 1.0e-3
@@ -191,7 +191,7 @@ def test_sample_starvation_rejected():
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(0.002, 0.04, n)   # never inside the thin first element
     with pytest.raises(ValueError, match="sample starvation"):
-        chain.fit_frame_samples(x, y, s, np.zeros(n), np.ones(n),
+        chain.FitFrameSamples(x, y, s, np.zeros(n), np.ones(n),
                                 np.zeros(n))
 
 
@@ -204,16 +204,16 @@ def test_midplane_only_cloud_rejected():
     y = np.zeros(n)
     s = rng.uniform(0.0, 0.01, n)
     with pytest.raises(ValueError, match="midplane-only"):
-        chain.fit_frame_samples(x, y, s, np.zeros(n), np.ones(n), np.zeros(n))
+        chain.FitFrameSamples(x, y, s, np.zeros(n), np.ones(n), np.zeros(n))
 
 
 def test_graded_breaks_equidistribute_monitor():
     s = np.linspace(0.0, 1.0, 401)
     # Two fringe bumps near 0.2 and 0.8.
     w = np.exp(-((s - 0.2) / 0.03) ** 2) + np.exp(-((s - 0.8) / 0.03) ** 2)
-    uniform = graded_breaks(s, np.zeros_like(s), 10)
+    uniform = GradedBreaks(s, np.zeros_like(s), 10)
     assert np.allclose(uniform, np.linspace(0.0, 1.0, 11))
-    graded = graded_breaks(s, w, 10, strength=8.0)
+    graded = GradedBreaks(s, w, 10, strength=8.0)
     assert graded[0] == 0.0 and graded[-1] == 1.0
     sizes = np.diff(graded)
     def local_size(position):
@@ -227,7 +227,7 @@ def test_graded_breaks_equidistribute_monitor():
 @pytest.mark.parametrize("strength", [-1.0, np.nan, np.inf])
 def test_graded_breaks_rejects_invalid_strength(strength):
     with pytest.raises(ValueError, match="strength must be finite"):
-        graded_breaks([0.0, 1.0], [0.0, 1.0], 2, strength=strength)
+        GradedBreaks([0.0, 1.0], [0.0, 1.0], 2, strength=strength)
 
 
 def test_gradient_matches_finite_difference():
@@ -240,17 +240,17 @@ def test_gradient_matches_finite_difference():
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(-0.01, 0.01, n)
     z = x + 1j * y
-    chain.fit_frame_samples(x, y, s, np.imag(z**2) / HW**2,
+    chain.FitFrameSamples(x, y, s, np.imag(z**2) / HW**2,
                             np.real(z**2) / HW**2, np.zeros(n))
     px_, py_, ps_ = 0.004, 0.001, 0.003
-    _a, grad = chain.vector_potential_and_gradient_frame(
+    _a, grad = chain.VectorPotentialAndGradientFrame(
         np.array([px_]), np.array([py_]), np.array([ps_]))
     step = 1.0e-6
     for axis, offset in ((0, (step, 0.0)), (1, (0.0, step))):
-        plus = chain.vector_potential_frame(
+        plus = chain.VectorPotentialFrame(
             np.array([px_ + offset[0]]), np.array([py_ + offset[1]]),
             np.array([ps_]))
-        minus = chain.vector_potential_frame(
+        minus = chain.VectorPotentialFrame(
             np.array([px_ - offset[0]]), np.array([py_ - offset[1]]),
             np.array([ps_]))
         fd = (plus - minus)[0] / (2.0 * step)
@@ -272,7 +272,7 @@ def test_curl_of_a_matches_b_evaluator_in_curved_chart():
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(-0.01, 0.01, n)
     z = x + 1j * y
-    chain.fit_frame_samples(x, y, s, np.imag(z**3) / HW**3,
+    chain.FitFrameSamples(x, y, s, np.imag(z**3) / HW**3,
                             np.real(z**3) / HW**3, np.zeros(n))
     probes = np.column_stack((
         rng.uniform(-0.5 * HW, 0.5 * HW, 20),
@@ -282,7 +282,7 @@ def test_curl_of_a_matches_b_evaluator_in_curved_chart():
     step = 1.0e-6
 
     def a_at(px_, py_, ps_):
-        return chain.vector_potential_frame(px_, py_, ps_)
+        return chain.VectorPotentialFrame(px_, py_, ps_)
 
     b_eval = chain.magnetic_flux_density_frame(
         probes[:, 0], probes[:, 1], probes[:, 2])
@@ -318,13 +318,13 @@ def test_periodic_chain_spline_dimension_and_cohomology():
     x = rng.uniform(-HW, HW, n)
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(0.0, 0.08, n)
-    fit = ring.fit_frame_samples(x, y, s, np.zeros(n), np.full(n, 0.2),
+    fit = ring.FitFrameSamples(x, y, s, np.zeros(n), np.full(n, 0.2),
                                  np.zeros(n))
     b_before = ring.magnetic_flux_density_frame(x, y, s)
-    a_before = ring.vector_potential_frame(x, y, s)
+    a_before = ring.VectorPotentialFrame(x, y, s)
     ring._set_ring_circulation(1.6e-4)      # linked flux, T*m^2
     b_after = ring.magnetic_flux_density_frame(x, y, s)
-    a_after = ring.vector_potential_frame(x, y, s)
+    a_after = ring.VectorPotentialFrame(x, y, s)
     # Cohomology mode: pure circulation, zero field.
     assert float(np.max(np.abs(b_after - b_before))) == 0.0
     assert np.allclose(a_after[:, 2] - a_before[:, 2], 1.6e-4 / 0.08)
@@ -349,9 +349,9 @@ def test_lie_element_spoly_arrays_match_pointwise_coefficients():
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(0.0, 0.02, n)
     z = x + 1j * y
-    chain.fit_frame_samples(x, y, s, np.imag(z**2) / HW**2,
+    chain.FitFrameSamples(x, y, s, np.imag(z**2) / HW**2,
                             np.real(z**2) / HW**2, np.zeros(n))
-    Ay, As, lengths, curvature_polys = chain.lie_element_spoly_arrays(5)
+    Ay, As, lengths, curvature_polys = chain.BuildLieElementArcLengthPolynomialArrays(5)
     assert Ay.shape == (2, 3, 6, 6) and np.allclose(lengths, 0.01)
     # Collapsing the zeta-polynomial must reproduce the midpoint-staging
     # coefficient extraction at any zeta.
@@ -360,7 +360,7 @@ def test_lie_element_spoly_arrays_match_pointwise_coefficients():
         powers = zeta ** np.arange(3)
         Ay_z = np.tensordot(powers, Ay[e], 1)
         As_z = np.tensordot(powers, As[e], 1)
-        Ay_map, As_map = chain.elements[e].transverse_coefficients(zeta, 5)
+        Ay_map, As_map = chain.elements[e].TransverseCoefficients(zeta, 5)
         c = chain._fit.coefficients[
             offsets[e]:offsets[e] + chain.elements[e].dimension]
         assert np.allclose(Ay_z, Ay_map @ c, atol=1e-15)
@@ -380,9 +380,9 @@ def test_lie_segment_arrays_contract():
     x = rng.uniform(-HW, HW, n)
     y = rng.uniform(-HH, HH, n)
     s = rng.uniform(0.0, 0.02, n)
-    chain.fit_frame_samples(x, y, s, np.zeros(n), np.full(n, 0.2),
+    chain.FitFrameSamples(x, y, s, np.zeros(n), np.full(n, 0.2),
                             np.zeros(n))
-    Ay, As, lengths, curvatures = chain.lie_segment_arrays(4, degree=5)
+    Ay, As, lengths, curvatures = chain.LieSegmentArrays(4, degree=5)
     assert Ay.shape == (4, 6, 6) and As.shape == (4, 6, 6)
     assert np.allclose(lengths, 0.005)
     assert np.allclose(curvatures, h)
@@ -393,7 +393,7 @@ def test_lie_segment_arrays_contract():
     # so covariant == physical for the As comparison at x=0).
     mids = np.array([0.0025 + 0.005 * k for k in range(4)])
     probe_y = 0.001
-    a_eval = chain.vector_potential_frame(
+    a_eval = chain.VectorPotentialFrame(
         np.zeros(4), np.full(4, probe_y), mids)
     powers = probe_y ** np.arange(6)
     ay_from_coef = Ay[:, 0, :] @ powers
@@ -411,16 +411,16 @@ def test_public_sample_and_evaluation_boundaries_fail_loudly():
     s = np.linspace(0.0, 0.01, n)
 
     with pytest.raises(ValueError, match="sample arrays must share one length"):
-        chain.fit_frame_samples(x[:-1], y, s, np.zeros(n), np.ones(n),
+        chain.FitFrameSamples(x[:-1], y, s, np.zeros(n), np.ones(n),
                                 np.zeros(n))
     with pytest.raises(ValueError, match="sample arrays must contain only finite"):
-        chain.fit_frame_samples(x, y, s, np.zeros(n), np.full(n, np.nan),
+        chain.FitFrameSamples(x, y, s, np.zeros(n), np.full(n, np.nan),
                                 np.zeros(n))
 
-    chain.fit_frame_samples(x, y, s, np.zeros(n), np.ones(n), np.zeros(n))
+    chain.FitFrameSamples(x, y, s, np.zeros(n), np.ones(n), np.zeros(n))
     evaluators = (
-        chain.vector_potential_frame,
-        chain.vector_potential_and_gradient_frame,
+        chain.VectorPotentialFrame,
+        chain.VectorPotentialAndGradientFrame,
         chain.magnetic_flux_density_frame,
     )
     for evaluate in evaluators:
@@ -429,4 +429,4 @@ def test_public_sample_and_evaluation_boundaries_fail_loudly():
         with pytest.raises(ValueError, match="x/y/s arrays must contain only finite"):
             evaluate([np.nan], [0.0], [0.005])
     with pytest.raises(ValueError, match="degree must be at least 1"):
-        chain.lie_segment_arrays(1, degree=0)
+        chain.LieSegmentArrays(1, degree=0)

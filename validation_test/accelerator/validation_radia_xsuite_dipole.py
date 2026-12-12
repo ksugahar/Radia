@@ -18,8 +18,8 @@ import xtrack as xt
 
 from radia.xsuite_bridge import (
     AxisAlignedBox,
-    radia_magnetic_fieldmap,
-    track_magnetic_fieldmap,
+    RadiaMagneticFieldmap,
+    TrackMagneticFieldmap,
 )
 
 
@@ -49,7 +49,7 @@ def _zero_field(x, y, z):
 
 def _run(fieldmap, n_steps: int):
     particles = _particles()
-    result = track_magnetic_fieldmap(
+    result = TrackMagneticFieldmap(
         particles,
         fieldmap,
         s_start_m=-0.12,
@@ -70,7 +70,7 @@ def main() -> int:
         magnetization=[0.0, 9.5e5, 0.0],
     )
 
-    fieldmap = radia_magnetic_fieldmap(magnet)
+    fieldmap = RadiaMagneticFieldmap(magnet)
     off_particles, off = _run(_zero_field, 1200)
     on_coarse_particles, on_coarse = _run(fieldmap, 600)
     on_fine_particles, on_fine = _run(fieldmap, 1200)

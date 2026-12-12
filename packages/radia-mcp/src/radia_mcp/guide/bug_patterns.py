@@ -397,7 +397,7 @@ PATTERNS: list[dict] = [
         "severity": "high",
         "first_seen": "2026-08-09",
         "last_seen": "2026-08-10",
-        "what": "optimize_density stopped 'converged' at 5 iterates / "
+        "what": "OptimizeDensity stopped 'converged' at 5 iterates / "
                 "+6.7% on the 194-tet sector lane whose golden is 30 "
                 "iterates / +16.1% (peak 1.06 bands); the ersatz-band "
                 "gate failed downstream (4.6% > 3%) because the design "

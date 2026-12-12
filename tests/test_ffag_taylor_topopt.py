@@ -22,11 +22,11 @@ def _one_segment_orbit(*, rigidity, radius=4.0, angle=0.04):
 def _single_taylor_objective(*, rigidity, raw):
     from radia.accelerator_taylor_topopt import (
         PlanarSecondOrderTaylorMapObjective,
-        second_order_taylor_map_from_multipoles,
+        SecondOrderTaylorMapFromMultipoles,
     )
 
     orbit = _one_segment_orbit(rigidity=rigidity)
-    transfer = second_order_taylor_map_from_multipoles(
+    transfer = SecondOrderTaylorMapFromMultipoles(
         raw, orbit.segment_lengths, rigidity, maximum_step_m=0.1)
     return PlanarSecondOrderTaylorMapObjective(
         orbit=orbit, target_R=transfer.R, target_T=transfer.T,
@@ -74,11 +74,11 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
 def test_coilbuilder_incident_multipoles_use_same_observation_rows():
     from radia.accelerator_magnet_topopt import CoilBuilderHDivSource
     from radia.accelerator_taylor_topopt import (
-        planar_orbit_multipole_observations,
+        PlanarOrbitMultipoleObservations,
     )
     from radia.ffag_taylor_topopt import (
         MultiMomentumSecondOrderTaylorMapObjective,
-        incident_multi_orbit_multipole_response,
+        IncidentMultiOrbitMultipoleResponse,
     )
 
     raw = np.asarray([0.2, 0.01, 0.0, 0.0, 0.0])
@@ -96,12 +96,12 @@ def test_coilbuilder_incident_multipoles_use_same_observation_rows():
     radius = 2e-3
     expected = []
     for item in objective.objectives:
-        points, weights = planar_orbit_multipole_observations(
+        points, weights = PlanarOrbitMultipoleObservations(
             item.orbit, sample_radius=radius)
         expected.append(np.einsum(
             "rpc,pc->r", weights, source.b_field(points)))
 
-    actual = incident_multi_orbit_multipole_response(
+    actual = IncidentMultiOrbitMultipoleResponse(
         source, objective, sample_radius=radius)
 
     np.testing.assert_allclose(actual, np.concatenate(expected), rtol=1e-14)
@@ -125,7 +125,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
     ])
     source = accelerator.CoilBuilderHDivSource(((square, 1.0),))
     monkeypatch.setattr(
-        accelerator.CoilBuilderHDivSource, "assemble_hdiv_rhs",
+        accelerator.CoilBuilderHDivSource, "AssembleHDivRightHandSide",
         lambda self, fes: np.ones(fes.ndof))
     active = np.asarray([True, False, True])
     captured = {}
@@ -145,7 +145,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
         fusion, "ngsolve_growth_topology",
         lambda mesh, values: SimpleNamespace(valid=True))
     fes = SimpleNamespace(ndof=4, mesh=object())
-    result = fusion.optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
+    result = fusion.OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         objective, source=source, charge_gram=object(), fes=fes,
         inv_chi=0.1, active_elements=active,
         element_volumes=np.ones(3), volume_max=3.0,
@@ -173,7 +173,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
     dipole_limit = (
         objective._group_max_band_ratio(objective.transform(response),
                                        "normal_dipole") + 0.1)
-    hierarchical = fusion.optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
+    hierarchical = fusion.OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         objective, source=source, charge_gram=object(), fes=fes,
         inv_chi=0.1, active_elements=active,
         element_volumes=np.ones(3), volume_max=3.0,
@@ -207,15 +207,15 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
 
 
 def test_ffag_target_lift_preserves_requested_R_and_uses_loose_T_band():
-    from radia.ffag_topopt import build_ffag_cell_target_family
+    from radia.ffag_topopt import BuildFFAGCellTargetFamily
     from radia.ffag_taylor_topopt import (
-        build_ffag_second_order_taylor_objective,
+        BuildFFAGSecondOrderTaylorObjective,
     )
 
-    family = build_ffag_cell_target_family(
+    family = BuildFFAGCellTargetFamily(
         [31.0, 250.0], n_segments=16,
         transfer_matrix_band=0.2, bend_field_band=0.1)
-    objective = build_ffag_second_order_taylor_objective(
+    objective = BuildFFAGSecondOrderTaylorObjective(
         family, T_band=1e6, maximum_step_m=0.1)
 
     assert len(objective.objectives) == 2

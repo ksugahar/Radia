@@ -193,8 +193,8 @@ def run_validation(args):
     import radia
     from radia import vim
     from radia.ffag_topopt import (
-        build_ffag_cyclic_density_map,
-        validate_ffag_cyclic_sector_contract,
+        BuildFFAGCyclicDensityMap,
+        ValidateFFAGCyclicSectorContract,
     )
 
     if args.rebuild_cubit or not (
@@ -220,10 +220,10 @@ def run_validation(args):
                 or int(report.get("nodes", -1)) != len(mesh.vertices)):
             raise RuntimeError(
                 f"Cubit {name} build counts do not match the loaded mesh")
-    contract = validate_ffag_cyclic_sector_contract(
+    contract = ValidateFFAGCyclicSectorContract(
         args.fold, body_crosses_periodic_planes=True,
         periodic_trace_identified=True)
-    density_map = build_ffag_cyclic_density_map(sector)
+    density_map = BuildFFAGCyclicDensityMap(sector)
     reduced_trial = np.linspace(0.2, 0.8, density_map.variable_count)
     element_trial = density_map.expand(reduced_trial)
     roundtrip = density_map.reduce(element_trial)

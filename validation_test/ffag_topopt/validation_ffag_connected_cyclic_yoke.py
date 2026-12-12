@@ -145,9 +145,9 @@ def run_validation(args):
     import ngsolve as ng
     import radia
     import radia.vim as vim
-    from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
+    from radia.ffag_topopt import ValidateFFAGCyclicSectorContract
 
-    contract = validate_ffag_cyclic_sector_contract(
+    contract = ValidateFFAGCyclicSectorContract(
         args.fold, body_crosses_periodic_planes=True,
         periodic_trace_identified=True)
     full = build_connected_yoke_mesh(

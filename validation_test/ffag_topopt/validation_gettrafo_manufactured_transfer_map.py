@@ -40,10 +40,10 @@ def _peak_working_set_bytes():
 
 def _transfer_matrices(objective, raw_response):
     return np.asarray([
-        item.evaluate_transfer_map(values).matrix
+        item.EvaluateTransferMap(values).matrix
         for item, values in zip(
             objective.objectives,
-            objective.split_raw_response(raw_response),
+            objective.SplitRawResponse(raw_response),
         )
     ], dtype=float)
 
@@ -53,10 +53,10 @@ def run(args):
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.accelerator_magnet_topopt import (
-        build_multi_orbit_field_response_matrix,
-        multi_orbit_field_observations,
+        BuildMultiOrbitFieldResponseMatrix,
+        MultiOrbitFieldObservations,
     )
-    from radia.ffag_topopt import build_ffag_cell_target_family
+    from radia.ffag_topopt import BuildFFAGCellTargetFamily
     from radia import MU0
     from radia.topology_optimization import (
         ShapeLinearization,
@@ -85,12 +85,12 @@ def run(args):
     mode.Set(ng.CF((0.0, 0.0, -envelope)))
     deformation = ng.GridFunction(mode_space)
 
-    family = build_ffag_cell_target_family(
+    family = BuildFFAGCellTargetFamily(
         args.energies, n_segments=args.segments,
         transfer_matrix_band=1.0, bend_field_band=1.0,
         response_entries=RESPONSE_ENTRIES)
     objective = family.objective
-    observations, response_weights = multi_orbit_field_observations(
+    observations, response_weights = MultiOrbitFieldObservations(
         objective, gradient_offset=args.gradient_offset,
         field_scale=MU0)
     incident = np.concatenate([
@@ -127,7 +127,7 @@ def run(args):
                         observations, response_weights), dtype=float))
                 row_parity_error = None
                 if check_batched_rows:
-                    batched = build_multi_orbit_field_response_matrix(
+                    batched = BuildMultiOrbitFieldResponseMatrix(
                         gram, objective,
                         gradient_offset=args.gradient_offset,
                         field_scale=MU0)

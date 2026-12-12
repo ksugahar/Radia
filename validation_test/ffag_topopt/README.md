@@ -20,7 +20,7 @@ The closure is formulation-specific.  Conforming FEM uses
 Broken-HDiv VIM retains independent element unknowns and instead pulls the
 slave surface-charge polynomial into the master facet frame, then assembles
 their signed sum as one internal-interface charge row.  Mixing these contracts
-is an error: `validate_ffag_cyclic_sector_contract` distinguishes
+is an error: `ValidateFFAGCyclicSectorContract` distinguishes
 `formulation="fem"` from `formulation="vim-broken"` and fails loudly when the
 required trace identification or charge pair is absent.
 
@@ -33,15 +33,15 @@ the ring before the source is supplied to the HDiv RHS:
 
 ```python
 from radia.ffag_topopt import (
-    build_ffag_cyclic_hdiv_excitation,
-    validate_ffag_cyclic_sector_contract,
+    BuildFFAGCyclicHDivExcitation,
+    ValidateFFAGCyclicSectorContract,
 )
 
-contract = validate_ffag_cyclic_sector_contract(
+contract = ValidateFFAGCyclicSectorContract(
     12, body_crosses_periodic_planes=True,
     periodic_trace_identified=True,
 )
-excitation = build_ffag_cyclic_hdiv_excitation(
+excitation = BuildFFAGCyclicHDivExcitation(
     sector_source, contract,
     periodic_boundaries=("periodic_min", "periodic_max"),
 )
@@ -50,10 +50,10 @@ result = radia.Solve(
     **excitation.solve_kwargs(),
     order=2,
 )
-native_ring_coils = excitation.source.to_radia_object()
+native_ring_coils = excitation.source.ToRadiaObject()
 ```
 
-`CoilBuilderHDivSource.cyclic_copies` rotates the exact same finite line
+`CoilBuilderHDivSource.CyclicCopies` rotates the exact same finite line
 segments and signed current used for the HDiv RHS.  The returned full-ring
 source is also the only coil representation allowed for native closed-orbit
 tracking.  Consequently the source field, iron response, and tracking route
@@ -64,7 +64,7 @@ HDiv sector traces are currently periodic rather than antiperiodic.
 
 The 2016 imported SAT assembly is one complete, disjoint FFAG magnet cell in a 12-cell
 ring, so its actual production contract is simply
-`build_ffag_cyclic_hdiv_excitation(sector_source, validate_ffag_cyclic_sector_contract(12))`.
+`BuildFFAGCyclicHDivExcitation(sector_source, ValidateFFAGCyclicSectorContract(12))`.
 It does **not** name artificial periodic faces: no iron volume crosses its
 30-degree sector cut.  Use `image_cyclic=12` through the excitation to repeat
 the solved iron charges and use the full-ring coil source for the RHS and
@@ -146,7 +146,7 @@ A/m absolute and 6.96e-17 of source amplitude, establishing that the direct
 cyclic image evaluator itself is roundoff-consistent with the explicit ring.
 The full validation took 432.9 s with 38 threads on historical_cpu_worker.
 
-When a density filter is active, `optimize_density(..., design_map=...)`
+When a density filter is active, `OptimizeDensity(..., design_map=...)`
 orthogonally averages the filtered element values back onto each cyclic
 equivalence class before clipping and projection.  Its reverse chain applies
 the same self-adjoint average before the filter transpose.  Consequently the
@@ -333,7 +333,7 @@ recording was disabled; the compact correctness evidence is
 `manufactured_inverse_8candidate_direct_map_100_20260823.json`.
 
 The public diagnostic entry point
-`run_transfer_matrix_material_inverse_pipeline` exposes the same ordering as
+`RunTransferMatrixMaterialInversePipeline` exposes the same ordering as
 five inspectable stages: magnetic-field distribution; forward-AD transfer
 matrix; target-minus-realized matrix difference; band-normalized
 TSVD/Chebyshev field correction; and ACA--thin-QR--TSVD binary material
@@ -351,24 +351,24 @@ does not require a second differentiation layer.
 to the binary Lego path.  It preserves the four physical variables explicitly:
 section transfer specification, orbit-field/multipole response, whole-cell
 magnetization/fill, and iron-interface height.  An HDiv state is never bounded
-DOF by DOF.  `measured_element_fill_patterns` obtains one complete solved
-magnetization pattern per cell and `contract_hdiv_element_fill_response`
+DOF by DOF.  `MeasuredElementFillPatterns` obtains one complete solved
+magnetization pattern per cell and `ContractHDivElementFillResponse`
 contracts the observation rows to one scalar fill column per cell.  Copying a
 local HDiv block into an inactive cell requires either an NGSolve-owned pattern
 transfer callback or an explicit assertion that a structured discontinuous
 mesh has compatible local ordering.
 
 For a section specification with AD Jacobian `J` and element field response
-`E`, `compose_specification_fill_response` forms `J E`.  This does not remove
+`E`, `ComposeSpecificationFillResponse` forms `J E`.  This does not remove
 the field layer: it lets the bounded material inverse select a physically
 cheap member of the many field changes that produce the requested optics, and
 the implied field change is reported afterward.  Air cells have fill capacity
 `[0,1]`; reference iron cells have `[-1,0]`.  The weighted Abe solver retains
 its ACA--QR--TSVD mode evidence and reuses the factor during bound correction.
 
-`bin_element_fill_to_interface_height` converts signed cell volume to a
-conservative height field, and `blended_interface_displacement` keeps the
-aperture and pole root fixed.  `optimize_abe_section_contour` then realizes
+`BinElementFillToInterfaceHeight` converts signed cell volume to a
+conservative height field, and `BlendedInterfaceDisplacement` keeps the
+aperture and pole root fixed.  `OptimizeAbeSectionContour` then realizes
 each absolute accumulated fill from the reference geometry, performs a
 caller-owned complete HDiv solve and exact map evaluation, backtracks rejected
 steps, and optionally rebuilds the analytic/AD response after every accepted
@@ -410,19 +410,19 @@ The `R/T/U` value is always rebuilt by the native C++ variational-map kernel.
 Forward-mode AD differentiates the identical RK4 and Taylor-composition
 algebra, including chromatic and lower-order cascade contributions, with
 respect to all multipole rows.  The public
-`run_second_order_taylor_material_inverse_pipeline` performs the explicit
+`RunSecondOrderTaylorMaterialInversePipeline` performs the explicit
 `R/T` correction and ACA--thin-QR--TSVD material screen.
-`run_third_order_taylor_material_inverse_pipeline` adds a component-wise TSVD
+`RunThirdOrderTaylorMaterialInversePipeline` adds a component-wise TSVD
 reachability certificate before the matching `R/T/U` material screen.
-`optimize_hdiv_mmm_magnet_from_second_order_taylor_map` and
-`optimize_hdiv_mmm_magnet_from_third_order_taylor_map` are the whole-element
+`OptimizeHDivMMMMagnetFromSecondOrderTaylorMap` and
+`OptimizeHDivMMMMagnetFromThirdOrderTaylorMap` are the whole-element
 paths.  They contract the AD Jacobian before candidate adjoints, then
 completely re-solve and natively re-evaluate every committed binary state in
 the original selected engineering bands.
 
 This does not make every numerical `R/T/U` tensor realizable.  Maxwell,
 fixed-orbit, multipole, and binary-material constraints still define the
-reachable subspace.  `certify_taylor_map_reachability` projects the
+reachable subspace.  `CertifyTaylorMapReachability` projects the
 band-normalized target error onto the local AD image and reports the residual
 by dipole, `R`, `T`, and `U`; it is a local certificate, not a proof of global
 nonlinear reachability.  Committed fast tests prove x-y `R` and
@@ -433,11 +433,11 @@ high-order objective.
 For a decoupled first-order target, `Symplectic2x2KAN` gives global Iwasawa
 coordinates for each transverse `Sp(2,R)` block, while
 `DecoupledFirstOrderTarget` restricts the static-magnetic longitudinal block
-to `[[1,R56],[0,1]]`.  `certify_decoupled_first_order_reachability` measures
+to `[[1,R56],[0,1]]`.  `CertifyDecoupledFirstOrderReachability` measures
 the six independent transverse KAN directions rather than treating eight
 ABCD entries as independent.  A drift-only seed has rank three; a generic
 segmented normal-quadrupole seed reaches rank six.
-`solve_decoupled_first_order_continuation` follows a staged KAN homotopy and
+`SolveDecoupledFirstOrderContinuation` follows a staged KAN homotopy and
 rejects any step that loses rank six, violates the nonlinear target band, or
 introduces x-y-longitudinal coupling.  It is an auditable continuation attempt,
 not a global theorem: distant targets, restricted material-response bases, and
@@ -471,7 +471,7 @@ The complete convention, equations, and deliberate physical boundary are in
 [`LIE_MAP.md`](LIE_MAP.md).
 
 The full-field reference path is first recovered by the existing DOP853
-periodic-orbit solver.  `fourth_order_lie_map_from_tracked_orbit` now carries
+periodic-orbit solver.  `FourthOrderLieMapFromTrackedOrbit` now carries
 that `PlanarDesignOrbit` into the Bishop/RMF double-reflection moving frame,
 accepts a real `HCurl(order=p)` vector-potential GridFunction, samples NGSolve's
 native `curl(A)` without an HDiv projection, fits normal/skew multipoles through
@@ -608,7 +608,7 @@ Every planar optics route now uses one right-handed frame: `x = bend_axis x t`,
 (metric `1 + h*x`), and `curvature_sign` is the charge sign in
 `h = q*B_y/p` and `k1 = q*(dB_y/dx)/p`; no separate gradient sign exists.
 Before this change the linear, Taylor and Lie-multipole routes treated `x` as
-outward while the observation stencils, `frame_at` and the A-map route used
+outward while the observation stencils, `FrameAt` and the A-map route used
 `e_x`, so a gradient measured along `e_x` entered with the unphysical sign.
 The FFAG cells turn counter-clockwise about +z in positive `B_z`, hence
 `FFAG_CELL_CHARGE_SIGN = -1`, negative `h`, and cell rows `[B_z, -dB_z/dr]`.

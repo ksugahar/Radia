@@ -300,9 +300,9 @@ def _case(cells, args, contracts):
 
 def run_validation(args):
     import ngsolve as ng
-    from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
+    from radia.ffag_topopt import ValidateFFAGCyclicSectorContract
 
-    contract = validate_ffag_cyclic_sector_contract(args.fold, body_crosses_periodic_planes=True, periodic_trace_identified=True)
+    contract = ValidateFFAGCyclicSectorContract(args.fold, body_crosses_periodic_planes=True, periodic_trace_identified=True)
     args.work.mkdir(parents=True, exist_ok=False)
     contracts = dict(ring=args.work/"labels-ring.json", sector=args.work/"labels-sector.json")
     contracts["ring"].write_text(json.dumps(_contract(["skin"]), indent=2) + "\n", encoding="utf-8")

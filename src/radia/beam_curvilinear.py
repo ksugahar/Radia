@@ -119,7 +119,7 @@ class BishopRMFFrame:
     periodic: bool = False
     holonomy_correction_rad: float = 0.0
 
-    def local_to_global(self, station: int, x_m=0.0, y_m=0.0) -> np.ndarray:
+    def LocalToGlobal(self, station: int, x_m=0.0, y_m=0.0) -> np.ndarray:
         """Map local transverse coordinates at one station to global xyz."""
         index = int(station)
         if index < 0 or index >= len(self.positions_m):
@@ -134,7 +134,7 @@ class BishopRMFFrame:
             + y * self.vertical[index]
         )
 
-def bishop_rmf_frame(
+def BuildBishopRotationMinimizingFrame(
     positions_m,
     tangents,
     *,
@@ -465,7 +465,7 @@ class TransverseVectorPotentialPolynomialFit:
         )
 
 
-def certify_earlytimes_hcurl_vector_potential(
+def CertifyEarlytimesHCurlVectorPotential(
     data: TransverseVectorPotentialData,
     *,
     required_order: int = 5,
@@ -624,7 +624,7 @@ def _scaled_polynomial_fit(
     return coefficients, operator, scales, condition, residual
 
 
-def fit_transverse_vector_potential_polynomials(
+def FitTransverseVectorPotentialPolynomials(
     data: TransverseVectorPotentialData,
     *,
     degree: int,
@@ -672,7 +672,7 @@ def fit_transverse_vector_potential_polynomials(
     if any(not np.isfinite(value) or value <= 0.0 for value in tolerances):
         raise ValueError("gauge/fit/left-right tolerances must be finite and positive")
 
-    field_certificate = certify_earlytimes_hcurl_vector_potential(
+    field_certificate = CertifyEarlytimesHCurlVectorPotential(
         data,
         required_order=polynomial_degree,
         symmetry_class=symmetry,
@@ -827,7 +827,7 @@ def fit_transverse_vector_potential_polynomials(
     )
 
 
-def sample_transverse_vector_potential(
+def SampleTransverseVectorPotential(
     vector_potential,
     orbit,
     x_m,
@@ -871,7 +871,7 @@ def sample_transverse_vector_potential(
         if longitudinal.size == 0:
             raise ValueError("s_m must not be empty")
 
-    horizontal, vertical, tangent = orbit.frame_at(longitudinal)
+    horizontal, vertical, tangent = orbit.FrameAt(longitudinal)
     reference = orbit.position_at(longitudinal)
     points = (
         reference[:, None, None, :]
@@ -921,7 +921,7 @@ def sample_transverse_vector_potential(
     )
 
 
-def build_curvilinear_beam_mesh(
+def BuildCurvilinearBeamMesh(
     orbit,
     *,
     half_width_m: float,
@@ -1016,14 +1016,14 @@ def build_curvilinear_beam_mesh(
         )
     longitudinal = np.asarray(longitudinal, dtype=float)
     positions = np.asarray(orbit.position_at(longitudinal), dtype=float)
-    tangents = np.asarray(orbit.tangent_at(longitudinal), dtype=float)
+    tangents = np.asarray(orbit.TangentAt(longitudinal), dtype=float)
 
     seed = (
         np.cross(orbit.bend_axis, tangents[0])
         if initial_horizontal is None
         else initial_horizontal
     )
-    frame = bishop_rmf_frame(
+    frame = BuildBishopRotationMinimizingFrame(
         positions,
         tangents,
         initial_horizontal=seed,
@@ -1253,14 +1253,14 @@ def _subdivide_frame(base_frame: BishopRMFFrame, subdivisions: int):
             tangents.append(_normalize(tangent, "refined tangent"))
     positions.append(base_frame.positions_m[-1])
     tangents.append(base_frame.tangent[-1])
-    return bishop_rmf_frame(
+    return BuildBishopRotationMinimizingFrame(
         np.asarray(positions),
         np.asarray(tangents),
         initial_horizontal=base_frame.horizontal[0],
     )
 
 
-def project_design_orbit_gauge(
+def ProjectDesignOrbitGauge(
     vector_potential_coefficient,
     beam_mesh: CurvilinearBeamMesh,
     *,
@@ -1526,10 +1526,10 @@ __all__ = [
     "OrbitGaugeVectorPotential",
     "TransverseVectorPotentialData",
     "TransverseVectorPotentialPolynomialFit",
-    "bishop_rmf_frame",
-    "build_curvilinear_beam_mesh",
-    "certify_earlytimes_hcurl_vector_potential",
-    "fit_transverse_vector_potential_polynomials",
-    "project_design_orbit_gauge",
-    "sample_transverse_vector_potential",
+    "BuildBishopRotationMinimizingFrame",
+    "BuildCurvilinearBeamMesh",
+    "CertifyEarlytimesHCurlVectorPotential",
+    "FitTransverseVectorPotentialPolynomials",
+    "ProjectDesignOrbitGauge",
+    "SampleTransverseVectorPotential",
 ]

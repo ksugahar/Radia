@@ -51,7 +51,7 @@ def run(case, workdir=None):
         data['scope']='Induced-dipole conducting sphere in a prescribed field gradient; not a closed-loop levitation simulation.'
     elif case == 'particles':
         from radia.coil_builder import saddle_coil
-        from radia.particle_tracking import ParticleSpecies, TrackingBox, track_lorentz_ivp, velocity_from_kinetic_voltage
+        from radia.particle_tracking import ParticleSpecies, TrackingBox, TrackLorentzInitialValueProblem, VelocityFromKineticVoltage
         objs=[]
         for phi,sign in ((0.,1.),(180.,-1.)):
             c=saddle_coil(sign*5000.,phi_center_deg=phi,radius=.04,length=.12,span_deg=70.,bend_radius=.006,width=.01,height=.008)
@@ -61,8 +61,8 @@ def run(case, workdir=None):
         species=ParticleSpecies(charge_c=-1.602176634e-19,mass_kg=9.1093837015e-31)
         tracks=[]
         for energy in (15.,20.,25.):
-            v=velocity_from_kinetic_voltage(species,energy*1e6,[0,1,0],relativistic=True)
-            tr=track_lorentz_ivp(species,[0,-.15,0],v,np.linspace(0,1.6e-9,240),magnetic_flux_density_t=field,relativistic=True,stop_box=TrackingBox(minimum_m=(-.08,-.16,-.08),maximum_m=(.08,.16,.08)),rtol=1e-9,atol=1e-12)
+            v=VelocityFromKineticVoltage(species,energy*1e6,[0,1,0],relativistic=True)
+            tr=TrackLorentzInitialValueProblem(species,[0,-.15,0],v,np.linspace(0,1.6e-9,240),magnetic_flux_density_t=field,relativistic=True,stop_box=TrackingBox(minimum_m=(-.08,-.16,-.08),maximum_m=(.08,.16,.08)),rtol=1e-9,atol=1e-12)
             tracks.append(dict(energy_MeV=energy,track=tr))
         checks={'tracking_success':all(t['track']['success'] for t in tracks), 'magnetic_energy_conservation':all(t['track']['maximum_relative_kinetic_energy_drift']<1e-6 for t in tracks)}
         data=dict(tracks=tracks,checks=checks,scope='Saddle-coil electron dispersion only; quadrupole and edge-focusing studies are separate.')

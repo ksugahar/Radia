@@ -37,9 +37,9 @@ def _peak_working_set_bytes():
 
 def _maps(objective, response):
     return np.asarray([
-        item.evaluate_transfer_map(raw).matrix
+        item.EvaluateTransferMap(raw).matrix
         for item, raw in zip(
-            objective.objectives, objective.split_raw_response(response))
+            objective.objectives, objective.SplitRawResponse(response))
     ], dtype=float)
 
 
@@ -48,17 +48,17 @@ def run(args):
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.accelerator_abe_topopt import (
-        compose_specification_fill_response,
-        contract_hdiv_element_fill_response,
-        measured_element_fill_patterns,
-        solve_abe_element_fill_plan,
+        ComposeSpecificationFillResponse,
+        ContractHDivElementFillResponse,
+        MeasuredElementFillPatterns,
+        SolveAbeElementFillPlan,
     )
     from radia.accelerator_magnet_topopt import (
-        build_multi_orbit_field_response_matrix,
+        BuildMultiOrbitFieldResponseMatrix,
     )
-    from radia.ffag_topopt import build_ffag_cell_target_family
+    from radia.ffag_topopt import BuildFFAGCellTargetFamily
     from radia import MU0
-    from radia.isochronous_topopt import uniform_field_load
+    from radia.isochronous_topopt import UniformFieldLoad
     from radia.topology_optimization import (
         hdiv_mmm_removal_group_responses,
         linearize_hdiv_mmm_element_generation,
@@ -75,20 +75,20 @@ def run(args):
             -0.15 + 1.40*x, -4.55 + 0.90*y, 0.10 + 0.30*z))
     fes = ng.HDiv(mesh, order=1, discontinuous=True)
     with ng.TaskManager():
-        source = uniform_field_load(fes, (0.0, 0.0, args.source_h_a_per_m))
+        source = UniformFieldLoad(fes, (0.0, 0.0, args.source_h_a_per_m))
         rhs = np.asarray(source.vec.FV().NumPy(), dtype=float).copy()
         _, gram, _ = build_charge_gram(
             fes, eps=args.hmatrix_eps, leafsize=args.leaf_size,
             eta=args.hmatrix_eta, internal_interfaces=True)
     t_gram = time.perf_counter()
 
-    family = build_ffag_cell_target_family(
+    family = BuildFFAGCellTargetFamily(
         args.energies, n_segments=args.segments,
         transfer_matrix_band=1.0, bend_field_band=1.0,
         response_entries=RESPONSE_ENTRIES)
     objective = family.objective
     with ng.TaskManager():
-        field_rows = build_multi_orbit_field_response_matrix(
+        field_rows = BuildMultiOrbitFieldResponseMatrix(
             gram, objective, gradient_offset=args.gradient_offset,
             field_scale=MU0)
     t_rows = time.perf_counter()
@@ -141,11 +141,11 @@ def run(args):
         centroids[:, 1] <= y_min + 0.25*y_spacing).astype(np.int64)
     if candidate_ids.size <= args.target_cell_count:
         raise RuntimeError("the entrance layer did not contain competing cells")
-    design_ids, patterns = measured_element_fill_patterns(
+    design_ids, patterns = MeasuredElementFillPatterns(
         base_state, blocks, centroids, active, candidate_ids)
-    direct_field_fill = contract_hdiv_element_fill_response(
+    direct_field_fill = ContractHDivElementFillResponse(
         field_rows, blocks, design_ids, patterns)
-    direct_specification_fill = compose_specification_fill_response(
+    direct_specification_fill = ComposeSpecificationFillResponse(
         design_jacobian, direct_field_fill)
 
     # Pick a non-degenerate manufactured answer before its exact re-solve:
@@ -237,7 +237,7 @@ def run(args):
                           removal_oracle.removed_response_delta[
                               :, oracle_offset+column])
             for column in range(len(oracle_groups)))
-        specification_fill = compose_specification_fill_response(
+        specification_fill = ComposeSpecificationFillResponse(
             design_jacobian, field_fill)
     t_candidate_model = time.perf_counter()
 
@@ -254,7 +254,7 @@ def run(args):
     requested_rms = float(np.sqrt(np.mean(normalized_requested**2)))
     residual_rms = max(args.residual_fraction * requested_rms, 1.0e-12)
 
-    plan = solve_abe_element_fill_plan(
+    plan = SolveAbeElementFillPlan(
         normalized_response, normalized_requested,
         material_active=np.ones(design_ids.size, dtype=bool),
         element_volumes=volumes[design_ids], element_ids=design_ids,

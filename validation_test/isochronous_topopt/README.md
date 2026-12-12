@@ -24,6 +24,6 @@ Notes fixed by this lane (do not re-walk):
   separate continuous-vs-threshold gap is the gray-design diagnostic (drive
   it down with `penalty`/projection continuation before manufacturing
   conclusions).
-* `iron_only_mesh` carries the netgen right-hand-OUTWARD boundary-triangle
+* `IronOnlyMesh` carries the netgen right-hand-OUTWARD boundary-triangle
   ordering; the opposite handedness flips every surface charge into runaway
   magnetization.

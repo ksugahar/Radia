@@ -66,10 +66,10 @@ from radia.accelerator_magnet_topopt import (  # noqa: E402
     CoilBuilderHDivSource, PlanarDesignOrbit,
 )
 from radia.accelerator_section_optics import (  # noqa: E402
-    section_composition_defect, snap_breaks_to_section,
+    SectionCompositionDefect, SnapBreaksToSection,
 )
 from radia.beam_canonical_hcurl import (  # noqa: E402
-    CanonicalHCurlChain, graded_breaks,
+    CanonicalHCurlChain, GradedBreaks,
 )
 from radia.topology_optimization import (  # noqa: E402
     solve_hdiv_mmm_active_elements,
@@ -87,7 +87,7 @@ COMPOSITION_GATE = 1.0e-12
 def chain_design_rows(chain, x, y, s):
     """The chain fit's own least-squares design matrix, and its metric factor.
 
-    Mirrors ``CanonicalHCurlChain.fit_frame_samples`` exactly, including
+    Mirrors ``CanonicalHCurlChain.FitFrameSamples`` exactly, including
     the factor ``g`` that multiplies the transverse rows, so the
     pseudo-inverse of what this returns IS the fit operator.
     """
@@ -137,7 +137,7 @@ def main(argv=None):
         _, gram, _m = build_charge_gram(
             fes, eps=1.0e-10, leafsize=256, eta=2.0, internal_interfaces=True,
             image_masks=[4], image_signs=[-1.0])
-        rhs_vector = source.assemble_hdiv_rhs(fes)
+        rhs_vector = source.AssembleHDivRightHandSide(fes)
     state = solve_hdiv_mmm_active_elements(
         charge_gram=gram, fes=fes, inv_chi=1.0 / (MU_R - 1.0), rhs=rhs_vector,
         response_matrix=np.zeros((1, fes.ndof)),
@@ -149,7 +149,7 @@ def main(argv=None):
     def b_batch(points):
         values = np.ascontiguousarray(
             np.asarray(points, dtype=float).reshape(-1, 3))
-        return MU0 * (source.h_field(values)
+        return MU0 * (source.EvaluateMagneticField(values)
                       + np.asarray(evaluator.field(values, "auto"),
                                    dtype=float) / (4.0 * np.pi))
 
@@ -177,13 +177,13 @@ def main(argv=None):
     # The section is a geometric region.  Choose it once from the baseline
     # field, then pin it: an element break is snapped onto its start so the
     # interval is represented exactly by whole elements.
-    provisional = graded_breaks(monitor_s,
+    provisional = GradedBreaks(monitor_s,
                                 np.abs(np.gradient(by_orbit, monitor_s)),
                                 ELEMENTS, strength=GRADE)
     by_break = np.interp(provisional, monitor_s, by_orbit)
     body = np.abs(by_break) > 0.9 * np.abs(by_orbit).max()
     section_start = float(provisional[int(np.flatnonzero(body)[-1])])
-    breaks, begin, snapped = snap_breaks_to_section(provisional, section_start)
+    breaks, begin, snapped = SnapBreaksToSection(provisional, section_start)
 
     chain = CanonicalHCurlChain(
         breaks, HALF_WIDTH, HALF_HEIGHT, order_x=ORDER_X, order_s=ORDER_S,
@@ -191,7 +191,7 @@ def main(argv=None):
     rng = np.random.default_rng(20260819)
     cloud = sample_frame_cloud(orbit, b_batch, (0.0, s_total), HALF_WIDTH,
                                HALF_HEIGHT, rng, ELEMENTS, 20, breaks=breaks)
-    fit = chain.fit_frame_samples(*cloud)
+    fit = chain.FitFrameSamples(*cloud)
     print(f"orbit {1e3*s_total:.2f} mm, planarity {oop:.1e} m; fit rel "
           f"{fit.relative_residual:.3e}; section from "
           f"{1e3*section_start:.2f} mm (element {begin}, break snapped "
@@ -214,7 +214,7 @@ def main(argv=None):
     rows = MU0 * np.asarray(gram.configured_field_functional_rows(
         np.ascontiguousarray(points), np.ascontiguousarray(weights)),
         dtype=float)
-    incident = np.einsum("knc,nc->k", weights, MU0 * source.h_field(points))
+    incident = np.einsum("knc,nc->k", weights, MU0 * source.EvaluateMagneticField(points))
     theta_fit, *_ = np.linalg.lstsq(chain._reduced, fit.coefficients,
                                     rcond=None)
     row_gate = float(np.max(np.abs(rows @ state + incident - theta_fit))
@@ -224,7 +224,7 @@ def main(argv=None):
           f"{time.perf_counter()-tick:.0f} s)", flush=True)
 
     # ---- gate 2: the composition identity on the real chain --------------
-    ay, a_s, lengths, curvatures = chain.lie_element_spoly_arrays(degree=5)
+    ay, a_s, lengths, curvatures = chain.BuildLieElementArcLengthPolynomialArrays(degree=5)
 
     def transfer(first, last):
         return _fourth_order_lie_map_from_vector_potential_polynomials(
@@ -238,7 +238,7 @@ def main(argv=None):
     before = transfer(0, begin)
     section = transfer(begin, chain.element_count)
     whole = transfer(0, chain.element_count)
-    composition = section_composition_defect(before, section, whole)
+    composition = SectionCompositionDefect(before, section, whole)
     print(f"COMPOSITION DEFECT  {composition:.3e} "
           f"(limit {COMPOSITION_GATE:.0e})", flush=True)
     print(f"  section R_S[1,0] {section[1,0]:+.6f}, R_S[3,2] "

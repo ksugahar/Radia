@@ -1517,7 +1517,7 @@ decreasing exactness -- always prefer the highest one that applies:
    an integrator health gate, and the seed gyroradius lets you check
    the orbit scale against the mesh by hand.  For tracks computed on
    the radia side (rad.Field exact open-boundary fields via
-   radia.particle_tracking.track_lorentz_ivp), write them with
+   radia.particle_tracking.TrackLorentzInitialValueProblem), write them with
    radia.gmsh_post_export.export_particle_tracks_msh and render the
    .msh together with the coil STEP (merge_files) -- same views
    (time / speed / kinetic energy / v arrows), solver-grade fields.

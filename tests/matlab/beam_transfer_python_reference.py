@@ -20,8 +20,8 @@ _spec.loader.exec_module(_contract)
 _contract._load_source_backend(ROOT)
 
 from radia.beam import (  # noqa: E402
-    canonical_body_hamiltonian_jet,
-    propagate_variational_map,
+    CanonicalBodyHamiltonianJet,
+    PropagateVariationalMap,
 )
 
 
@@ -44,7 +44,7 @@ def _nonlinear_case() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
 
 def build_reference() -> dict[str, np.ndarray | float]:
     lengths, a, f2, f3 = _nonlinear_case()
-    transfer = propagate_variational_map(
+    transfer = PropagateVariationalMap(
         lengths,
         a,
         f2,
@@ -54,7 +54,7 @@ def build_reference() -> dict[str, np.ndarray | float]:
         maximum_step_m=1.0,
     )
     coefficients = np.array([0.2, 2.4, -0.6, 5.0, 1.5, -7.0, 2.0, 9.0, -3.0])
-    canonical = canonical_body_hamiltonian_jet(
+    canonical = CanonicalBodyHamiltonianJet(
         coefficients, 3.0, reference_beta=0.8
     )
     return {

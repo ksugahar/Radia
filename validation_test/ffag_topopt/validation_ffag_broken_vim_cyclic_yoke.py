@@ -148,12 +148,11 @@ def _operator(mesh, args, *, cyclic):
 
 def _field_case(operator, coefficient, points):
     import ngsolve as ng
-    from radia.isochronous_topopt import demag_field_from_solution
+    from radia.isochronous_topopt import DemagnetizingFieldEvaluator
 
     field = ng.GridFunction(operator.space)
     field.Set(coefficient)
-    values = np.asarray(demag_field_from_solution(
-        operator, field, points, algorithm="direct"), dtype=float)
+    values = np.asarray(DemagnetizingFieldEvaluator(operator, field, algorithm="direct")(points), dtype=float)
     charge = np.asarray(
         operator._B @ field.vec.FV().NumPy(), dtype=float).reshape(-1)
     return field, values, charge
@@ -161,10 +160,10 @@ def _field_case(operator, coefficient, points):
 
 def run_validation(args):
     import ngsolve as ng
-    from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
+    from radia.ffag_topopt import ValidateFFAGCyclicSectorContract
     from radia.vim._vim import _broken_hex_face_charge_basis
 
-    contract = validate_ffag_cyclic_sector_contract(
+    contract = ValidateFFAGCyclicSectorContract(
         args.fold, body_crosses_periodic_planes=True,
         formulation="vim-broken", periodic_charge_paired=True)
     full_mesh = build_connected_yoke_mesh(

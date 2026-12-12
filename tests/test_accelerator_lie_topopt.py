@@ -9,21 +9,21 @@ from scipy.linalg import expm
 from radia.accelerator_lie_topopt import (
     PlanarFourthOrderLieMapObjective,
     PlanarThirdOrderLieMapObjective,
-    apply_dragt_finn_map,
-    canonical_body_hamiltonian_jet,
-    canonical_body_hamiltonian_rhs,
-    canonical_poisson_matrix,
-    canonical_vector_potential_hamiltonian_rhs,
-    dragt_finn_factorize_fourth_order,
-    dragt_finn_factorize_third_order,
-    formal_fourth_order_symplectic_residual,
-    fourth_order_lie_map_from_multipoles,
-    optimize_hdiv_mmm_magnet_from_third_order_lie_map,
-    planar_orbit_quartic_multipole_observations,
-    run_fourth_order_lie_material_inverse_pipeline,
-    run_third_order_lie_material_inverse_pipeline,
-    third_order_lie_map_from_multipoles,
-    track_canonical_hamiltonian_s,
+    ApplyDragtFinnMap,
+    CanonicalBodyHamiltonianJet,
+    CanonicalBodyHamiltonianRightHandSide,
+    CanonicalPoissonMatrix,
+    CanonicalVectorPotentialHamiltonianRightHandSide,
+    DragtFinnFactorizeFourthOrder,
+    DragtFinnFactorizeThirdOrder,
+    ComputeFormalFourthOrderSymplecticResidual,
+    FourthOrderLieMapFromMultipoles,
+    OptimizeHDivMMMMagnetFromThirdOrderLieMap,
+    PlanarOrbitQuarticMultipoleObservations,
+    RunFourthOrderLieMaterialInversePipeline,
+    RunThirdOrderLieMaterialInversePipeline,
+    ThirdOrderLieMapFromMultipoles,
+    TrackCanonicalHamiltonianArcLength,
 )
 from radia.accelerator_lie_topopt import (
     _canonical_vector_potential_hamiltonian_jet as _internal_hcurl_jet,
@@ -54,7 +54,7 @@ def _straight_orbit(length=0.08, rigidity=3.0):
 
 
 def _skew_octupole_lie_objective(orbit, wanted):
-    target = third_order_lie_map_from_multipoles(
+    target = ThirdOrderLieMapFromMultipoles(
         wanted,
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
@@ -79,7 +79,7 @@ def _skew_octupole_lie_objective(orbit, wanted):
 def test_mathematica_fourth_degree_hamiltonian_golden_matches_python():
     reference = _symbolic_reference()
     parameters = reference["parameters"]
-    jet = canonical_body_hamiltonian_jet(
+    jet = CanonicalBodyHamiltonianJet(
         [
             parameters["curvature"],
             parameters["normal_quadrupole"],
@@ -148,12 +148,12 @@ def test_design_orbit_curvature_is_independent_of_dipole_field_curvature():
     rigidity = 3.0
     field_curvature = coefficients[0] / rigidity
     design_curvature = 0.25
-    jet = canonical_body_hamiltonian_jet(
+    jet = CanonicalBodyHamiltonianJet(
         coefficients,
         rigidity,
         reference_curvature_per_m=design_curvature,
     )
-    rhs = canonical_body_hamiltonian_rhs(
+    rhs = CanonicalBodyHamiltonianRightHandSide(
         np.zeros(6),
         coefficients,
         rigidity,
@@ -193,14 +193,14 @@ def test_direct_As_Ay_hamiltonian_reduces_to_body_multipole_rhs():
     gradient = np.zeros((3, 2))
     gradient[2] = [-potential_x, -potential_y]
 
-    direct = canonical_vector_potential_hamiltonian_rhs(
+    direct = CanonicalVectorPotentialHamiltonianRightHandSide(
         state,
         np.zeros(3),
         gradient,
         reference_curvature_per_m=curvature,
         reference_beta=beta,
     )
-    body = canonical_body_hamiltonian_rhs(
+    body = CanonicalBodyHamiltonianRightHandSide(
         state,
         coefficients,
         rigidity,
@@ -354,14 +354,14 @@ def test_design_orbit_exposes_continuous_global_xyz_frame_and_h_of_s():
 
     np.testing.assert_allclose(orbit.arc_length_stations, stations, atol=0.0)
     np.testing.assert_allclose(orbit.position_at(stations), positions, atol=2.0e-15)
-    np.testing.assert_allclose(orbit.tangent_at(stations), tangents, atol=2.0e-15)
+    np.testing.assert_allclose(orbit.TangentAt(stations), tangents, atol=2.0e-15)
     # Counter-clockwise about bend_axis=+y bends toward +x: h < 0.
     np.testing.assert_allclose(
         orbit._signed_curvature_at(0.5 * (stations[:-1] + stations[1:])),
         -1.0 / radius,
         atol=2.0e-15,
     )
-    horizontal, vertical, evaluated_tangent = orbit.frame_at(stations)
+    horizontal, vertical, evaluated_tangent = orbit.FrameAt(stations)
     np.testing.assert_allclose(evaluated_tangent, tangents, atol=2.0e-15)
     np.testing.assert_allclose(
         vertical, np.broadcast_to(orbit.bend_axis, vertical.shape), atol=0.0
@@ -370,7 +370,7 @@ def test_design_orbit_exposes_continuous_global_xyz_frame_and_h_of_s():
         np.einsum("ij,ij->i", horizontal, evaluated_tangent), 0.0, atol=2.0e-15
     )
     np.testing.assert_allclose(
-        orbit.local_to_global(stations, np.zeros_like(stations), np.zeros_like(stations)),
+        orbit.LocalToGlobal(stations, np.zeros_like(stations), np.zeros_like(stations)),
         positions,
         atol=2.0e-15,
     )
@@ -428,14 +428,14 @@ def test_s_runge_kutta_keeps_matched_uniform_field_design_orbit():
     # A proton matches h = B_y/(B rho); this orbit has h = -1/R.
     coefficients[0] = -rigidity / radius
 
-    fixed = track_canonical_hamiltonian_s(
+    fixed = TrackCanonicalHamiltonianArcLength(
         orbit,
         coefficients.reshape(-1),
         np.zeros(6),
         integrator="RK4",
         maximum_step_m=0.004,
     )
-    adaptive = track_canonical_hamiltonian_s(
+    adaptive = TrackCanonicalHamiltonianArcLength(
         orbit,
         coefficients.reshape(-1),
         np.zeros(6),
@@ -468,7 +468,7 @@ def test_dragt_finn_recovers_mathematica_self_cascade_and_quartic_kick():
     U[1, 0, 0, 1] = U[1, 0, 1, 0] = U[1, 1, 0, 0] = 0.5 * a * a
     U[1, 0, 0, 0] = -6.0 * b
 
-    factors = dragt_finn_factorize_third_order(R, T, U)
+    factors = DragtFinnFactorizeThirdOrder(R, T, U)
 
     assert factors.f3[0, 0, 1] == pytest.approx(a)
     assert factors.f4[0, 0, 0, 0] == pytest.approx(6.0 * b)
@@ -485,7 +485,7 @@ def test_dragt_finn_recovers_mathematica_self_cascade_and_quartic_kick():
     V = np.zeros((6, 6, 6, 6, 6))
     V[0, 0, 0, 0, 0] = 24.0 * q_coefficients["q4"]
     V[1, 0, 0, 0, 0] = 24.0 * p_coefficients["q4"]
-    fourth = dragt_finn_factorize_fourth_order(R, T, U, V)
+    fourth = DragtFinnFactorizeFourthOrder(R, T, U, V)
     assert fourth.f5[0, 0, 0, 0, 0] == pytest.approx(24.0 * sample["f5_c"])
     assert fourth.V[0, 0, 0, 0, 0] / 24.0 == pytest.approx(
         q_coefficients["q4"]
@@ -500,7 +500,7 @@ def test_dragt_finn_recovers_mathematica_self_cascade_and_quartic_kick():
 def test_factorization_reports_and_repairs_a_non_hamiltonian_quadratic_map():
     T = np.zeros((6, 6, 6))
     T[0, 0, 0] = 1.0
-    factors = dragt_finn_factorize_third_order(np.eye(6), T, np.zeros((6, 6, 6, 6)))
+    factors = DragtFinnFactorizeThirdOrder(np.eye(6), T, np.zeros((6, 6, 6, 6)))
 
     assert factors.f3_symmetry_defect > 0.1
     assert factors.relative_reconstruction_error > 0.1
@@ -513,25 +513,25 @@ def test_symplectic_gate_is_normalized_by_each_degree_scale():
     from types import SimpleNamespace
 
     from radia.accelerator_lie_topopt import (
-        formal_symplectic_residual, _normalized_symplectic_residual)
+        ComputeFormalSymplecticResidual, _normalized_symplectic_residual)
 
     for scale in (1.0, 1.0e4, 1.0e8):
         T = np.zeros((6, 6, 6))
         T[0, 0, 0] = scale
-        factors = dragt_finn_factorize_third_order(
+        factors = DragtFinnFactorizeThirdOrder(
             np.eye(6), T, np.zeros((6, 6, 6, 6)))
         assert _normalized_symplectic_residual(factors) < 1.0e-12
     # The raw non-Hamiltonian map is not symplectic at any scale.
     raw = SimpleNamespace(
         R=np.eye(6), T=T, U=np.zeros((6, 6, 6, 6)),
-        reconstructed_symplectic_residual=formal_symplectic_residual(
+        reconstructed_symplectic_residual=ComputeFormalSymplecticResidual(
             np.eye(6), T, np.zeros((6, 6, 6, 6))))
     assert _normalized_symplectic_residual(raw) > 0.1
 
 
 def test_finite_amplitude_dragt_finn_application_is_symplectic():
     raw = np.array([0.2, 1.0, 0.3, 2.0, 0.7, 4.0, -3.0])
-    transfer = third_order_lie_map_from_multipoles(
+    transfer = ThirdOrderLieMapFromMultipoles(
         raw,
         [0.07],
         3.0,
@@ -540,7 +540,7 @@ def test_finite_amplitude_dragt_finn_application_is_symplectic():
     )
     state = np.array([1.0e-3, 2.0e-4, -7.0e-4, 1.0e-4, 2.0e-3, 1.0e-3])
 
-    applied, jacobian = apply_dragt_finn_map(
+    applied, jacobian = ApplyDragtFinnMap(
         transfer.factorization, state, return_jacobian=True
     )
     polynomial = (
@@ -548,7 +548,7 @@ def test_finite_amplitude_dragt_finn_application_is_symplectic():
         + 0.5 * np.einsum("ijk,j,k->i", transfer.T, state, state)
         + np.einsum("ijkl,j,k,l->i", transfer.U, state, state, state) / 6.0
     )
-    poisson = canonical_poisson_matrix()
+    poisson = CanonicalPoissonMatrix()
 
     np.testing.assert_allclose(applied, polynomial, atol=1.2e-14, rtol=0.0)
     np.testing.assert_allclose(
@@ -565,7 +565,7 @@ def test_lie_R_T_U_and_generators_forward_ad_match_centered_difference():
         "reference_beta": 0.8,
         "maximum_step_m": 0.002,
     }
-    differentiated = third_order_lie_map_from_multipoles(raw, **options)
+    differentiated = ThirdOrderLieMapFromMultipoles(raw, **options)
 
     for name, jacobian in (
         ("R", differentiated.R_jacobian),
@@ -578,8 +578,8 @@ def test_lie_R_T_U_and_generators_forward_ad_match_centered_difference():
             step = 1.0e-6 * max(1.0, abs(raw[parameter]))
             direction = np.zeros_like(raw)
             direction[parameter] = step
-            plus = third_order_lie_map_from_multipoles(raw + direction, **options)
-            minus = third_order_lie_map_from_multipoles(raw - direction, **options)
+            plus = ThirdOrderLieMapFromMultipoles(raw + direction, **options)
+            minus = ThirdOrderLieMapFromMultipoles(raw - direction, **options)
             finite_difference = (getattr(plus, name) - getattr(minus, name)) / (
                 2.0 * step
             )
@@ -594,7 +594,7 @@ def test_lie_R_T_U_and_generators_forward_ad_match_centered_difference():
 def test_truncated_lie_map_has_fourth_order_error_against_exact_hamiltonian():
     raw = np.array([0.2, 1.0, 0.3, 2.0, 0.7, 4.0, -3.0])
     length = 0.2
-    transfer = third_order_lie_map_from_multipoles(
+    transfer = ThirdOrderLieMapFromMultipoles(
         raw,
         [length],
         3.0,
@@ -606,7 +606,7 @@ def test_truncated_lie_map_has_fourth_order_error_against_exact_hamiltonian():
     for scale in (0.04, 0.02, 0.01):
         initial = scale * base
         exact = solve_ivp(
-            lambda _, state: canonical_body_hamiltonian_rhs(
+            lambda _, state: CanonicalBodyHamiltonianRightHandSide(
                 state, raw, 3.0, reference_beta=0.8
             ),
             (0.0, length),
@@ -628,7 +628,7 @@ def test_truncated_lie_map_has_fourth_order_error_against_exact_hamiltonian():
 
 def test_lie_objective_rejects_non_symplectic_target():
     orbit = _straight_orbit()
-    zero = third_order_lie_map_from_multipoles(
+    zero = ThirdOrderLieMapFromMultipoles(
         np.zeros(7), orbit.segment_lengths, orbit.magnetic_rigidity
     )
     invalid_T = zero.T.copy()
@@ -659,7 +659,7 @@ def test_lie_material_pipeline_selects_skew_octupole_column():
         (wanted, np.array([0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0]))
     )
 
-    result = run_third_order_lie_material_inverse_pipeline(
+    result = RunThirdOrderLieMaterialInversePipeline(
         objective,
         current,
         candidate_elements=np.array([10, 11]),
@@ -726,7 +726,7 @@ def test_whole_hex_topology_controls_canonical_skew_octupole_lie_term():
     objective = _skew_octupole_lie_objective(orbit, wanted)
     volumes = np.asarray(ng.Integrate(1.0, mesh, element_wise=True))
 
-    result = optimize_hdiv_mmm_magnet_from_third_order_lie_map(
+    result = OptimizeHDivMMMMagnetFromThirdOrderLieMap(
         objective,
         charge_gram=gram,
         fes=fes,
@@ -758,7 +758,7 @@ def test_fourth_order_lie_map_f5_and_forward_ad_match_centered_difference():
         "reference_beta": 0.8,
         "maximum_step_m": 0.004,
     }
-    differentiated = fourth_order_lie_map_from_multipoles(raw, **options)
+    differentiated = FourthOrderLieMapFromMultipoles(raw, **options)
 
     assert np.max(np.abs(differentiated.V)) > 1.0e-5
     assert np.max(np.abs(differentiated.f5)) > 1.0e-5
@@ -772,8 +772,8 @@ def test_fourth_order_lie_map_f5_and_forward_ad_match_centered_difference():
         step = 1.0e-5 * max(1.0, abs(raw[parameter]))
         direction = np.zeros_like(raw)
         direction[parameter] = step
-        plus = fourth_order_lie_map_from_multipoles(raw + direction, **options)
-        minus = fourth_order_lie_map_from_multipoles(raw - direction, **options)
+        plus = FourthOrderLieMapFromMultipoles(raw + direction, **options)
+        minus = FourthOrderLieMapFromMultipoles(raw - direction, **options)
         for name in ("V", "f5"):
             finite_difference = (getattr(plus, name) - getattr(minus, name)) / (
                 2.0 * step
@@ -788,11 +788,11 @@ def test_fourth_order_lie_map_f5_and_forward_ad_match_centered_difference():
 
 def test_fourth_order_dragt_finn_application_and_formal_gate_are_symplectic():
     raw = np.array([0.2, 1.0, 0.3, 2.0, 0.7, 4.0, -3.0, 5.0, -2.0])
-    transfer = fourth_order_lie_map_from_multipoles(
+    transfer = FourthOrderLieMapFromMultipoles(
         raw, [0.03], 3.0, reference_beta=0.8, maximum_step_m=0.003
     )
     state = np.array([8e-4, 2e-4, -5e-4, 1e-4, 1e-3, 7e-4])
-    applied, jacobian = apply_dragt_finn_map(
+    applied, jacobian = ApplyDragtFinnMap(
         transfer.factorization, state, return_jacobian=True
     )
     polynomial = (
@@ -804,7 +804,7 @@ def test_fourth_order_dragt_finn_application_and_formal_gate_are_symplectic():
         )
         / 24.0
     )
-    poisson = canonical_poisson_matrix()
+    poisson = CanonicalPoissonMatrix()
 
     np.testing.assert_allclose(applied, polynomial, atol=3.0e-14, rtol=0.0)
     np.testing.assert_allclose(
@@ -812,7 +812,7 @@ def test_fourth_order_dragt_finn_application_and_formal_gate_are_symplectic():
     )
     damaged = transfer.V.copy()
     damaged[0, 0, 0, 0, 0] += 0.1
-    assert formal_fourth_order_symplectic_residual(
+    assert ComputeFormalFourthOrderSymplecticResidual(
         transfer.R, transfer.T, transfer.U, damaged
     ).cubic > 1.0e-3
 
@@ -820,7 +820,7 @@ def test_fourth_order_dragt_finn_application_and_formal_gate_are_symplectic():
 def test_fourth_order_map_has_fifth_order_error_against_exact_hamiltonian():
     raw = np.array([0.2, 1.0, 0.3, 2.0, 0.7, 4.0, -3.0, 5.0, -2.0])
     length = 0.08
-    transfer = fourth_order_lie_map_from_multipoles(
+    transfer = FourthOrderLieMapFromMultipoles(
         raw,
         [length],
         3.0,
@@ -832,7 +832,7 @@ def test_fourth_order_map_has_fifth_order_error_against_exact_hamiltonian():
     for scale in (0.04, 0.02, 0.01):
         initial = scale * base
         exact = solve_ivp(
-            lambda _, state: canonical_body_hamiltonian_rhs(
+            lambda _, state: CanonicalBodyHamiltonianRightHandSide(
                 state, raw, 3.0, reference_beta=0.8
             ),
             (0.0, length),
@@ -866,7 +866,7 @@ def _validate_fourth_order_lie_objective_and_material_pipeline_control_v_term():
     orbit = _straight_orbit(length=0.02)
     current = np.zeros(9)
     wanted = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0])
-    target = fourth_order_lie_map_from_multipoles(
+    target = FourthOrderLieMapFromMultipoles(
         wanted, orbit.segment_lengths, orbit.magnetic_rigidity, maximum_step_m=0.004
     )
     objective = PlanarFourthOrderLieMapObjective(
@@ -892,7 +892,7 @@ def _validate_fourth_order_lie_objective_and_material_pipeline_control_v_term():
             np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0]),
         )
     )
-    result = run_fourth_order_lie_material_inverse_pipeline(
+    result = RunFourthOrderLieMaterialInversePipeline(
         objective,
         current,
         candidate_elements=np.array([10, 11]),
@@ -915,7 +915,7 @@ def _validate_fourth_order_lie_objective_and_material_pipeline_control_v_term():
 
 def test_quartic_orbit_observations_recover_normal_and_skew_decapole():
     orbit = _straight_orbit(length=0.02)
-    points, weights = planar_orbit_quartic_multipole_observations(
+    points, weights = PlanarOrbitQuarticMultipoleObservations(
         orbit, sample_radius=0.004
     )
     coordinate = points[:, 0] + 1.0j * points[:, 1]

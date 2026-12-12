@@ -85,10 +85,10 @@ def run_validation(args):
     import radia
     import radia.vim as vim
     from device_scale import checked_inputs
-    from radia.ffag_topopt import validate_ffag_cyclic_sector_contract
+    from radia.ffag_topopt import ValidateFFAGCyclicSectorContract
     from validation_ffag_cyclic_bdm2_ring import build_ffag_pole_ring_mesh
 
-    validate_ffag_cyclic_sector_contract(args.fold)
+    ValidateFFAGCyclicSectorContract(args.fold)
     common = dict(fold=args.fold, radius=args.radius, radial_half_width=args.radial_half_width,
                   tangential_half_width=args.tangential_half_width, half_gap=args.half_gap,
                   pole_thickness=args.pole_thickness)

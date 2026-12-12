@@ -10,7 +10,7 @@ from radia.xsuite_bridge import (  # noqa: E402
     AxisAlignedBox,
     RadiaBatchFieldMap,
     _first_box_exit_events,
-    track_magnetic_fieldmap,
+    TrackMagneticFieldmap,
 )
 
 
@@ -44,7 +44,7 @@ def test_zero_field_tracks_straight_and_preserves_momentum():
         y=[-0.02],
         py=[0.0],
     )
-    result = track_magnetic_fieldmap(
+    result = TrackMagneticFieldmap(
         particles,
         zero_field,
         s_start_m=0.0,
@@ -68,7 +68,7 @@ def test_uniform_transverse_field_deflects_without_momentum_drift():
         return np.zeros_like(x), np.full_like(y, 0.25), np.zeros_like(z)
 
     particles = xtrack.Particles("proton", p0c=1.0e9, x=[0.0], px=[0.0])
-    result = track_magnetic_fieldmap(
+    result = TrackMagneticFieldmap(
         particles,
         uniform_by,
         s_start_m=0.0,

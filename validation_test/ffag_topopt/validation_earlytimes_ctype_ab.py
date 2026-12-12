@@ -32,20 +32,20 @@ import radia
 from radia import vim
 from radia.accelerator_lie_topopt import (
     HCurlAMapBCoefficientRKBatchComparison,
-    compare_earlytimes_b_representations,
-    compare_hcurl_a_map_to_hdiv_b_map_rk,
-    compare_hcurl_a_map_to_hdiv_b_map_rk_batch,
-    compare_hcurl_lie_map_to_a_rk,
-    fourth_order_lie_map_from_hcurl_transverse,
-    track_b_coefficient_cartesian_s,
-    track_hcurl_vector_potential_canonical_s,
-    track_hdiv_b_map_cartesian_s,
+    CompareEarlytimesFluxDensityRepresentations,
+    CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta,
+    CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch,
+    CompareHCurlLieMapToVectorPotentialRungeKutta,
+    FourthOrderLieMapFromHCurlTransverse,
+    TrackFluxDensityCoefficientCartesianArcLength,
+    TrackHCurlVectorPotentialCanonicalArcLength,
+    TrackHDivFluxDensityMapCartesianArcLength,
 )
 from radia.accelerator_magnet_topopt import PlanarDesignOrbit
 from radia.beam import (
-    build_curvilinear_beam_mesh,
-    project_design_orbit_gauge,
-    sample_transverse_vector_potential,
+    BuildCurvilinearBeamMesh,
+    ProjectDesignOrbitGauge,
+    SampleTransverseVectorPotential,
 )
 
 MU0 = 4.0e-7 * math.pi
@@ -224,7 +224,7 @@ def track_reference_orbit(
     )
     midpoint_s = 0.5 * (stations[:-1] + stations[1:])
     midpoint_positions = geometric_orbit.position_at(midpoint_s)
-    _, midpoint_vertical, _ = geometric_orbit.frame_at(midpoint_s)
+    _, midpoint_vertical, _ = geometric_orbit.FrameAt(midpoint_s)
     midpoint_b = np.asarray(
         [magnetic_flux_density(point) for point in midpoint_positions]
     )
@@ -274,7 +274,7 @@ def project_axial_gauge(vector_potential, mesh, orbit, order, *,
     """Project the C-type field toward ``A_x=0`` before HCurl interpolation."""
     scalar_space = ng.H1(mesh, order=int(order) + 1)
     trial, test = scalar_space.TnT()
-    horizontal_samples, _, _ = orbit.frame_at(orbit.arc_length_stations)
+    horizontal_samples, _, _ = orbit.FrameAt(orbit.arc_length_stations)
     abscissa = orbit.positions[:, 0]
     degree = min(5, len(abscissa) - 1)
     fitted_components = []
@@ -448,7 +448,7 @@ def run_case(options, iron_maxh):
         orbit.arc_length_stations[:-1] + orbit.arc_length_stations[1:]
     )
     midpoint_positions = orbit.position_at(midpoint_s)
-    _, midpoint_vertical, _ = orbit.frame_at(midpoint_s)
+    _, midpoint_vertical, _ = orbit.FrameAt(midpoint_s)
     midpoint_b = b_batch(midpoint_positions)
     curvature_from_b = np.einsum(
         "ij,ij->i", midpoint_b, midpoint_vertical
@@ -460,7 +460,7 @@ def run_case(options, iron_maxh):
 
     field_started = time.perf_counter()
     with ng.TaskManager():
-        tube = build_curvilinear_beam_mesh(
+        tube = BuildCurvilinearBeamMesh(
             extended_orbit,
             half_width_m=options.half_width,
             half_height_m=options.half_height,
@@ -544,7 +544,7 @@ def run_case(options, iron_maxh):
             axial_a = project_axial_gauge(
                 current_a, tube.mesh, extended_orbit, options.hcurl_order
             )
-            gauged = project_design_orbit_gauge(
+            gauged = ProjectDesignOrbitGauge(
                 axial_a,
                 tube,
                 order=options.hcurl_order,
@@ -559,7 +559,7 @@ def run_case(options, iron_maxh):
             raise RuntimeError("at least one gauge cycle is required")
         x_offsets = np.linspace(-options.fit_x, options.fit_x, 13)
         y_offsets = np.linspace(-options.fit_y, options.fit_y, 9)
-        samples = sample_transverse_vector_potential(
+        samples = SampleTransverseVectorPotential(
             gauged.vector_potential,
             orbit,
             x_offsets,
@@ -618,7 +618,7 @@ def run_case(options, iron_maxh):
             .reshape(-1, 3)
         )
         with ng.TaskManager():
-            three_way_b = compare_earlytimes_b_representations(
+            three_way_b = CompareEarlytimesFluxDensityRepresentations(
                 gauged.vector_potential,
                 magnetic_flux_density,
                 b_batch,
@@ -676,7 +676,7 @@ def run_case(options, iron_maxh):
     if not options.skip_a_b_track:
         for step in options.transverse_derivative_steps:
             with ng.TaskManager():
-                comparison = compare_hcurl_a_map_to_hdiv_b_map_rk(
+                comparison = CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta(
                     gauged.vector_potential,
                     magnetic_flux_density,
                     orbit,
@@ -687,7 +687,7 @@ def run_case(options, iron_maxh):
                     axial_gauge_tolerance_t_m=options.axial_gauge_tolerance,
                     transverse_derivative_step_m=step,
                 )
-                source_b_map = track_b_coefficient_cartesian_s(
+                source_b_map = TrackFluxDensityCoefficientCartesianArcLength(
                     magnetic_flux_density_coefficient,
                     gauged.vector_potential,
                     orbit,
@@ -713,7 +713,7 @@ def run_case(options, iron_maxh):
             ]
         )
         with ng.TaskManager():
-            lie_map = fourth_order_lie_map_from_hcurl_transverse(
+            lie_map = FourthOrderLieMapFromHCurlTransverse(
                 gauged.vector_potential,
                 orbit,
                 x_offsets,
@@ -733,7 +733,7 @@ def run_case(options, iron_maxh):
                     options.lie_factorization_tolerance
                 ),
             )
-            a_lie = compare_hcurl_lie_map_to_a_rk(
+            a_lie = CompareHCurlLieMapToVectorPotentialRungeKutta(
                 gauged.vector_potential,
                 lie_map,
                 a_lie_states,
@@ -831,7 +831,7 @@ def run_case(options, iron_maxh):
         ungauged_a = gauged.ungauged_vector_potential
 
         def frame_A(field, s_value, x_value, y_value):
-            horizontal, vertical, tangent_ = orbit.frame_at(
+            horizontal, vertical, tangent_ = orbit.FrameAt(
                 np.array([s_value])
             )
             point = (
@@ -875,7 +875,7 @@ def run_case(options, iron_maxh):
                 mechanical_entry, ungauged_a, s_entry
             )
             with ng.TaskManager():
-                ungauged_map = track_hcurl_vector_potential_canonical_s(
+                ungauged_map = TrackHCurlVectorPotentialCanonicalArcLength(
                     ungauged_a,
                     orbit,
                     ungauged_initial,
@@ -886,7 +886,7 @@ def run_case(options, iron_maxh):
                         options.basis_derivative_step
                     ),
                 )
-                b_map = track_hdiv_b_map_cartesian_s(
+                b_map = TrackHDivFluxDensityMapCartesianArcLength(
                     magnetic_flux_density,
                     gauged.vector_potential,
                     orbit,
@@ -997,7 +997,7 @@ def run_case(options, iron_maxh):
             scale_case_indices[float(scale)] = indices
         all_states = np.ascontiguousarray(all_states)
         with ng.TaskManager():
-            batch = compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
+            batch = CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch(
                 gauged.vector_potential,
                 magnetic_flux_density,
                 orbit,
@@ -1015,7 +1015,7 @@ def run_case(options, iron_maxh):
                 initial_states=batch.initial_states[indices],
                 cases=tuple(batch.cases[index] for index in indices),
             )
-            difference_fit = subset.fit_affine_route_difference()
+            difference_fit = subset.FitAffineRouteDifference()
             a_outputs = np.vstack(
                 [case.a_map.trajectory.final_state for case in subset.cases]
             )

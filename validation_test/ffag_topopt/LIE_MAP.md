@@ -22,7 +22,7 @@ symmetric `H2/H3/H4/H5` tensors and the Hamiltonian vector-field jet
 `A=J H2`, `F2=J H3`, `F3=J H4`, `F4=J H5`.
 
 The runtime value kernel is C++ and is exposed by
-`radia.beam.canonical_body_hamiltonian_jet` and the standalone-MEX MATLAB
+`radia.beam.CanonicalBodyHamiltonianJet` and the standalone-MEX MATLAB
 entry `radia.beam.canonicalBodyHamiltonianJet`.  The topology module carries
 analytic parameter tangents for all nine multipole components and checks its
 values against that native kernel.  The tracked Wolfram Language script
@@ -53,7 +53,7 @@ halving against the theoretical 64).
 
 The reference path is acquired before the Lie expansion.  For a realized
 three-dimensional field,
-`radia.ffag_topopt.recover_periodic_planar_closed_orbit` integrates position
+`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` integrates position
 and unit tangent with DOP853 and solves the one-cell periodic closure.  Its
 station values form a `PlanarDesignOrbit`.  Since the present FFAG contract is
 planar, torsion is zero and the unit tangent together with the fixed bend axis
@@ -70,7 +70,7 @@ Lie, and canonical-s routes with Cartesian Lorentz tracking.  The FFAG cell
 fixtures turn counter-clockwise about +z in positive `B_z`, hence
 `FFAG_CELL_CHARGE_SIGN = -1` and negative `h`.
 
-`fourth_order_lie_map_from_hcurl_transverse` is the production bridge from the
+`FourthOrderLieMapFromHCurlTransverse` is the production bridge from the
 tracked orbit to optics. Its field argument is a real vector-potential
 GridFunction in `HCurl(order=p)`. At every segment it constructs the moving
 frame and evaluates A itself throughout the transverse volume; `curl(A)` is
@@ -82,17 +82,17 @@ supplied fixed `PlanarDesignOrbit` remains supported, but is not mislabelled as
 an automatically recovered closed orbit.
 
 `PlanarDesignOrbit` also exposes the RK stations as global
-`(X(s),Y(s),Z(s))`, a cubic-Hermite `position_at(s)`, `tangent_at(s)`, the
+`(X(s),Y(s),Z(s))`, a cubic-Hermite `position_at(s)`, `TangentAt(s)`, the
 local `(x,y,s)` frame, and `h(s)`.  A tracked orbit may retain the ODE/B-field
 curvature collocated at each segment midpoint as `signed_curvature_per_m`;
 the endpoint-tangent turning average remains separately available as
 `geometric_signed_curvature` so finite-station error is visible.  The public
-`track_canonical_hamiltonian_s` path integrates canonical coordinates with
+`TrackCanonicalHamiltonianArcLength` path integrates canonical coordinates with
 this same `h(s)` using fixed classical RK4 or adaptive DOP853/RK45/RK23.  A
 matched uniform-field circle is an exact zero-deviation trajectory in both
 fixed and adaptive paths.
 
-Before either RK route is compared, `compare_earlytimes_b_representations`
+Before either RK route is compared, `CompareEarlytimesFluxDensityRepresentations`
 evaluates three fields at identical global aperture points: the projected
 HDiv B GridFunction, NGSolve-native `curl` of the projected HCurl A
 GridFunction, and the independent HDiv-MMM plus `radia.Field` source B.  The three
@@ -120,13 +120,13 @@ the central-difference truncation of the probe rather than a source error.
 
 After that field boundary is accepted, the RK verification surface accepts
 two explicit physical routes.  Canonical
-A-RK (`track_hcurl_vector_potential_canonical_s`) evaluates `A_s,A_y` and their
+A-RK (`TrackHCurlVectorPotentialCanonicalArcLength`) evaluates `A_s,A_y` and their
 NGSolve element-interior derivatives from the HCurl GridFunction in the exact
-unexpanded Hamiltonian.  Cartesian B-RK (`track_hdiv_b_map_cartesian_s`)
+unexpanded Hamiltonian.  Cartesian B-RK (`TrackHDivFluxDensityMapCartesianArcLength`)
 evaluates an independent HDiv-MMM B map projected to an HDiv p=4 GridFunction.
-`compare_hcurl_a_map_to_hdiv_b_map_rk` runs both and compares their exit
+`CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta` runs both and compares their exit
 coordinates.  HDiv-MMM generates A and B as CoefficientFunctions, but
-`project_earlytimes_grid_function_maps` establishes the explicit EarlyTimes
+`ProjectEarlytimesGridFunctionMaps` establishes the explicit EarlyTimes
 boundary by projecting A to HCurl p=5 and B to HDiv p=4 on the common
 loft-chain mesh.  The A/Lie path rejects an unprojected A CoefficientFunction;
 the B-RK path rejects an unprojected B CoefficientFunction.  The original B
@@ -140,9 +140,9 @@ construction remains HCurl-A-only.
 Measured median-plane B is an inverse-design target, not a field-map input.
 `MeasuredMedianPlaneFieldTarget` records physical `(s,x,y=0)` samples, selected
 local components `(B_x,B_y,B_s)`, and their measurement bands.
-`build_measured_median_plane_field_response_matrix` constructs native HDiv-MMM
+`BuildMeasuredMedianPlaneFieldResponseMatrix` constructs native HDiv-MMM
 observation rows at exactly those points, and
-`optimize_hdiv_mmm_magnet_to_measured_median_plane` changes whole pole elements
+`OptimizeHDivMMMMagnetToMeasuredMedianPlane` changes whole pole elements
 until complete three-dimensional re-solves match the measurements.  The
 accepted pole topology is then re-solved to generate the HCurl A-map and the
 independent HDiv B-map used below.
@@ -153,10 +153,10 @@ are not used by the topology objective remain validation observations only.
 
 ## Direct HCurl A-map Hamiltonian
 
-`sample_transverse_vector_potential` evaluates a live HCurl GridFunction
+`SampleTransverseVectorPotential` evaluates a live HCurl GridFunction
 throughout the upper/lower moving-frame volume and records `(A_x,A_y,A_s)`
 without first discarding A through `curl(A)`.
-`canonical_vector_potential_hamiltonian_rhs` implements the exact static parent
+`CanonicalVectorPotentialHamiltonianRightHandSide` implements the exact static parent
 
 ```text
 H = -(1+h*x) sqrt((1+delta)^2-(px-a_x)^2-(py-a_y)^2)
@@ -170,7 +170,7 @@ ring, a single-valued periodic gauge can set `A_s=0` everywhere on the orbit
 only when its longitudinal circulation vanishes.  Otherwise each cell uses a
 local gauge and the seam gauge transition is a canonical generating function.
 
-`fourth_order_lie_map_from_hcurl_transverse` is the public map boundary.  It
+`FourthOrderLieMapFromHCurlTransverse` is the public map boundary.  It
 accepts only the constrained HCurl GridFunction, evaluates A itself, certifies
 `A_x=0`, the design-orbit gauge, the declared median-plane symmetry, and HCurl
 order at least five, then recovers the degree-five Hamiltonian jet internally.
@@ -194,7 +194,7 @@ the aperture-scaled jet mismatch across the design-orbit face; they are not
 averaged into a fabricated HCurl normal trace.
 
 The scaled least-squares recovery stores its exact linear sample-to-coefficient
-Jacobian.  `differentiate_hcurl_transverse_lie_map` chains an arbitrary set of
+Jacobian.  `DifferentiateHCurlTransverseLieMap` chains an arbitrary set of
 sampled-A design responses through that Jacobian and the forward Hamiltonian
 Lie AD, returning responses of `R/T/U/V` and `f3/f4/f5`.  Its
 `objective_gradient` reverse-contracts tensor cotangents into a scalar-objective
@@ -213,7 +213,7 @@ remains inside the central layer.  The first p=6 mesh smoke uses 8 x strips by
 Final layer counts are selected by the three-way field gate and the sampled
 Lie/RK aperture certificate rather than by polynomial order alone.
 
-`certify_p5_lie_aperture_against_b_map` finds the largest consecutively passing
+`CertifyP5LieApertureAgainstFluxDensityMap` finds the largest consecutively passing
 set of transverse entrance rings for a fourth-order map built from
 `HCurl(order=5)`.  Its validation input is the independent magnetic-flux-density
 `HDiv(order=4)` GridFunction obtained by projecting the HDiv-MMM field route on
@@ -231,14 +231,14 @@ between angular samples.  HDiv-MMM integration convergence and p=5/p=6 field
 projection convergence remain independent upstream evidence.
 
 For a supplied HCurl result and one or more entrance states,
-`compare_hcurl_lie_map_to_a_rk` performs the A-only comparison without
+`CompareHCurlLieMapToVectorPotentialRungeKutta` performs the A-only comparison without
 requiring or evaluating B.  It reports the symplectic Dragt--Finn factor flow,
 the direct factorial `R/T/U/V` fourth-order Taylor evaluation, and the exact
 unexpanded A-RK result separately.  This prevents finite-amplitude Lie-factor
 evaluation terms from being mislabeled as fourth-order truncation.
 
 For the complete field-route triangle,
-`compare_hcurl_lie_map_to_direct_rk` materializes this triangle directly.  Its
+`CompareHCurlLieMapToDirectRungeKutta` materializes this triangle directly.  Its
 three reported arrays are `lie_minus_a_rk`, `a_rk_minus_b_rk`, and
 `lie_minus_b_rk`; the first retains all six canonical coordinates, while the
 two Cartesian-B comparisons exclude the unavailable arrival coordinate
@@ -282,15 +282,15 @@ and is factorized as
 M = R o exp(:f3:) o exp(:f4:) o exp(:f5:) + O(z^5).
 ```
 
-`dragt_finn_factorize_third_order` removes the cubic-generator self-cascade
-before extracting `f4`.  `dragt_finn_factorize_fourth_order` additionally
+`DragtFinnFactorizeThirdOrder` removes the cubic-generator self-cascade
+before extracting `f4`.  `DragtFinnFactorizeFourthOrder` additionally
 removes the third repeated `f3` action and the ordered `f3`--`f4` cross term
 before extracting `f5`.  It symmetrizes the homogeneous rank-five generator,
 reconstructs `V`, and reports formal symplectic residual coefficients through
 cubic Jacobian degree.  A target that fails the declared formal symplectic
 tolerance is rejected rather than projected silently.
 
-`apply_dragt_finn_map` evaluates the factors at finite amplitude with an
+`ApplyDragtFinnMap` evaluates the factors at finite amplitude with an
 implicit-midpoint Hamiltonian flow.  This application path is symplectic as a
 finite map; the stored `R/T/U/V` remains its formal fourth-order truncation.
 

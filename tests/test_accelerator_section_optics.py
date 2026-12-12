@@ -28,15 +28,15 @@ import numpy as np
 import pytest
 
 from radia.accelerator_section_optics import (
-    COMPONENT_COUNT, NORMAL_BLOCKS, aperture_field_metric,
-    chain_bend_row,
-    constrained_minimum_norm_step, focusing_coupling,
-    minimum_norm_field_difference, multipole_section_spec,
-    multipole_section_spec_jacobian,
-    multipole_section_spec_jacobian_by_differences,
-    multipole_section_transfer, scatter_multipole_difference,
-    section_composition_defect, snap_breaks_to_section,
-    verify_multipole_linearization,
+    COMPONENT_COUNT, NORMAL_BLOCKS, ApertureFieldMetric,
+    ChainBendRow,
+    ConstrainedMinimumNormStep, FocusingCoupling,
+    MinimumNormFieldDifference, MultipoleSectionSpecification,
+    MultipoleSectionSpecificationJacobian,
+    MultipoleSectionSpecificationJacobianByDifferences,
+    MultipoleSectionTransfer, ScatterMultipoleDifference,
+    SectionCompositionDefect, SnapBreaksToSection,
+    VerifyMultipoleLinearization,
 )
 
 RIGIDITY = 0.25
@@ -56,14 +56,14 @@ def slab():
     strength = GRADIENT / RIGIDITY
     root = np.sqrt(strength)
     flat = response.reshape(-1)
-    jacobian, index = multipole_section_spec_jacobian(
+    jacobian, index = MultipoleSectionSpecificationJacobian(
         flat, lengths, curvature, RIGIDITY, 0, SEGMENTS)
     return {
         "response": flat, "lengths": lengths, "curvature": curvature,
-        "spec": multipole_section_spec(flat, lengths, curvature, RIGIDITY,
+        "spec": MultipoleSectionSpecification(flat, lengths, curvature, RIGIDITY,
                                        0, SEGMENTS),
         "jacobian": jacobian, "index": index,
-        "weight": aperture_field_metric(index, lengths, HALF_APERTURE),
+        "weight": ApertureFieldMetric(index, lengths, HALF_APERTURE),
         "exact_horizontal": -root * np.sin(root * LENGTH),
         "exact_vertical": root * np.sinh(root * LENGTH),
     }
@@ -88,9 +88,9 @@ def test_analytic_jacobian_agrees_with_central_differences():
     response = np.zeros((COMPONENT_COUNT, short))
     response[1, :] = GRADIENT
     flat = response.reshape(-1)
-    analytic, index = multipole_section_spec_jacobian(
+    analytic, index = MultipoleSectionSpecificationJacobian(
         flat, lengths, curvature, RIGIDITY, 0, short, blocks_used=(0, 1))
-    differenced, other = multipole_section_spec_jacobian_by_differences(
+    differenced, other = MultipoleSectionSpecificationJacobianByDifferences(
         flat, lengths, curvature, RIGIDITY, 0, short, blocks_used=(0, 1))
     assert np.array_equal(index, other)
     assert analytic.shape == differenced.shape == (3, 2 * short)
@@ -130,7 +130,7 @@ def test_analytic_jacobian_zeroes_the_inert_blocks(slab):
 
 
 def test_straight_slab_locks_the_two_focusing_planes(slab):
-    cosine, multiplier = focusing_coupling(slab["jacobian"], slab["weight"])
+    cosine, multiplier = FocusingCoupling(slab["jacobian"], slab["weight"])
     # One gradient sets both planes with opposite sign; only the spread of
     # betatron phase along the slab breaks the tie, so the price of
     # holding one plane while changing the other is large but finite.
@@ -143,11 +143,11 @@ def test_recovered_difference_delivers_the_request(slab, fraction):
     # The vertical is left free: this section cannot decouple the planes,
     # and demanding it produces a huge step for no reason.
     requested = np.array([fraction * slab["spec"][0], 0.0, 0.0])
-    difference, kept = minimum_norm_field_difference(
+    difference, kept = MinimumNormFieldDifference(
         slab["jacobian"][[0, 2]], requested[[0, 2]], slab["weight"])
-    full = scatter_multipole_difference(difference, slab["index"],
+    full = ScatterMultipoleDifference(difference, slab["index"],
                                         (COMPONENT_COUNT, SEGMENTS))
-    _before, _after, delivered, _ratio = verify_multipole_linearization(
+    _before, _after, delivered, _ratio = VerifyMultipoleLinearization(
         slab["response"], slab["lengths"], slab["curvature"], RIGIDITY,
         0, SEGMENTS, full, requested)
     assert delivered[0] / requested[0] == pytest.approx(1.0, abs=0.02)
@@ -177,9 +177,9 @@ def test_filter_holds_uninformative_columns_at_zero():
     jacobian[0, 4:] = [3.0e-16, -1.0e-16]         # difference round-off
     weight = np.array([1.4e-4, 1.4e-4, 5.0e-3, 5.0e-3, 4.3e-18, 4.3e-18])
     requested = np.array([-1.0e-2, 0.0])
-    filtered, kept = minimum_norm_field_difference(jacobian, requested,
+    filtered, kept = MinimumNormFieldDifference(jacobian, requested,
                                                    weight)
-    unfiltered, kept_all = minimum_norm_field_difference(
+    unfiltered, kept_all = MinimumNormFieldDifference(
         jacobian, requested, weight, controllability_tolerance=0.0)
     assert int(kept.sum()) == 4 and int(kept_all.sum()) == columns
     # the noise columns are spent when they are kept, and silent when not
@@ -193,20 +193,20 @@ def test_zero_jacobian_row_is_refused(slab):
     broken = slab["jacobian"].copy()
     broken[0] = 0.0
     with pytest.raises(ValueError, match="identically zero Jacobian"):
-        minimum_norm_field_difference(broken, np.zeros(3), slab["weight"])
+        MinimumNormFieldDifference(broken, np.zeros(3), slab["weight"])
 
 
 def test_section_composition_identity_is_exact(slab):
     """``M = M_after . M_S . M_before`` is the design model's foundation."""
     split = 2
     lengths, curvature = slab["lengths"], slab["curvature"]
-    before = multipole_section_transfer(slab["response"], lengths, curvature,
+    before = MultipoleSectionTransfer(slab["response"], lengths, curvature,
                                         RIGIDITY, 0, split)
-    section = multipole_section_transfer(slab["response"], lengths, curvature,
+    section = MultipoleSectionTransfer(slab["response"], lengths, curvature,
                                          RIGIDITY, split, SEGMENTS)
-    whole = multipole_section_transfer(slab["response"], lengths, curvature,
+    whole = MultipoleSectionTransfer(slab["response"], lengths, curvature,
                                        RIGIDITY, 0, SEGMENTS)
-    assert section_composition_defect(before, section, whole) < 1.0e-12
+    assert SectionCompositionDefect(before, section, whole) < 1.0e-12
     # and each block is symplectic in its own right
     for matrix in (before, section, whole):
         assert np.linalg.det(matrix[:2, :2]) == pytest.approx(1.0, abs=1.0e-9)
@@ -218,21 +218,21 @@ def test_snap_breaks_pins_a_geometric_section():
     """A section is a fixed arc-length interval, not a field threshold."""
     breaks = np.linspace(0.0, 0.190, 11)
     target = 0.1548
-    snapped, index, moved = snap_breaks_to_section(breaks, target)
+    snapped, index, moved = SnapBreaksToSection(breaks, target)
     assert snapped[index] == target
     assert moved == pytest.approx(abs(breaks[index] - target))
     assert np.all(np.diff(snapped) > 0.0)
     assert np.array_equal(np.delete(snapped, index), np.delete(breaks, index))
     with pytest.raises(ValueError, match="chain end"):
-        snap_breaks_to_section(breaks, 0.0)
+        SnapBreaksToSection(breaks, 0.0)
 
 
 def test_dense_and_diagonal_metrics_agree(slab):
     """The dense solver must reduce exactly to the diagonal one."""
     requested = np.array([-1.0e-2, 0.0])
-    diagonal, kept_a = minimum_norm_field_difference(
+    diagonal, kept_a = MinimumNormFieldDifference(
         slab["jacobian"][[0, 2]], requested, slab["weight"])
-    dense, kept_b = constrained_minimum_norm_step(
+    dense, kept_b = ConstrainedMinimumNormStep(
         slab["jacobian"][[0, 2]], requested, np.diag(slab["weight"]))
     assert np.array_equal(kept_a, kept_b)
     assert np.allclose(diagonal, dense, rtol=0.0, atol=1.0e-18)
@@ -261,7 +261,7 @@ class _ConstantBendChain:
 
 def test_chain_bend_row_uses_endpoint_safe_nonuniform_trapezoid_weights():
     monitor_s = np.array([0.0, 0.3, 1.1, 2.0])
-    row = chain_bend_row(_ConstantBendChain(), monitor_s)
+    row = ChainBendRow(_ConstantBendChain(), monitor_s)
     # A constant response must integrate to response times covered length.
     assert row == pytest.approx([2.5 * (monitor_s[-1] - monitor_s[0])])
 
@@ -271,4 +271,4 @@ def test_chain_bend_row_uses_endpoint_safe_nonuniform_trapezoid_weights():
                                          np.array([0.0, np.nan])])
 def test_chain_bend_row_rejects_invalid_monitor_grid(monitor_s):
     with pytest.raises(ValueError, match="monitor_s"):
-        chain_bend_row(_ConstantBendChain(), monitor_s)
+        ChainBendRow(_ConstantBendChain(), monitor_s)
