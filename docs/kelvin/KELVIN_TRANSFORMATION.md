@@ -984,7 +984,7 @@ solver is direct SparseCholesky with a checked true residual; it is not incorrec
 types whose native scalar potential has been independently verified,
 `radia.KelvinRadiaScalarPotential` provides the exact twisted
 0-form Kelvin pullback.  For a general closed CoilBuilder loop,
-`project_source_interface_potential` instead solves the surface Poisson
+`ProjectSourceInterfacePotential` instead solves the surface Poisson
 problem on the named source/total interface.  This creates the trace from
 the tangential native `H_s` without allowing Radia's multivalued solid-angle
 potential to choose a branch sheet through iron.  The routine reports the
@@ -1008,15 +1008,15 @@ Public API:
 
 ```python
 from radia.kelvin_solver import (
-    project_source_interface_potential,
+    ProjectSourceInterfacePotential,
     SolveMagnetostaticMixedTotalReducedOmegaKelvin,
 )
 
 with ng.TaskManager():
-    iron_trace = project_source_interface_potential(
+    iron_trace = ProjectSourceInterfacePotential(
         mesh, H_s, "source_total_interface", order=2,
         relative_tolerance=5e-2)
-    kelvin_trace = project_source_interface_potential(
+    kelvin_trace = ProjectSourceInterfacePotential(
         mesh, H_s, "kelvin_int", order=2,
         relative_tolerance=5e-2)
     result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(

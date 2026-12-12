@@ -170,7 +170,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     post.AddScalarField("element_size", local["element_size"], cell_data=True)
     post.AddScalarField("corner_distance", local["corner_distance"], cell_data=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    output = Path(post.write(str(args.output)))
+    output = Path(post.Write(str(args.output)))
 
     reference_current = _sample_current(
         mesh,

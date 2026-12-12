@@ -446,14 +446,14 @@ def cage_coupled_slip(body, omega, max_stag=25, tol=1e-3, relax=0.7):
     bar currents, so a fixed stagger count stops converging -- iterate, mildly under-relaxed).
     Returns (T_avg, history)."""
     ib = (-1.05 * R_CORE, -1.05 * R_CORE, 1.05 * R_CORE, 1.05 * R_CORE)
-    m_re, chi_e, _, _ = body.solve_nonlinear(M_of_h, chi_sec, body.project(H_ROT_RE))
+    m_re, chi_e, _, _ = body.SolveNonlinear(M_of_h, chi_sec, body.project(H_ROT_RE))
     m_im = body.solve_weighted(1.0 / chi_e, body.project(H_ROT_IM))
     hist = []
     Pk = Ik = None
     for it in range(max_stag):
         loss, Pk, Ik = reduced_bars_step(body, m_re, m_im, omega)
         Hre_cf, Him_cf = _H_voxels_complex(Pk, Ik, ib)
-        m_re_new, chi_e, itn, _ = body.solve_nonlinear(
+        m_re_new, chi_e, itn, _ = body.SolveNonlinear(
             M_of_h, chi_sec, body.project(H_ROT_RE + Hre_cf))
         m_im_new = body.solve_weighted(
             1.0 / chi_e, body.project(H_ROT_IM + Him_cf), x0=m_im)

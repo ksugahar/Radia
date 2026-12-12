@@ -124,7 +124,7 @@ Gamma_kelvin:     phi_total - phi_reduced = -Phi_source
 ```
 
 The second equation is the orientation-reversing Kelvin pullback of the
-source 0-form.  `project_source_interface_potential` makes each trace a
+source 0-form.  `ProjectSourceInterfacePotential` makes each trace a
 measured gate; an interface that links current or has nontrivial cohomology
 fails loudly and requires an explicit cut representative or HCurl reduced-A.
 The saddle system is symmetric indefinite and therefore uses PARDISO rather
@@ -991,7 +991,7 @@ acceptance that drops an accelerated iterate whose next residual is worse and
 takes the damped Picard step from the accepted one instead; depth 0 is the
 legacy convex combination bit for bit) and `EstimateContractionRate`.
 `solve_magnetostatic_mixed_total_reduced_omega_picard_kelvin` and
-`VectorPotentialSolver.solve_nonlinear` accept a per-element warm start
+`VectorPotentialSolver.SolveNonlinear` accept a per-element warm start
 (`mu_r_initial` array / `nu_initial`), `anderson_depth`, `anderson_transform`,
 `observation_points`; their `nonlinear_stats` carry the per-iteration
 `history`, `contraction_rate_estimate`, the per-element state, the Anderson

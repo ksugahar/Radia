@@ -154,7 +154,7 @@ def test_linear_ams_enters_caller_context_after_setup(kelvin_mesh, monkeypatch):
 
     monkeypatch.setattr(solver, "_setup_ams_preconditioner", setup_checked)
     monkeypatch.setattr(krylov, "CGSolver", cg_checked)
-    solver.solve_linear(solver="ams", ams_solve_context=solve_context)
+    solver.SolveLinear(solver="ams", ams_solve_context=solve_context)
     assert events == ["setup", "enter", "cg", "leave"]
     stats = solver._last_linear_stats
     assert stats["relative_residual"] <= stats["relative_residual_limit"]

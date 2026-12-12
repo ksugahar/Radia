@@ -1064,7 +1064,7 @@ class ScalarPotentialSolver:
     # Nonlinear solver (B-H curve, Picard iteration)
     # ------------------------------------------------------------------
 
-    def solve_nonlinear(self, bh_data, tol=1e-4, maxiter=50, relax=0.0,
+    def SolveNonlinear(self, bh_data, tol=1e-4, maxiter=50, relax=0.0,
                         dirichlet='default', verbose=True):
         """Nonlinear Picard iteration with tabulated B-H curve.
 

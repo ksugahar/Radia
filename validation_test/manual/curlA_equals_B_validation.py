@@ -259,7 +259,7 @@ try:
 	post.AddVectorField("curl_A", curl_A_gf)
 	post.AddVectorField("B_field", B_gf)
 	post.AddScalarField("error_magnitude", error_magnitude)
-	post.write(str(gmsh_file))
+	post.Write(str(gmsh_file))
 	print(f"  [OK] GMSH file exported: {gmsh_file}")
 except Exception as e:
 	print(f"  [ERROR] GMSH export failed: {e}")

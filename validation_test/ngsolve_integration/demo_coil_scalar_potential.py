@@ -264,7 +264,7 @@ def main():
         post = GmshPostExport(mesh)
         post.AddVectorField('B', B_cf)
         post.AddVectorField('H', H_cf)
-        post.write(gmsh_file)
+        post.Write(gmsh_file)
         print(f"   Written: {gmsh_file}")
     except Exception as e:
         print(f"   GMSH export skipped: {e}")

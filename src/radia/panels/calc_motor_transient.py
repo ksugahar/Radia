@@ -529,7 +529,7 @@ def _solve_motor_transient(
             post.AddVectorField(
                 "B_T", magnetic_flux_density, cell_data=True
             )
-            post.write(gmsh_file)
+            post.Write(gmsh_file)
 
     final_force_torque_result = None
     if history["T_em"]:

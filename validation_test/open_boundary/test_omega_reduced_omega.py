@@ -77,8 +77,8 @@ def _build_kelvin_mesh():
     with TaskManager():
         ngmesh = OCCGeometry(geo).GenerateMesh(maxh=MAXH_AIR, grading=0.5)
     mesh = Mesh(ngmesh)
-    from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-    mesh = ground_kelvin_scalar_mesh(mesh, KELVIN_CENTER, "air_outer")
+    from radia.kelvin_geometry import GroundKelvinScalarMesh
+    mesh = GroundKelvinScalarMesh(mesh, KELVIN_CENTER, "air_outer")
     mesh.Curve(FE_ORDER)
     return mesh
 

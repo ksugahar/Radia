@@ -56,7 +56,7 @@ def AddKelvinExteriorDomain(inner_shape, offset, R_K,
       - outer Kelvin sphere at ``offset``, radius R_K, material
         ``kelvin_mat``.
       - Periodic BC identifies the two sphere surfaces (Sugahara 2022).
-      - After meshing, call ``ground_kelvin_scalar_mesh`` for scalar H1 solves.
+      - After meshing, call ``GroundKelvinScalarMesh`` for scalar H1 solves.
         A standalone OCC vertex is not connected to the volume mesh.
 
     Args:
@@ -150,12 +150,12 @@ def RequireKelvinScalarGround(mesh, kelvin_material, name="GND"):
         raise ValueError(
             f"{name!r} must label a connected vertex in Kelvin material "
             f"{kelvin_material!r}; an isolated OCC Vertex is not a scalar gauge. "
-            "Call ground_kelvin_scalar_mesh after GenerateMesh and before Curve "
+            "Call GroundKelvinScalarMesh after GenerateMesh and before Curve "
             "or building finite-element spaces.")
     return tuple(sorted(ground))
 
 
-def ground_kelvin_scalar_mesh(mesh, center, kelvin_material="kelvin", name="GND"):
+def GroundKelvinScalarMesh(mesh, center, kelvin_material="kelvin", name="GND"):
     """Explicitly anchor the scalar gauge on a connected Kelvin mesh vertex.
 
     Return a new NGSolve Mesh wrapper after adding a Netgen Element0D. Call

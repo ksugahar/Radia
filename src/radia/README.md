@@ -214,7 +214,7 @@ from radia.gmsh_post_export import GmshPostExport
 B = radia.FieldCoefficient(coil, "b")
 post = GmshPostExport(mesh)
 post.AddVectorField("B", B)
-post.write("magnetic_field.msh")
+post.Write("magnetic_field.msh")
 ```
 
 ### NGSolve integration

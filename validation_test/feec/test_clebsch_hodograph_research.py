@@ -364,7 +364,7 @@ def test_clebsch_kelvin_nonlinear_3d():
     pytest.importorskip("netgen.occ")
     pytest.importorskip("radia")
     import clebsch_kelvin_nonlinear_3d as nk
-    r = nk.solve_nonlinear(order=3, maxh=0.09, tol=1e-7, with_airbox=False)
+    r = nk.SolveNonlinear(order=3, maxh=0.09, tol=1e-7, with_airbox=False)
     # the single Picard CONVERGED (did not hit the cap) ...
     assert r["n_iter"] < 120, r
     # ... to a TRUE fixed point: the iterate is its own frozen re-solve

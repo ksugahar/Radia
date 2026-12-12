@@ -403,7 +403,7 @@ def _export_gmsh(
         "B_vector",
         CoefficientFunction((field[0], field[1], 0.0)),
     )
-    post.write(str(msh))
+    post.Write(str(msh))
     geo = msh.with_suffix(".geo")
     geo_opt = Path(str(geo) + ".opt")
     msh_opt = Path(str(msh) + ".opt")

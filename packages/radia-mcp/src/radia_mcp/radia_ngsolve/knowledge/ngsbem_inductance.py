@@ -1029,7 +1029,7 @@ All BEM/FEM field visualization uses `GmshPostExport`, not VTK/VTS.
 | Direction | Format | Purpose | Tool |
 |-----------|--------|---------|------|
 | **Input** (-> NGSolve) | **.vol** | Mesh import | `Mesh("model.vol")` |
-| **Output** (NGSolve ->) | **.msh v4.2** | Field visualization | `GmshPostExport.write()` / `ConvertNetgenVolumeMeshToGmshMesh()` -> GMSH GUI |
+| **Output** (NGSolve ->) | **.msh v4.2** | Field visualization | `GmshPostExport.Write()` / `ConvertNetgenVolumeMeshToGmshMesh()` -> GMSH GUI |
 
 Repository standard (2026-10): GMSH .msh v4.2 is the ONLY supported format.
 `GmshPostExport.write_v22()` has been removed.  netgen I/O is always via
@@ -1073,7 +1073,7 @@ polygonal facets while p=4 shows smooth curved surfaces.
 from radia.gmsh_post_export import GmshPostExport
 post = GmshPostExport(mesh, boundary=True)  # boundary=True for BND from volume mesh
 post.AddField("|J|", node_J, ncomp=1)
-post.write("results.msh")
+post.Write("results.msh")
 ```
 
 ### Extracting High-Order Nodes: GetTrafo + GMSH Reference Coordinates

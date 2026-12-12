@@ -150,7 +150,7 @@ def main():
                           np.ascontiguousarray(vals),np.ascontiguousarray(1/full[mask][:,mask].diagonal()))
         record['solver_prepare_seconds']=time.perf_counter()-prepare_started
         normal=ng.specialcf.normal(3)
-        source_sign=omega.material_set_boundary_signs(mesh,('air',))['interface']
+        source_sign=omega.MaterialSetBoundarySigns(mesh,('air',))['interface']
         interface_measure=ng.ds(definedon=mesh.Boundaries('interface'),bonus_intorder=args.bonus_intorder)
         if args.reuse_surface_load:
             with ng.TaskManager():
@@ -164,7 +164,7 @@ def main():
         def fem(source):
             with ng.TaskManager():
                 phase=time.perf_counter()
-                projection=omega.project_source_interface_potential(mesh,source,'interface',order=args.order,relative_tolerance=.01)
+                projection=omega.ProjectSourceInterfacePotential(mesh,source,'interface',order=args.order,relative_tolerance=.01)
                 lift=ng.GridFunction(fes)
                 omega._copy_matching_h1_trace_to_global(mesh,projection['potential'],lift,'interface',order=args.order)
                 projection_seconds=time.perf_counter()-phase
@@ -494,7 +494,7 @@ def main():
                     return source
                 if args.interpolate_source:
                     with ng.TaskManager():
-                        data=omega.interpolate_source_field(mesh,field,mesh.Materials('air'),order=2,
+                        data=omega.InterpolateSourceField(mesh,field,mesh.Materials('air'),order=2,
                             point_evaluator=lambda points:radia.Field(result, "h",points,algorithm='direct'))
                     directions=np.array([[x,y,z] for x in (-1,0,1) for y in (-1,0,1) for z in (-1,0,1) if (x,y,z)!=(0,0,0)],dtype=float)
                     points=.22*directions/np.linalg.norm(directions,axis=1)[:,None]

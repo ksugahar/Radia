@@ -241,7 +241,7 @@ def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
     """The interface jump retains a reduced source without iron cancellation."""
     import ngsolve as ng
     from radia.kelvin_solver import (
-        project_source_interface_potential,
+        ProjectSourceInterfacePotential,
         SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
@@ -264,7 +264,7 @@ def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
     phases = []
 
     with ng.TaskManager():
-        source_trace = project_source_interface_potential(
+        source_trace = ProjectSourceInterfacePotential(
             mesh, h_source, "source_total_interface", order=2,
             relative_tolerance=0.03)
         result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
@@ -316,13 +316,13 @@ def test_source_trace_rejects_a_non_exact_tangential_field_without_a_cut():
     """A linked/non-exact trace must not be silently turned into an Omega source."""
     import ngsolve as ng
     import pytest
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
 
     mesh = _two_region_mesh(maxh=0.35)
     # On x=0 this has nonzero surface curl, so it is not -grad_Gamma(Phi).
     non_exact_trace = ng.CoefficientFunction((0.0, -ng.z, ng.y))
     with ng.TaskManager(), pytest.raises(RuntimeError, match="cut/cohomology"):
-        project_source_interface_potential(
+        ProjectSourceInterfacePotential(
             mesh, non_exact_trace, "source_total_interface", order=2,
             relative_tolerance=1.0e-3)
 
@@ -656,7 +656,7 @@ def _picard_case(maxh=0.32):
     """Shared source/interface setup of the Picard contract test above."""
     import math
     import ngsolve as ng
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
 
     mesh = _two_region_mesh(maxh=maxh)
     r_x = ng.x - 2.5
@@ -675,7 +675,7 @@ def _picard_case(maxh=0.32):
     bh_table = ((0.0, 0.0), (0.5, 0.5 * mu0 * 2000.0), (2.0, 1.4e-3),
                 (8.0, 2.0e-3), (40.0, 2.4e-3))
     with ng.TaskManager():
-        trace = project_source_interface_potential(
+        trace = ProjectSourceInterfacePotential(
             mesh, h_source, "source_total_interface", order=2,
             relative_tolerance=0.04)
     return mesh, h_source, trace["potential"], bh_table
@@ -714,7 +714,7 @@ def test_ngsolve_bh_coefficient_function_matches_scalar_pchip_and_vacuum_tail():
 
 
 @pytest.mark.parametrize("name,kwargs", [
-    ("project_source_interface_potential", {"interface_boundary": "interface"}),
+    ("ProjectSourceInterfacePotential", {"interface_boundary": "interface"}),
     pytest.param(
         "_project_source_physical_potential",
         {"physical_materials": ("total",)},
@@ -766,16 +766,16 @@ np.testing.assert_allclose(values[0], values[1], rtol=1e-10, atol=0.)
 
 def test_trace_without_tolerance_is_not_accepted():
     import ngsolve as ng
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
     mesh = _two_region_mesh(.8)
     with ng.TaskManager():
-        result = project_source_interface_potential(
+        result = ProjectSourceInterfacePotential(
             mesh, ng.CF((0, 0, 1)), 'source_total_interface')
     assert result['gate_enabled'] is False
     assert result['acceptance'] == 'not_evaluated'
     for tolerance in (float('nan'), float('inf'), -1):
         with pytest.raises(ValueError, match='positive and finite'):
-            project_source_interface_potential(
+            ProjectSourceInterfacePotential(
                 mesh, ng.CF((0, 0, 1)), 'source_total_interface', relative_tolerance=tolerance)
 
 

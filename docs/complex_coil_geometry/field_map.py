@@ -126,7 +126,7 @@ def export_field_to_gmsh(coil_obj, grid_params, filename):
 	output = f"{filename}.msh"
 	post = GmshPostExport(mesh)
 	post.AddVectorField('B_mT', B_mT)
-	post.write(output)
+	post.Write(output)
 
 	file_size_mb = os.path.getsize(output) / (1024 * 1024)
 	print(f"  [OK] Created: {output}")

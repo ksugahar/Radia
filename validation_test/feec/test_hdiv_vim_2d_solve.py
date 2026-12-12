@@ -102,7 +102,7 @@ def test_2d_ellipse_reluctance_torque_three_way():
                 body = res["body"]                       # N built ONCE; reuse for the sweep
                 m = res["m"]
             else:
-                m = body.solve_linear(chi, body.project(ng.CoefficientFunction((Ha, Hb))))
+                m = body.SolveLinear(chi, body.project(ng.CoefficientFunction((Ha, Hb))))
             Ma = chi * Ha / (1 + chi * Na)
             Mb = chi * Hb / (1 + chi * Nb)
             T_ref = MU0 * area * (Ma * Hb - Mb * Ha)

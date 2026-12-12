@@ -63,17 +63,17 @@ def EvaluateDelta(mesh, h_a, h_omega, permeability, applied_h, susceptibility,
     }
 
 
-def ellipsoid_delta_benchmark(*, order=2, curve_order=2, iron_maxh=0.45,
+def EllipsoidDeltaBenchmark(*, order=2, curve_order=2, iron_maxh=0.45,
                               mu_r=20.0, integration_order=12,
                               air_divisions=5, assembly_bonus=0):
     """Run one paired FEM solve on the original triaxial benchmark."""
-    return ellipsoid_delta_series(
+    return EllipsoidDeltaSeries(
         orders=(order,), curve_order=curve_order, iron_maxh=iron_maxh,
         mu_r=mu_r, integration_order=integration_order,
         air_divisions=air_divisions, assembly_bonus=assembly_bonus)["rows"][0]
 
 
-def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
+def EllipsoidDeltaSeries(*, orders=(2, 3, 4), curve_order=2,
                            shape="triaxial", iron_maxh=0.45, mu_r=20.0,
                            integration_order=12, air_divisions=5, assembly_bonus=0, vol_path=""):
     """Compare paired FEM solves at several orders on one verified curved mesh.
@@ -102,7 +102,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
     from netgen import occ
     from radia.dual_fem_geometry import (_audit_curved_kelvin_mesh, _curve_analytic_ellipsoid,
                                          _ellipsoid_boundary_residuals)
-    from radia.kelvin_geometry import AddKelvinExteriorDomain, ground_kelvin_scalar_mesh
+    from radia.kelvin_geometry import AddKelvinExteriorDomain, GroundKelvinScalarMesh
 
     started = perf_counter()
     axes = (1.0, 0.8, 0.6) if shape == "triaxial" else (1.0, 0.7, 0.7)
@@ -146,7 +146,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
                                                  inner_maxh=air_maxh, outer_maxh_factor=1.0)
         mesh = ng.Mesh(occ.OCCGeometry(geometry).GenerateMesh(maxh=air_maxh))
 
-    mesh = ground_kelvin_scalar_mesh(mesh, offset, name="ellipsoid_gauge")
+    mesh = GroundKelvinScalarMesh(mesh, offset, name="ellipsoid_gauge")
     mesh_seconds = perf_counter() - started
 
     started = perf_counter()
@@ -192,7 +192,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
                                    kelvin_region="kelvin", kelvin_radius=radius,
                                    kelvin_center=offset)
     vector.SetSourceCoefficientFunction(MU_0 * source, kelvin_source_cf=ng.CoefficientFunction((0., 0., 0.)))
-    vector.solve_linear(dirichlet="", solver="sparsecholesky", eps=1e-10,
+    vector.SolveLinear(dirichlet="", solver="sparsecholesky", eps=1e-10,
                         kelvin_eps=1e-10, bonus_intorder=assembly_bonus)
     a_seconds = perf_counter() - started
 

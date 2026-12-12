@@ -316,7 +316,7 @@ def _solve_reduced_a(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
     )
     solver.SetSourceCoefficientFunction(MU0 * radia.FieldCoefficient(source, "h"))
     with ng.TaskManager():
-        solution = solver.solve_nonlinear(
+        solution = solver.SolveNonlinear(
             bh_table,
             tol=float(nonlinear_tolerance),
             maxiter=int(nonlinear_maximum_iterations),

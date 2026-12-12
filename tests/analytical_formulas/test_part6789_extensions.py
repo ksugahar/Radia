@@ -26,7 +26,7 @@ from radia.analytical_formulas import (
     PlateEddyDissipation,
     ShieldingFactorCylinderThinAlternatingCurrent,
     ShieldingFactorSphereThinAlternatingCurrent,
-    skin_depth,
+    SkinDepth,
     SphericalShellInternalField,
 )
 from radia.analytical_formulas.shielding import (
@@ -115,12 +115,12 @@ def test_spherical_shell_field_argument_validation():
 
 
 def test_skin_depth_dc_infinity():
-    assert math.isinf(skin_depth(5e7, 0.0))
+    assert math.isinf(SkinDepth(5e7, 0.0))
 
 
 def test_skin_depth_textbook_copper_60Hz():
     """Copper at 60 Hz has skin depth around 8.4 mm (textbook value)."""
-    d = skin_depth(5.96e7, 2 * math.pi * 60)
+    d = SkinDepth(5.96e7, 2 * math.pi * 60)
     assert 8.0e-3 < d < 9.0e-3
 
 

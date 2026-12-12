@@ -21,7 +21,7 @@ Usage:
 
     solver = VectorPotentialSolver(mesh, mu_r_dict={'iron': 1000}, order=2)
     solver.SetSourceFromRadia(coil, resolution=41)
-    solver.solve_linear(dirichlet='outer')
+    solver.SolveLinear(dirichlet='outer')
     B_cf = solver.GetFluxDensity()
 
 Comparison with ScalarPotentialSolver (Simkin):
@@ -595,7 +595,7 @@ class VectorPotentialSolver:
     # Linear solver
     # ------------------------------------------------------------------
 
-    def solve_linear(self, dirichlet='default',
+    def SolveLinear(self, dirichlet='default',
                      eps=DEFAULT_GAUGE_EPSILON, solver='auto',
                      kelvin_eps=None, *, bonus_intorder=0,
                      ams_solve_context=nullcontext):
@@ -1005,7 +1005,7 @@ class VectorPotentialSolver:
     # Picard nonlinear solver
     # ------------------------------------------------------------------
 
-    def solve_nonlinear(self, bh_data, tol=1e-4, maxiter=50, relax=0.3,
+    def SolveNonlinear(self, bh_data, tol=1e-4, maxiter=50, relax=0.3,
                         dirichlet='default', verbose=True, solver='auto',
                         eps=DEFAULT_GAUGE_EPSILON, kelvin_eps=None, *,
                         anderson_depth=0, anderson_transform="log",

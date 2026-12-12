@@ -260,8 +260,8 @@ def BuildOpenCascadeIHMeshThreeDimensional(R_coil=0.030, a_coil=0.003, gap_deg=5
     with TaskManager():
         ngmesh = geo.GenerateMesh(maxh=maxh_air, grading=0.3)
     mesh = Mesh(ngmesh)
-    from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-    mesh = ground_kelvin_scalar_mesh(mesh, (kelvin_offset, 0, 0))
+    from radia.kelvin_geometry import GroundKelvinScalarMesh
+    mesh = GroundKelvinScalarMesh(mesh, (kelvin_offset, 0, 0))
     mesh.Curve(order)
 
     info = {

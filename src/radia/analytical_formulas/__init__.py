@@ -128,7 +128,7 @@ from .elliptic_integrals import (
 )
 from .gauss_legendre import (
     NodesWeights as GaussLegendreNodesWeights,
-    integrate as GaussLegendreIntegrate,
+    GaussLegendreIntegrate,
     IntegrateTwoDimensional as GaussLegendreIntegrateTwoDimensional,
 )
 from .plate_eddy import PlateEddyDissipation
@@ -138,7 +138,7 @@ from .shielding import (
     SphericalShellInternalField,
 )
 from .conductor_impedance import (
-    skin_depth,
+    SkinDepth,
     PlanarSurfaceImpedance,
     DowellRectangularAlternatingCurrentImpedance,
     CylinderAlternatingCurrentImpedance,
@@ -212,7 +212,7 @@ __all__ = [
     "ShieldingFactorCylinderThinAlternatingCurrent",
     "SphericalShellInternalField",
     # conductor_impedance (Part 6 §4-§5)
-    "skin_depth",
+    "SkinDepth",
     "PlanarSurfaceImpedance",
     "DowellRectangularAlternatingCurrentImpedance",
     "CylinderAlternatingCurrentImpedance",

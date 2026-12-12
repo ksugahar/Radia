@@ -393,7 +393,7 @@ def solve_reduced_a(
     solver.SetSourceCoefficientFunction(radia.FieldCoefficient(coil, "b"))
     with ng.TaskManager():
         if nonlinear:
-            solution = solver.solve_nonlinear(
+            solution = solver.SolveNonlinear(
                 material,
                 tol=nonlinear_tolerance,
                 maxiter=nonlinear_maximum_iterations,
@@ -406,7 +406,7 @@ def solve_reduced_a(
                 observation_points=observation_points,
             )
         else:
-            solution = solver.solve_linear(
+            solution = solver.SolveLinear(
                 dirichlet="GND", solver=linear_solver
             )
     field = evaluate_cf(solver.GetFluxDensity(), mesh, points)

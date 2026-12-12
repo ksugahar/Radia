@@ -96,7 +96,7 @@ def test_nonpolynomial_flux_is_balanced_per_component(disconnected_mesh, order):
 def test_incompatible_components_are_rejected(disconnected_mesh, second_net):
     from radia.kelvin_solver import (
         _balance_surface_source_load, _hodge_vertex_gauges,
-        material_set_boundary_signs)
+        MaterialSetBoundarySigns)
     mesh = disconnected_mesh
     fes = ng.H1(mesh, order=2)
     with ng.TaskManager():
@@ -109,7 +109,7 @@ def test_incompatible_components_are_rejected(disconnected_mesh, second_net):
         with pytest.raises(RuntimeError, match='component compatibility failed'):
             _balance_surface_source_load(
                 mesh, fes, load, fes.TestFunction(),
-                material_set_boundary_signs(mesh, ('iron',)), components, 0,
+                MaterialSetBoundarySigns(mesh, ('iron',)), components, 0,
                 ng.CF((1.0, 0.0, 0.0)))
 
 

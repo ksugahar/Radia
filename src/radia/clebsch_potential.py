@@ -236,7 +236,7 @@ class ClebschSolver:
         self.gf_chi = GridFunction(self.fes, name="chi")
         self._niter_done = 0
 
-    def initialize(self, chi_init=None, psi_init=None):
+    def Initialize(self, chi_init=None, psi_init=None):
         """Set initial potentials.
 
         Parameters
@@ -421,7 +421,7 @@ class ClebschSolver:
         gc = grad(self.gf_chi)
         return self.gf_psi * gc
 
-    def residual_rms(self):
+    def ResidualRootMeanSquare(self):
         """Compute RMS of the curl-curl residual: ||curl(B/mu) - J||_L2.
 
         Requires ``ngsolve.Integrate``.  Used for convergence diagnostics.

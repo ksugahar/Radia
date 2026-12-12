@@ -250,7 +250,7 @@ def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
                               element_nodes=True)
         post.AddVectorField("H", H_total, material=physical,
                               element_nodes=True)
-        post.write(output_msh)
+        post.Write(output_msh)
         msh_file = output_msh
         _log(f"wrote {output_msh}")
 

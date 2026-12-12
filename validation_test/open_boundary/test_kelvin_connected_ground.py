@@ -23,10 +23,10 @@ def test_missing_ground_rejected_and_explicit_ground_constrains_volume():
     mesh = _mesh()
     with pytest.raises(ValueError, match='connected vertex'):
         geometry.RequireKelvinScalarGround(mesh, 'kelvin')
-    mesh = geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0))
+    mesh = geometry.GroundKelvinScalarMesh(mesh, (0, 0, 0))
     ground = geometry.RequireKelvinScalarGround(mesh, 'kelvin')
     assert len(ground) == 1
-    assert geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0)) is mesh
+    assert geometry.GroundKelvinScalarMesh(mesh, (0, 0, 0)) is mesh
     free = H1(mesh).FreeDofs()
     constrained = H1(mesh, dirichlet_bbbnd='GND').FreeDofs()
     assert sum(free) - sum(constrained) == 1
@@ -40,7 +40,7 @@ def test_disconnected_point_label_rejected():
     mesh.ngmesh.SetCD3Name(1, 'GND')
     mesh = Mesh(mesh.ngmesh)
     with pytest.raises(ValueError, match='isolated OCC'):
-        geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0))
+        geometry.GroundKelvinScalarMesh(mesh, (0, 0, 0))
 
 
 def test_scalar_gradient_independent_of_gauge_vertex():
@@ -48,8 +48,8 @@ def test_scalar_gradient_independent_of_gauge_vertex():
     # Anchoring two different existing vertices must give the same gradient.
     from ngsolve import CoefficientFunction, Integrate
     mesh = _mesh()
-    mesh = geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0), name='center_gauge')
-    mesh = geometry.ground_kelvin_scalar_mesh(mesh, (1, 0, 0), name='edge_gauge')
+    mesh = geometry.GroundKelvinScalarMesh(mesh, (0, 0, 0), name='center_gauge')
+    mesh = geometry.GroundKelvinScalarMesh(mesh, (1, 0, 0), name='edge_gauge')
     fields = []
     with TaskManager():
         for name in ['center_gauge', 'edge_gauge']:
@@ -78,7 +78,7 @@ def test_geometry_builder_does_not_promise_an_isolated_ground():
     mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=0.8))
     with pytest.raises(ValueError, match='connected vertex'):
         geometry.RequireKelvinScalarGround(mesh, 'kelvin')
-    mesh = geometry.ground_kelvin_scalar_mesh(mesh, info['offset'])
+    mesh = geometry.GroundKelvinScalarMesh(mesh, info['offset'])
     from ngsolve import Periodic
     ungrounded = Periodic(H1(mesh, order=1))
     grounded = Periodic(H1(mesh, order=1, dirichlet_bbbnd='GND'))

@@ -149,7 +149,7 @@ class TestComputeBFieldCF:
             post = GmshPostExport(mesh_vol)
             post.AddVectorField("B", gf_B)
             post.AddScalarField("|B|", Norm(gf_B))
-            post.write(msh_file)
+            post.Write(msh_file)
 
             assert os.path.exists(msh_file)
             size = os.path.getsize(msh_file)

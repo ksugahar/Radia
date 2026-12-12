@@ -578,7 +578,7 @@ mesh.Save('test.vol')
 ### GMSH Role in Radia
 
 GMSH is used **only** for visualization and post-processing:
-- View field results exported via `GmshPostExport.write("results.msh")`
+- View field results exported via `GmshPostExport.Write("results.msh")`
 - GMSH is NOT used for mesh generation (GmshBuilder was removed)
 
 ---

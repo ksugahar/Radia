@@ -75,7 +75,7 @@ import numpy as np
 MU_0 = 4.0e-7 * math.pi
 
 
-def skin_depth(sigma: float, omega: float, mu_r: float = 1.0) -> float:
+def SkinDepth(sigma: float, omega: float, mu_r: float = 1.0) -> float:
     """Skin depth ``d = sqrt(2 / (omega mu_0 mu_r sigma))`` in meters."""
     if sigma <= 0 or omega < 0 or mu_r < 1:
         raise ValueError(
@@ -99,7 +99,7 @@ def PlanarSurfaceImpedance(
         Surface impedance (Ohm). ``|Z_s| = sqrt(omega mu_0 mu_r / sigma)``;
         ``arg(Z_s) = pi / 4``.
     """
-    d = skin_depth(sigma, omega, mu_r)
+    d = SkinDepth(sigma, omega, mu_r)
     if math.isinf(d):
         return 0.0 + 0.0j
     return (1.0 + 1.0j) / (sigma * d)
@@ -143,7 +143,7 @@ def DowellRectangularAlternatingCurrentImpedance(
     if omega == 0.0:
         return complex(r_dc, 0.0)
 
-    delta = skin_depth(sigma, omega, mu_r)
+    delta = SkinDepth(sigma, omega, mu_r)
     q = (1.0 + 1.0j) * diffusion_thickness / (2.0 * delta)
     abs_q = abs(q)
     if abs_q < 1.0e-3:

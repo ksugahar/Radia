@@ -71,7 +71,7 @@ def test_boundary_export_omits_interior_nodes_and_keeps_nodal_values(tmp_path):
 
     boundary = GmshPostExport(mesh, boundary=True)
     boundary.AddField("coordinate", values)
-    path = boundary.write(str(tmp_path / "boundary.msh"))
+    path = boundary.Write(str(tmp_path / "boundary.msh"))
     gmsh.initialize(readConfigFiles=False)
     try:
         gmsh.open(path)
@@ -251,7 +251,7 @@ def test_curved_nodal_cf_field_probes_exactly():
     post = GmshPostExport(mesh)
     post.AddVectorField("B", CF((y, -x, z)))
     out = os.path.join(_TMP, "rt_curved_field_exact.msh")
-    post.write(out)
+    post.Write(out)
 
     points = [(0.5, 0.0, 0.0), (0.1, 0.2, 0.3), (-0.3, 0.4, -0.2)]
     for pt, vals in zip(points, _probe_view(out, points)):
@@ -277,7 +277,7 @@ def test_vertex_array_field_expands_exactly(kwargs):
     post.AddScalarField("phi", data)
     tag = "".join(k for k in kwargs)
     out = os.path.join(_TMP, f"rt_vertex_expand_{tag}.msh")
-    post.write(out)
+    post.Write(out)
 
     points = [(0.51, 0.24, 0.77), (0.13, 0.88, 0.31)]
     for pt, vals in zip(points, _probe_view(out, points)):
@@ -296,7 +296,7 @@ def test_export_passes_radia_mcp_verify_gate():
     post = GmshPostExport(mesh)
     post.AddScalarField("phi", x + y + z)
     out = os.path.join(_TMP, "rt_mcp_verify_gate.msh")
-    post.write(out)
+    post.Write(out)
 
     result = verify_mod.verify_artifact(out, check_jacobians=True)
     assert result["ok"], result
@@ -314,7 +314,7 @@ def test_highorder_hex_roundtrip():
     post.AddVectorField("B", CF((y, -x, z)))
     post.AddScalarField("absr", sqrt(x * x + y * y + z * z))
     out = os.path.join(_TMP, "rt_hex_test.msh")
-    post.write(out)
+    post.Write(out)
     assert os.path.exists(out)
     _assert_launch_companions(out)
     _named, vtypes, n_nodes, n_views = _reopen(out)
@@ -338,7 +338,7 @@ def test_per_material_physical_groups():
     post.AddVectorField("B", CF((y, -x, z)), material="sphere")
     post.AddScalarField("phi", x + y + z)
     out = os.path.join(_TMP, "rt_2mat_test.msh")
-    post.write(out)
+    post.Write(out)
     _assert_launch_companions(out)
     named, vtypes, _n_nodes, n_views = _reopen(out)
     assert {"sphere", "air"} <= named, f"physical groups {named} missing sphere/air"
@@ -372,7 +372,7 @@ def test_element_node_data_keeps_both_interface_traces():
     post.AddVectorField("F_air", scale * CF((x, y, z)), material=("air",),
                           element_nodes=True)
     out = os.path.join(_TMP, "rt_element_node_data.msh")
-    post.write(out)
+    post.Write(out)
 
     gmsh.initialize()
     try:
@@ -423,7 +423,7 @@ def test_quadratic_element_node_data_roundtrip(
     post = GmshPostExport(mesh)
     post.AddVectorField("position", CF((x, y, z)), element_nodes=True)
     path = str(tmp_path / f"{family}.msh")
-    post.write(path)
+    post.Write(path)
 
     gmsh.initialize()
     try:
@@ -452,7 +452,7 @@ def test_element_node_data_rejects_bad_requests():
     post.AddScalarField("s", x, material=("default", "missing"),
                           element_nodes=True)
     with pytest.raises(ValueError, match="missing"):
-        post.write(os.path.join(_TMP, "rt_element_node_bad_material.msh"))
+        post.Write(os.path.join(_TMP, "rt_element_node_bad_material.msh"))
     with pytest.raises(TypeError, match="CoefficientFunction"):
         GmshPostExport(mesh).AddScalarField(
             "a", np.zeros(mesh.nv), element_nodes=True)

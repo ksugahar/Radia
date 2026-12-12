@@ -554,7 +554,7 @@ def _export_strong_panel_heat(workpiece, options, payload, run_dir, field_path):
     output.Save(str(solution))
     fields = GmshPostExport(volume)
     fields.AddScalarField("accepted_panel_heat_W_per_m2", output)
-    fields.write(str(field_path))
+    fields.Write(str(field_path))
     payload.update(qsurf_sol=str(solution), qsurf_em_vol=str(workpiece), msh_file=str(field_path),
                    simulink_heat_projection="solved-face-positive-lumped-P1",
                    simulink_heat_power_relative_error=abs(power-expected)/expected)

@@ -48,11 +48,11 @@ def case():
 
 
 def _run(case, order, **options):
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
 
     mesh, source, table = case
     with ng.TaskManager():
-        trace = project_source_interface_potential(mesh, source, "source_total_interface", order=order)["potential"]
+        trace = ProjectSourceInterfacePotential(mesh, source, "source_total_interface", order=order)["potential"]
     arguments = dict(bh_table=table, nonlinear_materials=("total",), reduced_materials=("reduced",), total_materials=("total",),
                      interface_boundary="source_total_interface", dirichlet_bbbnd="GND", kelvin_mats=(), tolerance=1e-6,
                      residual_tolerance=1e-9, order=order, condense_matching_trace=True)

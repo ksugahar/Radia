@@ -30,7 +30,7 @@ def _nonlinear_case_data():
         "source_load_tests", Path(__file__).resolve().parents[2] / "tests" / "test_mixed_omega_source_load.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    from radia.kelvin_solver import ProjectSourceTotalHodge, project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceTotalHodge, ProjectSourceInterfacePotential
 
     mesh = module._mesh(0.5)
     from netgen.meshing import Element0D

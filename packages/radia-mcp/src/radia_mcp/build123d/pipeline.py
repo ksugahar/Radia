@@ -296,7 +296,7 @@ def _stage_post(vol_path: Path, out_dir: Path, label: str) -> dict:
     output = Path(out_dir) / f"{label}_post.msh"
     post = _post_exporter(mesh)
     post.AddScalarField(f"{label}_dummy_scalar", x + 2.0*y + 3.0*z)
-    post.write(str(output))
+    post.Write(str(output))
     summary = _validate_post_output(output)
     companions = _write_gmsh_launch_companion(output)
     values = [sum(a*b for a,b in zip(vertex.point, (1.,2.,3.)))
@@ -324,7 +324,7 @@ def _stage_post_multi(vol_path: Path, region_names, out_dir: Path, label: str) -
     post.AddScalarField(f"{label}_region_id",
                           mesh.MaterialCF({name: float(i) for i,name in enumerate(region_names,1)}),
                           cell_data=True)
-    post.write(str(output))
+    post.Write(str(output))
     summary = _validate_post_output(output)
     physical = {row["name"]: row["tag"] for row in summary["physical_names"] if row["dim"] == 3}
     if set(physical) != set(region_names):

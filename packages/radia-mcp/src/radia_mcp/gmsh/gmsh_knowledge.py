@@ -47,7 +47,7 @@ GMSH GUI:
 
 ## Output Format
 - Default: .msh v4.2 (GMSH visualization)
-- `GmshPostExport.write()` and `ConvertNetgenVolumeMeshToGmshMesh()` emit .msh v4.2
+- `GmshPostExport.Write()` and `ConvertNetgenVolumeMeshToGmshMesh()` emit .msh v4.2
 - Post-processing launch artifact: `case.geo` that merges the .msh/.step data
 - Exact option sidecars: `case.geo.opt` for normal launch and `case.msh.opt`
   for raw mesh/data inspection. A plain `case.opt` is not auto-loaded.
@@ -634,7 +634,7 @@ GMSH_GEO_SCRIPTING = """
 ## Purpose in Radia
 .geo files are the **standard Radia post-processing launch artifact**.
 Post-processing exporters should write a `case.geo` recipe next to the `.msh`
-created by Radia's existing exporters (`GmshPostExport.write()`, `ConvertNetgenVolumeMeshToGmshMesh()`,
+created by Radia's existing exporters (`GmshPostExport.Write()`, `ConvertNetgenVolumeMeshToGmshMesh()`,
 or combined .msh writers). The `.geo` file should `Merge` the raw `.msh`,
 `.step`, and field files, then carry the display policy needed for Explorer
 double-click, LLM/headless review, and reproducible screenshots. The raw `.msh`
@@ -755,7 +755,7 @@ from radia.gmsh_post_export import GmshPostExport
 post = GmshPostExport(mesh, boundary=True)  # BND from volume mesh
 post.AddField("|J|", node_J, ncomp=1)      # per-vertex scalar
 post.AddVectorField("J", gf_J)            # vector field
-post.write("results.msh")                   # v4.2 lab standard
+post.Write("results.msh")                   # v4.2 lab standard
 ```
 
 ## Supported Triangle Orders

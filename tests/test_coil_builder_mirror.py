@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Regression test: CoilBuilder.mirror() geometry and field symmetry.
+"""Regression test: CoilBuilder.Mirror() geometry and field symmetry.
 
 Locks the 2026-07-10 fix: mirror()'s handedness-restoration step used to
 negate the whole mirrored frame (new_orient = -(M @ O)), which reversed
@@ -21,7 +21,7 @@ Invariants locked here, for each mirror plane M in (xy, yz, xz):
      point-for-point to M @ p;
   5. mirror() preserves the current value (true geometric mirror -- the
      pseudovector behavior m -> -M @ m comes from the geometry alone);
-  6. for an x-symmetric racetrack pair upper + upper.mirror('xy'), the
+  6. for an x-symmetric racetrack pair upper + upper.Mirror('xy'), the
      mirrored lower coil alone reproduces the upper coil's central Bz,
      and the pair's midplane Bz has odd-in-x (and odd-in-y) parts
      < 1e-8 relative to the central field B0.
@@ -101,9 +101,9 @@ def build_general_open_coil(current=500.0):
 
 
 def _check_mirror_geometry(coil, plane):
-	"""Assert invariants 1-5 for coil.mirror(plane)."""
+	"""Assert invariants 1-5 for coil.Mirror(plane)."""
 	M = MIRROR_MATRICES[plane]
-	mirrored = coil.mirror(plane)
+	mirrored = coil.Mirror(plane)
 
 	assert mirrored.current == coil.current, (
 		f"[{plane}] mirror() must preserve the builder current "
@@ -167,7 +167,7 @@ def test_mirror_segment_geometry_general():
 
 
 def test_mirror_xy_pair_midplane_field():
-	"""x-symmetric racetrack pair upper + upper.mirror('xy'):
+	"""x-symmetric racetrack pair upper + upper.Mirror('xy'):
 
 	the mirrored lower coil alone must reproduce the upper coil's central
 	Bz (the buggy mirror delivered only ~24% of it), and the pair midplane
@@ -179,7 +179,7 @@ def test_mirror_xy_pair_midplane_field():
 	try:
 		z0 = 0.05
 		upper = build_racetrack(+z0)
-		lower = upper.mirror('xy')
+		lower = upper.Mirror('xy')
 		explicit_lower = build_racetrack(-z0)
 
 		bz_up = radia.Field(radia.Compound(upper.ToRadia()), 'bz', [0, 0, 0])
@@ -221,7 +221,7 @@ def test_mirror_xy_pair_midplane_field():
 
 def main():
 	print("=" * 70)
-	print("CoilBuilder.mirror() regression test")
+	print("CoilBuilder.Mirror() regression test")
 	print("=" * 70)
 	print("[1] racetrack geometry invariants (xy / yz / xz)")
 	test_mirror_segment_geometry_racetrack()

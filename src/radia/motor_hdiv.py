@@ -91,7 +91,7 @@ class HDivReducedMotor:
         field_local = rotation.T @ field_global
         projected = self.body.project(
             ng.CoefficientFunction((float(field_local[0]), float(field_local[1]))))
-        coefficients = self.body.solve_linear(self.chi, projected)
+        coefficients = self.body.SolveLinear(self.chi, projected)
         magnetization_local = np.asarray(self.body.M_avg(coefficients), dtype=float)
         magnetization_global = rotation @ magnetization_local
         coenergy = 0.5 * _MU0 * float(

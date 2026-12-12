@@ -199,7 +199,7 @@ def build_coil():
              .AddArc(radius=COIL_R, arc_angle=180)
              .AddStraight(COIL_STRAIGHT)
              .AddArc(radius=COIL_R, arc_angle=180))
-    lower = upper.mirror("xy")                       # true mirror at -z (same current)
+    lower = upper.Mirror("xy")                       # true mirror at -z (same current)
     coils = radia.Compound(upper.ToRadia() + lower.ToRadia())
     return coils
 

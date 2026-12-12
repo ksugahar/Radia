@@ -4659,7 +4659,7 @@ def _planar_hdiv_response_reduction(
         ).reshape(-1)
 
     for index in range(projected.shape[1]):
-        snapshot = np.asarray(body.solve_linear(mu_r - 1.0, projected[:, index]))
+        snapshot = np.asarray(body.SolveLinear(mu_r - 1.0, projected[:, index]))
         snapshots.append(snapshot)
         iterations.append(int(body.last_linear_iterations))
         residuals.append(
