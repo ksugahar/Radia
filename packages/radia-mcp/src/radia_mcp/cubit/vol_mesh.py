@@ -75,7 +75,7 @@ def _options(kelvin, kelvin_match, periodic):
 def _build(order, kelvin, kelvin_match, periodic, *, metadata=False, refit=None):
     options = _options(kelvin, kelvin_match, periodic)
     native = _native()
-    operation = native.build_with_metadata if metadata else native.build
+    operation = native.BuildWithMetadata if metadata else native.build
     return operation(int(order), *options, refit=refit)
 
 

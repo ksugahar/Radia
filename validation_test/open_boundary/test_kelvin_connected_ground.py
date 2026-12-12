@@ -22,9 +22,9 @@ def _mesh():
 def test_missing_ground_rejected_and_explicit_ground_constrains_volume():
     mesh = _mesh()
     with pytest.raises(ValueError, match='connected vertex'):
-        geometry.require_kelvin_scalar_ground(mesh, 'kelvin')
+        geometry.RequireKelvinScalarGround(mesh, 'kelvin')
     mesh = geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0))
-    ground = geometry.require_kelvin_scalar_ground(mesh, 'kelvin')
+    ground = geometry.RequireKelvinScalarGround(mesh, 'kelvin')
     assert len(ground) == 1
     assert geometry.ground_kelvin_scalar_mesh(mesh, (0, 0, 0)) is mesh
     free = H1(mesh).FreeDofs()
@@ -77,7 +77,7 @@ def test_geometry_builder_does_not_promise_an_isolated_ground():
     assert info['gnd_vertex'] is None
     mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=0.8))
     with pytest.raises(ValueError, match='connected vertex'):
-        geometry.require_kelvin_scalar_ground(mesh, 'kelvin')
+        geometry.RequireKelvinScalarGround(mesh, 'kelvin')
     mesh = geometry.ground_kelvin_scalar_mesh(mesh, info['offset'])
     from ngsolve import Periodic
     ungrounded = Periodic(H1(mesh, order=1))

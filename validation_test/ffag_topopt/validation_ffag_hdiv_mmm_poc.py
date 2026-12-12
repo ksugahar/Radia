@@ -158,7 +158,7 @@ def run(args):
     source_scale = float(np.mean(calibration_target) / denominator)
     initial_response = initial_response * source_scale
     initial_state = initial_state * source_scale
-    initial_objective = family.objective.transform(initial_response)
+    initial_objective = family.objective.Transform(initial_response)
     initial_ratio = float(np.max(np.abs(
         (initial_objective - family.objective.response_target)
         / family.objective.response_band)))

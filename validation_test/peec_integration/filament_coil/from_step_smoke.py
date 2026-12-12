@@ -25,7 +25,7 @@ SRC_RADIA = os.path.abspath(os.path.join(HERE, '..', '..', '..',
                                          'src', 'radia'))
 sys.path.insert(0, SRC_RADIA)
 
-from coil_from_step import ExtractCenterline, load_step_solid    # noqa: E402
+from coil_from_step import ExtractCenterline, LoadSTEPSolid    # noqa: E402
 from coil_profile import RectProfile, CircleProfile                # noqa: E402
 
 

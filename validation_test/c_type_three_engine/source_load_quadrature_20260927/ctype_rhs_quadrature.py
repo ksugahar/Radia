@@ -306,7 +306,7 @@ def main():
         started = time.perf_counter()
         source = hodge(hodge_bonus)
         with ng.TaskManager():
-            result = ks.solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            result = ks.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh, h_s, source["potential"], kelvin_radius, kelvin_center,
                 mu_r_by_material={"iron": args.mu_r}, reduced_materials=("air",),
                 total_materials=("iron", "kelvin"), interface_boundary="iron_air_interface",

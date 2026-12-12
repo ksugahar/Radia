@@ -9,7 +9,7 @@ from netgen.occ import Sphere, Pnt, Glue, OCCGeometry
 from netgen.meshing import IdentificationType
 from radia.kelvin_solver import (
     SolveMagnetostaticMatchingTraceTotalReducedOmega as matching,
-    solve_magnetostatic_mixed_total_reduced_omega_kelvin as mixed,
+    SolveMagnetostaticMixedTotalReducedOmegaKelvin as mixed,
 )
 
 

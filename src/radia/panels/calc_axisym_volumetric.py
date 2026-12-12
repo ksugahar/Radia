@@ -53,19 +53,19 @@ def PeakFluxDensityCoefficientFunction(gfu):
 def SecantPermeabilityFromTable(bh_curve, samples=4000):
     """Return ``mu_r(B) = B / (mu0 H(B))`` for the production B(H) law.
 
-    B(H) is ``radia.bh_law.monotone_bh_pchip`` through the (H, B) table, and it
+    B(H) is ``radia.bh_law.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator`` through the (H, B) table, and it
     is continued beyond the last row with slope mu0.  Below the first nonzero
     row it follows the same interpolant, so the low-field value is the
     table's own initial slope rather than a separate constant.  A table that
     does not start at the origin gets the row (0, 0) prepended.
     """
-    from radia.bh_law import monotone_bh_pchip
+    from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 
     table = np.asarray(bh_curve, dtype=float)
     H_tab, B_tab = table[:, 0], table[:, 1]
     if H_tab[0] > 0.0:
         H_tab, B_tab = np.r_[0.0, H_tab], np.r_[0.0, B_tab]
-    law = monotone_bh_pchip(H_tab, B_tab)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_tab, B_tab)
     H_grid = np.unique(np.r_[H_tab, np.geomspace(
         max(H_tab[1], 1e-12) * 1e-6, H_tab[-1], samples)])
     B_grid = law(H_grid)

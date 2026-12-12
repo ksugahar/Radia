@@ -11,7 +11,7 @@ from math import pi
 import numpy as np
 import ngsolve as ng
 
-from radia.bh_law import monotone_bh_pchip
+from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 
 
 def _bh_curve(chi0, Msat):
@@ -134,7 +134,7 @@ def _bh_table_funcs(Harr, Barr):
     Returns (Mof, Bpch, Bder, Hmax, Mmax)."""
     Harr = np.asarray(Harr, float)
     Barr = np.asarray(Barr, float)
-    Bpch = monotone_bh_pchip(Harr, Barr)
+    Bpch = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(Harr, Barr)
     Bder = Bpch.derivative()
     Hmax = float(Harr[-1])
     Mmax = float(Bpch(Hmax) / _MU0 - Hmax)

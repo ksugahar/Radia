@@ -2270,7 +2270,7 @@ from ngsolve import TaskManager
 import radia
 from radia.kelvin_solver import (
     project_source_interface_potential,
-    solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+    SolveMagnetostaticMixedTotalReducedOmegaKelvin,
 )
 
 H_source = radia.FieldCoefficient(coil, "h")
@@ -2283,7 +2283,7 @@ with TaskManager():
         mesh, H_source, "kelvin_int", order=2,
         relative_tolerance=0.05,
     )
-    result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+    result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mesh, H_source, iron_trace["potential"], R_K, kelvin_center,
         mu_r_by_material={"iron": 1000.0},
         reduced_materials=("air",),

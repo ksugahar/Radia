@@ -91,8 +91,8 @@ def test_planar_transfer_matrix_objective_uses_orbit_curvature_and_full_map():
 
     np.testing.assert_allclose(objective.required_bend_field,[bend_field])
     np.testing.assert_allclose(
-        objective.transform(raw),objective.response_target,atol=1e-14)
-    jacobian=objective.transform_jacobian(raw)
+        objective.Transform(raw),objective.response_target,atol=1e-14)
+    jacobian=objective.TransformJacobian(raw)
     assert jacobian.shape==(37,2)
     np.testing.assert_array_equal(jacobian[0],[1.0,0.0])
 
@@ -140,12 +140,12 @@ def test_transfer_matrix_inverse_reports_unreachable_local_component():
         response_band=np.ones(2)
 
         @staticmethod
-        def transform(field):
+        def Transform(field):
             value=float(np.asarray(field).reshape(-1)[0])
             return np.array([value,0.0])
 
         @staticmethod
-        def transform_jacobian(field):
+        def TransformJacobian(field):
             return np.array([[1.0],[0.0]])
 
     correction=SolveTransferMatrixFieldCorrection(
@@ -226,12 +226,12 @@ def test_transfer_matrix_inverse_uses_minimax_direction_in_tsvd_space():
         response_band=np.ones(2)
 
         @staticmethod
-        def transform(field):
+        def Transform(field):
             value=float(np.asarray(field).reshape(-1)[0])
             return np.array([value,-10.0*value])
 
         @staticmethod
-        def transform_jacobian(field):
+        def TransformJacobian(field):
             return np.array([[1.0],[-10.0]])
 
     correction=SolveTransferMatrixFieldCorrection(

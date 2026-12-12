@@ -183,7 +183,7 @@ def main():
                     if args.parity_flux=='mean-corrected':source_values-=net/interface_area*mass_values
                     balance=dict(relative_flux_imbalance=ratio)
                 else:
-                    boundary_load,balance=omega.outward_source_flux_form(
+                    boundary_load,balance=omega.OutwardSourceFluxForm(
                         mesh,source,{'interface':source_sign},v.Trace(),materials=('air',),
                         order=args.order,bonus_intorder=args.bonus_intorder,scale=MU_0)
                     load+=boundary_load
@@ -262,7 +262,7 @@ def main():
             with ng.TaskManager():
                 trace_difference=projection['potential']-lift
                 record['interface_trace_l2_difference']=float(np.sqrt(ng.Integrate(trace_difference**2*interface_measure,mesh)))
-                reference=omega.solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+                reference=omega.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                     mesh,applied,lift if args.parity_trace=='copied' else projection['potential'],.5,(1.5,0,0),mu_cf=mu,
                     reduced_materials=('air',),total_materials=('iron','kelvin'),
                     interface_boundary='interface',kelvin_interface_boundary='kelvin_int',

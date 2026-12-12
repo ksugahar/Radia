@@ -1479,9 +1479,9 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # The converged H0=5 A/m seed initializes the outer Karl loop.
         esim_solver = mat_wp.CreateESIMSolver(
             args.frequency, args.half_thickness, geometry='cylinder', **_depth_controls(args))
-        from radia.esim_cell_problem import require_esim_converged
+        from radia.esim_cell_problem import RequireESIMConverged
         seed_started = time.perf_counter()
-        seed_result = require_esim_converged(
+        seed_result = RequireESIMConverged(
             esim_solver.solve(5.0), "BEM ESIM seed cell solve")
         esim_seed_seconds = time.perf_counter() - seed_started
         Z_s_seed = complex(seed_result['Z'])
@@ -1593,7 +1593,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 f"max(dZ)={dZ:.4e} t={t_iter:.1f}s")
         else:
             sol_new = esim_solver.solve(max(H_t_rms_iter, 1e-3))
-            require_esim_converged(sol_new, "BEM scalar ESIM cell solve")
+            RequireESIMConverged(sol_new, "BEM scalar ESIM cell solve")
             Z_s_new = complex(sol_new['Z'])
             Z_s_wp = anderson.step(Z_s_old, Z_s_new)
             dZ = abs(Z_s_new - Z_s_old) / max(abs(Z_s_old), 1e-30)
@@ -1652,7 +1652,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         if isinstance(Z_s_wp, np.ndarray):
             target = panel_evaluator.certify(H_t_per_final)
         else:
-            target = complex(require_esim_converged(
+            target = complex(RequireESIMConverged(
                 esim_solver.solve(max(float(res_bem["H_t_rms"]), 1e-3)),
                 "BEM final scalar ESIM cell solve")['Z'])
         esim_fixed_point_error = float(np.max(np.abs(target-Z_s_wp)
@@ -2218,14 +2218,14 @@ def _strong_workpiece_impedance(args, mesh, scalar_impedance, genus):
 def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
     """Reuse the finite-cell law at the actual terminal operating current."""
     from em_material import EMMaterial, LoadFluxDensityFieldStrengthFile
-    from radia.esim_cell_problem import require_esim_converged
+    from radia.esim_cell_problem import RequireESIMConverged
     from radia.esim_panel_evaluator import PanelESIMEvaluator, SolvePanelESIM
     from ngsolve import BND
     material = EMMaterial(name='wp', sigma=args.sigma, mu_r=args.mu_r,
                           bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file))
     cell = material.CreateESIMSolver(args.frequency, args.half_thickness,
                                       geometry='cylinder', **_depth_controls(args))
-    seed = complex(require_esim_converged(cell.solve(5.), 'Strong ESIM seed')['Z'])
+    seed = complex(RequireESIMConverged(cell.solve(5.), 'Strong ESIM seed')['Z'])
     evaluator = PanelESIMEvaluator(cell, mode=(getattr(args, 'esim_panel_evaluator', None) or 'table'),
         interpolation_tol=float(args.esim_tol)/10,
         max_table_cells=getattr(args, 'esim_table_max_cells', 4096))
@@ -2829,7 +2829,7 @@ def _export_coil_msh_viz(args, coil_data):
     try:
         from ngsolve import H1, GridFunction
         from ngsolve import TaskManager
-        from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
+        from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, ConvertNetgenVolumeMeshToGmshMesh
 
         t0 = time.perf_counter()
         field_mesh = _build_coil_bbox_mesh(paths)
@@ -2842,7 +2842,7 @@ def _export_coil_msh_viz(args, coil_data):
         sol_B = os.path.join(base_dir, f"{stem}_B.sol").replace("\\", "/")
         vol_B = os.path.join(base_dir, f"{stem}_field.vol").replace("\\", "/")
         SaveNetgenVolumeMeshSolutionPair(vol_B, sol_B, field_mesh.ngmesh, gf_B)
-        vol2msh(out_msh, vol_B, [
+        ConvertNetgenVolumeMeshToGmshMesh(out_msh, vol_B, [
             {"sol": sol_B, "fes": "H1", "fes_order": 1, "fes_dim": 3,
              "name": "B", "ncomp": 3},
         ])

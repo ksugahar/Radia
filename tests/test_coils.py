@@ -49,7 +49,7 @@ def main():
     worst_s = 0.0
     for z in (0.0, 0.01, 0.03):
         b = radia.Field(sol, 'bz', [0, 0, z])
-        bref = coils.solenoid_axial_field(Rs, Ls, Nt, Is, z)
+        bref = coils.SolenoidAxialField(Rs, Ls, Nt, Is, z)
         e = abs(b - bref) / abs(bref)
         worst_s = max(worst_s, e)
         print(f"  solenoid z={z:.3f}  Bz={b:.6e}  ref={bref:.6e}  err={e:.2e}")

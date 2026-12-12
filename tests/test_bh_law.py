@@ -4,7 +4,7 @@ import pytest
 from scipy.interpolate import PchipInterpolator
 
 from radia.bh_law import (FLUX_DENSITY_PCHIP, MAGNETIZATION_PCHIP, MU_0, _bh_interpolation_kind,
-                          monotone_bh_pchip)
+                          MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator)
 
 # Rising-M rows on which PCHIP of B(H) itself dips to dB/dH = 0 between rows
 KNEE = np.array([[0, 0], [100, 0.2], [300, 0.9], [600, 1.3], [1000, 1.45], [3000, 1.6],
@@ -23,7 +23,7 @@ def test_rising_magnetization_keeps_vacuum_slope_floor():
     assert _bh_interpolation_kind(H, B) == MAGNETIZATION_PCHIP
     h = _grid(KNEE)
     assert np.min(PchipInterpolator(H, B).derivative()(h)) < 0.5*MU_0   # the defect this law removes
-    law = monotone_bh_pchip(H, B)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H, B)
     assert np.min(law.derivative()(h)) >= MU_0*(1.0 - 1e-12)
     assert np.all(np.diff(law(h)/MU_0 - h) >= -1e-9*np.max(B/MU_0))
     assert np.allclose(law(H), B, rtol=0.0, atol=1e-12)
@@ -31,7 +31,7 @@ def test_rising_magnetization_keeps_vacuum_slope_floor():
 
 def test_law_is_c1_on_the_table_knots_and_a_ppoly_drop_in():
     H, B = KNEE.T
-    law = monotone_bh_pchip(H, B, extrapolate=False)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H, B, extrapolate=False)
     assert law.c.shape == (4, len(H) - 1) and np.array_equal(law.x, H)
     assert np.allclose(law.c[-1], B[:-1], rtol=0.0, atol=1e-12)            # value at each left knot
     slope = law.derivative()
@@ -48,7 +48,7 @@ def test_law_is_c1_on_the_table_knots_and_a_ppoly_drop_in():
 def test_falling_magnetization_keeps_monotone_flux_density():
     H, B = FALLING.T
     assert _bh_interpolation_kind(H, B) == FLUX_DENSITY_PCHIP
-    law = monotone_bh_pchip(H, B)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H, B)
     reference = PchipInterpolator(H, B)
     h = _grid(FALLING)
     assert np.array_equal(law(h), reference(h))

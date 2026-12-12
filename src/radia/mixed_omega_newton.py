@@ -25,10 +25,10 @@ def _memoize_linked_source(function):
 def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
     """Symmetric d2w/dH2 at mapped points: the PCHIP law in iron, the constant mu elsewhere."""
     import ngsolve as ng
-    from .bh_law import monotone_bh_pchip
+    from .bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 
     H_table, B_table = table[:, 0], table[:, 1]
-    law = monotone_bh_pchip(H_table, B_table, extrapolate=False)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_table, B_table, extrapolate=False)
     slope = law.derivative()
     H_last, B_last = float(H_table[-1]), float(B_table[-1])
     iron_mask = mesh.MaterialCF({name: 1.0 for name in nonlinear}, default=0.0)
@@ -96,7 +96,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         raise ValueError("Backend='gpu' needs condense_matching_trace=True and linear_solver='cg'")
     import ngsolve as ng
     from .kelvin_solver import (
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
         SolveMagnetostaticMatchingTraceTotalReducedOmega,
         _audit_mixed_omega_constitutive_field, _matching_trace_direct_inverse)
     from .bh_law import _bh_interpolation_kind
@@ -167,7 +167,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         result.update(kelvin_materials=(), total_source_h=linear_options.get("total_source_h"),
                       total_source_materials=linear_options.get("total_source_materials", ()))
     else:
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, H_s, source_potential, R_K, offset,
             reduced_materials=reduced, total_materials=total,
             interface_boundary=interface_boundary, order=order,

@@ -119,7 +119,7 @@ def main():
     if args.output.exists():
         raise FileExistsError(args.output)
 
-    from radia.eddy_axisym_ring import solve_axisym_ring
+    from radia.eddy_axisym_ring import SolveAxisymmetricRing
 
     rect = (0.040, 0.060, -0.010, 0.010)
     quadrature = {n: filament_inductance(*rect, n) for n in (60, 120, 240)}
@@ -129,7 +129,7 @@ def main():
     for ext in (0.1, 0.15, 0.3, 0.6):
         for maxh in (0.0015, 0.00075):
             mesh = half_disk_mesh(("rect", *rect), ext, maxh, ext / 10)
-            res = solve_axisym_ring(
+            res = SolveAxisymmetricRing(
                 mesh, conductor="conductor", frequency_hz=1.0, sigma=SIGMA,
                 exterior_radius=ext, exterior_modes=args.modes)
             dc_rows.append({
@@ -148,7 +148,7 @@ def main():
             ext = 2 * ring_radius
             mesh = half_disk_mesh(("circle", ring_radius, wire), ext, maxh,
                                   ring_radius / 4)
-            res = solve_axisym_ring(
+            res = SolveAxisymmetricRing(
                 mesh, conductor="conductor", frequency_hz=frequency,
                 sigma=SIGMA, exterior_radius=ext, exterior_modes=args.modes)
             per_metre = res.resistance_ohm / (2 * math.pi * ring_radius)

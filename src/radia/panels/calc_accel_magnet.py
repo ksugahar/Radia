@@ -174,7 +174,7 @@ def _create_bh_interpolators(bh_data):
     """Create chord and differential interpolators from BH curve data.
 
     The B(H) law is the production one shared by every Radia route
-    (:func:`radia.bh_law.monotone_bh_pchip`) inside the table, continued at
+    (:func:`radia.bh_law.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator`) inside the table, continued at
     the vacuum slope ``B_max + mu0 (H - H_max)`` beyond it, as the static
     electromagnet solver does.
 
@@ -191,7 +191,7 @@ def _create_bh_interpolators(bh_data):
             mu_r_init   -> initial mu_r
     """
     from scipy.optimize import brentq
-    from radia.bh_law import monotone_bh_pchip
+    from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 
     bh = np.asarray(bh_data, dtype=float)
     if bh.ndim != 2 or bh.shape[1] < 2 or bh.shape[0] < 2:
@@ -207,7 +207,7 @@ def _create_bh_interpolators(bh_data):
     if H_tab[0] != 0.0 or B_tab[0] != 0.0:
         raise ValueError("bh_data must start at [0, 0]")
 
-    law = monotone_bh_pchip(H_tab, B_tab, extrapolate=False)
+    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_tab, B_tab, extrapolate=False)
     slope = law.derivative()
     H_max = float(H_tab[-1])
     B_max = float(B_tab[-1])
@@ -1042,11 +1042,11 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     # ============================================================
     # Step 8: GMSH export
     # ============================================================
-    # Phase B: save .vol + |B|.sol (NGSolve native), then vol2msh.
+    # Phase B: save .vol + |B|.sol (NGSolve native), then ConvertNetgenVolumeMeshToGmshMesh.
     gmsh_file = ""
     if msh_output:
         try:
-            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, ConvertNetgenVolumeMeshToGmshMesh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             name_stem = os.path.splitext(os.path.basename(msh_output))[0]
 
@@ -1059,12 +1059,12 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
             sol_path = os.path.join(base_dir, f"{name_stem}_Bmag.sol").replace("\\", "/")
             SaveNetgenVolumeMeshSolutionPair(vol_path, sol_path, mesh.ngmesh, gf_B)
 
-            vol2msh(msh_output, vol_path, [
+            ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_path, [
                 {"sol": sol_path, "fes": "H1", "fes_order": 1, "fes_dim": 1,
                  "name": "|B|", "ncomp": 1},
             ])
             gmsh_file = msh_output
-            _log(f"GMSH:{msh_output} (via vol2msh)")
+            _log(f"GMSH:{msh_output} (via ConvertNetgenVolumeMeshToGmshMesh)")
         except Exception as e:
             _log(f"GMSH_ERROR:{e}")
 

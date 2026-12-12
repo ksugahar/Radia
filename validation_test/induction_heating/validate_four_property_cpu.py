@@ -95,10 +95,10 @@ def run():
     assert all(1.6 < r < 2.4 for r in ratios)
     checks['radiation_and_time_step_order'] = dict(status='PASS', rk4_reference_K=reference, rows=rows, error_ratios=ratios)
 
-    observed=module.port_heat_balance(2., 8.+3j, .5, 7.)
+    observed=module.ComputePortHeatBalance(2., 8.+3j, .5, 7.)
     assert observed['input_power_W']==8. and observed['coil_loss_W']==1.
     rejected=False
-    try: module.port_heat_balance(2., -8.+3j, .5, 7.)
+    try: module.ComputePortHeatBalance(2., -8.+3j, .5, 7.)
     except ValueError: rejected=True
     assert rejected
     checks['independent_port_sign_and_peak_factor'] = dict(status='PASS', accepted=observed, wrong_sign_rejected=True)

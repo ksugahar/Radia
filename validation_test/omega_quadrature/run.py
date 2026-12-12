@@ -159,7 +159,7 @@ def main():
             results = {}
             for order in sorted(set(args.orders)):
                 start = time.perf_counter()
-                result = solver.solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+                result = solver.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                     mesh, h_s, source['potential'], case['radius'], case['center'],
                     mu_r_by_material={'iron': case['mu_r']}, reduced_materials=('air',),
                     total_materials=('iron', 'kelvin'), interface_boundary='iron_air_interface',

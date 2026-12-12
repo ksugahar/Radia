@@ -35,23 +35,23 @@ __all__ = [
     "air_gap_shear_torque_from_angle_samples",
     "coenergy_torque_from_angle_samples",
     "force_torque_result",
-    "integrate_lorentz_force",
-    "integrate_lorentz_force_and_torque",
+    "IntegrateLorentzForce",
+    "IntegrateLorentzForceAndTorque",
     "IntegrateLorentzTorque",
     "integrate_maxwell_surface_force",
-    "integrate_maxwell_surface_force_and_torque",
+    "IntegrateMaxwellSurfaceForceAndTorque",
     "IntegrateMaxwellSurfaceTorque",
-    "integrate_time_average_lorentz_force",
-    "integrate_time_average_lorentz_force_and_torque",
+    "IntegrateTimeAverageLorentzForce",
+    "IntegrateTimeAverageLorentzForceAndTorque",
     "IntegrateTimeAverageLorentzTorque",
-    "integrate_time_average_maxwell_surface_force",
-    "integrate_time_average_maxwell_surface_force_and_torque",
+    "IntegrateTimeAverageMaxwellSurfaceForce",
+    "IntegrateTimeAverageMaxwellSurfaceForceAndTorque",
     "IntegrateTimeAverageMaxwellSurfaceTorque",
     "LorentzForceDensity",
     "maxwell_stress_tensor_air",
     "maxwell_traction_air",
     "TimeAverageAirGapShearStress",
-    "time_average_air_gap_shear_torque_from_angle_samples",
+    "TimeAverageAirGapShearTorqueFromAngleSamples",
     "TimeAverageLorentzForceDensity",
     "TimeAverageMaxwellStressTensorAir",
     "TimeAverageMaxwellTractionAir",
@@ -230,7 +230,7 @@ def LorentzForceDensity(current_density_A_per_m2, magnetic_flux_density_T):
     return np.cross(current_density, magnetic_flux_density)
 
 
-def integrate_lorentz_force(
+def IntegrateLorentzForce(
     current_density_A_per_m2,
     magnetic_flux_density_T,
     volume_weights_m3,
@@ -249,7 +249,7 @@ def integrate_lorentz_force(
     return _quadrature_sum(density, volume_weights_m3, "volume_weights_m3")
 
 
-def integrate_lorentz_force_and_torque(
+def IntegrateLorentzForceAndTorque(
     current_density_A_per_m2,
     magnetic_flux_density_T,
     volume_weights_m3,
@@ -284,7 +284,7 @@ def IntegrateLorentzTorque(
 ):
     """Integrate static Lorentz torque in N m about ``pivot_m``."""
 
-    return integrate_lorentz_force_and_torque(
+    return IntegrateLorentzForceAndTorque(
         current_density_A_per_m2,
         magnetic_flux_density_T,
         volume_weights_m3,
@@ -316,7 +316,7 @@ def TimeAverageLorentzForceDensity(
     )
 
 
-def integrate_time_average_lorentz_force(
+def IntegrateTimeAverageLorentzForce(
     current_density_phasor_A_per_m2,
     magnetic_flux_density_phasor_T,
     volume_weights_m3,
@@ -332,7 +332,7 @@ def integrate_time_average_lorentz_force(
     return _quadrature_sum(density, volume_weights_m3, "volume_weights_m3")
 
 
-def integrate_time_average_lorentz_force_and_torque(
+def IntegrateTimeAverageLorentzForceAndTorque(
     current_density_phasor_A_per_m2,
     magnetic_flux_density_phasor_T,
     volume_weights_m3,
@@ -366,7 +366,7 @@ def IntegrateTimeAverageLorentzTorque(
 ):
     """Integrate cycle-averaged Lorentz torque in N m from phasors."""
 
-    return integrate_time_average_lorentz_force_and_torque(
+    return IntegrateTimeAverageLorentzForceAndTorque(
         current_density_phasor_A_per_m2,
         magnetic_flux_density_phasor_T,
         volume_weights_m3,
@@ -522,7 +522,7 @@ def integrate_maxwell_surface_force(
     return _quadrature_sum(traction, area_weights_m2, "area_weights_m2")
 
 
-def integrate_maxwell_surface_force_and_torque(
+def IntegrateMaxwellSurfaceForceAndTorque(
     magnetic_flux_density_T,
     outward_normal,
     area_weights_m2,
@@ -556,7 +556,7 @@ def IntegrateMaxwellSurfaceTorque(
 ):
     """Integrate static Maxwell surface torque in N m about ``pivot_m``."""
 
-    return integrate_maxwell_surface_force_and_torque(
+    return IntegrateMaxwellSurfaceForceAndTorque(
         magnetic_flux_density_T,
         outward_normal,
         area_weights_m2,
@@ -566,7 +566,7 @@ def IntegrateMaxwellSurfaceTorque(
     )[1]
 
 
-def integrate_time_average_maxwell_surface_force(
+def IntegrateTimeAverageMaxwellSurfaceForce(
     magnetic_flux_density_phasor_T,
     outward_normal,
     area_weights_m2,
@@ -584,7 +584,7 @@ def integrate_time_average_maxwell_surface_force(
     return _quadrature_sum(traction, area_weights_m2, "area_weights_m2")
 
 
-def integrate_time_average_maxwell_surface_force_and_torque(
+def IntegrateTimeAverageMaxwellSurfaceForceAndTorque(
     magnetic_flux_density_phasor_T,
     outward_normal,
     area_weights_m2,
@@ -621,7 +621,7 @@ def IntegrateTimeAverageMaxwellSurfaceTorque(
 ):
     """Integrate cycle-averaged Maxwell surface torque in N m."""
 
-    return integrate_time_average_maxwell_surface_force_and_torque(
+    return IntegrateTimeAverageMaxwellSurfaceForceAndTorque(
         magnetic_flux_density_phasor_T,
         outward_normal,
         area_weights_m2,
@@ -851,7 +851,7 @@ def air_gap_shear_torque_from_angle_samples(
     }
 
 
-def time_average_air_gap_shear_torque_from_angle_samples(
+def TimeAverageAirGapShearTorqueFromAngleSamples(
     angles_rad,
     magnetic_flux_density_radial_phasor_T,
     magnetic_flux_density_tangential_phasor_T,

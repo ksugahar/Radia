@@ -127,7 +127,7 @@ def test_mixed_h1_uses_kelvin_vertex_gauge_not_surface_dirichlet_label():
         encoding="utf-8"
     )
     mixed = source.split(
-        "def solve_magnetostatic_mixed_total_reduced_omega_kelvin(", 1
+        "def SolveMagnetostaticMixedTotalReducedOmegaKelvin(", 1
     )[1].split("\ndef ", 1)[0]
     assert 'dirichlet_bbbnd="GND"' in mixed
     # The `or ""` guard is required: this branch also reaches here with
@@ -150,7 +150,7 @@ def test_total_hodge_default_matches_response_and_overorder_is_diagnostic(monkey
         orders.append(kwargs['order'])
         return dict(potential=0, harmonic_field=0, relative_harmonic_norm=0., bonus_intorder=3)
     monkeypatch.setattr(ks, 'ProjectSourceTotalHodge', project)
-    monkeypatch.setattr(ks, 'solve_magnetostatic_mixed_total_reduced_omega_kelvin', lambda *args, **kwargs: {})
+    monkeypatch.setattr(ks, 'SolveMagnetostaticMixedTotalReducedOmegaKelvin', lambda *args, **kwargs: {})
     result = SolveStaticElectromagnetMixedTotalReducedOmega(
         mesh, 0, domain=domain, kelvin_radius=1, kelvin_offset=(0,0,0), order=1,
         source_potential_contract='total_hodge', kelvin_source_h=0,

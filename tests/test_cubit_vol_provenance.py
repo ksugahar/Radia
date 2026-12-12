@@ -57,7 +57,7 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter,
             "boundaries": {"wall": 6.0}, "curving": {"refit": report},
         }
 
-    monkeypatch.setattr(converter, "build_with_metadata", build)
+    monkeypatch.setattr(converter, "BuildWithMetadata", build)
     options = {} if refit is None else {"refit": refit}
     receipt = converter.Save(source, out, order=order, **options)
     assert receipt["curving"]["refit"] == ({"passes": 1} if refit else {})
@@ -82,7 +82,7 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter,
         converter.Save(source, out, order=order, **options)
     assert len(opened) == 1
 
-@pytest.mark.parametrize("entry", ["build", "build_with_metadata", "Save", "curve"])
+@pytest.mark.parametrize("entry", ["build", "BuildWithMetadata", "Save", "curve"])
 @pytest.mark.parametrize(("order", "options"), [(3, {}), (2, {"refit": True})])
 def test_invalid_refit_choice_fails_before_cubit_access(converter, entry, order, options):
     args = {"Save": ("missing.cub5", "mesh.vol"), "curve": (None,)}.get(entry, ())

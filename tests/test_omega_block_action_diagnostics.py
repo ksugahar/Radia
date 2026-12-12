@@ -143,8 +143,8 @@ def test_cli_preserves_hold_and_partial_energy_evidence(tmp_path, monkeypatch, s
                 'bonus_intorder': kwargs['bonus_intorder']}
 
     solver = SimpleNamespace(
-        project_source_total_hodge=project_source,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin=lambda *a, **kw: (
+        ProjectSourceTotalHodge=project_source,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin=lambda *a, **kw: (
             calls.append(kw) or {'fes': SimpleNamespace(ndof=3), 'linear_residual': {'raw': 'retained'}}))
     case = dict(mesh=SimpleNamespace(ne=1), H_s=0, H_ext=0, controls={}, radius=1, center=(0, 0, 0), mu_r=1)
 

@@ -150,7 +150,7 @@ def test_combined_surface_volume_writer_roundtrips_fields(tmp_path):
     elements = [[v.nr for v in e.vertices] for e in mesh.Elements(ng.VOL)]
     path = tmp_path / 'combined.msh'
     with ng.TaskManager():
-        writer.write_combined_msh_v42(str(path), mesh, [[1, 2, 3]]*mesh.nv,
+        writer.WriteCombinedGmshMeshVersion42(str(path), mesh, [[1, 2, 3]]*mesh.nv,
                                      coordinates, elements, [[4, 5, 6]]*mesh.nv)
     actual, target = _views(path)
     assert set(actual['B', 0][1]) == set(range(1, mesh.nv+1))
@@ -184,11 +184,11 @@ def test_checked_vol_mesh_field_export_and_animation(tmp_path):
         assert actual['B', 0][1] == expected
         assert _views(target)[0] == actual
         active = tmp_path / 'activation.msh'
-        writer.export_element_activation_animation(mesh, [[True]], str(active))
+        writer.ExportElementActivationAnimation(mesh, [[True]], str(active))
         assert _views(active)[0]
         moving = tmp_path / 'moving.msh'
         displacement = np.zeros((mesh.nv, 3))
-        writer.export_nodal_deformation_animation(mesh, [displacement], str(moving))
+        writer.ExportNodalDeformationAnimation(mesh, [displacement], str(moving))
         assert all(v == [0., 0., 0.] for v in next(iter(_views(moving)[0].values()))[1].values())
 
 

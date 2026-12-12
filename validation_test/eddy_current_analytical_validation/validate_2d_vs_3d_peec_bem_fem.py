@@ -69,8 +69,8 @@ def wp_half_thickness(R, H):
 
 
 def run_fem_coilmesh(vol, freq):
-    from calc_fem_coilmesh import solve_fem_coilmesh
-    r = solve_fem_coilmesh(
+    from calc_fem_coilmesh import SolveFiniteElementCoilMesh
+    r = SolveFiniteElementCoilMesh(
         vol=vol, frequency=freq, I_target=1.0,
         coil_sigma=5.8e7, coil_mu_r=1.0,
         wp_sigma=5.8e7, wp_mu_r=1.0,

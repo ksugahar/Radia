@@ -32,7 +32,7 @@ def _bh_interpolation_kind(H, B):
     return MAGNETIZATION_PCHIP if _magnetization_rises(H, B) else FLUX_DENSITY_PCHIP
 
 
-def monotone_bh_pchip(H, B, extrapolate=None):
+def MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H, B, extrapolate=None):
     """B(H) through the table as a ``scipy.interpolate.PPoly`` on the table knots.
 
     Drop-in for ``PchipInterpolator(H, B, extrapolate=...)``: it has the same

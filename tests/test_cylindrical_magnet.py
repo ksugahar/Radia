@@ -346,7 +346,7 @@ def test_vector_potential():
 
     all_reasonable = True
     for pt in test_points:
-        A = cyl.get_A(pt)
+        A = cyl.GetVectorPotential(pt)
 
         # Check reasonableness
         # For axial magnetization, Az should be ~0
@@ -370,12 +370,12 @@ def test_vector_potential():
     h = 0.1  # Small step for numerical differentiation
 
     # Get A at neighboring points
-    A_px = cyl.get_A([pt[0] + h, pt[1], pt[2]])
-    A_mx = cyl.get_A([pt[0] - h, pt[1], pt[2]])
-    A_py = cyl.get_A([pt[0], pt[1] + h, pt[2]])
-    A_my = cyl.get_A([pt[0], pt[1] - h, pt[2]])
-    A_pz = cyl.get_A([pt[0], pt[1], pt[2] + h])
-    A_mz = cyl.get_A([pt[0], pt[1], pt[2] - h])
+    A_px = cyl.GetVectorPotential([pt[0] + h, pt[1], pt[2]])
+    A_mx = cyl.GetVectorPotential([pt[0] - h, pt[1], pt[2]])
+    A_py = cyl.GetVectorPotential([pt[0], pt[1] + h, pt[2]])
+    A_my = cyl.GetVectorPotential([pt[0], pt[1] - h, pt[2]])
+    A_pz = cyl.GetVectorPotential([pt[0], pt[1], pt[2] + h])
+    A_mz = cyl.GetVectorPotential([pt[0], pt[1], pt[2] - h])
 
     # curl(A) = (dAz/dy - dAy/dz, dAx/dz - dAz/dx, dAy/dx - dAx/dy)
     dAz_dy = (A_py[2] - A_my[2]) / (2 * h)
@@ -424,16 +424,16 @@ def test_vector_potential_diametric_raises():
     cyl = CylindricalMagnet(center=[0, 0, 0], radius=10.0, height=20.0,
                             magnetization=[1e6, 0, 0])
     with pytest.raises(NotImplementedError, match="diametric"):
-        cyl.get_A([5.0, 0.0, 5.0])
+        cyl.GetVectorPotential([5.0, 0.0, 5.0])
     # mixed axial + diametric -> still raise (the Mx part would be dropped)
     cyl_mix = CylindricalMagnet(center=[0, 0, 0], radius=10.0, height=20.0,
                                 magnetization=[1e6, 0, 1e6])
     with pytest.raises(NotImplementedError, match="diametric"):
-        cyl_mix.get_A([5.0, 0.0, 5.0])
+        cyl_mix.GetVectorPotential([5.0, 0.0, 5.0])
     # pure axial still works (regression guard)
     cyl_ax = CylindricalMagnet(center=[0, 0, 0], radius=10.0, height=20.0,
                                magnetization=[0, 0, 1e6])
-    A = cyl_ax.get_A([5.0, 0.0, 5.0])
+    A = cyl_ax.GetVectorPotential([5.0, 0.0, 5.0])
     assert abs(A[2]) < 1e-12          # Az = 0 for axial magnetization
 
 

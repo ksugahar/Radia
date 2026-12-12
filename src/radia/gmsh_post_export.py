@@ -58,7 +58,7 @@ def _point3(point):
 # Unified GMSH v4.2 payload model (Phase E.1, 2026-04-15)
 # ============================================================
 # Both the single-mesh writer (GmshPostExport.write) and the multi-mesh
-# writer (write_combined_msh_v42) build PayloadV42 instances and emit
+# writer (WriteCombinedGmshMeshVersion42) build PayloadV42 instances and emit
 # through _emit_v42_msh. Every on-disk field of the .msh format lives
 # here once, so format changes only need touching one place.
 
@@ -790,7 +790,7 @@ class GmshPostExport:
             "Expected CoefficientFunction, GridFunction, or numpy.ndarray.")
 
 
-def export_element_activation_animation(
+def ExportElementActivationAnimation(
         mesh, active_steps, filename, *, field_name="Iron shape",
         times=None, require_monotone=True):
     """Write a Gmsh v4.2 time-series view of element activation.
@@ -889,7 +889,7 @@ def export_element_activation_animation(
     }
 
 
-def export_nodal_deformation_animation(
+def ExportNodalDeformationAnimation(
         mesh, displacement_steps, filename, *, field_name="Shape displacement",
         times=None, displacement_factor=1.0):
     """Write a moving-mesh Gmsh animation as vector ``NodeData`` steps.
@@ -1391,10 +1391,10 @@ def _write_companion_opt(msh_filename, n_vector_views=0,
 
 
 # ============================================================
-# Public API: vol2msh single-mesh converter (Phase B, 2026-04-15)
+# Public API: ConvertNetgenVolumeMeshToGmshMesh single-mesh converter (Phase B, 2026-04-15)
 # ============================================================
 
-def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
+def ConvertNetgenVolumeMeshToGmshMesh(output_msh, vol_path, fields, *, mesh_curve_order=1,
              boundary=False, companion_opt=True):
     """Load a .vol + zero-or-more .sol files and write a GMSH .msh.
 
@@ -1466,14 +1466,14 @@ def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
                 from ngsolve import L2
                 fes = L2(mesh, order=fes_order, dim=fes_dim)
             else:
-                raise ValueError(f"vol2msh: unsupported fes kind {fes_kind!r}")
+                raise ValueError(f"ConvertNetgenVolumeMeshToGmshMesh: unsupported fes kind {fes_kind!r}")
             gf = GridFunction(fes)
             gf.Load(f["sol"])
             post.AddField(name, gf, ncomp=ncomp,
                            material=material, cell_data=cell_data)
         else:
             raise ValueError(
-                f"vol2msh: field {name!r} has neither 'array' nor 'sol'")
+                f"ConvertNetgenVolumeMeshToGmshMesh: field {name!r} has neither 'array' nor 'sol'")
         view_ncomps.append(ncomp or 1)
         if (ncomp or 0) >= 2:
             n_vec += 1
@@ -1581,7 +1581,7 @@ def _extract_tri6_surface(mesh_surf):
     return nodes, elems, sorted(wire_edges)
 
 
-def write_combined_msh_v42(filename, mesh_surf, J_nodes,
+def WriteCombinedGmshMeshVersion42(filename, mesh_surf, J_nodes,
                            vol_nodes, vol_elems, B_nodes,
                            wp_nodes=None, wp_elems=None, q_nodes=None,
                            wp_J_nodes=None):
@@ -1951,7 +1951,7 @@ def _compute_material_bboxes(nodes, mat_names, elem_data):
 # _write_node_data, _write_node_data_filtered,
 # _write_element_data_filtered) were collapsed into _emit_v42_msh /
 # _emit_data_section at the top of this file. Both GmshPostExport.write
-# and write_combined_msh_v42 now build a PayloadV42 and call the unified
+# and WriteCombinedGmshMeshVersion42 now build a PayloadV42 and call the unified
 # emitter, so changing the .msh on-disk layout is a one-touch edit.
 
 

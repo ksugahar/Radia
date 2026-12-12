@@ -15,7 +15,7 @@ ENERGY_RELATIVE_LIMIT = 1e-6
 POWER_FLOOR_W = 1e-12
 
 
-def port_heat_balance(current_peak_A, voltage_peak_V, coil_resistance_ohm, heat_power_W):
+def ComputePortHeatBalance(current_peak_A, voltage_peak_V, coil_resistance_ohm, heat_power_W):
     """Independent port observation versus integrated heat, peak phasors.
 
     Voltage must be obtained from the physical reaction/port operator, not

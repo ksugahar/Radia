@@ -78,11 +78,11 @@ def test_step_entry_requires_explicit_current_and_forwards_it(coil_modules, monk
     monkeypatch.setattr(step, "ExtractCenterline", lambda name: extracted if name == str(path) else None)
     monkeypatch.setattr(step, "ToCoilBuilder", build)
     with pytest.raises(TypeError, match="current_a"):
-        step.coil_from_step_file(path)
+        step.BuildCoilFromSTEPFile(path)
     with pytest.raises(ValueError, match="finite"):
-        step.coil_from_step_file(path, current_a=float("nan"))
+        step.BuildCoilFromSTEPFile(path, current_a=float("nan"))
     assert not seen
-    builder, segments, summary = step.coil_from_step_file(path, current_a=-12, close_mode="direct")
+    builder, segments, summary = step.BuildCoilFromSTEPFile(path, current_a=-12, close_mode="direct")
     assert seen == [(extracted, -12.0)]
     assert segments is original_segments
     assert builder.is_closed and summary["segment_count"] == 2
@@ -95,9 +95,9 @@ def test_missing_build123d_propagates_without_step_fallback(coil_modules, monkey
     path.touch()
     monkeypatch.setitem(sys.modules, "build123d", None)
     with pytest.raises(ModuleNotFoundError, match="build123d"):
-        step.load_step_solid(path)
+        step.LoadSTEPSolid(path)
     with pytest.raises(FileNotFoundError):
-        step.load_step_solid(tmp_path / "absent.step")
+        step.LoadSTEPSolid(tmp_path / "absent.step")
 
 
 @pytest.mark.skipif(
@@ -110,6 +110,6 @@ def test_existing_step_loader_reads_fixture_via_build123d(coil_modules):
     _, _, step = coil_modules
     fixture = (Path(__file__).resolve().parents[1] /
                "packages/radia-mcp/tests/mcp_server/fixtures/overlay_box.step")
-    solid = step.load_step_solid(str(fixture))
+    solid = step.LoadSTEPSolid(str(fixture))
     assert len(list(solid.solids)) == 1
     assert solid.mass > 0

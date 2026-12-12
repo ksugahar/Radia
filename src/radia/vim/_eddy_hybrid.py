@@ -9021,7 +9021,7 @@ class MixedGalerkinHDivHybridVIMSystem:
     def n_hcurl_eliminated_modes(self) -> int:
         return int(self.orthogonalization.eliminate_indices.size)
 
-    def project_rhs(
+    def ProjectRightHandSide(
         self,
         *,
         magnetic_rhs=None,
@@ -9065,7 +9065,7 @@ class MixedGalerkinHDivHybridVIMSystem:
     ) -> dict[str, np.ndarray | float]:
         """Solve the Schur system and reconstruct the exact full coefficients."""
 
-        projected = self.project_rhs(
+        projected = self.ProjectRightHandSide(
             magnetic_rhs=magnetic_rhs,
             eddy_rhs=eddy_rhs,
             require_excitation=require_excitation,

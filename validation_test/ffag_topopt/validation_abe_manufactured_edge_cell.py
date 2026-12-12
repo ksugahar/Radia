@@ -128,8 +128,8 @@ def run(args):
     source_scale = float(np.mean(calibration_target) / denominator)
     base_state = source_scale * state_unit
     base_response = source_scale * response_unit
-    base_design = objective.transform(base_response)
-    design_jacobian = objective.transform_jacobian(base_response)
+    base_design = objective.Transform(base_response)
+    design_jacobian = objective.TransformJacobian(base_response)
     t_initial = time.perf_counter()
 
     # The removable design domain is the longitudinal entrance layer.  This
@@ -176,7 +176,7 @@ def run(args):
             solve_tolerance=args.solve_tolerance,
             solve_max_iterations=args.solve_max_iterations))
     target_response = source_scale * target_response_unit
-    target_design = objective.transform(target_response)
+    target_design = objective.Transform(target_response)
     requested = target_design - base_design
     t_target = time.perf_counter()
 
@@ -285,7 +285,7 @@ def run(args):
         oracle_band = np.maximum(
             0.05*np.abs(requested), args.verification_band_floor)
         oracle_designs = np.asarray([
-            objective.transform(response)
+            objective.Transform(response)
             for response in schur_removed_responses
         ], dtype=float)
         oracle_ratios = np.max(
@@ -320,7 +320,7 @@ def run(args):
             solve_tolerance=args.solve_tolerance,
             solve_max_iterations=args.solve_max_iterations))
     final_response = source_scale * final_response_unit
-    final_design = objective.transform(final_response)
+    final_design = objective.Transform(final_response)
     # The band is five per cent of the manufactured physical change, with a
     # strict numerical floor.  An exact recovered topology should be far
     # inside this band even after a fresh full solve.

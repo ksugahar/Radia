@@ -1349,7 +1349,7 @@ class LoopBasisBuilder:
             return self.T_loop.conj().T @ M_full @ self.T_loop
         return self.T_loop.T @ M_full @ self.T_loop
 
-    def project_rhs(self, rhs_full):
+    def ProjectRightHandSide(self, rhs_full):
         """Project a full-DOF RHS vector into loop subspace.
 
         Args:
@@ -1540,7 +1540,7 @@ class ShieldBEMSIBC:
         # For PEEC coupling: A_inc = vector potential from coil at edge centers
         if A_inc_func is not None:
             rhs_full = self._compute_excitation(A_inc_func, omega)
-            rhs_loop = self._loop.project_rhs(rhs_full)
+            rhs_loop = self._loop.ProjectRightHandSide(rhs_full)
         else:
             # Uniform test excitation
             rhs_loop = np.ones(n_loops, dtype=complex)

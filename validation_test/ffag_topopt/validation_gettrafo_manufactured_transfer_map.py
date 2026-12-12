@@ -201,14 +201,14 @@ def run(args):
 
     target_solve = solve_at(target_amplitude, derivative=False)
     target_raw = target_solve["raw_response"]
-    target_design = objective.transform(target_raw)
+    target_design = objective.Transform(target_raw)
     target_maps = _transfer_matrices(objective, target_raw)
     target_done = time.perf_counter()
 
     base_solve = solve_at(
         0.0, derivative=False, check_batched_rows=True)
     base_raw = base_solve["raw_response"]
-    base_design = objective.transform(base_raw)
+    base_design = objective.Transform(base_raw)
     manufactured_change = target_design - base_design
     response_band = np.maximum.reduce((
         args.verification_relative_band*np.abs(manufactured_change),
@@ -225,9 +225,9 @@ def run(args):
     for iteration in range(args.max_iterations):
         analytic = solve_at(amplitude, derivative=True)
         current_raw = analytic["raw_response"]
-        current_design = objective.transform(current_raw)
+        current_design = objective.Transform(current_raw)
         design_jacobian = (
-            objective.transform_jacobian(current_raw)
+            objective.TransformJacobian(current_raw)
             @ analytic["raw_jacobian"])
         normalized_residual = (
             (current_design-target_design) / response_band)
@@ -286,7 +286,7 @@ def run(args):
     final_solve = solve_at(
         amplitude, derivative=False, check_batched_rows=True)
     final_raw = final_solve["raw_response"]
-    final_design = objective.transform(final_raw)
+    final_design = objective.Transform(final_raw)
     final_maps = _transfer_matrices(objective, final_raw)
     final_ratio = float(np.max(np.abs(
         (final_design-target_design) / response_band)))

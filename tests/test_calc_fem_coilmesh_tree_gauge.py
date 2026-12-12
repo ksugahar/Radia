@@ -48,7 +48,7 @@ def _solve(vol, reverse_edges, masks):
 
     solver._tree_gauged_free_dofs = recording
     try:
-        return solver.solve_fem_coilmesh(
+        return solver.SolveFiniteElementCoilMesh(
             vol, frequency=7000.0, I_target=1.0, coil_sigma=5.8e7,
             wp_sigma=5.8e7, wp_mu_r=1.0, half_thickness=0.0125,
             impedance_model="sibc")

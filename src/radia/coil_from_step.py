@@ -8,7 +8,7 @@ STEP.
 
     STEP file (swept solid with cross-section)
         |
-        +-> load_step_solid()
+        +-> LoadSTEPSolid()
         +-> ExtractCenterline()
                 |
                 +-> ToCoilBuilder()  (intermediate -- NOT called
@@ -17,7 +17,7 @@ STEP.
                         PEECBuilder filaments (nwinc x nhinc) for
                         skin / proximity effects.
 
-For Python callers, ``coil_from_step_file(path, current_a=...)`` also builds
+For Python callers, ``BuildCoilFromSTEPFile(path, current_a=...)`` also builds
 a CoilBuilder from a STEP swept solid. Optional closure is explicit. This API
 does not change the EM panel's CoilBuilder-only input policy.
 
@@ -181,7 +181,7 @@ def _load_step_via_build123d(step_path):
     return ng_solids[0] if len(ng_solids) == 1 else ng_shape
 
 
-def load_step_solid(step_path):
+def LoadSTEPSolid(step_path):
     """Load a STEP file and return a single Solid (netgen.occ).
 
     File-based loading requires build123d. Using it as the STEP reader means that label
@@ -788,7 +788,7 @@ def ExtractCenterline(step_path_or_solid, *,
         CenterlineResult.
     """
     if isinstance(step_path_or_solid, str):
-        solid = load_step_solid(step_path_or_solid)
+        solid = LoadSTEPSolid(step_path_or_solid)
     else:
         solid = step_path_or_solid
 
@@ -1191,7 +1191,7 @@ def ToCoilBuilder(result, current=1.0):
     return builder, segs
 
 
-def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None = None, **extract_kwargs):
+def BuildCoilFromSTEPFile(step_path, *, current_a: float, close_mode: str | None = None, **extract_kwargs):
     """Build a CoilBuilder from a STEP swept-solid with explicit current and optional loop closure.
 
     Args:

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from radia.force import integrate_time_average_lorentz_force
+from radia.force import IntegrateTimeAverageLorentzForce
 from radia.maglev.ecb import lorentz
 
 
@@ -44,7 +44,7 @@ def test_hcurl_vim_adapter_uses_the_common_peak_phasor_integrator():
         model, basis, magnetic_flux_density, 4.0j, drive=2.5
     )
     current = np.einsum("a,aik->ik", model.coefficients, basis.modes)
-    expected = integrate_time_average_lorentz_force(
+    expected = IntegrateTimeAverageLorentzForce(
         current,
         magnetic_flux_density,
         basis.weights,

@@ -84,7 +84,7 @@ def test_rotor_states_alone_is_an_accepted_heat_source(tmp_path):
 @pytest.mark.parametrize("script,function,kwargs", [
     ("calc_fem_kelvin.py", "solve_fem", {"solver": "pardiso"}),
     ("calc_fem_kelvin.py", "solve_fem", {"solver": "misspelled"}),
-    ("calc_fem_coilmesh.py", "solve_fem_coilmesh", dict(vol="missing.vol", frequency=1.,
+    ("calc_fem_coilmesh.py", "SolveFiniteElementCoilMesh", dict(vol="missing.vol", frequency=1.,
      I_target=1., coil_sigma=1., wp_sigma=1., wp_mu_r=1., half_thickness=1., solver="bddc")),
 ])
 def test_unsupported_solver_fails_before_loading_a_mesh(script, function, kwargs):

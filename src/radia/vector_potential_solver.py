@@ -1598,7 +1598,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._H_cf
 
-    def get_A(self):
+    def GetVectorPotential(self):
         """Get reduced vector potential GridFunction (HCurl)."""
         if self._A_gf is None:
             raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")

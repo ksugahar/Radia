@@ -28,8 +28,8 @@ import pytest
 _seeding = pytest.importorskip("radia.flux_seeding")
 annular_patch, balanced_equal_flux_seeds, planar_patch = (
     _seeding.annular_patch, _seeding.balanced_equal_flux_seeds, _seeding.planar_patch)
-ring_equal_flux_cells, spherical_cap_patch, surface_crossings = (
-    _seeding.ring_equal_flux_cells, _seeding.spherical_cap_patch, _seeding.surface_crossings)
+RingEqualFluxCells, BuildSphericalCapPatch, surface_crossings = (
+    _seeding.RingEqualFluxCells, _seeding.BuildSphericalCapPatch, _seeding.surface_crossings)
 
 from radia_mcp.gmsh.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census,  # noqa: E402
                                            flux_tube_report, hex_corner_jacobians, hex_jacobian_lower_bound,
@@ -78,7 +78,7 @@ def _meridian_angle(p):
 def test_ring_cells_carry_equal_flux_and_share_sector_breaks():
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
     field = lambda p: np.broadcast_to([0.0, 0.0, 0.3], np.shape(p))  # noqa: E731
-    cells = ring_equal_flux_cells(patch.flux_density(field), patch.metric, n_lines=40,
+    cells = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=40,
                                   rim_factor=2, transition=True)
     nc, nx, ny = cells.n_centre, cells.n_rings, cells.n_sectors
     assert nc + ny * (nx - 1 + 2) == 40, (nc, nx, ny)
@@ -99,13 +99,13 @@ def test_ring_cells_reject_impossible_layouts():
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
     g = patch.flux_density(lambda p: np.broadcast_to([0.0, 0.0, 1.0], np.shape(p)))
     with pytest.raises(ValueError, match="no ring layout"):
-        ring_equal_flux_cells(g, patch.metric, n_lines=7)
+        RingEqualFluxCells(g, patch.metric, n_lines=7)
     with pytest.raises(ValueError, match="rim_factor = 2"):
-        ring_equal_flux_cells(g, patch.metric, n_lines=40, rim_factor=3, transition=True)
+        RingEqualFluxCells(g, patch.metric, n_lines=40, rim_factor=3, transition=True)
 
 
 def test_spherical_cap_chart_area_and_locate():
-    cap = spherical_cap_patch([0.1, 0, 0], [0, 0, 1], 0.03, np.pi / 3)
+    cap = BuildSphericalCapPatch([0.1, 0, 0], [0, 0, 1], 0.03, np.pi / 3)
     t, w = np.polynomial.legendre.leggauss(12)
     t, w = 0.5 * (t + 1), 0.5 * w
     XI, ET = np.meshgrid(t, t, indexing="ij")
@@ -124,7 +124,7 @@ def test_a_chord_through_a_sphere_cap_crosses_it_twice():
     upper hemisphere, entering (-1) then leaving (+1). Splitting the chord at x = 0
     by hand must give the same answer.
     """
-    cap = spherical_cap_patch([0, 0, 0], [0, 0, 1], 1.0, np.pi / 2)
+    cap = BuildSphericalCapPatch([0, 0, 0], [0, 0, 1], 1.0, np.pi / 2)
     chord = np.array([[-3.0, 0, 0.5], [-2.0, 0, 0.5], [2.0, 0, 0.5]])
     split = np.array([[-3.0, 0, 0.5], [-2.0, 0, 0.5], [0.0, 0, 0.5], [2.0, 0, 0.5]])
     assert surface_crossings(chord, cap, seed_vertex=0, closed=False) == [-1, 1]
@@ -199,7 +199,7 @@ def test_jacobian_bound_is_exact_for_affine_and_below_sampled_minimum():
 def sphere_mesh():
     field = _sphere_field(A, 1.0)
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.999 * A)
-    seeds = ring_equal_flux_cells(patch.flux_density(field), patch.metric, n_lines=16,
+    seeds = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=16,
                                   rim_factor=2, transition=True)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=_meridian_angle, n_sections=8, step_m=0.002,
@@ -394,7 +394,7 @@ def test_ring_centre_cells_get_one_even_eta_count():
         return np.stack([-p[..., 1] * s, p[..., 0] * s, 0 * s], axis=-1)
 
     patch = annular_patch([R, 0, 0], [0, 1, 0], b, r_inner_m=0.0)
-    seeds = ring_equal_flux_cells(patch.flux_density(field), patch.metric, n_lines=8)
+    seeds = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=8)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),
         n_sections=4, step_m=0.002, max_steps=3000, extent_m={"min": [-1.0] * 3, "max": [1.0] * 3},

@@ -55,13 +55,13 @@ def test_newton_solves_the_quadrature_law_and_reduces_the_residual(case, order):
 
 
 def test_newton_linear_law_agrees_with_linear_mixed_solver(case):
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     mesh, source, potential, _ = case
     mu0 = 4e-7 * np.pi
     table = [[0., 0.], [1000., mu0 * 500. * 1000.]]
     result = run(case, bh_table=table)
     with ng.TaskManager():
-        reference = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        reference = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, potential, 1., (3., 0., 0.), mu_r_by_material={'total':500.},
             reduced_materials=('reduced',), total_materials=('total',),
             interface_boundary='source_total_interface', dirichlet_bbbnd='GND', kelvin_mats=())

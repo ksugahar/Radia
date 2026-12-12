@@ -93,7 +93,7 @@ def test_the_renumbered_seam_reproduces_a_periodic_field(name, order):
 def test_the_seam_contract_refuses_other_identification_types_empty_seams_and_cad_bound_meshes():
     from netgen.meshing import IdentificationType
     from netgen.occ import Box, OCCGeometry
-    from radia.vim import check_periodic_seam_orientation, RenumberPeriodicSeam
+    from radia.vim import CheckPeriodicSeamOrientation, RenumberPeriodicSeam
     closing = _cell(None)
     pairs = closing.ngmesh.GetIdentifications()
     closing = _cell(None, identified=False)
@@ -101,9 +101,9 @@ def test_the_seam_contract_refuses_other_identification_types_empty_seams_and_ca
         closing.ngmesh.AddPointIdentification(a, b, identnr=1, type=IdentificationType.CLOSESURFACES)
     closing = ng.Mesh(closing.ngmesh)
     with pytest.raises(ValueError, match="no PERIODIC partner"):
-        check_periodic_seam_orientation(closing, SEAM)
+        CheckPeriodicSeamOrientation(closing, SEAM)
     with pytest.raises(ValueError, match="have no faces"):
-        check_periodic_seam_orientation(_cell(None), ("skin_a", "skin_b"))
+        CheckPeriodicSeamOrientation(_cell(None), ("skin_a", "skin_b"))
     cad = ng.Mesh(OCCGeometry(Box((0, 0, 0), (1, 1, 1))).GenerateMesh(maxh=0.5))
     with pytest.raises(ValueError, match="OCCGeometry"):
         RenumberPeriodicSeam(cad, SEAM)

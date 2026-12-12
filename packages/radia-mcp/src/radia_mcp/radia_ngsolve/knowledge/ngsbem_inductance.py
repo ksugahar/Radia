@@ -1029,7 +1029,7 @@ All BEM/FEM field visualization uses `GmshPostExport`, not VTK/VTS.
 | Direction | Format | Purpose | Tool |
 |-----------|--------|---------|------|
 | **Input** (-> NGSolve) | **.vol** | Mesh import | `Mesh("model.vol")` |
-| **Output** (NGSolve ->) | **.msh v4.2** | Field visualization | `GmshPostExport.write()` / `vol2msh()` -> GMSH GUI |
+| **Output** (NGSolve ->) | **.msh v4.2** | Field visualization | `GmshPostExport.write()` / `ConvertNetgenVolumeMeshToGmshMesh()` -> GMSH GUI |
 
 Repository standard (2026-10): GMSH .msh v4.2 is the ONLY supported format.
 `GmshPostExport.write_v22()` has been removed.  netgen I/O is always via

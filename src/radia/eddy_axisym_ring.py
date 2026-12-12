@@ -210,7 +210,7 @@ def _check_exterior_arc(mesh, radius, center_z):
             "assumes")
 
 
-def solve_axisym_ring(mesh, *, conductor, frequency_hz, sigma,
+def SolveAxisymmetricRing(mesh, *, conductor, frequency_hz, sigma,
                       exterior_radius, exterior_center_z=0.0,
                       exterior_modes=30, order=2, mu_r=1.0,
                       solver="sparsecholesky", curved_quads=False):

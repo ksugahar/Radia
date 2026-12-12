@@ -192,7 +192,7 @@ def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
     progress("FEM", f"tree gauge: {len(tree)} edge DOFs fixed")
     return free
 
-def solve_fem_coilmesh(vol, frequency, I_target,
+def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                        coil_sigma,
                        wp_sigma, wp_mu_r, half_thickness,
                        fes_order=1, solver="sparsecholesky",
@@ -664,7 +664,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
     # Open GMSH button shows a mesh with NO views attached -- kubota
     # reported "qsurf not in view list" for FEM-full because that
     # mode had never produced any field views (calc_fem_coilmesh
-    # used to call vol2msh with an empty fields list).
+    # used to call ConvertNetgenVolumeMeshToGmshMesh with an empty fields list).
     # ============================================================
     q_surf_max = None
     q_surf_p95 = None
@@ -743,14 +743,14 @@ def solve_fem_coilmesh(vol, frequency, I_target,
             progress("FEM",
                      f"J_SURF vector gen failed: {type(e).__name__}: {e}")
             gf_J_vec = None
-        # Save .vol + .sol pairs and build the GMSH .msh via vol2msh.
+        # Save .vol + .sol pairs and build the GMSH .msh via ConvertNetgenVolumeMeshToGmshMesh.
         try:
             import sys as _sys
             import os as _os
             radia_src = _os.path.dirname(_os.path.abspath(__file__)) + "/.."
             if _os.path.abspath(radia_src) not in _sys.path:
                 _sys.path.insert(0, _os.path.abspath(radia_src))
-            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, ConvertNetgenVolumeMeshToGmshMesh
             base_dir = _os.path.dirname(_os.path.abspath(msh_output))
             name_stem = _os.path.splitext(_os.path.basename(msh_output))[0]
             # Real-component B field (HDiv order=1 with H1(dim=3) fallback).
@@ -806,7 +806,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
                 sol_entries.append(
                     {"sol": sol_Jv, "fes": "H1", "fes_order": fes_order,
                      "fes_dim": 3, "name": "J_surf_vec", "ncomp": 3})
-            vol2msh(msh_output, vol_B, sol_entries)
+            ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_B, sol_entries)
             gmsh_file = msh_output
             progress("FEM",
                      f"GMSH wrote {_os.path.basename(msh_output)} "
@@ -977,7 +977,7 @@ def Main():
                 "error": "--impedance-model esim requires --bh-file "
                          "with a 2-column BH curve (H[A/m], B[T])."
             }
-        result = solve_fem_coilmesh(
+        result = SolveFiniteElementCoilMesh(
             vol=args.vol,
             frequency=args.frequency,
             I_target=args.current,

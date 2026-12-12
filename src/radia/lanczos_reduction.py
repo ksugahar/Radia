@@ -1715,7 +1715,7 @@ class KANInverseLaplace:
 
         return h.real  # 物理的には実数
 
-    def convolve(self, H_history: np.ndarray, dt: float) -> np.ndarray:
+    def Convolve(self, H_history: np.ndarray, dt: float) -> np.ndarray:
         """
         畳み込み積分を計算
 

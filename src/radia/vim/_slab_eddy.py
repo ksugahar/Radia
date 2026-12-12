@@ -54,7 +54,7 @@ def _skin_depth(slab: ConductiveSlab, frequency_hz: float) -> float:
     return math.sqrt(2.0 / (omega * permeability * slab.conductivity_s_per_m))
 
 
-def slab_surface_model(
+def SlabSurfaceModel(
     slab: ConductiveSlab,
     frequency_hz: float,
     *,
@@ -115,7 +115,7 @@ def solve_parallel_slab_reduced(
     if isinstance(elements, bool) or int(elements) != elements or int(elements) < 2:
         raise ValueError("elements must be an integer >= 2")
     elements = int(elements)
-    model = slab_surface_model(slab, frequency_hz, requested=surface_model)
+    model = SlabSurfaceModel(slab, frequency_hz, requested=surface_model)
     if model["selected"] != "volumetric":
         raise ValueError("the P1 reduced solve is a volumetric finite-thickness model")
 

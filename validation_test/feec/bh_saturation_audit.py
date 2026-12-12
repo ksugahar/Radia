@@ -34,7 +34,7 @@ def load_curve_helpers(source=SOURCE):
     law = importlib.util.module_from_spec(law_spec)
     law_spec.loader.exec_module(law)
     mu0 = runpy.run_path(str(ROOT / 'src/radia/_constants.py'))['MU0']
-    namespace = {'np': np, '_MU0': mu0, 'monotone_bh_pchip': law.monotone_bh_pchip}
+    namespace = {'np': np, '_MU0': mu0, 'MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator': law.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), namespace)
     for name in functions | constants:
         if name not in namespace:

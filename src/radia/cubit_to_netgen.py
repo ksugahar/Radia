@@ -136,7 +136,7 @@ def is_live(mesh):
 
 
 def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
-    return build_with_metadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)[0]
+    return BuildWithMetadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)[0]
 
 
 def _digest(path):
@@ -183,7 +183,7 @@ def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_m
         raise RuntimeError(f"Cubit could not open {source}")
     journal = cubit.get_cubfile_journal()
     journal_hash = sha256("\n".join(journal).encode("utf-8")).hexdigest() if journal else None
-    mesh, record = build_with_metadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)
+    mesh, record = BuildWithMetadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)
     order = record["order"]
     with TemporaryDirectory(prefix=".cubit-vol-", dir=output.parent) as folder:
         staged_vol = Path(folder) / output.name
@@ -258,7 +258,7 @@ def unwrap(value, reference, period):
     return value + period * round((reference-value)/period) if period else value
 
 
-def build_with_metadata(order, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
+def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
     order = _validate_order(order)
     refit = _validate_refit(order, refit)
     cubit = _current_cubit()

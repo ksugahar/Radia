@@ -6,7 +6,7 @@ from radia.vim import (
     ConductiveSlab,
     ParallelSlabExactResponse,
     RefineParallelSlabReduced,
-    slab_surface_model,
+    SlabSurfaceModel,
     solve_parallel_slab_reduced,
 )
 
@@ -37,15 +37,15 @@ def test_refinement_ledger_resolves_high_frequency_skin_depth():
 
 
 def test_surface_model_rejects_half_space_sibc_for_thin_regime():
-    low = slab_surface_model(SLAB, 100.0)
+    low = SlabSurfaceModel(SLAB, 100.0)
     assert low["selected"] == "volumetric"
     assert not low["finite_thickness_separation_verified"]
     with pytest.raises(ValueError, match="thickness/skin_depth"):
-        slab_surface_model(SLAB, 100.0, requested="half_space_sibc")
+        SlabSurfaceModel(SLAB, 100.0, requested="half_space_sibc")
 
 
 def test_surface_model_allows_half_space_sibc_when_surfaces_are_separated():
-    high = slab_surface_model(SLAB, 1.0e6, requested="half_space_sibc")
+    high = SlabSurfaceModel(SLAB, 1.0e6, requested="half_space_sibc")
     assert high["selected"] == "half_space_sibc"
     assert high["finite_thickness_separation_verified"]
     assert high["thickness_to_skin_depth_ratio"] > 30.0

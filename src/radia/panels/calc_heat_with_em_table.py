@@ -315,7 +315,7 @@ def _biot_Ht_on_surface(segments, obs_xyz, obs_normals, current,
     return float(image_factor) * np.linalg.norm(H_t, axis=1)
 
 
-def solve_heat_em_table(wp_vol, em_table_path,
+def SolveHeatElectromagneticTable(wp_vol, em_table_path,
                          ht_source, ht_sol, em_vol,
                          coil_current, coil_current_csv,
                          I_ref,
@@ -800,7 +800,7 @@ def Main():
         if args.I_ref <= 0:
             return {"error": "--I-ref must be positive."}
 
-        return solve_heat_em_table(
+        return SolveHeatElectromagneticTable(
             wp_vol=args.wp_vol,
             em_table_path=args.em_table,
             ht_source=args.ht_source,

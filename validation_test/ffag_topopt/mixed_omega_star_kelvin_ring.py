@@ -59,7 +59,7 @@ def main():
     namespace.__path__ = [str(root)]
     sys.modules['radia'] = namespace
     from radia.kelvin_material import MU_0
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     from radia.kelvin_star import RoundedDiskBoundary, StarKelvinMuCoefficientFunction
     mu_r, applied, inner_radius, outer_radius, half_height = 10.0, 1e5, 0.03, 0.05, 0.004
     half_only = args.reduction in ('half', 'half-sector')

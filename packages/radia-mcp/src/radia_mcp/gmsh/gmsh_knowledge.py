@@ -47,7 +47,7 @@ GMSH GUI:
 
 ## Output Format
 - Default: .msh v4.2 (GMSH visualization)
-- `GmshPostExport.write()` and `vol2msh()` emit .msh v4.2
+- `GmshPostExport.write()` and `ConvertNetgenVolumeMeshToGmshMesh()` emit .msh v4.2
 - Post-processing launch artifact: `case.geo` that merges the .msh/.step data
 - Exact option sidecars: `case.geo.opt` for normal launch and `case.msh.opt`
   for raw mesh/data inspection. A plain `case.opt` is not auto-loaded.
@@ -634,7 +634,7 @@ GMSH_GEO_SCRIPTING = """
 ## Purpose in Radia
 .geo files are the **standard Radia post-processing launch artifact**.
 Post-processing exporters should write a `case.geo` recipe next to the `.msh`
-created by Radia's existing exporters (`GmshPostExport.write()`, `vol2msh()`,
+created by Radia's existing exporters (`GmshPostExport.write()`, `ConvertNetgenVolumeMeshToGmshMesh()`,
 or combined .msh writers). The `.geo` file should `Merge` the raw `.msh`,
 `.step`, and field files, then carry the display policy needed for Explorer
 double-click, LLM/headless review, and reproducible screenshots. The raw `.msh`

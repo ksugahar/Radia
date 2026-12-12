@@ -61,7 +61,7 @@ def main():
     namespace.__path__ = [str(root)]
     sys.modules['radia'] = namespace
     from radia.kelvin_material import MU_0
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     from radia.kelvin_star import RoundedDiskBoundary, SphereBoundary, StarKelvinMap, StarKelvinMuCoefficientFunction, EvaluateStarKelvinPhysicalMagneticField
     boundary = {'sphere': SphereBoundary(.3), 'disk': RoundedDiskBoundary(.2, .1), 'thin-disk': RoundedDiskBoundary(.25, .05)}[args.shape]
     mu_r, iron_radius, center = 100.0, 0.07, (0.9, 0.0, 0.0)

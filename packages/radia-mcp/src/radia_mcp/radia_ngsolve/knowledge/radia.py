@@ -2126,7 +2126,7 @@ solver.SolveHysteresis(mat_factory, tol=1e-3, maxiter=60, alpha=500.0,
 # Results
 B = solver.GetFluxDensity()    # CoefficientFunction: B_s + curl(A_r)
 H = solver.GetFieldStrength()    # CoefficientFunction: nu * B
-A = solver.get_A()    # GridFunction (HCurl)
+A = solver.GetVectorPotential()    # GridFunction (HCurl)
 B_gf = solver.ProjectToHDiv()  # HDiv GridFunction
 ```
 

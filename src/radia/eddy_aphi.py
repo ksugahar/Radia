@@ -179,7 +179,7 @@ def SolveEddyVectorPotentialScalarPotential(mesh, *, conductor, source, sink, fr
         gfu.vec.data += form.harmonic_extension * gfu.vec
         gfu.vec.data += form.inner_solve * residual
 
-    current = terminal_current(mesh, gf_a, gf_v, indicator, sigma=sigma,
+    current = ComputeTerminalCurrent(mesh, gf_a, gf_v, indicator, sigma=sigma,
                                omega=omega, region=region)
     if current == 0:
         raise RuntimeError("the solution carries no terminal current; check "
@@ -205,7 +205,7 @@ def SolveEddyVectorPotentialScalarPotential(mesh, *, conductor, source, sink, fr
         gf_V=gf_v, mesh=mesh, conductor=conductor, scale=complex(scale))
 
 
-def terminal_current(mesh, gf_a, gf_v, indicator, *, sigma, omega, region):
+def ComputeTerminalCurrent(mesh, gf_a, gf_v, indicator, *, sigma, omega, region):
     """Terminal current by flux recovery, as a volume integral.
 
     Integrating ``J . n`` over the cap looks more direct and does not work:

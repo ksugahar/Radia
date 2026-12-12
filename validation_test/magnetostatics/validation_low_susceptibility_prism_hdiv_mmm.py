@@ -23,7 +23,7 @@ import radia
 from radia import vim  # noqa: E402
 from radia.analytical_formulas import (  # noqa: E402
     LinearPrismAverageFluxDensity,
-    rectangular_prism_demag_factors,
+    RectangularPrismDemagnetizingFactors,
 )
 
 
@@ -106,7 +106,7 @@ def solve_level(maxh_m: float) -> dict[str, object]:
 
 def main() -> int:
     levels = [solve_level(maxh) for maxh in (0.006, 0.003, 0.0015)]
-    nx = rectangular_prism_demag_factors(*SIDES_M)[0]
+    nx = RectangularPrismDemagnetizingFactors(*SIDES_M)[0]
     analytic_bx = LinearPrismAverageFluxDensity(H_EXT_A_PER_M, MU_R, nx)
     finest_bx = float(levels[-1]["B_avg_T"][0])
     previous_bx = float(levels[-2]["B_avg_T"][0])

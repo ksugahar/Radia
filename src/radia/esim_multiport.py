@@ -43,7 +43,7 @@ TODO (requires Ren 2026 paper):
 
 import numpy as np
 from .esim_cell_problem import (ESIMCellProblemSolver, ESIMFiniteSlabSolver,
-                                require_esim_converged)
+                                RequireESIMConverged)
 
 
 class ESIMPort:
@@ -177,7 +177,7 @@ class ESIMMultiportSolver:
         for j, (port, H0) in enumerate(zip(self.ports, H0_list)):
             cell_solver = solvers[j] if solvers is not None else self._make_cell_solver(port)
             res = cell_solver.solve(float(H0), **solver_kwargs)
-            require_esim_converged(
+            RequireESIMConverged(
                 res, f"ESIM multiport cell solve for port {j} ({port.name})")
             Z_diag[j] = res['Z']
             results.append(res)
@@ -199,7 +199,7 @@ class ESIMMultiportSolver:
     # ------------------------------------------------------------------
 
     @classmethod
-    def isotropic(cls, freq, sigma, bh_curve=None, mu_r=None, complex_mu=None):
+    def Isotropic(cls, freq, sigma, bh_curve=None, mu_r=None, complex_mu=None):
         """
         Isotropic material: Z_xx = Z_yy, Z_xy = Z_yx = 0.
 

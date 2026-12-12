@@ -10,7 +10,7 @@ GridFunctions on the workpiece mesh and writes:
     sweep_data_dense/<case>_Zs.sol    # H1 order 1, complex
 
 so the field is reloadable as a true NGSolve GridFunction --
-feeds the NGSolve → GMSH (`vol2msh`/`GmshPostExport`) post pipeline
+feeds the NGSolve → GMSH (`ConvertNetgenVolumeMeshToGmshMesh`/`GmshPostExport`) post pipeline
 and is the persistence form the lab visualization policy expects.
 
 Run once per case:

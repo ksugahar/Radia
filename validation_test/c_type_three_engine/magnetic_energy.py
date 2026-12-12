@@ -189,7 +189,7 @@ class PhysicalVolumeEnergy:
         if np.any(self.exterior):
             # Only the reaction curl is in the Kelvin frame. Add the actual
             # source at physical exterior points after transforming it.
-            reaction = np.asarray(ng.curl(solver.get_A())(mapped))[self.exterior]
+            reaction = np.asarray(ng.curl(solver.GetVectorPotential())(mapped))[self.exterior]
             b[self.exterior] = self._exterior_form(reaction, "flux_density")
             b[self.exterior] += np.asarray(radia.Field(coil, "b", self.points[self.exterior]))
             h[self.exterior] = b[self.exterior] / MU0

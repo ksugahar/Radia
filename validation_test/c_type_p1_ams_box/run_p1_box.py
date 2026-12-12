@@ -57,7 +57,7 @@ from ngsolve.krylovspace import CGSolver  # noqa: E402
 
 from radia.kelvin_solver import (  # noqa: E402
     ProjectSourceTotalHodge,
-    solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+    SolveMagnetostaticMixedTotalReducedOmegaKelvin,
 )
 from radia.picard_acceleration import ConstrainedAndersonAccelerator  # noqa: E402
 from radia.mixed_omega_newton import (  # noqa: E402
@@ -1045,7 +1045,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
                 return field, stats, description, time.perf_counter() - started
             stats = dict(result["nonlinear_stats"])
         else:
-            result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh, source_h, hodge["potential"], 1.0, (10.0, 0.0, 0.0),
                 mu_r_by_material={"iron": float(material)}, **common)
             stats = {"converged": True, "iterations": 1}

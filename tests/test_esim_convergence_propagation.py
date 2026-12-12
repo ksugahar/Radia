@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from radia.esim_cell_problem import ESITable, require_esim_converged
+from radia.esim_cell_problem import ESITable, RequireESIMConverged
 from radia.esim_multiport import ESIMMultiportSolver
 
 
@@ -13,9 +13,9 @@ def test_require_converged_preserves_cell_diagnostics():
     result = {"converged": False, "iterations": 7,
               "relative_change": 2.5e-3, "Z": 1.0 + 2.0j}
     with pytest.raises(RuntimeError, match=r"iterations=7.*relative_change=0.0025"):
-        require_esim_converged(result, "panel 4")
+        RequireESIMConverged(result, "panel 4")
     accepted = {"converged": True, "iterations": 2, "Z": 3.0 + 4.0j}
-    assert require_esim_converged(accepted) is accepted
+    assert RequireESIMConverged(accepted) is accepted
 
 
 def test_esi_table_rejects_unconverged_generated_rows():

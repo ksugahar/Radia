@@ -35,7 +35,7 @@ def test_coilmesh_checks_each_dirichlet_solve(tmp_path, monkeypatch, model, fail
         return original(matrix, inverse, rhs, solution, free)
     monkeypatch.setattr(solver, 'apply_fe_inverse', checked)
     def solve():
-        return solver.solve_fem_coilmesh(
+        return solver.SolveFiniteElementCoilMesh(
             str(vol), frequency=1000., I_target=1., coil_sigma=1e5,
             wp_sigma=1e6, wp_mu_r=1., half_thickness=.01,
             impedance_model=model, bh_file=str(bh) if model == 'esim' else '',
