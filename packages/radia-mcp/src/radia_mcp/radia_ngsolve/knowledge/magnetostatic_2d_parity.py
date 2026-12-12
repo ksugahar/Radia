@@ -311,7 +311,7 @@ CalcMatrix DiffOp overloads, validated to machine precision in
 test_axi_henrotte_complex_eval.py) -- the complex |A|/B field post-processing of
 the solution is now reliable too (this unblocks the nonlinear mu(|B|) Picard layer).
 The harmonic Maxwell surface force (maxwell_surface_force_harmonic, the SIBC-hole
-force handle) is validated by reduction to the independently cross-validated
+force handle) is validated by reduction to the validated
 static force (harmonic = 0.5*static, machine precision). The laminated DC/AC checks are exact
 (uniform-field & 1D-eddy have closed forms representable to machine precision).
 Gotchas: eggshell force needs a mesh-resolved band; nonlinear point-B overshoots

@@ -91,7 +91,7 @@ def torque_curve(mesh, thetas):
 RGAP_T = 10.9                       # fine air-gap annulus outer radius [mm]
 TX0, TX1, TY = 11.0, 20.0, 8.0      # tooth: x in [11,20], y in [-8,8]
 RBT_IN, RBT_OUT = 10.2, 10.8        # eggshell band inside the 1 mm air gap
-RELUCTANCE_T0_REF_NM = 7.8215e-3   # regression reference amplitude [N*m], 1 mm stack
+RELUCTANCE_T0_REF_NM = 7.8215e-3   # radia's recorded amplitude [N*m], 1 mm stack
 DEPTH_MM = 1.0
 # mm-meshed 2D eggshell torque -> N*m of the 1 mm stack: the 2D stress-torque
 # scales as (length)^2 (lever-arm * area), so mm->m is 1e-6, then * depth_m.
@@ -167,13 +167,13 @@ def main():
     assert abs(t45) > 0.6 * ampB and abs(t135) > 0.6 * ampB, "45/135 should be extrema"
     assert abs(t0 - t180) < 0.20 * ampB, "tau must have 180deg period (tau(0)=tau(180))"
 
-    # C) two-teeth salient -> absolute amplitude checked against the regression reference
-    test_reluctance_torque_amplitude()    # prints the radia-vs-reference diff + asserts
+    # C) two-teeth salient -> absolute amplitude checked against the recorded value
+    test_reluctance_torque_amplitude()    # prints the diff vs the recorded value + asserts
 
     print("\n[OK] rotor-sweep cogging/reluctance torque validated: concentric ~0 "
           f"({100*ampA/ampB:.2f}%), salient = T0*sin(2theta) (zero-mean, period 180, "
           "zeros at 0/90/180, antisymmetric extrema), and two-teeth salient T0 "
-          f"matches the regression reference ({RELUCTANCE_T0_REF_NM:.3e} N*m) to <4% "
+          f"matches the recorded value ({RELUCTANCE_T0_REF_NM:.3e} N*m) to <4% "
           "(see the [reluctance T0] line above).")
 
 
