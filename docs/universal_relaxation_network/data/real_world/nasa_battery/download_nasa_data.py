@@ -335,7 +335,7 @@ df = pd.read_csv('nasa_18650_eis_fresh.csv', comment='#')
 
 # Create URN model
 urn = UniversalRelaxationNetwork(n_rc_elements=8)
-urn.fit(df['frequency_Hz'].values,
+urn.Fit(df['frequency_Hz'].values,
         df['Z_real_Ohm'].values + 1j * df['Z_imag_Ohm'].values)
 ```
 

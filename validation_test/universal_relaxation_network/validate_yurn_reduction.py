@@ -76,7 +76,7 @@ def main():
                 np.testing.assert_array_equal(freq, saved["frequency_hz"])
             model = core.YAdmittanceURN(freq, config, z_data=target)
             model.load_state_dict(payload["state_dict"], strict=True)
-            prediction = model.predict(freq)
+            prediction = model.Predict(freq)
             replay_error = float(
                 np.max(
                     np.abs(prediction - expected) / np.maximum(np.abs(expected), 1e-30)
@@ -94,8 +94,8 @@ def main():
                 "source_device": source_device,
                 "replay_device": "cpu",
                 "replay_max_relative_error": replay_error,
-                "s_domain_rmse": core.s_domain_rmse(prediction, target),
-                "log_component_rmse": core.log_component_rmse(prediction, target),
+                "s_domain_rmse": core.ScatteringParameterRootMeanSquareError(prediction, target),
+                "log_component_rmse": core.LogComponentRootMeanSquareError(prediction, target),
                 "redundant_pairs": reduction.RedundantAdmittanceBases(model, freq),
             }
             report["checkpoints"].append(record)

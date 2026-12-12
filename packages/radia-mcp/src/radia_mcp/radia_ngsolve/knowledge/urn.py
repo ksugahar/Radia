@@ -150,7 +150,7 @@ Sato/Sugahara uses a pure attention-free Y-domain dictionary:
 Debye/magnetic-Debye/Cole-Cole/magnetic-Cole-Cole/inductive-CPE/
 capacitive-CPE/series-RLC = 22 bases, S-domain Huber loss with z0=median(|Z|),
 nonnegative gates, and output-ablation importance I_i.  This is exposed as TrainAdmittanceURN,
-RefitActiveAdmittanceBases, and s_domain_rmse so the draft can evolve
+RefitActiveAdmittanceBases, and ScatteringParameterRootMeanSquareError so the draft can evolve
 without replacing the original NASA/TDK TrainURN path.
 
 """
@@ -175,12 +175,12 @@ URNConfig fields: n_debye/n_cole_cole/n_cole_davidson/n_havriliak_negami/n_cpe/
 Y-domain SA/RM variant:
 from radia.urn import (
     YAdmittanceURNConfig, RefitActiveAdmittanceBases,
-    s_domain_rmse, TrainAdmittanceURN)
+    ScatteringParameterRootMeanSquareError, TrainAdmittanceURN)
 cfg = YAdmittanceURNConfig.Paper22Basis()
 model = TrainAdmittanceURN(freqs_Hz, Z_complex, cfg, verbose=False)
-active = model.active_bases()   # output-ablation ranking
-Zfit = model.predict(freqs_Hz)
-rmse_s = s_domain_rmse(Zfit, Z_complex)
+active = model.ActiveBases()   # output-ablation ranking
+Zfit = model.Predict(freqs_Hz)
+rmse_s = ScatteringParameterRootMeanSquareError(Zfit, Z_complex)
 realizable = RefitActiveAdmittanceBases(freqs_Hz, Z_complex, active, cfg)
 
 This MCP module wraps it:

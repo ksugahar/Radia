@@ -38,9 +38,9 @@ from dataclasses import dataclass
 try:
     from .relaxation_basis_library import (
         # Debye family (RC parallel)
-        debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
+        Debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
         # CPE (RC ladder)
-        cpe, _cpe_bounded,
+        ConstantPhaseElement, _cpe_bounded,
         # Diffusion (RC ladder)
         _warburg_infinite, _warburg_finite, _gerischer,
         # Transmission line
@@ -59,9 +59,9 @@ try:
 except ImportError:  # pragma: no cover - keeps direct script execution usable
     from relaxation_basis_library import (
     # Debye family (RC parallel)
-    debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
+    Debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
     # CPE (RC ladder)
-    cpe, _cpe_bounded,
+    ConstantPhaseElement, _cpe_bounded,
     # Diffusion (RC ladder)
     _warburg_infinite, _warburg_finite, _gerischer,
     # Transmission line
@@ -387,7 +387,7 @@ class UniversalRelaxationNetwork(nn.Module):
             tau = torch.exp(self.debye_log_tau)
             weights = self._get_weight(self.debye_weight_mag, self.debye_weight_phase)
             for k in range(self.config.n_debye):
-                basis_contrib = weights[k] * debye(omega_norm, tau[k])
+                basis_contrib = weights[k] * Debye(omega_norm, tau[k])
                 if attention is not None:
                     # Apply frequency-dependent attention
                     basis_contrib = basis_contrib * attention[:, basis_idx]
@@ -437,7 +437,7 @@ class UniversalRelaxationNetwork(nn.Module):
             n = torch.sigmoid(self.cpe_n_raw) * 0.8 + 0.1  # [0.1, 0.9]
             weights = self._get_weight(self.cpe_weight_mag, self.cpe_weight_phase)
             for k in range(self.config.n_cpe):
-                basis_contrib = weights[k] * cpe(omega_norm, Q[k], n[k])
+                basis_contrib = weights[k] * ConstantPhaseElement(omega_norm, Q[k], n[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -786,7 +786,7 @@ class URNEnsemble:
         self.omega_ref = None
         self.Z_ref = None
 
-    def fit(self, freqs: np.ndarray, Z_data: np.ndarray,
+    def Fit(self, freqs: np.ndarray, Z_data: np.ndarray,
             verbose: bool = True) -> 'URNEnsemble':
         """
         Train ensemble of URN models.
@@ -855,7 +855,7 @@ class URNEnsemble:
 
         return self
 
-    def predict(self, freqs: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def Predict(self, freqs: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """
         Predict with uncertainty estimation.
 
@@ -958,7 +958,7 @@ class URNEnsemble:
         Returns:
             Dictionary with uncertainty metrics
         """
-        mean_pred, std_pred = self.predict(freqs)
+        mean_pred, std_pred = self.Predict(freqs)
 
         # Prediction error
         abs_error = np.abs(mean_pred - Z_data)
@@ -1007,7 +1007,7 @@ def _train_urn_with_uncertainty(
         config = URNUncertaintyConfig()
 
     ensemble = URNEnsemble(config)
-    ensemble.fit(freqs, Z_data, verbose)
+    ensemble.Fit(freqs, Z_data, verbose)
     return ensemble
 
 
@@ -1071,7 +1071,7 @@ class AdaptiveURN:
         self.omega_ref = None
         self.Z_ref = None
 
-    def fit(self, freqs: np.ndarray, Z_data: np.ndarray,
+    def Fit(self, freqs: np.ndarray, Z_data: np.ndarray,
             verbose: bool = True) -> 'AdaptiveURN':
         """
         Fit with adaptive tau refinement.
@@ -1258,7 +1258,7 @@ class AdaptiveURN:
 
         return optimal_taus
 
-    def predict(self, freqs: np.ndarray) -> np.ndarray:
+    def Predict(self, freqs: np.ndarray) -> np.ndarray:
         """Predict impedance at given frequencies."""
         if self.final_model is None:
             raise ValueError("Model not trained. Call fit() first.")
@@ -1308,7 +1308,7 @@ def _train_adaptive_urn(
         Trained AdaptiveURN
     """
     urn = AdaptiveURN(config)
-    urn.fit(freqs, Z_data, verbose)
+    urn.Fit(freqs, Z_data, verbose)
     return urn
 
 
@@ -2232,7 +2232,7 @@ class AttentionURN(nn.Module):
 
             return active
 
-    def predict(self, freqs: np.ndarray) -> np.ndarray:
+    def Predict(self, freqs: np.ndarray) -> np.ndarray:
         """Predict impedance at given frequencies (Hz)."""
         omega = torch.tensor(2 * np.pi * freqs, dtype=torch.float64)
         with torch.no_grad():
@@ -2417,7 +2417,7 @@ def _test_attention_urn():
     model = _train_attention_urn(freqs, Z_data, config, verbose=True)
 
     # Evaluate fit
-    Z_pred = model.predict(freqs)
+    Z_pred = model.Predict(freqs)
     rel_error = np.abs(Z_pred - Z_data) / np.abs(Z_data)
     print(f"\nFit quality:")
     print(f"  Max error: {rel_error.max()*100:.2f}%")
@@ -2854,7 +2854,7 @@ class LearnableExponentURN(nn.Module):
         )
 
         # Generalized CPE elements
-        self.cpe = GeneralizedCPE(
+        self.ConstantPhaseElement = GeneralizedCPE(
             config.n_generalized_cpe, config
         )
 
@@ -2866,7 +2866,7 @@ class LearnableExponentURN(nn.Module):
         """Compute total impedance."""
         Z_inf = self.Z_inf_real + 1j * self.Z_inf_imag
         Z_relax = self.relaxation(omega)
-        Z_cpe = self.cpe(omega)
+        Z_cpe = self.ConstantPhaseElement(omega)
 
         return (Z_inf + Z_relax + Z_cpe) * self.Z_ref
 
@@ -2880,7 +2880,7 @@ class LearnableExponentURN(nn.Module):
                 active['generalized_relaxation'].append(p)
 
         # CPE
-        for p in self.cpe.GetParameters():
+        for p in self.ConstantPhaseElement.GetParameters():
             if p['weight_magnitude'] > threshold:
                 active['generalized_cpe'].append(p)
 
@@ -2914,7 +2914,7 @@ class LearnableExponentURN(nn.Module):
                     'weight': p['weight_magnitude'],
                 })
 
-        for p in self.cpe.GetParameters():
+        for p in self.ConstantPhaseElement.GetParameters():
             if p['weight_magnitude'] > 0.1:
                 if abs(p['n'] - 0.5) < 0.1:
                     cpe_type = "Warburg diffusion"
@@ -2934,7 +2934,7 @@ class LearnableExponentURN(nn.Module):
 
         return interpretations
 
-    def predict(self, freqs: np.ndarray) -> np.ndarray:
+    def Predict(self, freqs: np.ndarray) -> np.ndarray:
         """Predict impedance at given frequencies."""
         omega = torch.tensor(2 * np.pi * freqs, dtype=torch.float64)
         with torch.no_grad():
@@ -2998,8 +2998,8 @@ def _train_learnable_exponent_urn(freqs: np.ndarray, Z_data: np.ndarray,
             # Sparsity
             sparsity = torch.sum(torch.abs(model.relaxation.weight_real))
             sparsity += torch.sum(torch.abs(model.relaxation.weight_imag))
-            sparsity += torch.sum(torch.abs(model.cpe.weight_real))
-            sparsity += torch.sum(torch.abs(model.cpe.weight_imag))
+            sparsity += torch.sum(torch.abs(model.ConstantPhaseElement.weight_real))
+            sparsity += torch.sum(torch.abs(model.ConstantPhaseElement.weight_imag))
 
             loss = loss_fit + config.sparsity_weight * sparsity
 
@@ -3080,7 +3080,7 @@ def _test_learnable_exponent_urn():
     model = _train_learnable_exponent_urn(freqs, Z_data, config, verbose=True)
 
     # Evaluate
-    Z_pred = model.predict(freqs)
+    Z_pred = model.Predict(freqs)
     rel_error = np.abs(Z_pred - Z_data) / np.abs(Z_data)
     print(f"\nFit quality:")
     print(f"  Max error: {rel_error.max()*100:.2f}%")
@@ -3157,7 +3157,7 @@ class SymbolicDiscovery:
         # No match - return as-is
         return value, f"{value:.3f}", "non-standard"
 
-    def analyze(self) -> Dict:
+    def Analyze(self) -> Dict:
         """
         Analyze learned model and discover symbolic structure.
 
@@ -3201,7 +3201,7 @@ class SymbolicDiscovery:
 
         # Analyze CPE elements
         if hasattr(self.model, 'cpe'):
-            for p in self.model.cpe.GetParameters():
+            for p in self.model.ConstantPhaseElement.GetParameters():
                 if p['weight_magnitude'] > 0.1:
                     n_snap, n_sym, n_meaning = self._snap_to_known(p['n'])
 
@@ -3281,7 +3281,7 @@ class SymbolicDiscovery:
         print("=" * 60)
 
         if not self.discovered_components:
-            self.analyze()
+            self.Analyze()
 
         print(f"\nDiscovered {len(self.discovered_components)} active component(s):")
         print("-" * 60)
@@ -3310,7 +3310,7 @@ class SymbolicDiscovery:
     def _to_latex(self) -> str:
         """Generate LaTeX expression."""
         if not self.discovered_components:
-            self.analyze()
+            self.Analyze()
 
         latex_terms = []
 
@@ -3387,7 +3387,7 @@ def _test_symbolic_discovery():
     print(discovery._to_latex())
 
     # Evaluate fit
-    Z_pred = model.predict(freqs)
+    Z_pred = model.Predict(freqs)
     rel_error = np.abs(Z_pred - Z_data) / np.abs(Z_data)
     print(f"\nFit quality:")
     print(f"  Max error: {rel_error.max()*100:.2f}%")
@@ -3601,7 +3601,7 @@ def _test_uncertainty_quantification():
     ensemble = _train_urn_with_uncertainty(freqs, Z_noisy, config, verbose=True)
 
     # Get predictions with uncertainty
-    mean_pred, std_pred = ensemble.predict(freqs)
+    mean_pred, std_pred = ensemble.Predict(freqs)
 
     # Compare to clean data
     error_vs_clean = np.abs(mean_pred - Z_clean) / np.abs(Z_clean)
@@ -3687,7 +3687,7 @@ def _test_adaptive_urn():
                 print(f"    tau = {c['tau']:.2e} s, weight = {c['weight_magnitude']:.3f}")
 
     # Evaluate fit
-    Z_pred = adaptive.predict(freqs)
+    Z_pred = adaptive.Predict(freqs)
     rel_error = np.abs(Z_pred - Z_data) / np.abs(Z_data)
     print(f"\nFinal fit quality:")
     print(f"  Max error: {rel_error.max()*100:.2f}%")

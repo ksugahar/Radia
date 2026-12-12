@@ -51,7 +51,7 @@ def _safe_power(base: torch.Tensor, exp: torch.Tensor) -> torch.Tensor:
 # Circuit: Each Debye term = R || C (RC parallel)
 # Multiple Debye = Foster network (sum of RC parallel stages)
 
-def debye(omega: torch.Tensor, tau: torch.Tensor) -> torch.Tensor:
+def Debye(omega: torch.Tensor, tau: torch.Tensor) -> torch.Tensor:
     """
     Debye Relaxation
     Formula: 1 / (1 + j*omega*tau)
@@ -118,7 +118,7 @@ def _debye_two_site(omega: torch.Tensor, tau1: torch.Tensor, tau2: torch.Tensor,
 # Circuit: RC ladder with geometrically distributed R and C values
 # Valsa method: R_k = R_0 * a^k, C_k = C_0 * b^k
 
-def cpe(omega: torch.Tensor, Q: torch.Tensor, n: torch.Tensor) -> torch.Tensor:
+def ConstantPhaseElement(omega: torch.Tensor, Q: torch.Tensor, n: torch.Tensor) -> torch.Tensor:
     """
     Constant Phase Element (CPE)
     Formula: 1 / (Q * (j*omega)^n)
@@ -550,7 +550,7 @@ def _standard_linear_solid(omega: torch.Tensor, R_1: torch.Tensor, R_2: torch.Te
 BASIS_FUNCTIONS: Dict[str, Dict] = {
     # CATEGORY 1: Debye Family (RC Parallel)
     'debye': {
-        'func': debye,
+        'func': Debye,
         'params': ['tau'],
         'category': 'Debye family',
         'circuit': 'R || C (tau = RC)'
@@ -582,7 +582,7 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 2: CPE (RC Ladder)
     'cpe': {
-        'func': cpe,
+        'func': ConstantPhaseElement,
         'params': ['Q', 'n'],
         'category': 'CPE',
         'circuit': 'RC ladder (Valsa approximation, 5-10 stages)'

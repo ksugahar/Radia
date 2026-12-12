@@ -9,14 +9,14 @@ from radia.urn import (
     YAdmittanceURNConfig,
     ActiveBasisRefitConfiguration,
     RefitActiveAdmittanceBases,
-    s_domain_rmse,
+    ScatteringParameterRootMeanSquareError,
     TrainAdmittanceURN,
 )
 from radia.urn import TrainStackedAdmittanceURN
 from radia.urn.y_admittance_urn import (
     ComputeComplexSmoothL1Norm,
     LogComponentResidual,
-    log_component_rmse,
+    LogComponentRootMeanSquareError,
 )
 
 
@@ -32,7 +32,7 @@ def test_y_admittance_default_dictionary_matches_research_meeting_model():
     assert len(model.basis_labels) == 22
     assert model.BasisMatrix(omega).shape == (freqs.size, 22)
 
-    gates = model.gates().detach().numpy()
+    gates = model.Gates().detach().numpy()
     assert gates.shape == (22,)
     assert np.all(gates > 0.0)
 
@@ -47,7 +47,7 @@ def test_research_34_dictionary_and_duplicate_response_reduction():
     cfg = ActiveBasisRefitConfiguration(active, n_epochs=1, n_restarts=1)
     model = YAdmittanceURN(freqs, cfg)
     model._initialize_from_active_bases(active)
-    target = model.predict(freqs)
+    target = model.Predict(freqs)
     before = {k: v.clone() for k, v in model.state_dict().items()}
     assert len(RedundantAdmittanceBases(model, freqs)) == 3
     selected, trace = ReduceAdmittanceURN(
@@ -96,14 +96,14 @@ def test_reduction_ranks_removal_in_fitting_metric_not_magnitude(monkeypatch):
     cfg = ActiveBasisRefitConfiguration(active, loss_mode='log_components')
     model = YAdmittanceURN(freqs, cfg)
     model._initialize_from_active_bases(active)
-    target = model.predict(freqs)
+    target = model.Predict(freqs)
     omega = torch.tensor(2*np.pi*freqs, dtype=torch.float64)
     scores = []
     with torch.no_grad():
         for i in range(2):
             mask = torch.ones(2, dtype=torch.float64)
             mask[i] = 0
-            scores.append(log_component_rmse(model(omega, mask=mask).numpy(), target,
+            scores.append(LogComponentRootMeanSquareError(model(omega, mask=mask).numpy(), target,
                           floor=model.z0*cfg.log_loss_floor_relative))
     expected = int(np.argmin(scores))
     wrong_importance = np.ones(2)
@@ -131,8 +131,8 @@ def test_s_domain_rmse_matches_manuscript_metric():
     z = np.array([1.0 + 1.0j, 2.0 + 0.5j, 5.0 - 0.25j])
     z_fit = z * np.array([1.0, 1.01, 0.99])
 
-    assert s_domain_rmse(z, z) == pytest.approx(0.0)
-    assert s_domain_rmse(z_fit, z) > 0.0
+    assert ScatteringParameterRootMeanSquareError(z, z) == pytest.approx(0.0)
+    assert ScatteringParameterRootMeanSquareError(z_fit, z) > 0.0
 
 
 def test_anti_resonance_bases_extend_dictionary_and_stay_passive():
@@ -193,8 +193,8 @@ def test_basis_normalization_is_fixed_on_the_training_grid():
 
     dense = np.logspace(1.5, 6.5, 173)
     union = np.unique(np.concatenate([freqs, dense]))
-    z_union = model.predict(union)
-    z_train = model.predict(freqs)
+    z_union = model.Predict(union)
+    z_train = model.Predict(freqs)
     idx = np.searchsorted(union, freqs)
 
     # The same gates must describe the same circuit on any evaluation grid:
@@ -318,7 +318,7 @@ def test_initialize_from_model_embeds_smaller_dictionary_response():
 
     large._initialize_from_model(small, extra_gate=1.0e-12)
 
-    np.testing.assert_allclose(large.predict(freqs), small.predict(freqs), rtol=1.0e-8)
+    np.testing.assert_allclose(large.Predict(freqs), small.Predict(freqs), rtol=1.0e-8)
 
 
 @pytest.mark.parametrize("composition", ["series", "parallel"])
@@ -347,7 +347,7 @@ def test_stacked_y_urn_grows_frozen_sections(composition):
 
     assert len(stack.sections) == 2
     assert len(stack.training_log) == 2
-    prediction = stack.predict(freqs)
+    prediction = stack.Predict(freqs)
     assert np.all(np.isfinite(prediction.real))
     assert np.all(np.isfinite(prediction.imag))
     # Structural passivity of the composition.
@@ -393,7 +393,7 @@ def test_log_component_residual_measures_relative_component_errors():
     )
     assert float(torch.max(torch.abs(res.imag))) < 1.0e-12
 
-    rmse = log_component_rmse(
+    rmse = LogComponentRootMeanSquareError(
         fit_re.numpy(), target.numpy(), floor=floor
     )
     assert rmse == pytest.approx(np.log(1.01), rel=1.0e-6)
@@ -421,7 +421,7 @@ def test_y_admittance_log_components_training_smoke():
 
     model = TrainAdmittanceURN(freqs, z_true, cfg, verbose=False)
 
-    assert np.all(np.isfinite(model.predict(freqs)))
+    assert np.all(np.isfinite(model.Predict(freqs)))
     assert model.training_history[0]["loss"] > model.training_history[-1]["loss"]
 
 
@@ -451,7 +451,7 @@ def test_y_admittance_multi_restart_perturbs_deterministic_init():
     assert len({item["seed"] for item in model.restart_summaries}) == 3
     assert all(np.isfinite(item["loss"]) for item in model.restart_summaries)
 
-    assert np.all(np.isfinite(model.predict(freqs)))
+    assert np.all(np.isfinite(model.Predict(freqs)))
 
 
 def test_y_admittance_training_smoke_single_debye_basis():
@@ -475,8 +475,8 @@ def test_y_admittance_training_smoke_single_debye_basis():
 
     model = TrainAdmittanceURN(freqs, z_true, cfg, verbose=False)
 
-    assert np.all(np.isfinite(model.predict(freqs)))
+    assert np.all(np.isfinite(model.Predict(freqs)))
     assert model.training_history[0]["loss"] > model.training_history[-1]["loss"]
-    active = model.active_bases(freqs)
+    active = model.ActiveBases(freqs)
     assert len(active) == 1
     assert active[0].basis_type == "debye"
