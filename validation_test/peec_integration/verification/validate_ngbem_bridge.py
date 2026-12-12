@@ -17,6 +17,7 @@ Part of Radia project
 import sys
 import os
 import numpy as np
+from ngsolve import TaskManager
 
 # Add the repository package root to the import path.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src'))
@@ -81,7 +82,8 @@ def test_ngbem_bridge_topology():
 
     # Assemble the NGSolve BEM solver.
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.Assemble()
+    with TaskManager():
+        solver.Assemble()
 
     # Create bridge
     bridge = NGBEMBridge(solver, port_spec='auto')
@@ -143,7 +145,8 @@ def test_matrix_symmetry():
 
     mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.Assemble()
+    with TaskManager():
+        solver.Assemble()
 
     bridge = NGBEMBridge(solver)
     topo = bridge.ToTopologyDictionary()

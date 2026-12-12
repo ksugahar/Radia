@@ -16,6 +16,7 @@ import sys
 import os
 import time
 import numpy as np
+from ngsolve import TaskManager
 
 # Path setup
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -69,7 +70,8 @@ solver_ngbem = NGBEMPEECSolver(mesh, conductor_label="conductor",
                                 sigma=sigma, thickness=bar_thick,
                                 order=0, intorder=5)
 t0 = time.perf_counter()
-solver_ngbem.Assemble()
+with TaskManager():
+    solver_ngbem.Assemble()
 t_ngbem_asm = time.perf_counter() - t0
 
 print(f"  DOFs: {solver_ngbem.n_loop} loop, {solver_ngbem.n_star} star")

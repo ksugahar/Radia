@@ -11,6 +11,7 @@ Requires: ngsolve>=6.2.2601, ngsolve-ngsbem, matplotlib
 """
 import sys, os
 import numpy as np
+from ngsolve import TaskManager
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
@@ -38,7 +39,8 @@ def main():
     solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                               sigma=sigma, thickness=thickness,
                               order=0, intorder=5)
-    solver.Assemble()
+    with TaskManager():
+        solver.Assemble()
     t_assemble = time.perf_counter() - t0
 
     print(f"DOFs: {solver.n_loop} loop + {solver.n_star} star")

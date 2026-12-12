@@ -20,6 +20,7 @@ Part of Radia project
 import sys
 import os
 import numpy as np
+from ngsolve import TaskManager
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src'))
 
@@ -55,7 +56,8 @@ def main():
                               order=0, intorder=5)
 
     print("\n  Assembling matrices...")
-    solver.Assemble()
+    with TaskManager():
+        solver.Assemble()
     solver.PrintSummary()
 
     # --- Diagnostic: check matrix scales ---

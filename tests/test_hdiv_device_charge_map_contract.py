@@ -64,7 +64,7 @@ def test_device_route_reports_charge_map_as_device_built():
     source = (ROOT / "src/radia/hdiv_gpu.py").read_text(encoding="utf-8")
     prepare = source[source.index("def _prepare_device_components"):source.index("def _fe_sources")]
     assert "_device_charge_tables" in prepare and "charge_map=" not in prepare, prepare
-    initialize = source[source.index("    def _initialize"):source.index("    def solve")]
+    initialize = source[source.index("    def _initialize"):source.index("    def Solve(")]
     assert "indptr" not in initialize and "B.data" not in initialize, initialize
 
 
