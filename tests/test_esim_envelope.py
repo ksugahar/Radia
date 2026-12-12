@@ -28,19 +28,15 @@ Strategy D (saturation regime) row 1 in
 Reference plot: validation_test/ih_esim_benchmark/cell_envelope.png.
 """
 import math
-import sys
 from pathlib import Path
 import numpy as np
 import pytest
 from scipy.special import iv as bessel_iv
 
-# Add src to path so this test works without `pip install -e`.
-HERE = Path(__file__).resolve().parent
-SRC = HERE.parent / "src" / "radia"
-sys.path.insert(0, str(SRC))
+from radia.em_material import LoadBHFile
+from radia.esim_cell_problem import ESIMFiniteSlabSolver
 
-from esim_cell_problem import ESIMFiniteSlabSolver
-from em_material import LoadBHFile
+SRC = Path(__file__).resolve().parents[1] / "src" / "radia"
 
 
 SIGMA = 2e6                  # S/m
