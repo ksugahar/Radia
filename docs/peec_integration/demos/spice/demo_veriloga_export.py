@@ -341,7 +341,7 @@ def main():
     print("Verilog-A Export Demo for PEEC Models")
     print("=" * 60)
     print("\nThis demo generates Verilog-A modules for SPICE simulation.")
-    print("Generated files can be used with commercial circuit simulator, commercial circuit simulator, commercial SPICE simulator, etc.\n")
+    print("Export format: Verilog-A\n")
 
     demo_dowell_skin_effect()
     demo_debye_capacitor()

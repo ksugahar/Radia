@@ -2,18 +2,13 @@
 Verilog-A Code Generator for PEEC Models
 
 This module generates Verilog-A code from PEEC analysis results for
-SPICE circuit simulation (commercial circuit simulator, commercial circuit simulator, commercial SPICE simulator).
+circuit modeling in standard Verilog-A simulators.
 
 Key features:
 1. Dowell skin effect impedance model
 2. Debye/Cole-Cole complex permittivity models
 3. Low-rank mutual coupling (ACA-compressed)
 4. Complete PEEC segment with frequency-dependent R, L, C
-
-The generated Verilog-A modules can be used in:
-- commercial analysis package commercial circuit simulator
-- commercial analysis package commercial SPICE simulator
-- Any Verilog-A compatible simulator
 
 References:
 - P.L. Dowell, "Effects of eddy currents in transformer windings," 1966
