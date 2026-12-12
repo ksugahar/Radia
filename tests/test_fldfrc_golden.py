@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 import radia
-from radia.force import integrate_maxwell_surface_force
+from radia.force import IntegrateMaxwellSurfaceForce
 
 MU0 = 4.0e-7 * math.pi
 
@@ -110,7 +110,7 @@ def test_magnet_pair_matches_independent_box_surface_integral():
         (-0.03, -0.03, 0.0), (0.03, 0.03, 0.03), 48
     )
     field = np.asarray(radia.Field(system, "b", points.tolist())).reshape(-1, 3)
-    reference = integrate_maxwell_surface_force(field, normals, areas)
+    reference = IntegrateMaxwellSurfaceForce(field, normals, areas)
 
     assert reference[2] < 0.0, "coaxial like-magnetised magnets must attract"
     assert reference[2] == pytest.approx(-21.9079, rel=2e-4)

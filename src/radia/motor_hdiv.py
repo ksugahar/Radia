@@ -18,7 +18,7 @@ import numpy as np
 
 import radia
 
-from .force import force_torque_result
+from .force import ForceTorqueResult
 from .vim._vim2d import _PlanarDemagBody
 
 from radia import MU0 as _MU0
@@ -164,7 +164,7 @@ class HDivReducedMotor:
                         abs(state.torque_volume_Nm), 1e-30)
             pivot = [float(self.center[0]), float(self.center[1]), 0.0]
             force_torque_results = {
-                "maxwell_surface": force_torque_result(
+                "maxwell_surface": ForceTorqueResult(
                     None,
                     [0.0, 0.0, torque_maxwell],
                     method="maxwell_surface_stress_air",
@@ -172,7 +172,7 @@ class HDivReducedMotor:
                     pivot_m=pivot,
                     dimensionality="2d_planar",
                 ),
-                "magnetization_volume": force_torque_result(
+                "magnetization_volume": ForceTorqueResult(
                     None,
                     [0.0, 0.0, state.torque_volume_Nm],
                     method="magnetization_volume_moment",
@@ -180,7 +180,7 @@ class HDivReducedMotor:
                     pivot_m=pivot,
                     dimensionality="2d_planar",
                 ),
-                "virtual_work": force_torque_result(
+                "virtual_work": ForceTorqueResult(
                     None,
                     [0.0, 0.0, torque_energy],
                     method="coenergy_virtual_work",

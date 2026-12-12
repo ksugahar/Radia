@@ -5,23 +5,23 @@ import pytest
 
 from radia import MU0
 from radia.force import (
-    air_gap_shear_torque,
-    air_gap_shear_torque_from_angle_samples,
-    coenergy_torque_from_angle_samples,
-    force_torque_result,
+    AirGapShearTorque,
+    AirGapShearTorqueFromAngleSamples,
+    CoenergyTorqueFromAngleSamples,
+    ForceTorqueResult,
     IntegrateLorentzForce,
     IntegrateLorentzForceAndTorque,
-    integrate_maxwell_surface_force,
+    IntegrateMaxwellSurfaceForce,
     IntegrateMaxwellSurfaceForceAndTorque,
     IntegrateTimeAverageLorentzForceAndTorque,
     IntegrateTimeAverageMaxwellSurfaceForce,
     LorentzForceDensity,
-    maxwell_stress_tensor_air,
-    maxwell_traction_air,
+    MaxwellStressTensorAir,
+    MaxwellTractionAir,
     TimeAverageAirGapShearTorqueFromAngleSamples,
     TimeAverageLorentzForceDensity,
     TimeAverageMaxwellStressTensorAir,
-    virtual_work_force_from_displacement_samples,
+    VirtualWorkForceFromDisplacementSamples,
 )
 
 
@@ -50,8 +50,8 @@ def test_normal_field_has_positive_maxwell_pressure():
     field = np.array([0.0, 0.0, 1.2])
     normal = np.array([0.0, 0.0, 4.0])
     expected_pressure = 1.2**2 / (2.0 * MU0)
-    tensor = maxwell_stress_tensor_air(field)
-    traction = maxwell_traction_air(field, normal)
+    tensor = MaxwellStressTensorAir(field)
+    traction = MaxwellTractionAir(field, normal)
     np.testing.assert_allclose(
         tensor,
         np.diag([-expected_pressure, -expected_pressure, expected_pressure]),
@@ -99,7 +99,7 @@ def test_two_wire_lorentz_and_maxwell_routes_match_analytic_force_per_length():
         sample_count,
         target_radius_m * 2.0 * math.pi / sample_count,
     )
-    maxwell = integrate_maxwell_surface_force(
+    maxwell = IntegrateMaxwellSurfaceForce(
         total_field,
         normals,
         line_weights_for_unit_depth_m2,
@@ -144,8 +144,8 @@ def test_maxwell_surface_force_and_torque_obey_resultant_moment_identity():
         weights,
         points,
     )
-    expected_force = integrate_maxwell_surface_force(field, normals, weights)
-    tractions = maxwell_traction_air(field, normals)
+    expected_force = IntegrateMaxwellSurfaceForce(field, normals, weights)
+    tractions = MaxwellTractionAir(field, normals)
     expected_torque = np.sum(
         np.cross(np.asarray(points), tractions) * np.asarray(weights)[:, None],
         axis=0,
@@ -167,7 +167,7 @@ def test_peak_phasor_force_and_stress_reduce_to_half_static_real_fields():
     b = np.array([0.3, -0.2, 0.5], dtype=complex)
     np.testing.assert_allclose(
         TimeAverageMaxwellStressTensorAir(b, amplitude="peak"),
-        0.5 * maxwell_stress_tensor_air(b.real),
+        0.5 * MaxwellStressTensorAir(b.real),
     )
     np.testing.assert_allclose(
         IntegrateTimeAverageMaxwellSurfaceForce(
@@ -177,7 +177,7 @@ def test_peak_phasor_force_and_stress_reduce_to_half_static_real_fields():
             amplitude="peak",
         ),
         0.5
-        * integrate_maxwell_surface_force(
+        * IntegrateMaxwellSurfaceForce(
             [b.real],
             [[1.0, 0.0, 0.0]],
             [2.0],
@@ -204,7 +204,7 @@ def test_virtual_work_coenergy_torque_and_air_gap_torque_cover_motor_maglev_rout
     force_expected = 7.5
     coenergy = 0.25 + force_expected * positions
     np.testing.assert_allclose(
-        virtual_work_force_from_displacement_samples(positions, coenergy),
+        VirtualWorkForceFromDisplacementSamples(positions, coenergy),
         np.full(positions.shape, force_expected),
     )
 
@@ -212,10 +212,10 @@ def test_virtual_work_coenergy_torque_and_air_gap_torque_cover_motor_maglev_rout
     torque_expected = -2.25
     angular_coenergy = 1.0 + torque_expected * angles
     np.testing.assert_allclose(
-        coenergy_torque_from_angle_samples(angles, angular_coenergy),
+        CoenergyTorqueFromAngleSamples(angles, angular_coenergy),
         np.full(angles.shape, torque_expected),
     )
-    assert air_gap_shear_torque(0.8, 0.1, 0.05, axial_length_m=0.1) == pytest.approx(
+    assert AirGapShearTorque(0.8, 0.1, 0.05, axial_length_m=0.1) == pytest.approx(
         100.0
     )
 
@@ -224,7 +224,7 @@ def test_sampled_static_and_phasor_air_gap_torque_cover_a_full_motor_period():
     angles = np.arange(4) * 0.5 * math.pi
     radial = np.full(4, 0.8)
     tangential = np.full(4, 0.1)
-    static = air_gap_shear_torque_from_angle_samples(
+    static = AirGapShearTorqueFromAngleSamples(
         angles,
         radial,
         tangential,
@@ -245,7 +245,7 @@ def test_sampled_static_and_phasor_air_gap_torque_cover_a_full_motor_period():
 
 
 def test_force_torque_result_records_frame_pivot_units_and_phasor_convention():
-    result = force_torque_result(
+    result = ForceTorqueResult(
         [1.0, 2.0, 3.0],
         [0.1, 0.2, 0.3],
         method="time_average_lorentz",
@@ -266,7 +266,7 @@ def test_force_torque_result_records_frame_pivot_units_and_phasor_convention():
     ("call", "message"),
     [
         (lambda: LorentzForceDensity([1.0, 0.0], [0.0, 0.0, 1.0]), "shape"),
-        (lambda: maxwell_traction_air([0.0, 0.0, 1.0], [0.0, 0.0, 0.0]), "nonzero"),
+        (lambda: MaxwellTractionAir([0.0, 0.0, 1.0], [0.0, 0.0, 0.0]), "nonzero"),
         (
             lambda: IntegrateLorentzForce(
                 [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],

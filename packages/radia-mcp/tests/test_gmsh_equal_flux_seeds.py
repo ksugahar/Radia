@@ -15,7 +15,7 @@ from test_gmsh_flux_streamlines import _CUBE, _P
 pytestmark = pytest.mark.skipif(importlib.util.find_spec("gmsh") is None,
                                 reason="gmsh package not installed")
 flux_seeding = pytest.importorskip("radia.flux_seeding")
-if not hasattr(flux_seeding, "balanced_equal_flux_seeds"):
+if not hasattr(flux_seeding, "BalancedEqualFluxSeeds"):
     pytest.skip("this radia lacks balanced seeding", allow_module_level=True)
 
 from radia_mcp.gmsh.equal_flux import place_equal_flux_seeds, trace_field_lines  # noqa: E402
@@ -41,15 +41,15 @@ def test_probed_seeds_match_the_analytic_field(tmp_path, counts):
     result = place_equal_flux_seeds(_msh(tmp_path), {**PLANE, **counts})
     assert result["ok"] is True, result.get("error")
 
-    patch = flux_seeding.planar_patch(ORIGIN, E_XI, E_ETA)
+    patch = flux_seeding.BuildPlanarPatch(ORIGIN, E_XI, E_ETA)
     field = lambda p: np.stack(np.broadcast_arrays(0.0, 0.0, bz(np.asarray(p))), axis=-1)
     nodes = np.linspace(0, 1, 5)
     common = dict(xi_nodes=nodes, eta_nodes=nodes, chart=patch.Chart, metric=patch.Metric)
     if "n_lines" in counts:
-        reference = flux_seeding.balanced_equal_flux_seeds(patch.flux_density(field),
+        reference = flux_seeding.BalancedEqualFluxSeeds(patch.flux_density(field),
                                                            n_lines=5, **common)
     else:
-        reference = flux_seeding.equal_flux_seeds(patch.flux_density(field), n_u=3, n_v=2,
+        reference = flux_seeding.ComputeEqualFluxSeeds(patch.flux_density(field), n_u=3, n_v=2,
                                                   **common)
     points = np.asarray([s["point_m"] for s in result["seeds"]])
     np.testing.assert_allclose(points, reference.points_m, atol=1e-12)

@@ -18,11 +18,11 @@ from ngsolve import CoefficientFunction, Mesh, TaskManager, x, y, z  # noqa: E40
 
 from radia import MU0
 from radia.force import (  # noqa: E402
-    integrate_maxwell_surface_force,
+    IntegrateMaxwellSurfaceForce,
     IntegrateTimeAverageMaxwellSurfaceForce,
 )
 from radia.force_ngsolve import (  # noqa: E402
-    maxwell_surface_force,
+    MaxwellSurfaceForce,
     TimeAverageMaxwellSurfaceForce,
 )
 
@@ -63,10 +63,10 @@ def test_static_surface_force_matches_the_sampled_kernel():
     mesh = _unit_box_with_named_right_face()
     field = CoefficientFunction((x, -y, 0.0))
     with TaskManager():
-        symbolic = maxwell_surface_force(field, mesh, mesh.Boundaries("right"))
+        symbolic = MaxwellSurfaceForce(field, mesh, mesh.Boundaries("right"))
 
     points, normals, areas = _right_face_quadrature()
-    sampled = integrate_maxwell_surface_force(_analytic_field(points), normals, areas)
+    sampled = IntegrateMaxwellSurfaceForce(_analytic_field(points), normals, areas)
 
     assert np.allclose(symbolic, sampled, rtol=1e-8, atol=1e-8 * np.abs(sampled).max())
 
@@ -75,8 +75,8 @@ def test_orientation_flag_negates_the_traction_integral():
     mesh = _unit_box_with_named_right_face()
     field = CoefficientFunction((x, -y, 0.0))
     with TaskManager():
-        outward = maxwell_surface_force(field, mesh, mesh.Boundaries("right"))
-        inward = maxwell_surface_force(
+        outward = MaxwellSurfaceForce(field, mesh, mesh.Boundaries("right"))
+        inward = MaxwellSurfaceForce(
             field, mesh, mesh.Boundaries("right"), normal_points_out_of_body=False
         )
     assert np.allclose(inward, [-value for value in outward], rtol=1e-12, atol=1e-12)
@@ -87,7 +87,7 @@ def test_peak_phasor_force_is_half_the_static_force_of_the_same_real_field():
     field = CoefficientFunction((x, -y, 0.0))
     phasor = CoefficientFunction((x + 0j, -y + 0j, 0.0 + 0j))
     with TaskManager():
-        static = maxwell_surface_force(field, mesh, mesh.Boundaries("right"))
+        static = MaxwellSurfaceForce(field, mesh, mesh.Boundaries("right"))
         averaged = TimeAverageMaxwellSurfaceForce(
             phasor, mesh, mesh.Boundaries("right"), amplitude="peak"
         )
@@ -122,7 +122,7 @@ def test_nonpositive_permeability_fails_loudly():
     mesh = _unit_box_with_named_right_face()
     field = CoefficientFunction((x, -y, 0.0))
     with pytest.raises(ValueError):
-        maxwell_surface_force(
+        MaxwellSurfaceForce(
             field, mesh, mesh.Boundaries("right"), permeability_H_per_m=0.0
         )
     with pytest.raises(ValueError):

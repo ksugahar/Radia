@@ -8,7 +8,7 @@ w_k E_k of the unit solves with port k lagging port 0 by k psi, and the drawn fi
 psi ramps from 0 to 90 deg, so the standing pattern starts to turn although nothing moves.
 Each unit solve checks its linear residual and the power balance (port inflow = water loss).
 
-Lines are traced by radia.field_lines.trace_field_lines in the air above the plate only: they stop at the
+Lines are traced by radia.field_lines.TraceFieldLines in the air above the plate only: they stop at the
 walls, the plate (extent box) and the water (E is set to zero inside it, so a line stops at its surface),
 because the field inside the water is not resolved at this mesh size.
 
@@ -156,7 +156,7 @@ def water_sdf(p):
 
 
 def frame(path, f, n_seed):
-    from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
+    from radia.field_lines import TraceFieldLines, WriteFieldLinesHierarchicalDataFormat5
     mesh, gf = _STATE["mesh"], _STATE["gf"]
     gf.vec.FV().NumPy()[:] = np.asarray(weights(f)) @ _STATE["sols"]
     ph = 2 * np.pi * f / PER
@@ -174,7 +174,7 @@ def frame(path, f, n_seed):
     seeds = np.array([[0.02 + 0.26 * a, 0.02 + 0.26 * b, PT + 0.005 + 0.18 * cc]
                       for a in g[0] for b in g[1] for cc in g[2]])
     seeds = seeds[water_sdf(seeds) > 2e-3]
-    lines, info = trace_field_lines(field, seeds, step_m=1.5e-3, max_steps=600, extent_m={"min": LO, "max": HI},
+    lines, info = TraceFieldLines(field, seeds, step_m=1.5e-3, max_steps=600, extent_m={"min": LO, "max": HI},
                                     interfaces=[water_sdf], closure_tol_m=1.5e-5)
     th = np.linspace(0, 2 * np.pi, 33)[:-1]
     ring = np.column_stack([CUP[0] + CUP[2] * np.cos(th), CUP[1] + CUP[2] * np.sin(th)])

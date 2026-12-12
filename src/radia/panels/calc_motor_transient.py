@@ -533,9 +533,9 @@ def _solve_motor_transient(
 
     final_force_torque_result = None
     if history["T_em"]:
-        from radia.force import force_torque_result
+        from radia.force import ForceTorqueResult
 
-        final_force_torque_result = force_torque_result(
+        final_force_torque_result = ForceTorqueResult(
             None,
             [0.0, 0.0, history["T_em"][-1]],
             method=("arkkio_air_gap_stress" if airgap_torque == "arkkio"

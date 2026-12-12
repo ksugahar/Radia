@@ -88,7 +88,7 @@ def _force_result(
     sample_count: int | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    payload = force_api.force_torque_result(
+    payload = force_api.ForceTorqueResult(
         force_n,
         torque_nm,
         method=method,
@@ -165,7 +165,7 @@ def force_result(
 
     try:
         force_api = _load_force_api()
-        payload = force_api.force_torque_result(
+        payload = force_api.ForceTorqueResult(
             force_n,
             torque_nm,
             method=method,
@@ -255,7 +255,7 @@ def force_maxwell_surface(
     try:
         force_api = _load_force_api()
         if sample_points_m is None:
-            force_n = force_api.integrate_maxwell_surface_force(
+            force_n = force_api.IntegrateMaxwellSurfaceForce(
                 magnetic_flux_density_t,
                 outward_normals,
                 area_weights_m2,
@@ -430,7 +430,7 @@ def force_virtual_work(
 
     try:
         force_api = _load_force_api()
-        force_n = force_api.virtual_work_force_from_displacement_samples(
+        force_n = force_api.VirtualWorkForceFromDisplacementSamples(
             positions_m,
             energy_j,
             energy_kind=energy_kind,
@@ -463,7 +463,7 @@ def force_coenergy_torque(
 
     try:
         force_api = _load_force_api()
-        torque_nm = force_api.coenergy_torque_from_angle_samples(
+        torque_nm = force_api.CoenergyTorqueFromAngleSamples(
             angles_rad,
             coenergy_j,
             periodic=periodic,
@@ -502,7 +502,7 @@ def force_air_gap_torque(
     method = "air_gap_maxwell_shear"
     try:
         force_api = _load_force_api()
-        torque_z = force_api.air_gap_shear_torque(
+        torque_z = force_api.AirGapShearTorque(
             magnetic_flux_density_radial_t,
             magnetic_flux_density_tangential_t,
             radius_m,
@@ -548,7 +548,7 @@ def force_air_gap_torque_samples(
     method = "air_gap_maxwell_shear_samples"
     try:
         force_api = _load_force_api()
-        summary = force_api.air_gap_shear_torque_from_angle_samples(
+        summary = force_api.AirGapShearTorqueFromAngleSamples(
             angles_rad,
             magnetic_flux_density_radial_t,
             magnetic_flux_density_tangential_t,

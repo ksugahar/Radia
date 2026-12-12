@@ -26,8 +26,8 @@ import pytest
 
 # The tubes are built from radia's seeding and field-line tracing; skip where radia is absent.
 _seeding = pytest.importorskip("radia.flux_seeding")
-annular_patch, balanced_equal_flux_seeds, planar_patch = (
-    _seeding.annular_patch, _seeding.balanced_equal_flux_seeds, _seeding.planar_patch)
+BuildAnnularPatch, BalancedEqualFluxSeeds, BuildPlanarPatch = (
+    _seeding.BuildAnnularPatch, _seeding.BalancedEqualFluxSeeds, _seeding.BuildPlanarPatch)
 RingEqualFluxCells, BuildSphericalCapPatch, SurfaceCrossings = (
     _seeding.RingEqualFluxCells, _seeding.BuildSphericalCapPatch, _seeding.SurfaceCrossings)
 
@@ -76,7 +76,7 @@ def _meridian_angle(p):
 
 
 def test_ring_cells_carry_equal_flux_and_share_sector_breaks():
-    patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
+    patch = BuildAnnularPatch([0, 0, 0], [0, 0, 1], 0.04)
     field = lambda p: np.broadcast_to([0.0, 0.0, 0.3], np.shape(p))  # noqa: E731
     cells = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=40,
                                   rim_factor=2, transition=True)
@@ -96,7 +96,7 @@ def test_ring_cells_carry_equal_flux_and_share_sector_breaks():
 
 
 def test_ring_cells_reject_impossible_layouts():
-    patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
+    patch = BuildAnnularPatch([0, 0, 0], [0, 0, 1], 0.04)
     g = patch.flux_density(lambda p: np.broadcast_to([0.0, 0.0, 1.0], np.shape(p)))
     with pytest.raises(ValueError, match="no ring layout"):
         RingEqualFluxCells(g, patch.Metric, n_lines=7)
@@ -198,7 +198,7 @@ def test_jacobian_bound_is_exact_for_affine_and_below_sampled_minimum():
 @pytest.fixture(scope="module")
 def sphere_mesh():
     field = _sphere_field(A, 1.0)
-    patch = annular_patch([0, 0, 0], [0, 0, 1], 0.999 * A)
+    patch = BuildAnnularPatch([0, 0, 0], [0, 0, 1], 0.999 * A)
     seeds = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=16,
                                   rim_factor=2, transition=True)
     mesh = build_flux_tube_mesh(
@@ -361,9 +361,9 @@ def test_msh_reads_back_in_gmsh(sphere_mesh, tmp_path):
 def test_wire_tubes_on_balanced_cells():
     current, r1, r2, h = 10.0, 0.01, 0.05, 0.04
     field = _wire_field(current)
-    patch = planar_patch([r1, 0, -h / 2], [r2 - r1, 0, 0], [0, 0, h])
+    patch = BuildPlanarPatch([r1, 0, -h / 2], [r2 - r1, 0, 0], [0, 0, h])
     nodes = np.linspace(0, 1, 33)
-    seeds = balanced_equal_flux_seeds(patch.flux_density(field), xi_nodes=nodes, eta_nodes=nodes,
+    seeds = BalancedEqualFluxSeeds(patch.flux_density(field), xi_nodes=nodes, eta_nodes=nodes,
                                       n_lines=12, chart=patch.Chart, metric=patch.Metric)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),
@@ -393,7 +393,7 @@ def test_ring_centre_cells_get_one_even_eta_count():
         s = R / (p[..., 0] ** 2 + p[..., 1] ** 2)
         return np.stack([-p[..., 1] * s, p[..., 0] * s, 0 * s], axis=-1)
 
-    patch = annular_patch([R, 0, 0], [0, 1, 0], b, r_inner_m=0.0)
+    patch = BuildAnnularPatch([R, 0, 0], [0, 1, 0], b, r_inner_m=0.0)
     seeds = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=8)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),

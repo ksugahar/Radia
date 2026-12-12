@@ -19,16 +19,16 @@ re-sampled at every seed row eta in one vectorized call of the flux density
 on xi_nodes, never read from the nearest table row, and is inverted the same
 way. The model is exact when g is bilinear in (xi, eta).
 
-Supported geometry. Any one-to-one chart. planar_patch builds the planar
-parallelogram, annular_patch a planar annulus or disk sector in polar
+Supported geometry. Any one-to-one chart. BuildPlanarPatch builds the planar
+parallelogram, BuildAnnularPatch a planar annulus or disk sector in polar
 coordinates, BuildCylindricalPatch a circular cylinder sector, BuildSphericalCapPatch
 a sphere cap about an axis (polar angle and azimuth). Each chart also
 gives its metric (physical length per unit chart coordinate) and locate(),
 the signed offset from the surface and the chart coordinates of a point.
 
-Two layouts. equal_flux_seeds is the n_u x n_v grid above; its density must
+Two layouts. ComputeEqualFluxSeeds is the n_u x n_v grid above; its density must
 keep one sign in the interior (it may vanish on the rectangle edges, a
-coordinate singularity). balanced_equal_flux_seeds places any number of
+coordinate singularity). BalancedEqualFluxSeeds places any number of
 seeds by recursive equal-flux bisection: every split cuts the longer
 physical side of a chart rectangle so that each part carries flux in
 proportion to its seed count (a one-dimensional inverse of the marginal),
@@ -413,7 +413,7 @@ def SurfaceCrossings(points_m: ArrayLike, chart, *, seed_vertex: int,
     return signs
 
 
-def planar_patch(origin_m: ArrayLike, e_xi_m: ArrayLike, e_eta_m: ArrayLike) -> PlanarPatch:
+def BuildPlanarPatch(origin_m: ArrayLike, e_xi_m: ArrayLike, e_eta_m: ArrayLike) -> PlanarPatch:
     """Build a planar chart on the unit square; reject a degenerate one."""
     vectors = [np.asarray(v, dtype=float) for v in (origin_m, e_xi_m, e_eta_m)]
     if any(v.shape != (3,) or not np.all(np.isfinite(v)) for v in vectors):
@@ -425,7 +425,7 @@ def planar_patch(origin_m: ArrayLike, e_xi_m: ArrayLike, e_eta_m: ArrayLike) -> 
     return patch
 
 
-def annular_patch(center_m: ArrayLike, normal: ArrayLike, r_outer_m: float, *,
+def BuildAnnularPatch(center_m: ArrayLike, normal: ArrayLike, r_outer_m: float, *,
                   r_inner_m: float = 0.0, theta_range=(0.0, 2 * np.pi),
                   reference: ArrayLike | None = None) -> AnnularPatch:
     """Build a planar annulus (or disk, r_inner_m = 0) sector chart."""
@@ -600,7 +600,7 @@ def _check_rows(g: NDArray, orientation: int, where: str, *, edge_rows: bool = F
     return oriented
 
 
-def equal_flux_seeds(
+def ComputeEqualFluxSeeds(
     flux_density: Callable,
     *,
     xi_nodes: ArrayLike,
@@ -876,7 +876,7 @@ def _resolve_zero_line(flux_density: Callable, xi: NDArray, eta: NDArray, table:
     return xi, eta, table
 
 
-def balanced_equal_flux_seeds(
+def BalancedEqualFluxSeeds(
     flux_density: Callable,
     *,
     xi_nodes: ArrayLike,
@@ -889,7 +889,7 @@ def balanced_equal_flux_seeds(
 ) -> BalancedFluxSeeds:
     """Place n_lines equal-flux seeds by recursive bisection of one flux sign.
 
-    flux_density, chart and the table nodes are as for equal_flux_seeds;
+    flux_density, chart and the table nodes are as for ComputeEqualFluxSeeds;
     metric(xi, eta) -> (|F_xi|, |F_eta|) gives physical lengths per unit
     chart coordinate. The density is the bilinear interpolant of the table,
     clipped to the selected sign at the nodes. Where the normal flux changes

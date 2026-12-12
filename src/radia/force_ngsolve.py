@@ -25,7 +25,7 @@ from radia import MU0 as _MU0
 __all__ = [
     "MU0",
     "AirGapTorque",
-    "maxwell_surface_force",
+    "MaxwellSurfaceForce",
     "TimeAverageMaxwellSurfaceForce",
 ]
 
@@ -51,7 +51,7 @@ def _orientation_sign(normal_points_out_of_body: bool) -> float:
     return 1.0 if bool(normal_points_out_of_body) else -1.0
 
 
-def maxwell_surface_force(
+def MaxwellSurfaceForce(
     magnetic_flux_density,
     mesh,
     boundary,
@@ -106,7 +106,7 @@ def TimeAverageMaxwellSurfaceForce(
 
     with ``f = 0.5`` for peak phasors and ``f = 1`` for RMS phasors -- the
     time average of cos^2(wt).  For a field with real peak amplitude B0 this
-    equals ``0.5 * maxwell_surface_force(B0)``.
+    equals ``0.5 * MaxwellSurfaceForce(B0)``.
 
     ``magnetic_flux_density_phasor`` is a complex three-component
     CoefficientFunction, typically ``curl(gfu)`` from a harmonic A-solve.

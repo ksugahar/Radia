@@ -7,7 +7,7 @@ evaluated by its integral operator in unmeshed air, radia.Field of a Radia
 object, Biot-Savart of a coil, or an analytic field. Nothing is resampled
 onto a mesh.
 
-trace_field_lines integrates all seeds together: each RK4 stage evaluates
+TraceFieldLines integrates all seeds together: each RK4 stage evaluates
 every active line in one call, so an expensive integral field is called
 four times per trial step. Interface searches batch each round of field
 probes across the lines still searching. For a radia.Field source, wrap
@@ -525,7 +525,7 @@ def _run_interface_searches(probe, searches):
     return results
 
 
-def trace_field_lines(
+def TraceFieldLines(
     field_T: Callable,
     seeds_m: ArrayLike,
     *,
@@ -545,7 +545,7 @@ def trace_field_lines(
 
     With radia.Field as the field evaluator, evaluation runs serially unless
     the caller wraps tracing in ``with ngsolve.TaskManager():``.
-    trace_field_lines never opens a TaskManager itself.
+    TraceFieldLines never opens a TaskManager itself.
 
     step_m is the maximum arc-length step (metres); it halves down to
     step_m / 64. extent_m = {"min": [x, y, z], "max": [x, y, z]} stops

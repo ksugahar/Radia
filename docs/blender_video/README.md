@@ -1,7 +1,7 @@
 # Field-line clips for Blender
 
 Producers for `radia-mcp`'s `blender_field_lines_video`.  Each script computes a field, traces its lines with
-`radia.field_lines.trace_field_lines`, writes one `radia.field-lines.v1` HDF5 dataset per frame and a
+`radia.field_lines.TraceFieldLines`, writes one `radia.field-lines.v1` HDF5 dataset per frame and a
 `clip.json` manifest (`radia.field-lines-video.v1`).  Rendering, the text strips and the MP4 belong to the
 tool, which also reopens sampled frames, the edit `.blend` and the MP4 and compares them with the data.
 
