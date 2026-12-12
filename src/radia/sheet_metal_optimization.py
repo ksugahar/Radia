@@ -159,7 +159,7 @@ class CubitHexRemeshBackend:
     load_mesh: object
     arguments: tuple[str, ...] = ("-batch",)
 
-    def rebuild(self, request: CubitHexRemeshRequest):
+    def Rebuild(self, request: CubitHexRemeshRequest):
         work=Path(self.work_directory); work.mkdir(parents=True,exist_ok=True)
         self.write_journal(request)
         journal=Path(request.journal_path); output=Path(request.mesh_path)
@@ -199,7 +199,7 @@ class CubitSculptShapeRemeshBackend:
     mesh_check: object = None
     tetrahedralize_for_analysis: bool = False
 
-    def rebuild(self, request: CubitShapeRemeshRequest):
+    def Rebuild(self, request: CubitShapeRemeshRequest):
         from .topopt_cad import (ExactSurfaceStereolithographyFromMesh,
                                  NearestBoundaryLabelClassifier,
                                  RelabelStraightMesh,
@@ -972,7 +972,7 @@ def OptimizeTopologyPreservingShape(
                 remesh_attempted = True
                 try:
                     result = _normalize_cubit_shape_result(
-                        cubit_backend.rebuild(request))
+                        cubit_backend.Rebuild(request))
                     gate = (cubit_remesh_gate or
                             _default_cubit_shape_gate)(result)
                     if isinstance(gate, tuple):
@@ -1130,7 +1130,7 @@ def OptimizeHexahedralSheetTopology(initial_state: HexSheetTopologyState, *,
             u=old_u+scale*(new_u-old_u); t=old_t+scale*(new_t-old_t); r=old_r+scale*(new_r-old_r)
             request=CubitHexRemeshRequest(iteration,u,t,r,
                 work/f"hex_topopt_{iteration:04d}.jou",work/f"hex_topopt_{iteration:04d}.vol")
-            mesh=cubit_backend.rebuild(request); route="cubit_rebuild"
+            mesh=cubit_backend.Rebuild(request); route="cubit_rebuild"
             committed_topology=desired_topology.copy();pending_topology[:]=False;last_cubit_iteration=iteration+1
         else:
             u=old_u+scale*(new_u-old_u); t=old_t+scale*(new_t-old_t); r=old_r+scale*(new_r-old_r)

@@ -183,7 +183,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
             float(stations[-1]),
             float(reference.arc_length_stations[-1])), stations.size)
         gap = float(np.max(np.linalg.norm(
-            reference.position_at(common) - orbit.position_at(common),
+            reference.position_at(common) - orbit.PositionAtArcLength(common),
             axis=1)))
         print(f"orbit cross gate: native vs scipy max |dr| {gap:.2e} m, "
               f"out-of-plane {oop_m:.1e} m "
@@ -201,7 +201,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
 
     clock("monitor_chain")
     monitor_s = np.linspace(0.0, s_total, 401)
-    positions = orbit.position_at(monitor_s)
+    positions = orbit.PositionAtArcLength(monitor_s)
     verticals = np.asarray(
         [frame_axes(orbit, sv)[1] for sv in monitor_s])
     by_orbit = np.einsum("ij,ij->i", b_batch(positions), verticals)

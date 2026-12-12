@@ -119,7 +119,7 @@ class FFAGCyclicHDivExcitation:
         """Rotational count passed to the HDiv charge-Gram operator."""
         return self.contract.fold
 
-    def solve_kwargs(self):
+    def SolveKeywordArguments(self):
         """Return the coupled coil/iron options for ``radia.Solve``.
 
         The caller owns ``ngsolve.TaskManager`` and material/solver options;
@@ -2240,7 +2240,7 @@ def OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         response_matrix @ state + incident, dtype=float)
     for optics_iteration in range(optics_count):
         current_ratio = float(np.max(np.abs(
-            (objective.transform(current_raw_field)
+            (objective.Transform(current_raw_field)
              - objective.response_target) / objective.response_band)))
         if initial_max_band_ratio is None:
             initial_max_band_ratio = current_ratio

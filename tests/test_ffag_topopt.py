@@ -127,7 +127,7 @@ def test_ffag_cyclic_excitation_binds_the_full_ring_source_to_vim_images():
     sector_source = CoilBuilderHDivSource(((loop, 900.0),))
     disjoint = BuildFFAGCyclicHDivExcitation(
         sector_source, ValidateFFAGCyclicSectorContract(12))
-    options = disjoint.solve_kwargs()
+    options = disjoint.SolveKeywordArguments()
 
     assert disjoint.source.segment_count == 12*sector_source.segment_count
     assert options["image_cyclic"] == 12
@@ -146,7 +146,7 @@ def test_ffag_cyclic_excitation_binds_the_full_ring_source_to_vim_images():
     connected = BuildFFAGCyclicHDivExcitation(
         sector_source, connected_contract,
         periodic_boundaries=("periodic_min", "periodic_max"))
-    assert connected.solve_kwargs()["cyclic_periodic_boundaries"] == (
+    assert connected.SolveKeywordArguments()["cyclic_periodic_boundaries"] == (
         "periodic_min", "periodic_max")
 
 
@@ -705,7 +705,7 @@ def test_full_field_periodic_orbit_recovers_uniform_field_circle():
         def __init__(self, bending_field):
             self.bending_field = float(bending_field)
 
-        def b_field(self, points):
+        def FluxDensityField(self, points):
             values = np.asarray(points, dtype=float)
             return np.broadcast_to(
                 [0.0, 0.0, self.bending_field], values.shape)
@@ -747,7 +747,7 @@ def test_native_periodic_orbit_recovery_matches_uniform_field_circle():
         def __init__(self, bending_field):
             self.bending_field = float(bending_field)
 
-        def b_field(self, points):
+        def FluxDensityField(self, points):
             values = np.asarray(points, dtype=float)
             return np.broadcast_to(
                 [0.0, 0.0, self.bending_field], values.shape)

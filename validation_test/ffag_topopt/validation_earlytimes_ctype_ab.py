@@ -447,7 +447,7 @@ def run_case(options, iron_maxh):
     midpoint_s = 0.5 * (
         orbit.arc_length_stations[:-1] + orbit.arc_length_stations[1:]
     )
-    midpoint_positions = orbit.position_at(midpoint_s)
+    midpoint_positions = orbit.PositionAtArcLength(midpoint_s)
     _, midpoint_vertical, _ = orbit.FrameAt(midpoint_s)
     midpoint_b = b_batch(midpoint_positions)
     curvature_from_b = np.einsum(
@@ -835,7 +835,7 @@ def run_case(options, iron_maxh):
                 np.array([s_value])
             )
             point = (
-                orbit.position_at(np.array([s_value]))[0]
+                orbit.PositionAtArcLength(np.array([s_value]))[0]
                 + x_value * horizontal[0]
                 + y_value * vertical[0]
             )
@@ -1132,7 +1132,7 @@ def run_case(options, iron_maxh):
             "beam_hexes": int(tube.mesh.ne),
             "orbit_length_m": float(orbit.length_m),
             "orbit_exit_m": orbit.positions[-1],
-            "B_center_T": b_point(orbit.position_at(0.5 * orbit.length_m)),
+            "B_center_T": b_point(orbit.PositionAtArcLength(0.5 * orbit.length_m)),
             "maximum_curvature_per_m": float(
                 np.max(np.abs(orbit.signed_curvature), initial=0.0)
             ),

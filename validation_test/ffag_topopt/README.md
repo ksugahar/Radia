@@ -47,7 +47,7 @@ excitation = BuildFFAGCyclicHDivExcitation(
 )
 result = radia.Solve(
     sector_mesh,
-    **excitation.solve_kwargs(),
+    **excitation.SolveKeywordArguments(),
     order=2,
 )
 native_ring_coils = excitation.source.ToRadiaObject()

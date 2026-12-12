@@ -274,7 +274,7 @@ def test_topology_preserving_shape_batches_sculpt_and_checks_equivalence(
     calls = {"sculpt": 0}
 
     class Backend:
-        def rebuild(self, request):
+        def Rebuild(self, request):
             calls["sculpt"] += 1
             assert request.source_mesh is mesh
             assert request.source_deformation == pytest.approx(.5)
@@ -341,7 +341,7 @@ def test_scheduled_sculpt_gate_failure_keeps_accepted_gettrafo(
     calls = {"trial": 0}
 
     class Backend:
-        def rebuild(self, request):
+        def Rebuild(self, request):
             return CubitShapeRemeshResult(Mesh(), {
                 "status": "gate_failed" if failure == "mesh" else "ok", "gates": {
                     "closure_ok": failure != "mesh",
@@ -411,7 +411,7 @@ def test_anisotropic_sculpt_backend_restores_scale_labels_and_report(tmp_path):
         3, np.array([.01]), tmp_path / "shape.jou",
         tmp_path / "shape.vol", source_mesh=source,
         source_deformation=None)
-    result = backend.rebuild(request)
+    result = backend.Rebuild(request)
     assert isinstance(result, CubitShapeRemeshResult)
     assert result.report["status"] == "ok"
     assert result.report["gates"]["labels_ok"] is True
@@ -447,7 +447,7 @@ def test_hex_topology_driver_prefers_deformation_then_uses_cubit(monkeypatch,tmp
         return sm.DeformationAcceptance(True,1.,decision,1),object()
     monkeypatch.setattr(sm,"BacktrackNGSolveTargetDeformation",accept)
     class Backend:
-        def rebuild(self,request):
+        def Rebuild(self,request):
             calls["cubit"]+=1
             assert request.journal_path.parent==tmp_path
             return SimpleNamespace(name="cubit")
@@ -479,7 +479,7 @@ def test_hex_topology_driver_batches_sparse_cubit_changes(monkeypatch,tmp_path):
             route,np.empty(0,dtype=int),("test",),.8,2.,0.),1),object()
     monkeypatch.setattr(sm,"BacktrackNGSolveTargetDeformation",accept)
     class Backend:
-        def rebuild(self,request):
+        def Rebuild(self,request):
             calls["cubit"]+=1
             return SimpleNamespace(name="cubit")
     result=sm.OptimizeHexahedralSheetTopology(state,linearize_step=linearize,
@@ -511,7 +511,7 @@ def test_cubit_pending_change_cancels_inside_hysteresis_band(monkeypatch,tmp_pat
         return sm.DeformationAcceptance(True,1.,decision,1),object()
     monkeypatch.setattr(sm,"BacktrackNGSolveTargetDeformation",accept)
     class Backend:
-        def rebuild(self,request):
+        def Rebuild(self,request):
             calls["cubit"]+=1
             return SimpleNamespace()
     result=sm.OptimizeHexahedralSheetTopology(state,linearize_step=linearize,
