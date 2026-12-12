@@ -992,7 +992,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
         table = []
 
         for H0 in H0_values:
-            result = self.solve(H0, tol=tol, max_iter=max_iter)
+            result = self.Solve(H0, tol=tol, max_iter=max_iter)
 
             row = [
                 H0,
@@ -1283,7 +1283,7 @@ if __name__ == "__main__":
     print("-" * 70)
 
     for H0 in H0_test:
-        result = solver.solve(H0)
+        result = solver.Solve(H0)
         Z = result['Z']
         P = result['P_prime']
 
@@ -1331,7 +1331,7 @@ if __name__ == "__main__":
     print("-" * 85)
 
     for H0 in H0_test:
-        result = solver_complex.solve(H0)
+        result = solver_complex.Solve(H0)
         Z = result['Z']
         P = result['P_prime']
         P_mag = result['P_magnetic']
@@ -1392,7 +1392,7 @@ if __name__ == "__main__":
     print("-" * 100)
 
     for H0 in H0_test:
-        result = solver_Hdep.solve(H0)
+        result = solver_Hdep.Solve(H0)
         Z = result['Z']
         P = result['P_prime']
         P_mag = result['P_magnetic']

@@ -47,7 +47,7 @@ def main():
                 z,info,h=eng.esim_cell_smoke(matlab.double(fields.reshape(-1,1).tolist()),matlab.double([params]),matlab.double([knots]) if knots else matlab.double([]),matlab.double(coeff),nargout=3)
                 z=np.asarray(z).ravel();info=np.asarray(info);h=np.asarray(h)
                 for i,field in enumerate(fields):
-                    cpu=solver.solve(float(field));assert cpu['converged']
+                    cpu=solver.Solve(float(field));assert cpu['converged']
                     ze=float(abs(z[i]-cpu['Z'])/abs(cpu['Z']));he=float(np.linalg.norm(h[:,i]-cpu['H_solution'])/np.linalg.norm(cpu['H_solution']))
                     power=np.array([cpu['P_prime'],cpu['Q_prime'],cpu['P_magnetic']]);pe=float(np.linalg.norm(info[i,:3]-power)/max(np.linalg.norm(power),1e-30))
                     if max(ze,he,pe)>1e-9 or info[i,4]>1e-6 or info[i,5]!=cpu['iterations']:raise RuntimeError(f'ESIM CPU/CUDA mismatch: {geometry}/{material}/{field}: {ze},{he},{pe}')

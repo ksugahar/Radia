@@ -1482,7 +1482,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         from radia.esim_cell_problem import RequireESIMConverged
         seed_started = time.perf_counter()
         seed_result = RequireESIMConverged(
-            esim_solver.solve(5.0), "BEM ESIM seed cell solve")
+            esim_solver.Solve(5.0), "BEM ESIM seed cell solve")
         esim_seed_seconds = time.perf_counter() - seed_started
         Z_s_seed = complex(seed_result['Z'])
         if args.esim_per_panel:
@@ -1592,7 +1592,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 f"<H_t>={Ht_mean:.2f} max(H_t)={Ht_max:.2f} "
                 f"max(dZ)={dZ:.4e} t={t_iter:.1f}s")
         else:
-            sol_new = esim_solver.solve(max(H_t_rms_iter, 1e-3))
+            sol_new = esim_solver.Solve(max(H_t_rms_iter, 1e-3))
             RequireESIMConverged(sol_new, "BEM scalar ESIM cell solve")
             Z_s_new = complex(sol_new['Z'])
             Z_s_wp = anderson.Step(Z_s_old, Z_s_new)
@@ -1608,7 +1608,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 f"ESIM:ITER {iteration} |Z_s|={abs(Z_s_wp):.4e} "
                 f"H_t={H_t_rms_iter:.2f} dZ={dZ:.4e} t={t_iter:.1f}s")
         # Require iteration > 0 to avoid spurious convergence on the
-        # seed Z_s (= esim.solve(5.0)), EXCEPT when max_iter <= 1:
+        # seed Z_s (= esim.Solve(5.0)), EXCEPT when max_iter <= 1:
         # the user explicitly asked for one iteration so the dZ we
         # just computed is the only result available.
         if dZ < args.esim_tol and (iteration > 0 or max_iter <= 1):
@@ -1650,10 +1650,10 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # Certify the constitutive mismatch on the final re-solved field,
         # not only on the field before the last damped/Anderson update.
         if isinstance(Z_s_wp, np.ndarray):
-            target = panel_evaluator.certify(H_t_per_final)
+            target = panel_evaluator.Certify(H_t_per_final)
         else:
             target = complex(RequireESIMConverged(
-                esim_solver.solve(max(float(res_bem["H_t_rms"]), 1e-3)),
+                esim_solver.Solve(max(float(res_bem["H_t_rms"]), 1e-3)),
                 "BEM final scalar ESIM cell solve")['Z'])
         esim_fixed_point_error = float(np.max(np.abs(target-Z_s_wp)
                                                / np.maximum(np.abs(Z_s_wp), 1e-30)))
@@ -1909,7 +1909,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
 
     panel_evaluation = None
     if panel_evaluator is not None:
-        panel_evaluation = panel_evaluator.diagnostics()
+        panel_evaluation = panel_evaluator.Diagnostics()
         panel_evaluation.update(seed_cell_calls=1, seed_seconds=esim_seed_seconds,
             total_direct_cell_calls=panel_evaluation["direct_cell_calls"] + 1)
     return {
@@ -2225,7 +2225,7 @@ def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
                           bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file))
     cell = material.CreateESIMSolver(args.frequency, args.half_thickness,
                                       geometry='cylinder', **_depth_controls(args))
-    seed = complex(RequireESIMConverged(cell.solve(5.), 'Strong ESIM seed')['Z'])
+    seed = complex(RequireESIMConverged(cell.Solve(5.), 'Strong ESIM seed')['Z'])
     evaluator = PanelESIMEvaluator(cell, mode=(getattr(args, 'esim_panel_evaluator', None) or 'table'),
         interpolation_tol=float(args.esim_tol)/10,
         max_table_cells=getattr(args, 'esim_table_max_cells', 4096))

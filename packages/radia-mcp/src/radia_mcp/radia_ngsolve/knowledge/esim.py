@@ -83,9 +83,9 @@ solve produces.  Karl iteration breaks the chicken-and-egg with under-
 relaxed fixed-point iteration:
 
 ```
-1. Seed Z_s = esim.solve(H0)['Z']    # H0 = small estimate, e.g. 5 A/m
+1. Seed Z_s = esim.Solve(H0)['Z']    # H0 = small estimate, e.g. 5 A/m
 2. Solve outer BEM/FEM with current Z_s -> read mesh-RMS H_t
-3. Z_s_new = esim.solve(H_t)['Z']
+3. Z_s_new = esim.Solve(H_t)['Z']
 4. Z_s = relax * Z_s_new + (1 - relax) * Z_s_old   # relax = 0.5 default
 5. dZ = |Z_s - Z_s_old| / |Z_s_old|
 6. break if dZ < tol (tol = 1e-3 default; 5-10 iter typical for steel)
@@ -104,7 +104,7 @@ new flag names.
 
 ## Convergence pitfalls
 - **Diverging at low frequency**: linear SIBC initial guess is far
-  from the saturated solution.  The seed `esim.solve(5.0)` at small
+  from the saturated solution.  The seed `esim.Solve(5.0)` at small
   H is preferred over copying the linear Dowell Z_s.
 - **Oscillating**: relax too high.  Drop to `--esim-relax 0.3` for
   SUS430 / S45C above 30 kHz.  Anderson acceleration is on the
@@ -148,7 +148,7 @@ esim = ESIMFiniteSlabSolver(
     frequency=freq,         # [Hz] working frequency
     geometry='cylinder',    # 'slab' | 'cylinder' | 'finite_slab'
 )
-sol = esim.solve(H_t_rms)
+sol = esim.Solve(H_t_rms)
 Z_s = sol['Z']              # complex surface impedance [Ohm]
 P_prime = sol['P_prime']    # surface power density [W/m^2]
 H_profile = sol['H_z']      # H(z) profile inside the cell (debug)
@@ -179,13 +179,13 @@ simultaneous bulk nonlinear B-H solve.
 esim = ESIMFiniteSlabSolver(half_thickness=R_wp, bh_curve=bh,
                             sigma=sigma, frequency=freq,
                             geometry='cylinder')
-Z_s = complex(esim.solve(5.0)['Z'])   # seed
+Z_s = complex(esim.Solve(5.0)['Z'])   # seed
 history = []
 for k in range(max_iter):
     res = solve_outer_BEM_or_FEM(Z_s=Z_s)         # bem.solve / a_bf re-assemble
     H_t_rms = float(res['H_t_rms'])               # mesh-RMS amplitude
     Z_s_old = Z_s
-    Z_s_new = complex(esim.solve(max(H_t_rms, 1e-3))['Z'])
+    Z_s_new = complex(esim.Solve(max(H_t_rms, 1e-3))['Z'])
     Z_s = relax * Z_s_new + (1 - relax) * Z_s_old
     dZ = abs(Z_s - Z_s_old) / max(abs(Z_s_old), 1e-30)
     history.append({"iteration": k, "Z_s_abs": abs(Z_s),

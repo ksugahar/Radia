@@ -142,7 +142,7 @@ class TestESIMComputation:
         P_total = 0.0
         Q_total = 0.0
         for i, p in enumerate(panels):
-            sol = solver.solve(max(float(H_t_mag[i]), 1e-3))
+            sol = solver.Solve(max(float(H_t_mag[i]), 1e-3))
             P_total += sol['P_prime'] * p['area']
             Q_total += sol['Q_prime'] * p['area']
 
@@ -173,7 +173,7 @@ class TestESIMComputation:
                 n_nodes=100)
             P = 0.0
             for i, p in enumerate(panels):
-                sol = solver.solve(max(float(H_t_mag[i]), 1e-3))
+                sol = solver.Solve(max(float(H_t_mag[i]), 1e-3))
                 P += sol['P_prime'] * p['area']
             return P
 
@@ -205,7 +205,7 @@ class TestDowellComputation:
         solver = ESIMFiniteSlabSolver(
             half_thickness=a, sigma=5.8e7, frequency=f,
             mu_r=1.0, n_nodes=200)
-        sol = solver.solve(1000.0)
+        sol = solver.Solve(1000.0)
         Z_esim = sol['Z']
 
         rel_err = abs(abs(Z_esim) - abs(Z_anal)) / abs(Z_anal)
@@ -217,7 +217,7 @@ class TestDowellComputation:
         solver = ESIMFiniteSlabSolver(
             half_thickness=0.005, sigma=5.8e7, frequency=50000,
             mu_r=1.0, n_nodes=200)
-        sol = solver.solve(H0)
+        sol = solver.Solve(H0)
 
         P_from_Z = sol['Z'].real * H0**2 / 2
         Q_from_Z = sol['Z'].imag * H0**2 / 2

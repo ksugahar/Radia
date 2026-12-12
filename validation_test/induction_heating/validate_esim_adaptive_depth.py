@@ -37,7 +37,7 @@ def main():
                     cell = ESIMFiniteSlabSolver(.005, mu_r=100, sigma=5e6, frequency=frequency, n_nodes=nodes, geometry=geometry)
                     gamma = (1+1j)/cell.delta
                     expected = cell.rho*gamma*(ive(1, gamma*.005)/ive(0, gamma*.005) if geometry == 'cylinder' else np.tanh(gamma*.005))
-                result = cell.solve(1000.)
+                result = cell.Solve(1000.)
                 error = abs(result['Z']/expected-1)
                 rows.append(dict(geometry=geometry, frequency_Hz=frequency, seed_nodes=nodes,
                     Z_real=float(result['Z'].real), Z_imag=float(result['Z'].imag),
@@ -50,7 +50,7 @@ def main():
         values = []
         for nodes in (24, 60, 200):
             result = ESIMFiniteSlabSolver(.005, bh_curve=nonlinear, sigma=5e6,
-                frequency=222e3, n_nodes=nodes, geometry='cylinder').solve(field)
+                frequency=222e3, n_nodes=nodes, geometry='cylinder').Solve(field)
             values.append(dict(seed_nodes=nodes, Z_real=float(result['Z'].real),
                 Z_imag=float(result['Z'].imag), P_W_per_m2=result['P_prime'],
                 history=result['mesh_history'], iterations=result['iterations']))
@@ -65,7 +65,7 @@ def main():
         cell = ESIMFiniteSlabSolver(.005, bh_curve=nonlinear, sigma=5e6,
             frequency=222e3, n_nodes=60, geometry='cylinder')
         try:
-            limited = cell.solve(field, max_iter=50)
+            limited = cell.Solve(field, max_iter=50)
             iteration_limits.append(dict(field_A_per_m=field, cap=50,
                 status='converged', iterations=limited['iterations']))
         except RuntimeError as error:

@@ -152,7 +152,7 @@ class LazyESIMTable:
         self._seconds += time.perf_counter() - started
         return output
 
-    def diagnostics(self):
+    def Diagnostics(self):
         return {"computed_cells": self._direct, "loaded_cells": self._disk_hits,
                 "fill_seconds": self._fill_seconds,
                 "evaluation_seconds": self._seconds}

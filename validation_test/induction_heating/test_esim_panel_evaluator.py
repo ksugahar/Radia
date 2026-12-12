@@ -10,7 +10,7 @@ class Cell:
         self.calls = []
         self.law = law or (lambda h: 2 + .1*np.log(h) + 1j*(3 + .2*np.log(h)))
 
-    def solve(self, h):
+    def Solve(self, h):
         self.calls.append(h)
         return dict(Z=self.law(h), converged=True)
 
@@ -27,9 +27,9 @@ def test_all_panels_directly_certified_even_duplicates(mode):
     expected = np.array([cell.law(h) for h in fields])
     np.testing.assert_allclose(ev.Evaluate(fields), expected, rtol=1e-14)
     before = len(cell.calls)
-    np.testing.assert_allclose(ev.certify(fields), expected, rtol=1e-14)
+    np.testing.assert_allclose(ev.Certify(fields), expected, rtol=1e-14)
     assert len(cell.calls) - before == len(fields)
-    assert ev.diagnostics()['certification_cell_calls'] == len(fields)
+    assert ev.Diagnostics()['certification_cell_calls'] == len(fields)
 
 
 def test_table_cache_reuse_and_floor():
@@ -50,7 +50,7 @@ def test_table_range_extension_no_extrapolation_and_component_errors():
         assert np.max(np.abs(actual-exact)/np.abs(exact)) < 2e-4
         assert ev.knots[0] <= min(fields) and ev.knots[-1] >= max(fields)
         assert np.all(actual.real >= 0)
-    assert ev.diagnostics()['max_accepted_probe_error'] <= ev.tolerance
+    assert ev.Diagnostics()['max_accepted_probe_error'] <= ev.tolerance
 
 
 def test_complete_identity_mutation_rejected():
@@ -59,7 +59,7 @@ def test_complete_identity_mutation_rejected():
     ev.Evaluate([1.])
     state['sigma'] = 2
     with pytest.raises(RuntimeError, match='configuration changed'):
-        ev.certify([1.])
+        ev.Certify([1.])
 
 
 @pytest.mark.parametrize('fields', [[-1], [np.nan], [np.inf], [[1]]])
@@ -76,7 +76,7 @@ def test_bad_direct_cells_rejected(value):
 
 def test_unconverged_direct_cell_rejected():
     class Failed:
-        def solve(self, h):
+        def Solve(self, h):
             return dict(Z=1j, converged=False)
     with pytest.raises(RuntimeError, match='converg'):
         evaluator(Failed()).Evaluate([1.])
@@ -95,9 +95,9 @@ def test_empirical_probe_is_not_used_as_final_certification():
     ev = evaluator(cell, mode='table', interpolation_tol=1e-4)
     fields = np.exp([0., .25, 1.])
     interpolated = ev.Evaluate(fields)
-    certified = ev.certify(fields)
+    certified = ev.Certify(fields)
     assert np.max(abs(interpolated-certified)/abs(certified)) > .01
-    assert ev.diagnostics()['certification_cell_calls'] == len(fields)
+    assert ev.Diagnostics()['certification_cell_calls'] == len(fields)
 
 
 def test_real_finite_cell_configuration_and_constant_reduction():
@@ -106,7 +106,7 @@ def test_real_finite_cell_configuration_and_constant_reduction():
                                mu_r=1., geometry='cylinder')
     ev = PanelESIMEvaluator(cell, mode='table', interpolation_tol=1e-4)
     fields = np.geomspace(.001, 1e4, 31)
-    np.testing.assert_allclose(ev.Evaluate(fields), ev.certify(fields), rtol=1e-10)
+    np.testing.assert_allclose(ev.Evaluate(fields), ev.Certify(fields), rtol=1e-10)
     cell.sigma *= 2
     with pytest.raises(RuntimeError, match='configuration changed'):
         ev.Evaluate(fields)
@@ -137,4 +137,4 @@ def test_table_failure_advises_explicit_direct_without_fallback(failure):
             ev.Evaluate([1.])
         else: ev.Evaluate([.1,100.])
     assert ev.mode=='table'
-    assert ev.diagnostics()['iteration_cell_calls']==0
+    assert ev.Diagnostics()['iteration_cell_calls']==0

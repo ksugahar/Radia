@@ -100,7 +100,7 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
         def __init__(self, temperature):
             self.temperature = temperature
 
-        def solve(self, field):
+        def Solve(self, field):
             return {"converged": True,
                     "Z": 0.002 * (1 + 1j) * (1 + 0.01 * self.temperature)
                     * (1 + field / 100_000)}

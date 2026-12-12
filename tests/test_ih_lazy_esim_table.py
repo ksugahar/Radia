@@ -20,7 +20,7 @@ def test_demand_fill_cache_hits_and_material_invalidation(tmp_path, monkeypatch)
             self.sigma = sigma
             self.frequency = frequency
 
-        def solve(self, field):
+        def Solve(self, field):
             calls.append((self.sigma, self.frequency, field))
             return {"converged": True,
                     "Z": complex(self.sigma + np.log(field), self.frequency)}

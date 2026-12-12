@@ -141,7 +141,7 @@ def _solve_weak_peec_gpu(args, cli):
     certification_error = None
     if evaluator is not None:
         panel_z = np.asarray(result["held_panel_impedance"],dtype=np.complex128)
-        direct = evaluator.certify(result["panel_field_amplitude"])
+        direct = evaluator.Certify(result["panel_field_amplitude"])
         certification_error = float(np.max(np.abs(direct-panel_z)/np.maximum(np.abs(panel_z),1e-30)))
         if not np.isfinite(certification_error) or certification_error>args.esim_tol:
             raise RuntimeError("GPU BEM final ESIM constitutive mismatch exceeds tolerance")
@@ -191,7 +191,7 @@ def _solve_weak_peec_gpu(args, cli):
             "esim_fixed_point_relative_error":certification_error,
             "esim_history":[{"iteration":i+1,"constitutive_relative_error":error}
                             for i,error in enumerate(result["esim_iteration_mismatch"])],
-            "esim_panel_evaluation":evaluator.diagnostics(),"esim_per_panel":True,
+            "esim_panel_evaluation":evaluator.Diagnostics(),"esim_per_panel":True,
             "esim_impedance_layout":"BND-element-order","Z_s_mean_weighting":"surface-area",
             "esim_per_panel_centroids":xyz[triangles].mean(axis=1).tolist(),
             "esim_per_panel_Z_s_real":panel_z.real.tolist(),"esim_per_panel_Z_s_imag":panel_z.imag.tolist(),

@@ -79,11 +79,11 @@ def test_beak_fixture_geometry_is_recovered():
     # the previously hard-coded fixture constants fall out of the geometry
     tip_threshold = (fin.root_mid + fin.axis * (fin.length - fin.tip_span))[0]
     assert tip_threshold == pytest.approx(3.5e-3, abs=0.01e-3)
-    probe = fin.probe_points(offset=1.0e-3, n=41)
+    probe = fin.ProbePoints(offset=1.0e-3, n=41)
     assert probe[20][0] == pytest.approx(5.0e-3, abs=0.01e-3)
     assert probe[0][1] == pytest.approx(-2.0e-3, abs=0.02e-3)
     assert probe[-1][1] == pytest.approx(2.0e-3, abs=0.02e-3)
-    assert fin.probe_points(offset=1.0e-3, n=1).shape == (1, 2)
+    assert fin.ProbePoints(offset=1.0e-3, n=1).shape == (1, 2)
 
 
 def test_masks_reproduce_fixture_thresholds_on_lanes():
@@ -160,7 +160,7 @@ def test_graded_lanes_put_more_cells_on_the_tip():
         # spacing shrinks monotonically toward the tip along each face
         spacing = np.diff(np.r_[s, s[0] + analysis.perimeter])
         face = fin.FinMask(lanes) & ~fin.TipMask(lanes)
-        proj = fin.project(lanes)
+        proj = fin.Project(lanes)
         upper = face & (lanes @ fin.normal > 0)
         order = np.argsort(proj[upper])
         assert np.all(np.diff(spacing[upper][order]) <= 1e-9)
@@ -192,7 +192,7 @@ def test_feature_weights_conserve_arc_and_resist_half_cell_phase_shift():
         weight = FeaturePanelWeights(analysis, fin, lanes)
         assert np.sum(weight) * ds == pytest.approx(
             dense_region_length, rel=0, abs=analysis.perimeter / 2048)
-        k = 1.0 + 0.2 * fin.project(lanes) / fin.length
+        k = 1.0 + 0.2 * fin.Project(lanes) / fin.length
         current = k * ds
         current /= np.sum(current)
         fractions.append(float(np.sum(current * weight)))

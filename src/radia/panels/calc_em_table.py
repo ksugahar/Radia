@@ -180,7 +180,7 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
             bh_curve=bh, sigma=sigma_T, frequency=frequency,
             n_nodes=n_nodes, num_skin_depths=num_skin_depths, **(esim_cell_controls or {}))
         for i, H in enumerate(H_grid):
-            res = solver.solve(float(H))
+            res = solver.Solve(float(H))
             Z = complex(res["Z"])
             Zs_re[i, j] = Z.real
             Zs_im[i, j] = Z.imag

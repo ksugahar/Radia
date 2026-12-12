@@ -18,7 +18,7 @@ from radia.esim_cell_problem import RequireESIMConverged
 def _solve_cell(solver, field):
     started = time.perf_counter()
     result = RequireESIMConverged(
-        solver.solve(float(field)),
+        solver.Solve(float(field)),
         f'ESIM direct cell at H={field:g}')
     value = complex(result['Z'])
     if not np.isfinite(value) or value.real < 0:
@@ -210,7 +210,7 @@ class PanelESIMEvaluator:
         finally:
             self.evaluation_seconds += time.perf_counter() - started
 
-    def certify(self, fields):
+    def Certify(self, fields):
         values = self._fields(fields)
         started = time.perf_counter()
         try:
@@ -218,7 +218,7 @@ class PanelESIMEvaluator:
         finally:
             self.certification_seconds += time.perf_counter() - started
 
-    def diagnostics(self):
+    def Diagnostics(self):
         return dict(mode=self.mode, configuration_sha256=self.identity,
                     interpolation_tolerance=self.tolerance,
                     interpolation_error_control='empirical-midpoint-probes',
@@ -307,7 +307,7 @@ def SolvePanelESIM(evaluator, solve_em, seed, *, tolerance, max_iter,
         values = PanelSurfaceImpedance((1-relaxation)*values+relaxation*target).values.copy()
         if mismatch <= tolerance:
             held, state, field = state_at(values, final=True)
-            direct = evaluator.certify(field)
+            direct = evaluator.Certify(field)
             error = float(np.max(abs(direct-values)/np.maximum(abs(values), 1e-30)))
             if not np.isfinite(error) or error > tolerance:
                 raise RuntimeError('Final all-panel direct ESIM constitutive mismatch exceeds tolerance')
@@ -318,7 +318,7 @@ def SolvePanelESIM(evaluator, solve_em, seed, *, tolerance, max_iter,
                 esim_inner_tolerance=inner_tolerance, esim_tolerance=float(tolerance),
                 esim_seed_Z_real=initial.real.tolist(), esim_seed_Z_imag=initial.imag.tolist(),
                 esim_field_scale=float(field_scale), esim_anderson_m=0,
-                esim_panel_evaluation=evaluator.diagnostics(),
+                esim_panel_evaluation=evaluator.Diagnostics(),
                 port_quantity_kind='secant-at-accepted-current')
             return held, state, diagnostics
     raise RuntimeError('Panel ESIM did not converge; refusing heat/reaction output')

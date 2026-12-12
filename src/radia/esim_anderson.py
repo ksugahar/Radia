@@ -114,7 +114,7 @@ class AndersonAccelerator:
         """Number of Anderson steps clipped by ``step_clip``."""
         return self._n_clips
 
-    def reset(self) -> None:
+    def Reset(self) -> None:
         """Clear iterate / residual history.
 
         Call this when the underlying map has changed discontinuously

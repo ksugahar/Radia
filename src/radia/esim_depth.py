@@ -97,7 +97,7 @@ class AdaptiveDepth:
         self.max_refinements = int(max_refinements)
         self.cell_max_iter = int(cell_max_iter)
 
-    def solve(self, H0, tol=1e-6, max_iter=None, relaxation=.5, R_local=None):
+    def Solve(self, H0, tol=1e-6, max_iter=None, relaxation=.5, R_local=None):
         result = self._adaptive_solve(H0, tol, max_iter, relaxation, R_local)
         if hasattr(self, 'half_thickness'):
             return result

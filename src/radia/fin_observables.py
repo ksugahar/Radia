@@ -102,7 +102,7 @@ class FinMeasurementRegions:
                 or abs(_dot(self.fin_axis, self.span_axis)) > 1e-12):
             raise ValueError("Fin/span axes must be orthonormal; no implicit normalization")
 
-    def intervals(self):
+    def Intervals(self):
         w = self.root_half_width_m
         return (("body", None, -w), ("root", -w, w),
                 ("fin_shaft", w, self.tip_start_m), ("tip", self.tip_start_m, None))
@@ -117,7 +117,7 @@ class FinMeasurementRegions:
         z, u = _dot(d, self.span_axis), _dot(d, self.fin_axis)
         if not self.axial_bounds_m[0] <= z < self.axial_bounds_m[1]:
             return None
-        return next(name for name, lo, hi in self.intervals()
+        return next(name for name, lo, hi in self.Intervals()
                     if (lo is None or lo <= u) and (hi is None or u < hi))
 
     def PolygonWeights(self, vertices):
@@ -142,7 +142,7 @@ class FinMeasurementRegions:
         active = _clip(poly, self.origin_m, self.span_axis, self.axial_bounds_m[0], True)
         active = _clip(active, self.origin_m, self.span_axis, self.axial_bounds_m[1], False)
         weights = {}
-        for name, lo, hi in self.intervals():
+        for name, lo, hi in self.Intervals():
             clipped = active
             if lo is not None:
                 clipped = _clip(clipped, self.origin_m, self.fin_axis, lo, True)
@@ -189,7 +189,7 @@ def _peec_fin_loss_observables(graph, resistance_diagonal_ohm, current_peak_A, r
             expected = _add(rings[0][k], _scale(regions.span_axis, offsets[s]))
             if math.dist(point, expected) > 1e-12*max(1e-3, offsets[-1]):
                 raise ValueError("Only a constant-section straight prism is supported")
-    totals = {name: 0. for name, _, _ in regions.intervals()}
+    totals = {name: 0. for name, _, _ in regions.Intervals()}
     by_kind = {kind: dict(total_W=0., window_W=0.) for kind in ("longitudinal", "transverse")}
     rows = []
     for index, (kind, endpoints, resistance, current) in enumerate(zip(graph.branch_kind, graph.branch_xyz, r, currents)):

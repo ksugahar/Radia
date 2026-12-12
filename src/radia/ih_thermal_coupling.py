@@ -130,7 +130,7 @@ class ThermalQuadrature:
         if self.law.cp.shape[0] != q or self.law.emissivity.shape[0] != len(b):
             raise ValueError("Material rows must follow quadrature numbering")
 
-    def residual(self, candidate, accepted, load, ambient, dt):
+    def Residual(self, candidate, accepted, load, ambient, dt):
         n = self.basis.shape[1]
         x = _array(candidate, (n,), 'candidate'); old = _array(accepted, (n,), 'accepted')
         f = _array(load, (n,), 'thermal load W')
@@ -173,7 +173,7 @@ class ThermalQuadrature:
             raise ValueError("Invalid nonlinear tolerance/iteration bound")
         x = np.array(accepted, float, copy=True)
         for iteration in range(max_iterations):
-            r, j, balance = self.residual(x, accepted, load, ambient, dt)
+            r, j, balance = self.Residual(x, accepted, load, ambient, dt)
             relative = float(np.linalg.norm(r))/balance['residual_scale_W']
             if relative <= tolerance and balance['relative_defect'] <= ENERGY_RELATIVE_LIMIT:
                 return x, dict(iterations=iteration, true_residual=relative, balance=balance,

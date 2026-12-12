@@ -18,7 +18,7 @@ def test_thin_skin_finite_cells_match_analytic(geometry):
     solver = ESIMFiniteSlabSolver(.005, sigma=5e6, frequency=222e3,
                                  mu_r=100, geometry=geometry, n_nodes=24)
     seed = solver.mesh_points.copy()
-    result = solver.solve(1000.)
+    result = solver.Solve(1000.)
     gamma = (1+1j)/solver.delta
     expected = solver.rho*gamma
     expected *= (ive(1, gamma*.005)/ive(0, gamma*.005) if geometry == 'cylinder'
@@ -35,7 +35,7 @@ def test_thin_skin_finite_cells_match_analytic(geometry):
 def test_halfspace_refinement_does_not_exponentially_collapse(nodes):
     solver = ESIMCellProblemSolver(bh_curve=LINEAR, sigma=5e6,
                                   frequency=222e3, n_nodes=nodes)
-    result = solver.solve(1000.)
+    result = solver.Solve(1000.)
     expected = (1+1j)*np.sqrt(2*np.pi*222e3*100*MU0/(2*5e6))
     assert abs(result['Z']/expected-1) < .003
     assert result['depth_converged']
@@ -50,7 +50,7 @@ def test_nonlinear_synthetic_cell_seed_convergence():
     for count in (24, 60):
         solver = ESIMFiniteSlabSolver(.005, bh_curve=bh, sigma=5e6,
                     frequency=222e3, geometry='cylinder', n_nodes=count)
-        answers.append(solver.solve(4000.))
+        answers.append(solver.Solve(4000.))
     assert abs(answers[0]['Z']/answers[1]['Z']-1) < .003
     assert abs(answers[0]['P_prime']/answers[1]['P_prime']-1) < .003
 
@@ -58,7 +58,7 @@ def test_nonlinear_synthetic_cell_seed_convergence():
 def test_lossy_material_sign_and_halfspace_depth_are_checked():
     cell = ESIMCellProblemSolver(complex_mu=(100., 20.), sigma=5e6,
                                 frequency=222e3, n_nodes=40, num_skin_depths=1)
-    result = cell.solve(1000.)
+    result = cell.Solve(1000.)
     expected = np.sqrt(1j*cell.omega*MU0*(100-20j)*cell.rho)
     assert abs(result['Z']/expected-1) < .003
     assert len(result['depth_history']) > 1

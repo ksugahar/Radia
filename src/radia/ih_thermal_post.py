@@ -1,6 +1,6 @@
 """Post-processing of induction-heating temperature fields.
 
-* :func:`thermal_exposure` -- how much material exceeds given temperatures,
+* :func:`ThermalExposure` -- how much material exceeds given temperatures,
   where it is, and how uniform the hottest ring is around the axis.  The
   volumes are quadrature sums of the indicator ``T > T_limit`` over the
   element integration points, so a thin overheated skin is counted even
@@ -43,7 +43,7 @@ def _region_mask(mesh, region):
     return mask
 
 
-def field_samples(mesh, gf, *, order: int | None = None,
+def FieldSamples(mesh, gf, *, order: int | None = None,
                   axisymmetric: bool = False, region: str | None = None
                   ) -> dict:
     """Values, volume weights and coordinates at element integration points.
@@ -138,7 +138,7 @@ def _require_region_for_definedon(mesh, gf, region):
             "region so the rest of the mesh is not counted as material")
 
 
-def thermal_exposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
+def ThermalExposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
                      axisymmetric: bool = False, axis: str = "z",
                      order: int | None = None, ring_samples: int = 72,
                      samples: dict | None = None,
@@ -160,7 +160,7 @@ def thermal_exposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
     # when a thin layer's volume is an acceptance criterion.
     if order is None and samples is None:
         order = max(12, 2 * int(gf.space.globalorder) + 2)
-    s = samples if samples is not None else field_samples(
+    s = samples if samples is not None else FieldSamples(
         mesh, gf, order=order, axisymmetric=axisymmetric, region=region)
     vals, w, X = s["values"], s["weights"], s["coords"]
     if not np.all(np.isfinite(vals)):
@@ -418,7 +418,7 @@ def _surface_stations(mesh, boundary_names: Sequence[str],
     """
     pts = _it.MeshVertices(mesh)[:, :mesh.dim]
     if mesh.dim == 3:
-        tris = _it.boundary_triangles(mesh, boundary_names)
+        tris = _it.BoundaryTriangles(mesh, boundary_names)
         a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
         fn = np.cross(b - a, c - a)
         acc = np.zeros_like(pts)
@@ -667,7 +667,7 @@ def Main(argv=None) -> int:
                          f"{geometry!r} but the mesh is {mesh.dim}D")
     if a.command == "exposure":
         thr = [float(t) for t in a.thresholds.split(",") if t.strip()]
-        result = thermal_exposure(mesh, gf, thr, axisymmetric=axisymmetric,
+        result = ThermalExposure(mesh, gf, thr, axisymmetric=axisymmetric,
                                   axis=a.axis, region=region)
     else:
         if a.threshold is None:

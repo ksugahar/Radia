@@ -42,7 +42,7 @@ class DirectCells:
 
     def evaluate(self, field):
         return np.array([
-            RequireESIMConverged(cell.solve(max(float(h), 1e-12)),
+            RequireESIMConverged(cell.Solve(max(float(h), 1e-12)),
                                    "3D comparison cell")["Z"]
             for cell, h in zip(self.cells, field)])
 
@@ -136,7 +136,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
         def __init__(self, temperature):
             self.temperature = temperature
 
-        def solve(self, field):
+        def Solve(self, field):
             z = lookup((self.temperature, np.log(max(field, h_knots[0])))).item()
             return {"converged": True, "Z": z}
 

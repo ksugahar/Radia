@@ -150,7 +150,7 @@ class ESIMMultiportSolver:
         H0_list : sequence of 2 floats
             [H0_x, H0_y] — tangential field amplitudes at each port [A/m].
         **solver_kwargs
-            Passed to ESIMCellProblemSolver.solve() (tol, max_iter, relaxation).
+            Passed to ESIMCellProblemSolver.Solve() (tol, max_iter, relaxation).
 
         Returns
         -------
@@ -176,7 +176,7 @@ class ESIMMultiportSolver:
         solvers = getattr(self, '_solvers', None)
         for j, (port, H0) in enumerate(zip(self.ports, H0_list)):
             cell_solver = solvers[j] if solvers is not None else self._make_cell_solver(port)
-            res = cell_solver.solve(float(H0), **solver_kwargs)
+            res = cell_solver.Solve(float(H0), **solver_kwargs)
             RequireESIMConverged(
                 res, f"ESIM multiport cell solve for port {j} ({port.name})")
             Z_diag[j] = res['Z']
