@@ -70,7 +70,7 @@ class IHOptimizer:
     def _is_better(self, a: float, b: float) -> bool:
         return (a > b) if self.maximize else (a < b)
 
-    def run(self, n_iter: int, verbose: bool = True) -> Optional[Trial]:
+    def Run(self, n_iter: int, verbose: bool = True) -> Optional[Trial]:
         for i in range(n_iter):
             spec = self.proposer(self.history)
             t0 = time.perf_counter()
@@ -104,10 +104,10 @@ class IHOptimizer:
             if verbose:
                 self._print_trial(trial)
 
-        return self.best()
+        return self.Best()
 
     def _print_trial(self, trial: Trial):
-        best = self.best()
+        best = self.Best()
         is_best = best is not None and best.iteration == trial.iteration
         flag = "  *BEST" if is_best else ""
         s = trial.spec
@@ -122,7 +122,7 @@ class IHOptimizer:
         print(head + f"H={m['H_t_rms']:.3f}  P={m['P_total']:.3e}  "
               f"obj={trial.objective:.4e}  t={trial.t_eval_ms:.0f}ms{flag}")
 
-    def best(self) -> Optional[Trial]:
+    def Best(self) -> Optional[Trial]:
         valid = [t for t in self.history if t.failure is None]
         if not valid:
             return None
@@ -130,12 +130,12 @@ class IHOptimizer:
               (lambda t: -t.objective)
         return max(valid, key=key)
 
-    def summary(self) -> str:
+    def Summary(self) -> str:
         if not self.history:
             return "no trials"
         ok = [t for t in self.history if t.failure is None]
         fail = [t for t in self.history if t.failure is not None]
-        best = self.best()
+        best = self.Best()
         lines = [
             f"trials: {len(self.history)} total, "
             f"{len(ok)} ok, {len(fail)} failed",

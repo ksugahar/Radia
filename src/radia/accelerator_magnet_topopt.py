@@ -279,7 +279,7 @@ class PlanarDesignOrbit:
         local = (clipped - stations[segment]) / self.segment_lengths[segment]
         return query.ndim == 0, segment, local
 
-    def position_at(self, s_m) -> np.ndarray:
+    def PositionAtArcLength(self, s_m) -> np.ndarray:
         """Evaluate global ``(X(s), Y(s), Z(s))`` by cubic Hermite interpolation."""
         scalar, segment, local = self._segment_coordinates(s_m)
         u = np.asarray(local, dtype=float).reshape(-1)
@@ -340,7 +340,7 @@ class PlanarDesignOrbit:
 
     def LocalToGlobal(self, s_m, x_m=0.0, y_m=0.0) -> np.ndarray:
         """Map planar moving-frame coordinates ``(s,x,y)`` to global xyz."""
-        position = self.position_at(s_m)
+        position = self.PositionAtArcLength(s_m)
         horizontal, vertical, _ = self.FrameAt(s_m)
         x = np.asarray(x_m, dtype=float)
         y = np.asarray(y_m, dtype=float)
@@ -475,7 +475,7 @@ class MeasuredMedianPlaneFieldTarget:
         if not np.all(np.isfinite(band)) or np.any(band <= 0.0):
             raise ValueError("measurement_band_t must be finite and positive")
         # This also rejects stations outside the orbit interpolation domain.
-        self.orbit.position_at(s)
+        self.orbit.PositionAtArcLength(s)
         object.__setattr__(self, "s_m", np.ascontiguousarray(s))
         object.__setattr__(self, "x_m", np.ascontiguousarray(x))
         object.__setattr__(self, "measured_B_local_t", measured.copy())

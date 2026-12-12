@@ -1205,7 +1205,7 @@ class WPTCoupledSolver:
 
         return R_load_opt, eta_max
 
-    def analyze(self, n_segments=100, R_load=None, topology='SS', verbose=True):
+    def Analyze(self, n_segments=100, R_load=None, topology='SS', verbose=True):
         """
         Perform complete WPT system analysis.
 

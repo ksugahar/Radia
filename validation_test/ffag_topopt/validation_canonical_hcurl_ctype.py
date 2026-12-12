@@ -129,7 +129,7 @@ def sample_frame_cloud(orbit, b_batch, s_range, half_width, half_height,
     xs, ys, ss, points_list, frames = [], [], [], [], []
     for s_value in s_values:
         sv = np.array([s_value])
-        centre = orbit.position_at(sv)[0]
+        centre = orbit.PositionAtArcLength(sv)[0]
         horizontal, vertical, tangent = (np.asarray(w[0], dtype=float)
                                          for w in orbit.FrameAt(sv))
         x = rng.uniform(-half_width, half_width, n_xy)
@@ -167,7 +167,7 @@ def make_frame_a(a_of_point, orbit, htilde_of_s):
 
     def frame_a(x_value, y_value, s_value):
         horizontal, vertical, tangent = frame_axes(orbit, s_value)
-        point = (orbit.position_at(np.array([s_value]))[0]
+        point = (orbit.PositionAtArcLength(np.array([s_value]))[0]
                  + x_value * horizontal + y_value * vertical)
         value = np.asarray(a_of_point(point), dtype=float)
         metric = 1.0 + htilde_of_s(s_value) * x_value
@@ -224,12 +224,12 @@ def track_mechanical_b_rk(b_point, orbit, rigidity, mechanical, s_span,
     """
     x0, pxm0, y0, pym0, _, delta = (float(v) for v in mechanical)
     h_entry, v_entry, t_entry = frame_axes(orbit, s_span[0])
-    r_entry = (orbit.position_at(np.array([s_span[0]]))[0]
+    r_entry = (orbit.PositionAtArcLength(np.array([s_span[0]]))[0]
                + x0 * h_entry + y0 * v_entry)
     w0 = np.sqrt((1.0 + delta) ** 2 - pxm0**2 - pym0**2)
     u0 = (pxm0 * h_entry + pym0 * v_entry + w0 * t_entry) / (1.0 + delta)
     h_exit, v_exit, t_exit = frame_axes(orbit, s_span[1])
-    r_exit_ref = orbit.position_at(np.array([s_span[1]]))[0]
+    r_exit_ref = orbit.PositionAtArcLength(np.array([s_span[1]]))[0]
     inverse_bend = 1.0 / (rigidity * (1.0 + delta))
 
     def rhs(_tau, state):
@@ -311,7 +311,7 @@ def main(argv=None):
     if float(options.grade_fringe) > 0.0:
         monitor_s = np.linspace(0.0, s_total, 401)
         by_orbit = np.array([
-            float(np.asarray(b_point(orbit.position_at(np.array([sv]))[0]))
+            float(np.asarray(b_point(orbit.PositionAtArcLength(np.array([sv]))[0]))
                   @ frame_axes(orbit, sv)[1])
             for sv in monitor_s
         ])
