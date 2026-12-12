@@ -1247,12 +1247,12 @@ class HCurlHMatrixOperator:
 
     def _scalar_gram_matvec(self, vector: np.ndarray) -> np.ndarray:
         if np.iscomplexobj(vector):
-            return np.asarray(self._gram.matvec_sym(
+            return np.asarray(self._gram.ApplySymmetric(
                 np.ascontiguousarray(vector.real, dtype=float)
-            )) + 1j*np.asarray(self._gram.matvec_sym(
+            )) + 1j*np.asarray(self._gram.ApplySymmetric(
                 np.ascontiguousarray(vector.imag, dtype=float)
             ))
-        return np.asarray(self._gram.matvec_sym(
+        return np.asarray(self._gram.ApplySymmetric(
             np.ascontiguousarray(vector, dtype=float)
         ))
 

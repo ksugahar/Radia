@@ -9,7 +9,7 @@ Checks per case
              construction, so this must be roundoff)
   on_plane : folded self entries of the cut-face charges lying on the mirror planes, which the
              antisymmetric image annihilates, relative to the median self entry -- roundoff
-  psd      : the eigenvalues of the sigma-normalized dense Gram assembled from matvec_sym; the raw
+  psd      : the eigenvalues of the sigma-normalized dense Gram assembled from ApplySymmetric; the raw
              O(n^2) quadratic form on the minimizing vector confirms the sign without the H-matrix
   physics  : quarter+image demag field == full-model demag field at eight points spread over all
              four quadrants.  flat_box: the full mesh is the exact mirrored union of the quarter mesh,
@@ -244,7 +244,7 @@ def gram_case(mesh, order, curved, image):
         for j in range(n):
             unit[:] = 0.0
             unit[j] = 1.0
-            dense[:, j] = np.asarray(G.matvec_sym(unit), float)
+            dense[:, j] = np.asarray(G.ApplySymmetric(unit), float)
         normalized = dense / sigma[:, None] / sigma[None, :]
         asymmetry = float(np.max(np.abs(normalized - normalized.T)))
         eigenvalues, vectors = np.linalg.eigh(0.5 * (normalized + normalized.T))

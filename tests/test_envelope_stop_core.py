@@ -27,11 +27,11 @@ def _model(dim=1):
 
 
 def _drive(model, flux):
-    state = model.state0()[None, :]
+    state = model.InitialState()[None, :]
     field = np.zeros_like(flux)
     for index, value in enumerate(flux):
-        field[index] = model.forward(value[None, :], state)[0]
-        state = model.commit(value[None, :], state)
+        field[index] = model.Forward(value[None, :], state)[0]
+        state = model.Commit(value[None, :], state)
     return field
 
 
@@ -44,7 +44,7 @@ def test_requires_explicit_coefficients_range_and_rotation_opt_in():
         EnvelopeStopVector3D(THETA, b_max_T=1.25, dim=3)
     model = _model(dim=3)
     assert model.rotational_validation == "unvalidated-explicit-opt-in"
-    assert model.b_max() == pytest.approx(1.25)
+    assert model.MaximumFluxDensity() == pytest.approx(1.25)
 
 
 @pytest.mark.parametrize("bad", [np.zeros(10), np.full(es.DPAR, np.nan), -np.ones(es.DPAR)])
@@ -63,9 +63,9 @@ def test_uniaxial_oddness_restart_and_scalar_design_agree():
     np.testing.assert_allclose(field, es.envelope_stop_scalar_H(flux[:, 0], THETA), atol=1e-9)
 
     cut = 77
-    state = model.state0()[None, :]
+    state = model.InitialState()[None, :]
     for value in flux[:cut]:
-        state = model.commit(value[None, :], state)
+        state = model.Commit(value[None, :], state)
     tail = _drive_from_state(model, flux[cut:], state)
     np.testing.assert_allclose(tail[:, 0], field[cut:], atol=1e-12)
 
@@ -73,8 +73,8 @@ def test_uniaxial_oddness_restart_and_scalar_design_agree():
 def _drive_from_state(model, flux, state):
     field = np.zeros_like(flux)
     for index, value in enumerate(flux):
-        field[index] = model.forward(value[None, :], state)[0]
-        state = model.commit(value[None, :], state)
+        field[index] = model.Forward(value[None, :], state)[0]
+        state = model.Commit(value[None, :], state)
     return field
 
 
@@ -83,7 +83,7 @@ def test_analytic_tangent_matches_independent_finite_difference():
     rng = np.random.default_rng(31)
     flux = rng.normal(size=(5, 3))
     flux *= rng.uniform(0.1, 1.0, (5, 1)) / np.linalg.norm(flux, axis=1)[:, None]
-    states = np.tile(model.state0(), (5, 1))
+    states = np.tile(model.InitialState(), (5, 1))
     analytic = model.tangent_analytic(flux, states)
     finite_difference = model.tangent(flux, states)
     relative = (np.linalg.norm(analytic - finite_difference, axis=(1, 2)) /
@@ -96,17 +96,17 @@ def test_first_law_defect_shrinks_with_step_refinement():
     minima = []
     for samples in (120, 480):
         flux = (0.8 * np.sin(np.linspace(0.0, 4.0 * np.pi, samples)))[:, None]
-        state = model.state0()[None, :]
+        state = model.InitialState()[None, :]
         previous_h = previous_energy = None
         minimum = np.inf
         for index, value in enumerate(flux):
-            field = model.forward(value[None, :], state)[0]
+            field = model.Forward(value[None, :], state)[0]
             energy = model.energy(value[None, :], state)[0]
             if previous_h is not None:
                 work = 0.5 * (field + previous_h) @ (value - flux[index - 1])
                 minimum = min(minimum, float(work - (energy - previous_energy)))
             previous_h, previous_energy = field, energy
-            state = model.commit(value[None, :], state)
+            state = model.Commit(value[None, :], state)
         minima.append(minimum)
     assert minima[1] >= minima[0] - 1e-12
     assert abs(minima[1]) < 0.35 * abs(minima[0])
@@ -115,13 +115,13 @@ def test_first_law_defect_shrinks_with_step_refinement():
 def test_static_only_inverse_round_trip_and_range_gate():
     theta = np.concatenate([np.zeros(es.Pqm), THETA[es.Pqm:]])
     model = EnvelopeStopVector3D(theta, b_max_T=0.9)
-    state = model.state0()[None, :]
+    state = model.InitialState()[None, :]
     target_b = np.array([[0.44]])
-    target_h = model.forward(target_b, state)
+    target_h = model.Forward(target_b, state)
     recovered, permeability = model.inverse(target_h, state, B0=0.8 * target_b, tol=1e-10)
     np.testing.assert_allclose(recovered, target_b, atol=1e-8)
     assert np.all(np.isfinite(permeability))
 
-    outside_h = model.forward(np.array([[1.0]]), state)
+    outside_h = model.Forward(np.array([[1.0]]), state)
     with pytest.raises(RuntimeError, match="validated"):
         model.inverse(outside_h, state, B0=np.array([[0.8]]), tol=1e-10)

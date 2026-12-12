@@ -143,7 +143,7 @@ def test_curved_device_operator_and_mass_match_cpu(source, request, cuda, order)
         worst = dict(operator=0., mass=0.)
         for _ in range(4):
             x = rng.standard_normal(nd)
-            expected = B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B @ x)))
+            expected = B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B @ x)))
             actual = operator.apply(np.ascontiguousarray(x))
             worst["operator"] = max(worst["operator"], np.linalg.norm(actual - expected)/np.linalg.norm(expected))
             y = mass.reference_mass_apply(np.ascontiguousarray(x))["y"]
@@ -168,7 +168,7 @@ def test_curved_device_linear_solve_matches_cpu_equation(ball, request, cuda, or
     setup, B, kw, M = _case(ball, order, cuda, compression)
     gram = _cpu_gram(kw)
     nd = setup["dofs"]
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
     rhs = setup["rhs_operator"] @ np.array([0., 0., 1e5])
     expected = np.linalg.solve(np.column_stack(columns) + INV_CHI*M.toarray(), rhs)
     operator = cuda._ResidentHDiv.from_flat_charges(**setup["charge_gram"], dofs=nd, backend="gpu")

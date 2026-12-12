@@ -70,7 +70,7 @@ def main():
                 rows,cols,values=rule.mat.COO();mass=coo_matrix((values,(rows,cols)),shape=(fes.ndof,fes.ndof)).tocsr()
             load=ng.LinearForm(fes);load+=ng.CoefficientFunction((1.,.2,.1))*fes.TestFunction()*ng.dx;load.Assemble();rhs=np.array(load.vec.FV().NumPy())
             reference=G.solve_configured_linear_material_mass_riesz(2.5,rhs,1e-11,1000)
-            demag=np.column_stack([B.T@np.asarray(G.matvec_sym(B[:,k].toarray().ravel())) for k in range(fes.ndof)])
+            demag=np.column_stack([B.T@np.asarray(G.ApplySymmetric(B[:,k].toarray().ravel())) for k in range(fes.ndof)])
             system=demag+2.5*mass.toarray();expected=np.linalg.solve(system,rhs) if a.geometry=='curved' else np.asarray(reference['m'])
             if a.geometry=='curved':
                 # Reported, not gated: how far the CPU route on its own mass rule sits from this reference.

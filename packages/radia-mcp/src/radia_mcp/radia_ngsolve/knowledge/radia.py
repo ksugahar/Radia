@@ -2202,7 +2202,7 @@ with ngsolve.TaskManager():
     B_batch = radia.Field(combined, 'b', points_Nx3)  # batch (N,3)
 
 # 4. VoxelCoefficientFunction for fast trajectory integration
-B_voxel = radia.FieldCoefficient(combined, 'b').as_voxel_cf(mesh, resolution=61)
+B_voxel = radia.FieldCoefficient(combined, 'b').AsVoxelCoefficientFunction(mesh, resolution=61)
 ```
 
 **Why this is better than FEM direct evaluation**:

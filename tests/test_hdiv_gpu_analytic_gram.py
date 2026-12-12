@@ -2,7 +2,7 @@
 
 Guards: ``_ResidentHDiv.from_analytic_constant_block`` fills, scales and
 normalizes the block on the device from geometry alone: its action equals
-``matvec_sym`` of the independent CPU ``_ChargeGramHMatrix`` built with the same
+``ApplySymmetric`` of the independent CPU ``_ChargeGramHMatrix`` built with the same
 all-analytic near route, on tetrahedra alone and on tetrahedra with triangles.
 Refuses a CPU backend, more than 128 charges, degenerate geometry, mismatched
 vectors and material solves. Records the geometry transfer and uploads no matrix:
@@ -47,7 +47,7 @@ def test_analytic_gram_action_matches_cpu_charge_gram(request, cuda, faces):
         for _ in range(4):
             x = rng.standard_normal(n)
             with ng.TaskManager():
-                expected = np.asarray(cpu.matvec_sym(x))
+                expected = np.asarray(cpu.ApplySymmetric(x))
             worst = max(worst, np.linalg.norm(gram.apply(x) - expected)/np.linalg.norm(expected))
         request.node.user_properties.append(("relative", float(worst)))
         assert worst <= RELATIVE, f"relative={worst:.3e} limit={RELATIVE:.0e}"

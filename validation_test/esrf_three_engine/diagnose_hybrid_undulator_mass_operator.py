@@ -84,8 +84,8 @@ def run(mesh_path: Path, *, order: int, gram_eps: float, seed: int,
         native_geometry_y = np.asarray(operator._G.apply_configured_geometry_mass(y))
         charges_x = np.ascontiguousarray(operator._B @ x, dtype=np.float64)
         charges_y = np.ascontiguousarray(operator._B @ y, dtype=np.float64)
-        gram_x = np.asarray(operator._G.matvec_sym(charges_x))
-        gram_y = np.asarray(operator._G.matvec_sym(charges_y))
+        gram_x = np.asarray(operator._G.ApplySymmetric(charges_x))
+        gram_y = np.asarray(operator._G.ApplySymmetric(charges_y))
         demag_x = np.asarray(operator._G.apply_configured_demag(x, True))
         demag_y = np.asarray(operator._G.apply_configured_demag(y, True))
         operator._G.configure_mass_matrix_ngsolve(weighted)
@@ -103,7 +103,7 @@ def run(mesh_path: Path, *, order: int, gram_eps: float, seed: int,
         )
         riesz_charges = np.ascontiguousarray(operator._B @ riesz_direction, dtype=np.float64)
         hmatrix_riesz_gram_quadratic = float(
-            riesz_charges @ np.asarray(operator._G.matvec_sym(riesz_charges))
+            riesz_charges @ np.asarray(operator._G.ApplySymmetric(riesz_charges))
         )
         raw_riesz_gram_quadratic = float(
             operator._G.raw_symmetric_quadratic_form(riesz_charges)
@@ -121,7 +121,7 @@ def run(mesh_path: Path, *, order: int, gram_eps: float, seed: int,
             exact_dense = dict(operator._G.build_exact_dense_normalized_gram(
                 int(exact_dense_memory_mb)))
             dense_riesz_gram_quadratic = float(
-                riesz_charges @ np.asarray(operator._G.matvec_sym(riesz_charges)))
+                riesz_charges @ np.asarray(operator._G.ApplySymmetric(riesz_charges)))
             dense_operator_x = np.asarray(
                 operator._G.apply_configured_linear_material_operator(1.0, x)
             )

@@ -73,7 +73,7 @@ def _demag_and_psd(fes):
     e = np.zeros(n)
     for j in range(n):
         e[j] = 1.0
-        N[:, j] = B.T @ np.asarray(G.matvec_sym((B @ e).tolist()), float)
+        N[:, j] = B.T @ np.asarray(G.ApplySymmetric((B @ e).tolist()), float)
         e[j] = 0.0
     N = 0.5 * (N + N.T)
     w = np.linalg.eigvalsh(N)

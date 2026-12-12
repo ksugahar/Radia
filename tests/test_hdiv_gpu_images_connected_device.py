@@ -182,11 +182,11 @@ def test_operator_mass_and_solve_match_the_cpu_reduced_space(meshes, request, cu
         worst = dict(operator=0.0, mass=0.0)
         for _ in range(4):
             x = rng.standard_normal(nd)
-            expected = B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B @ x)))
+            expected = B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B @ x)))
             worst["operator"] = max(worst["operator"], np.linalg.norm(operator.apply(np.ascontiguousarray(x)) - expected)/np.linalg.norm(expected))
             y = mass.reference_mass_apply(np.ascontiguousarray(x))["y"]
             worst["mass"] = max(worst["mass"], np.linalg.norm(y - M @ x)/np.linalg.norm(M @ x))
-        columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
+        columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
         expected = np.linalg.solve(np.column_stack(columns) + INV_CHI*M.toarray(), rhs)
         result = operator.solve_linear(mass, np.ascontiguousarray(rhs), INV_CHI, 1e-11, 4000, "mass-diagonal")
         relative = np.linalg.norm(result["x"] - expected)/np.linalg.norm(expected)

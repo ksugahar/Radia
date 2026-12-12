@@ -86,11 +86,11 @@ def _virgin_bh_table(material, Bmax=1.6, n=80):
     anhysteretic reference path.  Every sample restores the SAME virgin state, so this
     is exactly the curve the coupled solve sees on a monotone first drive.
     """
-    s0 = material.state0()
+    s0 = material.InitialState()
     rows = [[0.0, 0.0]]
     Bs = np.linspace(0.0, Bmax, n + 1)[1:]
     Bq = np.zeros((Bs.size, 3)); Bq[:, 2] = Bs
-    Hq = material.forward(Bq, np.tile(s0[None, :], (Bs.size, 1)))
+    Hq = material.Forward(Bq, np.tile(s0[None, :], (Bs.size, 1)))
     for b, h in zip(Bs, Hq[:, 2]):
         rows.append([float(h), float(b)])
     H_col = np.array([r[0] for r in rows])
@@ -287,7 +287,7 @@ def test_F_subthreshold_cycle_has_no_hysteresis():
 def test_G_out_of_range_drive_fails_loud():
     K, eta, tables = _synthetic_play()
     mat = radia.PlayHysteresisMaterial(K, eta, tables)
-    b_max = mat.b_max()
+    b_max = mat.MaximumFluxDensity()
     assert b_max > 1.5, "synthetic play table extent unexpectedly small (%.3f T)" % b_max
     # A huge single step: the cube demag caps B, but mu_r=200 with no saturation
     # is driven well past the 2 T table extent -> the guard must fire.

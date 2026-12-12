@@ -54,7 +54,7 @@ def _case(tmp_path, topology, order, cuda):
         setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression="dense")
         B, gram, _ = build_charge_gram(fes, curve_order=0, curve_gauss=8, gram_backend="exact-dense",
                                        exact_dense_memory_mb=256)
-        demag = np.column_stack([B.T @ np.asarray(gram.matvec_sym(B[:, k].toarray().ravel())) for k in range(fes.ndof)])
+        demag = np.column_stack([B.T @ np.asarray(gram.ApplySymmetric(B[:, k].toarray().ravel())) for k in range(fes.ndof)])
     return fes, setup, demag
 
 

@@ -19,12 +19,12 @@ def _toy_material(*, gamma=0.0):
 
 def test_energy_stop_hard_projection_is_batched_pure_and_explicit():
     material = _toy_material()
-    states = np.tile(material.state0(), (2, 1))
+    states = np.tile(material.InitialState(), (2, 1))
     B = np.array([[0.8, 0.0, 0.0], [0.0, 0.3, 0.4]])
 
-    H_first = material.forward(B, states)
-    H_second = material.forward(B, states)
-    committed = material.commit(B, states)
+    H_first = material.Forward(B, states)
+    H_second = material.Forward(B, states)
+    committed = material.Commit(B, states)
 
     np.testing.assert_array_equal(H_first, H_second)
     np.testing.assert_allclose(committed[0, :3], [0.2, 0.0, 0.0], atol=1e-15)
@@ -32,7 +32,7 @@ def test_energy_stop_hard_projection_is_batched_pure_and_explicit():
     np.testing.assert_array_equal(committed[:, -3:], B)
     np.testing.assert_array_equal(states, np.zeros_like(states))
     assert material.state_size == 9
-    assert material.nu_bound() == pytest.approx(150005.0)
+    assert material.ReluctivityBound() == pytest.approx(150005.0)
     assert np.all(material.stored_energy(B, states) >= 0.0)
 
 
@@ -45,7 +45,7 @@ def test_energy_stop_variational_update_satisfies_stationarity():
         [radius], [(r, slope * r)], alpha=5.0, gamma=gamma
     )
     B = np.array([[0.2, 0.0, 0.0]])
-    committed = material.commit(B, material.state0()[None, :])
+    committed = material.Commit(B, material.InitialState()[None, :])
     s_radius = np.linalg.norm(committed[0, :3])
 
     expected = B[0, 0] / (1.0 + slope * gamma)
@@ -63,12 +63,12 @@ def test_energy_stop_closed_vector_loop_has_nonnegative_dissipation():
         0.15 * np.sin(2.0 * theta),
     ])
     path = np.vstack([np.linspace(0.0, 1.0, 80)[:, None] * circle[0], circle])
-    states = material.state0()[None, :]
+    states = material.InitialState()[None, :]
     H = []
     for B in path:
         trial = B[None, :]
-        H.append(material.forward(trial, states)[0])
-        states = material.commit(trial, states)
+        H.append(material.Forward(trial, states)[0])
+        states = material.Commit(trial, states)
     H = np.asarray(H)
     dB = np.diff(path, axis=0)
     dissipation = float(np.sum(0.5 * (H[1:] + H[:-1]) * dB))

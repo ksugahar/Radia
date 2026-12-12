@@ -377,7 +377,7 @@ def _planar_volume_interaction(
         )
     else:
         applied = np.column_stack(
-            [np.asarray(gram.matvec_sym(coefficients[:, mode])) for mode in range(basis.n_modes)]
+            [np.asarray(gram.ApplySymmetric(coefficients[:, mode])) for mode in range(basis.n_modes)]
         )
         matrix = mu * (coefficients.T @ applied)
         matrix = 0.5 * (matrix + matrix.T)

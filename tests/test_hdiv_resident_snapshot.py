@@ -23,7 +23,7 @@ def test_owned_normalized_snapshot_preserves_the_cpu_operator():
         assert perm.dtype == np.uint64 and scale.dtype == np.float64
         assert np.array_equal(np.sort(perm), np.arange(gram.ndof()))
         x = np.random.default_rng(20261020).standard_normal(gram.ndof())
-        expected = np.asarray(gram.matvec_sym(x))
+        expected = np.asarray(gram.ApplySymmetric(x))
         xp = x[perm]*scale[perm]
         yp = np.zeros_like(xp)
         for leaf in snapshot["leaves"]:
@@ -46,7 +46,7 @@ def test_owned_normalized_snapshot_preserves_the_cpu_operator():
         # Mutating the returned transfer data cannot corrupt the native owner.
         snapshot["leaves"][0]["a1"].fill(0)
         snapshot["scale"].fill(0)
-        np.testing.assert_array_equal(gram.matvec_sym(x), expected)
+        np.testing.assert_array_equal(gram.ApplySymmetric(x), expected)
         fresh = gram._resident_leaf_snapshot(1)
         assert np.all(fresh["scale"] > 0)
         assert np.any(fresh["leaves"][0]["a1"] != 0)
@@ -61,7 +61,7 @@ def test_owned_normalized_snapshot_preserves_the_cpu_operator():
                 gram._apply_configured_demag_compensated(face_x,budget)
         with pytest.raises(ValueError,match="size"):
             gram._apply_configured_demag_compensated(face_x[:-1],1)
-        np.testing.assert_array_equal(gram.matvec_sym(x),expected)
+        np.testing.assert_array_equal(gram.ApplySymmetric(x),expected)
 
 
 def test_explicit_compensated_pcg_preserves_original_operator_and_rejects_budget():

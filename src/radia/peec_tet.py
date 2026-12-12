@@ -128,7 +128,7 @@ def _solve_kkt_hmatrix(mesh, H, n, m, rr, rc, rv, dr, dc, dv, g, omega, rtol, ma
     Rs = sp.csr_matrix((rv, (rr, rc)), shape=(n, n))
     Ds = sp.csr_matrix((dv, (dr, dc)), shape=(m, n))
     DsT = Ds.T.tocsr()
-    z0 = Rs.diagonal() + 1j*omega*np.asarray(H.diagonal())
+    z0 = Rs.diagonal() + 1j*omega*np.asarray(H.GetDiagonal())
     if not np.all(z0.real > 0):
         raise RuntimeError("peec_tet: nonpositive resistance diagonal")
     S = (Ds @ sp.diags(1.0/z0) @ DsT).tocoo()
@@ -139,7 +139,7 @@ def _solve_kkt_hmatrix(mesh, H, n, m, rr, rc, rv, dr, dc, dv, g, omega, rtol, ma
 
     def apply_A(x):
         u, p = x[:n], x[n:]
-        return np.concatenate([Rs @ u + 1j*omega*np.asarray(H.matvec(u)) + DsT @ p, Ds @ u])
+        return np.concatenate([Rs @ u + 1j*omega*np.asarray(H.Apply(u)) + DsT @ p, Ds @ u])
 
     def apply_P(y):
         f, q = y[:n], y[n:]
@@ -267,7 +267,7 @@ def _solve_frequency(mesh, fes, sig, ir, interior, n, g, operator, Lop, r_row, r
     else:
         current, residual, iterations = _solve_kkt_hmatrix(
             mesh, Lop, n, mesh.ne - 1, r_row, r_col, r_val, d_row, d_col, d_val, g, omega, rtol, max_iter, restart)
-        extra["hmatrix"] = dict(Lop.stats())
+        extra["hmatrix"] = dict(Lop.GetStatistics())
     t2 = time.perf_counter()
     total = complex(g @ current)                                # terminal current at V = 1
     z = 1.0/total

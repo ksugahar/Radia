@@ -5,7 +5,7 @@ Tests the pure Python NGSolve integration with Radia:
 - Radia always uses meters (FldUnits is deprecated)
 - HDiv(mesh, order=2) for best accuracy
 - Evaluate GridFunction at distances > 1 mesh cell from magnet surface
-- as_voxel_cf() returns VoxelCoefficient for fast evaluation
+- AsVoxelCoefficientFunction() returns VoxelCoefficient for fast evaluation
 - gf.Set(B_cf) for GridFunction projection
 
 This test suite validates:
@@ -14,7 +14,7 @@ This test suite validates:
 3. HDiv function space integration via gf.Set(B_cf)
 4. Field accuracy at various distances from magnet
 5. Direct point evaluation vs Radia (via GridFunction)
-6. VoxelCoefficient (as_voxel_cf) returns real CoefficientFunction
+6. VoxelCoefficient (AsVoxelCoefficientFunction) returns real CoefficientFunction
 """
 
 import importlib.util
@@ -96,7 +96,7 @@ class TestNGSolveIntegration:
         assert B_cf.dim == 3
         assert hasattr(B_cf, 'field_type'), "FieldCoefficient must have field_type attribute"
         assert B_cf.field_type == 'b'
-        assert hasattr(B_cf, 'as_voxel_cf'), "FieldCoefficient must have as_voxel_cf method"
+        assert hasattr(B_cf, 'AsVoxelCoefficientFunction'), "FieldCoefficient must have AsVoxelCoefficientFunction method"
         print(f"  [OK] FieldCoefficient('b') created, dim={B_cf.dim}")
 
     def test_all_field_types(self):
@@ -215,8 +215,8 @@ class TestNGSolveIntegration:
         print("  [OK] GridFunction evaluation matches Radia within FE tolerance")
 
     def test_as_voxel_cf_returns_coefficientfunction(self):
-        """Test 7: as_voxel_cf() returns real NGSolve CoefficientFunction"""
-        print("\n[Test 7] as_voxel_cf() returns CoefficientFunction")
+        """Test 7: AsVoxelCoefficientFunction() returns real NGSolve CoefficientFunction"""
+        print("\n[Test 7] AsVoxelCoefficientFunction() returns CoefficientFunction")
 
         geo = self.CSGeometry()
         geo.Add(self.OrthoBrick(
@@ -226,11 +226,11 @@ class TestNGSolveIntegration:
         mesh = self.Mesh(geo.GenerateMesh(maxh=0.02))
 
         B_cf = self.FieldCoefficient(self.magnet, 'b')
-        B_voxel = B_cf.as_voxel_cf(mesh, resolution=21)
+        B_voxel = B_cf.AsVoxelCoefficientFunction(mesh, resolution=21)
 
         assert isinstance(B_voxel, self.CoefficientFunction), \
             f"Expected CoefficientFunction, got {type(B_voxel)}"
-        print(f"  [OK] as_voxel_cf() returns {type(B_voxel).__name__}")
+        print(f"  [OK] AsVoxelCoefficientFunction() returns {type(B_voxel).__name__}")
 
     def test_field_type_attribute(self):
         """Test 8: FieldCoefficient has field_type attribute"""

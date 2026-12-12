@@ -36,7 +36,7 @@ def _materialize_N(B, G):
     e = np.zeros(n)
     for j in range(n):
         e[j] = 1.0
-        N[:, j] = B.T @ np.asarray(G.matvec_sym((B @ e).tolist()), float)
+        N[:, j] = B.T @ np.asarray(G.ApplySymmetric((B @ e).tolist()), float)
         e[j] = 0.0
     return 0.5 * (N + N.T)
 

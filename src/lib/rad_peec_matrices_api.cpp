@@ -1662,7 +1662,7 @@ Example:
              "Whether gathered capacitance is set (proper MNA mode)");
 
     // Convenience function for wire PEEC
-    m.def("create_wire_peec",
+    m.def("CreateWirePEEC",
           [](py::array_t<double> start,
              py::array_t<double> end,
              double width,
@@ -1701,7 +1701,7 @@ Example:
           )doc");
 
     // Convenience function for loop PEEC
-    m.def("create_loop_peec",
+    m.def("CreateLoopPEEC",
           [](py::array_t<double> center,
              double radius,
              py::array_t<double> normal,

@@ -78,7 +78,7 @@ def test_wedge_rt1_hmatrix_matvec_matches_entry_oracle():
     gram = _make_wedge_rt1_gram(build=True)
 
     entry = oracle.entry(0, 0)
-    y = gram.matvec_sym([1.0])
+    y = gram.ApplySymmetric([1.0])
 
     assert gram.ndof() == 1
     assert len(y) == 1
@@ -93,7 +93,7 @@ def test_wedge_rt1_image_fold_increases_positive_entry_and_matvec():
 
     direct_entry = direct.entry(0, 0)
     image_entry = image_oracle.entry(0, 0)
-    y = image.matvec_sym([1.0])
+    y = image.ApplySymmetric([1.0])
 
     assert image_entry > direct_entry
     assert len(y) == 1

@@ -263,7 +263,7 @@ def _folded_gram(base, copies, gram, fold, signs):
         lifted = np.zeros(fold*len(keys))
         for k in range(fold):
             lifted[ring[kind, host + k*(faces if kind else cells), exponents]] = signs[k]
-        rows[:, column] = np.asarray(gram.matvec_sym(lifted))[first]
+        rows[:, column] = np.asarray(gram.ApplySymmetric(lifted))[first]
     folded = np.triu(rows) + np.triu(rows, 1).T
     same = (kinds[:, None] == kinds[None, :]) & (hosts[:, None] == hosts[None, :])
     folded[same] = 0.5*(rows + rows.T)[same]

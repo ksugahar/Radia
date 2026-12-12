@@ -17,16 +17,16 @@ MU0 = 4.0e-7*np.pi
 class _TrackingLinearMaterial:
     """Linear B-input law whose committed scalar records local Bz."""
 
-    def state0(self):
+    def InitialState(self):
         return np.zeros(1)
 
-    def nu_bound(self):
+    def ReluctivityBound(self):
         return 1.0/(MU0*50.0)
 
-    def forward(self, flux_density, states):
+    def Forward(self, flux_density, states):
         return np.asarray(flux_density, dtype=float)/(MU0*50.0)
 
-    def commit(self, flux_density, states):
+    def Commit(self, flux_density, states):
         committed = np.asarray(states, dtype=float).copy()
         committed[:, 0] = np.asarray(flux_density, dtype=float)[:, 2]
         return committed

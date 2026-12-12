@@ -38,9 +38,9 @@ H-matvec is the only O(N log N) cost.
 For the common scalar-mu_r case, `linear_solver="auto"` (the DEFAULT) solves the SPD +N system
 `((1/chi)M_mass + N) m = M_mass h_ext` by CG, preconditioned with the FULL BDM1 H(div) mass inverse
 `M_mass^{-1}` (the MASS RIESZ map), ENTIRELY in C++ (sparsecholesky mass factor + C++ Krylov, no Python glue).
-CG is used because the charge-Gram is applied via the EXACTLY-SYMMETRIC H-matvec (`matvec_sym`): the
+CG is used because the charge-Gram is applied via the EXACTLY-SYMMETRIC H-matvec (`ApplySymmetric`): the
 HACApK H-matrix stores both (I,J) and (J,I) leaf blocks but ACA-truncates them INDEPENDENTLY, so the
-GENERAL matvec is only approximately symmetric; `matvec_sym` instead applies the UPPER-triangular leaves
+GENERAL matvec is only approximately symmetric; `ApplySymmetric` instead applies the UPPER-triangular leaves
 only -- each upper leaf supplies its own block AND the mirror as its exact transpose -- so the operator is
 machine-symmetric (||G - G^T|| == 0) regardless of the per-block truncation.  This makes CG robust BY
 CONSTRUCTION at all N (it removes the asymmetry failure mode entirely), and the symmetric matvec is ~1.4x
@@ -370,7 +370,7 @@ def _resolve_gram_params(*, gram_eps, far_quad, ho_far_factor):
 def _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit):
     """DEFAULT uniform-chi linear solve: mass-Riesz-preconditioned CG ENTIRELY in C++ on the SPD +N system
     ((1/chi)M_mass + B^T G B) m = M_mass h_ext, with G applied via the EXACTLY-SYMMETRIC charge-Gram
-    H-matvec (`matvec_sym`: the upper-triangular leaves define both triangles, so the operator is
+    H-matvec (`ApplySymmetric`: the upper-triangular leaves define both triangles, so the operator is
     machine-symmetric -- ||G - G^T|| == 0 -- regardless of the per-block ACA truncation).  This is why CG
     is the default again (Sugahara 2026-06-27, "対称HACApKを実装しよう。CGがいいね"): the symmetric Gram
     makes CG robust BY CONSTRUCTION at all N -- it removes the asymmetry failure mode that motivated the

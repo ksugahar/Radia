@@ -9,7 +9,7 @@ contract on a small sphere:
   genuinely non-uniform (it IS the per-charge scale);
 * ``entry(i, j)`` keeps physical values: the diagonal reproduces
   ``sigma_p**2`` and the matrix stays symmetric;
-* ``matvec_sym`` equals the dense physical Gram assembled from
+* ``ApplySymmetric`` equals the dense physical Gram assembled from
   ``entry`` -- i.e. the internal normalization is invisible outside;
 * the assembled demag operator keeps its physical spectrum band.
 
@@ -78,7 +78,7 @@ def test_matvec_sym_equals_dense_physical_gram(sphere_gram):
     rng = np.random.default_rng(7)
     for _ in range(3):
         x = rng.standard_normal(n)
-        y = np.asarray(G.matvec_sym(x), dtype=float)
+        y = np.asarray(G.ApplySymmetric(x), dtype=float)
         # eps=1e-10 ACA build vs the exact entry oracle
         assert np.linalg.norm(y - dense @ x) <= 1e-8 * np.linalg.norm(
             dense @ x) + 1e-16
@@ -137,7 +137,7 @@ def test_exact_dense_gram_is_entry_exact_and_memory_bounded():
     x = rng.standard_normal(G.ndof())
     dense = np.array([[G.entry(i, j) for j in range(G.ndof())]
                       for i in range(G.ndof())])
-    assert np.allclose(G.matvec_sym(x), dense @ x, rtol=2e-13, atol=2e-15)
+    assert np.allclose(G.ApplySymmetric(x), dense @ x, rtol=2e-13, atol=2e-15)
     assert G.raw_symmetric_quadratic_form(x) == pytest.approx(
         float(x @ dense @ x), rel=2e-13, abs=2e-15)
 

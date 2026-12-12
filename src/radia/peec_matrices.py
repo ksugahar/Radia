@@ -9,7 +9,7 @@ No Python fallback is provided. Build Radia with Build.ps1 to generate
 the required .pyd file.
 
 Usage:
-    from radia.peec_matrices import PEECBuilder, create_wire_peec, create_loop_peec
+    from radia.peec_matrices import PEECBuilder, CreateWirePEEC, CreateLoopPEEC
 
     # Method 1: Using PEECBuilder class
     builder = PEECBuilder()
@@ -20,7 +20,7 @@ Usage:
     Z = builder.compute_impedance(1e6, [1.0] + [0.0]*9)
 
     # Method 2: Using convenience functions
-    L, R, P, M_LS = create_wire_peec([0,0,0], [0.1,0,0], 1e-3, 1e-3, 10)
+    L, R, P, M_LS = CreateWirePEEC([0,0,0], [0.1,0,0], 1e-3, 1e-3, 10)
 
 Reference:
     A. Ruehli, "Equivalent Circuit Models for Three-Dimensional Multiconductor
@@ -29,7 +29,7 @@ Reference:
 
 # Import from C++ pybind11 module (REQUIRED - no fallback)
 try:
-    from radia.peec_matrices import PEECBuilder, create_wire_peec, create_loop_peec
+    from radia.peec_matrices import PEECBuilder, CreateWirePEEC, CreateLoopPEEC
 except ImportError as e:
     raise ImportError(
         "PEEC C++ module (peec_matrices.pyd) not found. "
@@ -38,4 +38,4 @@ except ImportError as e:
     ) from e
 
 # Export public API
-__all__ = ['PEECBuilder', 'create_wire_peec', 'create_loop_peec']
+__all__ = ['PEECBuilder', 'CreateWirePEEC', 'CreateLoopPEEC']
