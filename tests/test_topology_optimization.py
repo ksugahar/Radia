@@ -32,7 +32,7 @@ from radia.topology_optimization import (
     ComputeHDivMMMBlockInsertionResponse,
     ComputeHDivMMMRemovalGroupResponses,
     LinearizeHDivMMMElementGeneration,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
     NGSolveBoundaryGrowthCandidates,
     NGSolveBoundaryRemovalCandidates,
     NGSolveGrowthTopology,
@@ -1192,7 +1192,7 @@ def test_hdiv_mmm_generation_driver_accepts_purely_collaborative_pair():
     np.testing.assert_allclose(realized,[0.0,0.0,1.0],atol=2e-11)
     current=float((response_row@states[0]).item())
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1262,7 +1262,7 @@ def test_hdiv_mmm_graph_front_finds_connected_tsvd_seed_collaboration(
     monkeypatch.setattr(topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",
                         force_empty_global_but_keep_qr_seeds)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1337,7 +1337,7 @@ def test_hdiv_mmm_exact_beam_crosses_one_worsening_lego_state(monkeypatch):
     monkeypatch.setattr(topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",
                         force_next_addition)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1365,7 +1365,7 @@ def test_hdiv_mmm_exact_beam_crosses_one_worsening_lego_state(monkeypatch):
     assert all(trial.solve_iterations>0
                for trial in result.exact_search_trace)
 
-    blocked=topopt.grow_hdiv_mmm_by_superposition(
+    blocked=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1381,7 +1381,7 @@ def test_hdiv_mmm_exact_beam_crosses_one_worsening_lego_state(monkeypatch):
     assert [trial.depth for trial in blocked.exact_search_trace]==[1]
 
     guard_calls=[]
-    guarded=topopt.grow_hdiv_mmm_by_superposition(
+    guarded=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1401,7 +1401,7 @@ def test_hdiv_mmm_exact_beam_crosses_one_worsening_lego_state(monkeypatch):
     np.testing.assert_allclose(guard_calls[0][0],[current],atol=3e-11)
     np.testing.assert_allclose(guard_calls[0][1],[current],atol=3e-11)
 
-    depth_one=topopt.grow_hdiv_mmm_by_superposition(
+    depth_one=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_row,active_elements=masks[0],
         element_volumes=volumes,response_target=[current+1.0],
@@ -1460,7 +1460,7 @@ def test_hdiv_mmm_generation_checks_global_addition_proposal_before_dense_schur(
         topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",force_global_addition)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
     exact_cache={}
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -1478,7 +1478,7 @@ def test_hdiv_mmm_generation_checks_global_addition_proposal_before_dense_schur(
     assert result.history[0].native_reduction_timings["solve_s"]==0.0
     assert result.exact_search_trace[0].solve_iterations>0
 
-    repeated=topopt.grow_hdiv_mmm_by_superposition(
+    repeated=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -1549,7 +1549,7 @@ def test_hdiv_mmm_zero_rank_fallback_honors_exact_candidate_limit(monkeypatch):
         topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",force_zero_rank)
     monkeypatch.setattr(
         topopt,"SelectTruncatedSingularValueDecompositionExactBlockBatch",capture_exact_front)
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=np.array([10.0,-10.0]),
@@ -1607,7 +1607,7 @@ def test_hdiv_mmm_generation_reuses_checked_initial_state(monkeypatch):
     monkeypatch.setattr(
         topopt,"SolveHDivMMMActiveElements",unexpected_solve)
     with ng.TaskManager():
-        result=topopt.grow_hdiv_mmm_by_superposition(
+        result=topopt.GrowHDivMMMBySuperposition(
             charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
             response_matrix=response_matrix,active_elements=active,
             element_volumes=volumes,response_target=np.array([10.0]),
@@ -1661,7 +1661,7 @@ def test_hdiv_mmm_generation_uses_qr_representative_adjoint_rows(monkeypatch):
             status="forced QR-row proposal")
 
     monkeypatch.setattr(topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",force_wanted)
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -1725,7 +1725,7 @@ def test_hdiv_mmm_generation_shrinks_all_candidate_volume_trust_region(
 
     monkeypatch.setattr(
         topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",force_budget_dependent_batch)
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -1760,7 +1760,7 @@ def test_hdiv_mmm_generation_driver_commits_exact_whole_element_batch():
     wanted=int(initial.candidate_elements[0])
     target=initial.response+initial.candidate_response_delta[:,0]
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(charge_gram=gram,fes=fes,
+    result=GrowHDivMMMBySuperposition(charge_gram=gram,fes=fes,
         inv_chi=.2,rhs=rhs,response_matrix=response_matrix,
         active_elements=active,element_volumes=volumes,
         response_target=target,response_band=np.full(2,1e-8),
@@ -1794,7 +1794,7 @@ def test_hdiv_mmm_generation_removes_negative_magnetization_candidate():
         response_matrix=response_matrix,active_elements=target_active,
         solve_tolerance=1e-11)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=current,
         element_volumes=volumes,response_target=target,
@@ -1861,7 +1861,7 @@ def test_hdiv_mmm_projected_adjoint_removal_is_not_double_transformed(
             signed_coefficients=coefficients,relative_truncation_error=0.0,
             status="forced projected deletion")
     monkeypatch.setattr(topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",force_removal)
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=raw_rows,active_elements=current,
         element_volumes=volumes,response_target=target,
@@ -1923,7 +1923,7 @@ def test_hdiv_mmm_generation_exactly_checks_alternate_removal_after_bad_tsvd(
     monkeypatch.setattr(
         topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",deliberately_bad_signed_proposal)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -1957,7 +1957,7 @@ def test_hdiv_mmm_generation_supports_removal_only_front():
         response_matrix=response_matrix,active_elements=target_active,
         solve_tolerance=1e-11)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=current,
         element_volumes=volumes,response_target=target,
@@ -2017,7 +2017,7 @@ def test_hdiv_mmm_removal_only_exact_front_survives_empty_tsvd_proposal(
     monkeypatch.setattr(
         topopt,"SelectTruncatedSingularValueDecompositionElementCandidates",empty_signed_proposal)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=current,
         element_volumes=volumes,response_target=target,
@@ -2078,7 +2078,7 @@ def test_hdiv_mmm_empty_removal_proposal_does_not_expand_large_exact_front(
     monkeypatch.setattr(
         topopt,"SolveHDivMMMActiveElements",counted_solve)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=np.full(2,1.0e6),
@@ -2170,7 +2170,7 @@ def test_hdiv_mmm_conditional_mixed_front_crosses_pair_only_barrier(monkeypatch)
         topopt,"_clustered_tsvd_candidate_front",
         lambda **kwargs:np.asarray(kwargs["candidate_elements"],dtype=np.int64))
     volumes=np.ones(mesh.ne)
-    result=topopt.grow_hdiv_mmm_by_superposition(
+    result=topopt.GrowHDivMMMBySuperposition(
         charge_gram=object(),fes=fes,inv_chi=.2,rhs=np.zeros(fes.ndof),
         response_matrix=np.zeros((1,fes.ndof)),active_elements=initial,
         element_volumes=volumes,response_target=np.array([0.0]),
@@ -2210,7 +2210,7 @@ def test_hdiv_mmm_generation_removes_through_thickness_group_as_one_move():
         response_matrix=response_matrix,active_elements=target_active,
         solve_tolerance=1e-11)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=current,
         element_volumes=volumes,response_target=target,
@@ -2257,7 +2257,7 @@ def test_hdiv_mmm_generation_removes_complete_coupled_predecessor_chain():
         response_matrix=response_matrix,active_elements=target_active,
         solve_tolerance=1e-11)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -2292,7 +2292,7 @@ def test_hdiv_mmm_generation_rejects_group_that_would_remove_all_iron():
         response_matrix=response_matrix,active_elements=active,
         solve_tolerance=1e-11)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=response+1.0,
@@ -2325,7 +2325,7 @@ def test_hdiv_mmm_generation_recalibrates_linear_coil_source_after_batch():
     transform=lambda values:np.array([values[0],values[1]**2])
     target=transform(raw_target)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(charge_gram=gram,fes=fes,
+    result=GrowHDivMMMBySuperposition(charge_gram=gram,fes=fes,
         inv_chi=.2,rhs=rhs,response_matrix=response_matrix,
         active_elements=active,element_volumes=volumes,
         response_target=target,response_band=np.full(2,1e-8),
@@ -2389,7 +2389,7 @@ def test_hdiv_mmm_generation_contracts_raw_rows_before_metric_adjoints():
     projection=np.array([[1.0,-.25,.5]])
     target=projection@target_raw
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=raw_rows,active_elements=active,
         element_volumes=volumes,response_target=target,
@@ -2481,7 +2481,7 @@ def test_ngsolve_gettrafo_production_hex_closes_full_vim_scaling_tangent():
     np.testing.assert_allclose(result.operator.rhs_jacobian[0],
         -result.operator.rhs,rtol=2e-9,atol=2e-11)
     probe=np.linspace(-.3,.6,fes.ndof)
-    np.testing.assert_allclose(mf.matvec(probe),result.operator.matrix@probe,
+    np.testing.assert_allclose(mf.Apply(probe),result.operator.matrix@probe,
         rtol=2e-11,atol=2e-12)
     np.testing.assert_allclose(mf.DirectionalMatrixVectorProduct(0,probe),
         result.operator.matrix_jacobian[0]@probe,rtol=2e-10,atol=2e-11)
@@ -3506,7 +3506,7 @@ def test_matrix_free_vim_directional_action_matches_dense_product_rule():
     x=np.array([.7,-.4])
     A=2.5*M+B.T@G@B
     dA=2.5*dM[0]+dB[0].T@G@B+B.T@dG[0]@B+B.T@G@dB[0]
-    np.testing.assert_allclose(op.matvec(x),A@x,rtol=2e-15,atol=2e-15)
+    np.testing.assert_allclose(op.Apply(x),A@x,rtol=2e-15,atol=2e-15)
     np.testing.assert_allclose(op.DirectionalMatrixVectorProduct(0,x),dA@x,rtol=2e-15,atol=2e-15)
     assert op.AsSciPyLinearOperator(0).shape==(2,2)
 

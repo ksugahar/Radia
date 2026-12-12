@@ -478,9 +478,9 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
             row["preconditioner_s"] = 0.0
             t0 = time.perf_counter()
             with ng.TaskManager():
-                from radia.vector_potential_solver import direct_inverse_type
+                from radia.vector_potential_solver import DirectInverseType
 
-                update.data = copy.Inverse(fes.FreeDofs(), inverse=direct_inverse_type()) * rhs
+                update.data = copy.Inverse(fes.FreeDofs(), inverse=DirectInverseType()) * rhs
             row["cg_iterations"] = None
         row["solve_s"] = time.perf_counter() - t0
         rhs_norm = max(float(np.linalg.norm(rhs.FV().NumPy()[free])), 1e-300)

@@ -67,7 +67,7 @@ def test_device_route_reports_evaluation_and_mass_as_device_built():
     nonlinear = source[source.index("class PreparedHDivNonlinear"):source.index("class PreparedHDivLinear")]
     initialize = nonlinear[nonlinear.index("    def _initialize"):nonlinear.index("    def Solve(")]
     assert "from_flat_tables" in initialize and "E.indptr" not in initialize and "_mass" not in initialize, initialize
-    solve = nonlinear[nonlinear.index("    def Solve("):nonlinear.index("    def stats")]
+    solve = nonlinear[nonlinear.index("    def Solve("):nonlinear.index("    def GetStatistics")]
     assert "solve_nonlinear_material(" in solve and "indptr" not in solve and "_host_reference" not in solve, solve
     linear = source[source.index("class PreparedHDivLinear"):source.index("_LINEAR_PRECONDITIONERS = (")]
     assert "_ResidentMass.from_flat_tables(" in linear and "_fe_forms(" not in linear and "indptr" not in linear, linear

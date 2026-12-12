@@ -7,7 +7,7 @@ from radia.vim import (
     ParallelSlabExactResponse,
     RefineParallelSlabReduced,
     SlabSurfaceModel,
-    solve_parallel_slab_reduced,
+    SolveParallelSlabReduced,
 )
 
 
@@ -21,7 +21,7 @@ SLAB = ConductiveSlab(
 
 @pytest.mark.parametrize("frequency_hz", [100.0, 1.0e4, 1.0e6])
 def test_parallel_slab_p1_converges_to_closed_form(frequency_hz):
-    result = solve_parallel_slab_reduced(SLAB, frequency_hz, elements=128)
+    result = SolveParallelSlabReduced(SLAB, frequency_hz, elements=128)
     expected = ParallelSlabExactResponse(SLAB, frequency_hz)
     relative_error = abs(result["effective_relative_permeability"] - expected) / abs(expected)
     assert relative_error < 0.012
@@ -65,14 +65,14 @@ def test_conductive_slab_rejects_invalid_physical_contract(kwargs):
 
 def test_reduced_solve_rejects_nonphysical_frequency_and_bad_mesh():
     with pytest.raises(ValueError, match="frequency_hz"):
-        solve_parallel_slab_reduced(SLAB, 0.0)
+        SolveParallelSlabReduced(SLAB, 0.0)
     with pytest.raises(ValueError, match="elements"):
-        solve_parallel_slab_reduced(SLAB, 100.0, elements=1)
+        SolveParallelSlabReduced(SLAB, 100.0, elements=1)
 
 
 def test_two_element_mesh_accumulates_both_boundary_contributions():
     frequency_hz = 100.0
-    result = solve_parallel_slab_reduced(SLAB, frequency_hz, elements=2)
+    result = SolveParallelSlabReduced(SLAB, frequency_hz, elements=2)
     omega = 2.0 * math.pi * frequency_hz
     gamma_squared = (
         1.0j

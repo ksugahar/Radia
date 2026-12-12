@@ -242,10 +242,10 @@ def test_a_two_cell_sector_reproduces_the_ring(meshes, request, prepared, cuda, 
     source = _applied()
     with prepared.PreparedHDivLinear(meshes["ring2"], **kw) as device:
         ring = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
-        ring_mean, ring_field, ring_dofs = _mean_tangential(device, ring["x"]), device.field(ring["x"], probes, algorithm="direct")["field"], device.dofs
+        ring_mean, ring_field, ring_dofs = _mean_tangential(device, ring["x"]), device.Field(ring["x"], probes, algorithm="direct")["field"], device.dofs
     with prepared.PreparedHDivLinear(meshes["sector2"], image_cyclic=8, cyclic_periodic_boundaries=SEAM, **kw) as device:
         sector = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
-        sector_mean, sector_field, sector_dofs = _mean_tangential(device, sector["x"]), device.field(sector["x"], probes, algorithm="direct")["field"], device.dofs
+        sector_mean, sector_field, sector_dofs = _mean_tangential(device, sector["x"]), device.Field(sector["x"], probes, algorithm="direct")["field"], device.dofs
     with prepared.PreparedHDivLinear(meshes["sector2"], **kw) as device:
         lone = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         lone_mean = _mean_tangential(device, lone["x"])

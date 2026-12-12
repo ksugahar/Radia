@@ -9,7 +9,7 @@ operator is uploaded.
 """
 from __future__ import annotations
 
-__all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "prepare_hdiv_device_setup"]
+__all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "PrepareHDivDeviceSetup"]
 
 import base64
 from importlib import metadata
@@ -160,7 +160,7 @@ class PreparedHDivNonlinear:
                 **setup["charge_gram"], dofs=self.dofs, backend="gpu")
             self.assembly = _checked_device_assembly(self._operator.assembly(), setup["charge_gram"])
         except BaseException:
-            self.close()
+            self.Close()
             raise
 
     def PrepareExcitation(self, applied_field):
@@ -228,7 +228,7 @@ class PreparedHDivNonlinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def field(self, x, points, *, algorithm="multipole"):
+    def Field(self, x, points, *, algorithm="multipole"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
         Use ``algorithm="direct"`` for the exact rule. The charges
@@ -245,7 +245,7 @@ class PreparedHDivNonlinear:
                                  % (state.shape, probes.shape))
             return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
 
-    def stats(self):
+    def GetStatistics(self):
         with self._lock:
             return dict(closed=self._closed, backend="gpu", dofs=getattr(self, "dofs", None),
                 family=getattr(self, "family", None), gram_route=_gram_route(getattr(self, "family", None)),
@@ -258,7 +258,7 @@ class PreparedHDivNonlinear:
                 operator=self._operator.stats() if self._operator is not None else None,
                 material=self._material.stats() if self._material is not None else None)
 
-    def close(self):
+    def Close(self):
         with self._lock:
             try:
                 if self._material is not None:
@@ -272,7 +272,7 @@ class PreparedHDivNonlinear:
         return self
 
     def __exit__(self, *_):
-        self.close()
+        self.Close()
 
 
 class PreparedHDivLinear:
@@ -331,7 +331,7 @@ class PreparedHDivLinear:
                     **setup["charge_gram"], dofs=self.dofs, backend="gpu")
                 self.assembly = _checked_device_assembly(self._operator.assembly(), setup["charge_gram"])
             except BaseException:
-                self.close()
+                self.Close()
                 raise
 
     def Solve(self, applied_field, inv_chi, *, tolerance=1e-10, max_iterations=1000,
@@ -360,7 +360,7 @@ class PreparedHDivLinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def field(self, x, points, *, algorithm="multipole"):
+    def Field(self, x, points, *, algorithm="multipole"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
         Use ``algorithm="direct"`` for the exact rule. The charges
@@ -377,7 +377,7 @@ class PreparedHDivLinear:
                                  % (state.shape, probes.shape))
             return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
 
-    def stats(self):
+    def GetStatistics(self):
         with self._lock:
             return dict(closed=self._closed, backend="gpu", dofs=getattr(self, "dofs", None),
                 family=self.family, gram_route=_gram_route(self.family), gram_compression=self.gram_compression,
@@ -387,7 +387,7 @@ class PreparedHDivLinear:
                 operator=self._operator.stats() if self._operator is not None else None,
                 mass=self._mass.stats() if self._mass is not None else None)
 
-    def close(self):
+    def Close(self):
         with self._lock:
             try:
                 if self._mass is not None:
@@ -401,7 +401,7 @@ class PreparedHDivLinear:
         return self
 
     def __exit__(self, *_):
-        self.close()
+        self.Close()
 
 
 _LINEAR_PRECONDITIONERS = ("mass-diagonal", "mass-cholesky", "mass-polynomial", "mass-polynomial-graph",
@@ -1426,7 +1426,7 @@ def _checked_material_assembly(assembly, tables, *, mass=False):
     return assembly
 
 
-def prepare_hdiv_device_setup(mesh_path, *, backend, label_contract, mesh_check_receipt,
+def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_receipt,
                               mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None,
                               gram_compression="aca", curve_order=1):
     """Return the owned primitive device-construction payload of a checked mesh.

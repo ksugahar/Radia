@@ -31,7 +31,7 @@ from .accelerator_taylor_topopt import (
 from .topology_optimization import (
     GrowthTopologyReport,
     HDivMMMGenerationResult,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
     NGSolveGrowthTopology,
 )
 
@@ -403,7 +403,7 @@ def OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         raise TypeError(
             "generation_options cannot override the FFAG Taylor contract: "
             + ", ".join(sorted(overlap)))
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
         response_matrix=np.ascontiguousarray(response_matrix),
         active_elements=active_elements,

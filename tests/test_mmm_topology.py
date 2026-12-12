@@ -77,7 +77,7 @@ def test_two_stage_facade_runs_lego_before_shape_and_checks_final_bands(
         calls.append(("gettrafo", observed, options))
         return shape
 
-    monkeypatch.setattr(mmm, "grow_hdiv_mmm_by_superposition", fake_lego)
+    monkeypatch.setattr(mmm, "GrowHDivMMMBySuperposition", fake_lego)
     monkeypatch.setattr(mmm, "OptimizeTopologyPreservingShape", fake_shape)
     result = mmm.OptimizeMMMTopology(
         lego_options={"marker": 17},
@@ -110,7 +110,7 @@ def test_two_stage_facade_does_not_claim_acceptance_without_band_checker(
     state = _shape_state()
     shape = TopologyPreservingShapeResult(state, (), True)
     monkeypatch.setattr(
-        mmm, "grow_hdiv_mmm_by_superposition", lambda **kwargs: generation)
+        mmm, "GrowHDivMMMBySuperposition", lambda **kwargs: generation)
     monkeypatch.setattr(
         mmm, "OptimizeTopologyPreservingShape",
         lambda initial, **kwargs: shape)
@@ -143,9 +143,9 @@ def test_two_stage_facade_rejects_sculpt_core_policy_and_reserved_overrides():
     with pytest.raises(TypeError, match="cannot override"):
         generation = _generation()
         state = _shape_state()
-        original = mmm.grow_hdiv_mmm_by_superposition
+        original = mmm.GrowHDivMMMBySuperposition
         try:
-            mmm.grow_hdiv_mmm_by_superposition = lambda **kwargs: generation
+            mmm.GrowHDivMMMBySuperposition = lambda **kwargs: generation
             mmm.OptimizeMMMTopology(
                 lego_options={},
                 build_shape_state=lambda observed: state,
@@ -157,4 +157,4 @@ def test_two_stage_facade_rejects_sculpt_core_policy_and_reserved_overrides():
                 shape_options={"move_limit": 0.2},
             )
         finally:
-            mmm.grow_hdiv_mmm_by_superposition = original
+            mmm.GrowHDivMMMBySuperposition = original

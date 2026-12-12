@@ -11,7 +11,7 @@ import ngsolve as ng
 from radia.planar_materials import (
     PerRegionChi as _region_chi_for,
     PerRegionLaw as _per_region_law_mats,
-    region_ids as _region_ids,
+    RegionIdentifiers as _region_ids,
 )
 
 
@@ -52,7 +52,7 @@ def _eval_Hext(H_ext, centroids, mesh):
     return out
 
 
-def M_avg(M, areas):
+def AverageMagnetization(M, areas):
     """Area-weighted average of per-element planar magnetization."""
     w = areas / areas.sum()
     return np.array([float(w @ M[:, 0]), float(w @ M[:, 1])])
@@ -100,6 +100,6 @@ def PerRegionLaw(mesh, bh_dict):
 
 
 # Private compatibility names for modules that share these helpers internally.
-_M_avg = M_avg
+_M_avg = AverageMagnetization
 _per_region_chi = PerRegionChi
 _per_region_law = PerRegionLaw

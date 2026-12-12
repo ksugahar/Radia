@@ -75,7 +75,7 @@ def test_solve_reuses_native_owner_and_close_releases_after_error():
     with pytest.raises(ValueError, match="three finite"):
         owner.Solve([float("nan"), 0, 0])
     with pytest.raises(RuntimeError, match="material close failure"):
-        owner.close()
+        owner.Close()
     assert calls[-2:] == ["material_closed", "operator_closed"]
     with pytest.raises(RuntimeError, match="closed"):
         owner.Solve([0, 0, 0])

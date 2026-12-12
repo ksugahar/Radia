@@ -25,7 +25,7 @@ import numpy as np
 import ngsolve as ng
 
 from radia.planar_charges import _charge_field, _gauss01
-from radia.planar_materials import region_ids, _check_regions
+from radia.planar_materials import RegionIdentifiers, _check_regions
 from radia.planar_geometry import _extract_geometry, _element_materials, _pm_hard_M
 
 from radia import MU0 as _MU0
@@ -83,7 +83,7 @@ def _X_from_mats(mats, material):
         return np.tile(material.tensor, (len(mats), 1, 1))
     _check_regions(mats, material, "material")
     tensors = np.empty((len(mats), 2, 2))
-    for name, ids in region_ids(mats).items():
+    for name, ids in RegionIdentifiers(mats).items():
         tensors[ids] = material[name].tensor
     return tensors
 

@@ -62,6 +62,6 @@ def _solve_hysteresis_demag(mesh, play, H_ext_seq, ngauss=6, newton_tol=1e-10, n
     for i, Hext in enumerate(H_ext_seq):
         H0 = np.full(n, float(Hext))
         M = _newton(play, Nxx, H0, p, M, newton_tol, newton_maxit)
-        p = play.advance(H0 + Nxx @ M, p)                        # commit the play state at this step
+        p = play.Advance(H0 + Nxx @ M, p)                        # commit the play state at this step
         M_avg[i] = w @ M
     return {"H_ext": np.asarray(H_ext_seq, float), "M_avg": M_avg, "M": M, "n_el": n, "ndof": n}

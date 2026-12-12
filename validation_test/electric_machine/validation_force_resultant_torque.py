@@ -45,7 +45,7 @@ def _assert_close(actual: float, expected: float, *, rtol: float = 1.0e-12, atol
 
 
 def build_summary() -> dict:
-    couple = force_moment_resultant_summary(
+    Couple = force_moment_resultant_summary(
         [(RADIUS_M, 0.0), (-RADIUS_M, 0.0)],
         [(0.0, FORCE_N), (0.0, -FORCE_N)],
     )
@@ -63,15 +63,15 @@ def build_summary() -> dict:
     expected_single = -2.0 * RADIUS_M * FORCE_N
     checks = {
         "expected_couple_torque": expected_couple,
-        "couple_total_force": couple["total_force"],
-        "couple_total_moment": couple["total_moment"],
-        "couple_torque_abs_error": abs(couple["total_moment"] - expected_couple),
+        "couple_total_force": Couple["total_force"],
+        "couple_total_moment": Couple["total_moment"],
+        "couple_torque_abs_error": abs(Couple["total_moment"] - expected_couple),
         "shifted_pivot_torque_abs_error": abs(shifted_pivot["total_moment"] - expected_couple),
         "single_3d_total_moment": single_3d["total_moment"],
         "single_3d_mz_abs_error": abs(single_3d["total_moment"][2] - expected_single),
     }
 
-    _assert_close(couple["total_force_magnitude"], 0.0)
+    _assert_close(Couple["total_force_magnitude"], 0.0)
     _assert_close(checks["couple_torque_abs_error"], 0.0)
     _assert_close(checks["shifted_pivot_torque_abs_error"], 0.0)
     _assert_close(checks["single_3d_mz_abs_error"], 0.0)
@@ -85,7 +85,7 @@ def build_summary() -> dict:
             "force_N": FORCE_N,
         },
         "cases": {
-            "two_dimensional_force_couple": couple,
+            "two_dimensional_force_couple": Couple,
             "shifted_pivot_force_couple": shifted_pivot,
             "single_three_dimensional_force": single_3d,
         },

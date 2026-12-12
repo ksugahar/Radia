@@ -103,7 +103,7 @@ def test_measured_field_topology_objective_never_reconstructs_off_plane(
         return generation
 
     topology = object()
-    monkeypatch.setattr(magnet_topopt, "grow_hdiv_mmm_by_superposition", fake_grow)
+    monkeypatch.setattr(magnet_topopt, "GrowHDivMMMBySuperposition", fake_grow)
     monkeypatch.setattr(
         magnet_topopt, "NGSolveGrowthTopology", lambda mesh, active: topology
     )

@@ -65,7 +65,7 @@ from radia.mixed_omega_newton import (  # noqa: E402
     MixedOmegaNewtonNotConverged)
 from radia.vector_potential_solver import (  # noqa: E402
     _build_nu_of_b_interpolator,
-    direct_inverse_type,
+    DirectInverseType,
 )
 from radia.p1_newton import (  # noqa: E402
     ElementCurl,
@@ -519,7 +519,7 @@ class ReducedAP1Box:
         else:
             t0 = time.perf_counter()
             with ng.TaskManager():
-                inverse = matrix.Inverse(self.fes.FreeDofs(), inverse=direct_inverse_type())
+                inverse = matrix.Inverse(self.fes.FreeDofs(), inverse=DirectInverseType())
                 solution_vec.data = inverse * rhs
                 residual = rhs.CreateVector()
                 residual.data = rhs - matrix * solution_vec
@@ -911,7 +911,7 @@ class ReducedAP1Box:
                 "ams": "AMS(compiled, sparsesolv)+CG to a true relative residual, warm-started",
                 "iccg": f"shifted IC(0) CG (compiled, sparsesolv, shift {self.ic_shift}, ABMC) "
                         "to a true relative residual, warm-started",
-                "direct": direct_inverse_type(),
+                "direct": DirectInverseType(),
             }[self.linear_solver],
             "cg_relative_tolerance": self.cg_tolerance if self.linear_solver != "direct" else None,
             "cg_check_interval": self.cg_check_interval,

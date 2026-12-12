@@ -32,7 +32,7 @@ def test_sparsecholesky_solves_well_conditioned_and_gauged_systems(mass):
     fes, a, f = _small_curl_curl_system(mass)
     solution, residual = f.vec.CreateVector(), f.vec.CreateVector()
     with ng.TaskManager():
-        solution.data = a.mat.Inverse(fes.FreeDofs(), inverse=vps.direct_inverse_type()) * f.vec
+        solution.data = a.mat.Inverse(fes.FreeDofs(), inverse=vps.DirectInverseType()) * f.vec
         residual.data = f.vec - a.mat * solution
     assert residual.Norm() / f.vec.Norm() <= vps.LINEAR_RELATIVE_RESIDUAL_LIMIT
 
@@ -40,7 +40,7 @@ def test_sparsecholesky_solves_well_conditioned_and_gauged_systems(mass):
 def test_direct_selector_has_no_pardiso_fallback(monkeypatch):
     import sys
     monkeypatch.setitem(sys.modules, "ngsolve.solvers.mkl_pardiso", None)
-    assert vps.direct_inverse_type() == "sparsecholesky"
-    assert vps.direct_inverse_type("sparsecholesky") == "sparsecholesky"
+    assert vps.DirectInverseType() == "sparsecholesky"
+    assert vps.DirectInverseType("sparsecholesky") == "sparsecholesky"
     with pytest.raises(ValueError):
-        vps.direct_inverse_type("pardiso")
+        vps.DirectInverseType("pardiso")

@@ -241,7 +241,7 @@ def test_linear_solve_matches_the_explicit_copies(meshes, request, prepared, cud
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, **_RECEIPT, **images) as device:
         solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
         means = _device_means(device, solved["x"])
-        rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.stats()["assembly"]["transfer_ledger"]}
+        rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.GetStatistics()["assembly"]["transfer_ledger"]}
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, mu_r=500.0)
     relative = np.linalg.norm(means - reference)/np.linalg.norm(reference)
     request.node.user_properties += [("solve_relative", float(relative)), ("reference_spread", spread), ("iterations", int(solved["iterations"]))]
@@ -343,4 +343,4 @@ def test_a_compressed_trace_a_periodic_sector_and_a_field_request_refuse(meshes,
         prepared._DeviceImages(None, 6, False, ("periodic_min", "periodic_max")).checked_terms(None, 1, prepared._MIXED)
     with prepared.PreparedHDivLinear(meshes["gap"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image="-x") as device:
         with pytest.raises(ValueError, match="no route"):
-            device.field(np.zeros(device.dofs), np.array([[0.05, 0.0, 0.0]]))
+            device.Field(np.zeros(device.dofs), np.array([[0.05, 0.0, 0.0]]))

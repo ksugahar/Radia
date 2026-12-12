@@ -31,8 +31,8 @@ def selector(order):
 
 def test_explicit_sparsecholesky_does_not_register_pardiso(monkeypatch):
     monkeypatch.setitem(sys.modules, "ngsolve.solvers.mkl_pardiso", None)
-    assert MODULE.direct_inverse_type("sparsecholesky") == "sparsecholesky"
-    assert MODULE.direct_inverse_type() == "sparsecholesky"
+    assert MODULE.DirectInverseType("sparsecholesky") == "sparsecholesky"
+    assert MODULE.DirectInverseType() == "sparsecholesky"
     value = selector(2)
     value._kelvin_region = "kelvin"
     assert value._select_solver(1_000_000, "sparsecholesky") == "sparsecholesky"

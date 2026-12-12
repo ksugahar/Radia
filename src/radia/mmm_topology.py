@@ -4,7 +4,7 @@
 
 1. whole-element iron generation/removal proposed by ACA--QR--TSVD and
    accepted only after the exact Schur/full HDiv-MMM checks owned by
-   :func:`radia.topology_optimization.grow_hdiv_mmm_by_superposition`;
+   :func:`radia.topology_optimization.GrowHDivMMMBySuperposition`;
 2. topology-preserving NGSolve ``GetTrafo`` deformation with a complete
    physical re-solve for every accepted trial.
 
@@ -28,7 +28,7 @@ from .sheet_metal_optimization import (
 )
 from .topology_optimization import (
     HDivMMMGenerationResult,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
 )
 
 
@@ -106,7 +106,7 @@ def OptimizeMMMTopology(
     if not isinstance(shape_options, Mapping):
         raise TypeError("shape_options must be a mapping")
 
-    generation = grow_hdiv_mmm_by_superposition(**dict(lego_options))
+    generation = GrowHDivMMMBySuperposition(**dict(lego_options))
     if not isinstance(generation, HDivMMMGenerationResult):
         raise RuntimeError(
             "the Lego stage did not return an HDivMMMGenerationResult")

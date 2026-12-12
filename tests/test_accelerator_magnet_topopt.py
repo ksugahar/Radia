@@ -55,7 +55,7 @@ def test_material_map_acceptance_uses_calibrated_incident_field(monkeypatch, orb
         return magnet.HDivMMMGenerationResult(
             np.ones(2, dtype=bool), state.copy(), raw.copy(), (), True, scale)
 
-    monkeypatch.setattr(magnet, "grow_hdiv_mmm_by_superposition", material_kernel)
+    monkeypatch.setattr(magnet, "GrowHDivMMMBySuperposition", material_kernel)
     monkeypatch.setattr(magnet, "NGSolveGrowthTopology", lambda *args: SimpleNamespace(valid=True))
     kwargs = dict(
         transfer_matrix_band=1e-9, bend_field_band=1e-9,

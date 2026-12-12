@@ -32,7 +32,7 @@ def test_mcp_reuse_failure_evidence_and_release(tmp_path, monkeypatch, fail, tab
             return cls(*args, **kwargs)
         def __enter__(self): return self
         def __exit__(self, *_): events.append("close")
-        def stats(self): return dict(closed=True)
+        def GetStatistics(self): return dict(closed=True)
         def Solve(self, field, **kwargs):
             events.append("solve")
             if fail and events.count("solve") == 2:

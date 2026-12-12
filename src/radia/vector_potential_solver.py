@@ -41,7 +41,7 @@ LINEAR_RELATIVE_RESIDUAL_LIMIT = 1.0e-6
 DIRECT_INVERSE_TYPE = "sparsecholesky"
 
 
-def direct_inverse_type(solver="direct"):
+def DirectInverseType(solver="direct"):
     """Resolve a direct solver request without loading another backend."""
     if solver not in ("direct", "sparsecholesky"):
         raise ValueError("direct solver must be 'direct' or 'sparsecholesky'")
@@ -703,7 +703,7 @@ class VectorPotentialSolver:
             iterations = getattr(inv, 'iterations', None)
         else:
             self._A_gf.vec.data = (
-                a.mat.Inverse(fes.FreeDofs(), inverse=direct_inverse_type(solver))
+                a.mat.Inverse(fes.FreeDofs(), inverse=DirectInverseType(solver))
                 * f.vec)
 
         solution_values = np.asarray(self._A_gf.vec.FV().NumPy())
@@ -725,7 +725,7 @@ class VectorPotentialSolver:
             )
         self._last_linear_stats = {
             'solver': solver,
-            'direct_inverse': (direct_inverse_type(solver)
+            'direct_inverse': (DirectInverseType(solver)
                                if solver not in ('ams', 'bddc') else None),
             'ndof': int(fes.ndof),
             'iterations': (int(iterations) if iterations is not None else None),
@@ -907,7 +907,7 @@ class VectorPotentialSolver:
                 w.data = inv * r
             else:
                 inv = a.mat.Inverse(fes.FreeDofs(),
-                                    inverse=direct_inverse_type(solver))
+                                    inverse=DirectInverseType(solver))
                 w.data = inv * r
                 _check_direct_solve(a.mat, fes, r, w, "vector-potential Newton step")
 
@@ -1207,7 +1207,7 @@ class VectorPotentialSolver:
                 A_gf.vec.data = inv * f.vec
             else:
                 A_gf.vec.data = a.mat.Inverse(
-                    fes.FreeDofs(), inverse=direct_inverse_type(solver)) * f.vec
+                    fes.FreeDofs(), inverse=DirectInverseType(solver)) * f.vec
 
             linear_residual = f.vec.CreateVector()
             linear_residual.data = f.vec - a.mat * A_gf.vec
@@ -1305,7 +1305,7 @@ class VectorPotentialSolver:
             'tolerance': float(tol),
             'maximum_iterations': int(maxiter),
             'maximum_linear_relative_residual': maximum_linear_relative_residual,
-            'direct_inverse': (direct_inverse_type(solver)
+            'direct_inverse': (DirectInverseType(solver)
                                if solver in ('direct', 'sparsecholesky') else None),
             'solver': solver,
             'physical_gauge_epsilon': physical_eps,
@@ -1484,7 +1484,7 @@ class VectorPotentialSolver:
                 A_gf.vec.data = inv * f.vec
             else:
                 A_gf.vec.data = a.mat.Inverse(
-                    fes.FreeDofs(), inverse=direct_inverse_type(solver_type)) * f.vec
+                    fes.FreeDofs(), inverse=DirectInverseType(solver_type)) * f.vec
                 _check_direct_solve(a.mat, fes, f.vec, A_gf.vec, "hysteresis Picard solve")
 
             # B = B_s + curl(A_r) at centroids

@@ -71,7 +71,7 @@ def LawFromTable(bh_table):
 
 # ---- per-region (multi-grade) laws over an element-materials list --------------------------------
 
-def region_ids(mats):
+def RegionIdentifiers(mats):
     """{material_name: int-array of element indices} preserving first-seen order."""
     d = {}
     for i, m in enumerate(mats):
@@ -91,7 +91,7 @@ def PerRegionChi(mats, mu_r_dict):
     """Per-element chi from a {region: mu_r} dict (multi-grade linear soft iron)."""
     _check_regions(mats, mu_r_dict, "mu_r")
     chi = np.empty(len(mats))
-    for name, ids in region_ids(mats).items():
+    for name, ids in RegionIdentifiers(mats).items():
         mr = mu_r_dict[name]
         if not mr > 1.0:
             raise ValueError("planar_materials: mu_r[%r] must be > 1 (got %r)" % (name, mr))
@@ -103,7 +103,7 @@ def PerRegionLaw(mats, bh_dict):
     """Per-element (M_of_h, chi_sec, chi0_e) from a {region: [[H,B],...]} dict (multi-grade nonlinear).
     M_of_h / chi_sec take a per-element h array and dispatch region-by-region."""
     _check_regions(mats, bh_dict, "bh_table")
-    rid = region_ids(mats)
+    rid = RegionIdentifiers(mats)
     law = {name: LawFromTable(bh_dict[name]) for name in rid}
     chi0_e = np.empty(len(mats))
     for name, ids in rid.items():
@@ -138,7 +138,7 @@ class PrandtlIshlinskiiMaterial:
     reusable/immutable.  eta=0 (all thresholds) reduces to the linear anhysteretic chi = sum w_k.
 
         play = PrandtlIshlinskiiMaterial(eta=[0.1,0.3,0.6], w=[3,2,1])
-        p = play.FreshState(n);  M = play.M(H, p);  chi = play.ChiIncident(H, p);  p = play.advance(H, p)
+        p = play.FreshState(n);  M = play.M(H, p);  chi = play.ChiIncident(H, p);  p = play.Advance(H, p)
     """
     def __init__(self, eta, w):
         self.eta = np.asarray(eta, float)
@@ -167,7 +167,7 @@ class PrandtlIshlinskiiMaterial:
         H = np.asarray(H, float)
         return (np.abs(H[:, None] - p) > self.eta[None, :]) @ self.w
 
-    def advance(self, H, p):
+    def Advance(self, H, p):
         """Return the committed play state after applying field H (n,)."""
         return self._trial(H, p)
 
