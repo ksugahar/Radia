@@ -1200,11 +1200,12 @@ Knowledge from official Coreform support interactions and vendor guidance.
 ## Pressure Boundary Condition Bug
 
 **CRITICAL**: Pressure boundary conditions on Curves do NOT export correctly
-through Cubit's solver-deck exporters. This is a known bug (reported to Coreform developer as of 2021).
+to Nastran format. This is a known bug (reported to Coreform developer as of 2021).
 
 ```python
 # CORRECT: Pressure on Surface
 cubit.cmd('create pressure name "load" on surface 1 magnitude 998')
+# -> Exports as PLOAD4 card in Nastran
 
 # WRONG: Pressure on Curve (bug - does not export correctly)
 cubit.cmd('create pressure name "load" on curve 5 magnitude 998')
@@ -1212,9 +1213,9 @@ cubit.cmd('create pressure name "load" on curve 5 magnitude 998')
 
 **Workaround**: Always apply pressure BCs to surfaces, not curves.
 
-## Node Numbering in Solver-Deck Export
+## Node Numbering in Nastran Export
 
-Node ordering in solver-deck export is NOT ascending by default:
+Node ordering in Nastran export is NOT ascending by default:
 - Elements are written in ascending order
 - Each element's node IDs are assigned starting from the block's start_id
 - Use `renumber` to get clean sequential numbering:
@@ -1260,7 +1261,7 @@ compress       # renumber all entity IDs to be sequential
 
 - `uniqueids` ensures no duplicate IDs
 - Element ordering follows block assignment order, not spatial order
-- For clean exports, renumber before a solver-deck export
+- For clean exports, renumber before `export nastran`
 """
 
 FORUM_MESH_COPY = """
