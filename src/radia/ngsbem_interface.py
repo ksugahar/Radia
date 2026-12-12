@@ -9,7 +9,7 @@ into topology_dict format consumed by PEECCircuitSolver.
 Architecture:
     NGBEMPEECSolver.assemble() -> L, P, M_LS, R
                 |
-        NGBEMBridge.to_topology_dict()
+        NGBEMBridge.ToTopologyDictionary()
                 |
         PEECCircuitSolver(topology_dict)
                 |
@@ -46,15 +46,15 @@ Usage:
 
     # Option 1: Direct bridge to PEEC
     bridge = NGBEMBridge(solver, port_spec=([0,0,0], [0.1,0,0]))
-    topo = bridge.to_topology_dict()
+    topo = bridge.ToTopologyDictionary()
 
     # Option 2: Loop-Star decomposition
     ls = LoopStarTransform(mesh)
-    L_LS = ls.transform_matrix(solver.L)
-    L_LL, L_LS_block, L_SL, L_SS = ls.extract_blocks(L_LS)
+    L_LS = ls.TransformMatrix(solver.L)
+    L_LL, L_LS_block, L_SL, L_SS = ls.ExtractBlocks(L_LS)
 
     # Decompose BEM solution into eddy current + charge components
-    J_loop, J_star, alpha_loop, alpha_star = ls.decompose_current(J_edge)
+    J_loop, J_star, alpha_loop, alpha_star = ls.DecomposeCurrent(J_edge)
 
 Part of Radia project
 """
@@ -155,11 +155,11 @@ class LoopStarTransform:
         ls = LoopStarTransform(mesh)
 
         # Transform BEM matrix to Loop-Star basis
-        L_LS = ls.transform_matrix(L_edge)
-        L_LL, L_LS_block, L_SL, L_SS = ls.extract_blocks(L_LS)
+        L_LS = ls.TransformMatrix(L_edge)
+        L_LL, L_LS_block, L_SL, L_SS = ls.ExtractBlocks(L_LS)
 
         # Decompose BEM solution
-        J_loop, J_star, alpha_loop, alpha_star = ls.decompose_current(J_edge)
+        J_loop, J_star, alpha_loop, alpha_star = ls.DecomposeCurrent(J_edge)
     """
 
     def __init__(self, mesh):
@@ -356,7 +356,7 @@ class LoopStarTransform:
         """Number of edge DOFs (HDivSurface order=0)."""
         return self._n_edges
 
-    def transform_matrix(self, A_edge):
+    def TransformMatrix(self, A_edge):
         """Transform BEM matrix from edge basis to Loop-Star basis.
 
         Congruence transformation: A_LS = T^T * A_edge * T
@@ -376,7 +376,7 @@ class LoopStarTransform:
                 f"n_edges={self._n_edges}")
         return self.T.T @ A_edge @ self.T
 
-    def extract_blocks(self, A_LS):
+    def ExtractBlocks(self, A_LS):
         """Extract Loop-Loop, Loop-Star, Star-Loop, Star-Star blocks.
 
         Args:
@@ -395,7 +395,7 @@ class LoopStarTransform:
         A_SS = A_LS[nL:, nL:]
         return A_LL, A_LS_block, A_SL, A_SS
 
-    def decompose_current(self, J_edge):
+    def DecomposeCurrent(self, J_edge):
         """Decompose edge-basis current into Loop and Star components.
 
         Solves: T * [alpha_loop; alpha_star] = J_edge
@@ -431,7 +431,7 @@ class LoopStarTransform:
 
         return J_loop, J_star, alpha_loop, alpha_star
 
-    def verify_orthogonality(self):
+    def VerifyOrthogonality(self):
         """Verify T_star^T * T_loop = 0 (graph-theoretic orthogonality).
 
         Returns:
@@ -440,7 +440,7 @@ class LoopStarTransform:
         product = self.T_star.T @ self.T_loop
         return np.max(np.abs(product))
 
-    def verify_divergence_free(self, M_LS):
+    def VerifyDivergenceFree(self, M_LS):
         """Verify that Loop basis functions are divergence-free.
 
         M_LS is the divergence coupling matrix from ngsbem:
@@ -473,7 +473,7 @@ class LoopStarTransform:
         print(f"  T matrix: {self.T.shape}, "
               f"invertible: {self._invertible}")
 
-        ortho = self.verify_orthogonality()
+        ortho = self.VerifyOrthogonality()
         print(f"  Orthogonality |T_star^T * T_loop|_max = {ortho:.2e}")
 
         if not self._invertible:
@@ -614,7 +614,7 @@ class NGBEMBridge:
         self._ports = [(node_pos, node_neg, 0)]
         return self._ports
 
-    def to_topology_dict(self, decompose_loop_star=False):
+    def ToTopologyDictionary(self, decompose_loop_star=False):
         """Convert ngsbem matrices to topology_dict format.
 
         This is the main entry point. Produces a dict compatible
@@ -633,7 +633,7 @@ class NGBEMBridge:
                           'loop_star_transform' with the LoopStarTransform
                           object and Loop-Star block matrices.
         """
-        mats = self.solver.get_matrices()
+        mats = self.solver.GetMatrices()
 
         if self._virtual_topo is None:
             self._build_virtual_topology()
@@ -679,18 +679,18 @@ class NGBEMBridge:
             ls = LoopStarTransform(self.mesh)
 
             # Transform L matrix to Loop-Star basis
-            L_LS = ls.transform_matrix(mats['L'])
-            L_LL, L_LS_block, L_SL, L_SS = ls.extract_blocks(L_LS)
+            L_LS = ls.TransformMatrix(mats['L'])
+            L_LL, L_LS_block, L_SL, L_SS = ls.ExtractBlocks(L_LS)
 
             # Transform R to Loop-Star basis
             R_diag = np.diag(mats['R_loop'])
-            R_LS = ls.transform_matrix(R_diag)
-            R_LL, R_LS_block, R_SL, R_SS = ls.extract_blocks(R_LS)
+            R_LS = ls.TransformMatrix(R_diag)
+            R_LL, R_LS_block, R_SL, R_SS = ls.ExtractBlocks(R_LS)
 
             # Verify divergence-free property
             div_free_error = 0.0
             if mats['M_LS'] is not None:
-                div_free_error = ls.verify_divergence_free(mats['M_LS'])
+                div_free_error = ls.VerifyDivergenceFree(mats['M_LS'])
 
             topo['loop_star'] = {
                 'transform': ls,
@@ -710,7 +710,7 @@ class NGBEMBridge:
                 'T_harmonic': ls.T_harmonic,
                 'T': ls.T,
                 'T_inv': ls.T_inv,
-                'orthogonality_error': ls.verify_orthogonality(),
+                'orthogonality_error': ls.VerifyOrthogonality(),
                 'div_free_error': div_free_error,
             }
 

@@ -39,8 +39,8 @@ def save_sols_for_case(case: str) -> None:
     if not perp.exists() or not VOL.exists():
         sys.exit(f"ERROR: need {perp} and {VOL}.")
     d = json.loads(perp.read_text(encoding="utf-8"))
-    from radia.surface_impedance import require_legacy_vertex_layout
-    require_legacy_vertex_layout(d)
+    from radia.surface_impedance import RequireLegacyVertexLayout
+    RequireLegacyVertexLayout(d)
     zr = np.asarray(d["esim_per_panel_Z_s_real"])
     zi = np.asarray(d["esim_per_panel_Z_s_imag"])
     Ht = np.asarray(d["esim_per_panel_H_t"])

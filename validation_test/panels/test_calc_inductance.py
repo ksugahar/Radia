@@ -32,7 +32,7 @@ pytest.importorskip(
 
 from ngsolve import *
 from ngsolve import TaskManager
-from radia.bem_inductance import compute_inductance_source_sink, MU_0
+from radia.bem_inductance import ComputeInductanceSourceSink, MU_0
 from radia.esim_cell_problem import ESIMFiniteSlabSolver
 
 
@@ -61,7 +61,7 @@ def coil_mesh_and_J():
     with TaskManager():
         mesh.Curve(2)
 
-        sol = compute_inductance_source_sink(mesh)
+        sol = ComputeInductanceSourceSink(mesh)
         assert 'error' not in sol
         return mesh, sol['gf_J'], sol['L']
 

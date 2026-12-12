@@ -46,14 +46,14 @@ Interior FEM for the conductor volume + exterior BEM using Maxwell SLP. No air m
 ### Usage (Scalar Hz formulation)
 
 ```python
-from radia.ngsbem_eddy import EddyCurrentFEMBEM, create_conductor_mesh
+from radia.ngsbem_eddy import EddyCurrentFEMBEM, CreateConductorMesh
 
-mesh = create_conductor_mesh(0.02, 0.02, 0.01, maxh=0.003)
+mesh = CreateConductorMesh(0.02, 0.02, 0.01, maxh=0.003)
 
 solver = EddyCurrentFEMBEM(mesh, sigma=3.7e7, mu_r=1.0, order=2)
-solver.assemble_fembem(freq=100e3, intorder=12)
+solver.AssembleFiniteElementBEM(freq=100e3, intorder=12)
 solver.solve(B_ext=[0, 0, 1.0], mode='fembem')
-P = solver.compute_loss()
+P = solver.ComputeLoss()
 ```
 
 ### Advantages
@@ -110,10 +110,10 @@ Surface-only BEM with Surface Impedance Boundary Condition. The SIBC replaces th
 ### Usage (ShieldBEMSIBC -- recommended for shielding + PEEC)
 
 ```python
-from radia.ngsbem_eddy import ShieldBEMSIBC, _biot_savart_A, create_conductor_mesh
+from radia.ngsbem_eddy import ShieldBEMSIBC, _biot_savart_A, CreateConductorMesh
 
 # Create conductor mesh (volume mesh, but BEM uses surface only)
-mesh = create_conductor_mesh(0.1, 0.1, 0.002, maxh=0.025)  # 100x100x2 mm plate
+mesh = CreateConductorMesh(0.1, 0.1, 0.002, maxh=0.025)  # 100x100x2 mm plate
 
 # Create solver
 solver = ShieldBEMSIBC(mesh, sigma=3.7e7, mu_r=1.0)
@@ -131,22 +131,22 @@ def A_inc(points):
 
 # Solve (fast -- operators already cached)
 solver.solve(freq=100e3, A_inc_func=A_inc)
-P = solver.compute_loss()
+P = solver.ComputeLoss()
 print(f"Loss: {P:.4e} W")
 
 # Fast frequency sweep
 import numpy as np
 for f in [1e3, 10e3, 100e3, 1e6]:
     solver.solve(f, A_inc_func=A_inc)
-    print(f"f={f/1e3:.0f} kHz: P={solver.compute_loss():.4e} W")
+    print(f"f={f/1e3:.0f} kHz: P={solver.ComputeLoss():.4e} W")
 ```
 
 ### Usage (EddyCurrentBEMSIBC -- scalar Hz)
 
 ```python
-from radia.ngsbem_eddy import EddyCurrentBEMSIBC, create_conductor_mesh
+from radia.ngsbem_eddy import EddyCurrentBEMSIBC, CreateConductorMesh
 
-mesh = create_conductor_mesh(0.01, 0.01, 0.005, maxh=0.003)
+mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.003)
 
 solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, mu_r=1.0, order=2)
 solver.assemble(intorder=12)  # Done once
@@ -1292,10 +1292,10 @@ Errors decrease with mesh refinement (R/3: 0.25%, R/5: 0.09%).
 ### Usage
 
 ```python
-from radia.scalar_bie_sibc import ScalarBIE_SIBC
+from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
 # 1. Create solver (assembles BEM operators once)
-solver = ScalarBIE_SIBC(mesh, order=1)
+solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
 
 # 2. Solve for given H_inc, Z_s, omega
 result = solver.solve(H_inc_cf, Zs=0.01+0.01j, omega=2*pi*1e3)
@@ -1330,7 +1330,7 @@ results = solver.frequency_sweep(H_inc_cf, freqs=[1e3, 10e3, 100e3],
 
 | File | Purpose |
 |------|---------|
-| `src/radia/scalar_bie_sibc.py` | Core solver module (ScalarBIE_SIBC class) |
+| `src/radia/scalar_bie_sibc.py` | Core solver module (ScalarBoundaryIntegralEquationSIBC class) |
 
 ---
 

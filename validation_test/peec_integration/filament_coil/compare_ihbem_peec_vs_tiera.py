@@ -49,9 +49,9 @@ from ngsolve import TaskManager
 
 from radia.coil_builder import CoilBuilder
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
-                                    compute_phi_inc_from_surface_J,
-                                    compute_phi_inc_from_filaments)
-from radia.bem_inductance import compute_inductance_source_sink
+                                    ComputePhiIncidentFromSurfaceCurrentDensity,
+                                    ComputePhiIncidentFromFilaments)
+from radia.bem_inductance import ComputeInductanceSourceSink
 
 from radia.panels.surface_mesh_extract import _extract_surface_mesh_filtered
 
@@ -105,7 +105,7 @@ def load_meshes():
 def phi_inc_from_bem(coil_mesh, wp_nodes, current):
     print("\n[BEM truth] EFIE on coil (source/sink)...")
     t0 = time.perf_counter()
-    sol = compute_inductance_source_sink(
+    sol = ComputeInductanceSourceSink(
         coil_mesh, source_label='source', sink_label='sink', fes_order=0)
     if 'error' in sol:
         raise RuntimeError(f"Coil EFIE failed: {sol['error']}")
@@ -141,7 +141,7 @@ def phi_inc_from_bem(coil_mesh, wp_nodes, current):
               f"total area {areas.sum()*1e6:.1f} mm^2")
         print("  integrating phi_inc...")
         t0 = time.perf_counter()
-        phi = compute_phi_inc_from_surface_J(
+        phi = ComputePhiIncidentFromSurfaceCurrentDensity(
             wp_nodes, centroids, areas, Jvecs, n_quad=20)
         print(f"  phi range [{phi.min():.4f}, {phi.max():.4f}] "
               f"({time.perf_counter()-t0:.1f} s)")
@@ -186,7 +186,7 @@ def phi_inc_from_tier_a(wp_nodes, paths, I_tier_a, frequency):
           f"|I_k| in [{I_mag.min():.3f}, {I_mag.max():.3f}]  "
           f"arg in [{ph.min():.1f}, {ph.max():.1f}] deg")
     t0 = time.perf_counter()
-    phi = compute_phi_inc_from_filaments(
+    phi = ComputePhiIncidentFromFilaments(
         wp_nodes, paths, I_tier_a, n_quad=20)
     print(f"  phi Re range [{phi.real.min():.4f}, {phi.real.max():.4f}], "
           f"|Im| max {np.abs(phi.imag).max():.4e} "
@@ -225,7 +225,7 @@ def phi_inc_from_peec(wp_nodes, paths, dw, dh, current, frequency):
           f"arg in [{ph.min():.1f}, {ph.max():.1f}] deg")
 
     t0 = time.perf_counter()
-    phi = compute_phi_inc_from_filaments(
+    phi = ComputePhiIncidentFromFilaments(
         wp_nodes, paths, I_peec, n_quad=20)
     print(f"  phi Re range [{phi.real.min():.4f}, {phi.real.max():.4f}], "
           f"|Im| max {np.abs(phi.imag).max():.4e} "

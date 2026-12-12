@@ -6,11 +6,11 @@ import ngsolve as ng
 import numpy as np
 import pytest
 
-from radia.bem_complete_reaction import (electric_incident_vertex_load,
+from radia.bem_complete_reaction import (ElectricIncidentVertexLoad,
     _surface_source_reaction_load, _surface_current_average_maps)
 from radia.bem_sibc_solver import (SurfacePoissonPhiInc,
     _H_from_surface_J_complex, _A_from_surface_J)
-from radia.bem_coupled_solver import extract_element_J
+from radia.bem_coupled_solver import ExtractElementCurrentDensity
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +34,8 @@ def test_average_maps_match_native_real_and_complex(surfaces):
         real, imag = ng.GridFunction(fes), ng.GridFunction(fes)
         real.vec.FV().NumPy()[:] = coefficients.real
         imag.vec.FV().NumPy()[:] = coefficients.imag
-        _, _, direct_real = extract_element_J(mesh, real)
-        _, _, direct_imag = extract_element_J(mesh, imag)
+        _, _, direct_real = ExtractElementCurrentDensity(mesh, real)
+        _, _, direct_imag = ExtractElementCurrentDensity(mesh, imag)
     direct = direct_real+1j*direct_imag
     mapped = np.stack([m @ coefficients for m in maps], axis=1)
     np.testing.assert_allclose(mapped, direct, rtol=1e-12, atol=1e-11)
@@ -59,7 +59,7 @@ def test_complete_reaction_transpose_matches_explicit_source_work(surfaces):
     source_area = area[::7]
     source_j = rng.normal(size=source_centers.shape)+1j*rng.normal(size=source_centers.shape)
     omega = 2*np.pi*50000
-    hload = electric_incident_vertex_load(poisson, z, total_h)
+    hload = ElectricIncidentVertexLoad(poisson, z, total_h)
     incident_h = _H_from_surface_J_complex(points, source_centers, source_area, source_j)
     incident_phi, _ = poisson(incident_h)
     incident_ht = -np.einsum('tkd,tk->td', poisson._g, incident_phi[tri])
@@ -83,7 +83,7 @@ def test_electric_transpose_uses_bilinear_phasor_work(surfaces):
     phi, _ = poisson(incident)
     total = rng.normal(size=(len(tri), 3))+1j*rng.normal(size=(len(tri), 3))
     z = 1e-4+2e-4j
-    load = electric_incident_vertex_load(poisson, z, total)
+    load = ElectricIncidentVertexLoad(poisson, z, total)
     projected = -np.einsum('tkd,tk->td', poisson._g, phi[tri])
     direct = np.sum(poisson._areas*z*np.einsum('td,td->t', projected, total))
     assert np.sum(incident*load) == pytest.approx(direct, rel=1e-12, abs=1e-18)
@@ -190,8 +190,8 @@ def test_uniform_field_linear_vector_potential_exact_closed_surface_work(surface
 def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_dof):
     """First coupled body state equals the corresponding fixed-coil solve."""
     from radia.bem_sibc_solver import ScalarBIESIBCSolver
-    from radia.bem_complete_reaction import solve_complete_body
-    from radia.bem_loop_extension import solve_loop_extended, A_from_filaments
+    from radia.bem_complete_reaction import SolveCompleteBody
+    from radia.bem_loop_extension import SolveLoopExtended, VectorPotentialFromFilaments
     from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
     mesh, points, tri, _ = surfaces
     angle = np.arange(48)*2*np.pi/48
@@ -204,15 +204,15 @@ def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_do
     incident_h = current*EvaluateSegmentMagneticFieldBatch(path, points)
     incident_phi, _ = poisson(incident_h, max_grad_residual=.1)
     def a_inc(x):
-        return A_from_filaments(x, [path], [current])
+        return VectorPotentialFromFilaments(x, [path], [current])
     with ng.TaskManager():
         solver = ScalarBIESIBCSolver(mesh, order=1, assemble_dense=True,
             use_intree_bem=True, intree_geom_order=1,
             intree_singular_n_q=6, intree_regular_quad_degree=7)
-        body = solve_complete_body(solver, poisson, incident_phi, impedance,
+        body = SolveCompleteBody(solver, poisson, incident_phi, impedance,
                                    omega, a_inc, loop_dof=loop_dof)
         if loop_dof:
-            weak = solve_loop_extended(solver, incident_phi, impedance, omega, a_inc)
+            weak = SolveLoopExtended(solver, incident_phi, impedance, omega, a_inc)
             np.testing.assert_allclose(body['field'], weak['H_t_tri'], rtol=1e-12, atol=1e-12)
             assert body['loop_metadata']['wp_loop_alpha'] == pytest.approx(weak['alpha'], rel=1e-12)
             weak_work = 1j*omega*weak['reaction_integral']
@@ -224,7 +224,7 @@ def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_do
             weak_work = impedance*np.sum(poisson._areas*np.einsum('td,td->t', inc_ht, weak_ht))
             weak_work += 1j*omega*np.sum(poisson._areas*np.einsum(
                 'td,td->t', np.cross(poisson._n_hat, weak_ht), a_inc(points[tri].mean(axis=1))))
-        load = electric_incident_vertex_load(poisson, impedance, body['field'])
+        load = ElectricIncidentVertexLoad(poisson, impedance, body['field'])
         strong_work = np.sum(incident_h*load)+1j*omega*np.sum(
             poisson._areas*np.einsum('td,td->t', body['current'], a_inc(points[tri].mean(axis=1))))
         assert strong_work == pytest.approx(weak_work, rel=1e-12, abs=1e-18)
@@ -234,7 +234,7 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
     """Capture the actual first response callback, before any coil update."""
     from radia import bem_complete_reaction as reaction
     from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
-    from radia.bem_loop_extension import solve_loop_extended, A_from_filaments
+    from radia.bem_loop_extension import SolveLoopExtended, VectorPotentialFromFilaments
     from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
     mesh, points, tri, _ = surfaces
     angle = np.arange(48)*2*np.pi/48
@@ -258,8 +258,8 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
         current = captured['current'][0]
         poisson = solver._phi_poisson
         phi, _ = poisson(current*EvaluateSegmentMagneticFieldBatch(path, points), max_grad_residual=.1)
-        weak = solve_loop_extended(solver.wp_solver, phi, z, omega,
-            lambda x: A_from_filaments(x, [path], [current]))
+        weak = SolveLoopExtended(solver.wp_solver, phi, z, omega,
+            lambda x: VectorPotentialFromFilaments(x, [path], [current]))
     assert current*captured['state']['emf'][0] == pytest.approx(
         1j*omega*weak['reaction_integral'], rel=1e-12, abs=1e-18)
     np.testing.assert_allclose(captured['state']['body']['field'], weak['H_t_tri'],

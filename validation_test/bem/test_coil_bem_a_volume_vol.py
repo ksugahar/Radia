@@ -6,7 +6,7 @@ volume mesh (with internal tetrahedra in addition to the boundary
 triangles).
 
 Before 2026-05-12 (Keiko historical_cpu_worker report): _build_bema_coil_mesh returned
-the loaded volume mesh as-is, and compute_inductance_source_sink fed
+the loaded volume mesh as-is, and ComputeInductanceSourceSink fed
 it to HDivSurface(order=0) + LaplaceSL.  The saddle-point K matrix
 gained extra null modes that the D[:-1, :] deflation could not
 remove, and scipy.linalg.solve raised "A singular matrix detected:
@@ -14,10 +14,10 @@ slice(s) [0] are singular."
 
 Fix (2026-05-12): _build_bema_coil_mesh extracted a surface-only mesh via
 _extract_surface_mesh_filtered before returning, restoring the
-pure-surface assumption that compute_inductance_source_sink was
+pure-surface assumption that ComputeInductanceSourceSink was
 designed for.
 
-Superseded (2026-09-21): the extraction is gone.  compute_inductance_source_sink
+Superseded (2026-09-21): the extraction is gone.  ComputeInductanceSourceSink
 wraps HDivSurface in ngsolve.Compress, which removes the unused interior-edge
 DOFs that produced the null modes, so the volume mesh is consumed directly and
 its export-time curving order reaches the solve (the extraction had discarded
@@ -81,7 +81,7 @@ def test_bem_a_inductance_from_volume_vol(gapped_torus_vol):
 
     Drives the panel-side entry point _solve_coil_bem_a so that the
     volume → surface extraction in _build_bema_coil_mesh is exercised
-    (NOT compute_inductance_source_sink directly).  This is the same
+    (NOT ComputeInductanceSourceSink directly).  This is the same
     code path the IH panel takes from the Run button.
     """
     if not _have_ngsbem():
@@ -120,7 +120,7 @@ def test_bem_a_inductance_from_volume_vol(gapped_torus_vol):
     lo, hi = PEEC_BAND_NH
     assert lo <= L_nH <= hi, (
         f"BEM-A on volume .vol: L = {L_nH:.3f} nH outside PEEC band "
-        f"[{lo}, {hi}].  Regression: did compute_inductance_source_sink "
+        f"[{lo}, {hi}].  Regression: did ComputeInductanceSourceSink "
         f"stop wrapping HDivSurface in Compress (interior-edge null modes "
         f"back in the saddle)?")
     # Residual at machine precision after dense LU.

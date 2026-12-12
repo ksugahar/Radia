@@ -234,7 +234,7 @@ def test_orthogonality():
     mesh = create_test_plate_mesh(nx=4, ny=3)
     ls = LoopStarTransform(mesh)
 
-    ortho_error = ls.verify_orthogonality()
+    ortho_error = ls.VerifyOrthogonality()
     print(f"  |T_star^T * T_loop|_max = {ortho_error:.2e}")
 
     if ortho_error < 1e-14:
@@ -304,7 +304,7 @@ def test_decomposition_recovery():
     np.random.seed(42)
     J_edge = np.random.randn(ls.n_edge)
 
-    J_loop, J_star, alpha_loop, alpha_star = ls.decompose_current(J_edge)
+    J_loop, J_star, alpha_loop, alpha_star = ls.DecomposeCurrent(J_edge)
 
     # Check recovery
     J_recovered = J_loop + J_star
@@ -360,7 +360,7 @@ def test_symmetry_preservation():
     A_sym = A_rand + A_rand.T  # Symmetric matrix
 
     # Transform to Loop-Star
-    A_LS = ls.transform_matrix(A_sym)
+    A_LS = ls.TransformMatrix(A_sym)
 
     # Check symmetry of A_LS
     asym = np.max(np.abs(A_LS - A_LS.T))
@@ -376,7 +376,7 @@ def test_symmetry_preservation():
                f"relative asymmetry = {asym_rel:.2e}")
 
     # Extract blocks
-    A_LL, A_LS_block, A_SL, A_SS = ls.extract_blocks(A_LS)
+    A_LL, A_LS_block, A_SL, A_SS = ls.ExtractBlocks(A_LS)
 
     # LL and SS blocks should be symmetric
     ll_asym = np.max(np.abs(A_LL - A_LL.T))
@@ -425,7 +425,7 @@ def test_divergence_free():
     ls = LoopStarTransform(mesh)
 
     # M_LS * T_loop should be ~0 (loops are divergence-free)
-    div_error = ls.verify_divergence_free(solver.M_LS)
+    div_error = ls.VerifyDivergenceFree(solver.M_LS)
     print(f"  |M_LS * T_loop|_max = {div_error:.2e}")
 
     if div_error < 1e-10:
@@ -470,8 +470,8 @@ def test_l_matrix_blocks():
     ls = LoopStarTransform(mesh)
 
     # Transform L to Loop-Star basis
-    L_LS = ls.transform_matrix(solver.L)
-    L_LL, L_LS_block, L_SL, L_SS = ls.extract_blocks(L_LS)
+    L_LS = ls.TransformMatrix(solver.L)
+    L_LL, L_LS_block, L_SL, L_SS = ls.ExtractBlocks(L_LS)
 
     print(f"  L_edge: {solver.L.shape}")
     print(f"  L_LL (loop inductance): {L_LL.shape}")
@@ -538,7 +538,7 @@ def test_bridge_loop_star():
     solver.assemble()
 
     bridge = NGBEMBridge(solver, port_spec='auto')
-    topo = bridge.to_topology_dict(decompose_loop_star=True)
+    topo = bridge.ToTopologyDictionary(decompose_loop_star=True)
 
     # Check loop_star dict exists
     if 'loop_star' not in topo:

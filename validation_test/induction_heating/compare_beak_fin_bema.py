@@ -105,8 +105,8 @@ def solve_bema(step_path: Path, *, frequency: float, maxh: float,
     from ngsolve import BND, Mesh, TaskManager
 
     from radia.bem.coil_inductance_ngsolve import (
-        compute_centroids_areas_J,
-        compute_inductance_source_sink,
+        ComputeCentroidsAreasCurrentDensity,
+        ComputeInductanceSourceSink,
     )
 
     sigma = 5.8e7
@@ -139,11 +139,11 @@ def solve_bema(step_path: Path, *, frequency: float, maxh: float,
         if mesh_only:
             return {"mesh_only": True, "n_surface_faces": n_surface_faces,
                     "n_vertices": n_surface_vertices}
-        bem = compute_inductance_source_sink(
+        bem = ComputeInductanceSourceSink(
             mesh, "source", "sink", fes_order=int(fes_order), omega=omega,
             Z_s_complex=zs, solver=bema_solver)
-    cen, area, j_re = compute_centroids_areas_J(mesh, bem["gf_J"])
-    _cen_im, _area_im, j_im = compute_centroids_areas_J(
+    cen, area, j_re = ComputeCentroidsAreasCurrentDensity(mesh, bem["gf_J"])
+    _cen_im, _area_im, j_im = ComputeCentroidsAreasCurrentDensity(
         mesh, bem["gf_J_im"])
     j_complex = j_re + 1j * j_im
     j_abs2 = np.sum(np.abs(j_complex) ** 2, axis=1)

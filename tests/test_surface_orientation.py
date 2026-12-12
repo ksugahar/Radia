@@ -150,7 +150,7 @@ def test_p2_extractor_orients_concave_torus_and_preserves_dof_coordinates(
     original_nodes = p2_nodes.copy()
     monkeypatch.setattr(
         sibc_hacapk,
-        "extract_surface_curved",
+        "ExtractSurfaceCurved",
         lambda mesh, bnd_label=None, geom_order=2: (
             pts.copy(), input_tris.copy(), np.arange(len(pts)), p2_nodes.copy()
         ),
@@ -164,7 +164,7 @@ def test_p2_extractor_orients_concave_torus_and_preserves_dof_coordinates(
         dofs_per_tri,
         _n_dof,
         dof_coords,
-    ) = sibc_hacapk.extract_surface_p2_lagrange(object())
+    ) = sibc_hacapk.ExtractSurfaceP2Lagrange(object())
 
     for index, (before, after) in enumerate(zip(input_tris, triangles)):
         if np.array_equal(after, before):
@@ -202,14 +202,14 @@ def test_p2_extractor_rejects_open_surface(monkeypatch):
     ]])
     monkeypatch.setattr(
         sibc_hacapk,
-        "extract_surface_curved",
+        "ExtractSurfaceCurved",
         lambda mesh, bnd_label=None, geom_order=2: (
             pts, tris, np.arange(3), nodes
         ),
     )
 
     with np.testing.assert_raises_regex(ValueError, "closed two-manifold"):
-        sibc_hacapk.extract_surface_p2_lagrange(object())
+        sibc_hacapk.ExtractSurfaceP2Lagrange(object())
 
 
 def test_p2_extractor_rejects_multiple_closed_shells(monkeypatch):
@@ -230,11 +230,11 @@ def test_p2_extractor_rejects_multiple_closed_shells(monkeypatch):
         ]
     monkeypatch.setattr(
         sibc_hacapk,
-        "extract_surface_curved",
+        "ExtractSurfaceCurved",
         lambda mesh, bnd_label=None, geom_order=2: (
             points, triangles, np.arange(len(points)), nodes
         ),
     )
 
     with np.testing.assert_raises_regex(ValueError, "exactly one closed component"):
-        sibc_hacapk.extract_surface_p2_lagrange(object())
+        sibc_hacapk.ExtractSurfaceP2Lagrange(object())

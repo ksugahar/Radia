@@ -24,13 +24,13 @@ def anchor():
 def test_sl_galerkin_matches_ngsbem(anchor):
     """SL Galerkin matrix matches NGSolve.bem to <= 1e-8 max relative
     error on the N=99 sphere anchor."""
-    from radia.bem.sibc_hacapk import assemble_SL_dense
+    from radia.bem.sibc_hacapk import AssembleSingleLayerDense
 
     verts = anchor["verts"]
     tris = anchor["tris"]
     SL_ngs = anchor["SL"]
 
-    SL_ours = assemble_SL_dense(
+    SL_ours = AssembleSingleLayerDense(
         verts, tris,
         regular_quad_degree=11,
         include_singular=True,
@@ -58,13 +58,13 @@ def test_dl_galerkin_matches_ngsbem(anchor):
     NGSolve.bem LaplaceDL convention: ∂G/∂n_y = +(r-r')·n_y / (4π|r-r'|^3)
     with n_y the OUTWARD normal of the source triangle.
     """
-    from radia.bem.sibc_hacapk import assemble_DL_dense
+    from radia.bem.sibc_hacapk import AssembleDoubleLayerDense
 
     verts = anchor["verts"]
     tris = anchor["tris"]
     DL_ngs = anchor["DL"]
 
-    DL_ours = assemble_DL_dense(
+    DL_ours = AssembleDoubleLayerDense(
         verts, tris,
         regular_quad_degree=11,
         include_singular=True,
@@ -88,7 +88,7 @@ def test_dl_galerkin_matches_ngsbem(anchor):
 
 
 def test_assemble_bem_matrices_e2e():
-    """Phase 1.5: assemble_bem_matrices on a fresh sphere mesh produces
+    """Phase 1.5: AssembleBEMMatrices on a fresh sphere mesh produces
     SL, DL, M, K that all match an independent NGSolve.bem build.
 
     This is the end-to-end path that bem_sibc_solver.py will use to
@@ -100,7 +100,7 @@ def test_assemble_bem_matrices_e2e():
                          InnerProduct, TaskManager)
     from ngsolve import TaskManager
     from netgen.occ import Sphere, Pnt, OCCGeometry
-    from radia.bem.sibc_hacapk import assemble_bem_matrices
+    from radia.bem.sibc_hacapk import AssembleBEMMatrices
 
     sph = Sphere(Pnt(0, 0, 0), 1.0)
     g = OCCGeometry(sph)
@@ -124,7 +124,7 @@ def test_assemble_bem_matrices_e2e():
         for r_, c_, vv in zip(*stiff_bf.mat.COO()):
             K_ref[int(r_), int(c_)] = vv
 
-        out = assemble_bem_matrices(mesh,
+        out = AssembleBEMMatrices(mesh,
                                      regular_quad_degree=11,
                                      singular_n_q=8)
         SL = out["SL"]; DL = out["DL"]
@@ -156,14 +156,14 @@ def test_assemble_bem_matrices_e2e():
 def test_sl_symmetric():
     """Self-consistency: our SL must be exactly symmetric (within machine
     precision)."""
-    from radia.bem.sibc_hacapk import assemble_SL_dense
+    from radia.bem.sibc_hacapk import AssembleSingleLayerDense
 
     if not os.path.exists(ANCHOR_PATH):
         pytest.skip(f"anchor not found at {ANCHOR_PATH}")
     anchor = np.load(ANCHOR_PATH, allow_pickle=True)
     verts = anchor["verts"]
     tris = anchor["tris"]
-    SL_ours = assemble_SL_dense(verts, tris,
+    SL_ours = AssembleSingleLayerDense(verts, tris,
                                   regular_quad_degree=11,
                                   include_singular=True,
                                   singular_n_q=8)

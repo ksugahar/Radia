@@ -7,7 +7,7 @@ axial AC field is the classic shorted transformer turn:
     L_ring = mu0 R (ln(8R/b) - 2),     Phi_ext = mu0 H0 pi R^2.
 
 The plain scalar BIE carries zero net current (genus-1 defect); the
-loop-DOF extension (radia.bem_loop_extension.solve_loop_extended) must
+loop-DOF extension (radia.bem_loop_extension.SolveLoopExtended) must
 recover the net circulating current alpha to a few percent, and its
 frozen (alpha = 0) sub-solve must reproduce the plain production
 ScalarBIESIBCSolver solve exactly (same operators, same gauge).
@@ -100,11 +100,11 @@ def ring_case(ring_setup):
     from ngsolve import TaskManager
     solver, phi_inc, A_inc_fn = ring_setup
     with TaskManager():
-        from radia.bem_loop_extension import solve_loop_extended
-        out = solve_loop_extended(solver, phi_inc, Z_S, OMEGA, A_inc_fn)
+        from radia.bem_loop_extension import SolveLoopExtended
+        out = SolveLoopExtended(solver, phi_inc, Z_S, OMEGA, A_inc_fn)
         angles = np.arange(128) * 2 * np.pi / 128
         carrier = np.c_[R_T*np.cos(angles), R_T*np.sin(angles), np.zeros(128)]
-        explicit = solve_loop_extended(solver, phi_inc, Z_S, OMEGA, A_inc_fn,
+        explicit = SolveLoopExtended(solver, phi_inc, Z_S, OMEGA, A_inc_fn,
             section_anchor=(R_T, 0), carrier_ring=carrier)
         out['explicit_carrier'] = explicit
 

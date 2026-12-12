@@ -105,17 +105,17 @@ def test_impedance_efie_torus_absolute(gapped_torus_vol):
         pytest.skip("ngsolve.bem not available")
     from ngsolve import TaskManager
     from radia.bem.coil_inductance_ngsolve import (
-        compute_inductance_source_sink)
+        ComputeInductanceSourceSink)
 
     results = {}
     with TaskManager():
         mesh = _surface_mesh(gapped_torus_vol)
         for freq in (150e3, 7e3):
             omega = 2 * math.pi * freq
-            results[freq] = compute_inductance_source_sink(
+            results[freq] = ComputeInductanceSourceSink(
                 mesh, "source", "sink",
                 omega=omega, Z_s_complex=_zs(SIGMA_CU, omega))
-        dc = compute_inductance_source_sink(mesh, "source", "sink",
+        dc = ComputeInductanceSourceSink(mesh, "source", "sink",
                                             omega=0.0)
 
     r150 = results[150e3]
@@ -183,7 +183,7 @@ def test_impedance_efie_wire_bessel():
         pytest.skip("netgen.occ not available")
     from ngsolve import Mesh, TaskManager
     from radia.bem.coil_inductance_ngsolve import (
-        compute_inductance_source_sink)
+        ComputeInductanceSourceSink)
     from radia.analytical_formulas.conductor_impedance import (
         CylinderAlternatingCurrentImpedance)
 
@@ -202,14 +202,14 @@ def test_impedance_efie_wire_bessel():
     from surface_mesh_extract import _extract_surface_mesh_filtered
     with TaskManager():
         mesh = Mesh(OCCGeometry(cyl).GenerateMesh(maxh=1.5e-3))
-        # Since 2026-09-21 compute_inductance_source_sink also accepts the
+        # Since 2026-09-21 ComputeInductanceSourceSink also accepts the
         # volume mesh (it compresses away the interior-edge DOFs whose null
         # modes made the saddle singular).  This test keeps the extracted
         # surface so its captured Bessel calibration is compared on the
         # same discretisation it was recorded on; the volume route is
         # covered by test_coil_bem_a_higher_order.py.
         mesh = _extract_surface_mesh_filtered(mesh, keep_label="")
-        res = compute_inductance_source_sink(
+        res = ComputeInductanceSourceSink(
             mesh, "source", "sink",
             omega=omega, Z_s_complex=_zs(SIGMA_CU, omega))
 
@@ -310,22 +310,22 @@ def test_parameter_validation_fails_before_assembly():
     dense assembly: a bad call must raise instantly, even with
     mesh=None (the mesh is not touched until after validation)."""
     from radia.bem.coil_inductance_ngsolve import (
-        compute_inductance_source_sink)
+        ComputeInductanceSourceSink)
 
     # AC without the surface impedance -> instant ValueError.
     with pytest.raises(ValueError, match="Z_s_complex"):
-        compute_inductance_source_sink(None, omega=2 * math.pi * 1e3)
+        ComputeInductanceSourceSink(None, omega=2 * math.pi * 1e3)
     # Negative omega must not silently select the DC vacuum branch.
     with pytest.raises(ValueError, match="omega must be > 0"):
-        compute_inductance_source_sink(None, omega=-1.0,
+        ComputeInductanceSourceSink(None, omega=-1.0,
                                        Z_s_complex=1 + 1j)
     # NaN omega likewise.
     with pytest.raises(ValueError, match="omega must be > 0"):
-        compute_inductance_source_sink(None, omega=float("nan"),
+        ComputeInductanceSourceSink(None, omega=float("nan"),
                                        Z_s_complex=1 + 1j)
     with pytest.raises(ValueError, match="Unknown saddle-point solver"):
-        compute_inductance_source_sink(None, solver="bicgstab")
+        ComputeInductanceSourceSink(None, solver="bicgstab")
     # The old "loop_cocr" solver name was renamed to cocr / hacapk_cocr;
     # the old name must now be rejected as unknown.
     with pytest.raises(ValueError, match="Unknown saddle-point solver"):
-        compute_inductance_source_sink(None, solver="loop_cocr")
+        ComputeInductanceSourceSink(None, solver="loop_cocr")

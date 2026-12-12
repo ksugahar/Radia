@@ -20,7 +20,7 @@ at the specified frequency. Two ways of feeding phi_inc are compared:
   (b) Tier A: represent the coil as nw x nh filaments with analytical
       complex per-filament currents (path-length bias + skin-effect
       factor), and integrate the filament bundle to phi_inc on the
-      same workpiece surface nodes via compute_phi_inc_from_filaments.
+      same workpiece surface nodes via ComputePhiIncidentFromFilaments.
 
 Both phi_inc are fed into the SAME ScalarBIESIBCSolver with the same
 Z_s(omega) and compared on P_total, H_t_rms, and pointwise phi_inc.
@@ -69,9 +69,9 @@ from ngsolve import TaskManager
 
 from radia.coil_builder import CoilBuilder
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
-                                    compute_phi_inc_from_surface_J,
-                                    compute_phi_inc_from_filaments)
-from radia.bem_inductance import compute_inductance_source_sink
+                                    ComputePhiIncidentFromSurfaceCurrentDensity,
+                                    ComputePhiIncidentFromFilaments)
+from radia.bem_inductance import ComputeInductanceSourceSink
 
 # Mesh extractor from the panel code (reuse, don't reinvent)
 from radia.panels.surface_mesh_extract import _extract_surface_mesh_filtered
@@ -134,7 +134,7 @@ def load_meshes():
 def phi_inc_from_bem_coil(coil_mesh, wp_nodes, current):
     print("\n[BEM truth] Solving EFIE on coil (source/sink)...")
     t0 = time.perf_counter()
-    sol = compute_inductance_source_sink(
+    sol = ComputeInductanceSourceSink(
         coil_mesh, source_label='source', sink_label='sink', fes_order=0)
     if 'error' in sol:
         raise RuntimeError(f"Coil EFIE failed: {sol['error']}")
@@ -173,7 +173,7 @@ def phi_inc_from_bem_coil(coil_mesh, wp_nodes, current):
 
         print("  integrating phi_inc from surface J...")
         t0 = time.perf_counter()
-        phi = compute_phi_inc_from_surface_J(
+        phi = ComputePhiIncidentFromSurfaceCurrentDensity(
             wp_nodes, centroids, areas, Jvecs, n_quad=20)
         print(f"  phi_inc: range [{phi.min():.4f}, {phi.max():.4f}] "
               f"({time.perf_counter()-t0:.1f} s)")
@@ -224,7 +224,7 @@ def phi_inc_from_tier_a(wp_nodes, current, frequency, sigma, mu_r,
 
     print("  integrating phi_inc from filaments...")
     t0 = time.perf_counter()
-    phi = compute_phi_inc_from_filaments(
+    phi = ComputePhiIncidentFromFilaments(
         wp_nodes, fil_paths, fil_I, n_quad=20)
     print(f"  phi_inc: |Re| range [{np.abs(phi.real).min():.4f}, "
           f"{np.abs(phi.real).max():.4f}], |Im| max "

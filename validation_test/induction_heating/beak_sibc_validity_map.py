@@ -84,7 +84,7 @@ def one_point(tip_x_mm, frequency, sigma, *, n_peri, maxh_over_delta, order,
               air_pad_mm):
     """Surface impedance against the interior-resolved control, at one point."""
     from make_beak_fin_step import TIP_RADIUS
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
     from sibc2d_beak_reference import solve_beak_sibc_2d
 
     t0 = time.perf_counter()
@@ -104,7 +104,7 @@ def one_point(tip_x_mm, frequency, sigma, *, n_peri, maxh_over_delta, order,
     beak_cut = float(fin["root_mid_m"][0])
     tip_cut = float(fin["extremity_m"][0]) - float(fin["tip_span_m"])
 
-    control = solve_cut_patch(
+    control = SolveCutPatch(
         section_metres(tip_x_mm), x_cut=None, panel_xy=xy, panel_ds=ds,
         panel_current=current, axial_E_field=outer["axial_E_field_V_per_m"],
         surface_impedance=outer["surface_impedance_ohm"],

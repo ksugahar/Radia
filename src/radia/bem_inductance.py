@@ -90,7 +90,7 @@ def _to_dense(mat):
                       shape=(mat.height, mat.width)).toarray()
 
 
-def compute_inductance_source_sink(mesh, source_label="source", sink_label="sink",
+def ComputeInductanceSourceSink(mesh, source_label="source", sink_label="sink",
                                     fes_order=0, solver="lu"):
     """Compute self-inductance via saddle point EFIE with source/sink ports.
 

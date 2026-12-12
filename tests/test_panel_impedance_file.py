@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from radia.surface_impedance import _read_panel_impedance, write_panel_impedance
+from radia.surface_impedance import _read_panel_impedance, WritePanelImpedance
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def test_file_roundtrip_and_rejects_wrong_frequency(surface, tmp_path):
     import ngsolve as ng
     values = np.linspace(1, 2, surface.GetNE(ng.BND))*(.001+.002j)
     path = tmp_path/'zs.json'
-    write_panel_impedance(path, surface, values, frequency_hz=1000)
+    WritePanelImpedance(path, surface, values, frequency_hz=1000)
     np.testing.assert_array_equal(_read_panel_impedance(path, surface, frequency_hz=1000).values, values)
     with pytest.raises(ValueError, match='frequency mismatch'):
         _read_panel_impedance(path, surface, frequency_hz=2000)
@@ -29,7 +29,7 @@ def test_file_roundtrip_and_rejects_wrong_frequency(surface, tmp_path):
 def test_bad_or_stale_panel_file_fails(surface, tmp_path, change):
     import ngsolve as ng
     path = tmp_path/'zs.json'
-    write_panel_impedance(path, surface, np.ones(surface.GetNE(ng.BND))*(1+1j), frequency_hz=1000)
+    WritePanelImpedance(path, surface, np.ones(surface.GetNE(ng.BND))*(1+1j), frequency_hz=1000)
     data = json.loads(path.read_text())
     if change == 'mesh':
         data['surface_sha256'] = 'wrong'

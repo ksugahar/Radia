@@ -70,13 +70,13 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
 
         monkeypatch.setattr(ng, 'Mesh', load)
         if specified:
-            from radia.surface_impedance import write_panel_impedance
+            from radia.surface_impedance import WritePanelImpedance
             surface = calc._extract_bnd_only_inline(fixture, 'sibc')
             centers = np.array([np.mean([surface.vertices[v.nr].point for v in el.vertices], axis=0)
                                 for el in surface.Elements(ng.BND)])
             values = z0*np.where(centers[:,2]>0, 10., 1.)
             zs_file = tmp_path/'panel-zs.json'
-            write_panel_impedance(zs_file, surface, values, frequency_hz=1000)
+            WritePanelImpedance(zs_file, surface, values, frequency_hz=1000)
             args.panel_zs_file = str(zs_file)
             args.impedance_model = 'sibc'
             args.esim_per_panel = False

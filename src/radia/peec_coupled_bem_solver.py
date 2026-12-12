@@ -105,9 +105,9 @@ class CoupledPEECBEMSolver:
         from radia.bem_loop_work import _check_strong_loop_size
         _check_strong_loop_size(self.wp_solver, loop_dof)
         from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
-        from radia.bem_loop_extension import A_from_filaments
-        from radia.bem_complete_reaction import (electric_incident_vertex_load,
-                                                solve_complete_body, _iterate_complete_current)
+        from radia.bem_loop_extension import VectorPotentialFromFilaments
+        from radia.bem_complete_reaction import (ElectricIncidentVertexLoad,
+                                                SolveCompleteBody, _iterate_complete_current)
         from radia.bem_complete_reaction import _strong_surface_impedance, _strong_impedance_metadata
         from radia.workpiece_surface import _check_sibc_reaction_power
         if max_iter < 2 or not np.isfinite(tol) or tol <= 0 or not 0 < relax <= 1:
@@ -120,7 +120,7 @@ class CoupledPEECBEMSolver:
         areas = poisson._areas
         # Exact unit-filament fields use the SAME functions as the weak path.
         unit_h = np.stack([EvaluateSegmentMagneticFieldBatch(path, self.wp_nodes) for path in self.paths])
-        unit_a = np.stack([A_from_filaments(centers, [path], [1.]) for path in self.paths])
+        unit_a = np.stack([VectorPotentialFromFilaments(centers, [path], [1.]) for path in self.paths])
         currents_air, z_air = self._bundle_solve(omega, I_port)
         currents = currents_air.copy()
         z_fil = self.R_f.astype(complex)+1j*omega*self.L_f
@@ -130,10 +130,10 @@ class CoupledPEECBEMSolver:
             h_inc = np.einsum('k,kvd->vd', currents, unit_h)
             phi_inc, phi_resid = poisson(h_inc, max_grad_residual=.10)
             def a_inc(points):
-                return A_from_filaments(points, self.paths, currents)
-            body = solve_complete_body(self.wp_solver, poisson, phi_inc, z, omega,
+                return VectorPotentialFromFilaments(points, self.paths, currents)
+            body = SolveCompleteBody(self.wp_solver, poisson, phi_inc, z, omega,
                 a_inc, loop_dof=loop_dof, hacapk=self.wp_hacapk, gmres=self._wp_gmres)
-            hload = electric_incident_vertex_load(poisson, z, body['field'])
+            hload = ElectricIncidentVertexLoad(poisson, z, body['field'])
             emf = (1j*omega*np.einsum('ktd,td,t->k', unit_a, body['current'], areas)
                    + np.einsum('kvd,vd->k', unit_h, hload))
             return dict(body=body, emf=emf)

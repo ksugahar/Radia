@@ -71,13 +71,13 @@ import numpy as np
 MU_0 = 4e-7 * math.pi
 
 
-def A_from_filaments(points, filament_paths, currents):
+def VectorPotentialFromFilaments(points, filament_paths, currents):
     """Vector potential of straight filament segments (exact per segment).
 
     ``A_seg(x) = (mu0 I / 4 pi) t_hat * ln((L - xi + R2) / (-xi + R1))``
     with ``xi = (x - p1) . t_hat``, ``R1 = |x - p1|``, ``R2 = |x - p2|``.
     Supports complex per-filament currents.  Used as the ``A_inc_fn`` of
-    ``solve_loop_extended`` for the PEEC (filament) coil source.
+    ``SolveLoopExtended`` for the PEEC (filament) coil source.
 
     Args:
         points: (n, 3) observation points [m].
@@ -676,7 +676,7 @@ def _prepare_loop_geometry(bem_solver, pts, tris, section_anchor, carrier_ring):
     return geometry
 
 
-def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, section_anchor=None, carrier_ring=None, _reuse_prepared=False, hacapk=False, gmres=None):
+def SolveLoopExtended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, section_anchor=None, carrier_ring=None, _reuse_prepared=False, hacapk=False, gmres=None):
     """Solve the loop-extended scalar BIE + SIBC on a genus-1 workpiece.
 
     Args:
@@ -794,7 +794,7 @@ def solve_loop_extended(bem_solver, phi_inc_nodal, Z_s, omega, A_inc_fn, *, sect
                 A_sys = (0.5 * M - DL + gamma * (SL @ M_inv @ bem_solver.K)).astype(complex)
         else:
             a_col = SL @ ((M_inv @ rK_T)/(1j * omega * MU_0) - qT.astype(complex))
-            K_Z = bem_solver.impedance_stiffness(Z_s)
+            K_Z = bem_solver.ImpedanceStiffness(Z_s)
             if not hacapk and hasattr(K_Z, "toarray"):
                 K_Z = K_Z.toarray()
             if not hacapk:

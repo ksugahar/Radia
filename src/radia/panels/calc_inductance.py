@@ -522,7 +522,7 @@ def _build_bema_coil_mesh(args):
             f"Cubit .jou before exporting the coil .vol.")
 
     # The volume .vol is returned as-is.  Its boundary is the coil surface,
-    # and compute_inductance_source_sink now wraps HDivSurface in Compress,
+    # and ComputeInductanceSourceSink now wraps HDivSurface in Compress,
     # which removes the interior-edge DOFs whose null modes made the dense
     # saddle singular on 2026-05-12 (Keiko historical_cpu_worker + validation runtime gapped_torus_2port).
     # The workaround then was to extract a flat surface here; that also threw
@@ -585,8 +585,8 @@ def _solve_coil_bem_a(args):
       * coil_residual, coil_mesh_nv, coil_mesh_n_tris
     """
     from radia.bem.coil_inductance_ngsolve import (
-        compute_inductance_source_sink, compute_centroids_areas_J,
-        check_source_sink_current_path)
+        ComputeInductanceSourceSink, ComputeCentroidsAreasCurrentDensity,
+        CheckSourceSinkCurrentPath)
 
     omega = 2.0 * math.pi * args.frequency
     # Programmatic callers (the IH assembler's argv path goes through argparse,
@@ -632,7 +632,7 @@ def _solve_coil_bem_a(args):
     # let the current shortcut across the conductor instead of running
     # around the coil (silently returns a tiny, meaningless L -- see the
     # ih_fem_kelvin 0.28 nH vs 90 nH incident, 2026-07-15).
-    path_info = check_source_sink_current_path(
+    path_info = CheckSourceSinkCurrentPath(
         coil_verts, coil_tris, src_mask, snk_mask,
         source_label=args.coil_source_name,
         sink_label=args.coil_sink_name)
@@ -685,7 +685,7 @@ def _solve_coil_bem_a(args):
         f"Z_s={Z_s_coil_complex if omega > 0 else 'DC (vacuum L)'}, "
         f"saddle={saddle})")
     t0 = time.perf_counter()
-    res = compute_inductance_source_sink(
+    res = ComputeInductanceSourceSink(
         coil_mesh,
         source_label=args.coil_source_name,
         sink_label=args.coil_sink_name,
@@ -722,10 +722,10 @@ def _solve_coil_bem_a(args):
     # prep).  The impedance-EFIE current is complex; sample Re and Im
     # GridFunctions separately and combine so the phi_inc / Telegen /
     # qsurf bridges downstream see the full phasor (they already split
-    # Re/Im before calling the real-only compute_phi_inc_from_surface_J).
-    coil_centroids, coil_areas, coil_J_re = compute_centroids_areas_J(
+    # Re/Im before calling the real-only ComputePhiIncidentFromSurfaceCurrentDensity).
+    coil_centroids, coil_areas, coil_J_re = ComputeCentroidsAreasCurrentDensity(
         coil_mesh, res["gf_J"])
-    _, _, coil_J_im = compute_centroids_areas_J(
+    _, _, coil_J_im = ComputeCentroidsAreasCurrentDensity(
         coil_mesh, res["gf_J_im"])
     coil_J_per_tri = coil_J_re + 1j * coil_J_im
 
@@ -856,9 +856,9 @@ _GENUS_P_WP_CAVEAT = (
 def _solved_panel_tangential_field(bem, result):
     """Peak face amplitudes from the total solved field, including the loop."""
     from ngsolve import BND
-    from radia.surface_impedance import panel_tangential_field_rms
+    from radia.surface_impedance import PanelTangentialFieldRootMeanSquare
     if "loop_H_t_tri" not in result:
-        return panel_tangential_field_rms(bem.fes, result["phi_vec"])
+        return PanelTangentialFieldRootMeanSquare(bem.fes, result["phi_vec"])
     field = np.asarray(result["loop_H_t_tri"], dtype=complex)
     if field.shape != (bem.mesh.GetNE(BND), 3) or not np.all(np.isfinite(field)):
         raise ValueError("Loop total tangential field must match finite BND face order")
@@ -866,10 +866,10 @@ def _solved_panel_tangential_field(bem, result):
 
 
 def _coil_vector_potential(args, coil_data):
-    from radia.bem_loop_extension import A_from_filaments
+    from radia.bem_loop_extension import VectorPotentialFromFilaments
 
     if coil_data["source_type"] == "filament":
-        return lambda points: A_from_filaments(
+        return lambda points: VectorPotentialFromFilaments(
             points, coil_data["paths"], coil_data["I_fil"])
     if coil_data["source_type"] == "surface":
         from radia.bem_sibc_solver import _A_from_surface_J
@@ -902,11 +902,11 @@ def _apply_wp_loop_dof(args, bem, phi_inc, Z_s_wp, omega, coil_data,
             f"(got genus={wp_genus}, Euler chi={wp_chi}).  A genus-0 "
             f"workpiece needs no loop DOF (the sphere benchmark validates "
             f"the plain solver to 0.3%); genus >= 2 is not implemented.")
-    from radia.bem_loop_extension import solve_loop_extended
+    from radia.bem_loop_extension import SolveLoopExtended
     A_inc_fn = _coil_vector_potential(args, coil_data)
 
     t0 = time.perf_counter()
-    loop_out = solve_loop_extended(bem, phi_inc, Z_s_wp, omega, A_inc_fn,
+    loop_out = SolveLoopExtended(bem, phi_inc, Z_s_wp, omega, A_inc_fn,
         _reuse_prepared=getattr(args, 'impedance_model', 'sibc') == 'esim'
             and getattr(args, 'esim_per_panel', False),
         hacapk=args.wp_bem_backend == 'hacapk',
@@ -1008,13 +1008,13 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
     centroid-quadrature panel Biot-Savart for the BEM-A surface J --
     the same helpers the Telegen bridge uses), then reconstructs the
     mean-zero psi with ``radia.bem_sibc_solver.
-    compute_phi_inc_surface_poisson`` (fails loud when H_t,inc is not a
+    ComputePhiIncidentSurfacePoisson`` (fails loud when H_t,inc is not a
     surface gradient).  Wall-free replacement for the axis-ray +
     horizontal-ray path integration, selected by ``--wp-phi-inc
     poisson``.  Returns ``(psi, grad_residual)``.
     """
     from ngsolve import BND
-    from radia.bem_sibc_solver import compute_phi_inc_surface_poisson
+    from radia.bem_sibc_solver import ComputePhiIncidentSurfacePoisson
 
     if len(obs) != wp_mesh.nv:
         raise RuntimeError(
@@ -1040,7 +1040,7 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
         H += uniform_field
     tris = np.array([[v.nr for v in el.vertices]
                      for el in wp_mesh.Elements(BND)], dtype=np.int64)
-    return compute_phi_inc_surface_poisson(
+    return ComputePhiIncidentSurfacePoisson(
         obs, tris, H, max_grad_residual=_PHI_INC_POISSON_MAX_RESIDUAL)
 
 
@@ -1213,8 +1213,8 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
 
     Branches on coil_data["source_type"] for both phi_inc bridge and
     Telegen evaluation:
-      * "filament" -> compute_phi_inc_from_filaments + delta_L_telegen_phiB
-      * "surface"  -> compute_phi_inc_from_surface_J + _delta_L_telegen_phiB_from_surface_J
+      * "filament" -> ComputePhiIncidentFromFilaments + delta_L_telegen_phiB
+      * "surface"  -> ComputePhiIncidentFromSurfaceCurrentDensity + _delta_L_telegen_phiB_from_surface_J
     """
     from ngsolve import (Mesh, BND, Integrate, CF, GridFunction,
                           InnerProduct, grad)
@@ -1222,8 +1222,8 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                           Integrate as _Int, CF as _CF, GridFunction as _GF)
     from surface_mesh_extract import _extract_surface_mesh_filtered
     from radia.bem_sibc_solver import (
-        ScalarBIESIBCSolver, compute_phi_inc_from_filaments,
-        compute_phi_inc_from_surface_J)
+        ScalarBIESIBCSolver, ComputePhiIncidentFromFilaments,
+        ComputePhiIncidentFromSurfaceCurrentDensity)
     from em_material import EMMaterial
     # Hole-extractor for wp-as-hole geometry (closed-torus convention).
     # Inlined from the deleted calc_peec_bem.py.
@@ -1406,7 +1406,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     # fails loud if H_t,inc is not a surface gradient); Lagrange-P2 ->
     # path integration (the sole implementation for edge-node DOFs; it
     # carries the branch-cut-wall limitation documented on
-    # compute_phi_inc_from_filaments).  The legacy P1 path-integration
+    # ComputePhiIncidentFromFilaments).  The legacy P1 path-integration
     # route was REMOVED 2026-07-17 once the surface-Poisson
     # reconstruction was covered by analytic goldens and integration
     # contracts: a superseded twin with a known wall bias must not stay
@@ -1435,19 +1435,19 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # solve in a non-physical way.  The actual spatial-peak fix
         # was in the per-vertex |H_t|^2 reconstruction (triangle-wise
         # gradient instead of Galerkin phi*K@phi localization).
-        phi_inc = compute_phi_inc_from_filaments(
+        phi_inc = ComputePhiIncidentFromFilaments(
             obs, coil_data["paths"], coil_data["I_fil"])
     elif coil_data["source_type"] == "surface":
         # Multiply the COMPLEX per-triangle surface J (impedance-EFIE
         # phasor at unit current) by the terminal current; Re/Im are
-        # then bridged separately (compute_phi_inc_from_surface_J is
+        # then bridged separately (ComputePhiIncidentFromSurfaceCurrentDensity is
         # real-only and raises on complex input).
         coil_J_complex = (complex(args.current)
                            * coil_data["coil_J_per_tri"]).astype(complex)
-        phi_re = compute_phi_inc_from_surface_J(
+        phi_re = ComputePhiIncidentFromSurfaceCurrentDensity(
             obs, coil_data["coil_centroids"], coil_data["coil_areas"],
             np.real(coil_J_complex))
-        phi_im = compute_phi_inc_from_surface_J(
+        phi_im = ComputePhiIncidentFromSurfaceCurrentDensity(
             obs, coil_data["coil_centroids"], coil_data["coil_areas"],
             np.imag(coil_J_complex))
         phi_inc = phi_re + 1j * phi_im
@@ -1518,7 +1518,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     else:
         progress("BEM",
             f"BIE solve Z_s={Z_s_wp:.3e} (model={args.impedance_model})")
-    from radia.surface_impedance import PanelSurfaceImpedance, panel_tangential_field_rms
+    from radia.surface_impedance import PanelSurfaceImpedance, PanelTangentialFieldRootMeanSquare
     panel_evaluator = None
     if esim_solver is not None and args.esim_per_panel:
         from radia.esim_panel_evaluator import PanelESIMEvaluator
@@ -1641,7 +1641,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 res_bem, wp_genus, wp_chi)
         t_bie += time.perf_counter() - t0
         # Final per-panel |H_t| via triangle-gradient (matches Karl loop
-        # interior; see extract_H_t_per_dof_grad in bem_sibc_solver.py).
+        # interior; see ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom in bem_sibc_solver.py).
         # Used for the Z_s vs H_t scatter / spatial map in publications.
         if isinstance(Z_s_wp, np.ndarray):
             H_t_per_final = _solved_panel_tangential_field(bem, res_bem)
@@ -1790,7 +1790,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             magnetic_power += np.dot(weighted_phi, normal_B.conj())
 
         impedance = surface_z()
-        weighted = bem.impedance_stiffness(impedance) if isinstance(Z_s_wp, np.ndarray) else None
+        weighted = bem.ImpedanceStiffness(impedance) if isinstance(Z_s_wp, np.ndarray) else None
         def reaction(magnetic_delta_L, incident):
             return _complete_sibc_reaction(
                 magnetic_delta_L, incident, res_bem["phi_vec"], bem.K,
@@ -2268,11 +2268,11 @@ def _solve_workpiece_strong_coupled(args):
     # Same fail-loud source/sink check as the vacuum BEM-A path: the coupled
     # solver drives the coil EFIE from these labels, so a shortcut placement
     # would silently poison L_air / Delta_L / P_wp too.
-    from radia.bem.coil_inductance_ngsolve import check_source_sink_current_path
+    from radia.bem.coil_inductance_ngsolve import CheckSourceSinkCurrentPath
     _cv, _ct, _sm, _km = _arrays_from_bema_coil_mesh(
         coil_mesh, source_name=args.coil_source_name,
         sink_name=args.coil_sink_name)
-    check_source_sink_current_path(
+    CheckSourceSinkCurrentPath(
         _cv, _ct, _sm, _km, source_label=args.coil_source_name,
         sink_label=args.coil_sink_name)
 
@@ -2317,7 +2317,7 @@ def _solve_workpiece_strong_coupled(args):
     # Resolve the loop-DOF mode (see --wp-loop-dof): the strong path
     # applies the extension inside every Picard state (the
     # solver's ``loop_dof`` arg).  "on" was early-guarded in
-    # run_inductance (intree-dense required; solve_loop_extended enforces
+    # run_inductance (intree-dense required; SolveLoopExtended enforces
     # genus-1); "auto" applies exactly when it can and records why not.
     wp_loop_req = getattr(args, "wp_loop_dof", "auto")
     wp_loop_skip = None

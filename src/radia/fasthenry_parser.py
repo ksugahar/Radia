@@ -1010,7 +1010,7 @@ class FastHenryParser:
         # Determine port specification from parser's .external directives
         port_spec = self._get_ngsbem_port_spec()
         bridge = NGBEMBridge(ngsbem_solver, port_spec=port_spec)
-        topo = bridge.to_topology_dict()
+        topo = bridge.ToTopologyDictionary()
 
         # Solve using PEECCircuitSolver (same as PEEC path)
         solver = PEECCircuitSolver(topo)

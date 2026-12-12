@@ -23,7 +23,7 @@ from coupled_curie_cylinder import (
 )
 from radia import ih_thermal
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver, _project_sibc_surface_heat,
-                                   compute_phi_inc_surface_poisson)
+                                   ComputePhiIncidentSurfacePoisson)
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.esim_cell_problem import ESIMCellProblemSolver, require_esim_converged
 from radia.esim_panel_evaluator import solve_panel_esim
@@ -32,7 +32,7 @@ from radia.ih_heat_transient import HeatBoundaryTerms, NonlinearHeatStepper
 from radia.ih_thermal_material import ThermalMaterial
 from radia.panels.calc_inductance import _save_weak_heat_fields
 from radia.panels.surface_mesh_extract import _extract_surface_mesh_filtered
-from radia.surface_impedance import panel_tangential_field_rms
+from radia.surface_impedance import PanelTangentialFieldRootMeanSquare
 from radia.vol_check import LoadCheckedMesh
 
 
@@ -90,7 +90,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
             incident_field += (current*wa*wb/4
                                * EvaluateSegmentMagneticFieldBatch(np.stack([loop[:-1], loop[1:]], axis=1),
                                                   points))
-    incident, gradient_error = compute_phi_inc_surface_poisson(
+    incident, gradient_error = ComputePhiIncidentSurfacePoisson(
         points, tris, incident_field, max_grad_residual=.2)
     timing["shared_coil_s"] = time.perf_counter() - stamped
     stamped = time.perf_counter()
@@ -163,7 +163,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
 
         def solve_at(impedance):
             solved = bem.solve(incident.astype(complex), impedance, omega)
-            amplitude = panel_tangential_field_rms(bem.fes, solved["phi_vec"])
+            amplitude = PanelTangentialFieldRootMeanSquare(bem.fes, solved["phi_vec"])
             solved["wp_H_t_tri"] = np.column_stack((amplitude, np.zeros((len(amplitude), 2))))
             return solved
 

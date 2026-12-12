@@ -208,7 +208,7 @@ class PatchSolution:
             definedon=self.mesh.Materials(self.conductor), order=10))
 
 
-def solve_cut_patch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
+def SolveCutPatch(section_face, *, x_cut, panel_xy, panel_ds, panel_current,
                     axial_E_field, surface_impedance, omega, sigma,
                     maxh_conductor, maxh_air=None, air_pad=None, order=3,
                     curve_order=3, conductor="conductor",

@@ -11,7 +11,7 @@ def test_body_coupling_preserves_free_equations(monkeypatch, frequency, order):
     from scipy.linalg import solve
     from scipy.sparse import coo_matrix
     import radia.ngsbem_peec_body_coupling as body
-    from radia.ngsbem_eddy import create_conductor_mesh
+    from radia.ngsbem_eddy import CreateConductorMesh
 
     actual = body._apply_dirichlet_inverse
     residuals = []
@@ -32,7 +32,7 @@ def test_body_coupling_preserves_free_equations(monkeypatch, frequency, order):
         return residual
 
     monkeypatch.setattr(body, "_apply_dirichlet_inverse", checked)
-    mesh = create_conductor_mesh(0.01, 0.01, 0.004, maxh=0.005)
+    mesh = CreateConductorMesh(0.01, 0.01, 0.004, maxh=0.005)
     coupled = body.CoupledPEECBody(mesh, body_sigma=5.8e7, fem_order=order)
     for z in (0.01, -0.01):
         coupled._add_filament_group(body._create_rectangular_loop_segments(

@@ -111,7 +111,7 @@
 | `vim.magnet_hex` / `vim.magnet_box` | Use `Hexahedron(vertices, magnetization)` for fixed-magnet elements. The existing top-level `radia.MagnetBox` remains available |
 | `vim.HDivSolver` | Create a reusable `radia.SoftIron(mesh, order=..., ...)`; use `radia.Solve(iron, ...)` or `radia.SolveHysteresis(iron, ...)` |
 | `vim.PlanarDemagBody` | Use `radia.Solve` with a planar mesh or `SoftIron`, and use `Field`, `FieldCoefficient` and `Torque` for results |
-| `planar_charges.exterior_field` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
+| `planar_charges.ExteriorField` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
 | `planar_charges.maxwell_force` / `maxwell_torque` / `vim.maxwell_torque_circle` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
 | `lie_apply_dragt_finn_batch` | Internal `_ApplyDragtFinnMapBatch` binding |
 | `lie_dragt_finn_factorize` | Internal `_DragtFinnFactorize` binding |
@@ -3687,14 +3687,14 @@ numerically equivalent — only speed differs.
 * `src/radia/bem/coil_inductance_ngsolve.py` — new (promoted from
   `examples/induction_heating/bem_reference/bem_inductance.py`).
   Adds:
-    * `compute_inductance_source_sink(mesh, ..., Z_s_re=...)` — returns
+    * `ComputeInductanceSourceSink(mesh, ..., Z_s_re=...)` — returns
       `L`, `R` (AC SIBC), `J`, `gf_J`, etc.  ngsolve.bem LaplaceSL on
       HDivSurface, dense extract via `_to_dense(mat) = mat.COO()`.
-    * `compute_centroids_areas_J(mesh, gf_J)` — per-tri J sampling
+    * `ComputeCentroidsAreasCurrentDensity(mesh, gf_J)` — per-tri J sampling
       via NGSolve `Integrate(..., element_wise=True)`, ready for the
       workpiece weak-coupling bridge.
 * `src/radia/panels/calc_inductance.py:_solve_coil_bem_a` rewritten
-  to call `compute_inductance_source_sink` + `compute_centroids_areas_J`.
+  to call `ComputeInductanceSourceSink` + `ComputeCentroidsAreasCurrentDensity`.
   At maxh=0.005 the coil layer time dropped from 99.7 s to 2.3 s
   (43x faster) on the full weak-coupled IH pipeline.
 

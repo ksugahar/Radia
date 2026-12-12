@@ -151,9 +151,9 @@ def test_panel_arrays_and_unbuilt_hacapk_handles_fail_loudly(setup_cases):
             solve(solver,np.full(len(solver.wp_tris),1e-4+1e-4j),0)
         with pytest.raises(ValueError,match='one value'):
             solve(solver,PanelSurfaceImpedance(np.full(len(solver.wp_tris)-1,1e-4+1e-4j)),0)
-        from radia.bem_complete_reaction import solve_complete_body
+        from radia.bem_complete_reaction import SolveCompleteBody
         with pytest.raises(RuntimeError, match='HACApK handles not built'):
-            solve_complete_body(solver.wp_solver, solver._phi_poisson,
+            SolveCompleteBody(solver.wp_solver, solver._phi_poisson,
                 np.zeros(solver.wp_solver.mesh.nv, complex),
                 PanelSurfaceImpedance(np.full(len(solver.wp_tris), 1e-4+1e-4j)),
                 2*np.pi*50000, lambda x: np.zeros_like(x, dtype=complex),

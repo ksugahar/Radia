@@ -1420,12 +1420,12 @@ P_density = result['P_density']   # [W/m^2]
 ### phi_inc from coil surface current
 For the incident scalar potential at workpiece from EFIE-solved coil current:
 ```python
-from radia.bem_sibc_solver import compute_phi_inc_from_surface_J
+from radia.bem_sibc_solver import ComputePhiIncidentFromSurfaceCurrentDensity
 
 # Extract per-element J from EFIE solution
-coil_c, coil_a, coil_J = extract_element_J(mesh_coil, gf_J)
+coil_c, coil_a, coil_J = ExtractElementCurrentDensity(mesh_coil, gf_J)
 # Compute phi_inc via Biot-Savart + two-stage path integration
-phi_inc = compute_phi_inc_from_surface_J(wp_nodes, coil_c, coil_a, coil_J)
+phi_inc = ComputePhiIncidentFromSurfaceCurrentDensity(wp_nodes, coil_c, coil_a, coil_J)
 ```
 
 **NOTE**: ngsolve.bem does not have a grad(G) kernel for cross-mesh evaluation.
@@ -1768,7 +1768,7 @@ where `gamma = Z_s / (jw * mu0)`.
 All operators are existing ngsolve.bem: LaplaceSL (scalar H1) + LaplaceDL (scalar H1).
 No new C++ code needed.
 
-**Module**: `src/radia/scalar_bie_sibc.py` (ScalarBIE_SIBC class)
+**Module**: `src/radia/scalar_bie_sibc.py` (ScalarBoundaryIntegralEquationSIBC class)
 
 ### Sphere Benchmark (R=10mm, maxh=R/5, 363 DOFs)
 
@@ -1782,9 +1782,9 @@ No new C++ code needed.
 ### Usage
 
 ```python
-from radia.scalar_bie_sibc import ScalarBIE_SIBC
+from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
-solver = ScalarBIE_SIBC(mesh, order=1)  # assemble once
+solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)  # assemble once
 result = solver.solve(H_inc_cf, Zs, omega)  # solve per frequency
 # result['H_rms'], result['P_loss'], result['Q_reactive']
 

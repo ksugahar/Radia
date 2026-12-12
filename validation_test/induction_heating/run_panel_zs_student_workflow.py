@@ -47,7 +47,7 @@ def prepare(job: Path):
     import ngsolve as ng
     import numpy as np
     from test_ih_operator_physics_golden import _assemble
-    from radia.surface_impedance import main as template_cli
+    from radia.surface_impedance import Main as template_cli
 
     ng.SetNumThreads(4)
     with ng.TaskManager():

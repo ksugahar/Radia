@@ -77,7 +77,7 @@ def test_assembly():
     print("\n=== Test 2: BEM+SIBC Assembly ===")
 
     try:
-        from radia.ngsbem_eddy import EddyCurrentBEMSIBC, create_conductor_mesh
+        from radia.ngsbem_eddy import EddyCurrentBEMSIBC, CreateConductorMesh
     except ImportError as e:
         report("Import ngbem_eddy", False, str(e))
         return None
@@ -90,7 +90,7 @@ def test_assembly():
         return None
 
     # Create small conductor mesh
-    mesh = create_conductor_mesh(0.01, 0.01, 0.005, maxh=0.005)
+    mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.005)
     report("Create conductor mesh", True,
            f"volume mesh created")
 
@@ -167,17 +167,17 @@ def test_solve_single(solver):
            f"|Hz_scat|_max / Hz_inc = {ratio:.4e}")
 
     # Check loss is positive
-    P_loss = solver.compute_loss()
+    P_loss = solver.ComputeLoss()
     report("Positive loss", P_loss > 0,
            f"P_loss = {P_loss:.4e} W")
 
     # Check stored energy is positive
-    W_m = solver.compute_stored_energy()
+    W_m = solver.ComputeStoredEnergy()
     report("Positive stored energy", W_m > 0,
            f"W_m = {W_m:.4e} J")
 
     # Check skin depth
-    delta = solver.get_skin_depth()
+    delta = solver.GetSkinDepth()
     delta_expected = np.sqrt(2.0 / (2*np.pi*freq * solver.mu * solver.sigma))
     delta_err = abs(delta - delta_expected) / delta_expected
     report("Skin depth", delta_err < 1e-10,
@@ -235,7 +235,7 @@ def test_physical_plausibility(mesh):
         Hz_total_rms = np.sqrt(np.mean(np.abs(Hz_total)**2))
         shielding = Hz_total_rms / abs(Hz_inc)
         shielding_ratios.append(shielding)
-        losses.append(solver.compute_loss())
+        losses.append(solver.ComputeLoss())
 
         delta = solver.delta
         print(f"  f={freq:.0e}: delta={delta*1e6:.0f}um, "
@@ -325,13 +325,13 @@ def test_dof_comparison():
 
     try:
         from radia.ngsbem_eddy import EddyCurrentBEMSIBC, EddyCurrentFEMBEM
-        from radia.ngsbem_eddy import create_conductor_mesh
+        from radia.ngsbem_eddy import CreateConductorMesh
     except ImportError:
         report("DOF comparison", None, "SKIP: ngsolve not available")
         results[-1] = ("DOF comparison", "SKIP")
         return
 
-    mesh = create_conductor_mesh(0.01, 0.01, 0.005, maxh=0.005)
+    mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.005)
 
     # FEM-BEM DOF count
     from ngsolve import H1, SurfaceL2

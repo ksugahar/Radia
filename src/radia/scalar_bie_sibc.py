@@ -50,11 +50,11 @@ def _to_dense_matvec(mat, ndof):
     return dense
 
 
-class ScalarBIE_SIBC:
+class ScalarBoundaryIntegralEquationSIBC:
     """Scalar potential BIE solver with SIBC for workpiece eddy currents.
 
     Usage:
-        solver = ScalarBIE_SIBC(mesh, order=1)
+        solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
         result = solver.solve(H_inc_cf, Zs, omega)
         # result['phi'], result['H_rms'], result['P_loss'], ...
     """
@@ -128,7 +128,7 @@ class ScalarBIE_SIBC:
         rhs_aug[:n] = rhs
         return scipy_solve(A_aug, rhs_aug)[:n]
 
-    def compute_phi_inc(self, H_inc_cf):
+    def ComputePhiIncident(self, H_inc_cf):
         """Compute incident scalar potential on surface from H_inc field.
 
         Given H_inc (CoefficientFunction, 3-vector), recovers phi_inc
@@ -207,7 +207,7 @@ class ScalarBIE_SIBC:
         if phi_inc_cf is not None:
             rhs = self._compute_rhs_direct(phi_inc_cf)
         else:
-            phi_inc_nodal = self.compute_phi_inc(H_inc_cf)
+            phi_inc_nodal = self.ComputePhiIncident(H_inc_cf)
             rhs = self.M @ phi_inc_nodal
 
         # System matrix

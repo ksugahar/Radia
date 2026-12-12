@@ -36,7 +36,7 @@ def _solve_weak_peec_gpu(args, cli):
 
     import numpy as np
     from ngsolve import Mesh
-    from radia.bem.sibc_hacapk import extract_surface_curved
+    from radia.bem.sibc_hacapk import ExtractSurfaceCurved
     from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     start = time.perf_counter()
@@ -55,7 +55,7 @@ def _solve_weak_peec_gpu(args, cli):
     chi, genus = cli._wp_genus_check(body)
     cli._resolve_workpiece_backend(args,genus,body.nv)
     loop_mode, use_loop, skip = cli._resolve_weak_loop_mode(args, genus, args.h1_order)
-    xyz, triangles, vertex_order, _ = extract_surface_curved(body, geom_order=1)
+    xyz, triangles, vertex_order, _ = ExtractSurfaceCurved(body, geom_order=1)
     loop_input = topology = None
     if use_loop:
         if len(triangles)>20000:

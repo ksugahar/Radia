@@ -1100,7 +1100,7 @@ from netgen.meshing import MeshingParameters, MeshingStep
 mesh = Mesh(geo.GenerateMesh(MeshingParameters(
     maxh=2.0, perfstepsend=MeshingStep.MESHSURFACE)))
 
-from radia.bem.coil_inductance_ngsolve import compute_inductance_source_sink
+from radia.bem.coil_inductance_ngsolve import ComputeInductanceSourceSink
 # Impedance-EFIE (the sole formulation since 2026-07-02): complex
 # Leontovich Zs inside the saddle -> J is the finite-impedance current
 # (the old PEC post-hoc R over-estimated ~3x on tightly-wound coils;
@@ -1109,7 +1109,7 @@ import math
 sigma, freq = 5.8e7, 50e3
 omega = 2 * math.pi * freq
 delta = math.sqrt(2.0 / (omega * 4e-7 * math.pi * sigma))
-res = compute_inductance_source_sink(
+res = ComputeInductanceSourceSink(
     mesh, source_label="source", sink_label="sink",
     omega=omega, Z_s_complex=(1.0 + 1.0j) / (sigma * delta),
 )

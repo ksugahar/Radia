@@ -117,7 +117,7 @@ mesh curve order does NOT close it:
   Raising geometry order would require a Cubit ``cubit_to_netgen.build(order=N)``
   surface ``.vol`` loaded directly.
   UPDATE 2026-09-21: the coil path no longer extracts.  The volume ``.vol``
-  is passed whole and ``compute_inductance_source_sink`` compresses the
+  is passed whole and ``ComputeInductanceSourceSink`` compresses the
   space, so the export-time curving order (and ``mesh.Curve(p)`` on an
   in-memory OCC mesh) now reaches the solve.  Measured on the beak-fin
   fixture: geometry order 1 -> 2 moved R by +0.067%, confirming the
@@ -259,7 +259,7 @@ The selected mode is recorded in `esim_panel_evaluation.mode`.
 from coil_builder import CoilBuilder
 from peec_bundle import build_bundle_solver
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
-                              compute_phi_inc_from_filaments)
+                              ComputePhiIncidentFromFilaments)
 
 # 1. Coil geometry via CAD-first API (NO mesh)
 coil = (CoilBuilder(current=I_total)
@@ -283,7 +283,7 @@ R_ac = Z_port.real
 
 # 4. phi_inc at WP surface via Biot-Savart line integrals
 wp_pts = np.array([wp_mesh.vertices[v].point for v in range(wp_mesh.nv)])
-phi_inc = compute_phi_inc_from_filaments(wp_pts, paths, I_peec, n_quad=20)
+phi_inc = ComputePhiIncidentFromFilaments(wp_pts, paths, I_peec, n_quad=20)
 
 # 5. BEM-SIBC solve on workpiece (CACHE THE SOLVER)
 bem = ScalarBIESIBCSolver(wp_mesh)  # one-time ~10s

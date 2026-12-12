@@ -104,7 +104,7 @@ def run(level, backend, compact, repeats, threads, body_backend="dense", aca_eps
                             extension._prepare_loop_geometry = geometry
                             print("Loop case", repeat, offset, law, lift, flush=True)
                             case_started = time.perf_counter()
-                            out = extension.solve_loop_extended(solver, -points[:, 2].astype(complex),
+                            out = extension.SolveLoopExtended(solver, -points[:, 2].astype(complex),
                                 impedance, omega, incident, section_anchor=(.03, 0), carrier_ring=carrier,
                                 _reuse_prepared=compact, hacapk=body_backend=="hacapk",
                                 gmres=dict(tol=gmres_tol,restart=100,maxiter=500))

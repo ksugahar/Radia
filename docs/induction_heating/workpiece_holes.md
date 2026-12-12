@@ -71,7 +71,7 @@ The carrier ring is found from the closed surface mesh alone:
   material), and every ring segment keeps a positive distance from every
   surface triangle. Together these certify the whole polygon inside the
   material, not just sampled points.
-- `solve_loop_extended` returns `carrier_diagnostics`: candidate count,
+- `SolveLoopExtended` returns `carrier_diagnostics`: candidate count,
   rejected rays and candidates with their reasons, and the minimum wall
   clearance of the accepted ring. A failed search raises with the same record.
 
@@ -206,7 +206,7 @@ materials. The solver does not fill the hole, remesh, change material
 physics, or discard its cohomology. The field basis order of the thermal FEM
 is independent of this surface-BEM restriction.
 
-For an advanced nonstandard geometry, `solve_loop_extended` accepts a
+For an advanced nonstandard geometry, `SolveLoopExtended` accepts a
 validated `section_anchor` and `carrier_ring`. This bypasses automatic
 placement, not the unit-jump or residual checks.
 

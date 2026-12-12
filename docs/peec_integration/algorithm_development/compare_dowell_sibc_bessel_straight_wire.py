@@ -24,7 +24,7 @@ formulations:
                          uses on the 3turnCoil.
   3. SIBC analytical    : R_AC = L_wire / (sigma * delta * 2*pi*a) -- assumes
                          UNIFORM surface current density |J_s| = I/perimeter.
-                         This is what coil_inductance_ngsolve.compute_inductance_source_sink
+                         This is what coil_inductance_ngsolve.ComputeInductanceSourceSink
                          degenerates to for a uniformly-loaded straight wire.
 
 Key prediction: for a circular wire at thin-skin (a/delta >> 1):

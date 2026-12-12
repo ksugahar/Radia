@@ -2151,7 +2151,7 @@ section solids — including the topology produced by this algorithm.
 ### B. BEM-A (port-driven self-inductance via ngsolve.bem)
 
 ```python
-from radia.bem.coil_inductance_ngsolve import compute_inductance_source_sink
+from radia.bem.coil_inductance_ngsolve import ComputeInductanceSourceSink
 from ngsolve import Mesh
 # Mesh must have BND labels "source" and "sink" on the two terminal faces.
 # In Cubit:
@@ -2160,7 +2160,7 @@ from ngsolve import Mesh
 #   cubit_export_vol "coil.vol" overwrite
 mesh = Mesh("coil.vol")
 # A Cubit 'cubit_export_vol' of a meshed VOLUME is accepted as-is since
-# 2026-09-21: compute_inductance_source_sink compresses the HDivSurface
+# 2026-09-21: ComputeInductanceSourceSink compresses the HDivSurface
 # space, which removes the interior-edge DOFs whose null modes used to make
 # the saddle LU singular.  Do NOT extract a flat surface first -- that
 # discards the curving order you gave 'cubit_export_vol ... order N'.  Pass
@@ -2176,7 +2176,7 @@ import math
 sigma, freq = 5.8e7, 50e3
 omega = 2 * math.pi * freq
 delta = math.sqrt(2.0 / (omega * 4e-7 * math.pi * sigma))
-res = compute_inductance_source_sink(
+res = ComputeInductanceSourceSink(
     mesh, source_label="source", sink_label="sink",
     omega=omega, Z_s_complex=(1.0 + 1.0j) / (sigma * delta),
 )

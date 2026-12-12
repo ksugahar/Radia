@@ -19,7 +19,7 @@ STEP ─ fin_sweep.fin_graph_from_step ─ assemble_experimental_fin_peec ─ �
         └ 断面解析（フィン・先端・探針）                                  ▼
                                    coil_data = {source_type:"filament", paths:[枝], I_fil:I_b, ...}
                                                                        │
-                       既存: A_from_filaments / phi_inc / Biot-Savart / export_filaments_msh
+                       既存: VectorPotentialFromFilaments / phi_inc / Biot-Savart / export_filaments_msh
                                                                        ▼
                                           ワーク BEM-SIBC（weak）→ qsurf.sol → IH 作用素
 ```

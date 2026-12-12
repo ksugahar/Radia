@@ -149,11 +149,11 @@ def test_negative_exterior_work_is_rejected(surface, monkeypatch):
 @pytest.mark.parametrize("curved", [True, False])
 def test_unsupported_geometry_rejected_before_assembly(curved):
     from types import SimpleNamespace
-    from radia.bem_loop_extension import solve_loop_extended
+    from radia.bem_loop_extension import SolveLoopExtended
     mesh = SimpleNamespace(GetCurveOrder=lambda: 2 if curved else 1,
                            deformation=None if curved else object())
     with pytest.raises(ValueError, match="undeformed flat"):
-        solve_loop_extended(SimpleNamespace(mesh=mesh), np.zeros(4), .03+.02j,
+        SolveLoopExtended(SimpleNamespace(mesh=mesh), np.zeros(4), .03+.02j,
                              300., incident)
 
 

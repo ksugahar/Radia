@@ -11,7 +11,7 @@ def test_sphere_pec():
     """Scalar BIE on PEC sphere should match analytical (3/2)*H0*sqrt(2/3)."""
     from ngsolve import Mesh, CF, z, TaskManager
     from netgen.occ import Sphere, Pnt, OCCGeometry, Glue
-    from radia.scalar_bie_sibc import ScalarBIE_SIBC
+    from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
     R = 0.01
     B0 = 0.001
@@ -27,7 +27,7 @@ def test_sphere_pec():
     with TaskManager():
         mesh.Curve(2)
 
-        solver = ScalarBIE_SIBC(mesh, order=1)
+        solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
         print(f"Assembly: {solver.t_assembly:.1f}s, {solver.ndof} DOFs")
 
         # PEC: Z_s = 0
@@ -46,7 +46,7 @@ def test_sphere_sibc_sweep():
     """Scalar BIE + SIBC should match analytical for all Z_s ratios."""
     from ngsolve import Mesh, CF, z, TaskManager
     from netgen.occ import Sphere, Pnt, OCCGeometry, Glue
-    from radia.scalar_bie_sibc import ScalarBIE_SIBC
+    from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
     R = 0.01
     B0 = 0.001
@@ -62,7 +62,7 @@ def test_sphere_sibc_sweep():
     mesh = Mesh(geo.GenerateMesh(maxh=R / 3))
     mesh.Curve(2)
 
-    solver = ScalarBIE_SIBC(mesh, order=1)
+    solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
 
     H_inc = CF((0, 0, H0))
     phi_inc = CF(-H0 * z)
@@ -90,7 +90,7 @@ def test_phi_inc_from_H():
     """Test phi_inc reconstruction from H_inc via surface Poisson."""
     from ngsolve import Mesh, CF, z, TaskManager
     from netgen.occ import Sphere, Pnt, OCCGeometry, Glue
-    from radia.scalar_bie_sibc import ScalarBIE_SIBC
+    from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
     R = 0.01
     B0 = 0.001
@@ -106,7 +106,7 @@ def test_phi_inc_from_H():
     mesh = Mesh(geo.GenerateMesh(maxh=R / 3))
     mesh.Curve(2)
 
-    solver = ScalarBIE_SIBC(mesh, order=1)
+    solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
 
     H_inc = CF((0, 0, H0))
     phi_inc_direct = CF(-H0 * z)
@@ -128,7 +128,7 @@ def test_frequency_sweep():
     """Test frequency sweep API."""
     from ngsolve import Mesh, CF, z, TaskManager
     from netgen.occ import Sphere, Pnt, OCCGeometry, Glue
-    from radia.scalar_bie_sibc import ScalarBIE_SIBC
+    from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
     R = 0.01
     B0 = 0.001
@@ -142,7 +142,7 @@ def test_frequency_sweep():
     mesh = Mesh(geo.GenerateMesh(maxh=R / 3))
     mesh.Curve(2)
 
-    solver = ScalarBIE_SIBC(mesh, order=1)
+    solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
     phi_inc = CF(-H0 * z)
     H_inc = CF((0, 0, H0))
 

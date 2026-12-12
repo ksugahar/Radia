@@ -11,7 +11,7 @@ import numpy as np
 from scipy.constants import mu_0
 
 from radia.bem_axisym_sibc import AxisymmetricSIBC
-from radia.bem_loop_extension import A_from_filaments
+from radia.bem_loop_extension import VectorPotentialFromFilaments
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
@@ -61,7 +61,7 @@ def compare():
         integrals = -np.einsum("eqd,ed,q->e", h[:, [0, 2]].reshape(quad.shape),
                               step, weights/2)
         incident = np.r_[0., np.cumsum(integrals[:-1])]
-        flux = 2*np.pi*points[:, 0]*A_from_filaments(xyz(points), paths, currents)[:, 1]
+        flux = 2*np.pi*points[:, 0]*VectorPotentialFromFilaments(xyz(points), paths, currents)[:, 1]
         coil_seconds = time.perf_counter() - stamp
         stamp = time.perf_counter()
         actual = bem.solve(incident, zs, frequency, incident_flux=flux)

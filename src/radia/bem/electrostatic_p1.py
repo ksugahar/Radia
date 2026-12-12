@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .sibc_hacapk import assemble_SL_dense
+from .sibc_hacapk import AssembleSingleLayerDense
 
 
 EPSILON_0 = 8.8541878128e-12
@@ -25,7 +25,7 @@ class ElectrostaticP1Result:
     def total_charge_c(self) -> float:
         return float(self.nodal_area_weights @ self.charge_density_coefficients)
 
-    def charge_on_vertices(self, vertex_ids: np.ndarray) -> float:
+    def ChargeOnVertices(self, vertex_ids: np.ndarray) -> float:
         ids = np.asarray(vertex_ids, dtype=np.int64)
         return float(
             self.nodal_area_weights[ids]
@@ -50,7 +50,7 @@ def _surface_mass_matrix(vertices: np.ndarray, triangles: np.ndarray) -> np.ndar
     return mass
 
 
-def solve_prescribed_potential_p1(
+def SolvePrescribedPotentialP1(
     vertices: np.ndarray,
     triangles: np.ndarray,
     nodal_potential_v: np.ndarray,
@@ -92,7 +92,7 @@ def solve_prescribed_potential_p1(
         raise ValueError("permittivity_f_per_m must be positive and finite")
 
     mass = _surface_mass_matrix(verts, tris)
-    single_layer = assemble_SL_dense(
+    single_layer = AssembleSingleLayerDense(
         verts,
         tris,
         regular_quad_degree=regular_quad_degree,

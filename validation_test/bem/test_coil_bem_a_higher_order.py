@@ -121,16 +121,16 @@ def test_hacapk_cocr_matches_cocr_at_order_one(gapped_torus_vol):
     if not _have_ngsbem():
         pytest.skip("ngsolve.bem not available")
     from ngsolve import TaskManager
-    from radia.bem.coil_inductance_ngsolve import compute_inductance_source_sink
+    from radia.bem.coil_inductance_ngsolve import ComputeInductanceSourceSink
 
     surface, _ = _surface_and_volume(gapped_torus_vol)
     omega = 2 * math.pi * 150e3
     zs = _zs(SIGMA_CU, omega)
     with TaskManager():
-        dense = compute_inductance_source_sink(
+        dense = ComputeInductanceSourceSink(
             surface, "source", "sink", fes_order=1, solver="cocr",
             omega=omega, Z_s_complex=zs)
-        compressed = compute_inductance_source_sink(
+        compressed = ComputeInductanceSourceSink(
             surface, "source", "sink", fes_order=1, solver="hacapk_cocr",
             omega=omega, Z_s_complex=zs)
     assert dense["n_J"] == compressed["n_J"]
@@ -149,7 +149,7 @@ def test_volume_mesh_compresses_to_the_surface_result(gapped_torus_vol):
     if not _have_ngsbem():
         pytest.skip("ngsolve.bem not available")
     from ngsolve import TaskManager
-    from radia.bem.coil_inductance_ngsolve import compute_inductance_source_sink
+    from radia.bem.coil_inductance_ngsolve import ComputeInductanceSourceSink
 
     surface, volume = _surface_and_volume(gapped_torus_vol)
     if volume.ne == 0:
@@ -157,10 +157,10 @@ def test_volume_mesh_compresses_to_the_surface_result(gapped_torus_vol):
     omega = 2 * math.pi * 150e3
     zs = _zs(SIGMA_CU, omega)
     with TaskManager():
-        on_surface = compute_inductance_source_sink(
+        on_surface = ComputeInductanceSourceSink(
             surface, "source", "sink", omega=omega, Z_s_complex=zs,
             solver="cocr")
-        on_volume = compute_inductance_source_sink(
+        on_volume = ComputeInductanceSourceSink(
             volume, "source", "sink", omega=omega, Z_s_complex=zs,
             solver="cocr")
     # Compress strips the interior-edge DOFs: the boundary count is what the

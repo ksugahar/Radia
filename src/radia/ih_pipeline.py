@@ -25,7 +25,7 @@ import time
 import numpy as np
 
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
-                                    compute_phi_inc_from_filaments)
+                                    ComputePhiIncidentFromFilaments)
 from radia.peec_bundle import build_bundle_solver, filament_currents
 
 MU_0 = 4.0 * np.pi * 1e-7
@@ -129,7 +129,7 @@ class IHWorkpieceContext:
         timings['branch_currents_ms'] = (time.perf_counter() - t0) * 1e3
 
         t0 = time.perf_counter()
-        phi = compute_phi_inc_from_filaments(
+        phi = ComputePhiIncidentFromFilaments(
             self.wp_nodes, paths, I_peec, n_quad=n_quad)
         timings['phi_inc_ms'] = (time.perf_counter() - t0) * 1e3
 

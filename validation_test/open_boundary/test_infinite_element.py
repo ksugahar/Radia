@@ -10,7 +10,7 @@ Tiers:
     with (2n+1) multiplicity; (b) the NGSolve-NATIVE coupled solve (compound space + boundary IE
     terms, monolithic SPARSE, no condensation) reproduces the analytic permeable-sphere demag
     3/(mu_r+2), the exterior dipole, and the (a/r)^2 exterior decay recovered EVERYWHERE via
-    exterior_field (the IE is not interior-only).
+    ExteriorField (the IE is not interior-only).
 """
 import numpy as np
 import pytest
@@ -22,7 +22,7 @@ from radia import infinite_element as ie
 @pytest.mark.parametrize("n", (0, 1, 2, 3, 4))
 def test_radial_per_mode_dtn_exact(n):
     P, a = 6, 1.0
-    R1, R0, g = ie.radial_operators(P, a=a)
+    R1, R0, g = ie.RadialOperators(P, a=a)
     E = R1 + n * (n + 1) * R0
     dtn = -1.0 / (g @ np.linalg.solve(E, g))
     assert abs(dtn - (-(n + 1)) / a) < 1e-7, f"n={n}: IE DtN {dtn:.6f} != {-(n+1)/a}"
@@ -31,7 +31,7 @@ def test_radial_per_mode_dtn_exact(n):
 @pytest.mark.parametrize("a", (1.0, 2.5))
 def test_radial_trace_and_conditioning(a):
     P = 6
-    R1, R0, g = ie.radial_operators(P, a=a)
+    R1, R0, g = ie.RadialOperators(P, a=a)
     assert abs(g[0] - 1.0) < 1e-13 and np.max(np.abs(g[1:])) < 1e-13, "trace must be e_1"
     cond = np.linalg.cond(R1 + 1 * 2 * R0)   # n=1 energy; monomial basis would be ~1e6
     assert cond < 1e3, f"nodal radial energy cond {cond:.1e} -- should be well-conditioned"
@@ -71,12 +71,12 @@ def _solve_permeable_sphere(mu_r, P=6, a=1.0, order=3, h=0.5):
     mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), a)).GenerateMesh(maxh=h))
     with ng.TaskManager():
         mesh.Curve(order)
-        X = ie.ie_compound_space(mesh, P, order=order)
+        X = ie.InfiniteElementCompoundSpace(mesh, P, order=order)
         trial = X.TrialFunction(); test = X.TestFunction()
         n = ng.specialcf.normal(3)
         a_bf = ng.BilinearForm(X, symmetric=True, check_unused=False)
         a_bf += mu_r * ng.grad(trial[0]) * ng.grad(test[0]) * ng.dx       # interior iron
-        ie.add_exterior_ie(a_bf, X, P, a=a)                              # IE exterior closure
+        ie.AddExteriorInfiniteElement(a_bf, X, P, a=a)                              # IE exterior closure
         a_bf.Assemble()
         f = ng.LinearForm(X)
         f += (mu_r - 1.0) * n[2] * test[0].Trace() * ng.ds              # (mu_r-1) H0 (n.z), H0=1
@@ -93,7 +93,7 @@ def test_dtn_steklov_spectrum_matches_analytic_ladder():
     import scipy.linalg as sla
     P, a = 6, 1.0
     MS, KS = _curved_sphere_surface_matrices(p=3, h=0.5, a=a)   # a=1 -> Mtil = M^S
-    S = ie.dtn_surface_matrix(MS, KS, P, a=a)
+    S = ie.DirichletToNeumannSurfaceMatrix(MS, KS, P, a=a)
     w = np.sort(sla.eigh(S, MS, eigvals_only=True))
     ladder = []
     for n in range(4):
@@ -124,7 +124,7 @@ def test_ngsolve_native_permeable_sphere_interior_and_dipole(mu_r):
 
 
 def test_exterior_field_recovered_everywhere():
-    """exterior_field recovers the analytic dipole C cos(theta)/r^2 at arbitrary EXTERIOR points
+    """ExteriorField recovers the analytic dipole C cos(theta)/r^2 at arbitrary EXTERIOR points
     (|x|>a) -- the IE defines the exterior field everywhere, not interior-only."""
     pytest.importorskip("ngsolve")
     pytest.importorskip("netgen.occ")
@@ -133,7 +133,7 @@ def test_exterior_field_recovered_everywhere():
     C = a ** 3 * (mu_r - 1.0) / (mu_r + 2.0)
     pts = np.array([(0, 0, 1.5), (0, 0, 3.0), (0, 0, 6.0),
                     (2.0, 0.0, 0.0), (1.5, 0.0, 1.5)], float)
-    got = ie.exterior_field(gf, P, a, pts)
+    got = ie.ExteriorField(gf, P, a, pts)
     for x, val in zip(pts, got):
         r = np.linalg.norm(x); ct = x[2] / r
         exact = C * ct / r ** 2                                         # phi_red,out = C cos(theta)/r^2

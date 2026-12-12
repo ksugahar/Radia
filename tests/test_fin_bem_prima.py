@@ -58,7 +58,7 @@ def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
     pytest.importorskip("ngsolve.bem")
     from netgen.occ import Box, OCCGeometry, Pnt, X
     from radia import peec_matrices
-    from radia.bem.coil_inductance_ngsolve import MU_0, compute_inductance_source_sink
+    from radia.bem.coil_inductance_ngsolve import MU_0, ComputeInductanceSourceSink
 
     conductor = Box(Pnt(0, 0, 0), Pnt(0.010, 0.002, 0.002))
     conductor.faces.Min(X).name = "source"
@@ -68,8 +68,8 @@ def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
     impedance = (1 + 1j) * np.sqrt(omega * MU_0 / (2 * 5.8e7))
     kwargs = {"omega": omega, "Z_s_complex": impedance}
     with ng.TaskManager():
-        dense = compute_inductance_source_sink(mesh, **kwargs)
-        reduced = compute_inductance_source_sink(mesh, solver="prima", prima_order=24, **kwargs)
+        dense = ComputeInductanceSourceSink(mesh, **kwargs)
+        reduced = ComputeInductanceSourceSink(mesh, solver="prima", prima_order=24, **kwargs)
 
     assert np.linalg.norm(reduced["J"] - dense["J"]) / np.linalg.norm(dense["J"]) < 1e-6
     for key in ("R", "L"):
@@ -84,7 +84,7 @@ def test_mesh_terminal_prima_matches_dense_and_rejects_mutation(monkeypatch):
 
     monkeypatch.setattr(peec_matrices, "bem_prima_reduce", omit_projected_mass)
     with ng.TaskManager(), pytest.raises(RuntimeError, match="reconstructed saddle residual"):
-        compute_inductance_source_sink(mesh, solver="prima", prima_order=24, **kwargs)
+        ComputeInductanceSourceSink(mesh, solver="prima", prima_order=24, **kwargs)
 
 
 def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkeypatch):
@@ -108,7 +108,7 @@ def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkey
     impedance = (1 + 1j) * np.sqrt(omega * bema.MU_0 / (2 * 5.8e7))
     kwargs = {"omega": omega, "Z_s_complex": impedance}
     with ng.TaskManager():
-        dense = bema.compute_inductance_source_sink(mesh, **kwargs)
+        dense = bema.ComputeInductanceSourceSink(mesh, **kwargs)
 
     def reject_dense(_):
         pytest.fail("HACApK PRIMA exported a dense matrix")
@@ -154,7 +154,7 @@ def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkey
 
     monkeypatch.setattr(bema, "_build_hdiv_hmatrix", traced_build)
     with ng.TaskManager():
-        reduced = bema.compute_inductance_source_sink(
+        reduced = bema.ComputeInductanceSourceSink(
             mesh, solver="hacapk_prima", prima_order=24, **kwargs)
 
     assert any(nrows > 1 and ncols > 1 for nrows, ncols in fetched_blocks)
@@ -174,4 +174,4 @@ def test_on_demand_hmatrix_prima_matches_dense_without_exporting_matrices(monkey
 
     monkeypatch.setattr(bema, "_prepare_hmatrix_terminal_prima", omit_projected_mass)
     with ng.TaskManager(), pytest.raises(RuntimeError, match="reconstructed saddle residual"):
-        bema.compute_inductance_source_sink(mesh, solver="hacapk_prima", prima_order=24, **kwargs)
+        bema.ComputeInductanceSourceSink(mesh, solver="hacapk_prima", prima_order=24, **kwargs)

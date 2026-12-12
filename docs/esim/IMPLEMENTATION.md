@@ -243,13 +243,13 @@ variant ships in all three paths (BIE: v4.47.2+; FEM: v4.55+).
 
 **Per-DOF `|H_t|` extraction (v4.67.0+)**: triangle-wise P1 gradient
 `∇_s φ = Σ_j φ_j ∇N_j` per triangle, area-weighted average to
-vertices.  See `radia.bem_sibc_solver.extract_H_t_per_dof_grad`:
+vertices.  See `radia.bem_sibc_solver.ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom`:
 
 ```python
 # calc_inductance.py:849-851 (v4.67.0+):
-from radia.bem_sibc_solver import extract_H_t_per_dof_grad
+from radia.bem_sibc_solver import ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom
 phi_vec = np.asarray(res_bem["phi_vec"])
-H_t_per = extract_H_t_per_dof_grad(phi_vec, wp_mesh)
+H_t_per = ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom(phi_vec, wp_mesh)
 
 # Per-DOF ESIM call
 Z_s_new = np.array([esim_solver.solve(H_t_per[i])['Z']

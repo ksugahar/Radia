@@ -6,7 +6,7 @@ import netgen.meshing as nm
 
 from radia.surface_impedance import (
     PanelSurfaceImpedance, _assemble_panel_impedance_stiffness,
-    panel_tangential_field_rms,
+    PanelTangentialFieldRootMeanSquare,
 )
 from radia.bem_sibc_solver import ScalarBIESIBCSolver, _project_sibc_surface_heat, MU_0
 from radia.workpiece_surface import _complete_sibc_reaction
@@ -57,7 +57,7 @@ def test_weighted_form_and_local_heat_match_independent_panel_integrals():
         heat, power = _project_sibc_surface_heat(fes, phi, panel)
         assert power == pytest.approx(areas @ q, rel=2e-14)
         assert np.min(heat.vec.FV().NumPy()) >= 0
-        np.testing.assert_allclose(panel_tangential_field_rms(fes, phi),
+        np.testing.assert_allclose(PanelTangentialFieldRootMeanSquare(fes, phi),
                                    np.linalg.norm(h, axis=1), rtol=2e-14)
         source = np.array([.1+2j, 1., -3., 2j])
         reaction = _complete_sibc_reaction(1j, source, phi, None, panel, 7., 2.,
@@ -109,7 +109,7 @@ def test_dense_and_hacapk_source_weighting_and_constant_reduction():
         source = np.array([1+1j, 2-1j, -1., .3j])
         z = PanelSurfaceImpedance([.001+.002j, .003+.004j, .002+.001j, .005+.001j])
         omega = 1000.
-        kz = solver.impedance_stiffness(z)
+        kz = solver.ImpedanceStiffness(z)
         a = .5*solver.M-solver.DL + solver.SL @ solver.M_inv @ kz/(1j*omega*MU_0)
         aug = np.block([[a, solver._c_gauge[:, None]],
                         [solver._c_gauge[None, :], np.zeros((1, 1))]])

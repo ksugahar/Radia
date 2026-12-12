@@ -29,7 +29,7 @@ import radia.bem_sibc_solver as sibc
 import radia.biot_savart as bs
 import radia._radia_pybind as native
 from radia.workpiece_surface import _complete_sibc_reaction, delta_L_telegen_phiB
-from radia.bem_loop_extension import solve_loop_extended, A_from_filaments
+from radia.bem_loop_extension import SolveLoopExtended, VectorPotentialFromFilaments
 
 
 def solve(maxh, bore=0.0, coil_a=0.0):
@@ -58,7 +58,7 @@ def solve(maxh, bore=0.0, coil_a=0.0):
         paths.append(np.stack([loop[:-1], loop[1:]], axis=1))
         currents.append(weight)
     h_inc = sum(w*bs.EvaluateSegmentMagneticFieldBatch(p, pts) for p,w in zip(paths,currents))
-    psi, residual = sibc.compute_phi_inc_surface_poisson(pts, tri, h_inc, max_grad_residual=.2)
+    psi, residual = sibc.ComputePhiIncidentSurfacePoisson(pts, tri, h_inc, max_grad_residual=.2)
     omega = 2 * np.pi * 1000
     zs = (1 + 1j) * np.sqrt(omega * 4e-7 * np.pi / (2 * 5.8e7))
     solver = sibc.ScalarBIESIBCSolver(
@@ -71,8 +71,8 @@ def solve(maxh, bore=0.0, coil_a=0.0):
     complete = _complete_sibc_reaction(magnetic, psi, phi, solver.K, zs, omega, 1.)
     surface = result["P_density"] * result["area"]
     if bore:
-        extended = solve_loop_extended(solver, psi, zs, omega,
-            lambda p: A_from_filaments(p, paths, currents))
+        extended = SolveLoopExtended(solver, psi, zs, omega,
+            lambda p: VectorPotentialFromFilaments(p, paths, currents))
         surface = extended["P_total"]
         complete = extended["reaction_integral"]
         h_total = extended["H_t_tri"]
