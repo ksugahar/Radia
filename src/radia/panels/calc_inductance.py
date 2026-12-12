@@ -217,12 +217,12 @@ def _solve_coil_peec(args):
       * t_coil_s, n_filaments
     """
     ReportProgress("PEEC", f"STEP -> perimeter filaments (n_peri={args.peec_n_peri})")
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
     from radia.peec_bundle import BuildLoopBundleImpedance, SolveLoopBundle
 
     omega = 2.0 * math.pi * args.frequency
     t0 = time.perf_counter()
-    topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step,
+    topo = FilamentsFromSTEP(args.coil_step,
                                sigma=args.coil_sigma,
                                n_peri=args.peec_n_peri,
                                use_coil_builder=True)
@@ -2446,7 +2446,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     """
     from ngsolve import Mesh, BND
     from surface_mesh_extract import _extract_surface_mesh_filtered
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
     from radia.peec_bundle import BuildLoopBundleImpedance
     from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
     from em_material import EMMaterial
@@ -2459,7 +2459,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     ReportProgress("COUPLED", f"PEEC bundle from {os.path.basename(args.coil_step)} "
                         f"(n_peri={args.peec_n_peri})")
     t0 = time.perf_counter()
-    topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step, sigma=args.coil_sigma,
+    topo = FilamentsFromSTEP(args.coil_step, sigma=args.coil_sigma,
                                n_peri=args.peec_n_peri, use_coil_builder=True)
     paths = topo["filament_paths"]
     R_f, L_f = BuildLoopBundleImpedance(topo["solver"],

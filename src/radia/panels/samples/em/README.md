@@ -11,7 +11,7 @@ weak-coupled workpiece modes) accepts **only** STEP.
 | Application / calc | Coil input | Loader |
 |--------------|-----------|--------|
 | EM (`calc_accel_magnet` / `calc_accel_hdiv`) | `.py` module exposing `BuildCoil() -> CoilBuilder` | `_load_coil_script` (literal import) |
-| PEEC (`calc_inductance.py --coil-solver peec`) | `.step` swept-solid coil | `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData` (walker + nwinc x nhinc cross-section subdivision) |
+| PEEC (`calc_inductance.py --coil-solver peec`) | `.step` swept-solid coil | `coil_from_cad.FilamentsFromSTEP` (walker + nwinc x nhinc cross-section subdivision) |
 
 Why the split:
 

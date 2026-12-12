@@ -2,7 +2,7 @@
 
 Extract coil centerline + per-station profile from an arbitrary STEP
 swept-solid via a walking-plane sweep.  Used exclusively by the PEEC
-path (``coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData``); the EM / analytical
+path (``coil_from_cad.FilamentsFromSTEP``); the EM / analytical
 Biot-Savart path is CoilBuilder-only (`.py` ``BuildCoil()``), not
 STEP.
 
@@ -1228,4 +1228,4 @@ def BuildCoilFromSTEPFile(step_path, *, current_a: float, close_mode: str | None
 # coil_builder_from_step / coil_builder_from_wire_step were removed
 # 2026-04-25.  The EM panel is CoilBuilder-only (.py); the PEEC
 # pipeline uses `ExtractCenterline` + `ToCoilBuilder` internally
-# via `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`.
+# via `coil_from_cad.FilamentsFromSTEP`.

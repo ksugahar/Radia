@@ -14,7 +14,7 @@ H1 P1）だけを受け取る。したがってフィン PEEC は **`calc_induct
 ソルバ `fin-surface`** として実装すれば、IH アセンブラは CLI 引数の追加のみで到達する。
 
 ```
-STEP ─ fin_sweep.FinGraphFromStandardForTheExchangeOfProductModelData ─ AssembleExperimentalFinPEEC ─ 枝電流 I_b
+STEP ─ fin_sweep.FinGraphFromSTEP ─ AssembleExperimentalFinPEEC ─ 枝電流 I_b
         │                                                              │
         └ 断面解析（フィン・先端・探針）                                  ▼
                                    coil_data = {source_type:"filament", paths:[枝], I_fil:I_b, ...}

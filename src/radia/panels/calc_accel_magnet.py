@@ -144,7 +144,7 @@ def _load_coil_script(script_path):
     # EM panel contract (2026-04-25): analytical coils are authored
     # as a Python module exposing `BuildCoil() -> CoilBuilder`.
     # STEP input is intentionally NOT supported here; it belongs to
-    # the PEEC side (IH panel -> coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData).
+    # the PEEC side (IH panel -> coil_from_cad.FilamentsFromSTEP).
     # The separation is explicit: .py for Biot-Savart analytical,
     # .step for PEEC filament circuits.
     ext = os.path.splitext(script_path)[1].lower()

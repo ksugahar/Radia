@@ -22,11 +22,11 @@ Usage:
     H = model.Forward(B)
 
     # Inverse: H -> B (Picard, 2-3 iter instead of Newton ~100)
-    B = model.Inverse(H)
+    B = model.SolveFluxDensity(H)
 
     # For Hantila solver:
     nu_rev = model.nu_rev          # constant reluctivity (LU once)
-    H_irr = model.irreversible(B)  # nonlinear residual (iteration)
+    H_irr = model.IrreversibleMagneticField(B)  # nonlinear residual (iteration)
 """
 
 import numpy as np
@@ -193,7 +193,7 @@ class EnergyBasedPlayModel:
             H_irr += sign * float(self.g_k_interp[k](mag))
         return H_irr
 
-    def Inverse(self, H, B_init=None, max_iter=50, tol=1e-10, method='newton'):
+    def SolveFluxDensity(self, H, B_init=None, max_iter=50, tol=1e-10, method='newton'):
         """Solve H -> B using Newton or Picard iteration.
 
         Newton: B^{n+1} = B^n - F(B^n) / F'(B^n)

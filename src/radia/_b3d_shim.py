@@ -14,7 +14,7 @@ import_step, section, GeomType, Compound, Solid/Face/Edge/Wire
 accessors, BBox, PositionMode, export_brep).  Re-implementing those
 14 names directly against OCP (which build123d itself wraps) skips
 both the sympy import and the Vector wrapper layer, dropping the
-``FilamentsFromStandardForTheExchangeOfProductModelData`` cold-run cost from ~22 s to ~6 s on the
+``FilamentsFromSTEP`` cold-run cost from ~22 s to ~6 s on the
 3-turn pancake sample.
 
 Drop-in replacement

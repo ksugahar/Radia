@@ -8,7 +8,7 @@ vanish) and produces the hybrid lane/ring graph that
 
 Pipeline
 --------
-1. ``StationOutlinesFromStandardForTheExchangeOfProductModelData`` — dense (default 2048-point) outline of
+1. ``StationOutlinesFromSTEP`` — dense (default 2048-point) outline of
    the cross-section at every station in the station's parallel-transport
    frame: direct z-sectioning for straight prisms, otherwise the
    terminal-to-terminal section march of :mod:`radia.fin_cap_march`
@@ -467,7 +467,7 @@ def _stations_from_cap_march(step_path, solid, n_stations, n_outline,
     return stations, "step_cap_march"
 
 
-def StationOutlinesFromStandardForTheExchangeOfProductModelData(step_path, *, n_stations=20, n_outline=2048,
+def StationOutlinesFromSTEP(step_path, *, n_stations=20, n_outline=2048,
                                cad_units_per_meter="auto", route="auto"):
     """Dense per-station outlines of one STEP conductor.
 
@@ -496,9 +496,9 @@ def StationOutlinesFromStandardForTheExchangeOfProductModelData(step_path, *, n_
         if cad_units_per_meter != "auto":
             raise ValueError("cad_units_per_meter must be a number or 'auto'")
         cad_units_per_meter = _resolve_cad_units_per_meter(
-            solid, "StationOutlinesFromStandardForTheExchangeOfProductModelData")
+            solid, "StationOutlinesFromSTEP")
     cad_units_per_meter = _check_solid_extent_plausible(
-        solid, cad_units_per_meter, "StationOutlinesFromStandardForTheExchangeOfProductModelData")
+        solid, cad_units_per_meter, "StationOutlinesFromSTEP")
     if route == "auto":
         route = "straight_prism" if _is_straight_prism(solid) else "cap_march"
     if route == "straight_prism":
@@ -581,7 +581,7 @@ def _auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
     dense kernel cannot afford both; coarsening one of them quietly would
     hide that, so the caller is told the cost and pins a value itself.
     """
-    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
+    stations, tag = StationOutlinesFromSTEP(
         step_path, n_stations=probe_stations, n_outline=probe_outline,
         cad_units_per_meter=cad_units_per_meter, route=route)
     analyses = [AnalyzeSection(_as_closed_ccw(st.uv)) for st in stations]
@@ -707,7 +707,7 @@ def _require_branch_budget(n_lanes, n_stations, max_branches):
     return branches
 
 
-def FinGraphFromStandardForTheExchangeOfProductModelData(step_path, *, n_lanes=None, n_stations=None,
+def FinGraphFromSTEP(step_path, *, n_lanes=None, n_stations=None,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         cad_units_per_meter="auto", route="auto",
                         max_branches=DEFAULT_MAX_BRANCHES):
@@ -731,7 +731,7 @@ def FinGraphFromStandardForTheExchangeOfProductModelData(step_path, *, n_lanes=N
     # The same budget holds whether the values were measured or all pinned.
     _require_branch_budget(requested["n_lanes"], requested["n_stations"], max_branches)
 
-    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
+    stations, tag = StationOutlinesFromSTEP(
         step_path, n_stations=requested["n_stations"],
         n_outline=requested["n_outline"],
         cad_units_per_meter=cad_units_per_meter, route=route)

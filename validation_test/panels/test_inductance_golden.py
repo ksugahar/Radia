@@ -243,13 +243,13 @@ _WEAK_COIL = ("src", "radia", "panels", "samples",
 
 @pytest.mark.slow
 def test_peec_fragmented_torus_terminal_retains_complete_section():
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
 
     intact = os.path.join(ROOT, *_WEAK_COIL)
     imprinted = _resolve_sample(_load_golden("peec_bem_coarse_7kHz_Cu.json")["sample"]["step"])
     for step in (intact, imprinted):
         assert os.path.isfile(step), f"Required STEP fixture missing: {step}"
-        geometry = FilamentsFromStandardForTheExchangeOfProductModelData(step, n_peri=16, geometry_only=True)
+        geometry = FilamentsFromSTEP(step, n_peri=16, geometry_only=True)
         assert geometry["cross_section_radius_m"] == pytest.approx(0.003)
 
 

@@ -2458,7 +2458,7 @@ def ExportFilamentsGmshMesh(filament_paths, output_msh, *,
     Usage:
         from radia.gmsh_post_export import ExportFilamentsGmshMesh
 
-        result = FilamentsFromStandardForTheExchangeOfProductModelData("coil.step", nwinc=3, nhinc=3)
+        result = FilamentsFromSTEP("coil.step", nwinc=3, nhinc=3)
         ExportFilamentsGmshMesh(result["filament_paths"], "filaments.msh")
 
         # In GMSH GUI:

@@ -135,7 +135,7 @@ def post_case(post_inputs, monkeypatch):
     writes = []
     class Exporter:
         def __init__(self, mesh, boundary): self.boundary = boundary
-        def write_mesh(self, filename):
+        def WriteMesh(self, filename):
             writes.append(filename)
             Path(filename).write_text(mesh_text())
             Path(filename + '.opt').write_text('never execute')

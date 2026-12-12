@@ -72,7 +72,8 @@
     "src/radia/panels/calc_accel_magnet.py": {
       "sha256": [
         "ba341e144808da32aff628393cbe37dbc14559ba8763da1682ca7054d2977de6",
-        "41ff1404a3b66a05b39b1fb275e4f4e3010f969ac8fb966e96ce871e4b8fcf85"
+        "41ff1404a3b66a05b39b1fb275e4f4e3010f969ac8fb966e96ce871e4b8fcf85",
+        "2dce3f2091120b73e54261bdda351968a72569f4c046681f2a58c3e092786270"
       ],
       "resolves": [
         "opaque file/code loader: src/radia/panels/calc_accel_magnet.py:importlib.util.spec_from_file_location"
