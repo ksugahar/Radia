@@ -26,7 +26,7 @@ __all__ = [
     "CompactAMSPreconditioner",
     "ComplexCompactAMSPreconditioner",
     "CompactAMGPreconditioner",
-    "has_compact_ams",
+    "HasCompactAMS",
 ]
 
 # =============================================================================
@@ -638,6 +638,6 @@ def ComplexCompactAMSPreconditioner(
     """
     ...
 
-def has_compact_ams() -> bool:
+def HasCompactAMS() -> bool:
     """Returns True if Compact AMG/AMS support is available."""
     ...
