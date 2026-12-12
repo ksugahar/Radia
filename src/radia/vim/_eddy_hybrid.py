@@ -9981,7 +9981,7 @@ class LocalESIMSurfaceModel:
             return complex(
                 self.lut.evaluate([float(self.lut.h_nodes_A_per_m[0])], frequency_hz)[0]
             )
-        return complex(self._cell_solver(frequency_hz).get_linear_sibc())
+        return complex(self._cell_solver(frequency_hz).GetLinearSIBC())
 
     def _impedance_samples_cached(
         self,

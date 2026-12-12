@@ -185,7 +185,7 @@ def solve_tet_peec(mesh, sigma, frequency_hz, cut, region=None, operator="dense"
 
     Returns:
         dict (a list of dicts for a sequence of frequencies) with frequency_hz, R_ohm, L_H, impedance_ohm,
-        power_balance, region_loss_W_per_A2, total_loss_W_per_A2, true_relative_residual, unknowns, tets,
+        PowerBalance, region_loss_W_per_A2, total_loss_W_per_A2, true_relative_residual, unknowns, tets,
         assembly_s, solve_s, operator, iterations and, for the hmatrix route, the H-matrix statistics.
     """
     import ngsolve as ng

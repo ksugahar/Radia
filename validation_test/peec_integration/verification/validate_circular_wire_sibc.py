@@ -206,7 +206,7 @@ for freq in frequencies:
             sigma=sigma
         )
 
-    builder.set_frequency(freq)
+    builder.SetFrequency(freq)
     L, R, _, _ = builder.build(include_star=False)
 
     # Extract R and L (sum all segments - series connection)

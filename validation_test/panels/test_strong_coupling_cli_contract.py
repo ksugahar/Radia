@@ -79,7 +79,7 @@ def test_designspec_strong_build_command_parses():
         coil_vol="coil.vol", wp_vol="wp.vol",
         frequency="7000", current="6700", coil_sigma="5.8e7",
         wp_sigma="5.8e6", mu_r="100", half_thickness="0.005")
-    assert spec.coil_solver_cli() == "bem-a"
+    assert spec.CoilSolverCommandLine() == "bem-a"
 
     cmd = [str(c) for c in spec.build_command(python="python", panels_dir=None)]
     assert cmd[cmd.index("--coupling-mode") + 1] == "strong"

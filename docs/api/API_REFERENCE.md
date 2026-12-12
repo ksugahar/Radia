@@ -1233,7 +1233,7 @@ interp = ComplexPermeabilityInterpolator(complex_mu=complex_mu_data)
 
 mu_prime = interp.get_mu_prime(H=5000)   # Real part mu'
 mu_double_prime = interp.get_mu_double_prime(H=5000)  # Imaginary part mu"
-loss_tangent = mu_double_prime / mu_prime
+LossTangent = mu_double_prime / mu_prime
 ```
 
 **Typical Material Properties**:
@@ -1266,7 +1266,7 @@ coil = InductionHeatingCoil(
     wire_height=0.002,         # 2mm
     conductivity=5.8e7,        # Copper
 )
-coil.set_current(150)  # 150 A
+coil.SetCurrent(150)  # 150 A
 
 # Single-turn loop coil
 coil = InductionHeatingCoil(
@@ -1277,7 +1277,7 @@ coil = InductionHeatingCoil(
     wire_width=0.005,
     wire_height=0.003,
 )
-coil.set_current(300)
+coil.SetCurrent(300)
 ```
 
 | Parameter | Type | Description |
@@ -1298,7 +1298,7 @@ coil.set_current(300)
 
 | Method | Description |
 |--------|-------------|
-| `set_current(I)` | Set coil current [A] |
+| `SetCurrent(I)` | Set coil current [A] |
 | `get_B_field(point)` | Compute B at point [T] |
 | `get_self_inductance()` | Self-inductance [H] |
 | `get_ac_resistance(freq)` | AC resistance [Ohm] |
@@ -1308,10 +1308,10 @@ coil.set_current(300)
 Represents workpiece with surface panels for ESIM analysis:
 
 ```python
-from radia import create_esim_block, create_esim_cylinder
+from radia import CreateESIMBlock, CreateESIMCylinder
 
 # Rectangular block workpiece
-workpiece = create_esim_block(
+workpiece = CreateESIMBlock(
     center=[0, 0, -0.01],          # 10mm below origin
     dimensions=[0.12, 0.12, 0.02], # 120mm x 120mm x 20mm
     bh_curve=bh_curve,
@@ -1321,7 +1321,7 @@ workpiece = create_esim_block(
 )
 
 # Cylindrical workpiece
-workpiece = create_esim_cylinder(
+workpiece = CreateESIMCylinder(
     center=[0, 0, 0],
     radius=0.05,                    # 50mm radius
     height=0.03,                    # 30mm height
@@ -1385,7 +1385,7 @@ result = solver.solve(tol=1e-4, max_iter=30, verbose=True)
 
 ```python
 from radia import (
-    ESIMCoupledSolver, InductionHeatingCoil, create_esim_block
+    ESIMCoupledSolver, InductionHeatingCoil, CreateESIMBlock
 )
 
 # Steel B-H curve
@@ -1407,10 +1407,10 @@ coil = InductionHeatingCoil(
     wire_height=0.002,
     conductivity=5.8e7,
 )
-coil.set_current(150)
+coil.SetCurrent(150)
 
 # Create workpiece
-workpiece = create_esim_block(
+workpiece = CreateESIMBlock(
     center=[0, 0, -0.01],
     dimensions=[0.12, 0.12, 0.02],
     bh_curve=bh_curve,
@@ -1473,12 +1473,12 @@ export_esim_combined_vtk(
 ### Frequency Sweep Example
 
 ```python
-from radia import ESIMCoupledSolver, InductionHeatingCoil, create_esim_block
+from radia import ESIMCoupledSolver, InductionHeatingCoil, CreateESIMBlock
 
 frequencies = [10000, 25000, 50000, 100000]  # 10-100 kHz
 
 for freq in frequencies:
-    workpiece = create_esim_block(
+    workpiece = CreateESIMBlock(
         center=[0, 0, -0.01],
         dimensions=[0.08, 0.08, 0.015],
         bh_curve=bh_curve,

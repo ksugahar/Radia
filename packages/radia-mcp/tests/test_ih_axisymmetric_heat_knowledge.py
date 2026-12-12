@@ -119,7 +119,7 @@ def test_ih_thermal_knowledge_warns_against_frozen_ht_for_magnetic_parts():
     assert "Do not freeze |H_t| for ferromagnetic workpieces" in normalized
     assert "--allow-frozen-ht" in normalized
     assert "calc_ih_axisym_coupled.py" in normalized
-    assert "ih_thermal.load_field" in normalized
+    assert "ih_thermal.LoadField" in normalized
     assert "beyond_span" in normalized
 
 

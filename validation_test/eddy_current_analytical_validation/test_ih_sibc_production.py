@@ -55,10 +55,10 @@ def test_production_workpiece_heat_and_reaction(tmp_path, bore, backend):
         power = ng.Integrate(saved,fixture,ng.BND)
         assert power == pytest.approx(result['P_wp'],rel=1e-10)
         from radia import ih_thermal
-        pair = ih_thermal.verify_field_pair(result['qsurf_sol'], label, fixture, 1,
+        pair = ih_thermal.VerifyFieldPair(result['qsurf_sol'], label, fixture, 1,
                                             quantity=ih_thermal.QSURF_QUANTITY)
         assert pair['provenance'] == 'sidecar-verified'
-        record = ih_thermal.read_field_sidecar(result['qsurf_sol'])
+        record = ih_thermal.ReadFieldSidecar(result['qsurf_sol'])
         assert record['boundaries'] == ['sibc']
         assert record['P_wp_W'] == pytest.approx(result['P_wp'], rel=1e-10)
         mesh_text = (tmp_path/'heat.msh').read_text()

@@ -1,4 +1,4 @@
-"""Contracts of radia.ih_thermal_post.case_depth.
+"""Contracts of radia.ih_thermal_post.CaseDepth.
 
 The depth probe must never report its own length as a depth: a ray that
 leaves the material still hot is "through", one cut short by the probe is
@@ -42,7 +42,7 @@ def test_linear_profile_gives_the_analytic_depth():
     from ngsolve import x
     mesh = _slab()
     gf = _field(mesh, 1000.0 - 1.0e5 * x)            # 850 C at x = 1.5 mm
-    d = ih_thermal_post.case_depth(
+    d = ih_thermal_post.CaseDepth(
         mesh, gf, 850.0, origins=[[0.0, 0.01, 0.01]],
         normals=[[1.0, 0.0, 0.0]], span=0.01)
     assert d["status"] == ["ok"]
@@ -53,19 +53,19 @@ def test_status_distinguishes_every_non_crossing():
     from ngsolve import x
     thin = _slab(thickness=0.004, maxh=0.002)
     hot = _field(thin, 1000.0 + 0.0 * x)
-    through = ih_thermal_post.case_depth(
+    through = ih_thermal_post.CaseDepth(
         thin, hot, 850.0, origins=[[0.0, 0.01, 0.01]],
         normals=[[1.0, 0.0, 0.0]], span=0.01)
     assert through["status"] == ["through"]
     assert through["depth_m"][0] == pytest.approx(0.004, abs=5e-4)
 
     mesh = _slab()
-    short = ih_thermal_post.case_depth(
+    short = ih_thermal_post.CaseDepth(
         mesh, _field(mesh, 1000.0 + 0.0 * x), 850.0,
         origins=[[0.0, 0.01, 0.01]], normals=[[1.0, 0.0, 0.0]], span=0.005)
     assert short["status"] == ["beyond_span"]
 
-    cold = ih_thermal_post.case_depth(
+    cold = ih_thermal_post.CaseDepth(
         mesh, _field(mesh, 500.0 + 0.0 * x), 850.0,
         origins=[[0.0, 0.01, 0.01]], normals=[[1.0, 0.0, 0.0]], span=0.005)
     assert cold["status"] == ["not_reached"] and cold["depth_m"] == [0.0]
@@ -75,7 +75,7 @@ def test_auto_stations_point_inward():
     from ngsolve import x
     mesh = _slab()
     gf = _field(mesh, 1000.0 - 1.0e5 * x)
-    d = ih_thermal_post.case_depth(mesh, gf, 850.0,
+    d = ih_thermal_post.CaseDepth(mesh, gf, 850.0,
                                    boundary_names=["heated"], span=0.01)
     normals = np.asarray(d["normals"])
     assert np.allclose(normals, [1.0, 0.0, 0.0], atol=1e-9)
@@ -92,7 +92,7 @@ def test_axisymmetric_mesh_depth_from_the_outer_surface():
     geo.AddRectangle((0, 0), (0.02, 0.01), bcs=("b", "outer", "t", "axis"))
     mesh = Mesh(geo.GenerateMesh(maxh=0.002))
     gf = _field(mesh, 1000.0 - 1.0e5 * (0.02 - x))
-    d = ih_thermal_post.case_depth(mesh, gf, 850.0,
+    d = ih_thermal_post.CaseDepth(mesh, gf, 850.0,
                                    boundary_names=["outer"], span=0.01)
     np.testing.assert_allclose(np.asarray(d["depth_m"]), 1.5e-3, atol=1e-6)
 
@@ -106,7 +106,7 @@ def test_meridian_stations_report_the_azimuthal_range():
     r = sqrt(x * x + y * y)
     # depth = 1.5 mm * (1 + 0.25 sin(phi)): 1.125 mm at 270 deg, 1.875 at 90
     gf = _field(mesh, 1000.0 - 1.0e5 * (0.02 - r) / (1.0 + 0.25 * y / r))
-    d = ih_thermal_post.case_depth(
+    d = ih_thermal_post.CaseDepth(
         mesh, gf, 850.0, origins=[[0.02, 0.005]], normals=[[-1.0, 0.0]],
         span=0.008, n_phi=8)
     assert d["status_counts"]["ok"] == 8
@@ -118,10 +118,10 @@ def test_span_is_required_and_positive():
     from ngsolve import x
     mesh = _slab()
     with pytest.raises(TypeError, match="span"):
-        ih_thermal_post.case_depth(mesh, _field(mesh, x), 850.0,
+        ih_thermal_post.CaseDepth(mesh, _field(mesh, x), 850.0,
                                    boundary_names=["heated"])
     with pytest.raises(ValueError, match="span"):
-        ih_thermal_post.case_depth(mesh, _field(mesh, x), 850.0, span=0.0,
+        ih_thermal_post.CaseDepth(mesh, _field(mesh, x), 850.0, span=0.0,
                                    boundary_names=["heated"])
 
 
@@ -138,13 +138,13 @@ def test_command_line_reads_the_sidecar(tmp_path):
     gf = _field(mesh, 1000.0 - 1.0e5 * x)
     sol = tmp_path / "T.sol"
     gf.Save(str(sol))
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         str(sol), mesh_path=str(vol), mesh=mesh, fes_order=2,
         quantity=ih_thermal.TEMPERATURE_QUANTITY,
         unit=ih_thermal.TEMPERATURE_UNIT, extra={"geometry": "3d"})
     out = tmp_path / "depth.json"
     csv_out = tmp_path / "depth.csv"
-    assert ih_thermal_post.main([
+    assert ih_thermal_post.Main([
         "depth", "--temperature", str(sol), "--threshold", "850",
         "--boundaries", "heated", "--span", "0.01",
         "--output", str(out), "--csv", str(csv_out)]) == 0
@@ -161,11 +161,11 @@ def test_a_2d_mesh_takes_meridian_stations_only():
     geo.AddRectangle((0, 0), (0.02, 0.01), bcs=("b", "outer", "t", "axis"))
     mesh = Mesh(geo.GenerateMesh(maxh=0.002))
     gf = _field(mesh, 1000.0 - 1.0e5 * (0.02 - x))
-    d = ih_thermal_post.case_depth(mesh, gf, 850.0, span=0.01,
+    d = ih_thermal_post.CaseDepth(mesh, gf, 850.0, span=0.01,
                                    origins=[[0.02, 0.005]], normals=[[-1, 0]])
     assert d["depth_m"][0] == pytest.approx(1.5e-3, abs=1e-6)
     with pytest.raises(ValueError, match="do not fit a 2D mesh"):
-        ih_thermal_post.case_depth(mesh, gf, 850.0, span=0.01,
+        ih_thermal_post.CaseDepth(mesh, gf, 850.0, span=0.01,
                                    origins=[[0.02, 0.0, 0.005]],
                                    normals=[[-1, 0, 0]])
 
@@ -174,7 +174,7 @@ def test_a_station_off_the_surface_is_refused():
     from ngsolve import x
     mesh = _slab()
     with pytest.raises(ValueError, match="farther"):
-        ih_thermal_post.case_depth(
+        ih_thermal_post.CaseDepth(
             mesh, _field(mesh, 1000.0 - 1.0e5 * x), 850.0, span=0.01,
             origins=[[0.005, 0.005, 0.005]], normals=[[1, 0, 0]])
 

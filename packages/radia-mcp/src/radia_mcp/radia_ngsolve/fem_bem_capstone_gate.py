@@ -54,7 +54,7 @@ def fem_bem_capstone_suite_gate(payload: Mapping[str, Any]) -> dict[str, object]
         "p1_trace_has_four_boundary_rows": details("GYP-099").get("traceRows") == 4,
         "combined_h1_hcurl_capstone_matches": h1_error <= 1.0e-12 and hcurl_error <= 1.0e-12,
         "reference_capability_shape_matches": capabilities.get("ok") is True
-        and capabilities.get("mesh_vertices") == 4
+        and capabilities.get("MeshVertices") == 4
         and capabilities.get("mesh_elements") == 1
         and capabilities.get("h1_dofs") == 4
         and capabilities.get("hcurl_dofs") == 6

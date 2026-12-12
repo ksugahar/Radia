@@ -26,8 +26,8 @@ from radia.bem_sibc_solver import (ScalarBIESIBCSolver, _project_sibc_surface_he
                                    ComputePhiIncidentSurfacePoisson)
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.esim_cell_problem import ESIMCellProblemSolver, require_esim_converged
-from radia.esim_panel_evaluator import solve_panel_esim
-from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
+from radia.esim_panel_evaluator import SolvePanelESIM
+from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 from radia.ih_heat_transient import HeatBoundaryTerms, NonlinearHeatStepper
 from radia.ih_thermal_material import ThermalMaterial
 from radia.panels.calc_inductance import _save_weak_heat_fields
@@ -73,7 +73,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
     surface, mapping = _extract_surface_mesh_filtered(
         mesh, keep_label="workpiece", return_vertex_map=True)
     vertex_map = np.array([mapping[i] for i in range(surface.nv)])
-    points = ih_thermal.mesh_vertices(surface)
+    points = ih_thermal.MeshVertices(surface)
     tris = np.array([[v.nr for v in el.vertices] for el in surface.Elements(ng.BND)])
     centres = points[tris].mean(axis=1)
     stamped = time.perf_counter()
@@ -167,7 +167,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
             solved["wp_H_t_tri"] = np.column_stack((amplitude, np.zeros((len(amplitude), 2))))
             return solved
 
-        held, solved, _ = solve_panel_esim(
+        held, solved, _ = SolvePanelESIM(
             cells, solve_at, seed, tolerance=esim_tolerance, max_iter=max_iterations)
         heat, power = _project_sibc_surface_heat(bem.fes, solved["phi_vec"], held)
         qfield.vec[:] = 0
@@ -209,9 +209,9 @@ def compare(work, *, maxh, current, frequency, dt, steps):
         power3.append(stepper.last_heat_input_W)
         probe3.append(float(tfield(mesh(probe[0], 0, probe[1]))))
         print(f"3D step {i+1}/{steps}: {probe3[-1]:.6f} C, {power3[-1]:g} W", flush=True)
-    stepper.check_energy()
+    stepper.CheckEnergy()
     stamped = time.perf_counter()
-    heat2 = solve_peec_axisym_esim_heat(
+    heat2 = SolvePEECAxisymmetricESIMHeat(
         target, workpiece_contract=contract, source_vol=source,
         source_contract=contract, incident_real_sol=files["real"],
         incident_imag_sol=files["imag"], cell_factory=make_cell,

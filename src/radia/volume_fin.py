@@ -77,7 +77,7 @@ def _validate_topology(topology):
         raise ValueError('Distinct physical contacts required')
 
 
-def solve_volume_fin(topology, *, frequency_hz, drive_current_peak_A,
+def SolveVolumeFin(topology, *, frequency_hz, drive_current_peak_A,
                      quadrature_order):
     """Explicit MKL dense-MNA reference route, with original-system checks.
 
@@ -174,10 +174,10 @@ def _partition(box, regions):
     for index in itertools.product(*(range(len(c)-1) for c in cuts)):
         part = np.array([[cuts[a][index[a]] for a in range(3)],
                          [cuts[a][index[a]+1] for a in range(3)]])
-        yield regions.point_region(part.mean(axis=0)) or 'outside_window', part
+        yield regions.PointRegion(part.mean(axis=0)) or 'outside_window', part
 
 
-def measure_volume_fin(topology, solution, regions, *, quadrature_order, convention):
+def MeasureVolumeFin(topology, solution, regions, *, quadrature_order, convention):
     """Original restricted Green pairings, with body mutual allocated by halves.
 
     Subdivide CURRENT SUPPORTS at actual measurement planes, not centroids or

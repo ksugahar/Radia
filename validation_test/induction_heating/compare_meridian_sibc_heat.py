@@ -24,7 +24,7 @@ from radia.bem_sibc_solver import (
 )
 from radia.bem_loop_extension import VectorPotentialFromFilaments, SolveLoopExtended
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
-from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
+from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 from radia.panels.calc_heat import solve_heat
 from radia.panels.calc_inductance import _save_weak_heat_fields
 from radia.vol_check import LoadCheckedMesh
@@ -65,7 +65,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
     vertex_map = np.asarray([new_to_old[i] for i in range(interface.nv)])
     timing["surface_extraction_s"] = time.perf_counter() - clock
     clock = time.perf_counter()
-    points = ih_thermal.mesh_vertices(interface)
+    points = ih_thermal.MeshVertices(interface)
     triangles = np.asarray([[v.nr for v in el.vertices]
                             for el in interface.Elements(ng.BND)])
     # The public linear closure compares with a 0.5 mm disk coil cubature.
@@ -128,7 +128,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
     if "error" in heat3:
         raise RuntimeError(heat3["error"])
     clock = time.perf_counter()
-    heat2 = solve_peec_axisym_esim_heat(
+    heat2 = SolvePEECAxisymmetricESIMHeat(
         target, workpiece_contract=contract, source_vol=source,
         source_contract=contract, incident_real_sol=paths["real"],
         incident_imag_sol=paths["imag"], cell_factory=lambda t, f: ConstantCell(),

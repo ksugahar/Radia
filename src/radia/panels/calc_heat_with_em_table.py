@@ -183,12 +183,12 @@ def _project_Ht_ref(wp_mesh, dof_xyz, em_vol, ht_sol):
     from radia import ih_thermal
 
     em_mesh = Mesh(em_vol)
-    pair = ih_thermal.verify_field_pair(ht_sol, em_vol, em_mesh, 1,
+    pair = ih_thermal.VerifyFieldPair(ht_sol, em_vol, em_mesh, 1,
                                         quantity=ih_thermal.HT_QUANTITY)
-    record = ih_thermal.read_field_sidecar(ht_sol)
+    record = ih_thermal.ReadFieldSidecar(ht_sol)
     gf_J = GridFunction(H1(em_mesh, order=1))
     gf_J.Load(ht_sol)
-    field = ih_thermal.SurfaceP1Field.from_gridfunction(
+    field = ih_thermal.SurfaceP1Field.FromGridFunction(
         em_mesh, gf_J, record["boundaries"])
     values, dist = field.evaluate(np.asarray(dof_xyz, float),
                                   max_distance=0.25 * field.h_median,
@@ -524,7 +524,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
 
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import checked_heat_increment
+    from radia.ih_heat_transient import CheckedHeatIncrement
     for step in range(1, n_steps + 1):
         t = step * float(dt)
 
@@ -576,7 +576,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
         f_form.Assemble()
         with TaskManager():
             res_vec.data = f_form.vec - a_form.mat * gfT.vec
-            delta, relative = checked_heat_increment(
+            delta, relative = CheckedHeatIncrement(
                 mstar, inv, res_vec, fes_T.FreeDofs())
             linear_true_residual_max = max(linear_true_residual_max, relative)
             gfT.vec.data += float(dt) * delta

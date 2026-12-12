@@ -199,7 +199,7 @@ class FinFeature:
         q = np.asarray(xy, dtype=float)
         return (q - self.root_mid) @ self.axis
 
-    def fin_mask(self, xy):
+    def FinMask(self, xy):
         """Points on or beyond the root plane (perpendicular to the axis).
 
         Samples lying on the root plane itself (e.g. the shoulder faces of a
@@ -207,12 +207,12 @@ class FinFeature:
         analysed outline) absorbs the sampling error of the root corner.
         This is a half-space classification for one selected feature. If two
         fins extend into the same half-space, use the feature's connected
-        outline interval (for example :func:`feature_panel_weights`) rather
-        than combining multiple ``fin_mask`` results.
+        outline interval (for example :func:`FeaturePanelWeights`) rather
+        than combining multiple ``FinMask`` results.
         """
         return self.project(xy) >= -self.root_tolerance
 
-    def tip_mask(self, xy):
+    def TipMask(self, xy):
         return self.project(xy) >= self.length - self.tip_span - 1e-9 * self.length
 
     def probe_points(self, offset=None, n=41, half_width=None):
@@ -233,7 +233,7 @@ class FinFeature:
         eta = np.linspace(-float(half_width), float(half_width), int(n))
         return centre[None, :] + eta[:, None] * self.normal[None, :]
 
-    def on_tip_arc(self, arclength, perimeter):
+    def OnTipArc(self, arclength, perimeter):
         """True where an outline arc length falls on the tip arc."""
         u = np.mod(np.asarray(arclength, dtype=float) - self.tip_arc_start,
                    perimeter)
@@ -264,7 +264,7 @@ class SectionAnalysis:
     body_thickness: float
     fins: tuple[FinFeature, ...] = field(default_factory=tuple)
 
-    def arclength_of(self, xy):
+    def ArclengthOf(self, xy):
         """Continuous arc coordinate from nearest outline-segment projection."""
         q = np.asarray(xy, dtype=float)
         p0 = self.outline
@@ -303,7 +303,7 @@ class SectionAnalysis:
 # detection
 # ----------------------------------------------------------------------
 
-def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
+def AnalyzeSection(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
                     tip_window=3):
     """Detect fins on a closed section outline.
 
@@ -322,7 +322,7 @@ def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
     p = _as_closed_ccw(xy)
     n = len(p)
     if n < 64:
-        raise ValueError("analyze_section needs a dense outline (>= 64 samples); "
+        raise ValueError("AnalyzeSection needs a dense outline (>= 64 samples); "
                          "use _resample_outline first")
     s, per = _outline_arclength(p)
     ds = per / n
@@ -432,7 +432,7 @@ def analyze_section(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
 # lane placement
 # ----------------------------------------------------------------------
 
-def graded_lane_arclengths(analysis, n_lanes, *, tip_lanes=8, taper=None,
+def GradedLaneArclengths(analysis, n_lanes, *, tip_lanes=8, taper=None,
                            max_ratio=8.0):
     """Arc-length positions of ``n_lanes`` lanes graded toward each fin tip.
 
@@ -508,7 +508,7 @@ def graded_lane_arclengths(analysis, n_lanes, *, tip_lanes=8, taper=None,
     return np.interp(np.arange(n_lanes) + 0.5, density, s_nodes)
 
 
-def feature_panel_weights(analysis, fin, lane_xy, *, tip=False):
+def FeaturePanelWeights(analysis, fin, lane_xy, *, tip=False):
     """Fraction of each perimeter lane's dual cell inside a fin feature.
 
     Centre-point masks jump when an irregular/graded cell crosses the root.
@@ -519,7 +519,7 @@ def feature_panel_weights(analysis, fin, lane_xy, *, tip=False):
     if xy.ndim != 2 or xy.shape[1] != 2 or len(xy) < 3:
         raise ValueError("lane_xy must have shape (n>=3, 2)")
     outline = analysis.outline
-    s = analysis.arclength_of(xy)
+    s = analysis.ArclengthOf(xy)
     per = float(analysis.perimeter)
     s = np.unwrap(2.0 * np.pi * s / per) * per / (2.0 * np.pi)
     if np.any(np.diff(s) <= 1e-12 * per):
@@ -528,7 +528,7 @@ def feature_panel_weights(analysis, fin, lane_xy, *, tip=False):
     following = np.r_[s[1:], s[0] + per]
     left = 0.5 * (prev + s)
     right = 0.5 * (s + following)
-    region = fin.tip_mask(outline) if tip else fin.fin_mask(outline)
+    region = fin.TipMask(outline) if tip else fin.FinMask(outline)
     runs = _circular_runs(region)
     if not runs:
         return np.zeros(len(s))

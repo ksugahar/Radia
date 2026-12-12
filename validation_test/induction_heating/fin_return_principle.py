@@ -139,12 +139,12 @@ def specification():
 
 def peec_case(level, frequency, order, checkpoint_folder=None):
     from radia.volume_peec import build_volume_peec
-    from radia.volume_fin import solve_volume_fin, measure_volume_fin
+    from radia.volume_fin import SolveVolumeFin, MeasureVolumeFin
     from radia.fin_observables import FinMeasurementRegions
     edges, mask, source, sink = grid(level)
     model = build_volume_peec(edges, mask, SIGMA, source_faces=source, sink_faces=sink)
     start = time.perf_counter()
-    result = solve_volume_fin(model, frequency_hz=frequency, drive_current_peak_A=1., quadrature_order=order)
+    result = SolveVolumeFin(model, frequency_hz=frequency, drive_current_peak_A=1., quadrature_order=order)
     solve_s = time.perf_counter()-start
     if checkpoint_folder is not None:
         # Preserve the completed circuit BEFORE the potentially costly region
@@ -190,7 +190,7 @@ def peec_case(level, frequency, order, checkpoint_folder=None):
         write(checkpoint_folder/'solve-checkpoint.json', dict(schema='radia.volume-fin.solve-checkpoint-receipt.v1',
             path=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(), bytes=path.stat().st_size,
             status='CLOSED_HDF5_HASHED', topology_sha256=result.topology_sha256))
-    measured = measure_volume_fin(model, result, FinMeasurementRegions(**specification()['region_frame']),
+    measured = MeasureVolumeFin(model, result, FinMeasurementRegions(**specification()['region_frame']),
         quadrature_order=order, convention=specification()['region_L']+'; '+specification()['port_model'])
     return dict(level=level, cells=len(model.cell_indices), branches=len(model.branches),
         R_ohm=result.resistance_ohm, L_H=result.partial_inductance_H,
@@ -366,7 +366,7 @@ def native_trace(path):
         os.fsync(stream.fileno())
     def profile(frame, event, arg):
         nonlocal entries
-        if event in ('call', 'return') and frame.f_code.co_name in ('solve_volume_fin', 'measure_volume_fin'):
+        if event in ('call', 'return') and frame.f_code.co_name in ('SolveVolumeFin', 'MeasureVolumeFin'):
             emit(event, frame.f_code.co_name, source_file=frame.f_code.co_filename)
         if event not in ('c_call', 'c_return', 'c_exception'):
             return
@@ -379,7 +379,7 @@ def native_trace(path):
             # pybind's c_profile argument is the underlying PyCapsule method,
             # not the user-visible bound method. Identify the actual receiver
             # at the pinned Python call site rather than guessing its capsule.
-            if (frame.f_code.co_name == 'solve_volume_fin'
+            if (frame.f_code.co_name == 'SolveVolumeFin'
                     and Path(frame.f_code.co_filename).name == 'volume_fin.py'):
                 receiver = frame.f_locals.get('builder' if name == 'build' else 'solver')
                 owner = type(receiver).__name__

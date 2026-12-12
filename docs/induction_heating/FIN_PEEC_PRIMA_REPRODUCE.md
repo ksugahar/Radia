@@ -27,10 +27,10 @@ axis, in phase. Use a nonzero terminal current. Set the field vector to zero for
 
 ```python
 from ngsolve import TaskManager
-from radia.fin_volume import solve_fin_volume_prima_sweep
+from radia.fin_volume import SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep
 
 with TaskManager():
-    sweep = solve_fin_volume_prima_sweep(
+    sweep = SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
         "tests/coil_from_cad/fixtures/fin_beak.step",
         frequencies=(111000, 166500, 222000, 333000, 444000),
         expansion_frequency=222000,

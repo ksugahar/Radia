@@ -16,7 +16,7 @@ import radia
 from radia import peec_matrices
 from radia.fin_observables import FinMeasurementRegions
 from radia.volume_peec import build_volume_peec
-from radia.volume_fin import solve_volume_fin, measure_volume_fin
+from radia.volume_fin import SolveVolumeFin, MeasureVolumeFin
 
 
 def public_fin(level):
@@ -64,10 +64,10 @@ def campaign(output, levels, frequencies, quadrature_order):
             topology = public_fin(level)
             for frequency in frequencies:
                 started = time.perf_counter()
-                solved = solve_volume_fin(topology, frequency_hz=frequency,
+                solved = SolveVolumeFin(topology, frequency_hz=frequency,
                                            drive_current_peak_A=1., quadrature_order=quadrature_order)
                 solve_s = time.perf_counter()-started
-                measured = measure_volume_fin(topology, solved, regions,
+                measured = MeasureVolumeFin(topology, solved, regions,
                                                quadrature_order=quadrature_order, convention=convention)
                 report['cases'].append(dict(level=level, cells=len(topology.cell_indices),
                     branches=len(topology.branches), frequency_hz=frequency,

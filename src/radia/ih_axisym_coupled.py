@@ -68,7 +68,7 @@ class EMMaterialTable:
                    mu_r=np.array([mu_r] * 2), source="constant")
 
     @classmethod
-    def from_csv(cls, path, *, allow_extrapolation=False):
+    def FromCommaSeparatedValues(cls, path, *, allow_extrapolation=False):
         with open(path, encoding="utf-8-sig", newline="") as handle:
             rows = [r for r in csv.reader(handle)
                     if r and not r[0].lstrip().startswith("#")]
@@ -249,7 +249,7 @@ class AxisymEddyCurrent:
             raise RuntimeError(f"eddy-current true relative residual {relative_residual:.3e} exceeds {RELATIVE_LIMIT:g}")
         wp = self.mesh.Materials(self.workpiece)
         P_joule = float(Integrate(
-            self.heat_density() * 2 * math.pi * r, self.mesh,
+            self.HeatDensity() * 2 * math.pi * r, self.mesh,
             definedon=wp, order=2 * self.fes.globalorder + 3).real)
         S = Integrate(1j * self.omega * self.gfA * self.J * r, self.mesh,
                       order=2 * self.fes.globalorder + 3)
@@ -260,7 +260,7 @@ class AxisymEddyCurrent:
                 "power_balance_relative_error":
                     (P_joule - P_coil) / max(abs(P_coil), 1e-300)}
 
-    def heat_density(self):
+    def HeatDensity(self):
         """Time-averaged Joule density [W/m^3] as a coefficient function."""
         from ngsolve import InnerProduct
         return (0.5 * self.gf_sigma * self.omega ** 2
@@ -327,7 +327,7 @@ def _element_mean_temperature(mesh, gfT, elements):
     return num[elements] / den[elements]
 
 
-def run_coupled(mesh, *, frequency, workpiece, coils, dirichlet,
+def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
                 em_material, thermal_material, boundaries, dt, t_end,
                 t_initial=20.0, em_every=1, em_order=2, thermal_order=2,
                 power_tolerance=1e-7, newton_tol_K=1e-3, max_newton=25,
@@ -356,7 +356,7 @@ def run_coupled(mesh, *, frequency, workpiece, coils, dirichlet,
     gfT = GridFunction(fesT)
     gfT.Set(CF(float(t_initial)), definedon=mesh.Materials(workpiece))
     wp_el = em.workpiece_elements
-    Q = em.heat_density()
+    Q = em.HeatDensity()
     stepper = iht.NonlinearHeatStepper(
         gfT, thermal_material, boundaries, weight=2 * math.pi * r,
         volume_source=Q, region=workpiece,
@@ -407,7 +407,7 @@ def run_coupled(mesh, *, frequency, workpiece, coils, dirichlet,
         history.append(entry)
         if on_step is not None:
             on_step(step, entry)
-    stepper.check_energy(energy_tolerance)
+    stepper.CheckEnergy(energy_tolerance)
     result = {
         "model": "axisymmetric volumetric eddy current + enthalpy heat, "
                  "staggered",

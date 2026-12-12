@@ -143,17 +143,17 @@ def test_energy_gate_separates_null_modes_from_negative_energy():
     roundoff-null (duplicate basis) matrices, records the null modes, and
     raises with a witness on negative energy; it never loads the diagonal.
     Assumes: synthetic 3x3 matrices."""
-    from radia.fin_volume import require_energy_admissible
+    from radia.fin_volume import RequireEnergyAdmissible
 
-    assert require_energy_admissible(np.diag([1.0, 2.0, 3.0]))["cholesky"] is True
+    assert RequireEnergyAdmissible(np.diag([1.0, 2.0, 3.0]))["cholesky"] is True
     dup = np.array([[1.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 2.0]])
-    rec = require_energy_admissible(dup)
+    rec = RequireEnergyAdmissible(dup)
     assert rec["cholesky"] is False and rec["n_null"] == 1, rec
     bad = np.array([[1.0, 2.0, 0.0], [2.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     with pytest.raises(ValueError, match="negative energy.*witness branches"):
-        require_energy_admissible(bad)
+        RequireEnergyAdmissible(bad)
     with pytest.raises(ValueError, match="not symmetric"):
-        require_energy_admissible(np.array([[1.0, 0.1], [0.0, 1.0]]))
+        RequireEnergyAdmissible(np.array([[1.0, 0.1], [0.0, 1.0]]))
 
 
 def test_oriented_box_kernel_rejects_bad_input():
@@ -178,14 +178,14 @@ def test_energy_gate_rejects_malformed_input_and_handles_zero_scale():
     complex input, and a zero matrix reports finite diagnostics (all modes
     null) instead of NaN.
     Assumes: synthetic matrices."""
-    from radia.fin_volume import require_energy_admissible
+    from radia.fin_volume import RequireEnergyAdmissible
 
     for bad, match in ((np.diag([1.0, np.nan]), "non-finite"), (np.diag([1.0, np.inf]), "non-finite"),
                        (np.zeros((0, 0)), "non-empty"), (np.ones((2, 3)), "square"),
                        (np.eye(2) * (1 + 1j), "real")):
         with pytest.raises(ValueError, match=match):
-            require_energy_admissible(bad)
-    rec = require_energy_admissible(np.zeros((2, 2)))
+            RequireEnergyAdmissible(bad)
+    rec = RequireEnergyAdmissible(np.zeros((2, 2)))
     assert rec["n_null"] == 2 and rec["min_eig_over_max"] is None, rec
 
 

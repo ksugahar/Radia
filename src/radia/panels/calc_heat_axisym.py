@@ -196,7 +196,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
                             power_tolerance=power_tol, meridian=True,
                             weight=2.0 * math.pi * r_coord)
     vnrs = first.pop("vertex_numbers")
-    rz = ih_thermal.mesh_vertices(wp_mesh)[vnrs][:, :2]
+    rz = ih_thermal.MeshVertices(wp_mesh)[vnrs][:, :2]
     values = np.asarray(gf_wp_q.vec.FV().NumPy())[vnrs]
 
     # Independent pointwise ring check (reported; pointwise sampling aliases
@@ -467,7 +467,7 @@ def solve_heat_axisym(wp_vol,
     from radia import ih_thermal_material
     try:
         if material_table:
-            thermal_material = ih_thermal_material.ThermalMaterial.from_csv(
+            thermal_material = ih_thermal_material.ThermalMaterial.FromCommaSeparatedValues(
                 material_table, rho=rho_v, latent_heat=latent_heat,
                 latent_range=latent_range,
                 allow_extrapolation=allow_table_extrapolation)
@@ -530,7 +530,7 @@ def solve_heat_axisym(wp_vol,
             q_update=(_meridian_esim.update if _meridian_esim is not None else
                       None if coupled is None else
                       (lambda g: coupled.update(g, coupled_T_dofs))),
-            q_converged=None if _meridian_esim is None else _meridian_esim.power_converged,
+            q_converged=None if _meridian_esim is None else _meridian_esim.PowerConverged,
             q_damping=None if coupled is None else coupled.gf_damping,
             linear_solver=linear_solver,
             newton_tol_K=float(newton_tol),
@@ -585,7 +585,7 @@ def solve_heat_axisym(wp_vol,
          f"{A_surf_axisym:.4e} m^2)")
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import checked_heat_increment
+    from radia.ih_heat_transient import CheckedHeatIncrement
     heat_input_history = []            # W, per step (end-of-step source)
     step_wall_seconds = []
 
@@ -612,7 +612,7 @@ def solve_heat_axisym(wp_vol,
             with TaskManager():
                 f_form.Assemble()
                 res_vec.data = f_form.vec - a_form.mat * gfT.vec
-                delta, relative = checked_heat_increment(
+                delta, relative = CheckedHeatIncrement(
                     mstar, inv, res_vec, fes_T.FreeDofs())
                 linear_true_residual_max = max(linear_true_residual_max, relative)
                 gfT.vec.data += float(dt) * delta
@@ -630,7 +630,7 @@ def solve_heat_axisym(wp_vol,
 
     if nonlinear:
         try:
-            stepper.check_energy()
+            stepper.CheckEnergy()
         except RuntimeError as exc:
             return {"error": str(exc)}
         Q_input_J = stepper.audit.energy_in_J
@@ -686,7 +686,7 @@ def solve_heat_axisym(wp_vol,
             SaveNetgenVolumeMeshSolutionPair(vol_T, sol_T, wp_mesh.ngmesh, gfT)
             T_sol_file = sol_T
             from radia import ih_thermal
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_T, mesh_path=vol_T, mesh=wp_mesh,
                 fes_order=int(fes_order),
                 quantity=ih_thermal.TEMPERATURE_QUANTITY,
@@ -738,7 +738,7 @@ def solve_heat_axisym(wp_vol,
             gfT.Save(sol_T)
             T_sol_file = sol_T
             from radia import ih_thermal
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_T, mesh_path=wp_vol, mesh=wp_mesh,
                 fes_order=int(fes_order),
                 quantity=ih_thermal.TEMPERATURE_QUANTITY,

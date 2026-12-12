@@ -1115,7 +1115,7 @@
     "hdiv_mmm": {
       "formulation": "HDiv-MMM",
       "mesh_elements": 2408,
-      "mesh_vertices": 3616,
+      "MeshVertices": 3616,
       "ndof": 62192,
       "nonlinear_stats": {
         "converged": true,
@@ -1129,7 +1129,7 @@
     "reduced_a": {
       "formulation": "HCurl reduced-A",
       "mesh_elements": 134686,
-      "mesh_vertices": 24064,
+      "MeshVertices": 24064,
       "ndof": 705838,
       "nonlinear_stats": {
         "converged": true,
@@ -1145,7 +1145,7 @@
     "mixed_total_reduced_omega": {
       "formulation": "H1 mixed total/reduced Omega",
       "mesh_elements": 134686,
-      "mesh_vertices": 24064,
+      "MeshVertices": 24064,
       "ndof": 216302,
       "nonlinear_stats": {
         "converged": true,

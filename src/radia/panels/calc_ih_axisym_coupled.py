@@ -103,7 +103,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
                          "mesh"}
     try:
         if em_material_table:
-            em_mat = C.EMMaterialTable.from_csv(
+            em_mat = C.EMMaterialTable.FromCommaSeparatedValues(
                 em_material_table, allow_extrapolation=allow_em_extrapolation)
         else:
             if sigma is None or mu_r is None:
@@ -112,7 +112,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
             em_mat = C.EMMaterialTable.constant(float(sigma), float(mu_r))
         rho_v, cp_v, k_v = _resolve_material(material, rho, cp, k)
         if material_table:
-            th_mat = ih_thermal_material.ThermalMaterial.from_csv(
+            th_mat = ih_thermal_material.ThermalMaterial.FromCommaSeparatedValues(
                 material_table, rho=rho_v, latent_heat=latent_heat,
                 latent_range=latent_range,
                 allow_extrapolation=allow_table_extrapolation)
@@ -143,7 +143,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
     from ngsolve import TaskManager
     try:
         with TaskManager():
-            result, gfT, em = C.run_coupled(
+            result, gfT, em = C.RunCoupled(
                 mesh, frequency=frequency, workpiece=workpiece, coils=coils,
                 dirichlet=em_dirichlet, em_material=em_mat,
                 thermal_material=th_mat, boundaries=boundaries, dt=dt,
@@ -167,14 +167,14 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
         names = [b for b in str(depth_boundaries).split("|") if b.strip()]
         if not names:
             return {"error": "--depth-threshold needs --depth-boundaries"}
-        result["case_depth"] = ih_thermal_post.case_depth(
+        result["case_depth"] = ih_thermal_post.CaseDepth(
             mesh, gfT, float(depth_threshold), boundary_names=names,
             span=depth_span, region=workpiece)
     if temperature_output:
         if _mesh is not None and not os.path.isfile(mesh_path):
             return {"error": "--temperature-output needs the mesh on disk"}
         gfT.Save(temperature_output)
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             temperature_output, mesh_path=mesh_path, mesh=mesh,
             fes_order=int(thermal_order),
             quantity=ih_thermal.TEMPERATURE_QUANTITY,

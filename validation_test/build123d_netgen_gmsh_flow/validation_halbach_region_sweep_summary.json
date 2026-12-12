@@ -13,7 +13,7 @@
       "max_mallinson_angle_error_deg": 0.0,
       "region_count": 8,
       "mesh_elements": 120,
-      "mesh_vertices": 80
+      "MeshVertices": 80
     }
   ],
   "n_ok": 1,

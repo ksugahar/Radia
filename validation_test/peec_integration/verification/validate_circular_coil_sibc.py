@@ -188,7 +188,7 @@ for seg in segments:
         cross_section_type=1  # 1 = circular cross-section
     )
 
-builder_dc.set_frequency(0.0)  # DC
+builder_dc.SetFrequency(0.0)  # DC
 L, R_dc, _, _ = builder_dc.build(include_star=False)
 
 # Extract total L and R (single loop)
@@ -241,7 +241,7 @@ for freq in frequencies:
             cross_section_type=1  # 1 = circular cross-section
         )
 
-    builder.set_frequency(freq)
+    builder.SetFrequency(freq)
     L, R, _, _ = builder.build(include_star=False)
 
     R_peec = np.sum(R)

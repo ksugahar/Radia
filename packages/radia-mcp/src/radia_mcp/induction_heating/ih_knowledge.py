@@ -630,7 +630,7 @@ independently selected inner/outer convection coefficients are not supported.
 
 For a rotating workpiece of revolution, the regular ESIM heating entry is
 ``python -m radia.panels.calc_ih case.json`` or
-``radia.ih_workflow.solve_ih_esim_heat(case)``. Supply label contracts
+``radia.ih_workflow.SolveIHESIMHeat(case)``. Supply label contracts
 for the source 3D and target 2D workpiece meshes and a complex ESIM table
 from ``calc_em_table.py``. Python also accepts an ESIM cell factory
 that takes temperature in °C and frequency in Hz. The solver freezes
@@ -724,7 +724,7 @@ as P1 even when the electromagnetic solve itself uses a higher order.
 
   (``--frequency`` for ``surface_tangential_H_amplitude``; ``--geometry 3d|axisymmetric-rz`` and
   ``--definedon`` for temperature.)  Temperature fields carry the same
-  sidecar; ``ih_thermal.load_field(T.sol, quantity="temperature")`` rebuilds
+  sidecar; ``ih_thermal.LoadField(T.sol, quantity="temperature")`` rebuilds
   them exactly (order, ``definedon`` region) and never calls ``Mesh.Curve``.
 * **Pointwise transfer.** Thermal heat-flux vertices are projected onto the
   nearest EM heated triangle; a vertex farther than ``--transfer-tolerance``
@@ -767,8 +767,8 @@ a missing companion file from a filename convention.
 `calc_fem_kelvin.py` saves q_surf as:
 
 ```python
-from radia.ih_thermal import lumped_surface_p1
-gf_q, on_boundary = lumped_surface_p1(mesh, q_surf_cf, wp_region)
+from radia.ih_thermal import LumpedSurfaceP1
+gf_q, on_boundary = LumpedSurfaceP1(mesh, q_surf_cf, wp_region)
 # Positive lumped projection: fixed P1 cross-mesh handoff; interior DOFs stay zero.
 gf_q.Save(qsurf_sol_path)
 ```
@@ -819,7 +819,7 @@ verifies the mesh digest and order and never curves the mesh:
 
 ```python
 from radia import ih_thermal
-mesh, gfT, audit = ih_thermal.load_field("workpiece_thermal_heat_T.sol",
+mesh, gfT, audit = ih_thermal.LoadField("workpiece_thermal_heat_T.sol",
                                          quantity="temperature")
 T_at = float(gfT(mesh(x, y, z)))
 ```
@@ -841,7 +841,7 @@ evaluation was wrong.  Scale the CAD shape before meshing instead.
   3D the temperature spread on the ring through the peak; a large spread
   under a supposedly axisymmetric source means the source was not
   axisymmetric.
-* ``case_depth(mesh, gfT, 850.0, span=..., boundary_names=... | origins=,
+* ``CaseDepth(mesh, gfT, 850.0, span=..., boundary_names=... | origins=,
   normals=, n_phi=...)`` -- ``span`` (probe length) is required.  Station
   origins are projected onto the material surface (a station farther than a
   quarter edge is an error; distances are reported), then marched inward;
@@ -1250,7 +1250,7 @@ and the thermal solve (calc_heat.py):
    independently of the electromagnetic solve order.
 
 3. **q_surf is a fixed-P1 volume H1 GridFunction with non-zero values only
-   on the workpiece boundary**. `lumped_surface_p1` performs the positive
+   on the workpiece boundary**. `LumpedSurfaceP1` performs the positive
    lumped surface projection independently of the EM polynomial order.
    Transfer uses boundary-mapped evaluation and explicit mesh/provenance checks.
    Unmapped points fail loudly; they are not silently replaced by zero.

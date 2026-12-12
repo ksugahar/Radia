@@ -173,7 +173,7 @@ def test_normalization_is_idempotent():
         spec = IHDesignSpec(method=METHOD_PEEC_BEM,
                             wp_vol="coil.step", peec_step="wp.vol")
     notes_after_repair = spec.geometry_role_notes
-    assert spec.normalize_geometry_roles() == ()
+    assert spec.NormalizeGeometryRoles() == ()
     assert spec.geometry_role_notes == notes_after_repair
 
 

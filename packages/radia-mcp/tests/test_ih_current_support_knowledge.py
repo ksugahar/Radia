@@ -5,7 +5,7 @@ from radia_mcp.induction_heating.peec_knowledge import get_ih_peec_documentation
 
 def test_current_sibc_and_heat_contracts_are_explicit():
     text = get_induction_heating_documentation('all') + get_ih_peec_documentation('all')
-    assert 'lumped_surface_p1' in text
+    assert 'LumpedSurfaceP1' in text
     assert 'Unmapped points fail loudly' in text
     assert 'nonuniform arrays fail loudly' in text.lower()
     assert 'K_gamma' in text

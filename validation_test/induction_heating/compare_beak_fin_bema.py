@@ -43,15 +43,15 @@ def _probe_offset(fin, delta):
 
 def _distribution_metrics(k_surface, ds, xy, sheet_resistance, analysis,
                           fin, delta):
-    from radia.fin_section import feature_panel_weights
+    from radia.fin_section import FeaturePanelWeights
 
     panel_current = np.asarray(k_surface, complex) * np.asarray(ds, float)
     panel_current /= np.sum(panel_current)
     loss = sheet_resistance * np.abs(panel_current) ** 2 / ds
     # Regions and probe come from the CAD outline (radia.fin_section), not
     # from fixture constants.
-    beak_weight = feature_panel_weights(analysis, fin, xy)
-    tip_weight = feature_panel_weights(analysis, fin, xy, tip=True)
+    beak_weight = FeaturePanelWeights(analysis, fin, xy)
+    tip_weight = FeaturePanelWeights(analysis, fin, xy, tip=True)
     probe_xy = fin.probe_points(offset=_probe_offset(fin, delta), n=41)
     probe_axis = (probe_xy - probe_xy[len(probe_xy) // 2]) @ fin.normal
     offset = probe_xy[:, None, :] - xy[None, :, :]
@@ -302,8 +302,8 @@ def compare_peec(state: dict, step_path: Path, *, n_peri: int,
         k_peec_aligned *= scale
         rel_l2 = float(np.linalg.norm(k_peec_aligned[valid] - k_bem[valid]) /
                        np.linalg.norm(k_bem[valid]))
-        beak = fin.fin_mask(xy)
-        tip = fin.tip_mask(xy)
+        beak = fin.FinMask(xy)
+        tip = fin.TipMask(xy)
         mid_widths = np.asarray(widths)[first:last]
         checks.update({
             "min_cell_width_m": float(mid_widths.min()),
@@ -331,8 +331,8 @@ def compare_peec(state: dict, step_path: Path, *, n_peri: int,
             "fin_regions": {
                 "beak_lanes": int(np.count_nonzero(beak)),
                 "tip_lanes": int(np.count_nonzero(tip)),
-                "tip_arc_lanes": int(np.count_nonzero(fin.on_tip_arc(
-                    analysis.arclength_of(xy), analysis.perimeter))),
+                "tip_arc_lanes": int(np.count_nonzero(fin.OnTipArc(
+                    analysis.ArclengthOf(xy), analysis.perimeter))),
                 "probe_offset_m": _probe_offset(fin, delta),
             },
             "valid_lanes": int(np.count_nonzero(valid)),

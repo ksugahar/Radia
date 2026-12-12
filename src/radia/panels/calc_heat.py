@@ -249,13 +249,13 @@ def _resolve_boundary_role(mesh, selector, option_name, *, required):
 
 def _resolve_convection_roles(mesh, convection_map, selector, h_conv, t_ext):
     """Resolve uniform or exact-label convection into assembly records."""
-    from radia.ih_heat_boundaries import load_convection_map, normalize_convection_map
+    from radia.ih_heat_boundaries import LoadConvectionMap, NormalizeConvectionMap
 
     if convection_map is not None and convection_map != "":
         if str(selector or "").strip():
             raise ValueError("--convection-map and --convection-boundaries are mutually exclusive")
-        mapping = load_convection_map(convection_map)
-        terms = normalize_convection_map(mapping)
+        mapping = LoadConvectionMap(convection_map)
+        terms = NormalizeConvectionMap(mapping)
         available = set(mesh.GetBoundaries())
         missing = [term.label for term in terms if term.label not in available]
         if missing:
@@ -405,7 +405,7 @@ def _build_qsurf_source(wp_mesh, args):
                 raise ValueError(f"--rotor-states lists its own EM solutions; "
                                  f"{flag} does not apply with it")
         _validate_qsurf_transfer_order(args.qsurf_order)
-        states, meta = ih_thermal.load_rotor_states(
+        states, meta = ih_thermal.LoadRotorStates(
             args.rotor_states, em_boundaries=args.em_heat_boundaries or None,
             q_scale=float(args.q_scale),
             transfer_tolerance=args.transfer_tolerance)
@@ -480,7 +480,7 @@ def _build_qsurf_source(wp_mesh, args):
                              "temperature of the EM run) is required with "
                              "--em-table")
         q_ref = np.asarray(gf_wp_q.vec.FV().NumPy())[vnrs].copy()
-        xyz = ih_thermal.mesh_vertices(wp_mesh)[vnrs]
+        xyz = ih_thermal.MeshVertices(wp_mesh)[vnrs]
         coupled, coupled_audit = ih_thermal._build_temperature_dependent_source(
             source, table_path=args.em_table, target_xyz=xyz,
             q_ref=q_ref, gf_target=gf_wp_q, dofs=vnrs,
@@ -708,7 +708,7 @@ def solve_heat(wp_vol,
     from radia import ih_thermal_material
     try:
         if material_table:
-            thermal_material = ih_thermal_material.ThermalMaterial.from_csv(
+            thermal_material = ih_thermal_material.ThermalMaterial.FromCommaSeparatedValues(
                 material_table, rho=rho_v, latent_heat=latent_heat,
                 latent_range=latent_range,
                 allow_extrapolation=allow_table_extrapolation)
@@ -809,7 +809,7 @@ def solve_heat(wp_vol,
     n_steps = int(math.ceil(t_end / dt))
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
-    from radia.ih_heat_transient import checked_heat_increment
+    from radia.ih_heat_transient import CheckedHeatIncrement
     heat_flux_audit = _boundary_role_audit(
         wp_mesh, heat_flux_names, q_cf=q_cf)
     convection_audit = _boundary_role_audit(wp_mesh, convection_names)
@@ -844,7 +844,7 @@ def solve_heat(wp_vol,
             f_form.Assemble()
             with TaskManager():
                 res_vec.data = f_form.vec - a_form.mat * gfT.vec
-                delta, relative = checked_heat_increment(
+                delta, relative = CheckedHeatIncrement(
                     mstar, inv, res_vec, fes_T.FreeDofs())
                 linear_true_residual_max = max(linear_true_residual_max, relative)
                 gfT.vec.data += float(dt) * delta
@@ -864,7 +864,7 @@ def solve_heat(wp_vol,
 
     if nonlinear:
         try:
-            stepper.check_energy()
+            stepper.CheckEnergy()
         except RuntimeError as exc:
             return {"error": str(exc)}
         Q_input_J = stepper.audit.energy_in_J
@@ -923,7 +923,7 @@ def solve_heat(wp_vol,
             vol_T = os.path.join(base_dir, f"{stem}_heat.vol").replace("\\", "/")
             SaveNetgenVolumeMeshSolutionPair(vol_T, sol_T, wp_mesh.ngmesh, gfT)
             T_sol_file = sol_T
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_T, mesh_path=vol_T, mesh=wp_mesh,
                 fes_order=int(fes_order),
                 quantity=ih_thermal.TEMPERATURE_QUANTITY,
@@ -983,7 +983,7 @@ def solve_heat(wp_vol,
                 base_dir, f"{stem}_heat_T.sol").replace("\\", "/")
             gfT.Save(sol_T)
             T_sol_file = sol_T
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_T, mesh_path=wp_vol, mesh=wp_mesh,
                 fes_order=int(fes_order),
                 quantity=ih_thermal.TEMPERATURE_QUANTITY,

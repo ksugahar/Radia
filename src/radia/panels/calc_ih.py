@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from radia.ih_workflow import solve_ih_esim_heat
+from radia.ih_workflow import SolveIHESIMHeat
 
 
 def main(argv=None):
@@ -19,7 +19,7 @@ def main(argv=None):
         case = json.loads(args.case.read_text(encoding="utf-8"))
         options = {"route": args.route} if args.route else {}
         with TaskManager():
-            result = solve_ih_esim_heat(case, **options)
+            result = SolveIHESIMHeat(case, **options)
     except (KeyError, TypeError, ValueError, RuntimeError, OSError) as exc:
         parser.exit(1, f"IH: {exc}\n")
     print(json.dumps(result, allow_nan=False))

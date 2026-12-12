@@ -711,7 +711,7 @@
         "jacobian_setup_s": 0.06952959997579455
       },
       "mesh_elements": 1009219,
-      "mesh_vertices": 172202,
+      "MeshVertices": 172202,
       "phase_totals_s": {
         "assembly_s": 3.8692857999703847,
         "preconditioner_s": 4.902835599990794,

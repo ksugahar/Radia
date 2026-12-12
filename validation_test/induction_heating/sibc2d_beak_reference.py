@@ -24,7 +24,7 @@ def solve_beak_sibc_2d(step_path: Path, *, frequency=150_000.0,
     ``-log(ds)+3/2``. The arbitrary logarithm reference cancels through
     the terminal-voltage Lagrange multiplier.
     """
-    from radia.fin_section import feature_panel_weights
+    from radia.fin_section import FeaturePanelWeights
     from radia.peec_fin_topology import (
         build_hybrid_surface_topology_from_straight_prism_step,
     )
@@ -57,8 +57,8 @@ def solve_beak_sibc_2d(step_path: Path, *, frequency=150_000.0,
     panel_current = solution[:n_peri]
     k_surface = panel_current / ds
     resistance = float(zs.real * np.sum(np.abs(panel_current) ** 2 / ds))
-    beak_weight = feature_panel_weights(cad["section_analysis"], fin, xy)
-    tip_weight = feature_panel_weights(
+    beak_weight = FeaturePanelWeights(cad["section_analysis"], fin, xy)
+    tip_weight = FeaturePanelWeights(
         cad["section_analysis"], fin, xy, tip=True)
     mean_k = 1.0 / np.sum(ds)
     loss = zs.real * np.abs(panel_current) ** 2 / ds

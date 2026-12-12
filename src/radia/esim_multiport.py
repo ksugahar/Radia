@@ -110,7 +110,7 @@ class ESIMMultiportSolver:
     Usage
     -----
     # Grain-oriented electrical steel (IEC 60404-2 grade M100-23P)
-    solver = ESIMMultiportSolver.rolling_steel(
+    solver = ESIMMultiportSolver.RollingSteel(
         freq=10e3, sigma=2e6,
         bh_rolling=BH_ROLLING, bh_transverse=BH_TRANSVERSE
     )
@@ -216,7 +216,7 @@ class ESIMMultiportSolver:
         return cls(freq, [port_x, port_y])
 
     @classmethod
-    def rolling_steel(cls, freq, sigma,
+    def RollingSteel(cls, freq, sigma,
                       bh_rolling, bh_transverse,
                       mu_r_rolling=None, mu_r_transverse=None):
         """

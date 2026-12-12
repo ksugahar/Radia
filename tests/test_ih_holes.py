@@ -155,15 +155,15 @@ def test_tube_meridian_section_is_a_closed_loop():
     mesh = _tube3d(0.003)
     names = ["outer", "bore", "top", "bottom"]
     assert set(names) <= set(mesh.GetBoundaries())
-    pts = ih_thermal.mesh_vertices(mesh)
-    vn = ih_thermal.boundary_vertex_numbers(mesh, names)
+    pts = ih_thermal.MeshVertices(mesh)
+    vn = ih_thermal.BoundaryVertexNumbers(mesh, names)
     for expr, expect in ((1.0 + 1e3 * z * z, 1.0 + 1e3 * pts[vn, 2] ** 2),
                          (2.0 + 10.0 * x, np.full(len(vn), 2.0))):
-        prof = ih_thermal.AxisymmetricSurfaceProfile.from_gridfunction(
+        prof = ih_thermal.AxisymmetricSurfaceProfile.FromGridFunction(
             mesh, _p1(mesh, expr), names)
         assert len(prof.chains) == 1 and prof.chains[0].closed
         assert prof.power == pytest.approx(prof.source_power, rel=1e-12)
-        vals, dist = prof.evaluate_xyz(pts[vn], what="tube vertices")
+        vals, dist = prof.EvaluateCartesianCoordinates(pts[vn], what="tube vertices")
         # the rims (kink between wall and annulus) carry the largest error
         np.testing.assert_allclose(vals, expect, atol=0.02 * np.max(expect))
 
@@ -179,7 +179,7 @@ def _write_bore_source(tmp_path, q0):
     sol = str(tmp_path / "q.sol")
     gf.Save(sol)
     P = float(Integrate(gf, mesh, BND, definedon=mesh.Boundaries("bore")))
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         sol, mesh_path=vol, mesh=mesh, fes_order=1,
         quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
         boundaries=["bore"], extra={"P_wp_W": P})
@@ -245,7 +245,7 @@ def test_phi_average_refuses_a_cross_hole():
     hole.faces.name = "surf"
     mesh = Mesh(OCCGeometry(body - hole).GenerateMesh(maxh=0.003))
     with pytest.raises(ValueError, match="not a body of revolution|branches"):
-        ih_thermal.AxisymmetricSurfaceProfile.from_gridfunction(
+        ih_thermal.AxisymmetricSurfaceProfile.FromGridFunction(
             mesh, _p1(mesh, 1.0 + z), ["surf"])
 
 
@@ -260,13 +260,13 @@ def test_depth_ray_stops_at_the_hole_wall():
     hole = Cylinder(Axes(Pnt(0.01, 0.01, -0.001), Z), r=0.003, h=0.012)
     hole.faces.name = "hole"
     mesh = Mesh(OCCGeometry(block - hole).GenerateMesh(maxh=0.0015))
-    hot = ih_thermal_post.case_depth(
+    hot = ih_thermal_post.CaseDepth(
         mesh, _p1_order2(mesh, CF(1000.0)), 850.0, span=0.02,
         origins=[[0.0, 0.01, 0.005]], normals=[[1.0, 0.0, 0.0]])
     assert hot["status"] == ["through"]
     # the hole wall is at x = 0.007 (faceted: within the chord sagitta)
     assert hot["depth_m"][0] == pytest.approx(0.007, abs=1.5e-4)
-    cool = ih_thermal_post.case_depth(
+    cool = ih_thermal_post.CaseDepth(
         mesh, _p1_order2(mesh, 1000.0 - 1.0e5 * x), 850.0, span=0.02,
         origins=[[0.0, 0.01, 0.005]], normals=[[1.0, 0.0, 0.0]])
     assert cool["status"] == ["ok"]
@@ -292,7 +292,7 @@ def test_coupled_transient_on_a_tube():
     mesh = _tube_slice(delta)
     table = C.EMMaterialTable(T=[0.0, 2000.0], sigma=[sigma, sigma],
                               mu_r=[1.0, 1.0], source="constant")
-    result, gfT, em = C.run_coupled(
+    result, gfT, em = C.RunCoupled(
         mesh, frequency=7000.0, workpiece="wp", coils={"coil": 2000.0},
         dirichlet="axis", em_material=table,
         thermal_material=itm.ThermalMaterial.constant(7800.0, 600.0, 35.0),
@@ -340,7 +340,7 @@ def test_rotating_cross_hole_part_with_rotor_states(tmp_path):
         gf = _p1(mesh, 1.0 + 20.0 * x)            # coil on the +x side
         sol = str(tmp_path / f"s{i}.sol")
         gf.Save(sol)
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             sol, mesh_path=vol, mesh=mesh, fes_order=1,
             quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
             boundaries=["surf"],
@@ -353,14 +353,14 @@ def test_rotating_cross_hole_part_with_rotor_states(tmp_path):
                                "axis": "z", "period_rad": period,
                                "frame": "world", "states": states}),
                    encoding="utf-8")
-    loaded, meta = ih_thermal.load_rotor_states(str(man))
+    loaded, meta = ih_thermal.LoadRotorStates(str(man))
     thermal = _cross_hole_body(maxh=0.0025)          # meshed independently
     gf = GridFunction(H1(thermal, order=1))
     rot = ih_thermal.RotatingSurfaceSource(
         thermal, ["surf"], gf, states=loaded, power_tolerance=0.02,
         axis="z", period=meta["period_rad"], frame="world")
     assert rot.n_fold == 2 and len(rot.angles) == 16
-    pts = ih_thermal.mesh_vertices(thermal)[rot.vnrs]
+    pts = ih_thermal.MeshVertices(thermal)[rot.vnrs]
     for theta in (angles[3], period + angles[5]):      # knots
         rot.at(theta)
         exact = 1.0 + 20.0 * (pts[:, 0] * math.cos(theta)

@@ -89,7 +89,7 @@ def test_position_at_length_is_absolute_arc_length_on_a_short_edge():
 def test_sampled_section_outline_is_simple_and_closes():
     """End to end: the perimeter sampler must return a simple polygon."""
     from radia.coil_from_cad import _sample_face_perimeter_in_pt_frame
-    from radia.fin_section import analyze_section
+    from radia.fin_section import AnalyzeSection
 
     faces = _section_faces()
     for face in faces:
@@ -112,4 +112,4 @@ def test_sampled_section_outline_is_simple_and_closes():
             f"outline jumps {step.max() / step.mean():.1f}x the mean step")
         # The fin analyser is the real consumer and rejects a
         # self-intersecting outline outright.
-        assert analyze_section(uv * 1e-3).primary is not None
+        assert AnalyzeSection(uv * 1e-3).primary is not None

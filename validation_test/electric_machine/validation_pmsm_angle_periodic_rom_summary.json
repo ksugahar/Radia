@@ -9,7 +9,7 @@
     "machine": "8-pole 24-physical-slot PMSM benchmark",
     "pm_model": "smooth radial remanence fundamental",
     "mesh_elements": 4350,
-    "mesh_vertices": 2238,
+    "MeshVertices": 2238,
     "maxh_m": 0.004,
     "geometry_order": 4,
     "fes_order": 3,

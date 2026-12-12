@@ -2505,19 +2505,19 @@ This yields Zs(H0) = E(0)/H0 which depends on the surface field amplitude.
 ## Quick Start
 
 ```python
-from radia import generate_esi_table_from_bh_curve, ESITable
+from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve, ESITable
 
 # BH curve: [[H(A/m), B(T)], ...]
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
 
 # Generate ESI table for steel workpiece
-esi_table = generate_esi_table_from_bh_curve(
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
     bh_curve, sigma=5e6, frequency=10000, n_points=50
 )
 
 # Query at specific surface H
-Zs = esi_table.get_impedance(H0=1000)           # complex [Ohm]
-P_loss, Q_react = esi_table.get_power_loss(1000) # W/m^2, var/m^2
+Zs = esi_table.GetImpedance(H0=1000)           # complex [Ohm]
+P_loss, Q_react = esi_table.GetPowerLoss(1000) # W/m^2, var/m^2
 
 # Save/load
 esi_table.save('steel_10kHz.esi')
@@ -2663,7 +2663,7 @@ ESIM verified against NGSolve H1 FEM (p=4) as independent method:
 | `esim_cell_problem.py` | `ESIMCellProblemSolver` | Semi-infinite 1D solver |
 | `esim_cell_problem.py` | `ESIMFiniteSlabSolver` | Finite thickness solver |
 | `esim_cell_problem.py` | `ESITable` | Zs(H) lookup with interpolation |
-| `esim_cell_problem.py` | `generate_esi_table_from_bh_curve()` | Main entry point |
+| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve()` | Main entry point |
 | `esim_coupled_solver.py` | `ESIMCoupledSolver` | PEEC + ESIM coupled solver |
 | `esim_workpiece.py` | `ESIMWorkpiece` | 3D workpiece with ESI tables |
 | `panels/calc_inductance.py` | `_compute_workpiece_impedance()` | Panel ESIM/Dowell backend |

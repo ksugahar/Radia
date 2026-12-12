@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import ngsolve as ng
-from radia.esim_panel_evaluator import PanelESIMEvaluator, solve_panel_esim
+from radia.esim_panel_evaluator import PanelESIMEvaluator, SolvePanelESIM
 from tests.test_bem_strong_panel_impedance import setup_cases, make_solver, compare
 
 
@@ -27,14 +27,14 @@ def test_constant_law_and_nonlinear_seed_independence(setup_cases, model, genus)
         def solve_em(values):
             return solver.solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
         fixed=solve_em(z)
-        impedance,state,record=solve_panel_esim(evaluate(Law(z)),solve_em,
+        impedance,state,record=SolvePanelESIM(evaluate(Law(z)),solve_em,
             np.full(len(solver.wp_tris),z),tolerance=1e-5,max_iter=2,
             inner_tolerance=1e-8)
         compare(fixed,state)
         assert record['esim_panel_evaluation']['certification_cell_calls']==len(solver.wp_tris)
         certified=[]
         for seed in (.5,2.):
-            impedance,state,record=solve_panel_esim(evaluate(Law(z,True)),solve_em,
+            impedance,state,record=SolvePanelESIM(evaluate(Law(z,True)),solve_em,
                 np.full(len(solver.wp_tris),seed*z),tolerance=1e-5,max_iter=30,
                 relaxation=.8,inner_tolerance=1e-8)
             fields=np.linalg.norm(state['wp_H_t_tri'],axis=1)
@@ -54,16 +54,16 @@ def test_final_direct_certificate_rejects_stale_field():
         return dict(wp_H_t_tri=np.array([[0.,0.,0.]]) if len(calls)==1 else np.array([[100.,0.,0.]]))
     seed=np.array([law.solve(1e-3)['Z']])
     with pytest.raises(RuntimeError,match='direct ESIM'):
-        solve_panel_esim(evaluator,changing_em,seed,tolerance=1e-3,max_iter=2)
+        SolvePanelESIM(evaluator,changing_em,seed,tolerance=1e-3,max_iter=2)
     assert len(calls)==2 and evaluator.counts['certification_cell_calls']==1
 
 
 def test_material_budget_and_inner_tolerance_fail_loud():
     with pytest.raises(ValueError,match='Inner coupling tolerance'):
-        solve_panel_esim(evaluate(Law(1+1j)),None,[1+1j],tolerance=1e-3,
+        SolvePanelESIM(evaluate(Law(1+1j)),None,[1+1j],tolerance=1e-3,
                          max_iter=2,inner_tolerance=1e-3)
     with pytest.raises(RuntimeError,match='did not converge'):
-        solve_panel_esim(evaluate(Law(2+2j)),lambda z:dict(wp_H_t_tri=np.ones((1,3))),
+        SolvePanelESIM(evaluate(Law(2+2j)),lambda z:dict(wp_H_t_tri=np.ones((1,3))),
                          [1+1j],tolerance=1e-6,max_iter=1)
 
 
@@ -75,7 +75,7 @@ def test_surface_coil_actual_current_law_and_secant_power(setup_cases, genus):
         def solve_em(values):
             return solver.solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
         def material(scale, callback):
-            return solve_panel_esim(evaluate(Law(z,True)),callback,
+            return SolvePanelESIM(evaluate(Law(z,True)),callback,
                 np.full(len(solver.wp_tris),z),tolerance=1e-5,max_iter=30,
                 relaxation=.8,inner_tolerance=1e-8,field_scale=scale)
         _,one,_=material(1.,solve_em)
@@ -144,5 +144,5 @@ def test_reflected_port_gate_rejects_a_stale_air_loss_change():
             coil_loss_W=1.,coil_loss_air_W=1.,coil_loss_change_W=.5,
             port_power_W=1.1)
     with pytest.raises(RuntimeError,match='reflected port'):
-        solve_panel_esim(evaluate(Law(1+1j)),inconsistent_state,[1+1j],
+        SolvePanelESIM(evaluate(Law(1+1j)),inconsistent_state,[1+1j],
             tolerance=1e-3,max_iter=2,inner_tolerance=1e-8)

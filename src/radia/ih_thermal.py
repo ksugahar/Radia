@@ -8,10 +8,10 @@ or a mesh that was modified after loading (for example by a failed
 ``Mesh.Curve`` call) silently produces nonsense.  This module owns the
 contract that prevents that:
 
-* :func:`write_field_sidecar` / :func:`load_field` -- a JSON sidecar
+* :func:`WriteFieldSidecar` / :func:`LoadField` -- a JSON sidecar
   ``<file>.sol.json`` records the mesh file hash, the H1 order, the number of
   DOFs, the physical quantity and, for heat sources, the electromagnetic
-  power.  :func:`load_field` rebuilds the GridFunction exactly as it was
+  power.  :func:`LoadField` rebuilds the GridFunction exactly as it was
   written and never curves the mesh.
 * :class:`SurfaceP1Field` -- a P1 boundary field that can be evaluated at
   arbitrary points by projection onto the nearest source triangle.  Every
@@ -75,7 +75,7 @@ def sidecar_path(sol_path: str) -> str:
     return os.fspath(sol_path) + SIDECAR_SUFFIX
 
 
-def write_field_sidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
+def WriteFieldSidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
                         quantity: str, unit: str, space: str = "H1",
                         boundaries: Sequence[str] | None = None,
                         extra: dict | None = None,
@@ -131,7 +131,7 @@ def write_field_sidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
     return out
 
 
-def read_field_sidecar(sol_path: str) -> dict | None:
+def ReadFieldSidecar(sol_path: str) -> dict | None:
     """Return the sidecar record for ``sol_path`` or ``None`` when absent."""
     path = sidecar_path(os.path.abspath(sol_path))
     if not os.path.isfile(path):
@@ -145,7 +145,7 @@ def read_field_sidecar(sol_path: str) -> dict | None:
     return record
 
 
-def verify_field_pair(sol_path: str, mesh_path: str, mesh, fes_order: int,
+def VerifyFieldPair(sol_path: str, mesh_path: str, mesh, fes_order: int,
                       *, quantity: str) -> dict:
     """Check that ``sol_path`` really belongs to ``mesh``/``fes_order``.
 
@@ -155,7 +155,7 @@ def verify_field_pair(sol_path: str, mesh_path: str, mesh, fes_order: int,
     states the pairing; nothing is inferred here.
     """
     sol_path = os.path.abspath(sol_path)
-    record = read_field_sidecar(sol_path)
+    record = ReadFieldSidecar(sol_path)
     if record is None:
         raise ValueError(
             f"{os.path.basename(sol_path)} has no {SIDECAR_SUFFIX} sidecar, so "
@@ -192,7 +192,7 @@ def verify_field_pair(sol_path: str, mesh_path: str, mesh, fes_order: int,
             "quantity": record["quantity"]}
 
 
-def load_field(sol_path: str, *, quantity: str, mesh_path: str | None = None):
+def LoadField(sol_path: str, *, quantity: str, mesh_path: str | None = None):
     """Load a saved H1 field exactly as it was written.
 
     The sidecar names the mesh, the order and the ``definedon`` region.
@@ -206,7 +206,7 @@ def load_field(sol_path: str, *, quantity: str, mesh_path: str | None = None):
     """
     from ngsolve import GridFunction, Mesh
 
-    record = read_field_sidecar(sol_path)
+    record = ReadFieldSidecar(sol_path)
     if record is None:
         raise ValueError(
             f"{os.path.basename(sol_path)} has no {SIDECAR_SUFFIX} sidecar; "
@@ -216,7 +216,7 @@ def load_field(sol_path: str, *, quantity: str, mesh_path: str | None = None):
         mesh_path = record["mesh_file"]
     fes_order = int(record["fes_order"])
     mesh = Mesh(mesh_path)
-    audit = verify_field_pair(sol_path, mesh_path, mesh, fes_order,
+    audit = VerifyFieldPair(sol_path, mesh_path, mesh, fes_order,
                               quantity=quantity)
     gf = GridFunction(_h1(mesh, fes_order, record.get("definedon")))
     gf.Load(os.path.abspath(sol_path))
@@ -231,7 +231,7 @@ def load_field(sol_path: str, *, quantity: str, mesh_path: str | None = None):
 # Boundary geometry
 # ---------------------------------------------------------------------------
 
-def mesh_vertices(mesh) -> np.ndarray:
+def MeshVertices(mesh) -> np.ndarray:
     """Return vertex coordinates as an ``(nv, 3)`` array (2D meshes get z=0)."""
     pts = np.array([tuple(v.point) for v in mesh.vertices], dtype=float)
     if pts.shape[1] == 2:
@@ -262,7 +262,7 @@ def boundary_triangles(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     return np.asarray(tris, dtype=int)
 
 
-def boundary_vertex_numbers(mesh, boundary_names: Iterable[str]) -> np.ndarray:
+def BoundaryVertexNumbers(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     """Sorted vertex numbers touching the named boundaries."""
     from ngsolve import BND
 
@@ -297,7 +297,7 @@ def _median_edge_length(points: np.ndarray, tris: np.ndarray) -> float:
     return float(np.median(e))
 
 
-def triangle_areas(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
+def TriangleAreas(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
     a, b, c = points[tris[:, 0]], points[tris[:, 1]], points[tris[:, 2]]
     return 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
 
@@ -305,7 +305,7 @@ def triangle_areas(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
 def _p1_surface_power(points: np.ndarray, tris: np.ndarray,
                      q_nodal: np.ndarray) -> float:
     """Exact integral of a P1 field over flat triangles."""
-    area = triangle_areas(points, tris)
+    area = TriangleAreas(points, tris)
     return float(np.sum(area * q_nodal[tris].mean(axis=1)))
 
 
@@ -418,12 +418,12 @@ class SurfaceP1Field:
         self.h_median = _median_edge_length(self.points, self.tris)
 
     @classmethod
-    def from_gridfunction(cls, mesh, gf, boundary_names):
+    def FromGridFunction(cls, mesh, gf, boundary_names):
         """Build from an H1 order-1 GridFunction on the named boundaries."""
         if gf.space.globalorder != 1:
             raise ValueError("SurfaceP1Field needs an H1 order-1 field")
         vals = np.asarray(gf.vec.FV().NumPy(), float)[:mesh.nv]
-        return cls(mesh_vertices(mesh), boundary_triangles(mesh, boundary_names),
+        return cls(MeshVertices(mesh), boundary_triangles(mesh, boundary_names),
                    vals)
 
     @property
@@ -633,7 +633,7 @@ class AxisymmetricSurfaceProfile:
             raise ValueError("a source triangle spans two meridian sections; "
                              "the heated surfaces touch or overlap")
         tri_chain = tri_chain[:, 0]
-        area = triangle_areas(pts, tris)
+        area = TriangleAreas(pts, tris)
         self.bin_width = requested
         self._widths = []
         for k, ch in enumerate(self.chains):
@@ -688,18 +688,18 @@ class AxisymmetricSurfaceProfile:
                     f"{w:.3e} m); the section and the source triangles "
                     "disagree")
             ch.centres = (np.arange(nb) + 0.5) * w
-            ch.q = num / den
+            ch.EvaluateSurfaceHeatFlux = num / den
             ch.power = float(num.sum())
         self.source_power = _p1_surface_power(pts, tris, vals)
         self.power = float(sum(ch.power for ch in self.chains))
 
     @classmethod
-    def from_gridfunction(cls, mesh, gf, boundary_names, **kwargs):
+    def FromGridFunction(cls, mesh, gf, boundary_names, **kwargs):
         if gf.space.globalorder != 1:
             raise ValueError("AxisymmetricSurfaceProfile needs an H1 order-1 "
                              "field")
         vals = np.asarray(gf.vec.FV().NumPy(), float)[:mesh.nv]
-        return cls(mesh_vertices(mesh), boundary_triangles(mesh, boundary_names),
+        return cls(MeshVertices(mesh), boundary_triangles(mesh, boundary_names),
                    vals, **kwargs)
 
     # -- meridian section ---------------------------------------------------
@@ -806,12 +806,12 @@ class AxisymmetricSurfaceProfile:
             ch = self.chains[k]
             if ch.closed:
                 period = ch.s[-1]
-                out[m] = np.interp(s[m], ch.centres, ch.q, period=period)
+                out[m] = np.interp(s[m], ch.centres, ch.EvaluateSurfaceHeatFlux, period=period)
             else:
-                out[m] = np.interp(s[m], ch.centres, ch.q)
+                out[m] = np.interp(s[m], ch.centres, ch.EvaluateSurfaceHeatFlux)
         return out, d
 
-    def evaluate_xyz(self, xyz: np.ndarray, **kwargs):
+    def EvaluateCartesianCoordinates(self, xyz: np.ndarray, **kwargs):
         return self.evaluate(_to_meridian(np.asarray(xyz, float), self.axis),
                              **kwargs)
 
@@ -835,7 +835,7 @@ class AxisymmetricSurfaceProfile:
 # Power bookkeeping
 # ---------------------------------------------------------------------------
 
-def power_balance(target_power: float, reference_power: float,
+def PowerBalance(target_power: float, reference_power: float,
                   tolerance: float, *, what: str,
                   scale: float | None = None, hint: str = "") -> dict:
     """Compare two powers; raise when they differ by more than ``tolerance``.
@@ -965,10 +965,10 @@ class EMHeatSource:
         self.axis = axis
         self.q_scale = float(q_scale)
         self.em_mesh = Mesh(self.em_vol)
-        self.pair_audit = verify_field_pair(
+        self.pair_audit = VerifyFieldPair(
             self.qsurf_sol, self.em_vol, self.em_mesh, 1,
             quantity=QSURF_QUANTITY)
-        self.sidecar = read_field_sidecar(self.qsurf_sol)
+        self.sidecar = ReadFieldSidecar(self.qsurf_sol)
         self.gf = GridFunction(H1(self.em_mesh, order=1))
         self.gf.Load(self.qsurf_sol)
         if self.q_scale != 1.0:
@@ -976,7 +976,7 @@ class EMHeatSource:
         self.em_boundaries, self.boundary_rule = _resolve_em_heat_boundaries(
             self.em_mesh, self.gf, requested=em_boundaries,
             sidecar=self.sidecar)
-        self.surface = SurfaceP1Field.from_gridfunction(
+        self.surface = SurfaceP1Field.FromGridFunction(
             self.em_mesh, self.gf, self.em_boundaries)
         # Reference power on the mesh geometry as loaded (curved elements
         # included); the flat-triangle value only feeds the transfer.
@@ -992,7 +992,7 @@ class EMHeatSource:
                 "EM power P_wp_W, so the heat source cannot be checked; "
                 "write the sidecar with the EM run's power")
         if self.boundary_rule == "sidecar":
-            self.sidecar_power = power_balance(
+            self.sidecar_power = PowerBalance(
                 self.power, float(self.sidecar["P_wp_W"]) * self.q_scale,
                 SIDECAR_POWER_TOLERANCE,
                 what="q_surf integral against the EM power in its sidecar")
@@ -1032,8 +1032,8 @@ class EMHeatSource:
         from ngsolve import BND, CF, Integrate
 
         tol = _check_tolerance(power_tolerance, "power tolerance")
-        vnrs = boundary_vertex_numbers(target_mesh, heat_names)
-        pts = mesh_vertices(target_mesh)[vnrs]
+        vnrs = BoundaryVertexNumbers(target_mesh, heat_names)
+        pts = MeshVertices(target_mesh)[vnrs]
         if meridian:
             values, dist = self._values_at_meridian(pts[:, :2])
         else:
@@ -1045,7 +1045,7 @@ class EMHeatSource:
         power = float(Integrate(gf_target * w, target_mesh, BND,
                                 definedon=target_mesh.Boundaries(
                                     "|".join(heat_names))).real)
-        balance = power_balance(
+        balance = PowerBalance(
             power, self.power, tol,
             what="thermal heat input against the EM source power",
             scale=self.surface.magnitude_power, hint=TRANSFER_POWER_HINT)
@@ -1059,7 +1059,7 @@ class EMHeatSource:
         Ungated: use :meth:`transfer`, which also checks the power."""
         xyz = np.asarray(xyz, float)
         if self.profile is not None:
-            return self.profile.evaluate_xyz(xyz, what="thermal heat-flux "
+            return self.profile.EvaluateCartesianCoordinates(xyz, what="thermal heat-flux "
                                              "vertices")
         world = _rotate_about_axis(xyz, theta, self.axis) if theta else xyz
         return self.surface.evaluate(world,
@@ -1102,7 +1102,7 @@ ROTOR_FRAMES = ("world", "body")
 DEFAULT_ANGLE_STEP_TOLERANCE = 0.25
 
 
-def load_rotor_states(path: str, *, em_boundaries=None, q_scale=1.0,
+def LoadRotorStates(path: str, *, em_boundaries=None, q_scale=1.0,
                       transfer_tolerance=None):
     """EM solutions of a rotating workpiece, one per rotor angle.
 
@@ -1172,7 +1172,7 @@ class RotatingSurfaceSource:
     revolution and taken piecewise linear in between.  Knots come either
     from one EM solution of a body of revolution, turned with the part at a
     spacing that resolves the EM surface mesh, or from one EM solution per
-    rotor angle over the symmetry ``period`` (:func:`load_rotor_states`).
+    rotor angle over the symmetry ``period`` (:func:`LoadRotorStates`).
     An n-fold part repeats its EM solution every ``period`` = 2 pi / n, but a
     point of the part returns only after a revolution: the knot at
     ``a_k + m period`` reads state ``k`` at the point turned by
@@ -1206,8 +1206,8 @@ class RotatingSurfaceSource:
         self.tol_step = _check_tolerance(
             DEFAULT_ANGLE_STEP_TOLERANCE if angle_step_tolerance is None
             else angle_step_tolerance, "angle step tolerance", upper=1.0)
-        self.vnrs = boundary_vertex_numbers(target_mesh, heat_names)
-        pts = mesh_vertices(target_mesh)[self.vnrs]
+        self.vnrs = BoundaryVertexNumbers(target_mesh, heat_names)
+        pts = MeshVertices(target_mesh)[self.vnrs]
         r_max = float(np.max(_to_meridian(pts, self.axis)[:, 0]))
         if len(states) == 1:
             _, src = states[0]
@@ -1328,7 +1328,7 @@ class RotatingSurfaceSource:
                 "build_s": round(self.build_s, 3)}
 
 
-def lumped_surface_p1(mesh, q_cf, region, *, bonus_intorder=4):
+def LumpedSurfaceP1(mesh, q_cf, region, *, bonus_intorder=4):
     """P1 handoff of a surface loss density by the lumped L2 projection.
 
     ``q_i = int(q phi_i) / int(phi_i)`` over the ``region`` boundary
@@ -1422,7 +1422,7 @@ class ImpedanceTable:
             self.max_T_excursion = max(self.max_T_excursion, over)
         return np.clip(T, lo, hi)
 
-    def q(self, H, T):
+    def EvaluateSurfaceHeatFlux(self, H, T):
         """q [W/m^2] at peak |H_t| ``H`` and temperature ``T`` (broadcast).
 
         ``H = 0`` gives ``q = 0``.  Any other |H_t| outside the table's H
@@ -1494,7 +1494,7 @@ class TemperatureDependentSource:
         self.gf = gf_target
         self.T_ref = float(T_ref)
         self.s = float(H_scale)
-        denom = table.q(self.H, np.full(self.H.shape, self.T_ref)).mean(axis=1)
+        denom = table.EvaluateSurfaceHeatFlux(self.H, np.full(self.H.shape, self.T_ref)).mean(axis=1)
         dead = (denom <= 0) & (self.q_ref != 0)
         if np.any(dead):
             raise ValueError(
@@ -1513,7 +1513,7 @@ class TemperatureDependentSource:
         if record_temperature:
             self.T_surface_range = [min(self.T_surface_range[0], float(T.min())),
                                     max(self.T_surface_range[1], float(T.max()))]
-        num = self.table.q(self.s * self.H,
+        num = self.table.EvaluateSurfaceHeatFlux(self.s * self.H,
                            np.broadcast_to(T[:, None], self.H.shape))
         return self.q_ref * num.mean(axis=1) * self.ratio_ref
 
@@ -1592,12 +1592,12 @@ def _build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
     if not ht_sol:
         raise ValueError("a temperature-dependent source needs the EM run's "
                          "|H_t| field (--ht-sol <stem>_Ht.sol)")
-    pair = verify_field_pair(ht_sol, source.em_vol, source.em_mesh, 1,
+    pair = VerifyFieldPair(ht_sol, source.em_vol, source.em_mesh, 1,
                              quantity=HT_QUANTITY)
     gf_h = GridFunction(H1(source.em_mesh, order=1))
     gf_h.Load(os.path.abspath(ht_sol))
     H_v = np.asarray(gf_h.vec.FV().NumPy(), float)[:source.em_mesh.nv]
-    rec = read_field_sidecar(ht_sol)
+    rec = ReadFieldSidecar(ht_sol)
     f_ht = rec.get("frequency_Hz")
     if f_ht is None or not freq_table:
         raise ValueError("both the impedance table and the |H_t| sidecar must "
@@ -1605,9 +1605,9 @@ def _build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
     if abs(f_ht - freq_table) > 1e-6 * f_ht:
         raise ValueError(f"impedance table is for {freq_table:g} Hz but "
                          f"the |H_t| field was solved at {f_ht:g} Hz")
-    q_tab = table.q(H_v, np.full(H_v.shape, float(T_ref)))
+    q_tab = table.EvaluateSurfaceHeatFlux(H_v, np.full(H_v.shape, float(T_ref)))
     P_tab = _p1_surface_power(em.points, em.tris, q_tab)
-    audit["consistency"] = power_balance(
+    audit["consistency"] = PowerBalance(
         P_tab, source.power_flat, consistency_tolerance,
         what="impedance table at the reference temperature against the "
              "EM power",
@@ -1648,7 +1648,7 @@ _QUANTITIES = {QSURF_QUANTITY: QSURF_UNIT, HT_QUANTITY: HT_UNIT,
                TEMPERATURE_QUANTITY: TEMPERATURE_UNIT}
 
 
-def main(argv=None) -> int:
+def Main(argv=None) -> int:
     """``python -m radia.ih_thermal sidecar ...``
 
     Writes the sidecar of an existing ``.sol`` whose pairing the user
@@ -1659,7 +1659,7 @@ def main(argv=None) -> int:
     from ngsolve import Mesh
 
     ap = argparse.ArgumentParser(prog="python -m radia.ih_thermal",
-                                 description=main.__doc__)
+                                 description=Main.__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     sc = sub.add_parser("sidecar", help="write <sol>.json for a legacy .sol")
     sc.add_argument("--sol", required=True)
@@ -1695,7 +1695,7 @@ def main(argv=None) -> int:
         if a.frequency is None:
             ap.error("--frequency is required for |H_t|")
         extra["frequency_Hz"] = float(a.frequency)
-    path = write_field_sidecar(
+    path = WriteFieldSidecar(
         a.sol, mesh_path=a.mesh, mesh=Mesh(a.mesh), fes_order=a.order,
         quantity=a.quantity, unit=_QUANTITIES[a.quantity], boundaries=names,
         extra=extra, definedon=a.definedon)
@@ -1704,4 +1704,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Main())

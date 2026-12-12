@@ -109,7 +109,7 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
         assert ng.Integrate(heat, fixture, ng.BND) == pytest.approx(result['P_wp'], rel=1e-10)
         assert np.min(heat.vec.FV().NumPy()) >= 0
         from radia import ih_thermal
-        ih_thermal.verify_field_pair(result['qsurf_sol'], label, fixture, 1,
+        ih_thermal.VerifyFieldPair(result['qsurf_sol'], label, fixture, 1,
                                      quantity=ih_thermal.QSURF_QUANTITY)
         h = ng.GridFunction(ng.H1(fixture, order=1))
         h.Load(result['ht_sol'])

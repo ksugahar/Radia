@@ -8,7 +8,7 @@ surrogate test of adoption record induction_heating/20261023_esim_slab_phase (co
 APPROVAL-20261023-ESIM-SURROGATE-TOL-01 sets rtol=1e-9 and atol=0 for
 both locked quantities; the explicit Im(H1)<0 sign check remains required.
 N25 on the fixed smooth grading, constant real mu and sigma, exp(+j omega t),
-a/delta about 105. The baseline depends on depth_mesh grading and the numerical
+a/delta about 105. The baseline depends on DepthMesh grading and the numerical
 library route; changed grading requires reviewed regeneration, not tolerance
 relaxation. This checks historical outputs, not analytic accuracy. It does not
 certify finite-thickness effects, adaptive refinement, nonlinear BH, full coils,
@@ -45,7 +45,7 @@ def test_fixed_slab_impedance_and_phase_match_adopted_history():
     phase = float(result["H_solution"][1].imag / conditions["H_peak_A_per_m"])
     assert phase < 0, (
         f"ESIM diffusion phase: actual Im(H1)/H0={phase}; expected <0 for "
-        "exp(+j omega t). This surrogate depends on depth_mesh mesher grading."
+        "exp(+j omega t). This surrogate depends on DepthMesh mesher grading."
     )
     baseline = helper.load_baseline(
         Path(__file__).parent / "fixtures" / "esim_slab_A25_cf77cd6e0.json"
@@ -55,6 +55,6 @@ def test_fixed_slab_impedance_and_phase_match_adopted_history():
                                   "Im_H1_over_H0": phase}, baseline, conditions=conditions)
     except AssertionError as exc:
         raise AssertionError(
-            "ESIM A25 surrogate depends on depth_mesh mesher grading and the "
+            "ESIM A25 surrogate depends on DepthMesh mesher grading and the "
             f"numerical library route; review baseline changes explicitly. {exc}"
         ) from exc

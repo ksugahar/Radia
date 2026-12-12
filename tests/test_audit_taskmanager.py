@@ -24,7 +24,7 @@ def audit_module(monkeypatch, tmp_path):
         ("src/radia/solver.py", "helper"),
         ("src/radia/panels/calc_heat.py", "caller"),
         ("packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py", "caller"),
-        ("validation_test/heat/check_energy.py", "caller"),
+        ("validation_test/heat/CheckEnergy.py", "caller"),
         ("tests/test_heat.py", "caller"),
         ("docs/heat/notebook_helper.py", "caller"),
         ("tests/_ngsolve_2607.py", "helper"),

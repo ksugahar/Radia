@@ -46,7 +46,7 @@ class ThermalMaterial:
                    allow_extrapolation=False, source="constant")
 
     @classmethod
-    def from_csv(cls, path, *, rho, latent_heat=0.0, latent_range=None,
+    def FromCommaSeparatedValues(cls, path, *, rho, latent_heat=0.0, latent_range=None,
                  allow_extrapolation=False):
         with open(path, encoding="utf-8-sig", newline="") as handle:
             rows = [r for r in csv.reader(handle) if r and not

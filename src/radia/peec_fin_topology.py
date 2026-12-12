@@ -223,8 +223,8 @@ def build_hybrid_surface_topology_from_straight_prism_step(
     from radia.coil_from_cad import _sample_face_perimeter_in_pt_frame
     from radia.fin_section import (
         _as_closed_ccw,
-        analyze_section,
-        graded_lane_arclengths,
+        AnalyzeSection,
+        GradedLaneArclengths,
         _outline_arclength,
         _outline_points_at,
     )
@@ -266,10 +266,10 @@ def build_hybrid_surface_topology_from_straight_prism_step(
         outline_m = (uv_dense + np.array([center.X, center.Y])) / cad_units_per_meter
         outlines.append(outline_m)
         if analysis is None:
-            analysis = analyze_section(outline_m)
+            analysis = AnalyzeSection(outline_m)
         if lane_grading == "auto" and analysis.fins:
             if lane_fraction is None:
-                s_lanes = graded_lane_arclengths(
+                s_lanes = GradedLaneArclengths(
                     analysis, int(n_peri), tip_lanes=int(tip_lanes))
                 lane_fraction = s_lanes / analysis.perimeter
             # The same normalised arc-length positions are applied to every

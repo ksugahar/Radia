@@ -1444,7 +1444,7 @@ def solve_fem(vol_file="", fes_order=1,
             from radia import ih_thermal
             if QSURF_HANDOFF_ORDER != 1:
                 raise RuntimeError("the q_surf handoff is P1")
-            gf_q, on = ih_thermal.lumped_surface_p1(mesh, q_surf_cf,
+            gf_q, on = ih_thermal.LumpedSurfaceP1(mesh, q_surf_cf,
                                                     wp_region)
 
             # Stats on the boundary DOFs.  Workpiece-surface vertices
@@ -1596,7 +1596,7 @@ def solve_fem(vol_file="", fes_order=1,
                 heated = sorted(
                     n for n in set(mesh.GetBoundaries())
                     if _re.fullmatch(str(sibc_bnd), n))
-                ih_thermal.write_field_sidecar(
+                ih_thermal.WriteFieldSidecar(
                     sol_Q, mesh_path=vol_B, mesh=mesh,
                     fes_order=QSURF_HANDOFF_ORDER,
                     quantity=ih_thermal.QSURF_QUANTITY,
@@ -1617,7 +1617,7 @@ def solve_fem(vol_file="", fes_order=1,
                     base_dir, f"{name_stem}_Ht.sol").replace("\\", "/")
                 gf_h1.Save(sol_H)
                 sol_paths["H_t"] = sol_H
-                ih_thermal.write_field_sidecar(
+                ih_thermal.WriteFieldSidecar(
                     sol_H, mesh_path=vol_B, mesh=mesh,
                     fes_order=QSURF_HANDOFF_ORDER,
                     quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,

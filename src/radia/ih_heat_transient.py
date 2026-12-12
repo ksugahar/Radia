@@ -25,7 +25,7 @@ that does not converge fails the run; with an explicit ``max_halvings > 0``
 the step is split in halves up to that many times and every split is
 recorded.  The temperature is checked against the material table at the
 element integration points, and the energy balance can be enforced with
-:meth:`NonlinearHeatStepper.check_energy`.
+:meth:`NonlinearHeatStepper.CheckEnergy`.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ SIGMA_SB = 5.670374419e-8
 KELVIN = 273.15
 
 
-def checked_heat_increment(matrix, inverse, rhs, freedofs, *, reference_norm=0.0):
+def CheckedHeatIncrement(matrix, inverse, rhs, freedofs, *, reference_norm=0.0):
     """Solve a correction and check free-row true residual before any state update."""
     from ._residual_gate import check_true_residual
     delta = rhs.CreateVector()
@@ -138,9 +138,9 @@ class NonlinearHeatStepper:
         self.material = material
         self.bnd = boundaries
         self.convection_map_specified = boundaries.convection_map is not None
-        from .ih_heat_boundaries import normalize_convection_map
+        from .ih_heat_boundaries import NormalizeConvectionMap
 
-        self.convection_boundaries = normalize_convection_map(
+        self.convection_boundaries = NormalizeConvectionMap(
             boundaries.convection_map)
         if self.convection_map_specified and boundaries.convection:
             raise ValueError(
@@ -279,7 +279,7 @@ class NonlinearHeatStepper:
             lo, hi = min(lo, float(v.min())), max(hi, float(v.max()))
         return lo, hi
 
-    def check_energy(self, tolerance: float = 1.0e-4) -> float:
+    def CheckEnergy(self, tolerance: float = 1.0e-4) -> float:
         """Gate throughput-normalized closure at the unchanged tolerance.
 
         This is not a relative-accuracy guarantee on net stored energy near
@@ -429,7 +429,7 @@ class NonlinearHeatStepper:
                 free = np.asarray(self.fes.FreeDofs(), dtype=bool)
                 reference_norm = float(np.linalg.norm(R.vec.FV().NumPy()[free]))
             try:
-                du, relative = checked_heat_increment(
+                du, relative = CheckedHeatIncrement(
                     J.mat, inv, R.vec, self.fes.FreeDofs(),
                     reference_norm=reference_norm)
             except RuntimeError:

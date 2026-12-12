@@ -1,7 +1,7 @@
 """Surface-impedance (SIBC) plumbing and skin-effect physics, current API.
 
 Rewrite of the 2026-02 script-style demo this file used to hold: that
-version drove a `PEECBuilder.set_frequency()` API that no longer exists
+version drove a `PEECBuilder.SetFrequency()` API that no longer exists
 (frequency moved into `PEECCircuitSolver.compute_port_impedance(freq,
 Zs=...)`), printed instead of asserting, and wrote a PNG into the CWD.
 The physics it demonstrated is asserted here against closed forms:
