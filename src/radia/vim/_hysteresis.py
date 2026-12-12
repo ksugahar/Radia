@@ -177,10 +177,10 @@ class EnergyStopMaterial:
         return np.asarray(self._core.stored_energy_batch(_f64(B), _f64(states)), dtype=float)
 
     def ReluctivityBound(self):
-        return float(self._core.ReluctivityBound)
+        return float(self._core.nu_bound)
 
     def MaximumFluxDensity(self):
-        return float(self._core.MaximumFluxDensity)
+        return float(self._core.b_max)
 
 
 def _normalize_h_steps(h_steps):
