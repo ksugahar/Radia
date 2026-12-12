@@ -15,8 +15,8 @@ The table reproduces each density exactly because it is bilinear in the chart.
 import numpy as np
 import pytest
 
-from radia.flux_seeding import (SampleBudget, annular_patch, balanced_cell_flux_quadrature,
-                                balanced_equal_flux_seeds, cylindrical_patch,
+from radia.flux_seeding import (SampleBudget, annular_patch, BalancedCellFluxQuadrature,
+                                balanced_equal_flux_seeds, BuildCylindricalPatch,
                                 equal_flux_seeds, planar_patch, surface_crossings)
 
 UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
@@ -59,7 +59,7 @@ def test_one_sign_of_a_sign_changing_surface_is_seeded(sign, expected):
     a, b = np.clip(x0, lo, hi), np.clip(x1, lo, hi)
     flux = np.abs(((b - 0.5) ** 2 - (a - 0.5) ** 2) / 2) * (y1 - y0)
     np.testing.assert_allclose(flux, np.full(5, 0.125 / 5), rtol=1e-12)
-    check = balanced_cell_flux_quadrature(density, seeds, xi_nodes=np.linspace(0, 1, 5),
+    check = BalancedCellFluxQuadrature(density, seeds, xi_nodes=np.linspace(0, 1, 5),
                                           eta_nodes=np.linspace(0, 1, 5))
     assert check["max_relative_cell_deviation"] < 1e-12 and check["coverage"] == pytest.approx(1)
 
@@ -140,7 +140,7 @@ def test_cells_stay_near_square_where_the_grid_gives_strips():
     b, g = balanced.diagnostics, grid.diagnostics
     assert b["max_cell_aspect"] < 6 < 2 * 6 < g["max_cell_aspect"], (b, g)
     assert b["median_cell_aspect"] < g["median_cell_aspect"], (b, g)
-    check = balanced_cell_flux_quadrature(spot, balanced, xi_nodes=nodes, eta_nodes=nodes)
+    check = BalancedCellFluxQuadrature(spot, balanced, xi_nodes=nodes, eta_nodes=nodes)
     assert check["max_relative_cell_deviation"] < 0.02 and check["coverage"] == pytest.approx(1)
 
 
@@ -164,7 +164,7 @@ def test_annulus_cells_carry_equal_flux_and_locate_inverts_the_chart():
 def test_cylinder_flux_points_outward_and_cells_are_equal():
     """Guards: cylinder chart orientation (outward), height scaling and locate()."""
     radius, height = 0.05, 0.2
-    patch = cylindrical_patch([0, 0, 0], [0, 0, height], radius)
+    patch = BuildCylindricalPatch([0, 0, 0], [0, 0, height], radius)
     field = lambda p: np.asarray(p) * [1.0, 1.0, 0.0] * (1 + np.asarray(p)[..., 2:3] / height)
     seeds = _seed(patch.flux_density(field), 10, nodes=9, chart=patch)
     total = radius**2 * 2 * np.pi * height * 1.5
@@ -181,8 +181,8 @@ def test_cylinder_flux_points_outward_and_cells_are_equal():
     (lambda: annular_patch([0, 0, 0], [0, 0, 1], 0.01, r_inner_m=0.02), "radii"),
     (lambda: annular_patch([0, 0, 0], [0, 0, 0], 0.01), "nonzero"),
     (lambda: annular_patch([0, 0, 0], [0, 0, 1], 0.01, theta_range=(0, 7)), "theta_range"),
-    (lambda: cylindrical_patch([0, 0, 0], [0, 0, 1], -1.0), "radius_m"),
-    (lambda: cylindrical_patch([0, 0, 0], [0, 0, 1], 1.0, reference=[0, 0, 2]), "parallel"),
+    (lambda: BuildCylindricalPatch([0, 0, 0], [0, 0, 1], -1.0), "radius_m"),
+    (lambda: BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, reference=[0, 0, 2]), "parallel"),
 ])
 def test_degenerate_charts_are_rejected(build, message):
     """Guards: inverted radii, zero axes, overlong sectors and parallel references."""
@@ -222,9 +222,9 @@ def test_a_chord_through_a_cylinder_crosses_it_twice():
     endpoint signs alone see no crossing.
     """
     chord = np.array([[3.0, 0, 0.5], [2.0, 0, 0.5], [-2.0, 0, 0.5]])
-    full = cylindrical_patch([0, 0, 0], [0, 0, 1], 1.0)
+    full = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0)
     assert surface_crossings(chord, full, seed_vertex=0, closed=False) == [-1, 1]
-    quarter = cylindrical_patch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(-0.5, 0.5))
+    quarter = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(-0.5, 0.5))
     assert surface_crossings(chord, quarter, seed_vertex=0, closed=False) == [-1]
     grazing = np.array([[3.0, 1.0, 0.5], [2.0, 1.0, 0.5], [-2.0, 1.0, 0.5]])
     assert surface_crossings(grazing, full, seed_vertex=0, closed=False) == []
@@ -248,7 +248,7 @@ def test_an_exit_through_a_cylinder_sector_is_located_on_the_surface():
     (0, 0.6, 0.5) -> (2, 0.6, 0.5) leaves the unit cylinder at (0.8, 0.6, 0.5),
     theta = 0.6435, inside the sector [0.60, 0.70].
     """
-    sector = cylindrical_patch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.60, 0.70))
+    sector = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.60, 0.70))
     chord = np.array([[-0.1, 0.6, 0.5], [0.0, 0.6, 0.5], [2.0, 0.6, 0.5]])  # seed at vertex 0
     assert surface_crossings(chord, sector, seed_vertex=0, closed=False) == [1]
 
@@ -280,7 +280,7 @@ def test_field_sample_budget_is_checked_before_evaluating():
     seeds = _seed(density, 4, nodes=3)
     calls.clear()
     with pytest.raises(ValueError, match="cell flux quadrature needs"):
-        balanced_cell_flux_quadrature(density, seeds, xi_nodes=np.linspace(0, 1, 400),
+        BalancedCellFluxQuadrature(density, seeds, xi_nodes=np.linspace(0, 1, 400),
                                       eta_nodes=np.linspace(0, 1, 400), order=64)
     assert calls == []
 
@@ -296,7 +296,7 @@ def test_a_thousand_lines_fit_the_sample_budget_at_the_defaults():
 
     budget = SampleBudget(density)
     seeds = _seed(budget, 1000, nodes=33)
-    check = balanced_cell_flux_quadrature(budget, seeds, xi_nodes=np.linspace(0, 1, 33),
+    check = BalancedCellFluxQuadrature(budget, seeds, xi_nodes=np.linspace(0, 1, 33),
                                           eta_nodes=np.linspace(0, 1, 33), order=3)
     assert sum(used) == budget.used <= MAX_FIELD_SAMPLES, used
     assert check["coverage"] == pytest.approx(1, abs=1e-12)

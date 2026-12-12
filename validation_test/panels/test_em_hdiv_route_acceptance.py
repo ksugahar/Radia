@@ -34,9 +34,9 @@ from coil_builder import CoilBuilder
 
 def build_coil():
     return (CoilBuilder(current={current})
-            .set_start([0.04, 0.0, 0.0])
-            .set_cross_section(0.004, 0.004)
-            .add_arc(0.04, 360))
+            .SetStart([0.04, 0.0, 0.0])
+            .SetCrossSection(0.004, 0.004)
+            .AddArc(0.04, 360))
 """
 
 

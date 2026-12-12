@@ -8,15 +8,15 @@ from radia.coil_profile import RectProfile, CircleProfile
 
 @pytest.mark.parametrize('kind', ['loft_straight', 'loft_arc', 'circle_straight', 'circle_arc'])
 def test_native_export_rejects_unsupported_geometry_before_allocation(monkeypatch, kind):
-    coil=CoilBuilder(100).set_cross_section(.004,.006).add_straight(.02)
+    coil=CoilBuilder(100).SetCrossSection(.004,.006).AddStraight(.02)
     if kind=='loft_straight':
-        coil.add_loft_straight(RectProfile(.006,.008), .02)
+        coil.AddLoftStraight(RectProfile(.006,.008), .02)
     elif kind=='loft_arc':
-        coil.add_loft_arc(RectProfile(.006,.008), .02, 90)
+        coil.AddLoftArc(RectProfile(.006,.008), .02, 90)
     elif kind=='circle_straight':
-        coil.add_straight(.02, profile=CircleProfile(.002))
+        coil.AddStraight(.02, profile=CircleProfile(.002))
     else:
-        coil.add_arc(.02, 90, profile=CircleProfile(.002))
+        coil.AddArc(.02, 90, profile=CircleProfile(.002))
     created=[]
     original = radia.BoxCurrent
     def record_allocation(*args, **kwargs):
@@ -30,12 +30,12 @@ def test_native_export_rejects_unsupported_geometry_before_allocation(monkeypatc
 
 @pytest.mark.parametrize('arc', [False, True])
 def test_rectangular_profile_dimensions_must_match_native_geometry(monkeypatch, arc):
-    coil = CoilBuilder(100).set_cross_section(.004, .006)
+    coil = CoilBuilder(100).SetCrossSection(.004, .006)
     profile = RectProfile(.008, .010)
     if arc:
-        coil.add_arc(.02, 90, profile=profile)
+        coil.AddArc(.02, 90, profile=profile)
     else:
-        coil.add_straight(.02, profile=profile)
+        coil.AddStraight(.02, profile=profile)
     def unexpected_allocation(*args, **kwargs):
         pytest.fail('native allocation before geometry validation')
     monkeypatch.setattr(radia, 'BoxCurrent', unexpected_allocation)
@@ -45,10 +45,10 @@ def test_rectangular_profile_dimensions_must_match_native_geometry(monkeypatch, 
 
 
 def test_matching_explicit_rectangle_preserves_native_field():
-    plain = CoilBuilder(100).set_cross_section(.004, .006)
-    explicit = CoilBuilder(100).set_cross_section(.004, .006)
-    plain.add_straight(.02).add_arc(.02, 90)
-    explicit.add_straight(.02, profile=RectProfile(.004, .006)).add_arc(.02, 90)
+    plain = CoilBuilder(100).SetCrossSection(.004, .006)
+    explicit = CoilBuilder(100).SetCrossSection(.004, .006)
+    plain.AddStraight(.02).AddArc(.02, 90)
+    explicit.AddStraight(.02, profile=RectProfile(.004, .006)).AddArc(.02, 90)
     a, b = plain.to_radia(), explicit.to_radia()
     assert len(a) == len(b) == 2
     for obj_a, obj_b in zip(a, b):
@@ -59,12 +59,12 @@ def test_matching_explicit_rectangle_preserves_native_field():
 @pytest.mark.parametrize('fault', ['length', 'radius', 'angle', 'current',
                                    'position', 'frame', 'subdivision'])
 def test_invalid_tail_does_not_allocate_valid_prefix(monkeypatch, fault):
-    coil=CoilBuilder(100).set_cross_section(.004,.006).add_straight(.02)
-    coil.add_arc(.02,90)
+    coil=CoilBuilder(100).SetCrossSection(.004,.006).AddStraight(.02)
+    coil.AddArc(.02,90)
     tail=coil.segments[-1]
     kwargs={}
     if fault=='length':
-        coil.add_straight(.02)
+        coil.AddStraight(.02)
         coil.segments[-1].length=-1
     elif fault=='radius':
         tail.radius=.001

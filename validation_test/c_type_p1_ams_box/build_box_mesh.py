@@ -68,7 +68,7 @@ def build_geometry(*, box_half: float, scale: float, gap_h: float, iron_h: float
     # volume is then plain air and the mesh is what such a solver would use.
     coil_solids = []
     if mesh_coil:
-        coil_shape = build_esrf_coils(5)[0].to_occ()
+        coil_shape = build_esrf_coils(5)[0].ToOpenCascade()
         coil_solids = list(coil_shape.solids)
         for solid in coil_solids:
             solid.mat("coil")

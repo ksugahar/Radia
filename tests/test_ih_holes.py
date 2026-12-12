@@ -111,9 +111,9 @@ def test_tube_eddy_loss_matches_the_bessel_solution(sigma, mu_r, rtol):
     assert P_s == pytest.approx(P, rel=1e-8)       # the reference itself
     # which tends to the solid cylinder as the bore closes
     from radia.analytical_formulas.induction_heating import (
-        cylinder_axial_eddy_loss)
+        CylinderAxialEddyLoss)
     P_solid, _ = tube_axial_eddy_loss(1.0, 1e-7, A_OUT, omega, sigma, mu_r)
-    assert P_solid == pytest.approx(cylinder_axial_eddy_loss(
+    assert P_solid == pytest.approx(CylinderAxialEddyLoss(
         1.0, A_OUT, omega, sigma, mu_r), rel=1e-10)
     assert rec["P_joule_W"] == pytest.approx(P * L, rel=rtol)
     assert abs(rec["power_balance_relative_error"]) < 1e-7

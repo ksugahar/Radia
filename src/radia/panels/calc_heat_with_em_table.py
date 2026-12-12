@@ -221,7 +221,7 @@ def _coil_segments_from_step(coil_step):
     """Return ``(segments, closed)`` for the coil centerline.
 
     ``segments`` is an (N_seg, 2, 3) float array of filament endpoints
-    suitable for ``radia.biot_savart.h_segments_batch``.  This reuses
+    suitable for ``radia.biot_savart.EvaluateSegmentMagneticFieldBatch``.  This reuses
     the same ``extract_centerline`` walker the PEEC path uses, so the
     coil is described by ONE filament tracing the conductor centerline
     (a multi-turn solid traces all turns, giving the correct
@@ -305,9 +305,9 @@ def _biot_Ht_on_surface(segments, obs_xyz, obs_normals, current,
     -------
     (n,) float |H_t| [A/m]
     """
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
-    H = h_segments_batch(segments, np.asarray(obs_xyz, dtype=float),
+    H = EvaluateSegmentMagneticFieldBatch(segments, np.asarray(obs_xyz, dtype=float),
                          current=float(current))            # (n, 3)
     n_hat = np.asarray(obs_normals, dtype=float)
     Hn = np.sum(H * n_hat, axis=1)                          # (n,)

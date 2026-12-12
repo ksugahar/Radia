@@ -36,10 +36,10 @@ if SRC not in sys.path:
 
 def _build_peec_topology(args):
     """Build PEEC topology from helix parameters."""
-    from radia.coil_from_cad import helix_path, build_peec_from_path
+    from radia.coil_from_cad import HelixPath, BuildPEECFromPath
 
     n_seg = int(args.coil_turns * args.seg_per_turn)
-    path = helix_path(
+    path = HelixPath(
         radius=args.coil_radius,
         pitch=args.coil_pitch,
         n_turns=args.coil_turns,
@@ -50,7 +50,7 @@ def _build_peec_topology(args):
     widths = np.full(n_seg, args.wire_w, dtype=np.float64)
     heights = np.full(n_seg, args.wire_h, dtype=np.float64)
 
-    topo = build_peec_from_path(
+    topo = BuildPEECFromPath(
         path, widths, heights,
         sigma=args.coil_sigma,
         nwinc=args.nwinc,

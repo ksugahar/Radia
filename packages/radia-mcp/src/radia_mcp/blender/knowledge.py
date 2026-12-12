@@ -102,7 +102,7 @@ dataset), not by a vision judgement.
 ## Field lines (blender_field_lines)
 For a radia.Field source, wrap the trace in ngsolve.TaskManager() to enable
 parallel field evaluation. Trace with radia.field_lines.trace_field_lines, write with
-radia.field_lines.write_field_lines_h5, then call blender_field_lines.  Gmsh is
+radia.field_lines.WriteFieldLinesHierarchicalDataFormat5, then call blender_field_lines.  Gmsh is
 not needed.  Each traced point is one tube ring; color is |B| on a fixed scale.
 
 ## Field-line clips (blender_field_lines_video)

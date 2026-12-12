@@ -44,7 +44,7 @@ HERE = Path(__file__).resolve().parent
 
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 
 # --------------------------------------------------------------------------
@@ -52,7 +52,7 @@ from radia.biot_savart import h_segments_batch
 # tests/test_stream_function.py.  _seg_Hz returns Hz from one straight segment;
 # we use it directly to build PLAIN (non-mirrored) quad loops on the cylinder.
 # (The test's _loop_Hz additionally mirrors through z, which we do NOT want
-# here.)  Verified to agree with radia.biot_savart.h_segments_batch to machine
+# here.)  Verified to agree with radia.biot_savart.EvaluateSegmentMagneticFieldBatch to machine
 # precision for a CCW-ordered quad loop, so the solve matrix and the
 # verification field are bit-consistent.
 # --------------------------------------------------------------------------
@@ -228,14 +228,14 @@ def main():
           f" (I/wire = {dI:.4g} per unit psi)")
 
     # --- verify the DISCRETE wire coil over the DSV ----------------------
-    # B = MU0 * sum_wires h_segments_batch(wire, obs, current=dI).
+    # B = MU0 * sum_wires EvaluateSegmentMagneticFieldBatch(wire, obs, current=dI).
     # The sign of dI per wire follows the contour orientation; matplotlib
     # orients each closed loop consistently with the field's gradient, so a
     # single global current dI reproduces the target up to an overall sign
     # which we fix by least-squares scaling below.
     Bz_wires = np.zeros(M)
     for segs in wires:
-        H = h_segments_batch(segs, obs, current=dI)
+        H = EvaluateSegmentMagneticFieldBatch(segs, obs, current=dI)
         Bz_wires += MU0 * H[:, 2]
 
     # Fix the (scale-free) overall gain: the solve was done in Hz units, so

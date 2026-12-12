@@ -134,7 +134,7 @@ def _gather_corner_uvs(
     return u, v
 
 
-def rect_magnet_2d_A(
+def RectangularMagnetTwoDimensionalVectorPotential(
     point,
     a: float,
     b: float,
@@ -168,7 +168,7 @@ def rect_magnet_2d_A(
     return K * _corner_sum(Mx * G_x - My * G_y)
 
 
-def rect_magnet_2d_B(
+def RectangularMagnetTwoDimensionalFluxDensity(
     point,
     a: float,
     b: float,

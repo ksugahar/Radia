@@ -117,8 +117,8 @@ from radia.coil_builder import CoilBuilder
 
 coil = (
     CoilBuilder(current=design_current_a)
-    .set_start(start_m, orientation=orientation)
-    .set_cross_section(width_m, height_m)
+    .SetStart(start_m, orientation=orientation)
+    .SetCrossSection(width_m, height_m)
     # Add only DesignSpec-declared straight and arc pieces here.
 )
 source = CoilBuilderHDivSource.FromCoilBuilders(

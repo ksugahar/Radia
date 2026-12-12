@@ -13,7 +13,7 @@ def test_mcp_field_audit_forwards_contract(monkeypatch):
         return {"passed": True, "schema": "radia.coil-field-audit/v1"}
 
     monkeypatch.setattr(
-        coil_builder, "audit_coil_field_consistency", fake_audit
+        coil_builder, "AuditCoilFieldConsistency", fake_audit
     )
     report = server.electromagnet_coil_field_audit(
         "coil.py",
@@ -54,7 +54,7 @@ def test_mcp_clearance_audit_forwards_contract_and_fails_loudly(
         }
 
     monkeypatch.setattr(
-        coil_builder, "audit_coil_yoke_clearance", fake_audit
+        coil_builder, "AuditCoilYokeClearance", fake_audit
     )
     report = server.electromagnet_coil_yoke_clearance_audit(
         "coil.py", str(yoke_step), minimum_clearance=1.0e-3

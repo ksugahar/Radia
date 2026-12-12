@@ -18,7 +18,7 @@ def test_isotropic_linear_material(radia_clean):
     assert isinstance(mat_iso, rad.Material)
 
     # Apply to a block
-    block = rad.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
+    block = rad.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 0])
     block.mat = mat_iso
 
 
@@ -34,7 +34,7 @@ def test_anisotropic_linear_material(radia_clean):
     assert isinstance(mat_aniso, rad.Material)
 
     # Apply to a block
-    block = rad.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 0])
+    block = rad.MagnetBox([20, 0, 0], [10, 10, 10], [0, 0, 0])
     block.mat = mat_aniso
 
 
@@ -50,5 +50,5 @@ def test_permanent_magnet_material(radia_clean):
     assert isinstance(mat_pm, rad.Material)
 
     # Apply to a block and verify material assignment succeeds
-    block = rad.magnet_box([0, 0, 0], [20, 20, 10], [0, 0, 0])
+    block = rad.MagnetBox([0, 0, 0], [20, 20, 10], [0, 0, 0])
     block.mat = mat_pm

@@ -27,9 +27,9 @@ def test_finite_section_axis_field_without_length_perturbation(scale, current):
     # Both construction and evaluation must use the same precision policy.
     radia.SetLengthRandomization(False)
     try:
-        coil = (CoilBuilder(current).set_start([(r1+r2)/2,0,0],
+        coil = (CoilBuilder(current).SetStart([(r1+r2)/2,0,0],
                 orientation=[[1,0,0],[0,0,1],[0,-1,0]])
-                .set_cross_section(r2-r1,2*half).add_arc((r1+r2)/2,360))
+                .SetCrossSection(r2-r1,2*half).AddArc((r1+r2)/2,360))
         field = radia.FieldCoefficient(radia.Compound(coil.to_radia()), "b")
         actual = np.array([field(mesh(0,float(y),0)) for y in positions])
         error = np.linalg.norm(actual-expected,axis=1)/np.linalg.norm(expected,axis=1)

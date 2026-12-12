@@ -65,7 +65,7 @@ def blender_field_lines(dataset_path: str, out_dir: str, spec_json: str = "{}") 
     """Draw traced magnetic field lines as colored tubes in Blender, then verify them.
 
     Input: a `radia.field-lines.v1` HDF5 file written by
-    radia.field_lines.write_field_lines_h5 (SI; traced points, B at each point,
+    radia.field_lines.WriteFieldLinesHierarchicalDataFormat5 (SI; traced points, B at each point,
     optional body surfaces).  Writes <stem>.blend and <stem>_<camera>.png into
     out_dir, reopens the .blend in a separate headless process and compares
     tube positions, radius, colors, connections, B and bodies with the dataset.

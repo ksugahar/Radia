@@ -26,4 +26,4 @@ For tangent arc/straight compounds, OCC Boolean masses can be inconsistent. A ze
 
 ## CoilBuilder current and identity manifests
 
-The converter sets `builder.current = current_A * turns`: native straight/arc sources use the total ampere-turns of the homogenized winding. The generated module override is therefore named `ampere_turns_A`. When using `to_identity_manifest`, pass `turns=1` for this already aggregated builder and attach the separately declared physical current and turn count to the conversion certificate; passing the physical turns again would double-count the excitation.
+The converter sets `builder.current = current_A * turns`: native straight/arc sources use the total ampere-turns of the homogenized winding. The generated module override is therefore named `ampere_turns_A`. When using `ToIdentityManifest`, pass `turns=1` for this already aggregated builder and attach the separately declared physical current and turn count to the conversion certificate; passing the physical turns again would double-count the excitation.

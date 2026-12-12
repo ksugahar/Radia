@@ -44,7 +44,7 @@ import radia
 class UniformSource:
     current = 1.0
 
-    def to_wire_segments(self, n_arc=20):
+    def ToWireSegments(self, n_arc=20):
         return [], None
 
     def to_radia(self):

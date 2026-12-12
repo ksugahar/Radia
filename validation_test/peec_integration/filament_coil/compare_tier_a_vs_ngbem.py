@@ -181,7 +181,7 @@ def phi_inc_from_bem_coil(coil_mesh, wp_nodes, current):
 
 
 # ------------------------------------------------------------
-# Tier A: CoilBuilder -> to_filaments -> phi_inc
+# Tier A: CoilBuilder -> ToFilaments -> phi_inc
 # ------------------------------------------------------------
 
 def build_tier_a_coil(current):
@@ -192,9 +192,9 @@ def build_tier_a_coil(current):
     ih_bem_sample torus orientation (axis along z, starting at +x).
     """
     coil = (CoilBuilder(current=current)
-            .set_start([R_MAJOR, 0.0, 0.0])
-            .set_cross_section(width=TIER_A_SIDE, height=TIER_A_SIDE)
-            .add_arc(radius=R_MAJOR, arc_angle=ARC_DEG))
+            .SetStart([R_MAJOR, 0.0, 0.0])
+            .SetCrossSection(width=TIER_A_SIDE, height=TIER_A_SIDE)
+            .AddArc(radius=R_MAJOR, arc_angle=ARC_DEG))
     return coil
 
 
@@ -203,7 +203,7 @@ def phi_inc_from_tier_a(wp_nodes, current, frequency, sigma, mu_r,
     print(f"\n[Tier A] nw={nw} nh={nh} n_arc={n_arc} "
           f"f={frequency:.0f} Hz")
     coil = build_tier_a_coil(current)
-    fil_paths, fil_I = coil.to_filaments(
+    fil_paths, fil_I = coil.ToFilaments(
         nw=nw, nh=nh, frequency=frequency, sigma=sigma,
         mu_r=mu_r, n_arc=n_arc)
     I_sum = np.sum(fil_I)

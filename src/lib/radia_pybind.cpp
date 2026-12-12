@@ -2477,7 +2477,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             import radia
 
             # Create rectangular magnet (all coordinates in meters)
-            magnet = radia.magnet_box([0,0,0], [0.04, 0.04, 0.02], [0, 0, 954930])
+            magnet = radia.MagnetBox([0,0,0], [0.04, 0.04, 0.02], [0, 0, 954930])
 
             # Compute field
             B = radia.Field(magnet, 'b', [0.05, 0, 0])

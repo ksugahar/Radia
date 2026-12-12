@@ -4,7 +4,7 @@ build123d / OCC bridge for the filament-approximation PEEC profile
 abstractions in coil_profile.py.
 
 Exposes:
-    profile_from_build123d_face(face, n_boundary=64, u_axis=None) ->
+    ProfileFrombuild123dFace(face, n_boundary=64, u_axis=None) ->
         PolygonProfile projected onto the face's plane. Sign convention:
         the face's normal is the +y_hat of the coil local frame (flow
         direction), and (u_axis, v_axis) span the cross-section plane.
@@ -16,7 +16,7 @@ Exposes:
 Usage (CAD-first coil design):
 
     from build123d import Rectangle, Circle, loft, Plane
-    from radia.coil_profile_occ import profile_from_build123d_face
+    from radia.coil_profile_occ import ProfileFrombuild123dFace
     from radia.coil_builder import CoilBuilder
 
     # Design the shape in build123d
@@ -24,15 +24,15 @@ Usage (CAD-first coil design):
     p1 = Circle(2.5e-3).face()
 
     # Convert CAD faces to PEEC profiles
-    prof0 = profile_from_build123d_face(p0)
-    prof1 = profile_from_build123d_face(p1)
+    prof0 = ProfileFrombuild123dFace(p0)
+    prof1 = ProfileFrombuild123dFace(p1)
 
     # Assemble coil for PEEC filament analysis
     coil = (CoilBuilder(current=100)
-            .set_start([0, 0, 0])
-            .set_profile(prof0)
-            .add_loft_straight(profile_end=prof1, length=40e-3))
-    paths, _ = coil.to_filaments(nw=5, nh=8, frequency=7e3)
+            .SetStart([0, 0, 0])
+            .SetProfile(prof0)
+            .AddLoftStraight(profile_end=prof1, length=40e-3))
+    paths, _ = coil.ToFilaments(nw=5, nh=8, frequency=7e3)
     # ... feed into peec_bundle ...
 """
 
@@ -120,7 +120,7 @@ def _n_samples_for_edge(edge, n_curved, n_straight):
     return n_curved
 
 
-def profile_from_build123d_face(face, n_per_edge=None, u_axis=None,
+def ProfileFrombuild123dFace(face, n_per_edge=None, u_axis=None,
                                   deduplicate=True, n_curved=32,
                                   n_straight=2):
     """Convert a build123d Face (assumed planar) into a PolygonProfile.
@@ -252,18 +252,18 @@ def _vec_np(v):
     return np.array([v.X, v.Y, v.Z], dtype=float)
 
 
-def coil_from_build123d_sweep(profile, path, current, u_axis=None,
+def CoilFrombuild123dSweep(profile, path, current, u_axis=None,
                                n_curved=32, n_straight=2, plane='XY',
                                atol=1e-6):
     """Build a CoilBuilder from a (build123d Face profile, Wire path)
     pair -- the CAD-first "sweep spec" to PEEC one-liner.
 
     The profile is projected into a PolygonProfile. The path is walked
-    edge-by-edge and mapped to CoilBuilder.add_straight / .add_arc calls.
+    edge-by-edge and mapped to CoilBuilder.AddStraight / .AddArc calls.
 
     Supported edges in this MVP:
-        LINE   -> add_straight(length)
-        CIRCLE -> add_arc(radius, signed arc_angle)    (planar only)
+        LINE   -> AddStraight(length)
+        CIRCLE -> AddArc(radius, signed arc_angle)    (planar only)
 
     The path is assumed to lie in the plane given by ``plane`` (default
     'XY'). For non-planar paths or BSPLINE edges, raise
@@ -274,22 +274,22 @@ def coil_from_build123d_sweep(profile, path, current, u_axis=None,
         profile: build123d Face for the cross-section.
         path: build123d Wire, or a list of Edges in the correct order.
         current: total coil current [A].
-        u_axis: optional u_axis override for profile_from_build123d_face.
+        u_axis: optional u_axis override for ProfileFrombuild123dFace.
         n_curved, n_straight: profile boundary sampling density.
         plane: 'XY' (only supported value currently). Selects the
             right-handed plane normal used to disambiguate arc signs.
         atol: tolerance [m] for checking path planarity.
 
     Returns:
-        CoilBuilder (already set_start + set_profile + all segments
-        appended), ready for to_filaments() / IHWorkpieceContext.evaluate().
+        CoilBuilder (already SetStart + SetProfile + all segments
+        appended), ready for ToFilaments() / IHWorkpieceContext.evaluate().
     """
     from radia.coil_builder import CoilBuilder
 
     if plane != 'XY':
         raise NotImplementedError(f"plane='{plane}' not supported; use 'XY'.")
 
-    prof = profile_from_build123d_face(
+    prof = ProfileFrombuild123dFace(
         profile, n_curved=n_curved, n_straight=n_straight, u_axis=u_axis)
 
     if hasattr(path, 'edges'):
@@ -327,13 +327,13 @@ def coil_from_build123d_sweep(profile, path, current, u_axis=None,
     orientation = np.array([x_axis, y_axis, z_axis])
 
     coil = (CoilBuilder(current=current)
-            .set_start(p0, orientation=orientation)
-            .set_profile(prof))
+            .SetStart(p0, orientation=orientation)
+            .SetProfile(prof))
 
     for e in edges:
         gt = _edge_geom_name(e)
         if gt == 'LINE':
-            coil.add_straight(float(e.length))
+            coil.AddStraight(float(e.length))
             continue
         if gt == 'CIRCLE':
             radius = float(e.radius)
@@ -352,10 +352,10 @@ def coil_from_build123d_sweep(profile, path, current, u_axis=None,
             ccw = np.dot(rot_v0, ts) > 0
             mag_deg = float(np.degrees(e.length / radius))
             arc_angle = mag_deg if ccw else -mag_deg
-            coil.add_arc(radius=radius, arc_angle=arc_angle)
+            coil.AddArc(radius=radius, arc_angle=arc_angle)
             continue
         raise NotImplementedError(
             f"Edge geom_type '{gt}' not supported in "
-            "coil_from_build123d_sweep. Supported: LINE, CIRCLE.")
+            "CoilFrombuild123dSweep. Supported: LINE, CIRCLE.")
 
     return coil

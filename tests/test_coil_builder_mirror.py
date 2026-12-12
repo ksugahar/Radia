@@ -17,7 +17,7 @@ Invariants locked here, for each mirror plane M in (xy, yz, xz):
      (and the same for start_pos), segment order preserved;
   2. the mirrored segment chain is continuous (start[k+1] == end[k]);
   3. every mirrored orientation is a proper rotation (det = +1);
-  4. the full wire path (to_wire_segments, arc interiors included) maps
+  4. the full wire path (ToWireSegments, arc interiors included) maps
      point-for-point to M @ p;
   5. mirror() preserves the current value (true geometric mirror -- the
      pseudovector behavior m -> -M @ m comes from the geometry alone);
@@ -63,16 +63,16 @@ def build_racetrack(z0, current=1000.0):
 	"""
 	r = 0.02
 	return (cb.CoilBuilder(current=current)
-		.set_start([0.08, -0.10, z0])
-		.set_cross_section(0.004, 0.004)
-		.add_straight(0.20)
-		.add_arc(r, 90)
-		.add_straight(0.12)
-		.add_arc(r, 90)
-		.add_straight(0.20)
-		.add_arc(r, 90)
-		.add_straight(0.12)
-		.add_arc(r, 90))
+		.SetStart([0.08, -0.10, z0])
+		.SetCrossSection(0.004, 0.004)
+		.AddStraight(0.20)
+		.AddArc(r, 90)
+		.AddStraight(0.12)
+		.AddArc(r, 90)
+		.AddStraight(0.20)
+		.AddArc(r, 90)
+		.AddStraight(0.12)
+		.AddArc(r, 90))
 
 
 def build_general_open_coil(current=500.0):
@@ -90,14 +90,14 @@ def build_general_open_coil(current=500.0):
 		[0.0, -np.sin(th), np.cos(th)],
 	])
 	return (cb.CoilBuilder(current=current)
-		.set_start([0.03, -0.02, 0.01], orientation=rot_x)
-		.set_cross_section(0.003, 0.002)
-		.add_straight(0.05)
-		.add_arc(0.02, 60)
-		.add_straight(0.04, tilt=15)
-		.add_arc(0.015, -75)
-		.add_straight(0.03)
-		.add_arc(0.025, 120))
+		.SetStart([0.03, -0.02, 0.01], orientation=rot_x)
+		.SetCrossSection(0.003, 0.002)
+		.AddStraight(0.05)
+		.AddArc(0.02, 60)
+		.AddStraight(0.04, tilt=15)
+		.AddArc(0.015, -75)
+		.AddStraight(0.03)
+		.AddArc(0.025, 120))
 
 
 def _check_mirror_geometry(coil, plane):
@@ -138,8 +138,8 @@ def _check_mirror_geometry(coil, plane):
 				f"[{plane}] chain gap after seg{k} (gap={gap:.3e})")
 
 	# Invariant 4: the whole wire path (arc interiors included) maps to M @ p.
-	wires_orig, i_orig = coil.to_wire_segments(n_arc=16)
-	wires_mir, i_mir = mirrored.to_wire_segments(n_arc=16)
+	wires_orig, i_orig = coil.ToWireSegments(n_arc=16)
+	wires_mir, i_mir = mirrored.ToWireSegments(n_arc=16)
 	assert i_mir == i_orig
 	assert len(wires_mir) == len(wires_orig)
 	worst = 0.0

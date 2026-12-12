@@ -428,7 +428,7 @@ handling). Write the coil STEP yourself and pass its path:
 - The coil volume is **not meshed** — it is not part of the .vol
 
 The STEP file is used by `calc_fem_kelvin.py` to extract PEEC filaments
-via `filaments_from_step()`, which are then injected as a Biot-Savart
+via `FilamentsFromStandardForTheExchangeOfProductModelData()`, which are then injected as a Biot-Savart
 source in the reduced-A formulation.
 
 #### Cubit .jou Example

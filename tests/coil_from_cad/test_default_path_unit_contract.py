@@ -1,7 +1,7 @@
 """Unit-contract + partial-walk locks for the DEFAULT filament path.
 
 Background (2026-07-29): ``_filaments_via_coil_builder`` (the default
-``filaments_from_step`` path, ``n_peri=None``) never scaled the walked
+``FilamentsFromStandardForTheExchangeOfProductModelData`` path, ``n_peri=None``) never scaled the walked
 centerline by ``1 / cad_units_per_meter`` -- a mm-authored STEP flowed
 into PEEC as if metres and returned a silently ~1000x-too-large L
 (measured: 90.8 nH vs 90809 nH on an identical 30 mm torus authored in
@@ -19,7 +19,7 @@ tier without ``_check_filaments_cover_solid_bbox``.
 These tests pin both fixes:
   1. mm/m twin STEP -> identical metre-level filaments and L;
   2. truncated walk -> hard ValueError (tier='coil_builder');
-  3. ``filaments_from_shape`` (in-memory entry) shares the same unit
+  3. ``FilamentsFromShape`` (in-memory entry) shares the same unit
      boundary, orientation-agnostic seed, and coverage check.
 """
 
@@ -105,10 +105,10 @@ def test_peec_cache_key_includes_format_and_slice_count(tmp_path):
 @pytest.mark.parametrize("scale", [0.0, -1.0, np.inf, np.nan, "bad"])
 def test_filaments_from_step_rejects_invalid_scale_before_file_access(scale):
     """Invalid units fail before cache formatting or STEP file access."""
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     with pytest.raises(ValueError, match="must be finite and > 0"):
-        filaments_from_step("does-not-exist.step", cad_units_per_meter=scale)
+        FilamentsFromStandardForTheExchangeOfProductModelData("does-not-exist.step", cad_units_per_meter=scale)
 
 
 @pytest.mark.parametrize("scale", [0.0, -1.0, np.inf, np.nan, "bad"])
@@ -132,13 +132,13 @@ def test_filaments_from_shape_rejects_invalid_scale_before_conversion(
         cfc, "_bd_shape_to_netgen_solid",
         lambda _shape: pytest.fail("conversion ran before scale validation"))
     with pytest.raises(ValueError, match="must be finite and > 0"):
-        cfc.filaments_from_shape(_Shape(), cad_units_per_meter=scale)
+        cfc.FilamentsFromShape(_Shape(), cad_units_per_meter=scale)
 
 
 def test_mm_and_m_twin_torus_identical(tmp_path, monkeypatch):
     """A mm-authored STEP with cad_units_per_meter=1000 must give the
     same metre-level filaments and L as its metre-authored twin."""
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
     f_m = tmp_path / "torus_m.step"
@@ -146,8 +146,8 @@ def test_mm_and_m_twin_torus_identical(tmp_path, monkeypatch):
     _make_torus_step(f_m, 1.0)
     _make_torus_step(f_mm, 1000.0)
 
-    topo_m = filaments_from_step(str(f_m), cad_units_per_meter=1.0)
-    topo_mm = filaments_from_step(str(f_mm), cad_units_per_meter=1000.0)
+    topo_m = FilamentsFromStandardForTheExchangeOfProductModelData(str(f_m), cad_units_per_meter=1.0)
+    topo_mm = FilamentsFromStandardForTheExchangeOfProductModelData(str(f_mm), cad_units_per_meter=1000.0)
 
     pts_m = _flat_points(topo_m)
     pts_mm = _flat_points(topo_mm)
@@ -169,7 +169,7 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
     """A walker halt mid-solid (partial centerline) must raise, not
     silently feed a partial coil to PEEC."""
     import radia.coil_from_step as cfs
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
     f_m = tmp_path / "torus_partial.step"
@@ -191,22 +191,22 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cfs, "extract_centerline", truncated)
     with pytest.raises(ValueError, match="coil_builder"):
-        filaments_from_step(str(f_m), cad_units_per_meter=1.0)
+        FilamentsFromStandardForTheExchangeOfProductModelData(str(f_m), cad_units_per_meter=1.0)
 
 
 def test_filaments_from_shape_oblique_mm(monkeypatch):
     """In-memory build123d entry: a mm-authored oblique torus with
     cad_units_per_meter=1000 must yield metre filaments and a plausible
     L (locks the orientation-agnostic seed + unit boundary + coverage
-    check inside ``filaments_from_shape``)."""
+    check inside ``FilamentsFromShape``)."""
     bd = pytest.importorskip("build123d")
-    from radia.coil_from_cad import filaments_from_shape
+    from radia.coil_from_cad import FilamentsFromShape
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
     solid = bd.Solid.make_torus(30.0, 3.0)     # mm-authored
     solid = solid.rotate(bd.Axis.X, 37).rotate(bd.Axis.Y, 23)
 
-    topo = filaments_from_shape(solid, cad_units_per_meter=1000.0)
+    topo = FilamentsFromShape(solid, cad_units_per_meter=1000.0)
 
     pts = _flat_points(topo)
     assert pts.shape[0] > 20

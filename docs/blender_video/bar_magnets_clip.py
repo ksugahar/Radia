@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from radia.field_lines import trace_field_lines, write_field_lines_h5
+from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
 
 from clip_data import body_look, box_mesh, write_manifest
 
@@ -71,7 +71,7 @@ def frame(path, th, n_seed):
                                     extent_m={"min": [-BOX] * 3, "max": [BOX] * 3},
                                     interfaces=[sdf_of(c, R) for c, R in zip(CENTRES, Rs)], closure_tol_m=5e-6)
     bodies = {f"magnet{i}": box_mesh(HALF, c, R) for i, (c, R) in enumerate(zip(CENTRES, Rs))}
-    write_field_lines_h5(path, lines, bodies=bodies,
+    WriteFieldLinesHierarchicalDataFormat5(path, lines, bodies=bodies,
                          provenance={"source": "docs/blender_video/bar_magnets_clip.py", "angle_rad": th})
     body_look(path, "magnet0", (0.75, 0.12, 0.10))
     body_look(path, "magnet1", (0.12, 0.25, 0.75))

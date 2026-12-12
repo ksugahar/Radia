@@ -10,7 +10,7 @@ without manual coordinate tracking.
 
 Outputs:
   - to_radia(): Radia field source objects (BoxCurrent, ArcCurrent)
-  - to_occ(): OCC shape for STEP export / GMSH visualization
+  - ToOpenCascade(): OCC shape for STEP export / GMSH visualization
   - write_step(): Direct STEP file export
 
 Example:
@@ -18,15 +18,15 @@ Example:
 	>>>
 	>>> mm = 1e-3
 	>>> coil = (CoilBuilder(current=1000)
-	...	 .set_start([0, 0, 0])
-	...	 .set_cross_section(width=20*mm, height=20*mm)
-	...	 .add_straight(100*mm)
-	...	 .add_arc(radius=50*mm, arc_angle=180, tilt=90)
-	...	 .add_straight(100*mm)
-	...	 .add_arc(radius=50*mm, arc_angle=180, tilt=90))
+	...	 .SetStart([0, 0, 0])
+	...	 .SetCrossSection(width=20*mm, height=20*mm)
+	...	 .AddStraight(100*mm)
+	...	 .AddArc(radius=50*mm, arc_angle=180, tilt=90)
+	...	 .AddStraight(100*mm)
+	...	 .AddArc(radius=50*mm, arc_angle=180, tilt=90))
 	>>>
 	>>> radia_objects = coil.to_radia()      # Radia field sources
-	>>> occ_shape = coil.to_occ()            # OCC shape for visualization
+	>>> occ_shape = coil.ToOpenCascade()            # OCC shape for visualization
 	>>> coil.write_step("racetrack.step")    # STEP export
 """
 
@@ -62,7 +62,7 @@ class CoilSegment(ABC):
 			profile (Profile, optional): Explicit cross-section Profile. If
 				given, replaces the implicit RectProfile(width, height) used
 				for filament sampling. width/height are still stored for
-				legacy consumers (to_radia, to_occ) and reporting.
+				legacy consumers (to_radia, ToOpenCascade) and reporting.
 		"""
 		self.current = current
 		self.start_pos = np.array(start_pos)
@@ -88,7 +88,7 @@ class CoilSegment(ABC):
 				"ignore", message="Gimbal lock detected.*", category=UserWarning)
 			self.euler_angles = rot.as_euler('ZXZ', degrees=True) * (-1)
 
-	def apply_pose_occ(self, shape, translation):
+	def ApplyPoseOpenCascade(self, shape, translation):
 		"""Place a locally-built OCC shape into this segment's world pose.
 
 		``euler_angles`` holds the NEGATED intrinsic ZXZ angles (a, b, c) of
@@ -136,7 +136,7 @@ class CoilSegment(ABC):
 		return self.current / (self.width * self.height)
 
 	@abstractmethod
-	def to_occ_shape(self):
+	def ToOpenCascadeShape(self):
 		"""Generate OCC shape for this segment."""
 		pass
 
@@ -191,13 +191,13 @@ class StraightSegment(CoilSegment):
 		"""End orientation: same as start (no rotation)."""
 		return self.orientation
 
-	def to_occ_shape(self, index=0):
+	def ToOpenCascadeShape(self, index=0):
 		"""Generate OCC Box for this straight segment."""
 		from netgen.occ import Box, Pnt
 		# Create box at origin aligned with XYZ
 		shape = Box(Pnt(-self.width/2, 0, -self.height/2),
 		            Pnt(self.width/2, self.length, self.height/2))
-		shape = self.apply_pose_occ(shape, self.start_pos)
+		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
 		shape.name = "coil_straight_" + str(index)
 		return shape
 
@@ -240,7 +240,7 @@ class LoftStraightSegment(CoilSegment):
 		# For the base class's width/height, use the END profile's bounding
 		# box so CoilBuilder._width/_height follow the cross-section at the
 		# next segment's start.
-		w_end, h_end = profile_end.bounding_wh()
+		w_end, h_end = profile_end.BoundingWidthAndHeight()
 		super().__init__(current, start_pos, tilted_orientation,
 		                 w_end, h_end, tilt)
 		self.profile_start = profile_start
@@ -256,11 +256,11 @@ class LoftStraightSegment(CoilSegment):
 	def end_orientation(self):
 		return self.orientation
 
-	def profile_at(self, s):
+	def ProfileAt(self, s):
 		"""Interpolated profile at normalized path parameter s in [0, 1]."""
 		return self.profile_start.interpolate(self.profile_end, s)
 
-	def to_occ_shape(self, index=0):
+	def ToOpenCascadeShape(self, index=0):
 		"""Loft OCC shape from profile_start at s=0 to profile_end at s=1.
 
 		Supports matching rectangular or circular profiles and emits a
@@ -276,13 +276,13 @@ class LoftStraightSegment(CoilSegment):
 			raise NotImplementedError(
 				"Straight loft CAD requires matching rectangular or circular profiles.")
 		if (not np.isfinite(self.length) or self.length <= 0
-		    or any(not np.all(np.isfinite(p.bounding_wh())) or min(p.bounding_wh()) <= 0
+		    or any(not np.all(np.isfinite(p.BoundingWidthAndHeight())) or min(p.BoundingWidthAndHeight()) <= 0
 		           for p in (self.profile_start, self.profile_end))):
 			raise ValueError("Straight loft CAD requires positive finite length and dimensions.")
 		if type(self.profile_start) is CircleProfile:
 			wires = [WorkPlane(Axes(Pnt(0, y, 0), n=Y, h=X)).Circle(p.r).Wire()
 			         for y, p in [(0, self.profile_start), (self.length, self.profile_end)]]
-			shape = self.apply_pose_occ(ThruSections(wires, solid=True), self.start_pos)
+			shape = self.ApplyPoseOpenCascade(ThruSections(wires, solid=True), self.start_pos)
 			shape.name = "coil_loft_" + str(index)
 			return shape
 		w0, h0 = self.profile_start.w, self.profile_start.h
@@ -295,7 +295,7 @@ class LoftStraightSegment(CoilSegment):
 		        .MoveTo(-w1 / 2, -h1 / 2) \
 		        .Rectangle(w1, h1).Wire()
 		shape = ThruSections([wire0, wire1], solid=True)
-		shape = self.apply_pose_occ(shape, self.start_pos)
+		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
 		shape.name = "coil_loft_" + str(index)
 		return shape
 
@@ -340,7 +340,7 @@ class LoftArcSegment(CoilSegment):
 		tilted_orientation = tilt_matrix @ orientation
 
 		# End-profile bounding (w, h) so CoilBuilder state follows.
-		w_end, h_end = profile_end.bounding_wh()
+		w_end, h_end = profile_end.BoundingWidthAndHeight()
 		super().__init__(current, start_pos, tilted_orientation,
 		                 w_end, h_end, tilt, profile=None)
 		self.profile_start = profile_start
@@ -373,10 +373,10 @@ class LoftArcSegment(CoilSegment):
 		])
 		return rotation_matrix @ self.orientation
 
-	def profile_at(self, s):
+	def ProfileAt(self, s):
 		return self.profile_start.interpolate(self.profile_end, s)
 
-	def to_occ_shape(self, index=0):
+	def ToOpenCascadeShape(self, index=0):
 		"""Interpolated rectangular/circular arc loft; refine n_sub for CAD convergence.
 
 		This section loft approximates the curved side surfaces, not an
@@ -388,8 +388,8 @@ class LoftArcSegment(CoilSegment):
 		if (type(self.profile_start) is not type(self.profile_end)
 		    or type(self.profile_start) not in (RectProfile, CircleProfile)):
 			raise NotImplementedError("Arc loft CAD requires matching rectangular or circular profiles.")
-		dims = np.array([*self.profile_start.bounding_wh(),
-		                 *self.profile_end.bounding_wh()])
+		dims = np.array([*self.profile_start.BoundingWidthAndHeight(),
+		                 *self.profile_end.BoundingWidthAndHeight()])
 		if (not np.all(np.isfinite(dims)) or np.any(dims <= 0)
 		    or not np.isfinite(self.radius)
 		    or self.radius <= max(dims[0], dims[2]) / 2
@@ -397,7 +397,7 @@ class LoftArcSegment(CoilSegment):
 			raise ValueError("Arc loft CAD requires positive dimensions, clear inner "
 			                 "radius, 0 < angle <= 360 and n_sub >= 4.")
 		if self.arc_angle == 360:
-			if self.profile_start.bounding_wh() != self.profile_end.bounding_wh():
+			if self.profile_start.BoundingWidthAndHeight() != self.profile_end.BoundingWidthAndHeight():
 				raise ValueError("Full-turn CAD requires identical endpoint profiles.")
 			plane = WorkPlane(Axes(Pnt(0, 0, 0), n=Vec(0, 1, 0), h=Vec(1, 0, 0)))
 			if type(self.profile_start) is CircleProfile:
@@ -405,14 +405,14 @@ class LoftArcSegment(CoilSegment):
 			else:
 				face = plane.MoveTo(-dims[0] / 2, -dims[1] / 2).Rectangle(dims[0], dims[1]).Face()
 			shape = face.Revolve(Axis(Pnt(-self.radius, 0, 0), Z), 360)
-			shape = self.apply_pose_occ(shape, self.start_pos)
+			shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
 			shape.name = "coil_arc_loft_" + str(index)
 			return shape
 		wires = []
 		for s in np.linspace(0, 1, self.n_sub + 1):
 			theta = np.deg2rad(self.arc_angle) * s
 			c, sn = np.cos(theta), np.sin(theta)
-			profile = self.profile_at(s)
+			profile = self.ProfileAt(s)
 			axes = Axes(Pnt(self.radius * (c - 1), self.radius * sn, 0),
 			            n=Vec(-sn, c, 0), h=Vec(c, sn, 0))
 			if type(profile) is CircleProfile:
@@ -421,7 +421,7 @@ class LoftArcSegment(CoilSegment):
 				wires.append(WorkPlane(axes).MoveTo(-profile.w / 2, -profile.h / 2)
 				             .Rectangle(profile.w, profile.h).Wire())
 		shape = ThruSections(wires, solid=True)
-		shape = self.apply_pose_occ(shape, self.start_pos)
+		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
 		shape.name = "coil_arc_loft_" + str(index)
 		return shape
 
@@ -494,7 +494,7 @@ class ArcSegment(CoilSegment):
 		])
 		return rotation_matrix @ self.orientation
 
-	def to_occ_shape(self, index=0):
+	def ToOpenCascadeShape(self, index=0):
 		"""Generate OCC revolved shape for this arc segment."""
 		from netgen.occ import WorkPlane, Axes, Pnt, Axis, Vec, Z, X, Y
 		# Cross-section rectangle at (radius - width/2, 0) in local frame.
@@ -509,7 +509,7 @@ class ArcSegment(CoilSegment):
 		face = wp.Rectangle(self.width, self.height).Face()
 		# Revolve around Z axis
 		shape = face.Revolve(Axis(Pnt(0, 0, 0), Z), self.arc_angle)
-		shape = self.apply_pose_occ(shape, self.arc_center)
+		shape = self.ApplyPoseOpenCascade(shape, self.arc_center)
 		shape.name = "coil_arc_" + str(index)
 		return shape
 
@@ -526,11 +526,11 @@ class CoilBuilder:
 		>>> mm = 1e-3  # unit conversion factor
 		>>> builder = CoilBuilder(current=1265)
 		>>> coil_radia_objects = (builder
-		...	 .set_start([218*mm, -16.4*mm, -81*mm])
-		...	 .set_cross_section(width=122*mm, height=122*mm)
-		...	 .add_straight(length=32.9*mm, tilt=0)
-		...	 .add_arc(radius=121*mm, arc_angle=64.6, tilt=90)
-		...	 .add_straight(length=1018.5*mm, tilt=90)
+		...	 .SetStart([218*mm, -16.4*mm, -81*mm])
+		...	 .SetCrossSection(width=122*mm, height=122*mm)
+		...	 .AddStraight(length=32.9*mm, tilt=0)
+		...	 .AddArc(radius=121*mm, arc_angle=64.6, tilt=90)
+		...	 .AddStraight(length=1018.5*mm, tilt=90)
 		...	 .to_radia())
 		>>>
 		>>> import radia
@@ -553,11 +553,11 @@ class CoilBuilder:
 		self._width = None
 		self._height = None
 		# Optional explicit profile, takes precedence over (_width, _height)
-		# when a segment is added. Set via set_profile().
+		# when a segment is added. Set via SetProfile().
 		self._profile = None
 
 	@classmethod
-	def rounded_rectangle_racetrack(
+	def RoundedRectangleRacetrack(
 		cls,
 		current,
 		*,
@@ -611,19 +611,19 @@ class CoilBuilder:
 		)
 		return (
 			cls(float(current))
-			.set_start(start, orientation=frame)
-			.set_cross_section(float(width), float(height))
-			.add_straight(float(straight_y))
-			.add_arc(radius, 90.0)
-			.add_straight(float(straight_x))
-			.add_arc(radius, 90.0)
-			.add_straight(float(straight_y))
-			.add_arc(radius, 90.0)
-			.add_straight(float(straight_x))
-			.add_arc(radius, 90.0)
+			.SetStart(start, orientation=frame)
+			.SetCrossSection(float(width), float(height))
+			.AddStraight(float(straight_y))
+			.AddArc(radius, 90.0)
+			.AddStraight(float(straight_x))
+			.AddArc(radius, 90.0)
+			.AddStraight(float(straight_y))
+			.AddArc(radius, 90.0)
+			.AddStraight(float(straight_x))
+			.AddArc(radius, 90.0)
 		)
 
-	def to_identity_manifest(
+	def ToIdentityManifest(
 		self,
 		*,
 		geometry_unit_to_m=1.0,
@@ -708,7 +708,7 @@ class CoilBuilder:
 		).encode("ascii")
 		return {**payload, "identity_sha256": hashlib.sha256(encoded).hexdigest()}
 
-	def set_start(self, position, orientation=None):
+	def SetStart(self, position, orientation=None):
 		"""
 		Set starting position and orientation.
 
@@ -725,11 +725,11 @@ class CoilBuilder:
 			self._orientation = np.array(orientation)
 		return self
 
-	def set_cross_section(self, width, height):
+	def SetCrossSection(self, width, height):
 		"""
 		Set rectangular cross-section dimensions for subsequent segments.
 
-		Clears any explicit profile previously set via set_profile().
+		Clears any explicit profile previously set via SetProfile().
 
 		Args:
 			width (float): Width (in active Radia units)
@@ -743,12 +743,12 @@ class CoilBuilder:
 		self._profile = None
 		return self
 
-	def set_profile(self, profile):
+	def SetProfile(self, profile):
 		"""Set an explicit cross-section Profile for subsequent segments.
 
-		Overrides set_cross_section(). Profile bounding (w, h) still
+		Overrides SetCrossSection(). Profile bounding (w, h) still
 		populates _width / _height for legacy consumers, but filament
-		sampling in to_filaments uses profile.sample_at() directly.
+		sampling in ToFilaments uses profile.SampleAt() directly.
 
 		Args:
 			profile: Profile instance (RectProfile, CircleProfile,
@@ -758,7 +758,7 @@ class CoilBuilder:
 			self (for method chaining)
 		"""
 		self._profile = profile
-		w, h = profile.bounding_wh()
+		w, h = profile.BoundingWidthAndHeight()
 		self._width = w
 		self._height = h
 		return self
@@ -767,11 +767,11 @@ class CoilBuilder:
 		"""Raise ValueError if cross-section has not been set."""
 		if self._width is None or self._height is None:
 			raise ValueError(
-				"Cross-section not set. Call set_cross_section(width, height) "
+				"Cross-section not set. Call SetCrossSection(width, height) "
 				"before adding segments."
 			)
 
-	def add_straight(self, length, tilt=0, profile=None):
+	def AddStraight(self, length, tilt=0, profile=None):
 		"""
 		Add a straight segment.
 
@@ -779,14 +779,14 @@ class CoilBuilder:
 			length (float): Length (in active Radia units)
 			tilt (float): Tilt angle in degrees (rotation around Y-axis)
 			profile (Profile, optional): explicit cross-section profile.
-				If None, uses self._profile (from set_profile) or
+				If None, uses self._profile (from SetProfile) or
 				RectProfile(self._width, self._height).
 
 		Returns:
 			self (for method chaining)
 
 		Raises:
-			ValueError: If set_cross_section() has not been called.
+			ValueError: If SetCrossSection() has not been called.
 		"""
 		self._check_cross_section()
 		if profile is None:
@@ -810,13 +810,13 @@ class CoilBuilder:
 		self._width = segment.width
 		self._height = segment.height
 		# Carry forward the explicit profile (if any) so subsequent
-		# add_straight / add_arc without explicit profile= inherit it.
+		# AddStraight / AddArc without explicit profile= inherit it.
 		if profile is not None:
 			self._profile = profile
 
 		return self
 
-	def add_loft_straight(self, profile_end, length, n_sub=20, tilt=0,
+	def AddLoftStraight(self, profile_end, length, n_sub=20, tilt=0,
 	                     profile_start=None):
 		"""Add a straight segment with a lofting cross-section.
 
@@ -851,15 +851,15 @@ class CoilBuilder:
 		self._position = segment.end_pos
 		self._orientation = segment.end_orientation
 		# Update builder cross-section to end profile (so the next
-		# add_straight / add_arc inherits the new size).
-		w_end, h_end = profile_end.bounding_wh()
+		# AddStraight / AddArc inherits the new size).
+		w_end, h_end = profile_end.BoundingWidthAndHeight()
 		self._width = w_end
 		self._height = h_end
 		self._profile = profile_end
 
 		return self
 
-	def add_loft_arc(self, profile_end, radius, arc_angle, n_sub=20, tilt=0,
+	def AddLoftArc(self, profile_end, radius, arc_angle, n_sub=20, tilt=0,
 	                  profile_start=None):
 		"""Add an arc segment with a lofting cross-section.
 
@@ -898,14 +898,14 @@ class CoilBuilder:
 
 		self._position = segment.end_pos
 		self._orientation = segment.end_orientation
-		w_end, h_end = profile_end.bounding_wh()
+		w_end, h_end = profile_end.BoundingWidthAndHeight()
 		self._width = w_end
 		self._height = h_end
 		self._profile = profile_end
 
 		return self
 
-	def add_arc(self, radius, arc_angle, tilt=0, profile=None):
+	def AddArc(self, radius, arc_angle, tilt=0, profile=None):
 		"""
 		Add an arc segment.
 
@@ -920,7 +920,7 @@ class CoilBuilder:
 			self (for method chaining)
 
 		Raises:
-			ValueError: If set_cross_section() has not been called.
+			ValueError: If SetCrossSection() has not been called.
 		"""
 		self._check_cross_section()
 		if profile is None:
@@ -948,7 +948,7 @@ class CoilBuilder:
 
 		return self
 
-	def to_radia_loft_filaments(self, nw, nh, n_arc=64, *, require_closed=False):
+	def ToRadiaLoftFilaments(self, nw, nh, n_arc=64, *, require_closed=False):
 		"""Export rectangular straight/loft segments as native filaments.
 
 		Each canonical section cell carries I/(nw*nh), conserved through
@@ -998,18 +998,18 @@ class CoilBuilder:
 			for profile in (start, end):
 				if type(profile) not in (RectProfile, CircleProfile):
 					raise NotImplementedError(f"segment {index}: rectangular or circular profiles are required")
-				if not np.all(np.isfinite(profile.bounding_wh())) or min(profile.bounding_wh()) <= 0:
+				if not np.all(np.isfinite(profile.BoundingWidthAndHeight())) or min(profile.BoundingWidthAndHeight()) <= 0:
 					raise ValueError(f"segment {index}: profile dimensions must be finite and positive")
 			curved = type(seg) is LoftArcSegment
-			w0, h0 = start.bounding_wh()
-			w1, h1 = end.bounding_wh()
+			w0, h0 = start.BoundingWidthAndHeight()
+			w1, h1 = end.BoundingWidthAndHeight()
 			if curved:
 				if not np.isfinite(seg.arc_angle) or not 0 < seg.arc_angle <= 360:
 					raise ValueError(f"segment {index}: arc loft angle must be in (0, 360]")
 				if not np.isfinite(seg.radius) or seg.radius <= max(w0, w1) / 2:
 					raise ValueError(f"segment {index}: arc loft has nonpositive inner radius")
 				length = seg.radius * np.deg2rad(seg.arc_angle)
-				if seg.arc_angle == 360 and start.bounding_wh() != end.bounding_wh():
+				if seg.arc_angle == 360 and start.BoundingWidthAndHeight() != end.BoundingWidthAndHeight():
 					raise ValueError(f"segment {index}: full-turn loft must have matching endpoint profiles")
 			else:
 				length = seg.length
@@ -1019,11 +1019,11 @@ class CoilBuilder:
 			if not np.all(np.isfinite(frame)) or not np.allclose(frame @ frame.T, np.eye(3), rtol=0, atol=1e-12):
 				raise ValueError(f"segment {index}: an orthonormal frame is required")
 			# Corner checks also detect a section jump with a 1x1 center sample.
-			corners0 = start.sample_at(np.array([0, 1, 1, 0]), np.array([0, 0, 1, 1]))
-			corners1 = end.sample_at(np.array([0, 1, 1, 0]), np.array([0, 0, 1, 1]))
+			corners0 = start.SampleAt(np.array([0, 1, 1, 0]), np.array([0, 0, 1, 1]))
+			corners1 = end.SampleAt(np.array([0, 1, 1, 0]), np.array([0, 0, 1, 1]))
 			if type(start) is CircleProfile:
-				corners0 = start.sample_at(np.ones(4), np.arange(4) / 4)
-				corners1 = end.sample_at(np.ones(4), np.arange(4) / 4)
+				corners0 = start.SampleAt(np.ones(4), np.arange(4) / 4)
+				corners1 = end.SampleAt(np.ones(4), np.arange(4) / 4)
 			entry = seg.start_pos + corners0[0][:, None] * frame[0] + corners0[1][:, None] * frame[2]
 			if first_entry is None:
 				first_entry = entry.copy()
@@ -1033,7 +1033,7 @@ class CoilBuilder:
 			exit_frame = seg.end_orientation
 			previous_exit = seg.end_pos + corners1[0][:, None] * exit_frame[0] + corners1[1][:, None] * exit_frame[2]
 			previous_profile_type = type(end)
-			uv0, uv1 = start.sample_at(alpha.ravel(), beta.ravel()), end.sample_at(alpha.ravel(), beta.ravel())
+			uv0, uv1 = start.SampleAt(alpha.ravel(), beta.ravel()), end.SampleAt(alpha.ravel(), beta.ravel())
 			p0 = seg.start_pos + uv0[0][:, None] * frame[0] + uv0[1][:, None] * frame[2]
 			p1 = seg.end_pos + uv1[0][:, None] * exit_frame[0] + uv1[1][:, None] * exit_frame[2]
 			if not np.all(np.isfinite(p0)) or not np.all(np.isfinite(p1)):
@@ -1042,7 +1042,7 @@ class CoilBuilder:
 			if curved:
 				waypoints = []
 				for s in np.linspace(0, 1, n_arc + 1)[1:]:
-					u, v = start.interpolate(end, s).sample_at(alpha.ravel(), beta.ravel())
+					u, v = start.interpolate(end, s).SampleAt(alpha.ravel(), beta.ravel())
 					theta = s * np.deg2rad(seg.arc_angle)
 					radial = np.cos(theta) * frame[0] + np.sin(theta) * frame[1]
 					waypoints.append(seg.arc_center + (seg.radius + u)[:, None] * radial + v[:, None] * frame[2])
@@ -1101,7 +1101,7 @@ class CoilBuilder:
 				raise NotImplementedError(
 					f"segment {index}: native conversion requires a constant rectangular straight or arc"
 				)
-			if seg.profile.bounding_wh() != (seg.width, seg.height):
+			if seg.profile.BoundingWidthAndHeight() != (seg.width, seg.height):
 				raise ValueError(f"segment {index}: profile and native dimensions disagree")
 			if (not np.all(np.isfinite([seg.width, seg.height, seg.current]))
 			    or min(seg.width, seg.height) <= 0):
@@ -1193,7 +1193,7 @@ class CoilBuilder:
 		return radia_objects
 
 
-	def audit_segment_volume_overlaps(self, relative_tolerance=1e-9):
+	def AuditSegmentVolumeOverlaps(self, relative_tolerance=1e-9):
 		"""Check pairwise positive-volume CAD overlap, including adjacent segments.
 
 		Touching faces are permitted. This is not a clearance check, an
@@ -1204,7 +1204,7 @@ class CoilBuilder:
 			raise ValueError("relative_tolerance must be finite and in [0, 1)")
 		if not self.segments:
 			raise ValueError("No segments added")
-		shapes = [seg.to_occ_shape(i) for i, seg in enumerate(self.segments)]
+		shapes = [seg.ToOpenCascadeShape(i) for i, seg in enumerate(self.segments)]
 		volumes = [shape.mass for shape in shapes]
 		if any(not np.isfinite(v) or v <= 0 for v in volumes):
 			raise ValueError("All segment CAD volumes must be finite and positive")
@@ -1218,14 +1218,14 @@ class CoilBuilder:
 		return {"scope": "pairwise_segment_volume_overlap", "overlaps": overlaps,
 		        "passed": not overlaps, "relative_tolerance": relative_tolerance}
 
-	def to_occ(self):
+	def ToOpenCascade(self):
 		"""Convert all segments to a combined OCC shape.
 
 		Returns:
 			OCC shape (can be exported to STEP, displayed in GMSH, etc.)
 		"""
 		from netgen.occ import Glue
-		shapes = [seg.to_occ_shape(i) for i, seg in enumerate(self.segments)]
+		shapes = [seg.ToOpenCascadeShape(i) for i, seg in enumerate(self.segments)]
 		if len(shapes) == 0:
 			raise ValueError("No segments added")
 		if len(shapes) == 1:
@@ -1245,7 +1245,7 @@ class CoilBuilder:
 		Returns:
 			filename
 		"""
-		shape = self.to_occ()
+		shape = self.ToOpenCascade()
 		shape.WriteStep(filename)
 		return filename
 
@@ -1253,7 +1253,7 @@ class CoilBuilder:
 	# Wire segment extraction (for Biot-Savart)
 	# ============================================================
 
-	def to_wire_segments(self, n_arc=20):
+	def ToWireSegments(self, n_arc=20):
 		"""Extract centerline wire segments for Biot-Savart field computation.
 
 		Straight segments become a single wire segment (start -> end).
@@ -1289,7 +1289,7 @@ class CoilBuilder:
 	# Filament approximation for AC analysis (Tier A: analytical)
 	# ============================================================
 
-	def to_filaments(self, nw, nh, frequency=0.0, sigma=5.8e7,
+	def ToFilaments(self, nw, nh, frequency=0.0, sigma=5.8e7,
 	                 mu_r=1.0, n_arc=20):
 		"""Generate filament paths with complex currents for AC analysis.
 
@@ -1357,7 +1357,7 @@ class CoilBuilder:
 		# Used for legacy _last_filament_info reporting and the Tier A skin
 		# factor fallback (approximate for non-rect profiles; PEEC is the
 		# AC-truth path anyway).
-		w0, h0 = self.segments[0].profile.bounding_wh()
+		w0, h0 = self.segments[0].profile.BoundingWidthAndHeight()
 
 		# Canonical (alpha, beta) in [0, 1]^2, invariant across all segments
 		# and across profile types / lofts.
@@ -1370,7 +1370,7 @@ class CoilBuilder:
 		# Reference (u0, v0) sampled on the FIRST segment's profile, for
 		# Tier A skin factor (bounding-box distance approximation) and
 		# legacy reporting.
-		us0, vs0 = self.segments[0].profile.sample_at(alphas, betas)
+		us0, vs0 = self.segments[0].profile.SampleAt(alphas, betas)
 
 		filament_paths = [[] for _ in range(N)]
 		cell_wh = [[] for _ in range(N)]
@@ -1395,7 +1395,7 @@ class CoilBuilder:
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
 				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
-				uv_wp = [pr.sample_at(alphas, betas) for pr in profile_at_s]
+				uv_wp = [pr.SampleAt(alphas, betas) for pr in profile_at_s]
 				for p_idx in range(n_sub):
 					s1 = s_waypoints[p_idx]
 					s2 = s_waypoints[p_idx + 1]
@@ -1417,7 +1417,7 @@ class CoilBuilder:
 						R_k[k] += dl / (sigma * A_mid)
 
 			elif isinstance(seg, StraightSegment):
-				us_s, vs_s = seg.profile.sample_at(alphas, betas)
+				us_s, vs_s = seg.profile.SampleAt(alphas, betas)
 				du_s, dv_s = seg.profile.cell_wh(nw, nh)
 				A_cell_s = seg.profile.total_area() / (nw * nh)
 				for k in range(N):
@@ -1432,7 +1432,7 @@ class CoilBuilder:
 			elif isinstance(seg, ArcSegment):
 				theta_total = np.deg2rad(seg.arc_angle)
 				R_arc = seg.radius
-				us_s, vs_s = seg.profile.sample_at(alphas, betas)
+				us_s, vs_s = seg.profile.SampleAt(alphas, betas)
 				du_s, dv_s = seg.profile.cell_wh(nw, nh)
 				A_cell_s = seg.profile.total_area() / (nw * nh)
 				_check_arc_inner_radius(R_arc, us_s)
@@ -1460,7 +1460,7 @@ class CoilBuilder:
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
 				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
-				uv_wp = [pr.sample_at(alphas, betas) for pr in profile_at_s]
+				uv_wp = [pr.SampleAt(alphas, betas) for pr in profile_at_s]
 				# Check inner radius across all s, all k.
 				for pr_idx, (u_s, _) in enumerate(uv_wp):
 					_check_arc_inner_radius(R_arc, u_s)
@@ -1531,7 +1531,7 @@ class CoilBuilder:
 		}
 		return filament_paths, currents
 
-	def to_filaments_peri(self, n_peri, frequency=0.0, sigma=5.8e7,
+	def ToFilamentsPerimeter(self, n_peri, frequency=0.0, sigma=5.8e7,
 	                      mu_r=1.0, n_arc=20):
 		"""Perimeter-only filament placement (thin-skin limit, IH typical).
 
@@ -1545,11 +1545,11 @@ class CoilBuilder:
 		    outer surface).
 		  - For DC or thick-skin (d / delta < 2) this model is inaccurate
 		    because it forbids interior current paths.  Use the
-		    volume-grid ``to_filaments(nw, nh, ...)`` instead.
+		    volume-grid ``ToFilaments(nw, nh, ...)`` instead.
 
 		Args:
 		    n_peri (int): Number of filaments on the perimeter (>= 1).
-		    frequency, sigma, mu_r, n_arc: same as ``to_filaments``.
+		    frequency, sigma, mu_r, n_arc: same as ``ToFilaments``.
 
 		Returns:
 		    (filament_paths, currents) — list of length ``n_peri``,
@@ -1563,9 +1563,9 @@ class CoilBuilder:
 
 		MU_0 = 4.0 * np.pi * 1e-7
 
-		w0, h0 = self.segments[0].profile.bounding_wh()
+		w0, h0 = self.segments[0].profile.BoundingWidthAndHeight()
 
-		us0, vs0 = self.segments[0].profile.sample_perimeter(n_peri)
+		us0, vs0 = self.segments[0].profile.SamplePerimeter(n_peri)
 		N = n_peri
 
 		filament_paths = [[] for _ in range(N)]
@@ -1595,7 +1595,7 @@ class CoilBuilder:
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
 				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
-				uv_wp = [pr.sample_perimeter(n_peri) for pr in profile_at_s]
+				uv_wp = [pr.SamplePerimeter(n_peri) for pr in profile_at_s]
 				for p_idx in range(n_sub):
 					s1 = s_waypoints[p_idx]
 					s2 = s_waypoints[p_idx + 1]
@@ -1617,7 +1617,7 @@ class CoilBuilder:
 						R_k[k] += dl / (sigma * A_mid)
 
 			elif isinstance(seg, StraightSegment):
-				us_s, vs_s = seg.profile.sample_perimeter(n_peri)
+				us_s, vs_s = seg.profile.SamplePerimeter(n_peri)
 				du_s, dv_s = _cell_side(seg.profile)
 				A_cell_s = seg.profile.total_area() / n_peri
 				for k in range(N):
@@ -1632,7 +1632,7 @@ class CoilBuilder:
 			elif isinstance(seg, ArcSegment):
 				theta_total = np.deg2rad(seg.arc_angle)
 				R_arc = seg.radius
-				us_s, vs_s = seg.profile.sample_perimeter(n_peri)
+				us_s, vs_s = seg.profile.SamplePerimeter(n_peri)
 				du_s, dv_s = _cell_side(seg.profile)
 				A_cell_s = seg.profile.total_area() / n_peri
 				_check_arc_inner_radius(R_arc, us_s)
@@ -1660,7 +1660,7 @@ class CoilBuilder:
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
 				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
-				uv_wp = [pr.sample_perimeter(n_peri) for pr in profile_at_s]
+				uv_wp = [pr.SamplePerimeter(n_peri) for pr in profile_at_s]
 				for pr_idx, (u_s, _) in enumerate(uv_wp):
 					_check_arc_inner_radius(R_arc, u_s)
 				for p_idx in range(n_sub):
@@ -1722,7 +1722,7 @@ class CoilBuilder:
 		}
 		return filament_paths, currents
 
-	def plot_cross_section_current(self, nw, nh, frequency=0.0,
+	def PlotCrossSectionCurrent(self, nw, nh, frequency=0.0,
 	                               sigma=5.8e7, mu_r=1.0, fig=None):
 		"""Visualize the analytical filament current distribution.
 
@@ -1735,7 +1735,7 @@ class CoilBuilder:
 		import matplotlib.pyplot as plt
 
 		# Compute filament currents (also populates _last_filament_info)
-		_, currents = self.to_filaments(nw, nh, frequency=frequency,
+		_, currents = self.ToFilaments(nw, nh, frequency=frequency,
 		                                sigma=sigma, mu_r=mu_r, n_arc=1)
 		info = self._last_filament_info
 		w, h = info['w'], info['h']
@@ -1817,16 +1817,16 @@ class CoilBuilder:
 		x_axis = x_axis / np.linalg.norm(x_axis)
 		z_axis = np.cross(x_axis, y_axis)
 		self._orientation = np.array([x_axis, y_axis, z_axis])
-		return self.add_straight(length=dist)
+		return self.AddStraight(length=dist)
 
-	def close_loop(self, mode="arc_optimize", tolerance=None):
+	def CloseLoop(self, mode="arc_optimize", tolerance=None):
 		"""Close the coil loop using an explicit strategy: 'arc_optimize' or 'direct'."""
 		m = str(mode).strip().lower()
 		if m == "arc_optimize":
 			return self.close() if tolerance is None else self.close(tolerance=tolerance)
 		if m == "direct":
 			return self._close_direct() if tolerance is None else self._close_direct(tolerance=tolerance)
-		raise ValueError(f"Unknown close_loop mode {mode!r}; expected 'arc_optimize' or 'direct'")
+		raise ValueError(f"Unknown CloseLoop mode {mode!r}; expected 'arc_optimize' or 'direct'")
 
 	def close(self, tolerance=1e-6):
 		"""Verify loop closure or optimize arc angles to close the gap.
@@ -2008,7 +2008,7 @@ class CoilBuilder:
 
 		return mirrored
 
-	def rotate_copies(self, axis='z', n_copies=4):
+	def RotateCopies(self, axis='z', n_copies=4):
 		"""Create rotational copies of the coil.
 
 		Returns a list of CoilBuilders, each rotated by 360/n_copies degrees.
@@ -2058,7 +2058,7 @@ class CoilBuilder:
 						profile=seg.profile)
 				else:
 					raise NotImplementedError(
-						f"rotate_copies() does not support {type(seg).__name__} segments")
+						f"RotateCopies() does not support {type(seg).__name__} segments")
 				rotated.segments.append(new_seg)
 
 			if len(rotated.segments) > 0:
@@ -2069,7 +2069,7 @@ class CoilBuilder:
 
 		return copies
 
-	def combined_occ(self, others=None):
+	def CombinedOpenCascade(self, others=None):
 		"""Combine this coil with others into a single OCC shape.
 
 		Args:
@@ -2079,10 +2079,10 @@ class CoilBuilder:
 			Combined OCC shape
 		"""
 		from netgen.occ import Glue
-		shapes = [self.to_occ()]
+		shapes = [self.ToOpenCascade()]
 		if others:
 			for other in others:
-				shapes.append(other.to_occ())
+				shapes.append(other.ToOpenCascade())
 		return Glue(shapes)
 
 
@@ -2097,7 +2097,7 @@ _SADDLE_AXES = {
 _SADDLE_TILTS = (0.0, 90.0, 180.0, -90.0)
 
 
-def saddle_coil(current, *, radius, length, span_deg, bend_radius,
+def SaddleCoil(current, *, radius, length, span_deg, bend_radius,
                 width, height, axis="y", phi_center_deg=0.0,
                 closure_tol=1e-9):
 	"""Closed saddle (racetrack-on-a-cylinder) coil around ``axis``.
@@ -2109,9 +2109,9 @@ def saddle_coil(current, *, radius, length, span_deg, bend_radius,
 	``bend_radius`` fillets.  A dipole is two saddles at
 	``phi_center_deg`` 0 and 180 carrying opposite currents::
 
-	    up = saddle_coil(+I, radius=0.04, length=0.12, span_deg=70,
+	    up = SaddleCoil(+I, radius=0.04, length=0.12, span_deg=70,
 	                     bend_radius=0.006, width=0.01, height=0.008)
-	    dn = saddle_coil(-I, radius=0.04, length=0.12, span_deg=70,
+	    dn = SaddleCoil(-I, radius=0.04, length=0.12, span_deg=70,
 	                     bend_radius=0.006, width=0.01, height=0.008,
 	                     phi_center_deg=180.0)
 
@@ -2198,16 +2198,16 @@ def saddle_coil(current, *, radius, length, span_deg, bend_radius,
 	er0, et0 = _radial(phi_center_deg - 0.5 * span_deg)
 	ori = np.array([er0, et0, np.cross(er0, et0)])
 	coil = (CoilBuilder(current)
-	        .set_start(radius * er0 + 0.5 * length * u_ax, ori)
-	        .set_cross_section(width, height))
+	        .SetStart(radius * er0 + 0.5 * length * u_ax, ori)
+	        .SetCrossSection(width, height))
 	for _ in range(2):
 		_best_tilt(coil, "wrap",
-		           lambda c, t: c.add_arc(radius, span_deg, tilt=t))
+		           lambda c, t: c.AddArc(radius, span_deg, tilt=t))
 		_best_tilt(coil, "axial",
-		           lambda c, t: c.add_arc(bend_radius, 90, tilt=t))
-		coil.add_straight(length - 2.0 * bend_radius)
+		           lambda c, t: c.AddArc(bend_radius, 90, tilt=t))
+		coil.AddStraight(length - 2.0 * bend_radius)
 		_best_tilt(coil, "azimuthal",
-		           lambda c, t: c.add_arc(bend_radius, 90, tilt=t))
+		           lambda c, t: c.AddArc(bend_radius, 90, tilt=t))
 
 	gap = float(np.linalg.norm(
 		np.asarray(coil.segments[-1].end_pos)
@@ -2232,7 +2232,7 @@ def _normalize_coil_builders(coils):
 	return values
 
 
-def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
+def AuditCoilFieldConsistency(coils, sample_points, *, n_arc=200,
 		arc_max_segment_length=None, relative_tolerance=0.02,
 		absolute_tolerance_T=1e-9, closure_tolerance=1e-9):
 	"""Compare CoilBuilder's solid and finite-filament magnetic fields.
@@ -2260,14 +2260,14 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 		raise ValueError("audit tolerances must be finite and nonnegative")
 
 	from radia import MU0
-	from .biot_savart import h_segments_batch
+	from .biot_savart import EvaluateSegmentMagneticFieldBatch
 	import radia
 
 	wire_field=np.zeros((len(points),3),dtype=float)
 	solid_objects=[]
 	for builder in builders:
-		segments,current=builder.to_wire_segments(n_arc=n_arc)
-		wire_field+=MU0*h_segments_batch(
+		segments,current=builder.ToWireSegments(n_arc=n_arc)
+		wire_field+=MU0*EvaluateSegmentMagneticFieldBatch(
 			segments,points,current=float(current))
 		solid_objects.extend(builder.to_radia(
 			arc_max_segment_length=arc_max_segment_length))
@@ -2306,7 +2306,7 @@ def audit_coil_field_consistency(coils, sample_points, *, n_arc=200,
 	}
 
 
-def audit_coil_yoke_clearance(coils, yoke, *, minimum_clearance=0.0,
+def AuditCoilYokeClearance(coils, yoke, *, minimum_clearance=0.0,
 		intersection_volume_tolerance=1e-15):
 	"""Check solid CoilBuilder geometry against a yoke OCC shape or STEP file."""
 	builders=_normalize_coil_builders(coils)
@@ -2321,7 +2321,7 @@ def audit_coil_yoke_clearance(coils, yoke, *, minimum_clearance=0.0,
 		yoke_shape=OCCGeometry(str(yoke)).shape
 	else:
 		yoke_shape=yoke
-	coil_shape=builders[0].combined_occ(list(builders[1:]))
+	coil_shape=builders[0].CombinedOpenCascade(list(builders[1:]))
 	intersection=coil_shape*yoke_shape
 	intersection_volume=float(intersection.mass)
 	clearance=float(coil_shape.Distance(yoke_shape))
@@ -2342,4 +2342,4 @@ def audit_coil_yoke_clearance(coils, yoke, *, minimum_clearance=0.0,
 
 # Export public API
 __all__ = ['CoilBuilder', 'CoilSegment', 'StraightSegment', 'ArcSegment',
-	'audit_coil_field_consistency','audit_coil_yoke_clearance']
+	'AuditCoilFieldConsistency','AuditCoilYokeClearance']

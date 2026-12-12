@@ -75,12 +75,12 @@ def build_coil() -> int:
     start = centre + np.array([0.5 * straight_x + radius, -0.5 * straight_y, 0.0])
     builder = (
         CoilBuilder(-2000.0)
-        .set_start(start)
-        .set_cross_section(0.035, 0.105)
-        .add_straight(straight_y).add_arc(radius, 90.0)
-        .add_straight(straight_x).add_arc(radius, 90.0)
-        .add_straight(straight_y).add_arc(radius, 90.0)
-        .add_straight(straight_x).add_arc(radius, 90.0)
+        .SetStart(start)
+        .SetCrossSection(0.035, 0.105)
+        .AddStraight(straight_y).AddArc(radius, 90.0)
+        .AddStraight(straight_x).AddArc(radius, 90.0)
+        .AddStraight(straight_y).AddArc(radius, 90.0)
+        .AddStraight(straight_x).AddArc(radius, 90.0)
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError("C-type CoilBuilder path is open by %.3e m" % builder.gap)

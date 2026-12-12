@@ -47,7 +47,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 # Re-use the planar contour extraction + spiral chain + field eval from
 # the basis-loop demo; only psi solve differs.
@@ -62,7 +62,7 @@ INV_4PI = 1.0 / (4.0 * np.pi)
 def bz_fast(path, current, obs, chunk=4000):
     """Fully-vectorised Bz from a polyline (broadcast over segments x obs).
 
-    ``bz_at`` (-> ``h_segments_batch``) loops over segments in Python (~6k
+    ``bz_at`` (-> ``EvaluateSegmentMagneticFieldBatch``) loops over segments in Python (~6k
     iterations per call); a Gauss-Newton coil-distortion Jacobian calls the
     field 100x per iteration, so the Python loop is ~100x too slow.  This
     keeps only the z-component of H and broadcasts (segments x obs) in one

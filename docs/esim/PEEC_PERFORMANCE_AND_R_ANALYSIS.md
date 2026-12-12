@@ -131,14 +131,14 @@ all four test frequencies
 topology extraction is frequency-independent (no warm/cold cache
 variance).
 
-Inside [`coil_from_cad.py:filaments_from_step`](../../src/radia/coil_from_cad.py),
+Inside [`coil_from_cad.py:FilamentsFromStandardForTheExchangeOfProductModelData`](../../src/radia/coil_from_cad.py),
 the work breaks down approximately as:
 
 | Sub-step | Time | Implementation |
 |---|---|---|
 | STEP load via build123d / OCC | ~0.5-1.0 s | `import_step(step_path)` |
 | Centerline extraction (5 predicates) | ~1.0-1.5 s | `extract_centerline(...)` |
-| Cross-section discretisation + filament placement | ~0.3-0.5 s | `coil.to_filaments_peri(...)` |
+| Cross-section discretisation + filament placement | ~0.3-0.5 s | `coil.ToFilamentsPerimeter(...)` |
 | PEEC topology + L matrix build (Ruehli kernel) | ~0.1-0.2 s | `build_bundle_solver(...)` |
 
 Total: ~3 s for a typical 16-filament gapped-torus STEP.
@@ -177,7 +177,7 @@ evaluations, each ~1-2 ms → ~1-1.5 s.
 
 ### 2.4 Sub-step 3: Cross-section discretisation
 
-`CoilBuilder.to_filaments_peri(n_peri)` walks the centerline and
+`CoilBuilder.ToFilamentsPerimeter(n_peri)` walks the centerline and
 samples the cross-section at each station, placing `n_peri` filament
 nodes around the perimeter.  Cost is `O(n_stations × n_peri)`
 geometric-primitive evaluations.
@@ -204,7 +204,7 @@ class CoilTopologyCache:
     @property
     def topology(self):
         if self._cached_topo is None:
-            self._cached_topo = filaments_from_step(
+            self._cached_topo = FilamentsFromStandardForTheExchangeOfProductModelData(
                 self.step_path, n_peri=self.n_peri, ...)
         return self._cached_topo
 

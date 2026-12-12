@@ -38,16 +38,16 @@ def create_beam_steering_builder():
 
 	# Build coil using modern fluent interface
 	return (CoilBuilder(current=I)
-		.set_start(x0, V)
-		.set_cross_section(width=W, height=H)
-		.add_straight(length=16.43186645 * 2 * mm, tilt=0)
-		.add_arc(radius=121 * mm, arc_angle=64.59228189, tilt=90)
-		.add_straight(length=1018.51313197 * mm, tilt=90)
-		.add_arc(radius=121 * mm, arc_angle=115.40771811, tilt=-90)
-		.add_straight(length=453.43186645 * 2 * mm, tilt=90)
-		.add_arc(radius=121 * mm, arc_angle=115.40771811, tilt=-90)
-		.add_straight(length=1018.51313197 * mm, tilt=90)
-		.add_arc(radius=121 * mm, arc_angle=64.59228189, tilt=-90)
+		.SetStart(x0, V)
+		.SetCrossSection(width=W, height=H)
+		.AddStraight(length=16.43186645 * 2 * mm, tilt=0)
+		.AddArc(radius=121 * mm, arc_angle=64.59228189, tilt=90)
+		.AddStraight(length=1018.51313197 * mm, tilt=90)
+		.AddArc(radius=121 * mm, arc_angle=115.40771811, tilt=-90)
+		.AddStraight(length=453.43186645 * 2 * mm, tilt=90)
+		.AddArc(radius=121 * mm, arc_angle=115.40771811, tilt=-90)
+		.AddStraight(length=1018.51313197 * mm, tilt=90)
+		.AddArc(radius=121 * mm, arc_angle=64.59228189, tilt=-90)
 	)
 
 

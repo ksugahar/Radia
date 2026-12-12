@@ -50,7 +50,7 @@ from radia.kelvin_identify_ngsolve import (
     has_kelvin_identification,
 )
 from radia.electromagnet_validation import (
-    require_static_electromagnet_three_engine_contract,
+    RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
@@ -120,16 +120,16 @@ def build_coil() -> tuple[int, dict[str, object]]:
     start = centre + np.array([0.5 * straight_x + radius, -0.5 * straight_y, 0.0])
     builder = (
         CoilBuilder(-2000.0)
-        .set_start(start)
-        .set_cross_section(0.035, 0.105)
-        .add_straight(straight_y)
-        .add_arc(radius, 90.0)
-        .add_straight(straight_x)
-        .add_arc(radius, 90.0)
-        .add_straight(straight_y)
-        .add_arc(radius, 90.0)
-        .add_straight(straight_x)
-        .add_arc(radius, 90.0)
+        .SetStart(start)
+        .SetCrossSection(0.035, 0.105)
+        .AddStraight(straight_y)
+        .AddArc(radius, 90.0)
+        .AddStraight(straight_x)
+        .AddArc(radius, 90.0)
+        .AddStraight(straight_y)
+        .AddArc(radius, 90.0)
+        .AddStraight(straight_x)
+        .AddArc(radius, 90.0)
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError(f"C-type CoilBuilder path is open by {builder.gap:.6e} m")
@@ -849,7 +849,7 @@ def main() -> None:
     all_pairwise_within_tolerance = (
         maximum_relative_rms <= options.relative_rms_tolerance
     )
-    require_static_electromagnet_three_engine_contract(diagnostics)
+    RequireStaticElectromagnetThreeEngineContract(diagnostics)
     passed = all_pairwise_within_tolerance and nonlinear_converged
     try:
         radia_version = importlib.metadata.version("radia")
@@ -885,7 +885,7 @@ def main() -> None:
             "finite_outer_air_box_forbidden": True,
             "quantity": "gauge-invariant magnetic flux density B in tesla",
             "fixed_mesh_equality_claimed": False,
-            "static_electromagnet_formulation_contract": require_static_electromagnet_three_engine_contract(
+            "static_electromagnet_formulation_contract": RequireStaticElectromagnetThreeEngineContract(
                 diagnostics
             ),
             "acceptance": (

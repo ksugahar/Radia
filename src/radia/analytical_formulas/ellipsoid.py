@@ -78,7 +78,7 @@ def _demag_series_near_sphere(eps: float) -> float:
     return 1.0 / 3.0 - 2.0 * eps / 15.0 + 8.0 * eps * eps / 105.0
 
 
-def demag_factor_prolate(c: float, a: float) -> float:
+def DemagnetizingFactorProlate(c: float, a: float) -> float:
     """Polar demag factor of a prolate rotational ellipsoid.
 
     Parameters
@@ -99,7 +99,7 @@ def demag_factor_prolate(c: float, a: float) -> float:
     if c < a:
         raise ValueError(
             f"prolate requires c >= a, got c={c}, a={a}; "
-            f"call demag_factor_oblate instead"
+            f"call DemagnetizingFactorOblate instead"
         )
     eps = (c / a) ** 2 - 1.0
     if eps < 1.0e-4:
@@ -108,7 +108,7 @@ def demag_factor_prolate(c: float, a: float) -> float:
     return (1.0 - e * e) / (e ** 3) * (math.atanh(e) - e)
 
 
-def demag_factor_oblate(c: float, a: float) -> float:
+def DemagnetizingFactorOblate(c: float, a: float) -> float:
     """Polar demag factor of an oblate rotational ellipsoid.
 
     Parameters
@@ -128,7 +128,7 @@ def demag_factor_oblate(c: float, a: float) -> float:
     if c > a:
         raise ValueError(
             f"oblate requires c <= a, got c={c}, a={a}; "
-            f"call demag_factor_prolate instead"
+            f"call DemagnetizingFactorProlate instead"
         )
     eps = (c / a) ** 2 - 1.0  # negative
     if abs(eps) < 1.0e-4:
@@ -137,7 +137,7 @@ def demag_factor_oblate(c: float, a: float) -> float:
     return (1.0 + e * e) / (e ** 3) * (e - math.atan(e))
 
 
-def demag_factor_rotational(c: float, a: float) -> tuple[float, float, float]:
+def DemagnetizingFactorRotational(c: float, a: float) -> tuple[float, float, float]:
     """Demagnetization factors ``(N_x, N_y, N_z)`` of a rotational ellipsoid.
 
     ``c`` is the polar (z) semi-axis, ``a`` the equatorial (x = y).
@@ -149,14 +149,14 @@ def demag_factor_rotational(c: float, a: float) -> tuple[float, float, float]:
         With ``N_x = N_y = (1 - N_z) / 2`` and ``N_x + N_y + N_z = 1``.
     """
     if c >= a:
-        Nz = demag_factor_prolate(c, a)
+        Nz = DemagnetizingFactorProlate(c, a)
     else:
-        Nz = demag_factor_oblate(c, a)
+        Nz = DemagnetizingFactorOblate(c, a)
     Nxy = 0.5 * (1.0 - Nz)
     return (Nxy, Nxy, Nz)
 
 
-def ellipsoid_internal_field(
+def EllipsoidInternalField(
     H0: float,
     chi_r: float,
     N: float,
@@ -177,7 +177,7 @@ def ellipsoid_internal_field(
     return H0 / (1.0 + chi_r * N)
 
 
-def ellipsoid_torque(
+def EllipsoidTorque(
     H0: float,
     alpha: float,
     chi_r: float,
@@ -211,7 +211,7 @@ def ellipsoid_torque(
         Torque [N m].
     """
     Nz = (
-        demag_factor_prolate(c, a) if c >= a else demag_factor_oblate(c, a)
+        DemagnetizingFactorProlate(c, a) if c >= a else DemagnetizingFactorOblate(c, a)
     )
     V = (4.0 / 3.0) * math.pi * a * a * c
     denom = 2.0 * (1.0 + chi_r * Nz) * (2.0 + chi_r * (1.0 - Nz))

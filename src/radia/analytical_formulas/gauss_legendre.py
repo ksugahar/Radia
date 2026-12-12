@@ -31,7 +31,7 @@ import numpy as np
 N_MAX = 24
 
 
-def nodes_weights(n: int) -> tuple[np.ndarray, np.ndarray]:
+def NodesWeights(n: int) -> tuple[np.ndarray, np.ndarray]:
     """Return ``(x_i, w_i)`` for n-point Gauss-Legendre on [-1, +1].
 
     Parameters
@@ -71,14 +71,14 @@ def integrate(f, a: float, b: float, n: int = 16) -> float:
     -------
     integral : float
     """
-    x, w = nodes_weights(n)
+    x, w = NodesWeights(n)
     half = 0.5 * (b - a)
     mid = 0.5 * (a + b)
     pts = half * x + mid
     return half * float(np.sum(w * f(pts)))
 
 
-def integrate_2d(f, a: float, b: float, c: float, d: float,
+def IntegrateTwoDimensional(f, a: float, b: float, c: float, d: float,
                  nx: int = 16, ny: int = 16) -> float:
     """Approximate ``int_c^d int_a^b f(x, y) dx dy`` by a tensor-product
     Gauss-Legendre rule.
@@ -93,8 +93,8 @@ def integrate_2d(f, a: float, b: float, c: float, d: float,
     nx, ny : int
         Number of points in each direction.
     """
-    x_, wx = nodes_weights(nx)
-    y_, wy = nodes_weights(ny)
+    x_, wx = NodesWeights(nx)
+    y_, wy = NodesWeights(ny)
     halfx, midx = 0.5 * (b - a), 0.5 * (a + b)
     halfy, midy = 0.5 * (d - c), 0.5 * (c + d)
     px = halfx * x_ + midx

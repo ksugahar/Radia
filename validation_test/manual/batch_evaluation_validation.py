@@ -38,7 +38,7 @@ def main():
                 x = (i - n / 2 + 0.5) * 0.02
                 y = (j - n / 2 + 0.5) * 0.02
                 z = (k - n / 2 + 0.5) * 0.02
-                elem = radia.magnet_box([x, y, z], [0.02, 0.02, 0.02], [0, 0, 1.2])
+                elem = radia.MagnetBox([x, y, z], [0.02, 0.02, 0.02], [0, 0, 1.2])
                 elements.append(elem)
 
     magnet = radia.Compound(elements)

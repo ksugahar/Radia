@@ -57,7 +57,7 @@ import radia
 def benchmark_batch_calculation(grid_size, test_name):
 	"""Benchmark using batch point calculation (leverages OpenMP)"""
 	# Create magnet
-	magnet = radia.magnet_box([0, 0, 0], [20, 20, 20], [0, 0, 0])
+	magnet = radia.MagnetBox([0, 0, 0], [20, 20, 20], [0, 0, 0])
 	magnet.magnetization = [0, 0, 1200]
 
 	# Create grid of points
@@ -82,7 +82,7 @@ def benchmark_batch_calculation(grid_size, test_name):
 def benchmark_3d_volume(nx, ny, nz, test_name):
 	"""Benchmark 3D volume calculation"""
 	# Create magnet
-	magnet = radia.magnet_box([0, 0, 0], [15, 15, 15], [0, 0, 0])
+	magnet = radia.MagnetBox([0, 0, 0], [15, 15, 15], [0, 0, 0])
 	magnet.magnetization = [0, 0, 1500]
 
 	# Create 3D grid

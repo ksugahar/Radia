@@ -50,11 +50,11 @@ def run(case, workdir=None):
                           'lift_limit': abs(q['high_frequency_lift_ratio'] - 1) < 1e-3}
         data['scope']='Induced-dipole conducting sphere in a prescribed field gradient; not a closed-loop levitation simulation.'
     elif case == 'particles':
-        from radia.coil_builder import saddle_coil
+        from radia.coil_builder import SaddleCoil
         from radia.particle_tracking import ParticleSpecies, TrackingBox, TrackLorentzInitialValueProblem, VelocityFromKineticVoltage
         objs=[]
         for phi,sign in ((0.,1.),(180.,-1.)):
-            c=saddle_coil(sign*5000.,phi_center_deg=phi,radius=.04,length=.12,span_deg=70.,bend_radius=.006,width=.01,height=.008)
+            c=SaddleCoil(sign*5000.,phi_center_deg=phi,radius=.04,length=.12,span_deg=70.,bend_radius=.006,width=.01,height=.008)
             objs.extend(c.to_radia(arc_max_segment_length=.004))
         magnet=radia.Compound(objs)
         def field(x,y,z):return tuple(radia.Field(magnet,'b',[float(x),float(y),float(z)]))

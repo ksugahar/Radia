@@ -93,7 +93,7 @@ def _odd_modes(n_terms: int) -> tuple[np.ndarray, np.ndarray]:
     return 2.0 * n + 1.0, (-1.0) ** n
 
 
-def plate_eddy_T(
+def ComputePlateEddyCurrentVectorPotential(
     point,
     a: float,
     b: float,
@@ -153,7 +153,7 @@ def plate_eddy_T(
     )
 
 
-def plate_eddy_dissipation(
+def PlateEddyDissipation(
     a: float,
     b: float,
     d: float,
@@ -170,7 +170,7 @@ def plate_eddy_dissipation(
               (J_x**2 + J_y**2) dx dy
 
     The current density itself uses the closed-form Fourier series of
-    :func:`plate_eddy_J`; the outer area integral is evaluated by a
+    :func:`PlateEddyCurrentDensity`; the outer area integral is evaluated by a
     tensor-product Gauss-Legendre rule of order ``n_quad`` per axis.
 
     The PDF (Part 6 §3.1, eq 8) gives a compact closed-form
@@ -200,22 +200,22 @@ def plate_eddy_dissipation(
         (default 64; gives < 1e-10 relative error well away from the
         corner singularity).
     """
-    from .gauss_legendre import nodes_weights
+    from .gauss_legendre import NodesWeights
 
-    x_n, w_x = nodes_weights(min(n_quad, 24))
+    x_n, w_x = NodesWeights(min(n_quad, 24))
     # Use up to n=24 (Wakao Table 3 ceiling); for higher accuracy run
     # repeat passes on subdivided panels (not needed here).
-    y_n, w_y = nodes_weights(min(n_quad, 24))
+    y_n, w_y = NodesWeights(min(n_quad, 24))
     X = a * x_n[:, None] + 0.0 * y_n[None, :]
     Y = 0.0 * x_n[:, None] + b * y_n[None, :]
     pts = np.stack([X.ravel(), Y.ravel()], axis=-1)
-    J = plate_eddy_J(pts, a, b, sigma, Bdot, n_terms=n_terms)
+    J = PlateEddyCurrentDensity(pts, a, b, sigma, Bdot, n_terms=n_terms)
     J_sq = (J[..., 0] ** 2 + J[..., 1] ** 2).reshape(X.shape)
     W = a * b * np.outer(w_x, w_y)
     return d / sigma * float(np.sum(W * J_sq))
 
 
-def plate_eddy_J(
+def PlateEddyCurrentDensity(
     point,
     a: float,
     b: float,
@@ -228,7 +228,7 @@ def plate_eddy_J(
     Parameters
     ----------
     point, a, b, sigma, Bdot, n_terms
-        See :func:`plate_eddy_T`.
+        See :func:`ComputePlateEddyCurrentVectorPotential`.
 
     Returns
     -------

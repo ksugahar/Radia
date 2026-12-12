@@ -47,14 +47,14 @@ def test_circle_loft_independent_field_and_pose(curved):
     np.testing.assert_allclose(exact,reference(point,curved,32),rtol=1e-10,atol=1e-16)
     errors=[]
     for n in (8,16,32,64):
-        value=np.array(radia.Field(radia.Compound(make_coil(curved).to_radia_loft_filaments(n,n,n_arc=n)), 'b',point.tolist()))
+        value=np.array(radia.Field(radia.Compound(make_coil(curved).ToRadiaLoftFilaments(n,n,n_arc=n)), 'b',point.tolist()))
         errors.append(np.linalg.norm(value-exact)/np.linalg.norm(exact))
     assert errors[-1]<1e-4
     assert all(b<a/3 for a,b in zip(errors,errors[1:]))
     rotation=Rotation.from_euler('xyz',[23,41,-17],degrees=True).as_matrix()
     shift=np.array([3,-7,9])
     moved=make_coil(curved,rotation,shift)
-    result=radia.Field(radia.Compound(moved.to_radia_loft_filaments(64,64,n_arc=64)), 'b',(rotation@point+shift).tolist())
+    result=radia.Field(radia.Compound(moved.ToRadiaLoftFilaments(64,64,n_arc=64)), 'b',(rotation@point+shift).tolist())
     np.testing.assert_allclose(result,rotation@value,rtol=1e-10,atol=1e-16)
 
 
@@ -63,4 +63,4 @@ def test_circle_join_checks_boundary_before_allocation(monkeypatch):
     coil.segments.append(LoftStraightSegment(100,np.array([0,20,0]),np.eye(3),CircleProfile(3),CircleProfile(5),10))
     monkeypatch.setattr(radia,'FilamentCurrent',lambda *args: pytest.fail('allocated before checking join'))
     with pytest.raises(ValueError,match='disconnected cross-section'):
-        coil.to_radia_loft_filaments(1,1)
+        coil.ToRadiaLoftFilaments(1,1)

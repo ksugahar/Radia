@@ -1,7 +1,7 @@
 """Boundary tests pinning the magic numbers in the 5-predicate dispatch.
 
 Per the v4.49.0 review (CLAUDE.md "No Fallbacks - Fail Fast, Fail
-Loud"), the dispatch logic in `extract_centerline_from_step` and its
+Loud"), the dispatch logic in `ExtractCenterlineFromStandardForTheExchangeOfProductModelData` and its
 helpers depends on several magic numbers (dominance thresholds,
 minimum cross-section counts, slack factors).  Without explicit
 boundary tests, a future edit can silently shift the boundary and
@@ -606,10 +606,10 @@ def test_predicate_5_does_not_fire_on_open_coil():
     if not os.path.exists(fixture):
         pytest.skip(f"fixture not present: {fixture}")
     import build123d as bd
-    from radia.coil_topology import extract_coil_topology
+    from radia.coil_topology import ExtractCoilTopology
 
     solid = bd.import_step(fixture)
-    topo = extract_coil_topology(solid)
+    topo = ExtractCoilTopology(solid)
     # Predicate 5 fires when topo.is_open is FALSE.  keiko's STEP is
     # OPEN, so this assertion must hold.
     assert topo.is_open, (
@@ -710,7 +710,7 @@ def test_extract_centerline_rejects_multi_solid_step():
     """v4.49.0 entry guard: STEP with > 1 solid must RAISE."""
     import tempfile
     import build123d as bd
-    from radia.coil_from_cad import extract_centerline_from_step
+    from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
 
     # Build a 2-solid Compound: two cylinders 50 mm apart in y.
     cyl_a = bd.Cylinder(radius=0.005, height=0.020)
@@ -724,7 +724,7 @@ def test_extract_centerline_rejects_multi_solid_step():
     try:
         bd.export_step(compound, step_path)
         with pytest.raises(ValueError, match="STEP contains 2 solids"):
-            extract_centerline_from_step(step_path, n_segments=10,
+            ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments=10,
                                            cad_units_per_meter=1.0)
     finally:
         try:
@@ -834,7 +834,7 @@ def test_axis_agnostic_seed_walks_oblique_closed_coil():
 def test_default_filament_path_handles_oblique_step(tmp_path, monkeypatch):
     """The public default path must carry the oblique seed into PEEC."""
     from netgen.occ import Axis, Axes, Dir, Pnt, WorkPlane
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     radius = 0.030
     wire_radius = 0.003
@@ -848,7 +848,7 @@ def test_default_filament_path_handles_oblique_step(tmp_path, monkeypatch):
     coil.WriteStep(step_path)
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
-    topology = filaments_from_step(
+    topology = FilamentsFromStandardForTheExchangeOfProductModelData(
         step_path,
         nwinc=1,
         nhinc=1,
@@ -872,7 +872,7 @@ def test_topology_spine_walks_true_closed_spine(tmp_path):
     """Predicate 5 (CLOSED, no caps) must trace the TRUE spine by
     walking the solid.
 
-    The retired ``coil_topology.generate_spine`` bbox-circle map put
+    The retired ``coil_topology.GenerateSpine`` bbox-circle map put
     this torus's spine at R = 0.85 * (R + r) = 28.05 mm (wrong even on
     a true circle) and emitted a z-plane circle regardless of the
     coil's actual shape (racetrack sweeps received a geometrically-
@@ -883,7 +883,7 @@ def test_topology_spine_walks_true_closed_spine(tmp_path):
     P3: revolution face but no plane face; P4: not open).
     """
     from netgen.occ import Axis, Axes, Dir, Pnt, WorkPlane
-    from radia.coil_from_cad import extract_centerline_from_step
+    from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
 
     R, r = 30.0, 3.0                      # mm-authored
     profile = WorkPlane(Axes(
@@ -893,7 +893,7 @@ def test_topology_spine_walks_true_closed_spine(tmp_path):
     step_path = str(tmp_path / "closed_torus_mm.step")
     coil.WriteStep(step_path)
 
-    path_m, w_m, h_m = extract_centerline_from_step(
+    path_m, w_m, h_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(
         step_path, n_segments=60, cad_units_per_meter=1000.0)
 
     # Walked stations retain their adaptive density (n_segments is

@@ -33,7 +33,7 @@ from radia import MU0 as _MU0
 
 MAX_REL_ROUNDING = 1.0e-6
 
-__all__ = ["cuboid_magnet_force", "MAX_REL_ROUNDING"]
+__all__ = ["CuboidMagnetForce", "MAX_REL_ROUNDING"]
 
 
 def _xlog(coef: float, arg: float) -> float:
@@ -46,7 +46,7 @@ def _r_minus(r: float, a: float, b2: float) -> float:
     return b2 / (r + a) if a > 0.0 else r - a
 
 
-def cuboid_magnet_force(polarization_1_t: float, size_1_m, polarization_2_t: float,
+def CuboidMagnetForce(polarization_1_t: float, size_1_m, polarization_2_t: float,
                         size_2_m, center_offset_m) -> np.ndarray:
     """Force [N] on magnet 2 from magnet 1; both z-magnetised cuboids.
 

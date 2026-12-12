@@ -22,7 +22,7 @@ import radia
 
 
 def create_test_magnet():
-    magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
+    magnet = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
     magnet.magnetization = [0, 0, 1000]
     return magnet
 

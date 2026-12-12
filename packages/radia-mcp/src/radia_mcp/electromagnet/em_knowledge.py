@@ -27,8 +27,8 @@ from .accelerator_fundamentals_knowledge import (
 # `<short>_topics()` via common.register_topics_tool).
 TOPICS: dict[str, str] = {
     "overview":             "Accelerator electromagnet analysis pipeline architecture",
-    "coilbuilder":          "CoilBuilder API: add_straight/add_arc + close optimization, "
-                             "mirror/rotate_copies for symmetry, to_radia for Biot-Savart Hs",
+    "coilbuilder":          "CoilBuilder API: AddStraight/AddArc + close optimization, "
+                             "mirror/RotateCopies for symmetry, to_radia for Biot-Savart Hs",
     "kelvin_workflow":      "Kelvin transform open-boundary workflow: Cubit hex mesh + "
                              "ACIS callbackgeometry curving + NGSolve Omega-reduced",
     "hantila":              "Hantila polarization method: B = mu_0(1+alpha)H + mu_0*R, "
@@ -60,9 +60,9 @@ The complete pipeline for accelerator electromagnet analysis:
 
 ```
 CoilBuilder (Radia)
-  add_straight() / add_arc() -> continuous path (beam optics style)
+  AddStraight() / AddArc() -> continuous path (beam optics style)
   close() -> multi-variable optimization for loop closure
-  mirror() / rotate_copies() -> symmetry (dipole, quadrupole)
+  mirror() / RotateCopies() -> symmetry (dipole, quadrupole)
   to_radia() -> Biot-Savart source Hs (NO coil mesh needed)
   write_step() -> GMSH visualization
        |
@@ -173,46 +173,46 @@ from coil_builder import CoilBuilder
 
 mm = 1e-3
 coil = (CoilBuilder(current=2000)
-    .set_start([0, 0, 0])
-    .set_cross_section(width=35*mm, height=105*mm)
-    .add_straight(62.5*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(50*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(62.5*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(50*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90))
+    .SetStart([0, 0, 0])
+    .SetCrossSection(width=35*mm, height=105*mm)
+    .AddStraight(62.5*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(50*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(62.5*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(50*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90))
 ```
 
 ## Key Methods
 
 | Method | Description |
 |--------|-------------|
-| `set_start([x, y, z])` | Set initial position (meters) |
-| `set_cross_section(width, height)` | Set cross-section (meters) |
-| `add_straight(length)` | Add straight segment along current direction |
-| `add_arc(radius, arc_angle, tilt=0)` | Add circular arc (degrees) |
+| `SetStart([x, y, z])` | Set initial position (meters) |
+| `SetCrossSection(width, height)` | Set cross-section (meters) |
+| `AddStraight(length)` | Add straight segment along current direction |
+| `AddArc(radius, arc_angle, tilt=0)` | Add circular arc (degrees) |
 | `close()` | Multi-variable optimization to close loop |
 | `mirror(plane)` | Mirror coil across plane ('xy', 'xz', 'yz') |
-| `rotate_copies(n, axis)` | Create n rotated copies |
+| `RotateCopies(n, axis)` | Create n rotated copies |
 
 ## Outputs
 
 | Method | Returns | Use Case |
 |--------|---------|----------|
 | `to_radia()` | List of Radia objects | Audited solid-current comparison source |
-| `to_occ()` | OCC shape | STEP export, visualization |
+| `ToOpenCascade()` | OCC shape | STEP export, visualization |
 | `write_step(path)` | None (writes file) | GMSH overlay |
-| `to_wire_segments()` | (segments, current) | Wire model for panels |
-| `combined_occ([other_coils])` | Fused OCC shape | Multi-coil STEP |
+| `ToWireSegments()` | (segments, current) | Wire model for panels |
+| `CombinedOpenCascade([other_coils])` | Fused OCC shape | Multi-coil STEP |
 
 ## Neutral pole/coil exchange
 
 Use `electromagnet_shared_pole_coil_exchange` when a labelled magnetic body
 and a winding come from another authoring environment. The input is a strict
 SI contract with axis-aligned pole boxes plus rounded-rectangle racetracks.
-The tool returns the exact `CoilBuilder.rounded_rectangle_racetrack` arguments,
+The tool returns the exact `CoilBuilder.RoundedRectangleRacetrack` arguments,
 a CoilBuilder-compatible geometry/excitation identity, and a `modelir`
 fragment. It rejects stale identity digests, current-density/current mismatch,
 left-handed frames, and unsupported geometry instead of approximating them.
@@ -226,7 +226,7 @@ implementation and is compared through a separate constitutive-response gate.
 `to_radia()` accepts constant rectangular straight/arc solids; unsupported
 profiles and lofts must not be omitted or replaced with bounding rectangles.
 For matching rectangular or circular straight lofts and positive-angle arc lofts, use
-`to_radia_loft_filaments(nw, nh, n_arc=64)` explicitly. This is a native
+`ToRadiaLoftFilaments(nw, nh, n_arc=64)` explicitly. This is a native
 thin-filament approximation with prescribed equal current per stream tube,
 not a solid-volume kernel or a conduction solution. Require this method to
 exist in the loaded runtime; do not silently fall back on older installations.
@@ -248,7 +248,7 @@ of self-intersections in arbitrary multi-segment coils.
 
 Rectangular and circular loft CAD export is separate from field routing: straight lofts
 use centered endpoint sections; arc lofts interpolate circularly placed
-sections through `to_occ_shape()`. Arc CAD requires `0 < angle < 360`,
+sections through `ToOpenCascadeShape()`. Arc CAD requires `0 < angle < 360`,
 `n_sub >= 4`, positive dimensions and a clear inner radius. Refine `n_sub`
 for CAD geometry convergence and verify analytic volume and STEP round trips.
 CAD export does not make `to_radia()` support native solid loft fields.
@@ -274,7 +274,7 @@ does not claim that coupled volume-conductor support is already implemented.
 Constant-section full-turn rectangular/circular loft CAD uses exact revolution.
 Unequal endpoint profiles are rejected. General closed multi-segment CAD and
 self-intersection certification remain separate validation tasks.
-Use `audit_segment_volume_overlaps()` to detect positive-volume overlap
+Use `AuditSegmentVolumeOverlaps()` to detect positive-volume overlap
 between CAD segments, including adjacent ones. Touching faces are permitted.
 This reports pairwise overlap only, not clearance or intra-segment validity;
 call it before constructing a volume-conductor mesh and inspect failed pairs.
@@ -283,15 +283,15 @@ assembly, factorization and backsolve. A long source RHS assembly is not
 evidence that the direct matrix solver is slow.
 
 See also: `docs/complex_coil_geometry/complex_coil.ipynb` -- 8-segment beam-steering
-coil showcase using CoilBuilder add_straight/add_arc with a Biot-Savart field map.
+coil showcase using CoilBuilder AddStraight/AddArc with a Biot-Savart field map.
 The saved WebGUI supplement shows CAD, a sampling mesh, field magnitude and
-vectors using `h_segments_cf`. This centreline approximation is distinct from
+vectors using `BuildSegmentMagneticFieldCoefficientFunction`. This centreline approximation is distinct from
 the historical thick-conductor calculation.
 
 ## Dipole Example (C-type magnet)
 
 ```python
-from radia.biot_savart import h_segments_cf
+from radia.biot_savart import BuildSegmentMagneticFieldCoefficientFunction
 from radia.coil_builder import CoilBuilder
 
 mm = 1e-3
@@ -299,16 +299,16 @@ NI = 2000
 
 # Upper racetrack coil around main leg
 upper = (CoilBuilder(current=NI)
-    .set_start([47.5*mm, 100*mm, 0])
-    .set_cross_section(width=35*mm, height=105*mm)
-    .add_straight(62.5*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(50*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(62.5*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90)
-    .add_straight(50*mm)
-    .add_arc(radius=22.5*mm, arc_angle=90))
+    .SetStart([47.5*mm, 100*mm, 0])
+    .SetCrossSection(width=35*mm, height=105*mm)
+    .AddStraight(62.5*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(50*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(62.5*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90)
+    .AddStraight(50*mm)
+    .AddArc(radius=22.5*mm, arc_angle=90))
 
 # Lower coil: true geometric mirror across the XZ plane (same current;
 # the mirrored circulation reverses as a pseudovector, m -> -M @ m)
@@ -318,12 +318,12 @@ lower = upper.mirror('xz')
 # NGSolve remains responsible for FE assembly and mapping.
 source_fields = []
 for winding in (upper, lower):
-    segments, current = winding.to_wire_segments(n_arc=400)
-    source_fields.append(h_segments_cf(segments, current=current))
+    segments, current = winding.ToWireSegments(n_arc=400)
+    source_fields.append(BuildSegmentMagneticFieldCoefficientFunction(segments, current=current))
 Hs = source_fields[0] + source_fields[1]
 
 # STEP export for GMSH overlay
-upper.combined_occ([lower]).WriteStep("dipole_coils.step")
+upper.CombinedOpenCascade([lower]).WriteStep("dipole_coils.step")
 ```
 
 ## Mandatory pre-solve audits
@@ -332,9 +332,9 @@ Before meshing or solving, reject a design when the swept copper solid
 intersects the yoke or violates the required manufacturing clearance:
 
 ```python
-from radia.coil_builder import audit_coil_yoke_clearance
+from radia.coil_builder import AuditCoilYokeClearance
 
-clearance = audit_coil_yoke_clearance(
+clearance = AuditCoilYokeClearance(
     [upper, lower], "dipole_yoke.step", minimum_clearance=2*mm
 )
 if not clearance["passed"]:
@@ -347,9 +347,9 @@ points first. `to_radia()` now chooses arc subdivisions adaptively, but the
 audit remains the acceptance gate:
 
 ```python
-from radia.coil_builder import audit_coil_field_consistency
+from radia.coil_builder import AuditCoilFieldConsistency
 
-field_audit = audit_coil_field_consistency(
+field_audit = AuditCoilFieldConsistency(
     [upper, lower], beam_points, n_arc=400, relative_tolerance=0.02
 )
 if not field_audit["passed"]:
@@ -373,16 +373,16 @@ from radia.coil_builder import CoilBuilder
 def build_coil():
     mm = 1e-3
     coil = (CoilBuilder(current=2000)
-        .set_start([47.5*mm, 100*mm, 0])
-        .set_cross_section(width=35*mm, height=105*mm)
-        .add_straight(62.5*mm)
-        .add_arc(radius=22.5*mm, arc_angle=90)
-        .add_straight(50*mm)
-        .add_arc(radius=22.5*mm, arc_angle=90)
-        .add_straight(62.5*mm)
-        .add_arc(radius=22.5*mm, arc_angle=90)
-        .add_straight(50*mm)
-        .add_arc(radius=22.5*mm, arc_angle=90))
+        .SetStart([47.5*mm, 100*mm, 0])
+        .SetCrossSection(width=35*mm, height=105*mm)
+        .AddStraight(62.5*mm)
+        .AddArc(radius=22.5*mm, arc_angle=90)
+        .AddStraight(50*mm)
+        .AddArc(radius=22.5*mm, arc_angle=90)
+        .AddStraight(62.5*mm)
+        .AddArc(radius=22.5*mm, arc_angle=90)
+        .AddStraight(50*mm)
+        .AddArc(radius=22.5*mm, arc_angle=90))
     return coil
 ```
 

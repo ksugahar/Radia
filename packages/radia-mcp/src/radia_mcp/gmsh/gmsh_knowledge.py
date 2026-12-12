@@ -1704,7 +1704,7 @@ from step 0 of ``I_complex`` (= Re I, with a diverging colormap);
 ``n_reverse_segments`` in the returned summary counts them.
 
 CoilBuilder closes the loop end-to-end: ``write_step()`` for the CAD
-solid, ``to_filaments(nw, nh, frequency=...)`` for the Tier-A current
+solid, ``ToFilaments(nw, nh, frequency=...)`` for the Tier-A current
 distribution, ``to_radia()`` for the Biot-Savart field -- the three
 layers of one overlay figure come from one builder.
 

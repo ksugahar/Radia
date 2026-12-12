@@ -1,4 +1,4 @@
-"""Pointwise geometry contract for CoilBuilder.rotate_copies()."""
+"""Pointwise geometry contract for CoilBuilder.RotateCopies()."""
 
 import numpy as np
 import pytest
@@ -18,26 +18,26 @@ def _build_general_coil():
 		[0.0, -np.sin(angle), np.cos(angle)],
 	])
 	return (CoilBuilder(current=500.0)
-		.set_start([0.03, -0.02, 0.01], orientation=orientation)
-		.set_cross_section(0.003, 0.002)
-		.add_straight(0.05)
-		.add_arc(0.02, 60)
-		.add_straight(0.04, tilt=15)
-		.add_arc(0.015, -75)
-		.add_straight(0.03)
-		.add_arc(0.025, 120))
+		.SetStart([0.03, -0.02, 0.01], orientation=orientation)
+		.SetCrossSection(0.003, 0.002)
+		.AddStraight(0.05)
+		.AddArc(0.02, 60)
+		.AddStraight(0.04, tilt=15)
+		.AddArc(0.015, -75)
+		.AddStraight(0.03)
+		.AddArc(0.025, 120))
 
 
 @pytest.mark.parametrize("axis", ["x", "y", "z"])
 def test_rotate_copies_maps_complete_wire_path(axis):
 	coil = _build_general_coil()
-	copies = coil.rotate_copies(axis=axis, n_copies=4)
+	copies = coil.RotateCopies(axis=axis, n_copies=4)
 	axis_vec = {
 		"x": np.array([1.0, 0.0, 0.0]),
 		"y": np.array([0.0, 1.0, 0.0]),
 		"z": np.array([0.0, 0.0, 1.0]),
 	}[axis]
-	original_wires, original_current = coil.to_wire_segments(n_arc=17)
+	original_wires, original_current = coil.ToWireSegments(n_arc=17)
 
 	assert copies[0] is coil
 	for index, rotated in enumerate(copies[1:], start=1):
@@ -56,7 +56,7 @@ def test_rotate_copies_maps_complete_wire_path(axis):
 				atol=GEOM_TOL, rtol=0.0)
 			assert abs(np.linalg.det(rotated_segment.orientation) - 1.0) < GEOM_TOL
 
-		rotated_wires, rotated_current = rotated.to_wire_segments(n_arc=17)
+		rotated_wires, rotated_current = rotated.ToWireSegments(n_arc=17)
 		assert rotated_current == original_current
 		assert len(rotated_wires) == len(original_wires)
 		for (p1, p2), (q1, q2) in zip(original_wires, rotated_wires):
@@ -74,4 +74,4 @@ def test_rotate_copies_maps_complete_wire_path(axis):
 )
 def test_rotate_copies_rejects_invalid_arguments(kwargs, message):
 	with pytest.raises(ValueError, match=message):
-		_build_general_coil().rotate_copies(**kwargs)
+		_build_general_coil().RotateCopies(**kwargs)

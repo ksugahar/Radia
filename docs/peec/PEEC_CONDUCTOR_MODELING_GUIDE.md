@@ -9,13 +9,13 @@
 >
 > This guide's architectural overview is correct, but the implementation
 > underwent an 8-release fail-fast hardening campaign that significantly
-> changed the internal behaviour of `filaments_from_step`.  Summary of
+> changed the internal behaviour of `FilamentsFromStandardForTheExchangeOfProductModelData`.  Summary of
 > the new layered defense (all enforced in current code):
 >
 > 1. **Multi-solid entry guard** -- raise on STEP containing > 1 solid
 >    (v4.49.0 Tier D).
 > 2. **Classification-based single dispatch** in
->    `extract_centerline_from_step`: 5 positive-match predicates
+>    `ExtractCenterlineFromStandardForTheExchangeOfProductModelData`: 5 positive-match predicates
 >    (Loft cross-sections / Circle-edge stations /
 >    Revolution-sweep / OPEN longest-edge / CLOSED topology-spine) --
 >    NO `try/except` cascade, NO `path_points_m` JSON override
@@ -33,7 +33,7 @@
 >    (v4.54.0).
 > 6. **Cap-centroid endpoint anchoring** in
 >    `_centerline_from_open_spine`: replace rim-spine endpoints with
->    cap-face centroids from `coil_topology.extract_coil_topology` --
+>    cap-face centroids from `coil_topology.ExtractCoilTopology` --
 >    fixes the rim-to-cap kink at vertex N-1 that produced asymmetric
 >    |I| distributions (v4.55.0).
 > 7. **CCW winding normalisation** in `_sample_face_perimeter_in_pt_frame`:
@@ -48,7 +48,7 @@
 >    tolerance 1.10 * wire_radius, 20-point subsample).  ALL three
 >    must pass; orthogonal failure modes, NOT a fallback chain
 >    (v4.50.0 + v4.51.0).
-> 9. **Pre-Ruehli singular-corner check** in `filaments_from_polyline`:
+> 9. **Pre-Ruehli singular-corner check** in `FilamentsFromPolyline`:
 >    raise if `bend > 60 deg AND adj_min_seg_len < wire_radius` --
 >    covers HACApK path too because it runs BEFORE solver assembly
 >    (v4.49.0 Tier B).
@@ -59,7 +59,7 @@
 >     since the v4.49.0 corner detect catches the same condition
 >     pre-assembly).
 >
-> The `filaments_from_step(step_path, sigma=..., n_peri=...)` API is
+> The `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, sigma=..., n_peri=...)` API is
 > unchanged from v4.48.1; `path_points_m` kwarg was REMOVED in v4.48.0.
 >
 > **For the runnable how-to layer** (Cubit + build123d recipes that
@@ -85,7 +85,7 @@ This guide consolidates the design and workflow for conductor modeling in the Ra
 ```
 CAD Model (STEP)
     |
-coil_from_cad.filaments_from_step()    -- auto-extract centerline + cross-sections
+coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData()    -- auto-extract centerline + cross-sections
     |
 PEECBuilder topology -> PEECCircuitSolver
     |
@@ -231,7 +231,7 @@ builder.connect_parallel([coil1, coil2])
 
 Use checked Cubit/Netgen `.vol` meshes and their versioned label contracts
 for mesh-based analysis. Gmsh MSH 4.2 is derived post-processing output and
-is never read back into PEEC. The existing `filaments_from_step()` route
+is never read back into PEEC. The existing `FilamentsFromStandardForTheExchangeOfProductModelData()` route
 extracts explicit conductor topology from CAD; it is not a mesh import.
 
 ### 3.2 Known Problems and Solutions
@@ -313,8 +313,8 @@ STEP solid by perpendicular cross-sectioning along the coil centerline.
 #### Pipeline
 
 ```
-STEP solid -> extract_centerline_from_step() -> path + per-segment (w, h)
-           -> build_peec_from_path()          -> PEECBuilder topology
+STEP solid -> ExtractCenterlineFromStandardForTheExchangeOfProductModelData() -> path + per-segment (w, h)
+           -> BuildPEECFromPath()          -> PEECBuilder topology
            -> PEECCircuitSolver               -> Z, L, R
 ```
 
@@ -322,20 +322,20 @@ STEP solid -> extract_centerline_from_step() -> path + per-segment (w, h)
 
 | Function | Description |
 |----------|-------------|
-| `helix_path(radius, pitch, n_turns, n_points)` | Generate discrete helix centerline |
-| `build_peec_from_path(path, widths, heights, sigma)` | Build PEECBuilder topology from path + cross-sections |
-| `extract_centerline_from_step(step_path, n_segments)` | Auto-extract centerline (marching engine + CAD-feature fast paths) |
-| `filaments_from_step(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
+| `HelixPath(radius, pitch, n_turns, n_points)` | Generate discrete helix centerline |
+| `BuildPEECFromPath(path, widths, heights, sigma)` | Build PEECBuilder topology from path + cross-sections |
+| `ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments)` | Auto-extract centerline (marching engine + CAD-feature fast paths) |
+| `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
 
 ### 3.4 Example End-to-End Workflow
 
 #### Automatic (no explicit path needed)
 
 ```python
-from radia.coil_from_cad import filaments_from_step
+from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
 # Auto-extract centerline + cross-sections from STEP solid
-topo = filaments_from_step(
+topo = FilamentsFromStandardForTheExchangeOfProductModelData(
     "induction_coil.step",
     sigma=5.8e7,
     nwinc=3, nhinc=3,          # sub-filament subdivision
@@ -353,17 +353,17 @@ print(f"Z @ 50 kHz: {Z:.4e} Ohm")
 #### With explicit path (e.g. helix)
 
 ```python
-from radia.coil_from_cad import helix_path, build_peec_from_path
+from radia.coil_from_cad import HelixPath, BuildPEECFromPath
 import numpy as np
 
 # Define helix path: R=50mm, pitch=10mm, 5 turns
-path = helix_path(radius=0.05, pitch=0.01, n_turns=5, n_points=501)
+path = HelixPath(radius=0.05, pitch=0.01, n_turns=5, n_points=501)
 
 n_seg = path.shape[0] - 1
 widths = np.full(n_seg, 4e-3)    # 4mm width
 heights = np.full(n_seg, 4e-3)   # 4mm height
 
-topo = build_peec_from_path(path, widths, heights, sigma=5.8e7)
+topo = BuildPEECFromPath(path, widths, heights, sigma=5.8e7)
 ```
 
 ### 3.5 Implementation Status
@@ -375,7 +375,7 @@ topo = build_peec_from_path(path, widths, heights, sigma=5.8e7)
 | Per-segment cross-section from STEP solid | Done |
 | Sub-filament subdivision (nwinc, nhinc) | Done |
 | PEECCircuitSolver + HACApK | Done |
-| ~~`create_peec_from_mesh()` helper~~ | Not needed (filaments_from_step replaces) |
+| ~~`create_peec_from_mesh()` helper~~ | Not needed (FilamentsFromStandardForTheExchangeOfProductModelData replaces) |
 
 ---
 
@@ -435,10 +435,10 @@ topo = build_peec_from_path(path, widths, heights, sigma=5.8e7)
 
 | Function | Description |
 |----------|-------------|
-| `filaments_from_step(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
-| `build_peec_from_path(path, widths, heights, sigma)` | Path + cross-sections -> topology |
-| `extract_centerline_from_step(step_path, n_segments)` | Auto-extract centerline from STEP |
-| `helix_path(radius, pitch, n_turns, n_points)` | Generate helix centerline |
+| `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
+| `BuildPEECFromPath(path, widths, heights, sigma)` | Path + cross-sections -> topology |
+| `ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments)` | Auto-extract centerline from STEP |
+| `HelixPath(radius, pitch, n_turns, n_points)` | Generate helix centerline |
 
 ### Build Output
 

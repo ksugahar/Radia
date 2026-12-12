@@ -867,7 +867,7 @@ def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
     Returns:
         (N, 3) real array of B values [T].
     """
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
     obs = np.asarray(obs_points, dtype=float)
     if obs.ndim == 1:
@@ -884,7 +884,7 @@ def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
         """B = mu_0 * sum_seg H_seg at points."""
         B = np.zeros((len(pts), 3), dtype=float)
         for p1, p2, I_seg in all_segs:
-            H = h_segments_batch([(p1, p2)], pts, current=I_seg)
+            H = EvaluateSegmentMagneticFieldBatch([(p1, p2)], pts, current=I_seg)
             B += MU_0 * H
         return B
 

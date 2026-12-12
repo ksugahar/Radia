@@ -24,7 +24,7 @@ from coupled_curie_cylinder import (
 from radia import ih_thermal
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver, _project_sibc_surface_heat,
                                    compute_phi_inc_surface_poisson)
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.esim_cell_problem import ESIMCellProblemSolver, require_esim_converged
 from radia.esim_panel_evaluator import solve_panel_esim
 from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
@@ -88,7 +88,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
             loop = np.column_stack([r*np.cos(azimuth), r*np.sin(azimuth),
                                     np.full_like(azimuth, z)])
             incident_field += (current*wa*wb/4
-                               * h_segments_batch(np.stack([loop[:-1], loop[1:]], axis=1),
+                               * EvaluateSegmentMagneticFieldBatch(np.stack([loop[:-1], loop[1:]], axis=1),
                                                   points))
     incident, gradient_error = compute_phi_inc_surface_poisson(
         points, tris, incident_field, max_grad_residual=.2)

@@ -39,19 +39,19 @@ def build_bowtie():
     Total length 120 mm along Y axis.
     """
     return (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * MM, height=5 * MM)
-            .add_loft_straight(profile_end=RectProfile(2 * MM, 5 * MM),
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * MM, height=5 * MM)
+            .AddLoftStraight(profile_end=RectProfile(2 * MM, 5 * MM),
                                length=40 * MM, n_sub=20)
-            .add_straight(length=40 * MM)
-            .add_loft_straight(profile_end=RectProfile(5 * MM, 5 * MM),
+            .AddStraight(length=40 * MM)
+            .AddLoftStraight(profile_end=RectProfile(5 * MM, 5 * MM),
                                length=40 * MM, n_sub=20))
 
 
 def step_out_step(coil, path):
     """Export CAD solid via OCC loft. Returns path on success."""
     try:
-        shape = coil.to_occ()
+        shape = coil.ToOpenCascade()
         shape.WriteStep(path)
         print(f"  STEP saved: {path}")
         return True
@@ -61,7 +61,7 @@ def step_out_step(coil, path):
 
 
 def plot_filaments_3d(coil, nw, nh, out_path):
-    paths, _ = coil.to_filaments(nw=nw, nh=nh, frequency=0.0,
+    paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=0.0,
                                   sigma=CU_SIGMA)
     fig = plt.figure(figsize=(10, 6))
     ax = fig.add_subplot(111, projection='3d')
@@ -110,7 +110,7 @@ def plot_filaments_3d(coil, nw, nh, out_path):
 
 
 def run_peec_and_plot(coil, nw, nh, freq, out_path):
-    paths, _ = coil.to_filaments(nw=nw, nh=nh, frequency=freq,
+    paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=freq,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
     solver, seg_of_fil, _p, _m = build_bundle_solver(

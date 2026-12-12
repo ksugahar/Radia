@@ -1524,7 +1524,7 @@ def compute_phi_inc_from_filaments(obs_points, filament_paths, currents,
         obs_points: (N, 3) observation points [m].
         filament_paths: list of K filaments; each filament is a list of
             ``(p1, p2)`` endpoint tuples, as returned by
-            ``CoilBuilder.to_filaments``.
+            ``CoilBuilder.ToFilaments``.
         currents: length-K array of per-filament currents, real or
             complex [A].
         n_quad: Gauss-Legendre order for the 1-D path integrals.

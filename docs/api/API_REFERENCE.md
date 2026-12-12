@@ -8,7 +8,7 @@ Complete reference for Radia Python API.
 
 > Refer to [CHANGELOG.md](../../CHANGELOG.md) for per-release additions / removals
 > since v4.6.0.  The PEEC STEP-loading subsystem
-> (`coil_from_cad.filaments_from_step`, classification dispatch, RMF,
+> (`coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`, classification dispatch, RMF,
 > adaptive resampling, cap-centroid anchoring) was overhauled in
 > v4.48.2 -> v4.55.0; see
 > [docs/peec/PEEC_CONDUCTOR_MODELING_GUIDE.md](../peec/PEEC_CONDUCTOR_MODELING_GUIDE.md)
@@ -1642,7 +1642,7 @@ import radia
 import numpy as np
 
 # Create magnet
-magnet = radia.magnet_box([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
+magnet = radia.MagnetBox([0, 0, 0], [0.04, 0.04, 0.06], [0, 0, 954930])
 
 # Get fields
 point = [0.05, 0.03, 0.04]

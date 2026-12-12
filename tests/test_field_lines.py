@@ -29,7 +29,7 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     sys.modules.update(_BARE)
 
 from radia.field_lines import (_off_interfaces, flux_account, surface_crossings, trace_field_lines,
-                               write_field_lines_h5, _write_field_lines_msh)
+                               WriteFieldLinesHierarchicalDataFormat5, _write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
 from radia.flux_seeding import surface_crossings as _seeding_crossings
 
@@ -625,7 +625,7 @@ def test_h5_round_trip_keeps_every_traced_value(tmp_path):
     assert [line.closed for line in lines] == [True, True]
     body = ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]])
     path = tmp_path / "lines.h5"
-    report = write_field_lines_h5(path, lines, bodies={"iron": body}, provenance={"case": "wire"})
+    report = WriteFieldLinesHierarchicalDataFormat5(path, lines, bodies={"iron": body}, provenance={"case": "wire"})
     with h5py.File(path) as f:
         off = f["lines/offset"][()]
         assert f.attrs["schema"] == "radia.field-lines.v1" and f.attrs["case"] == "wire"
@@ -639,6 +639,6 @@ def test_h5_round_trip_keeps_every_traced_value(tmp_path):
         assert report["n_points"] == off[-1] == len(f["points/xyz_m"])
         assert np.array_equal(f["bodies/iron/triangles"][()], body[1])
     with pytest.raises(FileExistsError):
-        write_field_lines_h5(path, lines)
+        WriteFieldLinesHierarchicalDataFormat5(path, lines)
     with pytest.raises(ValueError, match="triangles"):
-        write_field_lines_h5(tmp_path / "x.h5", lines, bodies={"iron": (body[0], [[0, 1, 3]])})
+        WriteFieldLinesHierarchicalDataFormat5(tmp_path / "x.h5", lines, bodies={"iron": (body[0], [[0, 1, 3]])})

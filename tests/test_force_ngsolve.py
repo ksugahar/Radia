@@ -23,7 +23,7 @@ from radia.force import (  # noqa: E402
 )
 from radia.force_ngsolve import (  # noqa: E402
     maxwell_surface_force,
-    time_average_maxwell_surface_force,
+    TimeAverageMaxwellSurfaceForce,
 )
 
 
@@ -88,10 +88,10 @@ def test_peak_phasor_force_is_half_the_static_force_of_the_same_real_field():
     phasor = CoefficientFunction((x + 0j, -y + 0j, 0.0 + 0j))
     with TaskManager():
         static = maxwell_surface_force(field, mesh, mesh.Boundaries("right"))
-        averaged = time_average_maxwell_surface_force(
+        averaged = TimeAverageMaxwellSurfaceForce(
             phasor, mesh, mesh.Boundaries("right"), amplitude="peak"
         )
-        rms = time_average_maxwell_surface_force(
+        rms = TimeAverageMaxwellSurfaceForce(
             phasor, mesh, mesh.Boundaries("right"), amplitude="rms"
         )
     assert np.allclose(averaged, [0.5 * value for value in static], rtol=1e-10, atol=1e-12)
@@ -102,7 +102,7 @@ def test_phasor_surface_force_matches_the_sampled_phasor_kernel():
     mesh = _unit_box_with_named_right_face()
     phasor = CoefficientFunction((x + 0.5j * y, -y + 0j, 0.25j * z))
     with TaskManager():
-        symbolic = time_average_maxwell_surface_force(
+        symbolic = TimeAverageMaxwellSurfaceForce(
             phasor, mesh, mesh.Boundaries("right"), amplitude="peak"
         )
 
@@ -126,7 +126,7 @@ def test_nonpositive_permeability_fails_loudly():
             field, mesh, mesh.Boundaries("right"), permeability_H_per_m=0.0
         )
     with pytest.raises(ValueError):
-        time_average_maxwell_surface_force(
+        TimeAverageMaxwellSurfaceForce(
             field, mesh, mesh.Boundaries("right"), amplitude="neither"
         )
 

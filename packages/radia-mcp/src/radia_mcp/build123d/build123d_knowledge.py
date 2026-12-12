@@ -817,7 +817,7 @@ This returns the solid + the helix path points for section_along_path.
    with per-segment local dimensions (convert CAD units to meters)
 5. **Solve**: `PEECCircuitSolver(topo, use_hacapk=True, outer_method="saddle")`
 
-Python-side helper: `from radia.coil_from_cad import filaments_from_step`
+Python-side helper: `from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData`
 wraps steps 3-5 in one call.
 
 ## Best Practices
@@ -1024,7 +1024,7 @@ one body with shared internal faces removed (analogous to Cubit's
 | `radia.coil_builder`      | analytical primitives  | Beam-optics design (straight + arc) |
 
 Pipeline downstream is identical: STEP export →
-`coil_from_cad.extract_centerline_from_step` → filaments →
+`coil_from_cad.ExtractCenterlineFromStandardForTheExchangeOfProductModelData` → filaments →
 `PEECBuilder` → `PEECCircuitSolver`.
 
 ## Cubit Flavour — Same Algorithm, Different Engine
@@ -1053,10 +1053,10 @@ to the Cubit case — engine choice does not affect downstream usage.
 from build123d import export_step
 export_step(coil, "coil.step")
 
-from radia.coil_from_cad import extract_centerline_from_step
+from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
 from radia.peec_topology import PEECBuilder, PEECCircuitSolver
 
-path_m, w_m, h_m = extract_centerline_from_step("coil.step")  # mm -> m
+path_m, w_m, h_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData("coil.step")  # mm -> m
 b = PEECBuilder()
 prev = b.add_node_at(*path_m[0])
 for p, w, h in zip(path_m[1:], w_m[1:], h_m[1:]):
@@ -1069,7 +1069,7 @@ solver = PEECCircuitSolver(b.build_topology())
 Z = solver.compute_port_impedance(freq=1e6)
 ```
 
-`extract_centerline_from_step` 5-Path dispatch handles the topology
+`ExtractCenterlineFromStandardForTheExchangeOfProductModelData` 5-Path dispatch handles the topology
 produced by this algorithm (single lofted tube, possibly closed).
 
 ### B. BEM-A (port-driven self-inductance via ngsolve.bem)

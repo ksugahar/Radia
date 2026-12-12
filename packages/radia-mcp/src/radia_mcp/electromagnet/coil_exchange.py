@@ -10,7 +10,7 @@ from radia_mcp._shared.values import nonempty_text as _nonempty_text
 
 
 SCHEMA = "cae-ai-lab.shared-pole-coil.v1"
-_COIL_KIND = "rounded_rectangle_racetrack"
+_COIL_KIND = "RoundedRectangleRacetrack"
 _BODY_KIND = "axis_aligned_box"
 
 
@@ -237,7 +237,7 @@ def _coilbuilder_racetrack_identity(coil: dict[str, Any]) -> dict[str, Any]:
             }
         else:
             arc_center = add(position, scaled(-radius, frame[0]))
-            # CoilBuilder.add_arc(..., 90 deg) rotates the local row frame.
+            # CoilBuilder.AddArc(..., 90 deg) rotates the local row frame.
             frame = [list(frame[1]), scaled(-1.0, frame[0]), list(frame[2])]
             position = add(arc_center, scaled(radius, frame[0]))
             entry = {
@@ -303,7 +303,7 @@ def build_shared_pole_coil_exchange(payload: dict[str, Any]) -> dict[str, Any]:
             adapters.append(
                 {
                     "name": coil["name"],
-                    "factory": "CoilBuilder.rounded_rectangle_racetrack",
+                    "factory": "CoilBuilder.RoundedRectangleRacetrack",
                     "factory_arguments": {
                         "current": coil["current_A"],
                         "corner_centerline_radius": coil["corner_centerline_radius_m"],

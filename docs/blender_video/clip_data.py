@@ -1,6 +1,6 @@
 """Shared helpers for the field-line clip demos: per-frame datasets and the clip manifest.
 
-A frame is a `radia.field-lines.v1` HDF5 file written by radia.field_lines.write_field_lines_h5; these helpers
+A frame is a `radia.field-lines.v1` HDF5 file written by radia.field_lines.WriteFieldLinesHierarchicalDataFormat5; these helpers
 add the optional parts that radia-mcp's blender_field_lines_video reads (body colours, scalar surface maps,
 an E field instead of B) and write the `radia.field-lines-video.v1` manifest.  Text never goes into the
 datasets or the frames: it is listed in the manifest and becomes Video Sequencer strips in the edit .blend.

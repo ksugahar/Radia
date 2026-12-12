@@ -634,7 +634,7 @@ def solve_fem(vol_file="", fes_order=1,
         #
         # No Biot-Savart vertex sampling, no HCurl projection, no
         # reduced-A cancellation error.
-        from radia.coil_from_cad import filaments_from_step
+        from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
         from ngsolve import ElementId
 
         if filaments is not None:
@@ -658,11 +658,11 @@ def solve_fem(vol_file="", fes_order=1,
             # Perimeter-only placement (thin-skin, dispatch path 2b
             # with circle-edge centers).  Use this for 3turn helix
             # / racetrack STEPs where the walker fails on seed plane.
-            topo = filaments_from_step(peec_step, sigma=peec_sigma,
+            topo = FilamentsFromStandardForTheExchangeOfProductModelData(peec_step, sigma=peec_sigma,
                                         n_peri=peec_n_peri,
                                         use_coil_builder=True)
         else:
-            topo = filaments_from_step(peec_step, sigma=peec_sigma,
+            topo = FilamentsFromStandardForTheExchangeOfProductModelData(peec_step, sigma=peec_sigma,
                                         nwinc=peec_nwinc, nhinc=peec_nhinc)
 
         if filaments is not None:
@@ -691,7 +691,7 @@ def solve_fem(vol_file="", fes_order=1,
             fil_currents = [I_total]
             _log(f"PEEC:legacy centerline {len(fp)-1} segments")
         else:
-            return {"error": "filaments_from_step returned unknown format: "
+            return {"error": "FilamentsFromStandardForTheExchangeOfProductModelData returned unknown format: "
                              + str(list(topo.keys()))}
 
         # Assemble line-integral RHS:
@@ -1389,11 +1389,11 @@ def solve_fem(vol_file="", fes_order=1,
     # hole, which is what normal_points_out_of_body=False records.
     F_sibc = None
     if has_wp and use_complex:
-        from radia.force_ngsolve import time_average_maxwell_surface_force
+        from radia.force_ngsolve import TimeAverageMaxwellSurfaceForce
 
         B_f = (curl(gfu) + curl(peec_A_s_cf)) if peec_A_s_cf is not None \
             else curl(gfu)
-        F_sibc = time_average_maxwell_surface_force(
+        F_sibc = TimeAverageMaxwellSurfaceForce(
             B_f, mesh, wp_region,
             normal_points_out_of_body=False,
             permeability_H_per_m=MU_0,

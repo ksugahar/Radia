@@ -57,7 +57,7 @@ def solve(maxh, bore=0.0, coil_a=0.0):
                          np.full_like(angle, dz)], axis=1)
         paths.append(np.stack([loop[:-1], loop[1:]], axis=1))
         currents.append(weight)
-    h_inc = sum(w*bs.h_segments_batch(p, pts) for p,w in zip(paths,currents))
+    h_inc = sum(w*bs.EvaluateSegmentMagneticFieldBatch(p, pts) for p,w in zip(paths,currents))
     psi, residual = sibc.compute_phi_inc_surface_poisson(pts, tri, h_inc, max_grad_residual=.2)
     omega = 2 * np.pi * 1000
     zs = (1 + 1j) * np.sqrt(omega * 4e-7 * np.pi / (2 * 5.8e7))

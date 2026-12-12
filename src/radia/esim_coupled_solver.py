@@ -158,7 +158,7 @@ class InductionHeatingCoil:
     def _biot_savart_loop(self, point, center, radius, normal, current):
         """Compute B field from a circular current loop."""
         from radia import MU0
-        from radia.biot_savart import h_filament
+        from radia.biot_savart import EvaluateFilamentMagneticField
         center = np.asarray(center); normal = np.asarray(normal)
         normal = normal / np.linalg.norm(normal)
         if abs(normal[2]) < 0.9:
@@ -174,7 +174,7 @@ class InductionHeatingCoil:
             a2 = 2 * np.pi * (i + 1) / n_seg
             p1 = center + radius * (np.cos(a1) * t1 + np.sin(a1) * t2)
             p2 = center + radius * (np.cos(a2) * t1 + np.sin(a2) * t2)
-            H += h_filament(p1, p2, point, current=1.0)
+            H += EvaluateFilamentMagneticField(p1, p2, point, current=1.0)
         return (complex(current) * MU0 * H).astype(complex)
 
     @property

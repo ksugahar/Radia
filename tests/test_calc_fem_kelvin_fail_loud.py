@@ -101,7 +101,7 @@ def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
     circuit, segments, _, _ = build_bundle_solver(paths, 0.001, 0.001, 5.8e7)
     step = tmp_path / "synthetic.step"
     step.touch()
-    monkeypatch.setattr(coil_from_cad, "filaments_from_step", lambda *_args, **_kwargs: {
+    monkeypatch.setattr(coil_from_cad, "FilamentsFromStandardForTheExchangeOfProductModelData", lambda *_args, **_kwargs: {
         "filament_paths": paths,
         "seg_of_filament": segments,
         "solver": circuit,

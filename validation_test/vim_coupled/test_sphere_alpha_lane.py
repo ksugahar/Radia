@@ -22,7 +22,7 @@ import ngsolve as ng  # noqa: E402
 from netgen import occ  # noqa: E402
 
 from radia import vim  # noqa: E402
-from radia.analytical_formulas import sphere_complex_polarizability  # noqa: E402
+from radia.analytical_formulas import SphereComplexPolarizability  # noqa: E402
 
 MU0 = 4.0e-7 * np.pi
 A_R = 0.01
@@ -104,7 +104,7 @@ def lane():
         x_j = np.linalg.solve(eddy_Z(s), -s * (0.5 * MU0) * a_col)
         return complex(dip_j @ x_j)
 
-    cal = complex(sphere_complex_polarizability(f_of_ad(0.3), A_R, SIGMA, 1.0)) \
+    cal = complex(SphereComplexPolarizability(f_of_ad(0.3), A_R, SIGMA, 1.0)) \
         / alpha_eddy(f_of_ad(0.3))
 
     red = mixed.hdiv_reduction
@@ -135,7 +135,7 @@ def test_mu1_eddy_shape_within_documented_ceilings(lane):
     for ad, ceiling in ((1.0, 0.45), (3.0, 0.80)):
         f = f_of_ad(ad)
         num = lane["cal"] * lane["alpha_eddy"](f)
-        exact = complex(sphere_complex_polarizability(f, A_R, SIGMA, 1.0))
+        exact = complex(SphereComplexPolarizability(f, A_R, SIGMA, 1.0))
         assert abs(num - exact) / abs(exact) < ceiling, ad
 
 
@@ -148,7 +148,7 @@ def test_mu100_static_and_transition(lane):
     for ad, band in ((1.0, 0.10), (3.0, 0.10), (10.0, 0.35)):
         f = f_of_ad(ad, MU_R)
         m, _ = lane["solve_coupled"](f)
-        exact = complex(sphere_complex_polarizability(f, A_R, SIGMA, MU_R))
+        exact = complex(SphereComplexPolarizability(f, A_R, SIGMA, MU_R))
         assert abs(m - exact) / abs(exact) < band, ad
 
 

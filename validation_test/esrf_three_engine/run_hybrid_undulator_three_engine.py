@@ -80,7 +80,7 @@ import radia
 
 from radia import vim
 from radia.electromagnet_validation import (
-    require_static_electromagnet_three_engine_contract,
+    RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.esrf_examples import (
     build_esrf_fixed_magnetization_source,
@@ -714,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
         _progress("engine_complete", engine=engine, checkpoint=str(checkpoint),
                   runtime_s=diagnostics[engine]["runtime_s"])
 
-    three_engine_contract = require_static_electromagnet_three_engine_contract(diagnostics)
+    three_engine_contract = RequireStaticElectromagnetThreeEngineContract(diagnostics)
     pairwise = _pairwise_metrics(fields)
     maximum_pairwise = max(row["relative_rms"] for row in pairwise.values())
     nonlinear_converged = all(

@@ -12,7 +12,7 @@ from scipy.constants import mu_0
 
 from radia.bem_axisym_sibc import AxisymmetricSIBC
 from radia.bem_loop_extension import A_from_filaments
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
                        "eddy_current_analytical_validation"))
@@ -57,7 +57,7 @@ def compare():
             r, z = rz.reshape(-1, 2).T
             return np.column_stack([r, np.zeros_like(r), z])
         obs = xyz(quad)
-        h = sum(w*h_segments_batch(path, obs) for path, w in zip(paths, currents))
+        h = sum(w*EvaluateSegmentMagneticFieldBatch(path, obs) for path, w in zip(paths, currents))
         integrals = -np.einsum("eqd,ed,q->e", h[:, [0, 2]].reshape(quad.shape),
                               step, weights/2)
         incident = np.r_[0., np.cumsum(integrals[:-1])]

@@ -15,12 +15,12 @@ from radia.force import (
     integrate_maxwell_surface_force_and_torque,
     integrate_time_average_lorentz_force_and_torque,
     integrate_time_average_maxwell_surface_force,
-    lorentz_force_density,
+    LorentzForceDensity,
     maxwell_stress_tensor_air,
     maxwell_traction_air,
     time_average_air_gap_shear_torque_from_angle_samples,
-    time_average_lorentz_force_density,
-    time_average_maxwell_stress_tensor_air,
+    TimeAverageLorentzForceDensity,
+    TimeAverageMaxwellStressTensorAir,
     virtual_work_force_from_displacement_samples,
 )
 
@@ -38,7 +38,7 @@ def _line_current_field(points, center, current_A):
 def test_lorentz_density_and_volume_integral_have_si_sign_and_units():
     current_density = np.array([0.0, 0.0, 2.0e6])
     magnetic_flux_density = np.array([0.0, 0.3, 0.0])
-    density = lorentz_force_density(current_density, magnetic_flux_density)
+    density = LorentzForceDensity(current_density, magnetic_flux_density)
     np.testing.assert_allclose(density, [-6.0e5, 0.0, 0.0])
     np.testing.assert_allclose(
         integrate_lorentz_force(current_density, magnetic_flux_density, 2.5e-6),
@@ -158,15 +158,15 @@ def test_maxwell_surface_force_and_torque_obey_resultant_moment_identity():
 def test_peak_phasor_force_and_stress_reduce_to_half_static_real_fields():
     current = np.array([[0.0, 0.0, 3.0]], dtype=complex)
     field = np.array([[0.0, 0.4, 0.0]], dtype=complex)
-    density_static = lorentz_force_density(current.real, field.real)
-    density_peak = time_average_lorentz_force_density(current, field, amplitude="peak")
-    density_rms = time_average_lorentz_force_density(current, field, amplitude="rms")
+    density_static = LorentzForceDensity(current.real, field.real)
+    density_peak = TimeAverageLorentzForceDensity(current, field, amplitude="peak")
+    density_rms = TimeAverageLorentzForceDensity(current, field, amplitude="rms")
     np.testing.assert_allclose(density_peak, 0.5 * density_static)
     np.testing.assert_allclose(density_rms, density_static)
 
     b = np.array([0.3, -0.2, 0.5], dtype=complex)
     np.testing.assert_allclose(
-        time_average_maxwell_stress_tensor_air(b, amplitude="peak"),
+        TimeAverageMaxwellStressTensorAir(b, amplitude="peak"),
         0.5 * maxwell_stress_tensor_air(b.real),
     )
     np.testing.assert_allclose(
@@ -265,7 +265,7 @@ def test_force_torque_result_records_frame_pivot_units_and_phasor_convention():
 @pytest.mark.parametrize(
     ("call", "message"),
     [
-        (lambda: lorentz_force_density([1.0, 0.0], [0.0, 0.0, 1.0]), "shape"),
+        (lambda: LorentzForceDensity([1.0, 0.0], [0.0, 0.0, 1.0]), "shape"),
         (lambda: maxwell_traction_air([0.0, 0.0, 1.0], [0.0, 0.0, 0.0]), "nonzero"),
         (
             lambda: integrate_lorentz_force(

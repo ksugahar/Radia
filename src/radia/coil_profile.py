@@ -9,7 +9,7 @@ in [0, 1]^2 that is AREA-PRESERVING: the Jacobian of (alpha, beta) ->
 (u, v) is constant and equals total_area(). This means:
 
     - filament k at (alpha_k, beta_k) has a consistent position across
-      profiles of different types when evaluated via sample_at();
+      profiles of different types when evaluated via SampleAt();
     - cell areas A(alpha, beta) are uniform, so a uniform (n_a x n_b)
       grid on [0, 1]^2 gives cells of equal area regardless of profile
       shape;
@@ -32,14 +32,14 @@ class Profile(ABC):
     parametrization.
 
     Subclasses MUST override:
-        sample_at(alpha, beta) -- local-frame (u, v)
+        SampleAt(alpha, beta) -- local-frame (u, v)
         total_area()           -- area of the profile
-        bounding_wh()          -- axis-aligned bounding (w, h)
+        BoundingWidthAndHeight()          -- axis-aligned bounding (w, h)
         _interpolate_same(other, t) -- same-type loft (may return NotImpl)
 
     Defaults provided for:
         sample(n_a, n_b)       -- uniform (n_a x n_b) grid on [0,1]^2
-                                  pushed through sample_at
+                                  pushed through SampleAt
         cell_wh(n_a, n_b)      -- isotropic (sqrt(A), sqrt(A)); subclasses
                                   can override for anisotropic cells
         interpolate(other, t)  -- same-type via _interpolate_same,
@@ -47,11 +47,11 @@ class Profile(ABC):
     """
 
     @abstractmethod
-    def sample_at(self, alpha, beta):
+    def SampleAt(self, alpha, beta):
         """(u, v) at normalized (alpha, beta) in [0,1]^2. Supports arrays."""
 
     @abstractmethod
-    def sample_perimeter(self, n):
+    def SamplePerimeter(self, n):
         """Return (u, v) arrays of length n, equally spaced by arc length
         along the outer boundary of the cross-section.
 
@@ -70,7 +70,7 @@ class Profile(ABC):
         """Total cross-section area."""
 
     @abstractmethod
-    def bounding_wh(self):
+    def BoundingWidthAndHeight(self):
         """(w, h) bounding box."""
 
     @abstractmethod
@@ -91,7 +91,7 @@ class Profile(ABC):
                                     indexing='ij')
         alphas = ((i_idx + 0.5) / n_a).ravel()
         betas = ((j_idx + 0.5) / n_b).ravel()
-        u, v = self.sample_at(alphas, betas)
+        u, v = self.SampleAt(alphas, betas)
         A = self.total_area() / (n_a * n_b)
         area = np.full(u.size, A)
         return u, v, area
@@ -128,14 +128,14 @@ class RectProfile(Profile):
         self.w = float(w)
         self.h = float(h)
 
-    def sample_at(self, alpha, beta):
+    def SampleAt(self, alpha, beta):
         alpha = np.asarray(alpha, dtype=float)
         beta = np.asarray(beta, dtype=float)
         u = (alpha - 0.5) * self.w
         v = (beta - 0.5) * self.h
         return u, v
 
-    def sample_perimeter(self, n):
+    def SamplePerimeter(self, n):
         n = int(n)
         if n < 1:
             raise ValueError(f"n_peri must be >= 1, got {n}")
@@ -162,7 +162,7 @@ class RectProfile(Profile):
     def total_area(self):
         return self.w * self.h
 
-    def bounding_wh(self):
+    def BoundingWidthAndHeight(self):
         return self.w, self.h
 
     def cell_wh(self, n_a, n_b):
@@ -197,14 +197,14 @@ class CircleProfile(Profile):
     def __init__(self, r):
         self.r = float(r)
 
-    def sample_at(self, alpha, beta):
+    def SampleAt(self, alpha, beta):
         alpha = np.asarray(alpha, dtype=float)
         beta = np.asarray(beta, dtype=float)
         r = self.r * np.sqrt(np.clip(alpha, 0.0, 1.0))
         theta = 2.0 * np.pi * beta
         return r * np.cos(theta), r * np.sin(theta)
 
-    def sample_perimeter(self, n):
+    def SamplePerimeter(self, n):
         n = int(n)
         if n < 1:
             raise ValueError(f"n_peri must be >= 1, got {n}")
@@ -214,7 +214,7 @@ class CircleProfile(Profile):
     def total_area(self):
         return np.pi * self.r * self.r
 
-    def bounding_wh(self):
+    def BoundingWidthAndHeight(self):
         return 2.0 * self.r, 2.0 * self.r
 
     def _interpolate_same(self, other, t):
@@ -248,7 +248,7 @@ class AnnularProfile(Profile):
                 f"AnnularProfile requires 0 <= r_in < r_out; got "
                 f"r_in={self.r_in}, r_out={self.r_out}")
 
-    def sample_at(self, alpha, beta):
+    def SampleAt(self, alpha, beta):
         alpha = np.asarray(alpha, dtype=float)
         beta = np.asarray(beta, dtype=float)
         rr2 = self.r_in * self.r_in \
@@ -258,7 +258,7 @@ class AnnularProfile(Profile):
         theta = 2.0 * np.pi * beta
         return r * np.cos(theta), r * np.sin(theta)
 
-    def sample_perimeter(self, n):
+    def SamplePerimeter(self, n):
         """Outer boundary only.  Inner boundary filaments are not placed;
         for hollow tubes where both surfaces carry skin current, use a
         larger n on the outer or switch to a volume-grid model."""
@@ -271,7 +271,7 @@ class AnnularProfile(Profile):
     def total_area(self):
         return np.pi * (self.r_out * self.r_out - self.r_in * self.r_in)
 
-    def bounding_wh(self):
+    def BoundingWidthAndHeight(self):
         return 2.0 * self.r_out, 2.0 * self.r_out
 
     def _interpolate_same(self, other, t):
@@ -381,7 +381,7 @@ class PolygonProfile(Profile):
         V1 = self.vertices[(idx + 1) % self.vertices.shape[0]]
         return V0 + t[..., None] * (V1 - V0)
 
-    def sample_at(self, alpha, beta):
+    def SampleAt(self, alpha, beta):
         alpha = np.asarray(alpha, dtype=float)
         beta = np.asarray(beta, dtype=float)
         B = self._boundary_point(beta)
@@ -391,7 +391,7 @@ class PolygonProfile(Profile):
         v = self.centroid[1] + s * (B[..., 1] - self.centroid[1])
         return u, v
 
-    def sample_perimeter(self, n):
+    def SamplePerimeter(self, n):
         n = int(n)
         if n < 1:
             raise ValueError(f"n_peri must be >= 1, got {n}")
@@ -402,7 +402,7 @@ class PolygonProfile(Profile):
     def total_area(self):
         return self._area
 
-    def bounding_wh(self):
+    def BoundingWidthAndHeight(self):
         umin, umax, vmin, vmax = self._bounds
         return umax - umin, vmax - vmin
 
@@ -427,7 +427,7 @@ class InterpolatedProfile(Profile):
     """Cross-type loft: linear interpolation between two profiles of
     potentially different types at path parameter t in [0, 1].
 
-    sample_at(alpha, beta) = (1-t)*a.sample_at(..) + t*b.sample_at(..)
+    SampleAt(alpha, beta) = (1-t)*a.SampleAt(..) + t*b.SampleAt(..)
 
     total_area(t) linearly blends. This is NOT in general area-preserving
     at intermediate t (the intermediate shape can have a slightly different
@@ -447,15 +447,15 @@ class InterpolatedProfile(Profile):
         self.b = b
         self.t = float(t)
 
-    def sample_at(self, alpha, beta):
-        ua, va = self.a.sample_at(alpha, beta)
-        ub, vb = self.b.sample_at(alpha, beta)
+    def SampleAt(self, alpha, beta):
+        ua, va = self.a.SampleAt(alpha, beta)
+        ub, vb = self.b.SampleAt(alpha, beta)
         t = self.t
         return (1.0 - t) * ua + t * ub, (1.0 - t) * va + t * vb
 
-    def sample_perimeter(self, n):
-        ua, va = self.a.sample_perimeter(n)
-        ub, vb = self.b.sample_perimeter(n)
+    def SamplePerimeter(self, n):
+        ua, va = self.a.SamplePerimeter(n)
+        ub, vb = self.b.SamplePerimeter(n)
         t = self.t
         return (1.0 - t) * ua + t * ub, (1.0 - t) * va + t * vb
 
@@ -463,9 +463,9 @@ class InterpolatedProfile(Profile):
         t = self.t
         return (1.0 - t) * self.a.total_area() + t * self.b.total_area()
 
-    def bounding_wh(self):
-        wa, ha = self.a.bounding_wh()
-        wb, hb = self.b.bounding_wh()
+    def BoundingWidthAndHeight(self):
+        wa, ha = self.a.BoundingWidthAndHeight()
+        wb, hb = self.b.BoundingWidthAndHeight()
         t = self.t
         return ((1.0 - t) * wa + t * wb, (1.0 - t) * ha + t * hb)
 

@@ -48,8 +48,8 @@ def coil_script(tmp_path_factory):
         f"sys.path.insert(0, r'{os.path.join(REPO, 'src', 'radia')}')\n"
         "from coil_builder import CoilBuilder\n"
         "def build_coil():\n"
-        "    return (CoilBuilder(current=2000).set_start([0.03, 0, 0])\n"
-        "            .set_cross_section(0.006, 0.006).add_arc(0.03, 360))\n"
+        "    return (CoilBuilder(current=2000).SetStart([0.03, 0, 0])\n"
+        "            .SetCrossSection(0.006, 0.006).AddArc(0.03, 360))\n"
     )
     return str(p)
 

@@ -38,9 +38,9 @@ def build_coil():
     current = CURRENT_DENSITY * width * height
     objects = []
     for z_center in (-4.5, 4.5):
-        builder = CoilBuilder(current).set_start((radius, 0.0, z_center)).set_cross_section(width, height)
+        builder = CoilBuilder(current).SetStart((radius, 0.0, z_center)).SetCrossSection(width, height)
         for _ in range(4):
-            builder.add_arc(radius, 90.0)
+            builder.AddArc(radius, 90.0)
         if not builder.is_closed:
             raise RuntimeError("CoilBuilder path did not close")
         objects.extend(builder.to_radia(arc_max_segment_length=0.5))

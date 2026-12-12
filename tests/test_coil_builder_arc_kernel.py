@@ -14,8 +14,8 @@ def test_builder_arc_matches_rigidly_transformed_kernel(angle, angles):
         frame = Rotation.from_euler('xyz', angles, degrees=True).as_matrix()
         center = np.array([.004, -.007, .009])
         radius, width, height, current = .02, .008, .012, 120.
-        builder = CoilBuilder(current).set_start(center+radius*frame[:,0], frame.T)
-        builder.set_cross_section(width, height).add_arc(radius, angle)
+        builder = CoilBuilder(current).SetStart(center+radius*frame[:,0], frame.T)
+        builder.SetCrossSection(width, height).AddArc(radius, angle)
         objects = builder.to_radia()
         source = radia.Compound(objects)
         phi = np.deg2rad(angle)
@@ -40,8 +40,8 @@ def test_builder_nearly_closed_arc_against_axis_primitive(direction, angles):
         frame = Rotation.from_euler('xyz', angles, degrees=True).as_matrix()
         center = np.array([.004,-.007,.009])
         phi = direction*(2*np.pi-1e-7)
-        builder = CoilBuilder(current).set_start(center+radius*frame[:,0], frame.T)
-        builder.set_cross_section(width,height).add_arc(radius,np.rad2deg(phi))
+        builder = CoilBuilder(current).SetStart(center+radius*frame[:,0], frame.T)
+        builder.SetCrossSection(width,height).AddArc(radius,np.rad2deg(phi))
         source = radia.Compound(builder.to_radia())
         ri, ro = radius-width/2, radius+width/2
         lo, hi = (0.,phi) if phi>0 else (2*np.pi+phi,2*np.pi)

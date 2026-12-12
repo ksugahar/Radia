@@ -1422,7 +1422,7 @@ class CoilBuilderHDivSource:
             if float(builder.gap) > tolerance:
                 raise ValueError(
                     f"CoilBuilder path {index} is open by {builder.gap:.6e} m")
-            segments, current = builder.to_wire_segments(n_arc=n_arc)
+            segments, current = builder.ToWireSegments(n_arc=n_arc)
             groups.append((np.asarray(segments, dtype=float), float(current)))
         return cls(tuple(groups))
 
@@ -1473,7 +1473,7 @@ class CoilBuilderHDivSource:
 
     def EvaluateMagneticField(self, points) -> np.ndarray:
         """Evaluate the source ``H`` field in A/m at one or many points."""
-        from .biot_savart import h_segments_batch
+        from .biot_savart import EvaluateSegmentMagneticFieldBatch
 
         raw = np.asarray(points, dtype=float)
         single = raw.shape == (3,)
@@ -1482,7 +1482,7 @@ class CoilBuilderHDivSource:
             raise ValueError("coil field points must be finite")
         field = np.zeros((len(values), 3), dtype=float)
         for segments, current in self.segment_groups:
-            field += h_segments_batch(segments, values, current=current)
+            field += EvaluateSegmentMagneticFieldBatch(segments, values, current=current)
         return field[0] if single else field
 
     def b_field(self, points) -> np.ndarray:
@@ -1525,9 +1525,9 @@ class CoilBuilderHDivSource:
 
     def CoefficientFunction(self):
         """Return the differentiable NGSolve source ``H`` field."""
-        from .biot_savart import h_segments_cf
+        from .biot_savart import BuildSegmentMagneticFieldCoefficientFunction
 
-        fields = [h_segments_cf(segments, current=current)
+        fields = [BuildSegmentMagneticFieldCoefficientFunction(segments, current=current)
                   for segments, current in self.segment_groups]
         while len(fields) > 1:
             fields = [

@@ -60,8 +60,8 @@ def test_accel_application_energy_matches_direct(tmp_path, order):
     coil.write_text(
         "from radia.coil_builder import CoilBuilder\n"
         "def build_coil():\n"
-        "    return (CoilBuilder(current=100).set_start([.03,-.05,0])\n"
-        "            .set_cross_section(.002,.002).add_straight(.1))\n",
+        "    return (CoilBuilder(current=100).SetStart([.03,-.05,0])\n"
+        "            .SetCrossSection(.002,.002).AddStraight(.1))\n",
         encoding="utf-8",
     )
     kwargs = dict(coil_script=str(coil), vol_file=str(vol), formulation="a",
@@ -100,8 +100,8 @@ def test_accel_cadless_flat_mesh_keeps_stored_order(tmp_path):
     coil.write_text(
         "from radia.coil_builder import CoilBuilder\n"
         "def build_coil():\n"
-        "    return (CoilBuilder(current=100).set_start([.03,-.05,0])\n"
-        "            .set_cross_section(.002,.002).add_straight(.1))\n",
+        "    return (CoilBuilder(current=100).SetStart([.03,-.05,0])\n"
+        "            .SetCrossSection(.002,.002).AddStraight(.1))\n",
         encoding="utf-8",
     )
     common = dict(coil_script=str(coil), formulation="a", fes_order=2,

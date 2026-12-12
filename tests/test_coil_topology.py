@@ -93,14 +93,14 @@ def test_detect_cap_open_multi_turn_3turncoil():
 
 
 # ---------------------------------------------------------------------------
-# extract_coil_topology
+# ExtractCoilTopology
 # ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_closed_full_torus():
-    from radia.coil_topology import extract_coil_topology
+    from radia.coil_topology import ExtractCoilTopology
     sld = _import("ih_closed_torus_coil.step", SAMPLES)
-    topo = extract_coil_topology(sld)
+    topo = ExtractCoilTopology(sld)
     assert topo.is_open is False
     assert topo.sweep_deg == 360.0
     assert topo.cap_a is None and topo.cap_b is None
@@ -108,9 +108,9 @@ def test_topology_closed_full_torus():
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_open_circular_355_sweep():
-    from radia.coil_topology import extract_coil_topology
+    from radia.coil_topology import ExtractCoilTopology
     sld = _import("ih_peec_inductance_coil.step", SAMPLES)
-    topo = extract_coil_topology(sld)
+    topo = ExtractCoilTopology(sld)
     assert topo.is_open is True
     # gap = 5 deg, sweep = 360 - 5 = 355
     assert abs(topo.sweep_deg - 355.0) < 1.0, (
@@ -119,18 +119,18 @@ def test_topology_open_circular_355_sweep():
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_open_rect_355_sweep():
-    from radia.coil_topology import extract_coil_topology
+    from radia.coil_topology import ExtractCoilTopology
     sld = _import("rect_torus_lofted_united.step", GOLDEN)
-    topo = extract_coil_topology(sld)
+    topo = ExtractCoilTopology(sld)
     assert topo.is_open is True
     assert abs(topo.sweep_deg - 355.0) < 1.0
 
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_topology_open_multi_turn():
-    from radia.coil_topology import extract_coil_topology
+    from radia.coil_topology import ExtractCoilTopology
     sld = _import("3turnCoil_work_coil_m.step", SAMPLES)
-    topo = extract_coil_topology(sld)
+    topo = ExtractCoilTopology(sld)
     assert topo.is_open is True
     # gap was reported as ~11 deg in the survey, so sweep ~ 349.
     # Multi-turn coils have a more complex axis; the *cap* sweep
@@ -139,15 +139,15 @@ def test_topology_open_multi_turn():
 
 
 # ---------------------------------------------------------------------------
-# generate_spine
+# GenerateSpine
 # ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(not _have_build123d(), reason="build123d unavailable")
 def test_spine_closed_full_360():
-    from radia.coil_topology import extract_coil_topology, generate_spine
+    from radia.coil_topology import ExtractCoilTopology, GenerateSpine
     sld = _import("ih_closed_torus_coil.step", SAMPLES)
-    topo = extract_coil_topology(sld)
-    spine = generate_spine(topo, 20)
+    topo = ExtractCoilTopology(sld)
+    spine = GenerateSpine(topo, 20)
     assert spine.shape == (20, 3)
     # First station angle ~ 0
     th0 = math.atan2(spine[0, 1], spine[0, 0])
@@ -161,10 +161,10 @@ def test_spine_closed_full_360():
 def test_spine_open_endpoints_match_caps():
     """For OPEN, the first and last spine stations should match the
     cap-face centroid angles (within numerical tolerance)."""
-    from radia.coil_topology import extract_coil_topology, generate_spine
+    from radia.coil_topology import ExtractCoilTopology, GenerateSpine
     sld = _import("rect_torus_lofted_united.step", GOLDEN)
-    topo = extract_coil_topology(sld)
-    spine = generate_spine(topo, 20)
+    topo = ExtractCoilTopology(sld)
+    spine = GenerateSpine(topo, 20)
     th0 = math.atan2(spine[0, 1], spine[0, 0])
     th_last = math.atan2(spine[-1, 1], spine[-1, 0])
     # First station = cap A angle (within 1 mdeg)
@@ -182,10 +182,10 @@ def test_spine_open_endpoints_match_caps():
 def test_spine_open_sweeps_long_arc_not_short():
     """The total angular span of the spine must be the LONG arc
     (~355 deg for a 5 deg gap), NOT the short gap arc (~5 deg)."""
-    from radia.coil_topology import extract_coil_topology, generate_spine
+    from radia.coil_topology import ExtractCoilTopology, GenerateSpine
     sld = _import("rect_torus_lofted_united.step", GOLDEN)
-    topo = extract_coil_topology(sld)
-    spine = generate_spine(topo, 20)
+    topo = ExtractCoilTopology(sld)
+    spine = GenerateSpine(topo, 20)
     # Sum of unsigned angular increments along spine
     total_deg = 0.0
     for i in range(len(spine) - 1):
@@ -209,11 +209,11 @@ def test_partial_arc_conductor_keeps_its_own_short_arc():
     solid, and the failure surfaced downstream as a spacing complaint
     about CAD "leads" that the fixture does not have.
     """
-    from radia.coil_topology import extract_coil_topology, generate_spine
+    from radia.coil_topology import ExtractCoilTopology, GenerateSpine
 
     sld = _import("beak_fin_curved.step",
                   os.path.join(ROOT, "tests", "coil_from_cad", "fixtures"))
-    topo = extract_coil_topology(sld)
+    topo = ExtractCoilTopology(sld)
 
     assert topo.is_open
     assert topo.sweep_deg == pytest.approx(120.0, abs=0.5)
@@ -221,7 +221,7 @@ def test_partial_arc_conductor_keeps_its_own_short_arc():
 
     # Every spine station must sit in the material, i.e. between the
     # cap angles the short way round.
-    spine = generate_spine(topo, 13)
+    spine = GenerateSpine(topo, 13)
     for point in spine:
         theta = math.atan2(point[1], point[0]) % (2 * math.pi)
         assert -1e-9 <= theta <= math.radians(120.0) + 1e-9, (

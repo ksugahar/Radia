@@ -41,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 
 # --------------------------------------------------------------------------
@@ -184,7 +184,7 @@ def chain_xy_to_3d(chain_xy, z=0.0, dedupe_tol=1.0e-9):
 
 def bz_at(path_3d, current, obs):
     segs = np.stack([path_3d[:-1], path_3d[1:]], axis=1)
-    H = h_segments_batch(segs, obs, current=current)
+    H = EvaluateSegmentMagneticFieldBatch(segs, obs, current=current)
     return MU0 * H[:, 2]
 
 
@@ -398,7 +398,7 @@ def run_peec_chain(path, I_w):
     step_path = str(HERE / "planar_uniform_coil.step")
     try:
         import build123d as b3d
-        from radia.coil_from_cad import export_step_with_labels
+        from radia.coil_from_cad import ExportStepWithLabels
         mm = 1000.0
         pmm = cpath * mm
         seg_lens = np.linalg.norm(np.diff(pmm, axis=0), axis=1)
@@ -417,7 +417,7 @@ def run_peec_chain(path, I_w):
                 solid.label = "coil"
             except Exception:
                 pass
-            export_step_with_labels([solid], step_path)
+            ExportStepWithLabels([solid], step_path)
             print(f"[4] CAD: round wire r={r_wire:.2f}mm swept along spiral -> "
                   f"{os.path.basename(step_path)} ({os.path.getsize(step_path)//1024} KB,"
                   f" vol={solid.volume:.0f} mm^3, {time.time()-t0:.1f}s)")

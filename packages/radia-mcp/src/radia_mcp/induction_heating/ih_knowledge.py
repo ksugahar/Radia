@@ -1923,7 +1923,7 @@ cancellation of J_s in the reduced-A weak form assumes
 **Symptoms**: L ~ 10x too high (W_mag blown up by Kelvin curl error).
 H_t ~ 20x too small (Robin RHS `-robin*A_s` drives A_r to cancel A_s on SIBC).
 
-Even computing B_s directly via `h_segments_batch` at vertices (avoiding
+Even computing B_s directly via `EvaluateSegmentMagneticFieldBatch` at vertices (avoiding
 curl of projected A_s) did not fix H_t — the Robin surface term structure
 itself drives A_total -> 0 on SIBC when A_s is weaker than the volume-current
 reference.

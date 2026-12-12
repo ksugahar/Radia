@@ -47,7 +47,7 @@ print("-" * 80)
 
 
 # Rectangular magnet with significant field
-magnet = radia.magnet_box(
+magnet = radia.MagnetBox(
 	[0, 0, 0],           # Center (m)
 	[0.04, 0.04, 0.06],  # Dimensions (m)
 	[0, 0, 1.2]          # Magnetization (T)

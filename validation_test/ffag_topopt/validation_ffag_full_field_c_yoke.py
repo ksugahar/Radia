@@ -197,10 +197,10 @@ def _coil_pair(args):
 
     def loop(z):
         return (CoilBuilder(current=args.coil_current_a)
-                .set_start([args.coil_radius_m, 0.0, z])
-                .set_cross_section(
+                .SetStart([args.coil_radius_m, 0.0, z])
+                .SetCrossSection(
                     args.coil_radial_size_m, args.coil_axial_size_m)
-                .add_arc(radius=args.coil_radius_m, arc_angle=360.0))
+                .AddArc(radius=args.coil_radius_m, arc_angle=360.0))
 
     return (loop(args.coil_z_m), loop(-args.coil_z_m))
 
@@ -400,7 +400,7 @@ def run(args):
         OptimizeHDivMMMMagnetFromTransferMatrices,
         StaticMagnetTransferComponentEntries,
     )
-    from radia.coil_builder import audit_coil_yoke_clearance
+    from radia.coil_builder import AuditCoilYokeClearance
     from radia.ffag_topopt import (
         FFAGFixedOrbitHDivMMMTopologyResult,
         FFAGFixedOrbitMapTrial,
@@ -422,7 +422,7 @@ def run(args):
     geometry_order = int(mesh.GetCurveOrder())
     fes = ng.HDiv(mesh, order=args.hdiv_order, discontinuous=True)
     coils = _coil_pair(args)
-    clearance = audit_coil_yoke_clearance(
+    clearance = AuditCoilYokeClearance(
         coils, args.yoke_step.resolve(),
         minimum_clearance=args.minimum_coil_yoke_clearance_m)
     if not clearance["passed"]:

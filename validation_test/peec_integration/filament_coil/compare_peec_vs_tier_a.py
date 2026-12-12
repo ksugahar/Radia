@@ -5,7 +5,7 @@ Phase 1b validation: full filament-PEEC (R + jwM with full mutual coupling
 solved via MNA) as AC truth versus the Tier A analytical filament model.
 
 Both methods use the SAME filament discretization from
-CoilBuilder.to_filaments(nw, nh, ...). The only difference is how per-
+CoilBuilder.ToFilaments(nw, nh, ...). The only difference is how per-
 filament currents are assigned:
 
   Tier A (analytical): I_k = I_total * w_k / sum(w_j),
@@ -61,12 +61,12 @@ def build_racetrack():
     """Same geometry as smoke_racetrack_tier_a.py."""
     mm = 1e-3
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * mm, height=5 * mm)
-            .add_straight(length=40 * mm)
-            .add_arc(radius=15 * mm, arc_angle=180)
-            .add_straight(length=40 * mm)
-            .add_arc(radius=15 * mm, arc_angle=180))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * mm, height=5 * mm)
+            .AddStraight(length=40 * mm)
+            .AddArc(radius=15 * mm, arc_angle=180)
+            .AddStraight(length=40 * mm)
+            .AddArc(radius=15 * mm, arc_angle=180))
     return coil
 
 
@@ -92,7 +92,7 @@ def compare(nw, nh, frequency, sigma, n_arc, label):
     I_total = coil.current
 
     # Tier A
-    paths, I_tier_a = coil.to_filaments(nw=nw, nh=nh, frequency=frequency,
+    paths, I_tier_a = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                         sigma=sigma, n_arc=n_arc)
     info = coil._last_filament_info
     dw = info['w'] / nw

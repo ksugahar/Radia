@@ -208,12 +208,12 @@ def test_ngsolve_hdiv_linear_form_shape_tangent_includes_spatial_kernel_motion()
 def test_finite_filament_hdiv_load_shape_tangent_matches_rebuild():
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
-    from radia.biot_savart import h_segments_cf
+    from radia.biot_savart import BuildSegmentMagneticFieldCoefficientFunction
     mesh=MakeStructured3DMesh(hexes=False,nx=1,ny=1,nz=1)
     fes=ng.HDiv(mesh,order=1);space=ng.VectorH1(mesh,order=1)
     velocity=ng.GridFunction(space)
     velocity.Set(ng.CF((.04*ng.x-.01*ng.y,.02*ng.y,-.03*ng.z)))
-    coefficient=h_segments_cf([
+    coefficient=BuildSegmentMagneticFieldCoefficientFunction([
         ((-0.3,-0.2,1.4),(1.2,-0.2,1.4)),
         ((1.2,-0.2,1.4),(1.2,1.3,1.4)),
     ],current=1200.0)

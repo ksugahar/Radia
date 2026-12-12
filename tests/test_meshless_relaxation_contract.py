@@ -13,7 +13,7 @@ def test_meshless_relaxation_rejected_in_favor_of_hdiv_vim(radia_clean):
     elements = []
     for i in range(10):
         for j in range(10):
-            magnet = rad.magnet_box(
+            magnet = rad.MagnetBox(
                 [-0.050 + i * 0.010, -0.050 + j * 0.010, 0],
                 [0.008, 0.008, 0.010],
                 [0, 0, 0],

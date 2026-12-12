@@ -10,7 +10,7 @@ Problem setup:
     - Air surrounding both
 
 Method:
-    1. Radia computes H_s from the permanent magnet (analytical for magnet_box)
+    1. Radia computes H_s from the permanent magnet (analytical for MagnetBox)
     2. NGSolve solves for the correction potential phi that accounts
        for the iron magnetization (FEM)
     3. Total field: H = H_s - grad(phi), B = mu * H
@@ -35,7 +35,7 @@ def build_radia_magnet():
     center = [0, 0, 0]
     size = [0.01, 0.01, 0.01]
     magnetization = [0, 0, 954930]  # A/m, z-directed
-    mag = radia.magnet_box(center, size, magnetization)
+    mag = radia.MagnetBox(center, size, magnetization)
 
     return mag
 

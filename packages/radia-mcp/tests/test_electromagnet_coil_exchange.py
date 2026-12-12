@@ -30,7 +30,7 @@ def _contract() -> dict:
         "coils": [
             {
                 "name": "main_winding",
-                "kind": "rounded_rectangle_racetrack",
+                "kind": "RoundedRectangleRacetrack",
                 "corner_centerline_radius_m": 0.012,
                 "straight_x_m": 0.08,
                 "straight_y_m": 0.12,
@@ -65,7 +65,7 @@ def test_shared_contract_builds_closed_coilbuilder_and_modelir_fragment():
     assert len(identity["segments"]) == 8
     assert identity["ampere_turns_A"] == 2000.0
     coil = _contract()["coils"][0]
-    native = CoilBuilder.rounded_rectangle_racetrack(
+    native = CoilBuilder.RoundedRectangleRacetrack(
         coil["current_A"],
         corner_centerline_radius=coil["corner_centerline_radius_m"],
         straight_x=coil["straight_x_m"],
@@ -74,7 +74,7 @@ def test_shared_contract_builds_closed_coilbuilder_and_modelir_fragment():
         height=coil["cross_section_height_m"],
         centre=coil["centre_m"],
         orientation=coil["orientation_rows"],
-    ).to_identity_manifest(turns=coil["turns"], region_label=coil["region_label"])
+    ).ToIdentityManifest(turns=coil["turns"], region_label=coil["region_label"])
     assert identity == native
     fragment = result["modelir_fragment"]
     assert fragment["geometry"]["bodies"][0]["name"] == "upper_pole"

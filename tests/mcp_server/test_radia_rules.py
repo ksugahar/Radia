@@ -58,7 +58,7 @@ class TestMissingUtiDelAll:
         code = (
             'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    pm = radia.MagnetBox([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
         )
         code += '    radia.UtiDelAll()\n'
         findings = _run(check_manual_registry_cleanup, code)
@@ -69,7 +69,7 @@ class TestMissingUtiDelAll:
         code = (
             'import radia\n'
             'if __name__ == "__main__":\n'
-            '    pm = radia.magnet_box([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
+            '    pm = radia.MagnetBox([0,0,0], [0.1,0.1,0.1], [0,0,1])\n'
         )
         assert _run(check_manual_registry_cleanup, code) == []
 

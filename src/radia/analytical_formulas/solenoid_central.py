@@ -68,7 +68,7 @@ import numpy as np
 MU_0 = 4.0e-7 * math.pi
 
 
-def fabri_F(alpha: float, beta: float) -> float:
+def ComputeFabriFormFactor(alpha: float, beta: float) -> float:
     """Fabri form factor ``F(alpha, beta)`` (eq 27).
 
     Parameters
@@ -88,7 +88,7 @@ def fabri_F(alpha: float, beta: float) -> float:
     )
 
 
-def central_field(a1: float, a2: float, b: float, J: float) -> float:
+def CentralField(a1: float, a2: float, b: float, J: float) -> float:
     """``B_z`` at the centre of a rectangular-section solenoid (eq 26).
 
     Parameters
@@ -109,7 +109,7 @@ def central_field(a1: float, a2: float, b: float, J: float) -> float:
         raise ValueError(
             f"require 0 < a_1 <= a_2 and b > 0, got a_1={a1}, a_2={a2}, b={b}"
         )
-    return MU_0 * a1 * J * fabri_F(a2 / a1, b / a1)
+    return MU_0 * a1 * J * ComputeFabriFormFactor(a2 / a1, b / a1)
 
 
 def axial_field(z, a1: float, a2: float, b: float, J: float) -> np.ndarray:
@@ -123,7 +123,7 @@ def axial_field(z, a1: float, a2: float, b: float, J: float) -> np.ndarray:
     z : float or array_like
         Axial position [m]; ``z = 0`` is the geometric centre.
     a1, a2, b, J
-        Geometry and current density as in :func:`central_field`.
+        Geometry and current density as in :func:`CentralField`.
 
     Returns
     -------

@@ -17,7 +17,7 @@ work, this reuse halves (asymptotically) the function-evaluation cost
 relative to GL-only refinement.
 
 The integrand evaluations are cached in a dict keyed by node index, so
-calling :func:`adaptive_integrate` with a slow integrand still pays
+calling :func:`AdaptiveIntegrate` with a slow integrand still pays
 the function cost only once per node.
 
 Tables here cover ``n = 0..5`` (1, 3, 7, 15, 31, 63 points), which is
@@ -137,7 +137,7 @@ def _nodes_weights(n: int) -> tuple[np.ndarray, np.ndarray]:
     return x, w_full
 
 
-def patterson_nodes_weights(n: int) -> tuple[np.ndarray, np.ndarray]:
+def PattersonNodesWeights(n: int) -> tuple[np.ndarray, np.ndarray]:
     """``(nodes, weights)`` of the Gauss-Patterson rule of order ``n``
     on ``[-1, 1]``.
 
@@ -147,7 +147,7 @@ def patterson_nodes_weights(n: int) -> tuple[np.ndarray, np.ndarray]:
     return _nodes_weights(n)
 
 
-def adaptive_integrate(
+def AdaptiveIntegrate(
     f: Callable[[float], float],
     a: float,
     b: float,

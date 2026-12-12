@@ -81,9 +81,9 @@ def build_team28_coils(coil_current_A=REFERENCE_COIL_CURRENT_A):
         ampere_turns = spec["direction"] * spec["turns"] * current
         builder = (
             CoilBuilder(current=ampere_turns)
-            .set_start([radius, 0.0, -0.5 * height])
-            .set_cross_section(spec["radial_width_m"], height)
-            .add_arc(radius=radius, arc_angle=360.0)
+            .SetStart([radius, 0.0, -0.5 * height])
+            .SetCrossSection(spec["radial_width_m"], height)
+            .AddArc(radius=radius, arc_angle=360.0)
         )
         builders.append(builder)
     return tuple(builders)

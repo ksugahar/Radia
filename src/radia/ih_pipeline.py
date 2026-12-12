@@ -111,7 +111,7 @@ class IHWorkpieceContext:
             I_total = coil.current
 
         t0 = time.perf_counter()
-        paths, _ = coil.to_filaments(nw=nw, nh=nh,
+        paths, _ = coil.ToFilaments(nw=nw, nh=nh,
                                      frequency=self.frequency,
                                      sigma=sigma_coil)
         cell_wh = coil._last_filament_info['cell_wh']

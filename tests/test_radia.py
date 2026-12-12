@@ -67,7 +67,7 @@ def test_basic_geometry():
 	print("=" * 60)
 	# Create a simple rectangular block with magnetization
 	magnetization = [0, 0, 1000]  # 1000 A/m in z-direction
-	block = radia.magnet_box([0, 0, 0], [10, 10, 10], magnetization)
+	block = radia.MagnetBox([0, 0, 0], [10, 10, 10], magnetization)
 	print(f"[OK] SUCCESS: Created rectangular block")
 	print(f"  Block ID: {block}")
 	assert isinstance(block, radia.Object)
@@ -87,7 +87,7 @@ def test_material():
 	assert isinstance(mat, radia.Material)
 
 	# Create object and apply material
-	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
+	block = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 0])
 	block.mat = mat
 	print(f"[OK] SUCCESS: Applied material to object")
 
@@ -99,7 +99,7 @@ def test_field_calculation():
 	print("Test 5: Magnetic Field Calculation")
 	print("=" * 60)
 	# Create a simple magnet
-	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1000])
+	block = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1000])
 
 	# Calculate field at a point
 	point = [0, 0, 20]  # 20mm above the magnet
@@ -121,7 +121,7 @@ def test_meshless_soft_iron_solve_rejected():
 	print("=" * 60)
 	# Create a simple magnetic system
 	try:
-		block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
+		block = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 0])
 		mat = radia.NonlinearMaterial(formula=[[1596.3, 1.1488], [133.11, 0.4268], [18.713, 0.4759]])
 		block.mat = mat
 
@@ -142,7 +142,7 @@ def test_transformation():
 	print("Test 7: Geometric Transformation")
 	print("=" * 60)
 	# Create object
-	block = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 0])
+	block = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 0])
 
 	# Create translation transformation
 	trans = radia.Translation([10, 0, 0])

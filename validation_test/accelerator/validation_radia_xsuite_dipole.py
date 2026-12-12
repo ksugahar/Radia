@@ -64,7 +64,7 @@ def _run(fieldmap, n_steps: int):
 
 
 def main() -> int:
-    magnet = radia.magnet_box(
+    magnet = radia.MagnetBox(
         center=[0.0, 0.0, 0.0],
         dimensions=[0.04, 0.04, 0.08],
         magnetization=[0.0, 9.5e5, 0.0],

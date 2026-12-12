@@ -49,13 +49,13 @@ Group D -- Part 6 / 8 / 9 extensions (eddy / AC / numerics / averaging)
 
 | Module | Purpose | PDF reference |
 |--------|---------|---------------|
-| plate_eddy.plate_eddy_dissipation | Total Joule dissipation in thin-plate eddy current (numerical integration of analytic J series) | Part 6 §3 |
+| plate_eddy.PlateEddyDissipation | Total Joule dissipation in thin-plate eddy current (numerical integration of analytic J series) | Part 6 §3 |
 | shielding.shielding_factor_*_thin_ac | Frequency-dependent thin-shell AC shielding factor (complex S, sphere/cylinder) | Part 8 §2, eq 4-5 |
-| shielding.spherical_shell_internal_field | All four uniform fields (interior, shell wall, M, image dipole) of magnetic spherical shell | Part 6 §2, eq 5 |
+| shielding.SphericalShellInternalField | All four uniform fields (interior, shell wall, M, image dipole) of magnetic spherical shell | Part 6 §2, eq 5 |
 | conductor_impedance | Skin depth, planar surface impedance Z_s=(1+j)/(sigma delta), full Bessel cylindrical-conductor AC impedance | Part 6 §4-§5 |
 | adaptive_quadrature | Gauss-Patterson nested rules n=0..3 + adaptive integrate with node-reuse caching | Part 9 §2, Table 1 |
-| cuboid_average_field.average_B_in_box, average_demag_tensor | Spatial average of B over a target box from uniform M source box. Closed-form 64-corner C++ kernel (G1/G2 antiderivatives, sympy-derived in-house, ~40 us/call, 817x faster than Gauss-Legendre); method="numerical" fallback kept for cross-checks. v4.22.0+. | Part 6 §7 |
-| induction_heating.cylinder_axial_eddy_loss (+ small_ka, thin_skin asymptotes) | Time-averaged Joule loss per unit length of a conductive cylinder inside a long axial-current solenoid (canonical induction-furnace workpiece). Closed-form via Kelvin functions ber/bei. Two limits: small-ka (Faraday eddy P=πσω²μ²H₀²a⁴/16) and thin-skin (P=πa·H₀²·Re(Z_s)). Validated in-house; replaces aborted Stafl 1967 §4.4 OCR transcription. v4.23.0+. | Smythe §11.07, Landau-Lifshitz §59, Jackson §5.18 |
+| cuboid_average_field.AverageFluxDensityInBox, AverageDemagnetizingTensor | Spatial average of B over a target box from uniform M source box. Closed-form 64-corner C++ kernel (G1/G2 antiderivatives, sympy-derived in-house, ~40 us/call, 817x faster than Gauss-Legendre); method="numerical" fallback kept for cross-checks. v4.22.0+. | Part 6 §7 |
+| induction_heating.CylinderAxialEddyLoss (+ small_ka, thin_skin asymptotes) | Time-averaged Joule loss per unit length of a conductive cylinder inside a long axial-current solenoid (canonical induction-furnace workpiece). Closed-form via Kelvin functions ber/bei. Two limits: small-ka (Faraday eddy P=πσω²μ²H₀²a⁴/16) and thin-skin (P=πa·H₀²·Re(Z_s)). Validated in-house; replaces aborted Stafl 1967 §4.4 OCR transcription. v4.23.0+. | Smythe §11.07, Landau-Lifshitz §59, Jackson §5.18 |
 
 ## Conventions
 
@@ -71,24 +71,24 @@ Group D -- Part 6 / 8 / 9 extensions (eddy / AC / numerics / averaging)
 ```python
 from radia.analytical_formulas import (
     # ellipsoid
-    demag_factor_rotational, ellipsoid_internal_field, ellipsoid_torque,
+    DemagnetizingFactorRotational, EllipsoidInternalField, EllipsoidTorque,
     # ac vector locus
-    ac_locus_axes, ac_locus_axes_batch,
+    AlternatingCurrentLocusAxes, AlternatingCurrentLocusAxesBatch,
     # shielding
-    shielding_factor_cylinder, shielding_factor_sphere,
+    ShieldingFactorCylinder, ShieldingFactorSphere,
     # 2D rectangular bar
-    rect_magnet_2d_A, rect_magnet_2d_B,
+    RectangularMagnetTwoDimensionalVectorPotential, RectangularMagnetTwoDimensionalFluxDensity,
     # thin-plate eddy
-    plate_eddy_T, plate_eddy_J,
+    ComputePlateEddyCurrentVectorPotential, PlateEddyCurrentDensity,
     # solenoid central + axial
-    fabri_F, solenoid_central_field, solenoid_axial_field,
+    ComputeFabriFormFactor, SolenoidCentralField, SolenoidAxialField,
     # three-phase line
-    triangle_far_field_amplitude, planar_far_field_amplitude,
-    helical_far_field_amplitude, field_xy, vector_potential_z,
+    TriangleFarFieldAmplitude, PlanarFarFieldAmplitude,
+    HelicalFarFieldAmplitude, FieldXYPlane, VectorPotentialZ,
     # elliptic integrals
-    K_hastings_4, E_hastings_4,
+    ComputeFirstKindEllipticIntegralHastingsP4, ComputeSecondKindEllipticIntegralHastingsP4,
     # quadrature
-    gauss_legendre_integrate, gauss_legendre_integrate_2d,
+    GaussLegendreIntegrate, GaussLegendreIntegrateTwoDimensional,
 )
 ```
 """
@@ -106,9 +106,9 @@ Geometry: semi-axes ``(a, a, c)``, polar (symmetry) axis ``c``.
 ## Polar demag factor (PDF eq 39-41)
 
 ```python
-N_z = demag_factor_prolate(c, a)   # for c >= a
-N_z = demag_factor_oblate(c, a)    # for c <= a
-N_x, N_y, N_z = demag_factor_rotational(c, a)
+N_z = DemagnetizingFactorProlate(c, a)   # for c >= a
+N_z = DemagnetizingFactorOblate(c, a)    # for c <= a
+N_x, N_y, N_z = DemagnetizingFactorRotational(c, a)
 # N_x + N_y + N_z = 1, exactly
 ```
 
@@ -135,14 +135,14 @@ Reference values, validated against Osborn 1945 to 1e-13:
 ## Internal field in a uniform external field (eq 38)
 
 ```python
-H_in = ellipsoid_internal_field(H_0, chi_r, N)
+H_in = EllipsoidInternalField(H_0, chi_r, N)
 # H_in = H_0 / (1 + chi_r * N)
 ```
 
 ## Torque on a tilted ellipsoid (eq 44)
 
 ```python
-T_z = ellipsoid_torque(H_0, alpha, chi_r, a, c)
+T_z = EllipsoidTorque(H_0, alpha, chi_r, a, c)
 ```
 
 * ``T_z < 0`` is restoring (prolate aligns with field).
@@ -172,8 +172,8 @@ ellipse. Closed form (PDF eq 37):
     |B|_min = sqrt((s2 - |z2|) / 2)
 
 ```python
-B_max, B_min = ac_locus_axes(B)                 # B shape (3,)
-B_max, B_min = ac_locus_axes_batch(B_grid)      # B shape (..., 3)
+B_max, B_min = AlternatingCurrentLocusAxes(B)                 # B shape (3,)
+B_max, B_min = AlternatingCurrentLocusAxesBatch(B_grid)      # B shape (..., 3)
 ```
 
 ## Special cases
@@ -199,8 +199,8 @@ _SHIELDING = """
 Shielding factor ``S = |H_inside| / |H_applied|`` (small = good shield).
 
 ```python
-S_cyl = shielding_factor_cylinder(a, b, mu_r)   # eq 23
-S_sph = shielding_factor_sphere(a, b, mu_r)     # eq 24
+S_cyl = ShieldingFactorCylinder(a, b, mu_r)   # eq 23
+S_sph = ShieldingFactorSphere(a, b, mu_r)     # eq 24
 ```
 
 * a = inner radius, b = outer radius.
@@ -232,8 +232,8 @@ Cross-section ``2a x 2b``, infinitely long in z, uniform 2D
 magnetisation ``M = (M_x, M_y)`` in A/m.
 
 ```python
-A_z = rect_magnet_2d_A(point, a, b, M=(Mx, My))
-B   = rect_magnet_2d_B(point, a, b, M=(Mx, My))   # shape (..., 2)
+A_z = RectangularMagnetTwoDimensionalVectorPotential(point, a, b, M=(Mx, My))
+B   = RectangularMagnetTwoDimensionalFluxDensity(point, a, b, M=(Mx, My))   # shape (..., 2)
 ```
 
 The returned ``A_z`` is in T m, ``B`` in Tesla.
@@ -268,8 +268,8 @@ Then the in-plane current is divergence-free and is the curl of a
 single z-component vector potential ``T_z`` (PDF eq 26-27):
 
 ```python
-T = plate_eddy_T(point, a, b, sigma, Bdot, n_terms=200)   # A/m
-J = plate_eddy_J(point, a, b, sigma, Bdot, n_terms=200)   # (..., 2) A/m**2
+T = ComputePlateEddyCurrentVectorPotential(point, a, b, sigma, Bdot, n_terms=200)   # A/m
+J = PlateEddyCurrentDensity(point, a, b, sigma, Bdot, n_terms=200)   # (..., 2) A/m**2
 ```
 
 * T_z = 0 on x = +-a exactly (cos((2n+1) pi/2) = 0).
@@ -294,9 +294,9 @@ Geometry: inner radius ``a_1``, outer radius ``a_2``, half-length ``b``,
 azimuthal current density ``J``.
 
 ```python
-F   = fabri_F(alpha, beta)                           # alpha = a2/a1, beta = b/a1
-B_0 = solenoid_central_field(a1, a2, b, J)           # B_z(0, 0)
-B_z = solenoid_axial_field(z, a1, a2, b, J)          # B_z(0, z), closed form
+F   = ComputeFabriFormFactor(alpha, beta)                           # alpha = a2/a1, beta = b/a1
+B_0 = SolenoidCentralField(a1, a2, b, J)           # B_z(0, 0)
+B_z = SolenoidAxialField(z, a1, a2, b, J)          # B_z(0, z), closed form
 ```
 
 ## Limits
@@ -309,7 +309,7 @@ B_z = solenoid_axial_field(z, a1, a2, b, J)          # B_z(0, z), closed form
 * Quick design estimates for finite solenoids before running 3D Radia.
 * Cross-validate a 3D coil-builder geometry: the on-axis field
   produced by a stacked set of ``radia.analytical_magnet.CurrentLoop``
-  rings must converge to ``solenoid_axial_field`` at midpoint-rule
+  rings must converge to ``SolenoidAxialField`` at midpoint-rule
   ``O(h**2)`` rate (verified in
   the cross_validation_solenoid_currentloop section of ``docs/analytical_formulas/analytical_formulas.ipynb``;
   4x error reduction per grid halving).
@@ -326,14 +326,14 @@ pass ``I_peak = sqrt(2) I_rms``.
 ## Direct evaluator (any geometry)
 
 ```python
-A_z = vector_potential_z(positions, currents, observation)
-B   = field_xy(positions, currents, observation)   # (..., 2)
+A_z = VectorPotentialZ(positions, currents, observation)
+B   = FieldXYPlane(positions, currents, observation)   # (..., 2)
 ```
 
 * ``positions``: shape ``(n_lines, 2)`` Cartesian (x, y).
 * ``currents``: shape ``(n_lines,)`` complex phasors.
 * Use this for arbitrary line configurations, then post-process via
-  :func:`ac_locus_axes` to get ``|B|_max, |B|_min``.
+  :func:`AlternatingCurrentLocusAxes` to get ``|B|_max, |B|_min``.
 
 ## Far-field amplitudes (specific arrangements)
 
@@ -344,19 +344,19 @@ B   = field_xy(positions, currents, observation)   # (..., 2)
 | helical (a << p << r)          | a, p | (3 pi mu_0 a I_peak / (4 sqrt(p r))) exp(-2 pi r / p) | rotating |
 
 ```python
-B_tri = triangle_far_field_amplitude(r, I_peak, a)
-B_pln = planar_far_field_amplitude(r, I_peak, d)
-B_hel = helical_far_field_amplitude(r, I_peak, a, p)
+B_tri = TriangleFarFieldAmplitude(r, I_peak, a)
+B_pln = PlanarFarFieldAmplitude(r, I_peak, d)
+B_hel = HelicalFarFieldAmplitude(r, I_peak, a, p)
 ```
 
 ## Hexagon caveat
 
 The 1/r**3 hexagon asymptote in PDF eq 44 requires a SPECIFIC
 phase-on-vertex assignment. The simple builder pair
-``hexagon_positions + balanced_six_phase_currents`` is two
+``HexagonPositions + BalancedSixPhaseCurrents`` is two
 anti-phase 3-phase sets at opposite vertices, which gives a
 1/r**2 dipole-dominant far-field (not 1/r**3).  The 1/r**3
-formula is intentionally not exposed; use ``field_xy`` with the
+formula is intentionally not exposed; use ``FieldXYPlane`` with the
 arrangement appropriate to your problem.
 
 ## Use it for
@@ -380,9 +380,9 @@ first and second kind (PDF eq 13 + Tables 1-2):
     E(k) ~ sum (c_i + d_i ln(1/x)) x**i
 
 ```python
-K = K_hastings_2(k)   # < 4e-5 absolute
-K = K_hastings_4(k)   # < 2e-8 absolute
-E = E_hastings_2(k), E_hastings_4(k)
+K = ComputeFirstKindEllipticIntegralHastingsP2(k)   # < 4e-5 absolute
+K = ComputeFirstKindEllipticIntegralHastingsP4(k)   # < 2e-8 absolute
+E = ComputeSecondKindEllipticIntegralHastingsP2(k), ComputeSecondKindEllipticIntegralHastingsP4(k)
 ```
 
 For machine-precision values, use ``scipy.special.ellipk(k**2)`` (note
@@ -391,7 +391,7 @@ here as a documented reference and a no-scipy fallback.
 
 ## Use it for
 
-* Closed-form ring-current field via :func:`fabri_F` etc., when full
+* Closed-form ring-current field via :func:`ComputeFabriFormFactor` etc., when full
   scipy is unavailable.
 * Reference for verifying a custom K(k)/E(k) implementation.
 """
@@ -401,9 +401,9 @@ _GAUSS_LEGENDRE = """
 # gauss_legendre — Gauss-Legendre quadrature up to n=24
 
 ```python
-x, w = gauss_legendre_nodes_weights(n)        # 1 <= n <= 24
-val = gauss_legendre_integrate(f, a, b, n=16)
-val = gauss_legendre_integrate_2d(f, a, b, c, d, nx=16, ny=16)
+x, w = GaussLegendreNodesWeights(n)        # 1 <= n <= 24
+val = GaussLegendreIntegrate(f, a, b, n=16)
+val = GaussLegendreIntegrateTwoDimensional(f, a, b, c, d, nx=16, ny=16)
 ```
 
 * Nodes and weights computed via ``numpy.polynomial.legendre.leggauss``
@@ -431,33 +431,33 @@ practical mapping from "what kind of analysis am I running" to
 
 * Compare ``M`` inside the ellipsoid to
   ``H_in = H_0 / (1 + chi_r * N_z)`` from
-  :func:`ellipsoid_internal_field`.
-* For the torque, compare to :func:`ellipsoid_torque`.
+  :func:`EllipsoidInternalField`.
+* For the torque, compare to :func:`EllipsoidTorque`.
 
 ## "I solved an AC eddy current problem and want peak |B|"
 
 * Take the complex phasor ``B = (Bx, By, Bz)`` at the point of interest
-  and call :func:`ac_locus_axes` -> ``B_max, B_min``.
+  and call :func:`AlternatingCurrentLocusAxes` -> ``B_max, B_min``.
 * Use ``B_max`` for hysteresis loss; ``B_max == B_min`` indicates
   circular polarisation.
 
 ## "I solved a magnetic shield in 3D and want to confirm S"
 
 * Compare the interior |H| / |H_applied| to
-  :func:`shielding_factor_cylinder` or :func:`shielding_factor_sphere`.
+  :func:`ShieldingFactorCylinder` or :func:`ShieldingFactorSphere`.
 
 ## "I solved a 2D infinite rectangular permanent magnet"
 
-* Compare the field to :func:`rect_magnet_2d_B` (analytical exact).
+* Compare the field to :func:`RectangularMagnetTwoDimensionalFluxDensity` (analytical exact).
 
 ## "I solved a thin-plate eddy current problem"
 
-* Compare J(x, y, t = 0) to :func:`plate_eddy_J` and the streamlines
-  to :func:`plate_eddy_T` contours.
+* Compare J(x, y, t = 0) to :func:`PlateEddyCurrentDensity` and the streamlines
+  to :func:`ComputePlateEddyCurrentVectorPotential` contours.
 
 ## "I built a 3D solenoid coil model"
 
-* Compare on-axis B_z to :func:`solenoid_axial_field`.
+* Compare on-axis B_z to :func:`SolenoidAxialField`.
 * Sample reference, ``a_1 = 50 mm, a_2 = 100 mm, b = 100 mm,
   J = 1e7 A/m**2``: ``B_0 = 0.502858 T`` (within 1e-5 of a 20 x 80
   CurrentLoop stack).
@@ -465,18 +465,18 @@ practical mapping from "what kind of analysis am I running" to
 ## "I have a 3-phase line and want field at a sensitive point"
 
 * If the conductor cross-section is small relative to ``r``, use
-  :func:`triangle_far_field_amplitude` or
-  :func:`planar_far_field_amplitude` (1/r**2 decay).
-* For arbitrary positions / phasors, use :func:`field_xy` and
-  :func:`ac_locus_axes`.
+  :func:`TriangleFarFieldAmplitude` or
+  :func:`PlanarFarFieldAmplitude` (1/r**2 decay).
+* For arbitrary positions / phasors, use :func:`FieldXYPlane` and
+  :func:`AlternatingCurrentLocusAxes`.
 
 ## "I want to compute K(k), E(k) without scipy"
 
-* Use :func:`K_hastings_4`, :func:`E_hastings_4` (~1e-8 absolute).
+* Use :func:`ComputeFirstKindEllipticIntegralHastingsP4`, :func:`ComputeSecondKindEllipticIntegralHastingsP4` (~1e-8 absolute).
 
 ## "I need quadrature in pure Python without scipy.integrate"
 
-* Use :func:`gauss_legendre_integrate` (n=16 default; spectral
+* Use :func:`GaussLegendreIntegrate` (n=16 default; spectral
   convergence on smooth integrands).
 
 ## Cross-validation tests already in the repo
@@ -484,7 +484,7 @@ practical mapping from "what kind of analysis am I running" to
 * ``tests/analytical_formulas/test_cross_validation.py``:
   - 2D rectangular bar -> 3D CuboidMagnet long-bar limit (O(1/L_z**2))
   - high-mu_r spherical shielding asymptote
-  - solenoid_axial_field -> stacked CurrentLoop midpoint rule (O(h**2),
+  - SolenoidAxialField -> stacked CurrentLoop midpoint rule (O(h**2),
     convergence ratio = 4 per halving)
 * ``docs/analytical_formulas/analytical_formulas.ipynb`` (cross_validation_3d_vs_2d + cross_validation_solenoid_currentloop sections)
 

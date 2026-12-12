@@ -50,17 +50,17 @@ def load_workpiece(vol_file: Path):
 def build_coil_A():
     """Round wire torus, R_major = 30 mm, r = 3 mm, 355 deg arc."""
     return (CoilBuilder(current=COIL_CURRENT)
-            .set_start([R_MAJOR, 0.0, 0.0])
-            .set_profile(CircleProfile(r=3 * MM))
-            .add_arc(radius=R_MAJOR, arc_angle=355.0))
+            .SetStart([R_MAJOR, 0.0, 0.0])
+            .SetProfile(CircleProfile(r=3 * MM))
+            .AddArc(radius=R_MAJOR, arc_angle=355.0))
 
 
 def build_coil_B():
     """Rect 5x5 mm -> round 3 mm wire LoftArc 355 deg."""
     return (CoilBuilder(current=COIL_CURRENT)
-            .set_start([R_MAJOR, 0.0, 0.0])
-            .set_profile(RectProfile(5 * MM, 5 * MM))
-            .add_loft_arc(profile_end=CircleProfile(r=3 * MM),
+            .SetStart([R_MAJOR, 0.0, 0.0])
+            .SetProfile(RectProfile(5 * MM, 5 * MM))
+            .AddLoftArc(profile_end=CircleProfile(r=3 * MM),
                           radius=R_MAJOR, arc_angle=355.0, n_sub=40))
 
 
@@ -82,7 +82,7 @@ def report(tag, coil, result):
 
     t = result['timings']
     print("  timing (per-coil, SIBC solver cached):")
-    print(f"    to_filaments         : {t['to_filaments_ms']:7.1f} ms")
+    print(f"    ToFilaments         : {t['to_filaments_ms']:7.1f} ms")
     print(f"    build_bundle_solver  : {t['build_bundle_ms']:7.1f} ms")
     print(f"    compute_branch_currents: {t['branch_currents_ms']:7.1f} ms")
     print(f"    compute_phi_inc      : {t['phi_inc_ms']:7.1f} ms")

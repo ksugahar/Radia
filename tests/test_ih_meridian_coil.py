@@ -52,7 +52,7 @@ def test_changing_meridian_or_cad_invalidates_the_corresponding_excitation(tmp_p
 @pytest.mark.usefixtures("ngsolve_taskmanager")
 def test_complex_meridian_drive_matches_azimuthal_average_of_filament_integrals():
     from radia.bem_loop_extension import A_from_filaments
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
     angle = 2*np.pi*np.arange(33)/32
     path = np.column_stack((.003+.035*np.cos(angle), .035*np.sin(angle),
@@ -74,7 +74,7 @@ def test_complex_meridian_drive_matches_azimuthal_average_of_filament_integrals(
     gp, gw = np.polynomial.legendre.leggauss(3)
     q = (rz[:,None,:] + (1+gp)[None,:,None]*edges[:,None,:]/2).reshape(-1,2)
     p,c,s = azimuthal_points(q)
-    h = current*h_segments_batch(segments,p.reshape(-1,3)).reshape(p.shape)
+    h = current*EvaluateSegmentMagneticFieldBatch(segments,p.reshape(-1,3)).reshape(p.shape)
     hrz = np.column_stack(((h[:,:,0]*c+h[:,:,1]*s).mean(axis=1),h[:,:,2].mean(axis=1)))
     drop = -np.einsum('ijk,ik,j->i',hrz.reshape(4,3,2),edges,gw/2)
     length = np.linalg.norm(edges,axis=1)

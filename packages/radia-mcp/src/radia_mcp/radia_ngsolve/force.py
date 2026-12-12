@@ -4951,11 +4951,11 @@ def maxwell_surface_force_harmonic(B, mesh, surface):
     Returns (Fx, Fy, Fz) in newtons.  Validated by reduction to the
     static :func:`maxwell_surface_force` reference (validation_test/radia_mcp/test_maxwell_surface_harmonic.py).
     """
-    from radia.force_ngsolve import time_average_maxwell_surface_force
+    from radia.force_ngsolve import TimeAverageMaxwellSurfaceForce
 
     # The identity lives in the radia wheel so this knowledge server and the
     # production calc_* scripts cannot drift apart on the time-average factors.
-    return tuple(time_average_maxwell_surface_force(
+    return tuple(TimeAverageMaxwellSurfaceForce(
         B,
         mesh,
         mesh.Boundaries(surface),

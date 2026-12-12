@@ -17,13 +17,13 @@ import numpy as np
 def build_test_coil(R, a, gap_deg, nw, nh, n_arc, freq, sigma):
     from radia.coil_builder import CoilBuilder
     cb = (CoilBuilder(current=1.0)
-          .set_start([R, 0, 0],
+          .SetStart([R, 0, 0],
                      orientation=np.array([[1, 0, 0],
                                             [0, 1, 0],
                                             [0, 0, 1]]))
-          .set_cross_section(width=2 * a, height=2 * a)
-          .add_arc(radius=R, arc_angle=360.0 - gap_deg, tilt=0))
-    paths, _ = cb.to_filaments(nw, nh, frequency=freq, sigma=sigma, n_arc=n_arc)
+          .SetCrossSection(width=2 * a, height=2 * a)
+          .AddArc(radius=R, arc_angle=360.0 - gap_deg, tilt=0))
+    paths, _ = cb.ToFilaments(nw, nh, frequency=freq, sigma=sigma, n_arc=n_arc)
     return paths
 
 

@@ -58,7 +58,7 @@ def _j0_over_j1(z):
     return z / (1.0 - z * _cot(z))
 
 
-def sphere_complex_polarizability(freq_hz, radius, sigma, mu_r=1.0):
+def SphereComplexPolarizability(freq_hz, radius, sigma, mu_r=1.0):
     """Complex magnetic polarizability ``alpha(w)`` of a solid sphere.
 
     Parameters

@@ -43,7 +43,7 @@ RADIA_GEOMETRY = """
 
 | Function | Description | DOF Type |
 |----------|-------------|----------|
-| `magnet_box(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
+| `MagnetBox(center, dims, M)` | Rectangular permanent/current magnet | fixed magnetization |
 | `Hexahedron(vertices, M)` | 8-vertex permanent/current magnet | fixed magnetization |
 | `Tetrahedron(vertices, M)` | 4-vertex permanent/current magnet | fixed magnetization |
 | `Prism(vertices, M)` | 6-vertex wedge/prism | fixed magnetization |
@@ -66,7 +66,7 @@ import numpy as np
 
 
 # Rectangular permanent magnet: 20x20x10 mm, Br=1.2T in Z
-mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
+mag = radia.MagnetBox([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 955000])
 
 # Hexahedron with 8 vertices
 verts = [
@@ -543,11 +543,11 @@ CoilBuilder creates racetrack coils from straight + arc segments.
 
 ### Key Parameters
 
-- `set_start(position, orientation=None)`: start position and optional 3x3 orientation matrix.
+- `SetStart(position, orientation=None)`: start position and optional 3x3 orientation matrix.
   Default orientation: Y_local = +y (forward), X_local = +x (lateral), Z_local = +z.
-  The first `add_straight()` goes along Y_local.
-- `set_cross_section(width, height)`: width = radial (in loop plane), height = axial (perpendicular to loop plane).
-- `add_arc(radius, arc_angle)`: radius is CENTER-LINE radius, NOT inner radius.
+  The first `AddStraight()` goes along Y_local.
+- `SetCrossSection(width, height)`: width = radial (in loop plane), height = axial (perpendicular to loop plane).
+- `AddArc(radius, arc_angle)`: radius is CENTER-LINE radius, NOT inner radius.
   Inner R = radius - width/2, Outer R = radius + width/2.
 - `close()`: optimizes arc angles to close the loop.
 
@@ -578,16 +578,16 @@ cs_w = 35 * mm         # cross-section radial width
 cs_h = 105 * mm        # cross-section axial height (z)
 
 coil = (CoilBuilder(current=20000.0)
-    .set_start([cl_half_x, -straight_y/2, 0])
-    .set_cross_section(width=cs_w, height=cs_h)
-    .add_straight(straight_y)
-    .add_arc(radius=r_cl, arc_angle=90)
-    .add_straight(straight_x)
-    .add_arc(radius=r_cl, arc_angle=90)
-    .add_straight(straight_y)
-    .add_arc(radius=r_cl, arc_angle=90)
-    .add_straight(straight_x)
-    .add_arc(radius=r_cl, arc_angle=90)
+    .SetStart([cl_half_x, -straight_y/2, 0])
+    .SetCrossSection(width=cs_w, height=cs_h)
+    .AddStraight(straight_y)
+    .AddArc(radius=r_cl, arc_angle=90)
+    .AddStraight(straight_x)
+    .AddArc(radius=r_cl, arc_angle=90)
+    .AddStraight(straight_y)
+    .AddArc(radius=r_cl, arc_angle=90)
+    .AddStraight(straight_x)
+    .AddArc(radius=r_cl, arc_angle=90)
     .close())
 
 coil.write_step("coil.step")       # OCC STEP export
@@ -1788,10 +1788,10 @@ M_z = N * I / h  # A/m
 a_in, a_out = bore/2, outer/2
 
 # 4 wall blocks forming the hollow rectangle
-left  = radia.magnet_box([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-right = radia.magnet_box([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
-front = radia.magnet_box([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
-back  = radia.magnet_box([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+left  = radia.MagnetBox([-(a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+right = radia.MagnetBox([ (a_in+a_out)/2, 0, 0], [a_out-a_in, outer, h], [0,0,M_z])
+front = radia.MagnetBox([0,  (a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
+back  = radia.MagnetBox([0, -(a_in+a_out)/2, 0], [bore, a_out-a_in, h], [0,0,M_z])
 coil = radia.Compound([left, right, front, back])
 ```
 
@@ -2238,7 +2238,7 @@ For soft iron, use the mesh-backed HDiv-VIM route.
 
 | Object | Use |
 |--------|-----|
-| magnet_box | optimized rectangular fixed magnet/current source |
+| MagnetBox | optimized rectangular fixed magnet/current source |
 | Hexahedron / Tetrahedron / Prism / Pyramid | fixed magnetization on imported geometry |
 | radia.SoftIron | mesh-backed soft iron for HDiv-VIM |
 
@@ -2257,7 +2257,7 @@ import radia
 
 # Rectangular PM: 20x20x10 mm, Br=1.2T in Z
 # M = Br / mu_0 = 1.2 / (4*pi*1e-7) = 954930 A/m
-mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
+mag = radia.MagnetBox([0, 0, 0], [0.02, 0.02, 0.01], [0, 0, 954930])
 
 # Or use Hexahedron with 8 vertices for arbitrary shapes
 s = 0.01  # half-size in meters
@@ -2440,7 +2440,7 @@ with ng.TaskManager():
 - Use `SoftIron` when continuation and charge-Gram reuse matter.
 - Image symmetry is not supported by the current HDiv history solver and must
   fail loudly.
-- Raw `magnet_box` / `Hexahedron` with `obj.mat = material` is not a production
+- Raw `MagnetBox` / `Hexahedron` with `obj.mat = material` is not a production
   soft-iron workflow. Mesh-less soft-iron `radia.Solve` is retired.
 - The low-level `radia.PlayHysteresisMaterial`, `Magnetization`, and
   `SaveState/RestoreState/CommitState` functions remain useful for

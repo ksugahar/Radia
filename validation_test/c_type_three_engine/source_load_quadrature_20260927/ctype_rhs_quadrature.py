@@ -60,11 +60,11 @@ def build_builder():
     radius, straight_x, straight_y = 0.0225, 0.050, 0.0625
     centre = np.array([0.0, 0.13125, 0.0])
     start = centre + np.array([0.5 * straight_x + radius, -0.5 * straight_y, 0.0])
-    return (CoilBuilder(-2000.0).set_start(start).set_cross_section(0.035, 0.105)
-            .add_straight(straight_y).add_arc(radius, 90.0)
-            .add_straight(straight_x).add_arc(radius, 90.0)
-            .add_straight(straight_y).add_arc(radius, 90.0)
-            .add_straight(straight_x).add_arc(radius, 90.0))
+    return (CoilBuilder(-2000.0).SetStart(start).SetCrossSection(0.035, 0.105)
+            .AddStraight(straight_y).AddArc(radius, 90.0)
+            .AddStraight(straight_x).AddArc(radius, 90.0)
+            .AddStraight(straight_y).AddArc(radius, 90.0)
+            .AddStraight(straight_x).AddArc(radius, 90.0))
 
 
 def rule(q):
@@ -106,7 +106,7 @@ def coil_distance_model(builder, maxh):
     """Signed distance to the conductor from a fine surface sample (negative inside)."""
     from netgen.occ import OCCGeometry
     from scipy.spatial import cKDTree
-    shape = builder.to_occ()
+    shape = builder.ToOpenCascade()
     coil_mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=maxh))
     points = np.array([v.point for v in coil_mesh.vertices])
     boundary, centroids = set(), []

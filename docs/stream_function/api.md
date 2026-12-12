@@ -134,7 +134,7 @@ Build a matrix-entry callback from Radia's existing field computation:
 **Returns** `entry(i, j) -> float`.
 
 Works for **ANY source family** — coils (Biot-Savart from `FilamentCurrent`),
-permanent magnets (`magnet_box`), soft iron (HDiv-VIM solved materials),
+permanent magnets (`MagnetBox`), soft iron (HDiv-VIM solved materials),
 shielded systems via Radia container — because
 `radia.Field` is the universal field evaluator.
 
@@ -260,7 +260,7 @@ are the entry points users typically want:
 ### Field evaluation
 
   - `bz_at(path_3d, current, obs)` — Bz at observation points from a
-    3D wire path (Biot-Savart via `radia.biot_savart.h_segments_batch`).
+    3D wire path (Biot-Savart via `radia.biot_savart.EvaluateSegmentMagneticFieldBatch`).
 
 ## Cross-reference
 

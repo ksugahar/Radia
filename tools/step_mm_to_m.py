@@ -2,7 +2,7 @@
 identical physical geometry (CARTESIAN_POINT values rescaled by 1/1000
 so the M-declared output reads at the same physical size).
 
-Why we need this: the radia PEEC-BEM parser (`filaments_from_step` in
+Why we need this: the radia PEEC-BEM parser (`FilamentsFromStandardForTheExchangeOfProductModelData` in
 calc_peec_bem.py) reads STEP coordinates as raw m-values per CLAUDE.md
 "Unit System Policy".  A STEP declaring MILLIMETRE with (68.021, ...)
 is misread as 68 m, scrambling helix detection (n_filaments collapses

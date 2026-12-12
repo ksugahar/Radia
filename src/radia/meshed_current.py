@@ -2,7 +2,7 @@
 
 Two discretisations of the same resistive (minimum-dissipation) current:
 
-* :func:`solve_closed_coil_current` -- mixed RT0/P0, exactly divergence-free.
+* :func:`SolveClosedCoilCurrent` -- mixed RT0/P0, exactly divergence-free.
 * :func:`solve_closed_coil_current_phi` -- A-phi primal form: an electric scalar
   potential in H1 with one thick cut across the loop. Its piecewise-constant J
   is weakly divergence-free against every P1 function, i.e. orthogonal to the
@@ -88,7 +88,7 @@ def _solve_rt0_saddle(matrix, rhs, free, velocity_dofs):
     return result, relative, iterations
 
 
-def solve_closed_coil_current(mesh, drive, *, current_A, drive_length_m,
+def SolveClosedCoilCurrent(mesh, drive, *, current_A, drive_length_m,
                               materials=("coil",), inverse="sparsecholesky"):
     """Solve the RT0/P0 minimum-energy current with insulating conductor walls.
 

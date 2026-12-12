@@ -88,7 +88,7 @@ ESRF_RADIA_SEVEN_CASES = (
 )
 
 
-def static_electromagnet_three_engine_contract() -> dict[str, object]:
+def StaticElectromagnetThreeEngineContract() -> dict[str, object]:
     """Return the only accepted three-formulation set.
 
     A historical global reduced-Omega calculation remains useful as diagnostic
@@ -103,7 +103,7 @@ def static_electromagnet_three_engine_contract() -> dict[str, object]:
     }
 
 
-def require_static_electromagnet_three_engine_contract(
+def RequireStaticElectromagnetThreeEngineContract(
     diagnostics: Mapping[str, Mapping[str, object]],
 ) -> dict[str, object]:
     """Reject a result that omits, relabels, or replaces an engine."""
@@ -126,15 +126,15 @@ def require_static_electromagnet_three_engine_contract(
                 f"{name} must report formulation {formulation!r}; got "
                 f"{diagnostic.get('formulation')!r}"
             )
-    return static_electromagnet_three_engine_contract()
+    return StaticElectromagnetThreeEngineContract()
 
 
-def esrf_radia_seven_case_contract() -> dict[str, object]:
+def EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract() -> dict[str, object]:
     """Return completion requirements for the seven original Radia examples."""
     return {
         "schema": "radia.hdiv-mmm-esrf-seven-case-suite/v1",
         "cases": list(ESRF_RADIA_SEVEN_CASES),
-        "three_engine_contract": static_electromagnet_three_engine_contract(),
+        "three_engine_contract": StaticElectromagnetThreeEngineContract(),
         "required_evidence": {
             "shared_physical_input": True,
             "fixed_magnetization_source_projection_when_present": True,
@@ -159,7 +159,7 @@ __all__ = [
     "STATIC_ELECTROMAGNET_FORMULATIONS",
     "STATIC_ELECTROMAGNET_THREE_ENGINES",
     "ESRF_RADIA_SEVEN_CASES",
-    "esrf_radia_seven_case_contract",
-    "require_static_electromagnet_three_engine_contract",
-    "static_electromagnet_three_engine_contract",
+    "EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract",
+    "RequireStaticElectromagnetThreeEngineContract",
+    "StaticElectromagnetThreeEngineContract",
 ]

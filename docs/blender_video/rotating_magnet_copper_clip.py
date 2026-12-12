@@ -64,7 +64,7 @@ def b_cube_local(p):
 def check_closed_form():
     import ngsolve as ng
     import radia
-    mag = radia.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
+    mag = radia.MagnetBox([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
     P = np.random.default_rng(0).uniform(-4 * HALF, 4 * HALF, (40, 3))
     with ng.TaskManager():
         ref = np.asarray(radia.Field(mag, "b", P.tolist()), float).reshape(-1, 3)
@@ -98,7 +98,7 @@ def solve(frames, maxh, n_grid):
     nf = frames + 1
     S = np.arange(nf) * rme.NSTEP / nf
     dt = T / nf
-    mag = radia.magnet_box([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
+    mag = radia.MagnetBox([0, 0, 0], [2 * HALF] * 3, [0, rme.BR / MU0, 0])
     As = []
     for s in S:
         g = GridFunction(fesS)
@@ -147,7 +147,7 @@ def solve(frames, maxh, n_grid):
 
 
 def frame(path, fr, pc, n_seed):
-    from radia.field_lines import trace_field_lines, write_field_lines_h5
+    from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
     from radia.flux_seeding import equal_flux_seeds, planar_patch
     c, R, Jw = fr["centre"], fr["rot"], fr["Jw"]
 
@@ -170,7 +170,7 @@ def frame(path, fr, pc, n_seed):
     seeds = equal_flux_seeds(flux, xi_nodes=nodes, eta_nodes=nodes, n_u=n_seed, n_v=n_seed, chart=ch.chart)
     lines, info = trace_field_lines(field, seeds.points_m, step_m=5e-5, max_steps=6000, extent_m=EXTENT,
                                     interfaces=[sdf], closure_tol_m=5e-7)
-    write_field_lines_h5(path, lines, bodies={"magnet": box_mesh([HALF] * 3, c, R)},
+    WriteFieldLinesHierarchicalDataFormat5(path, lines, bodies={"magnet": box_mesh([HALF] * 3, c, R)},
                          provenance={"source": "docs/blender_video/rotating_magnet_copper_clip.py",
                                      "solver_step": fr["step"], "time_s": fr["time_s"]})
     body_look(path, "magnet", (0.80, 0.80, 0.82))

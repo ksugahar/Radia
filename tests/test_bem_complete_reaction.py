@@ -192,7 +192,7 @@ def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_do
     from radia.bem_sibc_solver import ScalarBIESIBCSolver
     from radia.bem_complete_reaction import solve_complete_body
     from radia.bem_loop_extension import solve_loop_extended, A_from_filaments
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
     mesh, points, tri, _ = surfaces
     angle = np.arange(48)*2*np.pi/48
     pp = np.c_[.06*np.cos(angle), .06*np.sin(angle), np.full(48, .005)]
@@ -201,7 +201,7 @@ def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_do
     omega = 2*np.pi*50000
     impedance = (1+1j)*np.sqrt(omega*4e-7*np.pi/(2*5.8e7))
     poisson = SurfacePoissonPhiInc(points, tri)
-    incident_h = current*h_segments_batch(path, points)
+    incident_h = current*EvaluateSegmentMagneticFieldBatch(path, points)
     incident_phi, _ = poisson(incident_h, max_grad_residual=.1)
     def a_inc(x):
         return A_from_filaments(x, [path], [current])
@@ -235,7 +235,7 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
     from radia import bem_complete_reaction as reaction
     from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
     from radia.bem_loop_extension import solve_loop_extended, A_from_filaments
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
     mesh, points, tri, _ = surfaces
     angle = np.arange(48)*2*np.pi/48
     p = np.c_[.06*np.cos(angle), .06*np.sin(angle), np.full(48, .005)]
@@ -257,7 +257,7 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
             solver.solve(z, omega, loop_dof=True)
         current = captured['current'][0]
         poisson = solver._phi_poisson
-        phi, _ = poisson(current*h_segments_batch(path, points), max_grad_residual=.1)
+        phi, _ = poisson(current*EvaluateSegmentMagneticFieldBatch(path, points), max_grad_residual=.1)
         weak = solve_loop_extended(solver.wp_solver, phi, z, omega,
             lambda x: A_from_filaments(x, [path], [current]))
     assert current*captured['state']['emf'][0] == pytest.approx(

@@ -44,7 +44,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def ac_locus_axes(B: complex | np.ndarray) -> tuple[float, float]:
+def AlternatingCurrentLocusAxes(B: complex | np.ndarray) -> tuple[float, float]:
     """Major and minor axis of a single 3-component AC phasor.
 
     Parameters
@@ -71,7 +71,7 @@ def ac_locus_axes(B: complex | np.ndarray) -> tuple[float, float]:
     return np.sqrt(arg_max), np.sqrt(arg_min)
 
 
-def ac_locus_axes_batch(B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def AlternatingCurrentLocusAxesBatch(B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Vectorised major / minor axis over a batch of phasors.
 
     Parameters

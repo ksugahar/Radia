@@ -193,12 +193,12 @@ def build_coil():
     # land at x = +-COIL_R, i.e. the racetrack is centred on x = 0 (verified: Hs_x=0
     # and Hs_z peaks at x=0).  No spurious transverse field on the beam axis.
     upper = (CoilBuilder(current=NI)
-             .set_start([COIL_R, -COIL_STRAIGHT / 2, z_coil])
-             .set_cross_section(width=COIL_W, height=COIL_H)
-             .add_straight(COIL_STRAIGHT)
-             .add_arc(radius=COIL_R, arc_angle=180)
-             .add_straight(COIL_STRAIGHT)
-             .add_arc(radius=COIL_R, arc_angle=180))
+             .SetStart([COIL_R, -COIL_STRAIGHT / 2, z_coil])
+             .SetCrossSection(width=COIL_W, height=COIL_H)
+             .AddStraight(COIL_STRAIGHT)
+             .AddArc(radius=COIL_R, arc_angle=180)
+             .AddStraight(COIL_STRAIGHT)
+             .AddArc(radius=COIL_R, arc_angle=180))
     lower = upper.mirror("xy")                       # true mirror at -z (same current)
     coils = radia.Compound(upper.to_radia() + lower.to_radia())
     return coils

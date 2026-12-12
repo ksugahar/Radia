@@ -49,7 +49,7 @@ coordinate offset can remain inside a locator's tolerance and is not a
 reliable side-selection contract. Report gap samples and material-stratified
 samples separately; neither establishes agreement at every mesh element.
 
-Closed meshed conductors can use `radia.meshed_current.solve_closed_coil_current`:
+Closed meshed conductors can use `radia.meshed_current.SolveClosedCoilCurrent`:
 an RT0/P0 mixed solve enforces zero cell divergence and insulating walls, including
 walls whose labels are shared with internal material interfaces. The source is
 normalized using a complete straight driven leg and its physical length. Only

@@ -129,12 +129,12 @@ mm = 1e-3  # unit conversion factor
 
 # Simple racetrack coil
 coil_segments = (CoilBuilder(current=1000)
-	.set_start([0, -50*mm, 0])
-	.set_cross_section(width=20*mm, height=20*mm)
-	.add_straight(length=100*mm)
-	.add_arc(radius=50*mm, arc_angle=180, tilt=90)
-	.add_straight(length=100*mm)
-	.add_arc(radius=50*mm, arc_angle=180, tilt=90)
+	.SetStart([0, -50*mm, 0])
+	.SetCrossSection(width=20*mm, height=20*mm)
+	.AddStraight(length=100*mm)
+	.AddArc(radius=50*mm, arc_angle=180, tilt=90)
+	.AddStraight(length=100*mm)
+	.AddArc(radius=50*mm, arc_angle=180, tilt=90)
 	.to_radia())
 
 # Combine into Radia container
@@ -148,16 +148,16 @@ coils = radia.Compound(coil_segments)
 mm = 1e-3
 
 coil = (CoilBuilder(current=1265)
-	.set_start([218*mm, -16.4*mm, -81*mm])
-	.set_cross_section(122*mm, 122*mm)
-	.add_straight(32.9*mm)
-	.add_arc(121*mm, 64.6, tilt=90)
-	.add_straight(1018.5*mm, tilt=90)
-	.add_arc(121*mm, 115.4, tilt=-90)
-	.add_straight(906.9*mm, tilt=90)
-	.add_arc(121*mm, 115.4, tilt=-90)
-	.add_straight(1018.5*mm, tilt=90)
-	.add_arc(121*mm, 64.6, tilt=-90)
+	.SetStart([218*mm, -16.4*mm, -81*mm])
+	.SetCrossSection(122*mm, 122*mm)
+	.AddStraight(32.9*mm)
+	.AddArc(121*mm, 64.6, tilt=90)
+	.AddStraight(1018.5*mm, tilt=90)
+	.AddArc(121*mm, 115.4, tilt=-90)
+	.AddStraight(906.9*mm, tilt=90)
+	.AddArc(121*mm, 115.4, tilt=-90)
+	.AddStraight(1018.5*mm, tilt=90)
+	.AddArc(121*mm, 64.6, tilt=-90)
 	.to_radia())
 ```
 
@@ -183,7 +183,7 @@ CoilSegment (ABC)
 
 CoilBuilder
 ├── State management: position, orientation, cross-section
-├── Fluent methods: add_straight(), add_arc()
+├── Fluent methods: AddStraight(), AddArc()
 └── Conversion: to_radia()
 ```
 
@@ -217,10 +217,10 @@ COIL.append(cCOIL('ARC', I, x0, V, W, H, R, phi, 90, 0))
 ```python
 mm = 1e-3
 segments = (CoilBuilder(current=1000)
-	.set_start([0, 0, 0])
-	.set_cross_section(20*mm, 20*mm)
-	.add_straight(100*mm)
-	.add_arc(50*mm, 180, tilt=90)
+	.SetStart([0, 0, 0])
+	.SetCrossSection(20*mm, 20*mm)
+	.AddStraight(100*mm)
+	.AddArc(50*mm, 180, tilt=90)
 	.to_radia())
 ```
 

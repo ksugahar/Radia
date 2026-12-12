@@ -37,7 +37,7 @@ class TestErrorHandling:
 		"""Test handling of invalid field type specification"""
 		radia._test_reset_registry()
 
-		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Try invalid field type
 		try:
@@ -70,7 +70,7 @@ class TestObjectDuplication:
 		radia._test_reset_registry()
 
 		# Create magnet
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Duplicate it
 		mag2 = mag1.Copy()
@@ -88,7 +88,7 @@ class TestObjectDuplication:
 		radia._test_reset_registry()
 
 		# Create magnet with material
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Anisotropic, easy axis [1,1,1]
 		mag1.mat = mat
 
@@ -106,8 +106,8 @@ class TestObjectDuplication:
 		radia._test_reset_registry()
 
 		# Create container
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag2 = radia.MagnetBox([20, 0, 0], [10, 10, 10], [0, 0, 1])
 		cnt1 = radia.Compound([mag2, mag1])
 
 		# Duplicate container
@@ -130,8 +130,8 @@ class TestUtilityFunctions:
 		radia._test_reset_registry()
 
 		# Create some objects
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag2 = radia.MagnetBox([20, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Delete all
 		radia._test_reset_registry()
@@ -150,13 +150,13 @@ class TestUtilityFunctions:
 
 		# Create many objects
 		for i in range(100):
-			mag = radia.magnet_box([i*10, 0, 0], [5, 5, 5], [0, 0, 1])
+			mag = radia.MagnetBox([i*10, 0, 0], [5, 5, 5], [0, 0, 1])
 
 		# Delete all
 		radia._test_reset_registry()
 
 		# Should be able to create new objects
-		new_mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		new_mag = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		assert isinstance(new_mag, radia.Object)
 
 
@@ -168,7 +168,7 @@ class TestDataExport:
 		radia._test_reset_registry()
 
 		# Create magnet with known magnetization
-		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [1, 2, 3])
+		mag = radia.MagnetBox([0, 0, 0], [10, 10, 10], [1, 2, 3])
 
 		# Get magnetization at center
 		M = radia.Field(mag, 'm', [0, 0, 0])
@@ -181,7 +181,7 @@ class TestDataExport:
 		"""Test retrieving object information"""
 		radia._test_reset_registry()
 
-		mag = radia.magnet_box([5, 10, 15], [20, 30, 40], [0, 0, 1])
+		mag = radia.MagnetBox([5, 10, 15], [20, 30, 40], [0, 0, 1])
 
 		np.testing.assert_allclose(mag.center, [5, 10, 15])
 		assert len(radia.Field(mag, "b", mag.center)) == 3
@@ -198,7 +198,7 @@ class TestMemoryManagement:
 
 			# Create objects
 			for i in range(50):
-				mag = radia.magnet_box([i*10, 0, 0], [5, 5, 5], [0, 0, 1])
+				mag = radia.MagnetBox([i*10, 0, 0], [5, 5, 5], [0, 0, 1])
 
 			# Compute some fields
 			H = radia.Field(mag, 'h', [100, 0, 0])
@@ -213,7 +213,7 @@ class TestMemoryManagement:
 
 		objects = []
 		for i in range(200):
-			mag = radia.magnet_box([i*5, 0, 0], [3, 3, 3], [0, 0, 1])
+			mag = radia.MagnetBox([i*5, 0, 0], [3, 3, 3], [0, 0, 1])
 			objects.append(mag)
 
 		# Create container

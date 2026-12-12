@@ -961,7 +961,7 @@ def _write_field_lines_msh(path: str | Path, lines: list[FieldLine], *,
 FIELD_LINES_SCHEMA = "radia.field-lines.v1"
 
 
-def write_field_lines_h5(path: str | Path, lines: list[FieldLine], *,
+def WriteFieldLinesHierarchicalDataFormat5(path: str | Path, lines: list[FieldLine], *,
                          bodies: dict | None = None, provenance: dict | None = None) -> dict:
     """Write lines as a radia.field-lines.v1 HDF5 file (SI, float64, index base 0).
 

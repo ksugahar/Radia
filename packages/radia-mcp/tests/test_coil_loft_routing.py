@@ -3,7 +3,7 @@ from radia_mcp.electromagnet.server import electromagnet_usage
 
 def test_loft_routing_is_explicit_and_bounded():
     text = electromagnet_usage('coilbuilder')
-    assert 'to_radia_loft_filaments(nw, nh, n_arc=64)' in text
+    assert 'ToRadiaLoftFilaments(nw, nh, n_arc=64)' in text
     assert 'thin-filament approximation' in text
     assert 'Require this method to' in text
     assert 'Negative-angle arc' in text
@@ -41,6 +41,6 @@ def test_mixed_omega_cost_and_volume_model_limits():
     assert 'conductivity and terminal conditions' in text
     assert 'does not claim that coupled volume-conductor support' in text
     assert 'full-turn rectangular/circular loft CAD uses exact revolution' in text
-    assert 'audit_segment_volume_overlaps()' in text
+    assert 'AuditSegmentVolumeOverlaps()' in text
     assert 'not clearance or intra-segment validity' in text
     assert 'source RHS' in text

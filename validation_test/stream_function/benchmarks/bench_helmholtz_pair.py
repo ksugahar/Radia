@@ -36,7 +36,7 @@ from benchmark_framework import (
     Benchmark, BenchmarkSpec, add_common_args,
 )
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 
 def helmholtz_pair_bz_axis(I, a, z_axis):
@@ -66,7 +66,7 @@ def helmholtz_pair_bz_3d(I, a, obs_points):
             (sign * a / 2.0) * np.ones_like(t),
         ])
         segs = np.stack([ring_pts[:-1], ring_pts[1:]], axis=1)
-        H = h_segments_batch(segs, obs_points, current=I)
+        H = EvaluateSegmentMagneticFieldBatch(segs, obs_points, current=I)
         Bz_total = Bz_total + MU0 * H[:, 2]
     return Bz_total
 

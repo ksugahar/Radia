@@ -25,31 +25,31 @@ priority is correctness and traceability, not raw speed.
 
 | Module | Symbols | PDF reference |
 |--------|---------|---------------|
-| [`ellipsoid`](../src/radia/analytical_formulas/ellipsoid.py)   | `demag_factor_prolate`, `demag_factor_oblate`, `demag_factor_rotational`, `ellipsoid_internal_field`, `ellipsoid_torque` | Part 5, eq 38–44 |
-| [`ac_locus`](../src/radia/analytical_formulas/ac_locus.py)     | `ac_locus_axes`, `ac_locus_axes_batch` | Part 5, eq 29–37 |
-| [`shielding`](../src/radia/analytical_formulas/shielding.py)   | `shielding_factor_cylinder`, `shielding_factor_sphere` | Part 1, eq 23–24 |
-| [`rect_magnet_2d`](../src/radia/analytical_formulas/rect_magnet_2d.py) | `rect_magnet_2d_A`, `rect_magnet_2d_B` | Part 2, eq 2–3 |
-| [`plate_eddy`](../src/radia/analytical_formulas/plate_eddy.py) | `plate_eddy_T`, `plate_eddy_J` | Part 1, eq 26–27 |
+| [`ellipsoid`](../src/radia/analytical_formulas/ellipsoid.py)   | `DemagnetizingFactorProlate`, `DemagnetizingFactorOblate`, `DemagnetizingFactorRotational`, `EllipsoidInternalField`, `EllipsoidTorque` | Part 5, eq 38–44 |
+| [`ac_locus`](../src/radia/analytical_formulas/ac_locus.py)     | `AlternatingCurrentLocusAxes`, `AlternatingCurrentLocusAxesBatch` | Part 5, eq 29–37 |
+| [`shielding`](../src/radia/analytical_formulas/shielding.py)   | `ShieldingFactorCylinder`, `ShieldingFactorSphere` | Part 1, eq 23–24 |
+| [`rect_magnet_2d`](../src/radia/analytical_formulas/rect_magnet_2d.py) | `RectangularMagnetTwoDimensionalVectorPotential`, `RectangularMagnetTwoDimensionalFluxDensity` | Part 2, eq 2–3 |
+| [`plate_eddy`](../src/radia/analytical_formulas/plate_eddy.py) | `ComputePlateEddyCurrentVectorPotential`, `PlateEddyCurrentDensity` | Part 1, eq 26–27 |
 
 ### Group C — coil geometries and numerical utilities
 
 | Module | Symbols | PDF reference |
 |--------|---------|---------------|
-| [`solenoid_central`](../src/radia/analytical_formulas/solenoid_central.py)   | `fabri_F`, `solenoid_central_field`, `solenoid_axial_field` | Part 4 §4, eq 26–27 |
-| [`three_phase_line`](../src/radia/analytical_formulas/three_phase_line.py)   | `vector_potential_z`, `field_xy`, `triangle_far_field_amplitude`, `planar_far_field_amplitude`, `helical_near_field_amplitude`, `helical_far_field_amplitude`, plus arrangement and balanced-current builders | Part 4 §5, Part 5 §3 |
-| [`elliptic_integrals`](../src/radia/analytical_formulas/elliptic_integrals.py) | `K_hastings_2`, `E_hastings_2`, `K_hastings_4`, `E_hastings_4` | Part 3 §3, Tables 1–2 |
-| [`gauss_legendre`](../src/radia/analytical_formulas/gauss_legendre.py)       | `gauss_legendre_nodes_weights`, `gauss_legendre_integrate`, `gauss_legendre_integrate_2d` | Part 3 §4, Table 3 |
+| [`solenoid_central`](../src/radia/analytical_formulas/solenoid_central.py)   | `ComputeFabriFormFactor`, `SolenoidCentralField`, `SolenoidAxialField` | Part 4 §4, eq 26–27 |
+| [`three_phase_line`](../src/radia/analytical_formulas/three_phase_line.py)   | `VectorPotentialZ`, `FieldXYPlane`, `TriangleFarFieldAmplitude`, `PlanarFarFieldAmplitude`, `HelicalNearFieldAmplitude`, `HelicalFarFieldAmplitude`, plus arrangement and balanced-current builders | Part 4 §5, Part 5 §3 |
+| [`elliptic_integrals`](../src/radia/analytical_formulas/elliptic_integrals.py) | `ComputeFirstKindEllipticIntegralHastingsP2`, `ComputeSecondKindEllipticIntegralHastingsP2`, `ComputeFirstKindEllipticIntegralHastingsP4`, `ComputeSecondKindEllipticIntegralHastingsP4` | Part 3 §3, Tables 1–2 |
+| [`gauss_legendre`](../src/radia/analytical_formulas/gauss_legendre.py)       | `GaussLegendreNodesWeights`, `GaussLegendreIntegrate`, `GaussLegendreIntegrateTwoDimensional` | Part 3 §4, Table 3 |
 
 ### Group D — Part 6 / 8 / 9 extensions (eddy currents, AC, numerics, average B)
 
 | Module | Symbols | PDF reference |
 |--------|---------|---------------|
-| [`plate_eddy`](../src/radia/analytical_formulas/plate_eddy.py) (extension)   | `plate_eddy_dissipation` (total Joule loss in the plate via numerical integration of the analytic J series) | Part 6 §3 |
-| [`shielding`](../src/radia/analytical_formulas/shielding.py) (extensions)    | `shielding_factor_sphere_thin_ac`, `shielding_factor_cylinder_thin_ac` (AC, complex S), `spherical_shell_internal_field` (interior H, M, image dipole) | Part 6 §2, Part 8 §2 |
-| [`conductor_impedance`](../src/radia/analytical_formulas/conductor_impedance.py) | `skin_depth`, `planar_surface_impedance` (Z_s = (1+j)/(σδ)), `cylinder_ac_impedance` (full Bessel solution), `cylinder_dc_resistance`, `cylinder_internal_inductance` | Part 6 §4–§5 |
-| [`adaptive_quadrature`](../src/radia/analytical_formulas/adaptive_quadrature.py) | `patterson_nodes_weights` (n=0..3, 1/3/7/15 points), `adaptive_integrate` (node-reusing refinement) | Part 9 §2, Table 1 |
-| [`cuboid_average_field`](../src/radia/analytical_formulas/cuboid_average_field.py) | `average_B_in_box` (closed-form C++ 64-corner sum; `method="numerical"` Gauss-Legendre kept for cross-checks), `average_demag_tensor` | Part 6 §7, eq 53–56 |
-| [`induction_heating`](../src/radia/analytical_formulas/induction_heating.py) | `cylinder_axial_eddy_loss` (full Bessel form), `cylinder_axial_eddy_loss_small_ka` (Faraday eddy limit), `cylinder_axial_eddy_loss_thin_skin` (planar surface-impedance limit) | Smythe §11.07, Landau-Lifshitz §59, Jackson §5.18 |
+| [`plate_eddy`](../src/radia/analytical_formulas/plate_eddy.py) (extension)   | `PlateEddyDissipation` (total Joule loss in the plate via numerical integration of the analytic J series) | Part 6 §3 |
+| [`shielding`](../src/radia/analytical_formulas/shielding.py) (extensions)    | `ShieldingFactorSphereThinAlternatingCurrent`, `ShieldingFactorCylinderThinAlternatingCurrent` (AC, complex S), `SphericalShellInternalField` (interior H, M, image dipole) | Part 6 §2, Part 8 §2 |
+| [`conductor_impedance`](../src/radia/analytical_formulas/conductor_impedance.py) | `skin_depth`, `PlanarSurfaceImpedance` (Z_s = (1+j)/(σδ)), `CylinderAlternatingCurrentImpedance` (full Bessel solution), `CylinderDirectCurrentResistance`, `CylinderInternalInductance` | Part 6 §4–§5 |
+| [`adaptive_quadrature`](../src/radia/analytical_formulas/adaptive_quadrature.py) | `PattersonNodesWeights` (n=0..3, 1/3/7/15 points), `AdaptiveIntegrate` (node-reusing refinement) | Part 9 §2, Table 1 |
+| [`cuboid_average_field`](../src/radia/analytical_formulas/cuboid_average_field.py) | `AverageFluxDensityInBox` (closed-form C++ 64-corner sum; `method="numerical"` Gauss-Legendre kept for cross-checks), `AverageDemagnetizingTensor` | Part 6 §7, eq 53–56 |
+| [`induction_heating`](../src/radia/analytical_formulas/induction_heating.py) | `CylinderAxialEddyLoss` (full Bessel form), `ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct` (Faraday eddy limit), `CylinderAxialEddyLossThinSkin` (planar surface-impedance limit) | Smythe §11.07, Landau-Lifshitz §59, Jackson §5.18 |
 
 Tests live in [`tests/analytical_formulas/`](../tests/analytical_formulas/);
 runnable demonstrations in the notebook [`docs/analytical_formulas/analytical_formulas.ipynb`](analytical_formulas/analytical_formulas.ipynb).
@@ -246,18 +246,18 @@ Triangle far-field is circularly polarised
 (``|B|_min = 0``). The square-root-3 in the planar coefficient comes
 from ``q* − q = j sqrt(3)`` of the three-phase set; this differs from
 the OCR-extracted PDF text, but matches the rigorous Biot-Savart
-calculation of [`field_xy`](../src/radia/analytical_formulas/three_phase_line.py)
+calculation of [`FieldXYPlane`](../src/radia/analytical_formulas/three_phase_line.py)
 to converging precision (verified in
 [`test_three_phase_line.py`](../tests/analytical_formulas/test_three_phase_line.py)).
 
 The hexagon arrangement that gives a 1/r**3 quadrupole asymptote
 (Part 4, eq 44) requires a **specific** phase-on-vertex assignment
 that is *not* satisfied by the simple
-``hexagon_positions + balanced_six_phase_currents`` builder pair --
+``HexagonPositions + BalancedSixPhaseCurrents`` builder pair --
 that combination gives a 1/r**2 dipole far-field (regression tested).
 The 1/r**3 closed-form is therefore not exposed; users who need it
 can construct the proper arrangement and integrate via
-[`field_xy`](../src/radia/analytical_formulas/three_phase_line.py).
+[`FieldXYPlane`](../src/radia/analytical_formulas/three_phase_line.py).
 
 ## elliptic_integrals — Hastings polynomial K(k), E(k)
 
@@ -285,7 +285,7 @@ preserved here as a documented reference and as a no-scipy fallback.
 Standard ``n``-point rule on ``[-1, +1]``: roots of ``P_n`` as nodes,
 ``w_i = 2 (1 - x_i²) / (n P_{n-1}(x_i))²`` as weights, exact for
 polynomials of degree ``2 n - 1``. Affine-mapped helpers
-[`gauss_legendre_integrate`](../src/radia/analytical_formulas/gauss_legendre.py)
+[`GaussLegendreIntegrate`](../src/radia/analytical_formulas/gauss_legendre.py)
 and `_integrate_2d` apply the rule on a general interval / rectangle.
 The implementation delegates to ``numpy.polynomial.legendre.leggauss``
 for the underlying computation, so all 24 entries of PDF Table 3 are
@@ -298,7 +298,7 @@ P = (d / sigma) integral_{-a}^{+a} integral_{-b}^{+b} (J_x**2 + J_y**2) dx dy
 ```
 
 with the analytic ``J_x``, ``J_y`` of Part 1 §6.1 evaluated by the
-existing :func:`plate_eddy_J`. The PDF Part 6 §3 gives a compact
+existing :func:`PlateEddyCurrentDensity`. The PDF Part 6 §3 gives a compact
 closed form
 
 ```
@@ -348,7 +348,7 @@ for the AC impedance of a solid cylindrical conductor. Limits:
 Gauss-Patterson family of nested rules (n=0,1,2,3 give 1, 3, 7, 15
 points) where the nodes of the lower-order rule are exactly contained
 in the higher-order rules. Together with a dict-cache on
-:func:`adaptive_integrate` this halves the function-evaluation cost
+:func:`AdaptiveIntegrate` this halves the function-evaluation cost
 of refining quadrature accuracy. Polynomial exactness verified
 against ``x^p`` for p up to 22 (n=3 rule). Higher-order tables
 (n=4, 5 from PDF Table 1) were OCR-extracted but rejected pending
@@ -386,7 +386,7 @@ term added to the H-field part returned by the corner sum.
 ``V_T ≪ V_S`` (the corner-primitive values are O(1) and the
 alternating sum needs to evaluate to a much smaller number). For
 true point-field evaluation, call ``CuboidMagnet.get_B(point)``
-directly. For mismatched-scale box averages, ``average_B_in_box(...,
+directly. For mismatched-scale box averages, ``AverageFluxDensityInBox(...,
 method="numerical", n_quad=8)`` falls back to tensor-product
 Gauss-Legendre quadrature kept for diagnostic / cross-validation use.
 
@@ -409,12 +409,12 @@ P = (π / σ) H_0² (ka)
 
 Two asymptotic forms validated against the full Bessel formula:
 
-* `cylinder_axial_eddy_loss_small_ka` — thick-skin / Faraday-eddy
+* `ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct` — thick-skin / Faraday-eddy
   limit: `P → π σ ω² μ² H_0² a^4 / 16`.  Matches the elementary
   derivation by Faraday's law plus Joule integral over a cylinder
   with uniform internal `B`.
 
-* `cylinder_axial_eddy_loss_thin_skin` — high-frequency planar
+* `CylinderAxialEddyLossThinSkin` — high-frequency planar
   surface-impedance limit: `P → π a H_0² Re(Z_s)` with
   `Re(Z_s) = sqrt(ω μ / (2 σ))`.
 

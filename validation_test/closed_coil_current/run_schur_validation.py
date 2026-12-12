@@ -32,7 +32,7 @@ def main():
         mesh = ng.Mesh(OCCGeometry(Glue(parts)).GenerateMesh(maxh=args.maxh * scale))
         drive = mesh.MaterialCF({"drive": ng.CF((0, 1, 0))}, default=ng.CF((0, 0, 0)))
         with ng.TaskManager():
-            result = current.solve_closed_coil_current(
+            result = current.SolveClosedCoilCurrent(
                 mesh, drive, current_A=2, drive_length_m=2 * scale,
                 materials=("drive", "return"))
         stats = dict(result["stats"])

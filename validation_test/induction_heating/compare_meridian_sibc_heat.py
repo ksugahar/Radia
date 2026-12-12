@@ -23,7 +23,7 @@ from radia.bem_sibc_solver import (
     compute_phi_inc_surface_poisson,
 )
 from radia.bem_loop_extension import A_from_filaments, solve_loop_extended
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
 from radia.panels.calc_heat import solve_heat
 from radia.panels.calc_inductance import _save_weak_heat_fields
@@ -81,7 +81,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
                                 np.full_like(angle, dz)])
         paths.append(np.stack([loop[:-1], loop[1:]], axis=1))
         currents.append(current * weight)
-        h_inc += currents[-1] * h_segments_batch(paths[-1], points)
+        h_inc += currents[-1] * EvaluateSegmentMagneticFieldBatch(paths[-1], points)
     psi, gradient_residual = compute_phi_inc_surface_poisson(
         points, triangles, h_inc, max_grad_residual=.2)
     timing["coil_and_incident_projection_s"] = time.perf_counter() - clock

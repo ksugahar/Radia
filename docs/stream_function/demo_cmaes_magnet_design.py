@@ -11,7 +11,7 @@ uniform transverse field.
 
 This is the "+ CMA-ES" half of the "ACA stream function + CMA-ES" workflow
 (IEEJ SA-25-020): the linear inner design uses (ACA+)+TSVD; the nonlinear outer
-design uses CMA-ES.  Forward field is Radia's fixed-magnet field (`magnet_box` + `radia.Field`).
+design uses CMA-ES.  Forward field is Radia's fixed-magnet field (`MagnetBox` + `radia.Field`).
 
 Run:  python demo_cmaes_magnet_design.py [--trials N]
 """
@@ -53,7 +53,7 @@ def field_at_target(angles):
     for k in range(N):
         th = float(angles[k])
         mag = [M0 * np.cos(th), M0 * np.sin(th), 0.0]
-        handles.append(radia.magnet_box(POS[k].tolist(), [CUBE, CUBE, CUBE], mag))
+        handles.append(radia.MagnetBox(POS[k].tolist(), [CUBE, CUBE, CUBE], mag))
     cont = radia.Compound(handles)
     B = np.asarray(radia.Field(cont, "b", TARGET_PTS.tolist()),
                    dtype=float).reshape(-1, 3)

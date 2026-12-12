@@ -52,7 +52,7 @@ CU_SIGMA = 5.8e7
 
 
 def _peec(coil, nw, nh, frequency):
-    paths, _ = coil.to_filaments(nw=nw, nh=nh, frequency=frequency,
+    paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
     solver, seg_of_fil, *_ = build_bundle_solver(
@@ -79,9 +79,9 @@ def _report(tag, I, coil):
 def scenario_circle_dc():
     print("\n=== Scenario 1: round wire (r=2mm) straight 40mm DC ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_profile(CircleProfile(r=2 * MM))
-            .add_straight(length=40 * MM))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetProfile(CircleProfile(r=2 * MM))
+            .AddStraight(length=40 * MM))
     I, info = _peec(coil, nw=5, nh=8, frequency=0.0)
     _report('circle DC', I, coil)
     spread = np.ptp(np.abs(I)) / np.mean(np.abs(I))
@@ -93,9 +93,9 @@ def scenario_circle_dc():
 def scenario_circle_ac():
     print("\n=== Scenario 2: round wire (r=2mm) straight 40mm AC 7kHz ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_profile(CircleProfile(r=2 * MM))
-            .add_straight(length=40 * MM))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetProfile(CircleProfile(r=2 * MM))
+            .AddStraight(length=40 * MM))
     I, info = _peec(coil, nw=5, nh=8, frequency=7e3)
     _report('circle AC', I, coil)
 
@@ -137,9 +137,9 @@ def scenario_circle_ac():
 def scenario_annular_dc():
     print("\n=== Scenario 3: annular tube (r_in=1mm, r_out=2mm) DC ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_profile(AnnularProfile(r_in=1 * MM, r_out=2 * MM))
-            .add_straight(length=40 * MM))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetProfile(AnnularProfile(r_in=1 * MM, r_out=2 * MM))
+            .AddStraight(length=40 * MM))
     I, info = _peec(coil, nw=4, nh=8, frequency=0.0)
     _report('annular DC', I, coil)
     spread = np.ptp(np.abs(I)) / np.mean(np.abs(I))
@@ -150,9 +150,9 @@ def scenario_annular_dc():
 def scenario_crosstype_loft_dc():
     print("\n=== Scenario 4: loft Rect(5x5) -> Circle(r=2.5mm) DC ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_profile(RectProfile(5 * MM, 5 * MM))
-            .add_loft_straight(profile_end=CircleProfile(r=2.5 * MM),
+            .SetStart([0.0, 0.0, 0.0])
+            .SetProfile(RectProfile(5 * MM, 5 * MM))
+            .AddLoftStraight(profile_end=CircleProfile(r=2.5 * MM),
                                length=40 * MM, n_sub=20))
     I, info = _peec(coil, nw=5, nh=5, frequency=0.0)
     _report('rect->circle DC', I, coil)

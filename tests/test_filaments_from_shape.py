@@ -1,4 +1,4 @@
-"""Tests for filaments_from_shape plumbing (build123d -> PEEC).
+"""Tests for FilamentsFromShape plumbing (build123d -> PEEC).
 
 Focused on the two small helpers that glue build123d into the existing
 walking-plane pipeline:
@@ -94,13 +94,13 @@ def test_export_step_with_labels_roundtrip(tmp_path):
     """Label-preserving STEP writer: child labels survive a full round-trip.
 
     build123d.export_step strips Compound-child labels; our
-    export_step_with_labels helper writes them via pythonocc-core XCAF
+    ExportStepWithLabels helper writes them via pythonocc-core XCAF
     directly, producing FreeCAD-Import.export-compatible STEP.  Reload
     via _start_hint_from_step_labels must recover the port hint.
     """
     import build123d as bd
     from build123d import Shell, Box
-    from radia.coil_from_cad import (export_step_with_labels,
+    from radia.coil_from_cad import (ExportStepWithLabels,
                                 _start_hint_from_step_labels)
 
     box = Box(10, 10, 30)
@@ -110,7 +110,7 @@ def test_export_step_with_labels_roundtrip(tmp_path):
     port.label = "peec_port_in"
 
     step_path = tmp_path / "labeled.step"
-    export_step_with_labels([box, port], str(step_path))
+    ExportStepWithLabels([box, port], str(step_path))
 
     # Grep-level sanity: both PRODUCTs present
     with open(step_path, encoding="utf-8") as f:
@@ -136,7 +136,7 @@ def test_start_hint_from_step_labels_freecad_fixture():
     The label path in Radia is designed for external CAD tools that can
     emit XCAF labels (FreeCAD Import.export, Cubit AP214-aware exporters
     in the future, etc).  build123d STEPs are not expected to carry
-    labels — use `filaments_from_shape(shape, port_face=...)` for
+    labels — use `FilamentsFromShape(shape, port_face=...)` for
     build123d workflows instead.
     """
     import os
@@ -155,7 +155,7 @@ def test_start_hint_from_step_labels_freecad_fixture():
 
 
 def test_filaments_from_shape_smoke_box():
-    """Smoke test: just ensure filaments_from_shape runs on a simple box.
+    """Smoke test: just ensure FilamentsFromShape runs on a simple box.
 
     We pass an explicit port_face; the walking-plane may not produce a
     meaningful result on a box (not a coil), but the plumbing should not

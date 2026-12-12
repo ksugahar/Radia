@@ -608,7 +608,7 @@ B = mu0 * bs(mesh(x, y, z))  # B field [T]
 
 Accuracy: +0.24% at r=1.7*R_coil. Multipole expansion requires r_obs > r_source.
 
-Radia wrapper: `from radia.biot_savart import biot_savart_wire, biot_savart_loop`
+Radia wrapper: `from radia.biot_savart import BiotSavartWire, BiotSavartLoop`
 
 ## MaxwellDL -- Biot-Savart BEM Operator
 
@@ -4838,11 +4838,11 @@ NGSolve → Omega-reduced Omega + Kelvin + Energy-based B-input Play
 from radia.coil_builder import CoilBuilder
 
 coil = (CoilBuilder(current=10000)
-    .set_cross_section(width=15e-3, height=25e-3)
-    .add_straight(80e-3)
-    .add_arc(radius=20e-3, arc_angle=180)
-    .add_straight(80e-3)
-    .add_arc(radius=20e-3, arc_angle=180)
+    .SetCrossSection(width=15e-3, height=25e-3)
+    .AddStraight(80e-3)
+    .AddArc(radius=20e-3, arc_angle=180)
+    .AddStraight(80e-3)
+    .AddArc(radius=20e-3, arc_angle=180)
     .close())                    # verify/optimize loop closure
 
 lower = coil.mirror('xy')       # dipole symmetry

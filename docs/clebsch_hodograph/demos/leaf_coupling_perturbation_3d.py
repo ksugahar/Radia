@@ -101,12 +101,12 @@ def _build_coil_L(L):
     straight = max(COIL_STRAIGHT, 1.6 * L)
     z_coil = GAP / 2 + COIL_H / 2
     upper = (CoilBuilder(current=NI)
-             .set_start([COIL_R, -straight / 2, z_coil])
-             .set_cross_section(width=COIL_W, height=COIL_H)
-             .add_straight(straight)
-             .add_arc(radius=COIL_R, arc_angle=180)
-             .add_straight(straight)
-             .add_arc(radius=COIL_R, arc_angle=180))
+             .SetStart([COIL_R, -straight / 2, z_coil])
+             .SetCrossSection(width=COIL_W, height=COIL_H)
+             .AddStraight(straight)
+             .AddArc(radius=COIL_R, arc_angle=180)
+             .AddStraight(straight)
+             .AddArc(radius=COIL_R, arc_angle=180))
     lower = upper.mirror("xy")
     return radia.Compound(upper.to_radia() + lower.to_radia())
 

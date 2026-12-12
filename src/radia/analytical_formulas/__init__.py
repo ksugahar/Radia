@@ -80,157 +80,157 @@ rectangular_prism     Aharoni magnetometric demagnetization factors
 """
 
 from .ellipsoid import (
-    demag_factor_prolate,
-    demag_factor_oblate,
-    demag_factor_rotational,
-    ellipsoid_internal_field,
-    ellipsoid_torque,
+    DemagnetizingFactorProlate,
+    DemagnetizingFactorOblate,
+    DemagnetizingFactorRotational,
+    EllipsoidInternalField,
+    EllipsoidTorque,
 )
 from .ac_locus import (
-    ac_locus_axes,
-    ac_locus_axes_batch,
+    AlternatingCurrentLocusAxes,
+    AlternatingCurrentLocusAxesBatch,
 )
 from .shielding import (
-    shielding_factor_cylinder,
-    shielding_factor_sphere,
+    ShieldingFactorCylinder,
+    ShieldingFactorSphere,
 )
 from .rect_magnet_2d import (
-    rect_magnet_2d_A,
-    rect_magnet_2d_B,
+    RectangularMagnetTwoDimensionalVectorPotential,
+    RectangularMagnetTwoDimensionalFluxDensity,
 )
 from .plate_eddy import (
-    plate_eddy_T,
-    plate_eddy_J,
+    ComputePlateEddyCurrentVectorPotential,
+    PlateEddyCurrentDensity,
 )
 from .solenoid_central import (
-    fabri_F,
-    central_field as solenoid_central_field,
-    axial_field as solenoid_axial_field,
+    ComputeFabriFormFactor,
+    CentralField as SolenoidCentralField,
+    axial_field as SolenoidAxialField,
 )
 from .three_phase_line import (
-    vector_potential_z,
-    field_xy,
-    triangle_far_field_amplitude,
-    planar_far_field_amplitude,
-    helical_near_field_amplitude,
-    helical_far_field_amplitude,
-    triangle_positions,
-    planar_positions,
-    hexagon_positions,
-    balanced_three_phase_currents,
-    balanced_six_phase_currents,
+    VectorPotentialZ,
+    FieldXYPlane,
+    TriangleFarFieldAmplitude,
+    PlanarFarFieldAmplitude,
+    HelicalNearFieldAmplitude,
+    HelicalFarFieldAmplitude,
+    TrianglePositions,
+    PlanarPositions,
+    HexagonPositions,
+    BalancedThreePhaseCurrents,
+    BalancedSixPhaseCurrents,
 )
 from .elliptic_integrals import (
-    K_hastings_2,
-    E_hastings_2,
-    K_hastings_4,
-    E_hastings_4,
+    ComputeFirstKindEllipticIntegralHastingsP2,
+    ComputeSecondKindEllipticIntegralHastingsP2,
+    ComputeFirstKindEllipticIntegralHastingsP4,
+    ComputeSecondKindEllipticIntegralHastingsP4,
 )
 from .gauss_legendre import (
-    nodes_weights as gauss_legendre_nodes_weights,
-    integrate as gauss_legendre_integrate,
-    integrate_2d as gauss_legendre_integrate_2d,
+    NodesWeights as GaussLegendreNodesWeights,
+    integrate as GaussLegendreIntegrate,
+    IntegrateTwoDimensional as GaussLegendreIntegrateTwoDimensional,
 )
-from .plate_eddy import plate_eddy_dissipation
+from .plate_eddy import PlateEddyDissipation
 from .shielding import (
-    shielding_factor_sphere_thin_ac,
-    shielding_factor_cylinder_thin_ac,
-    spherical_shell_internal_field,
+    ShieldingFactorSphereThinAlternatingCurrent,
+    ShieldingFactorCylinderThinAlternatingCurrent,
+    SphericalShellInternalField,
 )
 from .conductor_impedance import (
     skin_depth,
-    planar_surface_impedance,
-    dowell_rectangular_ac_impedance,
-    cylinder_ac_impedance,
-    cylinder_dc_resistance,
-    cylinder_internal_inductance,
+    PlanarSurfaceImpedance,
+    DowellRectangularAlternatingCurrentImpedance,
+    CylinderAlternatingCurrentImpedance,
+    CylinderDirectCurrentResistance,
+    CylinderInternalInductance,
 )
-from .sphere_eddy import sphere_complex_polarizability
+from .sphere_eddy import SphereComplexPolarizability
 from .adaptive_quadrature import (
-    patterson_nodes_weights,
-    adaptive_integrate,
+    PattersonNodesWeights,
+    AdaptiveIntegrate,
 )
-from .cuboid_average_field import average_B_in_box, average_demag_tensor
+from .cuboid_average_field import AverageFluxDensityInBox, AverageDemagnetizingTensor
 from .induction_heating import (
-    cylinder_axial_eddy_loss,
-    cylinder_axial_eddy_loss_small_ka,
-    cylinder_axial_eddy_loss_thin_skin,
+    CylinderAxialEddyLoss,
+    ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct,
+    CylinderAxialEddyLossThinSkin,
 )
 from .rectangular_prism import (
     rectangular_prism_demag_factors,
-    linear_prism_average_flux_density,
+    LinearPrismAverageFluxDensity,
 )
 
 __all__ = [
     # ellipsoid
-    "demag_factor_prolate",
-    "demag_factor_oblate",
-    "demag_factor_rotational",
-    "ellipsoid_internal_field",
-    "ellipsoid_torque",
+    "DemagnetizingFactorProlate",
+    "DemagnetizingFactorOblate",
+    "DemagnetizingFactorRotational",
+    "EllipsoidInternalField",
+    "EllipsoidTorque",
     # ac_locus
-    "ac_locus_axes",
-    "ac_locus_axes_batch",
+    "AlternatingCurrentLocusAxes",
+    "AlternatingCurrentLocusAxesBatch",
     # shielding
-    "shielding_factor_cylinder",
-    "shielding_factor_sphere",
+    "ShieldingFactorCylinder",
+    "ShieldingFactorSphere",
     # rect_magnet_2d
-    "rect_magnet_2d_A",
-    "rect_magnet_2d_B",
+    "RectangularMagnetTwoDimensionalVectorPotential",
+    "RectangularMagnetTwoDimensionalFluxDensity",
     # plate_eddy
-    "plate_eddy_T",
-    "plate_eddy_J",
+    "ComputePlateEddyCurrentVectorPotential",
+    "PlateEddyCurrentDensity",
     # solenoid_central
-    "fabri_F",
-    "solenoid_central_field",
-    "solenoid_axial_field",
+    "ComputeFabriFormFactor",
+    "SolenoidCentralField",
+    "SolenoidAxialField",
     # three_phase_line
-    "vector_potential_z",
-    "field_xy",
-    "triangle_far_field_amplitude",
-    "planar_far_field_amplitude",
-    "helical_near_field_amplitude",
-    "helical_far_field_amplitude",
-    "triangle_positions",
-    "planar_positions",
-    "hexagon_positions",
-    "balanced_three_phase_currents",
-    "balanced_six_phase_currents",
+    "VectorPotentialZ",
+    "FieldXYPlane",
+    "TriangleFarFieldAmplitude",
+    "PlanarFarFieldAmplitude",
+    "HelicalNearFieldAmplitude",
+    "HelicalFarFieldAmplitude",
+    "TrianglePositions",
+    "PlanarPositions",
+    "HexagonPositions",
+    "BalancedThreePhaseCurrents",
+    "BalancedSixPhaseCurrents",
     # elliptic_integrals
-    "K_hastings_2",
-    "E_hastings_2",
-    "K_hastings_4",
-    "E_hastings_4",
+    "ComputeFirstKindEllipticIntegralHastingsP2",
+    "ComputeSecondKindEllipticIntegralHastingsP2",
+    "ComputeFirstKindEllipticIntegralHastingsP4",
+    "ComputeSecondKindEllipticIntegralHastingsP4",
     # gauss_legendre
-    "gauss_legendre_nodes_weights",
-    "gauss_legendre_integrate",
-    "gauss_legendre_integrate_2d",
+    "GaussLegendreNodesWeights",
+    "GaussLegendreIntegrate",
+    "GaussLegendreIntegrateTwoDimensional",
     # plate_eddy (extension)
-    "plate_eddy_dissipation",
+    "PlateEddyDissipation",
     # shielding (extensions)
-    "shielding_factor_sphere_thin_ac",
-    "shielding_factor_cylinder_thin_ac",
-    "spherical_shell_internal_field",
+    "ShieldingFactorSphereThinAlternatingCurrent",
+    "ShieldingFactorCylinderThinAlternatingCurrent",
+    "SphericalShellInternalField",
     # conductor_impedance (Part 6 §4-§5)
     "skin_depth",
-    "planar_surface_impedance",
-    "dowell_rectangular_ac_impedance",
-    "cylinder_ac_impedance",
-    "cylinder_dc_resistance",
-    "cylinder_internal_inductance",
+    "PlanarSurfaceImpedance",
+    "DowellRectangularAlternatingCurrentImpedance",
+    "CylinderAlternatingCurrentImpedance",
+    "CylinderDirectCurrentResistance",
+    "CylinderInternalInductance",
     # sphere_eddy (conducting permeable sphere in a uniform AC field)
-    "sphere_complex_polarizability",
+    "SphereComplexPolarizability",
     # adaptive_quadrature (Part 9 §2)
-    "patterson_nodes_weights",
-    "adaptive_integrate",
+    "PattersonNodesWeights",
+    "AdaptiveIntegrate",
     # cuboid_average_field (Part 6 §7 -- closed-form C++ kernel + numerical fallback)
-    "average_B_in_box",
-    "average_demag_tensor",
+    "AverageFluxDensityInBox",
+    "AverageDemagnetizingTensor",
     # induction_heating (canonical AC cylinder eddy-loss formulas, v4.23.0+)
-    "cylinder_axial_eddy_loss",
-    "cylinder_axial_eddy_loss_small_ka",
-    "cylinder_axial_eddy_loss_thin_skin",
+    "CylinderAxialEddyLoss",
+    "ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct",
+    "CylinderAxialEddyLossThinSkin",
     # rectangular_prism (Aharoni magnetometric reference)
     "rectangular_prism_demag_factors",
-    "linear_prism_average_flux_density",
+    "LinearPrismAverageFluxDensity",
 ]

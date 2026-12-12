@@ -298,20 +298,20 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
 
-    from radia.biot_savart import h_segments_batch
+    from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
     from radia.coil_builder import CoilBuilder
     from radia.vim._vim import build_charge_gram
 
     coil = (CoilBuilder(current=1200.0)
-            .set_start([0.2, 0.0, 2.0])
-            .set_cross_section(0.01, 0.01)
-            .add_arc(radius=0.2, arc_angle=360.0))
+            .SetStart([0.2, 0.0, 2.0])
+            .SetCrossSection(0.01, 0.01)
+            .AddArc(radius=0.2, arc_angle=360.0))
     source = CoilBuilderHDivSource.FromCoilBuilders(coil, n_arc=24)
     points = np.array([[0.1, 0.1, 0.5], [0.2, 0.2, 0.6]])
-    segments, current = coil.to_wire_segments(n_arc=24)
+    segments, current = coil.ToWireSegments(n_arc=24)
     np.testing.assert_allclose(
         source.EvaluateMagneticField(points),
-        h_segments_batch(np.asarray(segments), points, current=current),
+        EvaluateSegmentMagneticFieldBatch(np.asarray(segments), points, current=current),
         rtol=2e-14, atol=1e-14)
     assert source.segment_count == 24
 
@@ -351,13 +351,13 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
 
     coils = (
         CoilBuilder(current=1200.0)
-        .set_start([0.20, 0.0, 0.0])
-        .set_cross_section(0.01, 0.01)
-        .add_arc(radius=0.20, arc_angle=360.0),
+        .SetStart([0.20, 0.0, 0.0])
+        .SetCrossSection(0.01, 0.01)
+        .AddArc(radius=0.20, arc_angle=360.0),
         CoilBuilder(current=-700.0)
-        .set_start([0.15, 0.0, 0.08])
-        .set_cross_section(0.008, 0.008)
-        .add_arc(radius=0.15, arc_angle=360.0),
+        .SetStart([0.15, 0.0, 0.08])
+        .SetCrossSection(0.008, 0.008)
+        .AddArc(radius=0.15, arc_angle=360.0),
     )
     source = CoilBuilderHDivSource.FromCoilBuilders(coils, n_arc=32)
     points = np.array([

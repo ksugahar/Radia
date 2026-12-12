@@ -11,7 +11,7 @@ Physical model:
 Method:
     1. Model the coil in Radia using equivalent magnetization:
        A solenoid with N turns, current I, height h has M = NI/h (A/m)
-       along the axis.  magnet_box blocks with this M produce exactly
+       along the axis.  MagnetBox blocks with this M produce exactly
        the same external field as the real coil winding.
     2. Radia computes H_s (coil field in free space, no iron).
     3. NGSolve solves for the correction potential phi that accounts
@@ -73,16 +73,16 @@ def build_radia_coil(N=100, I=1.0, h=0.020,
 
     # Decompose hollow rectangular prism into 4 wall blocks
     # Left wall: x in [-a_out, -a_in], y in [-a_out, a_out]
-    left = radia.magnet_box([-(a_in + a_out) / 2, 0, 0],
+    left = radia.MagnetBox([-(a_in + a_out) / 2, 0, 0],
                          [a_out - a_in, outer_xy, h], mag)
     # Right wall: x in [a_in, a_out], y in [-a_out, a_out]
-    right = radia.magnet_box([(a_in + a_out) / 2, 0, 0],
+    right = radia.MagnetBox([(a_in + a_out) / 2, 0, 0],
                           [a_out - a_in, outer_xy, h], mag)
     # Front wall: x in [-a_in, a_in], y in [a_in, a_out]
-    front = radia.magnet_box([0, (a_in + a_out) / 2, 0],
+    front = radia.MagnetBox([0, (a_in + a_out) / 2, 0],
                           [bore_xy, a_out - a_in, h], mag)
     # Back wall: x in [-a_in, a_in], y in [-a_out, -a_in]
-    back = radia.magnet_box([0, -(a_in + a_out) / 2, 0],
+    back = radia.MagnetBox([0, -(a_in + a_out) / 2, 0],
                          [bore_xy, a_out - a_in, h], mag)
 
     coil = radia.Compound([left, right, front, back])
