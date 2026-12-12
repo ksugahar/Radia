@@ -60,7 +60,7 @@ class PositionForceCurve:
     ) -> dict[str, object]:
         """Return one interpolated force as ``radia.force-result/v1``."""
 
-        from radia.force import force_torque_result
+        from radia.force import ForceTorqueResult
 
         axis = int(lift_axis)
         if axis not in (0, 1, 2):
@@ -68,7 +68,7 @@ class PositionForceCurve:
         position = float(position_m)
         force = [0.0, 0.0, 0.0]
         force[axis] = self.at(position)
-        result = force_torque_result(
+        result = ForceTorqueResult(
             force,
             None,
             method=method,

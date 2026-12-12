@@ -10,9 +10,9 @@ which a piecewise-linear table reproduces exactly because g is bilinear.
 import numpy as np
 import pytest
 
-from radia.flux_seeding import CellFluxQuadrature, equal_flux_seeds, planar_patch
+from radia.flux_seeding import CellFluxQuadrature, ComputeEqualFluxSeeds, BuildPlanarPatch
 
-UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
+UNIT = BuildPlanarPatch([0, 0, 0], [1, 0, 0], [0, 1, 0])
 
 
 def bilinear(xi, eta):
@@ -32,7 +32,7 @@ def analytic_inverse(u, v):
 def test_nonseparable_density_matches_closed_form_inverse():
     """Guards: marginal-then-conditional order, quadratic inversion and seed IDs."""
     nodes = np.linspace(0, 1, 3)
-    seeds = equal_flux_seeds(bilinear, xi_nodes=nodes, eta_nodes=nodes, n_u=4, n_v=5,
+    seeds = ComputeEqualFluxSeeds(bilinear, xi_nodes=nodes, eta_nodes=nodes, n_u=4, n_v=5,
                              chart=UNIT.Chart)
     u, v = seeds.flux_coords.T
     xi, eta = analytic_inverse(u, v)
@@ -52,7 +52,7 @@ def test_conditional_is_solved_at_the_exact_seed_eta():
     exact, while the coarse eta table makes the marginal approximate.
     """
     g = lambda xi, eta: 1 + 3 * xi * eta**2
-    seeds = equal_flux_seeds(g, xi_nodes=[0, 1], eta_nodes=[0, 0.5, 1], n_u=3, n_v=4,
+    seeds = ComputeEqualFluxSeeds(g, xi_nodes=[0, 1], eta_nodes=[0, 0.5, 1], n_u=3, n_v=4,
                              chart=UNIT.Chart)
     xi, eta = seeds.chart_coords.T
     u = seeds.flux_coords[:, 0]
@@ -63,9 +63,9 @@ def test_conditional_is_solved_at_the_exact_seed_eta():
 
 def test_negative_uniform_field_keeps_its_orientation():
     """Guards: a globally negative flux is placed on |g| and reported with its sign."""
-    patch = planar_patch([0.1, -0.2, 0.3], [0.02, 0, 0], [0, 0.04, 0])
+    patch = BuildPlanarPatch([0.1, -0.2, 0.3], [0.02, 0, 0], [0, 0.04, 0])
     field = lambda p: np.broadcast_to([0.0, 0.0, -0.5], np.shape(p))
-    seeds = equal_flux_seeds(patch.flux_density(field), xi_nodes=[0, 1], eta_nodes=[0, 1],
+    seeds = ComputeEqualFluxSeeds(patch.flux_density(field), xi_nodes=[0, 1], eta_nodes=[0, 1],
                              n_u=2, n_v=2, chart=patch.Chart)
     assert seeds.orientation == -1
     assert seeds.total_flux_Wb == pytest.approx(-0.5 * 0.02 * 0.04)
@@ -76,7 +76,7 @@ def test_negative_uniform_field_keeps_its_orientation():
 
 def test_endpoint_singularity_is_accepted():
     """Guards: a density vanishing on a chart edge is a coordinate singularity."""
-    seeds = equal_flux_seeds(lambda xi, eta: xi * eta, xi_nodes=np.linspace(0, 1, 5),
+    seeds = ComputeEqualFluxSeeds(lambda xi, eta: xi * eta, xi_nodes=np.linspace(0, 1, 5),
                              eta_nodes=np.linspace(0, 1, 5), n_u=2, n_v=2, chart=UNIT.Chart)
     # g = xi eta is bilinear: V = eta**2 and U = xi**2.
     np.testing.assert_allclose(seeds.chart_coords, np.sqrt(seeds.flux_coords), atol=1e-14)
@@ -92,14 +92,14 @@ def test_invalid_densities_fail_loudly(density, message):
     """Guards: sign-changing, zero, nonfinite and interior-degenerate inputs raise."""
     nodes = np.linspace(0, 1, 5)
     with pytest.raises(ValueError, match=message):
-        equal_flux_seeds(density, xi_nodes=nodes, eta_nodes=nodes, n_u=2, n_v=2,
+        ComputeEqualFluxSeeds(density, xi_nodes=nodes, eta_nodes=nodes, n_u=2, n_v=2,
                          chart=UNIT.Chart)
 
 
 def test_noninvertible_planar_chart_is_rejected():
     """Guards: parallel chart vectors have no area element."""
     with pytest.raises(ValueError, match="not invertible"):
-        planar_patch([0, 0, 0], [1, 0, 0], [2, 0, 0])
+        BuildPlanarPatch([0, 0, 0], [1, 0, 0], [2, 0, 0])
 
 
 def test_curved_cell_quadrature_separates_table_and_quadrature_error():
@@ -112,7 +112,7 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
     deviations = []
     for n in (9, 17, 33):
         nodes = np.linspace(0, 1, n)
-        seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
+        seeds = ComputeEqualFluxSeeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
                                  chart=UNIT.Chart)
         check = CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes, order=8)
         deviations.append(check["max_relative_cell_deviation"])
@@ -121,7 +121,7 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
     assert deviations[0] / deviations[1] > 3.5 and deviations[1] / deviations[2] > 3.5, deviations
 
     nodes = np.linspace(0, 1, 17)
-    seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
+    seeds = ComputeEqualFluxSeeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
                              chart=UNIT.Chart)
     by_order = [CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes,
                                      order=k)["max_relative_cell_deviation"] for k in (6, 10)]

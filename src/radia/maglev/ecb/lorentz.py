@@ -421,7 +421,7 @@ def ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
     and peak-phasor conventions as Motor and the rest of ``radia.force``.
     """
 
-    from radia.force import force_torque_result
+    from radia.force import ForceTorqueResult
 
     conductor_force_raw, conductor_torque_raw = (
         ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
@@ -446,10 +446,10 @@ def ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
     }
     return {
         "schema": "radia.maglev-force-pair/v1",
-        "conductor": force_torque_result(
+        "conductor": ForceTorqueResult(
             conductor_force, conductor_torque, **common
         ),
-        "source_pm": force_torque_result(source_force, source_torque, **common),
+        "source_pm": ForceTorqueResult(source_force, source_torque, **common),
         "action_reaction_residual_N": [
             conductor_force[index] + source_force[index] for index in range(3)
         ],
@@ -483,7 +483,7 @@ def ComputeLorentzForceResultViaFoster(
     prediction.
     """
 
-    from radia.force import force_torque_result
+    from radia.force import ForceTorqueResult
 
     conductor_force = list(ComputeLorentzForceViaFoster(
         mesh,
@@ -507,8 +507,8 @@ def ComputeLorentzForceResultViaFoster(
     }
     return {
         "schema": "radia.maglev-force-pair/v1",
-        "conductor": force_torque_result(conductor_force, None, **common),
-        "source_pm": force_torque_result(source_force, None, **common),
+        "conductor": ForceTorqueResult(conductor_force, None, **common),
+        "source_pm": ForceTorqueResult(source_force, None, **common),
         "action_reaction_residual_N": [
             conductor_force[index] + source_force[index] for index in range(3)
         ],

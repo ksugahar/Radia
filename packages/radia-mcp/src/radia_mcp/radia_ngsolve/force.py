@@ -3128,7 +3128,7 @@ def air_gap_maxwell_pressure(B_T, mu=MU0):
     canonical pressure helper; it is not one of the standalone tensor helpers.
     """
 
-    from radia.force import air_gap_maxwell_pressure as pressure
+    from radia.force import AirGapMaxwellPressure as pressure
 
     return pressure(B_T, permeability_H_per_m=mu)
 
@@ -3141,7 +3141,7 @@ def air_gap_holding_force(B_T, area_m2, faces=1, mu=MU0):
     gaps; keep ``faces=1`` for a single plunger or one pole face.
     """
 
-    from radia.force import air_gap_holding_force as holding_force
+    from radia.force import AirGapHoldingForce as holding_force
 
     return holding_force(
         B_T,
@@ -3182,7 +3182,7 @@ def air_gap_shear_stress(B_radial_T, B_tangential_T, mu=MU0):
     torque estimates and by FE Maxwell-stress post-processing.
     """
 
-    from radia.force import air_gap_shear_stress as shear_stress
+    from radia.force import AirGapShearStress as shear_stress
 
     return shear_stress(
         B_radial_T,
@@ -3207,7 +3207,7 @@ def air_gap_shear_torque(
     by the sector count.
     """
 
-    from radia.force import air_gap_shear_torque as shear_torque
+    from radia.force import AirGapShearTorque as shear_torque
 
     return shear_torque(
         B_radial_T,
@@ -3269,7 +3269,7 @@ def air_gap_shear_torque_from_angle_samples(
 ):
     """Compatibility adapter to the canonical :mod:`radia.force` kernel."""
 
-    from radia.force import air_gap_shear_torque_from_angle_samples as integrate
+    from radia.force import AirGapShearTorqueFromAngleSamples as integrate
 
     result = integrate(
         angles_rad,
@@ -3317,7 +3317,7 @@ def coenergy_torque_from_angle_samples(
     if periodic and period <= 0.0:
         raise ValueError("period_rad must be > 0")
 
-    from radia.force import coenergy_torque_from_angle_samples as differentiate
+    from radia.force import CoenergyTorqueFromAngleSamples as differentiate
 
     torque_values = differentiate(
         angles,
@@ -3567,7 +3567,7 @@ def virtual_work_force_from_displacement_samples(
         raise ValueError("positions_m must be strictly increasing")
     normalized_kind, sign, identity = _virtual_work_energy_sign(energy_kind)
 
-    from radia.force import virtual_work_force_from_displacement_samples as differentiate
+    from radia.force import VirtualWorkForceFromDisplacementSamples as differentiate
 
     force_values = differentiate(
         positions,

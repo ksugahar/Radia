@@ -147,8 +147,8 @@ def solve(frames, maxh, n_grid):
 
 
 def frame(path, fr, pc, n_seed):
-    from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
-    from radia.flux_seeding import equal_flux_seeds, planar_patch
+    from radia.field_lines import TraceFieldLines, WriteFieldLinesHierarchicalDataFormat5
+    from radia.flux_seeding import ComputeEqualFluxSeeds, BuildPlanarPatch
     c, R, Jw = fr["centre"], fr["rot"], fr["Jw"]
 
     def field(p):
@@ -159,7 +159,7 @@ def frame(path, fr, pc, n_seed):
         q = np.abs((np.asarray(p, float) - c) @ R) - HALF
         return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0)
 
-    ch = planar_patch(c + R @ np.array([-HALF, 0, -HALF]) * 0.98, R[:, 0] * 2 * HALF * 0.98, R[:, 2] * 2 * HALF * 0.98)
+    ch = BuildPlanarPatch(c + R @ np.array([-HALF, 0, -HALF]) * 0.98, R[:, 0] * 2 * HALF * 0.98, R[:, 2] * 2 * HALF * 0.98)
 
     def flux(xi, eta):
         P = ch.chart(xi, eta)
@@ -167,8 +167,8 @@ def frame(path, fr, pc, n_seed):
         return (field(P.reshape(-1, 3)) * ch.area_vector(xi, eta).reshape(-1, 3)).sum(1).reshape(sh)
 
     nodes = np.linspace(0, 1, 17)
-    seeds = equal_flux_seeds(flux, xi_nodes=nodes, eta_nodes=nodes, n_u=n_seed, n_v=n_seed, chart=ch.chart)
-    lines, info = trace_field_lines(field, seeds.points_m, step_m=5e-5, max_steps=6000, extent_m=EXTENT,
+    seeds = ComputeEqualFluxSeeds(flux, xi_nodes=nodes, eta_nodes=nodes, n_u=n_seed, n_v=n_seed, chart=ch.chart)
+    lines, info = TraceFieldLines(field, seeds.points_m, step_m=5e-5, max_steps=6000, extent_m=EXTENT,
                                     interfaces=[sdf], closure_tol_m=5e-7)
     WriteFieldLinesHierarchicalDataFormat5(path, lines, bodies={"magnet": box_mesh([HALF] * 3, c, R)},
                          provenance={"source": "docs/blender_video/rotating_magnet_copper_clip.py",

@@ -131,7 +131,7 @@ def test_force_result_normalizes_application_owned_resultants(monkeypatch):
     monkeypatch.setattr(
         server,
         "_load_force_api",
-        lambda: SimpleNamespace(force_torque_result=_build_result),
+        lambda: SimpleNamespace(ForceTorqueResult=_build_result),
     )
     payload = json.loads(
         server.force_result(
@@ -161,7 +161,7 @@ def test_force_lorentz_delegates_to_radia_force(monkeypatch):
         "_load_force_api",
         lambda: SimpleNamespace(
             IntegrateLorentzForce=integrate,
-            force_torque_result=_build_result,
+            ForceTorqueResult=_build_result,
         ),
     )
     payload = json.loads(
@@ -189,8 +189,8 @@ def test_force_maxwell_surface_delegates_to_radia_force(monkeypatch):
         server,
         "_load_force_api",
         lambda: SimpleNamespace(
-            integrate_maxwell_surface_force=integrate,
-            force_torque_result=_build_result,
+            IntegrateMaxwellSurfaceForce=integrate,
+            ForceTorqueResult=_build_result,
         ),
     )
     payload = json.loads(
@@ -216,7 +216,7 @@ def test_force_lorentz_returns_torque_when_sample_points_are_supplied(monkeypatc
         "_load_force_api",
         lambda: SimpleNamespace(
             IntegrateLorentzForceAndTorque=integrate,
-            force_torque_result=_build_result,
+            ForceTorqueResult=_build_result,
         ),
     )
     payload = json.loads(

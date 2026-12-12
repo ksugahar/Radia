@@ -15,16 +15,16 @@ The table reproduces each density exactly because it is bilinear in the chart.
 import numpy as np
 import pytest
 
-from radia.flux_seeding import (SampleBudget, annular_patch, BalancedCellFluxQuadrature,
-                                balanced_equal_flux_seeds, BuildCylindricalPatch,
-                                equal_flux_seeds, planar_patch, SurfaceCrossings)
+from radia.flux_seeding import (SampleBudget, BuildAnnularPatch, BalancedCellFluxQuadrature,
+                                BalancedEqualFluxSeeds, BuildCylindricalPatch,
+                                ComputeEqualFluxSeeds, BuildPlanarPatch, SurfaceCrossings)
 
-UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
+UNIT = BuildPlanarPatch([0, 0, 0], [1, 0, 0], [0, 1, 0])
 
 
 def _seed(density, n, nodes=5, chart=UNIT, **kwargs):
     grid = np.linspace(0, 1, nodes)
-    return balanced_equal_flux_seeds(density, xi_nodes=grid, eta_nodes=grid, n_lines=n,
+    return BalancedEqualFluxSeeds(density, xi_nodes=grid, eta_nodes=grid, n_lines=n,
                                      chart=chart.Chart, metric=chart.Metric, **kwargs)
 
 
@@ -133,9 +133,9 @@ def test_cells_stay_near_square_where_the_grid_gives_strips():
     """
     spot = lambda xi, eta: 1 + 50 * np.exp(-((xi - 0.3) ** 2 + (eta - 0.6) ** 2) / 0.01)
     nodes = np.linspace(0, 1, 65)
-    balanced = balanced_equal_flux_seeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_lines=36,
+    balanced = BalancedEqualFluxSeeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_lines=36,
                                          chart=UNIT.Chart, metric=UNIT.Metric)
-    grid = equal_flux_seeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
+    grid = ComputeEqualFluxSeeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
                             chart=UNIT.Chart, metric=UNIT.Metric)
     b, g = balanced.diagnostics, grid.diagnostics
     assert b["max_cell_aspect"] < 6 < 2 * 6 < g["max_cell_aspect"], (b, g)
@@ -147,7 +147,7 @@ def test_cells_stay_near_square_where_the_grid_gives_strips():
 def test_annulus_cells_carry_equal_flux_and_locate_inverts_the_chart():
     """Guards: polar chart, its area element, metric and locate()."""
     a, b = 0.01, 0.03
-    patch = annular_patch([0.1, 0.2, 0.3], [0, 0, 2], b, r_inner_m=a)
+    patch = BuildAnnularPatch([0.1, 0.2, 0.3], [0, 0, 2], b, r_inner_m=a)
     field = lambda p: np.broadcast_to([0.0, 0.0, 1.0], np.shape(p))
     seeds = _seed(patch.flux_density(field), 12, nodes=9, chart=patch)
     assert seeds.total_flux_Wb == pytest.approx(np.pi * (b**2 - a**2), rel=1e-13)
@@ -178,9 +178,9 @@ def test_cylinder_flux_points_outward_and_cells_are_equal():
 
 
 @pytest.mark.parametrize("build, message", [
-    (lambda: annular_patch([0, 0, 0], [0, 0, 1], 0.01, r_inner_m=0.02), "radii"),
-    (lambda: annular_patch([0, 0, 0], [0, 0, 0], 0.01), "nonzero"),
-    (lambda: annular_patch([0, 0, 0], [0, 0, 1], 0.01, theta_range=(0, 7)), "theta_range"),
+    (lambda: BuildAnnularPatch([0, 0, 0], [0, 0, 1], 0.01, r_inner_m=0.02), "radii"),
+    (lambda: BuildAnnularPatch([0, 0, 0], [0, 0, 0], 0.01), "nonzero"),
+    (lambda: BuildAnnularPatch([0, 0, 0], [0, 0, 1], 0.01, theta_range=(0, 7)), "theta_range"),
     (lambda: BuildCylindricalPatch([0, 0, 0], [0, 0, 1], -1.0), "radius_m"),
     (lambda: BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, reference=[0, 0, 2]), "parallel"),
 ])
@@ -198,7 +198,7 @@ def test_the_seed_crossing_itself_is_not_counted(offset):
     The polyline runs +y through the seed at x = -0.2, turns, and returns
     through x = +0.2 in -y: exactly one opposite crossing.
     """
-    chart = planar_patch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])  # area normal -y
+    chart = BuildPlanarPatch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])  # area normal -y
     path = np.array([[-0.2, -0.05, 0], [-0.2, offset, 0], [-0.2, 0.05, 0], [0.0, 0.2, 0],
                      [0.2, 0.05, 0], [0.2, -0.05, 0], [0.0, -0.2, 0]])
     assert SurfaceCrossings(path, chart, seed_vertex=1, closed=False) == [1]
@@ -232,11 +232,11 @@ def test_a_chord_through_a_cylinder_crosses_it_twice():
 
 def test_a_crossing_at_the_annulus_seam_is_inside():
     """Guards: theta wrap-around at a full annulus and the end of a sector."""
-    ring = annular_patch([0, 0, 0], [0, 0, 1], 1.0, r_inner_m=0.2)
+    ring = BuildAnnularPatch([0, 0, 0], [0, 0, 1], 1.0, r_inner_m=0.2)
     for y in (1e-13, 0.0, -1e-13):
         segment = np.array([[0.5, 0, -0.2], [0.5, y, -0.1], [0.5, y, 0.1]])
         assert SurfaceCrossings(segment, ring, seed_vertex=0, closed=False) == [1], y
-    sector = annular_patch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.0, np.pi / 2))
+    sector = BuildAnnularPatch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.0, np.pi / 2))
     segment = np.array([[0.5, -0.01, -0.2], [0.5, -0.01, -0.1], [0.5, -0.01, 0.1]])
     assert SurfaceCrossings(segment, sector, seed_vertex=0, closed=False) == []
 
@@ -257,7 +257,7 @@ def test_an_exit_through_a_cylinder_sector_is_located_on_the_surface():
 def test_crossing_counts_do_not_change_under_translation(shift):
     """Guards: the on-surface tolerance is local, not scaled by world coordinates."""
     d = np.array([shift, -0.5 * shift, 0.0])
-    patch = planar_patch(d, [1, 0, 0], [0, 1, 0])
+    patch = BuildPlanarPatch(d, [1, 0, 0], [0, 1, 0])
     through = d + np.array([[0.3, 0.5, 0.0], [0.4, 0.5, 0.1], [0.5, 0.5, 0.0], [0.6, 0.5, -0.1]])
     assert SurfaceCrossings(through, patch, seed_vertex=0, closed=False) == [-1]
     touch = d + np.array([[0.3, 0.5, 0.1], [0.5, 0.5, 0.0], [0.7, 0.5, 0.1]])

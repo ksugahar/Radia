@@ -28,9 +28,9 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     _BARE["radia"].__path__ = [str(Path(__file__).resolve().parents[1] / "src" / "radia")]
     sys.modules.update(_BARE)
 
-from radia.field_lines import (_off_interfaces, FluxAccount, SurfaceCrossings, trace_field_lines,
+from radia.field_lines import (_off_interfaces, FluxAccount, SurfaceCrossings, TraceFieldLines,
                                WriteFieldLinesHierarchicalDataFormat5, _write_field_lines_msh)
-from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
+from radia.flux_seeding import BalancedEqualFluxSeeds, BuildPlanarPatch
 from radia.flux_seeding import SurfaceCrossings as _seeding_crossings
 
 if _BARE:  # other test files must not see the bare package
@@ -82,7 +82,7 @@ def ball(radius):
 def test_equal_flux_wire_lines_are_closed_circles_traced_in_batches():
     """Guards: batched RK4, closure, +B orientation and the call count per step."""
     r1, r2, h, current = 0.01, 0.05, 0.04, 10.0
-    patch = planar_patch([r1, 0, -h / 2], [r2 - r1, 0, 0], [0, 0, h])  # normal -y
+    patch = BuildPlanarPatch([r1, 0, -h / 2], [r2 - r1, 0, 0], [0, 0, h])  # normal -y
     calls = []
 
     def counted(p):
@@ -91,11 +91,11 @@ def test_equal_flux_wire_lines_are_closed_circles_traced_in_batches():
 
     g = patch.flux_density(wire(current))
     nodes = np.linspace(0, 1, 33)
-    seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=6,
+    seeds = BalancedEqualFluxSeeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=6,
                                       chart=patch.Chart, metric=patch.Metric)
     assert seeds.total_flux_Wb == pytest.approx(-MU0 * current * h * np.log(r2 / r1) / (2 * np.pi),
                                                 rel=2e-3)
-    lines, record = trace_field_lines(counted, seeds.points_m, step_m=0.002, max_steps=1000)
+    lines, record = TraceFieldLines(counted, seeds.points_m, step_m=0.002, max_steps=1000)
     assert len(lines) == 6 and all(line.closed for line in lines)
     longest = max(len(line.points_m) for line in lines)
     # One batched call per RK stage for all lines, not one per line.
@@ -110,12 +110,12 @@ def test_equal_flux_wire_lines_are_closed_circles_traced_in_batches():
 
 def test_rotation_field_returns_once_with_the_opposite_sign():
     """Guards: crossing signs, seed-crossing exclusion and the opposite-flux share."""
-    patch = planar_patch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])
+    patch = BuildPlanarPatch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])
     g = patch.flux_density(rotation)
     nodes = np.linspace(0, 1, 5)
-    seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=4,
+    seeds = BalancedEqualFluxSeeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=4,
                                       chart=patch.Chart, metric=patch.Metric, sign="positive")
-    lines, _ = trace_field_lines(rotation, seeds.points_m, step_m=0.02, max_steps=400)
+    lines, _ = TraceFieldLines(rotation, seeds.points_m, step_m=0.02, max_steps=400)
     account, warnings = FluxAccount(lines, patch, n_seeds=4,
                                      flux_per_line_Wb=seeds.target_cell_flux_Wb,
                                      orientation=seeds.orientation,
@@ -132,13 +132,13 @@ def test_lines_end_within_the_minimum_step_of_the_data_and_the_extent():
     """Guards: step halving at the data boundary and at the extent box."""
     radius, step = 0.1, 0.02
     seeds = [[0.0, 0.0, 0.0], [0.03, 0.02, 0.0]]
-    lines, record = trace_field_lines(ball(radius), seeds, step_m=step, max_steps=100)
+    lines, record = TraceFieldLines(ball(radius), seeds, step_m=step, max_steps=100)
     for line in lines:
         assert line.reasons == {"forward": "left_data", "backward": "left_data"}
         ends = np.linalg.norm(line.points_m[[0, -1]], axis=1)
         assert np.all(ends < radius) and np.all(radius - ends <= record["min_step_m"] * 1.01)
     box = {"min": [-1, -1, -0.05], "max": [1, 1, 0.07]}
-    lines, record = trace_field_lines(ball(radius), seeds, step_m=step, max_steps=100, extent_m=box)
+    lines, record = TraceFieldLines(ball(radius), seeds, step_m=step, max_steps=100, extent_m=box)
     for line in lines:
         assert line.reasons == {"forward": "left_extent", "backward": "left_extent"}
         z = line.points_m[:, 2]
@@ -147,10 +147,10 @@ def test_lines_end_within_the_minimum_step_of_the_data_and_the_extent():
 
 
 def test_truncation_one_sided_tracing_and_untraced_seeds_are_warned():
-    patch = planar_patch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])
+    patch = BuildPlanarPatch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])
     seeds = [[-0.2, 0, 0], [5.0, 0, 0]]  # the second seed lies outside the data
     field = lambda p: np.where(np.linalg.norm(p, axis=1)[:, None] < 1, rotation(p), np.nan)
-    lines, _ = trace_field_lines(field, seeds, step_m=0.02, max_steps=5, both_directions=False)
+    lines, _ = TraceFieldLines(field, seeds, step_m=0.02, max_steps=5, both_directions=False)
     account, warnings = FluxAccount(lines, patch, n_seeds=2, flux_per_line_Wb=0.01,
                                      orientation=1, opposite_flux_Wb=-0.02)
     assert account["lines_by_end"]["truncated"] == 1 and account["not_traced_lines"] == 1
@@ -159,7 +159,7 @@ def test_truncation_one_sided_tracing_and_untraced_seeds_are_warned():
 
 
 def test_closed_lines_are_written_without_duplicate_nodes(tmp_path):
-    lines, _ = trace_field_lines(rotation, [[-0.2, 0, 0]], step_m=0.02, max_steps=400)
+    lines, _ = TraceFieldLines(rotation, [[-0.2, 0, 0]], step_m=0.02, max_steps=400)
     assert lines[0].closed
     out = _write_field_lines_msh(tmp_path / "lines.msh", lines, length_scale=1e-3)
     n = len(lines[0].points_m)
@@ -181,9 +181,9 @@ def test_closed_lines_are_written_without_duplicate_nodes(tmp_path):
 def test_invalid_tracer_inputs_fail_loudly(kwargs, message):
     args = {"seeds_m": [[0.1, 0, 0]], "step_m": 0.01, **kwargs}
     with pytest.raises(ValueError, match=message):
-        trace_field_lines(rotation, **args)
+        TraceFieldLines(rotation, **args)
     with pytest.raises(ValueError, match="shape"):
-        trace_field_lines(lambda p: np.zeros((len(p), 2)), [[0.1, 0, 0]], step_m=0.01)
+        TraceFieldLines(lambda p: np.zeros((len(p), 2)), [[0.1, 0, 0]], step_m=0.01)
 
 
 def _layered(lower, upper):
@@ -206,12 +206,12 @@ def test_lines_step_across_refraction_but_stop_where_the_direction_reverses():
     """
     box = {"min": [-1, -1, -0.1], "max": [1, 1, 0.1]}
     field = _layered([0.0, 0.0, 1.0], [1.0, 0.0, 1.0])
-    lines, record = trace_field_lines(field, [[0, 0, -0.05]], step_m=0.01, max_steps=100,
+    lines, record = TraceFieldLines(field, [[0, 0, -0.05]], step_m=0.01, max_steps=100,
                                       extent_m=box, both_directions=False)
     assert lines[0].reasons == {"forward": "left_extent"}, record
     assert record["interface_crossings"] >= 1 and record["unresolved_turns"] == 0, record
     assert lines[0].points_m[-1, 2] > 0.09 and lines[0].points_m[-1, 0] > 0.09
-    lines, record = trace_field_lines(_layered([1.0, 0.0, 0.1], [-1.0, 0.0, 0.1]),
+    lines, record = TraceFieldLines(_layered([1.0, 0.0, 0.1], [-1.0, 0.0, 0.1]),
                                       [[0, 0, -0.005]], step_m=0.01,
                                       max_steps=400, extent_m=box, both_directions=False)
     assert lines[0].reasons == {"forward": "left_extent"}, (lines[0].reasons, record)
@@ -220,7 +220,7 @@ def test_lines_step_across_refraction_but_stop_where_the_direction_reverses():
     assert len(upper) > 5 and np.all(np.diff(upper[:, 0]) < 0)  # along (-1, 0, 0.1)
     np.testing.assert_allclose(np.diff(upper[:, 2]) / np.diff(upper[:, 0]), -0.1, rtol=1e-9)
     head_on = _flat(lambda p: np.where((p[:, 0] < 0)[:, None], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]))
-    lines, record = trace_field_lines(head_on, [[-0.005, 0, 0]], step_m=0.01, max_steps=100,
+    lines, record = TraceFieldLines(head_on, [[-0.005, 0, 0]], step_m=0.01, max_steps=100,
                                       extent_m=box, both_directions=False)
     assert lines[0].reasons == {"forward": "reversal"}, (lines[0].reasons, record)
     assert lines[0].end == "reversal"
@@ -236,8 +236,8 @@ def test_parallel_lines_batch_interface_probes(explicit):
     if explicit:
         kwargs["interfaces"] = [lambda p: p[:, 2]]
     seeds = [[0.0, float(y), -0.005] for y in range(4)]
-    single, single_record = trace_field_lines(field, seeds[:1], **kwargs)
-    lines, record = trace_field_lines(field, seeds, **kwargs)
+    single, single_record = TraceFieldLines(field, seeds[:1], **kwargs)
+    lines, record = TraceFieldLines(field, seeds, **kwargs)
     event_key = "interface_events" if explicit else "interface_crossings"
     assert single_record[event_key] == 1
     assert record[event_key] == len(lines) == len(seeds)
@@ -259,7 +259,7 @@ def test_the_interface_corner_is_a_vertex_and_both_crossings_count():
     """
     eps = 0.005
     seed = [-0.0005, 0.0, -0.0005 * eps]
-    lines, record = trace_field_lines(_layered([1.0, 0.0, eps], [-1.0, 0.0, eps]), [seed],
+    lines, record = TraceFieldLines(_layered([1.0, 0.0, eps], [-1.0, 0.0, eps]), [seed],
                                       step_m=0.064, max_steps=1, both_directions=False,
                                       closure=False)
     pts, b = lines[0].points_m, lines[0].field_T
@@ -267,7 +267,7 @@ def test_the_interface_corner_is_a_vertex_and_both_crossings_count():
     np.testing.assert_allclose(pts[1], [0.0, 0.0, 0.0], atol=1e-12)  # the corner
     np.testing.assert_allclose(b[1], [1.0, 0.0, eps])                 # its near-side B
     assert pts[2, 2] > 0 and pts[2, 0] < -0.00025
-    plane = planar_patch([-0.00025, -0.01, -0.01], [0, 0.02, 0], [0, 0, 0.02])  # normal +x
+    plane = BuildPlanarPatch([-0.00025, -0.01, -0.01], [0, 0.02, 0], [0, 0, 0.02])  # normal +x
     # A point before the seed on the incoming ray keeps the seed's own segment
     # counted (the crossing at a seed vertex is excluded by design).
     before = np.asarray(seed) - 1e-4 * np.array([1.0, 0.0, eps])
@@ -285,7 +285,7 @@ def test_a_crossing_with_a_tiny_normal_advance_still_lands_on_the_far_side():
     bracket; a far piece started on the near end of the bracket ended near-side.
     """
     field = _flat(lambda p: np.where((p[:, 2] >= 5e-4)[:, None], [1e13, 0.0, 1.0], [0.0, 0.0, 1.0]))
-    lines, record = trace_field_lines(field, [[0, 0, 0]], step_m=0.064, max_steps=3,
+    lines, record = TraceFieldLines(field, [[0, 0, 0]], step_m=0.064, max_steps=3,
                                       both_directions=False, closure=False)
     pts = lines[0].points_m
     assert record["interface_crossings"] == 1, (lines[0].reasons, record)
@@ -302,7 +302,7 @@ def test_a_near_tangential_interface_is_crossed_without_a_threshold(eps):
     z = 0 and goes on along (-1, 0, eps), however small eps > 0 is.
     """
     box = {"min": [-1, -1, -0.1], "max": [1, 1, 0.1]}
-    lines, record = trace_field_lines(_layered([1.0, 0.0, eps], [-1.0, 0.0, eps]),
+    lines, record = TraceFieldLines(_layered([1.0, 0.0, eps], [-1.0, 0.0, eps]),
                                       [[0, 0, -1e-3 * eps / 0.005]], step_m=0.04, max_steps=30,
                                       extent_m=box, both_directions=False)
     pts = lines[0].points_m
@@ -334,7 +334,7 @@ def test_a_curved_interface_is_crossed_or_left_unresolved_never_reversed(a, x0, 
     the probe and the far piece shrink to what stays across, and a second jump
     within one minimum step stops the line as unresolved, not reversed.
     """
-    lines, record = trace_field_lines(_flat(_curved_interface), [[x0, 0, a * a]], step_m=step,
+    lines, record = TraceFieldLines(_flat(_curved_interface), [[x0, 0, a * a]], step_m=step,
                                       max_steps=30, both_directions=False, closure=False)
     assert lines, record
     line = lines[0]
@@ -355,7 +355,7 @@ def test_a_coarse_step_never_crosses_a_smooth_separatrix(step):
     x > 0 for ever. A step far coarser than the turn must not step across it.
     """
     saddle = _flat(lambda p: p * np.array([-1.0, 1.0, 0.0]))
-    lines, record = trace_field_lines(saddle, [[0.02, 0.001, 0]], step_m=step, max_steps=12,
+    lines, record = TraceFieldLines(saddle, [[0.02, 0.001, 0]], step_m=step, max_steps=12,
                                       both_directions=False)
     assert record["interface_crossings"] == 0, record
     for line in lines:
@@ -366,7 +366,7 @@ def test_a_coarse_step_never_crosses_a_smooth_separatrix(step):
 def test_a_smooth_head_on_null_stops_as_an_unresolved_turn():
     """Guards: a smooth reversal of direction (B = -x x_hat through x = 0) is not an interface."""
     null = _flat(lambda p: np.column_stack((-p[:, 0], 0 * p[:, 0], 0 * p[:, 0])))
-    lines, record = trace_field_lines(null, [[-0.3, 0, 0]], step_m=0.05, max_steps=200,
+    lines, record = TraceFieldLines(null, [[-0.3, 0, 0]], step_m=0.05, max_steps=200,
                                       both_directions=False)
     assert lines[0].end in ("unresolved", "stagnation"), (lines[0].reasons, record)
     assert record["interface_crossings"] == 0
@@ -396,7 +396,7 @@ def test_lines_cross_a_magnetised_ball_surface_where_tangential_b_flips():
     """
     a = 0.05
     seeds = [[0.95 * a, 0, 0], [0.999 * a, 0, 0]]
-    lines, record = trace_field_lines(_magnetised_ball(a, 1.0), seeds, step_m=0.002, max_steps=3000)
+    lines, record = TraceFieldLines(_magnetised_ball(a, 1.0), seeds, step_m=0.002, max_steps=3000)
     assert [line.end for line in lines] == ["closed", "closed"], ([l.reasons for l in lines], record)
     assert record["interface_crossings"] >= 4 and record["unresolved_turns"] == 0, record
     for line, rho in zip(lines, (0.95 * a, 0.999 * a)):
@@ -423,11 +423,11 @@ def test_a_low_pitch_helix_is_not_reported_closed():
     increasing.
     """
     helix = _flat(lambda p: np.column_stack((-p[:, 1], p[:, 0], np.full(len(p), 1e-3))))
-    lines, record = trace_field_lines(helix, [[1.0, 0, 0]], step_m=0.05, max_steps=300,
+    lines, record = TraceFieldLines(helix, [[1.0, 0, 0]], step_m=0.05, max_steps=300,
                                       both_directions=False)
     assert not lines[0].closed and lines[0].reasons == {"forward": "max_steps"}, record
     assert np.all(np.diff(lines[0].points_m[:, 2]) > 0)
-    loose, _ = trace_field_lines(helix, [[1.0, 0, 0]], step_m=0.05, max_steps=300,
+    loose, _ = TraceFieldLines(helix, [[1.0, 0, 0]], step_m=0.05, max_steps=300,
                                  both_directions=False, closure_tol_m=0.01)
     assert loose[0].closed and loose[0].closure_gap_m > 0.006  # a tolerance above the pitch
     assert np.all(np.diff(loose[0].points_m[:, 2]) > 0)  # still not snapped to the seed
@@ -443,7 +443,7 @@ def test_a_null_met_only_by_a_trial_stage_does_not_stop_the_line():
         scale = (p[:, 0] - 1) ** 2 + (p[:, 1] - 0.05) ** 2
         return np.column_stack((-p[:, 1] * scale, p[:, 0] * scale, 0 * scale))
 
-    lines, record = trace_field_lines(field, [[1.0, 0, 0]], step_m=0.1, max_steps=400,
+    lines, record = TraceFieldLines(field, [[1.0, 0, 0]], step_m=0.1, max_steps=400,
                                       both_directions=False)
     assert len(lines) == 1 and lines[0].closed, (lines, record)
     np.testing.assert_allclose(np.hypot(lines[0].points_m[:, 0], lines[0].points_m[:, 1]), 1,
@@ -498,7 +498,7 @@ def test_lines_grazing_a_high_mu_interface_stay_on_their_flux_surface():
     box = {"min": [-0.3, -0.3, -0.3], "max": [0.3, 0.3, 0.2]}
 
     def drift(**kw):
-        lines, record = trace_field_lines(field, seeds, step_m=5e-4, max_steps=4000,
+        lines, record = TraceFieldLines(field, seeds, step_m=5e-4, max_steps=4000,
                                           both_directions=False, extent_m=box, **kw)
         assert [ln.seed_index for ln in lines] == list(range(len(seeds))), record
         assert all(ln.reasons == {"forward": "left_extent"} for ln in lines), [ln.reasons for ln in lines]
@@ -514,9 +514,9 @@ def test_lines_grazing_a_high_mu_interface_stay_on_their_flux_surface():
 def test_interfaces_must_be_signed_distance_callables():
     """Guards: a malformed interfaces argument fails loudly."""
     with pytest.raises(ValueError, match="interfaces"):
-        trace_field_lines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[])
+        TraceFieldLines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[])
     with pytest.raises(ValueError, match="interfaces"):
-        trace_field_lines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[1.0])
+        TraceFieldLines(rotation, [[1.0, 0, 0]], step_m=0.1, interfaces=[1.0])
 
 
 def test_thin_interface_slab_cannot_be_skipped():
@@ -528,7 +528,7 @@ def test_thin_interface_slab_cannot_be_skipped():
     def field(p):
         return np.column_stack((sdf(p) < 0, np.zeros(len(p)), np.ones(len(p))))
 
-    lines, record = trace_field_lines(field, [[0, 0, 0]], step_m=1, max_steps=8,
+    lines, record = TraceFieldLines(field, [[0, 0, 0]], step_m=1, max_steps=8,
                                       both_directions=False, interfaces=[sdf],
                                       interface_feature_m=0.002)
     assert record["interface_feature_m"] == 0.002, record
@@ -536,7 +536,7 @@ def test_thin_interface_slab_cannot_be_skipped():
     assert (record["interface_events"] == 2
             or lines[0].reasons["forward"] == "unresolved_turn"), (lines[0].reasons, record)
 
-    _, default_record = trace_field_lines(field, [[0, 0, 0]], step_m=1, max_steps=8,
+    _, default_record = TraceFieldLines(field, [[0, 0, 0]], step_m=1, max_steps=8,
                                           both_directions=False, interfaces=[sdf])
     assert default_record["interface_feature_m"] == 1.0, default_record
 
@@ -551,7 +551,7 @@ def test_nonfinite_signed_distance_names_the_interface():
         return np.where(p[:, 2] > 0, np.nan, 1.0)
 
     with pytest.raises(ValueError, match="interface 1 .*non-finite"):
-        trace_field_lines(field, [[0, 0, 0]], step_m=1, both_directions=False,
+        TraceFieldLines(field, [[0, 0, 0]], step_m=1, both_directions=False,
                           interfaces=[lambda p: p[:, 0] + 1, sdf])
 
 
@@ -564,7 +564,7 @@ def test_hermite_only_interface_at_minimum_step_stops_the_line():
     def sdf(p):
         return np.linalg.norm(p - [0, 0, 1 / 256], axis=1) - 1e-4
 
-    lines, record = trace_field_lines(field, [[0, 0, -1]], step_m=1, max_steps=8,
+    lines, record = TraceFieldLines(field, [[0, 0, -1]], step_m=1, max_steps=8,
                                       both_directions=False, interfaces=[sdf],
                                       interface_feature_m=0.0002)
     assert lines[0].reasons == {"forward": "unresolved_turn"}, record
@@ -585,8 +585,8 @@ def test_wrong_field_within_rounding_of_an_interface_does_not_stop_lines():
         return np.where((np.abs(sdf(p)) < 1e-10 * step)[:, None], -3.0, 1.0) * exact(p)
 
     seeds = [[0.3 * a, 0, 0], [0.7 * a, 0.1 * a, 0], [0.95 * a, 0, 0]]
-    want, want_record = trace_field_lines(exact, seeds, step_m=step, interfaces=[sdf])
-    got, record = trace_field_lines(poisoned, seeds, step_m=step, interfaces=[sdf])
+    want, want_record = TraceFieldLines(exact, seeds, step_m=step, interfaces=[sdf])
+    got, record = TraceFieldLines(poisoned, seeds, step_m=step, interfaces=[sdf])
     assert [x.reasons for x in got] == [x.reasons for x in want], [x.reasons for x in got]
     assert all(x.end != "unresolved" for x in got)
     assert record["interface_events"] == want_record["interface_events"] >= 6, record
@@ -621,7 +621,7 @@ def test_h5_round_trip_keeps_every_traced_value(tmp_path):
         r2 = p[:, 0] ** 2 + p[:, 1] ** 2
         return MU0 / (2 * np.pi * r2)[:, None] * np.column_stack([-p[:, 1], p[:, 0], 0 * r2])
 
-    lines, _ = trace_field_lines(wire, [[r, 0, 0] for r in radii], step_m=1e-3)
+    lines, _ = TraceFieldLines(wire, [[r, 0, 0] for r in radii], step_m=1e-3)
     assert [line.closed for line in lines] == [True, True]
     body = ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]])
     path = tmp_path / "lines.h5"

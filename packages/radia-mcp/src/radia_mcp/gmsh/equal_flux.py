@@ -168,16 +168,16 @@ def _check_value(key: str, value: Any) -> str | None:
 
 
 def _chart(spec: dict, scale: float):
-    from radia.flux_seeding import annular_patch, BuildCylindricalPatch, planar_patch
+    from radia.flux_seeding import BuildAnnularPatch, BuildCylindricalPatch, BuildPlanarPatch
 
     v = {k: (scale * np.asarray(val, dtype=float) if k in LENGTH_KEYS else val)
          for k, val in spec.items()}
     shape = spec.get("shape", "parallelogram")
     if shape == "parallelogram":
-        return planar_patch(v["origin"], v["e_xi"], v["e_eta"])
+        return BuildPlanarPatch(v["origin"], v["e_xi"], v["e_eta"])
     extra = {k: v[k] for k in ("theta_range", "reference") if k in v}
     if shape == "annulus":
-        return annular_patch(v["center"], v["normal"], float(v["r_outer"]),
+        return BuildAnnularPatch(v["center"], v["normal"], float(v["r_outer"]),
                              r_inner_m=float(v.get("r_inner", 0.0)), **extra)
     return BuildCylindricalPatch(v["axis_origin"], v["axis"], float(v["radius"]), **extra)
 
@@ -205,8 +205,8 @@ def _place(path, spec, *, view, time_step, length_unit, timeout_s):
     try:
         import radia.field_lines  # noqa: F401  (the flux account needs it)
         from radia.flux_seeding import (SampleBudget, BalancedCellFluxQuadrature,
-                                        balanced_equal_flux_seeds, CellFluxQuadrature,
-                                        equal_flux_seeds)
+                                        BalancedEqualFluxSeeds, CellFluxQuadrature,
+                                        ComputeEqualFluxSeeds)
     except ImportError as exc:
         return {"ok": False, "error": "radia.flux_seeding or radia.field_lines is unavailable "
                                       f"or too old in radia {_radia_version()}: {exc}; "
@@ -224,13 +224,13 @@ def _place(path, spec, *, view, time_step, length_unit, timeout_s):
                          FIELD_SAMPLE_LIMIT)
         nodes = np.linspace(0.0, 1.0, int(table_nodes))
         if balanced:
-            seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes,
+            seeds = BalancedEqualFluxSeeds(g, xi_nodes=nodes, eta_nodes=nodes,
                                               n_lines=spec["n_lines"], chart=chart.Chart,
                                               metric=chart.Metric,
                                               sign=spec.get("sign", "auto"))
             check_fn = BalancedCellFluxQuadrature
         else:
-            seeds = equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_u=spec["n_u"],
+            seeds = ComputeEqualFluxSeeds(g, xi_nodes=nodes, eta_nodes=nodes, n_u=spec["n_u"],
                                      n_v=spec["n_v"], chart=chart.Chart, metric=chart.Metric)
             check_fn = CellFluxQuadrature
         check = None

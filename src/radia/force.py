@@ -28,17 +28,17 @@ from radia import MU0 as _MU0
 
 __all__ = [
     "MU0",
-    "air_gap_holding_force",
-    "air_gap_maxwell_pressure",
-    "air_gap_shear_stress",
-    "air_gap_shear_torque",
-    "air_gap_shear_torque_from_angle_samples",
-    "coenergy_torque_from_angle_samples",
-    "force_torque_result",
+    "AirGapHoldingForce",
+    "AirGapMaxwellPressure",
+    "AirGapShearStress",
+    "AirGapShearTorque",
+    "AirGapShearTorqueFromAngleSamples",
+    "CoenergyTorqueFromAngleSamples",
+    "ForceTorqueResult",
     "IntegrateLorentzForce",
     "IntegrateLorentzForceAndTorque",
     "IntegrateLorentzTorque",
-    "integrate_maxwell_surface_force",
+    "IntegrateMaxwellSurfaceForce",
     "IntegrateMaxwellSurfaceForceAndTorque",
     "IntegrateMaxwellSurfaceTorque",
     "IntegrateTimeAverageLorentzForce",
@@ -48,14 +48,14 @@ __all__ = [
     "IntegrateTimeAverageMaxwellSurfaceForceAndTorque",
     "IntegrateTimeAverageMaxwellSurfaceTorque",
     "LorentzForceDensity",
-    "maxwell_stress_tensor_air",
-    "maxwell_traction_air",
+    "MaxwellStressTensorAir",
+    "MaxwellTractionAir",
     "TimeAverageAirGapShearStress",
     "TimeAverageAirGapShearTorqueFromAngleSamples",
     "TimeAverageLorentzForceDensity",
     "TimeAverageMaxwellStressTensorAir",
     "TimeAverageMaxwellTractionAir",
-    "virtual_work_force_from_displacement_samples",
+    "VirtualWorkForceFromDisplacementSamples",
 ]
 
 
@@ -376,7 +376,7 @@ def IntegrateTimeAverageLorentzTorque(
     )[1]
 
 
-def maxwell_stress_tensor_air(magnetic_flux_density_T, permeability_H_per_m=_MU0):
+def MaxwellStressTensorAir(magnetic_flux_density_T, permeability_H_per_m=_MU0):
     """Return the static magnetic Maxwell stress tensor in air, in Pa.
 
     The tensor is
@@ -437,7 +437,7 @@ def TimeAverageMaxwellStressTensorAir(
     ) / permeability
 
 
-def maxwell_traction_air(
+def MaxwellTractionAir(
     magnetic_flux_density_T,
     outward_normal,
     permeability_H_per_m=_MU0,
@@ -459,7 +459,7 @@ def maxwell_traction_air(
     if np.any(normal_magnitude == 0.0):
         raise ValueError("outward_normal must be nonzero")
     unit_normals = normals / normal_magnitude[..., np.newaxis]
-    stress = maxwell_stress_tensor_air(
+    stress = MaxwellStressTensorAir(
         magnetic_flux_density,
         permeability_H_per_m=permeability_H_per_m,
     )
@@ -501,7 +501,7 @@ def TimeAverageMaxwellTractionAir(
     return np.einsum("...ij,...j->...i", stress, unit_normals)
 
 
-def integrate_maxwell_surface_force(
+def IntegrateMaxwellSurfaceForce(
     magnetic_flux_density_T,
     outward_normal,
     area_weights_m2,
@@ -514,7 +514,7 @@ def integrate_maxwell_surface_force(
     use outward normals.  The return value is ``[Fx, Fy, Fz]`` in newtons.
     """
 
-    traction = maxwell_traction_air(
+    traction = MaxwellTractionAir(
         magnetic_flux_density_T,
         outward_normal,
         permeability_H_per_m=permeability_H_per_m,
@@ -532,7 +532,7 @@ def IntegrateMaxwellSurfaceForceAndTorque(
 ):
     """Integrate static Maxwell surface force and torque about ``pivot_m``."""
 
-    traction = maxwell_traction_air(
+    traction = MaxwellTractionAir(
         magnetic_flux_density_T,
         outward_normal,
         permeability_H_per_m=permeability_H_per_m,
@@ -632,7 +632,7 @@ def IntegrateTimeAverageMaxwellSurfaceTorque(
     )[1]
 
 
-def air_gap_maxwell_pressure(
+def AirGapMaxwellPressure(
     magnetic_flux_density_normal_T,
     permeability_H_per_m=_MU0,
 ):
@@ -645,7 +645,7 @@ def air_gap_maxwell_pressure(
     return field * field / (2.0 * permeability)
 
 
-def air_gap_holding_force(
+def AirGapHoldingForce(
     magnetic_flux_density_normal_T,
     active_area_m2,
     faces=1,
@@ -658,7 +658,7 @@ def air_gap_holding_force(
     if face_count < 1 or face_count != float(faces):
         raise ValueError("faces must be a positive integer")
     return (
-        air_gap_maxwell_pressure(
+        AirGapMaxwellPressure(
             magnetic_flux_density_normal_T,
             permeability_H_per_m=permeability_H_per_m,
         )
@@ -667,7 +667,7 @@ def air_gap_holding_force(
     )
 
 
-def air_gap_shear_stress(
+def AirGapShearStress(
     magnetic_flux_density_radial_T,
     magnetic_flux_density_tangential_T,
     permeability_H_per_m=_MU0,
@@ -705,7 +705,7 @@ def TimeAverageAirGapShearStress(
     )
 
 
-def air_gap_shear_torque(
+def AirGapShearTorque(
     magnetic_flux_density_radial_T,
     magnetic_flux_density_tangential_T,
     radius_m,
@@ -718,7 +718,7 @@ def air_gap_shear_torque(
     radius = _nonnegative_scalar(radius_m, "radius_m")
     length = _nonnegative_scalar(axial_length_m, "axial_length_m")
     angle = _nonnegative_scalar(angle_rad, "angle_rad")
-    shear = air_gap_shear_stress(
+    shear = AirGapShearStress(
         magnetic_flux_density_radial_T,
         magnetic_flux_density_tangential_T,
         permeability_H_per_m=permeability_H_per_m,
@@ -773,7 +773,7 @@ def _integrate_periodic_angle_samples(
     return integral, rows
 
 
-def air_gap_shear_torque_from_angle_samples(
+def AirGapShearTorqueFromAngleSamples(
     angles_rad,
     magnetic_flux_density_radial_T,
     magnetic_flux_density_tangential_T,
@@ -987,7 +987,7 @@ def _periodic_three_point_derivative(
     )[:count]
 
 
-def virtual_work_force_from_displacement_samples(
+def VirtualWorkForceFromDisplacementSamples(
     positions_m,
     energy_J,
     energy_kind="coenergy",
@@ -1012,7 +1012,7 @@ def virtual_work_force_from_displacement_samples(
     return _energy_sign(energy_kind) * _three_point_derivative(positions, energy)
 
 
-def coenergy_torque_from_angle_samples(
+def CoenergyTorqueFromAngleSamples(
     angles_rad,
     coenergy_J,
     periodic=False,
@@ -1041,7 +1041,7 @@ def coenergy_torque_from_angle_samples(
     return _three_point_derivative(angles, coenergy)
 
 
-def force_torque_result(
+def ForceTorqueResult(
     force_N,
     torque_Nm=None,
     *,

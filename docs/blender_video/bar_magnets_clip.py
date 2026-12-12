@@ -1,7 +1,7 @@
 """B lines of two bar magnets, the right one turning once about the y axis: one dataset per frame.
 
 B is the closed form of a uniformly magnetised block (surface charges on its +-z faces, B = mu0 (H + M)).
-Lines are traced by radia.field_lines.trace_field_lines with the magnet surfaces as interfaces, so no step
+Lines are traced by radia.field_lines.TraceFieldLines with the magnet surfaces as interfaces, so no step
 mixes the inside and outside fields.  Seeds sit on each magnet's mid-plane and turn with it.
 
     python bar_magnets_clip.py OUT_DIR [--frames 120] [--seeds 6] [--workers 6]
@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
+from radia.field_lines import TraceFieldLines, WriteFieldLinesHierarchicalDataFormat5
 
 from clip_data import body_look, box_mesh, write_manifest
 
@@ -67,7 +67,7 @@ def frame(path, th, n_seed):
     a = ((np.arange(n_seed) + 0.5) / n_seed * 2 - 1) * W * 0.95
     plane = np.array([[u, v, 0.0] for u in a for v in a])
     seeds = np.concatenate([plane @ R.T + c for c, R in zip(CENTRES, Rs)])
-    lines, info = trace_field_lines(field, seeds, step_m=5e-4, max_steps=4000,
+    lines, info = TraceFieldLines(field, seeds, step_m=5e-4, max_steps=4000,
                                     extent_m={"min": [-BOX] * 3, "max": [BOX] * 3},
                                     interfaces=[sdf_of(c, R) for c, R in zip(CENTRES, Rs)], closure_tol_m=5e-6)
     bodies = {f"magnet{i}": box_mesh(HALF, c, R) for i, (c, R) in enumerate(zip(CENTRES, Rs))}

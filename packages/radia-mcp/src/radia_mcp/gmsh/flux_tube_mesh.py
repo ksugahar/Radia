@@ -5,7 +5,7 @@ run; it is not an analysis-ready volume mesh and no solver consumes it.
 
 Input. A field callable field_T(points_m) -> (..., 3) in tesla, a seed chart
 from radia.flux_seeding and equal-flux seed cells on it (RingEqualFluxCells
-for a disk-like chart, balanced_equal_flux_seeds otherwise). Every cell is the
+for a disk-like chart, BalancedEqualFluxSeeds otherwise). Every cell is the
 cross-section of one tube.
 
 Construction.
@@ -56,7 +56,7 @@ from typing import Callable
 import numpy as np
 from numpy.typing import NDArray
 
-from radia.field_lines import trace_field_lines
+from radia.field_lines import TraceFieldLines
 
 STATUS = "experimental"
 EPS = 1e-9
@@ -663,7 +663,7 @@ def build_flux_tube_mesh(
     allpts = np.asarray(patch.Chart(allxe[:, 0], allxe[:, 1]), float)
     scale = float(np.max(np.ptp(allpts, axis=0)))
     unique, owner = _merge_points(allpts, 1e-9 * scale)
-    lines, record = trace_field_lines(field_T, unique, step_m=step_m, max_steps=max_steps,
+    lines, record = TraceFieldLines(field_T, unique, step_m=step_m, max_steps=max_steps,
                                       extent_m=extent_m)
     by_seed = {ln.seed_index: ln for ln in lines}
     votes = []
