@@ -137,8 +137,8 @@ def main():
 
     # Test save / load round trip
     artifact = HERE / "phase1_artifact.nfs.json"
-    nfs.save(artifact)
-    nfs2 = NearFieldSource.load(artifact)
+    nfs.Save(artifact)
+    nfs2 = NearFieldSource.Load(artifact)
     print(f"Saved + loaded: {artifact.name} "
           f"({artifact.stat().st_size//1024} KB)")
 

@@ -25,7 +25,7 @@ Typical workflow:
     >>> nfs = NearFieldSource.ExtractFromNGSolve(
     ...     mesh, gf_E=None, gf_H=B_cf / MU_0,
     ...     surface_label="nfs_surface", omega=0)
-    >>> nfs.save("magnet.nfs.json")
+    >>> nfs.Save("magnet.nfs.json")
 
     >>> # 2. Probe at external points
     >>> import numpy as np
@@ -34,7 +34,7 @@ Typical workflow:
     >>> print(H_rec)
 
     >>> # 3. Re-load + hand off
-    >>> nfs2 = NearFieldSource.load("magnet.nfs.json")
+    >>> nfs2 = NearFieldSource.Load("magnet.nfs.json")
     >>> nfs2.WriteNASTRANNearFieldSource("Near_Field_Area_1.dat")   # external MoM
 """
 
@@ -406,7 +406,7 @@ class NearFieldSource:
     # Serialization
     # -----------------------------------------------------------------
 
-    def save(self, path):
+    def Save(self, path):
         """Save NFS to a JSON file.
 
         Format:
@@ -440,7 +440,7 @@ class NearFieldSource:
         path.write_text(json.dumps(data, separators=(",", ":")))
 
     @classmethod
-    def load(cls, path):
+    def Load(cls, path):
         """Load NFS from a JSON file (counterpart of save())."""
         data = json.loads(Path(path).read_text())
         if data.get("version") != 1:

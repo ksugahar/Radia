@@ -107,7 +107,7 @@ def test_surface_block_matches_closed_forms(cube):
         s = 2j * math.pi * f
         t = _t(f)
         F0, F2, D2 = SC.BoxLayerOneDimensional(t, L)
-        _, K_ss, b_s, _ = mg.blocks(s)
+        _, K_ss, b_s, _ = mg.Blocks(s)
         K_ref = 3 * D2 * F2 ** 2 + t * t * F2 ** 3
         assert K_ss[0, 0] == pytest.approx(K_ref, rel=2e-3)
         assert b_s[0, 0] == pytest.approx(F0 ** 3, rel=1e-4)
@@ -172,7 +172,7 @@ def test_multiport_symmetry_and_dc_gram(cube):
         assert Y[0, 1] == pytest.approx(Y[1, 0], abs=1e-12 * abs(Y[0, 0]))
         assert abs(Y[0, 1]) < 1e-3 * abs(Y[0, 0])       # odd port decouples by symmetry
         assert Y[1, 1].real > 0.0
-    a = mg2.alpha(2j * math.pi * 1e6)
+    a = mg2.Polarizability(2j * math.pi * 1e6)
     assert a.shape == (2, 2)
     assert 0.9 < (a[0, 0] / mg2.V).real < 1.0
 

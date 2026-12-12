@@ -783,7 +783,7 @@ from radia.maglev.mixed_galerkin import (
 rom = PassiveFosterFit(s, alpha, n_filler=20)     # -> FosterROM
 rom.dominant_tau      # AAA-discovered physical Stoll decay times
 rom.tau_n, rom.g_n, rom.alpha_inf, rom.band_fit_relerr
-A, B, C, D = rom.state_space()                      # passive scalar LTI
+A, B, C, D = rom.StateSpace()                      # passive scalar LTI
 
 # diagonal (principal-axis) 3D tensor -> one MIMO LTI
 A, B, C, D, n = DiagonalTensorStateSpace([rom_x, rom_y, rom_z])

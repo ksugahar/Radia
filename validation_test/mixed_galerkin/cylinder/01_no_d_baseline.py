@@ -48,7 +48,7 @@ from scipy.integrate import quad
 from radia.maglev.mixed_galerkin.references import (
     ComputeCylinderSIBCCoefficient,
     ComputeCylinderDirectCurrentConductance,
-    Y_exact_cylinder,
+    ReferenceCylinderAdmittance,
 )
 
 # Physical parameters: copper, 5 mm-radius cylinder.
@@ -136,7 +136,7 @@ def summary() -> dict:
     errs = []
     for f in SWEEP:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_cylinder(s, A, SIGMA, MU)
+        Y_e = ReferenceCylinderAdmittance(s, A, SIGMA, MU)
         errs.append(abs(Y_e - Y_mixed_galerkin(s)) / abs(Y_e))
     errs = np.array(errs)
     wall = (SWEEP > WALL_BAND_HZ[0]) & (SWEEP < WALL_BAND_HZ[1])
@@ -162,14 +162,14 @@ def main():
     print(f"Y_DC   = {Y_DC:.4e} S*m")
     print(f"K_SIBC = {K_SIBC:.4e}")
     print()
-    print("(reference: radia.maglev.mixed_galerkin.references.Y_exact_cylinder)")
+    print("(reference: radia.maglev.mixed_galerkin.references.ReferenceCylinderAdmittance)")
     print()
 
     f_tests = [1.0, 1e2, 1e3, 1e4, 5e4, 1e5, 1.58e5, 2.51e5, 5e5, 1e6, 1e7, 1e8]
     print(f"{'f (Hz)':>10}  {'|Y_exact|':>12}  {'|ComputeMixedAdmittance|':>12}  {'rel err':>10}")
     for f in f_tests:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_cylinder(s, A, SIGMA, MU)
+        Y_e = ReferenceCylinderAdmittance(s, A, SIGMA, MU)
         Y_m = Y_mixed_galerkin(s)
         err = abs(Y_e - Y_m) / abs(Y_e)
         print(f"{f:10.2e}  {abs(Y_e):12.4e}  {abs(Y_m):12.4e}  {err*100:9.4f}%")

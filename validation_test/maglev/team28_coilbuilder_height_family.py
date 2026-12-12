@@ -224,7 +224,7 @@ def run_family(
             all(snapshot["model"].diagnostics()["passive"] for snapshot in snapshots)
         ),
         "all_snapshots_share_one_foster_mode_set": bool(
-            family.diagnostics()["shared_modes"] and np.all(family.decay_rates > 0.0)
+            family.Diagnostics()["shared_modes"] and np.all(family.decay_rates > 0.0)
         ),
         "all_coilbuilder_A_checks_below_0p1_percent": bool(max(field_a_errors) < 1.0e-3),
         "all_coilbuilder_B_checks_below_0p5_percent": bool(max(field_b_errors) < 5.0e-3),

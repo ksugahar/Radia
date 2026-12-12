@@ -39,7 +39,7 @@ from .references import (
     ComputeSphereSIBCCoefficient,
     ComputeCylinderDirectCurrentConductance,
     ComputeSphereDirectCurrentAdmittance,
-    Y_exact_cylinder,
+    ReferenceCylinderAdmittance,
     ComputeSphereAdmittance,
 )
 
@@ -73,6 +73,6 @@ __all__ = [
     "ComputeSphereSIBCCoefficient",
     "ComputeCylinderDirectCurrentConductance",
     "ComputeSphereDirectCurrentAdmittance",
-    "Y_exact_cylinder",
+    "ReferenceCylinderAdmittance",
     "ComputeSphereAdmittance",
 ]

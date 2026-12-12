@@ -17,7 +17,7 @@ import numpy as np
 
 from radia.vim import HCurlEddyFosterModel
 
-from .position_force import strictly_increasing
+from .position_force import IsStrictlyIncreasing
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class MovingHCurlFosterFamily:
 
     def __post_init__(self) -> None:
         positions = np.asarray(self.positions_m, dtype=float)
-        strictly_increasing(positions, "positions_m")
+        IsStrictlyIncreasing(positions, "positions_m")
         models = tuple(self.models)
         if len(models) != positions.size:
             raise ValueError("models must match positions_m")
@@ -72,7 +72,7 @@ class MovingHCurlFosterFamily:
     def decay_rates(self) -> np.ndarray:
         return self.models[0].decay_rates
 
-    def bracket(self, position_m: float) -> tuple[int, int, float]:
+    def Bracket(self, position_m: float) -> tuple[int, int, float]:
         """Return lower/upper sample indices and convex interpolation weight."""
 
         position = float(position_m)
@@ -92,10 +92,10 @@ class MovingHCurlFosterFamily:
         span = self.positions_m[upper] - self.positions_m[lower]
         return lower, upper, float((position - self.positions_m[lower]) / span)
 
-    def at(self, position_m: float) -> HCurlEddyFosterModel:
+    def AtPosition(self, position_m: float) -> HCurlEddyFosterModel:
         """Return the Foster model at one conductor position (port matrix interpolated)."""
 
-        lower, upper, weight = self.bracket(position_m)
+        lower, upper, weight = self.Bracket(position_m)
         if lower == upper:
             return self.models[lower]
         left = self.models[lower]
@@ -109,7 +109,7 @@ class MovingHCurlFosterFamily:
             blocks=left.blocks,
         )
 
-    def diagnostics(self) -> dict[str, object]:
+    def Diagnostics(self) -> dict[str, object]:
         rows = [model.diagnostics() for model in self.models]
         return {
             "position_samples": int(self.positions_m.size),

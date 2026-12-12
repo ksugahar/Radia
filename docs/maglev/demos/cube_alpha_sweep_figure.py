@@ -64,7 +64,7 @@ def run_sweep():
     re_p, im_p, re_a, im_a, a_over_delta = [], [], [], [], []
     for f in f_arr:
         s = 1j * 2 * math.pi * f
-        a_proj = mg.alpha(s)
+        a_proj = mg.Polarizability(s)
         re_p.append((a_proj / V).real)
         im_p.append((a_proj / V).imag)
         a_add = A.ComputePolarizabilityFromAdmittance(A.ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1), V, SIGMA_CU)

@@ -52,14 +52,14 @@ def test_piecewise_linear_h_of_b_contract():
     law = lane().PiecewiseLinearIronLaw([[0,0],[100,1],[400,2]])
     b = np.array([0,.5,1.,1.5,2.,3.])
     h = np.array([0,50,100,250,400,400+1/MU0])
-    np.testing.assert_allclose(law.reluctivity(b)*b,h)
+    np.testing.assert_allclose(law.Reluctivity(b)*b,h)
     np.testing.assert_allclose(law.DifferentialReluctivity(np.array([.5,1.5,3.])),
                               [100,300,1/MU0])
     for invalid in ([[1,1],[2,2]], [[0,0],[1,0]], [[0,0],[float('nan'),1]]):
         with pytest.raises(ValueError):
             lane().PiecewiseLinearIronLaw(invalid)
     with pytest.raises(ValueError):
-        law.reluctivity(np.array([-1.]))
+        law.Reluctivity(np.array([-1.]))
 
 
 def test_total_a_current_sign_zero_and_newton(box_mesh):
@@ -148,7 +148,7 @@ def test_the_flux_side_law_matches_the_production_inverse():
     assert law.b_saturation == b_sat
     samples = np.array([0.05, 0.3, 0.9, 1.3, 1.7, 2.5])
     expected = np.array([nu_of_b(b) for b in samples])
-    np.testing.assert_allclose(law.reluctivity(samples), expected, rtol=1.0e-4)
+    np.testing.assert_allclose(law.Reluctivity(samples), expected, rtol=1.0e-4)
     assert np.all(law.DifferentialReluctivity(samples) > 0.0)
     # Beyond the table the law continues with the vacuum slope.
     assert law.DifferentialReluctivity(np.array([5.0]))[0] == pytest.approx(1.0 / MU0, rel=0.05)
@@ -400,7 +400,7 @@ def test_algebraic_residual_and_flux_match_form_assembly(box_mesh, overrides):
     solution = _random_solution(fast, 7)
     for engine in (fast, slow):
         b, magnitude = engine._element_flux(solution)
-        engine._set_material(law.reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
+        engine._set_material(law.Reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
     b_fast, _ = fast._element_flux(solution)
     b_slow, _ = slow._element_flux(solution)
     np.testing.assert_allclose(b_fast, b_slow, rtol=1e-11, atol=1e-13 * np.max(np.abs(b_slow)))
@@ -441,7 +441,7 @@ def test_split_jacobian_matches_full_assembly(box_mesh, overrides):
     engine = _engine(box_mesh, solver, **settings)
     solution = _random_solution(engine, 3)
     b, magnitude = engine._element_flux(solution)
-    engine._set_material(law.reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
+    engine._set_material(law.Reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
     split, refresh = engine._split_jacobian()
     refresh()
     full = engine._jacobian()
@@ -455,7 +455,7 @@ def test_split_jacobian_matches_full_assembly(box_mesh, overrides):
     # A second state: refresh must follow the in-place coefficient update.
     solution.vec.data *= 3.0
     b, magnitude = engine._element_flux(solution)
-    engine._set_material(law.reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
+    engine._set_material(law.Reluctivity(magnitude), law=law, b_iron=b, magnitude=magnitude)
     refresh()
     with ng.TaskManager():
         full.Assemble()
