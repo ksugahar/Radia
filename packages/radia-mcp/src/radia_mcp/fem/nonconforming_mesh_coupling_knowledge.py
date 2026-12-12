@@ -524,11 +524,11 @@ a += lam.Trace() * cross(n, (u_A.Trace() - u_B.Trace())) * ds("interface")
 - Buffa-Maday-Rapetti 2001 — has Matlab pseudo-code in appendix for
   the 2D sliding-mesh recipe
 
-## Worked example (VERIFIED): docs/mesh_fusion/mesh_fusion.ipynb
+## Worked example (VERIFIED): docs/nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb
 
 A self-contained, runnable 5-phase study with embedded public output and a
-combined convergence plot lives at `docs/mesh_fusion/mesh_fusion.ipynb`.
-Checked phase evidence lives under `validation_test/mesh_fusion/`:
+combined convergence plot lives at `docs/nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb`.
+Checked phase evidence lives under `validation_test/nonconforming_mesh_coupling/`:
 
 - Phase 1 -- Nitsche baseline, 2D Poisson, two half-domains at different mesh
   density. The validation record owns the order-2 convergence values and gate.
@@ -539,7 +539,7 @@ Checked phase evidence lives under `validation_test/mesh_fusion/`:
 - Phase 5 -- accelerator shim-yoke: refine the shim without inflating yoke DoF,
   with mesh-independent field-at-centre recovery across the non-matching joint.
 
-Promoted from the former `examples/mesh_fusion/` on 2026-06-26. The notebook is
+Promoted from the retired `examples/` folder on 2026-06-26. The notebook is
 the canonical public runnable artifact; validation JSON is the numerical source
 of truth.
 """
