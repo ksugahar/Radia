@@ -455,7 +455,7 @@ API (radia.isochronous_topopt):
   density to [0,1] with the piecewise-exact chain rule), MapDensityToInverseSusceptibility
   (validated chi_min = 1e-6 ersatz floor; SIMP penalty chi ~ rho^p -- use p=3
   for runs whose result will be thresholded), OptimizeDensity (trust-region
-  SLP over radia.topology_optimization.solve_lp_update; isochronism/mean-B
+  SLP over radia.topology_optimization.SolveLinearProgramUpdate; isochronism/mean-B
   constraints as +/- row pairs in the A_ub slot).
 - IronOnlyMesh + VerifyDesignIronOnly: the Stage-3 exact-void protocol --
   threshold, extract the kept elements into a NEW iron-only mesh, and compare

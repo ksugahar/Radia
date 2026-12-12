@@ -1172,8 +1172,8 @@ the plasma-normal Biot-Savart of the winding surface).
 
 **SCALE / METHOD -- ACA + ridge-TSVD.**  radia's design solver is the dense
 Biot-Savart design matrix COMPRESSED by ACA (an H-matrix) and inverted by a
-ridge (Tikhonov) TRUNCATED-SVD pseudo-inverse (`radia.stream_function.aca_tsvd`;
-knowledge topic `aca_tsvd`).  The ridge IS REGCOIL's lambda (same regularisation
+ridge (Tikhonov) TRUNCATED-SVD pseudo-inverse (`radia.stream_function.ACATruncatedSingularValueDecomposition`;
+knowledge topic `ACATruncatedSingularValueDecomposition`).  The ridge IS REGCOIL's lambda (same regularisation
 role), but the ACA compression + the FE-direct surface make it a SCALABLE
 regularised least-squares on an ARBITRARY meshed winding surface -- not REGCOIL's
 dense Fourier least-squares on a parameterised torus.  Goldens (a)/(b):

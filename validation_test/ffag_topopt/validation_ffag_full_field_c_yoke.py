@@ -271,8 +271,8 @@ def _manufactured_fixed_orbit_target(
         BuildFFAGFixedDesignOrbitTargetFamily,
     )
     from radia.topology_optimization import (
-        ngsolve_growth_topology,
-        solve_hdiv_mmm_active_elements,
+        NGSolveGrowthTopology,
+        SolveHDivMMMActiveElements,
     )
 
     active = np.asarray(initial_active, dtype=bool).reshape(-1)
@@ -291,7 +291,7 @@ def _manufactured_fixed_orbit_target(
         addition_candidate_elements=add_candidates,
         removal_target_elements=remove_targets,
         removal_candidate_elements=remove_candidates)
-    target_topology = ngsolve_growth_topology(fes.mesh, target_active)
+    target_topology = NGSolveGrowthTopology(fes.mesh, target_active)
     if not target_topology.valid:
         raise RuntimeError(
             "manufactured target elements violate the topology gate")
@@ -311,10 +311,10 @@ def _manufactured_fixed_orbit_target(
         cluster_deflation_size=cluster_deflation_size,
         recycle_size=recycle_size)
     initial_state, initial_raw, initial_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             active_elements=active, **solve_options)
     )
-    _, target_raw, target_iterations = solve_hdiv_mmm_active_elements(
+    _, target_raw, target_iterations = SolveHDivMMMActiveElements(
         active_elements=target_active, **solve_options)
     initial_blocks = objective.SplitRawResponse(initial_raw)
     target_blocks = objective.SplitRawResponse(target_raw)
@@ -409,8 +409,8 @@ def run(args):
         OptimizeFFAGHDivMMMFromDesignOrbits,
     )
     from radia.topology_optimization import (
-        ngsolve_discontinuous_element_dof_blocks,
-        ngsolve_growth_topology,
+        NGSolveDiscontinuousElementDegreeOfFreedomBlocks,
+        NGSolveGrowthTopology,
     )
     from radia.vim._vim import build_charge_gram
 
@@ -439,7 +439,7 @@ def run(args):
     active, restart = _restart_active_elements(
         args.restart_result, fixed_active=fixed_active,
         mesh_elements=mesh.ne, dofs=fes.ndof, energies=args.energies)
-    initial_topology = ngsolve_growth_topology(mesh, active)
+    initial_topology = NGSolveGrowthTopology(mesh, active)
     if not initial_topology.valid:
         raise RuntimeError(
             "fixed return-yoke seed violates the binary topology gate")
@@ -879,7 +879,7 @@ def run(args):
         manufactured_target["known_target_active_set_recovered"] = bool(
             np.array_equal(result.active_elements, known_target_active))
     gram_stats = dict(gram.stats())
-    element_dofs = ngsolve_discontinuous_element_dof_blocks(fes)
+    element_dofs = NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
     final_active_dofs = np.concatenate([
         element_dofs[index]
         for index in np.flatnonzero(result.active_elements)

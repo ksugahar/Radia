@@ -5,7 +5,7 @@ the improved-DUCAS/Abe current-potential inverse-design contract.  The latter
 keeps the physical evidence for every eigenmode instead of reducing TSVD to a
 single prefix length.
 
-## `aca_tsvd(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method="aca_qr_tsvd")`
+## `ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method="aca_qr_tsvd")`
 
 Truncated SVD of an `M × N` matrix `A`.  Two methods (peer review JIAM-2026-36):
 `method="aca_qr_tsvd"` (default) = ACA + the standard "SVD of a low-rank product"
@@ -28,13 +28,13 @@ raise).
 **Returns** `StreamTSVD` with `U (M, modes)`, `S (modes,)`,
 `V (N, modes)` row-major NumPy arrays, `k_aca`, `method`.
 
-## `pseudo_inverse_solve(result, B, k_mode=None)`
+## `PseudoInverseSolve(result, B, k_mode=None)`
 
 Least-norm pseudo-inverse solve via TSVD: `φ = V · diag(1/S) · Uᵀ · B`.
 
 **Parameters**
 
-  - `result` — `StreamTSVD` from `aca_tsvd`.
+  - `result` — `StreamTSVD` from `ACATruncatedSingularValueDecomposition`.
   - `B` — `(M,)` target field values.
   - `k_mode` — int, modes to use (≤ `result.modes`).  Default = all.
 
@@ -46,14 +46,14 @@ independent of `B`.
 
 ## `solve(M, N, entry, B, modes=None, k_mode=None, kmax=None, aca_eps=1e-4, method="aca_qr_tsvd")`
 
-Convenience: `aca_tsvd` then `pseudo_inverse_solve` in one call.
+Convenience: `ACATruncatedSingularValueDecomposition` then `PseudoInverseSolve` in one call.
 
 **Returns** `(φ, result)` — basis coefficients and the cached
 factorisation (for reuse).
 
 ## Improved DUCAS / Abe current-potential solve
 
-### `solve_abe_current_potential(response, target_field, **options)`
+### `SolveAbeCurrentPotential(response, target_field, **options)`
 
 Solves the weighted node-current-potential equations
 
@@ -85,20 +85,20 @@ Key options are:
 | `residual_peak_to_peak`, `residual_rms` | physical field stopping criteria |
 | `maximum_abs_potential` | fail-loud engineering feasibility limit |
 
-### `abe_nearest_field_distance_scales(node_points, field_points, ...)`
+### `AbeNearestFieldDistanceScales(node_points, field_points, ...)`
 
 Constructs the improved-DUCAS starting weight `delta_i proportional to d_i^2`,
 where `d_i` is the distance from current-potential node `i` to its nearest
 magnetic-field evaluation point (Abe 2013, eq. 20).  This is deliberately not
 an element-area weight: the response assembly already contains area.
 
-### `abe_reduce_node_potential_scales(R, node_potential_scales)`
+### `AbeReduceNodePotentialScales(R, node_potential_scales)`
 
 Averages full-node scales into independent potentials through `R` and
 normalizes the largest scale to one (Abe 2013, eqs. 24--25).  Sparse `R` stays
 sparse.
 
-### `solve_abe_bounded_current_potential(response, target_field, **options)`
+### `SolveAbeBoundedCurrentPotential(response, target_field, **options)`
 
 Repeats the same precomputed current-potential solve after enforcing lower and
 upper potential/material bounds.  With `lower_potential=0`, negative inferred
@@ -119,7 +119,7 @@ Python.  Result JSON separates `abe_solve_converged` from
 `abe_residual_target_met`; the latter is null unless a physical residual target
 was explicitly supplied.
 
-## `radia_field_kernel(obs_points, sources, component=2, field="b")`
+## `RadiaFieldKernel(obs_points, sources, component=2, field="b")`
 
 Build a matrix-entry callback from Radia's existing field computation:
 `A(i, j) = (component of field) at obs_points[i] from sources[j]`.
@@ -140,7 +140,7 @@ shielded systems via Radia container — because
 
 ## `StreamTSVD` dataclass
 
-Returned by `aca_tsvd`.  Has attributes `U`, `S`, `V`, `k_aca`,
+Returned by `ACATruncatedSingularValueDecomposition`.  Has attributes `U`, `S`, `V`, `k_aca`,
 `method`, plus properties `M`, `N`, `modes`.
 
 ## `RegularizedTSVD` dataclass
@@ -156,7 +156,7 @@ Folds an SPD stiffness `S` into the ACA+TSVD pseudo-inverse to give a
 | `Sinv_V`   | ndarray     | Precomputed `S⁻¹ V`  shape `(N, k)`      |
 | `W_inv`    | ndarray     | Precomputed `(Vᵀ Sinv_V)⁻¹`  shape `(k, k)` |
 
-**Classmethod** `from_stiffness(base, S)` — precomputes `Sinv_V` (one
+**Classmethod** `FromStiffness(base, S)` — precomputes `Sinv_V` (one
 dense or sparse solve with `k` RHS) and `W_inv` (one `k × k` inverse).
 `S` may be a dense `ndarray` or a `scipy.sparse` matrix.
 
@@ -165,16 +165,16 @@ dense or sparse solve with `k` RHS) and `W_inv` (one `k × k` inverse).
 top-left `k × k` block of `W` (because `W_inv` depends on `k`).
 
 **Special case `S = I`**: `W = I_k` (because TSVD `V` columns are
-orthonormal), so the formula reduces exactly to `pseudo_inverse_solve`.
+orthonormal), so the formula reduces exactly to `PseudoInverseSolve`.
 Verified to machine precision (relative diff `≈ 1e-15`).
 
 **Path-A pattern** (the canonical use):
 
 ```python
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
-res = aca_tsvd(M, N, entry, modes=M, aca_eps=1e-10)   # ONCE
-reg = RegularizedTSVD.from_stiffness(res, S_free)     # ONCE
+res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=M, aca_eps=1e-10)   # ONCE
+reg = RegularizedTSVD.FromStiffness(res, S_free)     # ONCE
 psi = reg.solve(B_target)
 
 for it in range(n_iter):
@@ -187,9 +187,9 @@ See [`demo_regularized_aca.py`](demo_regularized_aca.py)
 for a 5-mode sweep on the planar uniform-Bz benchmark, and
 [regularization.md](regularization.md) for the derivation.
 
-## `pseudo_inverse_solve_regularized(result, B, S, k_mode=None)`
+## `PseudoInverseSolveRegularized(result, B, S, k_mode=None)`
 
-One-shot helper: builds `RegularizedTSVD.from_stiffness(result, S)`
+One-shot helper: builds `RegularizedTSVD.FromStiffness(result, S)`
 and applies it once.  Use `RegularizedTSVD` directly when the same
 `S` is reused across multiple `B` (= Path-A or regularisation sweep).
 

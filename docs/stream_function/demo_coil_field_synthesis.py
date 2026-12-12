@@ -7,7 +7,7 @@ region matches a desired profile `B`.  The field-coupling matrix
     A(i, j) = Bz at observation point i  from unit-current loop j
 
 is built from Radia's OWN Biot-Savart (radia.FilamentCurrent + radia.Field) via
-`radia_field_kernel` -- no coil-specific field code here.  The underdetermined
+`RadiaFieldKernel` -- no coil-specific field code here.  The underdetermined
 system `A phi = B` (M < N) is regularised with the truncated-SVD pseudo-inverse,
 accelerated by ACA+ recompression (HACApK) so only the small factors are SVD'd.
 
@@ -21,7 +21,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 import radia
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel
 
 
 def build_loops(n_side, half_extent, loop_half_side, z_plane, current=1.0):
@@ -58,13 +58,13 @@ def main():
         M = obs.shape[0]
 
         # --- matrix entry from Radia's Biot-Savart ---------------------------
-        entry = radia_field_kernel(obs, loops, component=2, field="b")
+        entry = RadiaFieldKernel(obs, loops, component=2, field="b")
 
         # dense A only for residual evaluation / reporting (not needed by ACA+)
         A = np.array([[entry(i, j) for j in range(N)] for i in range(M)])
 
         # --- (ACA+)+TSVD factorization ---------------------------------------
-        res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+        res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                        aca_eps=1.0e-8)
 
         print("=== Coil field synthesis: (ACA+)+TSVD ===")
@@ -83,7 +83,7 @@ def main():
         ks = [k for k in ks if 1 <= k <= res.k_aca]
         resid, solnorm = {}, {}
         for k in ks:
-            phi = pseudo_inverse_solve(res, B_target, k_mode=k)
+            phi = PseudoInverseSolve(res, B_target, k_mode=k)
             r = np.linalg.norm(A @ phi - B_target) / np.linalg.norm(B_target)
             resid[k] = r
             solnorm[k] = float(np.linalg.norm(phi))

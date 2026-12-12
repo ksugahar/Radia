@@ -11,7 +11,7 @@ Motivation (2026-06-03): the regularisation seminorm and the DOF-reduction
 matrix R were dense N x N, making ``_build_problem`` an O(N^2) time + memory
 wall (13.3 s and 3.75 GB at N = 15 260 DOF).  Sparsifying both (the FE
 stiffness is ~2 % dense) + factor-once ``splu`` in
-``RegularizedTSVD.from_stiffness`` removed it; the ACA fold is now ~0.3 s and
+``RegularizedTSVD.FromStiffness`` removed it; the ACA fold is now ~0.3 s and
 peak memory ~0.2 GB at the same DOF count (44x / 19x).  This script locks the
 post-fix curve; results JSON is committed next to it (Data Persistence Policy).
 

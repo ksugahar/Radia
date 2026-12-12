@@ -56,7 +56,7 @@ def test_material_map_acceptance_uses_calibrated_incident_field(monkeypatch, orb
             np.ones(2, dtype=bool), state.copy(), raw.copy(), (), True, scale)
 
     monkeypatch.setattr(magnet, "grow_hdiv_mmm_by_superposition", material_kernel)
-    monkeypatch.setattr(magnet, "ngsolve_growth_topology", lambda *args: SimpleNamespace(valid=True))
+    monkeypatch.setattr(magnet, "NGSolveGrowthTopology", lambda *args: SimpleNamespace(valid=True))
     kwargs = dict(
         transfer_matrix_band=1e-9, bend_field_band=1e-9,
         charge_gram=object(), fes=SimpleNamespace(ndof=2, mesh=object()),
@@ -434,7 +434,7 @@ def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
 
-    from radia.topology_optimization import solve_hdiv_mmm_active_elements
+    from radia.topology_optimization import SolveHDivMMMActiveElements
     from radia.vim._vim import build_charge_gram
 
     mesh=MakeStructured3DMesh(hexes=True,nx=2,ny=1,nz=1)
@@ -448,11 +448,11 @@ def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
     initial=np.array([True,False])
     target_active=np.ones(2,dtype=bool)
     zero_response=np.zeros((1,fes.ndof))
-    initial_state=solve_hdiv_mmm_active_elements(
+    initial_state=SolveHDivMMMActiveElements(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=zero_response,active_elements=initial,
         solve_tolerance=1e-11)[0]
-    target_state=solve_hdiv_mmm_active_elements(
+    target_state=SolveHDivMMMActiveElements(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=zero_response,active_elements=target_active,
         solve_tolerance=1e-11)[0]

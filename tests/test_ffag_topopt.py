@@ -785,7 +785,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
     from radia import MU0
     from radia.isochronous_topopt import UniformFieldLoad
-    from radia.topology_optimization import solve_hdiv_mmm_active_elements
+    from radia.topology_optimization import SolveHDivMMMActiveElements
     from radia.vim._vim import build_charge_gram
 
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
@@ -800,11 +800,11 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     initial = np.array([True, False])
     target_active = np.ones(2, dtype=bool)
     zero_response = np.zeros((1, fes.ndof))
-    initial_state = solve_hdiv_mmm_active_elements(
+    initial_state = SolveHDivMMMActiveElements(
         charge_gram=gram, fes=fes, inv_chi=.2, rhs=rhs,
         response_matrix=zero_response, active_elements=initial,
         solve_tolerance=1e-11)[0]
-    target_state = solve_hdiv_mmm_active_elements(
+    target_state = SolveHDivMMMActiveElements(
         charge_gram=gram, fes=fes, inv_chi=.2, rhs=rhs,
         response_matrix=zero_response, active_elements=target_active,
         solve_tolerance=1e-11)[0]
@@ -962,10 +962,10 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
         CoilBuilderHDivSource,"IncidentOrbitFieldResponse",
         lambda self,objective,gradient_offset:current_raw.copy())
     monkeypatch.setattr(
-        topopt,"solve_hdiv_mmm_active_elements",
+        topopt,"SolveHDivMMMActiveElements",
         lambda **kwargs:(np.zeros(2),np.zeros(1),0))
     monkeypatch.setattr(
-        topopt,"ngsolve_growth_topology",
+        topopt,"NGSolveGrowthTopology",
         lambda mesh,active:dummy_topology)
     monkeypatch.setattr(ffag,"CoilHDivTotalField",lambda *args,**kwargs:object())
     monkeypatch.setattr(ffag,"RecoverFFAGClosedOrbitFamily",fake_recover)
@@ -1065,7 +1065,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
         CoilBuilderHDivSource,"IncidentOrbitFieldResponse",
         lambda self,objective,gradient_offset:current_raw.copy())
     monkeypatch.setattr(
-        topopt,"solve_hdiv_mmm_active_elements",
+        topopt,"SolveHDivMMMActiveElements",
         lambda **kwargs:(np.zeros(2),np.zeros(1),0))
     monkeypatch.setattr(
         ffag,"BuildMultiOrbitFieldResponseMatrix",
@@ -1111,13 +1111,13 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
 
     warm_state=np.array([0.25,0.0])
     validation_calls=[]
-    fake_initial_solve=topopt.solve_hdiv_mmm_active_elements
+    fake_initial_solve=topopt.SolveHDivMMMActiveElements
     monkeypatch.setattr(
         topopt,"_validate_hdiv_mmm_active_state",
         lambda **kwargs:validation_calls.append(
             np.asarray(kwargs["state"]).copy()) or 0.0)
     monkeypatch.setattr(
-        topopt,"solve_hdiv_mmm_active_elements",
+        topopt,"SolveHDivMMMActiveElements",
         lambda **kwargs:(_ for _ in ()).throw(
             AssertionError("checked warm start must skip the initial solve")))
     warm_result=ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
@@ -1129,7 +1129,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
     np.testing.assert_array_equal(validation_calls,[warm_state])
     assert warm_result.converged
     monkeypatch.setattr(
-        topopt,"solve_hdiv_mmm_active_elements",fake_initial_solve)
+        topopt,"SolveHDivMMMActiveElements",fake_initial_solve)
 
     common=dict(
         source=source,charge_gram=object(),fes=fes,inv_chi=0.1,

@@ -14,13 +14,13 @@ from netgen.occ import OCCGeometry, Pnt, Sphere
 from ngsolve import Integrate, Mesh, TaskManager
 
 from radia.topopt_cad import (
-    exact_surface_stl_from_mesh,
-    iso_stl_from_grid,
-    nodal_from_element_density,
-    relabel_straight_mesh,
-    rescale_netgen_vol_points,
-    write_levelset_exodus,
-    write_vfrac_exodus,
+    ExactSurfaceStereolithographyFromMesh,
+    IsosurfaceStereolithographyFromGrid,
+    NodalFromElementDensity,
+    RelabelStraightMesh,
+    RescaleNetgenVolumeMeshPoints,
+    WriteLevelsetExodus,
+    WriteVolumeFractionExodus,
 )
 
 
@@ -32,7 +32,7 @@ def ball():
 
 
 def test_nodal_average_is_exact_for_constant_density(ball):
-    nodal = nodal_from_element_density(ball, np.full(ball.ne, 0.37))
+    nodal = NodalFromElementDensity(ball, np.full(ball.ne, 0.37))
     assert nodal.shape == (ball.nv,)
     np.testing.assert_allclose(nodal, 0.37, rtol=0, atol=1e-14)
 
@@ -40,18 +40,18 @@ def test_nodal_average_is_exact_for_constant_density(ball):
 def test_nodal_average_is_a_convex_combination(ball):
     rng = np.random.default_rng(7)
     rho = rng.uniform(0.0, 1.0, ball.ne)
-    nodal = nodal_from_element_density(ball, rho)
+    nodal = NodalFromElementDensity(ball, rho)
     assert nodal.min() >= rho.min() - 1e-14
     assert nodal.max() <= rho.max() + 1e-14
 
 
 def test_nodal_average_rejects_bad_input(ball):
     with pytest.raises(ValueError, match="entries"):
-        nodal_from_element_density(ball, np.ones(3))
+        NodalFromElementDensity(ball, np.ones(3))
     bad = np.ones(ball.ne)
     bad[0] = np.nan
     with pytest.raises(ValueError, match="non-finite"):
-        nodal_from_element_density(ball, bad)
+        NodalFromElementDensity(ball, bad)
 
 
 def test_exact_deformed_hex_surface_and_anisotropic_sculpt_scaling(tmp_path):
@@ -62,7 +62,7 @@ def test_exact_deformed_hex_surface_and_anisotropic_sculpt_scaling(tmp_path):
     fes = ng.VectorH1(mesh, order=1)
     deformation = ng.GridFunction(fes)
     deformation.Set(ng.CF((0.0, 0.1 * ng.y, 0.0)))
-    report = exact_surface_stl_from_mesh(
+    report = ExactSurfaceStereolithographyFromMesh(
         mesh, tmp_path / "deformed_scaled.stl", deformation=deformation,
         coordinate_scale=(1.0, 0.2, 1.0))
     assert report["watertight"] and report["winding_consistent"]
@@ -83,13 +83,13 @@ def test_relabel_and_rescale_sculpt_vol_roundtrip(tmp_path):
             return "edge"
         return "fixed"
 
-    labeled = relabel_straight_mesh(mesh, classify, material_name="iron")
+    labeled = RelabelStraightMesh(mesh, classify, material_name="iron")
     assert set(labeled.GetMaterials()) == {"iron"}
     assert set(labeled.GetBoundaries()) == {"edge", "fixed", "sym_z"}
     source = tmp_path / "labeled.vol"
     scaled = tmp_path / "physical.vol"
     labeled.ngmesh.Save(str(source))
-    report = rescale_netgen_vol_points(source, scaled, (1.0, 2.0, 1.0))
+    report = RescaleNetgenVolumeMeshPoints(source, scaled, (1.0, 2.0, 1.0))
     restored = ng.Mesh(str(scaled))
     assert report["point_count"] == labeled.nv
     assert set(restored.GetBoundaries()) == {"edge", "fixed", "sym_z"}
@@ -100,9 +100,9 @@ def test_levelset_exodus_roundtrip(ball, tmp_path):
     pytest.importorskip("netCDF4")
     from netCDF4 import Dataset
 
-    nodal = nodal_from_element_density(ball, np.full(ball.ne, 0.8))
+    nodal = NodalFromElementDensity(ball, np.full(ball.ne, 0.8))
     out = tmp_path / "nested" / "lsd.exo"
-    info = write_levelset_exodus(ball, nodal, out, level=0.5)
+    info = WriteLevelsetExodus(ball, nodal, out, level=0.5)
     assert info["n_tets"] == ball.ne and info["n_nodes"] == ball.nv
 
     ds = Dataset(str(out), "r")
@@ -130,12 +130,12 @@ def test_levelset_exodus_rejects_nonfinite_and_invalid_name(ball, tmp_path):
     bad = nodal.copy()
     bad[0] = np.nan
     with pytest.raises(ValueError, match="non-finite"):
-        write_levelset_exodus(ball, bad, tmp_path / "bad.exo")
+        WriteLevelsetExodus(ball, bad, tmp_path / "bad.exo")
     with pytest.raises(ValueError, match="level"):
-        write_levelset_exodus(
+        WriteLevelsetExodus(
             ball, nodal, tmp_path / "bad.exo", level=float("inf"))
     with pytest.raises(ValueError, match="varname"):
-        write_levelset_exodus(ball, nodal, tmp_path / "bad.exo",
+        WriteLevelsetExodus(ball, nodal, tmp_path / "bad.exo",
                               varname="x" * 33)
 
 
@@ -189,10 +189,10 @@ def test_grid_iso_stl_recovers_a_known_sphere(tmp_path, monkeypatch,
                     float) / vols
     r = np.sqrt(cx ** 2 + cy ** 2 + cz ** 2)
     rho = (r <= 0.6).astype(float)
-    nodal = nodal_from_element_density(fine, rho)
+    nodal = NodalFromElementDensity(fine, rho)
 
     out = tmp_path / "sphere.stl"
-    info = iso_stl_from_grid(fine, nodal, out, level=0.5, resolution=64,
+    info = IsosurfaceStereolithographyFromGrid(fine, nodal, out, level=0.5, resolution=64,
                              smooth_iterations=smooth_iterations)
     assert info["watertight"] is True
     assert len(observed) == bool(smooth_iterations)
@@ -207,20 +207,20 @@ def test_grid_iso_stl_rejects_flat_field(ball, tmp_path):
     pytest.importorskip("skimage")
     pytest.importorskip("trimesh")
     pytest.importorskip("scipy")
-    nodal = nodal_from_element_density(ball, np.full(ball.ne, 0.9))
+    nodal = NodalFromElementDensity(ball, np.full(ball.ne, 0.9))
     # everything iron at level 0.99 -> nothing to extract must RAISE,
     # not return an empty surface... level above the range:
     with pytest.raises(ValueError, match="outside the sampled"):
-        iso_stl_from_grid(ball, nodal, tmp_path / "x.stl", level=0.99)
+        IsosurfaceStereolithographyFromGrid(ball, nodal, tmp_path / "x.stl", level=0.99)
 
 
 def test_smoothing_iteration_cap(ball, tmp_path):
     pytest.importorskip("skimage")
     pytest.importorskip("trimesh")
     pytest.importorskip("scipy")
-    nodal = nodal_from_element_density(ball, np.ones(ball.ne))
+    nodal = NodalFromElementDensity(ball, np.ones(ball.ne))
     with pytest.raises(ValueError, match="smooth_iterations"):
-        iso_stl_from_grid(ball, nodal, tmp_path / "x.stl",
+        IsosurfaceStereolithographyFromGrid(ball, nodal, tmp_path / "x.stl",
                           smooth_iterations=10)
 
 
@@ -239,14 +239,14 @@ def test_grid_iso_stl_rejects_unsafe_arguments(ball, tmp_path, kwargs,
                                                 message):
     nodal = np.ones(ball.nv)
     with pytest.raises(ValueError, match=message):
-        iso_stl_from_grid(ball, nodal, tmp_path / "x.stl", **kwargs)
+        IsosurfaceStereolithographyFromGrid(ball, nodal, tmp_path / "x.stl", **kwargs)
 
 
 def test_grid_iso_stl_rejects_nonfinite_nodal_field(ball, tmp_path):
     nodal = np.ones(ball.nv)
     nodal[0] = np.nan
     with pytest.raises(ValueError, match="non-finite"):
-        iso_stl_from_grid(ball, nodal, tmp_path / "x.stl")
+        IsosurfaceStereolithographyFromGrid(ball, nodal, tmp_path / "x.stl")
 
 
 def test_vfrac_exodus_contract_and_sphere_volume(tmp_path):
@@ -271,9 +271,9 @@ def test_vfrac_exodus_contract_and_sphere_volume(tmp_path):
     cz = np.asarray(Integrate(ngs.z, fine, ngs.VOL, element_wise=True),
                     float) / vols
     rho = (np.sqrt(cx ** 2 + cy ** 2 + cz ** 2) <= 0.6).astype(float)
-    nodal = nodal_from_element_density(fine, rho)
+    nodal = NodalFromElementDensity(fine, rho)
 
-    info = write_vfrac_exodus(fine, nodal, tmp_path / "vf", level=0.5,
+    info = WriteVolumeFractionExodus(fine, nodal, tmp_path / "vf", level=0.5,
                               cells=32, supersample=3)
     out = tmp_path / "vf.e.1.0"
     assert info["path"] == str(out) and out.is_file()
@@ -312,9 +312,9 @@ def test_vfrac_exodus_rejects_bad_input(ball, tmp_path):
     pytest.importorskip("netCDF4")
     pytest.importorskip("scipy")
     with pytest.raises(ValueError, match="entries"):
-        write_vfrac_exodus(ball, np.ones(3), tmp_path / "bad")
+        WriteVolumeFractionExodus(ball, np.ones(3), tmp_path / "bad")
     with pytest.raises(ValueError, match="zero volume"):
-        write_vfrac_exodus(ball, np.zeros(ball.nv), tmp_path / "empty",
+        WriteVolumeFractionExodus(ball, np.zeros(ball.nv), tmp_path / "empty",
                            level=0.5)
 
 
@@ -330,8 +330,8 @@ def _two_material_ball_fields(mesh):
     cz = np.asarray(Integrate(ngs.z, mesh, ngs.VOL, element_wise=True),
                     float) / vols
     r = np.sqrt(cx ** 2 + cy ** 2 + cz ** 2)
-    return (nodal_from_element_density(mesh, (r <= 0.30).astype(float)),
-            nodal_from_element_density(mesh,
+    return (NodalFromElementDensity(mesh, (r <= 0.30).astype(float)),
+            NodalFromElementDensity(mesh,
                                        ((r > 0.30) & (r <= 0.60)).astype(float)))
 
 
@@ -348,7 +348,7 @@ def test_vfrac_exodus_multi_material_partition(fine_ball, tmp_path):
     from netCDF4 import Dataset, chartostring
 
     core, shell = _two_material_ball_fields(fine_ball)
-    info = write_vfrac_exodus(fine_ball, {"core": core, "shell": shell},
+    info = WriteVolumeFractionExodus(fine_ball, {"core": core, "shell": shell},
                               tmp_path / "two", level=0.5, cells=24,
                               supersample=3)
     rows = info["materials"]
@@ -393,14 +393,14 @@ def test_vfrac_exodus_multi_material_rejects_bad_requests(fine_ball, tmp_path):
     pytest.importorskip("scipy")
     core, shell = _two_material_ball_fields(fine_ball)
     with pytest.raises(ValueError, match="duplicate material names"):
-        write_vfrac_exodus(fine_ball, [("core", core), ("core", shell)],
+        WriteVolumeFractionExodus(fine_ball, [("core", core), ("core", shell)],
                            tmp_path / "dup")
     with pytest.raises(ValueError, match="1..32 characters"):
-        write_vfrac_exodus(fine_ball, {"x" * 33: core}, tmp_path / "long")
+        WriteVolumeFractionExodus(fine_ball, {"x" * 33: core}, tmp_path / "long")
     # a material that loses every sub-sample to the partition would create
     # an empty Sculpt block -- fail loudly instead
     with pytest.raises(ValueError, match="own no sub-sample"):
-        write_vfrac_exodus(fine_ball,
+        WriteVolumeFractionExodus(fine_ball,
                            {"core": core, "ghost": np.zeros(fine_ball.nv)},
                            tmp_path / "ghost", cells=24, supersample=2)
 
@@ -409,7 +409,7 @@ def test_vfrac_single_material_name_reaches_the_report(fine_ball, tmp_path):
     pytest.importorskip("netCDF4")
     pytest.importorskip("scipy")
     core, _ = _two_material_ball_fields(fine_ball)
-    info = write_vfrac_exodus(fine_ball, core, tmp_path / "one",
+    info = WriteVolumeFractionExodus(fine_ball, core, tmp_path / "one",
                               cells=20, supersample=2, material_name="yoke")
     assert [row["name"] for row in info["materials"]] == ["yoke"]
     np.testing.assert_allclose(info["materials"][0]["v_vfrac"],

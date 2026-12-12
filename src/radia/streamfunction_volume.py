@@ -22,7 +22,7 @@ current is the volume ``grad(phi_j) x grad(mu)`` instead of a surface
 This module is the SHIPPED home of the pipeline validated by
 ``validation_test/feec/vim_legacy/foliated_clebsch_solenoid.py`` (Stage A) and
 ``validation_test/feec/vim_legacy/foliated_solenoid_wires.py`` (Stage B).  The headless panel backend
-``radia.panels.calc_streamfunction_volume`` wraps ``design_volume_coil`` here.
+``radia.panels.calc_streamfunction_volume`` wraps ``DesignVolumeCoil`` here.
 
 Domain of validity (the honest frontier; see
 ``docs/stream_function/theory.ipynb`` and the VIM retirement ledger): clean equal-current
@@ -43,22 +43,22 @@ from ngsolve import (
     x, y, z, LinearForm, Integrate, Cross,
 )
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
 from radia import MU0 as _MU0
 PI = math.pi
 
 __all__ = [
-    "tube_extent", "radial_grad_mu_cf", "assemble_response", "solve_lambda",
-    "helicity_relative", "extract_wires", "bz_segments", "bz_radia",
-    "write_wires_msh", "design_volume_coil", "MU0",
+    "TubeExtent", "RadialGradientMuCoefficientFunction", "assemble_response", "solve_lambda",
+    "helicity_relative", "extract_wires", "FluxDensityZSegments", "FluxDensityZRadia",
+    "WriteWiresGmshMesh", "DesignVolumeCoil", "MU0",
 ]
 
 
 # ----------------------------------------------------------------------
 # geometry probe (derive the cylindrical tube extent from the loaded mesh)
 # ----------------------------------------------------------------------
-def tube_extent(mesh):
+def TubeExtent(mesh):
     """Return (r0, r1, zl): inner radius, outer radius, half-length [m].
 
     Derived from the mesh vertices -- the radial foliation ``mu = r`` only makes
@@ -84,7 +84,7 @@ def tube_extent(mesh):
     return r_min, r_max, z_max
 
 
-def radial_grad_mu_cf():
+def RadialGradientMuCoefficientFunction():
     """grad(mu) for the radial foliation mu = r = sqrt(x^2 + y^2)."""
     r = sqrt(x * x + y * y)
     return CF((x / r, y / r, 0.0))
@@ -99,7 +99,7 @@ def assemble_response(mesh, fes, targets):
     Since grad(mu)_z = 0,
         [(grad v x grad mu) x K]_z = -(dv/dz)(grad mu . K),  K = (p_i-x)/|p_i-x|^3
     so each response row is a single LinearForm in (dv/dz)."""
-    gmu = radial_grad_mu_cf()
+    gmu = RadialGradientMuCoefficientFunction()
     _, v = fes.TnT()
     X = CF((x, y, z))
     M, N = len(targets), fes.ndof
@@ -122,9 +122,9 @@ def solve_lambda(mesh, fes, targets, b0, aca_eps=1e-10):
     Returns (gf_lambda, k_aca, fit_res)."""
     M, N = len(targets), fes.ndof
     A = assemble_response(mesh, fes, targets)
-    res = aca_tsvd(M, N, lambda i, j: A[i, j],
+    res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: A[i, j],
                    modes=M, kmax=M, aca_eps=aca_eps)
-    lam = pseudo_inverse_solve(res, np.full(M, b0))
+    lam = PseudoInverseSolve(res, np.full(M, b0))
     fit_res = float(np.linalg.norm(A @ lam - b0) / (abs(b0) * math.sqrt(M)))
     gf = GridFunction(fes)
     gf.vec.FV().NumPy()[:] = lam
@@ -201,7 +201,7 @@ def extract_wires(mesh, gf, r0, r1, zl, n_leaves, rings_per_span,
     return wires, currents
 
 
-def bz_segments(wires, currents, obs):
+def FluxDensityZSegments(wires, currents, obs):
     """Bz at obs from straight current segments (finite-segment Biot-Savart).
 
     B = (mu0 I/4pi)(a x b)(|a|+|b|)/(|a||b|(|a||b|+a.b)),  a=P0-P1, b=P0-P2."""
@@ -224,7 +224,7 @@ def bz_segments(wires, currents, obs):
     return np.array(out)
 
 
-def bz_radia(wires, currents, obs):
+def FluxDensityZRadia(wires, currents, obs):
     """Independent cross-check: Bz from Radia radia.FilamentCurrent + radia.Field."""
     import radia
     objs = []
@@ -239,7 +239,7 @@ def bz_radia(wires, currents, obs):
 # ----------------------------------------------------------------------
 # wire -> GMSH .msh v4.2 (1D line elements; lab-wide v4.2-only policy)
 # ----------------------------------------------------------------------
-def write_wires_msh(wires, path):
+def WriteWiresGmshMesh(wires, path):
     """Write the extracted wires as 1D line elements to a GMSH .msh v4.2 file.
 
     One curve entity holding all wire polylines (a viewer overlay of the coil).
@@ -286,7 +286,7 @@ def write_wires_msh(wires, path):
 # ----------------------------------------------------------------------
 # orchestrator (the panel backend entry point)
 # ----------------------------------------------------------------------
-def design_volume_coil(mesh, target_bz=1.0e-3, n_leaves=3, fes_order=2,
+def DesignVolumeCoil(mesh, target_bz=1.0e-3, n_leaves=3, fes_order=2,
                        aca_eps=1e-10, rings_per_span=14, n_targets=9,
                        nphi=49, nz=41):
     """Foliated-Clebsch volume stream-function solenoid design.
@@ -297,7 +297,7 @@ def design_volume_coil(mesh, target_bz=1.0e-3, n_leaves=3, fes_order=2,
 
     Returns a dict of design metrics + the wire geometry.  Caller must be inside
     ``with TaskManager():``."""
-    r0, r1, zl = tube_extent(mesh)
+    r0, r1, zl = TubeExtent(mesh)
     fes = H1(mesh, order=int(fes_order))
     zt = np.linspace(-0.6 * zl, 0.6 * zl, int(n_targets))
     targets = [(0.0, 0.0, float(zz)) for zz in zt]
@@ -305,13 +305,13 @@ def design_volume_coil(mesh, target_bz=1.0e-3, n_leaves=3, fes_order=2,
     gf, k_aca, fit_res = solve_lambda(mesh, fes, targets, target_bz, aca_eps)
 
     # helicity gate (radial foliation T = lambda*grad(mu) is Clebsch -> ~0)
-    T_cf = gf * radial_grad_mu_cf()
+    T_cf = gf * RadialGradientMuCoefficientFunction()
     h_rel = helicity_relative(mesh, T_cf)
 
     wires, currents = extract_wires(mesh, gf, r0, r1, zl, n_leaves,
                                     rings_per_span, nphi, nz)
-    bz_wire = bz_segments(wires, currents, targets)
-    bz_rad = bz_radia(wires, currents, targets)
+    bz_wire = FluxDensityZSegments(wires, currents, targets)
+    bz_rad = FluxDensityZRadia(wires, currents, targets)
 
     field_res = float(np.linalg.norm(bz_wire - target_bz)
                       / (abs(target_bz) * math.sqrt(len(targets))))

@@ -12,7 +12,7 @@ from radia.panels.calc_streamfunction import (
     _parse_abe_allowed_modes,
     _solve_and_metrics,
 )
-from radia.stream_function import aca_tsvd
+from radia.stream_function import ACATruncatedSingularValueDecomposition
 
 
 def test_surface_aca_factorization_provenance_is_explicit():
@@ -62,7 +62,7 @@ def test_abe_cli_mode_numbers_are_one_based_and_non_contiguous():
 def test_panel_abe_path_reports_selected_physical_modes():
     A = np.diag([9.0, 5.0, 2.0])
     target = np.array([1.0, 1.0e-3, 1.0])
-    base = aca_tsvd(3, 3, lambda i, j: float(A[i, j]), method="dense")
+    base = ACATruncatedSingularValueDecomposition(3, 3, lambda i, j: float(A[i, j]), method="dense")
     problem = {
         "Af": A, "Bc": target, "Am": A, "Bm": target,
         "reg": None, "md": 1.0, "n_free": 3, "base": base,
@@ -87,7 +87,7 @@ def test_shield_weight_does_not_change_abe_residual_units():
     weights = np.array([1.0, 7.0])
     target = np.array([1.0, 0.0])
     weighted = weights[:, None] * physical
-    base = aca_tsvd(2, 2, lambda i, j: float(weighted[i, j]),
+    base = ACATruncatedSingularValueDecomposition(2, 2, lambda i, j: float(weighted[i, j]),
                     method="dense")
     problem = {
         "Af": weighted, "Bc": target, "Am": weighted, "Bm": target,

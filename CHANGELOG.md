@@ -112,7 +112,7 @@
 | `vim.HDivSolver` | Create a reusable `radia.SoftIron(mesh, order=..., ...)`; use `radia.Solve(iron, ...)` or `radia.SolveHysteresis(iron, ...)` |
 | `vim.PlanarDemagBody` | Use `radia.Solve` with a planar mesh or `SoftIron`, and use `Field`, `FieldCoefficient` and `Torque` for results |
 | `planar_charges.ExteriorField` / `magnet_field` / `magnet_field_cf` | Build a `MagnetizationSource` and use `Field` or `FieldCoefficient` |
-| `planar_charges.maxwell_force` / `maxwell_torque` / `vim.maxwell_torque_circle` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
+| `planar_charges.maxwell_force` / `MaxwellTorque` / `vim.maxwell_torque_circle` | `Force(source, Circle(...))` / `Torque(source, Circle(...))` |
 | `lie_apply_dragt_finn_batch` | Internal `_ApplyDragtFinnMapBatch` binding |
 | `lie_dragt_finn_factorize` | Internal `_DragtFinnFactorize` binding |
 | `lie_map_tensors_spoly` | Internal `_LieMapTensorsSPolynomial` binding |

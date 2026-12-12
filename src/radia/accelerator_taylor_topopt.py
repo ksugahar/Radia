@@ -34,8 +34,8 @@ from .topology_optimization import (
     HDivMMMGenerationResult,
     TSVDElementCandidateSelection,
     grow_hdiv_mmm_by_superposition,
-    ngsolve_growth_topology,
-    select_tsvd_element_candidates,
+    NGSolveGrowthTopology,
+    SelectTruncatedSingularValueDecompositionElementCandidates,
 )
 
 _EINSUM_PATHS: dict = {}
@@ -2016,7 +2016,7 @@ def RunSecondOrderTaylorMaterialInversePipeline(
         line_search_steps=field_inverse_line_search_steps,
     )
     realized = objective.EvaluateTaylorMap(current)
-    selection = select_tsvd_element_candidates(
+    selection = SelectTruncatedSingularValueDecompositionElementCandidates(
         current_response=current,
         response_target=correction.target_field_response,
         response_band=correction.field_response_band,
@@ -2148,7 +2148,7 @@ def RunThirdOrderTaylorMaterialInversePipeline(
         line_search_steps=field_inverse_line_search_steps,
     )
     realized = objective.EvaluateTaylorMap(current)
-    selection = select_tsvd_element_candidates(
+    selection = SelectTruncatedSingularValueDecompositionElementCandidates(
         current_response=current,
         response_target=correction.target_field_response,
         response_band=correction.field_response_band,
@@ -2314,7 +2314,7 @@ def OptimizeHDivMMMMagnetFromSecondOrderTaylorMap(
         abs((transfer.T[index] - objective.target_T[index]) / objective.T_band[index])
         for index in objective.T_entries
     )
-    topology = ngsolve_growth_topology(fes.mesh, generation.active_elements)
+    topology = NGSolveGrowthTopology(fes.mesh, generation.active_elements)
     return SecondOrderTaylorTopologyResult(
         objective=objective,
         generation=generation,
@@ -2440,7 +2440,7 @@ def OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
         abs((transfer.U[index] - objective.target_U[index]) / objective.U_band[index])
         for index in objective.U_entries
     )
-    topology = ngsolve_growth_topology(fes.mesh, generation.active_elements)
+    topology = NGSolveGrowthTopology(fes.mesh, generation.active_elements)
     return ThirdOrderTaylorTopologyResult(
         objective=objective,
         generation=generation,

@@ -11,7 +11,7 @@ the cylinder (radius a) is purely azimuthal and the stream function reduces to
 psi(z).  The natural basis is a set of full azimuthal current RINGS at
 z_1..z_N (radius a).  The coupling A(i,j) = Bz at field point i from unit ring
 j is Radia's Biot-Savart (radia.FilamentCurrent ring + radia.Field via
-radia_field_kernel).  We solve the underdetermined system  A I = Gz*z  with the
+RadiaFieldKernel).  We solve the underdetermined system  A I = Gz*z  with the
 TSVD-regularised pseudo-inverse (ACA+ accelerated) for the continuous ring
 current density I(z); the stream function psi(z) = cumulative integral of I.
 
@@ -95,7 +95,7 @@ def _design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
     """
     import radia
     from radia.stream_function import (
-        aca_tsvd, pseudo_inverse_solve, radia_field_kernel,
+        ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel,
     )
 
     a = float(radius)
@@ -120,12 +120,12 @@ def _design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
     obs = np.column_stack([rho_flat, np.zeros_like(rho_flat), z_flat])
     M = obs.shape[0]
     B_target = Gz * z_flat                        # Bz = Gz*z (rho-indep.)
-    entry = radia_field_kernel(obs, basis, component=2, field="b")
+    entry = RadiaFieldKernel(obs, basis, component=2, field="b")
     n_modes = min(M, N) if modes <= 0 else min(modes, M, N)
-    res = aca_tsvd(M, N, entry, modes=n_modes, kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=n_modes, kmax=min(M, N),
                    aca_eps=aca_eps, method=method)
     k_use = res.modes if modes <= 0 else min(modes, res.modes)
-    I = pseudo_inverse_solve(res, B_target, k_mode=k_use)  # ring currents
+    I = PseudoInverseSolve(res, B_target, k_mode=k_use)  # ring currents
     # continuous-coil residual (sanity: A I should match Gz*z over the
     # full on-axis + off-axis target set)
     cont = radia.Compound([_ring(radia, a, zr, ii)

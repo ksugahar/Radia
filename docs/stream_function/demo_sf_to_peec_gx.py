@@ -43,7 +43,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 from radia import MU0
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
@@ -289,7 +289,7 @@ def single_stroke_kuijpers_chain_phi_z(polylines, a, n_blend=1):
     #    single-stroke fingerprint coil; eliminating them requires the
     #    crossover-COMPENSATED iteration (Kuijpers + folded back into the
     #    least-norm RHS), which is the open research direction listed in
-    #    ``radia-mcp aca_tsvd(single_stroke)`` topic A.
+    #    ``radia-mcp ACATruncatedSingularValueDecomposition(single_stroke)`` topic A.
     for key in lobes:
         cp = lobe_cut_phi[key]
         sort_descending = (key[1] == +1)
@@ -518,7 +518,7 @@ def single_stroke_nn_blend_phi_z(polylines, a, n_blend=8, cd_passes=4):
 
     Kept as a CAUTIONARY option (``--chain-method nn_blend``); do not use it
     for field accuracy.  See memory feedback_single_stroke_chain_orientation_
-    traps + radia-mcp aca_tsvd(single_stroke).
+    traps + radia-mcp ACATruncatedSingularValueDecomposition(single_stroke).
 
     The algorithm itself (for reference):
 
@@ -897,7 +897,7 @@ def solve_psi_dense(A, B, regularize, alpha_rel, nz, nphi):
     matrix.  tikhonov = ridge ``(A^T A + alpha I) psi = A^T B`` (alpha relative
     to mean diag(A^T A)); h1 = ``min psi^T S psi s.t. A psi = B`` (S = graph
     Laplacian = smoothest current pattern hitting the target).  See the
-    cylinder Tikhonov study (MCP aca_tsvd single_stroke): for the Gx
+    cylinder Tikhonov study (MCP ACATruncatedSingularValueDecomposition single_stroke): for the Gx
     fingerprint single-stroke, TSVD mode-truncation beats both; these are kept
     for problem-dependence."""
     AtA = A.T @ A
@@ -1227,10 +1227,10 @@ def main():
 
     if args.regularize == "tsvd":
         modes = min(M, N) if args.k <= 0 else min(args.k, M, N)
-        res = aca_tsvd(M, N, entry, modes=modes, kmax=min(M, N),
+        res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=modes, kmax=min(M, N),
                        aca_eps=1.0e-8)
         k_use = res.modes if args.k <= 0 else min(args.k, res.modes)
-        psi = pseudo_inverse_solve(res, B_target, k_mode=k_use)
+        psi = PseudoInverseSolve(res, B_target, k_mode=k_use)
         reg_note = (f"ACA+ k_aca = {res.k_aca} (of min(M,N)={min(M, N)}),"
                     f" TSVD modes used = {k_use}")
     else:
@@ -1312,7 +1312,7 @@ def main():
                 tag = " <-- best"
             print(f"     iter {it+1}: I_w = {I_w_it:.3e},"
                   f" |B_target - chain|/|B_target| = {res_norm:.3e}{tag}")
-            delta_phi = pseudo_inverse_solve(res, residual, k_mode=k_use)
+            delta_phi = PseudoInverseSolve(res, residual, k_mode=k_use)
             psi = psi + args.compensated_step * delta_phi
             psi_zphi = psi.reshape(args.nz, args.nphi)
             # frozen-topology Path-A: hold the iso-levels fixed at iter-0 so

@@ -403,7 +403,7 @@ class _BiotSavartOperator:
         return self._cols[j]
 
     def entry(self, i, j):
-        """A[i, j] for ``aca_tsvd``, which scans whole rows and columns.  The
+        """A[i, j] for ``ACATruncatedSingularValueDecomposition``, which scans whole rows and columns.  The
         first entry of a scan reveals its direction only at the second one, so
         a new (i, j) costs one column (cheap: local support of basis j)."""
         if i in self._rows:
@@ -593,7 +593,7 @@ def _seminorm(fes, regularize):
     Sparse end-to-end on purpose: the FE stiffness is ~2 % dense, so the old
     ``np.array(a.mat.ToDense())`` was an O(N^2) memory/time wall (1.9 GB and
     ~13 s of dense folding at N=15k DOF -- see bench_sf_scaling).  CSR keeps it
-    O(N); RegularizedTSVD.from_stiffness already has a scipy-sparse path."""
+    O(N); RegularizedTSVD.FromStiffness already has a scipy-sparse path."""
     import scipy.sparse as sp
     if regularize == "l2":
         return sp.identity(fes.ndof, format="csr")
@@ -617,7 +617,7 @@ def _inductance_seminorm(coil, fes, order_J=0, ridge=1e-9):
     ``min 1/2 psi^T L_psi psi  s.t.  A psi = B`` is the canonical MINIMUM-
     STORED-ENERGY gradient-coil objective (Turner / Forbes target-field
     method): low stored energy = fast slew rate.  Used as the regularisation
-    seminorm S, so the design is ``RegularizedTSVD.from_stiffness(base,
+    seminorm S, so the design is ``RegularizedTSVD.FromStiffness(base,
     L_psi)`` -- the SAME folded-TSVD machinery as l2/h1, with a physically
     meaningful S instead of a smoothness proxy.
 
@@ -794,7 +794,7 @@ def _build_problem(args, eval_scale=1.0):
     common centroid -- a larger homogeneous volume relative to the fixed coil
     is the dual of the classic former-size lever, and needs no coil re-mesh."""
     from ngsolve import Mesh, H1, specialcf
-    from radia.stream_function import aca_tsvd, RegularizedTSVD
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
     _resolve_target_harmonic(args)          # --target-harmonic -> args.target_cf
     coil = Mesh(args.coil_vol)
@@ -888,10 +888,10 @@ def _build_problem(args, eval_scale=1.0):
         Am_R = _BiotSavartOperator(fes, n, mpts, comps, R)
         entry = Af.entry
     M = Af.shape[0]
-    base = aca_tsvd(M, n_free, entry, modes=M, kmax=min(M, n_free),
+    base = ACATruncatedSingularValueDecomposition(M, n_free, entry, modes=M, kmax=min(M, n_free),
                     aca_eps=_aca_tolerance(args))
     evaluated = 1.0 if stored else Af.release()
-    reg = RegularizedTSVD.from_stiffness(base, S)
+    reg = RegularizedTSVD.FromStiffness(base, S)
     # mean diag(Af^T Af) = ||Af||_F^2 / n_free = sum(sigma^2) / n_free
     md = float(np.sum(base.S ** 2) / n_free)
     return dict(coil=coil, fes=fes, R=R, n_free=n_free, n=n, vector_b=vector_b,
@@ -954,7 +954,7 @@ def _build_shielded_problem(args, eval_scale=1.0):
     import copy
     import scipy.sparse as sp
     from ngsolve import Mesh, H1, specialcf
-    from radia.stream_function import aca_tsvd, RegularizedTSVD
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
     _resolve_target_harmonic(args)
     target_cf, tdim = _parse_target_cf(args.target_cf)
@@ -1062,12 +1062,12 @@ def _build_shielded_problem(args, eval_scale=1.0):
     S_block = sp.block_diag([S_p_ind, S_s_ind], format="csr")
 
     md = float(np.mean(np.sum(A_stack * A_stack, axis=0)))
-    base = aca_tsvd(A_stack.shape[0], n_free,
+    base = ACATruncatedSingularValueDecomposition(A_stack.shape[0], n_free,
                     lambda i, j: float(A_stack[i, j]),
                     modes=A_stack.shape[0],
                     kmax=min(A_stack.shape[0], n_free),
                     aca_eps=_aca_tolerance(args))
-    reg = RegularizedTSVD.from_stiffness(base, S_block)
+    reg = RegularizedTSVD.FromStiffness(base, S_block)
 
     return dict(
         # _solve_and_metrics-compatible:
@@ -1131,9 +1131,9 @@ def _parse_abe_allowed_modes(text):
 def _solve_abe_problem(P, args):
     """Apply improved DUCAS to an already NGSolve-assembled FE response."""
     from radia.stream_function import (
-        abe_nearest_field_distance_scales,
-        abe_reduce_node_potential_scales,
-        solve_abe_current_potential,
+        AbeNearestFieldDistanceScales,
+        AbeReduceNodePotentialScales,
+        SolveAbeCurrentPotential,
     )
     if float(args.alpha) != 0.0:
         raise ValueError(
@@ -1149,10 +1149,10 @@ def _solve_abe_problem(P, args):
                 "--abe-node-weights nearest-distance2 currently requires "
                 "--order 1: Radia will not infer high-order NGSolve DOF "
                 "coordinates in Python")
-        full_scales = abe_nearest_field_distance_scales(
+        full_scales = AbeNearestFieldDistanceScales(
             node_points, P["abe_field_points"],
             distance_floor=getattr(args, "abe_distance_floor", None))
-        independent_scales = abe_reduce_node_potential_scales(
+        independent_scales = AbeReduceNodePotentialScales(
             P["R"], full_scales)
 
     initial = None
@@ -1167,7 +1167,7 @@ def _solve_abe_problem(P, args):
     uniform_scale = np.all(independent_scales == 1.0)
     abe_response = np.asarray(P.get("abe_response", P["Af"]), dtype=float)
     abe_target = np.asarray(P.get("abe_target", P["Bc"]), dtype=float)
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         abe_response, abe_target,
         field_weights=P.get("abe_field_weights", None),
         independent_potential_scales=independent_scales,
@@ -1292,7 +1292,7 @@ def _linf_irls_front(P, alpha, n_iter, weight_ratio_max=20.0, damping=0.5,
     front = []
     for k in range(n_iter):
         Sw = R.T @ _weighted_surface_stiffness(fes, coil, w) @ R
-        reg = RegularizedTSVD.from_stiffness(base, Sw)
+        reg = RegularizedTSVD.FromStiffness(base, Sw)
         psi_f = reg.solve(Bc, alpha=alpha * md) if alpha > 0 else reg.solve(Bc)
         psi = R @ psi_f
         gfu = GridFunction(fes); gfu.vec.FV().NumPy()[:] = psi

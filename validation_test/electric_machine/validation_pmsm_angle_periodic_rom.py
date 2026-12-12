@@ -242,8 +242,8 @@ def build_summary(
             stack_length=stack_length,
             points=maxwell_points,
         )
-        torque_rom = motor.torque_components(angle, currents)["total"]
-        torque_rom_virtual = motor.virtual_work_torque(
+        torque_rom = motor.TorqueComponents(angle, currents)["total"]
+        torque_rom_virtual = motor.VirtualWorkTorque(
             angle, currents, delta_angle_rad=virtual_delta
         )
         _, _, flux_minus, coenergy_minus = pm_solution(angle - virtual_delta)

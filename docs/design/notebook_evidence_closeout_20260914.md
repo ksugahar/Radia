@@ -344,7 +344,7 @@ a claim of live-client synchronization.
 
 ### Taubin implementation repair
 
-`iso_stl_from_grid` now passes positive `nu=0.53` to Trimesh's subtractive
+`IsosurfaceStereolithographyFromGrid` now passes positive `nu=0.53` to Trimesh's subtractive
 dilation pass. The existing known-sphere regression now covers 0, 2, 3 and 4
 passes, including the three-pass setting.
 Its coordinate oracle directly performs alternating Laplacian updates; it

@@ -8,11 +8,11 @@ import math
 
 import numpy as np
 
-from .sheet_metal_optimization import solve_sheet_metal_lp
+from .sheet_metal_optimization import SolveSheetMetalLinearProgram
 from .topology_optimization import (VIMOperatorLinearization,
-    assemble_ngsolve_hdiv_shape_tangents, linearize_laplace_charge_gram,
-    linearize_production_vim_from_ngsolve, linearize_vim_operator,
-    linearize_vim_system, production_vim_rms_adjoint_gradient_streaming)
+    AssembleNGSolveHDivShapeTangents, LinearizeLaplaceChargeGram,
+    LinearizeProductionVolumeIntegralMethodFromNGSolve, LinearizeVolumeIntegralMethodOperator,
+    LinearizeVolumeIntegralMethodSystem, ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming)
 
 
 @dataclass(frozen=True)
@@ -94,7 +94,7 @@ def linearize_shield_response(operator: VIMOperatorLinearization, response_matri
                               *, dresponse_matrix=None, incident_response=None):
     """Close the analytic VIM operator tangent into protected-zone responses."""
     C=np.asarray(response_matrix)
-    model=linearize_vim_system(operator.matrix,operator.rhs,C,operator.matrix_jacobian,
+    model=LinearizeVolumeIntegralMethodSystem(operator.matrix,operator.rhs,C,operator.matrix_jacobian,
         db=operator.rhs_jacobian,dC=dresponse_matrix)
     if incident_response is None: return model
     incident=np.asarray(incident_response).reshape(-1)
@@ -108,7 +108,7 @@ def sheet_lp_step(normal_displacement, thickness, activation, cell_areas, *,
                   laplacian=None, curvature_limit=None):
     """Perform one no-finite-difference magnetic-shield sheet LP update."""
     gradient=rms_response_gradient(parallel_field,analytic_response_jacobian)
-    return solve_sheet_metal_lp(normal_displacement,thickness,activation,gradient,cell_areas,
+    return SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,cell_areas,
         volume_max=volume_max,displacement_move=displacement_move,thickness_move=thickness_move,
         thickness_bounds=thickness_bounds,laplacian=laplacian,curvature_limit=curvature_limit)
 
@@ -129,16 +129,16 @@ def linearize_and_step_shield(*, points, weights, displacement_modes,
     singular operation performed here is the C++ analytic self-panel kernel;
     no finite difference is used by this optimization path.
     """
-    charge=linearize_laplace_charge_gram(points,weights,displacement_modes,
+    charge=LinearizeLaplaceChargeGram(points,weights,displacement_modes,
         relative_weight_derivatives=relative_weight_derivatives,
         self_cell_types=self_cell_types,self_nodes=self_nodes,
         self_node_displacements=self_node_displacements)
-    operator=linearize_vim_operator(mass,charge_map,charge.matrix,applied_coefficients,
+    operator=LinearizeVolumeIntegralMethodOperator(mass,charge_map,charge.matrix,applied_coefficients,
         inv_chi=inv_chi,dmass=dmass,dcharge_map=dcharge_map,dcharge_gram=charge.jacobian)
     response=linearize_shield_response(operator,response_matrix,
         dresponse_matrix=dresponse_matrix,incident_response=incident_response)
     gradient=rms_response_gradient(response.response,response.response_jacobian)
-    update=solve_sheet_metal_lp(normal_displacement,thickness,activation,gradient,cell_areas,
+    update=SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,cell_areas,
         volume_max=volume_max,displacement_move=displacement_move,
         thickness_move=thickness_move,thickness_bounds=thickness_bounds,
         laplacian=laplacian,curvature_limit=curvature_limit)
@@ -154,13 +154,13 @@ def linearize_and_step_shield_from_ngsolve(*, fes, deformation_modes,
     come from NGSolve weak-form assembly; the Piola-exact reference charge map
     has ``dB=0``.  The caller owns ``ngsolve.TaskManager``.
     """
-    from .sheet_metal_optimization import sample_affine_gettrafo_cells
-    sampled=sample_affine_gettrafo_cells(fes.mesh,deformation_modes)
+    from .sheet_metal_optimization import SampleAffineGetTransformationCells
+    sampled=SampleAffineGetTransformationCells(fes.mesh,deformation_modes)
     if len(getattr(charge_map,"shape",()))!=2 or charge_map.shape[0]!=len(sampled.nodes):
         raise NotImplementedError(
             "the current affine Python closure supports one constant volume-charge row per cell; "
             "full BDM polynomial cell/face self blocks are not yet wired")
-    mass,dmass,dcharge=assemble_ngsolve_hdiv_shape_tangents(
+    mass,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
         fes,deformation_modes,charge_map)
     return linearize_and_step_shield(points=sampled.centroids,weights=weights,
         displacement_modes=sampled.centroid_displacements,
@@ -183,7 +183,7 @@ def linearize_and_step_production_shield_from_ngsolve(*, fes, deformation_modes,
     every polynomial volume/face ChargeGram block, including non-self pairs.
     All geometry derivatives are analytic; the caller owns TaskManager.
     """
-    production=linearize_production_vim_from_ngsolve(fes=fes,
+    production=LinearizeProductionVolumeIntegralMethodFromNGSolve(fes=fes,
         deformation_modes=deformation_modes,charge_basis=charge_basis,
         charge_gram=charge_gram,charge_map=charge_map,
         applied_coefficients=applied_coefficients,inv_chi=inv_chi,
@@ -191,7 +191,7 @@ def linearize_and_step_production_shield_from_ngsolve(*, fes, deformation_modes,
     response=linearize_shield_response(production.operator,response_matrix,
         dresponse_matrix=dresponse_matrix,incident_response=incident_response)
     gradient=rms_response_gradient(response.response,response.response_jacobian)
-    update=solve_sheet_metal_lp(normal_displacement,thickness,activation,gradient,
+    update=SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,
         cell_areas,volume_max=volume_max,displacement_move=displacement_move,
         thickness_move=thickness_move,thickness_bounds=thickness_bounds,
         laplacian=laplacian,curvature_limit=curvature_limit)
@@ -208,7 +208,7 @@ def linearize_and_step_production_shield_streaming(*, fes, deformation_modes,
         family=None, eps=1e-10, leaf=64, eta=2.0,
         solve_tolerance=1e-10, solve_max_iterations=None):
     """Large-design-variable shield LP step using streaming adjoints."""
-    adjoint=production_vim_rms_adjoint_gradient_streaming(
+    adjoint=ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(
         fes=fes,deformation_modes=deformation_modes,charge_basis=charge_basis,
         charge_gram=charge_gram,charge_map=charge_map,
         applied_coefficients=applied_coefficients,inv_chi=inv_chi,
@@ -218,7 +218,7 @@ def linearize_and_step_production_shield_streaming(*, fes, deformation_modes,
         dresponse_matrix=dresponse_matrix,eps=eps,leaf=leaf,eta=eta,
         solve_tolerance=solve_tolerance,
         solve_max_iterations=solve_max_iterations)
-    update=solve_sheet_metal_lp(normal_displacement,thickness,activation,
+    update=SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,
         adjoint.gradient,cell_areas,volume_max=volume_max,
         displacement_move=displacement_move,thickness_move=thickness_move,
         thickness_bounds=thickness_bounds,laplacian=laplacian,

@@ -218,7 +218,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
         normal-equations form has no clean (S^-1 V) factor) -- caller
         must drop back to ``solve_tikhonov`` for that mode.
     """
-    from radia.stream_function import aca_tsvd, RegularizedTSVD
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
     free = np.array(fes.FreeDofs())
     free_idx = np.where(free)[0]
     A_free = A[:, free_idx]
@@ -228,7 +228,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
         return float(A_free[i, j])
 
     t0 = time.time()
-    res = aca_tsvd(M_dim, N_dim, entry, modes=M_dim,
+    res = ACATruncatedSingularValueDecomposition(M_dim, N_dim, entry, modes=M_dim,
                    kmax=min(M_dim, N_dim), aca_eps=aca_eps)
     t_aca = time.time() - t0
 
@@ -242,7 +242,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
             f"cache; use solve_tikhonov directly")
 
     t0 = time.time()
-    reg = RegularizedTSVD.from_stiffness(res, S_free)
+    reg = RegularizedTSVD.FromStiffness(res, S_free)
     t_fold = time.time() - t0
 
     if verbose:

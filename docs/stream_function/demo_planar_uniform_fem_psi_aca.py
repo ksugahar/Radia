@@ -3,7 +3,7 @@
 Same target as ``demo_planar_uniform_fem_psi.py`` (uniform Bz=B0 at z=h
 over a square target above a square planar source), and same H1 FE
 formulation, but the matrix-vector machinery now goes through
-``radia.stream_function.aca_tsvd`` -- HACApK's ACA+ + Method-3 TSVD.
+``radia.stream_function.ACATruncatedSingularValueDecomposition`` -- HACApK's ACA+ + Method-3 TSVD.
 
 Why this matters for the SFM pipeline:
 
@@ -26,11 +26,11 @@ Why this matters for the SFM pipeline:
 Pipeline:
   [0] Same H1 mesh / FES as the LinearForm demo
   [1] Build M x N_free matrix (interim -- replace with ngsbem hmatrix)
-  [2] Wrap as ``entry(i, j) -> float`` for radia.stream_function.aca_tsvd
+  [2] Wrap as ``entry(i, j) -> float`` for radia.stream_function.ACATruncatedSingularValueDecomposition
   [3] ACA+ + Method-3 TSVD; cache the factorisation
   [4] Pseudo-inverse solve: psi_free = V diag(1/S) U^T B_target
   [5] Sample psi on grid, extract contours, single-stroke spiral chain
-  [6] Optional Path-A iteration -- delta_psi = pseudo_inverse_solve(res, residual)
+  [6] Optional Path-A iteration -- delta_psi = PseudoInverseSolve(res, residual)
   [7] Field verification
 
 Run: python demo_planar_uniform_fem_psi_aca.py [--order 2] [--maxh 0.025]
@@ -45,7 +45,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 from radia import MU0
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
@@ -100,12 +100,12 @@ def main():
     print(f"    A_free: M={M} x N_free={len(free_idx)}, assembled in {t_assembly:.2f} s")
 
     # --- (ACA+)+TSVD on FE matrix via callback ---
-    print("[2] (ACA+)+TSVD via radia.stream_function.aca_tsvd")
+    print("[2] (ACA+)+TSVD via radia.stream_function.ACATruncatedSingularValueDecomposition")
     def entry(i, j):
         return float(A_free[i, j])
     modes = args.aca_modes if args.aca_modes > 0 else M
     t0 = time.time()
-    res = aca_tsvd(M, len(free_idx), entry, modes=modes,
+    res = ACATruncatedSingularValueDecomposition(M, len(free_idx), entry, modes=modes,
                    kmax=min(M, len(free_idx)),
                    aca_eps=args.aca_eps)
     t_aca = time.time() - t0
@@ -113,7 +113,7 @@ def main():
           f" TSVD modes used = {res.modes}, factorised in {t_aca:.3f} s")
 
     # --- pseudo-inverse solve ---
-    psi_free = pseudo_inverse_solve(res, B_target, k_mode=res.modes)
+    psi_free = PseudoInverseSolve(res, B_target, k_mode=res.modes)
     psi_vec = np.zeros(A.shape[1])
     psi_vec[free_idx] = psi_free
     A_psi = A_free @ psi_free
@@ -165,7 +165,7 @@ def main():
             print(f"     iter {it+1}: I_w = {I_w_it:.3e},"
                   f" residual = {res_norm:.3e}{tag}")
             # cached factorisation re-used here -- no new ACA+ build
-            delta_psi_free = pseudo_inverse_solve(res, residual,
+            delta_psi_free = PseudoInverseSolve(res, residual,
                                                    k_mode=res.modes)
             psi_vec[free_idx] += args.compensated_step * delta_psi_free
             psi_grid, g_sample = sample_psi_grid(

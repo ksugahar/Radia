@@ -42,7 +42,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 from radia import MU0
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
@@ -200,10 +200,10 @@ def main():
         return _loop_Hz(obs[i], corners_list[j])
 
     modes = min(M, N) if args.k <= 0 else min(args.k, M, N)
-    res = aca_tsvd(M, N, entry, modes=modes, kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=modes, kmax=min(M, N),
                    aca_eps=1.0e-8)
     k_use = res.modes if args.k <= 0 else min(args.k, res.modes)
-    psi = pseudo_inverse_solve(res, B_target, k_mode=k_use)   # (N,) stream values
+    psi = PseudoInverseSolve(res, B_target, k_mode=k_use)   # (N,) stream values
 
     # continuous-current residual (sanity: A psi should match Gx*x)
     A_psi = np.array([sum(entry(i, j) * psi[j] for j in range(N))

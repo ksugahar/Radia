@@ -30,7 +30,7 @@ import numpy as np
 
 from radia.stream_function import (
     AbeBoundedCurrentPotentialSolution,
-    solve_abe_bounded_current_potential,
+    SolveAbeBoundedCurrentPotential,
 )
 
 
@@ -264,7 +264,7 @@ def SolveAbeElementFillPlan(
         raise ValueError("element-fill bounds are owned by this function")
     if "relative_singular_threshold" in solve_options:
         raise ValueError("relative_singular_threshold was supplied twice")
-    bounded = solve_abe_bounded_current_potential(
+    bounded = SolveAbeBoundedCurrentPotential(
         response, requested, lower_potential=remaining_lower,
         upper_potential=remaining_upper,
         relative_singular_threshold=float(relative_singular_threshold),

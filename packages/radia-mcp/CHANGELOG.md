@@ -1517,7 +1517,7 @@ Released 2026-05-31.
 Accumulated `radia_ngsolve` knowledge + meta tooling since 0.96.1, shipped
 alongside `radia` v4.86.0:
 
-- **`aca_tsvd`**: RegularizedTSVD closed form (`ψ = S⁻¹V·W⁻¹·Σ⁻¹·UᵀB`) + Path-A
+- **`ACATruncatedSingularValueDecomposition`**: RegularizedTSVD closed form (`ψ = S⁻¹V·W⁻¹·Σ⁻¹·UᵀB`) + Path-A
   cache + Optuna 3-mode (RMS / constrained / Pareto); single-stroke chain
   `field_aware` (beats kuijpers: 9.3% vs 16.2%); and the new single-current
   **sheet-metal coil distortion (bankin-ho)** technique — `--distort` bends one

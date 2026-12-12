@@ -2121,7 +2121,7 @@ def OptimizeFFAGHDivMMMFromFixedDesignOrbits(
     before that state can skip the otherwise redundant initial solve.
     """
     from .topology_optimization import (
-        solve_hdiv_mmm_active_elements,
+        SolveHDivMMMActiveElements,
         _validate_hdiv_mmm_active_state,
     )
 
@@ -2175,7 +2175,7 @@ def OptimizeFFAGHDivMMMFromFixedDesignOrbits(
     solve_tolerance = float(generation_options.get(
         "solve_tolerance", 1.0e-9))
     if initial_state is None:
-        state = solve_hdiv_mmm_active_elements(
+        state = SolveHDivMMMActiveElements(
             charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
             response_matrix=np.zeros((1, int(fes.ndof))),
             active_elements=active,
@@ -2498,8 +2498,8 @@ def OptimizeFFAGHDivMMMFromTransferMatrices(
     finite difference, density interpolation, or air volume mesh is used.
     """
     from .topology_optimization import (
-        ngsolve_growth_topology,
-        solve_hdiv_mmm_active_elements,
+        NGSolveGrowthTopology,
+        SolveHDivMMMActiveElements,
     )
 
     if not isinstance(target_family, FFAGCellTargetFamily):
@@ -2544,7 +2544,7 @@ def OptimizeFFAGHDivMMMFromTransferMatrices(
     source_rhs = source.AssembleHDivRightHandSide(fes)
     rhs = source_scale * source_rhs
     zero_response = np.zeros((1, int(fes.ndof)))
-    state = solve_hdiv_mmm_active_elements(
+    state = SolveHDivMMMActiveElements(
         charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
         response_matrix=zero_response, active_elements=active,
         solve_tolerance=float(generation_options.get(
@@ -2737,7 +2737,7 @@ def OptimizeFFAGHDivMMMFromTransferMatrices(
         target_family, source_scale, active, state,
         tuple(recovered), field_ratios, matrix_ratios, tuple(history),
         converged, stop_reason,
-        ngsolve_growth_topology(fes.mesh, active))
+        NGSolveGrowthTopology(fes.mesh, active))
 
 
 __all__ = [

@@ -72,7 +72,7 @@ from radia.beam_canonical_hcurl import (  # noqa: E402
     CanonicalHCurlChain, GradedBreaks,
 )
 from radia.topology_optimization import (  # noqa: E402
-    solve_hdiv_mmm_active_elements,
+    SolveHDivMMMActiveElements,
 )
 from radia.vim._vim import build_charge_gram  # noqa: E402
 
@@ -138,7 +138,7 @@ def main(argv=None):
             fes, eps=1.0e-10, leafsize=256, eta=2.0, internal_interfaces=True,
             image_masks=[4], image_signs=[-1.0])
         rhs_vector = source.AssembleHDivRightHandSide(fes)
-    state = solve_hdiv_mmm_active_elements(
+    state = SolveHDivMMMActiveElements(
         charge_gram=gram, fes=fes, inv_chi=1.0 / (MU_R - 1.0), rhs=rhs_vector,
         response_matrix=np.zeros((1, fes.ndof)),
         active_elements=np.ones(mesh.ne, dtype=bool))[0]

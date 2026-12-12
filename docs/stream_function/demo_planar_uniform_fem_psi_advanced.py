@@ -160,7 +160,7 @@ def solve_l2_aca(A, B, fes, aca_eps=1.0e-10):
     the stiffness matrix), which is O(ndof^3) and only useful for
     very large M.
     """
-    from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
     free = np.array(fes.FreeDofs())
     free_idx = np.where(free)[0]
     A_free = A[:, free_idx]
@@ -169,9 +169,9 @@ def solve_l2_aca(A, B, fes, aca_eps=1.0e-10):
     def entry(i, j):
         return float(A_free[i, j])
 
-    res = aca_tsvd(M, N, entry, modes=M, kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=M, kmax=min(M, N),
                    aca_eps=aca_eps)
-    psi_free = pseudo_inverse_solve(res, B, k_mode=res.modes)
+    psi_free = PseudoInverseSolve(res, B, k_mode=res.modes)
     psi = np.zeros(A.shape[1])
     psi[free_idx] = psi_free
     return psi, res
@@ -418,7 +418,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
     """
     from ngsolve import (BilinearForm, GridFunction, grad, dx, TaskManager,
                          H1 as H1_space)
-    from radia.stream_function import aca_tsvd, RegularizedTSVD
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
     free = np.array(fes.FreeDofs())
     free_idx = np.where(free)[0]
@@ -431,7 +431,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
     def entry(i, j):
         return float(A_free[i, j])
 
-    res = aca_tsvd(M_dim, N_dim, entry, modes=M_dim,
+    res = ACATruncatedSingularValueDecomposition(M_dim, N_dim, entry, modes=M_dim,
                    kmax=min(M_dim, N_dim), aca_eps=1.0e-10)
 
     vert_xy = np.array([list(v.point) for v in mesh.vertices])
@@ -471,7 +471,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
 
     for k in range(n_iter):
         S_free = assemble_weighted_stiffness(w)
-        reg = RegularizedTSVD.from_stiffness(res, S_free)
+        reg = RegularizedTSVD.FromStiffness(res, S_free)
         psi_free = reg.solve(B)
         grad_norm = peak_gradient(psi_free)
         peak = float(np.max(grad_norm))

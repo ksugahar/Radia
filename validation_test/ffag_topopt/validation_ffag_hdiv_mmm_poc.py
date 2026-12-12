@@ -100,7 +100,7 @@ def run(args):
     from radia.ffag_topopt import BuildFFAGCellTargetFamily
     from radia import MU0
     from radia.isochronous_topopt import UniformFieldLoad
-    from radia.topology_optimization import solve_hdiv_mmm_active_elements
+    from radia.topology_optimization import SolveHDivMMMActiveElements
     from radia.vim._vim import build_charge_gram
 
     ng.SetNumThreads(args.threads)
@@ -148,7 +148,7 @@ def run(args):
     volumes = np.asarray(
         ng.Integrate(1.0, mesh, element_wise=True), dtype=float)
     initial_state, initial_response, initial_solve_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             charge_gram=gram, fes=fes, inv_chi=1.0/(args.mu_r-1.0),
             rhs=rhs, response_matrix=field_rows,
             active_elements=active, incident_response=incident,

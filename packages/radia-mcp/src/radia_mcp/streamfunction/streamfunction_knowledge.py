@@ -1,7 +1,7 @@
 """Stream-function (SF) coil-design knowledge for the streamfunction MCP domain.
 
 The detailed, self-contained knowledge lives in THIS server's own
-``radia_mcp.streamfunction.knowledge.aca_tsvd`` (overview / method / api /
+``radia_mcp.streamfunction.knowledge.ACATruncatedSingularValueDecomposition`` (overview / method / api /
 kernel_agnostic / performance / cmaes / validation / literature / workflow /
 single_stroke / regularized -- the last carries the folded-Tikhonov + Pareto
 front + sheet-metal lever section).  It was MOVED here from
@@ -11,7 +11,7 @@ dedicated SF OVERVIEW + topic map and dispatches every other topic to
 ``get_aca_tsvd_knowledge`` (which has ~80 aliases).
 """
 
-from .knowledge.aca_tsvd import get_aca_tsvd_knowledge
+from .knowledge.ACATruncatedSingularValueDecomposition import get_aca_tsvd_knowledge
 
 
 SF_OVERVIEW = r"""
@@ -52,7 +52,7 @@ WHAT THIS FRAMEWORK PROVIDES
     L = mu0 C^T SL C from ngsolve.bem LaplaceSL, K = n x grad psi; validated
     torus -0.6 %, Nagaoka solenoid 0.78; dense, moderate N) + L-inf peak cap
     (pareto lever).  All fold onto ONE ACA factorisation via
-    RegularizedTSVD.from_stiffness(base, S).  [topic: regularized]
+    RegularizedTSVD.FromStiffness(base, S).  [topic: regularized]
   * INDUCTANCE: MINIMISE (gradient coil, fast slew) OR TARGET A VALUE (IH
     resonance).  --target-inductance L_H (or --resonance-cap C with --peec-freq
     f -> L_target = 1/((2 pi f)^2 C)) SEARCHES nlevels (turns, L_coil ~ N^2; the
@@ -96,7 +96,7 @@ TOPIC MAP  (query: streamfunction("<topic>"))
 ---------------------------------------------
   overview          this page
   theory  / method  SFM + (ACA+)+TSVD math
-  api               radia.stream_function API (aca_tsvd, RegularizedTSVD, ...)
+  api               radia.stream_function API (ACATruncatedSingularValueDecomposition, RegularizedTSVD, ...)
   kernel_agnostic   the callback matrix-entry contract (coils OR magnets)
   regularized       regularisation menu + folded Tikhonov closed form
   pareto            (homogeneity, peak-J) Pareto front + 4 levers + sheet-metal
@@ -144,7 +144,7 @@ DOCS + DEMOS
     demo_pareto_cylinder / demo_pareto_deform / demo_pareto_cylinder_deform
 
 The detailed knowledge lives in this server's own knowledge module
-(``radia_mcp.streamfunction.knowledge.aca_tsvd``, moved from radia-ngsolve
+(``radia_mcp.streamfunction.knowledge.ACATruncatedSingularValueDecomposition``, moved from radia-ngsolve
 in 2026-06) -- this server is the SF-focused front door over it.
 """
 
@@ -450,7 +450,7 @@ win for single-conductor coils."
   SCALE / METHOD -- ACA + ridge-TSVD.  The design matrix is the dense
     Biot-Savart coupling COMPRESSED by ACA (an H-matrix) and inverted by a
     ridge (Tikhonov) TRUNCATED-SVD pseudo-inverse (radia.stream_function
-    aca_tsvd; topics 'regularized' / 'performance').  The ridge IS REGCOIL's
+    ACATruncatedSingularValueDecomposition; topics 'regularized' / 'performance').  The ridge IS REGCOIL's
     lambda, but ACA + the FE-direct surface make it a SCALABLE regularised
     least-squares on an ARBITRARY meshed winding surface -- not REGCOIL's
     dense Fourier least-squares on a parameterised torus.
@@ -669,7 +669,7 @@ ACA+TSVD solves LINEAR least-norm A x = b.
   * CURRENT-Clebsch with the foliation mu FIXED is LINEAR in lambda:
     lambda = sum_j lambda_j phi_j -> J = sum_j lambda_j (grad(phi_j) x grad(mu)),
     so B = A lambda is linear and the EXISTING kernel-agnostic ACA+TSVD engine
-    (radia.stream_function aca_tsvd / RegularizedTSVD) applies UNCHANGED -- only
+    (radia.stream_function ACATruncatedSingularValueDecomposition / RegularizedTSVD) applies UNCHANGED -- only
     the per-DOF basis current changes from the surface n x grad(phi_j) to the
     volume grad(phi_j) x grad(mu).
   * The surface SF is the SINGLE-SURFACE special case (mu = one surface); the
@@ -760,7 +760,7 @@ IMPLEMENTATION STATUS (tests/ + validation/docs -> Simulink)  [Stage A DONE 2026
            validation_test/feec/vim_legacy/foliated_clebsch_solenoid.py +
            validation_test/feec/test_foliated_clebsch_solenoid.py
            (4).  mu=r fixed -> J linear in lambda -> radia.stream_function
-           aca_tsvd UNCHANGED; uniform Bz to 3.3e-5, weak div J 8.5e-6.
+           ACATruncatedSingularValueDecomposition UNCHANGED; uniform Bz to 3.3e-5, weak div J 8.5e-6.
   Phase 2  axisym 3D probe (psi,phi) flux coords in (r,z) -- the 2D map covers
            the meridian case; not separately built.
   STAGE B  WIRE EXTRACTION (continuous volume current -> windable wires) -- the
@@ -795,7 +795,7 @@ IMPLEMENTATION STATUS (tests/ + validation/docs -> Simulink)  [Stage A DONE 2026
   Session golden total: Stage A 14 + Stage B 9 + frontier 15 = 38, all green.
   BLOCK-PUBLISHED (validation/docs -> Simulink): Stage A/B shipped as the
            radia_streamfunction "Volume 3D" mode.  shipped pipeline
-           src/radia/streamfunction_volume.py (design_volume_coil); headless
+           src/radia/streamfunction_volume.py (DesignVolumeCoil); headless
            calc src/radia/panels/calc_streamfunction_volume.py (conductor .vol +
            --target-bz -> equal-current wires + GMSH wire overlay);
            StreamFunctionDesignSpec / Simulink application-block route; golden
@@ -1018,7 +1018,7 @@ TOPICS = {
     "contour": "contour=flux-line principle; --contour-sub order-p + --flux-plot bubble view",
     "theory": "SFM + (ACA+)+TSVD math (least-norm A psi = B, K = n x grad psi)",
     "method": "alias of theory",
-    "api": "radia.stream_function API: aca_tsvd, RegularizedTSVD, pseudo_inverse_solve",
+    "api": "radia.stream_function API: ACATruncatedSingularValueDecomposition, RegularizedTSVD, PseudoInverseSolve",
     "kernel_agnostic": "callback matrix-entry contract -- coils (Biot-Savart) OR magnets (Radia field callback)",
     "regularized": "regularisation menu (L2/H1/sigma/inductance/L-inf) + folded Tikhonov closed form",
     "pareto": "(homogeneity, peak current density) Pareto front + 4 levers + sheet-metal",
@@ -1036,7 +1036,7 @@ TOPICS = {
 }
 
 
-# SF-side remap for topic names that have no direct aca_tsvd topic/alias.
+# SF-side remap for topic names that have no direct ACATruncatedSingularValueDecomposition topic/alias.
 _REMAP = {
     "theory": "method",
     "deformation": "single_stroke",   # surface-deformation / sheet-metal content
@@ -1049,7 +1049,7 @@ def get_streamfunction_documentation(topic: str = "overview") -> str:
     """Return SF coil-design knowledge for ``topic``.
 
     ``overview`` returns this server's dedicated front-door page; every other
-    topic dispatches to the local ``knowledge.aca_tsvd`` module (~80 aliases).
+    topic dispatches to the local ``knowledge.ACATruncatedSingularValueDecomposition`` module (~80 aliases).
     """
     t = (topic or "overview").strip().lower()
     if t in ("overview", "index", "", "sf", "streamfunction", "stream_function",

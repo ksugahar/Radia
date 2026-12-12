@@ -60,10 +60,10 @@ def run(args):
     from radia import MU0
     from radia.topology_optimization import (
         ShapeLinearization,
-        assemble_ngsolve_hdiv_linear_form_shape_tangents,
-        production_vim_functional_shape_jacobian_streaming,
-        sample_production_gettrafo_displacements,
-        solve_shape_lp,
+        AssembleNGSolveHDivLinearFormShapeTangents,
+        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming,
+        SampleProductionGetTransformationDisplacements,
+        SolveShapeLinearProgram,
     )
     from radia.vim._vim import _charge_basis, build_charge_gram
 
@@ -119,7 +119,7 @@ def run(args):
                     fes, eps=args.hmatrix_eps,
                     leafsize=args.leaf_size, eta=args.hmatrix_eta)
                 rhs, rhs_jacobian = (
-                    assemble_ngsolve_hdiv_linear_form_shape_tangents(
+                    AssembleNGSolveHDivLinearFormShapeTangents(
                         fes, applied, (mode,) if derivative else (),
                         bonus_intorder=args.integration_order))
                 response_matrix = np.ascontiguousarray(np.asarray(
@@ -135,7 +135,7 @@ def run(args):
                         response_matrix - batched)))
                 if derivative:
                     linearized = (
-                        production_vim_functional_shape_jacobian_streaming(
+                        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
                             fes=fes, deformation_modes=(mode,),
                             charge_basis=basis, charge_gram=gram,
                             charge_map=charge_map, inv_chi=inv_chi,
@@ -154,7 +154,7 @@ def run(args):
                         linearized.response_jacobian, dtype=float)
                     iterations = int(linearized.state_iterations)
                     derivative_timings = dict(linearized.timings_s or {})
-                    geometry = sample_production_gettrafo_displacements(
+                    geometry = SampleProductionGetTransformationDisplacements(
                         fes, (mode,), basis, family="tet")
                     maximum_mode_value = float(max(
                         np.max(np.linalg.norm(values[0], axis=1))
@@ -263,7 +263,7 @@ def run(args):
             objective_value, objective_gradient,
             current_design, design_jacobian,
             target_design, response_band)
-        update = solve_shape_lp(
+        update = SolveShapeLinearProgram(
             np.asarray([amplitude]), linearization,
             move_limit=np.asarray([move_limit]),
             parameter_bounds=(

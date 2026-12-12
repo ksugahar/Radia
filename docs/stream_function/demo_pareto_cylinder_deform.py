@@ -37,7 +37,7 @@ from _validation_output import validation_json_for_basename
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 from demo_sf_to_peec_gx import loop_corners, _loop_Hz, make_dsv
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
 TWO_PI = 2.0 * np.pi
 
@@ -109,10 +109,10 @@ class CylinderDeformPareto:
                         S[cc, idx(jz, ip)] -= wz
         S += 1e-6 * np.eye(N)
         md = float(np.mean(np.diag(A.T @ A)))
-        base = aca_tsvd(self.M, len(corners), lambda i, j: float(A[i, j]),
+        base = ACATruncatedSingularValueDecomposition(self.M, len(corners), lambda i, j: float(A[i, j]),
                         modes=self.M, kmax=min(self.M, len(corners)),
                         aca_eps=1e-10)
-        reg = RegularizedTSVD.from_stiffness(base, S)
+        reg = RegularizedTSVD.FromStiffness(base, S)
         den_phi = (np.roll(Phi, -1) - np.roll(Phi, 1)) % TWO_PI
 
         def sp(lam):

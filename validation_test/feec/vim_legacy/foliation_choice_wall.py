@@ -82,7 +82,7 @@ from ngsolve import (
 )
 from netgen.csg import CSGeometry, OrthoBrick, Pnt
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
 MU0 = 4e-7 * math.pi
 
@@ -166,9 +166,9 @@ def sweep(fes, mesh, targets, Btarget):
     for k, t in enumerate(ts):
         A = response_full(fes, targets, t)
         M, N = A.shape
-        res = aca_tsvd(M, N, lambda i, j: A[i, j],
+        res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: A[i, j],
                        modes=min(M, N), kmax=min(M, N), aca_eps=1e-12)
-        lam = pseudo_inverse_solve(res, Btarget)
+        lam = PseudoInverseSolve(res, Btarget)
         g[k] = current_norm(fes, mesh, lam, t)
         fit[k] = np.linalg.norm(A @ lam - Btarget) / (np.linalg.norm(Btarget) + 1e-30)
     return ts, g, fit

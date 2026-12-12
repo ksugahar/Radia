@@ -32,7 +32,7 @@ from .topology_optimization import (
     GrowthTopologyReport,
     HDivMMMGenerationResult,
     grow_hdiv_mmm_by_superposition,
-    ngsolve_growth_topology,
+    NGSolveGrowthTopology,
 )
 
 
@@ -448,7 +448,7 @@ def OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         T_ratios.append(float(max(abs(
             (transfer.T[index] - item.target_T[index])
             / item.T_band[index]) for index in item.T_entries)))
-    topology = ngsolve_growth_topology(
+    topology = NGSolveGrowthTopology(
         fes.mesh, generation.active_elements)
     return FFAGSecondOrderTaylorTopologyResult(
         objective=objective,

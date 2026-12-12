@@ -24,7 +24,7 @@ import numpy as np
 from .sheet_metal_optimization import (
     TopologyPreservingShapeResult,
     TopologyPreservingShapeState,
-    optimize_topology_preserving_shape,
+    OptimizeTopologyPreservingShape,
 )
 from .topology_optimization import (
     HDivMMMGenerationResult,
@@ -71,7 +71,7 @@ class MMMTopologyOptimizationResult:
         return self.shape.state.evaluation
 
 
-def optimize_mmm_topology(
+def OptimizeMMMTopology(
     *,
     lego_options,
     build_shape_state,
@@ -129,7 +129,7 @@ def optimize_mmm_topology(
             "shape_options cannot override the MMM-topology stage contract: "
             + ", ".join(sorted(overlap)))
 
-    shape = optimize_topology_preserving_shape(
+    shape = OptimizeTopologyPreservingShape(
         initial_shape_state,
         linearize_step=linearize_shape_step,
         deformation_factory=deformation_factory,
@@ -156,5 +156,5 @@ __all__ = [
     "MMMTopologyPolicy",
     "DEFAULT_MMM_TOPOLOGY_POLICY",
     "MMMTopologyOptimizationResult",
-    "optimize_mmm_topology",
+    "OptimizeMMMTopology",
 ]

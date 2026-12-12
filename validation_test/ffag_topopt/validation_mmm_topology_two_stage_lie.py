@@ -74,18 +74,18 @@ def run(args):
     )
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
     from radia import MU0
-    from radia.mmm_topology import optimize_mmm_topology
+    from radia.mmm_topology import OptimizeMMMTopology
     from radia.sheet_metal_optimization import (
         ShapeModelEvaluation,
         TopologyPreservingShapeState,
     )
     from radia.topology_optimization import (
         ShapeLinearization,
-        assemble_ngsolve_hdiv_linear_form_shape_tangents,
-        ngsolve_boundary_growth_candidates,
-        ngsolve_growth_topology,
-        production_vim_functional_shape_jacobian_streaming,
-        solve_hdiv_mmm_active_elements,
+        AssembleNGSolveHDivLinearFormShapeTangents,
+        NGSolveBoundaryGrowthCandidates,
+        NGSolveGrowthTopology,
+        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming,
+        SolveHDivMMMActiveElements,
     )
     from radia.vim._vim import _charge_basis, build_charge_gram
 
@@ -148,7 +148,7 @@ def run(args):
                 internal_interfaces=internal_interfaces,
             )
             rhs, rhs_jacobian = (
-                assemble_ngsolve_hdiv_linear_form_shape_tangents(
+                AssembleNGSolveHDivLinearFormShapeTangents(
                     active_fes,
                     applied,
                     (mode,) if derivative else (),
@@ -158,7 +158,7 @@ def run(args):
                 gram.configured_field_functional_rows(
                     observations, response_weights), dtype=float))
             if derivative:
-                linearized = production_vim_functional_shape_jacobian_streaming(
+                linearized = ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
                     fes=active_fes,
                     deformation_modes=(mode,),
                     charge_basis=basis,
@@ -189,7 +189,7 @@ def run(args):
                     "timings": dict(linearized.timings_s or {}),
                 }
             if internal_interfaces:
-                state, raw, iterations = solve_hdiv_mmm_active_elements(
+                state, raw, iterations = SolveHDivMMMActiveElements(
                     charge_gram=gram,
                     fes=active_fes,
                     inv_chi=inv_chi,
@@ -245,8 +245,8 @@ def run(args):
     for element in range(mesh.ne):
         active = full_active.copy()
         active[element] = False
-        topology = ngsolve_growth_topology(mesh, active)
-        candidates = ngsolve_boundary_growth_candidates(mesh, active)
+        topology = NGSolveGrowthTopology(mesh, active)
+        candidates = NGSolveBoundaryGrowthCandidates(mesh, active)
         if topology.valid and element in set(int(value) for value in candidates):
             legal.append(element)
     if not legal:
@@ -261,7 +261,7 @@ def run(args):
     stage_system = current_system(
         fes, derivative=False, internal_interfaces=True)
     initial_state, initial_raw, initial_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             charge_gram=stage_system["charge_gram"],
             fes=fes,
             inv_chi=inv_chi,
@@ -419,7 +419,7 @@ def run(args):
     def evaluate_shape_model(model):
         return model["evaluation"]
 
-    result = optimize_mmm_topology(
+    result = OptimizeMMMTopology(
         lego_options={
             "charge_gram": stage_system["charge_gram"],
             "fes": fes,
@@ -474,7 +474,7 @@ def run(args):
     gates = {
         "same_mesh_for_both_stages": True,
         "initial_binary_topology_valid": bool(
-            ngsolve_growth_topology(mesh, initial_active).valid),
+            NGSolveGrowthTopology(mesh, initial_active).valid),
         "known_missing_tet_recovered": bool(np.array_equal(
             result.active_elements, full_active)),
         "no_gray_material": bool(result.active_elements.dtype == bool),

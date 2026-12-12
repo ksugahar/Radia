@@ -215,8 +215,8 @@ def main() -> int:
         raise RuntimeError(
             "Cubit Sculpt/export did not produce the scaled HEX mesh "
             f"(exit={completed.returncode}):\n{tail}")
-    from radia.topopt_cad import relabel_straight_mesh, rescale_netgen_vol_points
-    rescale_netgen_vol_points(
+    from radia.topopt_cad import RelabelStraightMesh, RescaleNetgenVolumeMeshPoints
+    RescaleNetgenVolumeMeshPoints(
         scaled_output, output, (1.0, 1.0, 1.0 / args.axial_pre_scale))
     import ngsolve as ng
     with ng.TaskManager():
@@ -225,7 +225,7 @@ def main() -> int:
         # skin.  Some installed exporter builds omit free quads from Netgen VOL,
         # so rebuild that same skin exactly from volume-face ownership.  This is a
         # connectivity-preserving relabel, not a geometric approximation.
-        mesh = relabel_straight_mesh(
+        mesh = RelabelStraightMesh(
             raw_mesh, lambda _center, _normal: "yoke_boundary",
             material_name="yoke")
         mesh.ngmesh.Save(str(output))
@@ -265,9 +265,9 @@ def main() -> int:
             "Sculpt beam gap is under-resolved: requested faces at "
             f"+/-{args.half_gap:.6g} m, obtained {lower_gap_face:.6g} and "
             f"{upper_gap_face:.6g} m")
-    from radia.topology_optimization import ngsolve_growth_topology
+    from radia.topology_optimization import NGSolveGrowthTopology
     with ng.TaskManager():
-        topology = ngsolve_growth_topology(
+        topology = NGSolveGrowthTopology(
             mesh, np.ones(mesh.ne, dtype=bool))
     if not topology.iron_connected:
         raise RuntimeError(

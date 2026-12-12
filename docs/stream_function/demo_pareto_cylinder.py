@@ -26,7 +26,7 @@ from _validation_output import validation_json_for_basename
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 from demo_sf_to_peec_gx import loop_corners, _loop_Hz, make_dsv, _cyl_laplacian
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
 
 def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
@@ -46,9 +46,9 @@ def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
                   for i in range(M)])
     S = _cyl_laplacian(nz, nphi)
     md = float(np.mean(np.diag(A.T @ A)))
-    base = aca_tsvd(M, N, lambda i, j: float(A[i, j]),
+    base = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: float(A[i, j]),
                     modes=M, kmax=min(M, N), aca_eps=1.0e-10)
-    reg = RegularizedTSVD.from_stiffness(base, S)
+    reg = RegularizedTSVD.FromStiffness(base, S)
 
     def peak(psi):
         P = psi.reshape(nz, nphi)

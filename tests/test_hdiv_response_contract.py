@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from radia.topology_optimization import (
-    linearize_hdiv_mmm_element_generation,
-    hdiv_mmm_block_insertion_response,
-    hdiv_mmm_removal_group_responses,
+    LinearizeHDivMMMElementGeneration,
+    ComputeHDivMMMBlockInsertionResponse,
+    ComputeHDivMMMRemovalGroupResponses,
     grow_hdiv_mmm_by_superposition,
 )
 
@@ -30,8 +30,8 @@ def test_native_bdm1_directional_schur_matches_full_schur_projection():
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         solve_tolerance=1e-11,candidate_batch_size=128)
-    full=linearize_hdiv_mmm_element_generation(**common)
-    directional=linearize_hdiv_mmm_element_generation(
+    full=LinearizeHDivMMMElementGeneration(**common)
+    directional=LinearizeHDivMMMElementGeneration(
         **common,candidate_selector=lambda elements,*_:elements,
         candidate_direction_reduction=True)
 
@@ -57,20 +57,20 @@ def test_native_bdm1_directional_schur_matches_full_schur_projection():
         directional.candidate_response_delta[:,0],
         expected_response*(expected_rhs/expected_schur),
         rtol=3e-9,atol=3e-11)
-    directional_bundle=hdiv_mmm_block_insertion_response(
+    directional_bundle=ComputeHDivMMMBlockInsertionResponse(
         directional,directional.candidate_elements)
     assert directional_bundle.candidate_directional_reduction
     with pytest.raises(ValueError,match="full-block candidate linearization"):
-        hdiv_mmm_removal_group_responses(
+        ComputeHDivMMMRemovalGroupResponses(
             directional,[directional.candidate_elements],
             full_elements=directional.candidate_elements)
-    partial=linearize_hdiv_mmm_element_generation(
+    partial=LinearizeHDivMMMElementGeneration(
         **common,candidate_selector=lambda elements,*_:elements,
         candidate_direction_reduction=True,
         screen_adjoint_rows=np.array([0,2],dtype=np.int64),
         screen_response_band=np.ones(3))
     assert len(partial.adjoint_iterations)==2
-    partial_reference=linearize_hdiv_mmm_element_generation(
+    partial_reference=LinearizeHDivMMMElementGeneration(
         **common,active_state=partial.state)
     partial_direction=partial.candidate_ritz_directions[0]
     partial_expected=(
@@ -97,7 +97,7 @@ def test_hdiv_mmm_nonlinear_transform_may_reduce_response_dimension():
     rhs=np.asarray(mass@rng.normal(size=fes.ndof))
     response_matrix=rng.normal(size=(2,fes.ndof))
     active=np.zeros(mesh.ne,dtype=bool);active[0]=True
-    initial=linearize_hdiv_mmm_element_generation(
+    initial=LinearizeHDivMMMElementGeneration(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         solve_tolerance=1e-11)

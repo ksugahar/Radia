@@ -6,11 +6,11 @@ regeneration loop (design record:
 lives on the radia-mcp cubit server, which turns the artifacts written here
 into all-hex / tet solver meshes with closure and quality gates):
 
-    per-element density  --(``nodal_from_element_density``)-->  P1 level set
-        --> ``write_levelset_exodus``  (Cubit ``create tri iso`` route,
+    per-element density  --(``NodalFromElementDensity``)-->  P1 level set
+        --> ``WriteLevelsetExodus``  (Cubit ``create tri iso`` route,
                                         mesh-native, no resampling)
-        --> ``iso_stl_from_grid``      (standalone marching-cubes route)
-        --> ``write_vfrac_exodus``     (Sculpt-native volume-fraction route:
+        --> ``IsosurfaceStereolithographyFromGrid``      (standalone marching-cubes route)
+        --> ``WriteVolumeFractionExodus``     (Sculpt-native volume-fraction route:
                                         no STL at all -- Sculpt's interface
                                         reconstruction places the boundary
                                         sub-cell from the cell fractions;
@@ -35,14 +35,14 @@ from pathlib import Path
 import numpy as np
 
 __all__ = [
-    "exact_surface_stl_from_mesh",
-    "iso_stl_from_grid",
-    "nearest_boundary_label_classifier",
-    "nodal_from_element_density",
-    "relabel_straight_mesh",
-    "rescale_netgen_vol_points",
-    "write_levelset_exodus",
-    "write_vfrac_exodus",
+    "ExactSurfaceStereolithographyFromMesh",
+    "IsosurfaceStereolithographyFromGrid",
+    "NearestBoundaryLabelClassifier",
+    "NodalFromElementDensity",
+    "RelabelStraightMesh",
+    "RescaleNetgenVolumeMeshPoints",
+    "WriteLevelsetExodus",
+    "WriteVolumeFractionExodus",
 ]
 
 
@@ -80,7 +80,7 @@ def _finite_float(name, value, *, positive=False):
     return parsed
 
 
-def exact_surface_stl_from_mesh(mesh, out_stl, *, deformation=None,
+def ExactSurfaceStereolithographyFromMesh(mesh, out_stl, *, deformation=None,
                                 active=None, coordinate_scale=(1.0, 1.0, 1.0)):
     """Export the exact exterior of a straight TET/HEX/WEDGE iron mesh.
 
@@ -96,7 +96,7 @@ def exact_surface_stl_from_mesh(mesh, out_stl, *, deformation=None,
 
     if mesh.dim != 3 or mesh.GetCurveOrder() >= 2:
         raise ValueError(
-            "exact_surface_stl_from_mesh requires a straight 3D mesh")
+            "ExactSurfaceStereolithographyFromMesh requires a straight 3D mesh")
     elements = tuple(mesh.Elements(ng.VOL))
     keep = (np.ones(len(elements), dtype=bool) if active is None else
             np.asarray(active, dtype=bool).reshape(-1))
@@ -194,7 +194,7 @@ def exact_surface_stl_from_mesh(mesh, out_stl, *, deformation=None,
     }
 
 
-def rescale_netgen_vol_points(source, destination, coordinate_scale):
+def RescaleNetgenVolumeMeshPoints(source, destination, coordinate_scale):
     """Apply a diagonal coordinate map to only the point rows of a ``.vol``."""
     scale = np.asarray(coordinate_scale, dtype=float).reshape(-1)
     if (scale.shape != (3,) or not np.all(np.isfinite(scale))
@@ -222,7 +222,7 @@ def rescale_netgen_vol_points(source, destination, coordinate_scale):
             "point_count": count, "coordinate_scale": scale.tolist()}
 
 
-def relabel_straight_mesh(mesh, boundary_classifier, *,
+def RelabelStraightMesh(mesh, boundary_classifier, *,
                           material_name="iron"):
     """Rebuild a straight mesh with one material and classified outer skin.
 
@@ -236,7 +236,7 @@ def relabel_straight_mesh(mesh, boundary_classifier, *,
     import netgen.meshing as nm
 
     if mesh.dim != 3 or mesh.GetCurveOrder() >= 2:
-        raise ValueError("relabel_straight_mesh requires a straight 3D mesh")
+        raise ValueError("RelabelStraightMesh requires a straight 3D mesh")
     if not callable(boundary_classifier):
         raise TypeError("boundary_classifier must be callable")
     material_name = str(material_name)
@@ -263,7 +263,7 @@ def relabel_straight_mesh(mesh, boundary_classifier, *,
         vertices = [int(vertex.nr) for vertex in volume_element.vertices]
         if len(vertices) not in (4, 6, 8):
             raise NotImplementedError(
-                "relabel_straight_mesh supports TET/HEX/WEDGE only")
+                "RelabelStraightMesh supports TET/HEX/WEDGE only")
         new.Add(nm.Element3D(1, [mapped_point(value) for value in vertices]))
         cell = np.asarray([points[value - 1].p for value in vertices],
                           dtype=float)
@@ -284,7 +284,7 @@ def relabel_straight_mesh(mesh, boundary_classifier, *,
                                   coordinates[2] - coordinates[0])
             norm = float(np.linalg.norm(normal))
             if norm <= 0.0:
-                raise RuntimeError("relabel_straight_mesh found a degenerate face")
+                raise RuntimeError("RelabelStraightMesh found a degenerate face")
             occurrences.setdefault(tuple(sorted(face)), []).append(
                 (face, center, normal / norm))
     boundary = []
@@ -312,7 +312,7 @@ def relabel_straight_mesh(mesh, boundary_classifier, *,
     return ng.Mesh(new)
 
 
-def nearest_boundary_label_classifier(mesh, *, deformation=None,
+def NearestBoundaryLabelClassifier(mesh, *, deformation=None,
                                       fallback=None, candidates=16):
     """Transfer named source boundaries to a nearby remeshed exterior.
 
@@ -394,7 +394,7 @@ def nearest_boundary_label_classifier(mesh, *, deformation=None,
 # P0 -> P1: volume-weighted nodal average of the element density
 # ----------------------------------------------------------------------
 
-def nodal_from_element_density(mesh, density):
+def NodalFromElementDensity(mesh, density):
     """Volume-weighted vertex average of a per-element density.
 
     Parameters
@@ -415,17 +415,17 @@ def nodal_from_element_density(mesh, density):
 
     rho = np.asarray(density, dtype=float).ravel()
     if mesh.dim != 3:
-        raise ValueError("nodal_from_element_density: 3D meshes only")
+        raise ValueError("NodalFromElementDensity: 3D meshes only")
     if mesh.GetCurveOrder() >= 2:
         raise ValueError(
-            "nodal_from_element_density: curved meshes are not supported; "
+            "NodalFromElementDensity: curved meshes are not supported; "
             "pass the straight design mesh")
     if rho.size != mesh.ne:
         raise ValueError(
-            f"nodal_from_element_density: density has {rho.size} entries, "
+            f"NodalFromElementDensity: density has {rho.size} entries, "
             f"mesh has {mesh.ne} volume elements")
     if not np.all(np.isfinite(rho)):
-        raise ValueError("nodal_from_element_density: density has non-finite "
+        raise ValueError("NodalFromElementDensity: density has non-finite "
                          "entries")
 
     volumes = np.asarray(
@@ -434,7 +434,7 @@ def nodal_from_element_density(mesh, density):
     if volumes.size != mesh.ne or not np.all(volumes > 0.0):
         minimum = volumes.min() if volumes.size else np.nan
         raise RuntimeError(
-            "nodal_from_element_density: element volume integration "
+            "NodalFromElementDensity: element volume integration "
             f"returned {volumes.size} entries / min {minimum:g} -- mesh is "
             "inconsistent")
 
@@ -447,7 +447,7 @@ def nodal_from_element_density(mesh, density):
     if not np.all(den > 0.0):
         isolated = int(np.sum(den <= 0.0))
         raise RuntimeError(
-            f"nodal_from_element_density: {isolated} vertices have no "
+            f"NodalFromElementDensity: {isolated} vertices have no "
             "incident volume element")
     return num / den
 
@@ -456,7 +456,7 @@ def nodal_from_element_density(mesh, density):
 # Exodus II hand-off for the Cubit `create tri iso` (ATO) route
 # ----------------------------------------------------------------------
 
-def write_levelset_exodus(mesh, nodal, path, *, level=0.5, varname="LSD"):
+def WriteLevelsetExodus(mesh, nodal, path, *, level=0.5, varname="LSD"):
     """Write a minimal Exodus II file: the TET mesh + one nodal variable.
 
     The variable holds ``nodal - level`` so the Cubit command family
@@ -475,24 +475,24 @@ def write_levelset_exodus(mesh, nodal, path, *, level=0.5, varname="LSD"):
     """
     nod = np.asarray(nodal, dtype=float).ravel()
     if mesh.dim != 3:
-        raise ValueError("write_levelset_exodus: 3D meshes only")
+        raise ValueError("WriteLevelsetExodus: 3D meshes only")
     if nod.size != mesh.nv:
         raise ValueError(
-            f"write_levelset_exodus: nodal field has {nod.size} entries, "
+            f"WriteLevelsetExodus: nodal field has {nod.size} entries, "
             f"mesh has {mesh.nv} vertices")
     if mesh.GetCurveOrder() >= 2:
-        raise ValueError("write_levelset_exodus: curved meshes are not "
+        raise ValueError("WriteLevelsetExodus: curved meshes are not "
                          "supported")
     if not np.isfinite(nod).all():
-        raise ValueError("write_levelset_exodus: nodal field has non-finite "
+        raise ValueError("WriteLevelsetExodus: nodal field has non-finite "
                          "entries")
-    level = _finite_float("write_levelset_exodus: level", level)
+    level = _finite_float("WriteLevelsetExodus: level", level)
     if (not isinstance(varname, str) or not varname
             or len(varname.encode("ascii", errors="ignore")) != len(varname)
             or len(varname) > 32
             or any(not 32 <= ord(ch) <= 126 for ch in varname)):
         raise ValueError(
-            "write_levelset_exodus: varname must be 1-32 printable ASCII "
+            "WriteLevelsetExodus: varname must be 1-32 printable ASCII "
             "characters")
 
     _require("netCDF4", "netCDF4")
@@ -501,19 +501,19 @@ def write_levelset_exodus(mesh, nodal, path, *, level=0.5, varname="LSD"):
 
     pts = np.array([list(v.point) for v in mesh.vertices], dtype=float)
     if pts.shape != (mesh.nv, 3) or not np.isfinite(pts).all():
-        raise ValueError("write_levelset_exodus: mesh vertices must be finite "
+        raise ValueError("WriteLevelsetExodus: mesh vertices must be finite "
                          "3D coordinates")
     conn = []
     for el in mesh.Elements(ng.VOL):
         vs = [v.nr for v in el.vertices]
         if len(vs) != 4:
             raise NotImplementedError(
-                "write_levelset_exodus: TET meshes only (the Cubit "
+                "WriteLevelsetExodus: TET meshes only (the Cubit "
                 "`create tri iso tet all` command cuts tets); got a "
                 f"{len(vs)}-vertex element")
         conn.append([v + 1 for v in vs])          # Exodus is 1-based
     if not conn:
-        raise ValueError("write_levelset_exodus: mesh has no TET volume "
+        raise ValueError("WriteLevelsetExodus: mesh has no TET volume "
                          "elements")
     conn = np.asarray(conn, dtype=np.int32)
 
@@ -569,7 +569,7 @@ def write_levelset_exodus(mesh, nodal, path, *, level=0.5, varname="LSD"):
 # Pure-Python iso-surface route: resample -> marching cubes -> clean STL
 # ----------------------------------------------------------------------
 
-def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
+def IsosurfaceStereolithographyFromGrid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
                       smooth_iterations=0, cutoff_factor=1.2,
                       target_faces=0):
     """Marching-cubes STL of the nodal density at ``level``.
@@ -579,7 +579,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
     length) from every mesh vertex read as void, which closes the surface
     at (approximately) the design-domain boundary.  This route therefore
     blurs the domain boundary by O(grid spacing + h) -- the Cubit
-    ``create tri iso`` route via :func:`write_levelset_exodus` is the
+    ``create tri iso`` route via :func:`WriteLevelsetExodus` is the
     mesh-native alternative without resampling.
 
     The raw marching-cubes surface is welded, degenerate faces are dropped,
@@ -600,28 +600,28 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
     drifts.
     """
     if mesh.dim != 3:
-        raise ValueError("iso_stl_from_grid: 3D meshes only")
+        raise ValueError("IsosurfaceStereolithographyFromGrid: 3D meshes only")
     if mesh.GetCurveOrder() >= 2:
-        raise ValueError("iso_stl_from_grid: curved meshes are not supported")
+        raise ValueError("IsosurfaceStereolithographyFromGrid: curved meshes are not supported")
     resolution = _bounded_int(
-        "iso_stl_from_grid: resolution", resolution, 16, 128)
+        "IsosurfaceStereolithographyFromGrid: resolution", resolution, 16, 128)
     smooth_iterations = _bounded_int(
-        "iso_stl_from_grid: smooth_iterations", smooth_iterations, 0, 5)
+        "IsosurfaceStereolithographyFromGrid: smooth_iterations", smooth_iterations, 0, 5)
     target_faces = _bounded_int(
-        "iso_stl_from_grid: target_faces", target_faces, 0, 1_000_000)
+        "IsosurfaceStereolithographyFromGrid: target_faces", target_faces, 0, 1_000_000)
     if 0 < target_faces < 100:
-        raise ValueError("iso_stl_from_grid: target_faces must be 0 "
+        raise ValueError("IsosurfaceStereolithographyFromGrid: target_faces must be 0 "
                          "(off) or >= 100")
     cutoff_factor = _finite_float(
-        "iso_stl_from_grid: cutoff_factor", cutoff_factor, positive=True)
-    level = _finite_float("iso_stl_from_grid: level", level)
+        "IsosurfaceStereolithographyFromGrid: cutoff_factor", cutoff_factor, positive=True)
+    level = _finite_float("IsosurfaceStereolithographyFromGrid: level", level)
     nod = np.asarray(nodal, dtype=float).ravel()
     if nod.size != mesh.nv:
         raise ValueError(
-            f"iso_stl_from_grid: nodal field has {nod.size} entries, "
+            f"IsosurfaceStereolithographyFromGrid: nodal field has {nod.size} entries, "
             f"mesh has {mesh.nv} vertices")
     if not np.isfinite(nod).all():
-        raise ValueError("iso_stl_from_grid: nodal field has non-finite "
+        raise ValueError("IsosurfaceStereolithographyFromGrid: nodal field has non-finite "
                          "entries")
 
     _require("skimage", "scikit-image")
@@ -633,7 +633,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
 
     pts = np.array([list(v.point) for v in mesh.vertices], dtype=float)
     if pts.shape != (mesh.nv, 3) or not np.isfinite(pts).all():
-        raise ValueError("iso_stl_from_grid: mesh vertices must be finite "
+        raise ValueError("IsosurfaceStereolithographyFromGrid: mesh vertices must be finite "
                          "3D coordinates")
     tree = cKDTree(pts)
 
@@ -647,10 +647,10 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
         if len(edge_lengths) > 6000:
             break
     if not edge_lengths:
-        raise ValueError("iso_stl_from_grid: mesh has no volume-element edges")
+        raise ValueError("IsosurfaceStereolithographyFromGrid: mesh has no volume-element edges")
     h_med = float(np.median(edge_lengths))
     if not np.isfinite(h_med) or h_med <= 0.0:
-        raise ValueError("iso_stl_from_grid: mesh has no finite positive "
+        raise ValueError("IsosurfaceStereolithographyFromGrid: mesh has no finite positive "
                          "edge length")
     cutoff = cutoff_factor * h_med
 
@@ -658,7 +658,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
     hi = pts.max(axis=0)
     span = hi - lo
     if not np.all(np.isfinite(span)) or not np.all(span > 0.0):
-        raise ValueError("iso_stl_from_grid: mesh bounding box is degenerate")
+        raise ValueError("IsosurfaceStereolithographyFromGrid: mesh bounding box is degenerate")
     pad = 2.0 * span.max() / (resolution - 1)
     axes = [np.linspace(lo[i] - pad, hi[i] + pad, resolution)
             for i in range(3)]
@@ -687,7 +687,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
     spacing = tuple(float(a[1] - a[0]) for a in axes)
     if not (field.min() < level < field.max()):
         raise ValueError(
-            f"iso_stl_from_grid: level {level:g} is outside the sampled "
+            f"IsosurfaceStereolithographyFromGrid: level {level:g} is outside the sampled "
             f"field range [{field.min():g}, {field.max():g}] -- nothing to "
             "extract")
     verts, faces, _, _ = measure.marching_cubes(field, level=level,
@@ -701,7 +701,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
     m.fix_normals()
     vol_raw = float(abs(m.volume))
     if not np.isfinite(vol_raw) or vol_raw <= 0.0:
-        raise RuntimeError("iso_stl_from_grid: extracted surface has zero or "
+        raise RuntimeError("IsosurfaceStereolithographyFromGrid: extracted surface has zero or "
                            "non-finite volume")
     if smooth_iterations:
         # Trimesh subtracts nu during dilation: unlike signed lambda/mu
@@ -713,7 +713,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
         m.fix_normals()
     vol_smooth = float(abs(m.volume))
     if not np.isfinite(vol_smooth) or vol_smooth <= 0.0:
-        raise RuntimeError("iso_stl_from_grid: smoothing produced zero or "
+        raise RuntimeError("IsosurfaceStereolithographyFromGrid: smoothing produced zero or "
                            "non-finite volume")
     if target_faces and target_faces < len(m.faces):
         _require("fast_simplification", "fast-simplification")
@@ -723,12 +723,12 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
         m.fix_normals()
     if not m.is_watertight:
         raise RuntimeError(
-            "iso_stl_from_grid: extracted surface is not watertight "
+            "IsosurfaceStereolithographyFromGrid: extracted surface is not watertight "
             f"({len(m.faces)} faces); raise `resolution`, lower "
             "`target_faces` less aggressively, or inspect the density")
     vol = float(abs(m.volume))
     if not np.isfinite(vol) or vol <= 0.0:
-        raise RuntimeError("iso_stl_from_grid: final surface has zero or "
+        raise RuntimeError("IsosurfaceStereolithographyFromGrid: final surface has zero or "
                            "non-finite volume")
     out_stl = Path(out_stl)
     out_stl.parent.mkdir(parents=True, exist_ok=True)
@@ -750,7 +750,7 @@ def iso_stl_from_grid(mesh, nodal, out_stl, *, level=0.5, resolution=64,
 # Sculpt-native volume-fraction route: no surface extraction at all
 # ----------------------------------------------------------------------
 
-def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
+def WriteVolumeFractionExodus(mesh, nodal, path, *, level=0.5, cells=48,
                        supersample=4, pad_cells=2, cutoff_factor=2.0,
                        material_name="iron", bounds=None):
     """Cartesian volume-fraction Exodus of the body ``{nodal >= level}``
@@ -766,7 +766,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
     0/1 SPN input and the percent-level closure of the marching-cubes STL
     route at comparable resolution.
 
-    The occupancy uses the SAME body definition as ``iso_stl_from_grid``
+    The occupancy uses the SAME body definition as ``IsosurfaceStereolithographyFromGrid``
     (linear interpolation of the P1 nodal field over the design mesh
     vertices, void beyond ``cutoff_factor`` x median edge from any
     vertex, body = field >= ``level``), sampled at ``supersample``^3
@@ -800,7 +800,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
 
     Args:
         mesh: straight (non-curved) 3D NGSolve design mesh.
-        nodal: P1 nodal field (``nodal_from_element_density`` output), or
+        nodal: P1 nodal field (``NodalFromElementDensity`` output), or
             a ``{material_name: field}`` mapping / ``(name, field)``
             sequence for the multi-material partition.
         path: output base name or full ``.e.1.0`` path.
@@ -810,7 +810,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
         supersample: sub-samples per axis per cell for the occupancy.
         pad_cells: empty guard cells added around the bbox on each side.
         cutoff_factor: void beyond this multiple of the median mesh edge
-            from the nearest design vertex (matches ``iso_stl_from_grid``).
+            from the nearest design vertex (matches ``IsosurfaceStereolithographyFromGrid``).
         material_name: name of the single material (ignored when ``nodal``
             is a mapping/sequence, which carries its own names).
         bounds: optional ``((xmin, ymin, zmin), (xmax, ymax, zmax))`` that
@@ -834,18 +834,18 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
     from scipy.spatial import cKDTree
 
     if mesh.dim != 3:
-        raise ValueError("write_vfrac_exodus: 3D meshes only")
+        raise ValueError("WriteVolumeFractionExodus: 3D meshes only")
     if mesh.GetCurveOrder() > 1:
-        raise ValueError("write_vfrac_exodus: curved meshes are not "
+        raise ValueError("WriteVolumeFractionExodus: curved meshes are not "
                          "supported")
-    cells = _bounded_int("write_vfrac_exodus: cells", cells, 8, 512)
-    supersample = _bounded_int("write_vfrac_exodus: supersample",
+    cells = _bounded_int("WriteVolumeFractionExodus: cells", cells, 8, 512)
+    supersample = _bounded_int("WriteVolumeFractionExodus: supersample",
                                supersample, 1, 8)
-    pad_cells = _bounded_int("write_vfrac_exodus: pad_cells", pad_cells,
+    pad_cells = _bounded_int("WriteVolumeFractionExodus: pad_cells", pad_cells,
                              0, 16)
-    cutoff_factor = _finite_float("write_vfrac_exodus: cutoff_factor",
+    cutoff_factor = _finite_float("WriteVolumeFractionExodus: cutoff_factor",
                                   cutoff_factor, positive=True)
-    level = _finite_float("write_vfrac_exodus: level", level)
+    level = _finite_float("WriteVolumeFractionExodus: level", level)
     # single field -> one material; mapping/sequence -> partition
     if isinstance(nodal, dict):
         entries = list(nodal.items())
@@ -856,33 +856,33 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
     else:
         entries = [(str(material_name), nodal)]
     if not entries:
-        raise ValueError("write_vfrac_exodus: no materials supplied")
+        raise ValueError("WriteVolumeFractionExodus: no materials supplied")
     if len(entries) > 50:
-        raise ValueError("write_vfrac_exodus: Sculpt supports at most ~50 "
+        raise ValueError("WriteVolumeFractionExodus: Sculpt supports at most ~50 "
                          f"materials, got {len(entries)}")
     names = [str(name) for name, _ in entries]
     if len(set(names)) != len(names):
-        raise ValueError(f"write_vfrac_exodus: duplicate material names "
+        raise ValueError(f"WriteVolumeFractionExodus: duplicate material names "
                          f"{names}")
     for name in names:
         if not name or len(name) > 32:
-            raise ValueError("write_vfrac_exodus: material names must be "
+            raise ValueError("WriteVolumeFractionExodus: material names must be "
                              f"1..32 characters, got {name!r}")
     fields = []
     for name, field in entries:
         nod = np.asarray(field, dtype=float).ravel()
         if nod.size != mesh.nv:
             raise ValueError(
-                f"write_vfrac_exodus: nodal field {name!r} has {nod.size} "
+                f"WriteVolumeFractionExodus: nodal field {name!r} has {nod.size} "
                 f"entries, mesh has {mesh.nv} vertices")
         if not np.isfinite(nod).all():
-            raise ValueError(f"write_vfrac_exodus: nodal field {name!r} has "
+            raise ValueError(f"WriteVolumeFractionExodus: nodal field {name!r} has "
                              "non-finite entries")
         fields.append(nod)
 
     pts = np.array([list(v.point) for v in mesh.vertices], dtype=float)
     if pts.shape != (mesh.nv, 3) or not np.isfinite(pts).all():
-        raise ValueError("write_vfrac_exodus: mesh vertices must be "
+        raise ValueError("WriteVolumeFractionExodus: mesh vertices must be "
                          "finite 3D coordinates")
     tree = cKDTree(pts)
     edge_lengths = []
@@ -894,11 +894,11 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
         if len(edge_lengths) > 6000:
             break
     if not edge_lengths:
-        raise ValueError("write_vfrac_exodus: mesh has no volume-element "
+        raise ValueError("WriteVolumeFractionExodus: mesh has no volume-element "
                          "edges")
     h_med = float(np.median(edge_lengths))
     if not np.isfinite(h_med) or h_med <= 0.0:
-        raise ValueError("write_vfrac_exodus: mesh has no finite positive "
+        raise ValueError("WriteVolumeFractionExodus: mesh has no finite positive "
                          "edge length")
     cutoff = cutoff_factor * h_med
 
@@ -907,7 +907,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
         hi = pts.max(axis=0)
         span = hi - lo
         if not np.all(np.isfinite(span)) or not np.all(span > 0.0):
-            raise ValueError("write_vfrac_exodus: mesh bounding box is "
+            raise ValueError("WriteVolumeFractionExodus: mesh bounding box is "
                              "degenerate")
         h_c = float(span.max()) / cells
         nel = [int(np.ceil(span[i] / h_c)) + 2 * pad_cells
@@ -921,15 +921,15 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
             hi = np.asarray(hi_req, dtype=float).ravel()
         except (TypeError, ValueError) as exc:
             raise ValueError(
-                "write_vfrac_exodus: bounds must be ((xmin, ymin, zmin), "
+                "WriteVolumeFractionExodus: bounds must be ((xmin, ymin, zmin), "
                 "(xmax, ymax, zmax))") from exc
         if lo.size != 3 or hi.size != 3:
             raise ValueError(
-                "write_vfrac_exodus: bounds must be ((xmin, ymin, zmin), "
+                "WriteVolumeFractionExodus: bounds must be ((xmin, ymin, zmin), "
                 "(xmax, ymax, zmax))")
         span = hi - lo
         if not np.all(np.isfinite(span)) or not np.all(span > 0.0):
-            raise ValueError("write_vfrac_exodus: bounds box is degenerate")
+            raise ValueError("WriteVolumeFractionExodus: bounds box is degenerate")
         # Exactly the requested box, no guard ring: the periodic mode
         # requires the grid to span one period.  Cells stay cubic, so the
         # box edges must be commensurate with the cell derived from the
@@ -939,7 +939,7 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
         for i in range(3):
             if nel[i] < 1 or abs(nel[i] * h_c - span[i]) > 1e-9 * h_c:
                 raise ValueError(
-                    "write_vfrac_exodus: bounds edge "
+                    "WriteVolumeFractionExodus: bounds edge "
                     f"{span[i]:.12g} on axis {i} is not an integer multiple "
                     f"of the cubic cell {h_c:.12g} derived from the longest "
                     "edge / `cells`; pick `cells` so every edge divides "
@@ -984,12 +984,12 @@ def write_vfrac_exodus(mesh, nodal, path, *, level=0.5, cells=48,
     v_vfrac = float(frac_total.sum()) * cell_volume
     if v_vfrac <= 0.0:
         raise ValueError(
-            "write_vfrac_exodus: the thresholded body has zero volume on "
+            "WriteVolumeFractionExodus: the thresholded body has zero volume on "
             "the sampling grid -- inspect the density/level")
     empty = [m["name"] for m in materials if m["v_vfrac"] <= 0.0]
     if empty:
         raise ValueError(
-            f"write_vfrac_exodus: material(s) {empty} own no sub-sample "
+            f"WriteVolumeFractionExodus: material(s) {empty} own no sub-sample "
             "after the partition -- they would produce empty Sculpt blocks; "
             "check the field levels or drop them from the request")
 

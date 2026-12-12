@@ -59,7 +59,7 @@ from _validation_output import validation_json_for_basename
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 from demo_planar_uniform_fem_psi import build_fem_matrix, build_h1_stiffness
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 from ngsolve import (BilinearForm, GridFunction, grad, dx, TaskManager,
                      H1 as H1_space)
 
@@ -95,7 +95,7 @@ class FoldedPareto:
         self.vpts = np.array([list(v.point) for v in self.mesh.vertices])
 
         # ---- the ONE ACA+TSVD factorisation ----
-        base = aca_tsvd(self.M, self.N, lambda i, j: float(self.Af[i, j]),
+        base = ACATruncatedSingularValueDecomposition(self.M, self.N, lambda i, j: float(self.Af[i, j]),
                         modes=self.M, kmax=min(self.M, self.N),
                         aca_eps=aca_eps)
         self.k = base.modes
@@ -113,9 +113,9 @@ class FoldedPareto:
 
     # ---- fold a seminorm S into the library routine (one S^-1 V + W) ----
     def fold(self, S):
-        # RegularizedTSVD.from_stiffness is THE library routine: it does
+        # RegularizedTSVD.FromStiffness is THE library routine: it does
         # the S^-1 V solve and caches W = V^T S^-1 V on the shared base.
-        return RegularizedTSVD.from_stiffness(self.base, S)
+        return RegularizedTSVD.FromStiffness(self.base, S)
 
     # ---- folded Tikhonov core via the library: ~50 us per alpha ----
     def solve(self, lam, reg):

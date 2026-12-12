@@ -15,7 +15,7 @@ SF-focused front door for the Radia stream-function coil-design framework:
 - Single-stroke chain + sheet-metal wire distortion (one feed)
 
 The detailed knowledge lives in this server's own
-``radia_mcp.streamfunction.knowledge.aca_tsvd`` (moved from radia-ngsolve in
+``radia_mcp.streamfunction.knowledge.ACATruncatedSingularValueDecomposition`` (moved from radia-ngsolve in
 2026-06: SF coil design is not a general NGSolve usage).  The ``streamfunction``
 tool adds a dedicated SF overview + topic map over that knowledge.
 

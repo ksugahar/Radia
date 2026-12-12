@@ -38,7 +38,7 @@ from foliated_clebsch_solenoid import (
     build_mesh, assemble_response, R0, R1, ZL, B0, MU0,
 )
 from helicity_diagnostic import helicity_relative
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
 PI = math.pi
 
@@ -49,9 +49,9 @@ def solve_lambda(maxh=0.03):
     zt = np.linspace(-0.6 * ZL, 0.6 * ZL, 9)
     targets = [(0.0, 0.0, float(zz)) for zz in zt]
     A = assemble_response(mesh, fes, targets)
-    res = aca_tsvd(len(targets), fes.ndof, lambda i, j: A[i, j],
+    res = ACATruncatedSingularValueDecomposition(len(targets), fes.ndof, lambda i, j: A[i, j],
                    modes=len(targets), kmax=len(targets), aca_eps=1e-10)
-    lam = pseudo_inverse_solve(res, np.full(len(targets), B0))
+    lam = PseudoInverseSolve(res, np.full(len(targets), B0))
     gf = GridFunction(fes)
     gf.vec.FV().NumPy()[:] = lam
     return mesh, gf, targets
